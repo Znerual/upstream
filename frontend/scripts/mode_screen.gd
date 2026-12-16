@@ -16,6 +16,8 @@ const Style := preload("res://scripts/style.gd")
 const ENV_VAR := "UPSTREAM_MODE"
 const PAGES := [["campaign", "Campaign"], ["scenario", "Scenarios"], ["sandbox", "Sandbox"]]
 const PAGE_SIZE := Vector2(980, 440)
+const SIMPLE_TEXT := "Simple elections"
+const SIMPLE_NOTE := "no political camps, government programmes and coalitions: an election is won or lost"
 const WARMING_STEP := 0.1
 const DEMAND_STEP := 0.25
 
@@ -26,6 +28,7 @@ var _buttons := {}
 var _page: VBoxContainer
 var _scenario := ""
 var _levers := {}
+var _simple := false  # simple elections, for campaigns and scenarios
 
 
 ## The choice of the environment: {} for none or for `ask`.
@@ -127,7 +130,24 @@ func _campaign() -> void:
 		Style.text(text, "%d to %d" % [_info["first_year"], c["end_year"]], "title")
 		Style.text(text, "%d seasons. %s" % [(c["end_year"] - _info["first_year"] + 1) * 4 - 1, c["note"]], "small", true)
 		var year: int = c["end_year"]
-		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year}, i == 0)
+		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year, "simple_elections": _simple}, i == 0)
+	_simple_switch(_page)
+
+
+## The switch for simple elections, off by default.
+func _simple_switch(parent: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", Style.SPACE_3)
+	parent.add_child(row)
+	var check := CheckBox.new()
+	check.name = "SimpleElections"
+	check.text = SIMPLE_TEXT
+	check.button_pressed = _simple
+	check.toggled.connect(func(on): _simple = on)
+	row.add_child(check)
+	var note := Style.text(row, SIMPLE_NOTE, "small", true)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 # ---------------------------------------------------------------------------------------------
@@ -189,13 +209,14 @@ func _scenarios() -> void:
 	for o in shown["objectives"]:
 		Style.text(text, "– " + o, "body", true)
 	Style.text(text, "Sources: " + "; ".join(shown["sources"].map(func(s): return s["text"])) + ".", "caption", true)
+	_simple_switch(side)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", Style.SPACE_3)
 	side.add_child(foot)
 	var why := Style.text(foot, shown["blocked"], "small", true, Style.CAUTION)
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var id: String = shown["id"]
-	var play := _play_button(foot, "Play", func(): return {"mode": "scenario", "scenario": id})
+	var play := _play_button(foot, "Play", func(): return {"mode": "scenario", "scenario": id, "simple_elections": _simple})
 	play.disabled = shown["blocked"] != ""
 
 

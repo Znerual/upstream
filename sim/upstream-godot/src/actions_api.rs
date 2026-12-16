@@ -787,8 +787,6 @@ impl UpstreamActions {
                 d.set("uid", i64::from(p.uid));
                 d.set("label", &g(&p.label));
                 d.set("planned", p.planned);
-                // The order would be a motion: in opposition, or a junior partner outside its field.
-                d.set("by_motion", c.law_by_motion(&p.id));
                 d.set("leaving", p.leaving);
                 d.set("building", p.building);
                 d.set("seasons_left", i64::from(p.seasons_left));
@@ -1254,6 +1252,8 @@ impl UpstreamActions {
                 d.set("delay_seasons", i64::from(p.delay_seasons));
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
+                // The order would be a motion: in opposition, or a junior partner outside its field.
+                d.set("by_motion", c.law_by_motion(&p.id));
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
                 // Rules for buildings (section "Towns and buildings"): the water-saving
                 // building code.

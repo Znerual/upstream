@@ -89,9 +89,66 @@ usual delay; a choice (allocation) or a repeal passes as asked, a repeal without
 passed before the defeat stay in force and pending ones still come into force.
 
 The law and climate windows show the chance and the compromise before the order (`Campaign::quote_motion`), the preview
-computes the compromise, and the decision record of the debrief says whether the motion was adopted. Not modelled: a government with
-an agenda of its own that repeals the player's laws, and coalitions. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
+computes the compromise, and the decision record of the debrief says whether the motion was adopted. This is the whole game of a run with simple elections; the next section adds a
+government with a programme and coalitions. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
 (checks, screenshots); `UPSTREAM_DEV_KEEP_OFFICE=1` takes the consequence out of elections.
+
+### Camps, governments and coalitions
+
+Code: `politics/` (`agenda.rs` programme, votes and reactions; `coalition.rs` seats, offers and promises; `text.rs`
+sentences; `auto.rs` answers for scripted runs). Values and texts: `regions/common/politics.toml` (all game design,
+estimated). State: `CountryState::politics`. Active in campaigns and scenarios with an election before the end; not in the
+sandbox, in free play, with "Simple elections" (New game, `RunSetup::simple_elections`), with `UPSTREAM_DEV_KEEP_OFFICE`, or
+in saves from before 2026-12-17.
+
+**Camps.** Four fictional camps stand for parts of the interest groups (town, countryside, industry, river) and for no real
+party. What a camp wants is the change of the target approval of its groups, weighted by size and influence, from the
+stances of `policies.toml`. Their shares of the votes follow from size, influence and discontent of the groups, so the
+countryside shrinks and the river camp enters parliament when its group has grown.
+
+**Seats and the chance to win.** The election of the section above is unchanged: one draw `u`, won when
+`u < logistic((mean - 45)/8)`. The same draw gives the approval of the day `e = mean - 8 logit(u)`, which is above 45 exactly
+when the election is won, and the votes of the player's camp are `0.40 + 0.006 (e - 45)`, between 0.15 and 0.65. A lost
+election therefore always has fewer seats than a won one. Every other draw of the module comes from a generator of its own
+(`Politics::rng`), so the camps shift no draw of elections, treaties or epidemics. The elections of a run still differ from
+those with simple elections once laws or capital differ, because approval differs. A majority is 51 of 100 seats.
+
+| Role | When | Laws | Political capital |
+|---|---|---|---|
+| alone | won with a majority | player | as before |
+| coalition | won, partner chosen | player; a promised law costs half | a kept promise +5, a broken one -12 |
+| minority | won, no partner, or the partner left | player, at 1.5 times the cost | as before |
+| junior partner | lost narrowly (34 seats or more), offer accepted | own field (tariff, water charge, grants, allocation, environmental flow, pumping quota, public health) at 1.25 times the cost, motions for the rest | half of the loss comes back, 0.75 of the gain |
+| opposition | lost | motions | as above |
+
+**Programme.** The largest other camp forms the government with the fewest partners that give a majority (among equals the
+one that agrees most). It writes 2 to 4 bills for the term: introduce, tighten, weaken or repeal, ranked by the support
+of its camps plus half the support of the country; votes after 4, 7, 10 and 13 seasons. A law that any camp of the
+government wants is never cut. A partner that loses more than 3 points blocks a new law. A law that was passed rests for 8
+years and a failed one for 4, so nothing swings with every election. Laws have a first year and fund-paid programmes need a
+reserve in the water fund (`[introduce]`). A bill passes with `0.95 logistic((12 + support of the country - pressure)/10)`.
+
+**Means of the opposition.** A motion against a bill (pressure 8 at an approval of 50, 40 % of the law's capital cost), a
+campaign in each group that loses by it (3 points plus its weighted loss, 5 capital), or a compromise: the player's votes
+make one bill pass for certain and the government gives another one up, with a chance that depends on what it gains and
+loses. The chances are shown before the order. Motions of the player count the support of the government's camps with half
+the weight.
+
+**Reactions.** After a drought, a flood, an outbreak or high debt (`[react]`) the government withdraws a bill that would
+weaken a law against it, or takes such a law up with a vote two seasons later, once per kind of event and term; the message names the reason.
+
+**Coalition.** Every camp that gives a majority offers itself with one or two demands (a law within 8 seasons) and one or two
+laws it rules out, known before the choice. A broken promise costs 12 capital and 20 points of target approval among the
+partner's groups for two seasons; the partner leaves with a chance of 50 % at the first and for certain at the second break,
+and an early election follows two seasons later. In a region with `[grand_coalition]` (Austria until 1966) the run starts in a
+coalition with the largest other camp without any promise, a defeat always brings an offer as junior partner, and a
+partner asks for one law and rules out one.
+
+**Where it shows.** The window Politics (`frontend/scripts/politics.gd`, under More), one line per law in the Law window on
+where the camps stand and what it does to a promise, the messages of the season, the debrief (who governed when, the laws that
+fell), the chain of causes and three rules of the advisors (a law that another government gave up, for five years). Not
+modelled: a second partner in the player's coalition, votes of single camps on single bills, and an upper house.
+`UPSTREAM_DEV_OFFERS=1` starts a run with a partner to choose.
 
 ## Policies and laws
 
@@ -575,8 +632,8 @@ sector shares, and the elasticity papers.
    fixed table by year?
 3. Is the national water fund the right scope for the budget, or should the player manage the whole
    state budget with water as one item (then Austria's revenue is far larger and debt matters more)?
-4. Elections as a pure probability can feel arbitrary; alternative: a coalition model where the
-   weighted approval of named groups decides which laws pass.
+4. Elections stay a draw on the mean approval. Camps and coalitions (2026-12-17) give the result a shape, but the groups
+   decide which laws pass only through the camps' support.
 5. Sanctions are modelled as GDP hits only; trade in water-intensive goods (virtual water) is
    left to a later module.
 6. Treaty obligations are symmetric by dependency; real treaties (Danube, Rhine, Mur) have

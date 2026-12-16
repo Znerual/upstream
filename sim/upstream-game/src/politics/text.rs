@@ -80,11 +80,14 @@ pub fn camp(t: &PoliticsTables, id: &str) -> String {
         .map_or_else(|| id.to_string(), |c| c.name.clone())
 }
 
-/// "Town camp and Industry camp".
+/// "Town camp, Industry camp and River camp".
 pub fn camps(t: &PoliticsTables, ids: &[String]) -> String {
-    let mut names = ids.iter().map(|id| camp(t, id));
-    let first = names.next().unwrap_or_default();
-    names.fold(first, |a, b| fill(t, "and", &[("a", &a), ("b", &b)]))
+    let names: Vec<String> = ids.iter().map(|id| camp(t, id)).collect();
+    match names.split_last() {
+        None => String::new(),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => fill(t, "and", &[("a", &rest.join(", ")), ("b", last)]),
+    }
 }
 
 /// A change of a law: "make stricter: Fertiliser limit (Strict: ...)".

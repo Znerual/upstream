@@ -196,3 +196,49 @@ fn an_offer_is_answered_by_an_order_and_changes_the_price_of_laws() {
         assert_eq!(c.law_politics(&p.law, max, None).unwrap().breaks, o.name);
     }
 }
+
+/// Programme, pressure, promises and open orders come back from a save, and the run goes on with
+/// the same votes.
+#[test]
+fn a_save_keeps_the_government_and_goes_on_the_same() {
+    use super::save_tests::pack;
+    for lost in [true, false] {
+        let (mut c, mut g) = run(lost, RunSetup::default());
+        if lost {
+            let bill = c.state.politics.bills[0].id;
+            c.plan_politics(PoliticsAction::Counter { bill }).unwrap();
+        } else {
+            let mut events = Vec::new();
+            coalition::after_election(&c.cfg, &mut c.state, 50.0, 0.5, true, 0.0, &mut events);
+            let camp = c.state.politics.offers[0].camp.clone();
+            c.plan_politics(PoliticsAction::Accept { camp }).unwrap();
+        }
+        let bytes = pack(&c, &g).encode().unwrap();
+        let (_, saved) = crate::save::decode(&bytes).unwrap();
+        let (mut c2, mut g2) = campaign();
+        saved.restore(&mut c2, &mut g2).unwrap();
+        assert_eq!(c2.politics_orders(), c.politics_orders());
+        assert_eq!(c2.politics_view(), c.politics_view());
+        for _ in 0..20 {
+            c.advance(&mut g).unwrap();
+            c2.advance(&mut g2).unwrap();
+            assert_eq!(c2.state.politics, c.state.politics);
+        }
+    }
+}
+
+/// A save from before the camps has no such field: it goes on with simple elections.
+#[test]
+fn an_older_state_loads_without_camps() {
+    let (c, _) = run(true, RunSetup::default());
+    let mut v = serde_json::to_value(&c.state).unwrap();
+    v.as_object_mut().unwrap().remove("politics").unwrap();
+    let old: CountryState = serde_json::from_value(v).unwrap();
+    assert!(!old.politics.enabled && old.in_opposition());
+    let mut setup = serde_json::to_value(RunSetup::default()).unwrap();
+    setup.as_object_mut().unwrap().remove("simple_elections");
+    assert_eq!(
+        serde_json::from_value::<RunSetup>(setup).unwrap(),
+        RunSetup::default()
+    );
+}

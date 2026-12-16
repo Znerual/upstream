@@ -71,6 +71,15 @@ shots=(
   "50-law-enforcement|UPSTREAM_SEASONS=5 UPSTREAM_PLAN_LAW=env_flow=0.3 UPSTREAM_LAW_ENFORCEMENT=env_flow UPSTREAM_PANEL=law"
   "51-removal|UPSTREAM_SEASONS=10 UPSTREAM_PLAN_FLOODPLAIN=8=40 UPSTREAM_PANEL=removal"
   "52-pledge|UPSTREAM_SEASONS=180 UPSTREAM_PANEL=climate_end"
+  # Camps, governments and coalitions (docs/modules/society.md): the programme with the means of the opposition, the
+  # choice of a partner, the promises, the law window and the New game switch.
+  "60-politics-opposition|UPSTREAM_SEASONS=6 UPSTREAM_DEV_OPPOSITION=1 UPSTREAM_PANEL=politics"
+  "61-politics-offers|UPSTREAM_SEASONS=0 UPSTREAM_DEV_OFFERS=1 UPSTREAM_PANEL=politics"
+  "62-politics-start|UPSTREAM_SEASONS=1 UPSTREAM_PANEL=politics"
+  "63-law-camps|UPSTREAM_SEASONS=1 UPSTREAM_PANEL=law UPSTREAM_LAW_SLIDER=env_flow=0.3"
+  "64-summary-offers|UPSTREAM_SEASONS=20 UPSTREAM_SUMMARY=1"
+  "65-new-game|UPSTREAM_MODE=ask"
+  "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.
   "43-save-window|UPSTREAM_SEASONS=9 UPSTREAM_PANEL=save UPSTREAM_AUTOSAVE=1 UPSTREAM_SAVES=$out/saves"
   "44-load-window|UPSTREAM_SEASONS=2 UPSTREAM_PANEL=load UPSTREAM_SAVES=$out/saves"

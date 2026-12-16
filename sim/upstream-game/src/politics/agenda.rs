@@ -669,6 +669,9 @@ pub fn react(cfg: &Config, st: &mut CountryState, trouble: Trouble, events: &mut
         if let Some(i) = st.politics.bills.iter().position(against) {
             let b = st.politics.bills.remove(i);
             st.politics.reacted.push(e.id.clone());
+            // It does not come back with the next programme.
+            let until = st.season + t.agenda.rest_failed;
+            st.politics.lay_to_rest(&b.law, until);
             events.push(Event::ProgrammeChanged {
                 bill: (&b).into(),
                 reason: e.id.clone(),

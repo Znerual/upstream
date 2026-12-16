@@ -99,7 +99,11 @@ An election is a draw: the chance to win is a logistic function of the approval 
 opposition and influences laws through motions (`society.md`, Opposition). Over the about 32 elections to 2100 the measured
 runs lost 1 to 2 (passive, Ybbs), 5 to 7 (scripted, Ybbs, approval 57) and 7 to 12 (Austria, approval 48 to 51), with 16 to 224 of
 603 seasons in opposition; every one of the 18 runs reached 2100. A game that a person starts draws a new seed
-(`RunSetup::seed`), automated runs keep 1.
+(`RunSetup::seed`), automated runs keep 1. These numbers are from before the camps and coalitions of 2026-12-17
+(`society.md`, Camps, governments and coalitions), which campaigns and scenarios with an election play unless
+`RunSetup::simple_elections` is set (New game: "Simple elections"; `UPSTREAM_RUNS_SIMPLE=1` for `modes_run`). The scripted runs
+answer offers, trade bills and keep promises by the rules of `politics/auto.rs`; the comparison is in the validation entry
+"Camps, governments and coalitions".
 
 ## 2. Scenarios
 

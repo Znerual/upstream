@@ -115,6 +115,9 @@ source = "Game design: a government with a majority passes most of its laws; pub
 # reserve of min_reserve_gdp. only_after: proposed only as an answer to an event. Laws that are not listed are never
 # introduced; every law in force can be weakened or repealed. The years keep a government from being ahead of its time;
 # they follow the general course of Austrian water and environmental law and are game design.
+# pumping_quota is left out on purpose: the permits it cuts are those of the demand of the first season
+# (water.rs, baseline_permit_m3d), so after decades of growth even a mild quota leaves towns without water (measured on the
+# Ybbs from 2000: 26 % of the demand delivered at level 0.4). No sensible government would propose it.
 [introduce]
 min_reserve_gdp = 0.0005
 status = "estimated"
@@ -171,12 +174,6 @@ law = "road_salt_limit"
 from_year = 1980
 level = 0.5
 strict = 0.8
-
-[[introduce.law]]
-law = "pumping_quota"
-from_year = 1985
-level = 0.4
-strict = 0.7
 
 [[introduce.law]]
 law = "residual_flow"
@@ -321,13 +318,14 @@ source = "Game design: a ministry of its own against silence on the rest of the 
 # --- sentences ----------------------------------------------------------------------------------------
 [text]
 "camp.player" = "Your camp"
+# The last two of a list of camps; commas before them.
 "and" = "{a} and {b}"
 
-"bill.introduce" = "introduce: {law} ({level})"
-"bill.tighten" = "make stricter: {law} ({level})"
-"bill.weaken" = "weaken: {law} ({level})"
-"bill.repeal" = "repeal: {law}"
-"bill.change" = "change: {law} ({level})"
+"bill.introduce" = "introduce '{law}' ({level})"
+"bill.tighten" = "make '{law}' stricter ({level})"
+"bill.weaken" = "weaken '{law}' ({level})"
+"bill.repeal" = "repeal '{law}'"
+"bill.change" = "change '{law}' ({level})"
 "veto" = "no new or stricter law: {law}"
 
 "reason.drought" = "after the drought"
@@ -339,10 +337,10 @@ source = "Game design: a ministry of its own against silence on the rest of the 
 "event.govern.coalition" = "You govern together with the {camps}: {own} of {all} seats."
 "event.govern.minority" = "You govern without a majority. Every law costs half as much political capital again."
 "event.govern.junior" = "You join the government of the {camps} as junior partner. You pass the laws on water supply and water rights, for all others you table motions."
-"event.govern.opposition" = "The {camps} form the government with {own} of {all} seats. Their programme is in the window Politics."
-"event.govern.opposition_minority" = "The {camps} form a government without a majority ({own} of {all} seats). Their programme is in the window Politics."
+"event.govern.opposition" = "New government of the {camps}, with {own} of {all} seats. Its programme is in the window Politics."
+"event.govern.opposition_minority" = "New government of the {camps}, without a majority ({own} of {all} seats). Its programme is in the window Politics."
 "event.offer.coalition" = "Your camp won {own} of {all} seats, not a majority. Choose a partner in the window Politics this season, or govern without a majority."
-"event.offer.junior" = "The {camps} offer you a place in the government. Answer in the window Politics this season."
+"event.offer.junior" = "The {camps} offers you a place in the government. Answer in the window Politics this season."
 "event.bill.passed" = "Parliament passed a bill of the government to {bill} (chance {chance} percent)."
 "event.bill.failed" = "Parliament voted down a bill of the government to {bill} (chance {chance} percent)."
 "event.bill.yours" = " It was a law of yours."
@@ -353,7 +351,7 @@ source = "Game design: a ministry of its own against silence on the rest of the 
 "event.compromise.no" = "The government refuses your compromise (chance {chance} percent). It keeps its plan to {dropped}."
 "event.promise.kept" = "Promise to the {camps} kept ({law}). The coalition holds, and you gain {capital} political capital."
 "event.promise.broken" = "You broke a promise to the {camps} ({law}). It costs {capital} political capital and approval among its groups."
-"event.coalition.ended" = "The {camps} leave the coalition. You govern without a majority until an early election in {seasons} seasons."
+"event.coalition.ended" = "The {camps} leaves the coalition. You govern without a majority until an early election in {seasons} seasons."
 "shock.broken" = "broken promise to the coalition partner"
 
 "who.alone" = "Your camp governs alone"
