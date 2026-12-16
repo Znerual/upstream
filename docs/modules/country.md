@@ -673,21 +673,33 @@ More gauges are scored at 5 km because more unit outlets lie within 20 % of a ga
 most (100-250 km2: 0.51 -> 0.64 and 0.52 -> 0.57), with lower alpha (closer to 1) and higher log-flow KGE in every size
 class; the Danube and the main rivers gain 0.01 to 0.05. No structural loss from the unit size was found, so no
 scaling rule was changed.
-Worse: the Danube at Donauwoerth (beta 1.17; the Bavarian zone was calibrated on 10 km units) and the Mur at Zeltweg
-(beta 0.73 with the same donor mix).
+Lower at 5 km were the Danube at Donauwoerth and the Mur at Zeltweg. Both are differences of the place where the gauge is
+scored, not of the model (measured again on 2026-12-16): on the 10 km network Donauwoerth lies above the mouth of the
+Woernitz, and with the Woernitz added both maps have the same KGE (0.74 / 0.77) and the same surplus of about 19 %; Zeltweg has
+an outlet 13 % too large at 10 km and 7 % too small at 5 km, with the same flow per area (0.77 of the observed). The other
+gauges of the upper Mur are better at 5 km. On 2026-12-15, over the gauges whose outlet lies within 5 % of the gauge's area on
+both maps: 0.682 / 0.672 at 10 km and 0.721 / 0.714 at 5 km (94 and 123 gauges).
 
 ### 7.3 Game
 
 Package `data/export/austria-5km`, 3.4 GB (forcing 2.9 GB). CPU path, 6 threads: load 80 s with the flood-record cache
-(412 s without), season 4.5 s, preview of a reservoir 67 s, peak memory 11.5 GB (10 km: 1.0 s, 17 s, 3.5 GB). The 10 km
-package stays the default; the 5 km map is chosen with `UPSTREAM_MAP_DETAIL=fine`, the remembered choice or the About
+(412 s without), season 4.5 s, preview of a reservoir 67 s, peak memory 11.5 GB (10 km: 1.0 s, 17 s, 3.5 GB).
+On 2026-12-16 with 3 threads: season 4.4 s (10 km: 0.94 s), peak memory 11.6 GB with a preview and 5.9 GB without one. The
+passive campaign runs to 2025 (304 seasons) without a Day Zero season and with 99.5 to 99.7 % of the public demand served in
+every decade, as on the 10 km map. The 10 km package stays the default; the 5 km map is chosen with `UPSTREAM_MAP_DETAIL=fine`, the remembered choice or the About
 window, "Map detail" (`frontend/README.md`).
 
-### 7.4 Open points
+### 7.4 Limits and open points
 
-- Recalibrate the Bavarian molasse zone on the 5 km units (Donauwoerth); the upper Mur is drier at 5 km.
-- Passive campaign at 5 km (run to the 1990s): 11 Day Zero seasons in the 1990s, own population 2 % lower, reach nitrate
-  maxima 2 to 4 times the 10 km ones in small urban side streams near Munich; the GZUEV groundwater comparison is to run.
+Measured again on 2026-12-16 (validation entry "5 km map measured again").
+
+- **Rules that must not depend on the unit size.** No parameter has a value for the 5 km map. A quantity that belongs to a place
+  (a spring catchment, a town, an outfall) is given as an area or a position and shared among the units it covers; the spring
+  lines follow this rule since 2026-12-16 (6.2).
+- **Limit: headwaters.** On small units more headwater reaches fall dry (Bavarian molasse: 24 % of the area on more than a tenth
+  of the days, 10 % at 10 km), and the litres that remain carry high concentrations. A single 5 km headwater is not a gauge.
+- Open on both maps: the Bavarian zone is calibrated against Donauwoerth without the water of the Woernitz (surplus of 19 %);
+  the upper Mur is too dry (0.62 to 0.81 of the observed flow above Zeltweg).
 - Season time and memory are far above the budget of weak machines: GPU core and hardware choice of the package.
 - SPARTACUS year folders are temporary (22 GB): the `climate` step exports them again when `spartacus-raw/spartacus.json`
   is missing.

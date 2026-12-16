@@ -333,7 +333,9 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     weather generator fit and the climate patterns of the country box): Austria as one connected model on a 200 m
     country grid with 10 km units, the foreign headwaters that drain into the country, observed inflows at the
     Danube, Inn, Rhine and March cut points, per-unit parameters regionalised from the calibrated catchments,
-    and a country game package (`docs/modules/country.md`; validation in `docs/validation.md`).
+    and a country game package (`docs/modules/country.md`; validation in `docs/validation.md`). A second package on 5 km
+    units since 2026-11-25; passive campaign to 2025, supply lines by spring catchment and limits of the map since
+    2026-12-16 (module page, section 7).
 12. Layered soil (done 2026-11-24): topsoil and subsoil per land column with infiltration excess by land use,
     compaction and dry-topsoil repellency (Eagleson exponential intensities), saturation excess, a cascade to the
     response zones and the aquifer or karst, and compensated root uptake by depth after Jackson and Jarvis
