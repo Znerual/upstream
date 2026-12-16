@@ -572,8 +572,8 @@ modelled, so the river FC comes from the plants only.
   (`RiverDay::body_inflow_m3`, new). The lake takes that mass, runs `quality::lake::step` for
   phosphorus, chlorophyll, stratification and oxygen, and mixed boxes for BOD, FC, TDS and N (the
   river's decay rates at the surface temperature, settling over the mean depth; nitrogen with the removal
-  velocity of lakes, `[lake.n_velocity_m_per_day]`, 6.8 m a year after Harrison et al. 2009, where the streams'
-  0.1 m/day had applied). A lake starts with the nitrogen and solids of its steady state
+  velocity of lakes and reservoirs, 4.6 and 9.1 m a year, the medians of 80 lakes and 35 reservoirs in Harrison et al.
+  2009, `[lake]`; the streams' 0.1 m/day had applied before). A lake starts with the nitrogen and solids of its steady state
   (`quality/lake_start.rs`, `Basin::spin_up_lake_quality`): the Attersee renews its water in seven years and would
   start almost without nitrate. Release and intake leave with the lake concentration; the mass released flows to the
   downstream reach, with the lake surface temperature
