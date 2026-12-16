@@ -86,8 +86,17 @@ static func rebuild(reason: String) -> String:
 		var text := "".join(output).strip_edges()
 		return "%s\nfrontend/build.sh failed (exit %d):\n%s" % [reason, code, text.right(1500)]
 	OS.set_environment(REBUILT_ENV, "1")
-	OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	_restart_on_exit()
 	return "restart"
+
+
+## Restarts with the same arguments. `get_cmdline_args` leaves out what the engine itself used, so a headless
+## check would come back as a window on the desktop.
+static func _restart_on_exit() -> void:
+	var args := OS.get_cmdline_args()
+	if DisplayServer.get_name() == "headless":
+		args.insert(0, "--headless")
+	OS.set_restart_on_exit(true, args)
 
 
 ## Repository root of the checkout, or "" when the sources are not next to the project (an
@@ -158,5 +167,5 @@ static func reexport(dir: String, problem: Dictionary) -> String:
 		var text := "".join(output).strip_edges()
 		return "%s\nThe re-export failed (exit %d):\n%s" % [reason, code, text.right(1500)]
 	OS.set_environment(REEXPORTED_ENV, "1")
-	OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	_restart_on_exit()
 	return "restart"
