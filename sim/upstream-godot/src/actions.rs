@@ -3052,7 +3052,9 @@ impl Campaign {
                     n.unlocks
                         .iter()
                         .filter_map(|u| u.strip_prefix("station:"))
-                        .map(str::to_string)
+                        .map(|u| {
+                            crate::research_info::station_name(&game.knowledge.network.types, u)
+                        })
                         .collect()
                 })
                 .unwrap_or_default();

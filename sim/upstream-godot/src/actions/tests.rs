@@ -341,13 +341,15 @@ fn research_finishes_after_its_build_time_and_unlocks_stations() {
         c.advance(&mut g).unwrap();
     }
     assert!(g.knowledge.owned().contains("rain_gauges"));
-    assert!(
-        c.last()
-            .unwrap()
-            .messages
-            .iter()
-            .any(|m| m.kind == "research")
-    );
+    let text = &c
+        .last()
+        .unwrap()
+        .messages
+        .iter()
+        .find(|m| m.kind == "research")
+        .unwrap()
+        .text;
+    assert!(text.contains("You can now build: Rain gauge"), "{text}");
     // Now a rain gauge can be ordered and shows up in the network after construction.
     let station = Action::Station {
         type_id: "rain_gauge".into(),

@@ -52,7 +52,7 @@ pub fn node_infos(tree: &KnowledgeTree, types: &StationTypes, views: &ViewTable)
         .collect()
 }
 
-fn station_name(types: &StationTypes, id: &str) -> String {
+pub(crate) fn station_name(types: &StationTypes, id: &str) -> String {
     types
         .types
         .get(id)
