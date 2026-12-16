@@ -55,6 +55,8 @@ pub struct Offer {
     pub explain: String,
     /// Who owes what on this border.
     pub duty: String,
+    /// The player would break it as things stand: what the last season showed ("" otherwise).
+    pub warning: String,
     /// Chance that the neighbour accepts, 0 to 1, with the side payment of the order.
     pub chance: f64,
     /// Reasons for and against, strongest first: text and points (above zero in favour).
@@ -195,11 +197,45 @@ impl Campaign {
             name: def.name.clone(),
             explain: def.explain.clone(),
             duty: duty_text(def.kind, nb),
+            warning: self.own_breach(game, nb, def),
             chance: diplomacy::acceptance_chance(&self.cfg, utility),
             reasons,
             planned: self.planned_proposal(neighbour, treaty).is_some(),
             payment_meur: meur,
         })
+    }
+
+    /// Whether the player would break `treaty` with `nb` from the first season on, from its own rivers
+    /// in the last season.
+    fn own_breach(&self, game: &Game, nb: &NeighbourDef, treaty: &TreatyDef) -> String {
+        let Some(last) = self.last.as_ref() else {
+            return String::new();
+        };
+        if !duties(treaty.kind, nb.dependency).1 {
+            return String::new();
+        }
+        let all = self.border_observations(game, &last.report);
+        let Some(o) = all.iter().find(|o| o.neighbour == nb.id) else {
+            return String::new();
+        };
+        if diplomacy::violations(treaty, treaty.threshold, nb.dependency, o)
+            .1
+            .is_none()
+        {
+            return String::new();
+        }
+        let what = if treaty.kind == TreatyKind::PollutionLimit {
+            format!(
+                "carried {:.1} times the limit",
+                o.pollution_out / treaty.threshold
+            )
+        } else {
+            format!(
+                "passed {:.0} % of the natural flow",
+                100.0 * o.flow_out_m3s / o.natural_out_m3s
+            )
+        };
+        format!("Your rivers {what} across this border last season: you would break it at once.")
     }
 
     /// Side payment of the queued proposal of `treaty` to `neighbour`; `None` without one.

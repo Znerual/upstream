@@ -580,8 +580,9 @@ impl SupplyQuality {
         }
     }
 
-    /// Factor on the farm nitrogen surplus per unit that the player does not govern (a neighbour
-    /// that keeps a pollution limit).
+    /// Factor per unit that the player does not govern, below 1 where the neighbour keeps a pollution
+    /// limit: it scales the nitrogen surplus of the farms and the phosphorus that leaves the fields,
+    /// and the sewage plants clean one level better than they otherwise would.
     pub fn set_foreign_surplus(&mut self, factors: &[f64]) {
         let now = |u: usize| self.foreign_surplus.get(u).copied().unwrap_or(1.0);
         if factors
@@ -714,11 +715,18 @@ impl SupplyQuality {
                 let abroad = self.foreign_surplus.get(u).copied().unwrap_or(1.0);
                 (abroad, 1.0, calendar_rate)
             };
-            let levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
+            let mut levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
+            let mut plants = self.plants[u].clone();
+            if !self.is_governed(u) && fertiliser < 1.0 {
+                levers[1] = 1.0 - (1.0 - levers[1]) * fertiliser;
+                for p in &mut plants {
+                    p.level = p.level.better();
+                }
+            }
             self.unit_sources[u] = UnitSources {
                 people: self.pop.get(u).copied().unwrap_or(0.0),
                 sewer_connection: sewer,
-                plants: self.plants[u].clone(),
+                plants,
                 industry: industrial[u],
                 plant_scale: if reference > 0.0 {
                     self.pop.get(u).copied().unwrap_or(0.0) / reference

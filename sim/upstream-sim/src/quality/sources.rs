@@ -43,6 +43,15 @@ pub enum TreatmentLevel {
 }
 
 impl TreatmentLevel {
+    /// The next better level; the best one stays.
+    pub fn better(self) -> Self {
+        match self {
+            Self::None => Self::Primary,
+            Self::Primary => Self::Secondary,
+            Self::Secondary | Self::Advanced => Self::Advanced,
+        }
+    }
+
     /// Parses "none", "primary", "secondary", "advanced" or "tertiary" (case-insensitive).
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {

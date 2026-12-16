@@ -22,7 +22,7 @@
 //! Its border-flow factor `f` (`diplomacy::border_flow_factors`) holds back the share `1 - f` of
 //! the rivers at its entries (`upstream_sim::border_diversion`); rivers that come from outside the
 //! map straight into a unit of the player carry the factor themselves. A neighbour that keeps a
-//! pollution limit applies less nitrogen on the fields of its units
+//! pollution limit spares fertiliser and cleans its sewage one level better in its units
 //! (`diplomacy::border_surplus_factors`).
 
 use upstream_game::{data::Dependency, summary::BorderObs};

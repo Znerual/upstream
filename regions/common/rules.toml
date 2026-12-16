@@ -163,7 +163,7 @@ agreed_surplus_factor = 0.7
 outlook_partial = 0.9
 outlook_full = 0.8
 status = "estimated"
-source = "Limits: the class boundary good/moderate of the nutrient status in regions/common/ecology.toml , used as the agreed limit. agreed_surplus_factor: the share of its nitrogen surplus a neighbour still applies, a game estimate without a source. outlook_full: the factor of the research node data_treaty (knowledge_tree.toml) for upstream data; outlook_partial: half of that effect."
+source = "Limits: the class boundary good/moderate of the nutrient status in regions/common/ecology.toml, used as the agreed limit. agreed_surplus_factor: the share of its nitrogen surplus and of the phosphorus lost from its fields that a neighbour still has, a game estimate without a source. outlook_full: the factor of the research node data_treaty (knowledge_tree.toml) for upstream data; outlook_partial: half of that effect."
 
 [summit]
 first_year = 1995

@@ -70,6 +70,16 @@ UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-
 The run prints the points at every campaign length. `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a lost election, so that
 the whole length is measured.
 
+The strategy pledges 5 % at every summit since 2026-12-16 (2 % before). With the pledge rule by ambition
+(`society.md`, Diplomacy) the Ybbs at Opponitz to 2100 gives, for seeds 1 to 3 alike:
+
+| Pledge at every summit | 2 % | 5 % | 10 % | 30 % (seed 1) | cut of the last five years | none |
+|---|---|---|---|---|---|---|
+| Mean standing | 47.5 | 48.4 | 41.7 | 24.2 | 48.4 | 44.3 |
+| Points | 76.7 | 76.9 | 75.2 | 70.9 | 76.9 | 75.9 |
+
+The grades and scenario targets were set with the rule before and have not been measured again.
+
 What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 before the combined pressure index of the
 ecology (passive 64.1 then): municipal grants at 45 % of
 the range (56.8, the fund goes into debt), the renewables programme from 2012 (59.6; from 1950 it costs about 1.1 billion
@@ -120,7 +130,8 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with three
 exceptions: the last of the ice adds a carbon price from 1990 and pledges of 2 %, which it keeps (pledges of 5 % and
-more are missed and cost standing); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
+more are missed and cost standing; measured with the pledge rule before 2026-12-16, the standing of this scenario has to be
+measured again); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
 grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
 
 With elections on, no passive run won with any of six seeds on the Ybbs, nor with the one seed played on Austria. The

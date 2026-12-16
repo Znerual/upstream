@@ -16,10 +16,12 @@
 [[treaty]]
 id = "min_flow"
 name = "Minimum border flow"
-explain = "Whoever lies upstream lets at least 80 % of the natural flow pass the border, averaged over a season."
+explain = "Whoever lies upstream lets at least 95 % of the natural flow pass the border, averaged over a season."
 kind = "min_border_flow"
-threshold = 0.8
-tolerance = 0.05
+# A neighbour that breaks its word keeps 5 to 20 % of the flow (diversion_max): at 80 % no breach could be proven.
+# On the country map of Austria the player passed 95 % or more of the natural flow in every season of 1950 to 1952.
+threshold = 0.95
+tolerance = 0.03
 duration_seasons = 80
 obligor_cost = 18.0
 beneficiary_gain = 15.0
@@ -72,7 +74,7 @@ source = "Game design; kind from docs/design.md 3.7."
 [[treaty]]
 id = "pollution_limit"
 name = "Pollution limit at the border"
-explain = "Nitrate and phosphorus in the rivers at the border stay below the agreed limit; the neighbour's farms apply less nitrogen."
+explain = "Nitrate and phosphorus in the rivers at the border stay below the agreed limit; a neighbour that owes it spares fertiliser and cleans its sewage one step better."
 kind = "pollution_limit"
 threshold = 1.0
 tolerance = 0.05

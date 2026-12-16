@@ -170,7 +170,7 @@ impl UpstreamActions {
     /// Every neighbour: `id`, `name`, `relation`, `trust`, `position`, `treaties` (`id`, `name`,
     /// `explain`, `until_year`, `neighbour` and `player` (`none`, `new`, `keeps`, `breaks`,
     /// `unknown`), `neighbour_breach`, `player_breach` (shares), `to_know`, `leaving`), `offers`
-    /// (`id`, `name`, `explain`, `duty`, `chance`, `reasons` (`text`, `points`), `planned`,
+    /// (`id`, `name`, `explain`, `duty`, `warning`, `chance`, `reasons` (`text`, `points`), `planned`,
     /// `payment_meur`), `not_here` (`name`, `why`), `our_sanction`, `their_sanction` (seasons left),
     /// `breach_known`, `complaint`, `sanction`, `withdrawal` (changes `relation`, `trust`,
     /// `credibility`, `standing`, `gdp`), `complaint_stops`, `complaint_planned`,
@@ -219,6 +219,7 @@ impl UpstreamActions {
                         e.set("name", &g(&o.name));
                         e.set("explain", &g(&o.explain));
                         e.set("duty", &g(&o.duty));
+                        e.set("warning", &g(&o.warning));
                         e.set("chance", o.chance);
                         let reasons: VarArray = o
                             .reasons

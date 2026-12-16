@@ -643,7 +643,8 @@ pub fn border_flow_factors(cfg: &Config, st: &CountryState) -> Vec<(String, f64)
         .collect()
 }
 
-/// Factor on the nitrogen surplus of the fields of every neighbour that keeps a pollution limit,
+/// Factor on the pollution of the fields of every neighbour that keeps a pollution limit (its sewage
+/// plants clean one level better too, `SupplyQuality::set_foreign_surplus` of the adapter),
 /// for the next season's simulation; a neighbour that breaks its treaties farms as before.
 pub fn border_surplus_factors(cfg: &Config, st: &CountryState) -> Vec<(String, f64)> {
     st.neighbours
@@ -778,7 +779,9 @@ mod tests {
             .find(|r| r.party == Party::Neighbour)
             .unwrap();
         assert_eq!(rep.status, ComplianceStatus::Violated);
-        assert!((rep.severity - 0.375).abs() < 1e-9);
+        // Half of the natural flow against the share the treaty asks for.
+        let owed = cfg.treaty("min_flow").unwrap().threshold;
+        assert!((rep.severity - (owed - 0.5) / owed).abs() < 1e-9);
         assert!(seen.hidden_neighbour_violations.is_empty());
         // Data sharing also makes it visible.
         sign(&cfg, &mut st, "switzerland", "data_partial");
@@ -797,7 +800,9 @@ mod tests {
         let mut st = CountryState::new(&cfg, 1);
         sign(&cfg, &mut st, "switzerland", "min_flow");
         let mut s = SeasonSummary::calm(7e6);
-        s.borders = vec![obs("switzerland", 90.0, 100.0)];
+        // A river that passes just what the treaty asks for.
+        let owed = cfg.treaty("min_flow").unwrap().threshold;
+        s.borders = vec![obs("switzerland", 100.0 * owed, 100.0)];
         let t0 = st
             .neighbours
             .iter()

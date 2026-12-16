@@ -177,9 +177,8 @@ fn construction_can_be_stopped_and_changed_land_cannot_be_undone() {
     let q = c.removal_quote(&g, uid).unwrap();
     assert!(q.building && q.saved_meur > 0.0 && q.running_meur_year == 0.0);
     c.plan_removal(&g, uid).unwrap();
-    let before = c.last().unwrap().turn.budget.clone();
     seasons(&mut c, &mut g, 1);
-    assert!(c.projects().is_empty(), "{before:?}");
+    assert!(c.projects().is_empty());
     assert!(
         c.last()
             .unwrap()
@@ -604,6 +603,7 @@ fn treaties_act_on_the_borders_of_a_country() {
             }
         }
         for (id, v) in &out {
+            let v = v.map(|x| if x == f64::MAX { f64::NAN } else { x });
             println!("{relation:>5} {treaties:?} {id:<14} {v:8.3?}");
         }
         println!("outlook factor {:.3}", c.shared_outlook(g.package()));
@@ -612,13 +612,17 @@ fn treaties_act_on_the_borders_of_a_country() {
     let plain = play(30.0, &[]);
     let hostile = play(-100.0, &[]);
     let bound = play(30.0, &["min_flow", "pollution_limit", "data_full"]);
+    let cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
     for (id, p) in &plain {
-        if p[1] > 0.0 {
+        // A neighbour downstream owes nothing.
+        let owes =
+            cfg.neighbour(id).unwrap().dependency != upstream_game::data::Dependency::Downstream;
+        if p[1] > 0.0 && owes {
             assert!(
                 hostile[id][0] < p[0],
                 "{id}: a hostile neighbour holds water back"
             );
-            assert!(bound[id][4] <= p[4] + 1e-9, "{id}: a pollution limit acts");
+            assert!(bound[id][4] < p[4], "{id}: a pollution limit acts");
         }
     }
 }

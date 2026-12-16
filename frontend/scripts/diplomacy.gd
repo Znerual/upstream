@@ -178,6 +178,8 @@ func _offer(body: VBoxContainer, n: Dictionary, o: Dictionary) -> void:
 			step["meur"] = _payment
 			_do(step))
 	_panels._label(body, "%s %s" % [o["explain"], o["duty"]], 12, DIM_TEXT, true)
+	if o["warning"] != "":
+		_panels._label(body, o["warning"], 12, BAD, true)
 	var good := PackedStringArray()
 	var bad := PackedStringArray()
 	for r in o["reasons"]:

@@ -48,9 +48,9 @@ static func add(panels, body: VBoxContainer, id: String) -> void:
 	var update := func():
 		var then: Dictionary = api.quote_enforcement(id, slider.value)["then"]
 		setting.text = Style.units("Enforcement %.0f %%: %.0f %% keep the law, %s a year" % [100.0 * then["level"], 100.0 * then["compliance"], panels.controller.meur(then["cost_meur_year"])])
-		var text := "Then: %s" % then["effect"]
+		var text := "In effect now: %s" % now["effect"]
 		if then["effect"] != now["effect"]:
-			text = "Now: %s\n%s" % [now["effect"], text]
+			text += "\nThen: %s" % then["effect"]
 		effect.text = Style.units(text)
 	if OS.get_environment("UPSTREAM_LAW_ENFORCEMENT") == id:
 		_show.call_deferred(body, slider)

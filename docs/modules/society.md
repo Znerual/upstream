@@ -388,7 +388,7 @@ One order per neighbour and kind; payments are carried out first. What a treaty 
 | Treaty | Measured with | Effect |
 |---|---|---|
 | Minimum border flow | season mean flow where rivers cross the border against the natural reference; a country answers only for its own use | a neighbour that keeps it does not hold water back, whatever the relations; one that cheats, or is hostile without the treaty, takes a share out of its last reach before the border (`upstream_sim::border_diversion`) |
-| Pollution limit | flow-weighted nitrate and phosphorus over the limits of `[border]` | the neighbour's fields get `agreed_surplus_factor` of their nitrogen surplus |
+| Pollution limit | flow-weighted nitrate and phosphorus over the limits of `[border]` | the neighbour's fields get `agreed_surplus_factor` of their nitrogen surplus and lose as much less phosphorus, and its sewage plants clean one level better |
 | Data sharing, partial or full | nothing to break | the neighbour's gauges (full: laboratories too) report as stations that cost nothing; the flow outlook narrows by the neighbour's share of the country's outflow (`outlook_partial`, `outlook_full`); both sides see breaches |
 | Health checks | nothing to break | screens the imported cholera cases |
 | Joint dam | | not offered: no dam of the simulation is run by two countries |
@@ -408,7 +408,7 @@ shared data shows is told as not known, with what would show it; the debrief rev
   protection works and stations end. Finished land-use changes, wetlands and sewage plants cannot be removed. A work
   that retires because it has decayed keeps its power plant, fish pass and protection as before.
 - Desalination (`actions/desalination.rs`): for units with sea or brackish water in the package's `saline.csv`
-  (`unit,kind`); the last source a town draws on, untouched by droughts. Without the file the tool is hidden. Packages of
+  (`unit,kind`; kind `sea` or `brackish`; optional, written by no pipeline step yet); the last source a town draws on, untouched by droughts. Without the file the tool is hidden. Packages of
   Austria have none.
 - Reuse of wastewater: only through injection wells (`managed-recharge.md`). Direct reuse has a source kind in the
   allocation but no project, cost or quality model, so it is not offered.
