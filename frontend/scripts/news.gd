@@ -19,6 +19,7 @@ extends Node
 ##   UPSTREAM_NEWS_PAGE=N    front page N of the archive (0 = oldest, -1 = latest)
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Audio := preload("res://scripts/audio.gd")
 # The paper keeps its printed faces, in the colours and pen lines of the interface (style.gd).
 const PAPER := Style.PAPER
@@ -115,10 +116,10 @@ class FoldedPaper:
 			draw_string(black, Vector2(8, 22), MASTHEAD, HORIZONTAL_ALIGNMENT_LEFT, w - 30, 13, INK)
 		draw_line(Vector2(8, 28), Vector2(w - 8, 28), INK, 1.5)
 		if regular != null:
-			draw_string(regular, Vector2(8, 38), season.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - 16, 8, INK_DIM)
+			draw_string(regular, Vector2(8, 38), Language.text(season).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - 16, 8, INK_DIM)
 		draw_line(Vector2(8, 42), Vector2(w - 8, 42), INK, 0.8)
 		if bold != null:
-			draw_multiline_string(bold, Vector2(8, 55), headline, HORIZONTAL_ALIGNMENT_LEFT, w * 0.62 - 12, 11, 4, INK)
+			draw_multiline_string(bold, Vector2(8, 55), Language.text(headline), HORIZONTAL_ALIGNMENT_LEFT, w * 0.62 - 12, 11, 4, INK)
 		# Columns of type and a picture block on the folded half.
 		for i in 5:
 			var y := 92.0 + i * 5.0
@@ -128,7 +129,7 @@ class FoldedPaper:
 			var y := 84.0 + i * 5.0
 			draw_line(Vector2(w * 0.62 + 6, y), Vector2(w - 6, y), Style.INK_3, 1.0)
 		if more > 0 and regular != null:
-			draw_string(regular, Vector2(w * 0.62 + 6, h - 4), "+%d more" % more, HORIZONTAL_ALIGNMENT_LEFT, w * 0.38 - 8, 8, ACCENT)
+			draw_string(regular, Vector2(w * 0.62 + 6, h - 4), Language.text("+%d more" % more), HORIZONTAL_ALIGNMENT_LEFT, w * 0.38 - 8, 8, ACCENT)
 
 
 func setup(p_api, p_layout) -> void:

@@ -4,6 +4,7 @@ extends Node3D
 ## monitoring network) are `views.gd`.
 ##
 ## Environment variables for automated runs:
+##   UPSTREAM_LANG=de|en    language of the interface (language.gd; automated runs are English without it)
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
 ##   UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]  order floodplain reconnections before the first season
@@ -78,6 +79,7 @@ const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Weather := preload("res://scripts/weather.gd")
 const SaveStore := preload("res://scripts/save_store.gd")
 const Saves := preload("res://scripts/saves.gd")
@@ -120,6 +122,7 @@ signal _reexport_choice(reexport: bool)
 
 
 func _ready() -> void:
+	Language.setup()
 	# A library built from other sources (after a merge or checkout without frontend/build.sh)
 	# is rebuilt and the game restarted, before any script calls into it (native.gd).
 	var library := Native.problem()

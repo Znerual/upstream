@@ -5,6 +5,7 @@ extends Control
 ## measured is hatched. The tooltip of a stream gives its numbers.
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 
 const TEXTS := {
 	"usual": "usual %s",
@@ -199,7 +200,7 @@ func _ribbon(a: Vector2, b: Vector2, width: float) -> PackedVector2Array:
 func _draw() -> void:
 	if _shapes.is_empty():
 		if not picture.is_empty() and picture["streams"].is_empty():
-			draw_string(Style.font("sans"), Vector2(0, 20), TEXTS["none"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.INK_2)
+			draw_string(Style.font("sans"), Vector2(0, 20), Language.text(TEXTS["none"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.INK_2)
 		return
 	for shape in _shapes:
 		var tone := _tone(shape[1])
@@ -227,11 +228,12 @@ func _draw_box(box: Dictionary, id: String, last: int) -> void:
 	draw_rect(r, Style.INK)
 	var bold := Style.font("sans_semibold")
 	var plain := Style.font("sans")
-	var name: String = box["label"]
+	var name := Language.text(box["label"])
 	var value := amount(box["water"])
 	var usual := _usual(id)
 	if _worth_naming(usual, box["water"]):
 		value += " · " + TEXTS["usual"] % amount(usual)
+	value = Language.text(value)
 	# In the middle of the slot: the label of a small box never reaches the next one.
 	var middle := clampf(r.position.y + 0.5 * maxf(r.size.y, SLOT), 14.0, size.y - 14.0)
 	if box["column"] == 0:
@@ -243,7 +245,7 @@ func _draw_box(box: Dictionary, id: String, last: int) -> void:
 		draw_string(plain, Vector2(r.end.x + 8, middle + 12), value, HORIZONTAL_ALIGNMENT_LEFT, size.x - r.end.x - 8, 12, Style.INK_2)
 	else:
 		var at := Vector2(r.position.x - 90, r.position.y - 5)
-		var line := "%s, %s" % [name, amount(box["water"])]
+		var line := "%s, %s" % [name, Language.text(amount(box["water"]))]
 		# A paper halo, as on the map: streams pass behind the label.
 		draw_string_outline(bold, at, line, HORIZONTAL_ALIGNMENT_CENTER, 192, 12, 5, Style.PAPER)
 		draw_string(bold, at, line, HORIZONTAL_ALIGNMENT_CENTER, 192, 12, Style.INK)

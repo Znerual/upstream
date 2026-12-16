@@ -42,6 +42,7 @@ extends Node3D
 ## of year Y (the history control).
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Native := preload("res://scripts/native.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 
@@ -128,6 +129,8 @@ func setup(p_sim, p_terrain, p_camera: Camera3D, p_views, dir: String) -> bool:
 		return false
 	if data.settlement_count() + data.industry_count() == 0:
 		return false
+	Language.add_names(PackedStringArray(range(data.settlement_count()).map(func(i): return str(data.settlement_info(i, 2000)["name"]))
+		+ range(data.industry_count()).map(func(i): return str(data.industry_info(i, 2000)["name"]))))
 	_shader = load("res://shaders/sites.gdshader")
 	name = "Sites"
 	_animate = OS.get_environment("UPSTREAM_SCREENSHOT") == ""
@@ -805,7 +808,7 @@ func _apply_plates(plates: Array, strength: float, frame: Dictionary) -> void:
 func _label_rect(label: Label3D, tag: Dictionary) -> Rect2:
 	if tag["measured"] != label.text + str(label.font_size):
 		var font: Font = label.font if label.font != null else Style.font("hand_bold")
-		tag["size"] = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size)
+		tag["size"] = font.get_multiline_string_size(Language.text(label.text), HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size)
 		tag["measured"] = label.text + str(label.font_size)
 	var size: Vector2 = (tag["size"] + Vector2(label.outline_size, label.outline_size)) * LABEL_SCALE
 	var at := camera.unproject_position(label.global_position)

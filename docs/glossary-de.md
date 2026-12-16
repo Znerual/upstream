@@ -1,0 +1,132 @@
+# Glossary of the German version
+
+One German term per thing. The terms follow the usage of the Austrian water administration (BML,
+Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a term here first, then in
+`frontend/lang/de/*.po`.
+
+## Style
+
+- Short, active sentences with one idea. Translate the meaning, not the words.
+- The guided tour and the introduction address the player with "du". Everywhere else the text stays neutral:
+  an infinitive ("Einheit anklicken"), "das Land", "das eigene Netz". Advisors say "wir".
+- Umlauts and ß as in Austrian spelling ("Straße", "Maß"), quotation marks „ “.
+- Numbers: decimal comma, point between thousands, a space before % and units. Units stay (m³/s, mg/l, MW);
+  "a day", "a year" become "pro Tag", "pro Jahr". "million" is "Mio.", "billion" is "Mrd.".
+- Buttons: one or two words, an infinitive ("Beauftragen", "Aufheben").
+- Compounds longer than about 20 letters get a hyphen at a natural joint in narrow places
+  ("Trinkwasser-Aufbereitung").
+
+## The game
+
+| English | German | Note |
+|---|---|---|
+| season (a turn) | Jahreszeit | not "Saison" |
+| Next season | Nächste Jahreszeit | |
+| season report | Bericht | |
+| unit, unit catchment | Teilgebiet | a Teileinzugsgebiet |
+| catchment | Einzugsgebiet | |
+| map view | Ansicht | "Kartenansichten" as a heading |
+| inspector | Auskunft | |
+| town, settlement | Ort | "Stadt" only for the capital and cities |
+| town (land class) | Siedlung | |
+| build | bauen | |
+| order (noun, verb) | Auftrag, beauftragen | |
+| preview, preview effect | Vorschau, Wirkung zeigen | |
+| project, works | Projekt, Anlage | |
+| research | Forschung, erforschen | |
+| law, to enact, repeal | Gesetz, beschließen, aufheben | |
+| motion | Antrag | |
+| enforcement, compliance | Vollzug, Einhaltung | |
+| political capital | politisches Kapital | |
+| approval | Zustimmung | |
+| standing, reputation | Ansehen | |
+| credibility | Glaubwürdigkeit | |
+| water fund | Wasserfonds | |
+| budget, treasury | Budget, Kasse | |
+| debt, reserve | Schulden, Rücklage | |
+| levy | Abgabe | |
+| water tariff | Wassergebühr | |
+| grant | Förderung | |
+| campaign, scenario, sandbox | Kampagne, Szenario, Sandbox | |
+| debrief | Bilanz | |
+| save (noun) | Spielstand | |
+| Day Zero | Tag Null | the day the capital runs dry |
+| advisor | Berater | |
+| treaty | Abkommen | |
+| neighbour | Nachbar, Nachbarland | |
+| upstream, downstream (country) | Oberlieger, Unterlieger | |
+| upstream, downstream (river) | flussaufwärts, flussabwärts | |
+
+## Water and rivers
+
+| English | German | Note |
+|---|---|---|
+| discharge, river flow | Abfluss | |
+| outlet discharge | Abfluss am Gebietsauslass | |
+| mean flow | Mittelwasser | |
+| low flow, mean annual low flow | Niederwasser, mittleres Jahresniederwasser (MJNQt) | |
+| flood, flash flood | Hochwasser, Sturzflut | |
+| n-year flood | n-jährliches Hochwasser | |
+| minimum flow, environmental flow | Mindestabfluss, ökologischer Mindestabfluss | |
+| residual flow | Restwasser | below a diversion |
+| diversion (hydropower) | Ausleitung | |
+| hydropeaking, peaking | Schwall | "Schwall und Sunk" in explanations |
+| groundwater, aquifer | Grundwasser, Grundwasserleiter | |
+| groundwater body | Grundwasserkörper | |
+| head (groundwater) | Grundwasserstand | |
+| water table depth | Flurabstand | |
+| recharge | Grundwasserneubildung | |
+| managed recharge | Grundwasseranreicherung | |
+| spring (water) | Quelle | the season is "Frühling" |
+| karst | Karst | |
+| precipitation, rain, snowfall | Niederschlag, Regen, Schneefall | |
+| evapotranspiration, evaporation | Verdunstung | |
+| snow water equivalent | Schneewasserwert | |
+| soil moisture, soil frost | Bodenfeuchte, Bodenfrost | |
+| sediment, suspended sediment | Feinsediment, Schwebstoffe | |
+| turbidity | Trübung | |
+| faecal bacteria | Fäkalbakterien | |
+| nitrate, phosphorus | Nitrat, Phosphor | |
+| ecological status | ökologischer Zustand | |
+| high, good, moderate, poor, bad | sehr gut, gut, mäßig, unbefriedigend, schlecht | classes of the Wasserrahmenrichtlinie |
+| barrier, impassable | Querbauwerk, nicht fischpassierbar | |
+| fish pass | Fischaufstiegshilfe | button "Fischaufstieg" |
+| impounded reach | Stau, Staubereich | |
+| floodplain | Au, Auen | |
+| reconnect a floodplain | Auen anbinden | |
+| wetland | Feuchtgebiet | |
+| peat soil | Moorboden | |
+| buffer strip | Gewässerrandstreifen | |
+
+## Works and supply
+
+| English | German | Note |
+|---|---|---|
+| reservoir | Speicher | "Stausee" for the lake |
+| dam, weir | Talsperre, Wehr | |
+| levee | Hochwasserschutzdamm | short "Damm" |
+| retention polder | Retentionspolder | short "Polder" |
+| well, household well | Brunnen, Hausbrunnen | |
+| pipeline | Fernleitung | |
+| drinking-water treatment plant | Trinkwasseraufbereitung | |
+| wastewater treatment plant | Kläranlage | |
+| public supply | öffentliche Wasserversorgung | |
+| combined, separate sewer | Mischkanal, Trennkanal | |
+| storm water | Regenwasser | |
+| retention basin | Rückhaltebecken | |
+| sealed area, unsealing | versiegelte Fläche, Entsiegelung | |
+| soil-care programme | Bodenschonprogramm | |
+| compaction | Bodenverdichtung | |
+| infiltration basin | Versickerungsbecken | |
+| injection well | Schluckbrunnen | |
+| bank filtration | Uferfiltration | |
+| desalination plant | Entsalzungsanlage | |
+| torrent and avalanche protection | Wildbach- und Lawinenverbauung | |
+| debris flow, avalanche, ice jam | Mure, Lawine, Eisstoß | |
+| run-of-river, storage, pumped-storage plant | Laufkraftwerk, Speicherkraftwerk, Pumpspeicherkraftwerk | |
+| capacity (MW), head, design flow | Leistung, Fallhöhe, Ausbauwassermenge | |
+| station, monitoring network | Messstelle, Messnetz | |
+| rain gauge, stream gauge | Niederschlagsmessstelle, Pegel | |
+| boil-water notice | Abkochgebot | |
+| municipality | Gemeinde | |
+| water association | Wasserverband | |

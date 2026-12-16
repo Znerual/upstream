@@ -10,6 +10,7 @@ extends Node
 signal load_requested(path: String, dir: String)
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Store := preload("res://scripts/save_store.gd")
 const SaveList := preload("res://scripts/save_list.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
@@ -132,7 +133,7 @@ func open(mode: String) -> void:
 	_tabs["load" if mode == "save" else "save"].set_pressed_no_signal(false)
 	_title.text = "Save the campaign" if mode == "save" else "Load a campaign"
 	_new_row.visible = mode == "save"
-	_name_edit.text = layout.season_name(sim.current_season(), sim.current_year(), sim.current_date())
+	_name_edit.text = Language.text(layout.season_name(sim.current_season(), sim.current_year(), sim.current_date()))
 	_note.text = "The map, the state of the country, works under construction and your open plan are kept." if mode == "save" else ""
 	_list.mode = mode
 	_list.fill()
