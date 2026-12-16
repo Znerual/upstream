@@ -43,7 +43,12 @@ with the hourly step.)
 the chain is about right.
 
 **Steyr.** Still 4.8 times too high. A supply of 100 t/km/yr would bring it to 2.3 but takes the Lech to 0.15 and the Brixentaler
-Ache to 0.16. The Lech lies in carbonate rock as the Steyr does and carries 17 times its yield. No layer we hold separates the two.
+Ache to 0.16. The Lech lies in carbonate rock as the Steyr does and carries 17 times its yield. No layer we hold separates the two. Looked at again unit by unit: of the 107,000 t a
+year at Pergern 104,000 come from the channels and 3,000 from the hillslopes. The Klaus reservoir passes 60,000 t; the channels of
+the 330 km2 below it add 47,000 t, twice the whole observed load (22,500 t). A better trapping at Klaus could therefore not close the
+gap. The other pools of the NGP survey on the Steyr (5 km in all) hold about 0.2 million m3 and trap nothing. What is left
+is the supply of the channels of this one valley, and the open data give no reason to set it lower than on the Lech. No
+change was made.
 
 **Reservoirs: not improved.** Surveyed filling of Habersack 1996 (table 1), simulated over surveyed:
 

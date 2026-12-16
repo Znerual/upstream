@@ -30,6 +30,7 @@ use std::path::Path;
 use toml::Value;
 use upstream_sim::{
     basin::{Basin, BasinDay, QualityLayer},
+    lakes::Waterbody,
     land::Forcing,
     quality::{
         aquifer::vadose_travel_time_years,
@@ -1016,7 +1017,11 @@ impl SupplyQuality {
         for (u, body) in basin.river.waterbodies.iter().enumerate() {
             if let Some(b) = body {
                 let mut lake = lake_box(b, mean_q[u], mean_t[u]);
-                if let Some(v) = self.table.num("lake.n_velocity_m_per_day") {
+                let key = match b {
+                    Waterbody::Lake(_) => "lake.n_velocity_m_per_day",
+                    Waterbody::Reservoir(_) => "lake.reservoir_n_velocity_m_per_day",
+                };
+                if let Some(v) = self.table.num(key) {
                     lake.river.n_velocity = v;
                 }
                 if let Some(theta) = self.table.num("lake.n_theta") {
@@ -1215,11 +1220,7 @@ impl SupplyQuality {
 }
 
 /// Lake quality box of a water body from its reference geometry.
-fn lake_box(
-    body: &upstream_sim::lakes::Waterbody,
-    mean_outflow_m3s: f64,
-    mean_air_c: f64,
-) -> LakeReach {
+fn lake_box(body: &Waterbody, mean_outflow_m3s: f64, mean_air_c: f64) -> LakeReach {
     let area = body.reference_area_m2().max(1.0);
     let volume = body.storage_m3().max(0.05 * area * 5.0);
     LakeReach::from_geometry(
