@@ -516,6 +516,33 @@ fn channels_erode_in_floods_and_more_where_steep() {
     assert!(run(0.04, 30.0) > 1.9 * flood);
 }
 
+/// With a limited supply a flood takes no more from the channel than its store holds, and the long run
+/// no more than the store and what reached it.
+#[test]
+fn a_limited_supply_bounds_the_channel_erosion() {
+    let run = |t_per_km_year: f64| {
+        let mut net = RiverNetwork::new(vec![Reach {
+            downstream: None,
+            area_km2: 100.0,
+            length_km: 5.0,
+        }]);
+        let mut p = SedimentParams::default();
+        p.transport.channel_erodibility = 0.2;
+        p.transport.supply.t_per_km_year = t_per_km_year;
+        let mut layer = SedimentLayer::new(p, vec![factors(0.5)], &net);
+        for day in 0..3650 {
+            let runoff = if day % 20 == 0 { 30.0 } else { 1.5 };
+            let river = net.step_with(&[runoff], 1.0, &[ReachInput::default()], day % 365 + 1);
+            layer.step(&input(1, 0.0), None, &river, &mut net, 1.0, 200);
+        }
+        layer.budget.channel
+    };
+    let (free, limited) = (run(0.0), run(0.1));
+    // 10 km of stream: 1 t a year, a store of two years.
+    assert!(free > 100.0, "unlimited {free} t");
+    assert!((limited - 12.0).abs() < 1.1, "limited {limited} t");
+}
+
 /// In a basin: the layer runs after the river, reservoirs placed later drop their fixed rate and
 /// fill from the catchment, the soil-care share lowers the erosion of the fields, the water above
 /// the reservoir is untouched.

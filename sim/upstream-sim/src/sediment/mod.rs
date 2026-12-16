@@ -33,6 +33,7 @@
 //! inside, water in m3, erosivity in MJ mm ha-1 h-1, K in t ha h ha-1 MJ-1 mm-1, areas in km2 and
 //! ha, days. The module changes no water: it follows the volumes of the river step.
 
+pub mod channel;
 pub mod rusle;
 pub mod terrain;
 
@@ -79,6 +80,9 @@ pub struct TransportParams {
     /// Share of what the run-of-river impoundments settle that stays on the reach bed, where
     /// floods take it up again (drawdown flushing); the rest is deposited for good. 0..1.
     pub impoundment_bed_share: f64,
+    /// What the banks and side slopes hand to a stream, if that limits it.
+    #[serde(default)]
+    pub supply: channel::ChannelSupply,
 }
 
 impl Default for TransportParams {
@@ -93,6 +97,7 @@ impl Default for TransportParams {
             start_runoff_mm_day: 1.5,
             mean_flow_days: 365.0,
             impoundment_bed_share: 0.0,
+            supply: channel::ChannelSupply::default(),
         }
     }
 }
@@ -249,6 +254,12 @@ impl SedimentParams {
             "impoundment_bed_share",
             &mut t.impoundment_bed_share,
         )?;
+        num(
+            "channel_supply",
+            "t_per_km_year",
+            &mut t.supply.t_per_km_year,
+        )?;
+        num("channel_supply", "stock_years", &mut t.supply.stock_years)?;
         num("deposits", "density_t_m3", &mut p.deposit_density_t_m3)?;
         num("deposits", "ssc_per_ntu", &mut p.ssc_per_ntu)?;
         let k = &mut p.spring;
@@ -689,6 +700,10 @@ pub struct SedimentLayer {
     pub spring_mean_mm: Vec<f64>,
     pub budget: Budget,
     season: SedimentSeason,
+    /// Loose material on the banks and the bed of each reach that floods can erode, t (only with a
+    /// limited supply, [`channel::ChannelSupply`]; empty before the first day).
+    #[serde(default)]
+    pub channel_t: Vec<f64>,
 }
 
 impl SedimentLayer {
@@ -720,6 +735,7 @@ impl SedimentLayer {
             spring_mean_mm: vec![f64::NAN; n],
             budget: Budget::default(),
             season: SedimentSeason::new(n),
+            channel_t: Vec::new(),
         }
     }
 
@@ -932,6 +948,8 @@ impl SedimentLayer {
         }
         // 3-4. Reaches, upstream first.
         let t = self.params.transport.clone();
+        let supply: Vec<f64> = self.units.iter().map(|u| t.supply.yearly_t(u)).collect();
+        t.supply.refill(&mut self.channel_t, &supply);
         let mut from_upstream = vec![0.0; n];
         let order: Vec<usize> = network.order().to_vec();
         for &i in &order {
@@ -988,6 +1006,7 @@ impl SedimentLayer {
                     let rock = self.units[i].lithology_factor;
                     let channel =
                         (room - up) * (t.channel_erodibility * gradient * excess * rock).min(1.0);
+                    let channel = t.supply.take(&mut self.channel_t[i], channel);
                     self.budget.channel += channel;
                     mass += up + channel;
                 }
