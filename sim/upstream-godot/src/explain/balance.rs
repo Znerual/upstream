@@ -182,6 +182,15 @@ impl Build<'_> {
                     .sum()
             });
         }
+        // Water use alone is no picture of the water: without rain and outflow nothing is drawn.
+        let blind = !complete
+            && !water
+                .nodes
+                .iter()
+                .any(|n| n.id == "rain" || n.id == "outflow");
+        if blind {
+            water = Picture::default();
+        }
         let residual = now.residual();
         let t = |k: &str, v: &[(&str, &str)]| self.words.text(k, v);
         let title = match scope {
@@ -213,6 +222,8 @@ impl Build<'_> {
             closed: residual.abs() <= ROUNDING * now.inputs().abs().max(1.0),
             missing: if missing.is_empty() {
                 String::new()
+            } else if blind {
+                t("balance.nothing", &[])
             } else {
                 t("balance.missing", &[("terms", &missing.join(", "))])
             },
@@ -340,14 +351,14 @@ impl Build<'_> {
         }
         match inflow {
             Some(m3) => out.push(("upstream", "land", m3, in_source)),
-            None => need("node.upstream", "need.gauge", "tool:station"),
+            None => need("term.upstream", "need.gauge", "tool:station"),
         }
         if f.boundary > 0.0 {
             need("term.abroad", "need.model", "window:research");
         }
         match outflow {
             Some(m3) => out.push(("land", "outflow", m3, out_source)),
-            None => need("node.outflow", "need.gauge", "tool:station"),
+            None => need("term.outflow", "need.gauge", "tool:station"),
         }
         out.push(("returned", "land", f.returned, Source::Books));
         out.push(("land", "use", f.withdrawn(), Source::Books));

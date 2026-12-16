@@ -248,7 +248,7 @@ fn what_nobody_measures_is_named_as_unknown() {
     }
     let d = balance::diagram(&c, &g, Scope::Above(3), false).unwrap();
     assert!(!d.complete && !d.missing.is_empty() && !d.needs.is_empty());
-    assert!(d.water.streams.iter().all(|s| s.source == Source::Books));
+    assert!(d.water.streams.is_empty() && !d.uses.streams.is_empty());
 }
 
 /// With the model and a gauge the page explains the measured flow up to the error of the gauge.

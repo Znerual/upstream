@@ -58,6 +58,7 @@ var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
 var food_panel  # food.gd (Food window), set by main.gd
+var explain  # explain.gd (chain of causes), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
 var _law_energy_anchor: Control  # heading of the Energy and hydropower section of the law window
@@ -176,6 +177,23 @@ func _build_bar() -> void:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(_more_box, entry[1], func(): _toggle_window(id), true)
 	_set_more_open(false)
+
+
+## Adds a button for a window of another script behind "More" (main.gd: the water balance).
+func add_more_button(text: String, callback: Callable) -> Button:
+	return _button(_more_box, text, func():
+		_close_window()
+		callback.call())
+
+
+## A link "Why?" to the page `id` of the chain of causes (explain.gd); none when there is no answer.
+func _why_link(parent: Control, id: String) -> void:
+	if explain == null or not explain.has_cause(id):
+		return
+	var b := _button(parent, "Why?", func():
+		_close_window()
+		explain.open(id))
+	b.theme_type_variation = "LinkLikeButton"
 
 
 ## Build tools by theme (docs/ui-design.md, section 9): the tray shows one theme at a time, the
@@ -1171,6 +1189,7 @@ func _fill_supply() -> void:
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 15)
+	_why_link(_window_body, "shortage")
 	var units: Array = o["units"].duplicate()
 	units.sort_custom(func(a, b): return a["reliability"] < b["reliability"])
 	if units.filter(func(u): return u["requested_m3"] > 0.0 and u["reliability"] < 0.9995).is_empty():
@@ -1186,7 +1205,8 @@ func _fill_supply() -> void:
 		_cell(row, "%.1f %%" % (100.0 * u["reliability"]), 60, GOOD if u["reliability"] > 0.99 else WARN)
 		_cell(row, _treatment_text(u["treatment"]), 130, DIM_TEXT)
 		if u["why"] != "":
-			_cell(row, u["why"], 480, DIM_TEXT, 11)
+			_cell(row, u["why"], 430, DIM_TEXT, 11)
+			_why_link(row, "shortage:%d" % u["unit"])
 
 
 ## Units of the map that belong to neighbours: simulated, not governed, not in the figures above.
@@ -1251,6 +1271,8 @@ func _fill_budget() -> void:
 		_cell(row, "%+.2f points" % c["points"], 120, GOOD if c["points"] >= 0.0 else BAD)
 	if causes.is_empty():
 		_label(_window_body, "Nothing moved the approval this season.", 12, DIM_TEXT)
+	else:
+		_why_link(_window_body, "approval")
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "Approval by group", 15)
 	for g in t["groups"]:

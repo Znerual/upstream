@@ -1220,7 +1220,11 @@ impl Builder<'_, '_> {
         list.sort_by(|a, b| b.1.total_cmp(&a.1));
         let total: f64 = list.iter().map(|x| x.1).sum();
         let mut page = self.page(
-            "disease",
+            if status.surveillance {
+                "disease"
+            } else {
+                "disease_untreated"
+            },
             &[("unsafe", &percent(1.0 - self.ctx.outcome.safe_share))],
             list.iter().take(MOST).map(|x| x.0).collect(),
         );

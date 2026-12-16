@@ -29,6 +29,19 @@ pub struct Period {
 const MIN_YEARS: i32 = 10;
 
 impl Period {
+    /// The period of `regions/common/actions.toml` (read here, not with the other tables of
+    /// `water.rs`: that file is exporter code, and the packages do not depend on the period).
+    pub fn of_tables() -> Self {
+        #[derive(Deserialize)]
+        struct File {
+            #[serde(default)]
+            normal: Period,
+        }
+        toml::from_str::<File>(include_str!("../../../../regions/common/actions.toml"))
+            .expect("regions/common/actions.toml is valid")
+            .normal
+    }
+
     /// This period, or the years `first..=last` of a record that holds too little of it.
     pub fn within(self, first: i32, last: i32) -> Self {
         let shared = self.last_year.min(last) - self.first_year.max(first) + 1;

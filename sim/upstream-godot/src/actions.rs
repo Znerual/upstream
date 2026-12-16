@@ -858,7 +858,13 @@ impl Campaign {
             let usual = cache_dir.and_then(|d| costs::cached_normals(&game, &params.flood, d));
             (vec![None; units], usual.unwrap_or_default())
         } else {
-            costs::record_statistics(&game, &params.flood, params.normal, cache_dir, progress)
+            costs::record_statistics(
+                &game,
+                &params.flood,
+                crate::explain::normals::Period::of_tables(),
+                cache_dir,
+                progress,
+            )
         };
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and

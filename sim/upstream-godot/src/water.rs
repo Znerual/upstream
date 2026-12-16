@@ -144,9 +144,6 @@ pub struct ActionParams {
     pub preview: PreviewRules,
     pub day_zero: DayZeroRules,
     pub flood: FloodStatRules,
-    /// Reference period of what is usual (`crate::explain::normals`).
-    #[serde(default)]
-    pub normal: crate::explain::normals::Period,
     pub hydropower: HydropowerRules,
     pub ecology: EcologyRules,
 }

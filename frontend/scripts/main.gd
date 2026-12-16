@@ -21,6 +21,10 @@ extends Node3D
 ##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
 ##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
 ##                          Energy and Food windows)
+##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
+##                          balance[:country|above:N|unit:N][,year][,m3]: the water balance (water_balance.gd);
+##                          advisors: all five advisors in the season report (advisors.gd)
+##   UPSTREAM_TUTORIAL=1|ID  start the guided tour, at step ID (tutorial.gd)
 ##   UPSTREAM_LAW_SLIDER=id=L  set the slider of law id to L in the law window (shows its quote)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
@@ -77,6 +81,9 @@ const Weather := preload("res://scripts/weather.gd")
 const SaveStore := preload("res://scripts/save_store.gd")
 const Saves := preload("res://scripts/saves.gd")
 const StartScreen := preload("res://scripts/start_screen.gd")
+const Explain := preload("res://scripts/explain.gd")
+const WaterBalance := preload("res://scripts/water_balance.gd")
+const Tutorial := preload("res://scripts/tutorial.gd")
 
 ## Largest distance of the border field, display cells: more than the halo of a border at the
 ## widest zoom of a country map (about 1.1 cells per pixel there).
@@ -102,6 +109,9 @@ var news  # newspaper of world events (news.gd) or null without player actions
 var saves  # saving and loading (saves.gd) or null without player actions
 var weather  # weather of the season on the map (weather.gd)
 var run_panel  # mode, objectives and debrief (run_panel.gd) or null without player actions
+var explain  # chain of causes (explain.gd) or null without player actions
+var balance  # water-balance window (water_balance.gd) or null without player actions
+var tutorial  # guided tour (tutorial.gd) or null without player actions
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -235,6 +245,7 @@ func _ready() -> void:
 	add_child(climate_panel)
 	climate_panel.setup(sim, actions, layout)
 	if actions != null:
+		_build_explanations()
 		news = News.new()
 		add_child(news)
 		news.setup(actions.api, layout)
@@ -264,7 +275,11 @@ func _ready() -> void:
 	add_child(intro)
 	intro.setup(layout, hud.catchment, actions != null)
 	hud.intro_requested.connect(intro.open)
-	if Intro.wanted() and save_path == "":
+	if tutorial != null:
+		hud.tour_requested.connect(tutorial.start)
+	if tutorial != null and Tutorial.wanted() and save_path == "":
+		tutorial.start()
+	elif Intro.wanted() and save_path == "":
 		intro.open()
 	Audio.attach(self, sim)
 
@@ -309,7 +324,8 @@ func _restart_scene() -> void:
 ## State of the interface that a save keeps beside the campaign (histories of the charts, what the
 ## player has seen). Only plain data; given back by `_restore_interface`.
 func interface_state() -> Dictionary:
-	return {"hud": hud.save_state(), "views": views.save_state(), "news": news.save_state()}
+	return {"hud": hud.save_state(), "views": views.save_state(), "news": news.save_state(),
+		"explain": explain.save_state(), "balance": balance.save_state(), "tutorial": tutorial.save_state()}
 
 
 func _restore_interface() -> void:
@@ -321,6 +337,9 @@ func _restore_interface() -> void:
 		hud.restore_state(state.get("hud", {}))
 		views.restore_state(state.get("views", {}))
 		news.restore_state(state.get("news", {}))
+		explain.restore_state(state.get("explain", {}))
+		balance.restore_state(state.get("balance", {}))
+		tutorial.restore_state(state.get("tutorial", {}))
 	climate_panel.refresh()
 	action_panels.refresh()
 	if loaded["path_warning"] != "":
@@ -457,6 +476,34 @@ func _refresh_all() -> void:
 		action_panels.refresh()
 	if news != null:
 		news.refresh()
+	if explain != null:
+		explain.refresh()
+		balance.refresh()
+
+
+## What helps the player understand the country (docs/modules/explain.md): the chain of causes, the
+## water balance, the advisors and the guided tour.
+func _build_explanations() -> void:
+	explain = Explain.new()
+	add_child(explain)
+	explain.setup(actions, layout, sites)
+	explain.focus_requested.connect(func(units: PackedInt32Array, kicker: String, line: String): views.set_focus(units, kicker, line))
+	balance = WaterBalance.new()
+	add_child(balance)
+	balance.setup(actions.api, layout, views, sites)
+	balance.explain = explain
+	explain.action_panels = action_panels
+	explain.climate_panel = climate_panel
+	explain.views = views
+	explain.balance = balance
+	action_panels.explain = explain
+	action_panels.add_more_button(WaterBalance.TEXTS["title"], func():
+		hud.hide_summary()
+		balance.toggle())
+	hud.attach_explain(explain)
+	tutorial = Tutorial.new()
+	add_child(tutorial)
+	tutorial.setup(self)
 
 
 ## Build mode, action bar and panels of the player actions.
@@ -835,6 +882,21 @@ func _screenshot_actions() -> void:
 		saves.open(panel)
 	elif panel == "quick_load":
 		saves.quick_load()
+	elif panel == "why" or panel.begins_with("why:"):
+		# why:<id>[>id...]: a trail of pages, e.g. why:shortage>shortage:3>river:3.
+		if panel == "why":
+			explain.open_questions()
+		for id in panel.substr(4).split(">", false):
+			explain.open(id, true)
+	elif panel == "balance" or panel.begins_with("balance:"):
+		# balance[:country|above:N|unit:N][,year][,m3]
+		var parts := panel.substr(8).split(",")
+		balance.year = "year" in parts
+		balance.as_depth = not "m3" in parts
+		balance.open(parts[0])
+	elif panel == "advisors":
+		hud.advisors.asked = true
+		hud.refresh()
 	elif panel == "law_health":
 		action_panels.show_law_health()
 	elif panel == "law_land":
