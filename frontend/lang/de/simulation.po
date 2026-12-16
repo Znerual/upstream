@@ -1732,6 +1732,42 @@ msgid "pressures together"
 msgstr "Belastungen zusammen"
 
 #: sim/upstream-godot/src/ecology_views.rs
+msgid "catchment pollution"
+msgstr "Belastung aus dem Einzugsgebiet"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "land upstream"
+msgstr "Land flussaufwärts"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "Checked against the national river plan on rivers the model had not seen: the same class on {:.0} % of the river length, at most one class off on {:.0} %. Where fish, insects and algae were sampled, it named the right class for {:.0} of 100 rivers; chance would give {:.0}. Trust the pattern more than a single river."
+msgstr "Geprüft am Nationalen Gewässerbewirtschaftungsplan, an Flüssen, die das Modell nicht kannte: dieselbe Klasse auf {1} % der Flusslänge, höchstens eine Klasse daneben auf {2} %. Wo Fische, Insekten und Algen beprobt wurden, traf es die Klasse bei {3} von 100 Flüssen; der Zufall träfe {4}. Das Gesamtbild ist verlässlicher als ein einzelner Fluss."
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "rivers with these surveyed pressures are most often {} ({:.0} %) or {} ({:.0} %); {:.0} % of them miss good status"
+msgstr "Flüsse mit diesen erhobenen Belastungen sind am häufigsten {1} ({2} %) oder {3} ({4} %); {5} % von ihnen verfehlen den guten Zustand"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "fields upstream"
+msgstr "Äcker flussaufwärts"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "towns and roads upstream"
+msgstr "Orte und Straßen flussaufwärts"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "what the land sends into the river: {:.0} % of the catchment is cropland, {:.0} % built-up"
+msgstr "was das Land in den Fluss einträgt: {1} % des Einzugsgebiets sind Ackerland, {2} % bebaut"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "what the land of the catchment sends into the river"
+msgstr "was das Land des Einzugsgebiets in den Fluss einträgt"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "How sure"
+msgstr "Wie sicher"
+
+#: sim/upstream-godot/src/ecology_views.rs
 msgid "residual flow"
 msgstr "Restwasser"
 
