@@ -8,23 +8,27 @@ Format conversion and spatial join only. Inputs:
   - the station list of the river monitoring network, "GZUEV Messnetz Fliessgewaesser" (Umweltbundesamt for BMLUK,
     data.gv.at, CC BY 4.0): GeoPackage layer FWMST with the code (PK) and the point in EPSG:31287.
 A station is placed on the cell with the largest upstream area within `--radius` cells of its point on the grid of
-the units (the river, not a side slope), and takes the unit of that cell; stations outside the units are dropped.
+the units (the river, not a side slope), and takes the unit of that cell; stations outside the units are dropped. With
+`--rivers` the cell is the one whose catchment is nearest to that of the water body at the station (DETAIL_EZGKM2):
+without it a station beside a small stream can land on the main river, and one at the edge of the window on a ditch.
 
 Writes OUT.csv: code, name, river, unit, upstream_km2, samples, no3_mean_mg_l, no3_winter_mg_l, no3_max_mg_l.
 
 Usage: uv run --project pipeline python -I pipeline/quality_obs_nitrate_at.py REPORT_TXT STATIONS_GPKG UNITS_DIR OUT.csv
-       [--radius 3]
+       [--rivers OWK_GPKG] [--radius 3]
 """
 
 import argparse
 import csv
-import json
 import pathlib
 import re
+import sys
 
-import numpy as np
 import pyogrio
 from pyproj import Transformer
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import quality_obs_snap  # noqa: E402
 
 ROW = re.compile(r"^\s*(FW\d{8})\s+(.*?)\s+(\d+)\s+(\d+,\d+)\s+(\d+,\d+)\s+(\d+,\d+)\s*$")
 
@@ -55,34 +59,37 @@ def main() -> None:
     parser.add_argument("stations", type=pathlib.Path)
     parser.add_argument("units", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("--rivers", type=pathlib.Path, help="river water bodies of the NGP (DETAIL_EZGKM2)")
     parser.add_argument("--radius", type=int, default=3)
     args = parser.parse_args()
 
     rows = table_one(args.report.read_text(encoding="utf-8"))
-    header = json.loads((args.units / "labels.json").read_text())
-    nr, nc = header["rows"], header["cols"]
-    labels = np.fromfile(args.units / "labels.bin", dtype="<u4").reshape(nr, nc)
-    upstream = np.fromfile(args.units / "upstream_km2.bin", dtype="<f4").reshape(nr, nc)
-    x0, dx, _, y0, _, dy = header["transform"]
+    network = quality_obs_snap.Network(args.units)
     points = pyogrio.read_dataframe(args.stations, columns=["PK"])
-    to_grid = Transformer.from_crs(points.crs, header["crs"], always_xy=True)
-    out, r = [], args.radius
-    for code, geom in zip(points["PK"], points.geometry):
+    to_grid = Transformer.from_crs(points.crs, network.crs, always_xy=True)
+    areas = [None] * len(points)
+    if args.rivers:
+        bodies = pyogrio.read_dataframe(args.rivers, columns=["DETAIL_EZGKM2"]).to_crs(points.crs)
+        bodies = bodies[bodies.geometry.notna()]
+        near, body = bodies.sindex.nearest(points.geometry, max_distance=300.0, return_all=False)
+        for k, b in zip(near, body):
+            areas[k] = float(str(bodies["DETAIL_EZGKM2"].values[b]).replace(",", ".") or "nan")
+    out = []
+    for code, geom, area in zip(points["PK"], points.geometry, areas):
         if code not in rows:
             continue
         x, y = to_grid.transform(geom.x, geom.y)
-        row, col = int((y - y0) / dy), int((x - x0) / dx)
-        r0, r1, c0, c1 = max(row - r, 0), min(row + r + 1, nr), max(col - r, 0), min(col + r + 1, nc)
-        if r0 >= r1 or c0 >= c1:
+        # The published catchment is that of the end of the water body; the station may lie well above it.
+        found = network.place(x, y, area, args.radius, tolerance=0.5) or network.place(x, y, area, 3 * args.radius)
+        if found is None:
+            # The plan counts the catchment of a border river within the country only.
+            largest = network.place(x, y, None, args.radius)
+            found = largest if largest and largest[1] > max(area, 1000.0) else None
+        if found is None:
             continue
-        window = np.where(labels[r0:r1, c0:c1] != 0xFFFFFFFF, upstream[r0:r1, c0:c1], -1.0)
-        k = int(np.argmax(window))
-        if window.flat[k] < 0:
-            continue
-        i, j = r0 + k // (c1 - c0), c0 + k % (c1 - c0)
         s = rows[code]
         out.append({"code": code, "name": s["name"].replace(",", " "), "river": s["river"].replace(",", " "),
-                    "unit": int(labels[i, j]), "upstream_km2": f"{float(upstream[i, j]):.1f}",
+                    "unit": found[0], "upstream_km2": f"{found[1]:.1f}",
                     "samples": s["samples"], "no3_mean_mg_l": s["mean"], "no3_winter_mg_l": s["winter"],
                     "no3_max_mg_l": s["max"]})
     args.out.parent.mkdir(parents=True, exist_ok=True)
