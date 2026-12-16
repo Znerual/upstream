@@ -136,6 +136,15 @@ m/s passed groundwater into the Inn foreland in the whole model). The precipitat
 to 0.6 (the donors' lower bounds of 0.9 and 1.0 stand for gauge undercatch); since 2026-11-24 the German units run on
 HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land.
 
+Two zones lie in Austria (2026-12-16): the upper Mur above Zeltweg (26 units, 3,348 km2) and the upper Enns above Admont
+(20 units, 2,405 km2), north and south of the Niedere Tauern. There the grid's precipitation less the observed runoff
+leaves only 150 to 400 mm a year for evapotranspiration at 1,400 to 1,850 m, and every gauge ran 20 to 40 % too dry with the
+sets of the Gurk, Kainach and Liesing, whose precipitation corrections were fitted where the grid misses less. Both zones
+keep the donors' bounds of the corrections (gauge undercatch). A part of the model may hold units with at most 1 % of
+ice, which then run without it (`MAX_PART_ICE`). The gauges of the Enns lie 9 to 15 % in area off the unit outlets;
+`scale_observed = true` of a zone (`--scale-observed 1`) scales the observed flow to the outlets, so that the corrections do
+not fit that difference. The validation scores stay unscaled.
+
 **Seed choice (round 4, 2026-11-24).** Every donor and zone is calibrated with three DDS seeds. Until round 3 the seed
 with the best calibration objective was kept; since round 4 the country model decides (`build_country.py`, step
 `seeds`, after `zones`): every seed runs in the country model with the other sets as they are and scores
