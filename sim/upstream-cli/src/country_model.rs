@@ -262,6 +262,11 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
         .collect()
 }
 
+/// Largest ice share of a unit in a part of the model without the glacier layer (zone calibrations): the unit then
+/// runs as if free of ice. A melt of 1 m a year on 1 % of a unit is 10 mm a year over it, about 1 % of the runoff of the
+/// Alpine units that hold ice.
+const MAX_PART_ICE: f64 = 0.01;
+
 /// Units of a parameter zone (see [`ZoneSelect`]).
 pub(crate) fn zone_units(
     units_dir: &str,
@@ -1151,7 +1156,7 @@ impl Inputs {
     /// the units `in_zone` with `zone` instead when given. The aquifer is built for the whole
     /// domain and then cut to the subset, so each set's aquifer level and the map pattern are the
     /// same as in the whole model; lateral groundwater flow across the subset's edge is left out.
-    /// A subset model has no glaciers (it refuses units with ice).
+    /// A subset model has no glaciers (it refuses units with more than [`MAX_PART_ICE`] of ice).
     pub(crate) fn basin(
         &self,
         zone: Option<&ParamSet>,
@@ -1284,8 +1289,11 @@ impl Inputs {
                 // The layer's rain/snow partition follows the basin-wide land parameters.
                 model.params = land.clone();
                 model = model.with_glaciers(layer.clone());
-            } else if let Some(&u) = units.iter().find(|&&u| layer.share(u) > 0.0) {
-                return Err(format!("unit {u} of the part has glaciers"));
+            } else if let Some(&u) = (units.iter()).find(|&&u| layer.share(u) > MAX_PART_ICE) {
+                return Err(format!(
+                    "unit {u} of the part has glaciers on {:.1} % of its area",
+                    100.0 * layer.share(u)
+                ));
             }
         }
         let inflows: Vec<BoundaryInflow> = self

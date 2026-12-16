@@ -446,14 +446,16 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_con
 # (450 to 520 mm in the Gurktal Alps next to it): the grid misses precipitation here, and the corrections of those donors
 # (snow 1.03 to 1.27, rain 1.02 to 1.04) were fitted where it does not. The bounds of both corrections are those of the
 # donors (gauge undercatch). Zeltweg (unit 13 % larger than the gauge's catchment), Tamsweg (shares the unit of
-# Moertelsdorf) and the gauges that start after 1992 stay out of the objective.
+# Moertelsdorf) and the gauges that start after 1992 stay out of the objective. The ice of the unit at St. Michael (1 km2
+# of 221) is left out of the calibration.
 [[zone]]
 name = "upper-mur"
 params = "data/processed/austria/zone-calibration/upper-mur/params.txt"
 pet = "pm"
 velocity_reference_km2 = 25
 owners = ["AUT"]
-upstream_of = { hzb = 211136 }
+# Area at the gauge on the grid, with the Poels: the published 2,958 km2 would snap to the Mur above its mouth.
+upstream_of = { hzb = 211136, area_km2 = 3250 }
 [zone.calibration]
 gauges = ["203752", "203794", "211086", "211102", "211128"]
 start = "gurk-gnesau"
