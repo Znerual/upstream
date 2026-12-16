@@ -52,9 +52,9 @@ unit) are checked by `Campaign::quote`, which the build mode calls on hover (gre
 
 ## Preview ghost
 
-`Campaign::preview` runs `observe::ensemble::run` (on the GPU path `ensemble::run_batched`, with the members chosen by
-the benchmark of `docs/modules/gpu.md`, section 4) twice from clones of the basin, with and without
-the finished action, same seed and same resampled weather; bands (5, 25, 50, 75, 95 percent) of the
+`Campaign::preview` runs two ensembles (`observe::ensemble::run_set`, on the GPU path `ensemble::run_batched` with the
+members chosen by the benchmark of `docs/modules/gpu.md`, section 4) from clones of the basin, with and without
+the finished action (the one without is kept for the next previews of the same state), same seed and same resampled weather; bands (5, 25, 50, 75, 95 percent) of the
 outlet discharge, the undelivered demand and the affected store for the next four seasons, narrowed
 by `KnowledgeTree::band_width` of the owned nodes. It shows the effect after completion, not the build
 delay. A wetland order is applied to the cloned basin and adds the highest and lowest daily flow of the unit's

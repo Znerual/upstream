@@ -77,36 +77,25 @@ pub fn flood_statistics(
         .collect()
 }
 
-/// What the flood record depends on beside the package: the hourly layer, the region tables and
-/// the computing path.
+/// What the flood record depends on beside the package: the hourly layer and the region tables of
+/// the load (the water use of `actions.toml` shapes the warm-up state the record starts from).
 fn record_model(game: &Game) -> String {
-    // The model of the record: the hourly layer, the region tables of the load (the water use of
-    // `actions.toml` shapes the warm-up state the record starts from) and on the GPU path the
-    // engine with its adapter (whose record is its own).
     let mut model = format!("{:?}", game.basin().subdaily);
     if !game.flood_record_tables.is_empty() {
         model.push_str(&format!(" region tables {}", game.flood_record_tables));
     }
-    let engine = game.basin().land_engine.as_ref();
-    if let Some(h) = engine {
-        model.push_str(&format!(" land engine {}", h.engine.name()));
-    }
     model
 }
 
-/// Whether the flood record of the package is in one of the caches.
+/// Whether the flood record of the package is shipped with it or in the user cache.
 pub(super) fn flood_record_cached(
     game: &Game,
     rules: &crate::water::FloodStatRules,
     dir: &std::path::Path,
 ) -> bool {
-    crate::flood_cache::key(dir, rules.record_years, &record_model(game)).is_some_and(|k| {
-        match game.basin().land_engine {
-            Some(_) => crate::flood_cache::load_variant(dir, &k, "gpu"),
-            None => crate::flood_cache::load(dir, &k),
-        }
-        .is_some()
-    })
+    crate::flood_cache::key(dir, rules.record_years, &record_model(game))
+        .and_then(|k| crate::flood_cache::load(dir, &k))
+        .is_some_and(|m| m.len() == game.package().units())
 }
 
 /// Flood statistics of every unit for the game: GEV fits by regional L-moments
@@ -127,15 +116,11 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    let engine = game.basin().land_engine.as_ref();
     let model = record_model(game);
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())
-        .and_then(|(d, k)| match engine {
-            Some(_) => crate::flood_cache::load_variant(d, k, "gpu"),
-            None => crate::flood_cache::load(d, k),
-        })
+        .and_then(|(d, k)| crate::flood_cache::load(d, k))
         .filter(|m| m.len() == game.package().units());
     let maxima = match cached {
         Some(m) => {
@@ -149,10 +134,7 @@ pub fn unit_flood_statistics(
             if let (Some(d), Some(k)) = (cache_dir, key.as_deref()) {
                 // The user cache (or the package, for the pipeline); a folder that cannot be
                 // written simply has no cache.
-                let _ = match engine {
-                    Some(_) => crate::flood_cache::store_variant(d, k, "gpu", &m),
-                    None => crate::flood_cache::store(d, k, &m),
-                };
+                let _ = crate::flood_cache::store(d, k, &m);
             }
             m
         }

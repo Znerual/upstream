@@ -30,7 +30,7 @@
 
 use rayon::prelude::*;
 
-use super::numeric::{lower_mul, lower_mul_many_t, symmetric_eigen_rows};
+use super::numeric::{lower_mul, lower_mul_many_t, sum_start, symmetric_eigen_rows};
 use crate::calibrate::Rng;
 
 /// How one field's innovations are made from standard normal deviates.
@@ -122,12 +122,32 @@ impl FieldFactor {
                 if count == 0 {
                     return;
                 }
+                // Several vectors at once: the sum of every vector runs over the factors in the
+                // order of `apply` (the same bits), but the sums advance side by side, where a
+                // single one waits for each of its additions. `xt`: groups of LANES vectors, the
+                // deviates of a factor together.
+                const LANES: usize = 8;
+                let start = sum_start();
+                let groups = count.div_ceil(LANES);
+                let mut xt = vec![0.0; groups * k * LANES];
+                for v in 0..count {
+                    for (c, x) in xs[v * k..(v + 1) * k].iter().enumerate() {
+                        xt[((v / LANES) * k + c) * LANES + v % LANES] = *x;
+                    }
+                }
                 let row = |i: usize, out: &mut [f64]| {
                     let wr = &w[i * k..(i + 1) * k];
-                    for (v, o) in out.iter_mut().enumerate() {
-                        let x = &xs[v * k..(v + 1) * k];
-                        let s: f64 = wr.iter().zip(x).map(|(a, b)| a * b).sum();
-                        *o = s + d[i] * zs[v * n + i];
+                    for (g, o) in out.chunks_mut(LANES).enumerate() {
+                        let mut s = [start; LANES];
+                        let x = &xt[g * k * LANES..(g + 1) * k * LANES];
+                        for (a, x) in wr.iter().zip(x.as_chunks::<LANES>().0) {
+                            for (s, x) in s.iter_mut().zip(x) {
+                                *s += a * x;
+                            }
+                        }
+                        for (v, (o, s)) in o.iter_mut().zip(s).enumerate() {
+                            *o = s + d[i] * zs[(g * LANES + v) * n + i];
+                        }
                     }
                 };
                 if n * k * count < 1 << 18 {
@@ -606,9 +626,12 @@ mod tests {
         let (lr, _) = f.low_rank(6, 2);
         let sp = f.sparse(5);
         let mut rng = Rng::new(9);
-        for form in [&f, &lr, &sp] {
+        let counts = [1, 7, 8, 19];
+        for (form, count) in [&f, &lr, &sp]
+            .into_iter()
+            .flat_map(|f| counts.map(|c| (f, c)))
+        {
             let extra = form.extra_deviates();
-            let count = 7;
             let zs: Vec<f64> = (0..n * count).map(|_| rng.normal()).collect();
             let xs: Vec<f64> = (0..extra * count).map(|_| rng.normal()).collect();
             let mut ys = vec![0.0; n * count];

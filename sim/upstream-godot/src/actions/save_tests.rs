@@ -21,7 +21,7 @@ const ALL: [&str; 10] = [
     "irrigation",
 ];
 
-fn pack(c: &Campaign, g: &Game) -> save::Packed {
+pub(super) fn pack(c: &Campaign, g: &Game) -> save::Packed {
     save::pack(
         c,
         g,
@@ -253,6 +253,6 @@ fn the_check_names_the_package_and_what_has_changed() {
     assert!(e.contains("Test basin"), "{e}");
     let mut gpu = header.clone();
     gpu.compute = "gpu".into();
-    assert!(save::path_warning(&gpu, false).is_some());
-    assert!(save::path_warning(&header, false).is_none());
+    assert!(save::path_warning(&gpu).is_some());
+    assert!(save::path_warning(&header).is_none());
 }

@@ -1,11 +1,15 @@
-//! Where the game computes (`docs/modules/gpu.md`): on a GPU or on the CPU.
+//! Where the game computes (`docs/modules/gpu.md`): the preview ensembles on a GPU or on the CPU.
 //!
-//! On the **GPU path** the land phase of every basin day (snow, soil, land-cover tiles, the
-//! hourly rain and its infiltration excess) runs on the graphics adapter
-//! ([`upstream_gpu::land::GpuLand`] behind [`upstream_sim::land_batch`]), every unit runs the
-//! hourly step (on the CPU path only the small catchments and the towns with storm-water basins
-//! do), and the preview ensembles run their members' land phases as one batch with more members.
-//! The **CPU path** is the model as it was: the reference, for machines without a usable GPU.
+//! The game itself (the seasons, the spin-up, the flood record) always runs on the CPU. One basin
+//! stepped day by day gains nothing from a graphics adapter: the land phase is 15 to 30 % of its
+//! day, and every day would pay a round trip of the state. A campaign therefore has the same bits
+//! on every machine, whatever its adapter.
+//!
+//! The **previews** have two paths. On the GPU path the land phase of every basin day (snow, soil,
+//! land-cover tiles, the hourly rain and its infiltration excess) of all members runs as one batch
+//! on the graphics adapter ([`upstream_gpu::land::GpuLand`] behind [`upstream_sim::land_batch`])
+//! and the rest of the day on the CPU. On the CPU path every member runs on the CPU. Both run the
+//! same model.
 //!
 //! The choice:
 //!
@@ -13,15 +17,12 @@
 //!   window (`<user cache>/compute.json`), else `auto`;
 //! - `cpu`: the CPU path. `gpu` or `auto`: the first discrete adapter, else the first integrated
 //!   one (software renderers are never used); none: the CPU path;
-//! - a short benchmark at the first start of a package on an adapter (cached in
-//!   `<user cache>/compute.json`): a few days of preview members on both paths give the cost of a
-//!   member-day; with `auto` the GPU path is taken only when it allows more members than the CPU
-//!   path, else the CPU path runs ([`choose_members`], before the flood record, which comes from
-//!   the chosen path's model);
-//! - once the game is complete, a second benchmark times one ensemble of the preview as the
-//!   preview runs it (the scenario basin, the preview's weather, targets and seasons of 91 days)
-//!   on both paths ([`fit_members`]): the GPU path takes as many members as fit into the time the
-//!   CPU path needs for its 24 (at least 24, at most 200).
+//! - a short benchmark at the first start of a package on an adapter, once the game is complete
+//!   (cached in `<user cache>/compute.json`): an ensemble of the preview as it runs (the scenario
+//!   basin, the preview's weather, targets and seasons) on both paths ([`choose`]). The GPU path gets the
+//!   members that fit into the budget's seconds, at least the CPU path's 24 and at most 200; with
+//!   `auto` it is taken when its preview lasts no longer than the CPU path's or stays within the
+//!   budget.
 //!
 //! The user cache is the folder of the flood record (`$UPSTREAM_CACHE_DIR`, else
 //! `$XDG_CACHE_HOME/upstream`, else `~/.cache/upstream`).
@@ -32,11 +33,14 @@ use std::time::Instant;
 
 use upstream_gpu::AdapterChoice;
 use upstream_gpu::land::{GpuDevice, GpuLand};
-use upstream_sim::land_batch::LandHandle;
-use upstream_sim::observe::ensemble::{self, EnsembleConfig, Target};
+use upstream_sim::basin::Basin;
+use upstream_sim::observe::ensemble::{self, EnsembleConfig, Target, Weather};
 use upstream_sim::rain_cascade::CascadeParams;
 
 use crate::game::Game;
+
+/// What the player reads on the CPU path (and of the seasons on either path).
+pub const CPU_LABEL: &str = "Computing on the CPU";
 
 /// Most preview members on the GPU path.
 pub const MAX_MEMBERS: usize = 200;
@@ -69,7 +73,7 @@ impl Setting {
     }
 }
 
-/// The path chosen for the loaded package.
+/// The path of the previews chosen for the loaded package.
 #[derive(Clone, Debug)]
 pub struct Compute {
     pub setting: Setting,
@@ -83,8 +87,6 @@ pub struct Compute {
     pub reason: String,
     /// The benchmark behind the member count.
     pub probe: Option<Probe>,
-    /// The hourly nesting of the CPU path, kept while the GPU path nests every unit.
-    pub cpu_nested: Option<Vec<bool>>,
 }
 
 impl Default for Compute {
@@ -93,19 +95,18 @@ impl Default for Compute {
     }
 }
 
-/// Measured wall times of a few preview days of one ensemble, seconds per day.
+/// Measured wall times of a preview ensemble (one of the two of a preview), seconds.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Probe {
-    /// CPU path: one day of `cpu_members` members.
-    pub cpu_day_s: f64,
-    pub cpu_members: usize,
-    /// GPU path: one day of `small` and of `large` members.
-    pub gpu_small_day_s: f64,
-    pub gpu_large_day_s: f64,
+    /// CPU path: one member over all seasons, with all threads busy (wall time of a run over its
+    /// members).
+    pub cpu_member_s: f64,
+    /// GPU path: an ensemble of all seasons with `small` and with `large` members (equal when only
+    /// one size was measured).
+    pub gpu_small_s: f64,
+    pub gpu_large_s: f64,
     pub small: usize,
     pub large: usize,
-    /// Threads of the CPU part.
-    pub threads: usize,
 }
 
 /// How many members a preview may have and how long it may take.
@@ -115,7 +116,7 @@ pub struct Budget {
     pub cpu_members: usize,
     /// Most members of the GPU path.
     pub max_members: usize,
-    /// Seconds a preview may take on the GPU path (unless the CPU path takes longer).
+    /// Seconds a preview of the GPU path may take to have more members than the CPU path.
     pub seconds: f64,
     /// Seasons of a preview; a preview runs two ensembles (with and without the action).
     pub seasons: usize,
@@ -147,49 +148,44 @@ impl Budget {
 }
 
 impl Probe {
-    /// Days of one preview (two ensembles of `seasons` seasons of 91 days).
-    fn preview_days(seasons: usize) -> f64 {
-        (2 * seasons * 91) as f64
+    /// Estimated seconds of a preview (two ensembles) on the CPU path with `members` members: the
+    /// members of both wait in one queue (`ensemble::run_set`), so the threads stay busy.
+    pub fn cpu_preview_s(&self, members: usize) -> f64 {
+        self.cpu_member_s * (2 * members) as f64
     }
 
-    /// Estimated seconds of a preview on the CPU path with `members` members: the members run
-    /// on the threads in rounds of `cpu_members` (one per thread), the last round as long as a
-    /// full one.
-    pub fn cpu_preview_s(&self, members: usize, seasons: usize) -> f64 {
-        self.cpu_day_s
-            * members.div_ceil(self.cpu_members.max(1)) as f64
-            * Self::preview_days(seasons)
-    }
-
-    /// Estimated seconds of a preview on the GPU path with `members` members: `a + b n` per day
-    /// from the two measured sizes.
-    pub fn gpu_preview_s(&self, members: usize, seasons: usize) -> f64 {
+    /// Estimated seconds of a preview on the GPU path with `members` members: two ensembles of
+    /// `a + b n` from the two measured sizes; from one size in proportion to the members.
+    pub fn gpu_preview_s(&self, members: usize) -> f64 {
         let (a, b) = self.gpu_line();
-        (a + b * members as f64) * Self::preview_days(seasons)
+        2.0 * (a + b * members as f64)
     }
 
     fn gpu_line(&self) -> (f64, f64) {
-        let b = ((self.gpu_large_day_s - self.gpu_small_day_s)
-            / (self.large.saturating_sub(self.small)).max(1) as f64)
-            .max(1e-9);
-        let a = (self.gpu_small_day_s - b * self.small as f64).max(0.0);
-        (a, b)
+        if self.large <= self.small {
+            return (0.0, (self.gpu_small_s / self.small.max(1) as f64).max(1e-9));
+        }
+        let b =
+            ((self.gpu_large_s - self.gpu_small_s) / (self.large - self.small) as f64).max(1e-9);
+        ((self.gpu_small_s - b * self.small as f64).max(0.0), b)
     }
 
-    /// Members of the GPU path: as many as fit into the budget's seconds, or into the CPU path's
-    /// time for its members where that is longer, at most the budget's maximum (0 when not even
-    /// one fits).
-    pub fn members(&self, budget: &Budget) -> usize {
-        let target = budget
-            .seconds
-            .max(self.cpu_preview_s(budget.cpu_members, budget.seasons));
+    /// Members of the GPU path: as many as fit into the budget's seconds, at least the CPU path's
+    /// and at most the budget's maximum. Where a preview takes longer than the budget, the gain
+    /// against the CPU path shortens the wait instead of adding members.
+    pub fn gpu_members(&self, budget: &Budget) -> usize {
         let (a, b) = self.gpu_line();
-        let n = ((target / Self::preview_days(budget.seasons) - a) / b).floor();
-        if n.is_finite() && n > 0.0 {
-            (n as usize).min(budget.max_members)
-        } else {
-            0
-        }
+        let n = ((0.5 * budget.seconds - a) / b).floor().max(0.0) as usize;
+        n.min(budget.max_members).max(budget.cpu_members)
+    }
+
+    /// Whether the GPU path is the better one for this package: more members within the budget, or
+    /// a preview within the budget or no longer than the CPU path's.
+    pub fn gpu_pays(&self, budget: &Budget) -> bool {
+        let members = self.gpu_members(budget);
+        members > budget.cpu_members
+            || self.gpu_preview_s(members)
+                <= budget.seconds.max(self.cpu_preview_s(budget.cpu_members))
     }
 }
 
@@ -202,7 +198,6 @@ impl Compute {
             members,
             reason,
             probe: None,
-            cpu_nested: None,
         }
     }
 
@@ -210,12 +205,12 @@ impl Compute {
         self.engine.is_some()
     }
 
-    /// "Computing on <adapter>" or "Computing on the CPU".
+    /// "Computing on the CPU", on the GPU path "Computing on the CPU, previews on <adapter>".
     pub fn label(&self) -> String {
         if self.is_gpu() {
-            format!("Computing on {}", self.adapter)
+            format!("{CPU_LABEL}, previews on {}", self.adapter)
         } else {
-            "Computing on the CPU".into()
+            CPU_LABEL.into()
         }
     }
 }
@@ -275,8 +270,8 @@ pub fn setting() -> Setting {
 /// Set by [`force_cpu`]: the CPU path whatever the environment and the saved setting.
 static FORCE_CPU: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Runs this process on the CPU path (the pipeline's `export_flood_cache`, which ships the CPU
-/// path's flood record whatever the machine's setting or adapter).
+/// Runs this process on the CPU path (the pipeline's `export_flood_cache`, which needs no
+/// previews and no adapter).
 pub fn force_cpu() {
     FORCE_CPU.store(true, std::sync::atomic::Ordering::SeqCst);
 }
@@ -316,7 +311,6 @@ pub fn open(setting: Setting, cascade: Option<&CascadeParams>, members: usize) -
                     _ => "a GPU adapter was found".into(),
                 },
                 probe: None,
-                cpu_nested: None,
             },
             Err(e) => Compute::cpu(setting, format!("no usable GPU adapter ({e})"), members),
         },
@@ -325,57 +319,27 @@ pub fn open(setting: Setting, cascade: Option<&CascadeParams>, members: usize) -
     compute
 }
 
-/// Attaches the path to the game: on the GPU path the land engine of the basin and the hourly
-/// step of every unit (when the game has the hourly layer); the CPU path leaves the game as it is.
-pub fn attach(game: &mut Game, mut compute: Compute) {
-    if let Some(engine) = &compute.engine {
-        let basin = game.basin_mut();
-        let mut handle =
-            LandHandle::new(Arc::clone(engine) as Arc<dyn upstream_sim::land_batch::LandEngine>);
-        handle.engine_hours = true;
-        basin.land_engine = Some(handle);
-        if let Some(sd) = basin.subdaily.as_mut() {
-            compute.cpu_nested = Some(sd.nested.clone());
-            sd.nested = vec![true; sd.nested.len()];
-        }
-    }
-    game.compute = compute;
-}
+/// Seconds under which a run is timed twice (other programs share the machine).
+const SHORT_RUN_S: f64 = 0.3;
 
-/// Sets the hourly nesting after a saved basin was put back: `saved_cpu_nested` is the nesting of
-/// the CPU path when the save comes from the GPU path, which nests every unit. The present path
-/// decides, whatever path the save comes from.
-pub(crate) fn restore_nesting(game: &mut Game, saved_cpu_nested: Option<Vec<bool>>) {
-    let gpu = game.compute.engine.is_some();
-    let Some(sd) = game.basin_mut().subdaily.as_mut() else {
-        return;
-    };
-    let cpu = saved_cpu_nested.unwrap_or_else(|| sd.nested.clone());
-    if gpu {
-        sd.nested = vec![true; cpu.len()];
-        game.compute.cpu_nested = Some(cpu);
-    } else {
-        sd.nested = cpu;
-    }
-}
-
-/// Key of the benchmark of the package in `dir` on the adapter.
-fn probe_key(dir: &std::path::Path, adapter: &str, threads: usize) -> String {
-    let id = crate::flood_cache::package_id(dir);
-    // The version of the benchmark: a new one measures again.
-    format!("probe 3 {id} {adapter} {threads} threads")
-}
-
-/// Chooses the preview members of the GPU path from the benchmark of the package (cached per
-/// package, adapter and thread count; run on a miss); with `auto` falls back to the CPU path when
-/// the GPU allows no more members than the CPU path. `history` is the preview weather.
-pub fn choose_members(game: &mut Game, dir: &std::path::Path, budget: &Budget) {
-    let cpu_members = budget.cpu_members;
-    let Some(engine) = game.compute.engine.clone() else {
-        return;
+/// Chooses the path and the members of the previews from the benchmark of the package (cached per
+/// package, adapter and thread count; run on a miss). `basin` is the scenario basin of a preview
+/// without an action and `history` its weather. Nothing to choose without an adapter.
+pub fn choose(
+    game: &Game,
+    dir: &std::path::Path,
+    budget: &Budget,
+    basin: &Basin,
+    history: &dyn Weather,
+) -> Compute {
+    let mut compute = game.compute.clone();
+    let Some(engine) = compute.engine.clone() else {
+        return compute;
     };
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let key = probe_key(dir, &game.compute.adapter, threads);
+    let id = crate::flood_cache::package_id(dir);
+    // The version of the benchmark: a new one measures again.
+    let key = format!("preview 4 {id} {} {threads} threads", compute.adapter);
     let mut cache = read_cache();
     let cached: Option<Probe> = cache
         .get("probes")
@@ -383,7 +347,14 @@ pub fn choose_members(game: &mut Game, dir: &std::path::Path, budget: &Budget) {
         .and_then(|v| serde_json::from_value(v.clone()).ok());
     let probe = match cached {
         Some(p) => p,
-        None => match run_probe(game, &package_history(game), &engine, threads, budget) {
+        None => match run_probe(
+            basin,
+            game.package().outlet,
+            history,
+            &engine,
+            threads,
+            budget,
+        ) {
             Ok(p) => {
                 if !cache
                     .get("probes")
@@ -396,269 +367,140 @@ pub fn choose_members(game: &mut Game, dir: &std::path::Path, budget: &Budget) {
                 p
             }
             Err(e) => {
-                eprintln!("compute: benchmark failed ({e}); the CPU path runs");
-                fall_back(game, format!("the GPU benchmark failed ({e})"));
-                return;
+                eprintln!("compute: benchmark failed ({e}); the previews run on the CPU");
+                let c = Compute::cpu(
+                    compute.setting,
+                    format!("the GPU benchmark failed ({e})"),
+                    budget.cpu_members,
+                );
+                set_current(&c.label());
+                return c;
             }
         },
     };
-    let n = probe.members(budget);
-    game.compute.probe = Some(probe);
-    if n < cpu_members && game.compute.setting == Setting::Auto {
-        fall_back(
-            game,
+    let members = probe.gpu_members(budget);
+    let gpu_s = probe.gpu_preview_s(members);
+    let cpu_s = probe.cpu_preview_s(budget.cpu_members);
+    if compute.setting == Setting::Auto && !probe.gpu_pays(budget) {
+        compute = Compute::cpu(
+            compute.setting,
             format!(
-                "the GPU path would allow fewer preview members than the CPU path here ({n} against {cpu_members})"
+                "the CPU is faster for this package: a preview {cpu_s:.1} s against {gpu_s:.1} s on {}",
+                compute.adapter
             ),
+            budget.cpu_members,
         );
-        return;
+    } else {
+        compute.members = members;
+        compute.reason = format!(
+            "{}; a preview estimated at {gpu_s:.1} s (on the CPU: {} members, {cpu_s:.1} s)",
+            compute.reason, budget.cpu_members,
+        );
     }
-    game.compute.members = n.max(cpu_members);
-    game.compute.reason = format!(
-        "{}; {} preview members estimated at {:.1} s a preview (CPU path: {} members, {:.1} s)",
-        game.compute.reason,
-        game.compute.members,
-        probe.gpu_preview_s(game.compute.members, budget.seasons),
-        cpu_members,
-        probe.cpu_preview_s(cpu_members, budget.seasons)
-    );
+    compute.probe = Some(probe);
+    set_current(&compute.label());
+    compute
 }
 
-/// Key of the preview benchmark of the package in `dir` on the adapter.
-fn fit_key(dir: &std::path::Path, adapter: &str, threads: usize) -> String {
-    let id = crate::flood_cache::package_id(dir);
-    format!("preview 1 {id} {adapter} {threads} threads")
-}
-
-/// Sets the preview members of the GPU path from one ensemble of the preview as it runs (cached
-/// per package, adapter and thread count; run on a miss): `basin` is the preview's scenario basin
-/// (without an action) and `history` its weather. The path chosen by [`choose_members`] stays;
-/// nothing on the CPU path.
-///
-/// [`choose_members`] alone fell short on the country package (2026-11-25): its days of the
-/// game's basin at load cost about half of a preview's member-day (the water system, floodplains
-/// and hazards the campaign attaches afterwards were missing), so 33 members were estimated at
-/// 15.8 s and took 22.5 to 28 s.
-pub fn fit_members(
-    game: &mut Game,
-    dir: &std::path::Path,
-    budget: &Budget,
-    basin: &upstream_sim::basin::Basin,
-    history: &[Vec<Vec<upstream_sim::land::Forcing>>],
-) {
-    let cpu_members = budget.cpu_members;
-    let Some(engine) = game.compute.engine.clone() else {
-        return;
-    };
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let key = fit_key(dir, &game.compute.adapter, threads);
-    let mut cache = read_cache();
-    let cached: Option<Probe> = cache
-        .get("probes")
-        .and_then(|p| p.get(&key))
-        .and_then(|v| serde_json::from_value(v.clone()).ok());
-    let probe = match cached {
-        Some(p) => p,
-        None => {
-            let outlet = game.package().outlet;
-            let nested = game.compute.cpu_nested.clone();
-            match run_preview_probe(basin, nested, outlet, history, &engine, threads, budget) {
-                Ok(p) => {
-                    if !cache
-                        .get("probes")
-                        .is_some_and(serde_json::Value::is_object)
-                    {
-                        cache["probes"] = serde_json::json!({});
-                    }
-                    cache["probes"][&key] = serde_json::to_value(p).unwrap_or_default();
-                    write_cache(&cache);
-                    p
-                }
-                Err(e) => {
-                    eprintln!("compute: preview benchmark failed ({e}); members kept");
-                    return;
-                }
-            }
-        }
-    };
-    let n = probe.members(budget);
-    game.compute.probe = Some(probe);
-    game.compute.members = n.max(cpu_members);
-    let path = game
-        .compute
-        .reason
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .to_string();
-    game.compute.reason = format!(
-        "{path}; {} preview members estimated at {:.1} s a preview (CPU path: {} members, {:.1} s)",
-        game.compute.members,
-        probe.gpu_preview_s(game.compute.members, budget.seasons),
-        cpu_members,
-        probe.cpu_preview_s(cpu_members, budget.seasons)
-    );
-}
-
-/// Back to the CPU path: the engine detached and the nesting of the CPU path restored.
-fn fall_back(game: &mut Game, reason: String) {
-    let members = game.compute.members;
-    let setting = game.compute.setting;
-    let nested = game.compute.cpu_nested.take();
-    let basin = game.basin_mut();
-    basin.land_engine = None;
-    if let (Some(sd), Some(n)) = (basin.subdaily.as_mut(), nested) {
-        sd.nested = n;
-    }
-    game.compute = Compute::cpu(setting, reason, members);
-    set_current(&game.compute.label());
-}
-
-/// A few preview days of the game's basin on both paths.
+/// Times the preview's ensemble on both paths over all its seasons (a single season would not do: a
+/// spring costs a third more than the mean of the year).
 fn run_probe(
-    game: &Game,
-    history: &[Vec<Vec<upstream_sim::land::Forcing>>],
-    engine: &GpuLand,
-    threads: usize,
-    budget: &Budget,
-) -> Result<Probe, String> {
-    let mut basin = game.basin().clone();
-    basin.quality = None;
-    let units = basin.columns.len();
-    // About 30,000 unit-days per member, 20 to 91 days (a season: the blocks of the GPU path).
-    let days = (30_000 / units.max(1)).clamp(20, 91);
-    let targets = [Target::Discharge(game.package().outlet)];
-    let cfg = |members: usize| {
-        let mut c = EnsembleConfig::new(members, 1, days, 1);
-        c.threads = threads;
-        c
-    };
-    // CPU path: the basin as the CPU path runs it (its own nesting).
-    let mut cpu_basin = basin.clone();
-    cpu_basin.land_engine = None;
-    if let (Some(sd), Some(n)) = (cpu_basin.subdaily.as_mut(), &game.compute.cpu_nested) {
-        sd.nested = n.clone();
-    }
-    let cpu_members = threads.max(2);
-    // Every time is the shorter of two runs (other programs share the machine).
-    let best = |f: &dyn Fn() -> Result<f64, String>| -> Result<f64, String> { Ok(f()?.min(f()?)) };
-    let cpu_day_s = best(&|| {
-        let t = Instant::now();
-        ensemble::run(&cpu_basin, history, &targets, &cfg(cpu_members))?;
-        Ok(t.elapsed().as_secs_f64() / days as f64)
-    })?;
-    let (small, large) = (threads.max(8), 4 * threads.max(8));
-    let time = |n: usize| -> Result<f64, String> {
-        best(&|| {
-            let t = Instant::now();
-            ensemble::run_batched(&basin, history, &targets, &cfg(n), engine, true)?;
-            Ok(t.elapsed().as_secs_f64() / days as f64)
-        })
-    };
-    let gpu_small_day_s = time(small)?;
-    let gpu_large_day_s = time(large)?;
-    let first = Probe {
-        cpu_day_s,
-        cpu_members,
-        gpu_small_day_s,
-        gpu_large_day_s,
-        small,
-        large,
-        threads,
-    };
-    // The cost per member grows somewhat with the batch (memory): where the estimate lies far
-    // beyond the measured sizes, measure at the estimate and fit again.
-    let n = first.members(budget);
-    if n > 2 * large {
-        let at_n = time(n)?;
-        return Ok(Probe {
-            gpu_large_day_s: at_n,
-            large: n,
-            ..first
-        });
-    }
-    Ok(first)
-}
-
-/// One ensemble of the preview on both paths: `basin` as the preview runs it, the preview's
-/// targets (outlet discharge, undelivered demand) and seasons of 91 days, one run of each size
-/// after a short warm-up of the GPU pipelines (a preview is not the best of two runs either).
-fn run_preview_probe(
-    basin: &upstream_sim::basin::Basin,
-    cpu_nested: Option<Vec<bool>>,
+    basin: &Basin,
     outlet: usize,
-    history: &[Vec<Vec<upstream_sim::land::Forcing>>],
+    history: &dyn Weather,
     engine: &GpuLand,
     threads: usize,
     budget: &Budget,
 ) -> Result<Probe, String> {
-    let mut basin = basin.clone();
-    basin.quality = None;
-    let seasons = budget.seasons.max(1);
-    let days = (seasons * 91) as f64;
     let targets = [Target::Discharge(outlet), Target::Shortage];
     let cfg = |members: usize, seasons: usize, days: usize| {
         let mut c = EnsembleConfig::new(members, seasons, days, 1);
         c.threads = threads;
         c
     };
-    // CPU path: the basin as the CPU path runs it (its own nesting); one member per thread.
-    let mut cpu_basin = basin.clone();
-    cpu_basin.land_engine = None;
-    if let (Some(sd), Some(n)) = (cpu_basin.subdaily.as_mut(), cpu_nested) {
-        sd.nested = n;
-    }
-    let cpu_members = threads.max(2);
-    let t = Instant::now();
-    ensemble::run(
-        &cpu_basin,
-        history,
-        &targets,
-        &cfg(cpu_members, seasons, 91),
-    )?;
-    let cpu_day_s = t.elapsed().as_secs_f64() / days;
-    let (small, large) = (threads.max(8), 4 * threads.max(8));
-    ensemble::run_batched(&basin, history, &targets, &cfg(small, 1, 2), engine, true)?;
-    let time = |n: usize| -> Result<f64, String> {
-        let t = Instant::now();
-        ensemble::run_batched(
-            &basin,
-            history,
-            &targets,
-            &cfg(n, seasons, 91),
-            engine,
-            true,
-        )?;
-        Ok(t.elapsed().as_secs_f64() / days)
+    let time = |run: &dyn Fn() -> Result<(), String>| -> Result<f64, String> {
+        let once = || {
+            let t = Instant::now();
+            run().map(|()| t.elapsed().as_secs_f64())
+        };
+        let first = once()?;
+        Ok(if first < SHORT_RUN_S {
+            first.min(once()?)
+        } else {
+            first
+        })
     };
-    let gpu_small_day_s = time(small)?;
-    let gpu_large_day_s = time(large)?;
-    let first = Probe {
-        cpu_day_s,
-        cpu_members,
-        gpu_small_day_s,
-        gpu_large_day_s,
+    let gpu = |c: &EnsembleConfig| {
+        ensemble::run_batched(basin, history, &targets, c, engine, true).map(|_| ())
+    };
+    let seasons = budget.seasons.max(1);
+    // One member per thread: the memory traffic of all threads, as in a preview.
+    let cpu = cfg(threads, seasons, 91);
+    let cpu_s = time(&|| ensemble::run(basin, history, &targets, &cpu).map(|_| ()))?;
+    // The pipelines of the adapter are built at the first use.
+    gpu(&cfg(1, 1, 2))?;
+    let gpu_ensemble_s = |members: usize| time(&|| gpu(&cfg(members, seasons, 91)));
+    let small = budget.cpu_members.max(1);
+    let gpu_small_s = gpu_ensemble_s(small)?;
+    let mut probe = Probe {
+        cpu_member_s: cpu_s / threads.max(1) as f64,
+        gpu_small_s,
+        gpu_large_s: gpu_small_s,
         small,
-        large,
-        threads,
+        large: small,
     };
-    // Far beyond the measured sizes: measure at the estimate and fit again.
-    let n = first.members(budget);
-    if n > 2 * large {
-        let at_n = time(n)?;
-        return Ok(Probe {
-            gpu_large_day_s: at_n,
-            large: n,
-            ..first
-        });
+    // Room for more members within the budget: the cost per member grows somewhat with the batch
+    // (memory), so a larger batch is measured, and once more where the estimate lies far beyond it.
+    for _ in 0..2 {
+        let n = probe.gpu_members(budget);
+        if n <= probe.large * 5 / 4 {
+            break;
+        }
+        let large = n.min(4 * probe.large);
+        probe.gpu_large_s = gpu_ensemble_s(large)?;
+        probe.large = large;
     }
-    Ok(first)
+    Ok(probe)
 }
 
-/// Up to three years of the package's forcing (365 days each) as the benchmark's weather.
-fn package_history(game: &Game) -> Vec<Vec<Vec<upstream_sim::land::Forcing>>> {
-    let n = game.package().dates.len();
-    (0..(n / 365).min(3))
-        .map(|y| game.package().forcing_days(y * 365..(y + 1) * 365))
-        .collect()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BUDGET: Budget = Budget {
+        cpu_members: 24,
+        max_members: 200,
+        seconds: 3.0,
+        seasons: 4,
+    };
+
+    fn probe(cpu_preview_s: f64, gpu_24_s: f64, large: usize, gpu_large_s: f64) -> Probe {
+        Probe {
+            cpu_member_s: cpu_preview_s / (2 * 24) as f64,
+            gpu_small_s: 0.5 * gpu_24_s,
+            gpu_large_s: 0.5 * gpu_large_s,
+            small: 24,
+            large,
+        }
+    }
+
+    #[test]
+    fn a_slow_preview_keeps_the_members_and_takes_the_faster_path() {
+        let gpu_faster = probe(8.0, 6.0, 24, 6.0);
+        assert_eq!(gpu_faster.gpu_members(&BUDGET), 24);
+        assert!((gpu_faster.gpu_preview_s(24) - 6.0).abs() < 1e-9);
+        assert!((gpu_faster.cpu_preview_s(24) - 8.0).abs() < 1e-9);
+        assert!(gpu_faster.gpu_pays(&BUDGET));
+        assert!(!probe(6.0, 8.0, 24, 8.0).gpu_pays(&BUDGET));
+    }
+
+    #[test]
+    fn a_quick_preview_on_the_gpu_takes_the_members_that_fit_the_budget() {
+        // 0.2 s + 0.02 s a member.
+        let p = probe(0.6, 0.68, 96, 2.12);
+        assert_eq!(p.gpu_members(&BUDGET), 140);
+        assert!(p.gpu_pays(&BUDGET));
+        let quicker = probe(0.6, 0.1, 96, 0.3);
+        assert_eq!(quicker.gpu_members(&BUDGET), 200);
+    }
 }

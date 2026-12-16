@@ -100,8 +100,8 @@ unit identical).
 
 - `regions/common/subdaily.toml`: every unit is nested on both computing paths since 2026-11-25 (before: the units up
   to 150 km2 and the towns with storm-water basins on the CPU path, every unit on the GPU path), so both paths run one
-  model and one parameter set, calibrated with the hourly step (`docs/modules/calibration.md`, "Hourly step"). On the
-  GPU path the cascade runs on the GPU (same hours as the CPU). On the country package the passive run 1950-2019 on the
+  model and one parameter set, calibrated with the hourly step (`docs/modules/calibration.md`, "Hourly step"). In
+  previews on the GPU the cascade runs on the GPU (same hours as the CPU). On the country package the passive run 1950-2019 on the
   CPU path takes 318 s with every unit nested and 317 s with the small units only; on the Ybbs at Greimpersdorf the run
   to 2019 took 5.6 s instead of 4.6 s against no nesting.
 - Flash floods: rain of at least `flash_rain_mm_h` in the wettest hour (section 2).

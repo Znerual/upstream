@@ -43,6 +43,7 @@ use crate::stormwater::DetentionBasin;
 use crate::subdaily::{SubdailyLayer, UnitHours};
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
+use crate::water_use::totals::{AllocationPlan, AllocationTotals};
 use crate::wetland::WetlandLayer;
 
 /// One step of [`Basin::spin_up_observed`]: `day` of `days` of cycle `cycle` (1-based) done;
@@ -171,6 +172,9 @@ pub struct WaterSystem {
     last_outflow_m3d: Vec<f64>,
     /// Water actually taken from each reach yesterday, m3/day.
     last_withdrawn_m3d: Vec<f64>,
+    /// Set for the members of an ensemble ([`WaterSystem::totals_only`]).
+    #[serde(skip)]
+    plan: Option<Box<AllocationPlan>>,
 }
 
 impl WaterSystem {
@@ -185,7 +189,21 @@ impl WaterSystem {
             pending_reach_m3: Vec::new(),
             pending_cell_m3: Vec::new(),
             last_outflow_m3d: Vec::new(),
+            plan: None,
         }
+    }
+
+    /// Allocates only the totals of every day from now on ([`BasinDay::allocation_totals`] in the
+    /// place of [`BasinDay::allocation`]), for the members of an ensemble: the same water, less
+    /// work ([`crate::water_use::totals`]). The sources (but for what they have available), the
+    /// nodes and the law must not change any more. Stays with the full allocation where the law
+    /// calls along the river.
+    pub fn totals_only(&mut self) {
+        let along_the_river = self.river_aware && self.law.model == Model::Seniority;
+        self.plan = (!along_the_river)
+            .then(|| AllocationPlan::new(&self.sources, &self.nodes, &self.law))
+            .flatten()
+            .map(Box::new);
     }
 
     /// Return flows decided but not yet delivered, m3.
@@ -638,6 +656,8 @@ pub struct BasinDay {
     pub recharge: f64,
     /// Allocation of the day when a water system is attached.
     pub allocation: Option<Allocation>,
+    /// Its totals in the place of `allocation` after [`WaterSystem::totals_only`].
+    pub allocation_totals: Option<AllocationTotals>,
     /// Calls of senior downstream rights that curtailed junior upstream river sources today
     /// (empty unless the law is `Model::Seniority` and the water system is river-aware).
     pub river_calls: Vec<RiverCall>,
@@ -772,6 +792,21 @@ pub struct Basin {
 }
 
 impl Basin {
+    /// For the members of an ensemble, whose days only enter season values: leaves out the hours
+    /// of the flash floods and, without a quality chain (which needs the deliveries), the record of
+    /// every claim ([`WaterSystem::totals_only`]). The water and every total stay the same; sources,
+    /// nodes and the law must not change any more.
+    pub fn only_totals(&mut self) {
+        if let Some(sd) = self.subdaily.as_mut() {
+            sd.record_hours = false;
+        }
+        if self.quality.is_none()
+            && let Some(water) = self.water.as_mut()
+        {
+            water.totals_only();
+        }
+    }
+
     pub fn new(reaches: Vec<Reach>, params: BasinParams, initial: State) -> Self {
         let n_units = reaches.len();
         let total_area_km2 = reaches.iter().map(|r| r.area_km2).sum();
@@ -1959,18 +1994,24 @@ impl Basin {
                     _ => source.available_m3d,
                 };
             }
-            let alloc = match &graph {
-                Some(g) => {
+            let withdrawal_m3d = match (&graph, water.plan.as_mut()) {
+                (Some(g), _) => {
                     let out =
                         river_call::allocate_on_river(&water.sources, &water.nodes, &water.law, g);
                     day.river_calls = out.calls;
-                    out.allocation
+                    &day.allocation.insert(out.allocation).source_withdrawal_m3d
                 }
-                None => allocate::allocate(&water.sources, &water.nodes, &water.law),
+                (None, Some(plan)) => {
+                    let totals = plan.run(&water.sources, n);
+                    &day.allocation_totals.insert(totals).source_withdrawal_m3d
+                }
+                (None, None) => {
+                    let out = allocate::allocate(&water.sources, &water.nodes, &water.law);
+                    &day.allocation.insert(out).source_withdrawal_m3d
+                }
             };
-            for (k, kind) in alloc.source_kind.iter().enumerate() {
-                let m3 = alloc.source_withdrawal_m3d[k];
-                match *kind {
+            for (source, &m3) in water.sources.iter().zip(withdrawal_m3d) {
+                match source.kind {
                     SourceKind::River { reach } | SourceKind::Reservoir(reach) => {
                         inputs[reach].withdrawal_m3 += m3;
                     }
@@ -1995,7 +2036,6 @@ impl Basin {
                     }
                 }
             }
-            day.allocation = Some(alloc);
         }
         // Managed recharge: yesterday's take enters the aquifer; today's requests join the
         // withdrawals of the reaches.
@@ -2510,37 +2550,49 @@ impl Basin {
         }
         day.waterbody_precipitation_m3 = river.precipitation_m3.iter().sum();
         day.waterbody_evaporation_m3 = river.evaporation_m3.iter().sum();
-        if let (Some(water), Some(alloc)) = (&mut self.water, &day.allocation) {
+        if let Some(water) = &mut self.water {
+            // From the full allocation or its totals (an ensemble member).
+            let (withdrawal_m3d, to_reaches, to_cells) =
+                match (&day.allocation, &mut day.allocation_totals) {
+                    (Some(a), _) => (
+                        &a.source_withdrawal_m3d,
+                        a.return_to_reaches_m3d(n),
+                        a.return_to_cells_m3d(n),
+                    ),
+                    (None, Some(t)) => (
+                        &t.source_withdrawal_m3d,
+                        std::mem::take(&mut t.return_to_reaches_m3d),
+                        std::mem::take(&mut t.return_to_cells_m3d),
+                    ),
+                    (None, None) => unreachable!("a water system allocates every day"),
+                };
             water.last_outflow_m3d = river.outflow.iter().map(|q| q * 86_400.0).collect();
             // Only river intakes (not reservoir releases) are part of the natural-flow
             // correction of tomorrow; never more than the reach actually supplied.
-            water.last_withdrawn_m3d = alloc
-                .river_withdrawal_m3d(n)
+            let mut asked = vec![0.0; n];
+            for (source, m3) in water.sources.iter().zip(withdrawal_m3d) {
+                if let SourceKind::River { reach } = source.kind {
+                    asked[reach] += m3;
+                }
+            }
+            water.last_withdrawn_m3d = asked
                 .iter()
                 .zip(&river.withdrawn_m3)
                 .map(|(asked, taken)| asked.min(*taken))
                 .collect();
             // Return flows follow the water actually delivered: scale them down where the
             // sources could not supply what was allocated.
-            let allocated: f64 = alloc.source_withdrawal_m3d.iter().sum();
+            let allocated: f64 = withdrawal_m3d.iter().sum();
             let ratio = if allocated > 0.0 {
                 ((allocated - day.supply_deficit_m3) / allocated).clamp(0.0, 1.0)
             } else {
                 1.0
             };
-            for (r, m3) in water
-                .pending_reach_m3
-                .iter_mut()
-                .zip(alloc.return_to_reaches_m3d(n))
-            {
+            for (r, m3) in water.pending_reach_m3.iter_mut().zip(to_reaches) {
                 *r += ratio * m3;
                 day.returns_decided_m3 += ratio * m3;
             }
-            for (c, m3) in water
-                .pending_cell_m3
-                .iter_mut()
-                .zip(alloc.return_to_cells_m3d(n))
-            {
+            for (c, m3) in water.pending_cell_m3.iter_mut().zip(to_cells) {
                 *c += ratio * m3;
                 day.returns_decided_m3 += ratio * m3;
             }

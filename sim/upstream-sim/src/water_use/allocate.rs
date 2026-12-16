@@ -441,7 +441,7 @@ impl Allocation {
 }
 
 /// Volumes below this, m3/day, count as zero.
-const EPS: f64 = 1e-9;
+pub(super) const EPS: f64 = 1e-9;
 
 struct Claim {
     node: usize,
@@ -458,6 +458,42 @@ struct Claim {
     withdrawals: Vec<(usize, f64)>,
     /// Index of the claim's first link in the flat per-claim link flags (`outranked`).
     link_at: usize,
+}
+
+/// Ranking groups of a law: lists of claim indices, from what ranks every claim (whether its node
+/// is governed, its sector, its seniority). Claims of ungoverned nodes form one pro-rata group of
+/// their own, filled first; the law ranks the claims of the governed nodes.
+pub(super) fn groups_of(model: &Model, claims: &[(bool, Sector, u32)]) -> Vec<Vec<usize>> {
+    let governed = |want: bool| (0..claims.len()).filter(move |&i| claims[i].0 == want);
+    let mut groups: Vec<Vec<usize>> = match model {
+        Model::Proportional => return vec![(0..claims.len()).collect()],
+        Model::SectorPriority(order) => {
+            let mut ranked: Vec<Sector> = order.clone();
+            for s in Sector::ALL {
+                if !ranked.contains(&s) {
+                    ranked.push(s);
+                }
+            }
+            ranked
+                .iter()
+                .map(|s| governed(true).filter(|&i| claims[i].1 == *s).collect())
+                .collect()
+        }
+        Model::Seniority => {
+            let mut ranks: Vec<u32> = governed(true).map(|i| claims[i].2).collect();
+            ranks.sort_unstable();
+            ranks.dedup();
+            ranks
+                .iter()
+                .map(|r| governed(true).filter(|&i| claims[i].2 == *r).collect())
+                .collect()
+        }
+    };
+    let free: Vec<usize> = governed(false).collect();
+    if !free.is_empty() {
+        groups.insert(0, free);
+    }
+    groups
 }
 
 /// Allocates water under `law`.
@@ -567,58 +603,14 @@ pub(super) fn allocate_inner(
         }
     }
 
-    // Ranking groups: lists of claim indices. Claims of ungoverned nodes form one pro-rata
-    // group of their own, filled first; the law ranks the claims of the governed nodes.
-    let ruled: Vec<usize> = (0..claims.len())
-        .filter(|&i| nodes[claims[i].node].governed)
+    let ranks: Vec<(bool, Sector, u32)> = claims
+        .iter()
+        .map(|c| {
+            let n = &nodes[c.node];
+            (n.governed, c.sector, n.demands[c.demand].seniority)
+        })
         .collect();
-    let free: Vec<usize> = (0..claims.len())
-        .filter(|&i| !nodes[claims[i].node].governed)
-        .collect();
-    let mut groups: Vec<Vec<usize>> = match &law.model {
-        Model::Proportional => vec![(0..claims.len()).collect()],
-        Model::SectorPriority(order) => {
-            let mut ranked: Vec<Sector> = order.clone();
-            for s in Sector::ALL {
-                if !ranked.contains(&s) {
-                    ranked.push(s);
-                }
-            }
-            ranked
-                .iter()
-                .map(|s| {
-                    ruled
-                        .iter()
-                        .copied()
-                        .filter(|&i| claims[i].sector == *s)
-                        .collect()
-                })
-                .collect()
-        }
-        Model::Seniority => {
-            let mut ranks: Vec<u32> = ruled
-                .iter()
-                .map(|&i| nodes[claims[i].node].demands[claims[i].demand].seniority)
-                .collect();
-            ranks.sort_unstable();
-            ranks.dedup();
-            ranks
-                .iter()
-                .map(|r| {
-                    ruled
-                        .iter()
-                        .copied()
-                        .filter(|&i| {
-                            nodes[claims[i].node].demands[claims[i].demand].seniority == *r
-                        })
-                        .collect()
-                })
-                .collect()
-        }
-    };
-    if law.model != Model::Proportional && !free.is_empty() {
-        groups.insert(0, free);
-    }
+    let groups = groups_of(&law.model, &ranks);
 
     for group in &groups {
         for &ci in group {

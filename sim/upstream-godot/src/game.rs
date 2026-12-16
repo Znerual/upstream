@@ -312,7 +312,7 @@ pub struct BuildingCodeFacts {
 /// The distributed basin run through the forcing series, one season per call.
 pub struct Game {
     model: Basin,
-    /// Where the game computes (`compute.rs`): the GPU path or the CPU path.
+    /// Where the previews are computed (`compute.rs`): the GPU path or the CPU path.
     pub compute: crate::compute::Compute,
     /// Region tables the load read before the flood record (`flood_cache::tables_fingerprint`):
     /// part of the record's cache key, empty when the game was built without them.
@@ -359,6 +359,16 @@ pub struct Game {
         Vec<u32>,
     ),
 }
+
+/// Weather of a day for the game's basin, with the land-use effects the landscape added to it.
+struct DayWeather {
+    forcing: Vec<upstream_sim::land::Forcing>,
+    adjust: Option<Vec<crate::package::LocalAdjust>>,
+}
+
+/// Units from which a day is long enough (some ms) to step the natural reference on a thread of its
+/// own; starting a thread takes about 0.05 ms, more than a day of the small packages.
+const PARALLEL_UNITS: usize = 200;
 
 impl Game {
     /// Builds the model from the package and runs the spin-up described in the module
@@ -428,10 +438,17 @@ impl Game {
         )
     }
 
-    /// After a restore: the sandbox warming of the record days already played.
-    pub(crate) fn restore_warming_offsets(&mut self) {
-        if let Some(c) = self.climate.as_ref() {
-            c.restore_offsets(&mut self.package);
+    /// After a restore: what the seasons already played changed in the weather of the package beside
+    /// its days, the sandbox warming of the record days and the rise of CO2 (`advance_season`), so
+    /// that a preview before the next season reads the same weather.
+    pub(crate) fn restore_weather(&mut self) {
+        let Some(c) = self.climate.as_ref() else {
+            return;
+        };
+        c.restore_offsets(&mut self.package);
+        let played = self.last_truth.is_some();
+        if played && self.landscape.as_ref().is_none_or(|l| !l.has_landcover()) {
+            self.package.pet_co2_rise = Some(c.co2_rise_series());
         }
     }
 
@@ -917,6 +934,33 @@ impl Game {
 
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
+        // The natural reference of the ecology: it sees the package weather (the land-use effects
+        // of the player are not natural) and the calendar of the model after its step (which
+        // `Landscape::before_day` sets from the date, so a leap year does not shift it). The two
+        // basins share nothing, so on a large package they step at the same time.
+        let weather = self.begin_model_day(day);
+        let Some(mut natural) = self.natural.take() else {
+            return self.step_model_day(day, weather);
+        };
+        natural.day_of_year = self.model.day_of_year % 365 + 1;
+        let forcing = self.package.forcing(day);
+        let (result, outflow) = if natural.columns.len() >= PARALLEL_UNITS {
+            std::thread::scope(|s| {
+                let reference = s.spawn(|| natural.step(&forcing).outflow);
+                let result = self.step_model_day(day, weather);
+                (result, reference.join().expect("natural reference"))
+            })
+        } else {
+            let result = self.step_model_day(day, weather);
+            (result, natural.step(&forcing).outflow)
+        };
+        self.natural = Some(natural);
+        self.natural_day = Some(outflow);
+        result
+    }
+
+    /// The weather of the day for the game's basin, and the state the landscape sets before it.
+    fn begin_model_day(&mut self, day: usize) -> DayWeather {
         // Land-use effects on the weather (local temperature, moisture recycling): only after the
         // player changed the land use, else the package forcing as it is.
         let adjust = self
@@ -930,6 +974,15 @@ impl Game {
         if let Some(l) = self.landscape.as_mut() {
             l.before_day(&mut self.model, &self.package, day, &forcing);
         }
+        DayWeather { forcing, adjust }
+    }
+
+    /// The day of the game's basin and of what follows it (landscape, recorder, hazards).
+    fn step_model_day(
+        &mut self,
+        day: usize,
+        DayWeather { forcing, adjust }: DayWeather,
+    ) -> upstream_sim::basin::BasinDay {
         let result = self.model.step(&forcing);
         if let Some(l) = self.landscape.as_mut() {
             l.after_day(&self.package, day, &forcing, &result);
@@ -970,13 +1023,6 @@ impl Game {
                 }
             }
             list.extend(events.into_iter().map(|e| (date, e)));
-        }
-        if let Some(n) = self.natural.as_mut() {
-            // The reference sees the package weather (the land-use effects of the player are
-            // not natural) and the calendar of the model.
-            n.day_of_year = self.model.day_of_year;
-            let d = n.step(&self.package.forcing(day));
-            self.natural_day = Some(d.outflow);
         }
         result
     }
@@ -1044,6 +1090,13 @@ impl Game {
     /// The hazard layer (validation: the probe of a unit).
     pub fn hazards_mut(&mut self) -> Option<&mut upstream_sim::hazards::Hazards> {
         self.hazards.as_mut()
+    }
+
+    /// Calendar days (1 to 365) of the model and of the natural reference after the last step.
+    #[cfg(test)]
+    pub(crate) fn calendar_days(&self) -> (u32, Option<u32>) {
+        let natural = self.natural.as_ref().map(|n| n.day_of_year);
+        (self.model.day_of_year, natural)
     }
 
     /// Whether the natural reference runs.

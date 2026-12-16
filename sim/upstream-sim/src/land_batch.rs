@@ -869,6 +869,10 @@ impl LandHandle {
     }
 }
 
+/// Most days of a block of [`Lockstep`]. Short blocks let the members start early and keep the
+/// outputs small (two blocks are in memory); a month keeps the round trips to the engine rare.
+const BLOCK_DAYS: usize = 31;
+
 /// Basins of one network stepped in lockstep with their land phase batched on an engine: the
 /// members of an ensemble, or one basin run over many days (the flood record). The land state
 /// stays on the engine; every day the CPU part of each member's day runs on a rayon pool.
@@ -883,6 +887,73 @@ pub struct Lockstep {
     max_days: usize,
     day: LandDay,
     pool: rayon::ThreadPool,
+}
+
+/// A block of days the engine has stepped, with the forcing of every member and day.
+struct Block {
+    forcings: Vec<Vec<Vec<Forcing>>>,
+    out: LandOut,
+}
+
+/// The CPU part of the days of a block, every member on a thread of the pool.
+fn finish_block(
+    pool: &rayon::ThreadPool,
+    members: &mut [Basin],
+    pack: &LandPack,
+    slot_of: &[Option<usize>],
+    engine_hours: bool,
+    block: Block,
+    each: MemberDay<'_>,
+) {
+    use rayon::prelude::*;
+    let (lanes, slots, units, count) = (pack.lanes, pack.slots, pack.units, members.len());
+    let Block { forcings, out } = block;
+    pool.install(|| {
+        members
+            .par_iter_mut()
+            .zip(forcings.into_par_iter())
+            .enumerate()
+            .for_each(|(m, (b, f))| {
+                for (d, fd) in f.iter().enumerate() {
+                    let lane_out = &out.lane[d * lanes * OUT..(d + 1) * lanes * OUT];
+                    let fluxes = apply_outputs(b, pack, m, lane_out, None);
+                    let mut shapes = vec![None; units];
+                    if engine_hours && let Some(sd) = b.subdaily.as_mut() {
+                        sd.advance_day();
+                        let per_member = slots / count.max(1);
+                        for (u, slot) in slot_of.iter().enumerate() {
+                            let Some(k) = slot else { continue };
+                            let at = (d * slots + m * per_member + k) * 24;
+                            let mut s = [0.0; 24];
+                            for (dst, x) in s.iter_mut().zip(&out.slot_hours[at..at + 24]) {
+                                *dst = f64::from(*x);
+                            }
+                            let total = fd[u].precipitation.max(0.0);
+                            sd.set_hours(u, s.map(|x| x * total), total);
+                            shapes[u] = sd.shape(u);
+                        }
+                    }
+                    let glacier = pack.glacier.as_ref().map(|g| {
+                        let per_day = g.lanes * crate::glacier_batch::OUT;
+                        g.day(m, units, &out.glacier[d * per_day..(d + 1) * per_day])
+                    });
+                    let start = DayStart {
+                        glacier_year_end: None,
+                        shapes,
+                        engine_hours,
+                        glacier,
+                    };
+                    let dd = b.finish_day(fd, None, start, fluxes);
+                    // The ice and snow at the end of the block, before the last day is handed out.
+                    if d + 1 == f.len()
+                        && let Some(g) = &pack.glacier
+                    {
+                        g.apply_state(b, m, &out.glacier_state);
+                    }
+                    each(m, b, fd, dd);
+                }
+            });
+    });
 }
 
 impl Lockstep {
@@ -906,10 +977,7 @@ impl Lockstep {
             .collect();
         for b in &mut members {
             b.land_engine = None;
-            // Nobody reads the flash-flood hours of these days.
-            if let Some(sd) = b.subdaily.as_mut() {
-                sd.record_hours = false;
-            }
+            b.only_totals();
             if let Some(cover) = b.landcover.as_mut() {
                 for (u, column) in b.columns.iter().enumerate() {
                     cover.sync_to_column(u, column);
@@ -940,7 +1008,7 @@ impl Lockstep {
             }
             pack.slots = members.len() * k;
         }
-        let max_days = engine.max_days(pack.lanes);
+        let max_days = engine.max_days(pack.lanes).min(BLOCK_DAYS);
         let mut run = engine.open(&pack, max_days)?;
         let mut state = Vec::with_capacity(pack.tiles * STATE);
         for (m, b) in members.iter().enumerate() {
@@ -993,11 +1061,15 @@ impl Lockstep {
     /// Steps `days` days: `forcing(member, d)` is member `member`'s forcing of day `d`. Where the
     /// coupling allows (every member has an aquifer, so the CPU part of a day never writes into
     /// the land columns, and the hours are drawn on the engine or there are none), the land phase
-    /// of a block of days runs at once and the members then run the CPU part of those days one
-    /// after the other; a block ends before the day of the glacier year end, which runs alone.
+    /// runs in blocks of days ahead of the members, which then run the CPU part of those days one
+    /// after the other; the day of the glacier year end runs alone. The land columns follow the CPU
+    /// part day by day, but the ice and snow of the glaciers only at the end of a block: a block
+    /// also ends with every period of `period` days, so that what `each` reads from the basin on
+    /// those days (the storage at the end of a season) is of that day.
     pub fn run_days(
         &mut self,
         days: usize,
+        period: usize,
         forcing: &(dyn Fn(usize, usize) -> Vec<Forcing> + Sync),
         each: MemberDay<'_>,
     ) -> Result<(), String> {
@@ -1006,7 +1078,7 @@ impl Lockstep {
         let mut done = 0;
         while done < days {
             let n = if blocks {
-                self.block_len(days - done)
+                self.days_to_year_end(days - done)
             } else {
                 1
             };
@@ -1014,112 +1086,104 @@ impl Lockstep {
                 self.step(&|m| forcing(m, done), each)?;
                 done += 1;
             } else {
-                self.step_block(n, &|m, d| forcing(m, done + d), each)?;
+                let to_period = period - done % period;
+                self.run_stretch(n, (to_period, period), &|m, d| forcing(m, done + d), each)?;
                 done += n;
             }
         }
         Ok(())
     }
 
-    /// Days of the next block: at most `rest` and the engine's limit, ending before the glacier
-    /// year end (1 when it is today).
-    fn block_len(&self, rest: usize) -> usize {
+    /// Days before the glacier year end, at most `rest` (1 when it is today).
+    fn days_to_year_end(&self, rest: usize) -> usize {
         let b = &self.members[0];
-        let limit = rest.min(self.max_days).max(1);
         let Some(year_start) = b.glaciers.as_ref().map(|g| g.year_start_doy) else {
-            return limit;
+            return rest;
         };
-        for d in 0..limit {
-            let doy = (b.day_of_year as usize - 1 + d) % 365 + 1;
-            if doy == year_start as usize {
-                return d.max(1);
-            }
-        }
-        limit
+        (0..rest)
+            .find(|d| (b.day_of_year as usize - 1 + d) % 365 + 1 == year_start as usize)
+            .map_or(rest, |d| d.max(1))
     }
 
-    /// A block of `n` days (see [`Lockstep::run_days`]).
-    fn step_block(
+    /// `days` days without a glacier year end (see [`Lockstep::run_days`]): the engine runs block
+    /// after block on a thread of its own, at most one block ahead, while the members run the CPU
+    /// part of the block before. Nothing of the CPU part enters the land phase of these days.
+    /// `period`: days to the end of the running period and length of the next ones.
+    fn run_stretch(
         &mut self,
-        n: usize,
+        days: usize,
+        period: (usize, usize),
         forcing: &(dyn Fn(usize, usize) -> Vec<Forcing> + Sync),
         each: MemberDay<'_>,
     ) -> Result<(), String> {
         use rayon::prelude::*;
-        let members = self.members.len();
-        let units = self.pack.units;
-        let forcings: Vec<Vec<Vec<Forcing>>> = self.pool.install(|| {
-            (0..members)
-                .into_par_iter()
-                .map(|m| (0..n).map(|d| forcing(m, d)).collect())
-                .collect()
-        });
-        let day = &mut self.day;
-        day.days = n;
-        day.day_of_year = self.members[0].day_of_year;
-        day.columns.clear();
-        day.hours.clear();
-        let nested = self.engine_hours.then_some(self.nested.as_slice());
-        for (m, f) in forcings.iter().enumerate() {
-            for (d, fd) in f.iter().enumerate() {
-                write_inputs(day, &self.pack, m, d, fd, &[], nested);
-            }
-        }
-        if let Some(sd) = self.members[0].subdaily.as_ref() {
-            day.hours_day = sd.day_count() + 1;
-            day.hours_seed = sd.seed;
-        }
-        let out = self.run.step(day, false)?;
-        day.days = 1;
-        let pack = &self.pack;
-        let lanes = pack.lanes;
-        let slots = pack.slots;
-        let slot_of = &self.slot_of;
-        let engine_hours = self.engine_hours;
-        self.pool.install(|| {
-            self.members
-                .par_iter_mut()
-                .zip(forcings.into_par_iter())
-                .enumerate()
-                .for_each(|(m, (b, f))| {
-                    for (d, fd) in f.iter().enumerate() {
-                        let lane_out = &out.lane[d * lanes * OUT..(d + 1) * lanes * OUT];
-                        let fluxes = apply_outputs(b, pack, m, lane_out, None);
-                        let mut shapes = vec![None; units];
-                        if engine_hours && let Some(sd) = b.subdaily.as_mut() {
-                            sd.advance_day();
-                            let per_member = slots / members.max(1);
-                            for (u, slot) in slot_of.iter().enumerate() {
-                                let Some(k) = slot else { continue };
-                                let at = (d * slots + m * per_member + k) * 24;
-                                let mut s = [0.0; 24];
-                                for (dst, x) in s.iter_mut().zip(&out.slot_hours[at..at + 24]) {
-                                    *dst = f64::from(*x);
-                                }
-                                let total = fd[u].precipitation.max(0.0);
-                                sd.set_hours(u, s.map(|x| x * total), total);
-                                shapes[u] = sd.shape(u);
-                            }
+        let Self {
+            members,
+            pack,
+            run,
+            engine_hours,
+            nested,
+            slot_of,
+            max_days,
+            day,
+            pool,
+        } = self;
+        let (pack, pool, engine_hours) = (&*pack, &*pool, *engine_hours);
+        let nested = engine_hours.then_some(nested.as_slice());
+        let first_day = members[0].day_of_year as usize;
+        let hours = members[0]
+            .subdaily
+            .as_ref()
+            .map(|sd| (sd.day_count() + 1, sd.seed));
+        let count = members.len();
+        let block = (*max_days).max(1);
+        std::thread::scope(|scope| {
+            // Without a buffer: the engine waits with a finished block until the members take it.
+            let (send, receive) = std::sync::mpsc::sync_channel::<Result<Block, String>>(0);
+            scope.spawn(move || {
+                let mut from = 0;
+                while from < days {
+                    let to_period = if from < period.0 {
+                        period.0 - from
+                    } else {
+                        period.1 - (from - period.0) % period.1
+                    };
+                    let n = block.min(days - from).min(to_period);
+                    let of_member =
+                        |m: usize| (0..n).map(|d| forcing(m, from + d)).collect::<Vec<_>>();
+                    // The pool is idle only before the first block.
+                    let forcings: Vec<Vec<Vec<Forcing>>> = if from == 0 {
+                        pool.install(|| (0..count).into_par_iter().map(of_member).collect())
+                    } else {
+                        (0..count).map(of_member).collect()
+                    };
+                    day.days = n;
+                    day.day_of_year = ((first_day - 1 + from) % 365 + 1) as u32;
+                    day.columns.clear();
+                    day.hours.clear();
+                    for (m, f) in forcings.iter().enumerate() {
+                        for (d, fd) in f.iter().enumerate() {
+                            write_inputs(day, pack, m, d, fd, &[], nested);
                         }
-                        let glacier = pack.glacier.as_ref().map(|g| {
-                            let per_day = g.lanes * crate::glacier_batch::OUT;
-                            g.day(m, units, &out.glacier[d * per_day..(d + 1) * per_day])
-                        });
-                        let start = DayStart {
-                            glacier_year_end: None,
-                            shapes,
-                            engine_hours,
-                            glacier,
-                        };
-                        let dd = b.finish_day(fd, None, start, fluxes);
-                        each(m, b, fd, dd);
                     }
-                    if let Some(g) = &pack.glacier {
-                        g.apply_state(b, m, &out.glacier_state);
+                    if let Some((count, seed)) = hours {
+                        day.hours_day = count + from as u64;
+                        day.hours_seed = seed;
                     }
-                });
-        });
-        Ok(())
+                    let out = run.step(day, false).map(|out| Block { forcings, out });
+                    let failed = out.is_err();
+                    if send.send(out).is_err() || failed {
+                        break;
+                    }
+                    from += n;
+                }
+                day.days = 1;
+            });
+            for b in receive {
+                finish_block(pool, members, pack, slot_of, engine_hours, b?, each);
+            }
+            Ok(())
+        })
     }
 
     /// Steps every member one day with its forcing (`forcing(member)`); `each(member, basin,

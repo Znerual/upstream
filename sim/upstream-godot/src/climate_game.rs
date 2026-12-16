@@ -42,7 +42,7 @@
 //! Generated days carry `T_game(y) - T_hist(reference year of the generator)`; historical days of the
 //! preview ensembles carry `T_game(game year) - T_hist(weather year)` ([`ClimateGame::preview_history`]).
 
-use std::{cell::RefCell, collections::BTreeMap, fs, path::Path};
+use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 
 use serde::Deserialize;
 use upstream_game::turn::Event;
@@ -50,7 +50,6 @@ use upstream_sim::{
     climate_delta::{GlobalWarming, HistoricalBasis, PatternTable, UnitPerturbation},
     fair::Params,
     fair_fit::Response,
-    land::Forcing,
     world_emissions::{ClimateEngine, EmissionsLedger, ScenarioTable, params_with_ecs},
 };
 
@@ -58,6 +57,7 @@ use crate::{
     calendar::Date,
     climate_export::{parse_heavy_share, parse_land_params},
     package::{Package, VARIABLES},
+    preview_weather::{PreviewWeather, PreviewYears},
     time::{self, Continuation, HORIZON_YEAR},
 };
 
@@ -414,7 +414,7 @@ pub struct ClimateGame {
     summits: Vec<SummitRecord>,
     /// The weather generator of the package; without it the campaign ends with the record.
     weather: Option<Continuation>,
-    history_cache: RefCell<Option<(HistoryKey, History)>>,
+    history_cache: RefCell<Option<(HistoryKey, Arc<PreviewYears>)>>,
     /// Last game year that can be played ([`HORIZON_YEAR`], later in the free play).
     last_playable: i32,
     /// Sandbox lever: warming added to the weather of every season from now on, K, and the
@@ -423,13 +423,12 @@ pub struct ClimateGame {
     applied_offsets: Vec<(usize, usize, f64)>,
 }
 
-/// Daily forcing of years for the preview ensembles: `[year][day][unit]`.
-pub type History = Vec<Vec<Vec<Forcing>>>;
-
+/// What the preview weather was formed for: the game year and the package index of the next day
+/// (a new season drops the days the last one had formed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum HistoryKey {
-    Warmed(i32),
-    Generated(usize),
+struct HistoryKey {
+    year: i32,
+    index: usize,
 }
 
 impl ClimateGame {
@@ -727,6 +726,7 @@ impl ClimateGame {
     /// Puts the sandbox offsets back into the record days of a package read from its files (a
     /// loaded save): the same sums as when the seasons were played.
     pub fn restore_offsets(&self, package: &mut Package) {
+        self.history_cache.borrow_mut().take();
         let per_day = package.units() * VARIABLES;
         for &(from, to, k) in &self.applied_offsets {
             for d in from..to {
@@ -976,13 +976,13 @@ impl ClimateGame {
     /// `dT = T_game(year) - T_hist(record year)`); seasons that reach past the record use synthetic
     /// years of the weather generator, warmed like the real continuation. `None` if the package has
     /// no climate (the caller falls back to the plain record years).
-    pub fn preview_history(
-        &self,
-        package: &Package,
+    pub fn preview_history<'a>(
+        &'a self,
+        package: &'a Package,
         index: usize,
         seed: u64,
         seasons: usize,
-    ) -> Result<History, String> {
+    ) -> Result<PreviewWeather<'a>, String> {
         let cursor = package
             .dates
             .get(index)
@@ -1001,19 +1001,18 @@ impl ClimateGame {
             d
         };
         let reaches_past_record = horizon > self.record_end.next_day() && self.has_generator();
-        let key = if reaches_past_record {
-            HistoryKey::Generated(index)
-        } else {
-            HistoryKey::Warmed(year)
-        };
+        let key = HistoryKey { year, index };
         if let Some((k, h)) = self.history_cache.borrow().as_ref()
             && *k == key
         {
-            return Ok(h.clone());
+            return Ok(h.view(package, &self.perturbation));
         }
-        let history = if reaches_past_record {
+        // Frees the days of the last season before new ones are formed.
+        *self.history_cache.borrow_mut() = None;
+        let years = if reaches_past_record {
             let dt = self.warming_of_generated(year)? + self.warming_offset_k;
-            self.weather
+            let generated = self
+                .weather
                 .as_ref()
                 .expect("has generator")
                 .preview_years(
@@ -1026,12 +1025,21 @@ impl ClimateGame {
                     ),
                     seed,
                     PREVIEW_YEARS,
-                )?
+                )?;
+            PreviewYears::Stored(generated)
         } else {
             self.warmed_record_years(package, year)
         };
-        *self.history_cache.borrow_mut() = Some((key, history.clone()));
-        Ok(history)
+        let years = Arc::new(years);
+        let view = years.view(package, &self.perturbation);
+        *self.history_cache.borrow_mut() = Some((key, years));
+        Ok(view)
+    }
+
+    /// Drops the kept preview weather, so that the next preview forms it again.
+    #[cfg(test)]
+    pub(crate) fn forget_preview_weather(&self) {
+        self.history_cache.borrow_mut().take();
     }
 
     /// Rise of CO2 for preview weather of `weather_year` read in game year `game_year`, for the
@@ -1048,35 +1056,26 @@ impl ClimateGame {
             .or_else(|| package.pet_co2_rise(game_year))
     }
 
-    /// The record years of the package as daily forcing, warmed to the climate of `game_year`.
-    fn warmed_record_years(&self, package: &Package, game_year: i32) -> History {
-        let per_day = package.units() * VARIABLES;
-        let mut years: Vec<Vec<Vec<Forcing>>> = Vec::new();
-        let mut current = None;
-        let record_end = self.record_end;
-        for (d, date) in package.dates.iter().enumerate() {
-            if *date > record_end {
-                break;
-            }
-            if current != Some(date.year) {
-                years.push(Vec::new());
-                current = Some(date.year);
-            }
-            let dt = self
-                .warming
-                .warming_for_day(date.year, game_year)
-                .unwrap_or(0.0)
-                + self.warming_offset_k
-                - self.offset_in(d);
-            let mut values = package.forcing[d * per_day..(d + 1) * per_day].to_vec();
-            time::warm_values(&mut values, date.month as u8, &self.perturbation, dt);
-            years.last_mut().expect("pushed").push(package.forcing_from(
-                &values,
-                date.day_of_year(),
-                self.preview_co2_rise(package, date.year, game_year),
-            ));
-        }
-        years
+    /// The record years of the package, warmed to the climate of `game_year`.
+    fn warmed_record_years(&self, package: &Package, game_year: i32) -> PreviewYears {
+        let record_days = package
+            .dates
+            .iter()
+            .take_while(|d| **d <= self.record_end)
+            .count();
+        PreviewYears::record(
+            package,
+            record_days,
+            // Days the sandbox already warmed in the package get the rest of the offset only.
+            |d, weather_year| {
+                self.warming
+                    .warming_for_day(weather_year, game_year)
+                    .unwrap_or(0.0)
+                    + self.warming_offset_k
+                    - self.offset_in(d)
+            },
+            |weather_year| self.preview_co2_rise(package, weather_year, game_year),
+        )
     }
 
     // ----- summits --------------------------------------------------------------------------------
@@ -1311,4 +1310,4 @@ upstream_sim::snapshot! { ClimateGame {
 } }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

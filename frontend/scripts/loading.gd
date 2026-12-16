@@ -57,7 +57,7 @@ func setup(title: String, dir: String) -> void:
 	Style.text(box, "Upstream", "kicker")
 	Style.text(box, title, "display")
 	_label(box, _package_line(dir), 13, DIM_TEXT)
-	# Where the model computes ("Computing on <adapter>" or "Computing on the CPU"), once chosen.
+	# Where the model computes ("Computing on the CPU", "..., previews on <adapter>"), once chosen.
 	_compute = _label(box, "", 13, DIM_TEXT)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)

@@ -1,6 +1,11 @@
-//! Times loading a package, playing seasons and a preview (baseline for the GPU core).
+//! Times loading a package, playing seasons and previews (baseline for the GPU core), with a hash
+//! of the results and the peak memory.
 //!
-//! Usage: season_bench <package dir> [seasons] [members]
+//! Usage: season_bench <package dir> [seasons] [previews]
+//!
+//! The previews are of wells of growing capacity in one unit (`BENCH_UNIT`, default 0; on a country
+//! package it must be a unit of the player), so the first one of the list is the first preview of
+//! the season and the others are later ones with nothing changed but the action.
 use std::path::Path;
 use std::time::Instant;
 use upstream_godot::actions::{Action, Campaign};
@@ -48,26 +53,34 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
-    let action = Action::Wells {
-        unit,
-        capacity_m3d: 1000.0,
-    };
-    let t = Instant::now();
-    let p = c.preview(&g, &action);
-    println!(
-        "preview: {:.2} s {:?}",
-        t.elapsed().as_secs_f64(),
-        p.as_ref().err()
-    );
-    if let Ok(p) = &p {
-        let mut h: u64 = 0xcbf29ce484222325;
-        for s in &p.series {
-            for b in s.with.iter().chain(&s.without) {
-                for v in [b.p05, b.p25, b.p50, b.p75, b.p95] {
-                    h = (h ^ v.to_bits()).wrapping_mul(0x100000001b3);
+    let previews: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
+    for k in 0..previews {
+        let action = Action::Wells {
+            unit,
+            capacity_m3d: 1000.0 * (k + 1) as f64,
+        };
+        let t = Instant::now();
+        let p = c.preview(&g, &action);
+        let s = t.elapsed().as_secs_f64();
+        match p {
+            Ok(p) => {
+                let mut h: u64 = 0xcbf29ce484222325;
+                for s in &p.series {
+                    for b in s.with.iter().chain(&s.without) {
+                        for v in [b.p05, b.p25, b.p50, b.p75, b.p95] {
+                            h = (h ^ v.to_bits()).wrapping_mul(0x100000001b3);
+                        }
+                    }
                 }
+                println!("preview {k}: {s:.2} s, hash {h:016x}");
             }
+            Err(e) => println!("preview {k}: {e}"),
         }
-        println!("preview hash {h:016x}");
+    }
+    if let Some(line) = std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|t| t.lines().find(|l| l.starts_with("VmHWM")).map(String::from))
+    {
+        println!("peak memory {line}");
     }
 }

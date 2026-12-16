@@ -183,7 +183,7 @@ pub fn tetrachoric(t1: f64, t2: f64, p_both: f64, rule: &(Vec<f64>, Vec<f64>)) -
 
 /// Value of an empty `f64` sum (`Iterator::sum`), the start of every dot product below, so that
 /// the tiled kernels reproduce `iter().map(..).sum()` bit for bit.
-fn sum_start() -> f64 {
+pub(super) fn sum_start() -> f64 {
     std::iter::empty::<f64>().sum()
 }
 

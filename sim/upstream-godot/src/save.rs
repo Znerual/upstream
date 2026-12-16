@@ -79,7 +79,8 @@ pub struct SaveHeader {
     pub score: Option<f64>,
     /// The campaign has ended.
     pub over: bool,
-    /// Computing path: `cpu` or `gpu`, and its label for the player.
+    /// Where the seasons ran: `cpu`, in saves until 2026-12-15 also `gpu`, and its label for the
+    /// player.
     pub compute: String,
     pub compute_label: String,
     pub seed: u64,
@@ -96,7 +97,6 @@ pub struct SaveHeader {
 struct StateRef<'a> {
     campaign: <Campaign as Snapshot>::Ref<'a>,
     game: <Game as Snapshot>::Ref<'a>,
-    cpu_nested: &'a Option<Vec<bool>>,
     frontend: &'a str,
 }
 
@@ -105,7 +105,9 @@ struct StateRef<'a> {
 pub struct SavedCampaign {
     campaign: <Campaign as Snapshot>::Owned,
     game: <Game as Snapshot>::Owned,
-    /// Hourly nesting of the CPU path when the save comes from the GPU path (`compute.rs`).
+    /// Hourly nesting of the CPU path in a save of the time when the seasons could run on the GPU,
+    /// which nested every unit (until 2026-12-15).
+    #[serde(default)]
     cpu_nested: Option<Vec<bool>>,
     /// State of the front end, a text returned to it unchanged.
     #[serde(default)]
@@ -129,8 +131,10 @@ impl SavedCampaign {
         let fail = |e: String| format!("the save does not fit this package: {e}");
         campaign.restore(self.campaign).map_err(fail)?;
         game.restore(self.game).map_err(fail)?;
-        crate::compute::restore_nesting(game, self.cpu_nested);
-        game.restore_warming_offsets();
+        if let (Some(nested), Some(sd)) = (self.cpu_nested, game.basin_mut().subdaily.as_mut()) {
+            sd.nested = nested;
+        }
+        game.restore_weather();
         if let Some(mut l) = game.landscape.take() {
             if let Some(q) = l.quality.as_mut() {
                 q.after_restore(game.package());
@@ -186,7 +190,6 @@ pub fn pack(
     let state = StateRef {
         campaign: campaign.capture(),
         game: game.capture(),
-        cpu_nested: &game.compute.cpu_nested,
         frontend,
     };
     let state = rmp_serde::to_vec_named(&state).map_err(|e| format!("cannot save: {e}"))?;
@@ -208,8 +211,8 @@ pub fn pack(
         planned: campaign.planned_orders(),
         score: campaign.last().map(|_| campaign.state().score.last_total),
         over: campaign.state().status != upstream_game::state::GameStatus::Running,
-        compute: if game.compute.is_gpu() { "gpu" } else { "cpu" }.to_string(),
-        compute_label: game.compute.label(),
+        compute: "cpu".to_string(),
+        compute_label: crate::compute::CPU_LABEL.to_string(),
         seed: origin.seed,
         run: campaign.run().state.setup.clone(),
         run_name: campaign.run().name(),
@@ -413,16 +416,13 @@ pub fn check(
     Ok(warnings)
 }
 
-/// Warning when the save was made on the other computing path than the one that runs now.
-pub fn path_warning(header: &SaveHeader, gpu_now: bool) -> Option<String> {
-    let now = if gpu_now { "gpu" } else { "cpu" };
-    (header.compute != now).then(|| {
-        format!(
-            "The save was computed on the {}, the game now computes on the {}. The seasons to come \
-             can differ slightly.",
-            header.compute.to_uppercase(),
-            now.to_uppercase()
-        )
+/// Warning when the seasons of the save ran on the GPU (possible until 2026-12-15): the seasons
+/// now run on the CPU on every machine.
+pub fn path_warning(header: &SaveHeader) -> Option<String> {
+    (header.compute == "gpu").then(|| {
+        "The save was computed on the GPU, the game now computes the seasons on the CPU. The \
+         seasons to come can differ slightly."
+            .to_string()
     })
 }
 
