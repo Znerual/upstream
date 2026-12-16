@@ -15,6 +15,13 @@ const TEXTS := {
 	"switch": "Advisors may speak without being asked",
 	"show": "Show on the map",
 	"window": "Open the window",
+	"window:research": "Open Research",
+	"window:law": "Open Law",
+	"window:supply": "Open Supply",
+	"window:budget": "Open Budget",
+	"window:energy": "Open Energy",
+	"window:food": "Open Food",
+	"window:health": "Open Health",
 	"law": "Open the law",
 	"tool": "Go to the order",
 	"cause": "Follow the causes",
@@ -77,7 +84,7 @@ func _voice(parent: Control, a: Dictionary) -> void:
 	if not units.is_empty():
 		_link(row, TEXTS["show"], func(): explain.focus_requested.emit(units, a["name"], ""))
 	if target != "":
-		_link(row, TEXTS.get(target.get_slice(":", 0), TEXTS["window"]), func(): explain.open_target(target, units))
+		_link(row, TEXTS.get(target, TEXTS.get(target.get_slice(":", 0), TEXTS["window"])), func(): explain.open_target(target, units))
 
 
 func _link(parent: Control, text: String, callback: Callable) -> Button:

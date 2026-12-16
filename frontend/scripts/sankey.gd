@@ -127,7 +127,7 @@ func _layout() -> void:
 		# The inner boxes lie on a slope from the land (top) to the rivers (bottom).
 		var y := 0.0
 		if c > 0 and c < last:
-			y = (size.y - total) * (float(used.find(c) - 1) / maxf(used.size() - 3, 1)) if used.size() > 3 else (size.y - total) * 0.5
+			y = (size.y - total) * sqrt(float(used.find(c) - 1) / maxf(used.size() - 3, 1)) if used.size() > 3 else (size.y - total) * 0.5
 			y = maxf(y, 18.0)
 		for id in columns[c]:
 			var h := maxf(_boxes[id]["water"] * scale, 1.5)
@@ -137,7 +137,7 @@ func _layout() -> void:
 	var list: Array = picture["streams"].duplicate()
 	var leave := {}
 	var enter := {}
-	list.sort_custom(func(a, b): return ORDER.find(a["to"]) < ORDER.find(b["to"]))
+	list.sort_custom(func(a, b): return _boxes[a["to"]]["rect"].position.y < _boxes[b["to"]]["rect"].position.y)
 	for s in list:
 		leave[s] = _boxes[s["from"]]["rect"].position.y + float(_boxes[s["from"]].get("left_at", 0.0))
 		_boxes[s["from"]]["left_at"] = float(_boxes[s["from"]].get("left_at", 0.0)) + s["m3"] * scale
@@ -230,7 +230,7 @@ func _draw_box(box: Dictionary, id: String, last: int) -> void:
 	var name: String = box["label"]
 	var value := amount(box["water"])
 	var usual := _usual(id)
-	if not is_nan(usual):
+	if _worth_naming(usual, box["water"]):
 		value += " · " + TEXTS["usual"] % amount(usual)
 	var middle := clampf(r.get_center().y, 14.0, size.y - 14.0)
 	if box["column"] == 0:
@@ -253,6 +253,12 @@ func _usual(id: String) -> float:
 	return sum
 
 
+## Whether a usual amount says anything: over a year the stores usually give back what they took, and the
+## usual seasons are simulated without water use (explain/normals.rs), so both would read "usual 0".
+func _worth_naming(usual: float, now: float) -> bool:
+	return not is_nan(usual) and usual > 0.02 * now
+
+
 func _get_tooltip(at: Vector2) -> String:
 	var inputs := 0.0
 	for id in _boxes:
@@ -264,7 +270,7 @@ func _get_tooltip(at: Vector2) -> String:
 			var lines := PackedStringArray(["%s › %s" % [_boxes[s["from"]]["label"], _boxes[s["to"]]["label"]]])
 			lines.append("%s (%s)" % [amount(s["m3"]), s["source"]])
 			lines.append(Style.units("%.0f m3, %.2f m3/s" % [s["m3"], s["m3"] / (days * 86400.0)]))
-			if not is_nan(s["usual_m3"]):
+			if _worth_naming(s["usual_m3"], s["m3"]):
 				lines.append(TEXTS["usual"] % amount(s["usual_m3"]))
 			if inputs > 0.0:
 				lines.append(TEXTS["share"] % (100.0 * s["m3"] / inputs))

@@ -153,7 +153,7 @@ func _causes(main: Node) -> void:
 		for l in page["links"]:
 			if l["id"] != "":
 				open.append(l["id"])
-	print("causes: %d pages, %d left" % [seen.size(), open.size()])
+	print("causes: %d pages, %d left: %s" % [seen.size(), open.size(), " ".join(seen.keys())])
 	await process_frame
 	var state: Dictionary = main.explain.save_state()
 	main.explain.close()

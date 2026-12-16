@@ -1189,7 +1189,6 @@ func _fill_supply() -> void:
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 15)
-	_why_link(_window_body, "shortage")
 	var units: Array = o["units"].duplicate()
 	units.sort_custom(func(a, b): return a["reliability"] < b["reliability"])
 	if units.filter(func(u): return u["requested_m3"] > 0.0 and u["reliability"] < 0.9995).is_empty():

@@ -897,6 +897,10 @@ func _screenshot_actions() -> void:
 	elif panel == "advisors":
 		hud.advisors.asked = true
 		hud.refresh()
+		var scroll: ScrollContainer = layout._tab_pages["Season"]
+		for i in 3:
+			await get_tree().process_frame
+		scroll.ensure_control_visible(scroll.find_child("AskAdvisors", true, false))
 	elif panel == "law_health":
 		action_panels.show_law_health()
 	elif panel == "law_land":

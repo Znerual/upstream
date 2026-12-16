@@ -24,4 +24,6 @@ static func places(text: String, sites) -> String:
 	for k in range(found.size() - 1, -1, -1):
 		var m: RegExMatch = found[k]
 		out = out.substr(0, m.get_start()) + place(int(m.get_string(1)), sites) + out.substr(m.get_end())
+	# A number keeps its percent sign on the line.
+	out = out.replace(" %", "\u00a0%")
 	return out.substr(0, 1).to_upper() + out.substr(1)

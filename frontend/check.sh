@@ -83,7 +83,7 @@ rm -rf "$saves"
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 # Chain of causes, water balance, advisors and the guided tour (docs/modules/explain.md).
 step explain "EXPLAIN OK" "$godot" --headless --path "$here" -s res://scripts/explain_checks.gd
-step explain_stress "EXPLAIN OK" env UPSTREAM_DEMAND_STRESS=60 UPSTREAM_DEV_PRESET=gauges,weather,groundwater_model \
+step explain_stress "EXPLAIN OK" env UPSTREAM_DEMAND_STRESS=1500 UPSTREAM_DEV_PRESET=gauges,weather,groundwater_model \
     "$godot" --headless --path "$here" -s res://scripts/explain_checks.gd
 # Modes: a scenario from its start year to its end with the debrief, free play, the sandbox.
 step smoke_modes "SMOKE MODES OK" "$godot" --headless --path "$here" -s res://scripts/smoke_modes.gd
