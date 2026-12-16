@@ -1029,7 +1029,7 @@ class Country:
             # Outfalls snapped to their receiving river on the network (the 200 m routing of the flat valleys can put
             # them into a side catchment, which small units no longer absorb).
             br.python("loads_plants_hydrowaste.py", plants, labels, out / "plants.csv", "--country", ",".join(countries),
-                      "--upstream", self.units() / "upstream_km2.bin")
+                      "--upstream", self.units() / "upstream_km2.bin", "--gauges", self.dir / "gauges.csv")
         br.Catchment.loads(self.layers())
 
     def parcel_tiles(self, year: str) -> list[pathlib.Path]:
