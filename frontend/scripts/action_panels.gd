@@ -332,6 +332,8 @@ func refresh() -> void:
 			money = "No debt"
 		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d" % [
 			money, t["political_capital"], t["approval"], t["stations"]]
+		if t["in_opposition"]:
+			_readout.text += "  |  In opposition"
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":
@@ -940,6 +942,10 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 func _fill_law() -> void:
 	var t: Dictionary = api.treasury()
 	_label(_window_body, "In force: " + t["law"], 13, GOOD, true)
+	if t["in_opposition"]:
+		var until: int = t["next_election_year"]
+		_label(_window_body, "You are in opposition%s. You still build, research, pay and enforce, but the government passes the laws. Table a motion: it costs less political capital than a law, the capital is spent whatever the vote, and it passes more often when your approval is high and the groups want the change. What passes is a compromise between the present law and yours." % (
+			" until the election before spring %d at least" % until if until > 0 else ""), 13, WARN, true)
 	_label(_window_body, "Laws are decided at the end of the turn and come into force after their delay (longer when approval is low). Figures are at full compliance; enforcement raises compliance. Political capital: %.0f." % t["political_capital"], 12, DIM_TEXT, true)
 	_law_preview_box = VBoxContainer.new()
 	# Sections, folded except the water rules (calm by default; docs/ui-design.md, section 5): a
@@ -1064,7 +1070,7 @@ func _law_row(p: Dictionary) -> void:
 		in_force.visible = not same
 		var q: Dictionary = api.quote_policy(id, v[0], v[1])
 		if q["ok"]:
-			info.text = Style.units("Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])])
+			info.text = law_cost(q, controller, "" if allocation else api.policy_level_text(id, q["level"]))
 			if q["enforcement_meur_year"] > 0.0:
 				info.text += " Enforcement up to %s a year." % controller.meur(q["enforcement_meur_year"])
 			var groups := PackedStringArray()
@@ -1091,7 +1097,8 @@ func _law_row(p: Dictionary) -> void:
 			_draw_preview(_law_preview_box, result)
 		else:
 			_label(_law_preview_box, "Preview: " + result["error"], 12, BAD, true))
-	_button(buttons, "Enact at end of turn", func():
+	var opposition: bool = api.treasury()["in_opposition"]
+	_button(buttons, "Table a motion" if opposition else "Enact at end of turn", func():
 		var v: Array = read.call()
 		var err: String = api.plan_policy(id, v[0], v[1])
 		if err != "":
@@ -1106,9 +1113,20 @@ func _law_row(p: Dictionary) -> void:
 			api.unplan_policy(id)
 			refresh())
 	if not allocation and absf(p["level"] - p["default"]) > 1e-9:
-		_button(buttons, "Repeal", func():
+		_button(buttons, "Move to repeal" if opposition else "Repeal", func():
 			api.plan_repeal(id)
 			refresh())
+
+
+## What a quoted law costs (`quote_policy`), or in opposition the motion for it: its chance and the
+## compromise `level_text`. Also used by the climate window.
+static func law_cost(q: Dictionary, controller, level_text: String) -> String:
+	if not q["motion"]:
+		return Style.units("Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])])
+	var text := "A motion costs %.1f political capital (you have %.0f); the government adopts it with a chance of %.0f %%." % [q["capital"], q["have_capital"], 100.0 * q["chance"]]
+	if level_text != "":
+		text += " It would pass: %s." % level_text.trim_suffix(".")
+	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])])
 
 
 func _fill_supply() -> void:

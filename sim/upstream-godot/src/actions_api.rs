@@ -639,6 +639,13 @@ impl UpstreamActions {
         d.set("debt_meur", s.debt_meur);
         d.set("political_capital", s.political_capital);
         d.set("credibility", s.credibility);
+        // Government or opposition (`upstream_game::opposition`), and the year of the next
+        // election (held before its spring; 0: none before the end of the run).
+        d.set("in_opposition", s.in_opposition());
+        d.set(
+            "next_election_year",
+            i64::from(c.next_election_year().unwrap_or(0)),
+        );
         d.set("approval", s.mean_approval(c.config()));
         d.set("gdp_meur_year", s.gdp_meur_year);
         d.set("stations", c.station_count(game) as i64);
@@ -1303,7 +1310,8 @@ impl UpstreamActions {
             .map_or_else(GString::new, |t| g(&t))
     }
 
-    /// Capital, delay and money of enacting a law (`choice` "" for level policies).
+    /// Capital, delay and money of enacting a law (`choice` "" for level policies). In opposition
+    /// (`motion`) those of a motion, with its `chance` and the `level` of the compromise.
     #[func]
     fn quote_policy(&self, id: GString, level: f64, choice: GString) -> VarDictionary {
         let Some(c) = self.campaign.as_ref() else {
@@ -1322,6 +1330,17 @@ impl UpstreamActions {
                 d.set("delay_seasons", i64::from(delay));
                 d.set("money_meur", money);
                 d.set("have_capital", c.state().political_capital);
+                // In opposition the order is a motion: its chance and the compromise.
+                let motion = c.quote_motion(
+                    &id.to_string(),
+                    level,
+                    (!choice.is_empty()).then_some(choice.as_str()),
+                );
+                let motion = motion.and_then(Result::ok);
+                d.set("motion", motion.is_some());
+                let level = motion.as_ref().map_or(level, |m| m.level);
+                d.set("chance", motion.map_or(1.0, |m| m.probability));
+                d.set("level", level);
                 let (approval, enforcement) = c.policy_effects(
                     &id.to_string(),
                     level,

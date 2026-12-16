@@ -239,7 +239,8 @@ impl UpstreamActions {
 
     /// Mode and progress for the HUD: `mode`, `title`, `task`, `phase` (`playing`, `ended`,
     /// `free_play`), `start_year`, `end_year`, `progress` (0 to 1), `seasons_left`, `scored`,
-    /// `points`, `objectives` (`text`, `value`, `met`, `known`), `levers` and `sandbox` (their ranges). Empty
+    /// `points`, `in_opposition`, `next_election_year` (0: none), `objectives` (`text`, `value`,
+    /// `met`, `known`), `levers` and `sandbox` (their ranges). Empty
     /// without a campaign.
     #[func]
     fn run_status(&self) -> VarDictionary {
@@ -270,6 +271,11 @@ impl UpstreamActions {
         d.set("seasons_left", i64::from(total) - s.samples.len() as i64);
         d.set("scored", s.scored());
         d.set("no_loss", s.no_loss());
+        d.set("in_opposition", c.state().in_opposition());
+        d.set(
+            "next_election_year",
+            i64::from(c.next_election_year().unwrap_or(0)),
+        );
         d.set(
             "points",
             modes::score(&r.tables.rules.scoring, &s.samples).points,
@@ -303,7 +309,7 @@ impl UpstreamActions {
     }
 
     /// The debrief of a run, also while it goes on: `ended`, `lost` (cause id or ""), `won`,
-    /// `headline`, `causes` (lines), `events` (`when`, `kind`, `text`), `points`, `grade`,
+    /// `headline`, `opposition_seasons`, `causes` (lines), `events` (`when`, `kind`, `text`), `points`, `grade`,
     /// `grade_text`, `passive_points` and `played_points` (the measured runs of the grade, only
     /// for campaigns), `components` (`name`, `value` 0 to 1, `weight`, `points`, `detail`),
     /// `series` (per season: `t`, `safe_percent`, `ecology`, `debt_percent`, `standing`,
@@ -329,6 +335,8 @@ impl UpstreamActions {
         let rules = &r.tables.rules;
         let score = end.map_or_else(|| modes::score(&rules.scoring, &s.samples), |e| e.score);
         d.set("points", score.points);
+        let out = s.samples.iter().filter(|x| x.in_opposition).count();
+        d.set("opposition_seasons", out as i64);
         if let Some(gr) = end.and_then(|e| rules.grade.iter().find(|x| x.id == e.grade)) {
             d.set("grade", &g(&gr.name));
             d.set("grade_text", &g(&gr.text));

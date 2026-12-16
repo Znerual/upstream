@@ -92,3 +92,46 @@ fn the_shipped_scenarios_are_valid() {
         assert!(s.start_year < s.end_year);
     }
 }
+
+#[test]
+fn in_opposition_orders_are_motions_and_the_record_says_what_became_of_them() {
+    let (mut c, mut g) = campaign();
+    run_to(&mut c, Mode::Campaign, 2007, SandboxLevers::default());
+    c.state.next_election_season = 10_000;
+    assert!(c.quote_motion("fertiliser_limit", 1.0, None).is_none());
+    c.state.political_capital = 100.0;
+    let law = c.quote_policy("fertiliser_limit", 1.0, None).unwrap().0;
+    c.state.opposition_since = Some(0);
+    let (mut adopted, mut down) = (0, 0);
+    for _ in 0..24 {
+        c.state.political_capital = 100.0;
+        let i = c
+            .state
+            .policies
+            .iter()
+            .position(|p| p.id == "fertiliser_limit")
+            .unwrap();
+        c.state.policies[i].level = 0.0;
+        c.state.policies[i].pending = None;
+        let m = c
+            .quote_motion("fertiliser_limit", 1.0, None)
+            .unwrap()
+            .unwrap();
+        assert!(m.capital < law && m.probability > 0.0 && m.level < 1.0);
+        c.plan_policy("fertiliser_limit", 1.0, None).unwrap();
+        c.advance(&mut g).unwrap();
+        let d = c.run().state.decisions.last().unwrap();
+        let passed = c.state.policies[i].pending.is_some();
+        assert_eq!(d.kind, if passed { "law" } else { "motion" });
+        assert_eq!(d.text.starts_with("Motion adopted"), passed, "{}", d.text);
+        if passed {
+            adopted += 1;
+        } else {
+            down += 1;
+        }
+        assert!(c.run().state.samples.last().unwrap().in_opposition);
+        let said = &c.last().unwrap().messages;
+        assert!(said.iter().any(|m| m.text.contains("The government")));
+    }
+    assert!(adopted > 0 && down > 0, "{adopted} adopted, {down} not");
+}

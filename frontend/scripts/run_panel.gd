@@ -103,6 +103,9 @@ func refresh() -> void:
 		_strip.add_child(bar)
 		var left: int = s["seasons_left"]
 		Style.text(_strip, "The run is over." if s["phase"] == "ended" else "%d season%s left, to autumn %d" % [left, "" if left == 1 else "s", s["end_year"]], "small")
+		if s["in_opposition"] and s["phase"] == "playing":
+			var until: int = s["next_election_year"]
+			Style.text(_strip, "In opposition: laws only by motions" + (", next election before spring %d." % until if until > 0 else " to the end of the run."), "small", true, Style.CAUTION)
 	for o in s["objectives"]:
 		_objective(_strip, o, s["phase"] == "ended")
 	Style.rule(_strip)
@@ -243,6 +246,9 @@ func _score(d: Dictionary, over: bool) -> void:
 		Style.text(words, d["grade_text"], "small", true)
 	if d.has("passive_points") and over and d["lost"] == "":
 		Style.text(words, "For comparison on this map: %.0f points without any decision, %.0f with a simple steady plan." % [d["passive_points"], d["played_points"]], "small", true)
+	var out: int = d["opposition_seasons"]
+	if out > 0:
+		Style.text(_body, "%d of the %d seasons were played in opposition, with laws only by motions." % [out, d["series"]["t"].size()], "small", true)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", Style.SPACE_4)

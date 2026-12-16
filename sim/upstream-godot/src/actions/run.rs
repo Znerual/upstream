@@ -308,6 +308,10 @@ impl Campaign {
                 .unwrap_or(self.run.tables.rules.start.knowledge_lag_years);
             self.grant_knowledge(game, year - lag)?;
         }
+        if std::env::var_os("UPSTREAM_DEV_OPPOSITION").is_some() {
+            // Development lever: checks and screenshots of the opposition start in it.
+            upstream_game::opposition::leave_office(&self.cfg, &mut self.state);
+        }
         if let Some(sc) = &scenario {
             let s = &sc.start;
             self.state.debt_meur = s.debt_meur;
@@ -435,7 +439,21 @@ impl Campaign {
             c.extend_horizon(self.run.tables.rules.free_play.last_year);
         }
         self.state.status = GameStatus::Running;
+        // Without loss there is no opposition either.
+        self.state.opposition_since = None;
         Ok(())
+    }
+
+    /// Year whose spring follows the next election; `None` when the run ends before it or cannot be
+    /// lost.
+    pub fn next_election_year(&self) -> Option<i32> {
+        let s = &self.state;
+        let ahead = s.next_election_season.checked_sub(s.season)?;
+        let season = i64::from(s.season) + i64::from(ahead);
+        let year =
+            i64::from(s.start_year) + season / i64::from(upstream_game::state::SEASONS_PER_YEAR);
+        let run = &self.run.state;
+        (!run.no_loss() && year <= i64::from(run.setup.end_year)).then_some(year as i32)
     }
 
     // ----- record of a season --------------------------------------------------------------
@@ -518,6 +536,7 @@ impl Campaign {
             d.predictions = self.predictions_for(&Self::action_key(a));
             out.push(d);
         }
+        let motion = self.state.in_opposition();
         for p in &decisions.policies {
             let name = |id: &str| {
                 self.cfg
@@ -532,12 +551,17 @@ impl Campaign {
                             .policy_level_text(id, *level)
                             .unwrap_or_else(|| format!("{level}")),
                     };
-                    let mut d = base("law", id, format!("{}: {detail}", name(id)), 0.0);
+                    let kind = if motion { "motion" } else { "law" };
+                    let mut d = base(kind, id, format!("{}: {detail}", name(id)), 0.0);
                     d.predictions = self.predictions_for(&Self::law_key(id));
                     out.push(d);
                 }
                 PolicyAction::Repeal { id } => {
-                    out.push(base("repeal", id, format!("{} repealed", name(id)), 0.0));
+                    out.push(if motion {
+                        base("motion", id, format!("{}: repeal", name(id)), 0.0)
+                    } else {
+                        base("repeal", id, format!("{} repealed", name(id)), 0.0)
+                    });
                 }
                 PolicyAction::SetEnforcement { .. } => {}
             }
@@ -607,6 +631,29 @@ impl Campaign {
         {
             d.uid = *uid;
         }
+        // What became of the motions: an adopted one is followed like a law of the player.
+        for d in pending.iter_mut().filter(|d| d.kind == "motion") {
+            let vote = turn.events.iter().find_map(|e| match e {
+                Event::Motion {
+                    id,
+                    adopted,
+                    repeal,
+                    ..
+                } if *id == d.id => Some((*adopted, *repeal)),
+                _ => None,
+            });
+            match vote {
+                Some((true, repeal)) => {
+                    d.kind = if repeal { "repeal" } else { "law" }.into();
+                    d.text = format!("Motion adopted as a compromise, {}", d.text);
+                    if repeal {
+                        d.text = d.text.replace(" as a compromise", "");
+                    }
+                }
+                Some((false, _)) => d.text = format!("Motion voted down, {}", d.text),
+                None => d.text = format!("Motion not tabled, {}", d.text),
+            }
+        }
         self.run.state.decisions.append(&mut pending);
         let next = date.next_season_start();
         let from = format!("{} {}", next.season().code(), next.season_year());
@@ -626,6 +673,7 @@ impl Campaign {
                     .zip(self.cfg.policy(&d.id))
                     .is_some_and(|(p, def)| p.pending.is_none() && p.in_force(def)),
                 "repeal" => true,
+                "motion" => false,
                 _ => game.knowledge.owns(&d.id),
             };
             if acts {
@@ -658,6 +706,7 @@ impl Campaign {
                 Event::DayZeroCountdown { .. }
                 | Event::DayZero
                 | Event::Election { .. }
+                | Event::Motion { .. }
                 | Event::GameLost { .. }
                 | Event::ConstructionStalled
                 | Event::Unrest
@@ -675,6 +724,17 @@ impl Campaign {
             }
         }
         let glacier_km2 = self.glacier_km2(game);
+        // During the season, that is before the election at its end.
+        let in_opposition = turn
+            .events
+            .iter()
+            .find_map(|e| match e {
+                Event::Election {
+                    from_opposition, ..
+                } => Some(*from_opposition),
+                _ => None,
+            })
+            .unwrap_or_else(|| turn.state.in_opposition());
         let cfg = &self.cfg;
         let Run {
             tables,
@@ -692,6 +752,7 @@ impl Campaign {
                 next_year: next.season_year(),
                 summary,
                 glacier_km2,
+                in_opposition,
                 cause_label: &|c| crate::actions_api::cause_text(c, cfg),
             },
         );

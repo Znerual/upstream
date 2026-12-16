@@ -139,6 +139,36 @@ pub fn enact_capital_cost(
     def.capital_cost * (1.0 + s) * crate::world_events::law_capital_factor(cfg, st, &def.id)
 }
 
+/// Whether `level`/`choice` is a valid change of the law `ps`.
+pub fn check_change(
+    def: &PolicyDef,
+    ps: &PolicyState,
+    level: f64,
+    choice: Option<&str>,
+) -> Result<(), String> {
+    let same = if def.kind == PolicyKind::Allocation {
+        let c = choice.ok_or("allocation needs a choice")?;
+        if !def.choices.iter().any(|x| x.id == c) {
+            return Err(format!("unknown choice {c}"));
+        }
+        ps.choice.as_deref() == Some(c)
+    } else {
+        if !(def.min..=def.max).contains(&level) {
+            return Err(format!("level {level} outside [{}, {}]", def.min, def.max));
+        }
+        (ps.level - level).abs() < 1e-12
+    };
+    if same && ps.pending.is_none() {
+        return Err("no change".into());
+    }
+    Ok(())
+}
+
+/// Seasons until a law of `def` passed now enters into force (longer at low approval).
+pub fn law_delay(cfg: &Config, st: &CountryState, def: &PolicyDef) -> u32 {
+    (f64::from(def.delay_seasons) * delay_multiplier(cfg, st.mean_approval(cfg))).ceil() as u32
+}
+
 /// Outcome of a successful law change.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Enacted {
@@ -158,34 +188,17 @@ pub fn enact(
     let def = cfg
         .policy(id)
         .ok_or_else(|| format!("unknown policy {id}"))?;
-    let (level, choice) = if def.kind == PolicyKind::Allocation {
-        let c = choice.ok_or("allocation needs a choice")?;
-        if !def.choices.iter().any(|x| x.id == c) {
-            return Err(format!("unknown choice {c}"));
-        }
-        (0.0, Some(c.to_string()))
-    } else {
-        if !(def.min..=def.max).contains(&level) {
-            return Err(format!("level {level} outside [{}, {}]", def.min, def.max));
-        }
-        (level, None)
-    };
     let idx = st
         .policies
         .iter()
         .position(|p| p.id == id)
         .ok_or("no state for policy")?;
-    {
-        let ps = &st.policies[idx];
-        let same = if def.kind == PolicyKind::Allocation {
-            ps.choice == choice
-        } else {
-            (ps.level - level).abs() < 1e-12
-        };
-        if same && ps.pending.is_none() {
-            return Err("no change".into());
-        }
-    }
+    check_change(def, &st.policies[idx], level, choice)?;
+    let (level, choice) = if def.kind == PolicyKind::Allocation {
+        (0.0, choice.map(str::to_string))
+    } else {
+        (level, None)
+    };
     let cost = enact_capital_cost(cfg, st, def, level, choice.as_deref());
     if st.political_capital < cost {
         return Err(format!(
@@ -194,8 +207,7 @@ pub fn enact(
         ));
     }
     st.political_capital -= cost;
-    let mean = st.mean_approval(cfg);
-    let delay = (f64::from(def.delay_seasons) * delay_multiplier(cfg, mean)).ceil() as u32;
+    let delay = law_delay(cfg, st, def);
     let ps = &mut st.policies[idx];
     if delay == 0 {
         ps.level = level;

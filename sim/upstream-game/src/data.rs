@@ -373,6 +373,27 @@ pub struct ElectionRules {
     pub source: String,
 }
 
+/// After a lost election (`opposition.rs`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OppositionRules {
+    /// Share of the political capital that is left after the defeat.
+    pub capital_kept: f64,
+    /// Factor on the gain of political capital per season.
+    pub capital_gain_factor: f64,
+    /// Cost of a motion as a share of the cost of passing the law in government.
+    pub motion_capital_factor: f64,
+    /// Adoption chance = max_probability * logistic((approval + support_weight * support - centre) / spread).
+    pub max_probability: f64,
+    pub support_weight: f64,
+    pub centre: f64,
+    pub spread: f64,
+    /// Share of the change asked for that an adopted motion brings.
+    pub compromise_share: f64,
+    pub status: Status,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EconomyRules {
@@ -653,6 +674,7 @@ pub struct Rules {
     pub capital: CapitalRules,
     pub approval: ApprovalRules,
     pub election: ElectionRules,
+    pub opposition: OppositionRules,
     pub economy: EconomyRules,
     pub budget: BudgetRules,
     pub health: HealthRules,
@@ -1011,6 +1033,7 @@ impl Config {
             ("capital", &r.capital.source),
             ("approval", &r.approval.source),
             ("election", &r.election.source),
+            ("opposition", &r.opposition.source),
             ("economy", &r.economy.source),
             ("budget", &r.budget.source),
             ("health", &r.health.source),

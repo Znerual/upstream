@@ -57,6 +57,7 @@ use upstream_game::{
     Config, CountryState, Decisions, SeasonSummary, TurnResult,
     data::PolicyKind,
     groups::ApprovalChange,
+    opposition::{self, Ask, Motion},
     policy::{self, SimInputs},
     policy_text,
     projects::{self, BuildOrder},
@@ -2112,14 +2113,32 @@ impl Campaign {
         st
     }
 
+    /// Motion for `level`/`choice` of policy `id` on top of the queued actions while the player is
+    /// in opposition: cost, chance and the compromise the government would pass. `None` in office.
+    pub fn quote_motion(
+        &self,
+        id: &str,
+        level: f64,
+        choice: Option<&str>,
+    ) -> Option<Result<Motion, String>> {
+        self.state.in_opposition().then(|| {
+            let ask = Ask::Change { level, choice };
+            opposition::motion(&self.cfg, &self.scratch_state(), id, ask)
+        })
+    }
+
     /// Political capital and delay of enacting `level`/`choice` of policy `id` on top of the
-    /// queued actions: `(capital, delay in seasons, money in million EUR)`.
+    /// queued actions: `(capital, delay in seasons, money in million EUR)`. In opposition those of
+    /// the motion ([`Self::quote_motion`]).
     pub fn quote_policy(
         &self,
         id: &str,
         level: f64,
         choice: Option<&str>,
     ) -> Result<(f64, u32, f64), String> {
+        if let Some(m) = self.quote_motion(id, level, choice) {
+            return m.map(|m| (m.capital, m.delay_seasons, m.money_meur));
+        }
         let mut st = self.scratch_state();
         let e = policy::enact(&self.cfg, &mut st, id, level, choice)?;
         Ok((e.capital_spent, e.delay_seasons, e.money_meur))
@@ -2600,6 +2619,10 @@ impl Campaign {
         let research = self.plan_research.clone();
         let (mut decisions, accepted) = self.take_decisions(game)?;
         decisions.no_loss = self.run.state.no_loss();
+        // Development lever: automated runs through decades without decisions stay in office and
+        // go on after a loss.
+        decisions.keep_office = std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some();
+        let keep_office = decisions.keep_office;
         self.note_decisions(game, date, &decisions, &accepted, &research);
         decisions.world_events = self.news_due(date);
         let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
@@ -2618,9 +2641,7 @@ impl Campaign {
         {
             self.energy_history.push(m.clone());
         }
-        if std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some() {
-            // Development lever: automated runs through decades without decisions lose an
-            // election long before the interesting years; the game goes on.
+        if keep_office {
             self.state.status = GameStatus::Running;
             turn.state.status = GameStatus::Running;
         }
@@ -3429,7 +3450,8 @@ impl Campaign {
     }
 
     /// Preview of a law: the policy at `level`/`choice` in force from the next season, against
-    /// the laws now in force. The legal delay is not applied.
+    /// the laws now in force. The legal delay is not applied. In opposition the compromise that
+    /// the government would pass.
     pub fn preview_policy(
         &mut self,
         game: &Game,
@@ -3443,7 +3465,13 @@ impl Campaign {
             .ok_or_else(|| format!("unknown policy {id}"))?
             .clone();
         let mut st = self.scratch_state();
-        policy::enact(&self.cfg, &mut st, id, level, choice)?;
+        let level = match self.quote_motion(id, level, choice) {
+            Some(m) => m?.level,
+            None => {
+                policy::enact(&self.cfg, &mut st, id, level, choice)?;
+                level
+            }
+        };
         // Force it into effect and full compliance for the preview.
         if let Some(ps) = st.policies.iter_mut().find(|p| p.id == id) {
             ps.pending = None;
@@ -3537,6 +3565,25 @@ fn policy_action_is(a: &PolicyAction, id: &str) -> bool {
 }
 
 fn apply_policy(cfg: &Config, st: &mut CountryState, a: &PolicyAction) -> Result<(), String> {
+    // A queued motion has no known result: only its capital is gone.
+    let motion = match a {
+        _ if !st.in_opposition() => None,
+        PolicyAction::Enact { id, level, choice } => {
+            let (level, choice) = (*level, choice.as_deref());
+            Some(opposition::motion(
+                cfg,
+                st,
+                id,
+                Ask::Change { level, choice },
+            )?)
+        }
+        PolicyAction::Repeal { id } => Some(opposition::motion(cfg, st, id, Ask::Repeal)?),
+        PolicyAction::SetEnforcement { .. } => None,
+    };
+    if let Some(m) = motion {
+        st.political_capital -= m.capital;
+        return Ok(());
+    }
     match a {
         PolicyAction::Enact { id, level, choice } => {
             policy::enact(cfg, st, id, *level, choice.as_deref()).map(|_| ())
@@ -3714,12 +3761,46 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
             won,
             probability,
             approval,
+            from_opposition,
         } => (
             "politics",
             format!(
-                "Election {} (approval {approval:.0}, chance {:.0} percent).",
+                "Election {} (approval {approval:.0}, chance {:.0} percent){}",
                 if *won { "won" } else { "lost" },
-                100.0 * probability
+                100.0 * probability,
+                match (won, from_opposition) {
+                    (true, false) => ".",
+                    (true, true) => ": you are back in government and pass laws again.",
+                    (false, false) =>
+                        ": you are in opposition. You still run the water administration, \
+                         but laws need motions that the government adopts.",
+                    (false, true) => ": you stay in opposition.",
+                }
+            ),
+        ),
+        Event::Motion {
+            id,
+            adopted,
+            probability,
+            delay_seasons,
+            repeal,
+        } => (
+            "law",
+            format!(
+                "The government {} your motion {}\"{}\" (chance {:.0} percent){}.",
+                if *adopted { "adopted" } else { "voted down" },
+                if *repeal { "to repeal " } else { "on " },
+                policy(id),
+                100.0 * probability,
+                match (adopted, repeal) {
+                    (false, _) => String::new(),
+                    (true, true) => ": the law is repealed".into(),
+                    (true, false) if *delay_seasons == 0 => ": a compromise is in force".into(),
+                    (true, false) => format!(
+                        ": a compromise comes into force in {delay_seasons} season{}",
+                        if *delay_seasons == 1 { "" } else { "s" }
+                    ),
+                }
             ),
         ),
         Event::FiscalStress { debt_years_revenue } => (

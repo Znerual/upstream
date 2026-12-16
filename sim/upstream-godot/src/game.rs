@@ -935,14 +935,14 @@ impl Game {
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
         // The natural reference of the ecology: it sees the package weather (the land-use effects
-        // of the player are not natural) and the calendar of the model after its step (which
+        // of the player are not natural) and the calendar day of the model (which
         // `Landscape::before_day` sets from the date, so a leap year does not shift it). The two
         // basins share nothing, so on a large package they step at the same time.
         let weather = self.begin_model_day(day);
         let Some(mut natural) = self.natural.take() else {
             return self.step_model_day(day, weather);
         };
-        natural.day_of_year = self.model.day_of_year % 365 + 1;
+        natural.day_of_year = self.model.day_of_year;
         let forcing = self.package.forcing(day);
         let (result, outflow) = if natural.columns.len() >= PARALLEL_UNITS {
             std::thread::scope(|s| {

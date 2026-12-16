@@ -1425,7 +1425,7 @@ fn land_use_changes_the_weather_locally_and_downwind() {
 
 /// The natural reference of the ecology takes its calendar from the model after the landscape set
 /// the day from the date: 29 February keeps the number of the day before, which the reference must
-/// follow. (It runs one day ahead of the model; the measured targets of the scenarios hold for this.)
+/// follow.
 #[test]
 fn the_natural_reference_follows_the_calendar_through_a_leap_year() {
     let fixture = Fixture::new("leap-year", &["landcover", "glaciers"]);
@@ -1435,6 +1435,6 @@ fn the_natural_reference_follows_the_calendar_through_a_leap_year() {
         c.advance(&mut g).unwrap();
         c.state.status = GameStatus::Running;
         let (model, natural) = g.calendar_days();
-        assert_eq!(natural, Some(model % 365 + 1), "season {season}");
+        assert_eq!(natural, Some(model), "season {season}");
     }
 }

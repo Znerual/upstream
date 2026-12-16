@@ -342,6 +342,7 @@ mod tests {
         let mut run = RunState::new(RunSetup::default());
         for i in 0..10 {
             run.samples.push(ScoreSample {
+                in_opposition: false,
                 year: 2000 + i / 4,
                 season: ["MAM", "JJA", "SON", "DJF"][i as usize % 4].into(),
                 approval: 60.0 - 3.0 * f64::from(i),

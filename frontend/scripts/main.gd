@@ -43,7 +43,8 @@ extends Node3D
 ##   UPSTREAM_MODE=campaign:YEAR|scenario:ID|sandbox[:...]|ask  the mode of the run (mode_screen.gd)
 ##   UPSTREAM_PLAY_ON=1     continue a completed run as free play before the screenshot
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
-##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
+##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election has no effect and no other loss ends the run
+##   UPSTREAM_DEV_OPPOSITION=1   development: the run starts in opposition (laws by motions, docs/modules/society.md)
 ##   UPSTREAM_LOAD=PATH|latest  go on with a saved campaign (save_store.gd); UPSTREAM_SAVES=DIR keeps the saves
 ##                          in another folder; UPSTREAM_START=1|0 show or skip the start screen (start_screen.gd);
 ##                          UPSTREAM_PANEL=save|load|quick_load opens the window of the saves (saves.gd)

@@ -25,6 +25,29 @@ func _load(actions, sim, setup: Dictionary) -> String:
 	return actions.load(sim, DataPaths.package_dir(), Actions.regions_dir(), Actions.region(), 1, 0.0)
 
 
+## After a lost election (here from the start) a law is a motion: the quote names its chance and the
+## compromise, and the season says what became of it.
+func _opposition(actions, sim) -> String:
+	OS.set_environment("UPSTREAM_DEV_OPPOSITION", "1")
+	var err := _load(actions, sim, {"mode": "campaign", "end_year": 2000})
+	OS.unset_environment("UPSTREAM_DEV_OPPOSITION")
+	if err != "":
+		return err
+	if not actions.treasury()["in_opposition"] or not actions.run_status()["in_opposition"]:
+		return "the run does not start in opposition"
+	var q: Dictionary = actions.quote_policy("residual_flow", 0.5, "")
+	if not q["ok"] or not q["motion"] or q["chance"] <= 0.0 or q["chance"] >= 1.0 or q["level"] >= 0.5:
+		return "quote %s" % q
+	err = actions.plan_policy("residual_flow", 0.5, "")
+	if err != "" or not actions.advance_season():
+		return "motion: %s %s" % [err, actions.last_error()]
+	for m in actions.outcome()["messages"]:
+		if String(m["text"]).begins_with("The government"):
+			print("opposition: ", m["text"])
+			return ""
+	return "no message about the vote"
+
+
 func _run() -> int:
 	# An election is drawn at random: the test is about the modes, not about a defeat.
 	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")
@@ -82,6 +105,9 @@ func _run() -> int:
 	err = actions.continue_free_play()
 	if err != "" or not actions.advance_season() or actions.run_status()["phase"] != "free_play":
 		return _fail("free play: %s %s" % [err, actions.last_error()])
+	err = _opposition(actions, sim)
+	if err != "":
+		return _fail("opposition: " + err)
 	# Sandbox: levers apply, nothing is scored.
 	err = _load(actions, sim, {"mode": "sandbox", "warming_k": 2.0, "demand_factor": 3.0, "free_money": true, "all_knowledge": true})
 	if err != "":

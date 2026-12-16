@@ -51,6 +51,23 @@ spread = 8.0
 status = "estimated"
 source = "Game design: a legitimacy check with a result probability, docs/design.md 3.6."
 
+# After a lost election the player keeps the water administration, but laws need the government:
+# an order for a law becomes a motion that is voted on at the end of the season.
+# Chance = max_probability * logistic((mean approval + support_weight * support - centre) / spread);
+# support = change of the mean target approval by the law the government would pass, points.
+[opposition]
+capital_kept = 0.5
+capital_gain_factor = 0.5
+motion_capital_factor = 0.5
+max_probability = 0.7
+support_weight = 2.0
+centre = 50.0
+spread = 10.0
+# Share of the change asked for that an adopted motion brings.
+compromise_share = 0.6
+status = "estimated"
+source = "Game design: an opposition influences laws through motions and public pressure, with less weight than a government (sim/upstream-game/src/opposition.rs)."
+
 [economy]
 # Output gap = sum over sectors of gdp_share * sensitivity * unserved share; actual output =
 # potential * (1 - gap), smoothed.

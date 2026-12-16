@@ -11,7 +11,8 @@
 //! diplomacy, pledge) with rejections reported as events; projects advance; GDP; demand
 //! response; budget closes; treaties are checked, neighbours act; approval updates with its
 //! decomposition; political capital; then events and lose conditions (Day Zero, epidemic,
-//! unrest, election), score and the next summit.
+//! unrest), the election (a lost one leads into opposition, `opposition.rs`), score and the next
+//! summit.
 
 use crate::data::Config;
 use crate::diplomacy::{self, ComplaintResult, ComplianceReport, DiplomacyAction};
@@ -19,6 +20,7 @@ use crate::economy::{self, BudgetReport, EconomyStep, Spending};
 use crate::epidemic;
 use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
 use crate::mandatory::{self, FloodDamage, GrantStep};
+use crate::opposition::{self, Ask};
 use crate::policy::{self, SimInputs};
 use crate::projects::{self, BuildOrder};
 use crate::rng;
@@ -67,6 +69,8 @@ pub struct Decisions {
     /// The season cannot be lost and elections always confirm the government (sandbox and free
     /// play, `modes.rs`).
     pub no_loss: bool,
+    /// A lost election has no consequence (development: measurement runs).
+    pub keep_office: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -144,6 +148,17 @@ pub enum Event {
         won: bool,
         probability: f64,
         approval: f64,
+        /// The player was in opposition before it.
+        #[serde(default)]
+        from_opposition: bool,
+    },
+    /// The government voted on a motion of the opposition (`opposition.rs`).
+    Motion {
+        id: String,
+        adopted: bool,
+        probability: f64,
+        delay_seasons: u32,
+        repeal: bool,
     },
     TreatySigned {
         neighbour: String,
@@ -293,12 +308,42 @@ pub fn resolve_turn(
         events.push(Event::PolicyInForce { id });
     }
 
-    // 2. Decisions.
+    // 2. Decisions. In opposition an order for a law is a motion the government votes on.
     let mut sp = Spending::default();
     if let Some(m) = decisions.maintenance_level {
         st.maintenance_level = m.clamp(0.0, 1.0);
     }
     for a in &decisions.policies {
+        let motion = match a {
+            _ if !st.in_opposition() => None,
+            PolicyAction::Enact { id, level, choice } => Some((
+                id,
+                Ask::Change {
+                    level: *level,
+                    choice: choice.as_deref(),
+                },
+            )),
+            PolicyAction::Repeal { id } => Some((id, Ask::Repeal)),
+            PolicyAction::SetEnforcement { .. } => None,
+        };
+        if let Some((id, ask)) = motion {
+            match opposition::vote(cfg, &mut st, id, ask) {
+                Ok((m, adopted)) => {
+                    if adopted {
+                        sp.admin_meur += m.money_meur;
+                    }
+                    events.push(Event::Motion {
+                        id: id.clone(),
+                        adopted,
+                        probability: m.probability,
+                        delay_seasons: m.delay_seasons,
+                        repeal: ask == Ask::Repeal,
+                    });
+                }
+                Err(r) => reject(&mut events, &format!("motion {id}"), r),
+            }
+            continue;
+        }
         match a {
             PolicyAction::Enact { id, level, choice } => {
                 match policy::enact(cfg, &mut st, id, *level, choice.as_deref()) {
@@ -586,8 +631,9 @@ pub fn resolve_turn(
     let mean = why.mean_after;
 
     // 8. Political capital and credibility.
-    st.political_capital = (st.political_capital + groups::capital_gain(cfg, mean, st.credibility))
-        .min(cfg.rules.capital.cap);
+    let gain =
+        groups::capital_gain(cfg, mean, st.credibility) * opposition::capital_gain_factor(cfg, &st);
+    st.political_capital = (st.political_capital + gain).min(cfg.rules.capital.cap);
     st.credibility = (st.credibility + cfg.rules.capital.credibility_recovery).min(100.0);
 
     // 9. Events and lose conditions.
@@ -673,9 +719,12 @@ pub fn resolve_turn(
             won,
             probability: p,
             approval: mean,
+            from_opposition: st.in_opposition(),
         });
-        if !won {
-            lost.get_or_insert(LoseReason::Election);
+        if won {
+            st.opposition_since = None;
+        } else if !decisions.keep_office {
+            opposition::leave_office(cfg, &mut st);
         }
         st.next_election_season =
             st.season + (cfg.election_interval(st.year()) as u32) * SEASONS_PER_YEAR;
@@ -1190,26 +1239,117 @@ mod tests {
         assert_eq!(play(45.0, 9).0, play(45.0, 9).0);
     }
 
+    /// A state one season before an election that is lost with the seed.
+    fn before_a_defeat(cfg: &Config) -> CountryState {
+        (0..50u64)
+            .map(|seed| {
+                let mut st = CountryState::new(cfg, seed);
+                st.next_election_season = 1;
+                for g in &mut st.groups {
+                    g.approval = 30.0;
+                }
+                st
+            })
+            .find(|st| {
+                let r = run(cfg, st, &calm(), &Decisions::default());
+                r.state.in_opposition()
+            })
+            .expect("one of 50 elections is lost")
+    }
+
     #[test]
-    fn lost_election_ends_the_run() {
+    fn a_lost_election_leads_into_opposition_and_a_won_one_back() {
         let cfg = test_config();
-        let mut found = false;
-        for seed in 0..50u64 {
-            let mut st = CountryState::new(&cfg, seed);
-            st.next_election_season = 1;
-            for g in &mut st.groups {
-                g.approval = 8.0;
+        let st = before_a_defeat(&cfg);
+        let mut cur = run(&cfg, &st, &calm(), &Decisions::default()).state;
+        assert_eq!(cur.status, GameStatus::Running);
+        assert_eq!(cur.opposition_since, Some(1));
+        let term = cur.next_election_season;
+        assert!(term > 1);
+        // The same season without the election leaves more capital.
+        let mut quiet = st.clone();
+        quiet.next_election_season = u32::MAX;
+        let quiet = run(&cfg, &quiet, &calm(), &Decisions::default()).state;
+        assert!(cur.political_capital < quiet.political_capital);
+        while cur.season < term {
+            for g in &mut cur.groups {
+                g.approval = 99.0;
             }
-            let r = run(&cfg, &st, &calm(), &Decisions::default());
-            if r.state.status == GameStatus::Lost(LoseReason::Election) {
-                assert!(r.events.contains(&Event::GameLost {
-                    reason: LoseReason::Election
-                }));
-                found = true;
-                break;
+            assert!(cur.in_opposition());
+            let r = run(&cfg, &cur, &calm(), &Decisions::default());
+            cur = r.state;
+            if cur.season == term {
+                assert!(r.events.iter().any(|e| matches!(
+                    e,
+                    Event::Election {
+                        won: true,
+                        from_opposition: true,
+                        ..
+                    }
+                )));
             }
         }
-        assert!(found);
+        assert!(!cur.in_opposition());
+        // Automated measurement runs keep the office.
+        let d = Decisions {
+            keep_office: true,
+            ..Decisions::default()
+        };
+        assert!(!run(&cfg, &st, &calm(), &d).state.in_opposition());
+    }
+
+    #[test]
+    fn in_opposition_a_law_is_a_motion_and_the_administration_goes_on() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.next_election_season = u32::MAX;
+        st.opposition_since = Some(0);
+        st.political_capital = 100.0;
+        let d = Decisions {
+            policies: vec![
+                PolicyAction::Enact {
+                    id: "fertiliser_limit".into(),
+                    level: 1.0,
+                    choice: None,
+                },
+                PolicyAction::SetEnforcement {
+                    id: "tariff".into(),
+                    level: 0.3,
+                },
+            ],
+            builds: vec![BuildOrder {
+                project: "well".into(),
+                units: 1.0,
+                length_km: 0.0,
+                site: String::new(),
+            }],
+            ..Decisions::default()
+        };
+        let (mut adopted, mut rejected) = (0, 0);
+        for seed in 0..60 {
+            st.rng = seed;
+            let r = run(&cfg, &st, &calm(), &d);
+            assert!(!r.events.iter().any(|e| matches!(e, Event::Rejected { .. })));
+            assert_eq!(r.state.projects.len(), st.projects.len() + 1);
+            assert_eq!(r.state.policy("tariff").unwrap().enforcement, 0.3);
+            let passed = r
+                .state
+                .policy("fertiliser_limit")
+                .unwrap()
+                .pending
+                .is_some();
+            assert!(
+                r.events
+                    .iter()
+                    .any(|e| matches!(e, Event::Motion { adopted, .. } if *adopted == passed))
+            );
+            if passed {
+                adopted += 1;
+            } else {
+                rejected += 1;
+            }
+        }
+        assert!(adopted > 0 && rejected > 0, "{adopted} of 60 adopted");
     }
 
     #[test]

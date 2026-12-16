@@ -6,10 +6,11 @@
 //! - `RUN`: `campaign:END_YEAR`, `scenario:ID`
 //! - `STRATEGY`: `passive`, or a comma list of `laws`, `rivers`, `health`, `floods`, `supply`,
 //!   `research`, `climate`; `all` for everything, `steady` for the reference strategy of the grades
-//!   (`laws`, `rivers`, `health`, `supply`)
+//!   (`laws`, `rivers`, `health`, `supply`, `climate`)
 //! - `SEEDS`: comma list (default 1)
 //!
-//! `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a loss (to measure the whole length).
+//! Elections are held: after a defeat the strategy tables motions (`upstream_game::opposition`).
+//! `UPSTREAM_DEV_KEEP_OFFICE=1` takes them out and plays on after a loss.
 //! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
 //! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions.
@@ -34,10 +35,15 @@ fn debt_limit() -> f64 {
         .unwrap_or(DEBT_LIMIT)
 }
 
-/// Laws the strategy passes in order: level as a share of the range and first year. Both pay for
+/// Laws the strategy passes in order: level as a share of the range and first year. They pay for
 /// themselves (measured, `docs/modules/modes.md`): residual flows below the hydropower plants help
-/// the rivers at no cost to the fund, and the water charge finances the building.
-const LAWS: [(&str, f64, i32); 2] = [("residual_flow", 0.7, 0), ("water_tax", 0.3, 0)];
+/// the rivers at no cost to the fund, the water charge finances the building, and the carbon price
+/// cuts the emissions that the pledges at the summits promise to cut.
+const LAWS: [(&str, f64, i32); 3] = [
+    ("residual_flow", 0.7, 0),
+    ("water_tax", 0.3, 0),
+    ("carbon_price", 0.4, 1990),
+];
 
 struct Strategy {
     parts: Vec<String>,
@@ -51,7 +57,7 @@ fn pledge() -> f64 {
     std::env::var("UPSTREAM_RUNS_PLEDGE")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(0.05)
+        .unwrap_or(0.02)
 }
 
 /// `UPSTREAM_RUNS_LAWS=id=share@year,...` replaces the laws of the strategy (tuning).
@@ -73,7 +79,8 @@ impl Strategy {
         self.parts.iter().any(|p| {
             p == part
                 || p == "all"
-                || (p == "steady" && ["laws", "rivers", "health", "supply"].contains(&part))
+                || (p == "steady"
+                    && ["laws", "rivers", "health", "supply", "climate"].contains(&part))
         })
     }
 
@@ -333,7 +340,8 @@ fn main() {
             .filter(|l| l.text.contains("Election lost"))
             .map(|l| l.year)
             .collect();
-        println!("    elections lost: {defeats:?}");
+        let out = s.samples.iter().filter(|x| x.in_opposition).count();
+        println!("    elections lost: {defeats:?}, {out} seasons in opposition");
         for o in end.map_or_else(
             || s.objectives(&run.tables, &run.package),
             |e| e.objectives.clone(),

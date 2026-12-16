@@ -564,6 +564,9 @@ pub struct ScoreSample {
     pub gdp_meur_year: f64,
     pub standing: f64,
     pub approval: f64,
+    /// The player was in opposition (`opposition.rs`); absent in older saves.
+    #[serde(default)]
+    pub in_opposition: bool,
     pub deaths_per_100k: f64,
     pub flood_damage_meur: f64,
     /// Glacier area, km2 (0 without glaciers).
@@ -680,7 +683,8 @@ pub struct Score {
 pub struct RunEnd {
     pub year: i32,
     pub season: String,
-    /// Empty for a completed run, else `day_zero`, `epidemic`, `election` or `unrest`.
+    /// Empty for a completed run, else `day_zero`, `epidemic`, `unrest` or, in saves made before a
+    /// lost election led into opposition, `election`.
     pub lost: String,
     pub score: Score,
     /// Grade id of a completed campaign, else empty.
@@ -827,6 +831,8 @@ pub struct SeasonFacts<'a> {
     pub next_year: i32,
     pub summary: &'a SeasonSummary,
     pub glacier_km2: f64,
+    /// The player was in opposition during the season.
+    pub in_opposition: bool,
     /// Label of an approval cause.
     pub cause_label: &'a dyn Fn(&Cause) -> String,
 }
@@ -894,6 +900,7 @@ impl RunState {
             gdp_meur_year: turn.state.gdp_meur_year,
             standing: turn.state.reputation,
             approval: turn.why.mean_after,
+            in_opposition: facts.in_opposition,
             deaths_per_100k: turn.deaths_per_100k,
             flood_damage_meur: turn.floods.iter().map(|f| f.damage_meur).sum(),
             glacier_km2: facts.glacier_km2,

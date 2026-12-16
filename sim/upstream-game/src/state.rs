@@ -142,6 +142,7 @@ pub struct Pledge {
 pub enum LoseReason {
     DayZero,
     Epidemic,
+    /// Runs that ended before 2026-12-16: a lost election now leads into opposition.
     Election,
     Unrest,
 }
@@ -215,6 +216,9 @@ pub struct CountryState {
     pub pledge: Option<Pledge>,
     pub summit_open: bool,
     pub next_election_season: u32,
+    /// Season of the lost election while the player is in opposition (`opposition.rs`).
+    #[serde(default)]
+    pub opposition_since: Option<u32>,
     pub day_zero_days: Option<f64>,
     pub epidemic_streak: u32,
     pub epidemic: EpidemicState,
@@ -242,6 +246,11 @@ impl CountryState {
     /// calendar season index 0 stands for, matching the simulation's calendar).
     pub fn season_of_year(&self) -> u32 {
         self.season % SEASONS_PER_YEAR
+    }
+
+    /// Whether the player lost the last election: laws only by motions to the government.
+    pub fn in_opposition(&self) -> bool {
+        self.opposition_since.is_some()
     }
 
     pub fn policy(&self, id: &str) -> Option<&PolicyState> {
@@ -313,6 +322,7 @@ impl CountryState {
             pledge: None,
             summit_open: false,
             next_election_season: 0,
+            opposition_since: None,
             day_zero_days: None,
             epidemic_streak: 0,
             epidemic: EpidemicState::default(),
