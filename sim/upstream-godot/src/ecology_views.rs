@@ -61,6 +61,7 @@ fn element_label(name: &str) -> &str {
         "impoundment" => "impounded river",
         "morphology" => "banks and bed",
         "combined pressures" => "pressures together",
+        "catchment pollution" => "land upstream",
         "residual flow" => "water left below weirs",
         "flow regime" => "natural flow rhythm",
         "fine sediment" => "silt",
@@ -139,10 +140,39 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
             100.0 * (length[0] + length[1]) / total,
             100.0 * length[2] / total,
             100.0 * (length[3] + length[4]) / total
-        )
+        ) + &agreement_text(game.facts.ecology_agreement)
     };
     frame.counts = [0, units, 0];
     Some(frame)
+}
+
+/// What the validation says about the map as a whole (empty without the figures).
+fn agreement_text(a: Option<upstream_sim::ecology::Agreement>) -> String {
+    a.map_or_else(String::new, |a| {
+        format!(
+            " Checked against the national river plan on rivers the model had not seen: the same class on {:.0} % of the river length, at most one class off on {:.0} %. Where fish, insects and algae were sampled, it named the right class for {:.0} of 100 rivers; chance would give {:.0}. Trust the pattern more than a single river.",
+            100.0 * a.same_class,
+            100.0 * a.within_one,
+            100.0 * a.measured_same_class,
+            100.0 * a.measured_by_chance
+        )
+    })
+}
+
+/// How sure the class of one reach is: the two likeliest classes and the chance of failing good,
+/// from the surveyed pressures alone.
+fn certainty_text(p: &[f64; 5]) -> String {
+    let mut order = [1u8, 2, 3, 4, 5];
+    order.sort_by(|a, b| p[usize::from(b - 1)].total_cmp(&p[usize::from(a - 1)]));
+    let percent = |n: u8| 100.0 * p[usize::from(n - 1)];
+    format!(
+        "rivers with these surveyed pressures are most often {} ({:.0} %) or {} ({:.0} %); {:.0} % of them miss good status",
+        class_name(order[0]),
+        percent(order[0]),
+        class_name(order[1]),
+        percent(order[1]),
+        100.0 * p[2..].iter().sum::<f64>()
+    )
 }
 
 /// Text of the morphology element: the surveyed mean class or the parts of the corridor index.
@@ -176,6 +206,8 @@ fn pressure_name(term: &str) -> &str {
         "arable" => "fields beside the river",
         "straight" => "straightened river",
         "built" => "built banks and bed",
+        "cropland_upstream" => "fields upstream",
+        "built_upstream" => "towns and roads upstream",
         _ => term,
     }
 }
@@ -251,6 +283,14 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             None => format!("bank and bed index {v:.2}"),
         },
         "combined pressures" => combined_text(f),
+        "catchment pollution" => match survey.filter(|s| s.catchment_km > 0.0) {
+            Some(s) => format!(
+                "what the land sends into the river: {:.0} % of the catchment is cropland, {:.0} % built-up",
+                100.0 * s.cropland_upstream_km / s.catchment_km,
+                100.0 * s.built_upstream_km / s.catchment_km
+            ),
+            None => "what the land of the catchment sends into the river".into(),
+        },
         "floodplain" => {
             // The index runs from 0.60 (every bank diked) to 1 (every floodplain reconnected).
             let share = ((v - 0.6) / 0.4).clamp(0.0, 1.0);
@@ -329,6 +369,9 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
             format!("{}: {} ({why})", element_label(name), class_name(*c)),
         ));
     }
+    if let Some(p) = &f.probabilities {
+        rows.push(("How sure".into(), certainty_text(p)));
+    }
     for (name, v, c) in f.elements.iter().skip(1) {
         let label = element_label(name);
         let value = element_value(name, *v, f);
@@ -347,6 +390,22 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_view_says_how_sure_it_is() {
+        assert_eq!(
+            certainty_text(&[0.05, 0.25, 0.5, 0.15, 0.05]),
+            "rivers with these surveyed pressures are most often moderate (50 %) or good (25 %); 70 % of them miss good status"
+        );
+        assert_eq!(agreement_text(None), "");
+        let text = agreement_text(Some(upstream_sim::ecology::Agreement {
+            same_class: 0.54,
+            within_one: 0.94,
+            measured_same_class: 0.53,
+            measured_by_chance: 0.45,
+        }));
+        assert!(text.contains("53 of 100 rivers; chance would give 45"));
+    }
 
     #[test]
     fn element_texts_name_their_units() {

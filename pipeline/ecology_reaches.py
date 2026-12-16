@@ -22,6 +22,9 @@ Morphology (bank and bed modification), with `--morphology REGION_TOML` (`[ecolo
   the river length divided by `STRAIGHT_SINUOSITY` (sinuosity below 1.05; class boundary of straight channels,
   estimate).
 
+Catchment, with `--landcover RASTER` (the present land cover of the landcover step, pipeline/ecology_catchment.py): the
+share of cropland and of built-up land in the catchment of every water body, carried to its typology samples.
+
 Classes of the surveyed reaches (the QZV Oekologie OG 2010 terms the layers use):
 - residual flow RW_TYP: "oekologischer Mindestabfluss (guter Zustand)" good; "Basisabfluss (Fischpassierbarkeit)"
   moderate (the base flow without the dynamic part of section 13 (2) QZV); "minimaler Basisabfluss" poor; "nicht
@@ -37,24 +40,28 @@ Outputs in OUT_DIR:
   residual_poor_km,residual_bad_km,peaking_good_km,peaking_moderate_km,peaking_poor_km and, with --morphology,
   morph_1_km .. morph_5_km (surveyed length per class), corridor_km (length with a corridor land cover),
   urban_km, arable_km (corridor length weighted by the urban and arable shares), sinuosity_km (length with a
-  sinuosity window), straight_km
+  sinuosity window), straight_km; with --landcover, catchment_km (length with a known catchment), cropland_upstream_km
+  and built_upstream_km (that length weighted by the two shares)
 - barriers.csv (package): unit,fish_region,impassable,passable (fish region code of the segment, 0 outside the fish
   regions)
 - with --status (validation only, not shipped): waterbodies.csv with the same survey columns per water body plus
   wb,unit (the unit holding most of its length),length_km,area_km2 (catchment of the water body, DETAIL_EZGKM2),
   unit_upstream_km2 (catchment at the outlet of the unit, units.csv),reported (1 to 5, the potential counted as 2 and 3),
-  assessment (A measured, B grouped, C provisional),half (0 or 1 by a hash of the river number, the first six digits
+  habitat and pollution (the class of the component for hydromorphology and of the component for the general
+  physico-chemical conditions, 0 not given),assessment (A measured, B grouped, C provisional),habitat_assessment,
+  pollution_assessment,half (0 or 1 by a hash of the river number, the first six digits
   of the water body number, so that a river stays in one half), and waterbody_barriers.csv (wb,fish_region,
   impassable,passable).
 
 Usage: uv run --project pipeline python -I pipeline/ecology_reaches.py PRESSURES_DIR WATERBODIES_GPKG UNITS_DIR OUT_DIR
-       [--status STATUS_CSV] [--morphology REGION_TOML] [--step 100] [--snap 50]
+       [--status STATUS_CSV] [--morphology REGION_TOML] [--landcover RASTER_BIN] [--step 100] [--snap 50]
 """
 
 import argparse
 import csv
 import json
 import pathlib
+import sys
 import tomllib
 import zlib
 from collections import defaultdict
@@ -63,6 +70,9 @@ import geopandas as gpd
 import numpy as np
 import shapely
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ecology_catchment  # noqa: E402
+
 RESIDUAL = [("Mindestabfluss (guter Zustand)", "good"), ("Basisabfluss (Fischpassierbarkeit)", "moderate"),
             ("minimaler Basisabfluss", "poor"), ("trockenfallen", "bad")]
 PEAKING = [("< 1:3", "good"), ("1:3 bis 1:5", "moderate"), ("> 1:5", "poor")]
@@ -70,6 +80,7 @@ SURVEY = ["river_km", "fish_km", "fish_region", "impounded_km", "residual_good_k
           "residual_poor_km", "residual_bad_km", "peaking_good_km", "peaking_moderate_km", "peaking_poor_km"]
 MORPHOLOGY = ["morph_1_km", "morph_2_km", "morph_3_km", "morph_4_km", "morph_5_km", "corridor_km", "urban_km",
               "arable_km", "sinuosity_km", "straight_km"]
+CATCHMENT = ["catchment_km", "cropland_upstream_km", "built_upstream_km"]
 # Distance (m) from the river line at which the corridor land cover is read (CORINE maps the river itself as water
 # courses where it is wider than 100 m; its minimum mapping unit is 25 ha).
 CORRIDOR_M = 100.0
@@ -176,6 +187,7 @@ def main() -> None:
     p.add_argument("out", type=pathlib.Path)
     p.add_argument("--status", type=pathlib.Path)
     p.add_argument("--morphology", type=pathlib.Path, help="region.toml with [ecology] morphology and corridor")
+    p.add_argument("--landcover", type=pathlib.Path, help="raster of the landcover step for the upstream shares")
     p.add_argument("--step", type=float, default=100.0)
     p.add_argument("--snap", type=float, default=50.0)
     args = p.parse_args()
@@ -267,6 +279,20 @@ def main() -> None:
         columns += MORPHOLOGY
         morphology(args, typ, pts, piece, units, wbs, to_grid, unit_sum, wb_sum)
 
+    if args.landcover is not None:
+        columns += CATCHMENT
+        lines = gpd.read_file(args.waterbodies).to_crs(grid.crs)
+        upstream_share = ecology_catchment.shares(args.units_dir, args.landcover, lines)
+        for u, w, km in zip(units, wbs, piece):
+            if w not in upstream_share:
+                continue
+            crop, built = upstream_share[w]
+            for table in ([unit_sum[u]] if u >= 0 else []) + [wb_sum[w]]:
+                table["catchment_km"] += km
+                table["cropland_upstream_km"] += km * crop
+                table["built_upstream_km"] += km * built
+        print(f"catchment: land cover above {len(upstream_share)} water bodies")
+
     def majority(table) -> int:
         return max(table.items(), key=lambda kv: kv[1])[0] if table else 0
 
@@ -301,7 +327,10 @@ def main() -> None:
             code = r["oez_code"].strip().rstrip("*")
             cls = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "22": 2, "33": 3}.get(code)
             if cls is not None:
-                status[r["wb_id"].strip()] = (cls, r["oez_assessment_type"].strip())
+                parts = [r[k].strip() if r[k].strip() in {"1", "2", "3", "4", "5"} else "0"
+                         for k in ("hydromorph_component", "physchem_component")]
+                kinds = [r[k].strip() for k in ("oez_assessment_type", "hym_assessment_type", "physchem_assessment_type")]
+                status[r["wb_id"].strip()] = [cls, *parts, *kinds]
     bodies = gpd.read_file(args.waterbodies).to_crs("EPSG:31287")
     bodies["wb"] = bodies["PK"].astype(str).str.strip()
     bodies = bodies[bodies.geometry.notna()].reset_index(drop=True)
@@ -316,17 +345,16 @@ def main() -> None:
     rows = 0
     with open(args.out / "waterbodies.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["wb", "unit", "length_km", "area_km2", "unit_upstream_km2", "reported", "assessment", "half",
-                    *columns])
+        w.writerow(["wb", "unit", "length_km", "area_km2", "unit_upstream_km2", "reported", "habitat", "pollution",
+                    "assessment", "habitat_assessment", "pollution_assessment", "half", *columns])
         for b in bodies.itertuples():
             if b.wb not in status or not per.get(b.wb):
                 continue
             unit = majority(per[b.wb])
-            cls, kind = status[b.wb]
             half = zlib.crc32(b.wb[:6].encode()) & 1
             length = sum(per[b.wb].values())
             area = float(str(b.DETAIL_EZGKM2).replace(",", ".") or "nan")
-            w.writerow([b.wb, unit, f"{length:.3f}", f"{area:.2f}", upstream.get(unit, ""), cls, kind, half,
+            w.writerow([b.wb, unit, f"{length:.3f}", f"{area:.2f}", upstream.get(unit, ""), *status[b.wb], half,
                         *row(wb_sum.get(b.wb, {}), wb_region.get(b.wb, {}))])
             rows += 1
     with open(args.out / "waterbody_barriers.csv", "w", newline="") as f:
