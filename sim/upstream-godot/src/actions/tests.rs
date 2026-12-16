@@ -2185,7 +2185,8 @@ fn real_campaign_ecology_status() {
 /// optional `UPSTREAM_ECOLOGY_OUT` (folder for `waterbodies-simulated.csv`),
 /// `UPSTREAM_ECOLOGY_BEFORE` (the unit classes of an earlier run, `unit,reported,simulated,...`,
 /// scored on the same water bodies), `UPSTREAM_ECOLOGY_TUNE=1` (sets the survey thresholds on the
-/// training half, half 0, by coordinate search and reports both halves), `UPSTREAM_ECOLOGY_YEAR`.
+/// training half, half 0, by coordinate search and reports both halves), `UPSTREAM_ECOLOGY_YEAR`
+/// (last year, default 2019) and `UPSTREAM_ECOLOGY_START` (first year, default that of the record).
 /// Run with `cargo test --release -p upstream-godot real_country_ecology -- --include-ignored
 /// --nocapture`.
 #[test]
@@ -2202,11 +2203,19 @@ fn real_country_ecology_against_the_reported_status() {
     };
     let wb_dir = std::path::PathBuf::from(wb_dir);
     let started = std::time::Instant::now();
-    let (mut c, mut g) = Campaign::load(
+    let start_year = std::env::var("UPSTREAM_ECOLOGY_START")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    let (mut c, mut g) = Campaign::load_run(
         std::path::Path::new(&dir),
         &root.join("regions"),
         "austria",
         1,
+        &upstream_game::modes::RunSetup {
+            start_year,
+            ..Default::default()
+        },
+        &crate::load_progress::Progress::none(),
     )
     .unwrap();
     c.ecology.as_mut().unwrap().keep_inputs = true;

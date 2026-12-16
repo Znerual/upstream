@@ -66,7 +66,10 @@ Per unit and day, after the river step of the basin:
    volcanic or mixed, 1.5 softer lithologies predominate, 2 sedimentary rocks, unconsolidated cover or alluvium, 3
    exceptionally weak), averaged over the unit's cells of the lithology map (`regions/austria/lithology_sediment.csv`
    assigns the classes of the GeoSphere map; crystalline 0.5, flysch, molasse and Quaternary 2, phyllite and
-   metasediments of the greywacke zone 1.5; cells without a class count 1). Water going onto a floodplain or polder
+   metasediments of the greywacke zone 1.5; cells without a class count 1). The channel gives no more than its
+   **store of loose material** holds (`sediment/channel.rs`): banks and side slopes supply 450 t of fines per km of stream and
+   year times the lithology factor, the store holds two years of it, and a flood that has emptied it leaves an armoured bed
+   (`[channel_supply]`, calibrated on half of the gauges, entry 2026-12-16; 0 t: unlimited). Water going onto a floodplain or polder
    leaves its sediment there; intakes take it with the water. **Boundary inflows** (the cut points of the country
    model) carry a sediment rating `C = a (Q / Q_mean)^b` (`regions/austria/sediment_boundaries.csv`, fitted with
    `upstream-cli sediment rating` by least squares in logarithms with Duan's smearing, Ferguson 1986): the Swiss
@@ -175,7 +178,8 @@ run writes `sediment/sediment-gauges.csv` (observed and simulated mean annual lo
 `rusle.rs`: the erosivity law and its seasons, EPIC K against a hand calculation and the texture order, S and m of
 McCool, L of Desmet and Govers equal to the plot formula on a uniform slope, the SDR and trap-efficiency shapes, the
 stone and permeability terms. `terrain.rs`: gradient of a plane, LS down a plane equals the plot formula and the cap,
-connectivity closed form and its order, aggregation. `tests.rs`: soil loss equals the factor product, soil care and
+connectivity closed form and its order, aggregation. `channel.rs`: a flood empties the store, the years fill it, no supply
+means no limit; `tests.rs`: over ten years of floods the channel gives the store and the supply, not more. `tests.rs`: soil loss equals the factor product, soil care and
 compaction; no erosion under snow or below the threshold; mass conservation through reaches and a reservoir with
 withdrawals over 3000 random days, non-negative stores, reservoir fill equal to the deposited mass over the density;
 the Brune share at steady state; the bed taken up in a flood; karst and wetland retention; channel erosion only above
@@ -207,15 +211,13 @@ half):
 
 Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment", "Sediment on the calibrated country
 set" and "Sediment trapping" of 2026-12-15 (split-sample calibration: validation half 9 of 15 gauges within a factor 2,
-all gauges 22 of 30, median ratio 0.98).
+all gauges 22 of 30) and "a limited supply of the channels" of 2026-12-16 (validation half 10 of 15, all 24 of 30, median
+ratio 0.98).
 
-- **Steyr.** Still six times too high (8.7 before). The Klaus reservoir and the gradient of the main channel take a third off;
-  the rest is channel erosion below the reservoir and on the Teichl and the Krumme Steyrling. The method takes the supply
-  of the channel as unlimited (SWAT 2009, section 7:2.2.1); the low observed yield (25 t/km2/yr) points to a supply
-  limit of these channels (armoured beds, karst springs instead of surface runoff) that no open data set describes.
-  Flysch and greywacke catchments of the Kitzbuehel Alps are a third to 0.4 of the observed loads.
-- **Drau.** Lavamuend is 3.6 times too high (5.7 before). The rivers that feed the chain carry twice the observed load
-  already (Isel 1.9, Dellach 2.0, Amlach 2.3), and the excess passes with it.
+- **Steyr.** 4.8 times too high (6.0 before the supply limit of the channels, 8.7 before the Klaus reservoir). The observed
+  yield (25 t/km2/yr) is a seventeenth of that of the Lech, also in carbonate rock; no open data set we hold separates
+  the two. Flysch and greywacke catchments of the Kitzbuehel Alps are a third of the observed loads.
+- **Drau.** Lavamuend is 2.0 times too high (3.4 before the supply limit, which lowers the Isel and the upper Drau).
 - **Run-of-river chains.** The operation of the weirs (drawdown flushing in floods) is not modelled; the volume of all
   impoundments but Klaus is geometric, and that of the wide lower Inn reservoirs is underestimated. The pools start
   empty in a campaign and in the country runs.
@@ -231,7 +233,7 @@ all gauges 22 of 30, median ratio 0.98).
   no Austrian spring series was found to check it.
 - **Reservoir sedimentation** of the Austrian table is about 0.09 % of capacity a year (2008-2023, mostly Alpine storage
   reservoirs with small catchments), below the 0.5 to 1 % of global reservoirs (Wisser et al. 2013). Against the surveys
-  of five storage reservoirs (Habersack 1996, IAHS Publ. 236, table 1) the simulated filling is 0.25 to 3.4 times the
-  measured one (validation entry of 2026-12-15).
+  of five storage reservoirs (Habersack 1996, IAHS Publ. 236, table 1) the simulated filling is 0.28 to 3.3 times the
+  measured one; the supply limit did not narrow that (validation entry of 2026-12-16).
 - The disinfection loss in turbid water and the turbidity removal of the stages are estimates around the WHO and EU
   limits; the cost elasticity holds for 6 to 89 NTU.

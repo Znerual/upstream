@@ -32,20 +32,30 @@ floodplain habitat indicator. The class is a model estimate, not a survey, and t
 | Morphology | bank and bed modification: where the open regional hydromorphological survey (Tirol, Salzburg: classes 1 natural to 5 piped per 500 m section, the worse of bank and bed; Upper Austria: its very good reaches) covers a quarter of the river, its length-weighted mean class; elsewhere the corridor index = urban share + arable share of the land 100 m from the river (CORINE 2018) + straightened share of the river (sinuosity below 1.05 over 1 km), 0 to 3 | survey: mean class up to 1.25 high, 2.5 good, 4.5 moderate; index up to 0.4 high, 1.0 good, 2.0 moderate, above bad (set on the training half) | land-use proxies of Grizzetti et al. 2017 (Scientific Reports 7, 205; search summary); regional layers CC BY 4.0 (`data/raw/hymo-*`); validation entry 2026-11-25-14 |
 | Floodplain | share of the restorable floodplain reconnected (`floodplains.md`) | EQR 0.6 diked to 1 reconnected: a hydromorphological element decides between high and good only (WFD Annex V 1.2) | estimate within the WFD rule |
 | Riparian zone | share of the field banks of the unit's streams with a buffer strip (`land-levers.md`), shown only where strips exist | EQR 0.6 bare to 1 planted; does not cap the class (decided on the water bodies: the rule capping every reach with field banks at good fitted worse, weighted kappa 0.30 against 0.36 on the training half) | validation entry "riparian rule" |
-| Combined pressures | weighted sum of the surveyed pressures (barriers, impounded, residual-flow and peaking reaches, built-up and farmed corridor, straightened length, built banks) | four limits of the index, `[combined]` | proportional-odds regression (McCullagh 1980) on the training half; see below |
+| Combined pressures (habitat index) | weighted sum of the surveyed pressures (barriers, impounded, residual-flow and peaking reaches, built-up and farmed corridor, straightened length, built banks, cropland of the catchment) | four limits of the index, `[combined.habitat]` | proportional-odds regression (McCullagh 1980) on the training half; see below |
+| Catchment pollution (pollution index) | weighted sum of the built-up and cropland share of the corridor and of the whole catchment above the reach | four limits, `[combined.pollution]` | the same regression on the pollution component of the NGP |
 
-**Combined pressure index** (2026-12-15). One out all out over single pressures misses that several moderate pressures add
-up. Where a reach has a survey, the index `sum(weight x pressure)` takes the place of the surveyed elements continuity,
-impoundment, morphology and the surveyed residual-flow and hydropeaking reaches (`ReachScore::deciding`). Continuity,
-impoundment and morphology are still shown in the inspector, without a class of their own; the inspector names the three
-largest shares of the index. The simulated elements (flow regime, temperature, nutrients, fine sediment,
-floodplain, riparian zone, the residual flow and peaking of the simulated plants) stay one out all out beside it. The
-weights come from a proportional-odds regression of the reported status on the surveyed pressures, bounded at zero so that
-no pressure improves the status; the limits maximise the weighted kappa of the out-of-fold predictions (five folds by river)
-within the training half. Only pressures the survey measures are predictors, not the risk or pressure judgement of the
-NGP. The reported status itself is not independent of them: water bodies without a measurement (types B and C, 72 % of the
-held-out length) get their status from the pressures by the rules of the NGP, and the index mainly reproduces those rules
-(section 4). Without a survey or a `[combined]` table the single elements decide as before.
+**Combined pressure indices** (2026-12-15, two indices since 2026-12-16). One out all out over single pressures misses that
+several moderate pressures add up. The NGP reports the status as the worse of two components: fish and habitat
+(hydromorphological pressures) and pollution (bed animals, algae, plants, chemistry). Each has its own index
+`sum(weight x pressure)` and its own class. Where a reach has a survey they take the place of the surveyed elements
+continuity, impoundment, morphology and the surveyed residual-flow and hydropeaking reaches (`ReachScore::deciding`).
+Continuity, impoundment and morphology are still shown in the inspector, without a class of their own; the inspector names
+the three largest shares of an index. The simulated elements (flow regime, temperature, nutrients, fine sediment, floodplain,
+riparian zone, the residual flow and peaking of the simulated plants) stay one out all out beside them. The weights come from a
+proportional-odds regression of each component on the surveyed pressures, bounded at zero so that no pressure improves the
+status; the limits maximise the weighted kappa of the out-of-fold predictions (five folds by river) within the training
+half. Only pressures the survey measures are predictors, not the risk or pressure judgement of the NGP. The reported status
+is not independent of them: water bodies without a measurement (types B and C, 72 % of the held-out length) get their
+status from the pressures by the rules of the NGP (section 4). Without a survey or a `[combined]` table the single elements
+decide as before.
+
+The **land of the catchment** (`pipeline/ecology_catchment.py`: the WorldCover cropland and built-up cells summed down the flow
+directions) is the strongest predictor of the pollution component: rank correlation 0.70 on measured bodies. Wastewater people per
+km2 added nothing to it and are not in the model. The fertiliser law and the nitrogen retention of the buffer strips scale
+the cropland term of the player's units, weighted by cropland upstream (`actions/ecology.rs`, `field_pressure`). The country units
+keep their flow directions (`d8.bin`); for a catchment package the ecology step writes them from the terrain grid
+(`upstream-cli directions`).
 
 The **survey** (`pipeline/ecology_reaches.py`) samples the NGP 2021 layers every 100 m onto the units (and, for the
 validation, onto the water bodies): the typology network with its fish regions, the barriers snapped to it (their fish
@@ -73,7 +83,11 @@ the pressure on the reach (no plant, no barrier, no floodplain, no quality chain
 - **Ecology view** (`ecology` in `views.toml`): every unit washed by its class (the ink ramps of the design instead of the
   WFD map colours, so the alert red stays reserved: dark and light water blue for high and good, paper for moderate, ochre
   and brown for poor and bad). The inspector names the element that sets the class and why (the flow index furthest from
-  natural, the fish region and its limit, the barriers and passes) and lists the other elements.
+  natural, the fish region and its limit, the barriers and passes) and lists the other elements. **Uncertainty:** the row "How
+  sure" gives the two likeliest classes of the habitat and pollution regressions together and the chance of failing good
+  (`CombinedPressures::probabilities`); the view states how often the map agrees with the plan on held-out rivers and how
+  often on rivers with measured biology, against chance (`[agreement]` of `ecology.toml`, from the country run of
+  validation entry 2026-12-16-07; without the table the view leaves the sentence out).
 - **Society**: the ecology index of the season summary is the length-weighted mean class score of the player's reaches (1
   high, 0.75 good, 0.5 moderate, 0.25 poor, 0 bad); it drives the environmental groups and households as before. In
   addition the environmental groups (0.6 points) and the anglers of the rural communities (0.3 points) shift their target
@@ -121,8 +135,11 @@ half same class 48.1 -> 54.1 %, within one 88.3 -> 92.1 %, weighted kappa 0.367 
 
 ## 5. Open points
 
-- The status agrees with the pressure-based assignment of the NGP, not with measured biology. A fit on the measured bodies alone
-  reaches a kappa of 0.17 on the measured held-out bodies; poor and bad cannot be told from moderate with the open data.
+- The status agrees with the pressure-based assignment of the NGP and only weakly with measured biology. The data set a
+  ceiling: two surveys of one site in different years agree with a weighted kappa of 0.47 to 0.48. The pollution component is
+  predicted about that well; the habitat component (the fish, which set the class of most measured bodies) is not: 0.23 to
+  0.27, a random forest on the same pressures 0.35. Fish data are not open (the H2O database is non-commercial).
+- Poor and bad are still rarely hit (recall on the held-out half 0.15 and 0).
 - Biological elements are not modelled; the status is predicted from pressures (the approach of a pressure-impact
   analysis, not of the WFD monitoring).
 - Morphology (bank and bed works): only Tirol and Salzburg publish graded survey layers (Upper Austria its very good

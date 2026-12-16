@@ -70,7 +70,8 @@ with it. Four ways:
   Austria), INVEKOS, GLWD v2, CMIP6 (Pangeo), EURO-CORDEX (ESGF), RCMIP and PRIMAP-hist, and for the country Copernicus
   GLO-90, HYRAS-DE, GKD Bayern, GeoNames and GHSL built-up.
 - **`pipeline/raw_fetch.py`** (step `downloads`): the EEA Industrial Reporting v16 tables (Zenodo copy), the geology map of Austria (GeoSphere), Global Dam Watch, HydroLAKES,
-  GLOBathy, Natural Earth, the hydropower plant lists (JRC, OPSD, WRI), the NGP 2021 river layers (Umweltbundesamt), and
+  GLOBathy, Natural Earth, the hydropower plant lists (JRC, OPSD, WRI), the NGP 2021 river layers (Umweltbundesamt), the river biology and
+  chemistry of Upper Austria and Carinthia (validation), and
   for the country population abroad BKG VG250, CUZK RUIAN, CZSO censuses, UN WPP 2024 and the Bavarian Heft 451.
 - **Standalone scripts** for experiments: `geosphere_hourly_download.py` (the rain cascade), `gdp_series.py`, the
   satellite albedo, soil temperature and ISIMIP scripts.

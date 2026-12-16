@@ -1,18 +1,25 @@
-//! Combined pressure index of a surveyed reach: what several pressures add up to, where each alone
+//! Combined pressure indices of a surveyed reach: what several pressures add up to, where each alone
 //! would leave the reach in a better class.
 //!
-//! The index is the linear predictor of a proportional-odds regression (McCullagh 1980, Journal of
-//! the Royal Statistical Society B 42, 109-142) of the reported ecological status on the surveyed
-//! pressures. The class follows from four limits on the index ([`Class::from_pressure`]). No weight is
-//! negative: a pressure never improves the status. `pipeline/ecology_pressure_fit.py` fits the weights on
-//! the training half of the water bodies (`regions/common/ecology.toml`, `[combined]`;
-//! docs/modules/ecology.md).
+//! The status of a river water body is the worse of two components (WFD Annex V): the one for
+//! hydromorphology, assessed on the fish and the bed animals, and the one for organic and nutrient
+//! pollution, assessed on algae, plants and bed animals. Each has its index: the linear predictor of
+//! a proportional-odds regression (McCullagh 1980, Journal of the Royal Statistical Society B 42,
+//! 109-142) of that component on the surveyed pressures, the pollution index on the cropland and the
+//! built-up land of the whole catchment above the reach. The class follows from four limits on the
+//! index ([`Class::from_pressure`]), the probability of each class from the cut points of the
+//! regression. No weight is negative: a pressure never improves the status.
+//! `pipeline/ecology_pressure_fit.py` fits the weights on the training half of the water bodies
+//! (`regions/common/ecology.toml`, `[combined]`; docs/modules/ecology.md).
 
 use super::{Class, Survey, Thresholds, survey_continuity};
 use crate::waterbodies::Defaults;
 
-/// Names of the terms (the keys of `[combined]`), in the order of [`Survey::pressures`].
-pub const TERMS: [&str; 10] = [
+/// Number of terms.
+pub const COUNT: usize = 12;
+
+/// Names of the terms (the keys of the `[combined]` tables), in the order of [`Survey::pressures`].
+pub const TERMS: [&str; COUNT] = [
     "barriers",
     "impounded",
     "residual_good",
@@ -23,47 +30,122 @@ pub const TERMS: [&str; 10] = [
     "arable",
     "straight",
     "built",
+    "cropland_upstream",
+    "built_upstream",
 ];
 
-/// Weights of the terms and upper index limits of high, good, moderate and poor.
+/// One index: the weights of the terms, the cut points of the regression (P(class <= k) is the
+/// logistic function of `cuts[k]` less the index) and the upper index limits of high, good, moderate
+/// and poor.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CombinedPressures {
-    pub weights: [f64; 10],
+pub struct PressureIndex {
+    pub weights: [f64; COUNT],
+    pub cuts: [f64; 4],
     pub limits: [f64; 4],
 }
 
-impl CombinedPressures {
-    pub fn read(d: &Defaults, limits: [f64; 4]) -> Result<Self, String> {
-        let mut weights = [0.0; 10];
-        for (w, name) in weights.iter_mut().zip(TERMS) {
-            *w = d.number(&format!("combined.{name}"))?;
+impl PressureIndex {
+    /// Reads the table `name`.
+    fn read(d: &Defaults, name: &str) -> Result<Self, String> {
+        let mut weights = [0.0; COUNT];
+        for (w, term) in weights.iter_mut().zip(TERMS) {
+            *w = d.number(&format!("{name}.{term}"))?;
             if *w < 0.0 {
-                return Err(format!("combined.{name} must not be negative"));
+                return Err(format!("{name}.{term} must not be negative"));
             }
         }
-        if limits.windows(2).any(|w| w[0] > w[1]) {
-            return Err("combined.limits must not fall".into());
-        }
-        Ok(Self { weights, limits })
-    }
-
-    /// Index and class of a surveyed reach with `fish_passes` of the player. `None` without a surveyed
-    /// river.
-    pub fn score(&self, s: &Survey, fish_passes: usize, t: &Thresholds) -> Option<(Class, f64)> {
-        if s.river_km <= 0.0 {
-            return None;
-        }
-        let index = self.parts(s, fish_passes, t).iter().sum();
-        Some((Class::from_pressure(index, &self.limits), index))
+        let four = |key: &str| -> Result<[f64; 4], String> {
+            let v = super::four_numbers(d, &format!("{name}.{key}"))?;
+            if v.windows(2).any(|w| w[0] > w[1]) {
+                return Err(format!("{name}.{key} must not fall"));
+            }
+            Ok(v)
+        };
+        Ok(Self {
+            weights,
+            cuts: four("cuts")?,
+            limits: four("limits")?,
+        })
     }
 
     /// What every term ([`TERMS`]) adds to the index.
-    pub fn parts(&self, s: &Survey, fish_passes: usize, t: &Thresholds) -> [f64; 10] {
-        let mut parts = s.pressures(fish_passes, t);
-        for (p, w) in parts.iter_mut().zip(self.weights) {
-            *p *= w;
+    fn parts(&self, pressures: &[f64; COUNT]) -> [f64; COUNT] {
+        std::array::from_fn(|i| self.weights[i] * pressures[i])
+    }
+
+    fn score(&self, pressures: &[f64; COUNT]) -> (Class, f64) {
+        let index = self.parts(pressures).iter().sum();
+        (Class::from_pressure(index, &self.limits), index)
+    }
+
+    /// Probability that the component is in class k or better, k = high, good, moderate, poor.
+    fn at_most(&self, pressures: &[f64; COUNT]) -> [f64; 4] {
+        let index: f64 = self.parts(pressures).iter().sum();
+        self.cuts.map(|c| 1.0 / (1.0 + (index - c).exp()))
+    }
+}
+
+/// The two indices of the status.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CombinedPressures {
+    pub habitat: PressureIndex,
+    pub pollution: PressureIndex,
+}
+
+impl CombinedPressures {
+    pub fn read(d: &Defaults) -> Result<Self, String> {
+        Ok(Self {
+            habitat: PressureIndex::read(d, "combined.habitat")?,
+            pollution: PressureIndex::read(d, "combined.pollution")?,
+        })
+    }
+
+    /// Habitat index and class of a surveyed reach with `fish_passes` of the player. `None` without a
+    /// surveyed river.
+    pub fn habitat(&self, s: &Survey, fish_passes: usize, t: &Thresholds) -> Option<(Class, f64)> {
+        (s.river_km > 0.0).then(|| self.habitat.score(&s.pressures(fish_passes, t)))
+    }
+
+    /// Pollution index and class. `None` without the land cover of the catchment.
+    pub fn pollution(&self, s: &Survey, t: &Thresholds) -> Option<(Class, f64)> {
+        (s.river_km > 0.0 && s.catchment_km > 0.0).then(|| self.pollution.score(&s.pressures(0, t)))
+    }
+
+    /// What every term ([`TERMS`]) adds to the index that decides: the pollution index where its class
+    /// is the worse one.
+    pub fn parts(&self, s: &Survey, fish_passes: usize, t: &Thresholds) -> [f64; COUNT] {
+        let pressures = s.pressures(fish_passes, t);
+        let polluted =
+            self.pollution(s, t).map(|p| p.0) > self.habitat(s, fish_passes, t).map(|h| h.0);
+        if polluted {
+            self.pollution.parts(&pressures)
+        } else {
+            self.habitat.parts(&pressures)
         }
-        parts
+    }
+
+    /// Probability of each status class (high to bad) given the surveyed pressures alone: both
+    /// components in class k or better, taken as independent given the pressures. The classes of the
+    /// map follow from limits set for the best agreement, so the class shown need not be the most
+    /// likely one.
+    pub fn probabilities(
+        &self,
+        s: &Survey,
+        fish_passes: usize,
+        t: &Thresholds,
+    ) -> Option<[f64; 5]> {
+        self.habitat(s, fish_passes, t)?;
+        let pressures = s.pressures(fish_passes, t);
+        let mut upto = self.habitat.at_most(&pressures);
+        if s.catchment_km > 0.0 {
+            for (a, b) in upto.iter_mut().zip(self.pollution.at_most(&pressures)) {
+                *a *= b;
+            }
+        }
+        Some(std::array::from_fn(|k| {
+            let above = if k < 4 { upto[k] } else { 1.0 };
+            above - if k > 0 { upto[k - 1] } else { 0.0 }
+        }))
     }
 }
 
@@ -72,8 +154,9 @@ impl Survey {
     /// fish river ([`survey_continuity`]), and as shares of the river length (0..1) the impounded
     /// reaches, the residual-flow reaches in good, in moderate or poor and in bad class, the
     /// hydropeaking reaches, the artificial and the farmed corridor, the straightened reaches and
-    /// the reaches with built banks or bed (classes 3 to 5 of the regional survey).
-    pub fn pressures(&self, fish_passes: usize, t: &Thresholds) -> [f64; 10] {
+    /// the reaches with built banks or bed (classes 3 to 5 of the regional survey), and the cropland
+    /// and the built-up share of the catchment above the reach.
+    pub fn pressures(&self, fish_passes: usize, t: &Thresholds) -> [f64; COUNT] {
         let share = |a: f64, b: f64| {
             if b > 0.0 {
                 (a / b).clamp(0.0, 1.0)
@@ -95,6 +178,8 @@ impl Survey {
             share(self.arable_km, self.corridor_km),
             share(self.straight_km, self.sinuosity_km),
             share(self.morph_km[2..].iter().sum(), river),
+            share(self.cropland_upstream_km, self.catchment_km),
+            share(self.built_upstream_km, self.catchment_km),
         ]
     }
 }
@@ -102,7 +187,6 @@ impl Survey {
 #[cfg(test)]
 mod tests {
     use super::super::*;
-    use super::TERMS;
 
     fn thresholds() -> Thresholds {
         Thresholds::from_layers(&[include_str!(concat!(
@@ -136,16 +220,18 @@ mod tests {
             impounded_km: 0.0,
             ..river()
         };
-        assert_eq!(c.score(&free, 0, &t), Some((Class::High, 0.0)));
-        assert_eq!(c.score(&Survey::default(), 0, &t), None);
+        assert_eq!(c.habitat(&free, 0, &t), Some((Class::High, 0.0)));
+        assert_eq!(c.habitat(&Survey::default(), 0, &t), None);
         let x = river().pressures(0, &t);
         assert!((x[0] - 1.2f64.log10()).abs() < 1e-12);
         assert!((x[1] - 0.04).abs() < 1e-12 && (x[7] - 0.3).abs() < 1e-12);
-        let index = c.score(&river(), 0, &t).unwrap().1;
-        let expected = c.weights[0] * x[0] + c.weights[1] * x[1] + c.weights[7] * x[7];
+        let index = c.habitat(&river(), 0, &t).unwrap().1;
+        let expected =
+            c.habitat.weights[0] * x[0] + c.habitat.weights[1] * x[1] + c.habitat.weights[7] * x[7];
         assert!((index - expected).abs() < 1e-12);
-        assert_eq!(TERMS.len(), c.weights.len());
-        assert!(c.weights.iter().all(|w| *w >= 0.0));
+        for part in [&c.habitat, &c.pollution] {
+            assert!(part.weights.iter().all(|w| *w >= 0.0));
+        }
     }
 
     /// The index decides for the surveyed pressures; the simulated elements can still set a worse
@@ -168,7 +254,7 @@ mod tests {
             .combined
             .as_ref()
             .unwrap()
-            .score(input.survey.as_ref().unwrap(), 0, &t)
+            .habitat(input.survey.as_ref().unwrap(), 0, &t)
             .unwrap();
         assert_eq!(s.limiting().unwrap().0, Element::Combined);
         assert_eq!(s.class(), combined);
@@ -191,7 +277,7 @@ mod tests {
     fn pressures_add_up_and_a_fish_pass_takes_its_barrier_out() {
         let t = thresholds();
         let c = t.combined.as_ref().unwrap();
-        let (many, many_index) = c.score(&river(), 0, &t).unwrap();
+        let (many, many_index) = c.habitat(&river(), 0, &t).unwrap();
         for single in [
             Survey {
                 arable_km: 0.0,
@@ -204,10 +290,43 @@ mod tests {
                 ..river()
             },
         ] {
-            let (class, index) = c.score(&single, 0, &t).unwrap();
+            let (class, index) = c.habitat(&single, 0, &t).unwrap();
             assert!(index < many_index && class <= many);
         }
-        let opened = c.score(&river(), 2, &t).unwrap().1;
-        assert!((many_index - opened - c.weights[0] * 1.2f64.log10()).abs() < 1e-12);
+        let opened = c.habitat(&river(), 2, &t).unwrap().1;
+        assert!((many_index - opened - c.habitat.weights[0] * 1.2f64.log10()).abs() < 1e-12);
+    }
+
+    /// The land of the catchment sets its own class; without it the element is absent. The
+    /// probabilities of the classes add up to one and shift to the worse classes with the pressure.
+    #[test]
+    fn the_catchment_pollutes_and_the_probabilities_follow() {
+        let t = thresholds();
+        let c = t.combined.as_ref().unwrap();
+        assert_eq!(c.pollution(&river(), &t), None);
+        let farmed = |share: f64| Survey {
+            catchment_km: 10.0,
+            cropland_upstream_km: 10.0 * share,
+            barriers: vec![],
+            ..river()
+        };
+        let (clean, dirty) = (farmed(0.0), farmed(0.9));
+        assert!(c.pollution(&dirty, &t).unwrap().0 > c.pollution(&clean, &t).unwrap().0);
+        let s = score(
+            &ReachInput {
+                survey: Some(dirty.clone()),
+                ..ReachInput::default()
+            },
+            &t,
+        );
+        assert!(s.deciding().any(|e| e.0 == Element::Pollution));
+        let fails = |s: &Survey| {
+            let p = c.probabilities(s, 0, &t).unwrap();
+            assert!((p.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+            assert!(p.iter().all(|p| *p >= 0.0));
+            p[2..].iter().sum::<f64>()
+        };
+        assert!(fails(&dirty) > fails(&clean));
+        assert_eq!(c.probabilities(&Survey::default(), 0, &t), None);
     }
 }

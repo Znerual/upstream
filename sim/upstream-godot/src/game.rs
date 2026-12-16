@@ -220,6 +220,8 @@ pub struct CampaignFacts {
     /// Ecological status of every unit's reach (Ecology view, `ecology_views.rs`); empty
     /// without the ecology model.
     pub ecology: Vec<ReachFact>,
+    /// How far that status agreed with the reported one in the validation.
+    pub ecology_agreement: Option<upstream_sim::ecology::Agreement>,
     /// Land levers in force per unit (`actions/land_levers.rs`) and the strip area each unit
     /// could plant, ha; empty without player actions.
     pub levers: Vec<crate::actions::land_levers::UnitLevers>,
@@ -256,6 +258,9 @@ pub struct ReachFact {
     /// Share of every surveyed pressure in the combined pressure index, the largest first
     /// (names of `upstream_sim::ecology::combined::TERMS`; empty without any pressure).
     pub pressures: Vec<(String, f64)>,
+    /// Probability of each class, high to bad, from the surveyed pressures alone
+    /// (`upstream_sim::ecology::combined`; none without a survey).
+    pub probabilities: Option<[f64; 5]>,
 }
 
 /// A hydropower plant as the map shows it.

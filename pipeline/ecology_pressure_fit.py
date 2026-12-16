@@ -1,20 +1,27 @@
 """Weights of the combined pressure index of the ecological status (docs/modules/ecology.md).
 
-A proportional-odds regression (McCullagh 1980, Journal of the Royal Statistical Society B 42, 109-142) of the reported
-NGP 2021 class of the river water bodies on the surveyed pressures only: barriers, impounded, residual-flow and
-hydropeaking reaches, corridor land use, straightened length and built banks. Every weight is bounded at zero from below:
-a pressure never improves the status. Fitted on the training half of the rivers (half 0), weighted by length; the class
-limits maximise the linearly weighted kappa of the out-of-fold predictions within that half (five folds by river); the
-other half only reports. Neither the reported status of neighbours nor the risk or pressure judgement of the plan is a
-predictor.
+Two proportional-odds regressions (McCullagh 1980, Journal of the Royal Statistical Society B 42, 109-142), one per
+component of the NGP 2021 status of the river water bodies: the habitat index on the component for hydromorphology
+(assessed on the fish and the bed animals) and the pollution index on the component for the general physico-chemical
+conditions (assessed on algae, plants and bed animals). The predictors are the surveyed pressures only: barriers,
+impounded, residual-flow and hydropeaking reaches, corridor land use, straightened length, built banks and the cropland
+and built-up share of the catchment. Every weight is bounded at zero from below: a pressure never improves the status.
+The status is the worse of the two classes, as in the plan (one out, all out).
+
+Fitted on the training half of the rivers (half 0), weighted by length; the class limits maximise the linearly weighted
+kappa of the out-of-fold class against the reported status within that half (five folds by river); the other half only
+reports. Neither the reported status of neighbours nor the risk or pressure judgement of the plan is a predictor.
+`--single` fits one index on the reported status instead (the earlier form, for the comparison).
 
 With `--simulated` (waterbodies-simulated.csv of the country test of upstream-godot, column `elements`), the limits are
 set for the class after one-out-all-out with the simulated elements, as the game scores it.
 
-Prints the [combined] table for regions/common/ecology.toml and the scores of both halves.
+Prints the [combined] tables for regions/common/ecology.toml and the scores of both halves: all bodies by length, and
+the bodies with measured biology (assessment A) by length and by number, against the reported status and against the
+worse of the two components (the reported potential of a heavily modified body hides them).
 
 Usage: uv run --project pipeline python -I pipeline/ecology_pressure_fit.py WATERBODIES_DIR REGIONS_ECOLOGY_TOML
-       [--simulated CSV]
+       [--simulated CSV] [--single]
 """
 
 import argparse
@@ -48,7 +55,19 @@ def terms(table: pd.DataFrame, barriers: pd.DataFrame, barrier_weight: dict) -> 
         "arable": table.arable_km / corridor,
         "straight": table.straight_km / table.sinuosity_km.where(table.sinuosity_km > 0),
         "built": (table.morph_3_km + table.morph_4_km + table.morph_5_km) / river,
+        "cropland_upstream": table.cropland_upstream_km / table.catchment_km.where(table.catchment_km > 0),
+        "built_upstream": table.built_upstream_km / table.catchment_km.where(table.catchment_km > 0),
     }
+
+
+# The terms of each index and the column it is fitted on. The catchment terms act through the water: fine sediment and
+# nutrients of the fields reach the spawning beds too, the built-up land of the catchment only the pollution index.
+LOCAL = ["barriers", "impounded", "residual_good", "residual_moderate", "residual_bad", "peaking", "urban", "arable",
+         "straight", "built"]
+INDICES = {
+    "habitat": ("habitat", [*LOCAL, "cropland_upstream"]),
+    "pollution": ("pollution", ["urban", "arable", "cropland_upstream", "built_upstream"]),
+}
 
 
 def fit(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -93,21 +112,24 @@ def kappa(m: np.ndarray) -> float:
 
 
 def classes(below: np.ndarray, limits: np.ndarray, floor: np.ndarray) -> np.ndarray:
-    """Class of the cumulative probabilities `below`, not better than the simulated elements (`floor`)."""
-    return np.maximum((below < limits).sum(1), floor)
+    """Worst class of the cumulative probabilities `below` (body, index, class boundary), not better than the simulated
+    elements (`floor`)."""
+    return np.maximum((below < limits).sum(2).max(1), floor)
 
 
-def tune(below: np.ndarray, y: np.ndarray, w: np.ndarray, floor: np.ndarray, cut: np.ndarray) -> np.ndarray:
-    """Probability limits that maximise the weighted kappa, by coordinate search from the median rule; the limits on
-    the index, `cut - logit(limits)`, must not fall."""
-    limits = np.full(4, 0.5)
+def tune(below: np.ndarray, y: np.ndarray, w: np.ndarray, floor: np.ndarray, cut: np.ndarray,
+         start: np.ndarray | None = None) -> np.ndarray:
+    """Probability limits (index, boundary) that maximise the weighted kappa, by coordinate search from `start`
+    (the median rule);
+    the limits on an index, `cut - logit(limits)`, must not fall."""
+    limits = np.full(cut.shape, 0.5) if start is None else start
     best = kappa(confusion(y, classes(below, limits, floor), w))
     for _ in range(4):
-        for i in range(4):
+        for i in np.ndindex(limits.shape):
             for v in np.linspace(0.05, 0.95, 46):
                 trial = limits.copy()
                 trial[i] = v
-                if (np.diff(cut - logit(trial)) < 0).any():
+                if (np.diff(cut - logit(trial), axis=1) < 0).any():
                     continue
                 score = kappa(confusion(y, classes(below, trial, floor), w))
                 if score > best:
@@ -136,6 +158,8 @@ def main() -> None:
     parser.add_argument("waterbodies", type=pathlib.Path, help="folder of pipeline/ecology_reaches.py --status")
     parser.add_argument("ecology", type=pathlib.Path, help="regions/common/ecology.toml (barrier weights)")
     parser.add_argument("--simulated", type=pathlib.Path)
+    parser.add_argument("--single", action="store_true", help="one index on the reported status")
+    parser.add_argument("--out", type=pathlib.Path, help="CSV of the class and the probabilities per water body")
     args = parser.parse_args()
     table = pd.read_csv(args.waterbodies / "waterbodies.csv", dtype={"wb": str})
     barriers = pd.read_csv(args.waterbodies / "waterbody_barriers.csv", dtype={"wb": str})
@@ -146,29 +170,60 @@ def main() -> None:
         table = table[table.wb.isin(simulated.index)].reset_index(drop=True)
         floor = table.wb.map(simulated).to_numpy(int) - 1
     named = terms(table, barriers[barriers.wb != "-1"], {c["code"]: c["barrier_weight"] for c in codes})
-    x = np.nan_to_num(np.column_stack(list(named.values())))
+    indices = {"single": ("reported", list(named))} if args.single else INDICES
     y, w = table.reported.to_numpy(int) - 1, table.length_km.to_numpy()
     train = (table.half == 0).to_numpy()
-    scale = x[train].std(0) + 1e-9
-
-    def below(rows, cut, weight):
-        return expit(cut[None, :] - (x[rows] / scale @ weight)[:, None])
-
     rivers = table.wb.str[:6].to_numpy()
     order = {r: i % FOLDS for i, r in enumerate(sorted(set(rivers[train])))}
     fold = np.array([order.get(r, -1) for r in rivers])
-    held = np.zeros((len(table), 4))
-    for k in range(FOLDS):
-        held[fold == k] = below(fold == k, *fit(x[train & (fold != k)] / scale, y[train & (fold != k)], w[train & (fold != k)]))
-    cut, weight = fit(x[train] / scale, y[train], w[train])
-    limits = tune(held[train], y[train], w[train], floor[train], cut)
-    print("[combined]")
-    for name, value in zip(named, weight / scale):
-        print(f"{name} = {value:.3g}")
-    print("limits = [" + ", ".join(f"{v:.2f}" for v in cut - logit(limits)) + "]")
+
+    # P(class of the index <= k) of every body: fitted on the training half, and out of fold within it.
+    below, held = np.zeros((2, len(table), len(indices), 4))
+    cuts, tables, starts = [], [], []
+    for i, (column, names) in enumerate(indices.values()):
+        x = np.nan_to_num(np.column_stack([named[n] for n in names]))
+        target = table[column].to_numpy(int) - 1
+        use = train & (target >= 0)
+        scale = x[train].std(0) + 1e-9
+        for k in range(FOLDS):
+            rows = use & (fold != k)
+            cut, weight = fit(x[rows] / scale, target[rows], w[rows])
+            held[fold == k, i] = expit(cut[None, :] - (x[fold == k] / scale @ weight)[:, None])
+        cut, weight = fit(x[use] / scale, target[use], w[use])
+        below[:, i] = expit(cut[None, :] - (x / scale @ weight)[:, None])
+        cuts.append(cut)
+        # Start of the joint search: the limits of the index on its own component. From the median rule the search
+        # stays where one index alone never lets a body be high.
+        starts.append(tune(held[use, i:i + 1], target[use], w[use], floor[use] * 0, cut[None, :])[0])
+        tables.append(dict(zip(names, weight / scale)))
+    limits = tune(held[train], y[train], w[train], floor[train], np.array(cuts), np.array(starts))
+    for name, weights, cut, limit in zip(indices, tables, cuts, limits):
+        print(f"[combined.{name}]")
+        for term in named:
+            print(f"{term} = {weights.get(term, 0.0):.3g}")
+        print("cuts = [" + ", ".join(f"{v:.2f}" for v in cut) + "]")
+        print("limits = [" + ", ".join(f"{v:.2f}" for v in cut - logit(limit)) + "]")
     report("training half, out of fold", confusion(y[train], classes(held[train], limits, floor[train]), w[train]))
-    for name, rows in (("training half", train), ("held-out half", ~train)):
-        report(name, confusion(y[rows], classes(below(rows, cut, weight), limits, floor[rows]), w[rows]))
+    score = classes(below, limits, floor)
+    biology = np.maximum(table.habitat, table.pollution).to_numpy(int) - 1
+    measured = (table.assessment == "A").to_numpy()
+    for half, rows in (("training half", train), ("held-out half", ~train)):
+        report(half, confusion(y[rows], score[rows], w[rows]))
+        rows = rows & measured
+        report(f"{half}, measured", confusion(y[rows], score[rows], w[rows]))
+        report(f"{half}, measured, by number", confusion(y[rows], score[rows], np.ones(rows.sum())))
+        rows = rows & (biology >= 0)
+        report(f"{half}, measured components, by number", confusion(biology[rows], score[rows], np.ones(rows.sum())))
+    # Reliability of the probability of failing good, 1 - P(both indices good or better).
+    fails = 1.0 - below[:, :, 1].prod(1)
+    for name, rows in (("all", ~train), ("measured", ~train & measured)):
+        print(f"# held-out half, {name}: probability of failing good, number, mean, reported share")
+        for lo in (0.0, 0.2, 0.4, 0.6, 0.8):
+            q = rows & (fails >= lo) & (fails < lo + 0.2 + 1e-9 * (lo == 0.8))
+            if q.any():
+                print(f"#   {lo:.1f} to {lo + 0.2:.1f} {q.sum():5d} {fails[q].mean():.2f} {(y[q] >= 2).mean():.2f}")
+    if args.out:
+        pd.DataFrame({"wb": table.wb, "class": score + 1, "fails_good": fails.round(3)}).to_csv(args.out, index=False)
 
 
 if __name__ == "__main__":

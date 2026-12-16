@@ -200,7 +200,10 @@ These feed fits, calibration, validation or the build and leave only derived num
 | WISA ecological status tables (`wisa-ecostatus` status tables, BMLUK) | status table "no licence stated, Impressum allows reprint except for commercial purposes": validation only; only the CC BY 4.0 geometry feeds the build |
 | GeoSphere INSPIRE Geologic Units 1:200,000, NGP `stau.gpkg` for the sediment option | dolomite and impoundment tests, "not adopted" |
 | Moorkataster 1911 and Moorschutzkatalog 1992 (`wetlands/moore-at`) | only `wetland_rasters.py mires`, "not in the builds" |
-| GZUEV monitoring stations (`gzuev-stations`), BML Nitratbericht values | validation only |
+| GZUEV monitoring stations (`gzuev-stations`), BML Nitratbericht values | validation only, except three nitrate means quoted as boundary concentrations in `regions/austria/quality.toml` |
+| Nitratbericht 2024 (BMEL and BMUV, Germany), appendix B | single station means quoted with their source as boundary concentrations in `regions/austria/quality.toml`; the report is not redistributed |
+| River biology and chemistry of the provinces: Land Oberoesterreich (`ooe-biology`, `ooe-chemistry`) and Land Kaernten (`ktn-biology`), CC BY 4.0 (data.gv.at records) | validation only (`ecology_biology_obs.py`, `quality_obs_nitrate_ooe.py`); not shipped |
+| H2O Fachdatenbank (Umweltbundesamt, GZUEV raw data with the biology) | not used: its terms allow reuse for non-commercial purposes only |
 | E-Control operating statistics (`e-control`) | "none stated; please reference E-Control; offline validation only" (`econtrol_national.py`: not shipped); `hydropower_national.csv` is model output, not E-Control data |
 | Statistik Austria Energiebilanz folder (`statistik-austria-energiebilanz`) | the raw file is offline; the table `energy_history.csv` is row 33 |
 | German and Czech water supply publications (`de-water-supply`, `cz-water-supply`) | "not stated; do not redistribute": cited figures only, nothing reads the folder |

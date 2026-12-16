@@ -579,3 +579,27 @@ files = [
   { url = "https://doi.pangaea.de/10.1594/PANGAEA.876532?format=textfile", name = "876532.tab" },
   { url = "https://doi.pangaea.de/10.1594/PANGAEA.876533?format=textfile", name = "876533.tab" },
 ]
+
+[[source]]
+folder = "ooe-biology"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (Land Oberoesterreich, data.gv.at eb8e8c5b-e2de-4184-bd46-7e3d87a8cde1)"
+notes = "Biology samples of the river monitoring; only ecology_biology_obs.py (validation of the ecological status)."
+files = [{ url = "https://e-gov.ooe.gv.at/at.gv.ooe.dorisdaten/DORIS_U/EUWRR_NGP15_BIO_UNT_PROGRAMM.zip", name = "EUWRR_NGP15_BIO_UNT_PROGRAMM.zip", unpack = "zip" }]
+
+[[source]]
+folder = "ooe-chemistry"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (Land Oberoesterreich, data.gv.at 02eab1d5-340a-45d6-9c19-3f4961c4bc5f)"
+notes = "Nitrate, phosphate and temperature of 131 river stations with their catchments; only quality_obs_nitrate_ooe.py (validation of the small streams)."
+files = [{ url = "https://e-gov.ooe.gv.at/at.gv.ooe.dorisdaten/DORIS_U/EUWRR_NGP15_AMT_IMM_MESSNETZ.zip", name = "EUWRR_NGP15_AMT_IMM_MESSNETZ.zip", unpack = "zip" }]
+
+[[source]]
+folder = "ktn-biology"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (Land Kaernten, data.gv.at e45affc5-90ca-43ef-aad7-74ffba0f6e30)"
+notes = "Biology and chemistry surveys 2016-2024; only ecology_biology_obs.py (validation of the ecological status)."
+files = [{ url = "https://gis.ktn.gv.at/OGD/Umwelt/Zustandsbewertung_Fliessgewaesser.zip", name = "Zustandsbewertung_Fliessgewaesser.zip", unpack = "zip", into = "x" }]

@@ -197,7 +197,8 @@ fn number(row: &BTreeMap<&str, &str>, key: &str, what: &str) -> Result<f64, Stri
 
 /// The survey of every unit from `reaches.csv` (`unit,river_km,fish_km,fish_region,
 /// impounded_km,residual_{good,moderate,poor,bad}_km,peaking_{good,moderate,poor}_km`, optionally
-/// `morph_{1..5}_km,corridor_km,urban_km,arable_km,sinuosity_km,straight_km`) and
+/// `morph_{1..5}_km,corridor_km,urban_km,arable_km,sinuosity_km,straight_km` and
+/// `catchment_km,cropland_upstream_km,built_upstream_km`) and
 /// `barriers.csv` (`unit,fish_region,impassable,passable`), as `pipeline/ecology_reaches.py`
 /// writes them (the per-water-body tables of the validation have `wb` in place of `unit` and
 /// are read by [`parse_rows`]).
@@ -243,6 +244,12 @@ pub fn parse_rows(
             s.arable_km = number(&r, "arable_km", w)?;
             s.sinuosity_km = number(&r, "sinuosity_km", w)?;
             s.straight_km = number(&r, "straight_km", w)?;
+        }
+        // Land cover of the catchment (optional columns of `--landcover`).
+        if r.contains_key("catchment_km") {
+            s.catchment_km = number(&r, "catchment_km", w)?;
+            s.cropland_upstream_km = number(&r, "cropland_upstream_km", w)?;
+            s.built_upstream_km = number(&r, "built_upstream_km", w)?;
         }
     }
     for r in csv_rows(barriers, "barriers")? {
@@ -302,11 +309,16 @@ mod tests {
                           residual_moderate_km,residual_poor_km,residual_bad_km,peaking_good_km,\
                           peaking_moderate_km,peaking_poor_km,morph_1_km,morph_2_km,morph_3_km,\
                           morph_4_km,morph_5_km,corridor_km,urban_km,arable_km,sinuosity_km,\
-                          straight_km\n3,55.5,40,30,1.5,0,2,0,0,0,0,1,10,5,0,2,0,50,5,10,40,8\n";
+                          straight_km,catchment_km,cropland_upstream_km,built_upstream_km\n\
+                          3,55.5,40,30,1.5,0,2,0,0,0,0,1,10,5,0,2,0,50,5,10,40,8,50,20,3\n";
         let m = &parse_survey(with_morph, "").unwrap()[0].1;
         assert_eq!(m.morph_km, [10.0, 5.0, 0.0, 2.0, 0.0]);
         assert_eq!((m.corridor_km, m.urban_km, m.arable_km), (50.0, 5.0, 10.0));
         assert_eq!((m.sinuosity_km, m.straight_km), (40.0, 8.0));
+        assert_eq!(
+            (m.catchment_km, m.cropland_upstream_km, m.built_upstream_km),
+            (50.0, 20.0, 3.0)
+        );
         assert!(parse_survey("", "").unwrap().is_empty());
         assert!(parse_survey("unit,river_km\n1\n", "").is_err());
     }

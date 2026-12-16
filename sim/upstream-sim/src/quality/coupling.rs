@@ -143,6 +143,12 @@ impl LakeReach {
         }
     }
 
+    /// Removal rate of nitrogen at `volume_m3` and the surface temperature, 1/day.
+    pub fn nitrogen_removal_per_day(&self, volume_m3: f64, temp_c: f64) -> f64 {
+        let depth = (volume_m3 / self.params.area_m2.max(1.0)).max(0.1);
+        arrhenius(self.river.n_velocity / depth, self.river.n_theta, temp_c)
+    }
+
     /// Advances one day.
     pub fn step(&mut self, input: &LakeInput) -> LakeReachDay {
         let v = input.volume_m3.max(1.0);
@@ -168,7 +174,7 @@ impl LakeReach {
         let r = &self.river;
         let k_bod = arrhenius(r.bod_k20, r.bod_theta, t);
         let k_fc = arrhenius(r.fc_kd20, r.fc_theta, t) + r.fc_settling / depth;
-        let k_n = arrhenius(r.n_velocity / depth, r.n_theta, t);
+        let k_n = self.nitrogen_removal_per_day(v, t);
         let species = |m0: f64, load: f64, k: f64| {
             let st = mixed_box_step(m0, load, v, total_out, k, 1.0);
             (

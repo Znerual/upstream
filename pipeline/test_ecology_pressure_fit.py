@@ -21,11 +21,13 @@ def test_kappa_and_limits():
     w = np.ones(100)
     assert kappa(confusion(y, y, w)) == 1.0
     assert abs(kappa(confusion(y, np.full(100, 2), w))) < 1e-12
-    # The simulated elements bound the class from below.
-    below = np.full((1, 4), 0.9)
-    assert classes(below, np.full(4, 0.5), np.array([2]))[0] == 2
-    cut = np.array([-1.0, 0.0, 1.0, 2.0])
-    below = expit(cut[None, :] - np.linspace(-3, 4, 100)[:, None])
+    # The simulated elements bound the class from below; of several indices the worse one counts.
+    below = np.full((1, 1, 4), 0.9)
+    assert classes(below, np.full((1, 4), 0.5), np.array([2]))[0] == 2
+    two = np.array([[[0.9, 0.9, 0.9, 0.9], [0.1, 0.2, 0.3, 0.9]]])
+    assert classes(two, np.full((2, 4), 0.5), np.array([0]))[0] == 3
+    cut = np.array([[-1.0, 0.0, 1.0, 2.0]])
+    below = expit(cut[None] - np.linspace(-3, 4, 100)[:, None, None])
     limits = tune(below, y, w, np.zeros(100, dtype=int), cut)
     assert (np.diff(cut - logit(limits)) >= 0).all()
     assert kappa(confusion(y, classes(below, limits, np.zeros(100, dtype=int)), w)) > 0.9

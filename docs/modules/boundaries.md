@@ -8,7 +8,7 @@ model domain (design.md 3.7 diplomacy, section 5). A boundary inflow injects a d
 upstream end of one reach of the unit network. The reach routes it like any other inflow
 (linear reservoir, `river.rs`), so the water passes lakes, withdrawals and the quality layer and
 is part of the basin balance: `ReachInput::boundary_m3` per reach and `BasinDay::boundary_inflow_m3`
-for the basin. Without boundary inflows nothing changes.
+for the basin. Without boundary inflows nothing changes. The nutrients of that water are in `docs/modules/quality.md`, section 9.
 
 ## Kinds
 
