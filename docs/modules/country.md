@@ -467,14 +467,24 @@ Two changes (`sim/upstream-godot/src/water.rs`):
   point and kind, town point and radius, year, capacity); step `supply` places them on the units, `export_demand`
   carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
   to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs) and II. (1910, 217,000 m3/day,
-  Hochschwab springs, unit 681) Wiener Hochquellenleitung and the groundwater works Lobau (1966, 80,000 m3/day, unit
+  Hochschwab springs) Wiener Hochquellenleitung and the groundwater works Lobau (1966, 80,000 m3/day, unit
   432) and Moosbrunn (2006, 62,000 m3/day, unit 521, both `source = "aquifer"`) to the Vienna units 389, 430, 431 and
   432 (units with at least 20 % of their area within 12 km of the Stephansplatz; unit numbers of the 1,216-unit
   network); a line is the first link of its town units (the town's main source, before the own wells and the river
-  intake). A line fed by several spring areas lists them (`from = [[lat, lon], ...]`) and becomes one row per area
-  with an equal share of the capacity: the I. line takes Kaiserbrunn (unit 597), Stixenstein (643) and the Wasseralm
-  (640), since the 54 km2 of Kaiserbrunn's unit alone gave about 26,000 m3/day in winter against the line's
-  220,000.
+  intake). A spring line names the area of the spring catchments it collects (`catchment_km2`) and draws on every unit
+  of it: the karst cells of the lithology map nearest to the spring points, until their karst area reaches the
+  catchment; each unit carries its part of the capacity (`pipeline/supply_springs.py`, 2026-12-16). Vienna's two lines
+  share the 675 km2 of protected spring areas by capacity (340 and 335 km2; Wiener Wasser, "Der Weg des Wiener
+  Wassers"). Before, a line drew on the units under its points, so its water depended on the unit size:
+
+  | Deliverable, 1,000 m3/day, January / mean of the year 1950-2023 | 10 km | 5 km |
+  |---|---|---|
+  | I. line (220), units under three points | 122 / 147 | 68 / 83 |
+  | I. line, spring catchment | 217 / 216 | 213 / 213 |
+  | II. line (217), unit under the Klaefferquelle | 217 / 217 | 102 / 171 |
+  | II. line, spring catchment | 217 / 217 | 217 / 217 |
+
+  (Monthly mean spring flow of each unit, at most its part of the capacity; `country run --unit-flow-out`.)
 
 Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
 0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
@@ -663,21 +673,33 @@ More gauges are scored at 5 km because more unit outlets lie within 20 % of a ga
 most (100-250 km2: 0.51 -> 0.64 and 0.52 -> 0.57), with lower alpha (closer to 1) and higher log-flow KGE in every size
 class; the Danube and the main rivers gain 0.01 to 0.05. No structural loss from the unit size was found, so no
 scaling rule was changed.
-Worse: the Danube at Donauwoerth (beta 1.17; the Bavarian zone was calibrated on 10 km units) and the Mur at Zeltweg
-(beta 0.73 with the same donor mix).
+Lower at 5 km were the Danube at Donauwoerth and the Mur at Zeltweg. Both are differences of the place where the gauge is
+scored, not of the model (measured again on 2026-12-16): on the 10 km network Donauwoerth lies above the mouth of the
+Woernitz, and with the Woernitz added both maps have the same KGE (0.74 / 0.77) and the same surplus of about 19 %; Zeltweg has
+an outlet 13 % too large at 10 km and 7 % too small at 5 km, with the same flow per area (0.77 of the observed). The other
+gauges of the upper Mur are better at 5 km. On 2026-12-15, over the gauges whose outlet lies within 5 % of the gauge's area on
+both maps: 0.682 / 0.672 at 10 km and 0.721 / 0.714 at 5 km (94 and 123 gauges).
 
 ### 7.3 Game
 
 Package `data/export/austria-5km`, 3.4 GB (forcing 2.9 GB). CPU path, 6 threads: load 80 s with the flood-record cache
-(412 s without), season 4.5 s, preview of a reservoir 67 s, peak memory 11.5 GB (10 km: 1.0 s, 17 s, 3.5 GB). The 10 km
-package stays the default; the 5 km map is chosen with `UPSTREAM_MAP_DETAIL=fine`, the remembered choice or the About
+(412 s without), season 4.5 s, preview of a reservoir 67 s, peak memory 11.5 GB (10 km: 1.0 s, 17 s, 3.5 GB).
+On 2026-12-16 with 3 threads: season 4.4 s (10 km: 0.94 s), peak memory 11.6 GB with a preview and 5.9 GB without one. The
+passive campaign runs to 2025 (304 seasons) without a Day Zero season and with 99.5 to 99.7 % of the public demand served in
+every decade, as on the 10 km map. The 10 km package stays the default; the 5 km map is chosen with `UPSTREAM_MAP_DETAIL=fine`, the remembered choice or the About
 window, "Map detail" (`frontend/README.md`).
 
-### 7.4 Open points
+### 7.4 Limits and open points
 
-- Recalibrate the Bavarian molasse zone on the 5 km units (Donauwoerth); the upper Mur is drier at 5 km.
-- Passive campaign at 5 km (run to the 1990s): 11 Day Zero seasons in the 1990s, own population 2 % lower, reach nitrate
-  maxima 2 to 4 times the 10 km ones in small urban side streams near Munich; the GZUEV groundwater comparison is to run.
+Measured again on 2026-12-16 (validation entry "5 km map measured again").
+
+- **Rules that must not depend on the unit size.** No parameter has a value for the 5 km map. A quantity that belongs to a place
+  (a spring catchment, a town, an outfall) is given as an area or a position and shared among the units it covers; the spring
+  lines follow this rule since 2026-12-16 (6.2).
+- **Limit: headwaters.** On small units more headwater reaches fall dry (Bavarian molasse: 24 % of the area on more than a tenth
+  of the days, 10 % at 10 km), and the litres that remain carry high concentrations. A single 5 km headwater is not a gauge.
+- Open on both maps: the Bavarian zone is calibrated against Donauwoerth without the water of the Woernitz (surplus of 19 %);
+  the upper Mur is too dry (0.62 to 0.81 of the observed flow above Zeltweg).
 - Season time and memory are far above the budget of weak machines: GPU core and hardware choice of the package.
 - SPARTACUS year folders are temporary (22 GB): the `climate` step exports them again when `spartacus-raw/spartacus.json`
   is missing.

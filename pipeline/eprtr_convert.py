@@ -12,6 +12,7 @@ name of each list is the one of version 16 (checked against the real tables on 2
 overrides a name. The roles are
   facility: facility id             name: facility name            country: ISO2 country code
   lat, lon: WGS84 position          activity: main activity code or text
+  national_id: id of the national register (optional)
   pollutant: pollutant code or name  medium: release medium         year: reporting year
   kg: total released quantity, kg   accidental_kg: accidental part of it, kg
 
@@ -27,8 +28,9 @@ What is kept
   `AT.EEA/<national id>` ids became `AT.CAED/<GLN>` ids around 2015 to 2018), so one outfall reports
   under two ids in two disjoint runs of years. The loads hold a facility's first report before it and
   its last report after it (`quality::industry`), so two ids would both load the river in every year.
-  Facilities within `--same-site-deg` of each other whose reporting years (with releases to water) do
-  not overlap are one facility under the id, name and activity of the one that reported last.
+  Facilities within `--same-site-deg` of each other, or under one national id (two old records lie 37 and 71 km from
+  their works: Chemiepark Linz and the Duernrohr power station), whose reporting years (with releases to water) do
+  not overlap are one facility under the id, name, position and activity of the one that reported last.
   Facilities that report in the same year stay apart (two works on one site).
 
 Writes OUT.csv (the region table of industrial releases to water):
@@ -49,6 +51,7 @@ import sys
 
 ALIASES = {
     "facility": ["facility_inspire_id", "facilityinspireid", "facilityid", "facility_id", "facilityreportid"],
+    "national_id": ["productionfacility_thematicid", "nationalid", "national_id"],
     "name": ["nameoffeature", "facilityname", "facility_name", "nameofthefeature", "name"],
     "country": ["countrycode", "country_code", "countryid", "country"],
     "lat": ["pointgeometrylat", "lat", "latitude", "geometry_lat"],
@@ -125,8 +128,9 @@ def read_table(path: pathlib.Path, roles: list[str], overrides: dict[str, str], 
 
 
 def join_reregistered(rows: dict[tuple, list], facilities: dict[str, dict], tolerance: float):
-    """Rows of re-registered facilities moved to one id (see the module text): ids within `tolerance` degrees
-    whose reporting years do not overlap are joined, the id that reported last keeps its id, name and activity.
+    """Rows of re-registered facilities moved to one id (see the module text): ids within `tolerance` degrees or
+    with one national id whose reporting years do not overlap are joined, the id that reported last keeps its id, name,
+    position and activity.
     Returns (rows, number of ids joined away)."""
     years: dict[str, set[int]] = {}
     for fid, _, year in rows:
@@ -140,7 +144,8 @@ def join_reregistered(rows: dict[tuple, list], facilities: dict[str, dict], tole
         for head, covered in groups:
             h = facilities[head]
             near = abs(f["lat"] - h["lat"]) <= tolerance and abs(f["lon"] - h["lon"]) <= tolerance
-            if tolerance > 0 and near and not (years[fid] & covered):
+            same = bool(f.get("national_id")) and f.get("national_id") == h.get("national_id")
+            if tolerance > 0 and (near or same) and not (years[fid] & covered):
                 target[fid] = head
                 covered |= years[fid]
                 break
@@ -168,7 +173,7 @@ def main() -> None:
     args = parser.parse_args()
     overrides = dict(m.split("=", 1) for m in args.map)
 
-    reader, c = read_table(args.facilities, ["facility", "name", "country", "lat", "lon", "activity"],
+    reader, c = read_table(args.facilities, ["facility", "name", "country", "lat", "lon", "activity", "national_id"],
                            overrides, ["facility", "lat", "lon"])
     facilities: dict[str, dict] = {}
     for row in reader:  # later rows (newer reporting years) overwrite earlier ones
@@ -180,6 +185,7 @@ def main() -> None:
         facilities[row[c["facility"]].strip()] = {
             "name": row[c["name"]].strip().replace(",", " ") if c["name"] else "",
             "lat": lat, "lon": lon,
+            "national_id": row[c["national_id"]].strip() if c["national_id"] else "",
             "activity": row[c["activity"]].strip() if c["activity"] else "",
         }
     dropped_plants = {k for k, v in facilities.items() if is_waste_water_plant(v["activity"])}

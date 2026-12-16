@@ -7,6 +7,9 @@
 #   source        "spring" (karst springs of the source unit), "aquifer" (its wells) or "river" (its intake)
 #   from          lat, lon of the source area (the unit under the point), or a list of them for a line fed by several
 #                 spring areas (one row each, the capacity split equally)
+#   catchment_km2 spring lines only: area of the spring catchments the line collects. The line then draws on every unit
+#                 of that catchment, the karst cells nearest to the points of `from` up to this area, each with its part
+#                 of the capacity (pipeline/supply_springs.py), so the source does not depend on the unit size.
 #   to            lat, lon and radius_km of the town: every unit with at least `min_share` of its area within the
 #                 radius receives a link; the units share the line's capacity
 #   capacity_m3d  greatest daily delivery, m3/day
@@ -20,7 +23,11 @@
 #   [AF]  Austria-Forum, AustriaWiki "I. Wiener Hochquellenleitung" (read 2026-11-24): greatest delivery 220,000 m3
 #         per day (I.) and 217,000 m3 per day (II.); at a mean consumption of about 390,000 m3 per day the I. line
 #         delivers about 180,000 and the II. about 210,000 m3. The City of Vienna's page gives the same capacities
-#         (search summary only). status: derived (capacities from a secondary source).
+#         (search summary only).
+#   [WA]  City of Vienna, Wiener Wasser, "Der Weg des Wiener Wassers" (wien.gv.at/wienwasser/versorgung/weg/, read
+#         2026-12-15): "Die I. Hochquellenleitung foerdert 220 Millionen Liter taeglich"; the II. "bis zu 217 Millionen
+#         Liter"; protected areas of the springs "insgesamt 675 Quadratkilometer". The catchment of each line is its share
+#         of these 675 km2 by capacity: 340 and 335 km2 (status: derived).
 [[transfer]]
 id = "wien-hql1"
 name = "I. Wiener Hochquellenleitung"
@@ -28,11 +35,12 @@ year = 1873
 source = "spring"
 # The springs of the I. main lie in the Rax, the Schneeberg and the Schneealpe [WW]: three spring areas, one unit each
 # (Kaiserbrunn in the Hoellental, Stixenstein at the eastern foot of the Schneeberg, the Wasseralm of the Schneealpe at
-# Nasswald); the line's capacity is split equally among them (2026-11-25: with the Kaiserbrunn unit alone, 54 km2, the
-# main could deliver about 26,000 m3/day in winter, and Vienna ran short in dry seasons).
+# Nasswald). Until 2026-12-15 the line drew on the three units under these points alone (201 km2 of 10 km units, 67 km2
+# of 5 km units), so the 5 km map gave it a third of the water.
 from = [[47.7697, 15.8661], [47.7387, 15.9711], [47.7158, 15.7095]]
+catchment_km2 = 340.0       # [WA], derived
 to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }   # Vienna
-capacity_m3d = 220000       # [AF]
+capacity_m3d = 220000       # [WA] [AF]
 
 [[transfer]]
 id = "wien-hql2"
@@ -40,8 +48,9 @@ name = "II. Wiener Hochquellenleitung"
 year = 1910
 source = "spring"
 from = [47.6567, 14.9558]   # Kläfferquelle, Wildalpen (Hochschwab springs) [WW]
+catchment_km2 = 335.0       # [WA], derived
 to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
-capacity_m3d = 217000       # [AF]
+capacity_m3d = 217000       # [WA] [AF]
 
 # Groundwater works of Vienna [WP] (en.wikipedia.org, "Water supply in Vienna", read 2026-11-25: maximum daily output
 # Lobau 80,000 m3, Moosbrunn 62,000 m3 (another passage: about 64,000); "The deep wells in the Lobau have existed since

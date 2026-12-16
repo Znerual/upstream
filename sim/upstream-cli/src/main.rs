@@ -68,6 +68,7 @@ mod modflow_cmd;
 mod quality_cmd;
 mod rain_cmd;
 mod sediment_cmd;
+mod unit_flow;
 mod waterbodies_cmd;
 mod weather_cmd;
 mod weather_validate;

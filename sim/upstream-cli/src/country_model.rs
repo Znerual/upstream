@@ -1738,6 +1738,11 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         .max_by(|&a, &b| net.upstream_km2[a].total_cmp(&net.upstream_km2[b]))
         .ok_or("no outlet")?;
     let mut outlet = Vec::with_capacity(model.dates.len());
+    // Flow of every unit over the run (`--unit-flow-out CSV`), to find reaches that run dry, and of its springs.
+    let mut unit_flow = options
+        .0
+        .contains_key("unit-flow-out")
+        .then(|| crate::unit_flow::UnitFlow::new(&net.upstream_km2));
     let storage_out = options.0.get("reservoir-storage").cloned();
     let mut body_storage = vec![[0.0f64; 12]; net.reaches.len()];
     let mut body_capacity = vec![0.0f64; net.reaches.len()];
@@ -1779,6 +1784,19 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
         }
         outlet.push(d.outflow[main_outlet]);
+        if let Some(flow) = unit_flow.as_mut() {
+            let karst = model.basin.karst.as_ref();
+            let spring: Vec<f64> = (0..net.reaches.len())
+                .map(|u| {
+                    d.spring_mm.get(u).copied().unwrap_or(0.0)
+                        * karst.map_or(0.0, |k| k.fraction[u])
+                        * net.reaches[u].area_km2
+                        * 1000.0
+                })
+                .collect();
+            let month = date.get(5..7).and_then(|v| v.parse().ok()).unwrap_or(1) - 1;
+            flow.day(month, &d.outflow, &spring);
+        }
         if let Some(h) = hydro.as_mut() {
             h.record(&d.outflow);
         }
@@ -1796,6 +1814,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
             body_days[m] += 1;
         }
+    }
+    if let (Some(path), Some(flow)) = (options.0.get("unit-flow-out"), &unit_flow) {
+        fs::write(path, flow.table()).map_err(|e| format!("{path}: {e}"))?;
     }
     if let Some(path) = &glacier_out {
         fs::write(path, &glacier_rows).map_err(|e| format!("{path}: {e}"))?;

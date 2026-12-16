@@ -62,6 +62,12 @@ pub struct LakeReach {
     pub river: RiverParams,
     /// Masses in the lake water (`p_g` is not used, phosphorus is in `state`).
     pub mass: Loads,
+    /// Masses that left the lake on the last day with outflow (downstream and withdrawn) and the
+    /// water that carried them, m3 ([`LakeReach::outflow_concentration`]).
+    #[serde(default)]
+    pub last_out: Loads,
+    #[serde(default)]
+    pub last_out_m3: f64,
 }
 
 impl LakeReach {
@@ -71,6 +77,8 @@ impl LakeReach {
             state,
             river,
             mass: Loads::default(),
+            last_out: Loads::default(),
+            last_out_m3: 0.0,
         }
     }
 
@@ -113,6 +121,25 @@ impl LakeReach {
             tds: self.mass.tds_g / v,
             n: self.mass.n_g / v,
             p: self.state.tp_ug_l(v) / 1000.0,
+        }
+    }
+
+    /// Concentrations of the water that left the lake on the last day with outflow (mass out over
+    /// water out), or [`LakeReach::concentration`] at `volume_m3` before any did: as for a reach
+    /// ([`super::river::RiverQuality::outflow_concentration`]), a small lake on a large river that
+    /// ends a day almost empty does not release its mass over its last cubic metres.
+    pub fn outflow_concentration(&self, volume_m3: f64) -> ReachConcentration {
+        if self.last_out_m3 < 1.0 {
+            return self.concentration(volume_m3);
+        }
+        let (o, w) = (&self.last_out, self.last_out_m3);
+        ReachConcentration {
+            temp_c: self.state.t_epi,
+            bod: o.bod_g / w,
+            fc_per_100ml: o.fc_cfu / w / PER_100ML_PER_M3,
+            tds: o.tds_g / w,
+            n: o.n_g / w,
+            p: o.p_g / w,
         }
     }
 
@@ -168,6 +195,16 @@ impl LakeReach {
             n_g: m_n,
             p_g: 0.0,
         };
+        if total_out >= 1.0 {
+            self.last_out = Loads {
+                bod_g: o_bod,
+                fc_cfu: o_fc,
+                tds_g: o_tds,
+                n_g: o_n,
+                p_g: p_day.outflow,
+            };
+            self.last_out_m3 = total_out;
+        }
         let split = |total: f64| (total * down_share, total * (1.0 - down_share));
         let (p_down, p_abs) = split(p_day.outflow);
         let downstream = Loads {
@@ -687,6 +724,33 @@ mod tests {
         }
         let c = l.concentration(v).tds;
         assert!((c - c_in).abs() / c_in < 1e-3, "{c}");
+    }
+
+    /// A small lake on a large river that ends the day almost empty reports what flowed out, not its
+    /// mass over the last cubic metres (a 0.4 hm3 lake on a river of 3 m3/s had shown ten times the
+    /// nitrate of its inflow).
+    #[test]
+    fn lake_outflow_concentration_is_mass_out_over_water_out() {
+        let mut l = LakeReach::from_geometry(3.1e5, 4.1e5, 2.5e5, 15.0, 6.0);
+        // Before any outflow: the lake water.
+        assert_eq!(l.outflow_concentration(4.1e5), l.concentration(4.1e5));
+        let inflow = Loads {
+            tds_g: 2.5e8,
+            ..Default::default()
+        };
+        for _ in 0..10 {
+            l.step(&LakeInput {
+                inflow,
+                volume_m3: 2.0e5,
+                downstream_m3: 2.5e5,
+                withdrawn_m3: 0.0,
+                air_temp_c: 10.0,
+            });
+        }
+        // Conservative solids: the outflow carries the 1,000 mg/L of the inflow.
+        let out = l.outflow_concentration(100.0);
+        assert!((out.tds - 1000.0).abs() < 1.0, "{}", out.tds);
+        assert!(l.concentration(100.0).tds > 100.0 * out.tds);
     }
 
     #[test]

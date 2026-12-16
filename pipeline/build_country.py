@@ -1116,6 +1116,8 @@ class Country:
             return
         bodies = self.dir / "waterbodies/waterbodies.csv"
         br.python("supply_transfers.py", table, self.units(), self.dir / "supply/transfers.csv",
+                  "--lithology", self.dir / "grid/lithology",
+                  "--karst-table", ROOT / self.region["lithology_settings"]["karst_table"],
                   *(["--waterbodies", bodies] if bodies.exists() else []))
 
     def climate_patterns_fit(self):
