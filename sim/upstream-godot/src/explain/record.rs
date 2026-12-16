@@ -209,8 +209,9 @@ pub struct UseRecord {
 impl UseRecord {
     pub fn from_allocations(allocations: &[Allocation], units: usize) -> Self {
         type Key = (usize, usize);
-        let mut claims: BTreeMap<Key, (f64, f64, BTreeMap<(Why, Option<Place>), f64>)> =
-            BTreeMap::new();
+        /// Asked for and delivered, m3, and the missing water by reason and place.
+        type Sums = (f64, f64, BTreeMap<(Why, Option<Place>), f64>);
+        let mut claims: BTreeMap<Key, Sums> = BTreeMap::new();
         let mut draws: BTreeMap<(Place, usize, usize), f64> = BTreeMap::new();
         let mut used_up = vec![0.0; units];
         let mut lost = vec![0.0; units];
