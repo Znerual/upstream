@@ -47,7 +47,8 @@ fn main() {
     ) {
         Ok(_) => {
             let file = upstream_godot::flood_cache::path(dir);
-            if file.exists() {
+            // The usual water of the units comes from the same run (`explain/normals.rs`).
+            if file.exists() && file.with_file_name("season_normals.bin").exists() {
                 println!("flood record shipped in {}", file.display());
             } else {
                 eprintln!(

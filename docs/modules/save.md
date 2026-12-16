@@ -29,7 +29,9 @@ record, parameters, demand, rules, the trained weather generator. The save holds
   back as gaps (NaN);
 - mode, objectives, score history, decisions and end of the run (`docs/modules/modes.md`, section 5);
 - the player's knowledge, stations and last observation;
-- the state of the interface: the histories of the charts, the map view, the front pages and views already seen.
+- the water ledgers of the last four seasons and the memory of the advisors (`docs/modules/explain.md`);
+- the state of the interface: the histories of the charts, the map view, the front pages and views already seen, the trail
+  of the page Why, the choices of the water balance and the step of the guided tour.
 
 Not saved: caches, handles of the GPU, and facts derived from the state (`Campaign::publish_facts` computes them again).
 The seasons run on the CPU on every machine; a graphics adapter only runs previews (`docs/modules/gpu.md`), so no device

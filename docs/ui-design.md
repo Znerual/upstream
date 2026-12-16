@@ -307,6 +307,10 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Run strip and Run window (`run_panel.gd`) | Head of the Season tab: the mode as a kicker, a thin ink bar for the progress, each objective with where it stands; caution colour only for an objective that is behind and for sandbox or free play. The window is the debrief: cause in a story box, score bars in ink, charts on the shared chart |
 | Loading screen | Paper, the catchment in the display role, ink progress bar and stage list |
 | Start screen | Paper, the game's name in the display role over a heavy pen line; Continue, New game and Load as cards in pen outlines, the likeliest one with the ink button |
+| Page Why (`explain.gd`) | Tab of the right dock, so the map keeps its focus; the trail as links, the question in the display face, each part as a row with its value and a thin bar of its share (ink for more, rust for less), the source of a number as a caption |
+| Water balance (`water_balance.gd`, `sankey.gd`) | Paper window; ink boxes, streams as washes between two pen lines, hatched where nobody measured |
+| Advisors (`advisors.gd`) | Section of the season report: name as a kicker, the sentence in the story face behind a pen line at the left |
+| Guided tour (`tutorial.gd`) | Paper card in the top slot, at most three lines of text; a pen frame around the button of the step |
 | Saves window | Paper window; every save a card with a Kalam name and one line on map, season and date; questions (overwrite, delete, load) replace the card in its place instead of opening another window; damaged saves in the alert ink |
 | Introduction | Paper window, Kalam headings, Start playing as the ink button |
 | Status line, About | Paper strips and window, sans text |

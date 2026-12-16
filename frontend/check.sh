@@ -18,7 +18,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -81,6 +81,10 @@ step save_write "SAVE WRITE OK" env UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=
 step save_continue "SAVE OK" env UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=continue "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
 rm -rf "$saves"
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
+# Chain of causes, water balance, advisors and the guided tour (docs/modules/explain.md).
+step explain "EXPLAIN OK" "$godot" --headless --path "$here" -s res://scripts/explain_checks.gd
+step explain_stress "EXPLAIN OK" env UPSTREAM_DEMAND_STRESS=1500 UPSTREAM_DEV_PRESET=gauges,weather,groundwater_model \
+    "$godot" --headless --path "$here" -s res://scripts/explain_checks.gd
 # Modes: a scenario from its start year to its end with the debrief, free play, the sandbox.
 step smoke_modes "SMOKE MODES OK" "$godot" --headless --path "$here" -s res://scripts/smoke_modes.gd
 if command -v xvfb-run > /dev/null; then

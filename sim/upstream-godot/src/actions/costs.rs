@@ -27,6 +27,7 @@ use upstream_sim::observe::stations::Location;
 use upstream_sim::quality::supply::NodeSeason;
 
 use super::{Action, Campaign};
+use crate::explain::normals::{Normals, Period};
 use crate::game::{Game, SeasonReport};
 use crate::package::Package;
 use crate::water::DemandRow;
@@ -94,8 +95,27 @@ pub(super) fn flood_record_cached(
     dir: &std::path::Path,
 ) -> bool {
     crate::flood_cache::key(dir, rules.record_years, &record_model(game))
-        .and_then(|k| crate::flood_cache::load(dir, &k))
-        .is_some_and(|m| m.len() == game.package().units())
+        .and_then(|k| {
+            let maxima = crate::flood_cache::load(dir, &k)?;
+            let usual = crate::flood_cache::load_normals(dir, &k)?;
+            let units = game.package().units();
+            Normals::from_rows(&usual, units).filter(|_| maxima.len() == units)
+        })
+        .is_some()
+}
+
+/// The usual water of the units from the shipped file or the user cache, without simulating
+/// anything (a save from before it was kept).
+pub(super) fn cached_normals(
+    game: &Game,
+    rules: &crate::water::FloodStatRules,
+    dir: &std::path::Path,
+) -> Option<Normals> {
+    let key = crate::flood_cache::key(dir, rules.record_years, &record_model(game))?;
+    Normals::from_rows(
+        &crate::flood_cache::load_normals(dir, &key)?,
+        game.package().units(),
+    )
 }
 
 /// Flood statistics of every unit for the game: GEV fits by regional L-moments
@@ -110,6 +130,18 @@ pub fn unit_flood_statistics(
     cache_dir: Option<&std::path::Path>,
     progress: &crate::load_progress::Progress,
 ) -> Vec<Option<FloodFrequency>> {
+    record_statistics(game, rules, Period::default(), cache_dir, progress).0
+}
+
+/// [`unit_flood_statistics`] with the usual water of the units over `period`, from the same run over
+/// the record or its cache.
+pub fn record_statistics(
+    game: &Game,
+    rules: &crate::water::FloodStatRules,
+    period: Period,
+    cache_dir: Option<&std::path::Path>,
+    progress: &crate::load_progress::Progress,
+) -> (Vec<Option<FloodFrequency>>, Normals) {
     let gauge = flood_statistics(
         game.package(),
         rules.area_exponent,
@@ -118,11 +150,14 @@ pub fn unit_flood_statistics(
     );
     let model = record_model(game);
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
-    let cached = cache_dir
-        .zip(key.as_deref())
-        .and_then(|(d, k)| crate::flood_cache::load(d, k))
-        .filter(|m| m.len() == game.package().units());
-    let maxima = match cached {
+    let cached = cache_dir.zip(key.as_deref()).and_then(|(d, k)| {
+        let maxima = crate::flood_cache::load(d, k)?;
+        let usual = crate::flood_cache::load_normals(d, k)?;
+        let units = game.package().units();
+        let usual = Normals::from_rows(&usual, units)?;
+        (maxima.len() == units).then_some((maxima, usual))
+    });
+    let (maxima, usual) = match cached {
         Some(m) => {
             progress.within(1.0, || {
                 "river flow of the record, from the cache of an earlier start".into()
@@ -130,16 +165,17 @@ pub fn unit_flood_statistics(
             m
         }
         None => {
-            let m = game.simulated_annual_maxima_progress(rules.record_years, progress);
+            let m = game.simulated_record(rules.record_years, period, progress);
             if let (Some(d), Some(k)) = (cache_dir, key.as_deref()) {
                 // The user cache (or the package, for the pipeline); a folder that cannot be
                 // written simply has no cache.
-                let _ = crate::flood_cache::store(d, k, &m);
+                let _ = crate::flood_cache::store(d, k, &m.0);
+                let _ = crate::flood_cache::store_normals(d, k, &m.1.to_rows());
             }
             m
         }
     };
-    fit_annual_maxima(
+    let stats = fit_annual_maxima(
         &maxima,
         rules.min_record_years,
         &game.package().upstream_km2(),
@@ -148,7 +184,8 @@ pub fn unit_flood_statistics(
     .zip(gauge)
     .map(|(s, g)| s.or(g))
     .map(|g| g.filter(|g| mean_annual_maximum(g) >= rules.min_flood_m3s))
-    .collect()
+    .collect();
+    (stats, usual)
 }
 
 /// Mean annual maximum flow of a unit's distribution, m3/s.

@@ -346,6 +346,9 @@ pub struct Game {
     natural: Option<Basin>,
     /// Outflow of the natural reference on the day just stepped.
     natural_day: Option<Vec<f64>>,
+    /// Water of every unit over the season just played (`crate::explain`), taken by the campaign
+    /// with [`Game::take_season_water`].
+    season_water: Option<crate::explain::record::SeasonRecord>,
     /// Hourly peaks of the units with the sub-daily step (`subdaily_game.rs`).
     pub subdaily: crate::subdaily_game::FlashRecord,
     /// Weather of the season being played or last played, for the map (`weather_map.rs`).
@@ -781,6 +784,7 @@ impl Game {
             facts: CampaignFacts::default(),
             natural: None,
             natural_day: None,
+            season_water: None,
             subdaily: crate::subdaily_game::FlashRecord::default(),
             weather: crate::weather_map::SeasonWeather::default(),
             hazards: None,
@@ -972,7 +976,17 @@ impl Game {
             None => self.package.forcing(day),
         };
         if let Some(l) = self.landscape.as_mut() {
+            // Dams of the record bring their first water at the turn of a year: the ledger of the
+            // units books it where it was added.
+            let year_turn = self.season_water.as_ref().is_some_and(|w| {
+                w.ledger.days == 0
+                    || day > 0 && self.package.dates[day].year != self.package.dates[day - 1].year
+            });
+            let before = year_turn.then(|| self.model.unit_stores());
             l.before_day(&mut self.model, &self.package, day, &forcing);
+            if let (Some(before), Some(w)) = (before, self.season_water.as_mut()) {
+                w.book_added(&before, &self.model.unit_stores());
+            }
         }
         DayWeather { forcing, adjust }
     }
@@ -1119,10 +1133,22 @@ impl Game {
         years: usize,
         progress: &Progress,
     ) -> Vec<Vec<f64>> {
+        self.simulated_record(years, crate::explain::normals::Period::default(), progress)
+            .0
+    }
+
+    /// The run over the record for [`Game::simulated_annual_maxima`], which also returns the usual
+    /// water of every unit in the seasons of `period` ([`crate::explain::normals`]).
+    pub fn simulated_record(
+        &self,
+        years: usize,
+        period: crate::explain::normals::Period,
+        progress: &Progress,
+    ) -> (Vec<Vec<f64>>, crate::explain::normals::Normals) {
         let units = self.package.units();
         let mut out = vec![Vec::new(); units];
         let Some(first) = self.package.dates.first() else {
-            return out;
+            return (out, crate::explain::normals::Normals::default());
         };
         let end_year = first.year + i32::try_from(years).unwrap_or(i32::MAX - first.year);
         let last_year = self
@@ -1132,6 +1158,8 @@ impl Game {
             .map_or(first.year, |d| d.year)
             .min(end_year - 1);
         let span = f64::from((last_year - first.year + 1).max(1));
+        let mut usual =
+            crate::explain::normals::Collector::new(period.within(first.year, last_year));
         let mut basin = self.model.clone();
         basin.water = None;
         basin.quality = None;
@@ -1164,14 +1192,21 @@ impl Game {
             if basin.glaciers.is_some() {
                 basin.day_of_year = crate::landscape::calendar_day(*date);
             }
+            usual.before_day(*date, &mut basin);
             let d = basin.step(&self.package.forcing(day));
+            usual.after_day(&d);
             for (m, q) in max.iter_mut().zip(&d.outflow) {
                 *m = m.max(*q);
             }
             days += 1;
         }
         close(&mut max, days, &mut out);
-        out
+        (out, usual.finish())
+    }
+
+    /// Hands over the water of every unit over the season just played.
+    pub fn take_season_water(&mut self) -> Option<crate::explain::record::SeasonRecord> {
+        self.season_water.take()
     }
 
     /// True state of the last simulated season (`None` before the first). Not for display.
@@ -1280,11 +1315,16 @@ impl Game {
         if let Some(layer) = self.natural.as_mut().and_then(|n| n.sediment.as_mut()) {
             layer.take_season();
         }
+        self.model.record_units = true;
+        self.season_water = Some(crate::explain::record::SeasonRecord::open(&self.model));
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
             let day = self.cursor;
             let d = self.step_day(day);
+            if let Some(w) = self.season_water.as_mut() {
+                w.add_day(&self.model, &d);
+            }
             self.cursor += 1;
             report.end = self.package.dates[day];
             self.subdaily.record_day(&d, self.package.dates[day]);
@@ -1389,6 +1429,10 @@ impl Game {
             l.finish_land_weather_season();
         }
         report.storage_end_mm = self.model.storage_mm();
+        self.model.record_units = false;
+        if let Some(w) = self.season_water.as_mut() {
+            w.finish(&self.model);
+        }
         if self.model.subdaily.is_some() {
             self.subdaily.end_season(
                 f64::from(report.start.year) + f64::from(report.start.day_of_year()) / 365.25,
@@ -1449,7 +1493,7 @@ upstream_sim::snapshot! { Game {
         weather: crate::weather_map::SeasonWeather,
         hazards: Option<upstream_sim::hazards::Hazards>,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, hazard_season }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season }
 } }
 
 #[cfg(test)]

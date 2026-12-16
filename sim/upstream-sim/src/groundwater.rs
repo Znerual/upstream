@@ -59,6 +59,11 @@ pub struct StepBalance {
     /// Darcy flux of the solved heads with the lagged transmissivity; the water quality
     /// carries nitrate and solids with it).
     pub link_flow: Vec<f64>,
+    /// Pumping of every cell, m3 over the step.
+    pub pumping_per_cell: Vec<f64>,
+    /// Water that moved between cells beside `link_flow` because a cell reached its base, m3 over
+    /// the step, positive into the cell; empty when no cell did.
+    pub shifted_per_cell: Vec<f64>,
 }
 
 /// Minimum saturated thickness used for transmissivity, m, so dry cells stay connected.
@@ -292,6 +297,7 @@ impl Aquifer {
             .zip(&self.cells)
             .map(|(hi, c)| (c.specific_yield * c.area_m2 * (c.bottom_m - hi)).max(0.0))
             .collect();
+        let mut shifted_per_cell = Vec::new();
         if deficit.iter().any(|d| *d > 0.0) {
             let mut take = vec![0.0; n];
             for (i, &d) in deficit.iter().enumerate().filter(|(_, d)| **d > 0.0) {
@@ -347,6 +353,18 @@ impl Aquifer {
                     *d *= keep;
                 }
             }
+            shifted_per_cell = (0..n)
+                .map(|i| {
+                    let c = &self.cells[i];
+                    let store = |h: f64| c.specific_yield * c.area_m2 * (h - c.bottom_m).max(0.0);
+                    store(h[i]) - store(h0[i]) - (recharge[i] - pumping[i]) * dt_s
+                        + drain_per_cell[i]
+                })
+                .collect();
+            for (l, q) in self.links.iter().zip(&link_flow) {
+                shifted_per_cell[l.a] += q;
+                shifted_per_cell[l.b] -= q;
+            }
         }
         self.head = h;
         StepBalance {
@@ -356,6 +374,8 @@ impl Aquifer {
             storage_change: self.storage_m3() - storage_before,
             drain_per_cell,
             link_flow,
+            pumping_per_cell: pumping.iter().map(|q| q * dt_s).collect(),
+            shifted_per_cell,
         }
     }
 

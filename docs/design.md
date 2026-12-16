@@ -267,6 +267,9 @@ Findings from `research/languages-runtime.md`:
   candidates) or burn/candle for ML inference; netcdf, zarrs, gdal crates for IO.
 - Engines: Bevy 0.20 and godot-rust gdext 0.5 are both pre-1.0.
 
+Explanations (done 2026-12-16, `docs/modules/explain.md`): chain of causes from a shortage, disease, flood or approval
+back to the weather and the withdrawals, the water balance as a flow diagram, five advisors, a guided tour.
+
 Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot of the state between two seasons in a
 versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
 screen, named saves, quick save and load, a yearly automatic save.

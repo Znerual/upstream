@@ -1,0 +1,405 @@
+# The advisors (sim/upstream-godot/src/explain/advisors.rs, docs/modules/explain.md): five people with
+# different interests, who comment on the season. One rule is one sentence of one advisor.
+#
+# A rule holds when every condition of `when` holds. A condition compares a fact with a number
+# ("short_share > 0.02") or says that a fact is not known ("unknown river_ratio"). Facts exist only
+# when the player may know them (a station, a research node, the records of the administration), so a
+# rule never uses the hidden state of the simulation. The list of facts is in advisors.rs; a test
+# checks every name in this file.
+#
+# `score` is a fact and the value at which the matter is as urgent as it gets (1.0); `weight` scales
+# it (default 1). The most urgent rule speaks first. The second voice of a season is the most urgent
+# rule on the same `topic` by someone else with another `stance`.
+#
+# Texts may use {place} (where the fact of `at`, or of `score`, was found) and every fact as {name}.
+# `open` names the order or window behind the advice. The numbers are game design: they decide when
+# somebody speaks, not what happens.
+
+[settings]
+# Urgency from which an advisor speaks up without being asked, and the seasons before the same rule is
+# heard again without being asked.
+threshold = 0.25
+cooldown_seasons = 6
+
+[[advisor]]
+id = "hydrologist"
+name = "The hydrologist"
+quiet = "Nothing in the measurements worries me this season."
+
+[[advisor]]
+id = "mayor"
+name = "The mayor"
+quiet = "The town is content. Keep it that way."
+
+[[advisor]]
+id = "farmers"
+name = "The farmers' spokesperson"
+quiet = "The farms have what they need. Please leave it so."
+
+[[advisor]]
+id = "finance"
+name = "The finance minister"
+quiet = "The accounts are in order. No new wishes, please."
+
+[[advisor]]
+id = "environment"
+name = "The environmental advocate"
+quiet = "The rivers do well where we can see them."
+
+# --- shortage ---------------------------------------------------------------------------------------
+[[rule]]
+id = "mayor_wells"
+who = "mayor"
+topic = "shortage"
+stance = "build"
+when = ["household_short > 0.01"]
+score = { fact = "household_short", full = 0.1 }
+at = "household_short"
+text = "People in {place} opened the tap and it was dry: households missed {household_short} of their water. Build wells there, now."
+open = "tool:wells"
+
+[[rule]]
+id = "mayor_pipeline"
+who = "mayor"
+topic = "shortage"
+stance = "build"
+when = ["short_share > 0.02", "household_short < 0.01"]
+score = { fact = "short_share", full = 0.3 }
+at = "short_share"
+text = "{place} misses {short_share} of its water while other valleys have enough. Build a pipeline."
+open = "tool:pipeline"
+
+[[rule]]
+id = "farmers_short"
+who = "farmers"
+topic = "shortage"
+stance = "fields"
+when = ["farm_short > 0.02"]
+score = { fact = "farm_short", full = 0.3 }
+at = "farm_short"
+text = "Our fields and animals missed {farm_short} of their water, most of all in {place}. Put farms first when water is short."
+open = "window:law"
+
+[[rule]]
+id = "finance_tariff"
+who = "finance"
+topic = "shortage"
+stance = "save"
+when = ["short_share > 0.01", "law_tariff < 1.5"]
+score = { fact = "short_share", full = 0.25 }
+text = "{short_share} of the demand was not met. A higher water price lowers the demand and costs the fund nothing."
+open = "window:law"
+
+[[rule]]
+id = "environment_short"
+who = "environment"
+topic = "shortage"
+stance = "rivers"
+when = ["short_share > 0.01", "law_pumping_quota < 0.1", "wells_share > 0.3"]
+score = { fact = "short_share", full = 0.3 }
+text = "{wells_share} of our water comes out of the ground. More wells empty it faster. Cap the pumping and save water."
+open = "window:law"
+
+[[rule]]
+id = "hydrologist_short"
+who = "hydrologist"
+topic = "shortage"
+stance = "measure"
+when = ["short_share > 0.01", "unknown river_ratio"]
+score = { fact = "short_share", full = 0.25 }
+at = "short_share"
+text = "{place} misses {short_share} of its water, and no gauge compares its river with other years. Measure first, then build."
+open = "tool:station"
+
+# --- the state of the rivers -------------------------------------------------------------------------
+[[rule]]
+id = "hydrologist_low"
+who = "hydrologist"
+topic = "rivers"
+stance = "careful"
+when = ["river_ratio < 0.75"]
+score = { fact = "river_deficit", full = 0.5 }
+at = "river_ratio"
+text = "The river at {place} carries {river_deficit} less than in a usual season. Plan no new intake on it before it recovers."
+open = "cause:flow"
+
+[[rule]]
+id = "environment_flow"
+who = "environment"
+topic = "rivers"
+stance = "protect"
+when = ["river_ratio < 0.85", "law_env_flow < 0.05"]
+score = { fact = "river_deficit", full = 0.5 }
+at = "river_ratio"
+text = "The river at {place} is {river_deficit} below its usual flow and no law keeps water in it. Set an environmental flow."
+open = "window:law"
+
+[[rule]]
+id = "farmers_flow"
+who = "farmers"
+topic = "rivers"
+stance = "use"
+when = ["river_ratio < 0.85", "farm_share > 0.02"]
+score = { fact = "river_deficit", full = 0.8 }
+at = "river_ratio"
+text = "Yes, the river at {place} is {river_deficit} low. Farms take only {farm_share} of the water. A minimum flow would hit us first."
+open = "window:law"
+
+[[rule]]
+id = "environment_law_used"
+who = "environment"
+topic = "rivers"
+stance = "protect"
+when = ["law_env_flow < 0.05", "unknown river_ratio"]
+score = { fact = "taken_mm", full = 60.0 }
+text = "We took {taken_mm} of water from the land this season and no law says how much must stay in the rivers."
+open = "window:law"
+
+[[rule]]
+id = "farmers_env_law"
+who = "farmers"
+topic = "rivers"
+stance = "use"
+when = ["law_env_flow > 0.15", "farm_share > 0.02"]
+score = { fact = "law_env_flow", full = 0.5 }
+text = "The law leaves {law_env_flow} of the mean flow in the rivers. In a dry summer our fields pay for it. Lower it."
+open = "window:law"
+
+# --- what is measured --------------------------------------------------------------------------------
+[[rule]]
+id = "hydrologist_blind"
+who = "hydrologist"
+topic = "measuring"
+stance = "measure"
+when = ["gauges < 1"]
+score = { fact = "unmeasured_share", full = 1.0 }
+weight = 0.6
+text = "No stream gauge works in this country. I cannot tell you whether a river is low. One gauge at the largest town would be a start."
+open = "tool:station"
+
+[[rule]]
+id = "hydrologist_model"
+who = "hydrologist"
+topic = "measuring"
+stance = "measure"
+when = ["gauges > 0", "rain_gauges > 0", "model < 1"]
+score = { fact = "unmeasured_share", full = 1.0 }
+weight = 0.4
+text = "We have gauges for rain and rivers now. With a hydrological model I could also tell you what the soil and the groundwater do."
+open = "window:research"
+
+[[rule]]
+id = "finance_stations"
+who = "finance"
+topic = "measuring"
+stance = "save"
+when = ["debt_meur > 0"]
+score = { fact = "debt_meur", full = 200.0 }
+weight = 0.5
+text = "Every gauge costs money for as long as it stands, and we owe {debt_meur}. Measure only where you decide something."
+open = "window:budget"
+
+# --- health -----------------------------------------------------------------------------------------
+[[rule]]
+id = "mayor_plant"
+who = "mayor"
+topic = "health"
+stance = "build"
+when = ["unsafe_share > 0.02", "untreated_people > 0"]
+score = { fact = "unsafe_share", full = 0.6 }
+at = "untreated_people"
+text = "{unsafe_share} of the people drink unsafe water. The supply of {place} is not treated at all. Build a drinking-water plant."
+open = "tool:treatment"
+
+[[rule]]
+id = "finance_boil"
+who = "finance"
+topic = "health"
+stance = "cheap"
+when = ["unsafe_share > 0.02", "law_public_health < 0.3"]
+score = { fact = "unsafe_share", full = 0.8 }
+text = "Plants for the {unsafe_share} without safe water take years to pay. Boil-water notices cost little and work next season."
+open = "law:health"
+
+[[rule]]
+id = "environment_sewage"
+who = "environment"
+topic = "health"
+stance = "source"
+when = ["raw_sewage_people > 0"]
+score = { fact = "raw_sewage_share", full = 0.8 }
+at = "raw_sewage_people"
+text = "The sewage of {raw_sewage_people} people runs into the rivers untreated, most of it at {place}. Clean it there, not at the tap."
+open = "tool:wastewater"
+
+[[rule]]
+id = "hydrologist_lab"
+who = "hydrologist"
+topic = "health"
+stance = "measure"
+when = ["unsafe_share > 0.02", "labs < 1"]
+score = { fact = "unsafe_share", full = 1.0 }
+weight = 0.7
+text = "No laboratory tests the water. We know that {unsafe_share} drink unsafe water, but not what is in it."
+open = "tool:station"
+
+# --- floods -----------------------------------------------------------------------------------------
+[[rule]]
+id = "mayor_levees"
+who = "mayor"
+topic = "flood"
+stance = "build"
+when = ["flood_damage_meur > 0"]
+score = { fact = "flood_damage_meur", full = 60.0 }
+at = "flood_damage_meur"
+text = "{place} stood under water. The damage is {flood_damage_meur}. Raise the levees before the next flood."
+open = "tool:flood_protection"
+
+[[rule]]
+id = "environment_floodplain"
+who = "environment"
+topic = "flood"
+stance = "room"
+when = ["flood_damage_meur > 0"]
+score = { fact = "flood_damage_meur", full = 70.0 }
+at = "flood_damage_meur"
+text = "Levees at {place} send the flood to the next town. Give the river its floodplain back above it."
+open = "tool:floodplain"
+
+[[rule]]
+id = "farmers_floodplain"
+who = "farmers"
+topic = "flood"
+stance = "fields"
+when = ["flood_damage_meur > 0"]
+score = { fact = "flood_damage_meur", full = 120.0 }
+at = "flood_damage_meur"
+text = "{place} was flooded, so now somebody wants our fields for the river. Those fields feed people. Build levees."
+open = "tool:flood_protection"
+
+[[rule]]
+id = "finance_flood"
+who = "finance"
+topic = "flood"
+stance = "save"
+when = ["flood_damage_meur > 0"]
+score = { fact = "flood_damage_meur", full = 120.0 }
+at = "flood_damage_meur"
+text = "The floods cost {flood_damage_meur} this season. Protect {place} only if the levees cost less than that over the years."
+open = "cause:flood"
+
+# --- money ------------------------------------------------------------------------------------------
+[[rule]]
+id = "finance_debt"
+who = "finance"
+topic = "money"
+stance = "save"
+when = ["debt_meur > 5", "balance_meur < 0"]
+score = { fact = "debt_meur", full = 150.0 }
+text = "The fund owes {debt_meur} and lost {loss_meur} this season. Raise the levy or stop building."
+open = "window:budget"
+
+[[rule]]
+id = "mayor_levy"
+who = "mayor"
+topic = "money"
+stance = "spend"
+when = ["debt_meur > 5"]
+score = { fact = "debt_meur", full = 300.0 }
+text = "A debt of {debt_meur} is no reason to squeeze the towns. People remember a dry tap longer than a debt."
+open = "window:budget"
+
+[[rule]]
+id = "mayor_reserve"
+who = "mayor"
+topic = "reserve"
+stance = "spend"
+when = ["reserve_meur > 20", "unsafe_share > 0.02"]
+score = { fact = "reserve_meur", full = 100.0 }
+weight = 0.7
+at = "untreated_people"
+text = "The fund holds {reserve_meur} while {unsafe_share} of the people drink unsafe water. Spend it on {place}."
+open = "tool:treatment"
+
+[[rule]]
+id = "finance_reserve"
+who = "finance"
+topic = "reserve"
+stance = "save"
+when = ["reserve_meur > 20"]
+score = { fact = "reserve_meur", full = 150.0 }
+weight = 0.6
+text = "We hold {reserve_meur}. One large flood can cost more. Keep a part of it."
+open = "window:budget"
+
+[[rule]]
+id = "mayor_approval"
+who = "mayor"
+topic = "approval"
+stance = "please"
+when = ["approval < 45"]
+score = { fact = "disapproval", full = 70.0 }
+text = "Only {approval} of 100 people stand behind you. Look at what moved them before the next election."
+open = "cause:approval"
+
+# --- farms and climate -------------------------------------------------------------------------------
+[[rule]]
+id = "farmers_irrigation"
+who = "farmers"
+topic = "fields"
+stance = "use"
+when = ["rain_ratio < 0.8", "law_irrigation_programme < 0.2"]
+score = { fact = "rain_deficit", full = 0.5 }
+text = "It rained {rain_deficit} less than usual. Help us to irrigate more fields before the next dry year."
+open = "law:food"
+
+[[rule]]
+id = "environment_irrigation"
+who = "environment"
+topic = "fields"
+stance = "protect"
+when = ["rain_ratio < 0.8"]
+score = { fact = "rain_deficit", full = 0.6 }
+text = "With {rain_deficit} less rain the rivers need every drop. Pay for crops that need less water, not for more irrigation."
+open = "law:food"
+
+[[rule]]
+id = "hydrologist_ground"
+who = "hydrologist"
+topic = "groundwater"
+stance = "careful"
+when = ["ground_loss_mm > 5", "wells_share > 0.2"]
+score = { fact = "ground_loss_mm", full = 60.0 }
+text = "The groundwater lost {ground_loss_mm} this season, and {wells_share} of our water comes from it. Let it refill before you add wells."
+open = "view:groundwater"
+
+[[rule]]
+id = "mayor_ground"
+who = "mayor"
+topic = "groundwater"
+stance = "use"
+when = ["ground_loss_mm > 5", "wells_share > 0.2"]
+score = { fact = "ground_loss_mm", full = 120.0 }
+text = "Groundwater rises and falls with the seasons, {ground_loss_mm} is no drama. The towns need their wells."
+open = "tool:wells"
+
+[[rule]]
+id = "environment_climate"
+who = "environment"
+topic = "climate"
+stance = "act"
+when = ["warming_k > 0.5", "law_carbon_price < 20"]
+score = { fact = "warming_k", full = 2.5 }
+weight = 0.8
+text = "The world is {warming_k} warmer than in our reference years, and burning coal and oil costs almost nothing here."
+open = "climate"
+
+[[rule]]
+id = "finance_climate"
+who = "finance"
+topic = "climate"
+stance = "save"
+when = ["warming_k > 0.5"]
+score = { fact = "warming_k", full = 5.0 }
+text = "{warming_k} of warming comes from the whole world. Our own cuts change little of it and cost us now."
+open = "climate"

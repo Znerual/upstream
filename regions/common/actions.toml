@@ -145,6 +145,14 @@ min_flood_m3s = 1.0
 status = "estimated"
 source = "GEV fit by L-moments with a regional shape: Hosking and Wallis 1997, Regional Frequency Analysis, Cambridge University Press (the shape from the L-skewness by the approximation of Hosking, Wallis and Wood 1985, Technometrics 27, eq. 14; recalled). It replaced the Gumbel fit by moments (Chow, Maidment and Mays 1988, eq. 12.2.2), which gave single hourly peaks of small units return periods of millions of years. Index-flood method (Dalrymple 1960): flood quantiles scale with catchment area to a power below 1; exponents of 0.6 to 0.85 are common for the mean annual flood (recalled, no Austrian regional value read). Mean annual maximum of at least 1 m3/s (min_flood_m3s) for a unit to have a flood zone: game design, because the Gumbel fit of a dry valley with flows near 1e-3 m3/s makes every rain event a flood of record (found on the country package, units 26 and 39 charged 70 MEUR a season). Record of up to 80 years (the whole record of the Ybbs package) for the fit, at least 10 years and 300 days per year: game design."
 
+# What is usual: the explanations compare a season with the mean of the same season over these years of
+# the record, simulated without water use in the run of the flood statistics (explain/normals.rs). A
+# winter counts to the year of its January.
+[normal]
+first_year = 1961
+last_year = 1990
+source = "The 1961-1990 climate normal, kept by the World Meteorological Organization as the stable reference for long-term climate change (WMO Guidelines on the Calculation of Climate Normals, WMO-No. 1203, 2017; recalled). It lies in the middle of the record and before most of the warming."
+
 # Hydropower orders (sim/upstream-godot/src/actions.rs, quote_hydropower; docs/modules/hydropower.md). Game design.
 [hydropower]
 min_mw = 5.0
