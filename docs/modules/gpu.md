@@ -110,7 +110,9 @@ remainder would change a discrete decision on the CPU, the host snaps it: a band
 has melted all of it at the year end. Built-in `exp`, `pow` and `cos` are used: the results stay within the
 tolerances below on NVIDIA and Intel.
 
-**Tolerances** (tests and packages, section 6): daily outflow of every unit within 5e-5 of the unit's peak; water
+**Tolerances** (tests and packages, section 6): daily outflow of every unit within 5e-5 of the unit's peak with the same
+hours of rain (drawn in f32, a single storm of decades can take another branch of the cascade: one day of one unit of
+Greimpersdorf in 70 years differs by 4e-2 of the peak); water
 balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier melt and ice volume within 1e-5.
 
 ## 4. In the game (`compute.rs`)
@@ -144,47 +146,46 @@ balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier me
 
 ## 5. Measurements
 
-Machine: Intel Core Ultra 7 265H (6 of 16 cores, `taskset`, shared with other jobs), NVIDIA RTX PRO 2000 Blackwell
-laptop GPU (8 GB, Vulkan, driver 580), Intel Arc integrated GPU (Mesa). Release build. Wall times; the machine was
-shared, so single numbers vary by 10 to 20 %.
+Machine: Intel Core Ultra 7 265H (6 performance cores of 16 cores, `taskset`, `nice`), NVIDIA RTX PRO 2000 Blackwell
+laptop GPU (8 GB, Vulkan, driver 580), Intel Arc integrated GPU (Mesa). Release build, `season_bench` with the old
+(9cd3b3a) and the new binary in turn, three rounds. The machine was shared (load 8 to 18 on 16 cores), so the ranges are
+wide; with less load the country previews of the GPU path took 6.0 and 2.1 s.
 
-**Season** (one game turn, passive player, `season_bench` and `path_compare`; the GPU path with the hourly step on
-every unit):
+**Preview** (both ensembles of four seasons). "First": the first preview of a season; "later": the next ones of the same
+season, whatever the action.
 
-| Package | Units | CPU path: first seasons, mean of 70 years | GPU path: first seasons, mean of 70 years |
+| Package, units | Path | Members | First, before | First, now | Later, before | Later, now |
+|---|---|---:|---:|---:|---:|---:|
+| Country, 1,216 | CPU | 24 | 20.1 to 23.6 s | 9.2 to 11.3 s | 13.9 to 19.9 s | 4.6 to 7.3 s |
+| Country | GPU | 24 | 14.7 to 17.0 s | 7.2 to 10.1 s | 10.3 to 13.4 s | 2.9 to 5.0 s |
+| Ybbs at Greimpersdorf, 38 | CPU | 24 | 0.65 to 0.76 s | 0.31 to 0.44 s | 0.53 to 0.60 s | 0.14 to 0.22 s |
+| Ybbs at Greimpersdorf | GPU | 178, now 200 | 1.8 to 3.2 s | 1.1 to 1.6 s | 2.0 to 3.0 s | 0.5 to 0.8 s |
+| Ybbs at Opponitz, 23 | CPU | 24 | 0.41 to 0.46 s | 0.26 to 0.27 s | | |
+| Ybbs at Opponitz | GPU | 200 | 1.4 to 2.4 s | 0.9 to 1.2 s | | |
+
+`auto` takes the GPU path on all three packages here: on the country because it is faster, on the Ybbs packages because
+200 members fit into the budget of 3 s. The benchmark estimated 9.4, 6.7 and 6.9 s for the first preview of the country on
+the GPU path (measured 9.4, 7.2 and 7.2 s) and 19.2, 15.1 and 15.6 s on the CPU path (measured 15.2, 15.0 and 13.7 s).
+
+**Season** (one game turn, passive player; the CPU on either path now):
+
+| Package | CPU path before | GPU path before | Now |
 |---|---:|---:|---:|
-| Ybbs at Opponitz | 23 | 0.012 s, 0.014 s | 0.04 to 0.05 s, 0.038 s |
-| Ybbs at Greimpersdorf | 38 | 0.02 s, 0.022 s | 0.046 s, 0.044 s |
-| Country | 1,216 | 0.77 s, 1.16 s | 0.92 to 1.0 s, 1.55 s |
+| Ybbs at Opponitz | 0.02 s | 0.04 to 0.12 s | 0.02 s |
+| Ybbs at Greimpersdorf | 0.02 to 0.03 s | 0.05 to 0.13 s | 0.02 to 0.03 s |
+| Country | 0.94 to 1.13 s | 1.06 to 1.56 s | 0.69 to 1.12 s |
 
-The season is a single basin stepped day by day with the CPU part between the days, so every day pays the round
-trip of the state to the GPU (section 7).
+The gain of the country season against the CPU path comes from the natural reference on a second thread and needs a free core.
 
-**Preview** (both ensembles of four seasons, `season_bench`; the members of the GPU path chosen by the benchmark of
-section 4):
+**Peak memory** (resident set of the process with previews): country CPU path 3.3 GB before, 2.2 GB now; GPU path 4.9 to
+5.0 GB before, 3.0 to 3.2 GB now. Greimpersdorf 101 and 62 MB (CPU), 650 and 500 MB (GPU); Opponitz 66 and 42 MB, 500 and
+360 MB.
 
-| Package | CPU path, 24 members | GPU path: members, time | GPU path at the CPU path's 24 members |
-|---|---:|---:|---:|
-| Ybbs at Opponitz | 0.5 to 0.7 s | 200 members, 3.0 s (measured 4.4 s with the benchmark of the game's basin); 198 members, estimated 3.0 s, measured 3.0 s with the preview benchmark | |
-| Ybbs at Greimpersdorf | 0.8 to 0.9 s | 117 members, 2.4 s; 128 members, estimated 3.0 s, measured 2.5 s with the preview benchmark | 0.3 s (`ensemble_bench`, one ensemble 0.15 s) |
-| Country | 20.6 to 22 s; 14.3 to 16.4 s after the allocation and sediment work (section 7) | 25 members, 23 s; after it and the preview benchmark 24 members (the minimum), estimated 12.9 s, measured 13.0 to 13.6 s | |
+**Load of the country on the GPU path**: the first start computed a flood record of its own (156 s in all); now it reads the
+shipped one (about 5 s) and runs the benchmark once (5 to 7 s; before 12 s or more).
 
-Cost per member-day of one ensemble (`ensemble_bench`, Greimpersdorf, 24 to 200 members): CPU path 0.027 ms, GPU
-path 0.018 ms, constant over the member counts. On the country package a member-day costs 1.3 ms (CPU path) and
-1.2 ms (GPU path) of wall time on six threads: the CPU part of the day dominates. On one thread, after the
-allocation and sediment work: CPU path 2.8 ms (before 3.3), GPU path 1.7 ms (before 2.8); profile in section 7.
-
-**GPU kernel**: a season block of the country preview (91 days, 29,184 lanes of 24 members, up to 8 tiles each,
-hourly rain on every lane) takes 0.06 s to upload and 0.2 s for the kernels and the read-back of 170 MB; one day of
-the country's single basin (1,216 lanes) about 1 ms, mostly latency.
-
-**Peak memory** (resident set of the whole process with a preview): country CPU path 3.4 GB, GPU path 4.5 GB
-(member copies of the larger GPU batches and the block outputs); Ybbs packages 65 to 100 MB (CPU) and 280 to 320 MB
-(GPU, mostly the driver). GPU memory: under 0.5 GB.
-
-**Load**: unchanged on the CPU path. The first start of a package on the GPU path computes the flood record of the
-GPU model (Ybbs 5 s, country about 65 s) and the benchmark (Ybbs 2 to 4 s, country about 30 s); later starts read
-both from the user cache.
+**GPU kernel**: 91 days of the country preview (29,184 lanes of 24 members, up to 8 tiles each, hourly rain on every lane)
+take 0.06 s to upload and 0.2 s for the kernels and the read-back of 170 MB.
 
 ## 6. Validation
 
@@ -200,38 +201,32 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
 | Batched preview ensembles | every member within 4e-6 of the target's scale |
 | Packages with the CPU path's model (Opponitz 20 years, Greimpersdorf 70, country 70) | daily outflow of every unit within 1.9e-5 of its peak (mean 1e-8), outlet KGE within 3e-8, season water balance within 1.2e-4 mm, GPU runs identical to each other |
 | Hourly step everywhere (the GPU path's model) | outlet KGE -0.002 (Opponitz), -0.008 (Greimpersdorf), -0.009 (country) against the CPU path's model; peaks of 110 gauges of 150 to 1,000 km2: 1.25 times the observed instantaneous maxima (CPU path's daily model: 0.60), 67 of 107 gauges closer; small catchments 3.7 times too high on both paths |
+| Country, flood record on the GPU against the shipped CPU record (2026-12-16) | 89,984 annual maxima: 9 differ by more than 0.1 %, all from three storms whose hourly rain takes another branch in f32; the flood of 10 and of 100 years differs by at most 1.5 % (unit 614, 41 km2), median 3e-5: one record serves both |
 
-## 7. Open points
+## 7. Why the paths are as they are, and open points
 
-- **The CPU part bounds the ensembles of large packages.** A timer profile of one country member-day (validation
-  entry "Preview ensembles: per-member CPU part of the day profiled and reduced") corrects the shares given here
-  before: the aquifer solve is 4 to 6 % of a member-day, not 36 %. Before the work of that entry the water
-  allocation (1.1 ms of 3.3 ms on the CPU path, of 2.8 ms on the GPU path) and the sediment step (0.55 ms) were the
-  largest parts; both now do less work for the same bits. The GPU path's CPU part of a country member-day is now
-  about 1.2 ms on one thread: water allocation 0.40 to 0.45 ms, routing 0.30 ms (of it 0.20 ms the lakes'
-  bisection of `Lake::solve_storage`, 55 weir evaluations with two `powf` each), aquifer 0.12 ms, sediment
-  0.11 ms, the rest 0.25 ms; the GPU step of a block 0.075 ms per member-day, during which the CPU waits. Timed
-  as the preview runs, the GPU path of the country (every unit hourly) is about as fast as the CPU path: it keeps
-  the minimum of 24 members, and `auto` would better pick the CPU path there (the path is chosen before the flood
-  record, from the first benchmark). Further steps, by size: the allocation's
-  memory traffic (7,296 claims and their results built and dropped every day per member; a claim layout without
-  per-claim vectors and results kept between days), the lake bisection (fewer weir evaluations with the same
-  bits, under a margin argument), overlapping the GPU block with the CPU part of the previous season. A batched
-  aquifer or routing on the GPU would gain at most the 0.4 ms of those parts and needs a round trip per day,
-  since the allocation of the next day depends on the routed outflow.
-- **The CPU path's preview estimate** is low on the country package (9.8 s estimated, 14.3 s measured): one round
-  of six members per thread times less than the four rounds of a preview. It only sets the GPU path's target, so
-  the GPU path gets fewer members than it could (about 17 by the estimate, 26 by the measurement; 24 either way).
-- **The season of one basin is slower on the GPU path** (country 1.16 to 1.55 s over 70 years, Ybbs 0.014 to 0.04 s): every day
-  sends the state to the GPU and back (about 1 ms of latency on the NVIDIA laptop GPU) for the game's basin and
-  again for the natural reference of the ecology, and the hourly step of every unit costs CPU time in the rest of
-  the day. Stepping both basins as one batch and keeping the tile state on the GPU between days (reading it back
-  only when the CPU needs it: land-use change, views, the year end) would halve it.
-- **First start of the country on the GPU path**: the flood record of the GPU model (the hydrology over the record,
-  about 65 s) and the benchmark (about 30 s) are computed once and cached; the package ships only the CPU path's
-  record. The pipeline's `export_flood_cache` could ship both.
+- **The CPU part bounds the previews of large packages.** A sampling profile of the country (2026-12-16) corrected the
+  earlier picture, in which the daily waits between CPU and GPU were the cause: the first preview of every game year spent
+  4 s on one thread forming weather that mostly nobody read, every preview computed the same reference ensemble again, and
+  the waits for the GPU were 18 % of an ensemble. All three are gone. What is left of a member-day on the GPU path is the CPU
+  part, spread evenly: allocation 20 %, routing with lakes 19 %, aquifer 16 %, sediment 14 %, handing the fluxes over and
+  small parts for the rest.
+- **The water system stays on the CPU.** A port of allocation, aquifer, routing and lakes would have to move all of them,
+  because the allocation of a day depends on the outflow of the day before: one part alone needs a round trip per day.
+  That means kernels for an allocation with rounds over ranked claims, conjugate gradients, routing by level of the river
+  tree and implicit lakes, each with an f32 tolerance to validate (by estimate 2,000 to 3,000 lines). The land blocks alone
+  take about 1.2 s of an ensemble, so a later country preview would go from about 3 s to 1.5 s at best. Not started.
+- **The seasons run on the CPU.** In the season of one basin the land phase and the hourly rain are 27 % of the work, so even
+  a free GPU could save no more; the round trips of the state cost more than that on every package (section 5, "GPU path
+  before"). A campaign with the same bits on every machine is worth more than the rest of the gain.
+- **The first preview of a season** still runs both ensembles. The one without the action could be computed in the background
+  while the player reads the season's report: it would take the first country preview from about 7 s to about 3.5 s. It needs
+  the package behind an `Arc` and a cancelled run at Next season; the key of `preview_base.rs` already tells whether the
+  result fits.
+- **The natural reference of the ecology runs one calendar day ahead** of the game's basin: `Game::step_day` gives it the day of
+  the year after the model's step. Kept, because the CPU results should not change here.
 - **5 km resolution** (about 3,400 units for Austria, 5 to 10 tiles each): the land kernel scales with lanes and is
-  far from its limits (a season block of 29,000 lanes takes 0.2 s including the read-back of 170 MB); what it needs
+  far from its limits (91 days of 29,000 lanes take 0.2 s including the read-back of 170 MB); what it needs
   from this core is the CPU side: the aquifer and routing per unit grow with the unit count, and the per-day CPU
   work of a 3,400-unit member is the limit for ensembles and the season. The block outputs grow with the lanes
   (18 values per lane and day): read back only what the CPU part uses (runoff, recharge, sealed runoff) or reduce
