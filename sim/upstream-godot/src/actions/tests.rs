@@ -3000,7 +3000,8 @@ fn real_country_hazard_hindcast() {
     }
 }
 
-/// Diagnostic: the quality state of one unit after every season (`UPSTREAM_DEBUG_UNIT`).
+/// Diagnostic: the quality state of one unit after every season (`UPSTREAM_DEBUG_UNIT`) of the first
+/// `UPSTREAM_DEBUG_SEASONS` (default 12), printed from the year `UPSTREAM_DEBUG_FROM` on.
 #[test]
 #[ignore = "needs the exported game package"]
 fn real_quality_state_of_a_unit() {
@@ -3008,13 +3009,20 @@ fn real_quality_state_of_a_unit() {
     let dir = std::env::var("UPSTREAM_DATA")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|_| root.join("data/export/austria"));
-    let u: usize = std::env::var("UPSTREAM_DEBUG_UNIT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
+    let number = |k: &str, d: usize| -> usize {
+        std::env::var(k)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(d)
+    };
+    let u = number("UPSTREAM_DEBUG_UNIT", 0);
+    let from = number("UPSTREAM_DEBUG_FROM", 0) as i32;
     let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
-    for _ in 0..12 {
+    for _ in 0..number("UPSTREAM_DEBUG_SEASONS", 12) {
         let out = c.advance(&mut g).unwrap().clone();
+        if out.year < from {
+            continue;
+        }
         let b = g.basin();
         let q = b.quality.as_ref().unwrap();
         let gw = q.groundwater.as_ref().unwrap();
@@ -3046,7 +3054,12 @@ fn real_quality_state_of_a_unit() {
                 )
             })
             .collect();
-        println!("  upstream {up:?}");
+        println!(
+            "  upstream {up:?}; water body at the end of the season {:.0} m3",
+            b.river.waterbodies[u]
+                .as_ref()
+                .map_or(0.0, upstream_sim::lakes::Waterbody::storage_m3)
+        );
     }
 }
 

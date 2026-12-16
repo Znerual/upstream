@@ -4,24 +4,30 @@ Reads the region table `regions/<region>/supply.toml` (`[[transfer]]`: source po
 year, capacity) and the unit labels of the network, and writes the table the game package carries,
 `OUT.csv`: id, name, year, source, from_unit, to_units (separated by `;`), capacity_m3d. The source unit is the
 unit under the source point; the town units are the units with at least `min_share` of their cells within the
-radius of the town point. A line whose source lies outside the units is dropped with a note.
+radius of the town point. A line whose source lies outside the units is dropped with a note. A spring line with
+`catchment_km2` draws on every unit of its spring catchment instead (supply_springs.py), one row per unit with its part
+of the capacity; this needs `--lithology` and `--karst-table`.
 
 `[[diversion]]` entries (transfer tunnels of storage hydropower: intake points, target water body by its id in the
 waterbodies table or a river point, capacity in m3/s, year) go to `diversions.csv` next to OUT.csv (see
 `write_diversions`).
 
 Usage: uv run --project pipeline python -I pipeline/supply_transfers.py SUPPLY_TOML UNITS_DIR OUT.csv
-       [--waterbodies WATERBODIES_CSV]
+       [--waterbodies WATERBODIES_CSV] [--lithology PREFIX --karst-table CSV]
 """
 
 import argparse
 import csv
 import json
 import pathlib
+import sys
 import tomllib
 
 import numpy as np
 from pyproj import Transformer
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from supply_springs import karst_grid, spring_units
 
 NO_UNIT = 0xFFFFFFFF
 # Cells searched around an intake point for the stream (5 cells of 200 m: 1 km), and for the cell that matches a
@@ -37,6 +43,8 @@ def main() -> None:
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("--waterbodies", type=pathlib.Path,
                         help="region table of the waterbodies step; needed for [[diversion]] entries")
+    parser.add_argument("--lithology", type=pathlib.Path, help="lithology raster (prefix), for spring catchments")
+    parser.add_argument("--karst-table", type=pathlib.Path, help="karst share per lithology class")
     args = parser.parse_args()
     lines = tomllib.loads(args.table.read_text()).get("transfer", [])
     header = json.loads((args.units / "labels.json").read_text())
@@ -47,17 +55,33 @@ def main() -> None:
     cells = np.bincount(labels[labels != NO_UNIT].astype(np.int64))
     rows = []
     expanded = []
+    karst = None
     for t in lines:
         # A line fed by several spring areas lists them (`from = [[lat, lon], ...]`); it becomes one
         # row per area, the line's capacity split equally among them.
         points = t["from"] if isinstance(t["from"][0], list) else [t["from"]]
+        if "catchment_km2" in t:
+            if t["source"] != "spring" or args.lithology is None or args.karst_table is None:
+                raise SystemExit(f"{t['id']}: catchment_km2 needs source = \"spring\", --lithology and --karst-table")
+            if karst is None:
+                karst = karst_grid(args.lithology, args.karst_table)
+            parts = spring_units([to_grid.transform(p[1], p[0]) for p in points], t["catchment_km2"], labels, karst,
+                                 header["transform"], NO_UNIT)
+            if not parts:
+                print(f"{t['id']}: no karst in the units, dropped")
+            for unit, part in parts.items():
+                expanded.append({**t, "unit": unit, "id": f"{t['id']}-{unit}", "capacity_m3d": t["capacity_m3d"] * part})
+            continue
         for k, p in enumerate(points):
             expanded.append({**t, "from": p, "id": t["id"] if len(points) == 1 else f"{t['id']}-{k + 1}",
                              "capacity_m3d": t["capacity_m3d"] / len(points)})
     for t in expanded:
-        x, y = to_grid.transform(t["from"][1], t["from"][0])
-        r, c = int((y - y0) / dy), int((x - x0) / dx)
-        source = int(labels[r, c]) if 0 <= r < nr and 0 <= c < nc else NO_UNIT
+        if "unit" in t:
+            source = t["unit"]
+        else:
+            x, y = to_grid.transform(t["from"][1], t["from"][0])
+            r, c = int((y - y0) / dy), int((x - x0) / dx)
+            source = int(labels[r, c]) if 0 <= r < nr and 0 <= c < nc else NO_UNIT
         if source == NO_UNIT:
             print(f"{t['id']}: source outside the units, dropped")
             continue

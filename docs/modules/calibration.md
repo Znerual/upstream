@@ -127,10 +127,31 @@ constants"):
 - `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
   are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
 
-The Oetztal (glacier recipe) keeps its daily-step calibration; in the country donor its infiltration capacity is
-converted to the hourly reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the
-cascade). Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
+The Oetztal (glacier recipe) keeps its daily-step calibration; its infiltration capacity is converted to the hourly
+reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the cascade), in the country
+donor and, since 2026-12-15, in the game package too (457 to 1,568 mm/day; the package had still carried the daily value).
+The conversion reproduces the daily calibration on the hourly step: KGE 0.953 / 0.929 in 1963-1992 / 1993-2023 as with the
+daily formula (unconverted 0.948 / 0.933), mean annual maximum of the calibration years +3.6 % against +3.5 % (unconverted
++10.1 %). Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
 calibration with the hourly step". Adopted: the hourly sets of 2026-11-25 in the Ybbs
 packages and the two foreign zones, the sets of 2026-12-15 in nine country donors. A recalibration of the Ybbs packages with
 the new bound gained nothing and is stored only (`params/catchments/*/hourly/bound1800-s*`). The foreign zones still have the
 old bound (486 and 498 mm/day) and no saturation share.
+
+## Glacier donor
+
+The country's glaciers carry one precipitation factor each, fitted to the inventory of 1998 (`docs/modules/snow-glacier.md`,
+"Precipitation factor per glacier"). The fit depends on the donor's melt parameters and the donor on the water of the fitted
+glaciers. To calibrate the Oetztal donor on that table:
+
+1. Fit the factors with the current donor: `build_country.py regions/austria/country-5km.toml --steps glacier_balance --force`.
+   The 5 km map, because the catchment is calibrated on units of that size and the factors depend on the elevation of the
+   units (Hintereisferner 1.04 on 5 km units, 1.25 on 10 km units).
+2. Copy the factors and the year of the survey to the catchment's bands: `pipeline/glacier_donor_bands.py
+   <catchment>/glaciers/inventory-1969-surface/units-200/glacier-bands.csv <country table> <folder>`.
+3. Calibrate with the donor recipe above and `--set glacier_bands=<folder>/glacier-bands.csv`.
+4. Fit the factors again with the new set and repeat from 2 until they stay; then fit them on each map, because each map
+   has its own table, and judge discharge, ice areas and balances of the years after 1992 together.
+
+Two rounds of three seeds did not beat the stored donor on all three (validation entry 2026-12-16, "Glacier donor on the held
+1969 bands ..."); the stored set was kept, and the factors are fitted to it.

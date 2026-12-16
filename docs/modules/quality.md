@@ -104,6 +104,11 @@ Cost per day: five boxes per reach, a few exponentials; negligible next to the l
 
 ### Lakes
 
+The concentration reported for a unit with a lake or reservoir is that of the water that left it (mass out over water
+out, `LakeReach::outflow_concentration`), as for a reach. Until 2026-12-16 it was the lake's mass over its volume at the
+end of the day: a lake of 0.4 hm3 on the Wuerm, empty at the end of most seasons, showed 212 mg/L nitrate-N in one
+season where 9 left it.
+
 For each lake the lake module (roadmap 3) must supply `LakeWater { volume, outflow }` per day
 (mean volume and total outflow including withdrawals, spill and release), and the river module
 the phosphorus load reaching it: the outflow mass of the upstream reaches from
@@ -516,9 +521,11 @@ aquifer (`leaching_n_g`).
 `pipeline/loads_industry_eprtr.py` (the unit that contains the facility, standing in for the
 unit of its outfall). Version 16 (2007-2024) is read from a DuckDB copy of the EEA tables
 (`pipeline/eprtr_duckdb_export.py`; the step `loads` builds `data/processed/eprtr/<iso2>-water.csv`
-when it is missing). Ids of one re-registered facility (same position, disjoint reporting years)
-are joined by the converter, since the first and last reports are held before and after them.
-Austria: 53 facilities; E-PRTR lists only releases above its thresholds (50 t N, 5 t P, 50 t TOC a
+when it is missing). Ids of one re-registered facility (same position or same national id, disjoint
+reporting years) are joined by the converter, since the first and last reports are held before and after them.
+The national id was added on 2026-12-16: the old record of the Chemiepark Linz lies 37 km from the works, in a side
+stream of 30 km2 on 5 km units, where its 518 t of nitrogen a year gave up to 188 mg/L nitrate-N, and the same works
+loaded the Danube a second time under its new id. Austria: 52 facilities; E-PRTR lists only releases above its thresholds (50 t N, 5 t P, 50 t TOC a
 year), so the table holds about 55 % of the industrial direct discharges of the national inventory
 (`docs/validation/`, "Industrial releases to water from the E-PRTR v16 copy"). Kept: releases to water only (the E-PRTR transfers of waste water to an
 off-site plant are another table and never read, so water that is treated by a municipal plant

@@ -597,6 +597,11 @@ Result on the country (`docs/validation.md`, "Country glaciers from 1950"), area
 | Held until 1969 | 542 | 376 | 320 | 263 | 223 |
 | Held, factor per glacier (used) | 542 | 450 | 400 | 339 | 291 |
 
+A donor calibrated on this table gains 0.01 to 0.03 KGE in the Oetztal and at Innsbruck but loses ice area and balances after
+1998, so the stored donor stays (validation entry 2026-12-16; recipe in `docs/modules/calibration.md`, "Glacier donor"). The drop
+at Tumpen on the 10 km map is the outlet the gauge is scored at (882 against 786 km2); on the 5 km map, with the right outlet, it
+has 0.899 / 0.920.
+
 The fit does not cure the weak response to warming: in 2016-2023 the modelled balances lie 75 to 655 mm w.e. per year above
 the observed ones at nine of the ten glaciers with series (Hallstaetter Gletscher 387 below).
 

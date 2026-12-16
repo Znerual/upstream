@@ -74,3 +74,29 @@ def test_reregistered_facility_is_joined(tmp_path):
     assert {(r["facility"], r["year"]) for r in rows} == {("AT.NEW/1", "2010"), ("AT.NEW/1", "2012"),
                                                          ("AT.NEW/1", "2016"), ("AT.NEW/2", "2016")}
     assert {r["name"] for r in rows if r["facility"] == "AT.NEW/1"} == {"Mill"}
+
+
+def test_one_national_id_joins_records_at_two_places(tmp_path):
+    """The old record of a works can lie far from it (Chemiepark Linz: 37 km): one national id and disjoint years
+    are one facility at the newest position. Distant works without a national id stay apart."""
+    fac = tmp_path / "f.csv"
+    rel = tmp_path / "r.csv"
+    fac.write_text("Facility_INSPIRE_ID,ProductionFacility_thematicId,nameOfFeature,countryCode,pointGeometryLat,"
+                   "pointGeometryLon,mainActivityCode\n"
+                   "AT.OLD/1,N1,Works old name,AT,48.02,14.04,4(c)\n"
+                   "AT.NEW/1,N1,Works,AT,48.29,14.32,4(c)\n"
+                   "AT.NEW/2,,Mill,AT,47.00,13.00,6(b)\n"
+                   "AT.NEW/3,,Dye works,AT,47.50,13.50,4(a)\n")
+    rel.write_text("Facility_INSPIRE_ID,reportingYear,pollutantName,medium,totalPollutantQuantityKg\n"
+                   "AT.OLD/1,2008,Total nitrogen,WATER,500\n"
+                   "AT.NEW/1,2018,Total nitrogen,WATER,400\n"
+                   "AT.NEW/2,2010,Total nitrogen,WATER,60\n"
+                   "AT.NEW/3,2012,Total nitrogen,WATER,70\n")
+    out = tmp_path / "out.csv"
+    subprocess.run([sys.executable, "-I", str(HERE / "eprtr_convert.py"), "--facilities", str(fac), "--releases",
+                    str(rel), "--country", "AT", str(out)], check=True)
+    with open(out, newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert {(r["facility"], r["year"], r["lat"]) for r in rows} == {
+        ("AT.NEW/1", "2008", "48.290000"), ("AT.NEW/1", "2018", "48.290000"),
+        ("AT.NEW/2", "2010", "47.000000"), ("AT.NEW/3", "2012", "47.500000")}

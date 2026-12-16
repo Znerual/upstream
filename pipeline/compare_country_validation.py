@@ -4,9 +4,14 @@ gauge, from the first digits of its database number; GKD gauges as Bavaria), by 
 gauge of at least 2,500 km2. Used for the 10 km and 5 km country networks (docs/modules/country.md, section 7).
 
 Usage: uv run --project pipeline python -I pipeline/compare_country_validation.py A.csv B.csv [--names "10 km,5 km"]
-       [--half all|decide|report]
+       [--half all|decide|report] [--max-area-error 0.05]
 The halves split the gauges sorted by number into every second one (decide: even positions, report: odd), for choices
 decided on one half and reported on the other.
+
+A gauge is scored at the unit outlet nearest to its published area, up to 20 % off; the simulated flow is not scaled. Two
+networks place the same gauge at outlets of different areas, which shows as a difference of volume that is none of the
+model's (the Mur at Zeltweg: 3,348 km2 of 10 km units and 2,758 km2 of 5 km units for a gauge of 2,958 km2).
+`--max-area-error X` keeps only the gauges whose outlet lies within the share X of the published area in both tables.
 """
 import argparse
 import csv
@@ -44,6 +49,7 @@ def main():
     ap.add_argument("b")
     ap.add_argument("--names", default="10 km,5 km")
     ap.add_argument("--half", default="all")
+    ap.add_argument("--max-area-error", type=float)
     args = ap.parse_args()
     na, nb = args.names.split(",")
     A, B = load(args.a), load(args.b)
@@ -51,6 +57,8 @@ def main():
     if args.half != "all":
         keep = keys[0::2] if args.half == "decide" else keys[1::2]
         keys = keep
+    if args.max_area_error is not None:
+        keys = [k for k in keys if placed_within(A.get(k), args.max_area_error) and placed_within(B.get(k), args.max_area_error)]
     reg = services()
     print(f"## all scored gauges ({args.half})")
     print(f"| Period | {na} n | {na} median | {nb} n | {nb} median | common n | {na} | {nb} | share > 0.5 {na} / {nb} |")
@@ -109,6 +117,11 @@ def main():
         ab = f"{float(b['alpha_1993_2023']):.2f} / {float(b['beta_1993_2023']):.2f}" if b and b["alpha_1993_2023"] not in ("NaN", "") else "-"
         print(f"| {r['name']} | {r['river']} | {float(r['area_km2']):.0f} | {f(kge(A.get(k), P[0]))} | {f(kge(B.get(k), P[0]))} | "
               f"{f(kge(A.get(k), P[1]))} | {f(kge(B.get(k), P[1]))} | {ab} |")
+
+
+def placed_within(r, share):
+    """Whether the gauge's unit outlet lies within `share` of its published area."""
+    return r is not None and abs(float(r["unit_area_km2"]) / float(r["area_km2"]) - 1) <= share
 
 
 def f(x):
