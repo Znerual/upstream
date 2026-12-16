@@ -70,7 +70,7 @@ shots=(
   "49-diplomacy-catchment|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=diplomacy"
   "50-law-enforcement|UPSTREAM_SEASONS=5 UPSTREAM_PLAN_LAW=env_flow=0.3 UPSTREAM_LAW_ENFORCEMENT=env_flow UPSTREAM_PANEL=law"
   "51-removal|UPSTREAM_SEASONS=10 UPSTREAM_PLAN_FLOODPLAIN=8=40 UPSTREAM_PANEL=removal"
-  "52-pledge|UPSTREAM_SEASONS=179 UPSTREAM_PANEL=climate_end"
+  "52-pledge|UPSTREAM_SEASONS=180 UPSTREAM_PANEL=climate_end"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.
   "43-save-window|UPSTREAM_SEASONS=9 UPSTREAM_PANEL=save UPSTREAM_AUTOSAVE=1 UPSTREAM_SAVES=$out/saves"
   "44-load-window|UPSTREAM_SEASONS=2 UPSTREAM_PANEL=load UPSTREAM_SAVES=$out/saves"

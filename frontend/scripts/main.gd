@@ -849,6 +849,8 @@ func _screenshot_actions() -> void:
 	elif panel == "law_food":
 		action_panels.show_law_food()
 	elif panel == "removal":
+		# The open plan with an order besides the works, and the question before a removal.
+		action_panels.api.plan_diplomacy({"kind": "pay", "neighbour": action_panels.api.diplomacy()[0]["id"], "meur": 5.0})
 		action_panels.layout.show_page("Projects")
 		action_panels.orders_page.ask_first()
 	elif panel != "":
