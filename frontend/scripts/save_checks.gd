@@ -110,9 +110,12 @@ func _write() -> void:
 	# An open plan is part of the save.
 	_check(api.plan("wells", {"unit": 1, "capacity_m3d": 750.0}) == "", "wells can be planned before the save")
 	main.views.select_view("rivers")
+	main.explain.open("approval")
+	main.actions.api.set_advisors_enabled(false)
 	main.saves.quick_save()
 	var written := await _written(main)
 	_check(written["ok"], "quick save: %s" % written["error"])
+	main.explain.close()
 	main.saves.open("save")
 	main.saves._name_edit.text = "Check"
 	main.saves._save_new()
@@ -155,6 +158,9 @@ func _continue() -> void:
 	_check(main.hud.history.size() == BEFORE, "the history of the charts comes back")
 	_check(main.views.current == "rivers", "the map view comes back")
 	_check(main.actions.api.planned_count() == 1, "the open plan comes back")
+	_check(main.explain.is_open() and main.explain.trail == PackedStringArray(["approval"]), "the chain of causes comes back")
+	_check(not main.actions.api.advisors_enabled(), "the switch of the advisors comes back")
+	_check(not main.actions.api.explain_balance("country", true).is_empty(), "the water balance of the year comes back")
 	_check(main.sim.has_report(), "the report of the last season comes back")
 	for i in AFTER:
 		main._advance()

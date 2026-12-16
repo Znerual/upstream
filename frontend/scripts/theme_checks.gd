@@ -121,6 +121,24 @@ func _run() -> void:
 		main.run_panel.open()
 		await _walk(main, "run window")
 		main.run_panel.close()
+	if main.explain != null:
+		main.explain.open_questions()
+		await _walk(main, "questions of the chain of causes")
+		for root_page in main.actions.api.explain_roots():
+			main.explain.open(root_page["id"])
+			await _walk(main, "cause " + root_page["id"])
+		main.explain.close()
+		main.balance.open("above:0")
+		await _walk(main, "water balance")
+		main.balance.close()
+		main.hud.advisors.asked = true
+		main.hud.refresh()
+		await _walk(main, "advisors")
+		main.hud.advisors.asked = false
+		main.tutorial.start()
+		for i in main.tutorial.STEPS.size():
+			await _walk(main, "guided tour, step %d" % (i + 1))
+			main.tutorial.skip_step()
 	if main.climate_panel != null and main.climate_panel.available():
 		main.climate_panel.open()
 		await _walk(main, "climate window")

@@ -26,6 +26,8 @@ extends CanvasLayer
 signal next_season_pressed
 ## The player asked for the introduction again (About window); main.gd opens it.
 signal intro_requested
+## The player asked for the guided tour (About window); main.gd starts it.
+signal tour_requested
 ## The map should show these units in focus with a callout (empty units: clear the focus).
 signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 
@@ -37,6 +39,7 @@ const DataPaths := preload("res://scripts/data_paths.gd")
 const Audio := preload("res://scripts/audio.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Advisors := preload("res://scripts/advisors.gd")
 ## Key figures of the front page: quantity and unit of their history charts.
 const FIGURE_AXES := {
 	"delivered": ["Water delivered", "% of the demand"],
@@ -73,6 +76,8 @@ var dev_truth := OS.get_environment("UPSTREAM_DEV_TRUTH") == "1"
 
 var season_page: VBoxContainer  # Season page of the right dock (run_panel.gd adds its strip)
 var run_panel  # run_panel.gd or null
+var explain  # explain.gd (chain of causes) or null
+var advisors  # advisors.gd or null
 var _title: Label
 var _subtitle: Label
 var _next_button: Button
@@ -287,6 +292,10 @@ func _fill_about() -> void:
 	_button(again, "Show the introduction", func():
 		toggle_about()
 		intro_requested.emit())
+	if explain != null:
+		_button(again, "Start the guided tour", func():
+			toggle_about()
+			tour_requested.emit())
 	_fill_map_detail()
 
 
@@ -531,6 +540,8 @@ func _refresh_report() -> void:
 	if not _lead.is_empty():
 		_lead_story(_report, _lead)
 	_figures(outcome)
+	if advisors != null:
+		advisors.fill(_report, refresh)
 	if stories.size() > 1:
 		_section(_report, "Also this season")
 		for story in stories.slice(1, 7):
@@ -608,6 +619,28 @@ func _lead_story(parent: Control, story: Dictionary) -> void:
 		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		link.pressed.connect(func(): focus_requested.emit(units, story["kicker"], story["callout"]))
 		parent.add_child(link)
+	_why_link(parent, story)
+
+
+## Connects the chain of causes and the advisors (main.gd).
+func attach_explain(p_explain) -> void:
+	explain = p_explain
+	advisors = Advisors.new(api, explain)
+
+
+## A link "Why?" under a story that the chain of causes explains.
+func _why_link(parent: Control, story: Dictionary) -> void:
+	var id: String = story.get("cause", "")
+	if id == "" or explain == null or not explain.has_cause(id):
+		return
+	var link := Button.new()
+	link.theme_type_variation = "LinkLikeButton"
+	link.text = "Why?"
+	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	link.pressed.connect(func():
+		hide_summary()
+		explain.open(id))
+	parent.add_child(link)
 
 
 ## Key figures in a 2 x 2 grid: serif numerals, coloured only past an alert threshold, with the
@@ -709,6 +742,7 @@ func _brief(parent: Control, story: Dictionary) -> void:
 	Style.text(text, story["headline"], "data", true, Style.INK if level >= Style.Level.NOTICE else Style.INK_2)
 	if story["deck"] != "":
 		Style.text(text, story["deck"], "small", true)
+	_why_link(text, story)
 	Style.gap(parent, Style.SPACE_1)
 
 
@@ -774,7 +808,7 @@ func season_stories() -> Array:
 		var u := int(cap["unit"])
 		out.append(_story(Style.Level.CRITICAL, 10.0, "Water supply", "Day Zero in %d days" % roundi(countdown),
 			"The stored water of the largest town runs out at this rate; it holds %.1f million m3." % (float(cap["reserve_m3"]) / 1e6),
-			PackedInt32Array([u]), "Day Zero in %d days" % roundi(countdown)))
+			PackedInt32Array([u]), "Day Zero in %d days" % roundi(countdown), "shortage:%d" % u))
 	# Shortfalls of a sector.
 	var short_units := []
 	for e in units:
@@ -794,7 +828,8 @@ func season_stories() -> Array:
 		out.append(_story(_share_level(rel), 1.0 - rel, "Water supply",
 			"%s received %.0f %% of their water" % [_sector_subject(sector["name"]), 100.0 * rel],
 			why_text if why_text != "" else "%.0f of %.0f thousand m3 delivered." % [float(sector["delivered_m3"]) / 1000.0, float(sector["requested_m3"]) / 1000.0],
-			worst, "%s: %.0f %% of its demand delivered" % [place if place != "" else "Worst unit", 100.0 * float(short_units[0]["reliability"])] if not short_units.is_empty() else ""))
+			worst, "%s: %.0f %% of its demand delivered" % [place if place != "" else "Worst unit", 100.0 * float(short_units[0]["reliability"])] if not short_units.is_empty() else "",
+			"shortage" if worst.size() != 1 else "shortage:%d" % worst[0]))
 	# Unsafe drinking water.
 	var safe: float = outcome.get("safe_share", 1.0)
 	if safe < 0.995:
@@ -815,7 +850,7 @@ func season_stories() -> Array:
 		var unsafe := roundi(100.0 * (1.0 - safe))
 		out.append(_story(_share_level(safe), (1.0 - safe) * (0.5 if persisting else 1.0), "Drinking water",
 			"%d in 100 people drink unsafe water" % unsafe, deck, untreated.slice(0, 6),
-			"untreated public supply" if not untreated.is_empty() else ""))
+			"untreated public supply" if not untreated.is_empty() else "", "disease"))
 	# Approval.
 	var why: Dictionary = outcome.get("why", {})
 	if not why.is_empty():
@@ -823,7 +858,7 @@ func season_stories() -> Array:
 		if absf(delta) >= 3.0:
 			out.append(_story(Style.Level.CAUTION if delta < 0.0 else Style.Level.NOTICE, absf(delta) / 100.0, "Politics",
 				"Approval %s from %.0f to %.0f" % ["falls" if delta < 0.0 else "rises", why["before"], why["after"]],
-				"Mainly: " + _approval_causes(why, 3) + ".", PackedInt32Array(), ""))
+				"Mainly: " + _approval_causes(why, 3) + ".", PackedInt32Array(), "", "approval"))
 	# Ecological status, only when a reach changed its class (energy.gd).
 	var eco: Dictionary = api.ecology_status()
 	for b in Energy.river_briefs(eco):
@@ -858,6 +893,7 @@ func season_stories() -> Array:
 			order.append(kind)
 		by_kind[kind].append(str(m["text"]))
 	for kind in order:
+		var cause: String = {"flood": "flood", "health": "disease"}.get(kind, "")
 		var level := Style.Level.NOTE
 		if kind in ["day_zero", "health"]:
 			level = Style.Level.CRITICAL
@@ -868,10 +904,10 @@ func season_stories() -> Array:
 		var texts: Array = by_kind[kind]
 		if texts.size() <= 2:
 			for t in texts:
-				out.append(_story(level, 0.0, kind.capitalize(), t, "", PackedInt32Array(), ""))
+				out.append(_story(level, 0.0, kind.capitalize(), t, "", PackedInt32Array(), "", cause))
 		else:
 			out.append(_story(level, 0.01 * texts.size(), kind.capitalize(), "%d %s messages this season" % [texts.size(), kind.replace("_", " ")],
-				"%s; and %d more in All messages below." % [texts[0].trim_suffix("."), texts.size() - 1], PackedInt32Array(), ""))
+				"%s; and %d more in All messages below." % [texts[0].trim_suffix("."), texts.size() - 1], PackedInt32Array(), "", cause))
 	out.sort_custom(func(a, b): return a["level"] > b["level"] or (a["level"] == b["level"] and a["score"] > b["score"]))
 	if out.is_empty() or out[0]["level"] < Style.Level.NOTICE:
 		var rel: float = outcome["reliability"]
@@ -881,14 +917,14 @@ func season_stories() -> Array:
 	return out
 
 
-func _story(level: int, score: float, kicker: String, headline: String, deck: String, units: PackedInt32Array, callout: String) -> Dictionary:
+func _story(level: int, score: float, kicker: String, headline: String, deck: String, units: PackedInt32Array, callout: String, cause := "") -> Dictionary:
 	var place := _place(units[0]) if not units.is_empty() else ""
 	var where := place
 	if units.size() > 1:
 		where += " and %d more unit%s" % [units.size() - 1, "" if units.size() == 2 else "s"]
 	if deck != "":
 		deck = deck.substr(0, 1).to_upper() + deck.substr(1)
-	return {"level": level, "score": score, "kicker": kicker, "headline": headline, "deck": deck,
+	return {"cause": cause, "level": level, "score": score, "kicker": kicker, "headline": headline, "deck": deck,
 		"units": units, "place": place, "callout": (where + ": " + callout) if place != "" and callout != "" and not callout.begins_with(place) else callout}
 
 

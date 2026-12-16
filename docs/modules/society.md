@@ -286,7 +286,8 @@ peaks of small units floods of 1e6 to 1e12 years. A return period above what the
 "a flood beyond the record (more than 300 years)" (`[flood] max_shown_return_years` in `rules.toml`, about four
 times the 74-year record, Hosking and Wallis 1997, ch. 7); the damage uses the computed value, whose exposure is
 constant beyond 300 years anyway. The annual maxima
-ship with the package (`cache/flood_record.bin`, written last by the display step through `export_flood_cache`)
+ship with the package (`cache/flood_record.bin`, with the usual seasons of `docs/modules/explain.md` in
+`cache/season_normals.bin` beside it, written last by the display step through `export_flood_cache`)
 under a key of the library sources, the record years, the model and the path, size and modification time of every
 package file, so a start reads them instead of simulating the record again (about 12 s of the 909-unit country
 package). The game never writes into the package: when the shipped key does not match (another library build, an

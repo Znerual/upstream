@@ -942,6 +942,7 @@ fn finish_block(
                         shapes,
                         engine_hours,
                         glacier,
+                        added_m3: Vec::new(),
                     };
                     let dd = b.finish_day(fd, None, start, fluxes);
                     // The ice and snow at the end of the block, before the last day is handed out.

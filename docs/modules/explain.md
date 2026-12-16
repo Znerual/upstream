@@ -1,0 +1,124 @@
+# Explanations: causes, water balance, advisors, guided tour
+
+Four features help the player understand the country. All of them show numbers of the simulation of that season and
+respect the fog of knowledge: what no station measures and no model of the player estimates is named as unknown, with
+what would measure it.
+
+| Path | Content |
+|---|---|
+| `sim/upstream-sim/src/water_balance.rs` | Water ledger per unit (`UnitWater`, `UnitLedger`) and the balance of any set of units (`AreaBalance`) |
+| `sim/upstream-godot/src/explain/` | `record.rs` (what a season leaves behind), `normals.rs` (usual seasons), `fog.rs` (what may be known, and from where), `causes.rs`, `balance.rs`, `advisors.rs`, `mod.rs` (state and texts), `tests.rs` |
+| `sim/upstream-godot/src/explain_api.rs` | GDScript face on `UpstreamActions`: `explain_cause`, `explain_roots`, `explain_balance`, `advisors_said`, `advisors_council`, `advisors_enabled`, `set_advisors_enabled` |
+| `regions/common/explain.toml` | Every text of the causes and the water balance |
+| `regions/common/advisors.toml` | The five advisors, their rules and sentences |
+| `frontend/scripts/explain.gd`, `explain_words.gd` | Page Why of the right dock; names of places; opens what a text points to |
+| `frontend/scripts/water_balance.gd`, `sankey.gd` | Window Water balance and the flow diagram |
+| `frontend/scripts/advisors.gd` | Section of the season report |
+| `frontend/scripts/tutorial.gd` | Guided tour |
+| `frontend/scripts/explain_checks.gd` | Check in the real game (`frontend/check.sh`) |
+
+## 1. Water ledger
+
+For a set of units `S`, in m3:
+
+```text
+storage change = rain + snowfall - evapotranspiration - evaporation
+               + inflow from abroad + river inflow from outside S - river outflow of S
+               + groundwater in - groundwater out + tunnels in - tunnels out
+               - withdrawals + return flows + water added by data
+```
+
+The basin writes the terms of every unit and day while the game runs; this changes no result. The ledger closes for every
+set of units, because a flow between two units enters both with the same number. The tests require less than 1e-6 mm per
+season for single units, catchments and the whole basin, with groundwater, reservoirs, glaciers and water use.
+
+"Water added by data" is the first filling of a recorded dam and the ice that is put back while the glacier geometry is
+held at its survey year. Return flows count when they arrive, one day after their decision.
+
+The campaign keeps the ledgers of the last four seasons, and of the last one also the claims, shortages and flow peaks.
+
+## 2. What is usual
+
+The run over the record that gives the flood statistics also adds up the ledgers of its seasons. The mean of each of the
+four seasons over the reference period (`[normal]` in `regions/common/actions.toml`, 1961 to 1990) is the usual season.
+
+This run has **no water use** and the land, lakes and dams of the start year. A difference to it therefore has three parts:
+the weather, what the country takes from its waters, and what was built since. The pages say "Usual flow, without
+water use". The diagram leaves "usual" out where it says nothing: for water use, and for stores that usually give back
+over a year what they took.
+
+The means are kept in `cache/season_normals.bin` beside `flood_record.bin`, under the same key. **Every package needs
+`export_flood_cache` again after a change of the library sources**, as before; without the file the game runs the record
+once and keeps the result in the user cache.
+
+## 3. Chain of causes
+
+A page has an id (`shortage:12`, `flow:12`); the trail of the player is a list of ids.
+
+| Id | Question | Parts |
+|---|---|---|
+| `approval` | why the approval moved | contributions of the turn, points |
+| `shortage`, `shortage:u` | who went short, and at which source | missing water, m3 |
+| `river:u`, `reservoir:u`, `wells:u`, `spring:u` | what the source gave, and to whom | m3 |
+| `flow:u` | why the river carries more or less than usual | terms of the water balance above `u`, m3/s |
+| `use:u` | who takes water above `u` | withdrawals, m3 |
+| `rain:u`, `snow:u`, `evap:u`, `ground:u`, `warming:u` | one term of that balance | |
+| `disease`, `disease:u` | where people fall sick | |
+| `flood`, `flood:u` | which places were flooded | |
+
+The parts of `flow:u` are the differences of all other terms of the closed balance, so they add up to the difference of
+the flow (tested for every catchment). The player sees the known terms; the rest of the measured difference stands as
+"What remains" with the station or research that would tell more. Disease has no such split in the simulation: the page
+lists conditions and does not call them causes.
+
+Each number carries its source: measured, estimate, model (the operational hydrological model, a research node), records
+(books of the administration) or not known. Snow has no station in the game, so only the model gives it.
+
+Entry points: "Why?" under a story of the season report, in the Supply window for each unit and in the Budget window.
+
+## 4. Water balance
+
+More, Water balance. Scope: country, catchment above a place, one unit; season or the last four seasons; mm or m3. Water
+use has a second picture at its own scale, because it is a small part of the water of most catchments.
+
+With the hydrological model all terms are drawn. Two inner streams are not in the ledger and follow from the balance of
+their box: net recharge (groundwater) and runoff (land). The balance of the rivers then closes exactly when the ledger
+does. Its remainder is the residual; the window states it when it exceeds rounding.
+
+Without the model only measured terms are drawn. With rain and outflow measured, their difference is one hatched stream
+"evaporation and stores together". Without a rain or river gauge there is no picture, only the list of what to measure.
+
+## 5. Advisors
+
+A hydrologist, a mayor, a farmers' spokesperson, a finance minister and an environmental advocate. A rule compares facts
+with numbers; a fact exists only when the player may know it, so a rule on an unmeasured quantity stays silent. The test
+`advice_never_uses_the_hidden_state` checks that the facts on river, rain and groundwater are absent without a station or the
+model, and present with them.
+
+Unasked, the most urgent rule above the threshold speaks, and with it the most urgent rule on the same topic by somebody
+with another stance: at most two voices per season. A rule that has spoken is silent for six seasons. "Ask all five
+advisors" in the season report shows all of them and the switch. The thresholds are game design, not results.
+
+## 6. Guided tour
+
+Thirteen steps on `ybbs-opponitz`. A card at the top of the map names one thing to do and goes on when the player has done
+it; a pen frame marks the button. No step blocks the interface; each step and the tour can be skipped.
+
+The start screen offers the tour as its first card once (`user://settings.cfg`, section `tutorial`). Later it is a link
+under New game and a button in the About window, where it runs on the present map. Steps and texts are the table `STEPS`.
+
+## 7. Saves and texts
+
+Saved with the campaign: the four ledgers, what the advisors said, when each rule spoke, and their switch. Saved with the
+interface: the trail, the choices of the diagram and the step of the tour. All fields have defaults. A save from before
+this module loads; it has no explanation until the next season is played.
+
+For a translation: `explain.toml`, `advisors.toml`, and the constants `TEXTS` (and `STEPS`, `TOUR_*`) at the head of the
+scripts. The simulation writes a place as `<u12>`; `explain_words.gd` puts the name in.
+
+## 8. Limits
+
+- The usual flow has no water use. In a catchment with large withdrawals the river is therefore "below usual" every season;
+  the page then names the withdrawals as a part.
+- The effect of warming on evaporation and snow is the model's estimate and needs the hydrological model.
+- Seasons of a year are the last four, not a hydrological year.

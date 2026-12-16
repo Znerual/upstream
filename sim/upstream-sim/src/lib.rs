@@ -111,6 +111,7 @@ pub mod stormwater;
 pub mod subdaily;
 pub mod terrain;
 pub mod turbulent;
+pub mod water_balance;
 pub mod water_use;
 pub mod waterbodies;
 pub mod weather;
