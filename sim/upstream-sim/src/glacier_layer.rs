@@ -779,7 +779,17 @@ pub fn aggregate_cells(
 /// parameterisation the model runs forward. An outline without a later area, or one that grew,
 /// is not shifted.
 pub fn surface_lowering_m(bands: &[(u32, f64, f64)], area_later: &dyn Fn(u32) -> f64) -> Vec<f64> {
-    use crate::glacier::{DeltaHClass, bahr_volume_km3};
+    surface_lowering_with(bands, area_later, Default::default())
+}
+
+/// [`surface_lowering_m`] with the volume-area scaling of the region
+/// ([`crate::glacier_thickness::VolumeScaling`]).
+pub fn surface_lowering_with(
+    bands: &[(u32, f64, f64)],
+    area_later: &dyn Fn(u32) -> f64,
+    scaling: crate::glacier_thickness::VolumeScaling,
+) -> Vec<f64> {
+    use crate::glacier::DeltaHClass;
     let mut outlines: std::collections::BTreeMap<u32, (f64, f64, f64)> = Default::default();
     for &(g, z, a) in bands {
         let e = outlines
@@ -803,7 +813,7 @@ pub fn surface_lowering_m(bands: &[(u32, f64, f64)], area_later: &dyn Fn(u32) ->
         .map(|&(g, z, _)| {
             let (_, _, area) = outlines[&g];
             let later = area_later(g);
-            let lost_km3 = bahr_volume_km3(area) - bahr_volume_km3(later);
+            let lost_km3 = scaling.volume_km3(area) - scaling.volume_km3(later);
             if later <= 0.0 || lost_km3 <= 0.0 {
                 return 0.0;
             }

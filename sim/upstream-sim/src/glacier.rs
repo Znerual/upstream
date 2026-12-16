@@ -42,6 +42,19 @@
 //!   recalibrated.
 //!   The parameterisation describes retreat. Gains are spread uniformly over the glacierised
 //!   bands, and a glacier does not advance into bands that lost their ice.
+//!   Two options change how a band loses area and where the ice thins (both 0 = off):
+//!   - [`GlacierParams::band_area_exponent`] `p`: a band narrows as it thins, `A = A_s (V / V_s)^p` with the
+//!     area and the volume of the survey (subscript s). A bed whose width grows with the power `s` of
+//!     the height above its deepest line gives `p = s / (s + 1)`: 1/3 for the parabolic cross-section of Huss
+//!     and Hock (2015, Frontiers in Earth Science 3, 54, section 3.3, eq. 12), 1/2 for a V-shaped bed. Written
+//!     with the volume it keeps the mass exactly (they correct it afterwards). The surface sinks by
+//!     the change of the depth over the deepest line, `1 / (1 - p)` times that of the mean thickness. A
+//!     band grows back to the area of the survey and no further. Without it a band keeps its whole area
+//!     until its last ice melts: the tongue vanishes at once and the area higher up never shrinks.
+//!   - [`GlacierParams::even_thinning`] `u`: share of the volume loss spread evenly over the glacier, the rest
+//!     by the delta-h function: `dh_i = fs ((1 - u) dh(hr_i) / mean(dh) + u)`. The published functions
+//!     leave the upper part unchanged; glaciers far from balance thin there too (`docs/modules/snow-glacier.md`,
+//!     "Geometry that keeps its tongues").
 //! - [`Retreat::VolumeArea`], volume-area scaling after Bahr et al. (1997, Journal of
 //!   Geophysical Research 102(B9), 20355-20362): `V = c A^gamma` with `gamma` = 1.375. Used
 //!   relatively, `A_new = A_old (V_new / V_old)^(1 / gamma)`, so a glacier that is not in
@@ -57,7 +70,7 @@
 
 use crate::pet::pressure_from_elevation;
 use crate::pet::saturation_vapour_pressure;
-use crate::snow::{LATENT_FUSION, SnowFluxes, SnowInput, SnowParams, Snowpack};
+use crate::snow::{LATENT_FUSION, MeltModel, SnowFluxes, SnowInput, SnowParams, Snowpack};
 
 /// Density of glacier ice, kg m-3.
 pub const ICE_DENSITY: f64 = 900.0;
@@ -202,6 +215,12 @@ pub struct GlacierParams {
     /// Relative precipitation increase with elevation, per m (for example 0.0003).
     pub precipitation_gradient: f64,
     pub retreat: Retreat,
+    /// Exponent `p` of the area of a band with its ice volume (delta-h retreat only; module
+    /// documentation), 0 to below 1; 0 (default): a band keeps its area until it has no ice.
+    pub band_area_exponent: f64,
+    /// Share `u` of the volume loss spread evenly over the glacier (delta-h retreat only; module
+    /// documentation); 0 (default): the published delta-h functions.
+    pub even_thinning: f64,
     /// Hourly surface energy balance instead of the daily melt models
     /// ([`crate::glacier_hourly`]; needs daily weather); `None` (default): off.
     pub hourly: Option<crate::glacier_hourly::HourlyParams>,
@@ -215,6 +234,8 @@ impl Default for GlacierParams {
             lapse_rate: 0.0065,
             precipitation_gradient: 0.0,
             retreat: Retreat::DeltaH(DeltaHClass::Medium),
+            band_area_exponent: 0.0,
+            even_thinning: 0.0,
             hourly: None,
         }
     }
@@ -261,6 +282,10 @@ pub struct GlacierBand {
     /// a correction: the precipitation correction of a glacier or mountain range
     /// ([`crate::glacier_balance_fit`]).
     pub precipitation_factor: f64,
+    /// Area (km2) and mean ice thickness (m) of the band at the survey: the reference of
+    /// [`GlacierParams::band_area_exponent`].
+    pub survey_area_km2: f64,
+    pub survey_thickness_m: f64,
 }
 
 impl GlacierBand {
@@ -281,7 +306,43 @@ impl GlacierBand {
             ice_albedo: None,
             radiation_factor: None,
             precipitation_factor: 1.0,
+            survey_area_km2: if live { area_km2 } else { 0.0 },
+            survey_thickness_m: if live { ice_thickness_m } else { 0.0 },
         }
+    }
+
+    /// Changes the ice of the band by `dh_m` metres over its present area (negative: loss) and its area
+    /// with the volume by the `exponent` of [`GlacierParams::band_area_exponent`]. The volume changes by
+    /// exactly `dh_m` times the present area; a band whose ice runs out loses its area.
+    fn change_thickness(&mut self, dh_m: f64, exponent: f64) {
+        let mean = self.ice_thickness_m + dh_m;
+        if mean <= 1e-9 {
+            self.ice_thickness_m = 0.0;
+            self.area_km2 = 0.0;
+            return;
+        }
+        let survey = self.survey_area_km2 * self.survey_thickness_m;
+        if exponent <= 0.0 || survey <= 0.0 {
+            self.ice_thickness_m = mean;
+            self.elevation_m += dh_m;
+            return;
+        }
+        // Area and depth over the deepest line for a volume (km2 x m) up to that of the survey, plus a
+        // layer of even thickness above it.
+        let shape = |volume: f64| {
+            let full = volume.min(survey);
+            let area = self.survey_area_km2 * (full / survey).powf(exponent);
+            (
+                area,
+                full / area / (1.0 - exponent) + (volume - full) / area,
+            )
+        };
+        let after = self.area_km2 * mean;
+        let (_, depth_before) = shape(self.area_km2 * self.ice_thickness_m);
+        let (area, depth) = shape(after);
+        self.area_km2 = area;
+        self.ice_thickness_m = after / area;
+        self.elevation_m += depth - depth_before;
     }
 
     /// The same band assigned to outline `outline` of total area `outline_area_km2`.
@@ -408,6 +469,10 @@ impl Glacier {
         if total_area <= 0.0 {
             return out;
         }
+        // Only these melt models read humidity and pressure, the costliest part of the band's weather.
+        let humid = matches!(params.snow.melt, MeltModel::EnergyBalance)
+            || params.snow.turbulent.is_some()
+            || params.ice.turbulent.is_some();
         for band in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
             let w = band.area_km2 / total_area;
             let dz = band.elevation_m - reference_elevation_m;
@@ -417,10 +482,12 @@ impl Glacier {
             bi.precipitation_mm = input.precipitation_mm
                 * (1.0 + params.precipitation_gradient * dz).max(0.0)
                 * band.precipitation_factor;
-            bi.vapour_pressure_kpa = input.vapour_pressure_kpa * saturation_vapour_pressure(t)
-                / saturation_vapour_pressure(input.temperature_c);
-            bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
-                / pressure_from_elevation(reference_elevation_m);
+            if humid {
+                bi.vapour_pressure_kpa = input.vapour_pressure_kpa * saturation_vapour_pressure(t)
+                    / saturation_vapour_pressure(input.temperature_c);
+                bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
+                    / pressure_from_elevation(reference_elevation_m);
+            }
             if let (Some(factor), Some(day)) = (&band.radiation_factor, day_of_year) {
                 let k = f64::from(factor[(day.clamp(1, 365) - 1) as usize]);
                 bi.shortwave_mj *= k;
@@ -587,7 +654,7 @@ impl Glacier {
         let dv_km3 = balance_km2_mm * 1e-6 * WATER_DENSITY / ICE_DENSITY;
         match params.retreat {
             _ if held => {}
-            Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class),
+            Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class, params),
             Retreat::DeltaHBySize => {
                 // The class follows the whole outline (the part in this unit can be small).
                 let whole = self
@@ -596,7 +663,7 @@ impl Glacier {
                     .map(|b| b.outline_area_km2)
                     .fold(0.0, f64::max);
                 let size = if whole > 0.0 { whole } else { area_before };
-                self.apply_delta_h(dv_km3, DeltaHClass::from_area_km2(size))
+                self.apply_delta_h(dv_km3, DeltaHClass::from_area_km2(size), params)
             }
             Retreat::VolumeArea { gamma } => self.apply_volume_area(dv_km3, gamma),
         }
@@ -615,14 +682,14 @@ impl Glacier {
     }
 
     /// Delta-h redistribution of a volume change `dv_km3` (ice).
-    fn apply_delta_h(&mut self, dv_km3: f64, class: DeltaHClass) {
+    fn apply_delta_h(&mut self, dv_km3: f64, class: DeltaHClass, params: &GlacierParams) {
+        let exponent = params.band_area_exponent;
         if dv_km3 >= 0.0 {
             let area = self.area_km2();
             if area > 0.0 {
                 let dh_m = dv_km3 * 1000.0 / area; // km3/km2 = km -> m
                 for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
-                    b.ice_thickness_m += dh_m;
-                    b.elevation_m += dh_m;
+                    b.change_thickness(dh_m, exponent);
                 }
             }
             return;
@@ -637,7 +704,7 @@ impl Glacier {
             }
             let zmin = self.bands[active[0]].elevation_m;
             let zmax = self.bands[active[active.len() - 1]].elevation_m;
-            let weights: Vec<f64> = active
+            let mut weights: Vec<f64> = active
                 .iter()
                 .map(|&i| {
                     let hr = if zmax > zmin {
@@ -648,24 +715,27 @@ impl Glacier {
                     class.dh(hr)
                 })
                 .collect();
-            let denom: f64 = active
+            let mut denom: f64 = active
                 .iter()
                 .zip(&weights)
                 .map(|(&i, w)| self.bands[i].area_km2 * w)
                 .sum();
+            if params.even_thinning > 0.0 && denom > 0.0 {
+                let mean = denom / self.area_km2();
+                let u = params.even_thinning;
+                for w in &mut weights {
+                    *w = (1.0 - u) * *w / mean + u;
+                }
+                denom = self.area_km2();
+            }
             if denom <= 0.0 {
                 // Degenerate shape: spread uniformly.
                 let area = self.area_km2();
                 let fs_m = deficit_km3 * 1000.0 / area;
                 for &i in &active {
                     let take = fs_m.min(self.bands[i].ice_thickness_m);
-                    self.bands[i].ice_thickness_m -= take;
-                    self.bands[i].elevation_m -= take;
                     deficit_km3 -= take * self.bands[i].area_km2 / 1000.0;
-                    if self.bands[i].ice_thickness_m <= 1e-9 {
-                        self.bands[i].ice_thickness_m = 0.0;
-                        self.bands[i].area_km2 = 0.0;
-                    }
+                    self.bands[i].change_thickness(-take, exponent);
                 }
                 continue;
             }
@@ -678,14 +748,7 @@ impl Glacier {
                 .collect();
             if violators.is_empty() {
                 for (&i, &w) in active.iter().zip(&weights) {
-                    let b = &mut self.bands[i];
-                    let d = fs_m * w;
-                    b.ice_thickness_m -= d;
-                    b.elevation_m -= d;
-                    if b.ice_thickness_m <= 1e-9 {
-                        b.ice_thickness_m = 0.0;
-                        b.area_km2 = 0.0;
-                    }
+                    self.bands[i].change_thickness(-fs_m * w, exponent);
                 }
                 deficit_km3 = 0.0;
             } else {
@@ -756,6 +819,11 @@ crate::snapshot! { GlacierBand {
         outline_area_km2: f64,
         outline: u32,
         precipitation_factor: f64,
+        // Absent in campaigns saved before the band area exponent, which they do not use.
+        #[serde(default)]
+        survey_area_km2: f64,
+        #[serde(default)]
+        survey_thickness_m: f64,
     }
     // Static, but it moves with its band: `Glacier` puts it back.
     runtime { radiation_factor }
@@ -841,7 +909,6 @@ impl crate::snapshot::Snapshot for Glacier {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::snow::MeltModel;
 
     fn bands() -> Vec<GlacierBand> {
         // Eight bands of 100 m from 2600 to 3300 m; thicker in the middle.
@@ -1215,7 +1282,8 @@ mod tests {
     fn delta_h_removes_exactly_the_mass_change() {
         let mut g = Glacier::new(bands());
         let v0 = g.ice_volume_km3();
-        g.apply_delta_h(-0.05, DeltaHClass::Medium);
+        let p = GlacierParams::default();
+        g.apply_delta_h(-0.05, DeltaHClass::Medium, &p);
         assert!((v0 - g.ice_volume_km3() - 0.05).abs() < 1e-12);
         // Terminus thins more than the top.
         let fresh = Glacier::new(bands());
@@ -1223,7 +1291,7 @@ mod tests {
         let high = fresh.bands[7].ice_thickness_m - g.bands[7].ice_thickness_m;
         assert!(low > high);
         // More loss than ice: the glacier disappears and the volume does not go negative.
-        g.apply_delta_h(-100.0, DeltaHClass::Medium);
+        g.apply_delta_h(-100.0, DeltaHClass::Medium, &p);
         assert!(g.area_km2() == 0.0 && g.ice_volume_km3() == 0.0);
     }
 
@@ -1498,5 +1566,81 @@ mod tests {
         assert!((melt(Some(0.5), Some(180)) - expected(0.5)).abs() < 1e-6);
         // Without the day the factor is not applied.
         assert!((melt(Some(0.5), None) - expected(1.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn narrowing_bands_keep_the_mass_and_their_tongue() {
+        for (exponent, even) in [(1.0 / 3.0, 0.0), (0.5, 0.35), (0.0, 0.35), (0.7, 1.0)] {
+            let p = GlacierParams {
+                band_area_exponent: exponent,
+                even_thinning: even,
+                ..GlacierParams::default()
+            };
+            let mut g = Glacier::new(bands());
+            let v0 = g.ice_volume_km3();
+            for k in 1..=5 {
+                g.apply_delta_h(-0.02, DeltaHClass::Medium, &p);
+                let lost = v0 - g.ice_volume_km3();
+                assert!(
+                    (lost - 0.02 * f64::from(k)).abs() < 1e-12,
+                    "{exponent}: {lost}"
+                );
+            }
+            let fresh = Glacier::new(bands());
+            for (b, f) in g
+                .bands
+                .iter()
+                .zip(&fresh.bands)
+                .filter(|(b, _)| b.area_km2 > 0.0)
+            {
+                assert!(b.elevation_m <= f.elevation_m);
+                let share = b.area_km2 * b.ice_thickness_m / (f.area_km2 * f.ice_thickness_m);
+                assert!((b.area_km2 - f.area_km2 * share.powf(exponent)).abs() < 1e-9);
+            }
+            // The gain returns the volume, and no band grows beyond the survey.
+            g.apply_delta_h(0.3, DeltaHClass::Medium, &p);
+            assert!((g.ice_volume_km3() - (v0 - 0.1 + 0.3)).abs() < 1e-12);
+            for (b, f) in g.bands.iter().zip(&fresh.bands) {
+                assert!(b.area_km2 <= f.area_km2 + 1e-12);
+            }
+            g.apply_delta_h(-100.0, DeltaHClass::Medium, &p);
+            assert!(g.area_km2() == 0.0 && g.ice_volume_km3() == 0.0);
+        }
+    }
+
+    /// Parabolic bed of half-width `w = k sqrt(d)`: a depth `d` has the width `2 k sqrt(d)` and the
+    /// cross-section `4/3 k d^1.5`, so the width falls with the square root of the depth (Huss and Hock
+    /// 2015, eq. 12) and the surface with the depth.
+    #[test]
+    fn parabolic_band_follows_its_cross_section() {
+        let (depth, after) = (90.0_f64, 40.0_f64);
+        let mean = |d: f64| 2.0 / 3.0 * d;
+        let mut b = GlacierBand::new(2500.0, 3.0, mean(depth));
+        let width = (after / depth).sqrt();
+        let loss = mean(depth) - width * mean(after);
+        b.change_thickness(-loss, 1.0 / 3.0);
+        assert!((b.area_km2 - 3.0 * width).abs() < 1e-9);
+        assert!((b.ice_thickness_m - mean(after)).abs() < 1e-9);
+        assert!((b.elevation_m - (2500.0 - (depth - after))).abs() < 1e-9);
+    }
+
+    #[test]
+    fn even_thinning_reaches_the_top_of_the_glacier() {
+        let sink = |even: f64| {
+            let p = GlacierParams {
+                even_thinning: even,
+                ..GlacierParams::default()
+            };
+            let mut g = Glacier::new(bands());
+            g.apply_delta_h(-0.02, DeltaHClass::Medium, &p);
+            let fresh = Glacier::new(bands());
+            let d = |i: usize| fresh.bands[i].elevation_m - g.bands[i].elevation_m;
+            (d(0), d(7), 0.02 * 1000.0 / fresh.area_km2())
+        };
+        let (low, high, mean) = sink(1.0);
+        assert!((low - mean).abs() < 1e-9 && (high - mean).abs() < 1e-9);
+        let (low, high, mean) = sink(0.4);
+        assert!(low > mean && high > 0.39 * mean && high < mean);
+        assert!(sink(0.0).1 < 0.01 * sink(0.0).2);
     }
 }

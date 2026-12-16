@@ -79,6 +79,7 @@ pub mod glacier_hourly_batch;
 pub mod glacier_layer;
 pub mod glacier_start;
 pub mod glacier_terrain;
+pub mod glacier_thickness;
 pub mod groundwater;
 pub mod hazards;
 pub mod homogenise;
