@@ -139,12 +139,18 @@ static func _catchment_toml_for(root: String, dir: String) -> String:
 	return ""
 
 
-## The command that re-exports the package in `dir`: the display step of `build_region.py`.
+## The script that builds a package: catchments have their configuration in a folder `catchments`, the country maps
+## (`regions/<region>/country*.toml`) have their own script.
+static func _build_script(catchment_toml: String) -> String:
+	return "pipeline/build_region.py" if catchment_toml.contains("/catchments/") else "pipeline/build_country.py"
+
+
+## The command that re-exports the package in `dir`: the display step of its build script.
 static func reexport_command(dir: String, catchment_toml: String) -> PackedStringArray:
 	var root := checkout_root()
 	return PackedStringArray([
 		"run", "--project", root.path_join("pipeline"), "python", "-I",
-		root.path_join("pipeline/build_region.py"), root.path_join(catchment_toml),
+		root.path_join(_build_script(catchment_toml)), root.path_join(catchment_toml),
 		"--steps", "display", "--out", dir,
 	])
 
