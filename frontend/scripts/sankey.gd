@@ -232,7 +232,8 @@ func _draw_box(box: Dictionary, id: String, last: int) -> void:
 	var usual := _usual(id)
 	if _worth_naming(usual, box["water"]):
 		value += " · " + TEXTS["usual"] % amount(usual)
-	var middle := clampf(r.get_center().y, 14.0, size.y - 14.0)
+	# In the middle of the slot: the label of a small box never reaches the next one.
+	var middle := clampf(r.position.y + 0.5 * maxf(r.size.y, SLOT), 14.0, size.y - 14.0)
 	if box["column"] == 0:
 		# A large box has its label at its middle, a small one beside it.
 		draw_string(bold, Vector2(0, middle - 2), name, HORIZONTAL_ALIGNMENT_RIGHT, r.position.x - 8, 13, Style.INK)
@@ -241,7 +242,11 @@ func _draw_box(box: Dictionary, id: String, last: int) -> void:
 		draw_string(bold, Vector2(r.end.x + 8, middle - 2), name, HORIZONTAL_ALIGNMENT_LEFT, size.x - r.end.x - 8, 13, Style.INK)
 		draw_string(plain, Vector2(r.end.x + 8, middle + 12), value, HORIZONTAL_ALIGNMENT_LEFT, size.x - r.end.x - 8, 12, Style.INK_2)
 	else:
-		draw_string(bold, Vector2(r.position.x - 90, r.position.y - 5), "%s, %s" % [name, amount(box["water"])], HORIZONTAL_ALIGNMENT_CENTER, 192, 12, Style.INK)
+		var at := Vector2(r.position.x - 90, r.position.y - 5)
+		var line := "%s, %s" % [name, amount(box["water"])]
+		# A paper halo, as on the map: streams pass behind the label.
+		draw_string_outline(bold, at, line, HORIZONTAL_ALIGNMENT_CENTER, 192, 12, 5, Style.PAPER)
+		draw_string(bold, at, line, HORIZONTAL_ALIGNMENT_CENTER, 192, 12, Style.INK)
 
 
 ## The usual water through a box, NaN when a stream of it has no mean.
