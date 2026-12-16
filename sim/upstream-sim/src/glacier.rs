@@ -1174,8 +1174,10 @@ mod tests {
     fn feedbacks_of_the_ice_surface_close_the_balance_and_raise_the_loss() {
         use crate::glacier_feedback::IceFeedback;
         let run = |feedback| {
-            let mut p = GlacierParams::default();
-            p.feedback = feedback;
+            let mut p = GlacierParams {
+                feedback,
+                ..GlacierParams::default()
+            };
             p.ice.shortwave_factor = 0.0;
             p.ice.temp_factor = 5.0;
             let mut g = Glacier::new(bands());

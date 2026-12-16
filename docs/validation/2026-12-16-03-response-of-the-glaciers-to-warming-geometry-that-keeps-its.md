@@ -65,8 +65,7 @@ One at a time on the adopted geometry:
 
 These runs (like the table above, except the even thinning) precede the correction of the factor for unchanged outlines, which concerns two
 glaciers without a balance series. No melt, phase or gradient parameter lowers J by more than 8, so the donor's values stay.
-The albedo and energy-balance variants were judged in earlier entries (2026-11-24, 2026-12-15) and not run again: the finding above
-leaves no deficit of the melt for them to fill. Factors fitted to the measured balances of 2000 to 2019 instead of the area of 1998
+The albedo and energy-balance variants follow below ("Second attempt"). Factors fitted to the measured balances of 2000 to 2019 instead of the area of 1998
 (six geometries, 13 further melt sets) do not improve the annual errors (held out, glaciers with at least 5 years: 341 to 390 for the six
 geometries, adopted 322) and lose area (406 to 446 km2 in 1998), so the area stays the target.
 
@@ -109,16 +108,17 @@ share the factor of their group still gain ice in the model. The scenario "The l
 
 | Gauge | 10 km before | 10 km after | 5 km before | 5 km after |
 |---|---|---|---|---|
-| Tumpen | 0.840 / 0.864 | 0.837 / 0.855 | 0.899 / 0.920 | open |
-| Huben | 0.826 / 0.850 | 0.827 / 0.852 | 0.850 / 0.869 | open |
-| Brunau | 0.897 / 0.919 | 0.897 / 0.924 | 0.891 / 0.910 | open |
-| Magerbach | 0.829 / 0.923 | 0.827 / 0.920 | 0.855 / 0.942 | open |
-| Innsbruck | 0.850 / 0.906 | 0.849 / 0.903 | 0.884 / 0.933 | open |
-| Mittersill | 0.866 / 0.812 | 0.867 / 0.821 | 0.891 / 0.831 | open |
-| Median of all gauges | 0.665 / 0.609 | 0.664 / 0.609 | | open |
+| Tumpen | 0.840 / 0.864 | 0.837 / 0.855 | 0.899 / 0.920 | 0.899 / 0.916 |
+| Huben | 0.826 / 0.850 | 0.827 / 0.852 | 0.850 / 0.869 | 0.851 / 0.872 |
+| Brunau | 0.897 / 0.919 | 0.897 / 0.924 | 0.891 / 0.910 | 0.891 / 0.918 |
+| Magerbach | 0.829 / 0.923 | 0.827 / 0.920 | 0.855 / 0.942 | 0.854 / 0.939 |
+| Innsbruck | 0.850 / 0.906 | 0.849 / 0.903 | 0.884 / 0.933 | 0.883 / 0.930 |
+| Mittersill | 0.866 / 0.812 | 0.867 / 0.821 | 0.891 / 0.831 | 0.891 / 0.834 |
+| Median of all gauges | 0.665 / 0.609 | 0.664 / 0.609 | 0.667 / 0.642 | 0.667 / 0.642 |
 
 Tumpen is scored at the outlet of Brunau on the 10 km map (882 instead of 786 km2, entry on the glacier donor). No gauge with a
-positive KGE changes by more than 0.01 on the 10 km map.
+positive KGE changes by more than 0.01 on the 10 km map. On the 5 km map the gauges right below the ice lose most in the second period:
+St. Leonhard im Pitztal 0.547 to 0.524, Heiligenblut 0.199 to 0.183, Kroessbach 0.827 to 0.813, Wald (Salzach) 0.615 to 0.604.
 
 **5 km map.** The factors are fitted on its own units: area 447 (1998), 399 (2006), 340 (2015) and 289 km2 (2022). The Pasterze stays at the bound
 of 2.0, as before, and its area of 1998 comes to 17.9 of 18.4 km2 (before 17.2).
@@ -126,10 +126,71 @@ of 2.0, as before, and its area of 1998 comes to 17.9 of 18.4 km2 (before 17.2).
 Not changed: the Oetztal catchment package (its own parameters and band table; exponent 0), scores, grades and scenario targets.
 
 Reproduce: delete or `--force` the tables `glaciers/inventory-1969-surface*/units-*/glacier-bands.csv`, then `build_country.py
-regions/austria/country.toml --steps glaciers,glacier_balance,validate` (the same with `country-5km.toml`); variants and futures with
+regions/austria/country.toml --steps glaciers,regionalise,glacier_balance,validate,display` (the same with `country-5km.toml`; `regionalise`
+copies the donor's parameter file into the units folder, from which the package takes it: without it the game keeps the old bands); variants and futures with
 `upstream-cli country glaciers --variants FILE --variants-out DIR [--future CSV]`, comparison with `pipeline/glacier_response.py`.
 
-**State of the work (stopped early on 2026-12-16).** Measured: everything above. Open: the discharge on the 5 km map after the change (the
-run was stopped); the workspace tests (only the glacier tests of `upstream-sim` and the tests of the new Python ran, all passed),
-`frontend/check.sh` and `scripts/check_pipeline.sh`; the export of both country packages with the new tables; the scenario "The last of
-the ice" with the new ice.
+## Second attempt: albedo, energy balance, darkening, fragmentation
+
+Two biases were left: the balance from 2016 on (held out 301 mm w.e. per year too positive) and the ice of the future. Candidates on the adopted
+geometry, each with its own precipitation factors for the area of 1998; same split, same J:
+
+- **Albedo contrast**: ice and snow melt factors apart (6 / 4 to 7 / 3.5 mm per K and day; the donor has 5.35 / 5.19).
+- **Energy balance**: the donors with daily radiation, snow albedo and terrain (two calibrations, R) and the hourly energy balance (two, E). Their
+  melt parameters are those calibrated on the Oetztal before the new geometry; only the precipitation factors were fitted again.
+- **Darkening** (`glacier_feedback.rs`): melt of bare ice times `1 + a` at a five-year balance of -2000 mm w.e. per year, or `1 + a` after 3 m of
+  ice melt in the season. Oerlemans et al. (2009, J. Glaciol. 55(192), 729-736) measured a fall of the summer albedo from 0.32 to 0.15.
+- **Fragmentation**: melt of bare ice times `(area / area of the survey)^-g`: small and broken-up glaciers lose the cold air they make
+  (Shaw et al. 2025, Nat. Clim. Change 15, 1212-1218). The power law is this project's form.
+
+| Variant | J | Change after 1998, calibration / held out | Error of that change, held out | Sensitivity, held out | Annual error, calibration / held out | Bias from 2016, held out | Area 2006 / 2015 / 2022 |
+|---|---|---|---|---|---|---|---|
+| Observed | | -763 / -506 | | -446 | | | 399 / 310 / 278 |
+| **Adopted geometry, no feedback** | 408 | -777 / -398 | 233 | -419 | 326 / 346 | +301 | 399 / 337 / 284 |
+| Ice 6 / snow 4 | 427 | -798 / -381 | 233 | -424 | 328 / 354 | +309 | 402 / 339 / 285 |
+| Ice 7 / snow 3.5 | 514 | -845 / -371 | 250 | -447 | 355 / 385 | +291 | 403 / 339 / 285 |
+| R, first / second calibration | 528 / 594 | -667 / -410, -651 / -409 | 170 / 160 | -347 / -319 | 316 / 349, 335 / 373 | +505 / +550 | 413 / 364 / 318, 414 / 363 / 316 |
+| E, first / second calibration | 510 / 499 | -770 / -404, -811 / -426 | 162 / 185 | -358 / -389 | 360 / 456, 356 / 434 | +598 / +546 | 418 / 364 / 316, 413 / 357 / 307 |
+| Darkening with the loss, a = 0.2 / 0.4 | 505 / 646 | -857 / -392, -936 / -383 | 257 / 286 | -439 / -459 | 347 / 378, 379 / 420 | +264 / +235 | 397 / 332 / 278, 395 / 328 / 272 |
+| Darkening in the season, a = 0.3 / 0.6 | 487 / 607 | -840 / -399, -904 / -394 | 247 / 266 | -451 / -482 | 343 / 371, 372 / 407 | +267 / +237 | 397 / 333 / 279, 394 / 330 / 275 |
+| The same, a = 0.6, both factors 4.6 | 403 | -792 / -381 | 227 | -427 | 323 / 351 | +310 | 399 / 337 / 283 |
+| Fragmentation, g = 0.1 / 0.2 | 451 / 536 | -825 / -428, -881 / -464 | 205 / 175 | -441 / -467 | 338 / 351, 357 / 360 | +246 / +185 | 398 / 335 / 280, 398 / 333 / 276 |
+| g = 0.1, both factors 5.0 | 408 | -783 / -421 | 193 | -420 | 325 / 336 | +278 | 400 / 337 / 283 |
+| g = 0.2, both factors 4.6 | 442 | -778 / -441 | 146 | -413 | 329 / 327 | +272 | 402 / 340 / 285 |
+
+In all 44 sets were run: 14 in a first round, 16 and 10 with fragmentation and lower melt factors, and the 4 energy-balance donors.
+
+**Nothing is adopted.** The lowest J (403, darkening in the season with lower factors) is within 5 of the adopted set and does not help the held-out
+glaciers (annual error 351 against 346). Albedo contrast, both darkenings and all four energy-balance donors are worse on the calibration glaciers and, in the annual error,
+on the held-out ones; the energy-balance donors also keep 23 to 34 km2 more ice in 2022. Fragmentation is the only candidate that helps the held-out glaciers, and only they ask for it: at
+fixed melt factors J rises from 408 to 451, and with refitted factors it stays at 408. Because four calibration glaciers decide little, the choice was also tested by
+leaving out one glacier at a time (11 glaciers with at least 15 years, all sets, choice by J on the other ten): the glacier left out gets better by 18 +- 36 points (standard error;
+547 to 529), on 6 of 11 glaciers, the gain coming from Wurtenkees and Kesselwandferner, the loss from Goldbergkees. That is no evidence. The
+feedbacks stay in the code as options of `country glaciers --variants`, off.
+
+**It would not close the gap either.** Oetztal and Stubai, share of the ice of 2017 left in 2100:
+
+| | 1.5 K | 2 K | 3 K |
+|---|---|---|---|
+| Hartl et al. 2025 | 2.7 % | 0.4 % | below 1 % |
+| Adopted | 16.8 % | 9.1 % | 5.1 % |
+| Fragmentation g = 0.1, factors 5.0 | 14.8 % | 7.6 % | 4.1 % |
+| Fragmentation g = 0.2, factors 4.6 | 13.3 % | 6.8 % | 3.6 % |
+
+**The remaining biases.**
+
+- *Balance from 2016 on.* One year makes much of it. Averaged over the held-out glaciers, the model is 994 mm w.e. too positive in 2022 and 202 in the mean of the
+  other seven years. In 2022 the Hintereisferner had used up
+  the snow of the winter by the end of June (Voordendag et al. 2023, The Cryosphere 17, 3661-3665). The darkening options lower the bias of 2022 only to 835 to
+  884, and the hourly energy balance to 719 to 779 at the price of 520 to 570 in the other years. With the geometry held at the inventory of 2015 the bias
+  of all years from 2016 becomes -161 and that of 2022 +612. Dust on the spring snow is a possible cause that no option here covers (the darkening acts on bare ice); it was not tested. On all glaciers the geodetic
+  balance of 2015 to 2019 is too negative, not too positive (-1076 against -898): the bias belongs to the measured glaciers, not to the country.
+- *Ice of the future.* At 2 K, 0.58 of 6.38 km3 are left in the Oetztal and Stubai Alps in 2100, all above 3,000 m, 20 % of it on the Gepatschferner.
+  Glaciers whose modelled balance of 2004 to 2023 is above -300 mm w.e. per year hold 7 % of the ice of 2017 and 22 % of that of 2100; a few of them gain
+  ice. They are small, and their precipitation factor, fitted to the outline of 1998, is probably too high. A factor on the melt of bare ice hardly
+  reaches them, because little of their ice is bare. The rest is spread over the high parts of the large glaciers.
+
+The game therefore shows more ice in 2100 than the study its scenario "The last of the ice" cites: about 6 times as much at 1.5 K and more than 20 times at 2 K, in
+absolute terms 1.1 and 0.6 km3 against 0.2 and 0.03 km3.
+
+LASTICE
