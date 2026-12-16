@@ -1528,10 +1528,6 @@ msgid "rural shortage"
 msgstr "Wassermangel im ländlichen Raum"
 
 #: sim/upstream-godot/src/actions_api.rs
-msgid "farm shortage"
-msgstr "Wassermangel der Landwirtschaft"
-
-#: sim/upstream-godot/src/actions_api.rs
 msgid "industry shortage"
 msgstr "Wassermangel der Industrie"
 
@@ -2513,7 +2509,7 @@ msgstr "nur öffentliche Versorgung (Versorgungsstatistik)"
 
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "with household wells, estimated (hatching grows with their share)"
-msgstr "mit Hausbrunnen, geschätzt (je mehr Brunnen, desto dichter die Schraffur)"
+msgstr "mit Hausbrunnen, geschätzt (dichter: mehr)"
 
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "The package has no settlement table."

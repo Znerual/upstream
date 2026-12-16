@@ -508,8 +508,15 @@ impl Catalogue {
             }
             let mut before = 0;
             for (source, target) in sources.into_iter().zip(&targets) {
-                let count = parse_source(&plain(&source)).1.len();
-                if let Some(target) = renumbered(target, before, count) {
+                let (fixed, kinds) = parse_source(&plain(&source));
+                let count = kinds.len();
+                // "{} ({}": a part without words of its own would fit anything.
+                let words: usize = fixed.iter().map(|f| letters(f)).sum();
+                let apart = count < 2 || fixed[1..count].iter().all(|f| !f.is_empty());
+                if words >= 3
+                    && apart
+                    && let Some(target) = renumbered(target, before, count)
+                {
                     self.derived.push((source, target));
                 }
                 before += count;
@@ -738,6 +745,10 @@ impl Catalogue {
                 return best;
             }
         }
+        // "{} trusts you" over "good relations, Germany trusts you": it would take the list for a name.
+        // Such a reading counts only when the parts of the list are not better.
+        let mut loose: Option<Reading> = None;
+        let comma = text.find(", ");
         let begins = match small.as_bytes() {
             [a, b, ..] => self.begins.get(&[*a, *b]).map_or(&[][..], Vec::as_slice),
             _ => &[],
@@ -765,13 +776,27 @@ impl Catalogue {
                 small,
                 depth,
             };
+            let swallows = t.fixed[0].is_empty()
+                && t.kinds[0] == Kind::Text
+                && comma.is_some_and(|c| small.find(&t.fixed[1]).is_some_and(|f| c < f));
+            let before = swallows.then(|| lay.best.clone());
             self.fit(t, &whole, t.fixed[0].len(), &mut lay);
+            if let Some(before) = before {
+                if lay.best.1 < before.1 && loose.as_ref().is_none_or(|l| lay.best.1 < l.1) {
+                    loose = Some(lay.best);
+                }
+                best = before;
+                continue;
+            }
             best = lay.best;
             if best.1 == 0 {
                 return best;
             }
         }
         self.split(text, depth, &mut best);
+        if let Some(loose) = loose.filter(|l| l.1 < best.1) {
+            best = loose;
+        }
         // A headline or a list item has lost the full stop of its entry.
         if best.1 > 0 && depth <= 3 && text.contains(' ') && text.ends_with(char::is_alphanumeric) {
             let (out, cost) =

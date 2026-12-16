@@ -292,10 +292,6 @@ msgid "estimate"
 msgstr "Schätzung"
 
 #: regions/common/explain.toml
-msgid "model"
-msgstr "Modell"
-
-#: regions/common/explain.toml
 msgid "records"
 msgstr "Aufzeichnungen"
 
@@ -2174,10 +2170,6 @@ msgstr "m³ Speicherraum"
 #: regions/common/projects.toml
 msgid "Production wells"
 msgstr "Förderbrunnen"
-
-#: regions/common/projects.toml
-msgid "m3/day"
-msgstr "m³/Tag"
 
 #: regions/common/projects.toml
 msgid "Drinking-water treatment plant"

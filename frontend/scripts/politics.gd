@@ -7,6 +7,7 @@ extends RefCounted
 
 const Style := preload("res://scripts/style.gd")
 const Audio := preload("res://scripts/audio.gd")
+const Language := preload("res://scripts/language.gd")
 const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 const WARN := Style.CAUTION
@@ -216,7 +217,7 @@ class SeatsBar extends Control:
 			if c["governs"]:
 				draw_rect(box, Style.INK_3)
 			draw_rect(box, Style.INK, false, 1.2)
-			var label := "%s %d" % [c["name"], c["seats"]]
+			var label := Language.text("%s %d" % [c["name"], c["seats"]])
 			if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > w - 8.0:
 				label = "%d" % c["seats"]
 			if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x < w - 4.0:
@@ -225,7 +226,7 @@ class SeatsBar extends Control:
 		# Between the last seat of a minority and the first of a majority.
 		var at := size.x * (float(majority) - 0.5) / float(seats)
 		draw_line(Vector2(at, top - 6.0), Vector2(at, top + BAR + 2.0), Style.CAUTION, 2.0)
-		var word := "%s %d" % [T["majority"], majority]
+		var word := Language.text("%s %d" % [T["majority"], majority])
 		draw_string(font, Vector2(at + 5.0, top - 4.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
 
 
@@ -259,6 +260,7 @@ func _bill(body: VBoxContainer, b: Dictionary) -> void:
 	name.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name.text = "%s  %s" % ["▾" if open else "▸", Style.units(_first_up(b["text"]))]
 	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.tooltip_text = Style.units(_first_up(b["text"]))
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.pressed.connect(func():

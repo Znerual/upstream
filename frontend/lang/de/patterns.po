@@ -462,3 +462,9 @@ msgstr "{1}. Nov."
 
 msgid "%d Dec"
 msgstr "{1}. Dez."
+
+msgid "Enforcement %.0f %%: %.0f %% keep the law"
+msgstr "Vollzug {1} %: {2} % halten das Gesetz ein"
+
+msgid "majority %d"
+msgstr "Mehrheit ab {1}"

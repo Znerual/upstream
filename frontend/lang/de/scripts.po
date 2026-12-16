@@ -2749,7 +2749,7 @@ msgstr "Bei diesem Verbrauch geht dem größten Ort das gespeicherte Wasser aus;
 
 #: frontend/scripts/hud.gd
 msgid "%s received %.0f %% of their water"
-msgstr "{1} bekamen {2} % ihres Wassers"
+msgstr "{1}: nur {2} % des Wasserbedarfs geliefert"
 
 #: frontend/scripts/hud.gd
 msgid "%.0f of %.0f thousand m3 delivered."
@@ -3616,6 +3616,10 @@ msgid "Seats in parliament"
 msgstr "Sitze im Parlament"
 
 #: frontend/scripts/politics.gd
+msgid "majority"
+msgstr "Mehrheit"
+
+#: frontend/scripts/politics.gd
 msgid "The next election is before spring {year}."
 msgstr "Die nächste Wahl ist vor dem Frühling {1}."
 
@@ -3649,7 +3653,7 @@ msgstr "Abstimmung am Ende von: {1}"
 
 #: frontend/scripts/politics.gd
 msgid "passes: {p} %"
-msgstr "wird angenommen: {1} %"
+msgstr "Chance {1} %"
 
 #: frontend/scripts/politics.gd
 msgid "a law of yours"
@@ -3684,6 +3688,14 @@ msgid "costs {capital} political capital, the bill then passes with {p} %"
 msgstr "kostet {1} politisches Kapital, das Vorhaben wird dann mit {2} % angenommen"
 
 #: frontend/scripts/politics.gd
+msgid "ordered"
+msgstr "beauftragt"
+
+#: frontend/scripts/politics.gd
+msgid "done"
+msgstr "erledigt"
+
+#: frontend/scripts/politics.gd
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -3714,6 +3726,14 @@ msgstr "bis zum Ende von: {1}"
 #: frontend/scripts/politics.gd
 msgid "for the whole term"
 msgstr "für die ganze Amtszeit"
+
+#: frontend/scripts/politics.gd
+msgid "kept"
+msgstr "gehalten"
+
+#: frontend/scripts/politics.gd
+msgid "broken"
+msgstr "gebrochen"
 
 #: frontend/scripts/politics.gd
 msgid "Your partner holds you to no promise in this term."
@@ -4857,7 +4877,7 @@ msgstr "▸ Alle {1} Klassen"
 
 #: frontend/scripts/views.gd
 msgid "estimated (hatching grows with the uncertainty)"
-msgstr "geschätzt (je unsicherer, desto dichter die Schraffur)"
+msgstr "geschätzt (dichter: unsicherer)"
 
 #: frontend/scripts/views.gd
 msgid "Nothing selected"
@@ -4894,6 +4914,10 @@ msgstr "Nur {1}"
 #: frontend/scripts/water_balance.gd
 msgid "Click a place on the map first to see the water above it."
 msgstr "Zuerst einen Ort auf der Karte anklicken, um das Wasser oberhalb zu sehen."
+
+#: frontend/scripts/water_balance.gd
+msgid "mm"
+msgstr "mm"
 
 #: frontend/scripts/water_balance.gd
 msgid "No season has been played yet. Press Next season."

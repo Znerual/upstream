@@ -103,7 +103,9 @@ def script_texts():
     for path in sorted((ROOT / "frontend/scripts").glob("*.gd")):
         if NO_TEXT_SCRIPTS.search(path.name):
             continue
+        table = False  # in a table of texts ("const TEXTS := {"): every value is text, a single word too
         for number, line in enumerate(path.read_text().split("\n"), 1):
+            table = (table and not line.startswith("}")) or bool(re.match(r"const (T|\w*TEXTS?|LABELS|\w*_WORDS|\w*_NAMES) := \{", line))
             if NO_TEXT_LINES.search(line) or line.lstrip().startswith("#"):
                 continue
             for m in string.finditer(line):
@@ -117,7 +119,8 @@ def script_texts():
                     continue
                 if re.search(r"(\.get|has|get_node|find_children|is_action|contains|begins_with|ends_with|trim_\w+|_override)\(\s*$|[\w\])]\[\s*$", before):
                     continue
-                if is_text(text):
+                word = table and re.search(r":\s*$", before) and re.search(r"[a-z]{2}", text)
+                if word or is_text(text):
                     yield text, f"frontend/scripts/{path.name}:{number}"
     for section in (ROOT / "frontend/assets/news/credits.cfg",):
         for number, line in enumerate(section.read_text().split("\n"), 1):

@@ -113,7 +113,7 @@ class FoldedPaper:
 		var bold: Font = fonts.get("bold")
 		var regular: Font = fonts.get("regular")
 		if black != null:
-			draw_string(black, Vector2(8, 22), MASTHEAD, HORIZONTAL_ALIGNMENT_LEFT, w - 30, 13, INK)
+			draw_string(black, Vector2(8, 22), Language.text(MASTHEAD), HORIZONTAL_ALIGNMENT_LEFT, w - 30, 13, INK)
 		draw_line(Vector2(8, 28), Vector2(w - 8, 28), INK, 1.5)
 		if regular != null:
 			draw_string(regular, Vector2(8, 38), Language.text(season).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - 16, 8, INK_DIM)

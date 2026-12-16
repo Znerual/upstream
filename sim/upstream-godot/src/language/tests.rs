@@ -76,6 +76,29 @@ fn figure_and_bracket_of_an_entry_are_found_alone() {
 }
 
 #[test]
+fn a_list_is_not_taken_for_a_name() {
+    let c = german(&[
+        ("Speaks for it: %s.", "Dafür spricht: {1}."),
+        ("good relations", "gute Beziehungen"),
+        ("{name} trusts you", "Vertrauen von {1}"),
+        ("Germany", "Deutschland"),
+    ]);
+    assert_eq!(
+        c.translate("Speaks for it: good relations, Germany trusts you."),
+        "Dafür spricht: gute Beziehungen, Vertrauen von Deutschland."
+    );
+}
+
+#[test]
+fn a_bracket_without_words_is_no_entry() {
+    let c = german(&[
+        ("%s%s (%s to %s) %s", "{1}{2} ({3} bis {4}) {5}"),
+        ("to", "Ziel"),
+    ]);
+    assert_eq!(c.translate("Laptop"), "Laptop");
+}
+
+#[test]
 fn dates_are_written_the_german_way() {
     assert_eq!(german_numbers("(1950-03-01, 2.5 mm)"), "(1.3.1950, 2,5 mm)");
     assert_eq!(german_numbers("2026-12-16-04"), "2026-12-16-04");
