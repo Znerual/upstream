@@ -2,6 +2,7 @@
 # Screenshots of the main screens and states for the visual design review (docs/ui-design.md).
 # Usage: frontend/tools/design_shots.sh OUT_DIR [NAME ...]
 #   OUT_DIR  folder for the PNG files (created); NAME limits the run to these shots; SHOT_TIMEOUT seconds per shot (180).
+#   UPSTREAM_LANG=de takes them in German (docs/modules/language.md).
 # Runs the game under xvfb with the opengl3 driver, at most JOBS (default 3) at a time; never
 # opens a window on the user's display. Packages: data/export/ybbs-opponitz (default) and
 # data/export/austria-1216 for the country map.
@@ -98,8 +99,11 @@ run_one() {
   # Never the user's display: no Wayland socket can be found (an empty runtime folder) and xvfb
   # starts at a random server number, so parallel shots do not race for one.
   local runtime
+  # UPSTREAM_LANG=de: the same shots in German, with the texts that have no entry in NAME.misses.
+  local -a misses=()
+  [[ -n "${UPSTREAM_LANG:-}" ]] && misses=(UPSTREAM_LANG_MISSES="$out/$name.misses")
   runtime="$(mktemp -d)"
-  timeout "${SHOT_TIMEOUT:-180}" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
+  timeout "${SHOT_TIMEOUT:-180}" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" "${misses[@]}" \
     xvfb-run -a -n "$((200 + RANDOM % 4000))" -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
     > "$out/$name.log" 2>&1
   rm -rf "$runtime"

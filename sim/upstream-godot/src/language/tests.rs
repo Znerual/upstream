@@ -60,6 +60,28 @@ fn a_sentence_of_a_longer_entry_is_found_alone() {
 }
 
 #[test]
+fn figure_and_bracket_of_an_entry_are_found_alone() {
+    let c = german(&[
+        (
+            "{} people in {} (census)",
+            "{1} Menschen im Jahr {2} (Volkszählung)",
+        ),
+        ("(census)", "(Zählung)"),
+    ]);
+    assert_eq!(
+        c.translate("1,183 people in 1951"),
+        "1.183 Menschen im Jahr 1951"
+    );
+    assert_eq!(c.translate("(census)"), "(Zählung)");
+}
+
+#[test]
+fn dates_are_written_the_german_way() {
+    assert_eq!(german_numbers("(1950-03-01, 2.5 mm)"), "(1.3.1950, 2,5 mm)");
+    assert_eq!(german_numbers("2026-12-16-04"), "2026-12-16-04");
+}
+
+#[test]
 fn a_context_has_its_own_entry() {
     let c = german(&[("High", "Hoch"), ("ecology:High", "Sehr gut")]);
     assert_eq!(c.translate("High"), "Hoch");

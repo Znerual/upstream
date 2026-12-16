@@ -9,3 +9,5 @@
 # Names that a player gave a save.
 "Herbst 
 ^Herbst 
+# The note on the weather file names the file.
+^weather of \d+ units over \d+ days

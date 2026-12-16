@@ -90,6 +90,8 @@ struct Lay<'a> {
 pub struct Catalogue {
     exact: HashMap<String, Vec<Entry>>,
     templates: Vec<Template>,
+    /// Sentences and brackets of the entries, for texts that show them alone.
+    derived: Vec<(String, String)>,
     /// Templates by the first two bytes of their text, and those that begin with a placeholder.
     begins: HashMap<[u8; 2], Vec<usize>>,
     open: Vec<usize>,
@@ -242,6 +244,24 @@ fn is_unit(word: &str) -> bool {
     })
 }
 
+/// "1.3.1950" from "1950-03-01".
+fn german_date(s: &str) -> Option<String> {
+    let parts: Vec<&str> = s.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return None;
+    };
+    let digits = |p: &str, n: usize| {
+        (p.len() == n && p.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| p.trim_start_matches('0').to_string())
+    };
+    Some(format!(
+        "{}.{}.{}",
+        digits(day, 2)?,
+        digits(month, 2)?,
+        digits(year, 4)?
+    ))
+}
+
 /// Numbers in the German form: decimal comma, point between thousands. A word that begins with a
 /// letter (SSP1-2.6), a version or an identifier stays as it is.
 pub fn german_numbers(s: &str) -> String {
@@ -251,6 +271,13 @@ pub fn german_numbers(s: &str) -> String {
         let head = w.trim_start_matches(|c: char| !c.is_alphanumeric());
         let is_name = head.chars().next().is_some_and(char::is_alphabetic);
         let digits_dots = w.matches('.').count();
+        let core = head.trim_end_matches(|c: char| !c.is_alphanumeric());
+        if let Some(date) = german_date(core) {
+            out.push_str(&w[..w.len() - head.len()]);
+            out.push_str(&date);
+            out.push_str(&head[core.len()..]);
+            return;
+        }
         if is_name
             || !w.contains(['.', ','])
             || (digits_dots > 1 && !w.contains(',') && !w.contains('-'))
@@ -457,19 +484,33 @@ impl Catalogue {
             return Ok(());
         }
         self.add_entry(source, target)?;
-        let cut = |s: &str| -> Vec<String> {
+        let sentences = |s: &str| -> Vec<String> {
             s.replace('\n', " ")
                 .split_inclusive(". ")
                 .map(|p| p.trim().to_string())
                 .collect()
         };
-        let (sources, targets) = (cut(source), cut(target));
-        if sources.len() > 1 && sources.len() == targets.len() {
+        // "1,200 people in 1961 (census)": the figure in large type, the bracket in small type.
+        let bracket = |s: &str| -> Vec<String> {
+            match s.split_once(" (") {
+                Some((head, rest)) if !rest.contains(" (") => {
+                    vec![head.to_string(), format!("({rest}")]
+                }
+                _ => Vec::new(),
+            }
+        };
+        for (sources, targets) in [
+            (sentences(source), sentences(target)),
+            (bracket(source), bracket(target)),
+        ] {
+            if sources.len() < 2 || sources.len() != targets.len() {
+                continue;
+            }
             let mut before = 0;
-            for (source, target) in sources.iter().zip(&targets) {
-                let count = parse_source(&plain(source)).1.len();
+            for (source, target) in sources.into_iter().zip(&targets) {
+                let count = parse_source(&plain(&source)).1.len();
                 if let Some(target) = renumbered(target, before, count) {
-                    self.add_entry(source, &target)?;
+                    self.derived.push((source, target));
                 }
                 before += count;
             }
@@ -515,6 +556,13 @@ impl Catalogue {
 
     /// Sorts the templates after the last [`Catalogue::add`]: the most words first.
     pub fn finish(&mut self) {
+        // Parts of entries come last: an entry of its own goes before them.
+        for (source, target) in std::mem::take(&mut self.derived) {
+            if !self.exact.contains_key(&key(&plain(&source))) {
+                // The whole entry was accepted, so a fault here only means that it cannot be cut.
+                let _ = self.add_entry(&source, &target);
+            }
+        }
         self.templates.sort_by(|a, b| {
             b.letters
                 .cmp(&a.letters)

@@ -357,3 +357,108 @@ msgstr "Wetter von {1} Teilgebieten über {2} Tage ({3})"
 
 msgid "weather of %d units over %d days (%s.f32)"
 msgstr "Wetter von {1} Teilgebieten über {2} Tage ({3}.f32)"
+
+msgid "rain_gauge"
+msgstr "Niederschlagsmessstelle"
+
+msgid "weather_station"
+msgstr "Wetterstation"
+
+msgid "soil_temperature_station"
+msgstr "Messstelle für Bodentemperatur"
+
+msgid "stream_gauge_uncalibrated"
+msgstr "Pegel ohne Abflussmessungen"
+
+msgid "stream_gauge"
+msgstr "Pegel mit Schlüsselkurve"
+
+msgid "lake_level_gauge"
+msgstr "Pegel an See oder Speicher"
+
+msgid "groundwater_well"
+msgstr "Grundwassermessstelle"
+
+msgid "spring_gauge"
+msgstr "Quellmessstelle"
+
+msgid "water_quality_lab"
+msgstr "Wassergütelabor"
+
+msgid "grace_satellite"
+msgstr "Gesamter Wasserspeicher aus dem All (GRACE)"
+
+msgid "swot_satellite"
+msgstr "Abfluss der Flüsse aus dem All (SWOT)"
+
+msgid "soil_moisture_satellite"
+msgstr "Satellit für Bodenfeuchte (SMAP/SMOS)"
+
+msgid "weather_radar"
+msgstr "Wetterradar"
+
+msgid "satellite_precipitation"
+msgstr "Niederschlag vom Satelliten (IMERG)"
+
+msgid "%s against the trend."
+msgstr "{1} gegenüber dem Trend."
+
+msgid "%s km2, mean elevation %s m"
+msgstr "{1} km², mittlere Höhe {2} m"
+
+msgid "%s and %d more units"
+msgstr "{1} und {2} weitere Teilgebiete"
+
+msgid "%s and %d more unit"
+msgstr "{1} und {2} weiteres Teilgebiet"
+
+msgid "settlement"
+msgstr "Ort"
+
+msgid "MAM %d"
+msgstr "MAM {1}"
+
+msgid "JJA %d"
+msgstr "JJA {1}"
+
+msgid "SON %d"
+msgstr "SON {1}"
+
+msgid "DJF %d"
+msgstr "DJF {1}"
+
+msgid "%d Jan"
+msgstr "{1}. Jän."
+
+msgid "%d Feb"
+msgstr "{1}. Feb."
+
+msgid "%d Mar"
+msgstr "{1}. März"
+
+msgid "%d Apr"
+msgstr "{1}. Apr."
+
+msgid "%d May"
+msgstr "{1}. Mai"
+
+msgid "%d Jun"
+msgstr "{1}. Juni"
+
+msgid "%d Jul"
+msgstr "{1}. Juli"
+
+msgid "%d Aug"
+msgstr "{1}. Aug."
+
+msgid "%d Sep"
+msgstr "{1}. Sept."
+
+msgid "%d Oct"
+msgstr "{1}. Okt."
+
+msgid "%d Nov"
+msgstr "{1}. Nov."
+
+msgid "%d Dec"
+msgstr "{1}. Dez."
