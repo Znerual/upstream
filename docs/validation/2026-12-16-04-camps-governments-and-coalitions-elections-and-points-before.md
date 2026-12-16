@@ -23,8 +23,9 @@ governments bring laws that the groups want. Two controls with simple elections,
 **The pumping quota.** A first version let governments introduce it after a drought. Passive seed 3 then lost 11 elections and seed 2
 lost 9: the quota at 0.4 (text: permits cut by 24 %) leaves 26 % of the demand delivered on the Ybbs from 2000 on. The permits
 are the demand of the first season times a headroom (`water.rs`, `baseline_permit_m3d`), for every use and not only for groundwater,
-so after decades of growth any quota hits the towns. This holds for a quota of the player too and is not repaired here;
-governments and partners no longer ask for this law.
+so after decades of growth any quota hits the towns. This held for a quota of the player too.
+Governments and partners no longer ask for this law. Repaired at the merge: permits now follow the demand before policy, so a
+quota cuts the same share in every decade; the numbers of this entry were measured before that and contain no quota.
 
 **Limits.** One small catchment; three seeds; the answers of the script are not those of a person. Scores, grades and targets
 in `modes.toml` and `scenarios.toml` were not changed.

@@ -766,7 +766,7 @@ pub struct WaterModel {
     pub works_grown_m3d: Vec<f64>,
     /// Town part of the wells of every unit, m3/day (`baseline_well_m3d` without the farm wells).
     town_well_m3d: Vec<f64>,
-    /// Permit of each claim, m3/day (node-major, [`CLAIMS_PER_NODE`] per node).
+    /// Permit of each claim at the start, m3/day (node-major, [`CLAIMS_PER_NODE`] per node).
     pub baseline_permit_m3d: Vec<f64>,
     pub commercial_consumptive: f64,
     pub livestock_consumptive: f64,
@@ -941,8 +941,10 @@ impl WaterModel {
         }
     }
 
-    /// Sets the demands and the law of the season, see [`SeasonSetup`]. Permits are the
-    /// baseline permits times the permit scale.
+    /// Sets the demands and the law of the season, see [`SeasonSetup`]. Permits follow the
+    /// demand of the season before any policy ([`ActionParams`] headroom on top) and never fall
+    /// below the permits of the start; the permit scale of the pumping quota applies to the result.
+    /// A quota therefore cuts the same share of the rights in 2060 as in 1960.
     pub fn set_season(
         &self,
         water: &mut upstream_sim::basin::WaterSystem,
@@ -952,9 +954,11 @@ impl WaterModel {
         for (u, row) in setup.rows.iter().enumerate() {
             let factor = Self::household_factor(row, setup.season);
             let demands = self.demands_of(row, factor, setup.multipliers, params, false);
+            let granted = self.demands_of(row, 1.0, [1.0; 5], params, true);
             for (k, mut d) in demands.into_iter().enumerate() {
-                d.permit_m3d =
-                    Some(self.baseline_permit_m3d[u * CLAIMS_PER_NODE + k] * setup.permit_scale);
+                let permit = (granted[k].demand_m3d * params.water.permit_headroom)
+                    .max(self.baseline_permit_m3d[u * CLAIMS_PER_NODE + k]);
+                d.permit_m3d = Some(permit * setup.permit_scale);
                 water.nodes[u].demands[k] = d;
             }
         }
@@ -1557,6 +1561,34 @@ mod tests {
         assert!(w.nodes[1].network_loss_fraction > 0.0);
         assert_eq!(m.baseline_permit_m3d.len(), 2 * CLAIMS_PER_NODE);
     }
+
+    /// A quota enacted after decades of growth cuts the permits of that time, not those of the first season.
+    #[test]
+    fn permits_follow_the_demand_and_the_quota_cuts_their_share() {
+        let p = params();
+        let (m, mut w) = WaterModel::build(&[row(1000.0)], &[0.0], &p, (0.1, 1.0));
+        let law = w.law.clone();
+        let mut permit = |demand: f64, permit_scale: f64| {
+            let rows = [row(demand)];
+            let setup = SeasonSetup {
+                rows: &rows,
+                season: Season::Spring,
+                multipliers: [1.0; 5],
+                permit_scale,
+                law: law.clone(),
+            };
+            m.set_season(&mut w, &setup, &p);
+            let d = &w.nodes[0].demands[0];
+            (d.permit_m3d.unwrap(), d.demand_m3d)
+        };
+        let (start, _) = permit(1000.0, 1.0);
+        let (grown, demand) = permit(5000.0, 1.0);
+        assert!((grown - demand * p.water.permit_headroom).abs() < 1e-6);
+        assert!((permit(5000.0, 0.76).0 - 0.76 * grown).abs() < 1e-6);
+        // A falling demand does not take rights away.
+        assert!((permit(200.0, 1.0).0 - start).abs() < 1e-6);
+    }
+
     /// A supply line of the record links its source to every town unit from its year on and adds its
     /// capacity to the source; before its year it does nothing.
     #[test]
