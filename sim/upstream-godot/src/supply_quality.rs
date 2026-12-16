@@ -236,6 +236,9 @@ pub struct SupplyQuality {
     /// and the lead of the connection programme act only on governed units; a unit abroad keeps
     /// the loads of no law and the sewer share of the calendar year.
     governed: Vec<bool>,
+    /// Factor on the farm nitrogen surplus of every unit abroad (empty: 1), from the pollution
+    /// limits its country keeps.
+    foreign_surplus: Vec<f64>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -534,6 +537,7 @@ impl SupplyQuality {
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
             governed: Vec::new(),
+            foreign_surplus: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -572,6 +576,20 @@ impl SupplyQuality {
     pub fn set_governed(&mut self, governed: &[bool]) {
         if self.governed != governed {
             self.governed = governed.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    /// Factor on the farm nitrogen surplus per unit that the player does not govern (a neighbour
+    /// that keeps a pollution limit).
+    pub fn set_foreign_surplus(&mut self, factors: &[f64]) {
+        let now = |u: usize| self.foreign_surplus.get(u).copied().unwrap_or(1.0);
+        if factors
+            .iter()
+            .enumerate()
+            .any(|(u, f)| (f - now(u)).abs() > 1e-12)
+        {
+            self.foreign_surplus = factors.to_vec();
             self.dirty = true;
         }
     }
@@ -693,7 +711,8 @@ impl SupplyQuality {
             let (fertiliser, road_salt, sewer) = if self.is_governed(u) {
                 (self.fertiliser_multiplier, self.road_salt_multiplier, rate)
             } else {
-                (1.0, 1.0, calendar_rate)
+                let abroad = self.foreign_surplus.get(u).copied().unwrap_or(1.0);
+                (abroad, 1.0, calendar_rate)
             };
             let levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
             self.unit_sources[u] = UnitSources {
@@ -1213,6 +1232,7 @@ upstream_sim::snapshot! { SupplyQuality {
         fertiliser_multiplier: f64,
         road_salt_multiplier: f64,
         governed: Vec<bool>,
+        #[serde(default)] foreign_surplus: Vec<f64>,
         supply: bool,
         year: i32,
         dirty: bool,

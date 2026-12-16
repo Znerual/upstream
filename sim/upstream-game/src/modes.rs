@@ -617,7 +617,8 @@ pub struct Outcome {
 pub struct DecisionRecord {
     pub year: i32,
     pub season: String,
-    /// `build`, `law`, `repeal` or `research`.
+    /// `build`, `law`, `repeal`, `motion`, `research`, `enforcement`, `removal`, `treaty`, `refused`,
+    /// `payment`, `complaint`, `sanction`, `withdrawal`, `pledge` or `maintenance`.
     pub kind: String,
     /// Project kind, law id or node id.
     pub id: String,

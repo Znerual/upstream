@@ -370,6 +370,9 @@ pub struct SummitRecord {
     pub ai_targets: Vec<f64>,
     /// Filled when the pledge is evaluated at the next summit: share of the pledged cut achieved.
     pub achieved: Option<f64>,
+    /// Change of the standing when the pledge was evaluated.
+    #[serde(default)]
+    pub standing_change: Option<f64>,
 }
 
 /// A point of the temperature plume.
@@ -1128,6 +1131,7 @@ impl ClimateGame {
                 reputation,
                 ai_targets: self.ai.iter().map(|a| a.target_cut).collect(),
                 achieved: None,
+                standing_change: None,
             });
             let text = match pledge {
                 Some(p) => format!(
@@ -1145,11 +1149,13 @@ impl ClimateGame {
         for e in events {
             match e {
                 Event::PledgeEvaluated {
+                    cut,
                     achieved_ratio,
                     reputation_delta,
                 } => {
                     if let Some(s) = self.summits.iter_mut().rev().find(|s| s.pledge.is_some()) {
                         s.achieved = Some(*achieved_ratio);
+                        s.standing_change = Some(*reputation_delta);
                     }
                     if *achieved_ratio < 0.8 {
                         let loss = self.cfg.summit.credibility_loss
@@ -1162,8 +1168,9 @@ impl ClimateGame {
                     messages.push((
                         "climate".to_string(),
                         format!(
-                            "Your last pledge was {:.0} % fulfilled; standing {:+.1}.",
-                            100.0 * achieved_ratio,
+                            "Your last pledge, a cut of {:.0} %, was {:.0} % fulfilled; standing {:+.1}.",
+                            100.0 * cut,
+                            100.0 * achieved_ratio.max(0.0),
                             reputation_delta
                         ),
                     ));
@@ -1181,6 +1188,15 @@ impl ClimateGame {
             }
         }
         messages
+    }
+
+    /// Change of the country's emissions over the last `years` years of the record as a share of
+    /// their level then (negative: a cut): what a pledge of the same effort would deliver. `None`
+    /// before the engine has run that long.
+    pub fn recent_change(&self, years: i32) -> Option<f64> {
+        let now = self.records.last()?;
+        let then = self.records.iter().find(|r| r.year == now.year - years)?;
+        (then.player_mt > 0.0).then(|| now.player_mt / then.player_mt - 1.0)
     }
 
     fn ai_summary(&self) -> String {

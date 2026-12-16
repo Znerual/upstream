@@ -274,7 +274,7 @@ impl Campaign {
             1.0
         };
         let mut out: Vec<(String, f64)> = Vec::new();
-        for s in &game.knowledge.network.stations {
+        for s in game.knowledge.network.open().filter(|s| !s.shared) {
             let wide = matches!(s.location, Location::Basin)
                 || game
                     .knowledge

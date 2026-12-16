@@ -186,6 +186,8 @@ pub enum Action {
         kind: recharge::RechargeKind,
         capacity_m3d: f64,
     },
+    /// Desalination plant in `unit` (`actions/desalination.rs`).
+    Desalination { unit: usize, capacity_m3d: f64 },
 }
 
 impl Action {
@@ -215,6 +217,7 @@ impl Action {
             Self::FishPass { .. } => "fish_pass",
             Self::HazardProtection { .. } => "hazard_protection",
             Self::Recharge { kind, .. } => kind.id(),
+            Self::Desalination { .. } => "desalination",
         }
     }
 
@@ -317,6 +320,9 @@ impl Action {
                 kind,
                 capacity_m3d,
             } => format!("{} {capacity_m3d:.0} m3/day at unit {unit}", kind.name()),
+            Self::Desalination { unit, capacity_m3d } => {
+                format!("Desalination plant {capacity_m3d:.0} m3/day at unit {unit}")
+            }
         }
     }
 
@@ -346,7 +352,8 @@ impl Action {
             | Self::PumpedStorage { unit, .. }
             | Self::FishPass { unit, .. }
             | Self::HazardProtection { unit }
-            | Self::Recharge { unit, .. } => Some(*unit),
+            | Self::Recharge { unit, .. }
+            | Self::Desalination { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -366,7 +373,8 @@ impl Action {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
             Self::Wells { capacity_m3d, .. }
             | Self::Pipeline { capacity_m3d, .. }
-            | Self::Recharge { capacity_m3d, .. } => *capacity_m3d,
+            | Self::Recharge { capacity_m3d, .. }
+            | Self::Desalination { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
             Self::Hydropower { capacity_mw, .. } | Self::PumpedStorage { capacity_mw, .. } => {
                 *capacity_mw
@@ -452,6 +460,8 @@ struct ProjectMeta {
 pub struct ProjectView {
     /// Society project uid, 0 for an order that is not placed yet.
     pub uid: u32,
+    /// Its removal is ordered for the end of the season.
+    pub leaving: bool,
     pub label: String,
     pub planned: bool,
     pub building: bool,
@@ -662,6 +672,8 @@ pub struct Campaign {
     plan_maintenance: Option<f64>,
     /// Treaty proposals queued for the end of the turn (border health checks, `health.rs`).
     plan_diplomacy: Vec<upstream_game::diplomacy::DiplomacyAction>,
+    /// Works to remove when the season ends (`actions/removal.rs`).
+    plan_removals: Vec<u32>,
     centroids_km: Vec<(f64, f64)>,
     /// Climatological mean outflow of every unit, m3/s.
     mean_outflow_m3s: Vec<f64>,
@@ -882,6 +894,7 @@ impl Campaign {
             plan_research: Vec::new(),
             plan_maintenance: None,
             plan_diplomacy: Vec::new(),
+            plan_removals: Vec::new(),
             centroids_km,
             mean_outflow_m3s: mean_outflow,
             capital,
@@ -1259,6 +1272,9 @@ impl Campaign {
                         infra.wells_m3d[*unit] += cap * p.condition;
                     }
                 }
+                Action::Desalination { unit, .. } => {
+                    infra.desalination_m3d[*unit] += cap * p.condition;
+                }
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
@@ -1618,6 +1634,10 @@ impl Campaign {
                 check_unit(*unit)?;
                 self.quote_recharge(game, *unit, *kind, *capacity_m3d, &committed)?
             }
+            Action::Desalination { unit, capacity_m3d } => {
+                check_unit(*unit)?;
+                self.quote_desalination(game, *unit, *capacity_m3d, &committed)?
+            }
             Action::Floodplain { .. }
             | Action::StormWater { .. }
             | Action::SoilCare { .. }
@@ -1726,7 +1746,7 @@ impl Campaign {
             let Some(p) = hydro
                 .plants()
                 .iter()
-                .filter(|p| p.plant.unit == unit)
+                .filter(|p| p.plant.unit == unit && p.plant.capacity_mw > 0.0)
                 .max_by(|a, b| a.plant.capacity_mw.total_cmp(&b.plant.capacity_mw))
             else {
                 return Err("there is no hydropower plant on this unit to upgrade".into());
@@ -1758,7 +1778,7 @@ impl Campaign {
         let existing = hydro
             .plants()
             .iter()
-            .filter(|p| p.plant.unit == unit)
+            .filter(|p| p.plant.unit == unit && p.plant.capacity_mw > 0.0)
             .count();
         if existing + new_here >= h.max_plants_per_unit {
             return Err(format!(
@@ -1849,6 +1869,7 @@ impl Campaign {
             + self.plan_policies.len()
             + self.plan_research.len()
             + self.plan_diplomacy.len()
+            + self.plan_removals.len()
             + usize::from(self.plan_maintenance.is_some())
     }
 
@@ -1877,6 +1898,7 @@ impl Campaign {
                 });
             v.push(ProjectView {
                 uid: 0,
+                leaving: false,
                 label: a.label(),
                 planned: true,
                 building: false,
@@ -1902,6 +1924,7 @@ impl Campaign {
             };
             v.push(ProjectView {
                 uid: p.uid,
+                leaving: self.plan_removals.contains(&p.uid),
                 label: meta.action.label(),
                 planned: false,
                 building,
@@ -2034,9 +2057,8 @@ impl Campaign {
                     delay_seasons: d.delay_seasons,
                     capital_cost: d.capital_cost,
                     planned: self.plan_policies.iter().any(|a| match a {
-                        PolicyAction::Enact { id, .. }
-                        | PolicyAction::Repeal { id }
-                        | PolicyAction::SetEnforcement { id, .. } => *id == d.id,
+                        PolicyAction::Enact { id, .. } | PolicyAction::Repeal { id } => *id == d.id,
+                        PolicyAction::SetEnforcement { .. } => false,
                     }),
                 })
             })
@@ -2171,18 +2193,8 @@ impl Campaign {
         Ok(())
     }
 
-    pub fn plan_enforcement(&mut self, id: &str, level: f64) -> Result<(), String> {
-        self.cfg
-            .policy(id)
-            .ok_or_else(|| format!("unknown policy {id}"))?;
-        self.plan_policies.push(PolicyAction::SetEnforcement {
-            id: id.to_string(),
-            level: level.clamp(0.0, 1.0),
-        });
-        Ok(())
-    }
-
-    /// Drops the queued actions on a policy.
+    /// Drops the queued law change of a policy (its enforcement is a lever of its own,
+    /// `actions/enforcement.rs`).
     pub fn unplan_policy(&mut self, id: &str) -> bool {
         let n = self.plan_policies.len();
         self.plan_policies.retain(|a| !policy_action_is(a, id));
@@ -2246,6 +2258,7 @@ impl Campaign {
     }
 
     fn prepare(&mut self, game: &mut Game) {
+        self.sync_shared_data(game);
         self.sync_hydro();
         self.sync_fish_passes(game);
         self.sync_protection();
@@ -2271,6 +2284,7 @@ impl Campaign {
             );
         }
         self.prepare_landscape(game, &rows);
+        self.prepare_borders(game);
         if let Some(d) = date {
             self.model.year = d.year;
         }
@@ -2494,7 +2508,9 @@ impl Campaign {
         };
         let imports = self.inputs.cholera_imports + dev_cholera_imports(self.state.season);
         let basin = game.basin_mut();
-        ls.set_border_factors(basin, &self.inputs.border_flow_factor);
+        ls.set_border_factors(basin, &self.inputs.border_flow_factor, |u| {
+            self.owners.is_own(u)
+        });
         if let Some(s) = basin.quality.as_mut().and_then(|q| q.supply.as_mut()) {
             s.node_trains = trains;
             s.measures = measures;
@@ -2623,10 +2639,11 @@ impl Campaign {
         // go on after a loss.
         decisions.keep_office = std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some();
         let keep_office = decisions.keep_office;
-        self.note_decisions(game, date, &decisions, &accepted, &research);
-        decisions.world_events = self.news_due(date);
         let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
         decisions.pledge = climate_pledge;
+        self.note_decisions(game, date, &decisions, &accepted, &research);
+        decisions.world_events = self.news_due(date);
+        let removed = self.works_to_remove(&decisions.decommission);
         let before: BTreeMap<u32, bool> = self
             .state
             .projects
@@ -2667,9 +2684,18 @@ impl Campaign {
         }
         self.meta
             .retain(|uid, _| self.state.projects.iter().any(|p| p.uid == *uid));
+        self.dismantle(game, &removed);
 
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
+        messages.extend(removed.iter().map(|(_, action, operating)| Message {
+            kind: "finished".into(),
+            text: if *operating {
+                format!("Removed: {}.", action.label())
+            } else {
+                format!("Construction stopped: {}.", action.label())
+            },
+        }));
         if let Some(climate) = game.climate.as_mut() {
             for (kind, text) in
                 climate.after_turn(&turn.events, self.state.reputation, climate_pledge)
@@ -2849,7 +2875,7 @@ impl Campaign {
             capital.reserve_m3 * k,
             0.5,
             emissions_index,
-            Vec::new(),
+            self.border_observations(game, report),
         );
         for v in s.requested_m3.iter_mut().chain(s.delivered_m3.iter_mut()) {
             *v *= k;
@@ -2932,6 +2958,7 @@ impl Campaign {
                 v
             },
             diplomacy: std::mem::take(&mut self.plan_diplomacy),
+            decommission: std::mem::take(&mut self.plan_removals),
             ..Decisions::default()
         };
         let mut accepted = Vec::new();
@@ -3101,7 +3128,11 @@ impl Campaign {
                 ),
             });
         }
+        let before_turn = self.last.as_ref().map(|o| &o.turn);
         for e in &turn.events {
+            if diplomacy::already_told(e, before_turn) {
+                continue;
+            }
             if let Some(m) = describe_event(e, &self.cfg) {
                 messages.push(m);
             }
@@ -3215,6 +3246,9 @@ impl Campaign {
                     if *kind == recharge::RechargeKind::Bank {
                         infra.wells_m3d[*unit] += capacity_m3d;
                     }
+                }
+                Action::Desalination { unit, capacity_m3d } => {
+                    infra.desalination_m3d[*unit] += capacity_m3d;
                 }
                 Action::Station { .. }
                 | Action::LandUse { .. }
@@ -3340,7 +3374,7 @@ impl Campaign {
                 upstream_sim::observe::Quantity::Flow,
                 owned,
                 game.package().area_km2(),
-            )
+            ) * self.shared_outlook(game.package())
         };
         let seasons: Vec<String> = {
             let mut d = game.current_date();
@@ -3493,7 +3527,7 @@ impl Campaign {
 
     /// Number of stations of the player's network.
     pub fn station_count(&self, game: &Game) -> usize {
-        game.knowledge.network.stations.len()
+        game.knowledge.network.open().filter(|s| !s.shared).count()
     }
 
     /// Station types the player may build now (research done), with the cost of one station
@@ -3556,11 +3590,11 @@ impl Campaign {
 // Helpers
 // ---------------------------------------------------------------------------------------------
 
+/// Whether the action changes the law `id` itself.
 fn policy_action_is(a: &PolicyAction, id: &str) -> bool {
     match a {
-        PolicyAction::Enact { id: x, .. }
-        | PolicyAction::Repeal { id: x }
-        | PolicyAction::SetEnforcement { id: x, .. } => x == id,
+        PolicyAction::Enact { id: x, .. } | PolicyAction::Repeal { id: x } => x == id,
+        PolicyAction::SetEnforcement { .. } => false,
     }
 }
 
@@ -3834,7 +3868,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
                 country(neighbour)
             ),
         ),
-        _ => return None,
+        _ => return diplomacy::describe(e, cfg),
     };
     Some(Message {
         kind: kind.into(),
@@ -3926,9 +3960,13 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
     Some(centroids_km(&raster, width, cell, units))
 }
 
+pub mod borders;
 mod costs;
 pub mod debrief;
+pub mod desalination;
+pub mod diplomacy;
 mod ecology;
+pub mod enforcement;
 mod facts;
 pub mod flood_land;
 
@@ -3941,7 +3979,10 @@ pub mod land_levers;
 mod land_levers_tests;
 #[cfg(test)]
 mod landscape_tests;
+#[cfg(test)]
+mod levers_tests;
 pub mod news;
+pub mod orders;
 #[cfg(test)]
 mod ownership_tests;
 #[cfg(test)]
@@ -3949,6 +3990,7 @@ mod preview_tests;
 pub mod recharge;
 #[cfg(test)]
 mod recharge_tests;
+pub mod removal;
 pub mod run;
 #[cfg(test)]
 mod run_tests;
@@ -3998,6 +4040,7 @@ upstream_sim::snapshot! { Campaign {
         plan_research: Vec<String>,
         plan_maintenance: Option<f64>,
         plan_diplomacy: Vec<upstream_game::diplomacy::DiplomacyAction>,
+        #[serde(default)] plan_removals: Vec<u32>,
         mean_outflow_m3s: Vec<f64>,
         capital: usize,
         start_demand: Vec<DemandRow>,

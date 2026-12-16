@@ -36,6 +36,7 @@ pub mod landscape_actions;
 mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
+mod levers_api;
 pub mod load_progress;
 mod load_thread;
 mod modes_api;

@@ -31,7 +31,7 @@ fn land_ha(game: &Game, unit: usize) -> f64 {
 /// Whether a working station that measures suspended sediment stands in `unit`.
 fn lab_in(game: &Game, unit: usize) -> bool {
     let k = &game.knowledge;
-    k.network.stations.iter().any(|s| {
+    k.network.open().any(|s| {
         !s.failed
             && s.location == Location::Unit(unit)
             && k.network.types.get(&s.type_id).is_some_and(|t| {

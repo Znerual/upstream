@@ -575,6 +575,7 @@ impl Campaign {
             let cost = self.research_cost_meur(game, id).unwrap_or_default();
             out.push(base("research", id, format!("Research: {name}"), cost));
         }
+        out.extend(self.note_other_decisions(decisions, &base));
         self.run.pending = out;
         self.run.seen.clear();
     }
@@ -654,6 +655,7 @@ impl Campaign {
                 None => d.text = format!("Motion not tabled, {}", d.text),
             }
         }
+        Self::settle_treaties(&mut pending, turn);
         self.run.state.decisions.append(&mut pending);
         let next = date.next_season_start();
         let from = format!("{} {}", next.season().code(), next.season_year());
@@ -673,7 +675,9 @@ impl Campaign {
                     .zip(self.cfg.policy(&d.id))
                     .is_some_and(|(p, def)| p.pending.is_none() && p.in_force(def)),
                 "repeal" => true,
-                "motion" => false,
+                "motion" | "refused" => false,
+                "treaty" | "payment" | "complaint" | "sanction" | "withdrawal" | "enforcement"
+                | "removal" | "pledge" | "maintenance" => true,
                 _ => game.knowledge.owns(&d.id),
             };
             if acts {
@@ -713,6 +717,9 @@ impl Campaign {
                 | Event::SanctionByNeighbour { .. } => 0.0,
                 _ => continue,
             };
+            if diplomacy::already_told(e, self.last.as_ref().map(|o| &o.turn)) {
+                continue;
+            }
             if let Some(m) = describe_event(e, &self.cfg) {
                 self.run.state.log.push(LogEntry {
                     year,

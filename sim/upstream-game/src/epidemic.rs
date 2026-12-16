@@ -206,6 +206,7 @@ mod tests {
             expires_season: 100,
             threshold: 0.8,
             neighbour_violating: false,
+            neighbour_known: false,
         });
         let checked = expected_imports(&cfg, &st);
         assert!((checked - base - 0.2 * cfg.rules.cholera.neighbour_import_persons).abs() < 1e-12);

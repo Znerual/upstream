@@ -233,7 +233,8 @@ impl UpstreamClimate {
     }
 
     /// Summit state: `open`, `plan` (planned pledge, -1 if none), `summits` (array of `year`,
-    /// `pledge` (-1 free rider), `reputation`, `achieved` (-1 until evaluated), `targets`).
+    /// `pledge` (-1 free rider), `reputation`, `achieved` (-1 until evaluated), `standing_change`
+    /// when it was evaluated, `targets`).
     #[func]
     fn summits(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -249,6 +250,9 @@ impl UpstreamClimate {
                     e.set("pledge", s.pledge.unwrap_or(-1.0));
                     e.set("reputation", s.reputation);
                     e.set("achieved", s.achieved.unwrap_or(-1.0));
+                    if let Some(c) = s.standing_change {
+                        e.set("standing_change", c);
+                    }
                     e.set("targets", &floats(s.ai_targets.iter().copied()));
                     e.to_variant()
                 })

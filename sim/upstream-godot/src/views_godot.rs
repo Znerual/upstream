@@ -649,7 +649,7 @@ impl UpstreamSim {
             return out;
         };
         let k = &game.knowledge;
-        for s in &k.network.stations {
+        for s in k.network.open() {
             let mut e = VarDictionary::new();
             e.set("id", s.id as i64);
             e.set("type", s.type_id.as_str());

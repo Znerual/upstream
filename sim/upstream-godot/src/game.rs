@@ -1564,6 +1564,7 @@ mod tests {
             observed_m3s: obs,
             zones: None,
             owners: None,
+            saline: Vec::new(),
             velocity_reference_km2: None,
             channel_routing_km2: None,
             aquifer_pattern: None,

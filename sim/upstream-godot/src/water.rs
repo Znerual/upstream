@@ -673,6 +673,8 @@ pub struct Infrastructure {
     pub reservoirs: Vec<ReservoirAsset>,
     /// Managed-recharge works per unit (`actions/recharge.rs`).
     pub recharge: Vec<upstream_sim::managed_recharge::RechargeSite>,
+    /// Desalination capacity, m3/day per unit (`actions/desalination.rs`).
+    pub desalination_m3d: Vec<f64>,
 }
 
 impl Infrastructure {
@@ -681,6 +683,7 @@ impl Infrastructure {
             wells_m3d: vec![0.0; units],
             treatment_m3d: vec![0.0; units],
             recharge: vec![upstream_sim::managed_recharge::RechargeSite::default(); units],
+            desalination_m3d: vec![0.0; units],
             ..Self::default()
         }
     }
@@ -777,6 +780,9 @@ pub struct WaterModel {
     pub year: i32,
     /// Capacity of the spring and river sources that transfers draw on, without the transfers.
     transfer_base: Vec<(usize, f64)>,
+    /// Units with a desalination plant and its source (kept at capacity 0 when the plant is gone).
+    #[serde(default)]
+    desalination_source: Vec<(usize, usize)>,
 }
 
 fn big_source(kind: SourceKind, capacity: f64) -> Source {
@@ -817,6 +823,7 @@ impl WaterModel {
             transfers: Vec::new(),
             year: i32::MIN,
             transfer_base: Vec::new(),
+            desalination_source: Vec::new(),
         };
         for (u, row) in start.iter().enumerate() {
             let demand =
@@ -991,6 +998,13 @@ impl WaterModel {
                     max_m3d: p.capacity_m3d.max(0.0),
                 });
             }
+            // Salt water made fresh is the last choice: it costs the most energy.
+            if let Some((_, s)) = self.desalination_source.iter().find(|(v, _)| *v == u) {
+                links.push(Link {
+                    source: *s,
+                    max_m3d: BIG,
+                });
+            }
             // A supply line of the record is the town's first choice (it was built to be its main
             // source: the Vienna spring water mains carry nearly all of the city's water by gravity).
             let mut first: Vec<Link> = self
@@ -1056,6 +1070,22 @@ impl WaterModel {
                     .push(big_source(SourceKind::Reservoir(a.unit), 0.0));
                 self.reservoir_source[a.unit] = Some(water.sources.len() - 1);
             }
+        }
+        for (u, &cap) in infra.desalination_m3d.iter().enumerate() {
+            let at = self.desalination_source.iter().find(|(v, _)| *v == u);
+            let s = match at {
+                Some((_, s)) => *s,
+                None if cap > 0.0 => {
+                    water
+                        .sources
+                        .push(big_source(SourceKind::Desalination(u), 0.0));
+                    self.desalination_source.push((u, water.sources.len() - 1));
+                    water.sources.len() - 1
+                }
+                None => continue,
+            };
+            water.sources[s].capacity_m3d = cap;
+            water.sources[s].available_m3d = cap;
         }
         let present: Vec<usize> = self.built_reservoirs.clone();
         for u in 0..units {
@@ -1163,7 +1193,7 @@ impl WaterModel {
             SourceKind::River { reach } => format!("river of unit {reach}"),
             SourceKind::Reservoir(u) => format!("reservoir of unit {u}"),
             SourceKind::Transfer(u) => format!("transfer {u}"),
-            SourceKind::Desalination(u) => format!("desalination {u}"),
+            SourceKind::Desalination(u) => format!("desalination plant of unit {u}"),
             SourceKind::Reuse(u) => format!("reuse {u}"),
         }
     }

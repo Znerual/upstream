@@ -200,6 +200,7 @@ pub(crate) fn package() -> Package {
         observed_m3s: vec![1.0; n],
         zones: None,
         owners: None,
+        saline: Vec::new(),
         velocity_reference_km2: None,
         channel_routing_km2: None,
         aquifer_pattern: None,
@@ -609,6 +610,7 @@ fn summits_move_the_ai_countries_and_missed_pledges_cost_credibility() {
     let targets: Vec<f64> = c.ai().iter().map(|a| a.target_cut).collect();
     c.after_turn(
         &[Event::PledgeEvaluated {
+            cut: 0.3,
             achieved_ratio: 0.0,
             reputation_delta: -9.6,
         }],

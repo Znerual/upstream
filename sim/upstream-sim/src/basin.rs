@@ -15,6 +15,7 @@
 //! [`crate::karst`] and leaves as spring discharge into the unit's reach; the non-karst
 //! part runs off or recharges the aquifer as before.
 
+use crate::border_diversion::BorderDiversion;
 use crate::boundary::BoundaryInflows;
 use crate::climate::DailyWeather;
 use crate::floodplain::FloodplainParams;
@@ -776,6 +777,8 @@ pub struct Basin {
     /// Managed aquifer recharge ([`crate::managed_recharge`]): river water and treated effluent
     /// taken at the reaches and put into the aquifer cells; `None`: none.
     pub managed_recharge: Option<RechargeLayer>,
+    /// Water a neighbour keeps at border reaches ([`crate::border_diversion`]).
+    pub border_diversion: Option<BorderDiversion>,
     /// River leakage into the aquifer cells below their rivers ([`crate::river_leakage`]);
     /// `None`: rivers only receive the drains.
     pub river_leakage: Option<RiverLeakage>,
@@ -835,6 +838,7 @@ impl Basin {
             drain_capture: 0.0,
             sediment: None,
             managed_recharge: None,
+            border_diversion: None,
             river_leakage: None,
             subdaily: None,
             land_engine: None,
@@ -2037,6 +2041,12 @@ impl Basin {
                 }
             }
         }
+        // Water a neighbour keeps at the border joins the withdrawals of its reaches.
+        if let Some(d) = &self.border_diversion {
+            for (input, m3) in inputs.iter_mut().zip(d.requests()) {
+                input.withdrawal_m3 += m3;
+            }
+        }
         // Managed recharge: yesterday's take enters the aquifer; today's requests join the
         // withdrawals of the reaches.
         let mut recharge_requested = vec![0.0; n];
@@ -2250,6 +2260,16 @@ impl Basin {
                 self.params.velocity_ms,
                 self.day_of_year,
             ));
+        }
+        if let Some(d) = self.border_diversion.as_mut() {
+            d.record(&river.outflow, |i| {
+                let asked = inputs[i].withdrawal_m3;
+                if asked > 0.0 {
+                    (river.withdrawn_m3[i] / asked).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            });
         }
         // Managed recharge: the works get their share of what each reach could supply; the
         // water waits a day for the aquifer (a decided return, like the return flows).
@@ -2718,6 +2738,7 @@ crate::snapshot! { Basin {
         drain_capture: f64,
         sediment: Option<SedimentLayer>,
         managed_recharge: Option<RechargeLayer>,
+        #[serde(default)] border_diversion: Option<BorderDiversion>,
         river_leakage: Option<RiverLeakage>,
         land_fraction: Vec<f64>,
         total_area_km2: f64,
