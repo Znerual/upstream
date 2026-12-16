@@ -104,7 +104,7 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         return None;
     }
     let b = Builder { ctx, id };
-    match (kind, unit) {
+    let mut page = match (kind, unit) {
         ("approval", None) => b.approval(),
         ("shortage", None) => b.shortage(),
         ("shortage", Some(u)) => b.shortage_of(u),
@@ -124,7 +124,25 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         ("flood", None) => b.floods(),
         ("flood", Some(u)) => b.flood_of(u),
         _ => None,
+    }?;
+    // A law against it that a government without the player gave up.
+    let against = match kind {
+        "shortage" | "use" => "drought",
+        "disease" => "outbreak",
+        "flood" => "flood",
+        _ => "",
+    };
+    if let Some(f) = ctx.campaign.fell_against(against) {
+        let key = if f.repealed {
+            "law_fell"
+        } else {
+            "law_weakened"
+        };
+        let values = [("law", f.law), ("camps", f.camps), ("when", f.when)];
+        let values: Vec<_> = values.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        page.text = format!("{} {}", page.text, ctx.text(key, &values));
     }
+    Some(page)
 }
 
 /// The pages that start a chain this season: shortage, disease, floods, approval.

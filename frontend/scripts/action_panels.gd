@@ -11,6 +11,7 @@ const Native := preload("res://scripts/native.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Orders := preload("res://scripts/orders.gd")
 const Enforcement := preload("res://scripts/enforcement.gd")
+const Politics := preload("res://scripts/politics.gd")
 
 const PANEL_BG := Style.PAPER_PANEL
 const TEXT := Style.INK
@@ -31,6 +32,9 @@ const KIND_COLORS := {
 	"flash_flood": Style.CAUTION,
 	"diplomacy": Style.INK,
 }
+## Short state after the figures of the top line, by role (politics.gd).
+const ROLE_TEXT := {"coalition": "In coalition", "minority": "No majority", "junior": "Junior partner", "opposition": "In opposition"}
+const JUNIOR_TEXT := "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
 
 var controller
 var api
@@ -63,6 +67,7 @@ var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
 var food_panel  # food.gd (Food window), set by main.gd
 var explain  # explain.gd (chain of causes), set by main.gd
 var diplomacy_panel  # diplomacy.gd (Diplomacy window), set by main.gd
+var politics_panel  # politics.gd (Politics window), set by main.gd
 var orders_page := Orders.new(self)  # orders.gd (Projects page)
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
@@ -173,14 +178,14 @@ func _build_bar() -> void:
 	_more_toggle = Button.new()
 	_more_toggle.theme_type_variation = "QuietButton"
 	_more_toggle.focus_mode = Control.FOCUS_NONE
-	_more_toggle.tooltip_text = "More windows: energy and hydropower, food and trade, public health, diplomacy."
+	_more_toggle.tooltip_text = "More windows: energy and hydropower, food and trade, public health, diplomacy, politics."
 	_more_toggle.pressed.connect(func(): _set_more_open(not _more_tray.visible))
 	windows.add_child(_more_toggle)
 	# They lie in a tray of their own, so the bar keeps one row.
 	var more: Array = layout.add_top_tray()
 	_more_tray = more[0]
 	_more_box = more[1]
-	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"]]:
+	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"], ["politics", "Politics"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(_more_box, entry[1], func(): _toggle_window(id), true)
 	_set_more_open(false)
@@ -363,8 +368,8 @@ func refresh() -> void:
 			money = "No debt"
 		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d" % [
 			money, t["political_capital"], t["approval"], t["stations"]]
-		if t["in_opposition"]:
-			_readout.text += "  |  In opposition"
+		if t["in_opposition"] or ROLE_TEXT.has(t["role"]):
+			_readout.text += "  |  " + ROLE_TEXT.get(t["role"], ROLE_TEXT["opposition"])
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":
@@ -626,7 +631,7 @@ func _toggle_window(id: String) -> void:
 	if controller.tool != "":
 		controller.select_tool(controller.tool)
 	_open_window = id
-	if id in ["energy", "food", "health", "diplomacy"] and _more_tray != null and not _more_tray.visible:
+	if id in ["energy", "food", "health", "diplomacy", "politics"] and _more_tray != null and not _more_tray.visible:
 		_set_more_open(true)
 	if hud != null:
 		hud.hide_summary()
@@ -667,6 +672,10 @@ func _fill_window() -> void:
 			_set_title("Diplomacy", "Neighbours, treaties about shared water, complaints and sanctions")
 			if diplomacy_panel != null:
 				diplomacy_panel.fill(self, _window_body)
+		"politics":
+			_set_title("Politics", "Seats, the government and its programme, promises")
+			if politics_panel != null:
+				politics_panel.fill(self, _window_body)
 		"energy":
 			_set_title("Energy", "Electricity mix, hydropower, emissions and the rivers")
 			if energy_panel != null:
@@ -952,6 +961,8 @@ func _fill_law() -> void:
 		var until: int = t["next_election_year"]
 		_label(_window_body, "You are in opposition%s. You still build, research, pay and enforce, but the government passes the laws. Table a motion: it costs less political capital than a law, the capital is spent whatever the vote, and it passes more often when your approval is high and the groups want the change. What passes is a compromise between the present law and yours." % (
 			" until the election before spring %d at least" % until if until > 0 else ""), 13, WARN, true)
+	elif t["role"] == "junior":
+		_label(_window_body, JUNIOR_TEXT, 13, WARN, true)
 	_label(_window_body, "Laws are decided at the end of the turn and come into force after their delay (longer when approval is low). Figures are at full compliance; enforcement raises compliance. Political capital: %.0f." % t["political_capital"], 12, DIM_TEXT, true)
 	_law_preview_box = VBoxContainer.new()
 	# Sections, folded except the water rules (calm by default; docs/ui-design.md, section 5): a
@@ -1084,7 +1095,8 @@ func _law_row(p: Dictionary) -> void:
 				groups.append("%s %+.0f" % [a["group"], a["points"]])
 			if not groups.is_empty():
 				info.text += " Target approval: " + ", ".join(groups) + "."
-			info.add_theme_color_override("font_color", DIM_TEXT)
+			info.text += Politics.law_tail(q)
+			info.add_theme_color_override("font_color", WARN if q.get("breaks", "") != "" else DIM_TEXT)
 		else:
 			var err: String = q["error"]
 			info.text = Style.units("This is the law in force; choose another setting." if err == "no change" else err.substr(0, 1).to_upper() + err.substr(1) + ".")
@@ -1103,7 +1115,7 @@ func _law_row(p: Dictionary) -> void:
 			_draw_preview(_law_preview_box, result)
 		else:
 			_label(_law_preview_box, "Preview: " + result["error"], 12, BAD, true))
-	var opposition: bool = api.treasury()["in_opposition"]
+	var opposition: bool = p["by_motion"]
 	_button(buttons, "Table a motion" if opposition else "Enact at end of turn", func():
 		var v: Array = read.call()
 		var err: String = api.plan_policy(id, v[0], v[1])
@@ -1315,7 +1327,8 @@ func _show_law_section(section: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor, "food": _law_food_anchor}
-	var anchor: Control = anchors.get(section)
-	if anchor != null and is_instance_valid(anchor):
+	# Untyped: another window may have opened in the two frames, and the heading is gone with the old one.
+	var anchor = anchors.get(section)
+	if is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")
 		scroll.scroll_vertical = int(anchor.position.y) - 8

@@ -668,6 +668,7 @@ pub struct Campaign {
     meta: BTreeMap<u32, ProjectMeta>,
     plan_builds: Vec<Action>,
     plan_policies: Vec<PolicyAction>,
+    plan_politics: Vec<upstream_game::politics::PoliticsAction>,
     plan_research: Vec<String>,
     plan_maintenance: Option<f64>,
     /// Treaty proposals queued for the end of the turn (border health checks, `health.rs`).
@@ -901,6 +902,7 @@ impl Campaign {
             meta: BTreeMap::new(),
             plan_builds: Vec::new(),
             plan_policies: Vec::new(),
+            plan_politics: Vec::new(),
             plan_research: Vec::new(),
             plan_maintenance: None,
             plan_diplomacy: Vec::new(),
@@ -1885,6 +1887,7 @@ impl Campaign {
     pub fn planned_orders(&self) -> usize {
         self.plan_builds.len()
             + self.plan_policies.len()
+            + self.plan_politics.len()
             + self.plan_research.len()
             + self.plan_diplomacy.len()
             + self.plan_removals.len()
@@ -2146,7 +2149,7 @@ impl Campaign {
 
     /// State with the queued policy actions applied, for validation and costs.
     fn scratch_state(&self) -> CountryState {
-        let mut st = self.state.clone();
+        let mut st = self.politics_scratch();
         for a in &self.plan_policies {
             let _ = apply_policy(&self.cfg, &mut st, a);
         }
@@ -2161,9 +2164,10 @@ impl Campaign {
         level: f64,
         choice: Option<&str>,
     ) -> Option<Result<Motion, String>> {
-        self.state.in_opposition().then(|| {
+        let st = self.scratch_state();
+        upstream_game::politics::by_motion(&self.cfg, &st, id).then(|| {
             let ask = Ask::Change { level, choice };
-            opposition::motion(&self.cfg, &self.scratch_state(), id, ask)
+            opposition::motion(&self.cfg, &st, id, ask)
         })
     }
 
@@ -2982,6 +2986,7 @@ impl Campaign {
     fn take_decisions(&mut self, game: &Game) -> Result<(Decisions, Vec<Action>), String> {
         let mut d = Decisions {
             policies: std::mem::take(&mut self.plan_policies),
+            politics: std::mem::take(&mut self.plan_politics),
             maintenance_level: self.plan_maintenance.take(),
             // Interest groups and the land: wetlands drained or restored so far.
             shocks: {
@@ -3167,7 +3172,7 @@ impl Campaign {
             if diplomacy::already_told(e, before_turn) {
                 continue;
             }
-            if let Some(m) = describe_event(e, &self.cfg) {
+            if let Some(m) = describe_event(e, &self.cfg).or_else(|| self.politics_message(e)) {
                 messages.push(m);
             }
         }
@@ -3640,7 +3645,11 @@ fn policy_action_is(a: &PolicyAction, id: &str) -> bool {
 fn apply_policy(cfg: &Config, st: &mut CountryState, a: &PolicyAction) -> Result<(), String> {
     // A queued motion has no known result: only its capital is gone.
     let motion = match a {
-        _ if !st.in_opposition() => None,
+        PolicyAction::Enact { id, .. } | PolicyAction::Repeal { id }
+            if !upstream_game::politics::by_motion(cfg, st, id) =>
+        {
+            None
+        }
         PolicyAction::Enact { id, level, choice } => {
             let (level, choice) = (*level, choice.as_deref());
             Some(opposition::motion(
@@ -3725,6 +3734,15 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         Event::PolicyInForce { id } => ("law", format!("Law in force: {}.", policy(id))),
         Event::PolicyRepealed { id, .. } => ("law", format!("Law repealed: {}.", policy(id))),
         Event::ProjectCompleted { .. } => return None,
+        // Camps and governments: `actions/politics.rs`.
+        Event::Government { .. }
+        | Event::CoalitionOffer { .. }
+        | Event::GovernmentBill { .. }
+        | Event::ProgrammeChanged { .. }
+        | Event::Compromise { .. }
+        | Event::PromiseKept { .. }
+        | Event::PromiseBroken { .. }
+        | Event::CoalitionEnded { .. } => return None,
         // Historic world events go to the newspaper (`news.rs`), not to the messages.
         Event::WorldEvent { .. } => return None,
         Event::Hazard {
@@ -4024,6 +4042,9 @@ pub mod news;
 pub mod orders;
 #[cfg(test)]
 mod ownership_tests;
+pub mod politics;
+#[cfg(test)]
+mod politics_tests;
 #[cfg(test)]
 mod preview_tests;
 pub mod recharge;
@@ -4076,6 +4097,7 @@ upstream_sim::snapshot! { Campaign {
         meta: BTreeMap<u32, ProjectMeta>,
         plan_builds: Vec<Action>,
         plan_policies: Vec<PolicyAction>,
+        #[serde(default)] plan_politics: Vec<upstream_game::politics::PoliticsAction>,
         plan_research: Vec<String>,
         plan_maintenance: Option<f64>,
         plan_diplomacy: Vec<upstream_game::diplomacy::DiplomacyAction>,

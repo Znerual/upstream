@@ -13,6 +13,11 @@
 //! decomposition; political capital; then events and lose conditions (Day Zero, epidemic,
 //! unrest), the election (a lost one leads into opposition, `opposition.rs`), score and the next
 //! summit.
+//!
+//! With camps and coalitions (`politics`): the answers in the window Politics come before the laws of
+//! the player; after them the promises are checked and the bills of the season are voted on; the
+//! government reacts to the events before the clock advances, and the election is followed by seats,
+//! a government and offers.
 
 use crate::data::Config;
 use crate::diplomacy::{self, ComplaintResult, ComplianceReport, DiplomacyAction};
@@ -22,6 +27,7 @@ use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
 use crate::mandatory::{self, FloodDamage, GrantStep};
 use crate::opposition::{self, Ask};
 use crate::policy::{self, SimInputs};
+use crate::politics::{self, PoliticsAction, Role, agenda, coalition};
 use crate::projects::{self, BuildOrder};
 use crate::rng;
 use crate::state::{CountryState, GameStatus, LoseReason, Pledge, SEASONS_PER_YEAR};
@@ -49,6 +55,8 @@ pub enum PolicyAction {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Decisions {
     pub policies: Vec<PolicyAction>,
+    /// Orders of the window Politics: an offer taken, means against bills of the government.
+    pub politics: Vec<PoliticsAction>,
     pub builds: Vec<BuildOrder>,
     pub decommission: Vec<u32>,
     /// Maintenance effort, 0 to 1 (None keeps the current level).
@@ -71,6 +79,26 @@ pub struct Decisions {
     pub no_loss: bool,
     /// A lost election has no consequence (development: measurement runs).
     pub keep_office: bool,
+}
+
+/// A bill as a message names it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct BillText {
+    pub law: String,
+    pub kind: agenda::BillKind,
+    pub level: f64,
+    pub choice: Option<String>,
+}
+
+impl From<&agenda::Bill> for BillText {
+    fn from(b: &agenda::Bill) -> Self {
+        Self {
+            law: b.law.clone(),
+            kind: b.kind,
+            level: b.level,
+            choice: b.choice.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -160,6 +188,60 @@ pub enum Event {
         delay_seasons: u32,
         repeal: bool,
     },
+    /// A government takes office (`politics`): camps beside the player's, its seats (the player's own
+    /// when the player governs alone) of all, and whether they are a majority.
+    Government {
+        role: Role,
+        camps: Vec<String>,
+        own: u32,
+        all: u32,
+        majority: bool,
+    },
+    /// Camps offer the player a coalition, or (`junior`) a place in their government.
+    CoalitionOffer {
+        junior: bool,
+        camps: Vec<String>,
+        own: u32,
+        all: u32,
+    },
+    /// Parliament voted on a bill of a government without the player's lead. `agreed`: the player
+    /// had promised the votes; `yours`: a law of the player fell.
+    GovernmentBill {
+        bill: BillText,
+        passed: bool,
+        probability: f64,
+        agreed: bool,
+        yours: bool,
+    },
+    /// The government changed its programme after an event (`reason`).
+    ProgrammeChanged {
+        bill: BillText,
+        reason: String,
+        withdrawn: bool,
+        seasons: u32,
+    },
+    /// Answer to a compromise the player offered.
+    Compromise {
+        accepted: bool,
+        probability: f64,
+        dropped: BillText,
+        supported: BillText,
+    },
+    PromiseKept {
+        camp: String,
+        law: String,
+        capital: f64,
+    },
+    PromiseBroken {
+        camp: String,
+        law: String,
+        capital: f64,
+    },
+    /// The partner left; an early election follows.
+    CoalitionEnded {
+        camp: String,
+        seasons: u32,
+    },
     TreatySigned {
         neighbour: String,
         treaty: String,
@@ -245,6 +327,42 @@ fn reject(events: &mut Vec<Event>, action: &str, reason: String) {
     });
 }
 
+/// Carries out the orders of the window Politics. An offer that is not taken lapses: without a
+/// partner the player governs without a majority, or stays in opposition.
+fn decide_politics(
+    cfg: &Config,
+    st: &mut CountryState,
+    orders: &[PoliticsAction],
+    events: &mut Vec<Event>,
+) {
+    if !st.politics.enabled {
+        return;
+    }
+    for a in orders {
+        let done = match a {
+            PoliticsAction::Accept { camp } => {
+                coalition::accept(cfg, st, camp).map(|e| events.push(e))
+            }
+            PoliticsAction::Counter { bill } => agenda::counter(cfg, st, *bill),
+            PoliticsAction::Campaign { bill, group } => agenda::campaign(cfg, st, *bill, group),
+            PoliticsAction::Compromise { drop, support } => {
+                agenda::compromise(cfg, st, *drop, *support).map(|e| events.push(e))
+            }
+        };
+        if let Err(r) = done {
+            reject(events, "politics", r);
+        }
+    }
+    if !st.politics.offers.is_empty() {
+        st.politics.offers.clear();
+        if st.politics.role == Role::Minority
+            && let Some(t) = &cfg.politics
+        {
+            events.push(coalition::government_event(st, t));
+        }
+    }
+}
+
 /// Resolve one season. Pure apart from the seeded generator inside the state.
 pub fn resolve_turn(
     cfg: &Config,
@@ -316,9 +434,16 @@ pub fn resolve_turn(
     if let Some(m) = decisions.maintenance_level {
         st.maintenance_level = m.clamp(0.0, 1.0);
     }
+    decide_politics(cfg, &mut st, &decisions.politics, &mut events);
     for a in &decisions.policies {
+        let by_motion = match a {
+            PolicyAction::Enact { id, .. } | PolicyAction::Repeal { id } => {
+                politics::by_motion(cfg, &st, id)
+            }
+            PolicyAction::SetEnforcement { .. } => false,
+        };
         let motion = match a {
-            _ if !st.in_opposition() => None,
+            _ if !by_motion => None,
             PolicyAction::Enact { id, level, choice } => Some((
                 id,
                 Ask::Change {
@@ -334,6 +459,7 @@ pub fn resolve_turn(
                 Ok((m, adopted)) => {
                     if adopted {
                         sp.admin_meur += m.money_meur;
+                        politics::own_law(&mut st, id);
                     }
                     events.push(Event::Motion {
                         id: id.clone(),
@@ -349,8 +475,15 @@ pub fn resolve_turn(
         }
         match a {
             PolicyAction::Enact { id, level, choice } => {
+                let broken = coalition::breaks(cfg, &st, id, *level);
                 match policy::enact(cfg, &mut st, id, *level, choice.as_deref()) {
-                    Ok(e) => sp.admin_meur += e.money_meur,
+                    Ok(e) => {
+                        sp.admin_meur += e.money_meur;
+                        politics::own_law(&mut st, id);
+                        if let Some(i) = broken {
+                            coalition::broke(cfg, &mut st, i, &mut events);
+                        }
+                    }
                     Err(r) => reject(&mut events, &format!("enact {id}"), r),
                 }
             }
@@ -371,6 +504,8 @@ pub fn resolve_turn(
             }
         }
     }
+    coalition::check_promises(cfg, &mut st, &mut events);
+    sp.admin_meur += agenda::votes(cfg, &mut st, &mut events);
     for b in &decisions.builds {
         if let Err(r) = projects::start(cfg, &mut st, b) {
             reject(&mut events, &format!("build {}", b.project), r);
@@ -630,6 +765,7 @@ pub fn resolve_turn(
     }
     shocks.extend(decisions.shocks.iter().cloned());
     shocks.extend(crate::world_events::shocks(cfg, &st));
+    shocks.extend(politics::shocks(cfg, &mut st));
     let why = groups::update_approvals(cfg, &mut st.groups, summary, &ctx, &stances, &shocks);
     let mean = why.mean_after;
 
@@ -663,7 +799,8 @@ pub fn resolve_turn(
     } else {
         0.0
     };
-    if other_dp100k >= cfg.rules.health.outbreak_deaths_per_100k {
+    let outbreak = other_dp100k >= cfg.rules.health.outbreak_deaths_per_100k;
+    if outbreak {
         events.push(Event::Outbreak {
             deaths_per_100k: other_dp100k,
         });
@@ -712,25 +849,39 @@ pub fn resolve_turn(
         lost.get_or_insert(LoseReason::Unrest);
     }
 
+    let trouble = agenda::trouble(cfg, &st, summary, flood_damage, outbreak, debt_years);
+    agenda::react(cfg, &mut st, trouble, &mut events);
+
     // Advance the clock, then elections and summits at the new season.
     st.season += 1;
     if st.season >= st.next_election_season {
         let e = &cfg.rules.election;
         let p = 1.0 / (1.0 + (-(mean - e.centre) / e.spread).exp());
-        let won = rng::next_f64(&mut st.rng) < p || decisions.no_loss;
+        let draw = rng::next_f64(&mut st.rng);
+        let won = draw < p || decisions.no_loss;
+        let junior =
+            st.politics.enabled && st.politics.role == Role::Junior && !decisions.keep_office;
         events.push(Event::Election {
             won,
             probability: p,
             approval: mean,
             from_opposition: st.in_opposition(),
         });
+        let before = st.political_capital;
         if won {
             st.opposition_since = None;
+        } else if junior {
+            // The capital was lost with the first defeat.
+            st.opposition_since = Some(st.season);
         } else if !decisions.keep_office {
             opposition::leave_office(cfg, &mut st);
         }
         st.next_election_season =
             st.season + (cfg.election_interval(st.year()) as u32) * SEASONS_PER_YEAR;
+        if !decisions.no_loss && !decisions.keep_office {
+            let lost = before - st.political_capital;
+            coalition::after_election(cfg, &mut st, mean, draw, won, lost, &mut events);
+        }
     }
     if diplomacy::summit_due(cfg, &st) {
         if let Some(p) = st.pledge.take() {

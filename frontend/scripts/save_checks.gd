@@ -65,6 +65,7 @@ func _facts(main: Node) -> Dictionary:
 		"history": main.hud.history.size(),
 		"figures": main.hud._figure_history,
 		"news": main.actions.api.news_count(),
+		"politics": main.actions.api.politics(),
 	}
 
 

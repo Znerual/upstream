@@ -9,7 +9,9 @@
 //!   (`laws`, `rivers`, `health`, `supply`, `climate`)
 //! - `SEEDS`: comma list (default 1)
 //!
-//! Elections are held: after a defeat the strategy tables motions (`upstream_game::opposition`).
+//! Elections are held: after a defeat the strategy tables motions (`upstream_game::opposition`), takes
+//! the partner whose demands cost least and compromises for its own laws (`politics::auto`).
+//! `UPSTREAM_RUNS_SIMPLE=1` plays without camps, programmes and coalitions.
 //! `UPSTREAM_DEV_KEEP_OFFICE=1` takes them out and plays on after a loss.
 //! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
 //! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
@@ -18,7 +20,10 @@
 
 use std::path::Path;
 
-use upstream_game::modes::{self, Mode, RunSetup};
+use upstream_game::{
+    modes::{self, Mode, RunSetup},
+    politics::{self, BillKind, auto},
+};
 use upstream_godot::{
     actions::{Action, Campaign, run::package_id},
     game::Game,
@@ -102,11 +107,24 @@ impl Strategy {
         if self.passive() {
             return;
         }
+        // Coalition partners, compromises and promised laws (`politics::auto`).
+        for a in auto::orders(c.config(), c.state()) {
+            let _ = c.plan_politics(a);
+        }
+        if let Some(p) = auto::promised_law(c.config(), c.state()) {
+            let _ = if p.kind == BillKind::Repeal {
+                c.plan_repeal(&p.law)
+            } else {
+                c.plan_policy(&p.law, p.level, p.choice.as_deref())
+            };
+        }
         let approval = c.state().mean_approval(c.config());
         if self.has("laws") && approval > 55.0 {
             let views = c.policy_views();
             let year = g.current_date().map_or(0, |d| d.year);
-            let next = self.laws.iter().filter(|l| year >= l.2).find_map(|l| {
+            let free = |id: &str| !auto::vetoed(c.state(), id);
+            let wanted = self.laws.iter().filter(|l| year >= l.2 && free(&l.0));
+            let next = wanted.into_iter().find_map(|l| {
                 let v = views.iter().find(|v| v.id == l.0)?;
                 let level = v.min + l.1 * (v.max - v.min);
                 let done = (v.level - v.default).abs() > 1e-9 || v.pending_level.is_some();
@@ -260,6 +278,10 @@ fn main() {
             ..RunSetup::default()
         },
     };
+    let setup = RunSetup {
+        simple_elections: std::env::var_os("UPSTREAM_RUNS_SIMPLE").is_some(),
+        ..setup
+    };
     let strategy = Strategy {
         parts: args[3].split(',').map(str::to_string).collect(),
         laws: laws(),
@@ -353,6 +375,33 @@ fn main() {
             .collect();
         let out = s.samples.iter().filter(|x| x.in_opposition).count();
         println!("    elections lost: {defeats:?}, {out} seasons in opposition");
+        let p = &c.state().politics;
+        if p.enabled {
+            let mut seasons = std::collections::BTreeMap::new();
+            for (i, t) in p.history.iter().enumerate() {
+                let end = p.history.get(i + 1).map_or(c.state().season, |n| n.from);
+                *seasons.entry(format!("{:?}", t.role)).or_insert(0) += end - t.from;
+            }
+            let count =
+                |f: &dyn Fn(&politics::Fallen) -> bool| p.fallen.iter().filter(|x| f(x)).count();
+            println!(
+                "    seasons by role: {seasons:?}; laws repealed {} (yours {}), weakened {} (yours {}); bills passed by others still in force {:?}",
+                count(&|x| x.repealed),
+                count(&|x| x.repealed && x.yours),
+                count(&|x| !x.repealed),
+                count(&|x| !x.repealed && x.yours),
+                p.government_laws
+            );
+            if std::env::var_os("UPSTREAM_RUNS_DEBRIEF").is_some() {
+                let v = c.politics_view().expect("enabled");
+                for l in v.governments.iter().chain(&v.fallen) {
+                    println!("    {}: {}", l.when, l.text);
+                }
+                for l in s.log.iter().filter(|l| l.kind == "politics") {
+                    println!("    {} {}: {}", l.season, l.year, l.text);
+                }
+            }
+        }
         for o in end.map_or_else(
             || s.objectives(&run.tables, &run.package),
             |e| e.objectives.clone(),
