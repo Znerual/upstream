@@ -23,6 +23,9 @@ const SOURCE := "en"
 const LANGUAGES := [["en", "English"], ["de", "Deutsch"]]
 const CATALOGUES := ["patterns", "scripts", "rules", "simulation"]
 
+## The English words for a kind of works in the names of the packages (sites.rs, sites_export.rs, sites tables).
+const WORKS := "^Industrial area near |^Wastewater plant | (coal |district heating )*power plant| (coal|iron ore|salt|lead-zinc) mine( and saline| and brine pipeline)?| lead smelter| magnesite (mine and )?works| (aluminium|steel) works| sugar factory"
+
 ## Language -> UpstreamLanguage, filled on first use.
 static var _loaded := {}
 static var _current := SOURCE
@@ -78,6 +81,20 @@ static func add_names(names: PackedStringArray) -> void:
 	_names.append_array(names)
 	for language in _loaded:
 		_loaded[language].add_names(names)
+
+
+## Names of towns and works. What a work is ("coal mine") has entries in the catalogue (patterns.po), only the
+## rest of the name is a name; a bracket ("Kempten (Allgäu)") may get a country on the map and counts alone.
+static func add_place_names(names: Array) -> void:
+	var kind := RegEx.create_from_string(WORKS)
+	var out := PackedStringArray()
+	for name in names:
+		if kind.search(name) == null:
+			out.append(name)
+		for piece in kind.sub(name, "(", true).split("("):
+			if piece.strip_edges() not in ["", ")"]:
+				out.append(piece.strip_edges().trim_suffix(")"))
+	add_names(out)
 
 
 ## The translation in use, null for English (language_checks.gd).

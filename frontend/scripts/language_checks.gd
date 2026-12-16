@@ -100,6 +100,9 @@ func _cut(c: Control) -> String:
 						return line
 	elif c is Button:
 		var b := c as Button
+		# A long headline may end in "..." when its tooltip has the whole text.
+		if b.tooltip_text != "" and b.text.ends_with(b.tooltip_text):
+			return ""
 		if b.clip_text or b.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
 			var box := b.get_theme_stylebox("normal")
 			var width := b.get_theme_font("font").get_string_size(b.atr(b.text), HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x

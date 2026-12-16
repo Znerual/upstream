@@ -74,3 +74,4 @@ politics: the camps take {sum} of group {}
 politics: unknown law {id}
 politics: levels of {} out of order
 politics: no text {key}
+^Industrial area near |^Wastewater plant | (coal |district heating )*power plant| (coal|iron ore|salt|lead-zinc) mine( and saline| and brine pipeline)?| lead smelter| magnesite (mine and )?works| (aluminium|steel) works| sugar factory

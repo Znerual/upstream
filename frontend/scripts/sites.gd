@@ -129,8 +129,8 @@ func setup(p_sim, p_terrain, p_camera: Camera3D, p_views, dir: String) -> bool:
 		return false
 	if data.settlement_count() + data.industry_count() == 0:
 		return false
-	Language.add_names(PackedStringArray(range(data.settlement_count()).map(func(i): return str(data.settlement_info(i, 2000)["name"]))
-		+ range(data.industry_count()).map(func(i): return str(data.industry_info(i, 2000)["name"]))))
+	Language.add_place_names(range(data.settlement_count()).map(func(i): return str(data.settlement_info(i, 2000)["name"]))
+		+ range(data.industry_count()).map(func(i): return str(data.industry_info(i, 2000)["name"])))
 	_shader = load("res://shaders/sites.gdshader")
 	name = "Sites"
 	_animate = OS.get_environment("UPSTREAM_SCREENSHOT") == ""

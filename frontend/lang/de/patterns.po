@@ -468,3 +468,57 @@ msgstr "Vollzug {1} %: {2} % halten das Gesetz ein"
 
 msgid "majority %d"
 msgstr "Mehrheit ab {1}"
+
+msgid "Industrial area near %s"
+msgstr "Industriegebiet bei {1}"
+
+msgid "Industrial area"
+msgstr "Industriegebiet"
+
+msgid "%s coal power plant"
+msgstr "Kohlekraftwerk {1}"
+
+msgid "%s district heating power plant"
+msgstr "Fernheizkraftwerk {1}"
+
+msgid "%s power plant"
+msgstr "Kraftwerk {1}"
+
+msgid "%s coal mine"
+msgstr "Kohlebergwerk {1}"
+
+msgid "%s iron ore mine"
+msgstr "Eisenerzbergwerk {1}"
+
+msgid "%s salt mine"
+msgstr "Salzbergwerk {1}"
+
+msgid "%s salt mine and saline"
+msgstr "Salzbergwerk und Saline {1}"
+
+msgid "%s salt mine and brine pipeline"
+msgstr "Salzbergwerk und Soleleitung {1}"
+
+msgid "%s lead-zinc mine"
+msgstr "Blei-Zink-Bergwerk {1}"
+
+msgid "%s lead smelter"
+msgstr "Bleihütte {1}"
+
+msgid "%s magnesite works"
+msgstr "Magnesitwerk {1}"
+
+msgid "%s magnesite mine and works"
+msgstr "Magnesitbergbau und -werk {1}"
+
+msgid "%s aluminium works"
+msgstr "Aluminiumwerk {1}"
+
+msgid "%s steel works"
+msgstr "Stahlwerk {1}"
+
+msgid "%s sugar factory"
+msgstr "Zuckerfabrik {1}"
+
+msgid "%s %.0f MW"
+msgstr "{1} {2} MW"
