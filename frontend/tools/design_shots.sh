@@ -78,8 +78,9 @@ shots=(
   "62-politics-start|UPSTREAM_SEASONS=1 UPSTREAM_PANEL=politics"
   "67-politics-promises|UPSTREAM_SEASONS=2 UPSTREAM_DEV_OFFERS=1 UPSTREAM_ACCEPT_OFFER=1 UPSTREAM_PANEL=politics"
   "68-politics-fallen|UPSTREAM_SEASONS=112 UPSTREAM_PLAN_LAW=tariff=1.5 UPSTREAM_PANEL=politics"
-  "63-law-camps|UPSTREAM_SEASONS=1 UPSTREAM_PANEL=law UPSTREAM_LAW_SLIDER=env_flow=0.3"
-  "64-summary-offers|UPSTREAM_SEASONS=20 UPSTREAM_SUMMARY=1"
+  "63-law-camps|UPSTREAM_SEASONS=1 UPSTREAM_DEV_OFFERS=1 UPSTREAM_ACCEPT_OFFER=1 UPSTREAM_PANEL=law UPSTREAM_LAW_SLIDER=tariff=1.5"
+  "64-summary-offers|UPSTREAM_SEASONS=16 UPSTREAM_SUMMARY=1"
+  "69-politics-lost|UPSTREAM_SEASONS=96 UPSTREAM_PANEL=politics"
   "65-new-game|UPSTREAM_MODE=ask"
   "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.

@@ -1327,7 +1327,8 @@ func _show_law_section(section: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor, "food": _law_food_anchor}
-	var anchor: Control = anchors.get(section)
-	if anchor != null and is_instance_valid(anchor):
+	# Untyped: another window may have opened in the two frames, and the heading is gone with the old one.
+	var anchor = anchors.get(section)
+	if is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")
 		scroll.scroll_vertical = int(anchor.position.y) - 8

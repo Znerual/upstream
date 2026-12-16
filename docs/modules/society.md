@@ -126,7 +126,9 @@ one that agrees most). It writes 2 to 4 bills for the term: introduce, tighten, 
 of its camps plus half the support of the country; votes after 4, 7, 10 and 13 seasons. A law that any camp of the
 government wants is never cut. A partner that loses more than 3 points blocks a new law. A law that was passed rests for 8
 years and a failed one for 4, so nothing swings with every election. Laws have a first year and fund-paid programmes need a
-reserve in the water fund (`[introduce]`). A bill passes with `0.95 logistic((12 + support of the country - pressure)/10)`.
+reserve in the water fund (`[introduce]`). The pumping quota is never proposed: the permits it cuts are the demand of the
+first season, so after decades of growth it leaves towns without water (`docs/validation/`, 2026-12-16, Camps, governments
+and coalitions). A bill passes with `0.95 logistic((12 + support of the country - pressure)/10)`.
 
 **Means of the opposition.** A motion against a bill (pressure 8 at an approval of 50, 40 % of the law's capital cost), a
 campaign in each group that loses by it (3 points plus its weighted loss, 5 capital), or a compromise: the player's votes
