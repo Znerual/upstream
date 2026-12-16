@@ -223,7 +223,7 @@ pub struct CountryState {
     /// Season of the lost election while the player is in opposition (`opposition.rs`).
     #[serde(default)]
     pub opposition_since: Option<u32>,
-    /// Seats, government, programme and promises (`politics`; off in saves made before 2026-12-17).
+    /// Seats, government, programme and promises (`politics`; off in saves made before 2026-12-16).
     #[serde(default)]
     pub politics: crate::politics::Politics,
     pub day_zero_days: Option<f64>,

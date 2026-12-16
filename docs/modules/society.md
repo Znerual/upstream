@@ -99,7 +99,7 @@ Code: `politics/` (`agenda.rs` programme, votes and reactions; `coalition.rs` se
 sentences; `auto.rs` answers for scripted runs). Values and texts: `regions/common/politics.toml` (all game design,
 estimated). State: `CountryState::politics`. Active in campaigns and scenarios with an election before the end; not in the
 sandbox, in free play, with "Simple elections" (New game, `RunSetup::simple_elections`), with `UPSTREAM_DEV_KEEP_OFFICE`, or
-in saves from before 2026-12-17.
+in saves from before 2026-12-16.
 
 **Camps.** Four fictional camps stand for parts of the interest groups (town, countryside, industry, river) and for no real
 party. What a camp wants is the change of the target approval of its groups, weighted by size and influence, from the
@@ -632,7 +632,7 @@ sector shares, and the elasticity papers.
    fixed table by year?
 3. Is the national water fund the right scope for the budget, or should the player manage the whole
    state budget with water as one item (then Austria's revenue is far larger and debt matters more)?
-4. Elections stay a draw on the mean approval. Camps and coalitions (2026-12-17) give the result a shape, but the groups
+4. Elections stay a draw on the mean approval. Camps and coalitions (2026-12-16) give the result a shape, but the groups
    decide which laws pass only through the camps' support.
 5. Sanctions are modelled as GDP hits only; trade in water-intensive goods (virtual water) is
    left to a later module.

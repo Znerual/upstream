@@ -51,6 +51,7 @@ extends Node3D
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election has no effect and no other loss ends the run
 ##   UPSTREAM_DEV_OPPOSITION=1   development: the run starts in opposition (laws by motions, docs/modules/society.md)
 ##   UPSTREAM_DEV_OFFERS=1  development: the run starts after a narrow victory, with a coalition partner to choose
+##   UPSTREAM_ACCEPT_OFFER=1  take the first offer of a coalition before the first season (with UPSTREAM_DEV_OFFERS)
 ##   UPSTREAM_LOAD=PATH|latest  go on with a saved campaign (save_store.gd); UPSTREAM_SAVES=DIR keeps the saves
 ##                          in another folder; UPSTREAM_START=1|0 show or skip the start screen (start_screen.gd);
 ##                          UPSTREAM_PANEL=save|load|quick_load opens the window of the saves (saves.gd)
@@ -769,6 +770,11 @@ func _centre_in_free_area() -> void:
 func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
 	await get_tree().process_frame
+	if actions != null and OS.get_environment("UPSTREAM_ACCEPT_OFFER") == "1":
+		var offers: Array = actions.api.politics().get("offers", [])
+		var refused: String = actions.api.plan_politics({"kind": "accept", "camp": offers[0]["camp"]}) if not offers.is_empty() else "no offer"
+		if refused != "":
+			push_warning("UPSTREAM_ACCEPT_OFFER: " + refused)
 	if actions != null and OS.get_environment("UPSTREAM_PLAN_LAW") != "":
 		for entry in OS.get_environment("UPSTREAM_PLAN_LAW").split(",", false):
 			var parts := entry.split("=")

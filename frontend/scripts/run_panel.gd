@@ -257,8 +257,6 @@ func _score(d: Dictionary, over: bool) -> void:
 	var out: int = d["opposition_seasons"]
 	if out > 0:
 		Style.text(_body, "%d of the %d seasons were played in opposition, with laws only by motions." % [out, d["series"]["t"].size()], "small", true)
-	for part in [["fallen", FALLEN_TEXT], ["governments", GOVERNMENTS_TEXT]]:
-		_politics_lines(d[part[0]], part[1])
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
@@ -273,13 +271,16 @@ func _score(d: Dictionary, over: bool) -> void:
 		grid.add_child(bar)
 		Style.text(grid, "%.0f of %.0f points" % [c["points"], c["weight"]], "data")
 		Style.text(grid, c["detail"], "small", true)
+	for part in [["governments", GOVERNMENTS_TEXT], ["fallen", FALLEN_TEXT]]:
+		_politics_lines(d[part[0]], part[1])
 
 
 ## Who governed when, and the laws that other governments took back; nothing with simple elections.
 func _politics_lines(list: Array, head: String) -> void:
 	if list.is_empty():
 		return
-	Style.text(_body, head, "label")
+	Style.gap(_body, Style.SPACE_1)
+	Style.text(_body, head, "title")
 	for x in list:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", Style.SPACE_3)

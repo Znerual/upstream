@@ -340,6 +340,49 @@ fn a_compromise_saves_one_law_for_the_votes_on_another() {
     assert!(yes > 5 && no > 5, "{yes} {no}");
 }
 
+/// What is shown is what is drawn: over many draws the shares of accepted compromises and passed
+/// bills are the chances named before.
+#[test]
+fn the_chances_shown_are_the_shares_drawn() {
+    let (cfg, mut base) = beaten(2010, &["country", "industry"]);
+    set_law(&mut base, "fertiliser_limit", 1.0);
+    set_law(&mut base, "residual_flow", 1.0);
+    base.debt_meur = -1.0e5;
+    write_programme(&cfg, &mut base);
+    let (a, b) = (
+        base.politics.bills[0].clone(),
+        base.politics.bills[1].clone(),
+    );
+    let trade = compromise_chance(&cfg, &base, &a, &b);
+    let vote = chance(&cfg, &base, &a);
+    let n = 4000;
+    let (mut accepted, mut passed) = (0, 0);
+    let mut seed = base.politics.rng;
+    for _ in 0..n {
+        let mut st = base.clone();
+        st.politics.rng = seed;
+        if let Event::Compromise { accepted: true, .. } =
+            compromise(&cfg, &mut st, a.id, b.id).unwrap()
+        {
+            accepted += 1;
+        }
+        let mut st = base.clone();
+        st.politics.rng = seed;
+        st.politics.bills.truncate(1);
+        st.season = a.vote_season;
+        let mut events = Vec::new();
+        votes(&cfg, &mut st, &mut events);
+        if matches!(events[0], Event::GovernmentBill { passed: true, .. }) {
+            passed += 1;
+        }
+        seed = st.politics.rng;
+    }
+    for (count, p) in [(accepted, trade), (passed, vote)] {
+        let share = f64::from(count) / f64::from(n);
+        assert!((share - p).abs() < 0.03, "drawn {share}, shown {p}");
+    }
+}
+
 #[test]
 fn events_change_the_programme_once_per_term() {
     let (cfg, mut st) = beaten(2010, &["country"]);

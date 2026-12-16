@@ -46,7 +46,7 @@ const T := {
 	"stands": "Camps",
 	"counter": "Table a motion against it",
 	"campaign": "Campaign among {group}",
-	"campaign_note": "loses {n} points",
+	"campaign_note": "this group loses {n} points",
 	"effect": "costs {capital} political capital, the bill then passes with {p} %",
 	"planned": "ordered",
 	"done": "done",
@@ -78,6 +78,7 @@ const CHANCE_WIDTH := 90.0
 
 var api  # UpstreamActions or null
 var selected := -1  # bill shown in detail
+var _refusal := ""  # why the last order was not possible
 var _panels
 
 
@@ -93,14 +94,6 @@ static func _first_up(s: String) -> String:
 	return s.substr(0, 1).to_upper() + s.substr(1)
 
 
-## Whether an election result waits for an answer (the window opens by itself then).
-func decision_open() -> bool:
-	if api == null:
-		return false
-	var p: Dictionary = api.politics()
-	return not p.is_empty() and not p["offers"].is_empty() and not p["offers"].any(func(o): return o["planned"])
-
-
 func fill(panels, body: VBoxContainer) -> void:
 	_panels = panels
 	var p: Dictionary = api.politics() if api != null else {}
@@ -108,6 +101,9 @@ func fill(panels, body: VBoxContainer) -> void:
 		var run: Dictionary = api.run_status() if api != null else {}
 		panels._label(body, say("simple" if run.get("next_election_year", 0) > 0 else "none"), 13, DIM_TEXT, true)
 		return
+	if _refusal != "":
+		panels._label(body, Style.units(_first_up(_refusal) + "."), 13, WARN, true)
+		_refusal = ""
 	if not p["offers"].is_empty():
 		_offers(body, p)
 	_government(body, p)
@@ -120,7 +116,7 @@ func fill(panels, body: VBoxContainer) -> void:
 
 func _head(body: Control, text: String) -> void:
 	Style.gap(body, Style.SPACE_1)
-	Style.text(body, text, "title")
+	Style.text(body, text, "title", true)
 	Style.rule(body)
 
 
@@ -344,10 +340,10 @@ static func stands_text(camps: Array) -> String:
 
 ## Lines for a law change in the law window: promises it touches, a bill on the same law, the camps.
 ## `q` is `UpstreamActions.quote_policy`; empty with simple elections.
-static func law_lines(q: Dictionary) -> PackedStringArray:
+static func law_tail(q: Dictionary) -> String:
 	var out := PackedStringArray()
 	if not q.has("camps"):
-		return out
+		return ""
 	if q["breaks"] != "":
 		out.append(say("law_breaks", {"camp": q["breaks"]}))
 	elif q["keeps"] != "":
@@ -356,7 +352,7 @@ static func law_lines(q: Dictionary) -> PackedStringArray:
 		out.append(say("law_bill", {"bill": q["bill"]}))
 	if not q["camps"].is_empty():
 		out.append(stands_text(q["camps"]))
-	return out
+	return "" if out.is_empty() else "\n" + "\n".join(out)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -399,11 +395,8 @@ func _lines(body: VBoxContainer, list: Array, when: String) -> void:
 
 func _do(order: Dictionary) -> void:
 	var err: String = api.plan_politics(order)
-	if err != "":
-		push_warning(err)
-		Audio.cue("warn")
-	else:
-		Audio.cue("stamp")
+	_refusal = err
+	Audio.cue("stamp" if err == "" else "warn")
 	_panels.refresh()
 
 

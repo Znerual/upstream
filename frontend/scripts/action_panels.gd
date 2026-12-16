@@ -1095,9 +1095,7 @@ func _law_row(p: Dictionary) -> void:
 				groups.append("%s %+.0f" % [a["group"], a["points"]])
 			if not groups.is_empty():
 				info.text += " Target approval: " + ", ".join(groups) + "."
-			var politics := Politics.law_lines(q)
-			if not politics.is_empty():
-				info.text += "\n" + "\n".join(politics)
+			info.text += Politics.law_tail(q)
 			info.add_theme_color_override("font_color", WARN if q.get("breaks", "") != "" else DIM_TEXT)
 		else:
 			var err: String = q["error"]
