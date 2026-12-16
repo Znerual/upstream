@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from ecology_pressure_fit import confusion, kappa  # noqa: E402
+from ecology_pressure_fit import confusion, kappa
 
 # Longest name first: "sehr gut" and "gut" share their end, not their start.
 CLASSES = [("sehr gut", 1), ("gut", 2), ("mäßig", 3), ("unbefriedigend", 4), ("schlecht", 5)]

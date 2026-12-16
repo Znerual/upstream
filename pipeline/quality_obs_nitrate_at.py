@@ -28,7 +28,7 @@ import pyogrio
 from pyproj import Transformer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import quality_obs_snap  # noqa: E402
+import quality_obs_snap
 
 ROW = re.compile(r"^\s*(FW\d{8})\s+(.*?)\s+(\d+)\s+(\d+,\d+)\s+(\d+,\d+)\s+(\d+,\d+)\s*$")
 

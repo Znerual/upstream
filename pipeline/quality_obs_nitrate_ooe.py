@@ -24,7 +24,7 @@ import geopandas as gpd
 import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import quality_obs_snap  # noqa: E402
+import quality_obs_snap
 
 # Mass of nitrate per mass of its nitrogen.
 NITRATE_PER_N = 62.0 / 14.0

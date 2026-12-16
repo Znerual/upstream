@@ -71,7 +71,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import ecology_catchment  # noqa: E402
+import ecology_catchment
 
 RESIDUAL = [("Mindestabfluss (guter Zustand)", "good"), ("Basisabfluss (Fischpassierbarkeit)", "moderate"),
             ("minimaler Basisabfluss", "poor"), ("trockenfallen", "bad")]
