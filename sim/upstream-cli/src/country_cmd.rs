@@ -11,6 +11,8 @@
 //!   `owners` list of the mask header, of the country holding most of the unit's cells, read from the
 //!   mask's owner grid when the header names one), `upstream_km2.bin` (float32 upstream
 //!   area of every cell) and `d8.bin` (D8 direction codes of `upstream_sim::terrain`).
+//! - `links <units_dir> --dem <grid_prefix> [--divide-m 25]`: the aquifer links of the units without those
+//!   across groundwater divides (`country_links.rs`).
 //! - `boundaries --cuts <csv> --dates <dates.txt> --out <dir>`: the cut inflow series and the
 //!   standard boundary table (`country_model.rs`).
 //! - `regionalise <units_dir> --forcing <pkg> --latitude-raster <lat.bin> --lithology <prefix>
@@ -58,6 +60,12 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
                 .split_first()
                 .ok_or("country glaciers needs <units_dir>")?;
             crate::country_glaciers::run(units, &Options::parse(options)?)
+        }
+        "links" => {
+            let (units, options) = rest
+                .split_first()
+                .ok_or("country links needs <units_dir>")?;
+            crate::country_links::run(units, &Options::parse(options)?)
         }
         "regionalise" | "run" => {
             let (units, options) = rest

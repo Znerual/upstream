@@ -62,6 +62,7 @@ pub mod climate;
 pub mod climate_delta;
 pub mod country;
 pub mod diversion;
+pub mod divides;
 pub mod ecology;
 pub mod emissions_data;
 pub mod fair;
