@@ -142,8 +142,9 @@ Few levers, centred on data sharing and benefit sharing:
 - Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
   report after each run.
 - Status (2026-12-15): built (`modules/modes.md`). Campaigns to 2000, 2050 or 2100 with a score and a grade, six
-  scenarios of Austria, a sandbox, free play after a completed run and the debrief. Not built: scenarios of other
-  regions (no packages), an AMOC collapse or a cleared Amazon (no such process in the model).
+  scenarios of Austria, a sandbox (with a collapse of the Atlantic circulation as a lever since 2026-12-16), free play
+  after a completed run and the debrief. Not built: scenarios of other regions (no packages), a cleared Amazon (no such
+  process in the model).
 
 ## 4. Knowledge tree and preview
 
@@ -248,8 +249,11 @@ From `research/quality.md`:
 ### 5.5 Global and ocean layer
 
 - FaIR for emissions to concentrations to global temperature.
-- ENSO and AMOC states from historic indices during the record; simple oscillator and box
-  model beyond it; mapped to precipitation and temperature patterns.
+- ENSO state from historic indices during the record; simple oscillator beyond it; mapped to precipitation and
+  temperature patterns (not built).
+- AMOC: a collapse as a lever of the sandbox with a prescribed time course and a regional pattern per share of the
+  circulation lost, beside the pattern scaling (`modules/climate-game.md`, section 3). No ocean box model: the
+  weakening that goes with the warming is part of the CMIP6 patterns.
 
 ## 6. Technology
 
@@ -322,11 +326,13 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 6. Water quality and health (done): rivers, lakes, aquifers, treatment trains, waterborne disease with a
    regional case fatality, cholera epidemics (SIWR) with introduction, levers and the epidemic lose
    condition (`docs/modules/quality.md`).
-7. Climate layer (done, except land-use kernels and ENSO/AMOC): FaIR port fitted to HadCRUT5, RCMIP and
+7. Climate layer (done, except land-use kernels and ENSO): FaIR port fitted to HadCRUT5, RCMIP and
    PRIMAP-hist emissions with selectable SSP baselines, pattern scaling from a 15-model CMIP6 ensemble with
    EURO-CORDEX precipitation where the region selects it (`docs/modules/climate-layer.md`,
-   `docs/modules/climate-game.md`). Land-use kernels and ENSO/AMOC states: not built (small effect,
-   high cost for Austria).
+   `docs/modules/climate-game.md`). Land-use kernels and an ENSO state: not built (small effect,
+   high cost for Austria). A collapse of the Atlantic overturning circulation: built as a sandbox lever. Its effect on
+   Austria is not small, as this list said until 2026-12-16: the published model runs give a cooling of several
+   kelvin and a drier summer half year (`docs/modules/climate-game.md`, section 3).
 8. Observation model and forecast ensembles (done): fog of knowledge, stations, preview bands
    (`docs/modules/observe.md`, `docs/modules/views.md`).
 9. Weather after the record (done): stochastic multi-site generator in Rust (`docs/modules/weather-generator.md`),
@@ -463,7 +469,7 @@ layer, quality module, front end) are done; section 9 holds their results. What 
 
 **Model (the "Open" notes of section 9)**
 
-5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and ENSO/AMOC states;
+5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and an ENSO state;
    a soil ice store before cold-region countries are added.
 6. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
    without the land-use adjustment, a verified urban temperature value; land subsidence (low relevance for Austria).

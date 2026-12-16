@@ -24,7 +24,8 @@ record, parameters, demand, rules, the trained weather generator. The save holds
   outcome, the histories behind the charts and windows;
 - the basin with all its layers (soil, rivers, lakes and reservoirs, aquifer, karst, snow, glaciers, quality, land cover,
   wetlands, sediment, recharge works, river leakage, hourly step), and the natural reference of the ecology model;
-- the climate of the game (world emissions, the three FaIR runs, summits, pledges) and the state of the weather generator.
+- the climate of the game (world emissions, the three FaIR runs, summits, pledges, the collapse of the Atlantic circulation with
+  the days it has changed; a save without it loads with none) and the state of the weather generator.
   Of the weather generated after the record only the last two days are kept, because nothing reads older ones; they come
   back as gaps (NaN);
 - mode, objectives, score history, decisions and end of the run (`docs/modules/modes.md`, section 5);
@@ -34,7 +35,7 @@ record, parameters, demand, rules, the trained weather generator. The save holds
 Not saved: caches, handles of the GPU, and facts derived from the state (`Campaign::publish_facts` computes them again).
 The seasons run on the CPU on every machine; a graphics adapter only runs previews (`docs/modules/gpu.md`), so no device
 holds state of a campaign. Two things a season changes in the weather of the package come back from the climate after a load
-(`Game::restore_weather`): the extra warming of the sandbox on the record days and, without a land-cover layer, the rise of
+(`Game::restore_weather`): the extra warming and the Atlantic collapse of the sandbox on the record days and, without a land-cover layer, the rise of
 CO2. The first preview after a load therefore shows what it showed before the save.
 
 A campaign is saved between two seasons only. The open plan before Next season is part of it.

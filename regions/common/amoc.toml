@@ -12,7 +12,7 @@ source = "Mean of the RAPID array at 26.5 N, April 2004 to November 2024, standa
 [decline_years]
 value = 50.0
 status = "estimated"
-source = "Armstrong McKay et al. 2022 (Science 377, eabn7950) give 15 to 300 years for a tipping of the AMOC, quoted by Loriani et al. 2025 (Earth System Dynamics 16, 1611-1653), who call the range very dependent on the fresh water the experiments apply, often unrealistically much. The NAHosMIP models under 0.3 Sv of fresh water (Jackson et al. 2023, doi:10.5281/zenodo.14884357) reach half of their loss of years 81 to 100 after 15 to 35 years and 90 % after about 60 (mean of eight models; data/processed/amoc, amoc.csv). The S curve over 50 years has half after 25 and 90 % after 40: a collapse at the fast side of the range. The S shape is game design: a slow begin, the fastest change in the middle."
+source = "Armstrong McKay et al. 2022 (Science 377, eabn7950) give 15 to 300 years for a tipping of the AMOC, quoted by Loriani et al. 2025 (Earth System Dynamics 16, 1611-1653), who call the range very dependent on the fresh water the experiments apply, often unrealistically much. The NAHosMIP models under 0.3 Sv of fresh water (Jackson et al. 2023, doi:10.5281/zenodo.14884357) reach half of their loss of years 81 to 100 after 15 to 35 years and 90 % after about 65 (mean of eight models; data/processed/amoc, amoc.csv). The S curve over 50 years has half after 25 and 90 % after 40: a collapse at the fast side of the range. The S shape is game design: a slow begin, the fastest change in the middle."
 
 # The warming patterns come from CMIP6 models that weaken their own AMOC as they warm. A day that carries a warming
 # dT therefore has lost this share times dT already, and the collapse adds the rest only.
