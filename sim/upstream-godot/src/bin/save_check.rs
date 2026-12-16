@@ -6,7 +6,7 @@
 //!   save_check resume <package> <save file> <seasons after>
 //!
 //! `run` is `campaign:END_YEAR`, `scenario:ID` or `sandbox` (every lever moved); without it the
-//! standard campaign is played. With 0 seasons before the save the run is saved at its start.
+//! campaign to 2100 is played. With 0 seasons before the save the run is saved at its start.
 //!
 //! `compare` plays a campaign with orders, laws and research, saves it with an open plan, plays
 //! on, then lets a new process (`resume`) load the file and play the same seasons. Per season both
@@ -30,6 +30,8 @@ use upstream_sim::snapshot::{Snapshot, debug_hash};
 
 const REGION: &str = "austria";
 const SEED: u64 = 1;
+/// The run without an argument.
+const STANDARD: &str = "campaign:2100";
 
 fn regions() -> PathBuf {
     std::env::var_os("UPSTREAM_REGIONS").map_or_else(
@@ -274,17 +276,16 @@ fn run_setup(text: &str) -> Result<RunSetup, String> {
 
 fn compare(package: &Path, before: usize, after: usize, run: Option<&str>) -> Result<bool, String> {
     let t = Instant::now();
-    let (mut c, mut g) = match run {
-        Some(text) => Campaign::load_run(
-            package,
-            &regions(),
-            REGION,
-            SEED,
-            &run_setup(text)?,
-            &Progress::none(),
-        )?,
-        None => Campaign::load(package, &regions(), REGION, SEED)?,
-    };
+    // Always as a run of the game: `Campaign::load` carries the tables built into the binary and no
+    // package name, which a loaded save has, so the static data would differ.
+    let (mut c, mut g) = Campaign::load_run(
+        package,
+        &regions(),
+        REGION,
+        SEED,
+        &run_setup(run.unwrap_or(STANDARD))?,
+        &Progress::none(),
+    )?;
     println!(
         "{}: {} units, {:.2} s, {}",
         c.run().name(),

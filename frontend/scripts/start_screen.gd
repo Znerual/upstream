@@ -15,8 +15,12 @@ const MapDetail := preload("res://scripts/map_detail.gd")
 const ModeScreen := preload("res://scripts/mode_screen.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Native := preload("res://scripts/native.gd")
+const Tutorial := preload("res://scripts/tutorial.gd")
 const ENV_VAR := "UPSTREAM_START"
 const MENU_WIDTH := 620
+const TOUR_TITLE := "Your first game"
+const TOUR_LINE := "A guided tour in a small valley. You can leave it at any time."
+const TOUR_AGAIN := "First time here? Take the guided tour in a small valley."
 
 ## Mode of the new game (`UpstreamActions.configure_run`); {} for the standard campaign.
 var run_setup := {}
@@ -62,12 +66,17 @@ func setup(title: String, dir: String) -> void:
 	page.add_child(_menu)
 	var entries: Array = Store.list(dir)
 	var newest := Store.latest(entries)
+	# The guided tour: a card of its own the first time, later under New game.
+	var tour := Tutorial.package_dir(dir)
+	var first_time := tour != "" and newest.is_empty() and not Tutorial.was_offered()
 	if not newest.is_empty():
 		_card("Continue", Store.summary(newest), "Continue", "PrimaryButton", func(): _continue(newest))
 	# The map that plays (a map with several details: the remembered one).
 	var map := MapDetail.resolve(dir)
 	var info: Dictionary = Native.make("UpstreamActions").modes_info(map if map != "" else dir, Actions.regions_dir(), Actions.region())
-	var kind := "PrimaryButton" if newest.is_empty() else ""
+	var kind := "PrimaryButton" if newest.is_empty() and not first_time else ""
+	if first_time:
+		_card(TOUR_TITLE, TOUR_LINE, "Start", "PrimaryButton", func(): _tour(tour))
 	if info.get("available", false) and not info.has("error"):
 		_card("New game", "%s: a campaign, a scenario from the record or the sandbox." % title, "Choose", kind, show_modes)
 	else:
@@ -86,6 +95,13 @@ func setup(title: String, dir: String) -> void:
 		run_setup = setup_dict
 		_decide("", dir))
 	_new_box.add_child(_modes)
+	if tour != "":
+		var again := Button.new()
+		again.theme_type_variation = "LinkLikeButton"
+		again.text = TOUR_AGAIN
+		again.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		again.pressed.connect(func(): _tour(tour))
+		_new_box.add_child(again)
 	_load_box = VBoxContainer.new()
 	_load_box.add_theme_constant_override("separation", Style.SPACE_2)
 	_load_box.visible = false
@@ -134,6 +150,13 @@ func _card(title: String, line: String, action: String, kind: String, callback: 
 	row.add_child(button)
 
 
+## A new standard game on the smallest map with the guided tour (tutorial.gd).
+func _tour(dir: String) -> void:
+	Tutorial.requested = true
+	run_setup = {}
+	_decide("", dir)
+
+
 ## Continue: at once, or through the list when something has changed since the save.
 func _continue(e: Dictionary) -> void:
 	show_saves()
@@ -163,5 +186,6 @@ func _show(box: Control, width: float) -> void:
 
 
 func _decide(path: String, dir: String) -> void:
+	Tutorial.set_offered()
 	decided.emit(path, dir)
 	queue_free()

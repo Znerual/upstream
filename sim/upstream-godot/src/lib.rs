@@ -18,6 +18,8 @@ mod ecology_api;
 pub mod ecology_game;
 pub mod ecology_views;
 mod energy_api;
+pub mod explain;
+mod explain_api;
 pub mod export;
 pub mod flood_cache;
 pub mod floodplain_views;

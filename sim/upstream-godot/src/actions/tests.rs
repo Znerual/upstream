@@ -139,13 +139,13 @@ pub(super) fn demand(growth: f64) -> DemandTable {
     DemandTable::from_years(vec![(2000, a), (2004, b)]).unwrap()
 }
 
-pub(super) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
+pub(crate) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
     campaign_with_water_use(growth, fast_projects, WATER_USE)
 }
 
 /// [`campaign_with`] with the intakes fixed at the start (the municipal works do not follow the
 /// demand), so that growing demand runs into the intake capacity.
-fn campaign_with_fixed_intakes(growth: f64) -> (Campaign, Game) {
+pub(crate) fn campaign_with_fixed_intakes(growth: f64) -> (Campaign, Game) {
     let fixed = WATER_USE.replace("follow_demand = true", "follow_demand = false");
     assert_ne!(
         fixed, WATER_USE,
