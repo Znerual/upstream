@@ -36,5 +36,24 @@ itself assigned from pressures, and they decide the class of few rivers. On the 
 constant answer "moderate"; kappa is above zero because the misses are closer. Limits set again on the training half with the simulated
 elements give 0.472 on the held-out half, against 0.478: the limits stay.
 
+**What it moves in the game.** Passive runs on the packages of main (4a0cd25) and of this branch, all its changes together (sediment
+and nitrate included), seed 1, ecology index of the season report and points:
+
+| Run | Index at the end, main | this branch | Points, main | this branch |
+|---|---:|---:|---:|---:|
+| Austria, 1950 to 1955 (23 seasons, lowest 0.546 and 0.520) | 0.571 | 0.534 | 37.1 | 34.6 |
+| Austria, `recovery` (target 0.563) | 0.560 | 0.525 | 38.8 | 36.2 |
+| Austria, `clean-rivers` (target 0.579) | 0.575 | 0.528 | 41.7 | 38.4 |
+| Greimpersdorf, `recovery` (0.705) | 0.686 | 0.617 | 59.6 | 56.0 |
+| Greimpersdorf, `clean-rivers` (0.715) | 0.695 | 0.617 | 69.5 | 63.8 |
+| Greimpersdorf, `clean-rivers`, measures for rivers, health and laws | 0.733 | 0.668 | 72.8 | 67.6 |
+| Opponitz, `recovery` (0.735) | 0.718 | 0.658 | 64.3 | 59.9 |
+| Opponitz, `clean-rivers` (0.735) | 0.718 | 0.658 | 72.6 | 68.1 |
+
+At the end the index is lower by 0.035 to 0.078, because the surveyed banks, the corridors and the land of the catchment now count; it
+still answers to measures (Greimpersdorf: up 0.05, before 0.04). The share of people with safe water is the same in the 23 seasons
+and at the end of every run; the largest difference is one season, spring 1970 in Austria (0.896 and 0.889). The targets for the
+rivers have to be measured again.
+
 Reproduce: `pipeline/ecology_reaches.py --landcover ... --status ...`, `pipeline/ecology_pressure_fit.py`,
 `pipeline/ecology_biology_obs.py data/raw`.

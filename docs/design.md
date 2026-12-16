@@ -470,7 +470,8 @@ layer, quality module, front end) are done; section 9 holds their results. What 
    a soil ice store before cold-region countries are added.
 6. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
    without the land-use adjustment, a verified urban temperature value; land subsidence (low relevance for Austria).
-7. Sediment and rivers: karst against dolomite supply, trapping in chains of run-of-river plants, ratings for the German cuts,
+7. Sediment and rivers: karst against dolomite supply (the Steyr carries a fifth of the simulated load), trapping in chains of
+   run-of-river plants, ratings for the German cuts,
    crop-specific cover, bank erosion; a drainage map for field drains.
 8. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
    plans, ice jams beyond the supply works; surface runoff and flood peaks, glaciers, sediment and ecology are being worked
