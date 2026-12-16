@@ -115,9 +115,8 @@ source = "Game design: a government with a majority passes most of its laws; pub
 # reserve of min_reserve_gdp. only_after: proposed only as an answer to an event. Laws that are not listed are never
 # introduced; every law in force can be weakened or repealed. The years keep a government from being ahead of its time;
 # they follow the general course of Austrian water and environmental law and are game design.
-# pumping_quota is left out on purpose: the permits it cuts are those of the demand of the first season
-# (water.rs, baseline_permit_m3d), so after decades of growth even a mild quota leaves towns without water (measured on the
-# Ybbs from 2000: 26 % of the demand delivered at level 0.4). No sensible government would propose it.
+# pumping_quota is left out on purpose: it cuts the permits of every use, towns included, so it costs approval in each
+# group. It stays a measure of the player.
 [introduce]
 min_reserve_gdp = 0.0005
 status = "estimated"
