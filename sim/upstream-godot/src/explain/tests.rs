@@ -1,0 +1,515 @@
+//! Tests of the explanations on the four-unit campaign of `actions/tests.rs`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use upstream_sim::{observe::stations::Location, snapshot::Snapshot, water_balance::UnitWater};
+
+use super::{
+    Ctx, Explain, SavedExplain, Words,
+    advisors::{self, Condition, Fact, Facts, NAMES, Table},
+    balance::{self, ROUNDING, Scope},
+    causes::{self, Page, cause},
+    fog::Source,
+    normals::Normals,
+};
+use crate::{
+    actions::{
+        Campaign,
+        tests::{campaign_with, campaign_with_fixed_intakes},
+    },
+    game::Game,
+};
+
+const PAGES: [&str; 17] = [
+    "approval",
+    "shortage",
+    "disease",
+    "flood",
+    "shortage",
+    "river",
+    "reservoir",
+    "wells",
+    "spring",
+    "flow",
+    "use",
+    "rain",
+    "snow",
+    "evap",
+    "ground",
+    "warming",
+    "disease",
+];
+
+/// Puts a station of `kind` at `unit`, whatever the research.
+fn station(g: &mut Game, kind: &str, unit: usize) {
+    g.knowledge
+        .network
+        .add(kind, Location::Unit(unit), None)
+        .unwrap();
+}
+
+/// A campaign whose demand outgrows its intakes, after `seasons` seasons.
+fn dry(seasons: usize) -> (Campaign, Game) {
+    let (mut c, mut g) = campaign_with_fixed_intakes(10.0);
+    for _ in 0..seasons {
+        c.advance(&mut g).unwrap();
+    }
+    (c, g)
+}
+
+fn all_pages(ctx: &Ctx) -> Vec<Page> {
+    let mut ids: BTreeSet<String> = PAGES.iter().map(|s| s.to_string()).collect();
+    for u in 0..ctx.campaign.units() {
+        ids.extend(PAGES.iter().map(|k| format!("{k}:{u}")));
+    }
+    ids.iter().filter_map(|id| cause(ctx, id)).collect()
+}
+
+fn texts(p: &Page) -> Vec<String> {
+    let mut v = vec![
+        p.kicker.clone(),
+        p.title.clone(),
+        p.text.clone(),
+        p.rest.clone(),
+    ];
+    for f in &p.figures {
+        v.extend([f.label.clone(), f.value.clone()]);
+    }
+    for l in &p.links {
+        v.extend([l.text.clone(), l.value.clone()]);
+    }
+    v.extend(p.needs.iter().chain(&p.act).map(|n| n.text.clone()));
+    v
+}
+
+#[test]
+fn every_text_is_in_the_table_and_filled() {
+    let (c, mut g) = dry(6);
+    for model in [false, true] {
+        if model {
+            g.knowledge.grant_node("hydrological_model").unwrap();
+            station(&mut g, "stream_gauge", 3);
+            station(&mut g, "rain_gauge", 0);
+        }
+        let ctx = Ctx::new(&c, &g).unwrap();
+        let pages = all_pages(&ctx);
+        assert!(pages.len() > 30, "{} pages", pages.len());
+        for p in &pages {
+            for t in texts(p) {
+                assert!(!t.contains(['{', '}', '[', ']']), "{}: {t}", p.id);
+            }
+        }
+        for year in [false, true] {
+            for scope in [Scope::Country, Scope::Above(3), Scope::Unit(2)] {
+                let d = balance::diagram(&c, &g, scope, year).unwrap();
+                for t in d
+                    .water
+                    .nodes
+                    .iter()
+                    .chain(&d.uses.nodes)
+                    .map(|n| &n.label)
+                    .chain([&d.title, &d.text, &d.missing])
+                {
+                    assert!(!t.contains(['{', '}', '[', ']']), "{t}");
+                }
+            }
+        }
+    }
+}
+
+/// Every key written in the sources of the explanations is in the table.
+#[test]
+fn every_key_of_the_code_is_in_the_table() {
+    let keys: BTreeSet<&String> = Words::table().keys().collect();
+    let code = [
+        include_str!("causes.rs"),
+        include_str!("balance.rs"),
+        include_str!("fog.rs"),
+        include_str!("mod.rs"),
+    ]
+    .concat();
+    let mut seen = 0;
+    for literal in code.split('"').skip(1).step_by(2) {
+        let group = literal.split('.').next().unwrap_or("");
+        if ![
+            "need", "act", "figure", "link", "why", "term", "usual", "source", "balance",
+        ]
+        .contains(&group)
+            || literal.split('.').count() != 2
+            || literal.contains(['{', ' ', '('])
+        {
+            continue;
+        }
+        seen += 1;
+        assert!(keys.contains(&literal.to_string()), "{literal}");
+    }
+    assert!(seen > 60, "{seen}");
+}
+
+/// Every link leads to a page, or is an end.
+#[test]
+fn every_link_leads_to_a_page() {
+    let (c, g) = dry(6);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    for p in all_pages(&ctx) {
+        for l in p.links.iter().filter(|l| !l.id.is_empty()) {
+            assert!(cause(&ctx, &l.id).is_some(), "{} -> {}", p.id, l.id);
+        }
+    }
+    for id in ["", "flow", "flow:99", "flow:x", "nothing:1"] {
+        assert!(cause(&ctx, id).is_none(), "{id}");
+    }
+}
+
+#[test]
+fn a_dry_tap_leads_to_its_source_and_to_the_river_balance() {
+    let (c, mut g) = dry(6);
+    station(&mut g, "rain_gauge", 0);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let root = cause(&ctx, "shortage").expect("demand outgrew the intakes");
+    let town = &root.links[0];
+    let page = cause(&ctx, &town.id).unwrap();
+    // The missing water is split completely.
+    let shares: f64 = page.links.iter().filter_map(|l| l.share).sum();
+    assert!(
+        (shares - 1.0).abs() < 0.03 || !page.rest.is_empty(),
+        "{shares}"
+    );
+    // The books of the supply window give the same shortage.
+    let unit: usize = town.id.split_once(':').unwrap().1.parse().unwrap();
+    let supply = ctx.outcome.supply.unit(unit).unwrap();
+    let claimed: f64 = ctx
+        .water
+        .uses
+        .claims
+        .iter()
+        .filter(|k| k.unit == unit)
+        .map(|k| k.short_m3())
+        .sum();
+    let books = supply.requested_m3 - supply.delivered_m3;
+    assert!(
+        (claimed - books).abs() < 1e-6 * supply.requested_m3,
+        "{claimed} {books}"
+    );
+    let source = page
+        .links
+        .iter()
+        .find(|l| !l.id.is_empty())
+        .expect("a source");
+    let source = cause(&ctx, &source.id).unwrap();
+    assert!(!source.links.is_empty());
+}
+
+/// The differences of the terms add up to the difference of the flow, for every catchment.
+#[test]
+fn the_parts_of_the_river_flow_add_up() {
+    let (c, g) = dry(5);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let usual = ctx.usual.as_ref().expect("normals of the record");
+    let reaches = &g.package().reaches;
+    for u in 0..4 {
+        let mask = ctx.above(u);
+        let now = ctx.water.ledger.area(reaches, &mask);
+        let then = usual.area(reaches, &mask);
+        assert!(now.residual().abs() < ROUNDING * now.inputs());
+        assert!(
+            then.residual().abs() < ROUNDING * then.inputs(),
+            "{}",
+            then.residual()
+        );
+        let sum: f64 = causes::terms_for_test(&now, &then)
+            .iter()
+            .map(|t| t.2)
+            .sum();
+        let difference = now.river_out - then.river_out;
+        assert!(
+            (sum - difference).abs() < 1e-5 * now.inputs(),
+            "unit {u}: {sum} {difference}"
+        );
+    }
+}
+
+/// Without stations and research nothing of the hidden state is told.
+#[test]
+fn what_nobody_measures_is_named_as_unknown() {
+    let (c, g) = dry(5);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let flow = cause(&ctx, "flow:3").unwrap();
+    assert!(!flow.figures[0].source.known(), "{:?}", flow.figures[0]);
+    assert!(!flow.needs.is_empty());
+    assert!(flow.rest.contains("rain and snow") && flow.rest.contains("evaporation"));
+    // Only the records of the water use have a number.
+    assert!(flow.links.iter().all(|l| l.source == Source::Books));
+    for id in ["rain:3", "snow:3", "evap:3", "ground:3"] {
+        let p = cause(&ctx, id).unwrap();
+        assert!(p.figures.iter().all(|f| !f.source.known()), "{id}");
+        assert!(p.figures.iter().all(|f| f.value == "not known"), "{id}");
+        assert!(!p.needs.is_empty(), "{id}");
+    }
+    let d = balance::diagram(&c, &g, Scope::Above(3), false).unwrap();
+    assert!(!d.complete && !d.missing.is_empty() && !d.needs.is_empty());
+    assert!(d.water.streams.iter().all(|s| s.source == Source::Books));
+}
+
+/// With the model and a gauge the page explains the measured flow up to the error of the gauge.
+#[test]
+fn a_measured_river_is_explained_up_to_the_error_of_its_gauge() {
+    let (mut c, mut g) = dry(4);
+    g.knowledge.grant_node("hydrological_model").unwrap();
+    station(&mut g, "stream_gauge", 3);
+    station(&mut g, "rain_gauge", 3);
+    c.advance(&mut g).unwrap();
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let p = cause(&ctx, "flow:3").unwrap();
+    assert_eq!(p.figures[0].source, Source::Measured);
+    assert!(p.links.len() >= 2);
+    assert!(p.needs.is_empty(), "{:?}", p.needs);
+    let (q, _) = ctx.fog.flow(3);
+    let truth = g.last_truth().unwrap().discharge_m3s[3];
+    assert!((q.unwrap() - truth).abs() < 0.3 * truth);
+}
+
+#[test]
+fn the_diagram_closes_in_every_box() {
+    let (c, mut g) = dry(6);
+    g.knowledge.grant_node("hydrological_model").unwrap();
+    for year in [false, true] {
+        for scope in [
+            Scope::Country,
+            Scope::Above(3),
+            Scope::Above(0),
+            Scope::Unit(3),
+            Scope::Unit(2),
+        ] {
+            let d = balance::diagram(&c, &g, scope, year).unwrap();
+            assert!(d.complete && d.closed, "{scope:?}: {}", d.residual_m3);
+            let (inputs, _) = ["rain", "snowfall", "upstream", "abroad"]
+                .iter()
+                .map(|n| d.water.through(n))
+                .fold((0.0, 0.0), |a, b| (a.0 + b.1, a.1));
+            for node in ["land", "ground", "rivers"] {
+                let (i, o) = d.water.through(node);
+                assert!(
+                    (i - o).abs() < 1e-5 * inputs,
+                    "{scope:?} {year} {node}: {i} {o}"
+                );
+            }
+            for s in &d.water.streams {
+                assert!(s.m3 >= 0.0);
+                assert!(s.usual_m3.is_some(), "{} {}", s.from, s.to);
+            }
+            // The uses close as well.
+            for n in &d.uses.nodes {
+                let (i, o) = d.uses.through(&n.id);
+                if i > 0.0 && o > 0.0 {
+                    assert!((i - o).abs() < 1e-6 * i.max(o), "{}: {i} {o}", n.id);
+                }
+            }
+            let (into, _) = d.water.through("use");
+            let (_, out): (f64, f64) = ["rivers", "wells", "springs"]
+                .iter()
+                .map(|n| d.uses.through(n))
+                .fold((0.0, 0.0), |a, b| (a.0, a.1 + b.1));
+            assert!((into - out).abs() < 1e-6 * into.max(1.0), "{into} {out}");
+        }
+    }
+    // A year holds the last four seasons.
+    let season = balance::diagram(&c, &g, Scope::Country, false).unwrap();
+    let year = balance::diagram(&c, &g, Scope::Country, true).unwrap();
+    assert_eq!((season.seasons, year.seasons), (1, 4));
+    assert!(year.days > 3 * season.days);
+}
+
+/// Rain and outflow measured: their difference closes the one box of the simple diagram.
+#[test]
+fn rain_and_outflow_alone_give_the_unmeasured_rest() {
+    let (mut c, mut g) = dry(3);
+    station(&mut g, "stream_gauge", 3);
+    station(&mut g, "rain_gauge", 3);
+    c.advance(&mut g).unwrap();
+    let d = balance::diagram(&c, &g, Scope::Above(3), false).unwrap();
+    assert!(!d.complete);
+    let (i, o) = d.water.through("land");
+    assert!((i - o).abs() < 1e-6 * i, "{i} {o}");
+    let hidden: Vec<_> = d
+        .water
+        .streams
+        .iter()
+        .filter(|s| !s.source.known())
+        .collect();
+    assert_eq!(hidden.len(), 1);
+    assert!(hidden[0].to == "unmeasured" || hidden[0].from == "unmeasured_in");
+}
+
+#[test]
+fn the_normals_survive_their_file() {
+    let (c, _) = campaign_with(1.0, true);
+    let n = &c.explain.normals;
+    assert!(n.complete(4));
+    assert_eq!(Normals::from_rows(&n.to_rows(), 4).as_ref(), Some(n));
+    assert_eq!(Normals::from_rows(&n.to_rows(), 5), None);
+    let none = Normals::default();
+    assert!(!Normals::from_rows(&none.to_rows(), 4).unwrap().complete(4));
+}
+
+#[test]
+fn the_explanations_survive_a_save_and_older_saves_load() {
+    let (c, g) = dry(5);
+    let bytes = rmp_serde::to_vec_named(&c.explain.capture()).unwrap();
+    let mut back = Explain::default();
+    back.restore(rmp_serde::from_slice::<SavedExplain>(&bytes).unwrap())
+        .unwrap();
+    assert_eq!(back, c.explain);
+    // A save from before: the normals found beside the flood record stay.
+    let mut old = Explain::new(c.explain.normals.clone());
+    old.restore(SavedExplain::default()).unwrap();
+    assert_eq!(old.normals, c.explain.normals);
+    assert!(old.advisors.enabled);
+    assert!(old.last().is_none());
+    drop(g);
+}
+
+// ----- advisors -----------------------------------------------------------------------------
+
+fn fact(value: f64, unit: Option<usize>) -> Fact {
+    Fact {
+        value,
+        text: format!("{value}"),
+        unit,
+    }
+}
+
+#[test]
+fn the_rules_name_only_facts_that_exist() {
+    let t = Table::shared();
+    let mut people: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut ids = BTreeSet::new();
+    let all: Facts = NAMES.iter().map(|n| (*n, fact(1.0, Some(0)))).collect();
+    for r in &t.rule {
+        assert!(ids.insert(&r.id), "{} twice", r.id);
+        *people.entry(&r.who).or_default() += 1;
+        for name in r
+            .when
+            .iter()
+            .map(Condition::fact)
+            .chain([r.score.fact.as_str()])
+            .chain((!r.at.is_empty()).then_some(r.at.as_str()))
+        {
+            assert!(NAMES.contains(&name), "{}: {name}", r.id);
+        }
+        // A number in every sentence about a number: each rule names at least one fact.
+        assert!(
+            r.text.contains('{') || r.id == "hydrologist_blind" || r.id == "hydrologist_model",
+            "{}",
+            r.id
+        );
+        let text = super::fill(
+            &r.text,
+            all.iter()
+                .map(|(k, f)| (*k, f.text.as_str()))
+                .chain([("place", "here")]),
+        );
+        assert!(!text.contains('{'), "{}: {text}", r.id);
+    }
+    assert_eq!(people.len(), 5);
+    assert!(people.values().all(|n| *n >= 4), "{people:?}");
+    // Every stance on a topic is contradicted by somebody else, except where one person stands alone.
+    for topic in [
+        "shortage", "rivers", "health", "flood", "money", "reserve", "fields",
+    ] {
+        let stances: BTreeSet<_> = t
+            .rule
+            .iter()
+            .filter(|r| r.topic == topic)
+            .map(|r| (&r.who, &r.stance))
+            .collect();
+        assert!(stances.len() >= 2, "{topic}");
+    }
+}
+
+#[test]
+fn two_voices_at_most_and_they_contradict() {
+    let t = Table::shared();
+    let mut facts = Facts::new();
+    facts.insert("flood_damage_meur", fact(50.0, Some(2)));
+    let mut heard = BTreeMap::new();
+    let said = t.unasked(&facts, &heard, 10);
+    assert_eq!(said.len(), 2);
+    assert_eq!(said[0].topic, said[1].topic);
+    assert_ne!(said[0].who, said[1].who);
+    assert_eq!(said[0].units, vec![2]);
+    assert!(said[0].text.contains("<u2>"));
+    // The same rule rests for some seasons.
+    for a in &said {
+        heard.insert(a.rule.clone(), 10);
+    }
+    let next = t.unasked(&facts, &heard, 11);
+    assert!(next.first().is_none_or(|a| a.rule != said[0].rule));
+    let later = t.unasked(&facts, &heard, 10 + t.settings.cooldown_seasons);
+    assert_eq!(later[0].rule, said[0].rule);
+    // Calm: nobody speaks unasked, and everybody answers when asked.
+    assert!(t.unasked(&Facts::new(), &BTreeMap::new(), 1).is_empty());
+    let all = t.all(&Facts::new());
+    assert_eq!(all.len(), 5);
+    assert!(all.iter().all(|a| a.rule.is_empty() && !a.text.is_empty()));
+}
+
+/// A river that nobody measures gives no fact, whatever the simulation knows.
+#[test]
+fn advice_never_uses_the_hidden_state() {
+    let (mut c, mut g) = dry(4);
+    let names = |c: &Campaign, g: &Game| -> BTreeSet<&'static str> {
+        advisors::facts(&Ctx::new(c, g).unwrap())
+            .into_keys()
+            .collect()
+    };
+    let before = names(&c, &g);
+    for hidden in [
+        "river_ratio",
+        "river_deficit",
+        "rain_ratio",
+        "ground_loss_mm",
+    ] {
+        assert!(!before.contains(hidden), "{hidden}");
+    }
+    assert!(before.contains("short_share") && before.contains("debt_meur"));
+    station(&mut g, "stream_gauge", 3);
+    station(&mut g, "rain_gauge", 3);
+    g.knowledge.grant_node("hydrological_model").unwrap();
+    c.advance(&mut g).unwrap();
+    let after = names(&c, &g);
+    for known in ["river_ratio", "rain_ratio", "ground_loss_mm"] {
+        assert!(after.contains(known), "{known}");
+    }
+}
+
+#[test]
+fn the_advisors_can_be_switched_off() {
+    let (mut c, mut g) = dry(0);
+    c.explain.advisors.enabled = false;
+    for _ in 0..4 {
+        c.advance(&mut g).unwrap();
+        assert!(c.explain.advisors.said.is_empty());
+    }
+    assert_eq!(advisors::council(&c, &g).len(), 5);
+    c.explain.advisors.enabled = true;
+    let mut voices = 0;
+    for _ in 0..4 {
+        c.advance(&mut g).unwrap();
+        assert!(c.explain.advisors.said.len() <= 2);
+        voices += c.explain.advisors.said.len();
+    }
+    assert!(voices > 0);
+}
+
+/// The ledger of the game agrees with the report of the season.
+#[test]
+fn the_ledger_of_the_season_is_the_one_of_the_report() {
+    let (mut c, mut g) = dry(3);
+    let out = c.advance(&mut g).unwrap();
+    let precipitation = out.report.precipitation_mm;
+    let w = c.explain.last().unwrap();
+    let area: f64 = g.package().reaches.iter().map(|r| r.area_km2).sum();
+    let sum: f64 = w.ledger.flows.iter().map(UnitWater::precipitation).sum();
+    assert!((sum / (area * 1000.0) - precipitation).abs() < 1e-6 * precipitation);
+}

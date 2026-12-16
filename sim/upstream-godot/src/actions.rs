@@ -717,6 +717,8 @@ pub struct Campaign {
     pub hazards: Option<hazards::HazardGame>,
     /// Mode, objectives and record of the run (`actions/run.rs`).
     run: run::Run,
+    /// What the explanations, the water balance and the advisors keep (`crate::explain`).
+    pub explain: crate::explain::Explain,
 }
 
 impl Campaign {
@@ -851,10 +853,12 @@ impl Campaign {
         // game's floods come from the same model); the gauge record where the run is too short.
         before_floods(&mut game)?;
         progress.stage(Stage::FloodRecord, "river flow of the record");
-        let flood_stats = if resume {
-            vec![None; units]
+        let (flood_stats, usual) = if resume {
+            // Of the save, or (one from before it was kept) of the file beside the flood record.
+            let usual = cache_dir.and_then(|d| costs::cached_normals(&game, &params.flood, d));
+            (vec![None; units], usual.unwrap_or_default())
         } else {
-            costs::unit_flood_statistics(&game, &params.flood, cache_dir, progress)
+            costs::record_statistics(&game, &params.flood, params.normal, cache_dir, progress)
         };
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and
@@ -908,6 +912,7 @@ impl Campaign {
             ecology: None,
             hazards: None,
             run: run::Run::standard(),
+            explain: crate::explain::Explain::new(usual),
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
@@ -2545,6 +2550,14 @@ impl Campaign {
             .advance_season()
             .ok_or("no full season left in the forcing")?;
         // Hydropower of the season on the simulated flows, with the laws in force.
+        if let Some(w) = game.take_season_water() {
+            self.explain
+                .remember(crate::explain::record::SeasonWater::new(
+                    (report.year, report.season),
+                    w,
+                    &report.allocations,
+                ));
+        }
         let hydro_season = self.hydro.as_mut().map(|h| {
             h.step_season(
                 date.season_year(),
@@ -2710,6 +2723,7 @@ impl Campaign {
             safe_share,
             summary,
         });
+        self.ask_advisors(game);
         Ok(self.last.as_ref().expect("just set"))
     }
 
@@ -3959,7 +3973,7 @@ mod subdaily_tests;
 #[cfg(test)]
 mod tap_water_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// What a station measures, in the player's words.
 fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
@@ -4022,6 +4036,7 @@ upstream_sim::snapshot! { Campaign {
         ecology: Option<crate::ecology_game::EcologyGame>,
         hazards: Option<hazards::HazardGame>,
         #[serde(default)] run: run::Run,
+        #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country }
     runtime { history, preview_base }
