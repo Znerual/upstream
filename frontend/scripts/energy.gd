@@ -5,6 +5,7 @@ extends Node3D
 ## `UpstreamActions.energy_status`); the rules are in `sim/upstream-game/src/energy.rs`,
 ## `sim/upstream-godot/src/hydro.rs` and `docs/modules/hydropower.md`.
 
+const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
 const VIEW := "hydropower"
@@ -52,6 +53,7 @@ func refresh() -> void:
 	if views.current != VIEW:
 		return
 	var markers: Array = sim.hydro_markers()
+	Language.add_place_names(markers.map(func(m): return str(m["name"])))
 	var largest: Array = markers.duplicate()
 	largest.sort_custom(func(a, b): return a["mw"] > b["mw"])
 	# The largest plants are named, but a plant close to a larger named one stays unnamed, so the

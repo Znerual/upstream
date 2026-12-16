@@ -1,0 +1,77 @@
+# Strings that frontend/tools/language.py finds in the sources and no player reads: notes of the shaders, faults of
+# a table or an option for whoever makes a package. One text per line, \n for a new line.
+no x-axis label
+no y-axis label
+no y-axis unit
+terrain relief (muted band colours, hill shading)
+view fill (ramp or classes)
+ink wash (pigment variation, pooling at unit borders)
+uncertainty hatching (pencil)
+foreign units (paper wash, counter-hatching)
+land outside the catchment (paper)
+focus dimming (everything outside the focus)
+focus outline (ink) and selected unit
+build pick and hover tint
+paper grain
+weather of the season playback (cloud wash, rain hatching, snow asterisks, wind strokes)
+rivers, lakes (own geometry)
+catchment outline
+settlements and industry
+station markers
+map labels (Kalam on a paper halo)
+focus callout (canvas layer 3)
+\\bdeg ?C\\b
+\\bdegrees C\\b
+no cost factor for station type {type_id}
+the baseline has no emissions for {y}
+the baseline's world emissions are not positive
+AI group {} has no share (rerun export_climate)
+preview 4 {id} {} {threads} threads
+plant {} lies on unit {} of {units}
+Irrigation({:.1} ha)
+train {}: unknown stage
+need {HISTORY_DAYS} days of history for the generator
+value must be positive
+years must be consecutive
+no campaign length
+{what}: empty source
+level {level} outside [{}, {}]
+units must be positive
+no project {uid}
+date '{text}' is not YYYY-MM-DD
+{what} {v} outside {lo} to {hi}
+{n} seasons is longer than 15 years
+an approval shift needs a duration
+output factor
+an output change needs a duration (use potential)
+potential factor
+running cost factor
+law capital factor
+research effect without nodes
+research factor
+research_open without node
+cholera import factor
+cholera imports need a duration
+'features' must be a table
+{}: no strength of the circulation
+{}: a calendar month has no data
+{}: the circulation did not weaken
+a spread needs at least two families of models
+ecology:Limited by
+ecology:Pressures together
+ecology:Fish passage
+ecology:Peaking flows
+ecology:Impounded river
+ecology:Water left below weirs
+ecology:Natural flow rhythm
+ecology:Water temperature
+order without {key}
+no politics
+politics {what}: empty source
+politics: needs camps, none with the id of the player's
+politics: unknown group {}
+politics: the camps take {sum} of group {}
+politics: unknown law {id}
+politics: levels of {} out of order
+politics: no text {key}
+^Industrial area near |^Wastewater plant | (coal |district heating )*power plant| (coal|iron ore|salt|lead-zinc) mine( and saline| and brine pipeline)?| lead smelter| magnesite (mine and )?works| (aluminium|steel) works| sugar factory

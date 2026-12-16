@@ -33,6 +33,7 @@ signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 signal politics_requested  # the Politics window, after an election that needs an answer
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
@@ -273,6 +274,7 @@ func _fill_about() -> void:
 	if basin is Dictionary:
 		period = "%s to %s" % [basin.get("first_date", "?"), basin.get("last_date", "?")]
 	_label(_about_body, catchment, 15)
+	Language.choice_into(_about_body)
 	Audio.settings_into(_about_body)
 	var rows := [
 		["Area", "%.0f km2 in %d unit catchments, %.0f km2 of them governed by the player" % [sim.area_km2(), sim.unit_count(), sim.own_area_km2()]],

@@ -1,0 +1,4040 @@
+# Upstream, de: text of rules
+#
+# Written by frontend/tools/language.py update; translate the msgstr lines (docs/modules/language.md).
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: regions/common/advisors.toml
+msgid "The hydrologist"
+msgstr "Die Hydrologin"
+
+#: regions/common/advisors.toml
+msgid "Nothing in the measurements worries me this season."
+msgstr "In den Messungen beunruhigt mich diese Jahreszeit nichts."
+
+#: regions/common/advisors.toml
+msgid "The mayor"
+msgstr "Der Bürgermeister"
+
+#: regions/common/advisors.toml
+msgid "The town is content. Keep it that way."
+msgstr "Der Ort ist zufrieden. So soll es bleiben."
+
+#: regions/common/advisors.toml
+msgid "The farmers' spokesperson"
+msgstr "Die Sprecherin der Landwirte"
+
+#: regions/common/advisors.toml
+msgid "The farms have what they need. Please leave it so."
+msgstr "Die Höfe haben, was sie brauchen. Bitte so lassen."
+
+#: regions/common/advisors.toml
+msgid "The finance minister"
+msgstr "Der Finanzminister"
+
+#: regions/common/advisors.toml
+msgid "The accounts are in order. No new wishes, please."
+msgstr "Die Rechnung stimmt. Bitte keine neuen Wünsche."
+
+#: regions/common/advisors.toml
+msgid "The environmental advocate"
+msgstr "Die Umweltanwältin"
+
+#: regions/common/advisors.toml
+msgid "The rivers do well where we can see them."
+msgstr "Den Flüssen geht es gut, soweit wir sie sehen können."
+
+#: regions/common/advisors.toml
+msgid "People in {place} opened the tap and it was dry: households missed {household_short} of their water. Build wells there, now."
+msgstr "In {1} drehten die Menschen den Hahn auf, und nichts kam: Den Haushalten fehlten {2} ihres Wassers. Dort brauchen wir jetzt Brunnen."
+
+#: regions/common/advisors.toml
+msgid "{place} misses {short_share} of its water while other valleys have enough. Build a pipeline."
+msgstr "In {1} fehlen {2} des Wassers, während andere Täler genug haben. Wir brauchen eine Fernleitung."
+
+#: regions/common/advisors.toml
+msgid "Our fields and animals missed {farm_short} of their water, most of all in {place}. Put farms first when water is short."
+msgstr "Unseren Feldern und Tieren fehlten {1} ihres Wassers, am meisten in {2}. Bei Knappheit gehören die Höfe an die erste Stelle."
+
+#: regions/common/advisors.toml
+msgid "{short_share} of the demand was not met. A higher water price lowers the demand and costs the fund nothing."
+msgstr "{1} des Bedarfs blieben ungedeckt. Ein höherer Wasserpreis senkt den Bedarf und kostet den Fonds nichts."
+
+#: regions/common/advisors.toml
+msgid "{wells_share} of our water comes out of the ground. More wells empty it faster. Cap the pumping and save water."
+msgstr "{1} unseres Wassers kommen aus dem Boden. Mehr Brunnen leeren ihn schneller. Wir sollten die Förderung begrenzen und Wasser sparen."
+
+#: regions/common/advisors.toml
+msgid "{place} misses {short_share} of its water, and no gauge compares its river with other years. Measure first, then build."
+msgstr "In {1} fehlen {2} des Wassers, und kein Pegel vergleicht den Fluss mit anderen Jahren. Erst messen, dann bauen."
+
+#: regions/common/advisors.toml
+msgid "The river at {place} carries {river_deficit} less than in a usual season. Plan no new intake on it before it recovers."
+msgstr "Der Fluss bei {1} führt {2} weniger als in einer üblichen Jahreszeit. Keine neue Entnahme, bevor er sich erholt."
+
+#: regions/common/advisors.toml
+msgid "The river at {place} is {river_deficit} below its usual flow and no law keeps water in it. Set an environmental flow."
+msgstr "Der Fluss bei {1} liegt {2} unter seinem üblichen Abfluss, und kein Gesetz hält Wasser in ihm. Wir brauchen einen ökologischen Mindestabfluss."
+
+#: regions/common/advisors.toml
+msgid "Yes, the river at {place} is {river_deficit} low. Farms take only {farm_share} of the water. A minimum flow would hit us first."
+msgstr "Ja, dem Fluss bei {1} fehlen {2}. Die Höfe nehmen nur {3} des Wassers. Ein Mindestabfluss träfe uns zuerst."
+
+#: regions/common/advisors.toml
+msgid "We took {taken_mm} of water from the land this season and no law says how much must stay in the rivers."
+msgstr "Wir haben in dieser Jahreszeit {1} Wasser aus dem Land genommen, und kein Gesetz sagt, wie viel in den Flüssen bleiben muss."
+
+#: regions/common/advisors.toml
+msgid "The law leaves {law_env_flow} of the mean flow in the rivers. In a dry summer our fields pay for it. Lower it."
+msgstr "Das Gesetz lässt {1} des Mittelwassers in den Flüssen. In einem trockenen Sommer zahlen unsere Felder dafür. Dieser Wert muss sinken."
+
+#: regions/common/advisors.toml
+msgid "The rivers lost a law in parliament: {fell_rivers}. Pass it again, or table a motion for it."
+msgstr "Die Flüsse haben im Parlament ein Gesetz verloren: {1}. Beschließen wir es neu, oder stellen wir einen Antrag dafür."
+
+#: regions/common/advisors.toml
+msgid "Households missed {household_short} of their water, and a law that would have helped is gone: {fell_drought}."
+msgstr "Den Haushalten fehlten {1} ihres Wassers, und ein Gesetz, das geholfen hätte, ist weg: {2}."
+
+#: regions/common/advisors.toml
+msgid "{unsafe_share} of the people drink unsafe water, and the law against it is gone: {fell_outbreak}. To bring it back costs less than a plant."
+msgstr "{1} der Menschen trinken unsicheres Wasser, und das Gesetz dagegen ist weg: {2}. Es zurückzuholen kostet weniger als eine Anlage."
+
+#: regions/common/advisors.toml
+msgid "No stream gauge works in this country. I cannot tell you whether a river is low. One gauge at the largest town would be a start."
+msgstr "Im ganzen Land arbeitet kein Pegel. Ich kann nicht sagen, ob ein Fluss wenig Wasser führt. Ein Pegel am größten Ort wäre ein Anfang."
+
+#: regions/common/advisors.toml
+msgid "We have gauges for rain and rivers now. With a hydrological model I could also tell you what the soil and the groundwater do."
+msgstr "Regen und Flüsse messen wir jetzt. Mit einem hydrologischen Modell könnte ich auch sagen, was Boden und Grundwasser tun."
+
+#: regions/common/advisors.toml
+msgid "Every gauge costs money for as long as it stands, and we owe {debt_meur}. Measure only where you decide something."
+msgstr "Jede Messstelle kostet Geld, solange sie steht, und wir haben {1} Schulden. Messen wir nur dort, wo wir etwas entscheiden."
+
+#: regions/common/advisors.toml
+msgid "{unsafe_share} of the people drink unsafe water. The supply of {place} is not treated at all. Build a drinking-water plant."
+msgstr "{1} der Menschen trinken unsicheres Wasser. In {2} wird das Wasser gar nicht aufbereitet. Wir brauchen eine Trinkwasseraufbereitung."
+
+#: regions/common/advisors.toml
+msgid "Plants for the {unsafe_share} without safe water take years to pay. Boil-water notices cost little and work next season."
+msgstr "Anlagen für die {1} ohne sicheres Wasser zahlen sich erst nach Jahren aus. Abkochgebote kosten wenig und wirken ab der nächsten Jahreszeit."
+
+#: regions/common/advisors.toml
+msgid "The sewage of {raw_sewage_people} people runs into the rivers untreated, most of it at {place}. Clean it there, not at the tap."
+msgstr "Das Abwasser von {1} Menschen läuft ungereinigt in die Flüsse, das meiste bei {2}. Reinigen wir es dort, nicht erst am Wasserhahn."
+
+#: regions/common/advisors.toml
+msgid "No laboratory tests the water. We know that {unsafe_share} drink unsafe water, but not what is in it."
+msgstr "Kein Labor prüft das Wasser. Wir wissen, dass {1} unsicheres Wasser trinken, aber nicht, was darin ist."
+
+#: regions/common/advisors.toml
+msgid "{place} stood under water. The damage is {flood_damage_meur}. Raise the levees before the next flood."
+msgstr "{1} stand unter Wasser. Der Schaden beträgt {2}. Die Dämme müssen höher werden, bevor das nächste Hochwasser kommt."
+
+#: regions/common/advisors.toml
+msgid "Levees at {place} send the flood to the next town. Give the river its floodplain back above it."
+msgstr "Dämme in {1} schicken das Hochwasser in den nächsten Ort. Geben wir dem Fluss oberhalb seine Auen zurück."
+
+#: regions/common/advisors.toml
+msgid "{place} was flooded, so now somebody wants our fields for the river. Those fields feed people. Build levees."
+msgstr "{1} wurde überflutet, also will jetzt jemand unsere Felder für den Fluss. Diese Felder ernähren Menschen. Baut Dämme."
+
+#: regions/common/advisors.toml
+msgid "The floods cost {flood_damage_meur} this season. Protect {place} only if the levees cost less than that over the years."
+msgstr "Die Hochwässer kosteten in dieser Jahreszeit {1}. {2} zu schützen lohnt sich nur, wenn die Dämme über die Jahre weniger kosten."
+
+#: regions/common/advisors.toml
+msgid "The fund owes {debt_meur} and lost {loss_meur} this season. Raise the levy or stop building."
+msgstr "Der Fonds hat {1} Schulden und verlor in dieser Jahreszeit {2}. Entweder steigt die Abgabe, oder wir hören auf zu bauen."
+
+#: regions/common/advisors.toml
+msgid "A debt of {debt_meur} is no reason to squeeze the towns. People remember a dry tap longer than a debt."
+msgstr "{1} Schulden sind kein Grund, bei den Orten zu sparen. An einen trockenen Hahn erinnern sich die Menschen länger als an Schulden."
+
+#: regions/common/advisors.toml
+msgid "The fund holds {reserve_meur} while {unsafe_share} of the people drink unsafe water. Spend it on {place}."
+msgstr "Im Fonds liegen {1}, während {2} der Menschen unsicheres Wasser trinken. Geben wir das Geld für {3} aus."
+
+#: regions/common/advisors.toml
+msgid "We hold {reserve_meur}. One large flood can cost more. Keep a part of it."
+msgstr "Wir haben {1} Rücklage. Ein großes Hochwasser kann mehr kosten. Einen Teil sollten wir behalten."
+
+#: regions/common/advisors.toml
+msgid "Only {approval} of 100 people stand behind you. Look at what moved them before the next election."
+msgstr "Nur {1} von 100 Menschen stehen hinter der Regierung. Sehen wir vor der nächsten Wahl nach, was sie bewegt hat."
+
+#: regions/common/advisors.toml
+msgid "It rained {rain_deficit} less than usual. Help us to irrigate more fields before the next dry year."
+msgstr "Es hat {1} weniger geregnet als üblich. Helft uns, mehr Felder zu bewässern, bevor das nächste trockene Jahr kommt."
+
+#: regions/common/advisors.toml
+msgid "With {rain_deficit} less rain the rivers need every drop. Pay for crops that need less water, not for more irrigation."
+msgstr "Bei {1} weniger Regen brauchen die Flüsse jeden Tropfen. Fördern wir Feldfrüchte, die weniger Wasser brauchen, nicht mehr Bewässerung."
+
+#: regions/common/advisors.toml
+msgid "The groundwater lost {ground_loss_mm} this season, and {wells_share} of our water comes from it. Let it refill before you add wells."
+msgstr "Das Grundwasser verlor in dieser Jahreszeit {1}, und {2} unseres Wassers kommen von dort. Es muss sich erst füllen, bevor neue Brunnen dazukommen."
+
+#: regions/common/advisors.toml
+msgid "Groundwater rises and falls with the seasons, {ground_loss_mm} is no drama. The towns need their wells."
+msgstr "Grundwasser steigt und fällt mit den Jahreszeiten, {1} sind kein Drama. Die Orte brauchen ihre Brunnen."
+
+#: regions/common/advisors.toml
+msgid "The world is {warming_k} warmer than in our reference years, and burning coal and oil costs almost nothing here."
+msgstr "Die Welt ist {1} wärmer als in unseren Bezugsjahren, und Kohle und Öl zu verbrennen kostet hier fast nichts."
+
+#: regions/common/advisors.toml
+msgid "{warming_k} of warming comes from the whole world. Our own cuts change little of it and cost us now."
+msgstr "{1} Erwärmung kommen von der ganzen Welt. Unsere eigenen Einsparungen ändern wenig daran und kosten uns jetzt."
+
+#: regions/common/amoc.toml
+msgid "How likely a collapse is, is uncertain: the IPCC (2021) has medium confidence that none happens before 2100, and newer studies do not agree on the risk after that."
+msgstr "Wie wahrscheinlich ein Zusammenbruch ist, bleibt unsicher: Der IPCC (2021) geht mit mittlerer Sicherheit davon aus, dass vor 2100 keiner eintritt, und neuere Studien sind sich über das Risiko danach nicht einig."
+
+#: regions/common/climate_game.toml
+msgid "Neighbouring countries"
+msgstr "Nachbarländer"
+
+#: regions/common/climate_game.toml
+msgid "Major economies"
+msgstr "Große Volkswirtschaften"
+
+#: regions/common/climate_game.toml
+msgid "Rest of the world"
+msgstr "Übrige Welt"
+
+#: regions/common/explain.toml
+msgid "{now} (usual {usual})"
+msgstr "{1} (üblich {2})"
+
+#: regions/common/explain.toml
+msgid "{volume}, on average {flow}"
+msgstr "{1}, im Mittel {2}"
+
+#: regions/common/explain.toml
+msgid "{n} points"
+msgstr "{1} Punkte"
+
+#: regions/common/explain.toml
+msgid "{n} people"
+msgstr "{1} Menschen"
+
+#: regions/common/explain.toml
+msgid "{n} per 1,000 people"
+msgstr "{1} pro 1.000 Menschen"
+
+#: regions/common/explain.toml
+msgid "{n} of {all} days"
+msgstr "{1} von {2} Tagen"
+
+#: regions/common/explain.toml
+msgid "{n} million EUR"
+msgstr "{1} Mio. EUR"
+
+#: regions/common/explain.toml
+msgid "about a {n}-year flood"
+msgstr "etwa ein {1}-jährliches Hochwasser"
+
+#: regions/common/explain.toml
+msgid "a flood beyond the record (more than {n} years)"
+msgstr "ein Hochwasser jenseits der Messreihe (seltener als alle {1} Jahre)"
+
+#: regions/common/explain.toml
+msgid "{share} delivered"
+msgstr "{1} geliefert"
+
+#: regions/common/explain.toml
+msgid "usually none"
+msgstr "üblich ist keines"
+
+#: regions/common/explain.toml
+msgid "as usual"
+msgstr "wie üblich"
+
+#: regions/common/explain.toml
+msgid "{n} times the usual"
+msgstr "das {1}-Fache des Üblichen"
+
+#: regions/common/explain.toml
+msgid "{p} more than usual"
+msgstr "{1} mehr als üblich"
+
+#: regions/common/explain.toml
+msgid "{p} less than usual"
+msgstr "{1} weniger als üblich"
+
+#: regions/common/explain.toml
+msgid "A law that works against it is missing: {law}, repealed by the {camps} in {when}."
+msgstr "Ein Gesetz, das dagegen wirkt, fehlt: {1}, aufgehoben von {2} ({3})."
+
+#: regions/common/explain.toml
+msgid "A law that works against it is weaker than it was: {law}, weakened by the {camps} in {when}."
+msgstr "Ein Gesetz, das dagegen wirkt, ist schwächer als früher: {1}, abgeschwächt von {2} ({3})."
+
+#: regions/common/explain.toml
+msgid "{law} (given up by the {camps})"
+msgstr "{1} (aufgegeben von {2})"
+
+#: regions/common/explain.toml
+msgid "{volume} of the missing water are not explained."
+msgstr "{1} des fehlenden Wassers sind nicht erklärt."
+
+#: regions/common/explain.toml
+msgid "measured"
+msgstr "gemessen"
+
+#: regions/common/explain.toml
+msgid "estimate"
+msgstr "Schätzung"
+
+#: regions/common/explain.toml
+msgid "records"
+msgstr "Aufzeichnungen"
+
+#: regions/common/explain.toml
+msgid "seen"
+msgstr "gesehen"
+
+#: regions/common/explain.toml
+msgid "the river at {place}"
+msgstr "dem Fluss bei {1}"
+
+#: regions/common/explain.toml
+msgid "the wells at {place}"
+msgstr "den Brunnen bei {1}"
+
+#: regions/common/explain.toml
+msgid "the springs at {place}"
+msgstr "den Quellen bei {1}"
+
+#: regions/common/explain.toml
+msgid "the reservoir at {place}"
+msgstr "dem Speicher bei {1}"
+
+#: regions/common/explain.toml
+msgid "the supply from outside at {place}"
+msgstr "der Überleitung bei {1}"
+
+#: regions/common/explain.toml
+msgid "A rain gauge in this catchment measures the rain."
+msgstr "Eine Niederschlagsmessstelle in diesem Einzugsgebiet misst den Regen."
+
+#: regions/common/explain.toml
+msgid "A stream gauge here measures the flow."
+msgstr "Ein Pegel an dieser Stelle misst den Abfluss."
+
+#: regions/common/explain.toml
+msgid "A lake gauge measures the stored water."
+msgstr "Ein Seepegel misst das gespeicherte Wasser."
+
+#: regions/common/explain.toml
+msgid "A weather station in this catchment measures the temperature."
+msgstr "Eine Wetterstation in diesem Einzugsgebiet misst die Temperatur."
+
+#: regions/common/explain.toml
+msgid "A water quality laboratory here finds the bacteria."
+msgstr "Ein Wassergütelabor an dieser Stelle findet die Bakterien."
+
+#: regions/common/explain.toml
+msgid "The hydrological model (research) estimates snow, evaporation, soil and groundwater."
+msgstr "Das hydrologische Modell (Forschung) schätzt Schnee, Verdunstung, Boden und Grundwasser."
+
+#: regions/common/explain.toml
+msgid "Climate downscaling (research) tells how the warming acts in this region."
+msgstr "Regionale Klimaprojektion (Forschung) zeigt, wie die Erwärmung in dieser Region wirkt."
+
+#: regions/common/explain.toml
+msgid "Health surveillance (research) counts the sick people."
+msgstr "Gesundheitsüberwachung (Forschung) zählt die Kranken."
+
+#: regions/common/explain.toml
+msgid "A data treaty (research) opens the records of the neighbour."
+msgstr "Ein Datenabkommen (Forschung) öffnet die Aufzeichnungen des Nachbarlands."
+
+#: regions/common/explain.toml
+msgid "Open the budget"
+msgstr "Budget öffnen"
+
+#: regions/common/explain.toml
+msgid "Open the supply window"
+msgstr "Fenster Versorgung öffnen"
+
+#: regions/common/explain.toml
+msgid "Build a pipeline"
+msgstr "Fernleitung bauen"
+
+#: regions/common/explain.toml
+msgid "Open the law window"
+msgstr "Fenster Gesetze öffnen"
+
+#: regions/common/explain.toml
+msgid "Open the health laws"
+msgstr "Gesundheitsgesetze öffnen"
+
+#: regions/common/explain.toml
+msgid "Build a drinking-water plant"
+msgstr "Trinkwasseraufbereitung bauen"
+
+#: regions/common/explain.toml
+msgid "Build levees"
+msgstr "Dämme bauen"
+
+#: regions/common/explain.toml
+msgid "Give the river room"
+msgstr "Dem Fluss Raum geben"
+
+#: regions/common/explain.toml
+msgid "Show the water balance"
+msgstr "Wasserbilanz zeigen"
+
+#: regions/common/explain.toml
+msgid "Why the approval {moved}"
+msgstr "Warum die Zustimmung {1}"
+
+#: regions/common/explain.toml
+msgid "fell"
+msgstr "sank"
+
+#: regions/common/explain.toml
+msgid "rose"
+msgstr "stieg"
+
+#: regions/common/explain.toml
+msgid "hardly moved"
+msgstr "sich kaum bewegte"
+
+#: regions/common/explain.toml
+msgid "The approval went from {before} to {after}. These causes moved it."
+msgstr "Die Zustimmung ging von {1} auf {2}. Diese Ursachen bewegten sie."
+
+#: regions/common/explain.toml
+msgid "Small causes together: {n} points."
+msgstr "Kleine Ursachen zusammen: {1} Punkte."
+
+#: regions/common/explain.toml
+msgid "Who went short of water"
+msgstr "Wem Wasser fehlte"
+
+#: regions/common/explain.toml
+msgid "{volume} were asked for and not delivered, {share} of the demand. {n} places went short. Choose one to see where its water comes from."
+msgstr "{1} wurden gebraucht und nicht geliefert, {2} des Bedarfs. An {3} Orten fehlte Wasser. Einen davon wählen, um zu sehen, woher sein Wasser kommt."
+
+#: regions/common/explain.toml
+msgid "{place}: {share} delivered"
+msgstr "{1}: {2} geliefert"
+
+#: regions/common/explain.toml
+msgid "{n} more places miss {volume} together."
+msgstr "In {1} weiteren Orten fehlen zusammen {2}."
+
+#: regions/common/explain.toml
+msgid "{place} went short of water"
+msgstr "In {1} fehlte Wasser"
+
+#: regions/common/explain.toml
+msgid "The people, farms and works here asked for {asked} and received {share}. {volume} are missing."
+msgstr "Menschen, Höfe und Werke brauchten hier {1} und bekamen {2}. {3} fehlen."
+
+#: regions/common/explain.toml
+msgid "The pumping permit caps what they may take"
+msgstr "Die Bewilligung begrenzt, was sie fördern dürfen"
+
+#: regions/common/explain.toml
+msgid "No well, river intake or pipe serves them"
+msgstr "Kein Brunnen, keine Entnahme und keine Leitung versorgt sie"
+
+#: regions/common/explain.toml
+msgid "Too little water in {source}"
+msgstr "Zu wenig Wasser in {1}"
+
+#: regions/common/explain.toml
+msgid "The law keeps the water of {source} in the river"
+msgstr "Das Gesetz lässt das Wasser in {1}"
+
+#: regions/common/explain.toml
+msgid "The intake or the pumps cannot take more from {source}"
+msgstr "Entnahme oder Pumpen schaffen nicht mehr aus {1}"
+
+#: regions/common/explain.toml
+msgid "Others of the same rank took their share of {source}"
+msgstr "Andere mit gleichem Rang nahmen ihren Anteil aus {1}"
+
+#: regions/common/explain.toml
+msgid "Users with a higher rank took the water of {source} first"
+msgstr "Nutzer mit höherem Rang nahmen zuerst Wasser aus {1}"
+
+#: regions/common/explain.toml
+msgid "The pipe from {source} is full"
+msgstr "Die Leitung aus {1} ist voll ausgelastet"
+
+#: regions/common/explain.toml
+msgid "The drinking-water plant cannot clean more"
+msgstr "Die Aufbereitung schafft nicht mehr"
+
+#: regions/common/explain.toml
+msgid "Source"
+msgstr "Quelle"
+
+#: regions/common/explain.toml
+msgid "The river at {place}"
+msgstr "Der Fluss bei {1}"
+
+#: regions/common/explain.toml
+msgid "{volume} were taken from the river here this season."
+msgstr "{1} wurden hier in dieser Jahreszeit aus dem Fluss entnommen."
+
+#: regions/common/explain.toml
+msgid "The reservoir at {place}"
+msgstr "Der Speicher bei {1}"
+
+#: regions/common/explain.toml
+msgid "{volume} were taken from the reservoir this season. What it holds depends on the river that fills it."
+msgstr "{1} wurden in dieser Jahreszeit aus dem Speicher entnommen. Was er enthält, hängt vom Fluss ab, der ihn füllt."
+
+#: regions/common/explain.toml
+msgid "The wells at {place}"
+msgstr "Die Brunnen bei {1}"
+
+#: regions/common/explain.toml
+msgid "{volume} were pumped here this season. Rain and rivers refill the groundwater slowly."
+msgstr "{1} wurden hier in dieser Jahreszeit gefördert. Regen und Flüsse füllen das Grundwasser langsam nach."
+
+#: regions/common/explain.toml
+msgid "The springs at {place}"
+msgstr "Die Quellen bei {1}"
+
+#: regions/common/explain.toml
+msgid "{volume} were taken from the springs this season. They carry the rain and the snow of the past months."
+msgstr "{1} wurden in dieser Jahreszeit aus den Quellen entnommen. Sie führen den Regen und den Schnee der letzten Monate."
+
+#: regions/common/explain.toml
+msgid "Groundwater at {place}: change this season"
+msgstr "Grundwasser bei {1}: Änderung in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Flow of the river at {place}"
+msgstr "Abfluss des Flusses bei {1}"
+
+#: regions/common/explain.toml
+msgid "Taken by {sector} at {place}"
+msgstr "Entnommen bei {2} ({1})"
+
+#: regions/common/explain.toml
+msgid "Temperature against the usual season"
+msgstr "Temperatur gegenüber der üblichen Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Taken from wells and springs"
+msgstr "Aus Brunnen und Quellen entnommen"
+
+#: regions/common/explain.toml
+msgid "What {k} °C of global warming change in the rain"
+msgstr "Was {1} °C Erderwärmung am Regen ändern"
+
+#: regions/common/explain.toml
+msgid "Taken this season"
+msgstr "In dieser Jahreszeit entnommen"
+
+#: regions/common/explain.toml
+msgid "Change of the stored water"
+msgstr "Änderung des gespeicherten Wassers"
+
+#: regions/common/explain.toml
+msgid "Flow of the river"
+msgstr "Abfluss des Flusses"
+
+#: regions/common/explain.toml
+msgid "Flow this season"
+msgstr "Abfluss in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Usual flow, without water use"
+msgstr "Üblicher Abfluss, ohne Wassernutzung"
+
+#: regions/common/explain.toml
+msgid "Water that reached the groundwater"
+msgstr "Wasser, das ins Grundwasser gelangte"
+
+#: regions/common/explain.toml
+msgid "Groundwater that fed the rivers"
+msgstr "Grundwasser, das die Flüsse speiste"
+
+#: regions/common/explain.toml
+msgid "Change of soil water and groundwater"
+msgstr "Änderung von Bodenwasser und Grundwasser"
+
+#: regions/common/explain.toml
+msgid "Taken out"
+msgstr "Entnommen"
+
+#: regions/common/explain.toml
+msgid "Given back after use"
+msgstr "Nach der Nutzung zurückgegeben"
+
+#: regions/common/explain.toml
+msgid "Snowfall alone"
+msgstr "Nur der Schneefall"
+
+#: regions/common/explain.toml
+msgid "Snow melt"
+msgstr "Schneeschmelze"
+
+#: regions/common/explain.toml
+msgid "Glacier melt"
+msgstr "Gletscherschmelze"
+
+#: regions/common/explain.toml
+msgid "Change of the snow and ice on the ground"
+msgstr "Änderung von Schnee und Eis am Boden"
+
+#: regions/common/explain.toml
+msgid "Evaporation and plants"
+msgstr "Verdunstung und Pflanzen"
+
+#: regions/common/explain.toml
+msgid "Global warming since then"
+msgstr "Erderwärmung seither"
+
+#: regions/common/explain.toml
+msgid "This season against the usual one"
+msgstr "Diese Jahreszeit gegenüber der üblichen"
+
+#: regions/common/explain.toml
+msgid "Part the warming explains here"
+msgstr "Anteil, den die Erwärmung hier erklärt"
+
+#: regions/common/explain.toml
+msgid "Sick people this season"
+msgstr "Kranke in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Cases that come from the drinking water"
+msgstr "Fälle, die vom Trinkwasser kommen"
+
+#: regions/common/explain.toml
+msgid "Days with bacteria in the tap water"
+msgstr "Tage mit Bakterien im Leitungswasser"
+
+#: regions/common/explain.toml
+msgid "Highest flow"
+msgstr "Höchster Abfluss"
+
+#: regions/common/explain.toml
+msgid "Flow the town is protected against"
+msgstr "Abfluss, vor dem der Ort geschützt ist"
+
+#: regions/common/explain.toml
+msgid "How rare"
+msgstr "Wie selten"
+
+#: regions/common/explain.toml
+msgid "River flow"
+msgstr "Abfluss"
+
+#: regions/common/explain.toml
+msgid "The river at {place}: {compared}"
+msgstr "Der Fluss bei {1}: {2}"
+
+#: regions/common/explain.toml
+msgid "All water of {area} km2 passes here. Usual is the mean of the same season from {first} to {last}. These differences add up to the flow:"
+msgstr "Alles Wasser von {1} km² fließt hier durch. Üblich ist das Mittel derselben Jahreszeit von {2} bis {3}. Diese Unterschiede ergeben zusammen den Abfluss:"
+
+#: regions/common/explain.toml
+msgid "{flow} are not explained: the error of the measurement."
+msgstr "{1} sind nicht erklärt: der Fehler der Messung."
+
+#: regions/common/explain.toml
+msgid "{flow} remain. Not known here: {terms}."
+msgstr "{1} bleiben. Hier nicht bekannt: {2}."
+
+#: regions/common/explain.toml
+msgid "Not known here: {terms}."
+msgstr "Hier nicht bekannt: {1}."
+
+#: regions/common/explain.toml
+msgid "The river at {place} is not measured"
+msgstr "Der Fluss bei {1} wird nicht gemessen"
+
+#: regions/common/explain.toml
+msgid "All water of {area} km2 passes here. Nobody measures how much. What is known about it, against the mean of the same season from {first} to {last}:"
+msgstr "Alles Wasser von {1} km² fließt hier durch. Niemand misst, wie viel. Was darüber bekannt ist, gegenüber dem Mittel derselben Jahreszeit von {2} bis {3}:"
+
+#: regions/common/explain.toml
+msgid "All water of {area} km2 passes here. There is no long-term mean to compare it with."
+msgstr "Alles Wasser von {1} km² fließt hier durch. Ein langjähriges Mittel zum Vergleich gibt es nicht."
+
+#: regions/common/explain.toml
+msgid "rain and snow"
+msgstr "Regen und Schnee"
+
+#: regions/common/explain.toml
+msgid "Less rain and snow fell"
+msgstr "Es fiel weniger Regen und Schnee"
+
+#: regions/common/explain.toml
+msgid "More rain and snow fell"
+msgstr "Es fiel mehr Regen und Schnee"
+
+#: regions/common/explain.toml
+msgid "snow melt"
+msgstr "Schneeschmelze"
+
+#: regions/common/explain.toml
+msgid "More water stayed in snow and ice, or less melted"
+msgstr "Mehr Wasser blieb in Schnee und Eis, oder weniger schmolz"
+
+#: regions/common/explain.toml
+msgid "More snow and ice melted, or less stayed on the ground"
+msgstr "Mehr Schnee und Eis schmolz, oder weniger blieb liegen"
+
+#: regions/common/explain.toml
+msgid "evaporation"
+msgstr "Verdunstung"
+
+#: regions/common/explain.toml
+msgid "More water evaporated"
+msgstr "Mehr Wasser verdunstete"
+
+#: regions/common/explain.toml
+msgid "Less water evaporated"
+msgstr "Weniger Wasser verdunstete"
+
+#: regions/common/explain.toml
+msgid "soil and groundwater"
+msgstr "Boden und Grundwasser"
+
+#: regions/common/explain.toml
+msgid "Soil and groundwater kept more water"
+msgstr "Boden und Grundwasser hielten mehr Wasser zurück"
+
+#: regions/common/explain.toml
+msgid "Soil and groundwater gave more water"
+msgstr "Boden und Grundwasser gaben mehr Wasser ab"
+
+#: regions/common/explain.toml
+msgid "lakes and reservoirs"
+msgstr "Seen und Speicher"
+
+#: regions/common/explain.toml
+msgid "Lakes and reservoirs kept more water"
+msgstr "Seen und Speicher hielten mehr Wasser zurück"
+
+#: regions/common/explain.toml
+msgid "Lakes and reservoirs gave more water"
+msgstr "Seen und Speicher gaben mehr Wasser ab"
+
+#: regions/common/explain.toml
+msgid "inflow from abroad"
+msgstr "Zufluss aus dem Ausland"
+
+#: regions/common/explain.toml
+msgid "Less water came from abroad"
+msgstr "Weniger Wasser kam aus dem Ausland"
+
+#: regions/common/explain.toml
+msgid "More water came from abroad"
+msgstr "Mehr Wasser kam aus dem Ausland"
+
+#: regions/common/explain.toml
+msgid "water use"
+msgstr "Wassernutzung"
+
+#: regions/common/explain.toml
+msgid "Towns, farms and works upstream took water"
+msgstr "Orte, Höfe und Werke flussaufwärts entnahmen Wasser"
+
+#: regions/common/explain.toml
+msgid "Water was brought in or given back"
+msgstr "Wasser wurde zugeleitet oder zurückgegeben"
+
+#: regions/common/explain.toml
+msgid "the inflow from upstream"
+msgstr "der Zufluss von flussaufwärts"
+
+#: regions/common/explain.toml
+msgid "the outflow of the river"
+msgstr "der Abfluss des Flusses"
+
+#: regions/common/explain.toml
+msgid "water use of the neighbour"
+msgstr "Wassernutzung des Nachbarlands"
+
+#: regions/common/explain.toml
+msgid "Users abroad took water"
+msgstr "Nutzer im Ausland entnahmen Wasser"
+
+#: regions/common/explain.toml
+msgid "Users abroad gave water back"
+msgstr "Nutzer im Ausland gaben Wasser zurück"
+
+#: regions/common/explain.toml
+msgid "Who takes water above {place}"
+msgstr "Wer oberhalb von {1} Wasser entnimmt"
+
+#: regions/common/explain.toml
+msgid "{volume} were taken from rivers, springs and wells in this catchment, {flow} on average. A part comes back after use."
+msgstr "{1} wurden in diesem Einzugsgebiet aus Flüssen, Quellen und Brunnen entnommen, im Mittel {2}. Ein Teil kommt nach der Nutzung zurück."
+
+#: regions/common/explain.toml
+msgid "{n} more users took {volume} together."
+msgstr "{1} weitere Nutzer entnahmen zusammen {2}."
+
+#: regions/common/explain.toml
+msgid "Weather"
+msgstr "Wetter"
+
+#: regions/common/explain.toml
+msgid "Rain and snow above {place}: {compared}"
+msgstr "Regen und Schnee oberhalb von {1}: {2}"
+
+#: regions/common/explain.toml
+msgid "Precipitation on the whole catchment."
+msgstr "Niederschlag im ganzen Einzugsgebiet."
+
+#: regions/common/explain.toml
+msgid "The rest is the weather of this year. It has no cause you could act on."
+msgstr "Der Rest ist das Wetter dieses Jahres. Dahinter steckt keine Ursache, gegen die sich etwas tun ließe."
+
+#: regions/common/explain.toml
+msgid "Snow and ice"
+msgstr "Schnee und Eis"
+
+#: regions/common/explain.toml
+msgid "Snow above {place}"
+msgstr "Schnee oberhalb von {1}"
+
+#: regions/common/explain.toml
+msgid "Snow keeps the water of the winter and gives it back when it melts."
+msgstr "Schnee hält das Wasser des Winters fest und gibt es bei der Schmelze zurück."
+
+#: regions/common/explain.toml
+msgid "Snow and ice above {place} kept more water than usual"
+msgstr "Schnee und Eis oberhalb von {1} hielten mehr Wasser zurück als üblich"
+
+#: regions/common/explain.toml
+msgid "More snow fell or less melted. This water comes later."
+msgstr "Mehr Schnee fiel, oder weniger schmolz. Dieses Wasser kommt später."
+
+#: regions/common/explain.toml
+msgid "Snow and ice above {place} kept less water than usual"
+msgstr "Schnee und Eis oberhalb von {1} hielten weniger Wasser zurück als üblich"
+
+#: regions/common/explain.toml
+msgid "Less snow fell, or more of it melted. The river carries that water now and misses it later."
+msgstr "Weniger Schnee fiel, oder mehr davon schmolz. Der Fluss führt dieses Wasser jetzt, später fehlt es ihm."
+
+#: regions/common/explain.toml
+msgid "Evaporation above {place}: {compared}"
+msgstr "Verdunstung oberhalb von {1}: {2}"
+
+#: regions/common/explain.toml
+msgid "Water that plants, soils and lakes gave back to the air. Warm and sunny weather raises it, dry soil limits it."
+msgstr "Wasser, das Pflanzen, Böden und Seen an die Luft zurückgaben. Warmes, sonniges Wetter erhöht es, trockener Boden begrenzt es."
+
+#: regions/common/explain.toml
+msgid "Soil and groundwater"
+msgstr "Boden und Grundwasser"
+
+#: regions/common/explain.toml
+msgid "Soil and groundwater above {place}"
+msgstr "Boden und Grundwasser oberhalb von {1}"
+
+#: regions/common/explain.toml
+msgid "Rain fills the soil first, then the groundwater. The groundwater feeds the rivers in dry weeks."
+msgstr "Regen füllt zuerst den Boden, dann das Grundwasser. Das Grundwasser speist die Flüsse in trockenen Wochen."
+
+#: regions/common/explain.toml
+msgid "The warming above {place}"
+msgstr "Die Erwärmung oberhalb von {1}"
+
+#: regions/common/explain.toml
+msgid "The world is {k} °C warmer than in the years {first} to {last}. One warm season alone is weather; the warming makes it more likely."
+msgstr "Die Welt ist {1} °C wärmer als in den Jahren {2} bis {3}. Eine warme Jahreszeit allein ist Wetter; die Erwärmung macht sie wahrscheinlicher."
+
+#: regions/common/explain.toml
+msgid "{n} are the weather of this year, not the warming."
+msgstr "{1} sind das Wetter dieses Jahres, nicht die Erwärmung."
+
+#: regions/common/explain.toml
+msgid "Where people fall sick from water"
+msgstr "Wo Menschen durch Wasser erkranken"
+
+#: regions/common/explain.toml
+msgid "{unsafe} of the people drink unsafe water. These places have the most sick people:"
+msgstr "{1} der Menschen trinken unsicheres Wasser. An diesen Orten gibt es die meisten Kranken:"
+
+#: regions/common/explain.toml
+msgid "Where people drink untreated water"
+msgstr "Wo Menschen unbehandeltes Wasser trinken"
+
+#: regions/common/explain.toml
+msgid "{unsafe} of the people drink unsafe water. Nobody counts the sick. These places have the most people without treated water:"
+msgstr "{1} der Menschen trinken unsicheres Wasser. Niemand zählt die Kranken. An diesen Orten leben die meisten Menschen ohne aufbereitetes Wasser:"
+
+#: regions/common/explain.toml
+msgid "{n} sick people"
+msgstr "{1} Kranke"
+
+#: regions/common/explain.toml
+msgid "{n} more places with {people} people."
+msgstr "{1} weitere Orte mit {2} Menschen."
+
+#: regions/common/explain.toml
+msgid "The public supply is not treated"
+msgstr "Die öffentliche Versorgung ist nicht aufbereitet"
+
+#: regions/common/explain.toml
+msgid "Treatment of the public supply"
+msgstr "Aufbereitung der öffentlichen Versorgung"
+
+#: regions/common/explain.toml
+msgid "Sewage reaches the river upstream untreated"
+msgstr "Flussaufwärts läuft Abwasser ungereinigt in den Fluss"
+
+#: regions/common/explain.toml
+msgid "A flood hit the place this season"
+msgstr "Ein Hochwasser traf den Ort in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Sick people at {place}"
+msgstr "Kranke in {1}"
+
+#: regions/common/explain.toml
+msgid "These conditions make people sick from water here."
+msgstr "Diese Umstände machen hier Menschen durch Wasser krank."
+
+#: regions/common/explain.toml
+msgid "How much each condition adds is not known. The list does not claim shares."
+msgstr "Wie viel jeder Umstand beiträgt, ist nicht bekannt. Die Liste nennt daher keine Anteile."
+
+#: regions/common/explain.toml
+msgid "none"
+msgstr "keine"
+
+#: regions/common/explain.toml
+msgid "basic"
+msgstr "einfach"
+
+#: regions/common/explain.toml
+msgid "advanced"
+msgstr "weitgehend"
+
+#: regions/common/explain.toml
+msgid "Flood"
+msgstr "Hochwasser"
+
+#: regions/common/explain.toml
+msgid "Flooded places this season"
+msgstr "Überflutete Orte in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "The water overtopped the protection at {n} places. Damage: {damage} million EUR."
+msgstr "An {1} Orten überströmte das Wasser den Schutz. Schaden: {2} Mio. EUR."
+
+#: regions/common/explain.toml
+msgid "{n} more places with {damage} million EUR of damage."
+msgstr "{1} weitere Orte mit {2} Mio. EUR Schaden."
+
+#: regions/common/explain.toml
+msgid "Rain in the catchment in the {days} days up to the peak"
+msgstr "Regen im Einzugsgebiet in den {1} Tagen bis zur Spitze"
+
+#: regions/common/explain.toml
+msgid "Melt of snow and ice in the {days} days up to the peak"
+msgstr "Schmelze von Schnee und Eis in den {1} Tagen bis zur Spitze"
+
+#: regions/common/explain.toml
+msgid "{place} was flooded"
+msgstr "{1} wurde überflutet"
+
+#: regions/common/explain.toml
+msgid "The river rose above the protection of the town: {years}."
+msgstr "Der Fluss stieg über den Schutz des Orts: {1}."
+
+#: regions/common/explain.toml
+msgid "The protection of {place} held"
+msgstr "Der Schutz von {1} hielt"
+
+#: regions/common/explain.toml
+msgid "The highest flow of the season was {years}. It stayed below the protection."
+msgstr "Der höchste Abfluss der Jahreszeit war {1}. Er blieb unter dem Schutz."
+
+#: regions/common/explain.toml
+msgid "How wet the soil was before the rain also counts. This is not split here."
+msgstr "Auch wie nass der Boden vor dem Regen war, zählt. Das ist hier nicht aufgeteilt."
+
+#: regions/common/explain.toml
+msgid "The water of the country"
+msgstr "Das Wasser des Landes"
+
+#: regions/common/explain.toml
+msgid "The water of the catchment above {place}"
+msgstr "Das Wasser des Einzugsgebiets oberhalb von {1}"
+
+#: regions/common/explain.toml
+msgid "The water of {place} alone"
+msgstr "Nur das Wasser von {1}"
+
+#: regions/common/explain.toml
+msgid "The last season, {area} km2."
+msgstr "Die letzte Jahreszeit, {1} km²."
+
+#: regions/common/explain.toml
+msgid "The last four seasons, {area} km2."
+msgstr "Die letzten vier Jahreszeiten, {1} km²."
+
+#: regions/common/explain.toml
+msgid "The {n} seasons played so far, {area} km2."
+msgstr "Die bisher gespielten {1} Jahreszeiten, {2} km²."
+
+#: regions/common/explain.toml
+msgid "Nobody measures the rain or the rivers here, so there is nothing to draw yet."
+msgstr "Niemand misst hier den Regen oder die Flüsse, daher gibt es noch nichts zu zeichnen."
+
+#: regions/common/explain.toml
+msgid "Not measured here: {terms}."
+msgstr "Hier nicht gemessen: {1}."
+
+#: regions/common/explain.toml
+msgid "what happens in soil and groundwater"
+msgstr "was in Boden und Grundwasser geschieht"
+
+#: regions/common/explain.toml
+msgid "Rain"
+msgstr "Regen"
+
+#: regions/common/explain.toml
+msgid "Land"
+msgstr "Land"
+
+#: regions/common/explain.toml
+msgid "Groundwater"
+msgstr "Grundwasser"
+
+#: regions/common/explain.toml
+msgid "Rivers and lakes"
+msgstr "Flüsse und Seen"
+
+#: regions/common/explain.toml
+msgid "River outflow"
+msgstr "Abfluss der Flüsse"
+
+#: regions/common/explain.toml
+msgid "Inflow from upstream"
+msgstr "Zufluss von oben"
+
+#: regions/common/explain.toml
+msgid "Inflow from abroad"
+msgstr "Zufluss aus dem Ausland"
+
+#: regions/common/explain.toml
+msgid "Tunnels in"
+msgstr "Stollen herein"
+
+#: regions/common/explain.toml
+msgid "Tunnels out"
+msgstr "Stollen hinaus"
+
+#: regions/common/explain.toml
+msgid "Groundwater in"
+msgstr "Grundwasser herein"
+
+#: regions/common/explain.toml
+msgid "Groundwater out"
+msgstr "Grundwasser hinaus"
+
+#: regions/common/explain.toml
+msgid "First filling of dams"
+msgstr "Erste Füllung der Talsperren"
+
+#: regions/common/explain.toml
+msgid "Taken out by the record"
+msgstr "Laut Messreihe entnommen"
+
+#: regions/common/explain.toml
+msgid "From snow and ice"
+msgstr "Aus Schnee und Eis"
+
+#: regions/common/explain.toml
+msgid "Into snow and ice"
+msgstr "In Schnee und Eis"
+
+#: regions/common/explain.toml
+msgid "From the soil"
+msgstr "Aus dem Boden"
+
+#: regions/common/explain.toml
+msgid "Into the soil"
+msgstr "In den Boden"
+
+#: regions/common/explain.toml
+msgid "From groundwater stores"
+msgstr "Aus dem Grundwasser"
+
+#: regions/common/explain.toml
+msgid "Into groundwater stores"
+msgstr "Ins Grundwasser"
+
+#: regions/common/explain.toml
+msgid "From lakes and reservoirs"
+msgstr "Aus Seen und Speichern"
+
+#: regions/common/explain.toml
+msgid "Into lakes and reservoirs"
+msgstr "In Seen und Speicher"
+
+#: regions/common/explain.toml
+msgid "Evaporation and stores together, not measured"
+msgstr "Verdunstung und Speicherung zusammen, nicht gemessen"
+
+#: regions/common/explain.toml
+msgid "From stores, not measured"
+msgstr "Aus Speicherung, nicht gemessen"
+
+#: regions/common/explain.toml
+msgid "Springs"
+msgstr "Quellen"
+
+#: regions/common/explain.toml
+msgid "Brought in from outside"
+msgstr "Von außen zugeleitet"
+
+#: regions/common/explain.toml
+msgid "After use"
+msgstr "Nach der Nutzung"
+
+#: regions/common/explain.toml
+msgid "Back to the rivers"
+msgstr "Zurück in die Flüsse"
+
+#: regions/common/explain.toml
+msgid "Back to the groundwater"
+msgstr "Zurück ins Grundwasser"
+
+#: regions/common/explain.toml
+msgid "Used up"
+msgstr "Verbraucht"
+
+#: regions/common/explain.toml
+msgid "Lost on the way"
+msgstr "Unterwegs verloren"
+
+#: regions/common/explain.toml
+msgid "Sent to other places"
+msgstr "An andere Orte geleitet"
+
+#: regions/common/explain.toml
+msgid "Given back elsewhere"
+msgstr "Anderswo zurückgegeben"
+
+#: regions/common/explain.toml
+msgid "From users elsewhere"
+msgstr "Von Nutzern anderswo"
+
+#: regions/common/food.toml
+msgid "Cereals"
+msgstr "Getreide"
+
+#: regions/common/food.toml
+msgid "Maize"
+msgstr "Mais"
+
+#: regions/common/food.toml
+msgid "Oil and protein crops"
+msgstr "Öl- und Eiweißpflanzen"
+
+#: regions/common/food.toml
+msgid "Sugar"
+msgstr "Zucker"
+
+#: regions/common/food.toml
+msgid "Potatoes and roots"
+msgstr "Kartoffeln und Rüben"
+
+#: regions/common/food.toml
+msgid "Vegetables"
+msgstr "Gemüse"
+
+#: regions/common/food.toml
+msgid "Fruit"
+msgstr "Obst"
+
+#: regions/common/food.toml
+msgid "Coffee, cocoa, tropical fruit and nuts"
+msgstr "Kaffee, Kakao, Südfrüchte und Nüsse"
+
+#: regions/common/food.toml
+msgid "Beverages and processed food"
+msgstr "Getränke und verarbeitete Lebensmittel"
+
+#: regions/common/food.toml
+msgid "Meat, milk and eggs"
+msgstr "Fleisch, Milch und Eier"
+
+#: regions/common/groups.toml
+msgid "Households and cities"
+msgstr "Haushalte und Städte"
+
+#: regions/common/groups.toml
+msgid "Farmers"
+msgstr "Landwirte"
+
+#: regions/common/groups.toml
+msgid "Industry and energy producers"
+msgstr "Industrie und Energieerzeuger"
+
+#: regions/common/groups.toml
+msgid "Environmental groups"
+msgstr "Umweltverbände"
+
+#: regions/common/groups.toml
+msgid "Rural communities and anglers"
+msgstr "Landgemeinden und Fischer"
+
+#: regions/common/groups.toml
+msgid "Water utilities"
+msgstr "Wasserversorger"
+
+#: regions/common/knowledge_tree.toml
+msgid "Local knowledge"
+msgstr "Ortskenntnis"
+
+#: regions/common/knowledge_tree.toml
+msgid "Instruments in the field"
+msgstr "Messgeräte im Gelände"
+
+#: regions/common/knowledge_tree.toml
+msgid "National services and models"
+msgstr "Landesdienste und Modelle"
+
+#: regions/common/knowledge_tree.toml
+msgid "Satellites and field surveys"
+msgstr "Satelliten und Geländeaufnahmen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Forecasting"
+msgstr "Vorhersage"
+
+#: regions/common/knowledge_tree.toml
+msgid "Climate outlook and treaties"
+msgstr "Klimaausblick und Abkommen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Health window: reported cases and the epidemic status of the country"
+msgstr "Fenster Gesundheit: gemeldete Fälle und Epidemiestand des Landes"
+
+#: regions/common/knowledge_tree.toml
+msgid "Clinical care lowers the share of deaths among cholera cases"
+msgstr "Klinische Versorgung senkt den Anteil der Toten unter den Cholerafällen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Climate window: temperature outlook to 2100 with its uncertainty range"
+msgstr "Fenster Klima: Temperatur bis 2100 mit ihrer Unsicherheit"
+
+#: regions/common/knowledge_tree.toml
+msgid "Climate window: compare emission pathways to 2100"
+msgstr "Fenster Klima: Emissionspfade bis 2100 vergleichen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Anecdote and expert opinion"
+msgstr "Erzählungen und Meinung von Fachleuten"
+
+#: regions/common/knowledge_tree.toml
+msgid "Rain gauge network"
+msgstr "Netz von Niederschlagsmessstellen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Weather stations and synoptic reporting"
+msgstr "Wetterstationen und Wettermeldungen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Lake and reservoir level gauges"
+msgstr "Pegel an Seen und Speichern"
+
+#: regions/common/knowledge_tree.toml
+msgid "Stream gauges"
+msgstr "Pegel an Flüssen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Rating-curve campaigns (gauging crews)"
+msgstr "Abflussmessungen für Schlüsselkurven (Messtrupps)"
+
+#: regions/common/knowledge_tree.toml
+msgid "Groundwater monitoring wells"
+msgstr "Grundwassermessstellen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Evaporation pans"
+msgstr "Verdunstungspfannen"
+
+#: regions/common/knowledge_tree.toml
+msgid "National hydromet service"
+msgstr "Nationaler Wetter- und Wasserdienst"
+
+#: regions/common/knowledge_tree.toml
+msgid "WMO data exchange membership"
+msgstr "Teilnahme am Datenaustausch der WMO"
+
+#: regions/common/knowledge_tree.toml
+msgid "Radiosonde station"
+msgstr "Radiosondenstation"
+
+#: regions/common/knowledge_tree.toml
+msgid "Weather radar"
+msgstr "Wetterradar"
+
+#: regions/common/knowledge_tree.toml
+msgid "Water-quality laboratory"
+msgstr "Wassergütelabor"
+
+#: regions/common/knowledge_tree.toml
+msgid "Hydrological model for operations"
+msgstr "Hydrologisches Modell für den Betrieb"
+
+#: regions/common/knowledge_tree.toml
+msgid "Landsat and Sentinel surface-water mapping"
+msgstr "Kartierung der Gewässer mit Landsat und Sentinel"
+
+#: regions/common/knowledge_tree.toml
+msgid "Satellite precipitation (TRMM/GPM/IMERG)"
+msgstr "Niederschlag vom Satelliten (TRMM/GPM/IMERG)"
+
+#: regions/common/knowledge_tree.toml
+msgid "Soil-moisture satellites (SMAP/SMOS)"
+msgstr "Satelliten für Bodenfeuchte (SMAP/SMOS)"
+
+#: regions/common/knowledge_tree.toml
+msgid "GRACE-class gravimetry"
+msgstr "Schweremessung aus dem All (GRACE)"
+
+#: regions/common/knowledge_tree.toml
+msgid "SWOT-class altimetry"
+msgstr "Wasserstände aus dem All (SWOT)"
+
+#: regions/common/knowledge_tree.toml
+msgid "Isotope tracing of groundwater age"
+msgstr "Alter des Grundwassers aus Isotopen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Pumping tests and aquifer characterisation"
+msgstr "Pumpversuche und Erkundung der Grundwasserleiter"
+
+#: regions/common/knowledge_tree.toml
+msgid "Geophysical surveys"
+msgstr "Geophysikalische Aufnahmen"
+
+#: regions/common/knowledge_tree.toml
+msgid "Numerical weather prediction access (regional ensemble)"
+msgstr "Zugang zur numerischen Wettervorhersage (regionales Ensemble)"
+
+#: regions/common/knowledge_tree.toml
+msgid "Flood forecasting system (EFAS/GloFAS-style)"
+msgstr "Hochwasservorhersage (wie EFAS/GloFAS)"
+
+#: regions/common/knowledge_tree.toml
+msgid "ENSO monitoring and seasonal outlook"
+msgstr "ENSO-Beobachtung und saisonaler Ausblick"
+
+#: regions/common/knowledge_tree.toml
+msgid "Seasonal streamflow and water-supply forecasts"
+msgstr "Saisonale Vorhersage von Abfluss und Wasserversorgung"
+
+#: regions/common/knowledge_tree.toml
+msgid "Drought early warning system (FEWS NET-style)"
+msgstr "Dürre-Frühwarnsystem (wie FEWS NET)"
+
+#: regions/common/knowledge_tree.toml
+msgid "AI weather models"
+msgstr "Wettermodelle mit künstlicher Intelligenz"
+
+#: regions/common/knowledge_tree.toml
+msgid "Regional climate downscaling and CMIP6 ensembles"
+msgstr "Regionale Klimaprojektion und CMIP6-Ensembles"
+
+#: regions/common/knowledge_tree.toml
+msgid "Greenhouse-gas attribution and scenario module"
+msgstr "Zuordnung der Treibhausgase und Szenarien"
+
+#: regions/common/knowledge_tree.toml
+msgid "Transboundary data-sharing treaty"
+msgstr "Abkommen über grenzüberschreitenden Datenaustausch"
+
+#: regions/common/knowledge_tree.toml
+msgid "Health surveillance"
+msgstr "Gesundheitsüberwachung"
+
+#: regions/common/knowledge_tree.toml
+msgid "Oral rehydration and clinical protocols"
+msgstr "Trinklösung und klinische Behandlungsregeln"
+
+#: regions/common/landscape.toml
+msgid "Disinfection (chlorination)"
+msgstr "Desinfektion (Chlorung)"
+
+#: regions/common/landscape.toml
+msgid "Kills bacteria and most viruses; does nothing against protozoa, nitrate or salts."
+msgstr "Tötet Bakterien und die meisten Viren; wirkt nicht gegen Protozoen, Nitrat oder Salze."
+
+#: regions/common/landscape.toml
+msgid "Slow sand filter and UV"
+msgstr "Langsamsandfilter und UV"
+
+#: regions/common/landscape.toml
+msgid "Biological filtration and UV: good against bacteria, viruses and protozoa, low running cost."
+msgstr "Biologische Filterung und UV: gut gegen Bakterien, Viren und Protozoen, geringe Betriebskosten."
+
+#: regions/common/landscape.toml
+msgid "Coagulation, filtration and chlorination"
+msgstr "Flockung, Filterung und Chlorung"
+
+#: regions/common/landscape.toml
+msgid "The conventional surface-water plant: protozoa and turbidity, then disinfection."
+msgstr "Die übliche Anlage für Flusswasser: hält Protozoen und Trübung zurück, dann Desinfektion."
+
+#: regions/common/landscape.toml
+msgid "Ultrafiltration, activated carbon and UV"
+msgstr "Ultrafiltration, Aktivkohle und UV"
+
+#: regions/common/landscape.toml
+msgid "Membrane barrier against all pathogens, carbon against organics and toxins."
+msgstr "Membran gegen alle Krankheitserreger, Kohle gegen organische Stoffe und Giftstoffe."
+
+#: regions/common/landscape.toml
+msgid "Nitrate ion exchange and chlorination"
+msgstr "Ionenaustausch gegen Nitrat und Chlorung"
+
+#: regions/common/landscape.toml
+msgid "Removes most nitrate from polluted groundwater and river water."
+msgstr "Entfernt das meiste Nitrat aus belastetem Grundwasser und Flusswasser."
+
+#: regions/common/landscape.toml
+msgid "Ultrafiltration, reverse osmosis and chlorination"
+msgstr "Ultrafiltration, Umkehrosmose und Chlorung"
+
+#: regions/common/landscape.toml
+msgid "Removes nearly everything including salts and nitrate; the most expensive train."
+msgstr "Entfernt fast alles, auch Salze und Nitrat; die teuerste Aufbereitung."
+
+#: regions/common/modes.toml
+msgid "To 2000"
+msgstr "Bis 2000"
+
+#: regions/common/modes.toml
+msgid "Fifty years of building up: every season runs on observed weather."
+msgstr "Fünfzig Jahre Aufbau: Jede Jahreszeit läuft mit gemessenem Wetter."
+
+#: regions/common/modes.toml
+msgid "To 2050"
+msgstr "Bis 2050"
+
+#: regions/common/modes.toml
+msgid "A hundred years: the record to 2023, then simulated weather on a warming climate."
+msgstr "Hundert Jahre: die Messreihe bis 2023, dann simuliertes Wetter in einem wärmeren Klima."
+
+#: regions/common/modes.toml
+msgid "To 2100"
+msgstr "Bis 2100"
+
+#: regions/common/modes.toml
+msgid "The full campaign: the second half of the century decides it."
+msgstr "Die volle Kampagne: Die zweite Hälfte des Jahrhunderts entscheidet."
+
+#: regions/common/modes.toml
+msgid "Excellent"
+msgstr "Ausgezeichnet"
+
+#: regions/common/modes.toml
+msgid "Safe water for nearly everyone, living rivers, sound finances and a voice abroad."
+msgstr "Sicheres Wasser für fast alle, lebendige Flüsse, gesunde Finanzen und eine Stimme im Ausland."
+
+#: regions/common/modes.toml
+msgid "Good"
+msgstr "Gut"
+
+#: regions/common/modes.toml
+msgid "The country's water is in better shape than history left it."
+msgstr "Das Wasser des Landes ist in besserem Zustand, als die Geschichte es hinterließ."
+
+#: regions/common/modes.toml
+msgid "Fair"
+msgstr "Befriedigend"
+
+#: regions/common/modes.toml
+msgid "Progress in some fields, paid for in others."
+msgstr "Fortschritt auf manchen Feldern, bezahlt auf anderen."
+
+#: regions/common/modes.toml
+msgid "Poor"
+msgstr "Unbefriedigend"
+
+#: regions/common/modes.toml
+msgid "The country got through, but its water is hardly better off than without a water policy."
+msgstr "Das Land kam durch, aber seinem Wasser geht es kaum besser als ohne Wasserpolitik."
+
+#: regions/common/modes.toml
+msgid "Between the measured Austrian packages."
+msgstr "Zwischen den gemessenen österreichischen Karten."
+
+#: regions/common/modes.toml
+msgid "Not offered because the model has no such process: a cleared Amazon."
+msgstr "Nicht angeboten, weil das Modell diesen Vorgang nicht kennt: ein abgeholzter Amazonas."
+
+#: regions/common/modes.toml
+msgid "Low emissions (SSP1-2.6)"
+msgstr "Niedrige Emissionen (SSP1-2.6)"
+
+#: regions/common/modes.toml
+msgid "Middle of the road (SSP2-4.5)"
+msgstr "Mittelweg (SSP2-4.5)"
+
+#: regions/common/modes.toml
+msgid "High emissions (SSP3-7.0)"
+msgstr "Hohe Emissionen (SSP3-7.0)"
+
+#: regions/common/politics.toml
+msgid "Town camp"
+msgstr "Lager Stadt"
+
+#: regions/common/politics.toml
+msgid "Households of the towns and the water utilities"
+msgstr "Haushalte der Städte und Wasserversorger"
+
+#: regions/common/politics.toml
+msgid "Countryside camp"
+msgstr "Lager Land"
+
+#: regions/common/politics.toml
+msgid "Farmers, villages and anglers"
+msgstr "Landwirte, Landgemeinden und Fischer"
+
+#: regions/common/politics.toml
+msgid "Industry camp"
+msgstr "Lager Industrie"
+
+#: regions/common/politics.toml
+msgid "Industry, energy producers and the households that live from them"
+msgstr "Industrie, Energieerzeuger und die Haushalte, die davon leben"
+
+#: regions/common/politics.toml
+msgid "River camp"
+msgstr "Lager Fluss"
+
+#: regions/common/politics.toml
+msgid "Your camp"
+msgstr "Das eigene Lager"
+
+#: regions/common/politics.toml
+msgid "{a} and {b}"
+msgstr "{1} und {2}"
+
+#: regions/common/politics.toml
+msgid "introduce '{law}' ({level})"
+msgstr "„{1}“ einführen ({2})"
+
+#: regions/common/politics.toml
+msgid "make '{law}' stricter ({level})"
+msgstr "„{1}“ verschärfen ({2})"
+
+#: regions/common/politics.toml
+msgid "weaken '{law}' ({level})"
+msgstr "„{1}“ abschwächen ({2})"
+
+#: regions/common/politics.toml
+msgid "repeal '{law}'"
+msgstr "„{1}“ aufheben"
+
+#: regions/common/politics.toml
+msgid "change '{law}' ({level})"
+msgstr "„{1}“ ändern ({2})"
+
+#: regions/common/politics.toml
+msgid "no new or stricter law: {law}"
+msgstr "kein neues oder strengeres Gesetz: {1}"
+
+#: regions/common/politics.toml
+msgid "after the drought"
+msgstr "nach der Dürre"
+
+#: regions/common/politics.toml
+msgid "after the flood"
+msgstr "nach dem Hochwasser"
+
+#: regions/common/politics.toml
+msgid "after the outbreak"
+msgstr "nach der Epidemie"
+
+#: regions/common/politics.toml
+msgid "because of the debt of the water fund"
+msgstr "wegen der Schulden des Wasserfonds"
+
+#: regions/common/politics.toml
+msgid "Your camp has {own} of {all} seats, a majority. You govern alone."
+msgstr "Das eigene Lager hat {1} von {2} Sitzen, eine Mehrheit. Es regiert allein."
+
+#: regions/common/politics.toml
+msgid "You govern together with the {camps}: {own} of {all} seats."
+msgstr "Das eigene Lager regiert gemeinsam mit {1}: {2} von {3} Sitzen."
+
+#: regions/common/politics.toml
+msgid "You govern without a majority. Every law costs half as much political capital again."
+msgstr "Das eigene Lager regiert ohne Mehrheit. Jedes Gesetz kostet um die Hälfte mehr politisches Kapital."
+
+#: regions/common/politics.toml
+msgid "You join the government of the {camps} as junior partner. You pass the laws on water supply and water rights, for all others you table motions."
+msgstr "Das eigene Lager tritt als Juniorpartner in die Regierung mit {1} ein. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt es selbst, für alle anderen stellt es Anträge."
+
+#: regions/common/politics.toml
+msgid "New government of the {camps}, with {own} of {all} seats. Its programme is in the window Politics."
+msgstr "Neue Regierung aus {1} mit {2} von {3} Sitzen. Ihr Programm steht im Fenster Politik."
+
+#: regions/common/politics.toml
+msgid "New government of the {camps}, without a majority ({own} of {all} seats). Its programme is in the window Politics."
+msgstr "Neue Regierung aus {1} ohne Mehrheit ({2} von {3} Sitzen). Ihr Programm steht im Fenster Politik."
+
+#: regions/common/politics.toml
+msgid "Your camp won {own} of {all} seats, not a majority. Choose a partner in the window Politics this season, or govern without a majority."
+msgstr "Das eigene Lager gewann {1} von {2} Sitzen, keine Mehrheit. In dieser Jahreszeit im Fenster Politik einen Partner wählen oder ohne Mehrheit regieren."
+
+#: regions/common/politics.toml
+msgid "The {camps} offers you a place in the government. Answer in the window Politics this season."
+msgstr "{1} bietet einen Platz in der Regierung an. In dieser Jahreszeit im Fenster Politik antworten."
+
+#: regions/common/politics.toml
+msgid "Parliament passed a bill of the government to {bill} (chance {chance} percent)."
+msgstr "Das Parlament hat ein Vorhaben der Regierung angenommen: {1} (Chance {2} %)."
+
+#: regions/common/politics.toml
+msgid "Parliament voted down a bill of the government to {bill} (chance {chance} percent)."
+msgstr "Das Parlament hat ein Vorhaben der Regierung abgelehnt: {1} (Chance {2} %)."
+
+#: regions/common/politics.toml
+msgid "It was a law of yours."
+msgstr "Es war ein eigenes Gesetz."
+
+#: regions/common/politics.toml
+msgid "As agreed with you, parliament passed a bill of the government to {bill}."
+msgstr "Wie vereinbart hat das Parlament ein Vorhaben der Regierung angenommen: {1}."
+
+#: regions/common/politics.toml
+msgid "The government changes its programme {reason}. It now wants to {bill}; the vote is in {seasons} seasons."
+msgstr "Die Regierung ändert {1} ihr Programm. Neu geplant ist: {2}; die Abstimmung folgt in {3} Jahreszeiten."
+
+#: regions/common/politics.toml
+msgid "The government changes its programme {reason}. It no longer wants to {bill}."
+msgstr "Die Regierung ändert {1} ihr Programm. Nicht mehr geplant ist: {2}."
+
+#: regions/common/politics.toml
+msgid "The government accepts your compromise: it gives up its plan to {dropped}, and you vote for its plan to {supported}."
+msgstr "Die Regierung nimmt den Kompromiss an. Sie gibt auf: {1}. Das eigene Lager stimmt dafür für: {2}."
+
+#: regions/common/politics.toml
+msgid "The government refuses your compromise (chance {chance} percent). It keeps its plan to {dropped}."
+msgstr "Die Regierung lehnt den Kompromiss ab (Chance {1} %). Sie bleibt bei ihrem Plan: {2}."
+
+#: regions/common/politics.toml
+msgid "Promise to the {camps} kept ({law}). The coalition holds, and you gain {capital} political capital."
+msgstr "Versprechen an {1} gehalten ({2}). Die Koalition hält, und das bringt {3} politisches Kapital."
+
+#: regions/common/politics.toml
+msgid "You broke a promise to the {camps} ({law}). It costs {capital} political capital and approval among its groups."
+msgstr "Versprechen an {1} gebrochen ({2}). Das kostet {3} politisches Kapital und Zustimmung bei den Gruppen des Partners."
+
+#: regions/common/politics.toml
+msgid "The {camps} leaves the coalition. You govern without a majority until an early election in {seasons} seasons."
+msgstr "{1} verlässt die Koalition. Das eigene Lager regiert ohne Mehrheit bis zu einer vorgezogenen Wahl in {2} Jahreszeiten."
+
+#: regions/common/politics.toml
+msgid "broken promise to the coalition partner"
+msgstr "gebrochenes Versprechen an den Koalitionspartner"
+
+#: regions/common/politics.toml
+msgid "Your camp governs alone"
+msgstr "Das eigene Lager regiert allein"
+
+#: regions/common/politics.toml
+msgid "Your camp governs with the {camps}"
+msgstr "Das eigene Lager regiert mit {1}"
+
+#: regions/common/politics.toml
+msgid "Your camp governs without a majority"
+msgstr "Das eigene Lager regiert ohne Mehrheit"
+
+#: regions/common/politics.toml
+msgid "Government of the {camps}, with your camp as junior partner"
+msgstr "Regierung aus {1}, mit dem eigenen Lager als Juniorpartner"
+
+#: regions/common/politics.toml
+msgid "Government of the {camps}, your camp is in opposition"
+msgstr "Regierung aus {1}, das eigene Lager ist in Opposition"
+
+#: regions/common/politics.toml
+msgid "{law} repealed by the {camps}"
+msgstr "{1}, aufgehoben von {2}"
+
+#: regions/common/politics.toml
+msgid "{law}, a law of yours, repealed by the {camps}"
+msgstr "{1}, ein eigenes Gesetz, aufgehoben von {2}"
+
+#: regions/common/politics.toml
+msgid "{law} weakened by the {camps}"
+msgstr "{1}, abgeschwächt von {2}"
+
+#: regions/common/politics.toml
+msgid "{law}, a law of yours, weakened by the {camps}"
+msgstr "{1}, ein eigenes Gesetz, abgeschwächt von {2}"
+
+#: regions/common/politics.toml
+msgid "Coalition with the {camps}"
+msgstr "Koalition mit {1}"
+
+#: regions/common/politics.toml
+msgid "Join the government of the {camps}"
+msgstr "In die Regierung mit {1} eintreten"
+
+#: regions/common/politics.toml
+msgid "Motion against the bill to {bill}"
+msgstr "Antrag gegen das Vorhaben: {1}"
+
+#: regions/common/politics.toml
+msgid "Campaign among {group} against the bill to {bill}"
+msgstr "Kampagne bei {1} gegen das Vorhaben: {2}"
+
+#: regions/common/politics.toml
+msgid "Compromise: the government gives up its plan to {dropped}, you vote for its plan to {supported}"
+msgstr "Kompromiss: Die Regierung gibt auf: {1}, das eigene Lager stimmt für: {2}"
+
+#: regions/common/policies.toml
+msgid "Water tariff"
+msgstr "Wassergebühr"
+
+#: regions/common/policies.toml
+msgid "The price of tap water per cubic metre (EUR at 2020 prices). A higher price makes households and businesses use less water and pays for the network; households, farmers and industry dislike it."
+msgstr "Der Preis des Leitungswassers pro Kubikmeter (EUR zu Preisen von 2020). Bei einem höheren Preis verbrauchen Haushalte und Betriebe weniger Wasser, und er bezahlt das Netz; Haushalte, Landwirte und Industrie lehnen ihn ab."
+
+#: regions/common/policies.toml
+msgid "Tap water costs {value} per m3"
+msgstr "Leitungswasser kostet {1} pro m³"
+
+#: regions/common/policies.toml
+msgid "Reference price: tap water costs {value} per m3"
+msgstr "Referenzpreis: Leitungswasser kostet {1} pro m³"
+
+#: regions/common/policies.toml
+msgid "Allocation rule in shortage"
+msgstr "Zuteilung bei Knappheit"
+
+#: regions/common/policies.toml
+msgid "Proportional sharing"
+msgstr "Gleichmäßige Kürzung"
+
+#: regions/common/policies.toml
+msgid "Every user gets the same share of their demand."
+msgstr "Alle bekommen den gleichen Anteil ihres Bedarfs."
+
+#: regions/common/policies.toml
+msgid "Drinking water first"
+msgstr "Trinkwasser zuerst"
+
+#: regions/common/policies.toml
+msgid "Households first, then livestock, industry, energy and farms."
+msgstr "Zuerst die Haushalte, dann Viehhaltung, Industrie, Energie und Höfe."
+
+#: regions/common/policies.toml
+msgid "Industry and energy first"
+msgstr "Industrie und Energie zuerst"
+
+#: regions/common/policies.toml
+msgid "Industry and energy first, then households, livestock and farms."
+msgstr "Zuerst Industrie und Energie, dann Haushalte, Viehhaltung und Höfe."
+
+#: regions/common/policies.toml
+msgid "Agriculture first"
+msgstr "Landwirtschaft zuerst"
+
+#: regions/common/policies.toml
+msgid "Farms and livestock first, then households, industry and energy."
+msgstr "Zuerst Höfe und Viehhaltung, dann Haushalte, Industrie und Energie."
+
+#: regions/common/policies.toml
+msgid "Prior appropriation (seniority)"
+msgstr "Nach Alter der Rechte (Prioritätsprinzip)"
+
+#: regions/common/policies.toml
+msgid "The oldest water rights are served first; newer users get what is left."
+msgstr "Die ältesten Wasserrechte kommen zuerst; neuere Nutzer bekommen, was übrig bleibt."
+
+#: regions/common/policies.toml
+msgid "Who gets water first when there is not enough for everyone."
+msgstr "Wer zuerst Wasser bekommt, wenn es nicht für alle reicht."
+
+#: regions/common/policies.toml
+msgid "Environmental flow"
+msgstr "Ökologischer Mindestabfluss"
+
+#: regions/common/policies.toml
+msgid "Water users must leave this share of the average river flow in the rivers. Fish and wetlands gain; in dry seasons farms, industry and towns get less. About 10 % is the bare minimum for river life, 30 % keeps it in good condition."
+msgstr "Alle Nutzer müssen diesen Anteil des mittleren Abflusses in den Flüssen lassen. Fische und Feuchtgebiete gewinnen; in trockenen Zeiten bekommen Höfe, Industrie und Orte weniger. Etwa 10 % sind das Mindeste für das Leben im Fluss, 30 % halten ihn in gutem Zustand."
+
+#: regions/common/policies.toml
+msgid "{value} of the average flow must stay in the rivers"
+msgstr "{1} des mittleren Abflusses müssen in den Flüssen bleiben"
+
+#: regions/common/policies.toml
+msgid "No minimum flow: users may take what the rivers carry"
+msgstr "Kein Mindestabfluss: Entnommen werden darf alles, was die Flüsse führen"
+
+#: regions/common/policies.toml
+msgid "Groundwater pumping quota"
+msgstr "Grundwasserquote"
+
+#: regions/common/policies.toml
+msgid "Caps how much the groundwater wells may pump. Aquifers and springs recover; farms and industry get less water from their wells."
+msgstr "Begrenzt, wie viel die Brunnen fördern dürfen. Grundwasser und Quellen erholen sich; Höfe und Industrie bekommen weniger Wasser aus ihren Brunnen."
+
+#: regions/common/policies.toml
+msgid "Groundwater pumping permits cut by {value}"
+msgstr "Bewilligungen für Grundwasser um {1} gekürzt"
+
+#: regions/common/policies.toml
+msgid "No pumping quota"
+msgstr "Keine Grundwasserquote"
+
+#: regions/common/policies.toml
+msgid "Light"
+msgstr "Leicht"
+
+#: regions/common/policies.toml
+msgid "Strict"
+msgstr "Streng"
+
+#: regions/common/policies.toml
+msgid "Fertiliser limit"
+msgstr "Düngebeschränkung"
+
+#: regions/common/policies.toml
+msgid "Limits the nitrogen that farms may spread beyond what crops and meadows take up. Less nitrate washes into the rivers at once; the groundwater and the springs follow over years, as the water seeps down. Farmers and rural communities oppose it."
+msgstr "Begrenzt den Stickstoff, den Landwirte über den Bedarf von Feldfrüchten und Wiesen hinaus ausbringen dürfen. In die Flüsse gelangt sofort weniger Nitrat; Grundwasser und Quellen folgen über Jahre, weil das Wasser langsam nach unten sickert. Landwirte und Landgemeinden sind dagegen."
+
+#: regions/common/policies.toml
+msgid "Nitrogen surplus of farmland cut by {value}"
+msgstr "Stickstoffüberschuss der Felder um {1} gesenkt"
+
+#: regions/common/policies.toml
+msgid "No fertiliser limit"
+msgstr "Keine Düngebeschränkung"
+
+#: regions/common/policies.toml
+msgid "Water-saving building code"
+msgstr "Bauvorschrift zum Wassersparen"
+
+#: regions/common/policies.toml
+msgid "Requires water-saving taps, toilets, showers and appliances in new and renovated buildings. Household water use falls step by step as the buildings follow, which relieves the springs, wells and rivers your towns draw on. It applies in your country only. Environmental groups and the water utilities support it; industry and households object to the costs."
+msgstr "Verlangt sparsame Armaturen, Toiletten, Duschen und Geräte in neuen und sanierten Gebäuden. Der Verbrauch der Haushalte sinkt schrittweise, wenn die Gebäude nachziehen; das entlastet die Quellen, Brunnen und Flüsse der Orte. Die Vorschrift gilt nur im eigenen Land. Umweltverbände und Wasserversorger sind dafür; Industrie und Haushalte stören sich an den Kosten."
+
+#: regions/common/policies.toml
+msgid "Household water use cut by {value}"
+msgstr "Verbrauch der Haushalte um {1} gesenkt"
+
+#: regions/common/policies.toml
+msgid "No water-saving rules for buildings"
+msgstr "Keine Vorschriften zum Wassersparen für Gebäude"
+
+#: regions/common/policies.toml
+msgid "Road salt limit"
+msgstr "Streusalzbegrenzung"
+
+#: regions/common/policies.toml
+msgid "Limits the salt spread on winter roads (more grit and ploughing instead). Less chloride reaches the rivers and wells on frost days; households and rural communities object to slippery roads."
+msgstr "Begrenzt das Salz auf winterlichen Straßen (dafür mehr Splitt und Räumung). An Frosttagen gelangt weniger Chlorid in Flüsse und Brunnen; Haushalte und Landgemeinden beschweren sich über glatte Straßen."
+
+#: regions/common/policies.toml
+msgid "Road salt cut by {value}"
+msgstr "Streusalz um {1} verringert"
+
+#: regions/common/policies.toml
+msgid "No road salt limit"
+msgstr "Keine Streusalzbegrenzung"
+
+#: regions/common/policies.toml
+msgid "Water fund levy"
+msgstr "Wasserfondsabgabe"
+
+#: regions/common/policies.toml
+msgid "A levy on the whole economy that pays into the water budget: more money for projects, but households and industry pay it."
+msgstr "Eine Abgabe der gesamten Wirtschaft an das Wasserbudget: mehr Geld für Projekte, aber Haushalte und Industrie zahlen sie."
+
+#: regions/common/policies.toml
+msgid "{value} of GDP, about {money} a year, go to the water fund"
+msgstr "{1} des BIP, etwa {2} pro Jahr, gehen an den Wasserfonds"
+
+#: regions/common/policies.toml
+msgid "Usual levy: {value} of GDP, about {money} a year"
+msgstr "Übliche Abgabe: {1} des BIP, etwa {2} pro Jahr"
+
+#: regions/common/policies.toml
+msgid "The water fund pays a share of what towns and villages invest in water mains and sewers. Higher grants connect people to safe tap water and sewers sooner; lower grants save money and slow the programme. Each grant is paid over 25 years."
+msgstr "Der Wasserfonds zahlt einen Teil dessen, was Orte in Wasserleitungen und Kanäle investieren. Höhere Förderungen schließen mehr Menschen früher an sicheres Leitungswasser und Kanäle an; niedrigere sparen Geld und bremsen das Programm. Jede Förderung wird über 25 Jahre ausgezahlt."
+
+#: regions/common/policies.toml
+msgid "Grant rate {value} against the statutory share of the investment"
+msgstr "Fördersatz: {1} des gesetzlichen Anteils an der Investition"
+
+#: regions/common/policies.toml
+msgid "Statutory grant rate of the country"
+msgstr "Gesetzlicher Fördersatz des Landes"
+
+#: regions/common/policies.toml
+msgid "Cut"
+msgstr "Gekürzt"
+
+#: regions/common/policies.toml
+msgid "Raised"
+msgstr "Erhöht"
+
+#: regions/common/policies.toml
+msgid "Carbon price"
+msgstr "CO2-Preis"
+
+#: regions/common/policies.toml
+msgid "A price on every tonne of CO2 from fossil fuels. Power plants switch from coal and oil to gas and imports, industry, heating and transport cut their emissions, electricity gets dearer. It counts at the climate summits."
+msgstr "Ein Preis auf jede Tonne CO2 aus fossilen Brennstoffen. Kraftwerke steigen von Kohle und Öl auf Gas und Importe um, Industrie, Heizung und Verkehr senken ihre Emissionen, Strom wird teurer. Das zählt auf den Klimagipfeln."
+
+#: regions/common/policies.toml
+msgid "Carbon price of {value}"
+msgstr "CO2-Preis von {1}"
+
+#: regions/common/policies.toml
+msgid "No carbon price"
+msgstr "Kein CO2-Preis"
+
+#: regions/common/policies.toml
+msgid "Low"
+msgstr "Niedrig"
+
+#: regions/common/policies.toml
+msgid "High"
+msgstr "Hoch"
+
+#: regions/common/policies.toml
+msgid "Residual flow at hydropower diversions"
+msgstr "Restwasser bei der Wasserkraft"
+
+#: regions/common/policies.toml
+msgid "How much water a hydropower plant must leave in the river below its weir. More residual flow keeps the river alive for fish and anglers and costs the utilities part of their output."
+msgstr "Wie viel Wasser ein Kraftwerk im Fluss unter seinem Wehr lassen muss. Mehr Restwasser hält den Fluss für Fische und Fischer am Leben und kostet die Versorger einen Teil ihrer Erzeugung."
+
+#: regions/common/policies.toml
+msgid "Residual flow at {value} of the strict rule (the mean annual low flow and a fifth of the flow above it)"
+msgstr "Restwasser bei {1} der strengen Regel (mittleres Jahresniederwasser und ein Fünftel des Abflusses darüber)"
+
+#: regions/common/policies.toml
+msgid "No residual flow: diversions may take the river dry"
+msgstr "Kein Restwasser: Ausleitungen dürfen den Fluss trockenlegen"
+
+#: regions/common/policies.toml
+msgid "Minimal"
+msgstr "Minimal"
+
+#: regions/common/policies.toml
+msgid "Basic"
+msgstr "Einfach"
+
+#: regions/common/policies.toml
+msgid "Hydropeaking limit"
+msgstr "Schwallbegrenzung"
+
+#: regions/common/policies.toml
+msgid "Storage plants release their water in a few peak hours, so the river below rises and falls every day and strands fish. The limit caps the ratio of the peak to the base flow; the plants keep their energy but lose the value of the peak hours."
+msgstr "Speicherkraftwerke geben ihr Wasser in wenigen Spitzenstunden ab; der Fluss darunter steigt und fällt daher jeden Tag, und Fische stranden. Das Gesetz begrenzt das Verhältnis von Schwall zu Sunk; die Kraftwerke behalten ihre Energie, verlieren aber den Wert der Spitzenstunden."
+
+#: regions/common/policies.toml
+msgid "Peaking limited at {value} of the way to the ratio of good status (1:3)"
+msgstr "Schwall begrenzt auf {1} des Wegs zum Verhältnis für den guten Zustand (1:3)"
+
+#: regions/common/policies.toml
+msgid "No limit: storage plants peak as they please"
+msgstr "Keine Begrenzung: Speicherkraftwerke fahren Schwall, wie sie wollen"
+
+#: regions/common/policies.toml
+msgid "Loose"
+msgstr "Locker"
+
+#: regions/common/policies.toml
+msgid "Good status"
+msgstr "Guter Zustand"
+
+#: regions/common/policies.toml
+msgid "Pays a premium for new wind turbines and solar panels. Each year of the programme adds generation that replaces thermal plants and imports; rural communities dislike turbines on their hills."
+msgstr "Zahlt eine Prämie für neue Windräder und Solaranlagen. Jedes Jahr des Programms bringt Strom, der Wärmekraftwerke und Importe ersetzt; Landgemeinden mögen keine Windräder auf ihren Hügeln."
+
+#: regions/common/policies.toml
+msgid "Programme at {value} of the full pace (2 TWh more each year at full pace)"
+msgstr "Programm bei {1} des vollen Tempos (bei vollem Tempo jedes Jahr 2 TWh mehr)"
+
+#: regions/common/policies.toml
+msgid "No programme: wind and solar grow at the market pace"
+msgstr "Kein Programm: Wind und Sonne wachsen so schnell wie der Markt"
+
+#: regions/common/policies.toml
+msgid "Small"
+msgstr "Klein"
+
+#: regions/common/policies.toml
+msgid "Steady"
+msgstr "Stetig"
+
+#: regions/common/policies.toml
+msgid "Fast"
+msgstr "Schnell"
+
+#: regions/common/policies.toml
+msgid "Boil-water notices and hygiene"
+msgstr "Abkochgebote und Hygiene"
+
+#: regions/common/policies.toml
+msgid "Boil-water notices, hygiene promotion and emergency chlorination orders cut the exposure to waterborne pathogens (cholera: the dose from the tap and the spread between people). Decided fast, but people follow the advice only in part."
+msgstr "Abkochgebote, Werbung für Hygiene und Notchlorung senken den Kontakt mit Krankheitserregern aus dem Wasser (Cholera: die Dosis aus dem Hahn und die Ansteckung zwischen Menschen). Schnell beschlossen, aber die Menschen folgen dem Rat nur zum Teil."
+
+#: regions/common/policies.toml
+msgid "Exposure to waterborne pathogens cut by {value}"
+msgstr "Kontakt mit Krankheitserregern aus dem Wasser um {1} gesenkt"
+
+#: regions/common/policies.toml
+msgid "No boil-water notices or hygiene campaigns"
+msgstr "Keine Abkochgebote oder Hygienekampagnen"
+
+#: regions/common/policies.toml
+msgid "Ban on new field drainage"
+msgstr "Verbot neuer Drainagen"
+
+#: regions/common/policies.toml
+msgid "No new field drains and no renewal of old ones, no draining of wetlands. Drained fields shed rain and nitrate fast through their pipes; as the old drains fail over decades, more water soaks into the ground and wetlands stay. Farmers oppose it."
+msgstr "Keine neuen Drainagen, keine Erneuerung alter, keine Entwässerung von Feuchtgebieten. Drainierte Felder leiten Regen und Nitrat durch ihre Rohre schnell ab; wenn die alten Drainagen über Jahrzehnte verfallen, versickert mehr Wasser, und Feuchtgebiete bleiben. Landwirte sind dagegen."
+
+#: regions/common/policies.toml
+msgid "Drain renewal stopped for {value} of the drained fields"
+msgstr "Erneuerung der Drainagen auf {1} der drainierten Felder gestoppt"
+
+#: regions/common/policies.toml
+msgid "Field drainage allowed"
+msgstr "Drainagen erlaubt"
+
+#: regions/common/policies.toml
+msgid "Permits"
+msgstr "Bewilligungen"
+
+#: regions/common/policies.toml
+msgid "Ban on new drains"
+msgstr "Verbot neuer Drainagen"
+
+#: regions/common/policies.toml
+msgid "Full ban"
+msgstr "Volles Verbot"
+
+#: regions/common/policies.toml
+msgid "Soil protection on fields"
+msgstr "Bodenschutz auf Feldern"
+
+#: regions/common/policies.toml
+msgid "Rules for traffic on fields: limits on axle loads and tyre pressure, no heavy machines on wet soil. Fields stay looser, so more of a heavy rain soaks in instead of running off; the soil recovers over years. Farmers oppose it. Only soils simulated in two layers respond."
+msgstr "Regeln für das Befahren der Felder: Grenzen für Achslast und Reifendruck, keine schweren Maschinen auf nassem Boden. Die Felder bleiben lockerer, daher versickert mehr von einem Starkregen, statt abzufließen; der Boden erholt sich über Jahre. Landwirte sind dagegen. Nur Böden, die in zwei Schichten simuliert werden, reagieren darauf."
+
+#: regions/common/policies.toml
+msgid "Compaction of the fields cut by {value}"
+msgstr "Verdichtung der Felder um {1} gesenkt"
+
+#: regions/common/policies.toml
+msgid "No soil-protection rules"
+msgstr "Keine Regeln zum Bodenschutz"
+
+#: regions/common/policies.toml
+msgid "Advice"
+msgstr "Beratung"
+
+#: regions/common/policies.toml
+msgid "Rules"
+msgstr "Regeln"
+
+#: regions/common/policies.toml
+msgid "Strict rules"
+msgstr "Strenge Regeln"
+
+#: regions/common/policies.toml
+msgid "Protein crops instead of maize"
+msgstr "Eiweißpflanzen statt Mais"
+
+#: regions/common/policies.toml
+msgid "Premiums for sowing soybean and sunflower instead of maize. Less maize to irrigate, fewer soy imports and their water abroad; the farmers lose some of their most productive crop."
+msgstr "Prämien für Soja und Sonnenblumen statt Mais. Weniger Mais zu bewässern, weniger Sojaimporte samt ihrem Wasser aus dem Ausland; die Landwirte verlieren einen Teil ihrer ertragreichsten Feldfrucht."
+
+#: regions/common/policies.toml
+msgid "Protein-crop programme at {value} of its full scope"
+msgstr "Programm für Eiweißpflanzen bei {1} des vollen Umfangs"
+
+#: regions/common/policies.toml
+msgid "No crop-choice premiums"
+msgstr "Keine Prämien für die Wahl der Feldfrüchte"
+
+#: regions/common/policies.toml
+msgid "Pilot"
+msgstr "Pilotversuch"
+
+#: regions/common/policies.toml
+msgid "Programme"
+msgstr "Programm"
+
+#: regions/common/policies.toml
+msgid "Full programme"
+msgstr "Volles Programm"
+
+#: regions/common/policies.toml
+msgid "Irrigation programme"
+msgstr "Bewässerungsprogramm"
+
+#: regions/common/policies.toml
+msgid "Support for irrigating more fields. Harvests suffer less in dry summers and the country imports less food and water in drought years, but the fields take more water from the rivers and the groundwater."
+msgstr "Hilft, mehr Felder zu bewässern. Die Ernten leiden in trockenen Sommern weniger, und das Land importiert in Dürrejahren weniger Lebensmittel und Wasser; die Felder nehmen dafür mehr Wasser aus Flüssen und Grundwasser."
+
+#: regions/common/policies.toml
+msgid "Irrigation programme at {value} of its full scope"
+msgstr "Bewässerungsprogramm bei {1} des vollen Umfangs"
+
+#: regions/common/policies.toml
+msgid "No irrigation programme"
+msgstr "Kein Bewässerungsprogramm"
+
+#: regions/common/policies.toml
+msgid "Domestic food sourcing"
+msgstr "Heimische Lebensmittel"
+
+#: regions/common/policies.toml
+msgid "Public kitchens and labels favour home produce: the country trades less food in both directions, depends less on water abroad and pays a price premium. The food industry loses export business."
+msgstr "Öffentliche Küchen und Gütesiegel bevorzugen heimische Ware: Das Land handelt in beide Richtungen weniger Lebensmittel, hängt weniger von Wasser im Ausland ab und zahlt höhere Preise. Die Lebensmittelindustrie verliert Exporte."
+
+#: regions/common/policies.toml
+msgid "Domestic sourcing at {value} of its full scope"
+msgstr "Heimischer Einkauf bei {1} des vollen Umfangs"
+
+#: regions/common/policies.toml
+msgid "Free food trade"
+msgstr "Freier Lebensmittelhandel"
+
+#: regions/common/policies.toml
+msgid "Labels"
+msgstr "Gütesiegel"
+
+#: regions/common/policies.toml
+msgid "Procurement"
+msgstr "Öffentlicher Einkauf"
+
+#: regions/common/policies.toml
+msgid "Strict sourcing"
+msgstr "Strenge Vorgaben"
+
+#: regions/common/policies.toml
+msgid "Strategic food reserve"
+msgstr "Lebensmittelreserve"
+
+#: regions/common/policies.toml
+msgid "A reserve of grain and oils that the state sells when world food prices jump after droughts abroad. It costs storage every year and softens the price spikes for the households."
+msgstr "Ein Vorrat an Getreide und Ölen, den der Staat verkauft, wenn die Weltmarktpreise nach Dürren im Ausland springen. Er kostet jedes Jahr Lagergeld und dämpft die Preissprünge für die Haushalte."
+
+#: regions/common/policies.toml
+msgid "Food reserve at {value} of its full size"
+msgstr "Lebensmittelreserve bei {1} der vollen Größe"
+
+#: regions/common/policies.toml
+msgid "No food reserve"
+msgstr "Keine Lebensmittelreserve"
+
+#: regions/common/policies.toml
+msgid "Medium"
+msgstr "Mittel"
+
+#: regions/common/policies.toml
+msgid "Large"
+msgstr "Groß"
+
+#: regions/common/projects.toml
+msgid "Storage reservoir"
+msgstr "Speicher"
+
+#: regions/common/projects.toml
+msgid "m3 storage"
+msgstr "m³ Speicherraum"
+
+#: regions/common/projects.toml
+msgid "Production wells"
+msgstr "Förderbrunnen"
+
+#: regions/common/projects.toml
+msgid "Drinking-water treatment plant"
+msgstr "Trinkwasseraufbereitung"
+
+#: regions/common/projects.toml
+msgid "Wastewater treatment plant"
+msgstr "Kläranlage"
+
+#: regions/common/projects.toml
+msgid "Pipeline or transfer"
+msgstr "Fernleitung oder Überleitung"
+
+#: regions/common/projects.toml
+msgid "m3/day over 100 km"
+msgstr "m³/Tag über 100 km"
+
+#: regions/common/projects.toml
+msgid "Monitoring station"
+msgstr "Messstelle"
+
+#: regions/common/projects.toml
+msgid "station"
+msgstr "Messstelle"
+
+#: regions/common/projects.toml
+msgid "Desalination plant"
+msgstr "Entsalzungsanlage"
+
+#: regions/common/projects.toml
+msgid "Flood protection (levees and walls)"
+msgstr "Hochwasserschutz (Dämme und Mauern)"
+
+#: regions/common/projects.toml
+msgid "protected person"
+msgstr "geschützter Mensch"
+
+#: regions/common/projects.toml
+msgid "Land-use change programme"
+msgstr "Änderung der Landnutzung"
+
+#: regions/common/projects.toml
+msgid "100 ha cost weight"
+msgstr "100 ha, nach Kosten gewichtet"
+
+#: regions/common/projects.toml
+msgid "Floodplain reconnection and levee setback"
+msgstr "Anbindung von Auen und Rückverlegung von Dämmen"
+
+#: regions/common/projects.toml
+msgid "ha reconnected"
+msgstr "ha angebunden"
+
+#: regions/common/projects.toml
+msgid "Controlled retention polder"
+msgstr "Gesteuerter Retentionspolder"
+
+#: regions/common/projects.toml
+msgid "m3 retention"
+msgstr "m³ Rückhalt"
+
+#: regions/common/projects.toml
+msgid "Storm-water retention basins"
+msgstr "Rückhaltebecken für Regenwasser"
+
+#: regions/common/projects.toml
+msgid "ha sealed area disconnected"
+msgstr "ha versiegelte Fläche abgekoppelt"
+
+#: regions/common/projects.toml
+msgid "Separation of combined sewers"
+msgstr "Trennung von Mischkanälen"
+
+#: regions/common/projects.toml
+msgid "ha sealed area separated"
+msgstr "ha versiegelte Fläche getrennt"
+
+#: regions/common/projects.toml
+msgid "Soil-care programme (controlled traffic, cover crops)"
+msgstr "Bodenschonprogramm (feste Fahrgassen, Zwischenfrüchte)"
+
+#: regions/common/projects.toml
+msgid "100 ha farmland"
+msgstr "100 ha Ackerland"
+
+#: regions/common/projects.toml
+msgid "Riparian buffer strips"
+msgstr "Gewässerrandstreifen"
+
+#: regions/common/projects.toml
+msgid "ha of strip"
+msgstr "ha Streifen"
+
+#: regions/common/projects.toml
+msgid "Hydropower plant"
+msgstr "Wasserkraftwerk"
+
+#: regions/common/projects.toml
+msgid "MW"
+msgstr "MW"
+
+#: regions/common/projects.toml
+msgid "Hydropower plant upgrade"
+msgstr "Ausbau eines Wasserkraftwerks"
+
+#: regions/common/projects.toml
+msgid "Pumped-storage plant"
+msgstr "Pumpspeicherkraftwerk"
+
+#: regions/common/projects.toml
+msgid "barrier"
+msgstr "Querbauwerk"
+
+#: regions/common/projects.toml
+msgid "Torrent and avalanche protection"
+msgstr "Wildbach- und Lawinenverbauung"
+
+#: regions/common/projects.toml
+msgid "unit"
+msgstr "Teilgebiet"
+
+#: regions/common/projects.toml
+msgid "Infiltration basins (managed recharge)"
+msgstr "Versickerungsbecken (Grundwasseranreicherung)"
+
+#: regions/common/projects.toml
+msgid "m3/day infiltration when clean"
+msgstr "m³/Tag Versickerung in sauberem Zustand"
+
+#: regions/common/projects.toml
+msgid "Injection wells for treated wastewater (managed recharge)"
+msgstr "Schluckbrunnen für gereinigtes Abwasser (Grundwasseranreicherung)"
+
+#: regions/common/projects.toml
+msgid "m3/day injection when redeveloped"
+msgstr "m³/Tag Einleitung nach der Reinigung"
+
+#: regions/common/projects.toml
+msgid "Bank filtration wells"
+msgstr "Brunnen für Uferfiltrat"
+
+#: regions/common/site_sources.toml
+msgid "CORINE Land Cover, industrial and commercial units (Copernicus, CC BY 4.0)"
+msgstr "CORINE Land Cover, Industrie- und Gewerbeflächen (Copernicus, CC BY 4.0)"
+
+#: regions/common/site_sources.toml
+msgid "HydroWASTE v1.0 database of wastewater treatment plants (CC BY 4.0)"
+msgstr "HydroWASTE v1.0, Datenbank der Kläranlagen (CC BY 4.0)"
+
+#: regions/common/site_sources.toml
+msgid "EEA Industrial Reporting database, IED and E-PRTR: facilities reporting direct releases to water (European Environment Agency, CC BY 4.0)"
+msgstr "Industriedatenbank der EUA (IED und E-PRTR): Betriebe mit gemeldeten direkten Einleitungen ins Wasser (Europäische Umweltagentur, CC BY 4.0)"
+
+#: regions/common/site_sources.toml
+msgid "Region table of historic industrial works (regions/<region>/industry_history.csv): opening and closing years and size from company histories, encyclopaedias and regional histories, see the dates reference; position merged with the CORINE industrial area where one lies near"
+msgstr "Regionaltabelle historischer Industriebetriebe (regions/<region>/industry_history.csv): Jahre der Eröffnung und Schließung und Größe aus Firmengeschichten, Lexika und Regionalgeschichten, siehe Quelle der Daten; Lage mit der Industriefläche von CORINE zusammengeführt, wo eine in der Nähe liegt"
+
+#: regions/common/site_sources.toml
+msgid "GHSL GHS-BUILT-S R2023A, non-residential built-up surface 1975 to 2020 (European Commission, Joint Research Centre; reuse authorised with acknowledgement, Decision 2011/833/EU): an industrial or commercial estate abroad, named after the nearest large place of GeoNames (CC BY 4.0)"
+msgstr "GHSL GHS-BUILT-S R2023A, verbaute Fläche ohne Wohnbau 1975 bis 2020 (Europäische Kommission, Gemeinsame Forschungsstelle; Weiterverwendung mit Quellenangabe erlaubt, Beschluss 2011/833/EU): ein Industrie- oder Gewerbegebiet im Ausland, benannt nach dem nächsten größeren Ort in GeoNames (CC BY 4.0)"
+
+#: regions/common/stations.toml
+msgid "Rain gauge"
+msgstr "Niederschlagsmessstelle"
+
+#: regions/common/stations.toml
+msgid "Weather station"
+msgstr "Wetterstation"
+
+#: regions/common/stations.toml
+msgid "Soil-temperature station"
+msgstr "Messstelle für Bodentemperatur"
+
+#: regions/common/stations.toml
+msgid "Stream gauge without rating campaigns"
+msgstr "Pegel ohne Abflussmessungen"
+
+#: regions/common/stations.toml
+msgid "Stream gauge with rating curve"
+msgstr "Pegel mit Schlüsselkurve"
+
+#: regions/common/stations.toml
+msgid "Lake and reservoir level gauge"
+msgstr "Pegel an See oder Speicher"
+
+#: regions/common/stations.toml
+msgid "Groundwater monitoring well"
+msgstr "Grundwassermessstelle"
+
+#: regions/common/stations.toml
+msgid "Spring gauge (weir or flume)"
+msgstr "Quellmessstelle (Wehr oder Messrinne)"
+
+#: regions/common/stations.toml
+msgid "Water-quality laboratory with sampling"
+msgstr "Wassergütelabor mit Probenahme"
+
+#: regions/common/stations.toml
+msgid "GRACE-class total water storage"
+msgstr "Gesamter Wasserspeicher aus dem All (GRACE)"
+
+#: regions/common/stations.toml
+msgid "SWOT-class river discharge"
+msgstr "Abfluss der Flüsse aus dem All (SWOT)"
+
+#: regions/common/stations.toml
+msgid "Soil-moisture satellite (SMAP/SMOS class)"
+msgstr "Satellit für Bodenfeuchte (SMAP/SMOS)"
+
+#: regions/common/stations.toml
+msgid "Satellite precipitation (IMERG class)"
+msgstr "Niederschlag vom Satelliten (IMERG)"
+
+#: regions/common/treaties.toml
+msgid "Minimum border flow"
+msgstr "Mindestabfluss an der Grenze"
+
+#: regions/common/treaties.toml
+msgid "Whoever lies upstream lets at least 95 % of the natural flow pass the border, averaged over a season."
+msgstr "Der Oberlieger lässt mindestens 95 % des natürlichen Abflusses über die Grenze, im Mittel einer Jahreszeit."
+
+#: regions/common/treaties.toml
+msgid "Data sharing, partial"
+msgstr "Datenaustausch, teilweise"
+
+#: regions/common/treaties.toml
+msgid "The gauges on the rivers that enter your country report to you, the outlook of the flow is narrower, and trust no longer fades. Each side sees whether the other keeps the treaties."
+msgstr "Die Pegel an den Flüssen, die ins Land kommen, melden ihre Werte, die Abflussvorhersage wird genauer, und das Vertrauen nimmt nicht mehr ab. Jede Seite sieht, ob die andere die Abkommen einhält."
+
+#: regions/common/treaties.toml
+msgid "Data sharing, full"
+msgstr "Datenaustausch, vollständig"
+
+#: regions/common/treaties.toml
+msgid "Like partial data sharing, with the water quality of the border rivers as well, a still narrower outlook and faster growing trust."
+msgstr "Wie der teilweise Datenaustausch, dazu die Wassergüte der Grenzflüsse, eine noch genauere Vorhersage und schneller wachsendes Vertrauen."
+
+#: regions/common/treaties.toml
+msgid "Joint dam operation"
+msgstr "Gemeinsamer Betrieb einer Talsperre"
+
+#: regions/common/treaties.toml
+msgid "A dam run together releases a fixed share of its water to the partner."
+msgstr "Eine gemeinsam betriebene Talsperre gibt einen festen Anteil ihres Wassers an den Partner ab."
+
+#: regions/common/treaties.toml
+msgid "Pollution limit at the border"
+msgstr "Schadstoffgrenze an der Grenze"
+
+#: regions/common/treaties.toml
+msgid "Nitrate and phosphorus in the rivers at the border stay below the agreed limit; a neighbour that owes it spares fertiliser and cleans its sewage one step better."
+msgstr "Nitrat und Phosphor in den Flüssen bleiben an der Grenze unter dem vereinbarten Wert; ein Nachbar, der dazu verpflichtet ist, spart Dünger und reinigt sein Abwasser um eine Stufe besser."
+
+#: regions/common/treaties.toml
+msgid "Border health checks"
+msgstr "Gesundheitskontrollen an der Grenze"
+
+#: regions/common/treaties.toml
+msgid "Screening at the border catches most imported cholera cases."
+msgstr "Kontrollen an der Grenze erkennen die meisten eingeschleppten Cholerafälle."
+
+#: regions/common/views.toml
+msgid "Elevation bands of the catchment."
+msgstr "Höhenstufen des Einzugsgebiets."
+
+#: regions/common/views.toml
+msgid "The land can be seen from the ground."
+msgstr "Das Land ist vom Boden aus zu sehen."
+
+#: regions/common/views.toml
+msgid "Rivers and flow"
+msgstr "Flüsse und Abfluss"
+
+#: regions/common/views.toml
+msgid "River network and season mean discharge."
+msgstr "Gewässernetz und mittlerer Abfluss der Jahreszeit."
+
+#: regions/common/views.toml
+msgid "Rivers seen"
+msgstr "Flüsse gesehen"
+
+#: regions/common/views.toml
+msgid "The river lines are visible; their flow is not measured."
+msgstr "Die Flussläufe sind sichtbar; ihr Abfluss ist nicht gemessen."
+
+#: regions/common/views.toml
+msgid "Gauged reaches"
+msgstr "Gemessene Abschnitte"
+
+#: regions/common/views.toml
+msgid "Discharge where gauges stand, estimated along the network elsewhere."
+msgstr "Abfluss dort, wo Pegel stehen, sonst entlang des Gewässernetzes geschätzt."
+
+#: regions/common/views.toml
+msgid "Gauges and model"
+msgstr "Pegel und Modell"
+
+#: regions/common/views.toml
+msgid "An operational hydrological model gives a flow field with a narrower uncertainty."
+msgstr "Ein hydrologisches Modell im Betrieb liefert den Abfluss überall mit geringerer Unsicherheit."
+
+#: regions/common/views.toml
+msgid "Snow"
+msgstr "Schnee"
+
+#: regions/common/views.toml
+msgid "Snow cover and snow water equivalent."
+msgstr "Schneedecke und Schneewasserwert."
+
+#: regions/common/views.toml
+msgid "Snow cover seen"
+msgstr "Schneedecke gesehen"
+
+#: regions/common/views.toml
+msgid "Snow cover is visible; the amount of water in it is not known."
+msgstr "Die Schneedecke ist sichtbar; wie viel Wasser darin steckt, ist nicht bekannt."
+
+#: regions/common/views.toml
+msgid "Snow-pack estimate"
+msgstr "Schätzung der Schneedecke"
+
+#: regions/common/views.toml
+msgid "Snow water equivalent from rain gauges and weather stations, with its uncertainty."
+msgstr "Schneewasserwert aus Niederschlagsmessstellen und Wetterstationen, mit seiner Unsicherheit."
+
+#: regions/common/views.toml
+msgid "With satellite mapping"
+msgstr "Mit Satellitenkarten"
+
+#: regions/common/views.toml
+msgid "Satellite snow-cover mapping tightens the estimate."
+msgstr "Satellitenkarten der Schneedecke machen die Schätzung genauer."
+
+#: regions/common/views.toml
+msgid "Soil moisture"
+msgstr "Bodenfeuchte"
+
+#: regions/common/views.toml
+msgid "Soil moisture relative to field capacity."
+msgstr "Bodenfeuchte im Verhältnis zur Feldkapazität."
+
+#: regions/common/views.toml
+msgid "Satellite product"
+msgstr "Satellitenprodukt"
+
+#: regions/common/views.toml
+msgid "A soil-moisture satellite sees every unit, with a stated error."
+msgstr "Ein Satellit für Bodenfeuchte sieht jedes Teilgebiet, mit angegebenem Fehler."
+
+#: regions/common/views.toml
+msgid "Assimilated in a model"
+msgstr "In ein Modell eingebunden"
+
+#: regions/common/views.toml
+msgid "A hydrological model combines the satellite product with the water balance."
+msgstr "Ein hydrologisches Modell verbindet das Satellitenprodukt mit der Wasserbilanz."
+
+#: regions/common/views.toml
+msgid "Soil frost"
+msgstr "Bodenfrost"
+
+#: regions/common/views.toml
+msgid "Share of the season's days with frozen ground."
+msgstr "Anteil der Tage mit gefrorenem Boden in der Jahreszeit."
+
+#: regions/common/views.toml
+msgid "Soil probes, interpolated"
+msgstr "Bodensonden, interpoliert"
+
+#: regions/common/views.toml
+msgid "Soil-temperature probes give the frozen share where they stand; other units are estimated from them, with the uncertainty shown."
+msgstr "Bodentemperatursonden liefern den Frostanteil dort, wo sie stehen; für andere Teilgebiete wird er daraus geschätzt, mit Angabe der Unsicherheit."
+
+#: regions/common/views.toml
+msgid "Frost index from weather and snow"
+msgstr "Frostindex aus Wetter und Schnee"
+
+#: regions/common/views.toml
+msgid "The hydrological model computes a frozen-ground index from air temperature and snow cover for every unit (Molnau and Bissell 1983); it is checked against soil temperature only for Bavarian stations, so the uncertainty is large."
+msgstr "Das hydrologische Modell berechnet für jedes Teilgebiet einen Frostindex aus Lufttemperatur und Schneedecke (Molnau und Bissell 1983); er ist nur an bayerischen Messstellen gegen die Bodentemperatur geprüft, daher ist die Unsicherheit groß."
+
+#: regions/common/views.toml
+msgid "Probes and index"
+msgstr "Sonden und Index"
+
+#: regions/common/views.toml
+msgid "Probe readings where they stand; the frost index elsewhere, with a smaller uncertainty."
+msgstr "Messwerte dort, wo Sonden stehen; sonst der Frostindex, mit geringerer Unsicherheit."
+
+#: regions/common/views.toml
+msgid "Geology"
+msgstr "Geologie"
+
+#: regions/common/views.toml
+msgid "Lithology classes of the 1:500,000 geological map."
+msgstr "Gesteinsklassen der geologischen Karte 1:500.000."
+
+#: regions/common/views.toml
+msgid "Generalised, unit level"
+msgstr "Vereinfacht, pro Teilgebiet"
+
+#: regions/common/views.toml
+msgid "Dominant lithology class of every unit catchment."
+msgstr "Vorherrschende Gesteinsklasse jedes Teilgebiets."
+
+#: regions/common/views.toml
+msgid "Survey map, display resolution"
+msgstr "Aufnahmekarte, Auflösung der Anzeige"
+
+#: regions/common/views.toml
+msgid "The full 1:500,000 map at display resolution, with karst share and aquifer classes."
+msgstr "Die volle Karte 1:500.000 in der Auflösung der Anzeige, mit Karstanteil und Klassen der Grundwasserleiter."
+
+#: regions/common/views.toml
+msgid "Depth of the water table below ground."
+msgstr "Tiefe des Grundwasserspiegels unter dem Boden."
+
+#: regions/common/views.toml
+msgid "Qualitative statement"
+msgstr "Aussage in Worten"
+
+#: regions/common/views.toml
+msgid "Only a statement about the basin as a whole; nothing is monitored."
+msgstr "Nur eine Aussage über das ganze Gebiet; nichts wird gemessen."
+
+#: regions/common/views.toml
+msgid "Wells, interpolated"
+msgstr "Brunnen, interpoliert"
+
+#: regions/common/views.toml
+msgid "Values only where monitoring wells stand, interpolated elsewhere with the uncertainty shown."
+msgstr "Werte nur dort, wo Grundwassermessstellen stehen, sonst interpoliert mit Angabe der Unsicherheit."
+
+#: regions/common/views.toml
+msgid "Groundwater model, unit field"
+msgstr "Grundwassermodell, pro Teilgebiet"
+
+#: regions/common/views.toml
+msgid "A groundwater model node gives a field at unit resolution."
+msgstr "Ein Grundwassermodell liefert Werte für jedes Teilgebiet."
+
+#: regions/common/views.toml
+msgid "Fine resolution"
+msgstr "Feine Auflösung"
+
+#: regions/common/views.toml
+msgid "Pumping tests and geophysics give a field at display resolution with a low uncertainty."
+msgstr "Pumpversuche und Geophysik liefern Werte in der Auflösung der Anzeige mit geringer Unsicherheit."
+
+#: regions/common/views.toml
+msgid "Lakes and reservoirs"
+msgstr "Seen und Speicher"
+
+#: regions/common/views.toml
+msgid "Water surfaces; storage and level where gauged."
+msgstr "Wasserflächen; Inhalt und Wasserstand, wo gemessen."
+
+#: regions/common/views.toml
+msgid "Water surfaces"
+msgstr "Wasserflächen"
+
+#: regions/common/views.toml
+msgid "Lake and reservoir surfaces are visible; storage and level are not known."
+msgstr "Die Flächen von Seen und Speichern sind sichtbar; Inhalt und Wasserstand sind nicht bekannt."
+
+#: regions/common/views.toml
+msgid "Gauged storage"
+msgstr "Gemessener Inhalt"
+
+#: regions/common/views.toml
+msgid "Storage and level where a level gauge or satellite altimetry serves the water body."
+msgstr "Inhalt und Wasserstand, wo ein Pegel oder ein Satellit das Gewässer erfasst."
+
+#: regions/common/views.toml
+msgid "Karst areas and spring discharge."
+msgstr "Karstgebiete und Quellschüttung."
+
+#: regions/common/views.toml
+msgid "Karst areas"
+msgstr "Karstgebiete"
+
+#: regions/common/views.toml
+msgid "Karst share of the units from the generalised geology; no discharge."
+msgstr "Karstanteil der Teilgebiete aus der vereinfachten Geologie; keine Quellschüttung."
+
+#: regions/common/views.toml
+msgid "Gauged springs"
+msgstr "Gemessene Quellen"
+
+#: regions/common/views.toml
+msgid "Spring discharge where spring gauges stand, estimated for other karst units."
+msgstr "Quellschüttung, wo Quellmessstellen stehen, für andere Karstgebiete geschätzt."
+
+#: regions/common/views.toml
+msgid "Water quality"
+msgstr "Wassergüte"
+
+#: regions/common/views.toml
+msgid "Total dissolved solids of the river water."
+msgstr "Gelöste Stoffe im Flusswasser."
+
+#: regions/common/views.toml
+msgid "Laboratory samples"
+msgstr "Laborproben"
+
+#: regions/common/views.toml
+msgid "Dissolved solids where a laboratory samples, estimated along the network elsewhere."
+msgstr "Gelöste Stoffe, wo ein Labor Proben nimmt, sonst entlang des Gewässernetzes geschätzt."
+
+#: regions/common/views.toml
+msgid "Nitrate"
+msgstr "Nitrat"
+
+#: regions/common/views.toml
+msgid "Nitrate in the river water, mg NO3/L (drinking-water limit 50)."
+msgstr "Nitrat im Flusswasser, mg NO3/l (Grenzwert für Trinkwasser 50)."
+
+#: regions/common/views.toml
+msgid "Nitrate where a laboratory samples (nitrogen in mg N/L times 4.43), estimated along the network elsewhere."
+msgstr "Nitrat, wo ein Labor Proben nimmt (Stickstoff in mg N/l mal 4,43), sonst entlang des Gewässernetzes geschätzt."
+
+#: regions/common/views.toml
+msgid "Faecal bacteria"
+msgstr "Fäkalbakterien"
+
+#: regions/common/views.toml
+msgid "Faecal coliforms in the river water, per 100 mL (bathing limit 500, drinking-water source guide 1000)."
+msgstr "Fäkalcoliforme Bakterien im Flusswasser, pro 100 ml (Grenze für das Baden 500, Richtwert für Trinkwasserquellen 1000)."
+
+#: regions/common/views.toml
+msgid "Faecal coliform counts where a laboratory samples, estimated along the network elsewhere; counts vary a lot from day to day."
+msgstr "Zahl der fäkalcoliformen Bakterien, wo ein Labor Proben nimmt, sonst entlang des Gewässernetzes geschätzt; sie schwankt stark von Tag zu Tag."
+
+#: regions/common/views.toml
+msgid "Sediment and turbidity"
+msgstr "Feinsediment und Trübung"
+
+#: regions/common/views.toml
+msgid "Season mean suspended sediment of the river water, mg/L (turbid above about 15 mg/L, 10 NTU); the inspector adds the soil eroded and washed off the land of the unit and the capacity its reservoir has lost."
+msgstr "Mittlere Schwebstoffe im Flusswasser der Jahreszeit, mg/l (trüb ab etwa 15 mg/l, 10 NTU); die Auskunft nennt dazu den abgetragenen und abgeschwemmten Boden des Teilgebiets und den verlorenen Speicherraum."
+
+#: regions/common/views.toml
+msgid "Suspended sediment where a laboratory samples (grab samples and a turbidity probe), estimated along the network elsewhere; floods carry most of it in a few days."
+msgstr "Schwebstoffe, wo ein Labor Proben nimmt (Schöpfproben und Trübungssonde), sonst entlang des Gewässernetzes geschätzt; Hochwässer tragen das meiste davon in wenigen Tagen."
+
+#: regions/common/views.toml
+msgid "River temperature"
+msgstr "Flusstemperatur"
+
+#: regions/common/views.toml
+msgid "Season mean temperature of the river water."
+msgstr "Mittlere Temperatur des Flusswassers in der Jahreszeit."
+
+#: regions/common/views.toml
+msgid "River temperature where a laboratory samples, estimated along the network elsewhere."
+msgstr "Flusstemperatur, wo ein Labor Proben nimmt, sonst entlang des Gewässernetzes geschätzt."
+
+#: regions/common/views.toml
+msgid "Land cover"
+msgstr "Landbedeckung"
+
+#: regions/common/views.toml
+msgid "Forest, grass, farmland, wetland and town; the land use the player can change."
+msgstr "Wald, Gras, Ackerland, Feuchtgebiet und Siedlung; diese Landnutzung lässt sich ändern."
+
+#: regions/common/views.toml
+msgid "Satellite land-cover map"
+msgstr "Landbedeckungskarte vom Satelliten"
+
+#: regions/common/views.toml
+msgid "Class shares of every unit from land-cover maps (shown placed by elevation inside the unit)."
+msgstr "Anteile der Klassen in jedem Teilgebiet aus Landbedeckungskarten (innerhalb des Teilgebiets nach Höhe verteilt gezeigt)."
+
+#: regions/common/views.toml
+msgid "Water use of the settlements: public supply (census and supply statistics) plus the household wells of the people not connected (estimated; wells are not metered)."
+msgstr "Wassernutzung der Orte: öffentliche Versorgung (Volkszählung und Versorgungsstatistik) und die Hausbrunnen der nicht angeschlossenen Menschen (geschätzt; Brunnen haben keine Zähler)."
+
+#: regions/common/views.toml
+msgid "Census and supply statistics"
+msgstr "Volkszählung und Versorgungsstatistik"
+
+#: regions/common/views.toml
+msgid "Population of every settlement (census), its public supply (population times the supply per head of the year) and the household wells of the unconnected population (an estimate); the towns are marked on the map."
+msgstr "Einwohner jedes Orts (Volkszählung), seine öffentliche Versorgung (Einwohner mal Versorgung pro Kopf des Jahres) und die Hausbrunnen der nicht angeschlossenen Bevölkerung (eine Schätzung); die Orte sind auf der Karte markiert."
+
+#: regions/common/views.toml
+msgid "Glaciers"
+msgstr "Gletscher"
+
+#: regions/common/views.toml
+msgid "Glacier area of the units; ice volume with an inventory; bare-ice albedo from satellite images."
+msgstr "Gletscherfläche der Teilgebiete; Eisvolumen mit einem Inventar; Albedo des blanken Eises aus Satellitenbildern."
+
+#: regions/common/views.toml
+msgid "Glaciers seen"
+msgstr "Gletscher gesehen"
+
+#: regions/common/views.toml
+msgid "The glaciers are visible from the valleys; their area is mapped, their ice volume is not known."
+msgstr "Die Gletscher sind von den Tälern aus sichtbar; ihre Fläche ist kartiert, ihr Eisvolumen nicht bekannt."
+
+#: regions/common/views.toml
+msgid "Glacier inventory"
+msgstr "Gletscherinventar"
+
+#: regions/common/views.toml
+msgid "An inventory of the glaciers adds the ice volume and the thickness estimate."
+msgstr "Ein Inventar der Gletscher liefert dazu das Eisvolumen und die geschätzte Dicke."
+
+#: regions/common/views.toml
+msgid "Glacier darkening"
+msgstr "Dunkler werdende Gletscher"
+
+#: regions/common/views.toml
+msgid "Landsat and Sentinel images show the albedo of the bare ice at the end of summer: dark ice melts faster."
+msgstr "Bilder von Landsat und Sentinel zeigen die Albedo des blanken Eises am Ende des Sommers: Dunkles Eis schmilzt schneller."
+
+#: regions/common/views.toml
+msgid "Wetlands"
+msgstr "Feuchtgebiete"
+
+#: regions/common/views.toml
+msgid "Wetlands of the basin, the former wetland that could be restored and the water they hold (sim/upstream-godot/src/wetland_views.rs)."
+msgstr "Feuchtgebiete des Einzugsgebiets, die wiederherstellbaren früheren Feuchtgebiete und das Wasser, das sie halten (sim/upstream-godot/src/wetland_views.rs)."
+
+#: regions/common/views.toml
+msgid "Land-cover map"
+msgstr "Landbedeckungskarte"
+
+#: regions/common/views.toml
+msgid "Wetlands of the land-cover map and the ones your orders drained or restored."
+msgstr "Feuchtgebiete der Landbedeckungskarte und jene, die durch eigene Aufträge entwässert oder wiederhergestellt wurden."
+
+#: regions/common/views.toml
+msgid "Wetland survey"
+msgstr "Erhebung der Feuchtgebiete"
+
+#: regions/common/views.toml
+msgid "Former wetland and peat soils that could be re-wetted (archive of the hydromet service or satellite surface-water mapping)."
+msgstr "Frühere Feuchtgebiete und Moorböden, die wieder nass werden könnten (Archiv des Wetter- und Wasserdienstes oder Gewässerkarten vom Satelliten)."
+
+#: regions/common/views.toml
+msgid "Storage in the model"
+msgstr "Speicherung im Modell"
+
+#: regions/common/views.toml
+msgid "How much water the wetlands hold, a model estimate with its uncertainty."
+msgstr "Wie viel Wasser die Feuchtgebiete halten, eine Modellschätzung mit ihrer Unsicherheit."
+
+#: regions/common/views.toml
+msgid "Floodplains"
+msgstr "Auen"
+
+#: regions/common/views.toml
+msgid "Floodplain beside the rivers: what you reconnected, the polders, what could still be reconnected, how often it floods and a habitat indicator (sim/upstream-godot/src/floodplain_views.rs)."
+msgstr "Auen an den Flüssen: was angebunden ist, die Polder, was sich noch anbinden ließe, wie oft sie überflutet werden, und ein Lebensraum-Anzeiger (sim/upstream-godot/src/floodplain_views.rs)."
+
+#: regions/common/views.toml
+msgid "Works and river survey"
+msgstr "Bauten und Flusserhebung"
+
+#: regions/common/views.toml
+msgid "Your reconnected floodplain and polders, and the floodplain along each river that is still diked."
+msgstr "Die angebundenen Auen und Polder und die noch abgedämmten Auen an jedem Fluss."
+
+#: regions/common/views.toml
+msgid "Flood mapping"
+msgstr "Kartierung der Überflutung"
+
+#: regions/common/views.toml
+msgid "How often the reconnected floodplain floods (satellite flood mapping or the hydrological model) and the habitat indicator: reconnected hectares times flooded days a year, a game indicator, not a habitat model."
+msgstr "Wie oft die angebundenen Auen überflutet werden (Satellitenkarten oder hydrologisches Modell), und der Lebensraum-Anzeiger: angebundene Hektar mal überflutete Tage pro Jahr, ein Anzeiger des Spiels, kein Lebensraummodell."
+
+#: regions/common/views.toml
+msgid "Ecology"
+msgstr "Ökologie"
+
+#: regions/common/views.toml
+msgid "Ecological status of every reach after the EU Water Framework Directive, estimated from the pressures the model computes: flow against the natural flow, residual flow, peaking, temperature, nutrients, barriers and floodplains (sim/upstream-godot/src/ecology_views.rs, docs/modules/ecology.md)."
+msgstr "Ökologischer Zustand jedes Abschnitts nach der Wasserrahmenrichtlinie der EU, geschätzt aus den Belastungen, die das Modell berechnet: Abfluss gegenüber dem natürlichen, Restwasser, Schwall, Temperatur, Nährstoffe, Querbauwerke und Auen (sim/upstream-godot/src/ecology_views.rs, docs/modules/ecology.md)."
+
+#: regions/common/views.toml
+msgid "Status estimate"
+msgstr "Schätzung des Zustands"
+
+#: regions/common/views.toml
+msgid "The status class of every reach, the worst of its elements over the last year; a model estimate of the ecological status the EU Water Framework Directive asks for, not a biological survey."
+msgstr "Die Zustandsklasse jedes Abschnitts, bestimmt vom schlechtesten seiner Teile im letzten Jahr; eine Modellschätzung des ökologischen Zustands nach der Wasserrahmenrichtlinie der EU, keine biologische Erhebung."
+
+#: regions/common/views.toml
+msgid "Hydropower plants and the state of their rivers: run-of-river and storage plants, diversions whose residual flow fell below a tenth of the mean flow, peaking below storage plants (sim/upstream-godot/src/hydro_views.rs)."
+msgstr "Wasserkraftwerke und der Zustand ihrer Flüsse: Lauf- und Speicherkraftwerke, Ausleitungen, deren Restwasser unter ein Zehntel des Mittelwassers fiel, Schwall unter Speicherkraftwerken (sim/upstream-godot/src/hydro_views.rs)."
+
+#: regions/common/views.toml
+msgid "Plants and rivers"
+msgstr "Kraftwerke und Flüsse"
+
+#: regions/common/views.toml
+msgid "Every plant of the region's plant table and yours, sized by capacity; the units washed by the state of the river at the plant in the last season."
+msgstr "Alle Kraftwerke aus der Tabelle der Region und die eigenen, Größe nach Leistung; die Farbe der Teilgebiete zeigt den Zustand des Flusses am Kraftwerk in der letzten Jahreszeit."
+
+#: regions/common/views.toml
+msgid "Cholera per unit: deaths from the registry, one season late; cases with health surveillance. Units above the declaration threshold are marked."
+msgstr "Cholera pro Teilgebiet: Tote aus dem Sterberegister, eine Jahreszeit später; Fälle mit Gesundheitsüberwachung. Teilgebiete über der Meldeschwelle sind markiert."
+
+#: regions/common/views.toml
+msgid "Death registry"
+msgstr "Sterberegister"
+
+#: regions/common/views.toml
+msgid "Cholera deaths per 100,000 per unit, reported one season late; the number of cases is not known."
+msgstr "Choleratote pro 100.000 in jedem Teilgebiet, eine Jahreszeit später gemeldet; die Zahl der Fälle ist nicht bekannt."
+
+#: regions/common/views.toml
+msgid "Laboratory-confirmed cholera cases per 100,000 per unit in the season they happen, with the deaths."
+msgstr "Im Labor bestätigte Cholerafälle pro 100.000 in jedem Teilgebiet noch in derselben Jahreszeit, dazu die Toten."
+
+#: regions/common/world_events.toml
+msgid "WMO founded"
+msgstr "WMO gegründet"
+
+#: regions/common/world_events.toml
+msgid "Weather services of the world unite"
+msgstr "Die Wetterdienste der Welt schließen sich zusammen"
+
+#: regions/common/world_events.toml
+msgid "The World Meteorological Organization comes into being in Geneva"
+msgstr "In Genf entsteht die Weltorganisation für Meteorologie"
+
+#: regions/common/world_events.toml
+msgid "The convention of the World Meteorological Organization entered into force today. The new body takes over from the old International Meteorological Organization and will set common standards for observations, codes and the exchange of weather data between national services."
+msgstr "Das Übereinkommen der Weltorganisation für Meteorologie ist heute in Kraft getreten. Sie löst die alte Internationale Meteorologische Organisation ab und wird gemeinsame Regeln für Beobachtungen, Codes und den Austausch von Wetterdaten zwischen den nationalen Diensten festlegen."
+
+#: regions/common/world_events.toml
+msgid "Common standards and technical help lower the cost of building a national hydromet service; the 15 % is a game value."
+msgstr "Gemeinsame Regeln und technische Hilfe senken die Kosten für den Aufbau eines nationalen Wetter- und Wasserdienstes; die 15 % sind ein Spielwert."
+
+#: regions/common/world_events.toml
+msgid "Korean boom"
+msgstr "Koreaboom"
+
+#: regions/common/world_events.toml
+msgid "War in Korea sends raw material prices soaring"
+msgstr "Krieg in Korea treibt die Rohstoffpreise in die Höhe"
+
+#: regions/common/world_events.toml
+msgid "Steel, rubber and fuel cost more; export orders pour into European industry"
+msgstr "Stahl, Gummi und Treibstoff werden teurer; Exportaufträge strömen in Europas Industrie"
+
+#: regions/common/world_events.toml
+msgid "North Korean troops crossed the 38th parallel this morning. Traders expect a rush for raw materials as the great powers rearm. Economists warn of rising prices for steel, cement and fuel, while European factories report a flood of new export orders."
+msgstr "Nordkoreanische Truppen haben heute Morgen den 38. Breitengrad überschritten. Händler erwarten einen Ansturm auf Rohstoffe, weil die Großmächte aufrüsten. Ökonomen warnen vor steigenden Preisen für Stahl, Zement und Treibstoff, während Europas Fabriken eine Flut neuer Exportaufträge melden."
+
+#: regions/common/world_events.toml
+msgid "The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports; running cost +8 % for 6 seasons and industry approval +3 are game values for a modest price and order effect."
+msgstr "Der Koreaboom trieb 1950 und 1951 die Rohstoffpreise stark hinauf und steigerte Europas Exporte; Betriebskosten +8 % für 6 Jahreszeiten und Zustimmung der Industrie +3 sind Spielwerte für eine mäßige Wirkung auf Preise und Aufträge."
+
+#: regions/common/world_events.toml
+msgid "Geophysical Year"
+msgstr "Geophysikalisches Jahr"
+
+#: regions/common/world_events.toml
+msgid "Sixty-seven nations begin the International Geophysical Year"
+msgstr "67 Nationen beginnen das Internationale Geophysikalische Jahr"
+
+#: regions/common/world_events.toml
+msgid "Eighteen months of joint measurements of weather, ice, oceans and the upper air"
+msgstr "18 Monate gemeinsamer Messungen von Wetter, Eis, Meeren und hoher Atmosphäre"
+
+#: regions/common/world_events.toml
+msgid "Scientists from sixty-seven countries began a coordinated programme of observation today. Weather stations, radiosonde launches and glacier surveys will follow common schedules until the end of 1958, and the data will be shared through world data centres."
+msgstr "Wissenschaftler aus 67 Ländern haben heute ein abgestimmtes Beobachtungsprogramm begonnen. Wetterstationen, Radiosonden und Gletschermessungen folgen bis Ende 1958 gemeinsamen Zeitplänen, und Weltdatenzentren teilen die Daten."
+
+#: regions/common/world_events.toml
+msgid "The IGY paid for and coordinated stations and upper-air soundings; observing instruments cost 15 % less while it lasts (6 seasons, July 1957 to December 1958)."
+msgstr "Das Geophysikalische Jahr bezahlte und koordinierte Messstellen und Sondierungen der hohen Atmosphäre; Messgeräte kosten 15 % weniger, solange es dauert (6 Jahreszeiten, Juli 1957 bis Dezember 1958)."
+
+#: regions/common/world_events.toml
+msgid "Space race"
+msgstr "Wettlauf ins All"
+
+#: regions/common/world_events.toml
+msgid "Soviet satellite circles the Earth"
+msgstr "Sowjetischer Satellit umkreist die Erde"
+
+#: regions/common/world_events.toml
+msgid "Sputnik's radio signal is heard around the world; the space race has begun"
+msgstr "Das Funksignal von Sputnik ist auf der ganzen Welt zu hören; der Wettlauf ins All hat begonnen"
+
+#: regions/common/world_events.toml
+msgid "The Soviet Union has placed an artificial moon in orbit. The polished sphere of 58 centimetres crosses the sky every 96 minutes and its beeping signal is picked up by radio amateurs everywhere. Western governments promise their own satellites and more money for science."
+msgstr "Die Sowjetunion hat einen künstlichen Mond in die Umlaufbahn gebracht. Die blanke Kugel von 58 Zentimetern zieht alle 96 Minuten über den Himmel, und Funkamateure überall empfangen ihr piepsendes Signal. Westliche Regierungen versprechen eigene Satelliten und mehr Geld für die Wissenschaft."
+
+#: regions/common/world_events.toml
+msgid "The space race that followed Sputnik (NASA 1958, weather and Earth observation satellites in the 1960s) sped up satellite technology; satellite research nodes take 20 % less time and cost 10 % less, lasting."
+msgstr "Der Wettlauf ins All nach Sputnik (NASA 1958, Wetter- und Erdbeobachtungssatelliten in den 1960er-Jahren) beschleunigte die Satellitentechnik; Satellitenforschung dauert 20 % kürzer und kostet 10 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "Weather satellite"
+msgstr "Wettersatellit"
+
+#: regions/common/world_events.toml
+msgid "First weather satellite sends pictures of the clouds"
+msgstr "Erster Wettersatellit schickt Bilder der Wolken"
+
+#: regions/common/world_events.toml
+msgid "TIROS 1 shows storms from 700 kilometres above the Earth"
+msgstr "TIROS 1 zeigt Stürme aus 700 Kilometern Höhe"
+
+#: regions/common/world_events.toml
+msgid "An American satellite launched this morning has returned the first television pictures of the Earth's cloud cover. Forecasters say that seeing whole weather systems from above will change their work, especially over the oceans where there are no stations."
+msgstr "Ein amerikanischer Satellit, heute Morgen gestartet, hat die ersten Fernsehbilder der Wolkendecke der Erde gesendet. Meteorologen sagen, dass der Blick von oben auf ganze Wettersysteme ihre Arbeit verändern wird, vor allem über den Meeren, wo es keine Messstellen gibt."
+
+#: regions/common/world_events.toml
+msgid "Satellite cloud images improved analyses and forecasts and later fed numerical models; WMO data exchange and numerical prediction cost 10 % less, lasting."
+msgstr "Satellitenbilder der Wolken verbesserten Analysen und Vorhersagen und flossen später in Wettermodelle ein; Datenaustausch der WMO und numerische Vorhersage kosten 10 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "Silent Spring"
+msgstr "Der stumme Frühling"
+
+#: regions/common/world_events.toml
+msgid "Book on poisoned rivers and silent fields stirs alarm"
+msgstr "Buch über vergiftete Flüsse und stumme Felder rüttelt auf"
+
+#: regions/common/world_events.toml
+msgid "Biologist Rachel Carson warns of pesticides in water, soil and food"
+msgstr "Die Biologin Rachel Carson warnt vor Pestiziden in Wasser, Boden und Nahrung"
+
+#: regions/common/world_events.toml
+msgid "A new book by the American marine biologist Rachel Carson describes how pesticides travel from fields into rivers, fish and birds. Chemical makers attack it, readers buy it in large numbers, and politicians call for inquiries into what is sprayed on the land."
+msgstr "Ein neues Buch der amerikanischen Meeresbiologin Rachel Carson beschreibt, wie Pestizide von den Feldern in Flüsse, Fische und Vögel gelangen. Chemiefirmen greifen es an, Leser kaufen es in großer Zahl, und Politiker verlangen Untersuchungen, was auf dem Land versprüht wird."
+
+#: regions/common/world_events.toml
+msgid "Silent Spring is widely credited with starting the modern environmental movement; environmentalists +4 approval for 2 years."
+msgstr "„Der stumme Frühling“ gilt vielen als Beginn der modernen Umweltbewegung; Zustimmung der Umweltverbände +4 für 2 Jahre."
+
+#: regions/common/world_events.toml
+msgid "World Weather Watch"
+msgstr "Weltwetterwacht"
+
+#: regions/common/world_events.toml
+msgid "Weather services agree on a World Weather Watch"
+msgstr "Wetterdienste vereinbaren eine Weltwetterwacht"
+
+#: regions/common/world_events.toml
+msgid "Satellites, stations and computers to share observations around the globe"
+msgstr "Satelliten, Messstellen und Computer teilen Beobachtungen rund um den Globus"
+
+#: regions/common/world_events.toml
+msgid "The World Meteorological Congress in Geneva has approved a plan for a World Weather Watch. A global observing system, telecommunication links and world centres will collect and pass on weather observations so that every national service can use them."
+msgstr "Der Weltkongress für Meteorologie in Genf hat den Plan einer Weltwetterwacht beschlossen. Ein weltweites Beobachtungssystem, Fernmeldeverbindungen und Weltzentren werden Wetterbeobachtungen sammeln und weitergeben, damit jeder nationale Dienst sie nutzen kann."
+
+#: regions/common/world_events.toml
+msgid "World Weather Watch (approved by the Fourth WMO Congress, April 1963) created the global exchange the node stands for; the node opens with it and costs 20 % less."
+msgstr "Die Weltwetterwacht (beschlossen vom Vierten WMO-Kongress im April 1963) schuf den weltweiten Austausch, für den diese Forschung steht; sie wird damit möglich und kostet 20 % weniger."
+
+#: regions/common/world_events.toml
+msgid "Hydrological Decade"
+msgstr "Hydrologische Dekade"
+
+#: regions/common/world_events.toml
+msgid "UNESCO opens the International Hydrological Decade"
+msgstr "Die UNESCO eröffnet die Internationale Hydrologische Dekade"
+
+#: regions/common/world_events.toml
+msgid "Ten years of joint work to measure the world's rivers, lakes and groundwater"
+msgstr "Zehn Jahre gemeinsamer Arbeit, um Flüsse, Seen und Grundwasser der Welt zu messen"
+
+#: regions/common/world_events.toml
+msgid "The International Hydrological Decade begins today. Governments have agreed to expand river gauging, groundwater observation and evaporation measurements, to train hydrologists and to compare methods, so that the water balance of whole regions can be known."
+msgstr "Heute beginnt die Internationale Hydrologische Dekade. Die Regierungen wollen Pegel, Grundwasserbeobachtung und Verdunstungsmessungen ausbauen, Hydrologen ausbilden und Methoden vergleichen, damit die Wasserbilanz ganzer Regionen bekannt wird."
+
+#: regions/common/world_events.toml
+msgid "The IHD (1965 to 1974) funded networks, training and representative basins; hydrometric research costs 20 % less for its ten years (40 seasons)."
+msgstr "Die Dekade (1965 bis 1974) bezahlte Messnetze, Ausbildung und Mustergebiete; hydrologische Messtechnik kostet in diesen zehn Jahren (40 Jahreszeiten) 20 % weniger."
+
+#: regions/common/world_events.toml
+msgid "Earth Day"
+msgstr "Tag der Erde"
+
+#: regions/common/world_events.toml
+msgid "Millions rally for a cleaner Earth"
+msgstr "Millionen demonstrieren für eine sauberere Erde"
+
+#: regions/common/world_events.toml
+msgid "First Earth Day in America as Europe marks its Conservation Year"
+msgstr "Erster Tag der Erde in Amerika, Europa begeht sein Naturschutzjahr"
+
+#: regions/common/world_events.toml
+msgid "Twenty million Americans took part in teach-ins, marches and clean-ups today. In Europe, the Council of Europe's Conservation Year has put polluted rivers and dying lakes on the agenda of parliaments. The picture of the blue Earth taken from Apollo 8 has become the symbol of the movement."
+msgstr "Zwanzig Millionen Amerikaner nahmen heute an Diskussionen, Märschen und Putzaktionen teil. In Europa hat das Naturschutzjahr des Europarats verschmutzte Flüsse und sterbende Seen auf die Tagesordnung der Parlamente gebracht. Das Bild der blauen Erde, aufgenommen von Apollo 8, ist zum Zeichen der Bewegung geworden."
+
+#: regions/common/world_events.toml
+msgid "1970 marks the political breakthrough of environmental protection; environmentalists +5 approval for 2 years and environmental-flow laws need 15 % less political capital for 2 years."
+msgstr "1970 gelang dem Umweltschutz der politische Durchbruch; Zustimmung der Umweltverbände +5 für 2 Jahre, Gesetze zum ökologischen Mindestabfluss brauchen 2 Jahre lang 15 % weniger politisches Kapital."
+
+#: regions/common/world_events.toml
+msgid "Landsat"
+msgstr "Landsat"
+
+#: regions/common/world_events.toml
+msgid "Earth-watching satellite maps lakes and fields from space"
+msgstr "Erdbeobachtungssatellit kartiert Seen und Felder aus dem All"
+
+#: regions/common/world_events.toml
+msgid "ERTS-1, later named Landsat 1, photographs every place on Earth every 18 days"
+msgstr "ERTS-1, später Landsat 1 genannt, fotografiert jeden Ort der Erde alle 18 Tage"
+
+#: regions/common/world_events.toml
+msgid "NASA has launched the Earth Resources Technology Satellite. Its cameras see the land in several colours, so that water, forest, crops and towns can be told apart. Scientists expect maps of lakes, snow and floods that would take survey crews years to draw."
+msgstr "Die NASA hat den Earth Resources Technology Satellite gestartet. Seine Kameras sehen das Land in mehreren Farben, sodass sich Wasser, Wald, Felder und Orte unterscheiden lassen. Forscher erwarten Karten von Seen, Schnee und Hochwasser, für die Messtrupps Jahre bräuchten."
+
+#: regions/common/world_events.toml
+msgid "Landsat 1 is the start of satellite surface-water mapping; the node opens with it."
+msgstr "Mit Landsat 1 beginnt die Kartierung der Gewässer vom Satelliten; diese Forschung wird damit möglich."
+
+#: regions/common/world_events.toml
+msgid "Oil crisis"
+msgstr "Ölkrise"
+
+#: regions/common/world_events.toml
+msgid "Arab states cut oil supplies; prices soar"
+msgstr "Arabische Staaten drosseln das Öl; Preise schießen hoch"
+
+#: regions/common/world_events.toml
+msgid "Fuel shortages, driving bans and a quadrupled oil price shake the West"
+msgstr "Treibstoffmangel, Fahrverbote und der vierfache Ölpreis erschüttern den Westen"
+
+#: regions/common/world_events.toml
+msgid "Arab oil producers have announced an embargo and production cuts against countries that support Israel. The price of crude oil is expected to rise several times over. Governments prepare fuel rationing and car-free days, and industry fears a recession."
+msgstr "Arabische Ölproduzenten haben ein Embargo und Kürzungen gegen Länder angekündigt, die Israel unterstützen. Der Rohölpreis dürfte auf ein Mehrfaches steigen. Regierungen bereiten Rationierungen und autofreie Tage vor, und die Industrie fürchtet eine Rezession."
+
+#: regions/common/world_events.toml
+msgid "The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom; running cost +15 % for 2 years (pumping and treatment energy), output -2 % for 6 seasons."
+msgstr "Der Ölschock von 1973 vervierfachte den Ölpreis (von etwa 3 auf 12 USD pro Fass) und beendete den Nachkriegsboom; Betriebskosten +15 % für 2 Jahre (Energie für Pumpen und Aufbereitung), Wirtschaftsleistung -2 % für 6 Jahreszeiten."
+
+#: regions/common/world_events.toml
+msgid "UN Water Conference"
+msgstr "UN-Wasserkonferenz"
+
+#: regions/common/world_events.toml
+msgid "United Nations call for safe water for everyone"
+msgstr "Vereinte Nationen fordern sicheres Wasser für alle"
+
+#: regions/common/world_events.toml
+msgid "Conference at Mar del Plata adopts an action plan for drinking water and sanitation"
+msgstr "Konferenz in Mar del Plata beschließt einen Aktionsplan für Trinkwasser und Abwasser"
+
+#: regions/common/world_events.toml
+msgid "Delegates of 116 governments met in Mar del Plata for the first United Nations conference on water. Their action plan asks every country to assess its water resources and to provide safe drinking water and sanitation for all people by 1990."
+msgstr "Delegierte aus 116 Staaten trafen sich in Mar del Plata zur ersten Wasserkonferenz der Vereinten Nationen. Ihr Aktionsplan fordert jedes Land auf, seine Wasservorräte zu erfassen und bis 1990 alle Menschen mit sicherem Trinkwasser und Sanitäranlagen zu versorgen."
+
+#: regions/common/world_events.toml
+msgid "The Mar del Plata Action Plan led to the International Drinking Water Supply and Sanitation Decade (1981 to 1990) and to water-quality monitoring programmes; quality laboratories and health surveillance cost 10 % less, lasting."
+msgstr "Der Aktionsplan von Mar del Plata führte zur Internationalen Trinkwasserdekade (1981 bis 1990) und zu Messprogrammen für die Wassergüte; Wassergütelabors und Gesundheitsüberwachung kosten 10 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "Second oil crisis"
+msgstr "Zweite Ölkrise"
+
+#: regions/common/world_events.toml
+msgid "Shah leaves Iran; oil price climbs again"
+msgstr "Schah verlässt den Iran; Ölpreis steigt wieder"
+
+#: regions/common/world_events.toml
+msgid "Revolution cuts exports of the second-largest producer"
+msgstr "Revolution drosselt die Exporte des zweitgrößten Produzenten"
+
+#: regions/common/world_events.toml
+msgid "The Shah of Iran has left the country after months of strikes and protests. Iranian oil exports have almost stopped, and traders bid up the price of crude. Economists fear a second oil shock only five years after the first."
+msgstr "Der Schah hat den Iran nach Monaten voller Streiks und Proteste verlassen. Die iranischen Ölexporte sind fast zum Erliegen gekommen, und Händler treiben den Rohölpreis hinauf. Ökonomen fürchten nur fünf Jahre nach dem ersten einen zweiten Ölschock."
+
+#: regions/common/world_events.toml
+msgid "The 1979 oil crisis roughly doubled the oil price; running cost +10 % for 2 years, output -1 % for 6 seasons."
+msgstr "Die Ölkrise von 1979 verdoppelte den Ölpreis ungefähr; Betriebskosten +10 % für 2 Jahre, Wirtschaftsleistung -1 % für 6 Jahreszeiten."
+
+#: regions/common/world_events.toml
+msgid "Climate conference"
+msgstr "Klimakonferenz"
+
+#: regions/common/world_events.toml
+msgid "Scientists warn that people may change the climate"
+msgstr "Forscher warnen: Der Mensch könnte das Klima verändern"
+
+#: regions/common/world_events.toml
+msgid "First World Climate Conference opens in Geneva"
+msgstr "Erste Weltklimakonferenz in Genf eröffnet"
+
+#: regions/common/world_events.toml
+msgid "Meteorologists and other scientists met in Geneva for the first World Climate Conference. They warned that carbon dioxide from burning coal, oil and gas could warm the Earth noticeably within decades and called for a World Climate Programme to study it."
+msgstr "Meteorologen und andere Forscher trafen sich in Genf zur ersten Weltklimakonferenz. Sie warnten, dass Kohlendioxid aus Kohle, Öl und Gas die Erde binnen Jahrzehnten merklich erwärmen könnte, und forderten ein Weltklimaprogramm, um das zu untersuchen."
+
+#: regions/common/world_events.toml
+msgid "The conference launched the World Climate Programme, the root of later climate assessments; climate research nodes cost 10 % less, lasting."
+msgstr "Die Konferenz begründete das Weltklimaprogramm, die Wurzel späterer Klimaberichte; Klimaforschung kostet 10 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "Medium-range forecasts"
+msgstr "Mittelfristige Vorhersagen"
+
+#: regions/common/world_events.toml
+msgid "European computer forecasts ten days ahead"
+msgstr "Europas Computer sagen zehn Tage voraus"
+
+#: regions/common/world_events.toml
+msgid "Centre in Reading issues its first operational medium-range forecast"
+msgstr "Zentrum in Reading gibt seine erste reguläre Mittelfristvorhersage heraus"
+
+#: regions/common/world_events.toml
+msgid "The European Centre for Medium-Range Weather Forecasts has begun daily forecasts up to ten days ahead, computed on one of the fastest computers in the world. The member states, Austria among them, receive the results over a new data network."
+msgstr "Das Europäische Zentrum für mittelfristige Wettervorhersage hat mit täglichen Vorhersagen für bis zu zehn Tage begonnen, gerechnet auf einem der schnellsten Computer der Welt. Die Mitgliedstaaten, darunter Österreich, erhalten die Ergebnisse über ein neues Datennetz."
+
+#: regions/common/world_events.toml
+msgid "The first operational medium-range forecasts of ECMWF open the numerical prediction node."
+msgstr "Die ersten regulären Mittelfristvorhersagen des EZMW machen die Forschung zur numerischen Vorhersage möglich."
+
+#: regions/common/world_events.toml
+msgid "Chernobyl"
+msgstr "Tschernobyl"
+
+#: regions/common/world_events.toml
+msgid "Reactor disaster: radioactive cloud over Europe"
+msgstr "Reaktorkatastrophe: radioaktive Wolke über Europa"
+
+#: regions/common/world_events.toml
+msgid "Fallout in rain over Central Europe; vegetables, milk and water under watch"
+msgstr "Radioaktiver Regen über Mitteleuropa; Gemüse, Milch und Wasser unter Beobachtung"
+
+#: regions/common/world_events.toml
+msgid "An explosion has destroyed a reactor of the Chernobyl power station in Soviet Ukraine. Rain has washed radioactive caesium and iodine out of the passing cloud over parts of Central Europe. Authorities advise against fresh vegetables and milk, and laboratories test drinking water day and night."
+msgstr "Eine Explosion hat einen Reaktor des Kernkraftwerks Tschernobyl in der sowjetischen Ukraine zerstört. Regen hat radioaktives Cäsium und Jod aus der Wolke über Teilen Mitteleuropas ausgewaschen. Behörden raten von frischem Gemüse und Milch ab, und Labors prüfen das Trinkwasser Tag und Nacht."
+
+#: regions/common/world_events.toml
+msgid "Chernobyl fallout hit farming in Central Europe and pushed governments to build radioactivity monitoring of food and water; farmers -5 for 4 seasons, environmentalists +4 for 2 years, quality laboratories cost 15 % less, lasting."
+msgstr "Der Niederschlag aus Tschernobyl traf die Landwirtschaft in Mitteleuropa und brachte Regierungen dazu, Lebensmittel und Wasser auf Radioaktivität zu überwachen; Landwirte -5 für 4 Jahreszeiten, Umweltverbände +4 für 2 Jahre, Wassergütelabors kosten 15 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "Berlin Wall"
+msgstr "Berliner Mauer"
+
+#: regions/common/world_events.toml
+msgid "The Wall is open"
+msgstr "Die Mauer ist offen"
+
+#: regions/common/world_events.toml
+msgid "East Germans pour into West Berlin; the Cold War order crumbles"
+msgstr "Ostdeutsche strömen nach Westberlin; die Ordnung des Kalten Krieges zerbricht"
+
+#: regions/common/world_events.toml
+msgid "Late last night the East German border guards opened the crossings of the Berlin Wall. Thousands of people walked, cycled and drove into West Berlin, and crowds climbed onto the wall at the Brandenburg Gate. Across Eastern Europe, borders that were closed for forty years are opening."
+msgstr "Gestern spät in der Nacht öffneten die ostdeutschen Grenzsoldaten die Übergänge der Berliner Mauer. Tausende gingen, radelten und fuhren nach Westberlin, und am Brandenburger Tor kletterten Menschen auf die Mauer. In ganz Osteuropa öffnen sich Grenzen, die vierzig Jahre lang geschlossen waren."
+
+#: regions/common/world_events.toml
+msgid "No direct effect: the economic and diplomatic effects of the opening of the East are country events (for Austria: iron_curtain in regions/austria/world_events.toml)."
+msgstr "Keine direkte Wirkung: Die Folgen der Öffnung des Ostens für Wirtschaft und Diplomatie sind Ereignisse der einzelnen Länder (für Österreich: iron_curtain in regions/austria/world_events.toml)."
+
+#: regions/common/world_events.toml
+msgid "IPCC report"
+msgstr "IPCC-Bericht"
+
+#: regions/common/world_events.toml
+msgid "Climate panel: emissions will warm the Earth"
+msgstr "Klimarat: Emissionen werden die Erde erwärmen"
+
+#: regions/common/world_events.toml
+msgid "First assessment of the IPCC expects about 0.3 degrees per decade"
+msgstr "Erster Bericht des IPCC erwartet etwa 0,3 Grad pro Jahrzehnt"
+
+#: regions/common/world_events.toml
+msgid "The Intergovernmental Panel on Climate Change has adopted its first assessment in Sundsvall, Sweden. Under business as usual it expects the global mean temperature to rise by about 0.3 degrees per decade during the next century and calls for cuts in emissions."
+msgstr "Der Weltklimarat hat in Sundsvall in Schweden seinen ersten Sachstandsbericht beschlossen. Geht es weiter wie bisher, erwartet er im nächsten Jahrhundert einen Anstieg der globalen Mitteltemperatur um etwa 0,3 Grad pro Jahrzehnt und fordert weniger Emissionen."
+
+#: regions/common/world_events.toml
+msgid "The first IPCC assessment is the start of the scenario work the node stands for; the node opens with it and costs 10 % less."
+msgstr "Mit dem ersten IPCC-Bericht beginnt die Arbeit mit Szenarien, für die diese Forschung steht; sie wird damit möglich und kostet 10 % weniger."
+
+#: regions/common/world_events.toml
+msgid "Earth Summit"
+msgstr "Erdgipfel"
+
+#: regions/common/world_events.toml
+msgid "Earth Summit opens in Rio"
+msgstr "Erdgipfel in Rio eröffnet"
+
+#: regions/common/world_events.toml
+msgid "Leaders to sign conventions on climate and biodiversity"
+msgstr "Staatschefs wollen Abkommen zu Klima und Artenvielfalt unterzeichnen"
+
+#: regions/common/world_events.toml
+msgid "The largest gathering of heads of state ever has opened in Rio de Janeiro. The United Nations Conference on Environment and Development will adopt Agenda 21 and open the conventions on climate change and on biological diversity for signature. Freshwater is one of its chapters."
+msgstr "In Rio de Janeiro hat das größte Treffen von Staatschefs aller Zeiten begonnen. Die Konferenz der Vereinten Nationen über Umwelt und Entwicklung wird die Agenda 21 beschließen und die Übereinkommen über Klimawandel und biologische Vielfalt zur Unterschrift auflegen. Süßwasser ist eines der Kapitel."
+
+#: regions/common/world_events.toml
+msgid "Rio set the frame of later climate diplomacy; reputation +3 and environmentalists +3 for 4 seasons."
+msgstr "Rio gab der späteren Klimadiplomatie ihren Rahmen; Ansehen +3 und Umweltverbände +3 für 4 Jahreszeiten."
+
+#: regions/common/world_events.toml
+msgid "World Wide Web"
+msgstr "World Wide Web"
+
+#: regions/common/world_events.toml
+msgid "CERN gives the World Wide Web to the world"
+msgstr "Das CERN schenkt der Welt das World Wide Web"
+
+#: regions/common/world_events.toml
+msgid "Software for linked documents on the Internet is free for anyone to use"
+msgstr "Programme für verknüpfte Dokumente im Internet sind für alle frei"
+
+#: regions/common/world_events.toml
+msgid "The European laboratory for particle physics has put the software of its World Wide Web into the public domain. With it, any computer on the Internet can publish documents, maps and data that link to each other. Weather services and universities are among the first to set up servers."
+msgstr "Das europäische Labor für Teilchenphysik hat die Programme seines World Wide Web gemeinfrei gemacht. Damit kann jeder Computer im Internet Dokumente, Karten und Daten veröffentlichen, die aufeinander verweisen. Wetterdienste und Universitäten gehören zu den Ersten, die Server einrichten."
+
+#: regions/common/world_events.toml
+msgid "Free web software made the exchange of observations and model data over the Internet cheap; data-exchange nodes cost 10 % less, lasting."
+msgstr "Freie Webprogramme machten den Austausch von Beobachtungen und Modelldaten über das Internet billig; Forschung zum Datenaustausch kostet 10 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "TRMM"
+msgstr "TRMM"
+
+#: regions/common/world_events.toml
+msgid "Satellite to measure rain from space"
+msgstr "Satellit misst Regen aus dem All"
+
+#: regions/common/world_events.toml
+msgid "American-Japanese mission carries the first rain radar in orbit"
+msgstr "Amerikanisch-japanische Mission bringt das erste Regenradar in die Umlaufbahn"
+
+#: regions/common/world_events.toml
+msgid "The Tropical Rainfall Measuring Mission was launched from Tanegashima in Japan. Its radar and microwave instruments will measure how much rain falls over the tropics, where gauges are few, and help to check the rain estimates of other satellites."
+msgstr "Die Tropical Rainfall Measuring Mission startete in Tanegashima in Japan. Ihr Radar und ihre Mikrowellengeräte werden messen, wie viel Regen in den Tropen fällt, wo es wenige Messstellen gibt, und helfen, die Regenschätzungen anderer Satelliten zu prüfen."
+
+#: regions/common/world_events.toml
+msgid "TRMM is the first of the satellite precipitation missions behind the node; the node opens with it."
+msgstr "TRMM ist die erste der Niederschlagsmissionen hinter dieser Forschung; sie wird damit möglich."
+
+#: regions/common/world_events.toml
+msgid "GRACE"
+msgstr "GRACE"
+
+#: regions/common/world_events.toml
+msgid "Twin satellites will weigh the world's water"
+msgstr "Zwillingssatelliten wiegen das Wasser der Welt"
+
+#: regions/common/world_events.toml
+msgid "GRACE measures tiny changes in gravity as groundwater and ice come and go"
+msgstr "GRACE misst winzige Änderungen der Schwerkraft, wenn Grundwasser und Eis kommen und gehen"
+
+#: regions/common/world_events.toml
+msgid "Two identical satellites, nicknamed Tom and Jerry, were launched from Plesetsk. Flying 220 kilometres apart, they measure the distance between them to a few micrometres; the changes show where water, snow and ice gather or disappear, even underground."
+msgstr "Zwei baugleiche Satelliten mit den Spitznamen Tom und Jerry sind in Plessezk gestartet. Sie fliegen 220 Kilometer voneinander entfernt und messen ihren Abstand auf wenige Mikrometer genau; die Änderungen zeigen, wo sich Wasser, Schnee und Eis sammeln oder verschwinden, sogar unter der Erde."
+
+#: regions/common/world_events.toml
+msgid "GRACE opens the gravimetry node (useful only for large basins, see knowledge_tree.toml)."
+msgstr "GRACE macht die Schweremessung aus dem All möglich (nur für große Einzugsgebiete nützlich, siehe knowledge_tree.toml)."
+
+#: regions/common/world_events.toml
+msgid "Financial crisis"
+msgstr "Finanzkrise"
+
+#: regions/common/world_events.toml
+msgid "Lehman Brothers collapses; markets in free fall"
+msgstr "Lehman Brothers bricht zusammen; Märkte im freien Fall"
+
+#: regions/common/world_events.toml
+msgid "Banks stop lending to each other; governments prepare rescue packages"
+msgstr "Banken leihen einander kein Geld mehr; Regierungen schnüren Rettungspakete"
+
+#: regions/common/world_events.toml
+msgid "The American investment bank Lehman Brothers has filed for bankruptcy, the largest in history. Share prices fell around the world, and banks have stopped lending to each other. Economists expect the worst recession since the war."
+msgstr "Die amerikanische Investmentbank Lehman Brothers hat Insolvenz angemeldet, die größte der Geschichte. Auf der ganzen Welt fielen die Aktienkurse, und Banken leihen einander kein Geld mehr. Ökonomen erwarten die schwerste Rezession seit dem Krieg."
+
+#: regions/common/world_events.toml
+msgid "The 2008 crisis led to the 2009 recession (Austria: real GDP about -3.8 % in 2009); output -4 % for 6 seasons, industry -3 for 4 seasons."
+msgstr "Die Krise von 2008 führte zur Rezession von 2009 (Österreich: reales BIP etwa -3,8 % im Jahr 2009); Wirtschaftsleistung -4 % für 6 Jahreszeiten, Industrie -3 für 4 Jahreszeiten."
+
+#: regions/common/world_events.toml
+msgid "SMOS"
+msgstr "SMOS"
+
+#: regions/common/world_events.toml
+msgid "European satellite to measure soil moisture"
+msgstr "Europäischer Satellit misst die Bodenfeuchte"
+
+#: regions/common/world_events.toml
+msgid "SMOS listens to the microwave glow of the ground"
+msgstr "SMOS lauscht dem Mikrowellenleuchten des Bodens"
+
+#: regions/common/world_events.toml
+msgid "The European Space Agency has launched its Soil Moisture and Ocean Salinity mission from Plesetsk. Its antenna picks up the faint microwave radiation of the land, which depends on how wet the soil is, and will give maps of soil moisture every few days."
+msgstr "Die Europäische Weltraumorganisation hat in Plessezk ihre Mission für Bodenfeuchte und Salzgehalt der Meere gestartet. Die Antenne empfängt die schwache Mikrowellenstrahlung des Bodens, die davon abhängt, wie nass er ist, und wird alle paar Tage Karten der Bodenfeuchte liefern."
+
+#: regions/common/world_events.toml
+msgid "SMOS is the first soil-moisture satellite of the node; the node opens with it."
+msgstr "SMOS ist der erste Satellit für Bodenfeuchte hinter dieser Forschung; sie wird damit möglich."
+
+#: regions/common/world_events.toml
+msgid "Right to water"
+msgstr "Recht auf Wasser"
+
+#: regions/common/world_events.toml
+msgid "United Nations recognise the human right to water"
+msgstr "Vereinte Nationen erkennen das Menschenrecht auf Wasser an"
+
+#: regions/common/world_events.toml
+msgid "General Assembly resolution calls safe drinking water essential to all human rights"
+msgstr "Resolution der Generalversammlung nennt sicheres Trinkwasser unverzichtbar für alle Menschenrechte"
+
+#: regions/common/world_events.toml
+msgid "The General Assembly of the United Nations has recognised safe and clean drinking water and sanitation as a human right. The resolution was adopted by 122 votes with 41 abstentions. It calls on states and organisations to help countries provide water for all."
+msgstr "Die Generalversammlung der Vereinten Nationen hat sicheres und sauberes Trinkwasser und Sanitärversorgung als Menschenrecht anerkannt. Die Resolution wurde mit 122 Stimmen bei 41 Enthaltungen angenommen. Sie ruft Staaten und Organisationen auf, Länder bei der Wasserversorgung für alle zu unterstützen."
+
+#: regions/common/world_events.toml
+msgid "Resolution 64/292 raised the expectations of citizens; households +2 for 4 seasons, reputation +2."
+msgstr "Die Resolution 64/292 hob die Erwartungen der Bürger; Haushalte +2 für 4 Jahreszeiten, Ansehen +2."
+
+#: regions/common/world_events.toml
+msgid "Copernicus"
+msgstr "Copernicus"
+
+#: regions/common/world_events.toml
+msgid "Sentinel-1 opens Europe's free eye in the sky"
+msgstr "Sentinel-1 öffnet Europas freies Auge am Himmel"
+
+#: regions/common/world_events.toml
+msgid "Copernicus radar images will be free for everyone, like the Landsat archive"
+msgstr "Radarbilder von Copernicus sind für alle frei, wie das Archiv von Landsat"
+
+#: regions/common/world_events.toml
+msgid "The first Sentinel satellite of the European Copernicus programme was launched from Kourou. Its radar sees through clouds, day and night, and maps floods and lakes. Like the American Landsat archive, which has been free since 2008, all its data will be open to anyone."
+msgstr "Der erste Sentinel-Satellit des europäischen Copernicus-Programms ist in Kourou gestartet. Sein Radar sieht bei Tag und Nacht durch Wolken und kartiert Hochwasser und Seen. Wie das amerikanische Landsat-Archiv, das seit 2008 frei ist, stehen alle seine Daten jedem offen."
+
+#: regions/common/world_events.toml
+msgid "Free and open Landsat (2008) and Copernicus (2013 data policy) data cut the cost of satellite water mapping; surface-water mapping and SWOT-class altimetry cost 20 % less, lasting."
+msgstr "Freie und offene Daten von Landsat (2008) und Copernicus (Datenpolitik 2013) verbilligten Gewässerkarten vom Satelliten; die Kartierung der Gewässer und Wasserstände aus dem All (SWOT) kosten 20 % weniger, auf Dauer."
+
+#: regions/common/world_events.toml
+msgid "Paris Agreement"
+msgstr "Pariser Abkommen"
+
+#: regions/common/world_events.toml
+msgid "Paris: the world agrees to limit warming"
+msgstr "Paris: Die Welt will die Erwärmung begrenzen"
+
+#: regions/common/world_events.toml
+msgid "195 countries aim for well below 2 degrees and to try for 1.5"
+msgstr "195 Länder wollen deutlich unter 2 Grad bleiben und 1,5 versuchen"
+
+#: regions/common/world_events.toml
+msgid "After two weeks of negotiation, the climate conference in Paris adopted an agreement that binds rich and poor countries alike. Each country will set its own emission targets and raise them every five years. The goal is to hold warming well below 2 degrees."
+msgstr "Nach zwei Wochen Verhandlung hat die Klimakonferenz in Paris ein Abkommen beschlossen, das reiche und arme Länder gleichermaßen bindet. Jedes Land setzt sich eigene Emissionsziele und verschärft sie alle fünf Jahre. Die Erwärmung soll deutlich unter 2 Grad bleiben."
+
+#: regions/common/world_events.toml
+msgid "Paris raised the standing of countries with climate laws; reputation +3, environmentalists +3 for 2 years, the carbon-price law needs 15 % less political capital for 2 years."
+msgstr "Paris hob das Ansehen von Ländern mit Klimagesetzen; Ansehen +3, Umweltverbände +3 für 2 Jahre, das Gesetz zum CO2-Preis braucht 2 Jahre lang 15 % weniger politisches Kapital."
+
+#: regions/common/world_events.toml
+msgid "COVID-19"
+msgstr "COVID-19"
+
+#: regions/common/world_events.toml
+msgid "WHO declares a pandemic"
+msgstr "Die WHO erklärt eine Pandemie"
+
+#: regions/common/world_events.toml
+msgid "Borders close, schools shut, the economy stops"
+msgstr "Grenzen schließen, Schulen bleiben zu, die Wirtschaft steht still"
+
+#: regions/common/world_events.toml
+msgid "The World Health Organization has declared the spread of the new coronavirus a pandemic. Governments across Europe close schools, shops and borders. Water utilities keep their staff in shifts and in isolation so that the taps keep running."
+msgstr "Die Weltgesundheitsorganisation hat die Ausbreitung des neuen Coronavirus zur Pandemie erklärt. Regierungen in ganz Europa schließen Schulen, Geschäfte und Grenzen. Wasserversorger halten ihr Personal in getrennten Schichten, damit das Wasser weiter aus den Hähnen kommt."
+
+#: regions/common/world_events.toml
+msgid "The 2020 recession (Austria: real GDP -6.3 %); output -6 % for 3 seasons; the pandemic strengthened health surveillance (cost -20 %, lasting)."
+msgstr "Die Rezession von 2020 (Österreich: reales BIP -6,3 %); Wirtschaftsleistung -6 % für 3 Jahreszeiten; die Pandemie stärkte die Gesundheitsüberwachung (Kosten -20 %, auf Dauer)."
+
+#: regions/common/world_events.toml
+msgid "Energy crisis"
+msgstr "Energiekrise"
+
+#: regions/common/world_events.toml
+msgid "War in Ukraine sends energy prices to records"
+msgstr "Krieg in der Ukraine treibt die Energiepreise auf Rekorde"
+
+#: regions/common/world_events.toml
+msgid "Gas and electricity cost several times more; inflation climbs"
+msgstr "Gas und Strom kosten ein Mehrfaches; die Inflation steigt"
+
+#: regions/common/world_events.toml
+msgid "Russian troops have invaded Ukraine. Gas and power prices on European exchanges jumped to record levels within days, and governments are searching for other suppliers. Utilities warn that pumping and treating water will cost much more this year."
+msgstr "Russische Truppen sind in die Ukraine einmarschiert. Die Preise für Gas und Strom an Europas Börsen sprangen binnen Tagen auf Rekordwerte, und Regierungen suchen andere Lieferanten. Versorger warnen, dass Pumpen und Aufbereitung von Wasser heuer viel mehr kosten werden."
+
+#: regions/common/world_events.toml
+msgid "The 2022 energy crisis raised gas and power prices several times over; running cost +20 % for 2 years (energy share of utility costs), output -1 % for 4 seasons."
+msgstr "Die Energiekrise von 2022 hob die Preise für Gas und Strom auf ein Mehrfaches; Betriebskosten +20 % für 2 Jahre (Energieanteil an den Kosten der Versorger), Wirtschaftsleistung -1 % für 4 Jahreszeiten."
+
+#: regions/common/world_events.toml
+msgid "SWOT"
+msgstr "SWOT"
+
+#: regions/common/world_events.toml
+msgid "Satellite will map the height of every large river and lake"
+msgstr "Satellit kartiert den Wasserstand jedes großen Flusses und Sees"
+
+#: regions/common/world_events.toml
+msgid "SWOT measures water levels from orbit to a few centimetres"
+msgstr "SWOT misst Wasserstände aus der Umlaufbahn auf wenige Zentimeter genau"
+
+#: regions/common/world_events.toml
+msgid "The Surface Water and Ocean Topography satellite was launched from California. Its radar interferometer will measure the height of rivers wider than 100 metres and of lakes larger than 250 by 250 metres, so that the storage of reservoirs can be followed from space."
+msgstr "Der Satellit SWOT (Surface Water and Ocean Topography) ist in Kalifornien gestartet. Sein Radarinterferometer misst die Höhe von Flüssen, die breiter als 100 Meter sind, und von Seen ab 250 mal 250 Metern; so lässt sich der Inhalt von Speichern aus dem All verfolgen."
+
+#: regions/common/world_events.toml
+msgid "SWOT opens the altimetry node."
+msgstr "SWOT macht die Messung der Wasserstände aus dem All möglich."
+
+#: regions/common/world_events.toml
+msgid "AI weather"
+msgstr "KI-Wetter"
+
+#: regions/common/world_events.toml
+msgid "Machine-learning model beats the best weather forecast"
+msgstr "Lernendes Modell schlägt die beste Wettervorhersage"
+
+#: regions/common/world_events.toml
+msgid "GraphCast predicts ten days ahead in under a minute"
+msgstr "GraphCast sagt zehn Tage in weniger als einer Minute voraus"
+
+#: regions/common/world_events.toml
+msgid "A model trained on forty years of weather data has outperformed the leading operational forecast on most measures, researchers report in the journal Science. It computes a ten-day forecast in less than a minute on a single chip. Weather services start testing such models."
+msgstr "Ein Modell, das aus vierzig Jahren Wetterdaten gelernt hat, übertrifft die führende Vorhersage in den meisten Messgrößen, berichten Forscher in der Zeitschrift Science. Es berechnet eine Zehntagesvorhersage in weniger als einer Minute auf einem einzigen Chip. Wetterdienste beginnen, solche Modelle zu testen."
+
+#: regions/common/world_events.toml
+msgid "The GraphCast publication marks AI weather models as usable; the node opens with it."
+msgstr "Mit der Veröffentlichung von GraphCast gelten Wettermodelle mit künstlicher Intelligenz als einsetzbar; diese Forschung wird damit möglich."
+
+#: regions/austria/catchment_titles.toml
+msgid "Ybbs at Opponitz"
+msgstr "Ybbs bei Opponitz"
+
+#: regions/austria/catchment_titles.toml
+msgid "Ybbs at Greimpersdorf"
+msgstr "Ybbs bei Greimpersdorf"
+
+#: regions/austria/catchment_titles.toml
+msgid "Ybbs between Opponitz and Greimpersdorf"
+msgstr "Ybbs zwischen Opponitz und Greimpersdorf"
+
+#: regions/austria/catchment_titles.toml
+msgid "Ötztaler Ache at Tumpen"
+msgstr "Ötztaler Ache bei Tumpen"
+
+#: regions/austria/catchment_titles.toml
+msgid "Traun at Steeg"
+msgstr "Traun bei Steeg"
+
+#: regions/austria/catchment_titles.toml
+msgid "Austria"
+msgstr "Österreich"
+
+#: regions/austria/population_abroad.toml
+msgid "Bavaria"
+msgstr "Bayern"
+
+#: regions/austria/population_abroad.toml
+msgid "Germany outside Bavaria"
+msgstr "Deutschland außerhalb Bayerns"
+
+#: regions/austria/population_abroad.toml
+msgid "Czechia"
+msgstr "Tschechien"
+
+#: regions/austria/population_abroad.toml
+msgid "Slovakia"
+msgstr "Slowakei"
+
+#: regions/austria/population_abroad.toml
+msgid "Hungary"
+msgstr "Ungarn"
+
+#: regions/austria/population_abroad.toml
+msgid "Italy"
+msgstr "Italien"
+
+#: regions/austria/population_abroad.toml
+msgid "Switzerland"
+msgstr "Schweiz"
+
+#: regions/austria/population_abroad.toml
+msgid "Slovenia"
+msgstr "Slowenien"
+
+#: regions/austria/population_abroad.toml
+msgid "Liechtenstein"
+msgstr "Liechtenstein"
+
+#: regions/austria/scenarios.toml
+msgid "Water for the recovery"
+msgstr "Wasser für den Wiederaufbau"
+
+#: regions/austria/scenarios.toml
+msgid "Austria rebuilds after the war. Towns grow and use more water, and many houses still drink from a well of their own that nobody treats or tests.\n\nFrom 1959 the federal water fund (Wasserwirtschaftsfonds) lent municipalities the money for waterworks and sewers. Even so, only 48 of 100 people were connected to a sewer in 1971.\n\nThe two big parties govern together until 1966. From then on the voters can send you into opposition."
+msgstr "Österreich baut nach dem Krieg wieder auf. Die Orte wachsen und brauchen mehr Wasser, und viele Häuser trinken noch aus einem eigenen Brunnen, den niemand aufbereitet oder prüft.\n\nAb 1959 lieh der Wasserwirtschaftsfonds des Bundes den Gemeinden das Geld für Wasserwerke und Kanäle. Trotzdem waren 1971 nur 48 von 100 Menschen an einen Kanal angeschlossen.\n\nBis 1966 regieren die beiden großen Parteien gemeinsam. Danach kann eine Wahl in die Opposition führen."
+
+#: regions/austria/scenarios.toml
+msgid "Bring safe drinking water to more people by 1970 without leaving a debt, and keep the rivers from paying for it."
+msgstr "Bis 1970 mehr Menschen mit sicherem Trinkwasser versorgen, ohne Schulden zu hinterlassen und ohne dass die Flüsse dafür bezahlen."
+
+#: regions/austria/scenarios.toml
+msgid "At least {target} of the people have safe drinking water in autumn 1970"
+msgstr "Mindestens {1} der Menschen haben im Herbst 1970 sicheres Trinkwasser"
+
+#: regions/austria/scenarios.toml
+msgid "The ecology index of the rivers is at least {target} in autumn 1970"
+msgstr "Der Ökologie-Index der Flüsse beträgt im Herbst 1970 mindestens {1}"
+
+#: regions/austria/scenarios.toml
+msgid "The water fund owes no more than {target} in autumn 1970"
+msgstr "Der Wasserfonds hat im Herbst 1970 höchstens {1} Schulden"
+
+#: regions/austria/scenarios.toml
+msgid "Federal Ministry (BMLUK), history of the funding of urban water management"
+msgstr "Bundesministerium (BMLUK), Geschichte der Förderung der Siedlungswasserwirtschaft"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
+msgstr "BMLUK, Lagebericht zum kommunalen Abwasser 2024, Anhang (Kanalanschluss 1971 bis 2001)"
+
+#: regions/austria/scenarios.toml
+msgid "Library of Congress, country study Austria (grand coalition)"
+msgstr "Library of Congress, Länderstudie Österreich (große Koalition)"
+
+#: regions/austria/scenarios.toml
+msgid "The rivers come back"
+msgstr "Die Flüsse kehren zurück"
+
+#: regions/austria/scenarios.toml
+msgid "In 1971 fewer than half of the people were connected to a sewer, and much of what the sewers carried ran untreated into the rivers. Twenty years of building followed: 58 of 100 people were connected in 1981 and 71 in 1991.\n\nA sewer alone only moves the waste to the river: the plant at its end decides. And a clean river is not yet a living one while weirs keep the fish from passing."
+msgstr "1971 war weniger als die Hälfte der Menschen an einen Kanal angeschlossen, und vieles aus den Kanälen lief ungereinigt in die Flüsse. Es folgten zwanzig Jahre Bau: 1981 waren 58 von 100 Menschen angeschlossen, 1991 waren es 71.\n\nEin Kanal allein bringt den Schmutz nur zum Fluss: Erst die Anlage an seinem Ende entscheidet. Und ein sauberer Fluss ist noch kein lebendiger, solange Wehre die Fische aufhalten."
+
+#: regions/austria/scenarios.toml
+msgid "Bring life back to the rivers by 1991: treat the waste water, open the weirs and keep the fund solvent."
+msgstr "Bis 1991 das Leben in die Flüsse zurückbringen: Abwasser reinigen, Wehre öffnen und den Fonds zahlungsfähig halten."
+
+#: regions/austria/scenarios.toml
+msgid "The ecology index of the rivers is at least {target} in autumn 1991"
+msgstr "Der Ökologie-Index der Flüsse beträgt im Herbst 1991 mindestens {1}"
+
+#: regions/austria/scenarios.toml
+msgid "The water fund owes no more than {target} in autumn 1991"
+msgstr "Der Wasserfonds hat im Herbst 1991 höchstens {1} Schulden"
+
+#: regions/austria/scenarios.toml
+msgid "The floods of 2002 to 2013"
+msgstr "Die Hochwässer von 2002 bis 2013"
+
+#: regions/austria/scenarios.toml
+msgid "In August 2002 two waves of rain within a week brought floods of a 50-year and in places far more than a 100-year return period; on the Kamp the peak was rated at 500 to 1,000 years and more. The damage in Austria came to about 3 billion euros.\n\nIn June 2013 the Danube, the Inn and their tributaries flooded again, in places higher than in 2002. You start four years before the first flood. You know it is coming; your voters do not."
+msgstr "Im August 2002 brachten zwei Regenwellen binnen einer Woche 50-jährliche und örtlich weit mehr als 100-jährliche Hochwässer; am Kamp wurde die Spitze als 500- bis 1.000-jährlich und seltener eingestuft. Der Schaden in Österreich betrug etwa 3 Milliarden Euro.\n\nIm Juni 2013 traten Donau, Inn und ihre Zubringer erneut über die Ufer, örtlich höher als 2002. Das Szenario beginnt vier Jahre vor dem ersten Hochwasser. Es ist bekannt, dass es kommt; nur die Wähler wissen es nicht."
+
+#: regions/austria/scenarios.toml
+msgid "Keep the flood damage of these years down, and stay popular while you spend money on walls that nobody asks for."
+msgstr "Den Hochwasserschaden dieser Jahre gering halten und beliebt bleiben, obwohl Geld in Mauern fließt, nach denen niemand fragt."
+
+#: regions/austria/scenarios.toml
+msgid "Floods cause no more than {target} of damage in all"
+msgstr "Hochwässer verursachen insgesamt höchstens {1} Schaden"
+
+#: regions/austria/scenarios.toml
+msgid "The water fund owes no more than {target} in autumn 2013"
+msgstr "Der Wasserfonds hat im Herbst 2013 höchstens {1} Schulden"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, chronicle of hydrological events: flood of August 2002"
+msgstr "BMLUK, Chronik hydrologischer Ereignisse: Hochwasser im August 2002"
+
+#: regions/austria/scenarios.toml
+msgid "FloodRisk, analysis of the floods of August 2002, summary (damage)"
+msgstr "FloodRisk, Analyse der Hochwässer vom August 2002, Zusammenfassung (Schaden)"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, report on the flood of September 2024 (return periods of the Kamp in 2002)"
+msgstr "BMLUK, Bericht zum Hochwasser im September 2024 (Jährlichkeiten am Kamp 2002)"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, report on the flood of June 2013"
+msgstr "BMLUK, Bericht zum Hochwasser im Juni 2013"
+
+#: regions/austria/scenarios.toml
+msgid "The summer of 2003"
+msgstr "Der Sommer 2003"
+
+#: regions/austria/scenarios.toml
+msgid "The year 2003 brought Austria about 80 % of its usual precipitation, in places less than 70 %. Groundwater fell from February on to the lowest levels measured, almost all waters were affected, and villages with their own small supply ran short. Rain in late August and October brought relief.\n\nYou have three years to prepare."
+msgstr "2003 fielen in Österreich etwa 80 % des üblichen Niederschlags, örtlich weniger als 70 %. Das Grundwasser sank ab Februar auf die tiefsten gemessenen Stände, fast alle Gewässer waren betroffen, und Orten mit kleiner eigener Versorgung ging das Wasser aus. Regen Ende August und im Oktober brachte Entlastung.\n\nFür die Vorbereitung bleiben drei Jahre."
+
+#: regions/austria/scenarios.toml
+msgid "Get every tap through the dry summer."
+msgstr "Jeden Wasserhahn durch den trockenen Sommer bringen."
+
+#: regions/austria/scenarios.toml
+msgid "Deliver at least {target} of the water demand in every summer from 2003 on"
+msgstr "In jedem Sommer ab 2003 mindestens {1} des Wasserbedarfs liefern"
+
+#: regions/austria/scenarios.toml
+msgid "The water fund owes no more than {target} in autumn 2005"
+msgstr "Der Wasserfonds hat im Herbst 2005 höchstens {1} Schulden"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, chronicle of hydrological events: drought of 2003"
+msgstr "BMLUK, Chronik hydrologischer Ereignisse: Trockenheit 2003"
+
+#: regions/austria/scenarios.toml
+msgid "Province of Lower Austria, press release on supply problems in the drought of 2003"
+msgstr "Land Niederösterreich, Presseaussendung zu Versorgungsproblemen in der Trockenheit 2003"
+
+#: regions/austria/scenarios.toml
+msgid "The dry years"
+msgstr "Die trockenen Jahre"
+
+#: regions/austria/scenarios.toml
+msgid "In 2015 precipitation was 15 % below the mean of 1981 to 2010, and the rivers carried about 85 % of their usual water. In 2018 it was again about 10 % too dry, in the warmest year of the Austrian record until then.\n\nA federal study of 2021 expects the usable groundwater to shrink from 5.1 to 3.9 billion m3 a year by 2050, while the public demand grows by 11 to 15 %. These years are a first look at that future."
+msgstr "2015 lag der Niederschlag 15 % unter dem Mittel von 1981 bis 2010, und die Flüsse führten etwa 85 % ihres üblichen Wassers. 2018 war es wieder um etwa 10 % zu trocken, im bis dahin wärmsten Jahr der österreichischen Messreihe.\n\nEine Studie des Bundes von 2021 erwartet, dass das nutzbare Grundwasser bis 2050 von 5,1 auf 3,9 Mrd. m³ pro Jahr schrumpft, während der öffentliche Bedarf um 11 bis 15 % wächst. Diese Jahre sind ein erster Blick in diese Zukunft."
+
+#: regions/austria/scenarios.toml
+msgid "Keep the water flowing through the dry summers without draining the rivers or the fund."
+msgstr "Das Wasser durch die trockenen Sommer am Laufen halten, ohne die Flüsse oder den Fonds zu leeren."
+
+#: regions/austria/scenarios.toml
+msgid "Deliver at least {target} of the water demand on average over the summers from 2015 on"
+msgstr "In den Sommern ab 2015 im Mittel mindestens {1} des Wasserbedarfs liefern"
+
+#: regions/austria/scenarios.toml
+msgid "The ecology index of the rivers is at least {target} in autumn 2020"
+msgstr "Der Ökologie-Index der Flüsse beträgt im Herbst 2020 mindestens {1}"
+
+#: regions/austria/scenarios.toml
+msgid "The water fund owes no more than {target} in autumn 2020"
+msgstr "Der Wasserfonds hat im Herbst 2020 höchstens {1} Schulden"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, hydrological character of the year 2015"
+msgstr "BMLUK, hydrologische Charakteristik des Jahres 2015"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, water balance of 2018"
+msgstr "BMLUK, Wasserbilanz 2018"
+
+#: regions/austria/scenarios.toml
+msgid "BMLUK, Wasserschatz Österreichs (2021)"
+msgstr "BMLUK, Wasserschatz Österreichs (2021)"
+
+#: regions/austria/scenarios.toml
+msgid "The last of the ice"
+msgstr "Das letzte Eis"
+
+#: regions/austria/scenarios.toml
+msgid "Between the glacier inventories of 1969 and 1998 the ice of Austria lost 0.6 % of its area a year, and 1.2 % a year after that. Around 2006 some 415 km2 were left, 44 % of the area of the Little Ice Age.\n\nA study of the Ötztal and Stubai Alps expects 2.7 % of the ice of 2017 to be left in 2100 if the world warms by 1.5 °C, and 0.4 % at 2 °C. The ice is melt water for the dry summers, and you can only save some of it together with the rest of the world.\n\nGovernments come and go in these 130 years. You run the water administration and stay."
+msgstr "Zwischen den Gletscherinventaren von 1969 und 1998 verlor das Eis Österreichs 0,6 % seiner Fläche pro Jahr, danach 1,2 % pro Jahr. Um 2006 waren noch etwa 415 km² übrig, 44 % der Fläche der Kleinen Eiszeit.\n\nEine Studie zu den Ötztaler und Stubaier Alpen erwartet, dass 2100 noch 2,7 % des Eises von 2017 übrig sind, wenn sich die Welt um 1,5 °C erwärmt, und 0,4 % bei 2 °C. Das Eis ist das Schmelzwasser für trockene Sommer, und nur gemeinsam mit der übrigen Welt lässt sich ein Teil davon retten.\n\nRegierungen kommen und gehen in diesen 130 Jahren. Die Wasserverwaltung bleibt."
+
+#: regions/austria/scenarios.toml
+msgid "Lead by example at the climate summits, and have the supply ready for summers without melt water."
+msgstr "Auf den Klimagipfeln mit gutem Beispiel vorangehen und die Versorgung auf Sommer ohne Schmelzwasser vorbereiten."
+
+#: regions/austria/scenarios.toml
+msgid "Deliver at least {target} of the water demand on average over the summers from 2070 on"
+msgstr "In den Sommern ab 2070 im Mittel mindestens {1} des Wasserbedarfs liefern"
+
+#: regions/austria/scenarios.toml
+msgid "Your standing abroad is at least {target} on average"
+msgstr "Das Ansehen im Ausland beträgt im Mittel mindestens {1}"
+
+#: regions/austria/scenarios.toml
+msgid "Fischer et al. 2015, Tracing glacier changes in Austria from the Little Ice Age to the present, The Cryosphere 9, 753"
+msgstr "Fischer et al. 2015, Tracing glacier changes in Austria from the Little Ice Age to the present, The Cryosphere 9, 753"
+
+#: regions/austria/scenarios.toml
+msgid "Hartl et al. 2025, Recent observations and glacier modeling point towards near-complete glacier loss in western Austria (Ötztal and Stubai mountain range) if 1.5 °C is not met, The Cryosphere 19, 1431"
+msgstr "Hartl et al. 2025, Recent observations and glacier modeling point towards near-complete glacier loss in western Austria (Ötztal and Stubai mountain range) if 1.5 °C is not met, The Cryosphere 19, 1431"
+
+#: regions/austria/society.toml
+msgid "Vienna"
+msgstr "Wien"
+
+#: regions/austria/society.toml
+msgid "Germany"
+msgstr "Deutschland"
+
+#: regions/austria/society.toml
+msgid "Danube"
+msgstr "Donau"
+
+#: regions/austria/society.toml
+msgid "Inn"
+msgstr "Inn"
+
+#: regions/austria/society.toml
+msgid "Salzach"
+msgstr "Salzach"
+
+#: regions/austria/society.toml
+msgid "Thaya"
+msgstr "Thaya"
+
+#: regions/austria/society.toml
+msgid "Lainsitz"
+msgstr "Lainsitz"
+
+#: regions/austria/society.toml
+msgid "Leitha"
+msgstr "Leitha"
+
+#: regions/austria/society.toml
+msgid "Raab"
+msgstr "Raab"
+
+#: regions/austria/society.toml
+msgid "Mur"
+msgstr "Mur"
+
+#: regions/austria/society.toml
+msgid "Drau"
+msgstr "Drau"
+
+#: regions/austria/society.toml
+msgid "Gail"
+msgstr "Gail"
+
+#: regions/austria/society.toml
+msgid "Rhine"
+msgstr "Rhein"
+
+#: regions/austria/society.toml
+msgid "Ill"
+msgstr "Ill"
+
+#: regions/austria/supply.toml
+msgid "I. Wiener Hochquellenleitung"
+msgstr "I. Wiener Hochquellenleitung"
+
+#: regions/austria/supply.toml
+msgid "II. Wiener Hochquellenleitung"
+msgstr "II. Wiener Hochquellenleitung"
+
+#: regions/austria/supply.toml
+msgid "Grundwasserwerk Lobau"
+msgstr "Grundwasserwerk Lobau"
+
+#: regions/austria/supply.toml
+msgid "Grundwasserwerk Moosbrunn"
+msgstr "Grundwasserwerk Moosbrunn"
+
+#: regions/austria/supply.toml
+msgid "Beileitung Taschachbach (Kaunertal)"
+msgstr "Beileitung Taschachbach (Kaunertal)"
+
+#: regions/austria/supply.toml
+msgid "Moellueberleitung Margaritze - Mooserboden (Kaprun)"
+msgstr "Möllüberleitung Margaritze - Mooserboden (Kaprun)"
+
+#: regions/austria/supply.toml
+msgid "Beileitung Goessbach (Malta)"
+msgstr "Beileitung Gößbach (Malta)"
+
+#: regions/austria/supply.toml
+msgid "Achensee to the Achenseekraftwerk at Jenbach (Inn)"
+msgstr "Achensee zum Achenseekraftwerk in Jenbach (Inn)"
+
+#: regions/austria/world_events.toml
+msgid "State Treaty"
+msgstr "Staatsvertrag"
+
+#: regions/austria/world_events.toml
+msgid "Austria is free"
+msgstr "Österreich ist frei"
+
+#: regions/austria/world_events.toml
+msgid "Four powers sign the State Treaty in the Belvedere; the occupation ends"
+msgstr "Vier Mächte unterzeichnen im Belvedere den Staatsvertrag; die Besatzung endet"
+
+#: regions/austria/world_events.toml
+msgid "The foreign ministers of the Soviet Union, the United States, Britain and France signed the Austrian State Treaty in Vienna today, ten years after the end of the war. The occupation troops will leave within months. Crowds cheered outside the Belvedere as the treaty was shown from the balcony."
+msgstr "Die Außenminister der Sowjetunion, der Vereinigten Staaten, Großbritanniens und Frankreichs haben heute in Wien den österreichischen Staatsvertrag unterzeichnet, zehn Jahre nach Kriegsende. Die Besatzungstruppen ziehen binnen Monaten ab. Vor dem Belvedere jubelte die Menge, als der Vertrag vom Balkon gezeigt wurde."
+
+#: regions/austria/world_events.toml
+msgid "The end of the occupation lifted the national mood and Austria's standing; all groups +4 for 4 seasons, reputation +5."
+msgstr "Das Ende der Besatzung hob die Stimmung im Land und das Ansehen Österreichs; alle Gruppen +4 für 4 Jahreszeiten, Ansehen +5."
+
+#: regions/austria/world_events.toml
+msgid "Cholera in Naples"
+msgstr "Cholera in Neapel"
+
+#: regions/austria/world_events.toml
+msgid "Cholera breaks out in Naples"
+msgstr "In Neapel bricht die Cholera aus"
+
+#: regions/austria/world_events.toml
+msgid "Mussels from the polluted bay blamed; Italy vaccinates hundreds of thousands"
+msgstr "Muscheln aus der verschmutzten Bucht unter Verdacht; Italien impft Hunderttausende"
+
+#: regions/austria/world_events.toml
+msgid "Health authorities in Naples have confirmed cases of cholera, the first in Italy for decades. Raw mussels from the polluted bay are suspected. Mass vaccination has begun, and neighbouring countries check travellers and imported seafood."
+msgstr "Die Gesundheitsbehörden in Neapel haben Cholerafälle bestätigt, die ersten in Italien seit Jahrzehnten. Verdächtigt werden rohe Muscheln aus der verschmutzten Bucht. Massenimpfungen haben begonnen, und Nachbarländer kontrollieren Reisende und importierte Meeresfrüchte."
+
+#: regions/austria/world_events.toml
+msgid "The 1973 Naples outbreak (El Tor cholera of the seventh pandemic) raised the risk of imported cases for a neighbour of Italy; imports x3 for 2 seasons."
+msgstr "Der Ausbruch in Neapel 1973 (Cholera El Tor der siebten Pandemie) erhöhte für einen Nachbarn Italiens das Risiko eingeschleppter Fälle; Einschleppung x3 für 2 Jahreszeiten."
+
+#: regions/austria/world_events.toml
+msgid "Zwentendorf"
+msgstr "Zwentendorf"
+
+#: regions/austria/world_events.toml
+msgid "Austria votes no to nuclear power"
+msgstr "Österreich stimmt gegen die Kernkraft"
+
+#: regions/austria/world_events.toml
+msgid "50.5 percent reject the finished plant at Zwentendorf"
+msgstr "50,5 Prozent lehnen das fertige Kraftwerk in Zwentendorf ab"
+
+#: regions/austria/world_events.toml
+msgid "By a narrow majority, Austrians have voted against starting the nuclear power station at Zwentendorf on the Danube. The plant is ready but will not be switched on. Parliament is expected to ban nuclear power, and the country will rely on hydropower, coal and gas."
+msgstr "Mit knapper Mehrheit haben die Österreicher dagegen gestimmt, das Kernkraftwerk Zwentendorf an der Donau in Betrieb zu nehmen. Es ist fertig, wird aber nicht eingeschaltet. Das Parlament dürfte die Kernkraft verbieten, und das Land wird auf Wasserkraft, Kohle und Gas setzen."
+
+#: regions/austria/world_events.toml
+msgid "The referendum made the anti-nuclear movement a political force and turned energy policy to hydropower; environmentalists +5 for 2 years, utilities -3 for 4 seasons."
+msgstr "Die Volksabstimmung machte die Anti-Atom-Bewegung zu einer politischen Kraft und lenkte die Energiepolitik zur Wasserkraft; Umweltverbände +5 für 2 Jahre, Versorger -3 für 4 Jahreszeiten."
+
+#: regions/austria/world_events.toml
+msgid "Hainburg"
+msgstr "Hainburg"
+
+#: regions/austria/world_events.toml
+msgid "Police clear the floodplain forest at Hainburg"
+msgstr "Polizei räumt die Au bei Hainburg"
+
+#: regions/austria/world_events.toml
+msgid "Thousands occupy the Danube meadows against a hydropower dam"
+msgstr "Tausende besetzen die Donauauen gegen ein Wasserkraftwerk"
+
+#: regions/austria/world_events.toml
+msgid "Police tried this morning to clear the camp of thousands of protesters in the floodplain forest at Hainburg, where a dam on the Danube is to be built. Dozens were injured. Public anger is growing, and the government is considering a pause in the clearing works."
+msgstr "Die Polizei versuchte heute Morgen, das Lager Tausender Demonstranten in der Au bei Hainburg zu räumen, wo an der Donau ein Kraftwerk entstehen soll. Dutzende wurden verletzt. Der Zorn im Land wächst, und die Regierung überlegt eine Pause der Rodung."
+
+#: regions/austria/world_events.toml
+msgid "The Hainburg occupation stopped the dam (Christmas truce of 21 December 1984), led to the Donau-Auen National Park (1996) and made river ecology a political issue; environmentalists +6 for 3 years, utilities -3 for 4 seasons, environmental-flow laws need 15 % less political capital for 5 years."
+msgstr "Die Besetzung bei Hainburg stoppte das Kraftwerk (Weihnachtsfriede vom 21. Dezember 1984), führte zum Nationalpark Donau-Auen (1996) und machte die Ökologie der Flüsse zum politischen Thema; Umweltverbände +6 für 3 Jahre, Versorger -3 für 4 Jahreszeiten, Gesetze zum ökologischen Mindestabfluss brauchen 5 Jahre lang 15 % weniger politisches Kapital."
+
+#: regions/austria/world_events.toml
+msgid "Iron Curtain opens"
+msgstr "Der Eiserne Vorhang öffnet sich"
+
+#: regions/austria/world_events.toml
+msgid "Austria and Hungary cut the Iron Curtain"
+msgstr "Österreich und Ungarn durchschneiden den Eisernen Vorhang"
+
+#: regions/austria/world_events.toml
+msgid "Foreign ministers Mock and Horn open the border fence near Sopron"
+msgstr "Die Außenminister Mock und Horn öffnen den Grenzzaun bei Sopron"
+
+#: regions/austria/world_events.toml
+msgid "With wire cutters in hand, the foreign ministers of Austria and Hungary cut through the border fence today. Hungary has begun to take down the barrier that divided the continent for four decades. Trade and travel with the neighbours to the east are expected to grow."
+msgstr "Mit Drahtscheren in der Hand haben die Außenminister Österreichs und Ungarns heute den Grenzzaun durchschnitten. Ungarn baut die Sperre ab, die den Kontinent vier Jahrzehnte lang teilte. Handel und Reisen mit den Nachbarn im Osten dürften zunehmen."
+
+#: regions/austria/world_events.toml
+msgid "The opening of the East brought trade and growth to Austria in the 1990s; potential output +1 % (lasting), relations with Czechia, Slovakia, Hungary and Slovenia +10."
+msgstr "Die Öffnung des Ostens brachte Österreich in den 1990er-Jahren Handel und Wachstum; wirtschaftliches Potenzial +1 % (auf Dauer), Beziehungen zu Tschechien, Slowakei, Ungarn und Slowenien +10."
+
+#: regions/austria/world_events.toml
+msgid "Danube Convention"
+msgstr "Donauschutzübereinkommen"
+
+#: regions/austria/world_events.toml
+msgid "Danube countries sign a convention to protect the river"
+msgstr "Donauländer unterzeichnen ein Übereinkommen zum Schutz des Flusses"
+
+#: regions/austria/world_events.toml
+msgid "Joint monitoring and warning system agreed in Sofia"
+msgstr "Gemeinsames Mess- und Warnsystem in Sofia vereinbart"
+
+#: regions/austria/world_events.toml
+msgid "Eleven Danube countries and the European Community signed the Convention on Cooperation for the Protection and Sustainable Use of the Danube River in Sofia. A commission will coordinate measures against pollution, a common monitoring network and an accident warning system."
+msgstr "Elf Donauländer und die Europäische Gemeinschaft unterzeichneten in Sofia das Übereinkommen über die Zusammenarbeit zum Schutz und zur verträglichen Nutzung der Donau. Eine Kommission wird Maßnahmen gegen Verschmutzung, ein gemeinsames Messnetz und ein Warnsystem für Unfälle abstimmen."
+
+#: regions/austria/world_events.toml
+msgid "The convention created the ICPDR and its transnational monitoring network; relations with all neighbours +5, quality laboratories cost 10 % less, lasting."
+msgstr "Das Übereinkommen schuf die IKSD und ihr länderübergreifendes Messnetz; Beziehungen zu allen Nachbarn +5, Wassergütelabors kosten 10 % weniger, auf Dauer."
+
+#: regions/austria/world_events.toml
+msgid "EU accession"
+msgstr "EU-Beitritt"
+
+#: regions/austria/world_events.toml
+msgid "Austria joins the European Union"
+msgstr "Österreich tritt der Europäischen Union bei"
+
+#: regions/austria/world_events.toml
+msgid "Two thirds voted yes; farmers face lower prices, industry a larger market"
+msgstr "Zwei Drittel stimmten mit Ja; Landwirten drohen niedrigere Preise, der Industrie winkt ein größerer Markt"
+
+#: regions/austria/world_events.toml
+msgid "Austria is a member of the European Union from today, together with Finland and Sweden. In last June's referendum 66.6 percent voted to join. Industry looks forward to the common market, while farmers worry about falling prices for their produce."
+msgstr "Österreich ist seit heute Mitglied der Europäischen Union, gemeinsam mit Finnland und Schweden. Bei der Volksabstimmung im vergangenen Juni stimmten 66,6 Prozent für den Beitritt. Die Industrie freut sich auf den gemeinsamen Markt, die Landwirte sorgen sich um fallende Preise für ihre Erzeugnisse."
+
+#: regions/austria/world_events.toml
+msgid "Accession widened the market and cut agricultural prices; potential output +1 % (lasting), farmers -5 for 2 years, industry +3 for 2 years."
+msgstr "Der Beitritt vergrößerte den Markt und senkte die Agrarpreise; wirtschaftliches Potenzial +1 % (auf Dauer), Landwirte -5 für 2 Jahre, Industrie +3 für 2 Jahre."
+
+#: regions/austria/world_events.toml
+msgid "Water Framework Directive"
+msgstr "Wasserrahmenrichtlinie"
+
+#: regions/austria/world_events.toml
+msgid "EU water directive in force: good status for all waters by 2015"
+msgstr "EU-Wasserrichtlinie in Kraft: guter Zustand für alle Gewässer bis 2015"
+
+#: regions/austria/world_events.toml
+msgid "River basin plans, monitoring and ecological standards for every river, lake and aquifer"
+msgstr "Bewirtschaftungspläne, Überwachung und ökologische Ziele für jeden Fluss, jeden See und jeden Grundwasserkörper"
+
+#: regions/austria/world_events.toml
+msgid "The Water Framework Directive of the European Union entered into force today. Member states must protect and restore their rivers, lakes and groundwater, draw up plans for whole river basins and monitor ecology, chemistry and groundwater levels."
+msgstr "Die Wasserrahmenrichtlinie der Europäischen Union ist heute in Kraft getreten. Die Mitgliedstaaten müssen ihre Flüsse, Seen und ihr Grundwasser schützen und verbessern, Pläne für ganze Flussgebiete aufstellen und Ökologie, Chemie und Grundwasserstände überwachen."
+
+#: regions/austria/world_events.toml
+msgid "The directive made monitoring and ecological flows a legal duty; environmental-flow and fertiliser laws need 20 % less political capital (lasting), quality laboratories and monitoring wells cost 10 % less, environmentalists +2 for 4 seasons."
+msgstr "Die Richtlinie machte Überwachung und ökologischen Mindestabfluss zur rechtlichen Pflicht; Gesetze zu Mindestabfluss und Dünger brauchen 20 % weniger politisches Kapital (auf Dauer), Wassergütelabors und Grundwassermessstellen kosten 10 % weniger, Umweltverbände +2 für 4 Jahreszeiten."
+
+#: regions/austria/world_events.toml
+msgid "Euro"
+msgstr "Euro"
+
+#: regions/austria/world_events.toml
+msgid "Euro notes and coins arrive"
+msgstr "Euroscheine und Euromünzen sind da"
+
+#: regions/austria/world_events.toml
+msgid "The schilling ends after 76 years; shoppers suspect higher prices"
+msgstr "Der Schilling endet nach 76 Jahren; Käufer vermuten höhere Preise"
+
+#: regions/austria/world_events.toml
+msgid "Since midnight, Austrians pay in euros. Banks and shops changed their tills over the holidays, and the schilling can be used alongside the euro for two months. Many customers complain that prices were rounded up."
+msgstr "Seit Mitternacht zahlt Österreich mit dem Euro. Banken und Geschäfte stellten über die Feiertage ihre Kassen um, und der Schilling gilt noch zwei Monate neben dem Euro. Viele Kunden beschweren sich, dass Preise aufgerundet wurden."
+
+#: regions/austria/world_events.toml
+msgid "Perceived inflation rose well above measured inflation after the changeover ('Teuro'); all groups -2 for 4 seasons."
+msgstr "Die gefühlte Inflation stieg nach der Umstellung weit über die gemessene („Teuro“); alle Gruppen -2 für 4 Jahreszeiten."
+
+#: regions/austria/world_events.toml
+msgid "Flood of 2002"
+msgstr "Hochwasser 2002"
+
+#: regions/austria/world_events.toml
+msgid "Century flood on the Kamp and the Danube"
+msgstr "Jahrhunderthochwasser an Kamp und Donau"
+
+#: regions/austria/world_events.toml
+msgid "Lower Austria and Salzburg under water; calls for better flood warnings"
+msgstr "Niederösterreich und Salzburg unter Wasser; Ruf nach besseren Hochwasserwarnungen"
+
+#: regions/austria/world_events.toml
+msgid "Days of heavy rain have flooded towns along the Kamp, the Danube and the Salzach. Thousands have left their homes, and drinking water wells in the flooded areas are closed. Experts call for flood forecasts that look further ahead and across borders."
+msgstr "Tagelanger Starkregen hat Orte an Kamp, Donau und Salzach überflutet. Tausende haben ihre Häuser verlassen, und Trinkwasserbrunnen in den überfluteten Gebieten sind gesperrt. Fachleute fordern Hochwasservorhersagen, die weiter und über Grenzen hinweg vorausschauen."
+
+#: regions/austria/world_events.toml
+msgid "After the 2002 floods Europe built EFAS and Austria improved its forecasting; flood forecasting and hydrological models cost 20 % less, lasting. The flood itself is in the observed weather."
+msgstr "Nach den Hochwässern von 2002 baute Europa EFAS auf, und Österreich verbesserte seine Vorhersage; Hochwasservorhersage und hydrologische Modelle kosten 20 % weniger, auf Dauer. Das Hochwasser selbst steckt im gemessenen Wetter."

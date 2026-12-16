@@ -283,6 +283,10 @@ Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot 
 versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
 screen, named saves, quick save and load, a yearly automatic save.
 
+Language (done 2026-12-16, `docs/modules/language.md`): the game in English or German, chosen on the start screen and in
+About, changed at once in a running game. The sources stay English; a finished sentence is translated when it is shown,
+so saves and the simulation do not depend on the language.
+
 Computing paths (done 2026-12-16, `docs/modules/gpu.md`): the seasons run on the CPU on every machine, so a campaign has the same
 bits everywhere; the preview ensembles run on a graphics adapter where that is faster or allows more members.
 

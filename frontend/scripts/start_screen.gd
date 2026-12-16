@@ -9,6 +9,7 @@ extends CanvasLayer
 signal decided(path: String, dir: String)
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Store := preload("res://scripts/save_store.gd")
 const SaveList := preload("res://scripts/save_list.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
@@ -83,6 +84,7 @@ func setup(title: String, dir: String) -> void:
 		_card("New game", "%s, from the first season of the record." % title, "Start", kind, func(): _decide("", dir))
 	if not entries.is_empty():
 		_card("Load a campaign", "%d saved %s." % [entries.size(), "campaign" if entries.size() == 1 else "campaigns"], "Choose", "", show_saves)
+	Language.choice_into(_menu).alignment = BoxContainer.ALIGNMENT_END
 	_new_box = VBoxContainer.new()
 	_new_box.add_theme_constant_override("separation", Style.SPACE_2)
 	_new_box.visible = false

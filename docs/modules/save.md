@@ -163,6 +163,8 @@ Environment for automated runs: `UPSTREAM_LOAD=PATH|latest`, `UPSTREAM_SAVES=DIR
 
 ## 7. Limits
 
+- A save holds its messages in English and shows them in the language of the interface (`docs/modules/language.md`). The
+  name of a save stays as it was typed.
 - A landscape package without water demand has no campaign and no saves.
 - Development settings of the environment (`UPSTREAM_DEV_*`, `UPSTREAM_CLIMATE_WEIGHT`, `UPSTREAM_BASELINE`) are not read again
   for a loaded campaign where they only set the start; `UPSTREAM_DEV_KEEP_OFFICE` acts while it is set.

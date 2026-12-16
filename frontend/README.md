@@ -196,7 +196,9 @@ against the design tokens (`make_theme.gd -- --check`), checks the charts (`char
 passes axis labels and unit, the game's charts and their scales, enlarge and zoom), checks that the whole interface
 uses the design (`theme_checks.gd`: no colour literal, flat box or fallback font in an interface script, and in the
 running game every window, tool, the newspaper, About, the introduction and an enlarged chart use only the tokens,
-fonts and ink boxes of `style.gd`; `docs/ui-design.md` section 7), checks the
+fonts and ink boxes of `style.gd`; `docs/ui-design.md` section 7), checks that every text has a German entry and
+that nothing stays English or is cut off in German (`tools/language.py check`, `language_checks.gd`;
+`docs/modules/language.md`), checks the
 package (`check_package.gd`: manifest current, every exporter of the display step recorded, the borders, climate,
 landscape and site tables present), runs the smoke tests, the border check (`border_checks.gd`: `borders.json` of
 every exported package loads and the terrain shader's distance field is zero on every border line) and the loading
@@ -322,6 +324,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
 | `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
 | `scripts/start_screen.gd` | Start screen of an interactive game: continue the newest save, new game (with the mode, `mode_screen.gd`), load a save (`UPSTREAM_START=1|0`) |
+| `scripts/language.gd`, `lang/` | The language of the interface (`docs/modules/language.md`): English in the sources, German in `lang/de/*.po`; `UPSTREAM_LANG=de` for an automated run. `language_checks.gd` is the check, `tools/language.py` compares the sources with the catalogues |
 | `scripts/saves.gd`, `scripts/save_list.gd`, `scripts/save_store.gd` | Saved campaigns (`docs/modules/save.md`): the Saves window of the top bar with quick save (F5), quick load (F9) and the yearly automatic save; the list with its load, overwrite and delete questions, shared with the start screen; the files in `user://saves`. `save_checks.gd` is the check (two processes) |
 | `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, the build tools folded behind Build, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |

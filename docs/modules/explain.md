@@ -117,7 +117,7 @@ Saved with the campaign: the four ledgers, what the advisors said, when each rul
 interface: the trail, the choices of the diagram and the step of the tour. All fields have defaults. A save from before
 this module loads; it has no explanation until the next season is played.
 
-For a translation: `explain.toml`, `advisors.toml`, and the constants `TEXTS` (and `STEPS`, `TOUR_*`) at the head of the
+The German text is in `frontend/lang/de` (`docs/modules/language.md`). Its sources here: `explain.toml`, `advisors.toml`, and the constants `TEXTS` (and `STEPS`, `TOUR_*`) at the head of the
 scripts. The simulation writes a place as `<u12>`; `explain_words.gd` puts the name in.
 
 ## 8. Limits
