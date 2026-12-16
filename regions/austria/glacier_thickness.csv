@@ -1,0 +1,18 @@
+# LICENCE OF THIS FILE: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0,
+# https://creativecommons.org/licenses/by-sa/4.0/). It applies to this file, not to the rest of the repository.
+# Relative ice thickness (mean of the elevation class over the mean of the glacier) by normalised elevation, 0 at the top
+# and 1 at the terminus: averages over the 267 glaciers of at least 0.2 km2.
+# Adapted (averaged) from: Helfricht, K., Huss, M., Fischer, A. and Otto, J.-C. (2019): Spatial ice thickness distribution and
+# glacier bed elevation for glaciers of the third Austrian Glacier Inventory (GI3). PANGAEA, doi:10.1594/PANGAEA.898651,
+# CC BY-SA 4.0; supplement to Helfricht et al. 2019, Front. Earth Sci. 7, 68, doi:10.3389/feart.2019.00068.
+position,relative_thickness
+0.05,0.65
+0.15,0.82
+0.25,0.91
+0.35,0.98
+0.45,1.01
+0.55,1.06
+0.65,1.11
+0.75,1.12
+0.85,1.07
+0.95,0.84

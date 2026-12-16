@@ -15,6 +15,11 @@
 //!   is the part of the surveyed outlines that is still ice in the later inventory
 //!   ([`upstream_sim::glacier_balance_fit`]); writes the band table with the factors and
 //!   `precipitation-factors.csv`.
+//!   With `--geodetic CSV` (`outline,area_km2,balance_mm`, `pipeline/glacier_geodetic.py`) and
+//!   `--geodetic-years FIRST-LAST` (hydrological years, default 2000-2019) the factor meets the measured mean
+//!   balance of the group in these years instead; groups without a measurement keep the area as target.
+//! - `--variants FILE --variants-out DIR`: many parameter sets in one process
+//!   (`country_glacier_variants.rs`).
 //! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run), always by the
 //!   temperature-index parameters.
 //! - `--glacier-gpu ADAPTER`: the hourly energy balance of the donor, if it has one, on a GPU.
@@ -51,6 +56,17 @@ fn history(
     days: usize,
     engine: Option<&GpuGlacierHourly>,
 ) -> Result<Vec<(String, GlacierYearEnd)>, String> {
+    history_with(layer, inputs, days, engine, |_, _| {})
+}
+
+/// [`history`] that shows `at_end` the date and the layer after every year end.
+pub(crate) fn history_with(
+    layer: &mut GlacierLayer,
+    inputs: &Inputs,
+    days: usize,
+    engine: Option<&GpuGlacierHourly>,
+    mut at_end: impl FnMut(&str, &GlacierLayer),
+) -> Result<Vec<(String, GlacierYearEnd)>, String> {
     let units: Vec<usize> = (0..layer.glaciers.len())
         .filter(|&u| layer.glaciers[u].is_some())
         .collect();
@@ -67,6 +83,7 @@ fn history(
         layer.set_year(crate::year_of(date));
         if doy == layer.year_start_doy && !date.ends_with("02-29") {
             let (_, end) = layer.end_of_year();
+            at_end(date, layer);
             ends.push((date.clone(), end));
         }
         if let (Some(engine), Some(w), true) =
@@ -124,6 +141,9 @@ pub fn run(units_dir: &str, options: &Options) -> Result<(), String> {
     let with_snow = options.get::<u8>("start-snow", 0)? != 0;
     let mut layer = layer_of(&inputs)?;
     let engine = crate::glacier_cmd::hourly_engine(options)?;
+    if options.0.contains_key("variants") {
+        return crate::country_glacier_variants::run(&inputs, options, &layer);
+    }
     if let Some(date) = options.0.get("match-date") {
         let rows = match_start(&inputs, options, &layer, date, with_snow, engine.as_ref())?;
         layer.replace_glaciers(&rows)?;
@@ -136,23 +156,30 @@ pub fn run(units_dir: &str, options: &Options) -> Result<(), String> {
         start_snow(&mut layer, &inputs.dates, &inputs.forcing);
     }
     let ends = history(&mut layer, &inputs, inputs.dates.len(), engine.as_ref())?;
-    let mut csv = String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
     for (date, end) in &ends {
-        for o in &end.by_outline {
-            csv.push_str(&format!(
-                "{date},{},{:.1},{:.4},{:.4}\n",
-                o.id, o.specific_balance_mm, o.area_before_km2, o.area_after_km2
-            ));
-        }
         println!(
             "{date} area {:.1} km2 balance {:.0} mm w.e.",
             end.area_after_km2, end.specific_balance_mm
         );
     }
     if let Some(path) = options.0.get("history-out") {
-        fs::write(path, csv).map_err(|e| format!("{path}: {e}"))?;
+        fs::write(path, history_csv(&ends)).map_err(|e| format!("{path}: {e}"))?;
     }
     Ok(())
+}
+
+/// The table of `--history-out`.
+pub(crate) fn history_csv(ends: &[(String, GlacierYearEnd)]) -> String {
+    let mut csv = String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
+    for (date, end) in ends {
+        for o in &end.by_outline {
+            csv.push_str(&format!(
+                "{date},{},{:.1},{:.4},{:.4}\n",
+                o.id, o.specific_balance_mm, o.area_before_km2, o.area_after_km2
+            ));
+        }
+    }
+    csv
 }
 
 fn read_index(prefix: &str) -> Result<(RawGrid, Vec<u32>), String> {
@@ -446,7 +473,7 @@ fn match_start(
 
 /// Band rows of `--glaciers` with the precipitation factor of their group for which the modelled area
 /// of the group at `date` meets the later inventory.
-fn fit_balance(
+pub(crate) fn fit_balance(
     inputs: &Inputs,
     options: &Options,
     layer: &GlacierLayer,
@@ -522,6 +549,53 @@ fn fit_balance(
             }
         }
     }
+    // Measured balance of the group, the target where there is one (area-weighted over its outlines).
+    let measured: Vec<Option<f64>> = match options.0.get("geodetic") {
+        None => vec![None; names.len()],
+        Some(path) => {
+            let mut sum = vec![(0.0, 0.0); names.len()];
+            for row in crate::read_csv(path)? {
+                let id = row
+                    .get("outline")
+                    .ok_or("--geodetic needs the column outline")?
+                    .as_str();
+                if group_of.contains_key(id) {
+                    let s = &mut sum[group(id)];
+                    let area = crate::field(&row, "area_km2")?;
+                    s.0 += area;
+                    s.1 += area * crate::field(&row, "balance_mm")?;
+                }
+            }
+            sum.iter().map(|(a, b)| (*a > 0.0).then(|| b / a)).collect()
+        }
+    };
+    let (first, last) = options
+        .0
+        .get("geodetic-years")
+        .map_or(Some((2000, 2019)), |v| {
+            let (a, b) = v.split_once('-')?;
+            Some((a.parse::<i32>().ok()?, b.parse::<i32>().ok()?))
+        })
+        .ok_or("--geodetic-years FIRST-LAST")?;
+    // The run reaches the last measured year end.
+    let days = if measured.iter().any(Option::is_some) {
+        let end = format!("{last}{}", &date[4..]);
+        days.max(
+            inputs
+                .dates
+                .iter()
+                .position(|d| *d == end)
+                .ok_or(format!("{end} is not a day of the package"))?
+                + 1,
+        )
+    } else {
+        days
+    };
+    let target: Vec<f64> = measured
+        .iter()
+        .zip(&target)
+        .map(|(m, t)| m.unwrap_or(*t))
+        .collect();
     let with_factors = |x: &[f64]| -> Vec<BandRow> {
         rows.iter()
             .map(|r| BandRow {
@@ -535,15 +609,28 @@ fn fit_balance(
         l.replace_glaciers(&with_factors(x))?;
         let ends = history(&mut l, inputs, days, engine)?;
         let mut area = vec![0.0; names.len()];
-        for o in ends
-            .iter()
-            .last()
-            .into_iter()
-            .flat_map(|(_, e)| &e.by_outline)
-        {
-            area[group(&o.id)] += o.area_after_km2;
+        let mut balance = vec![(0.0, 0.0); names.len()];
+        for (day, e) in &ends {
+            let year = crate::year_of(day);
+            for o in &e.by_outline {
+                if day == date {
+                    area[group(&o.id)] += o.area_after_km2;
+                }
+                if (first..=last).contains(&year) {
+                    let b = &mut balance[group(&o.id)];
+                    b.0 += o.area_before_km2;
+                    b.1 += o.area_before_km2 * o.specific_balance_mm;
+                }
+            }
         }
-        Ok(area)
+        // A group that has melted away before the measured years has lost more than any target.
+        Ok((0..names.len())
+            .map(|g| match (measured[g], balance[g]) {
+                (Some(_), (a, b)) if a > 0.0 => b / a,
+                (Some(_), _) => f64::NEG_INFINITY,
+                (None, _) => area[g],
+            })
+            .collect())
     };
     let fitted = glacier_balance_fit::fit(
         &target,
@@ -551,10 +638,16 @@ fn fit_balance(
         options.get("fit-steps", 10)?,
         run,
     )?;
-    let mut csv = String::from("group,surveyed_km2,later_km2,modelled_km2,precipitation_factor\n");
+    let mut csv =
+        String::from("group,quantity,surveyed_km2,target,modelled,precipitation_factor\n");
     for (g, name) in names.iter().enumerate() {
+        let quantity = if measured[g].is_some() {
+            "balance_mm"
+        } else {
+            "area_km2"
+        };
         csv.push_str(&format!(
-            "{name},{:.2},{:.2},{:.2},{:.4}\n",
+            "{name},{quantity},{:.2},{:.2},{:.2},{:.4}\n",
             before[g], target[g], fitted.modelled[g], fitted.factor[g]
         ));
     }

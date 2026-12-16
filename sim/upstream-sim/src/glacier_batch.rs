@@ -107,6 +107,7 @@ pub fn supported(layer: &GlacierLayer) -> bool {
         && p.snow.turbulent.is_none()
         && p.ice.turbulent.is_none()
         && p.ice.shortwave_factor == 0.0
+        && p.feedback == Default::default()
 }
 
 impl GlacierPack {

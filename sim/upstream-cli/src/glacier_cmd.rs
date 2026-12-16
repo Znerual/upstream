@@ -24,6 +24,7 @@ use std::fs;
 use upstream_sim::basin::Basin;
 use upstream_sim::glacier_config::GlacierConfig;
 use upstream_sim::glacier_layer::{self, GlacierLayer};
+use upstream_sim::glacier_thickness::{Profile, VolumeScaling, profile_thickness};
 use upstream_sim::snow::SnowParams;
 
 use crate::{Options, RawGrid};
@@ -498,6 +499,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     // old inventory, and its surface lies below the surface of the inventory year by the ice lost
     // since. Every band of an outline is raised by that loss, distributed by the delta-h function
     // of the outline's size class (docs/modules/snow-glacier.md, "Start geometry").
+    let scaling = match options.0.get("volume-scaling") {
+        Some(v) => VolumeScaling::parse(v)?,
+        None => VolumeScaling::default(),
+    };
     let mut shift = vec![0.0; bands.len()];
     if let Some(path) = options.0.get("surface-later") {
         let later = RawGrid::read(path)?;
@@ -521,9 +526,11 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .iter()
             .map(|b| (b.glacier, b.elevation_m, b.area_km2))
             .collect();
-        shift = glacier_layer::surface_lowering_m(&band_rows, &|g| {
-            area_later.get(&g).copied().unwrap_or(0.0)
-        });
+        shift = glacier_layer::surface_lowering_with(
+            &band_rows,
+            &|g| area_later.get(&g).copied().unwrap_or(0.0),
+            scaling,
+        );
         for (b, dz) in bands.iter_mut().zip(&shift) {
             b.elevation_m += dz;
         }
@@ -541,7 +548,43 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         println!("no glaciers inside the catchment; no band table written");
         return Ok(());
     }
+    // Ice thickness of the region (`--volume-scaling`, `--thickness-profile`) instead of the default the
+    // run computes: the whole outline over all units, on the surface of the inventory date.
+    let thickness: Option<Vec<f64>> = match options.0.get("thickness-profile") {
+        None if options.0.contains_key("volume-scaling") => {
+            return Err("--volume-scaling needs --thickness-profile".into());
+        }
+        None => None,
+        Some(path) => {
+            let profile =
+                Profile::parse(&fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
+            let mut h = vec![0.0; bands.len()];
+            let mut of: std::collections::BTreeMap<u32, Vec<usize>> = Default::default();
+            for (k, b) in bands.iter().enumerate() {
+                of.entry(b.glacier).or_default().push(k);
+            }
+            for (g, rows) in of {
+                let part: Vec<(f64, f64)> = rows
+                    .iter()
+                    .map(|&k| (bands[k].elevation_m, bands[k].area_km2))
+                    .collect();
+                let area = outline_of(g)
+                    .and_then(|o| o["area_km2"].as_f64())
+                    .ok_or(format!("outline {g} has no area"))?;
+                for (k, t) in rows
+                    .into_iter()
+                    .zip(profile_thickness(&part, area, scaling, &profile))
+                {
+                    h[k] = t;
+                }
+            }
+            Some(h)
+        }
+    };
     let mut text = String::from("unit,glacier,elevation_m,area_km2,outline_area_km2");
+    if thickness.is_some() {
+        text.push_str(",thickness_m");
+    }
     let shifted = shift.iter().any(|d| *d != 0.0);
     if shifted {
         text.push_str(",surface_shift_m");
@@ -554,7 +597,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     text.push('\n');
     let mut total = 0.0;
-    for (b, dz) in bands.iter().zip(&shift) {
+    for (k, (b, dz)) in bands.iter().zip(&shift).enumerate() {
+        let thickness_text = thickness
+            .as_ref()
+            .map_or(String::new(), |h| format!(",{:.3}", h[k]));
         let o = outline_of(b.glacier).ok_or(format!("outline {} not listed", b.glacier))?;
         let shift_text = if shifted {
             format!(",{dz:.1}")
@@ -574,7 +620,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             }
         };
         text.push_str(&format!(
-            "{},{},{:.1},{:.6},{:.6}{shift_text}{terrain}\n",
+            "{},{},{:.1},{:.6},{:.6}{thickness_text}{shift_text}{terrain}\n",
             b.unit,
             o["id"].as_str().unwrap_or("?"),
             b.elevation_m,

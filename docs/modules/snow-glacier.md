@@ -378,6 +378,7 @@ the structure (`GlacierConfig::structure_lines`, names in `glacier_config::NAMES
 | `glacier_snow_radiation` | 1: snow on the glacier melts by the same equation and factors as ice with the albedo of the snow layer (Oerlemans and Knap 1998 decay, firn 0.53, thin-pack blending); 0: glacier snow degree-day factor |
 | `glacier_terrain` | 1: shortwave radiation of every band times its terrain factor (below) |
 | `glacier_thickness_slope` | 1: initial thickness shaped by the band slope (below), else the plastic profile |
+| `glacier_band_area_exponent`, `glacier_even_thinning` | exponent of the narrowing bands and even share of the thinning, 0 = off ("Geometry that keeps its tongues") |
 | `glacier_ice_albedo` | constant bare-ice albedo of the radiation model (default 0.34, Oerlemans and Knap 1998) |
 | `glacier_albedo_weight` | the fit used an observed ice albedo series (`--glacier-albedo`; the game reads the package's `glaciers/ice-albedo.csv`, the country model `--glacier-albedo`; refused when missing) |
 | `glacier_snow_albedo`, `glacier_snow_albedo_days`, `glacier_snow_albedo_brock`, `glacier_holding`, `glacier_refreeze` | options of the albedo work and of the glacier snow, as the CLI options of the same name |
@@ -604,6 +605,56 @@ has 0.899 / 0.920.
 
 The fit does not cure the weak response to warming: in 2016-2023 the modelled balances lie 75 to 655 mm w.e. per year above
 the observed ones at nine of the ten glaciers with series (Hallstaetter Gletscher 387 below).
+
+### Geometry that keeps its tongues
+
+Until 2026-12-16 the country's glaciers responded too weakly to warming, and the cause was their geometry, not their melt.
+With the outlines and surfaces of the inventories of 2006 and 2015 held fixed, the same melt factors and precipitation
+factors reproduce the measured balances of the Hintereisferner and the Pasterze; with the modelled geometry of the same
+years they do not. Two errors added up. The start thickness grew from the terminus to the top (plastic profile), so the
+tongues were thinnest; and a band kept its full area until its last ice had melted, so the tongues vanished as a
+whole while the upper bands never narrowed. A glacier without its tongue has a higher mean elevation and a less negative
+balance: the warming was hidden by ice that had disappeared too early.
+
+Three changes, all for the country's glaciers:
+
+- **Thickness from mapped ice** (`glacier_thickness.rs`; `upstream-cli glaciers --volume-scaling C,GAMMA
+  --thickness-profile CSV`; `[glaciers] volume_scaling`, `thickness_profile` of the country table). The band table carries
+  `thickness_m`. Volume per outline: `V = 0.0285 A^1.357` (km3, km2; Chen and Ohmura 1990, IAHS Publ. 193, 127-135, fitted to
+  glaciers of the Alps) instead of the global scaling of Bahr et al. (1997). Thickness by normalised elevation: the mean
+  profile of the 267 Austrian glaciers of at least 0.2 km2 in the calibrated ice thickness of Helfricht et al. (2019, Front.
+  Earth Sci. 7, 68), thin below the headwalls (0.65 of the mean) and thickest at three quarters of the way down (1.12),
+  `regions/austria/glacier_thickness.csv`. The surface of the inventory date uses the same volumes.
+- **Bands that narrow** (`GlacierParams::band_area_exponent`, `glacier_band_area_exponent` of the parameter file; 0 = off).
+  While the ice of a band is below the volume of its survey, its area is `A = A_s (V / V_s)^p` and its surface sinks by the
+  change of its maximum depth. This is the change of width of a valley cross-section, as in Huss and Hock (2015, Front. Earth
+  Sci. 3, 54, section 3.3), who assume a parabolic bed (`p = 1/3`); `p = 1/2` is a triangular one. The mapped thickness,
+  lowered evenly within bands of 50 m, gives 0.1 to 0.2 after the loss of one fifth of the volume and 0.4 when one fifth is left.
+- **The smallest factor for an unchanged outline** (`glacier_balance_fit.rs`). Two glaciers have the same outline in 1969 and
+  1998. Every precipitation factor from some value on keeps such an outline, and the fit took the upper bound of 2.0, so
+  their ice grew through the 21st century. They now take the smallest factor that keeps the outline.
+
+A fourth option stays off: `GlacierParams::even_thinning` (`glacier_even_thinning`) spreads a share of the volume change evenly over
+the glacier and the rest by the delta-h function of Huss et al. (2010). Measured elevation changes of Austrian glaciers (WGMS,
+`change_band`) support a share of 0.43 before 1995 and 0.20 after; on the calibration glaciers it does not help.
+
+The exponent was chosen on four glaciers (Hintereisferner, Vernagtferner, Stubacher Sonnblickkees, Goldbergkees) and judged on
+seven others with at least 15 years of balances; the melt factors, the melt threshold, the gradients, the firn and the limits of snow and rain were tested one at a time on
+the new geometry and stay as calibrated (docs/validation, "Response of the glaciers to warming"). Tools: `upstream-cli country
+glaciers --variants` (parameter sets and futures), `pipeline/glacier_response.py` (comparison with the WGMS series),
+`pipeline/glacier_geodetic.py` with `--geodetic` (factor from the measured balance of 2000 to 2019 instead of the area of 1998;
+not used: tested with the volumes of the Alps it gives 421 km2 in 1998 against 450 observed).
+
+### Feedbacks of the ice surface
+
+`upstream_sim::glacier_feedback` multiplies the degree-day factor of bare ice by up to three factors: darkening with the loss of the last five
+years, darkening within the season (dust and debris; Oerlemans et al. 2009, J. Glaciol. 55(192), 729-736), and the loss of the cold air
+layer as a glacier shrinks and breaks up (Shaw et al. 2025, Nat. Clim. Change 15, 1212-1218). **Not adopted, off:** the darkening makes the
+annual balances worse on calibration and held-out glaciers; the fragmentation helps the held-out glaciers, but the calibration glaciers do not select it, the gain does not stand a
+leave-one-out test, and it changes the ice of 2100 by 1 to 4 % of the ice of 2017. The energy-balance donors were tried on the new geometry as well
+and respond less to warming than the degree-day donor. Only `country glaciers --variants` sets the factors (`dark`, `season`,
+`recouple`); no parameter file does, and the GPU path refuses them. Numbers, and the biases that remain (balance from 2016 on, above all 2022; too much ice in
+2100): docs/validation, "Response of the glaciers to warming".
 
 ## Glacier data and pipeline
 
