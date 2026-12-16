@@ -353,6 +353,8 @@ func _sandbox(s: Dictionary) -> void:
 		func(v): return "%.2f times" % v, func(v):
 			levers["demand_factor"] = v
 			send.call())
+	if not range_of["amoc"].is_empty():
+		ModeScreen.amoc_lever(_body, grid, range_of["amoc"], levers, range_of["coming_year"], range_of["amoc_begun"], send)
 	for c in [["free_money", "Free money"], ["free_capital", "Free political capital"]]:
 		var check := CheckBox.new()
 		check.text = c[1]

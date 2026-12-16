@@ -248,10 +248,32 @@ func _fill() -> void:
 	else:
 		_label(_body, "Red band: the likely range of the warming at the emissions of today (climate sensitivity 2.5 to 4 °C for a doubling of CO2); ink line: your country with its emissions 80 % lower (the other countries as they are now).", 12, DIM_TEXT, true)
 
+	_fill_atlantic()
 	_fill_country(st, hist)
 	_fill_others(st)
 	_fill_summit()
 	_fill_weight(st)
+
+
+## The Atlantic overturning circulation, only in a sandbox with a collapse.
+func _fill_atlantic() -> void:
+	var a: Dictionary = climate.amoc()
+	if a.is_empty():
+		return
+	_body.add_child(HSeparator.new())
+	_label(_body, "Atlantic circulation", 15)
+	if a["year"] < a["onset_year"]:
+		_label(_body, "It carries about %.0f million m³ of water a second north and warms Europe. In this sandbox its collapse begins in %d." % [a["present_sv"], a["onset_year"]], 13, TEXT, true)
+	else:
+		_label(_body, "In %d it has lost %.0f %% of its strength: %.0f of %.0f million m³ a second are left. %s" % [a["year"], 100.0 * a["lost"], a["left_sv"], a["present_sv"],
+			"The decline goes on to %d, to a loss of %.0f %%." % [a["end_year"], 100.0 * a["strength"]] if a["year"] < a["end_year"] else "It stays in this weak state."], 13, TEXT, true)
+		var parts := PackedStringArray()
+		for s in a["seasons"]:
+			parts.append("%s %+.1f °C and %+.0f %% precipitation" % [s["name"], s["temperature_k"], 100.0 * s["precipitation"]])
+		_label(_body, "Change of your weather beside the global warming: %s." % ", ".join(parts), 13, TEXT, true)
+		if a["contained"] > 0.005:
+			_label(_body, "%.0f %% of the loss come with the warming itself and are part of its patterns." % (100.0 * a["contained"]), 12, DIM_TEXT, true)
+	_label(_body, a["probability"], 12, DIM_TEXT, true)
 
 
 func _fill_country(st: Dictionary, hist: Dictionary) -> void:
