@@ -84,6 +84,7 @@ German in `language.rs` (`german_numbers`) and needs a switch for a language wit
   placeholders exist.
 - `language_checks.gd` (step `language`): opens every view, window and report in German. It fails on a text that was not
   translated in full, on a cut-off text, on a text wider than its panel and on a scroll bar from side to side.
+  At the end it changes the running game to English and back.
 - The smoke test runs once more in German (step `smoke_de`).
 
 ## 6. Limits
@@ -92,6 +93,7 @@ German in `language.rs` (`german_numbers`) and needs a switch for a language wit
   figures, the names of graphics cards, and names that a player gave to a save.
 - The walk covers the states it opens. A rare message of the simulation is covered by `language.py` alone, which knows
   its sentence but not every combination of inserts.
-- German nouns in an insert keep the nominative and take no article; only countries with an article have a choice. An entry must be worded so that this is right ("Versprechen an {1}").
+- German nouns in an insert keep the nominative and take no article; only countries with an article have a choice. An entry must
+  be worded so that this is right ("Versprechen an {1}").
 - In German the top bar often takes two rows at 1440 pixels.
-- The German text was written by the developer and has not been read by a second person.
+- The German text was written by a language model. No person has proofread it yet.
