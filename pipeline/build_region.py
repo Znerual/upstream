@@ -584,7 +584,15 @@ class Catchment:
             print("ecology: NGP survey layers missing, skipped")
             return
         units = self.dir / f"units-{self.config['calibration']['units']}"
-        python("ecology_reaches.py", pressures, rivers, units, self.dir / "ecology")
+        # The morphology and the corridor land cover are half of the combined pressure index; without their layers the
+        # survey has no such columns and the index counts them as no pressure.
+        layers = [ROOT / m["path"] for m in eco.get("morphology", [])] + [ROOT / eco[k] for k in ("corridor",) if k in eco]
+        morphology = []
+        if layers and all(p.exists() for p in layers):
+            morphology = ["--morphology", ROOT / "regions" / self.config["country"] / "region.toml"]
+        elif layers:
+            print("ecology: morphology layers missing (" + ", ".join(str(p) for p in layers if not p.exists()) + "), left out")
+        python("ecology_reaches.py", pressures, rivers, units, self.dir / "ecology", *morphology)
 
     def boundaries(self):
         """Boundary table for the calibration units: reach, kind and the inflow series."""
