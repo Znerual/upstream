@@ -221,6 +221,9 @@ pub struct GlacierParams {
     /// Share `u` of the volume loss spread evenly over the glacier (delta-h retreat only; module
     /// documentation); 0 (default): the published delta-h functions.
     pub even_thinning: f64,
+    /// Feedbacks of the ice surface on its melt ([`crate::glacier_feedback`]; temperature-index ice melt
+    /// only); all 0 (default): off.
+    pub feedback: crate::glacier_feedback::IceFeedback,
     /// Hourly surface energy balance instead of the daily melt models
     /// ([`crate::glacier_hourly`]; needs daily weather); `None` (default): off.
     pub hourly: Option<crate::glacier_hourly::HourlyParams>,
@@ -236,6 +239,7 @@ impl Default for GlacierParams {
             retreat: Retreat::DeltaH(DeltaHClass::Medium),
             band_area_exponent: 0.0,
             even_thinning: 0.0,
+            feedback: Default::default(),
             hourly: None,
         }
     }
@@ -286,6 +290,8 @@ pub struct GlacierBand {
     /// [`GlacierParams::band_area_exponent`].
     pub survey_area_km2: f64,
     pub survey_thickness_m: f64,
+    /// Factor of [`crate::glacier_feedback`] on the ice melt of this year, 1 without feedback.
+    pub ice_feedback: f64,
 }
 
 impl GlacierBand {
@@ -308,6 +314,7 @@ impl GlacierBand {
             precipitation_factor: 1.0,
             survey_area_km2: if live { area_km2 } else { 0.0 },
             survey_thickness_m: if live { ice_thickness_m } else { 0.0 },
+            ice_feedback: 1.0,
         }
     }
 
@@ -517,8 +524,13 @@ impl Glacier {
                 Some(_) if firn => (ice.temp_factor, ice.firn_albedo),
                 _ => (ice_factor, ice_albedo),
             };
+            let feedback = if ice.shortwave_factor == 0.0 && !firn {
+                band.ice_feedback * params.feedback.season_factor(band.ice_melt_year_mm)
+            } else {
+                1.0
+            };
             let mut potential = if t > ice.t_threshold {
-                temp_factor * t + ice.shortwave_factor * (1.0 - albedo) * bi.shortwave_mj
+                temp_factor * feedback * t + ice.shortwave_factor * (1.0 - albedo) * bi.shortwave_mj
             } else {
                 0.0
             };
@@ -667,6 +679,16 @@ impl Glacier {
             }
             Retreat::VolumeArea { gamma } => self.apply_volume_area(dv_km3, gamma),
         }
+        let surveyed: f64 = self.bands.iter().map(|b| b.survey_area_km2).sum();
+        let left = if surveyed > 0.0 {
+            self.area_km2() / surveyed
+        } else {
+            1.0
+        };
+        for b in &mut self.bands {
+            let mean = b.balance_history_mm.iter().sum::<f64>() / FIRN_YEARS as f64;
+            b.ice_feedback = params.feedback.year_factor(mean, left);
+        }
         YearBalance {
             specific_balance_mm: if area_before > 0.0 {
                 balance_km2_mm / area_before
@@ -804,6 +826,10 @@ impl Glacier {
     }
 }
 
+fn one() -> f64 {
+    1.0
+}
+
 crate::snapshot! { GlacierBand {
     saved {
         // The surface sinks as the ice melts.
@@ -824,6 +850,9 @@ crate::snapshot! { GlacierBand {
         survey_area_km2: f64,
         #[serde(default)]
         survey_thickness_m: f64,
+        // Absent in older campaigns: no feedback.
+        #[serde(default = "one")]
+        ice_feedback: f64,
     }
     // Static, but it moves with its band: `Glacier` puts it back.
     runtime { radiation_factor }
@@ -1138,6 +1167,37 @@ mod tests {
                     assert!(b.snow.swe >= 0.0 && b.snow.liquid >= 0.0);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn feedbacks_of_the_ice_surface_close_the_balance_and_raise_the_loss() {
+        use crate::glacier_feedback::IceFeedback;
+        let run = |feedback| {
+            let mut p = GlacierParams::default();
+            p.feedback = feedback;
+            p.ice.shortwave_factor = 0.0;
+            p.ice.temp_factor = 5.0;
+            let mut g = Glacier::new(bands());
+            let s0 = g.water_storage_km2_mm();
+            let net = run_years(&mut g, &p, 15, 6.0, 3);
+            let ds = g.water_storage_km2_mm() - s0;
+            assert!((net - ds).abs() < 1e-6 * s0.max(1.0), "{net} vs {ds}");
+            for b in &g.bands {
+                assert!(b.ice_thickness_m >= 0.0 && b.area_km2 >= 0.0);
+                assert!(b.ice_feedback >= 1.0);
+            }
+            g.ice_volume_km3()
+        };
+        let off = run(IceFeedback::default());
+        for one in 0..3 {
+            let s = |k: usize| if k == one { 0.3 } else { 0.0 };
+            let on = run(IceFeedback {
+                darkening: s(0),
+                season: s(1),
+                recoupling: s(2),
+            });
+            assert!(on < off, "feedback {one}: {on} of {off}");
         }
     }
 

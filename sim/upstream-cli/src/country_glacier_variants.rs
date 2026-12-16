@@ -13,6 +13,7 @@
 //!   precipitation gradient, per m; `lapse`: temperature lapse rate, K per m; `firn`: 0 or 1; `exponent`
 //!   ([`upstream_sim::glacier::GlacierParams::band_area_exponent`]) and `even`
 //!   ([`upstream_sim::glacier::GlacierParams::even_thinning`]);
+//! - `dark`, `season`, `recouple`: feedbacks of the ice surface ([`upstream_sim::glacier_feedback`]);
 //! - `phase`: shift of the temperatures between which snow turns to rain, K;
 //! - `bands`: band table instead of `--glaciers`;
 //! - `fit`: 1 fits the precipitation factors (options of `--fit-date`), 0 (default) takes those of the table;
@@ -68,9 +69,14 @@ fn apply(layer: &GlacierLayer, keys: &BTreeMap<String, String>) -> Result<Glacie
         glacier_layer::enable_firn(&mut l, snow, ice);
     }
     let (exponent, even) = (number("exponent")?, number("even")?);
+    let feedback = [number("dark")?, number("season")?, number("recouple")?];
     let (gradient, lapse) = (number("gradient")?, number("lapse")?);
     for p in [&mut l.params, &mut l.index_params] {
         p.band_area_exponent = exponent.unwrap_or(p.band_area_exponent);
+        let f = &mut p.feedback;
+        f.darkening = feedback[0].unwrap_or(f.darkening);
+        f.season = feedback[1].unwrap_or(f.season);
+        f.recoupling = feedback[2].unwrap_or(f.recoupling);
         p.even_thinning = even.unwrap_or(p.even_thinning);
         p.precipitation_gradient = gradient.unwrap_or(p.precipitation_gradient);
         p.lapse_rate = lapse.unwrap_or(p.lapse_rate);

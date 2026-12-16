@@ -645,6 +645,17 @@ glaciers --variants` (parameter sets and futures), `pipeline/glacier_response.py
 `pipeline/glacier_geodetic.py` with `--geodetic` (factor from the measured balance of 2000 to 2019 instead of the area of 1998;
 not used: tested with the volumes of the Alps it gives 421 km2 in 1998 against 450 observed).
 
+### Feedbacks of the ice surface
+
+`upstream_sim::glacier_feedback` multiplies the degree-day factor of bare ice by up to three factors: darkening with the loss of the last five
+years, darkening within the season (dust and debris; Oerlemans et al. 2009, J. Glaciol. 55(192), 729-736), and the loss of the cold air
+layer as a glacier shrinks and breaks up (Shaw et al. 2025, Nat. Clim. Change 15, 1212-1218). **Not adopted, off:** the darkening makes the
+annual balances worse on calibration and held-out glaciers; the fragmentation helps the held-out glaciers, but the calibration glaciers do not select it, the gain does not stand a
+leave-one-out test, and it changes the ice of 2100 by 1 to 4 % of the ice of 2017. The energy-balance donors were tried on the new geometry as well
+and respond less to warming than the degree-day donor. Only `country glaciers --variants` sets the factors (`dark`, `season`,
+`recouple`); no parameter file does, and the GPU path refuses them. Numbers, and the biases that remain (balance from 2016 on, above all 2022; too much ice in
+2100): docs/validation, "Response of the glaciers to warming".
+
 ## Glacier data and pipeline
 
 Source `rgi7` (`[sources] glaciers = "rgi7"` in `regions/<country>/region.toml`), step `glaciers` of
