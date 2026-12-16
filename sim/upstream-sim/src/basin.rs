@@ -25,9 +25,11 @@ use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
 use crate::landcover::{LandCover, tile::ExternalSnow};
 use crate::managed_recharge::{RechargeFlows, RechargeLayer};
+use crate::quality::boundary::BoundaryWater;
 use crate::quality::coupling::{
     GroundwaterQuality, LakeInput, LakeReach, LakeReachDay, UnitGroundwater, UnitGroundwaterDay,
 };
+use crate::quality::lake_start::{self, MeanLoad};
 use crate::quality::loads::Loads;
 use crate::quality::river::{
     Outlet, ReachConcentration, ReachDay as QualityDay, ReachWater, ReachWeather, RiverQuality,
@@ -391,6 +393,9 @@ pub struct QualityLayer {
     pub shade_k: Vec<f64>,
     /// Groundwater volumes and flows of the last day, per unit.
     pub gw_water: Vec<UnitGroundwater>,
+    /// Nutrients of the boundary inflow of each reach (empty: clean water).
+    #[serde(default)]
+    pub boundary: Vec<Option<BoundaryWater>>,
 }
 
 /// Vibrio cholerae shed by infected people, carried down the river network.
@@ -427,6 +432,7 @@ impl QualityLayer {
             },
             gw_water: vec![UnitGroundwater::default(); n],
             shade_k: Vec::new(),
+            boundary: Vec::new(),
         }
     }
 }
@@ -1315,6 +1321,50 @@ impl Basin {
             let karst: Vec<f64> = mean.iter().map(|m| m.karst_spring).collect();
             g.spin_up(mean, &cell, &karst, &lateral, &order);
         }
+    }
+
+    /// Fills the lakes with the nitrogen and solids of their steady state ([`lake_start`]) for the
+    /// mean loads of the units (g/day), the mean groundwater flows (call after
+    /// [`Self::spin_up_groundwater_quality`]), the mean outflow (m3/s) and air temperature of the
+    /// reaches.
+    pub fn spin_up_lake_quality(
+        &mut self,
+        surface: &[Loads],
+        mean: &[UnitGroundwater],
+        outflow_m3s: &[f64],
+        temp_c: &[f64],
+    ) {
+        let volume: Vec<f64> = self
+            .river
+            .waterbodies
+            .iter()
+            .map(|b| b.as_ref().map_or(0.0, lakes::Waterbody::storage_m3))
+            .collect();
+        let Some(q) = self.quality.as_mut() else {
+            return;
+        };
+        let mut local = surface.to_vec();
+        if let Some(g) = &q.groundwater {
+            for (i, (l, m)) in local.iter_mut().zip(mean).enumerate() {
+                let (cell_n, cell_tds) = g.cell_concentration(i, m.cell_volume);
+                let (karst_n, karst_tds) = g.karst_concentration(i, m.karst_volume);
+                l.n_g += cell_n * m.cell_drain + karst_n * m.karst_spring;
+                l.tds_g += cell_tds * m.cell_drain + karst_tds * m.karst_spring;
+            }
+        }
+        let outflow_m3: Vec<f64> = outflow_m3s.iter().map(|q| q * 86_400.0).collect();
+        let (downstream, order) = q.river.network();
+        lake_start::fill(
+            &mut q.lakes,
+            &volume,
+            temp_c,
+            &MeanLoad {
+                local: &local,
+                outflow_m3: &outflow_m3,
+                downstream,
+                order,
+            },
+        );
     }
 
     /// Concentrations of the water that left every reach on the last step: the lake's water for
@@ -2325,9 +2375,15 @@ impl Basin {
                 pathogen,
                 gw_water,
                 shade_k,
+                boundary,
             } = q;
             // Groundwater: nitrate and solids carried by the drain and the springs.
             let mut local = loads.clone();
+            for ((l, water), input) in local.iter_mut().zip(&*boundary).zip(&inputs) {
+                if let Some(w) = water {
+                    *l += w.load(input.boundary_m3);
+                }
+            }
             if let Some(g) = groundwater.as_mut() {
                 if let Some(mar) = self.managed_recharge.as_mut() {
                     let (n_g, tds_g) = mar.take_pending_mass();
@@ -3881,6 +3937,59 @@ mod tests {
                 assert!((x - y).abs() < 1e-9, "day {day}: {x} versus {y}");
             }
         }
+    }
+
+    /// The nitrogen of the boundary water is in the budget of the basin: what entered left or is
+    /// stored (no removal), and the river below carries the concentration of the cut.
+    #[test]
+    fn boundary_water_brings_its_nutrients() {
+        use crate::boundary::{BoundaryInflow, BoundaryInflows, BoundaryKind};
+        use crate::quality::river::RiverParams;
+        let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+        let river = RiverParams {
+            n_velocity: 0.0,
+            ..RiverParams::default()
+        };
+        let mut layer = QualityLayer::new(
+            RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], river),
+            vec![Loads::default(); 3],
+            vec![8.0; 3],
+        );
+        let water = BoundaryWater {
+            n_mg_l: 2.5,
+            p_mg_l: 0.05,
+        };
+        layer.boundary = vec![Some(water), None, None];
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let mut basin = Basin::new(reaches(), params, State::default())
+            .with_boundary(BoundaryInflows::new(vec![BoundaryInflow::from_series(
+                "cut",
+                BoundaryKind::Observed,
+                0,
+                &[20.0; 60],
+                &(1..=60).collect::<Vec<u32>>(),
+            )]))
+            .with_quality(layer);
+        let (mut entered, mut left) = (0.0, 0.0);
+        let dry = [Forcing {
+            precipitation: 0.0,
+            temperature: 10.0,
+            pet: 0.0,
+        }; 3];
+        for _ in 0..60 {
+            let d = basin.step(&dry);
+            entered += 2.5 * d.boundary_inflow_m3;
+            left += d.quality[2].n.outflow;
+        }
+        let river = &basin.quality.as_ref().unwrap().river;
+        let stored = river.total_mass().n_g;
+        let waiting: f64 = river.state.iter().map(|s| s.waiting_n_g).sum();
+        assert!(entered > 2.0e8);
+        assert!((entered - left - stored - waiting).abs() < 1e-6 * entered);
+        assert!((basin.concentrations()[2].n - 2.5).abs() < 0.1);
     }
 
     #[test]

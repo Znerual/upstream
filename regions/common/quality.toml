@@ -34,6 +34,15 @@ value = 30.0
 status = "estimated"
 source = "Bulk heat exchange coefficient (Edinger et al. 1974: 15 to 60 typical); the default of quality::river."
 
+[lake.n_velocity_m_per_day]
+value = 0.0187
+status = "partly verified"
+source = "Net nitrogen removal of lakes and reservoirs as an apparent settling velocity, 6.83 m per year (Harrison et al. 2009, Biogeochemistry 93, 143-157, the NiRReLa model, value for lakes; reservoirs about twice that; the number is quoted from memory, the abstract confirms the order reservoirs above lakes, the full text was not retrieved). The removal velocity of streams, 0.1 m per day, took 60 to 80 % of the nitrate of the Attersee and the Traunsee, which hold 0.5 mg/L."
+[lake.n_theta]
+value = 1.0
+status = "derived"
+source = "The apparent velocity is a whole-year mean, so it takes no temperature factor."
+
 [roads.km_per_built_ha]
 value = 0.15
 status = "estimated"
