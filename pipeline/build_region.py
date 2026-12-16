@@ -594,6 +594,10 @@ class Catchment:
             print("ecology: morphology layers missing (" + ", ".join(str(p) for p in layers if not p.exists()) + "), left out")
         raster = self.dir / "landcover/esa-worldcover-2021.bin"
         catchment = ["--landcover", raster] if raster.exists() else []
+        if catchment and not (units / "d8.bin").exists():  # only the country network keeps its flow directions
+            (self.dir / "ecology").mkdir(exist_ok=True)
+            run(CLI, "directions", self.dir / "grid/dem", "--out", self.dir / "ecology/d8.bin")
+            catchment += ["--directions", self.dir / "ecology/d8.bin"]
         if not catchment:
             print(f"ecology: {raster} missing (landcover step), no upstream land cover")
         python("ecology_reaches.py", pressures, rivers, units, self.dir / "ecology", *morphology, *catchment)

@@ -54,7 +54,8 @@ Outputs in OUT_DIR:
   impassable,passable).
 
 Usage: uv run --project pipeline python -I pipeline/ecology_reaches.py PRESSURES_DIR WATERBODIES_GPKG UNITS_DIR OUT_DIR
-       [--status STATUS_CSV] [--morphology REGION_TOML] [--landcover RASTER_BIN] [--step 100] [--snap 50]
+       [--status STATUS_CSV] [--morphology REGION_TOML] [--landcover RASTER_BIN] [--directions D8_BIN]
+       [--step 100] [--snap 50]
 """
 
 import argparse
@@ -188,6 +189,7 @@ def main() -> None:
     p.add_argument("--status", type=pathlib.Path)
     p.add_argument("--morphology", type=pathlib.Path, help="region.toml with [ecology] morphology and corridor")
     p.add_argument("--landcover", type=pathlib.Path, help="raster of the landcover step for the upstream shares")
+    p.add_argument("--directions", type=pathlib.Path, help="flow directions of the grid (default UNITS/d8.bin)")
     p.add_argument("--step", type=float, default=100.0)
     p.add_argument("--snap", type=float, default=50.0)
     args = p.parse_args()
@@ -282,7 +284,8 @@ def main() -> None:
     if args.landcover is not None:
         columns += CATCHMENT
         lines = gpd.read_file(args.waterbodies).to_crs(grid.crs)
-        upstream_share = ecology_catchment.shares(args.units_dir, args.landcover, lines)
+        upstream_share = ecology_catchment.shares(
+            args.units_dir, args.landcover, args.directions or args.units_dir / "d8.bin", lines)
         for u, w, km in zip(units, wbs, piece):
             if w not in upstream_share:
                 continue

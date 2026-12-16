@@ -53,7 +53,9 @@ decide as before.
 The **land of the catchment** (`pipeline/ecology_catchment.py`: the WorldCover cropland and built-up cells summed down the flow
 directions) is the strongest predictor of the pollution component: rank correlation 0.70 on measured bodies. Wastewater people per
 km2 added nothing to it and are not in the model. The fertiliser law and the nitrogen retention of the buffer strips scale
-the cropland term of the player's units, weighted by cropland upstream (`actions/ecology.rs`, `field_pressure`).
+the cropland term of the player's units, weighted by cropland upstream (`actions/ecology.rs`, `field_pressure`). The country units
+keep their flow directions (`d8.bin`); for a catchment package the ecology step writes them from the terrain grid
+(`upstream-cli directions`).
 
 The **survey** (`pipeline/ecology_reaches.py`) samples the NGP 2021 layers every 100 m onto the units (and, for the
 validation, onto the water bodies): the typology network with its fish regions, the barriers snapped to it (their fish

@@ -50,15 +50,15 @@ def accumulate(down: np.ndarray, values: np.ndarray) -> np.ndarray:
     return total
 
 
-def shares(units_dir: pathlib.Path, landcover: pathlib.Path, bodies) -> dict:
+def shares(units_dir: pathlib.Path, landcover: pathlib.Path, directions: pathlib.Path, bodies) -> dict:
     """{water body: [cropland share, built-up share of its catchment]} for the rows of `bodies` (PK, DETAIL_EZGKM2,
-    geometry in the projection of the labels); bodies outside the grid are left out."""
+    geometry in the projection of the labels); bodies outside the grid are left out. `directions`: D8 codes per cell."""
     meta = json.loads((units_dir / "labels.json").read_text())
     shape = meta["rows"], meta["cols"]
     x0, dx, _, y0, _, dy = meta["transform"]
     about = json.loads(landcover.with_suffix(".json").read_text())
     cover = np.fromfile(landcover, dtype=about["dtype"])
-    codes = np.fromfile(units_dir / "d8.bin", dtype=np.uint8).reshape(shape)
+    codes = np.fromfile(directions, dtype=np.uint8).reshape(shape)
     if cover.size != codes.size:
         raise SystemExit(f"{landcover}: {cover.size} cells, the units have {codes.size}")
     known = (cover != about.get("nodata")) & (cover > 0)
