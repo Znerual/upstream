@@ -124,6 +124,17 @@ survey_min_share = 0.25
 survey_class_limits = [1.25, 2.5, 4.5, inf]
 index_limits = [0.4, 1.0, 2.0, 2.0]
 
+# Agreement of the simulated status with the status the NGP 2021 reports, on the half of the rivers that no fit used (country
+# run from 2013, status of 2015 to 2019 with the simulated elements; test real_country_ecology_against_the_reported_status).
+# same_class, within_one: shares of the river length. measured_*: of the 707 water bodies with sampled biology, by number;
+# by_chance is the share two independent classifications with the same class frequencies would share. Naming every one of
+# these bodies moderate would be right for 0.56: where biology was sampled, the status says little about a single river.
+[agreement]
+same_class = 0.54
+within_one = 0.94
+measured_same_class = 0.53
+measured_by_chance = 0.45
+
 # Combined pressure indices (sim/upstream-sim/src/ecology/combined.rs): several pressures add up to a worse status than
 # the worst of them alone. One index per component of the status, as the NGP 2021 reports them: the habitat index on the
 # component for hydromorphology (fish and bed animals), the pollution index on the component for the general

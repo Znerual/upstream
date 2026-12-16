@@ -23,9 +23,18 @@ One index with the catchment land gives 0.498 on all and 0.104 by number on the 
 the training half (measured by number 0.181 against 0.134). The gain on measured bodies is real but small: the open data do not
 carry more, because fish data are not open (the H2O database is non-commercial).
 
-**Open (work in progress).** The run of the country with the simulated elements beside the new indices was stopped, so the limits
-are not checked with them and the `[agreement]` figures of `ecology.toml` are missing; until then the view leaves out its
-sentence on the agreement and shows only the row "How sure". The effect on the ecology index, scores and scenarios is not measured.
+**With the simulated elements** (country run from 2013, status of 2015 to 2019, worst element counts; 4053 held-out bodies, 707 with
+sampled biology). These are the figures of `[agreement]` in `ecology.toml`, which the ecology view states:
+
+| Held-out half | Same class | By chance | All called moderate | Within one class | Kappa |
+|---|---:|---:|---:|---:|---:|
+| all bodies, by length | 0.540 | 0.322 | 0.419 | 0.941 | 0.478 |
+| sampled biology, by number | 0.528 | 0.453 | 0.557 | 0.866 | 0.177 |
+
+The simulated elements (temperature, nutrients, flow, silt) take 0.011 of kappa from the index alone: most of the reported status is
+itself assigned from pressures, and they decide the class of few rivers. On the sampled bodies the class is right less often than the
+constant answer "moderate"; kappa is above zero because the misses are closer. Limits set again on the training half with the simulated
+elements give 0.472 on the held-out half, against 0.478: the limits stay.
 
 Reproduce: `pipeline/ecology_reaches.py --landcover ... --status ...`, `pipeline/ecology_pressure_fit.py`,
 `pipeline/ecology_biology_obs.py data/raw`.

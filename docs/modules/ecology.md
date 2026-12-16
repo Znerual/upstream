@@ -84,7 +84,8 @@ the pressure on the reach (no plant, no barrier, no floodplain, no quality chain
   natural, the fish region and its limit, the barriers and passes) and lists the other elements. **Uncertainty:** the row "How
   sure" gives the two likeliest classes of the habitat and pollution regressions together and the chance of failing good
   (`CombinedPressures::probabilities`); the view states how often the map agrees with the plan on held-out rivers and how
-  often on rivers with measured biology, against chance (`[agreement]` of `ecology.toml`; the figures are still missing, so the view leaves the sentence out).
+  often on rivers with measured biology, against chance (`[agreement]` of `ecology.toml`, from the country run of
+  validation entry 2026-12-16-07; without the table the view leaves the sentence out).
 - **Society**: the ecology index of the season summary is the length-weighted mean class score of the player's reaches (1
   high, 0.75 good, 0.5 moderate, 0.25 poor, 0 bad); it drives the environmental groups and households as before. In
   addition the environmental groups (0.6 points) and the anglers of the rural communities (0.3 points) shift their target
