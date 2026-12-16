@@ -4,7 +4,7 @@
 # decision and a scripted run (`measured`; tool: sim/upstream-godot/examples/modes_run.rs).
 
 # Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
-# strategy `steady`; Ybbs: seeds 1 to 3 within 0.1 point of each other, Austria: seed 1.
+# strategy `steady`, elections held; mean of seeds 1 to 3, which lie within 0.3 points of each other.
 
 [[reference]]
 package = "ybbs-greimpersdorf"
@@ -16,13 +16,13 @@ played = 71.0
 package = "ybbs-greimpersdorf"
 end_year = 2050
 passive = 70.2
-played = 74.9
+played = 75.9
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2100
 passive = 69.4
-played = 74.8
+played = 79.7
 
 [[reference]]
 package = "ybbs-opponitz"
@@ -34,13 +34,13 @@ played = 72.7
 package = "ybbs-opponitz"
 end_year = 2050
 passive = 74.2
-played = 76.3
+played = 77.3
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2100
 passive = 73.7
-played = 75.9
+played = 80.7
 
 [[reference]]
 package = "austria"
@@ -52,13 +52,13 @@ played = 40.1
 package = "austria"
 end_year = 2050
 passive = 36.4
-played = 41.9
+played = 42.0
 
 [[reference]]
 package = "austria"
 end_year = 2100
 passive = 36.9
-played = 42.9
+played = 47.2
 
 [[scenario]]
 id = "recovery"
@@ -70,7 +70,7 @@ Austria rebuilds after the war. Towns grow and use more water, and many houses s
 
 From 1959 the federal water fund (Wasserwirtschaftsfonds) lent municipalities the money for waterworks and sewers. Even so, only 48 of 100 people were connected to a sewer in 1971.
 
-The two big parties govern together until 1966. From then on the voters can remove you.
+The two big parties govern together until 1966. From then on the voters can send you into opposition.
 """
 task = "Bring safe drinking water to more people by 1970 without leaving a debt, and keep the rivers from paying for it."
 status = "estimated"
@@ -183,7 +183,7 @@ In August 2002 two waves of rain within a week brought floods of a 50-year and i
 
 In June 2013 the Danube, the Inn and their tributaries flooded again, in places higher than in 2002. You start four years before the first flood. You know it is coming; your voters do not.
 """
-task = "Keep the flood damage of these years down, and keep office while you spend money on walls that nobody asks for."
+task = "Keep the flood damage of these years down, and stay popular while you spend money on walls that nobody asks for."
 status = "estimated"
 
 [[scenario.objective]]
@@ -348,7 +348,7 @@ task = "Lead by example at the climate summits, and have the supply ready for su
 status = "estimated"
 
 [scenario.start]
-# After the end: no election ends this scenario. Over 130 years even a liked government loses some.
+# After the end: no election in this scenario, the player is never in opposition.
 first_election_year = 2101
 source = "Game design: the player is the administration, not the government"
 

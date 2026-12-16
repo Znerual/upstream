@@ -31,6 +31,9 @@
 //! number of units (u32), and per unit the number of years (u32) and the maxima (f64), all little
 //! endian, so the values come back bit for bit.
 //!
+//! The same run gives the usual water of every unit (`explain/normals.rs`), kept beside it in
+//! `season_normals.bin` with the same key and format; both are needed to skip the run.
+//!
 //! The record is deterministic (two computations agree bit for bit; a fresh record of a package
 //! equals its shipped file) and comes from the CPU whatever the path of the previews, so the shipped
 //! file serves every machine.
@@ -45,6 +48,9 @@ use sha2::{Digest, Sha256};
 const HEADER: &str = "upstream flood record 1\n";
 const DIR: &str = "cache";
 const FILE: &str = "flood_record.bin";
+/// The usual water of the units from the same run ([`crate::explain::normals`]), same key and format:
+/// the rows of [`crate::explain::normals::Normals::to_rows`] in the place of the maxima.
+const NORMALS: &str = "season_normals.bin";
 
 /// Whether a computed record is written into the package (the pipeline's `export_flood_cache`)
 /// instead of the user cache (the game).
@@ -123,6 +129,28 @@ pub fn load(dir: &Path, key: &str) -> Option<Vec<Vec<f64>>> {
     shipped.or_else(|| read_file(&user_path(dir), key))
 }
 
+/// The cached rows of the usual water of the units, from the places of [`load`].
+pub fn load_normals(dir: &Path, key: &str) -> Option<Vec<Vec<f64>>> {
+    let ignore_shipped =
+        std::env::var_os("UPSTREAM_IGNORE_SHIPPED_CACHE").is_some_and(|v| !v.is_empty());
+    let shipped = path(dir).with_file_name(NORMALS);
+    (!ignore_shipped)
+        .then(|| read_file(&shipped, key))
+        .flatten()
+        .or_else(|| read_file(&user_path(dir).with_extension(NORMALS), key))
+}
+
+/// Stores the rows of the usual water where [`store`] puts the maxima.
+pub fn store_normals(dir: &Path, key: &str, rows: &[Vec<f64>]) -> Result<PathBuf, String> {
+    let target = if SHIP.load(Ordering::SeqCst) {
+        path(dir).with_file_name(NORMALS)
+    } else {
+        user_path(dir).with_extension(NORMALS)
+    };
+    write_file(&target, key, rows)?;
+    Ok(target)
+}
+
 /// Stores computed maxima of the package in `dir`: in the user cache, or in the package while
 /// [`ship_to_package`] is on. Returns the file written.
 pub fn store(dir: &Path, key: &str, maxima: &[Vec<f64>]) -> Result<PathBuf, String> {
@@ -189,9 +217,14 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
     )
 }
 
-/// Region tables that cannot change the hydrology (score, grades, scenario texts and targets):
-/// left out of the key, so that a new scenario does not cost a new record.
-const NOT_HYDROLOGY: [&str; 2] = ["modes.toml", "scenarios.toml"];
+/// Region tables that cannot change the hydrology (score, grades, scenario texts and targets,
+/// the advisors and the texts of the explanations): left out of the key, so that a new scenario does not cost a new record.
+const NOT_HYDROLOGY: [&str; 4] = [
+    "modes.toml",
+    "scenarios.toml",
+    "advisors.toml",
+    "explain.toml",
+];
 
 /// SHA-256 (hex) of every file under `regions_dir/common` and `regions_dir/<region>` (relative
 /// path and content, sorted by path): the region tables a load reads before the flood record (the

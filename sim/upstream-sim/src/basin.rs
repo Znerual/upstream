@@ -41,6 +41,7 @@ use crate::sediment::{SedimentDay, SedimentLayer, UnitInput as SedimentInput};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
 use crate::stormwater::DetentionBasin;
 use crate::subdaily::{SubdailyLayer, UnitHours};
+use crate::water_balance::UnitWater;
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 use crate::water_use::totals::{AllocationPlan, AllocationTotals};
@@ -620,6 +621,9 @@ pub struct DayStart {
     /// Whether the hours of the nested units are drawn on the land engine (the shapes are then
     /// filled by the land phase).
     pub engine_hours: bool,
+    /// Water the glacier year end added to the stores of every unit, m3 (the ledger of the units;
+    /// empty on other days and without it).
+    pub added_m3: Vec<f64>,
     /// The glaciers' day from the land engine ([`crate::glacier_batch`]): fluxes and snow water of
     /// every unit (`None` for units without ice); `None` steps them on the CPU.
     pub glacier: Option<Vec<Option<(crate::glacier::GlacierFluxes, f64)>>>,
@@ -722,6 +726,9 @@ pub struct BasinDay {
     pub subdaily: Vec<Option<UnitHours>>,
     /// Quick-flow components of every unit (empty without the quick-flow paths of the hourly step).
     pub quick: Vec<QuickDay>,
+    /// Water ledger of every unit ([`crate::water_balance`]); empty unless
+    /// [`Basin::record_units`] is set.
+    pub units: Vec<UnitWater>,
 }
 
 /// Basin state.
@@ -787,6 +794,9 @@ pub struct Basin {
     /// Engine that runs the land phase of the day ([`crate::land_batch`], the GPU); `None` runs
     /// it on the CPU.
     pub land_engine: Option<crate::land_batch::LandHandle>,
+    /// Whether every day returns the water ledger of the units ([`BasinDay::units`]). Changes no
+    /// result.
+    pub record_units: bool,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -840,6 +850,7 @@ impl Basin {
             river_leakage: None,
             subdaily: None,
             land_engine: None,
+            record_units: false,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
@@ -1160,6 +1171,11 @@ impl Basin {
     /// Land share of a unit (1 without a water body).
     pub fn land_fraction(&self, unit: usize) -> f64 {
         self.land_fraction[unit]
+    }
+
+    /// Land share of every unit.
+    pub(crate) fn land_fractions(&self) -> &[f64] {
+        &self.land_fraction
     }
 
     /// Attaches snowpacks; their initial water equivalent is taken from the land columns,
@@ -1562,6 +1578,8 @@ impl Basin {
     pub fn begin_day_with(&mut self, forcing: &[Forcing], engine_hours: bool) -> DayStart {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
         let engine_hours = engine_hours && self.subdaily.is_some();
+        let before_year_end =
+            (self.record_units && self.glaciers.is_some()).then(|| self.unit_stores());
         let glacier_year_end = if self
             .glaciers
             .as_ref()
@@ -1570,6 +1588,16 @@ impl Basin {
             self.end_of_hydrological_year()
         } else {
             None
+        };
+        // Ice put back while the geometry is held at the survey year: water the record adds.
+        let added_m3 = match (&glacier_year_end, before_year_end) {
+            (Some(_), Some(before)) => self
+                .unit_stores()
+                .iter()
+                .zip(&before)
+                .map(|(now, then)| now.total() - then.total())
+                .collect(),
+            _ => Vec::new(),
         };
         let day_of_year = self.day_of_year;
         // Sub-daily step: the day's rain of the nested units in hours (on the land engine when it
@@ -1590,6 +1618,7 @@ impl Basin {
             glacier_year_end,
             shapes,
             engine_hours,
+            added_m3,
             glacier: self.glaciers.as_mut().and_then(|g| g.prepared.pop_front()),
         }
     }
@@ -1702,6 +1731,12 @@ impl Basin {
         };
         let mut runoff = Vec::with_capacity(forcing.len());
         let mut recharge = Vec::with_capacity(forcing.len());
+        // Water ledger of the units (empty when it is off: `get_mut` then skips every entry).
+        let mut ledger =
+            vec![UnitWater::default(); if self.record_units { forcing.len() } else { 0 }];
+        for (l, m3) in ledger.iter_mut().zip(&start.added_m3) {
+            l.added = *m3;
+        }
         let mut erosion = self.sediment.as_ref().map(|_| SedimentInput {
             compaction_reference: self.compaction_reference,
             ..SedimentInput::default()
@@ -1752,6 +1787,18 @@ impl Basin {
             day.snowfall += w * flux.snowfall;
             day.melt += w * flux.melt;
             day.recharge += w * flux.percolation;
+            if let Some(l) = ledger.get_mut(i) {
+                let m3 = land * reach.area_km2 * 1000.0;
+                l.rain = m3 * flux.rain;
+                l.snowfall = m3 * flux.snowfall;
+                l.evapotranspiration = m3 * flux.evapotranspiration;
+                l.snow_melt = m3 * flux.melt;
+                l.temperature = f.temperature;
+                if lower_zone {
+                    l.recharge = m3 * flux.percolation;
+                    l.baseflow = m3 * flux.baseflow;
+                }
+            }
             if let Some(e) = erosion.as_mut() {
                 // Erosivity from the measured rain: the calibrated gauge-catch correction of the
                 // water balance is taken out again (the erosivity law was fitted to gauge rain).
@@ -1900,6 +1947,14 @@ impl Basin {
                 day.glacier_melt += w * gf.ice_melt;
                 day.glacier_snow_melt += w * gf.snow_melt;
                 day.glacier_runoff += w * gf.runoff;
+                if let Some(l) = ledger.get_mut(i) {
+                    let m3 = gf.area_km2 * 1000.0;
+                    l.rain += m3 * gf.rain;
+                    l.snowfall += m3 * gf.snowfall;
+                    l.evapotranspiration -= m3 * gf.vapour;
+                    l.snow_melt += m3 * gf.snow_melt;
+                    l.ice_melt += m3 * gf.ice_melt;
+                }
                 // Glacier runoff skips soil, karst and aquifer.
                 runoff[i] += share * gf.runoff;
                 if let Some(e) = erosion.as_mut() {
@@ -1967,10 +2022,17 @@ impl Basin {
                 input.return_m3 = std::mem::take(r);
                 day.returned_m3 += input.return_m3;
             }
+            for (l, input) in ledger.iter_mut().zip(&inputs) {
+                l.returned += input.return_m3;
+            }
             for (i, r) in water.pending_cell_m3.iter_mut().enumerate() {
                 let m3 = std::mem::take(r);
                 recharge[i] += m3 / (self.river.reaches[i].area_km2 * 1000.0);
                 day.returned_m3 += m3;
+                if let Some(l) = ledger.get_mut(i) {
+                    l.returned += m3;
+                    l.returned_ground = m3;
+                }
             }
             // Availability of hydrological sources.
             for source in &mut water.sources {
@@ -2147,6 +2209,23 @@ impl Basin {
             for &(a, _, q) in &lateral_flows {
                 gw[a].cell_lateral_out += q;
             }
+            if !ledger.is_empty() {
+                for &(a, b, q) in &lateral_flows {
+                    ledger[a].groundwater_out += q;
+                    ledger[b].groundwater_in += q;
+                }
+                for (i, l) in ledger.iter_mut().enumerate() {
+                    // What the base of a cell held back came from its neighbours (`Aquifer::step`).
+                    match balance.shifted_per_cell.get(i) {
+                        Some(&q) if q > 0.0 => l.groundwater_in += q,
+                        Some(&q) => l.groundwater_out -= q,
+                        None => {}
+                    }
+                    l.from_wells = balance.pumping_per_cell[i];
+                    l.recharge = recharge[i] * self.river.reaches[i].area_km2 * 1000.0;
+                    l.baseflow = balance.drain_per_cell[i];
+                }
+            }
             for (i, c) in aquifer.cells.iter().enumerate() {
                 gw[i].cell_volume =
                     c.specific_yield * c.area_m2 * (aquifer.head[i] - c.bottom_m).max(0.0);
@@ -2195,6 +2274,10 @@ impl Basin {
                 day.evapotranspiration += w * evap;
                 day.wetland_precipitation += w * rain;
                 day.wetland_evaporation += w * evap;
+                if let Some(l) = ledger.get_mut(i) {
+                    l.rain += rain * reach.area_km2 * 1000.0;
+                    l.evapotranspiration += evap * reach.area_km2 * 1000.0;
+                }
                 if runoff[i] > 0.0 {
                     wetland_pass[i] = (q / runoff[i]).clamp(0.0, 1.0);
                 }
@@ -2317,6 +2400,12 @@ impl Basin {
             .sediment
             .as_ref()
             .map_or(vec![0.0; n], |d| d.spring_ntu.clone());
+        // Springs of every unit, m3: taken by intakes, given to the river, entered (the ledger).
+        let karst_flows: Vec<(f64, f64, f64)> = gw
+            .iter()
+            .take(ledger.len())
+            .map(|g| (g.karst_withdrawn, g.karst_spring, g.karst_input))
+            .collect();
         if let Some(q) = &mut self.quality {
             let QualityLayer {
                 river: rq,
@@ -2551,6 +2640,31 @@ impl Basin {
                 day.supply = sys.day(alloc, &ws.nodes, &sources, day.runoff);
             }
         }
+        for (i, l) in ledger.iter_mut().enumerate() {
+            l.boundary = inputs[i].boundary_m3;
+            l.rain += river.precipitation_m3[i];
+            l.evaporation = river.evaporation_m3[i] + river.floodplain_evaporation_m3[i];
+            l.outflow = river.outflow[i] * 86_400.0;
+            l.tunnel_out = river.diverted_out_m3[i];
+            // Water on its way through a tunnel belongs to the unit it goes to.
+            l.tunnel_in = self
+                .river
+                .diverted_pending_m3
+                .get(i)
+                .copied()
+                .unwrap_or(0.0);
+            // Recharge works and river leakage only move water to the unit's groundwater.
+            l.from_river = river.withdrawn_m3[i]
+                - day
+                    .managed_recharge
+                    .get(i)
+                    .map_or(0.0, RechargeFlows::total)
+                - leak_taken.get(i).copied().unwrap_or(0.0);
+            l.from_springs = karst_flows[i].0;
+            l.baseflow += karst_flows[i].1;
+            l.recharge += karst_flows[i].2;
+        }
+        day.units = ledger;
         day.waterbody_precipitation_m3 = river.precipitation_m3.iter().sum();
         day.waterbody_evaporation_m3 = river.evaporation_m3.iter().sum();
         if let Some(water) = &mut self.water {
@@ -2730,7 +2844,7 @@ crate::snapshot! { Basin {
         boundary: Option<BoundaryInflows>,
         subdaily: Option<SubdailyLayer>,
     }
-    runtime { land_engine }
+    runtime { land_engine, record_units }
 } }
 
 #[cfg(test)]

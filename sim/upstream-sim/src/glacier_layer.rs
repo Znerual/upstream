@@ -1283,6 +1283,8 @@ mod tests {
     /// Runs `years` years; returns the balance error in mm and the basin for inspection.
     fn run_balance(mut b: Basin, years: usize, warming: f64, radiation: bool) -> (f64, Basin) {
         let start = b.storage_mm();
+        b.record_units = true;
+        let mut ledger = crate::water_balance::UnitLedger::open(&b);
         let (mut p, mut et, mut q) = (0.0, 0.0, 0.0);
         for day in 0..years * 365 {
             let (f, w): (Vec<_>, Vec<_>) = (0..3).map(|u| day_inputs(day, u, warming)).unzip();
@@ -1294,6 +1296,17 @@ mod tests {
             p += d.precipitation;
             et += d.evapotranspiration;
             q += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+            ledger.add_day(&d.units);
+        }
+        ledger.finish(&b);
+        for u in 0..3 {
+            let one: Vec<bool> = (0..3).map(|i| i == u).collect();
+            let a = ledger.area(&b.river.reaches, &one);
+            assert!(a.mm(a.residual()).abs() < 1e-6, "unit {u}: {a:?}");
+            assert!(
+                a.mm(a.flows.added).abs() < 1e-6,
+                "the free geometry keeps all water"
+            );
         }
         (start + p - et - q - b.storage_mm(), b)
     }
@@ -1356,6 +1369,8 @@ mod tests {
             let start = b.storage_mm();
             let volume = b.glaciers.as_ref().unwrap().ice_volume_km3();
             let area = b.glaciers.as_ref().unwrap().area_km2();
+            b.record_units = true;
+            let mut ledger = crate::water_balance::UnitLedger::open(&b);
             let (mut p, mut et, mut q, mut withheld) = (0.0, 0.0, 0.0, 0.0);
             let mut changed = Vec::new();
             for day in 0..8 * 365 {
@@ -1366,6 +1381,7 @@ mod tests {
                 p += d.precipitation;
                 et += d.evapotranspiration;
                 q += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+                ledger.add_day(&d.units);
                 if let Some(y) = &d.glacier_year_end {
                     withheld += y.withheld_water_m3() / (b.total_area_km2() * 1000.0);
                     assert!(y.specific_balance_mm < 0.0);
@@ -1381,6 +1397,10 @@ mod tests {
             }
             let error = p - et - q - (b.storage_mm() - start) - withheld;
             assert!(error.abs() < 1e-6, "{error}");
+            ledger.finish(&b);
+            let all = ledger.area(&b.river.reaches, &[true; 3]);
+            assert!(all.mm(all.residual()).abs() < 1e-6);
+            assert!((all.mm(all.flows.added) + withheld).abs() < 1e-6, "{all:?}");
             assert!(b.glaciers.as_ref().unwrap().ice_volume_km3() < volume);
             (withheld, changed[0])
         };

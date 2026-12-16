@@ -36,9 +36,9 @@ the score between two measured runs of the same package and length (`[[reference
 
 - **passive** (0): no decision at all;
 - **scripted** (1): the strategy `steady` of `sim/upstream-godot/examples/modes_run.rs`: residual flow at 70 % of the
-  strict rule, a water charge at 30 % of its range, then every season the orders with the highest value per euro among
-  drinking-water treatment, wastewater treatment, fish passes, buffer strips, wells and reservoirs where the supply
-  fails, with 15 % of the room below a debt of 0.1 % of GDP.
+  strict rule, a water charge at 30 % of its range, a carbon price of 80 EUR/t from 1990 and pledges at the climate summits that it
+  keeps, then every season the orders with the highest value per euro among drinking-water treatment, wastewater treatment,
+  fish passes, buffer strips, wells and reservoirs where the supply fails, with 15 % of the room below a debt of 0.1 % of GDP.
 
 Excellent from 1.0, good from 0.6, fair from 0.25, else poor. A passive run is poor by construction. A lost run gets its
 score but no grade. Packages without a reference use `[default_reference]`.
@@ -46,16 +46,23 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
 | Ybbs at Greimpersdorf | 2000 | 66.6 | 71.0 |
-| | 2050 | 70.2 | 74.9 |
-| | 2100 | 69.4 | 74.8 |
+| | 2050 | 70.2 | 75.9 |
+| | 2100 | 69.4 | 79.7 |
 | Ybbs at Opponitz | 2000 | 70.8 | 72.7 |
-| | 2050 | 74.2 | 76.3 |
-| | 2100 | 73.7 | 75.9 |
+| | 2050 | 74.2 | 77.3 |
+| | 2100 | 73.7 | 80.7 |
 | Austria | 2000 | 38.4 | 40.1 |
-| | 2050 | 36.4 | 41.9 |
-| | 2100 | 36.9 | 42.9 |
+| | 2050 | 36.4 | 42.0 |
+| | 2100 | 36.9 | 47.2 |
 
-On the Ybbs seeds 1 to 3 agree within 0.1 point; Austria was measured with seed 1.
+Measured on 2026-12-16 with elections; means of seeds 1 to 3, which agree within 0.1 point on the Ybbs and 0.3 on Austria. Until
+then the script took no part in climate diplomacy and Austria had 42.9 to 2100.
+
+The two runs lie close together to 2000, because the first summit is in 1995 and works need decades. Stronger scripts (residual
+flow at the strict rule, water charge at 60 % of its range, debt up to 0.3 % of GDP) were measured with seed 1. On the Ybbs they
+gain 0.3 points at most to 2000 and 0.2 to 2100, so a minimum distance between the references would put "Excellent" out of
+reach there. On Austria the same script reaches 43.8 points to 2000 against 40.1: the scripted reference of Austria is too easy to 2000.
+The next measurement of the references takes the stronger script, once its Austrian run to 2100 is known.
 
 **A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
 scenarios.** The combined pressure index of 2026-12-15 raised the ecology index of the Ybbs by 0.05 to 0.08, and four
@@ -63,12 +70,12 @@ scenarios were won without a decision until their targets were set again. `smoke
 shortest scenario of the package. To measure again:
 
 ```
-UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-godot --example modes_run -- \
+UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-godot --example modes_run -- \
     data/export/ybbs-opponitz campaign:2100 steady 1,2,3
 ```
 
-The run prints the points at every campaign length. `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a lost election, so that
-the whole length is measured.
+The run prints the points at every campaign length and the elections lost. `UPSTREAM_DEV_KEEP_OFFICE=1` takes the elections
+out and plays on after a loss.
 
 What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 before the combined pressure index of the
 ecology (passive 64.1 then): municipal grants at 45 % of
@@ -78,12 +85,11 @@ EUR a season), climate pledges without a law that cuts emissions (60.6, missed p
 ### Elections
 
 An election is a draw: the chance to win is a logistic function of the approval (`[election]` in
-`regions/common/rules.toml`), 94 % at an approval of 67. Over the about 32 elections to 2100 a good government therefore
-still loses about twice on average. In the measured seeds 1 to 3 one or two elections were lost to 2100 in every run,
-in the same years with and without a strategy. On Austria, with a mean approval of 50 (passive) and 58 (scripted), seed 1
-loses seven and five elections to 2100. This rule was not changed here; until it is, most full campaigns end at
-a ballot box. The seed of a run used to be fixed at 1, which lost the election of 1974 in every game; a game that a person
-starts now draws a new seed (`RunSetup::seed`), automated runs keep 1.
+`regions/common/rules.toml`), 94 % at an approval of 67. Since 2026-12-16 a lost election ends no run: the player goes into
+opposition and influences laws through motions (`society.md`, Opposition). Over the about 32 elections to 2100 the measured
+runs lost 1 to 2 (passive, Ybbs), 5 to 7 (scripted, Ybbs, approval 57) and 7 to 12 (Austria, approval 48 to 51), with 16 to 224 of
+603 seasons in opposition; every one of the 18 runs reached 2100. A game that a person starts draws a new seed
+(`RunSetup::seed`), automated runs keep 1.
 
 ## 2. Scenarios
 
@@ -123,9 +129,9 @@ exceptions: the last of the ice adds a carbon price from 1990 and pledges of 2 %
 more are missed and cost standing); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
 grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
 
-With elections on, no passive run won with any of six seeds on the Ybbs, nor with the one seed played on Austria. The
-scripted strategy won 3 to 6 of 6 on the Ybbs and 1 to 2 of 3 (recovery: 4 of 6) on Austria, and lost all others at an
-election (`docs/validation.md`, 2026-12-15).
+Every scenario was measured with elections and seeds 1 to 3 (2026-12-16; "The last of the ice" so far passive only). The
+passive run reaches no scenario's full set of targets and the scripted run reaches all of them, with each seed, also where an
+election was lost: lost elections cost up to 16 seasons in opposition and change no target.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).
@@ -152,9 +158,8 @@ What the code cannot supply, and what is done instead:
   played before the start, and no series of the fund exists;
 - the start must lie in the record (no start after 2023);
 - elections follow the interval of the country from the start year, unless the scenario gives `first_election_year`. The
-  recovery does: the grand coalition of Austria stayed in office until the election of 1966, so no earlier election
-  can end the run. The last of the ice has none: over 130 years a government with an approval of 58 loses about four on average,
-  so the player there is the administration.
+  recovery does: the grand coalition of Austria stayed in office until the election of 1966. The last of the ice has none:
+  the player there is the administration over 130 years.
 
 ## 3. Sandbox
 

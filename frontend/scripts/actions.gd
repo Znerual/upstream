@@ -176,6 +176,9 @@ func tool_def(id: String) -> Dictionary:
 	return {}
 
 
+var previews := 0  # previews asked for in this game (the guided tour waits for one)
+
+
 func select_tool(id: String) -> void:
 	tool = id if id != tool else ""
 	picked = {"unit": -1, "from": -1, "to": -1}
@@ -260,6 +263,7 @@ func order() -> String:
 
 
 func preview() -> Dictionary:
+	previews += 1
 	return api.preview(kind(), params())
 
 

@@ -666,7 +666,9 @@ class Country:
                              "--params", ROOT / donors[k["start"]]["params"],
                              "--calibrate", k.get("evaluations", 3000), "--seed", seed,
                              "--objective", k.get("objective", "kge-logkge-mam7"),
-                             *(["--bounds", bounds] if bounds else []), *self.waterbody_args(), "--out", out])
+                             *(["--bounds", bounds] if bounds else []),
+                             *(["--scale-observed", 1] if k.get("scale_observed") else []),
+                             *self.waterbody_args(), "--out", out])
         plan = br.thread_plan(self.threads, len(runs), self.batch)
         for cmd, threads in zip(runs, plan.threads):
             if threads > 1 or plan.batch > 1:

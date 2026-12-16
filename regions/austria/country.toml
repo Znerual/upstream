@@ -464,6 +464,26 @@ evaluations = 3000
 objective = "kge-logkge-mam7"
 bounds = { log10_conductivity_ms = [-7.0, -4.0] }
 
+# Upper Enns: the units above Admont, the northern side of the same belt. Gauges 0.60 to 0.75 of the observed water per area
+# in both periods with the sets of the Gurk and Liesing; precipitation less observed runoff 210 to 370 mm a year at 1,410
+# to 1,500 m. The outlets lie 9 to 15 % off the gauges' areas, so the observed flow is scaled to the outlets (with Admont,
+# 2,922 days in 1963-1992, and Trautenfels, which starts later, left out as checks). 0.8 km2 of ice on the Dachstein unit.
+[[zone]]
+name = "upper-enns"
+params = "data/processed/austria/zone-calibration/upper-enns/params.txt"
+pet = "pm"
+velocity_reference_km2 = 25
+owners = ["AUT"]
+upstream_of = { hzb = 210823, area_km2 = 2405 }       # area on the grid (published 2,651 km2)
+[zone.calibration]
+gauges = ["210641", "210773", "210799"]
+scale_observed = true
+start = "liesing-kammern"
+seeds = [1, 2, 3]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+bounds = { log10_conductivity_ms = [-7.0, -4.0] }
+
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).
 [glaciers]
