@@ -600,7 +600,8 @@ mod tests {
         };
         let (mut whole, mut divided, mut ground) = (0.0, 0.0, 0.0);
         for day in 0..365 {
-            let runoff = 2.0 + 1.5 * f64::from(day % 5 - 2);
+            // Mean 2 mm; a negative runoff would count as 0 and shift the mean.
+            let runoff = f64::from(day % 5);
             let a = unit_day(&unit(), &p, runoff, 2.0, 10.0);
             let b = unit_day(&split, &p, runoff, 2.0, 10.0);
             whole += a.to_river.n_g + a.leaching_n_g;

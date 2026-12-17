@@ -164,10 +164,10 @@ Non-negative states are asserted in the long runs.
 ## 6. Known limits
 
 - **River nitrate against measurements** (validation entry 2026-12-17, nitrogen surplus of the regions; mean 2015-2019, 10 km
-  map): 93 to 95 % of the resolved rivers are within a factor 2, median ratio 0.95. The Krems at Ansfelden stays at a fifth of
-  the measurement: its catchment shares a unit with a larger area and cannot be resolved on 10 km.
-- **Groundwater of single gravel bodies.** Leibnitzer Feld (0.34 of the measurement), Welser Heide and Eferdinger Becken (0.45)
-  cover a fifth to a third of their unit, whose cell mixes their water with that of the hills. The arable east
+  map): 93 to 95 % of the resolved rivers are within a factor 2, median ratio 0.95; on 5 km 90 %, ratio 0.89. The Krems at Ansfelden stays at a fifth of
+  the measurement: its catchment shares a unit with a larger area and is not resolved on either map.
+- **Groundwater of single gravel bodies.** Leibnitzer Feld (0.34 of the measurement on 10 km, 0.36 on 5 km), Welser Heide (0.46,
+  0.28) and Eferdinger Becken (0.44, 0.57) are too low; their cells mix them with the land around. The arable east
   (Parndorfer Platte 0.3, Marchfeld 0.6, Suedliches Wiener Becken-Ostrand [DUJ] 0.2) is too low: few animals, and probably mineral
   fertiliser above the national mean, which the model does not know.
 - **Dry brooks.** Where the hydrology leaves a small stream almost dry (Bavarian Molasse, Weinviertel), the waste water
