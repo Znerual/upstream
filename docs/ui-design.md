@@ -170,9 +170,11 @@ its size (no "boiling").
 
 | Component | Look |
 |---|---|
-| `Button` | A pale wash without a line; hover deepens the wash and adds a faint pen outline; pressed or toggled: marker wash in an ink outline |
+| `Button` | A pale wash in a pen outline; hover deepens wash and line; pressed or toggled: marker wash in an ink outline; disabled: neither wash nor outline. What has an outline can be clicked |
+| `ToolbarButton` | A tool of the top bar: icon over its word, pen outline |
+| `FigureButton` | A figure of the top bar: kicker over the value in a light outline; a click opens what stands behind it |
 | `PrimaryButton` | Ink wash, paper text, bold: Next season, Start playing |
-| `QuietButton` | No wash until hovered: view list, folds, the Build fold of the top bar |
+| `QuietButton` | No wash until hovered: view list, folds, rows of a list |
 | `LinkLikeButton` | Semibold text over a faint pen line, a firm line on hover: "Show on the map", "Read the season report", the newspaper archive |
 | Tabs | Kalam words; the selected one underlined with the heavy pen line |
 | Story box | Wash in the colour of its level with a heavy pen line on the left |
@@ -290,9 +292,9 @@ largest town (`sites.gd place_of`).
 
 **Windows and enlarged charts take the stage** with a paper scrim over everything behind them.
 
-**Progressive disclosure.** Top bar: the season, Next season, the resources, a folded "Build" (the
-tools by theme, section 9), Research, Law, Supply, Budget, a folded "More" (Energy, Food, Health),
-Climate and the Newspaper, in one row. Report: headline, figures, at most six briefs (many messages of
+**Progressive disclosure.** Top bar, one row in three zones: the season with Next season; the figures
+(reserve, approval, influence, stations); the tools Find, Build, Research, Law, Supply, Budget, World,
+News and Menu (section 10). Build, World and Menu unfold a tray. Report: headline, figures, at most six briefs (many messages of
 one kind make one brief), folds for the accounts, the measurements and all messages of the season.
 Inspector: kicker (view and unit), place as headline, the unit line as deck, the view's value as a
 figure with its source badge and uncertainty, then a ruled table and the source as a caption. The
@@ -306,7 +308,9 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 
 | Screen | Treatment |
 |---|---|
-| Top bar | Paper strip with a heavy pen line below; season name in Kalam; Next season as the ink button; the build tools folded |
+| Top bar | Paper strip with a heavy pen line below; season name in Kalam; Next season as the ink button; figures as light tiles, tools as outlined buttons with an icon (section 10) |
+| Find regions (`analysis.gd`) | Second tab of the left dock: the state of the country, a search with limits, the ranked list; on the map the matches from yellow to red, all others faded, unknown ones hatched |
+| First goals (`goals.gd`) | Card below the left dock: the next goal, why it matters, Show me |
 | Left dock (map views) | Quiet buttons, the selected view in a marker wash, level pips in INK_2, locked views folded |
 | Season tab | Front page (section 5); key figures open their history; the measured discharge chart enlarges |
 | Summary | Lead-story teaser with the focus and callout on the map |
@@ -324,9 +328,9 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Page Why (`explain.gd`) | Tab of the right dock, so the map keeps its focus; the trail as links, the question in the display face, each part as a row with its value and a thin bar of its share (ink for more, rust for less), the source of a number as a caption |
 | Water balance (`water_balance.gd`, `sankey.gd`) | Paper window; ink boxes, streams as washes between two pen lines, hatched where nobody measured |
 | Advisors (`advisors.gd`) | Section of the season report: name as a kicker, the sentence in the story face behind a pen line at the left |
-| Guided tour (`tutorial.gd`) | Paper card in the top slot, at most three lines of text; a pen frame around the button of the step |
+| Guided tour (`tutorial.gd`) | Paper card in the top slot, at most four lines of text, the task of the step in a story box; a pen frame around the part of the screen and an arrow to it |
 | Saves window | Paper window; every save a card with a Kalam name and one line on map, season and date; questions (overwrite, delete, load) replace the card in its place instead of opening another window; damaged saves in the alert ink |
-| Introduction | Paper window, Kalam headings, Start playing as the ink button |
+| Introduction | Paper window, Kalam headings, Show me around as the ink button |
 | Status line, About | Paper strips and window, sans text |
 | Country map | Ink national border on a paper halo, foreign land washed out, Kalam town labels, foreign labels in INK_3 |
 
@@ -406,9 +410,8 @@ the start, the summary and several views on the country package (`frontend/tools
   Water supply (reservoir, wells, pipeline, plant, station) first, then Floods and rivers, Land and
   wastewater, Groundwater recharge, Hydropower; a theme shows only the tools the package allows. A tool
   chosen elsewhere (a link, a story) opens its theme.
-- **Windows.** Research, Law, Supply and Budget stand in the top bar; Energy, Food and Health fold
-  behind "More" and unfold when one of them is opened from a story or a link. Climate and the
-  newspaper stay (the era and the world's news).
+- **Windows.** Research, Law, Supply and Budget stand in the top bar; Climate, Energy, Food, Health,
+  Neighbours, Politics and Water balance stand in the tray "World" (section 10).
 - **Laws.** The water rules are open, the other sections folded (Towns and buildings, Public health,
   Land, Energy and hydropower, Food and trade).
 - **Report.** A lead, four figures, at most six briefs, then folds.
@@ -438,3 +441,19 @@ and `after`, git-ignored) and looked at by eye.
 | Geology inspector in survey units ("Lithology", "Karst share 0.00", "conductivity 10^-5.1 m/s, specific yield 0.097") | "Rock"; karst in words; the aquifer as how fast water seeps (about 68 cm a day) and the share a well can draw; the technical terms in the tooltips |
 | The station panel read "measures groundwaterhead" and "build time 1 seasons" | Plain measurands ("the groundwater level") and "built in 1 season" |
 | The land-use panel stacked a label above each slider and covered the middle of the country map | Label and slider in one row |
+
+## 10. Clear top bar and overview of 2026-12-17
+
+The player said: the top bar is messy and does not show what can be clicked; the tour should guide more at the start;
+finding the regions with a problem takes a click on every one.
+
+| Finding | Fix |
+|---|---|
+| Figures, fold links and buttons of three looks stood side by side in the top bar | Three zones with one look each (`layout.gd add_figure`, `add_tool`, `add_tray`). The figures are tiles that open the budget, the approval over time, politics and the station tool |
+| A button had no line, a disabled one had | The outline now means "can be clicked", everywhere; every button shows the hand of the mouse |
+| Save, About and the tour hid in different corners | Tray Menu: save and load, guided tour, first goals, introduction, settings |
+| The role in the government replaced the word Influence | It does so only without a majority of its own; else it is in the tooltip |
+| No way to see the state of all regions | Tab Find regions (`docs/modules/analysis.md`) |
+| The tour began with a task before the screen was explained | It shows the figures, the tools, the docks and the map first, each with a frame and an arrow, then finds a problem and solves it; the first goals follow |
+
+One tray is open at a time. The theme check walks every tray, the search with every measure and every goal.

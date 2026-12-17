@@ -24,6 +24,10 @@ msgid "In opposition"
 msgstr "In Opposition"
 
 #: frontend/scripts/action_panels.gd
+msgid "Political capital: laws and treaties cost it, approval brings it back. Click: politics and government."
+msgstr "Politisches Kapital: Gesetze und Abkommen kosten es, Zustimmung bringt es zurück. Klick: Politik und Regierung."
+
+#: frontend/scripts/action_panels.gd
 msgid "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
 msgstr "Das eigene Lager ist Juniorpartner in der Regierung. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt es selbst. Alle anderen Gesetze gehen nur über Anträge. Angenommen wird dann ein Kompromiss zwischen dem geltenden Gesetz und dem Antrag."
 
@@ -40,32 +44,80 @@ msgid "With the action"
 msgstr "Mit der Maßnahme"
 
 #: frontend/scripts/action_panels.gd
-msgid "Debt (or reserve), political capital, approval and number of stations."
-msgstr "Schulden (oder Rücklage), politisches Kapital, Zustimmung und Zahl der Messstellen."
+msgid "Reserve"
+msgstr "Rücklage"
 
 #: frontend/scripts/action_panels.gd
-msgid "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
-msgstr "Bauwerkzeuge zeigen oder ausblenden: Speicher, Brunnen, Fernleitungen, Aufbereitung, Messstellen, Land und Auen."
+msgid "Money of the water administration. Below zero it is debt. Click: the budget."
+msgstr "Geld der Wasserverwaltung. Unter null sind es Schulden. Klick: das Budget."
+
+#: frontend/scripts/action_panels.gd
+msgid "Approval"
+msgstr "Zustimmung"
+
+#: frontend/scripts/action_panels.gd
+msgid "How content the people are, 0 to 100. Below 50 an election can be lost. Click: the approval over time."
+msgstr "Wie zufrieden die Menschen sind, 0 bis 100. Unter 50 kann eine Wahl verloren gehen. Klick: Verlauf der Zustimmung."
+
+#: frontend/scripts/action_panels.gd
+msgid "Influence"
+msgstr "Einfluss"
+
+#: frontend/scripts/action_panels.gd
+msgid "Stations"
+msgstr "Messstellen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Stations that measure rain, rivers and groundwater. What nobody measures stays unknown. Click: build a station."
+msgstr "Messstellen für Regen, Flüsse und Grundwasser. Was niemand misst, bleibt unbekannt. Klick: Messstelle bauen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Build"
+msgstr "Bauen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Build: reservoirs, wells, pipelines, plants, stations, land and floodplains."
+msgstr "Bauen: Speicher, Brunnen, Leitungen, Aufbereitung, Messstellen, Land und Auen."
 
 #: frontend/scripts/action_panels.gd
 msgid "Research"
 msgstr "Forschung"
 
 #: frontend/scripts/action_panels.gd
+msgid "Buy knowledge: it unlocks stations, map views and tools."
+msgstr "Wissen kaufen: Es öffnet Messstellen, Ansichten und Werkzeuge."
+
+#: frontend/scripts/action_panels.gd
 msgid "Law"
 msgstr "Gesetze"
+
+#: frontend/scripts/action_panels.gd
+msgid "Laws on water, buildings, health, fields, energy and food. They cost influence."
+msgstr "Gesetze zu Wasser, Gebäuden, Gesundheit, Feldern, Energie und Nahrung. Sie kosten Einfluss."
 
 #: frontend/scripts/action_panels.gd
 msgid "Supply"
 msgstr "Versorgung"
 
 #: frontend/scripts/action_panels.gd
+msgid "Who received water last season, and why others did not."
+msgstr "Wer in der letzten Jahreszeit Wasser bekam und warum andere keines bekamen."
+
+#: frontend/scripts/action_panels.gd
 msgid "Budget"
 msgstr "Budget"
 
 #: frontend/scripts/action_panels.gd
-msgid "More windows: energy and hydropower, food and trade, public health, diplomacy, politics."
-msgstr "Weitere Fenster: Energie und Wasserkraft, Ernährung und Handel, Gesundheit, Diplomatie, Politik."
+msgid "Income, costs, debt and the maintenance of your works."
+msgstr "Einnahmen, Kosten, Schulden und der Erhalt der Anlagen."
+
+#: frontend/scripts/action_panels.gd
+msgid "World"
+msgstr "Welt"
+
+#: frontend/scripts/action_panels.gd
+msgid "Climate, energy, food, health, neighbours and politics."
+msgstr "Klima, Energie, Nahrung, Gesundheit, Nachbarn und Politik."
 
 #: frontend/scripts/action_panels.gd
 msgid "Energy"
@@ -120,22 +172,6 @@ msgid "Build mode: %s. Click a unit on the map."
 msgstr "Baumodus: {1}. Ein Teilgebiet auf der Karte anklicken."
 
 #: frontend/scripts/action_panels.gd
-msgid "More ▾"
-msgstr "Mehr ▾"
-
-#: frontend/scripts/action_panels.gd
-msgid "More ▸"
-msgstr "Mehr ▸"
-
-#: frontend/scripts/action_panels.gd
-msgid "Build ▾"
-msgstr "Bauen ▾"
-
-#: frontend/scripts/action_panels.gd
-msgid "Build ▸"
-msgstr "Bauen ▸"
-
-#: frontend/scripts/action_panels.gd
 msgid "▸ Show"
 msgstr "▸ Zeigen"
 
@@ -164,20 +200,8 @@ msgid "Content"
 msgstr "Inhalt"
 
 #: frontend/scripts/action_panels.gd
-msgid "Debt %s"
-msgstr "Schulden {1}"
-
-#: frontend/scripts/action_panels.gd
-msgid "Reserve %s"
-msgstr "Rücklage {1}"
-
-#: frontend/scripts/action_panels.gd
-msgid "No debt"
-msgstr "Keine Schulden"
-
-#: frontend/scripts/action_panels.gd
-msgid "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d"
-msgstr "{1}  |  Politisches Kapital {2}  |  Zustimmung {3}  |  Messstellen {4}"
+msgid "Debt"
+msgstr "Schulden"
 
 #: frontend/scripts/action_panels.gd
 msgid "Projects (%d)"
@@ -542,10 +566,6 @@ msgstr "Braucht"
 #: frontend/scripts/action_panels.gd
 msgid "one of:"
 msgstr "eines von:"
-
-#: frontend/scripts/action_panels.gd
-msgid "Stations"
-msgstr "Messstellen"
 
 #: frontend/scripts/action_panels.gd
 msgid "%s (level%s %s)"
@@ -1062,6 +1082,226 @@ msgstr "Die Ansicht zeigen"
 #: frontend/scripts/advisors.gd
 msgid "Open the climate window"
 msgstr "Das Fenster Klima öffnen"
+
+#: frontend/scripts/analysis.gd
+msgid "Find regions"
+msgstr "Gebiete finden"
+
+#: frontend/scripts/analysis.gd
+msgid "Too little water"
+msgstr "Zu wenig Wasser"
+
+#: frontend/scripts/analysis.gd
+msgid "Untreated tap water"
+msgstr "Ungereinigtes Trinkwasser"
+
+#: frontend/scripts/analysis.gd
+msgid "Towns without levees"
+msgstr "Orte ohne Dämme"
+
+#: frontend/scripts/analysis.gd
+msgid "Rivers in poor health"
+msgstr "Flüsse in schlechtem Zustand"
+
+#: frontend/scripts/analysis.gd
+msgid "Too much water taken"
+msgstr "Zu viel Wasser entnommen"
+
+#: frontend/scripts/analysis.gd
+msgid "Rivers running low"
+msgstr "Flüsse mit wenig Wasser"
+
+#: frontend/scripts/analysis.gd
+msgid "Nitrate in rivers"
+msgstr "Nitrat in Flüssen"
+
+#: frontend/scripts/analysis.gd
+msgid "Hit by avalanches or debris"
+msgstr "Von Lawinen oder Muren getroffen"
+
+#: frontend/scripts/analysis.gd
+msgid "Worst first"
+msgstr "Schlimmste zuerst"
+
+#: frontend/scripts/analysis.gd
+msgid "Most people"
+msgstr "Meiste Menschen"
+
+#: frontend/scripts/analysis.gd
+msgid "Go to a town or region"
+msgstr "Zu einem Ort oder Gebiet"
+
+#: frontend/scripts/analysis.gd
+msgid "Find"
+msgstr "Suchen"
+
+#: frontend/scripts/analysis.gd
+msgid "Find regions: which ones lack water, have untreated tap water or sick rivers? Set your own limits."
+msgstr "Gebiete finden: Wo fehlt Wasser, wo ist das Trinkwasser ungereinigt, welche Flüsse sind krank? Mit eigenen Grenzwerten."
+
+#: frontend/scripts/analysis.gd
+msgid "Map shows: %s"
+msgstr "Karte zeigt: {1}"
+
+#: frontend/scripts/analysis.gd
+msgid "your own search, %d measures"
+msgstr "eigene Suche, {1} Messgrößen"
+
+#: frontend/scripts/analysis.gd
+msgid "%s: %s or worse"
+msgstr "{1}: {2} oder schlechter"
+
+#: frontend/scripts/analysis.gd
+msgid "%s better than %s"
+msgstr "{1} besser als {2}"
+
+#: frontend/scripts/analysis.gd
+msgid "%s below %s"
+msgstr "{1} unter {2}"
+
+#: frontend/scripts/analysis.gd
+msgid "%s at least %s"
+msgstr "{1} ab {2}"
+
+#: frontend/scripts/analysis.gd
+msgid "State of the country"
+msgstr "Lage des Landes"
+
+#: frontend/scripts/analysis.gd
+msgid "Number of regions with each problem. Click one to see where they are."
+msgstr "Zahl der Gebiete mit dem jeweiligen Problem. Ein Klick zeigt, wo sie liegen."
+
+#: frontend/scripts/analysis.gd
+msgid "Your searches"
+msgstr "Eigene Suchen"
+
+#: frontend/scripts/analysis.gd
+msgid "Your own search"
+msgstr "Eigene Suche"
+
+#: frontend/scripts/analysis.gd
+msgid "Choose a measure ▾"
+msgstr "Messgröße wählen ▾"
+
+#: frontend/scripts/analysis.gd
+msgid "no data on this map"
+msgstr "keine Daten auf dieser Karte"
+
+#: frontend/scripts/analysis.gd
+msgid "Not known yet. %s"
+msgstr "Noch nicht bekannt. {1}"
+
+#: frontend/scripts/analysis.gd
+msgid "Forget this search"
+msgstr "Diese Suche vergessen"
+
+#: frontend/scripts/analysis.gd
+msgid "◂ Back to the overview"
+msgstr "◂ Zurück zur Übersicht"
+
+#: frontend/scripts/analysis.gd
+msgid "A region must meet"
+msgstr "Ein Gebiet erfüllt"
+
+#: frontend/scripts/analysis.gd
+msgid "+ Measure ▾"
+msgstr "+ Messgröße ▾"
+
+#: frontend/scripts/analysis.gd
+msgid "Keep"
+msgstr "Behalten"
+
+#: frontend/scripts/analysis.gd
+msgid "Keep this search in the overview, for this and later games."
+msgstr "Diese Suche in der Übersicht behalten, für dieses und spätere Spiele."
+
+#: frontend/scripts/analysis.gd
+msgid "Remove this measure"
+msgstr "Diese Messgröße entfernen"
+
+#: frontend/scripts/analysis.gd
+msgid "Turn around: below the limit or from the limit up"
+msgstr "Umdrehen: unter dem Grenzwert oder ab dem Grenzwert"
+
+#: frontend/scripts/analysis.gd
+msgid "%d region%s"
+msgstr "{1} {1|Gebiet|Gebiete}"
+
+#: frontend/scripts/analysis.gd
+msgid "Order of the list"
+msgstr "Reihenfolge der Liste"
+
+#: frontend/scripts/analysis.gd
+msgid "%s people live there."
+msgstr "{1} Menschen leben dort."
+
+#: frontend/scripts/analysis.gd
+msgid "%d more than last season."
+msgstr "{1} mehr als in der letzten Jahreszeit."
+
+#: frontend/scripts/analysis.gd
+msgid "%d fewer than last season."
+msgstr "{1} weniger als in der letzten Jahreszeit."
+
+#: frontend/scripts/analysis.gd
+msgid "%d more are not known (hatched): nobody measures there."
+msgstr "{1} weitere sind nicht bekannt (schraffiert): Dort misst niemand."
+
+#: frontend/scripts/analysis.gd
+msgid "No region meets this. Move the limit to look further."
+msgstr "Kein Gebiet erfüllt das. Den Grenzwert verschieben, um weiter zu suchen."
+
+#: frontend/scripts/analysis.gd
+msgid "at the limit"
+msgstr "am Grenzwert"
+
+#: frontend/scripts/analysis.gd
+msgid "far beyond"
+msgstr "weit darüber"
+
+#: frontend/scripts/analysis.gd
+msgid "Show fewer"
+msgstr "Weniger zeigen"
+
+#: frontend/scripts/analysis.gd
+msgid "Show all %d"
+msgstr "Alle {1} zeigen"
+
+#: frontend/scripts/analysis.gd
+msgid "What helps:"
+msgstr "Was hilft:"
+
+#: frontend/scripts/analysis.gd
+msgid "Opens it for the region you selected in the list."
+msgstr "Öffnet es für das Gebiet, das in der Liste gewählt ist."
+
+#: frontend/scripts/analysis.gd
+msgid "near %s"
+msgstr "nahe {1}"
+
+#: frontend/scripts/analysis.gd
+msgid "not known"
+msgstr "nicht bekannt"
+
+#: frontend/scripts/analysis.gd
+msgid "State of this region"
+msgstr "Zustand dieses Gebiets"
+
+#: frontend/scripts/analysis.gd
+msgid "Change"
+msgstr "Ändern"
+
+#: frontend/scripts/analysis.gd
+msgid "Show the normal map"
+msgstr "Normale Karte zeigen"
+
+#: frontend/scripts/analysis.gd
+msgid "No town of this name."
+msgstr "Kein Ort mit diesem Namen."
+
+#: frontend/scripts/analysis.gd
+msgid "How the regions spread over the scale: the taller a bar, the more regions. Coloured bars match."
+msgstr "Wie sich die Gebiete auf der Skala verteilen: Je höher ein Balken, desto mehr Gebiete. Farbige Balken gehören zum Ergebnis."
 
 #: frontend/scripts/audio.gd
 msgid "Master"
@@ -2235,6 +2475,110 @@ msgstr "Weltmarktindex für Lebensmittel"
 msgid "Levers: the food laws in the Law window (section Food and trade): protein crops instead of maize, an irrigation programme, domestic sourcing, a food reserve. Irrigation takes its water from the rivers and the groundwater of the map."
 msgstr "Was sich tun lässt: die Ernährungsgesetze im Fenster Gesetze (unter „Ernährung und Handel“): Eiweißpflanzen statt Mais, ein Bewässerungsprogramm, heimischer Einkauf, eine Lebensmittelreserve. Die Bewässerung nimmt ihr Wasser aus den Flüssen und dem Grundwasser der Karte."
 
+#: frontend/scripts/goals.gd
+msgid "Find the region that needs you most"
+msgstr "Das Gebiet finden, das am meisten Hilfe braucht"
+
+#: frontend/scripts/goals.gd
+msgid "Open Find, choose Too little water and click the first region of the list."
+msgstr "„Suchen“ öffnen, „Zu wenig Wasser“ wählen und das erste Gebiet der Liste anklicken."
+
+#: frontend/scripts/goals.gd
+msgid "Bring water to a dry region"
+msgstr "Wasser in ein trockenes Gebiet bringen"
+
+#: frontend/scripts/goals.gd
+msgid "Order wells, a reservoir or a pipeline. Preview effect shows what changes before you pay."
+msgstr "Brunnen, einen Speicher oder eine Fernleitung beauftragen. „Wirkung zeigen“ zeigt vor dem Bezahlen, was sich ändert."
+
+#: frontend/scripts/goals.gd
+msgid "Make the tap water safe"
+msgstr "Das Trinkwasser sicher machen"
+
+#: frontend/scripts/goals.gd
+msgid "A plant cleans the water of a whole town. Begin where most people drink untreated water."
+msgstr "Eine Aufbereitung reinigt das Wasser eines ganzen Ortes. Am besten dort beginnen, wo die meisten Menschen ungereinigtes Wasser trinken."
+
+#: frontend/scripts/goals.gd
+msgid "Learn to measure"
+msgstr "Messen lernen"
+
+#: frontend/scripts/goals.gd
+msgid "Start Rain gauges or Stream gauges in Research. Without them you steer blind."
+msgstr "In der Forschung Regenmesser oder Pegel an Flüssen beginnen. Ohne sie bleibt vieles im Dunkeln."
+
+#: frontend/scripts/goals.gd
+msgid "Put up your first station"
+msgstr "Die erste Messstelle aufstellen"
+
+#: frontend/scripts/goals.gd
+msgid "Build, then Station. From then on the map knows this river or this rain."
+msgstr "Bauen, dann Messstelle. Ab dann kennt die Karte diesen Fluss oder diesen Regen."
+
+#: frontend/scripts/goals.gd
+msgid "Pass a law"
+msgstr "Ein Gesetz beschließen"
+
+#: frontend/scripts/goals.gd
+msgid "Laws cost influence and work slowly, but they work everywhere at once."
+msgstr "Gesetze kosten Einfluss und wirken langsam, aber sie wirken überall zugleich."
+
+#: frontend/scripts/goals.gd
+msgid "Protect a town from floods"
+msgstr "Einen Ort vor Hochwasser schützen"
+
+#: frontend/scripts/goals.gd
+msgid "Levees protect people at once. A floodplain given back helps everybody downstream."
+msgstr "Dämme schützen die Menschen sofort. Eine zurückgegebene Au hilft allen flussabwärts."
+
+#: frontend/scripts/goals.gd
+msgid "Deliver 95 % of the water"
+msgstr "95 % des Wassers liefern"
+
+#: frontend/scripts/goals.gd
+msgid "Supply shows who went short last season, and why."
+msgstr "„Versorgung“ zeigt, wer in der letzten Jahreszeit zu wenig bekam und warum."
+
+#: frontend/scripts/goals.gd
+msgid "Bring the approval to 50"
+msgstr "Die Zustimmung auf 50 bringen"
+
+#: frontend/scripts/goals.gd
+msgid "Below 50 the next election can be lost. Click Approval in the top bar to see how it moves."
+msgstr "Unter 50 kann die nächste Wahl verloren gehen. Ein Klick auf „Zustimmung“ in der oberen Leiste zeigt den Verlauf."
+
+#: frontend/scripts/goals.gd
+msgid "First goals, %d of %d done"
+msgstr "Erste Ziele, {1} von {2} erreicht"
+
+#: frontend/scripts/goals.gd
+msgid "Close the goals. Menu, First goals brings them back."
+msgstr "Ziele schließen. „Menü“, „Erste Ziele“ bringt sie zurück."
+
+#: frontend/scripts/goals.gd
+msgid "✓ Done: %s"
+msgstr "✓ Erreicht: {1}"
+
+#: frontend/scripts/goals.gd
+msgid "You know how it works"
+msgstr "Du weißt jetzt, wie es geht"
+
+#: frontend/scripts/goals.gd
+msgid "All first goals are met. The campaign runs to its end; the season report tells you what matters next."
+msgstr "Alle ersten Ziele sind erreicht. Die Kampagne läuft bis zu ihrem Ende; der Bericht sagt, was als Nächstes wichtig ist."
+
+#: frontend/scripts/goals.gd
+msgid "Show me"
+msgstr "Zeigen"
+
+#: frontend/scripts/goals.gd
+msgid "Hide the list"
+msgstr "Liste ausblenden"
+
+#: frontend/scripts/goals.gd
+msgid "All goals"
+msgstr "Alle Ziele"
+
 #: frontend/scripts/health.gd
 msgid "Public health needs the player actions of the package."
 msgstr "Öffentliche Gesundheit braucht die Spieleraktionen dieser Karte."
@@ -2394,10 +2738,6 @@ msgstr "Rücklage (unter null: Schulden)"
 #: frontend/scripts/hud.gd
 msgid "million EUR"
 msgstr "Mio. EUR"
-
-#: frontend/scripts/hud.gd
-msgid "Approval"
-msgstr "Zustimmung"
 
 #: frontend/scripts/hud.gd
 msgid "points of 100"
@@ -2668,10 +3008,6 @@ msgid "about %.0f mm (model)"
 msgstr "etwa {1} mm (Modell)"
 
 #: frontend/scripts/hud.gd
-msgid "not known"
-msgstr "nicht bekannt"
-
-#: frontend/scripts/hud.gd
 msgid "an operational hydrological model (research) estimates evaporation"
 msgstr "ein hydrologisches Modell im Betrieb (Forschung) schätzt die Verdunstung"
 
@@ -2742,14 +3078,6 @@ msgstr "der Menschen"
 #: frontend/scripts/hud.gd
 msgid "%+.1f points"
 msgstr "{1} Punkte"
-
-#: frontend/scripts/hud.gd
-msgid "Debt"
-msgstr "Schulden"
-
-#: frontend/scripts/hud.gd
-msgid "Reserve"
-msgstr "Rücklage"
 
 #: frontend/scripts/hud.gd
 msgid "%s%s this season"
@@ -2972,6 +3300,10 @@ msgid "Start playing"
 msgstr "Spielen"
 
 #: frontend/scripts/intro.gd
+msgid "Show me around"
+msgstr "Führe mich herum"
+
+#: frontend/scripts/intro.gd
 msgid "Your map"
 msgstr "Deine Karte"
 
@@ -2996,8 +3328,8 @@ msgid "Your role"
 msgstr "Deine Aufgabe"
 
 #: frontend/scripts/intro.gd
-msgid "You run the water administration of a country whose rivers, lakes and aquifers are those of the %s. Season by season you decide what to build, what to research and which laws to pass."
-msgstr "Du leitest die Wasserverwaltung eines Landes, dessen Flüsse, Seen und Grundwasserleiter jene des Gebiets {1} sind. Jede Jahreszeit entscheidest du, was gebaut, was erforscht und welches Gesetz beschlossen wird."
+msgid "You run the water administration of a country. Its land, rivers and groundwater are real: %s. Season by season you decide what to build, what to research and which laws to pass."
+msgstr "Du leitest die Wasserverwaltung eines Landes. Sein Land, seine Flüsse und sein Grundwasser sind echt: {1}. Jahreszeit für Jahreszeit entscheidest du, was gebaut und erforscht wird und welche Gesetze gelten."
 
 #: frontend/scripts/intro.gd
 msgid "Your goal"
@@ -3008,28 +3340,20 @@ msgid "Keep every person supplied with safe drinking water through droughts, flo
 msgstr "Versorge alle Menschen mit sicherem Trinkwasser, durch Dürren, Hochwasser und Epidemien, ohne dass dir das Geld oder die Zustimmung der Menschen ausgeht."
 
 #: frontend/scripts/intro.gd
-msgid "One turn, one season"
-msgstr "Ein Zug, eine Jahreszeit"
+msgid "How a season goes"
+msgstr "So läuft eine Jahreszeit"
 
 #: frontend/scripts/intro.gd
-msgid "Plan your orders, then press Next season (top left). The simulation plays the season, your projects and laws take effect, and a summary shows what happened: supply, money, approval and the events. The Season tab on the right keeps the full report."
-msgstr "Plane deine Aufträge und drücke dann „Nächste Jahreszeit“ (oben links). Die Simulation spielt die Jahreszeit, deine Projekte und Gesetze werden wirksam, und eine Zusammenfassung zeigt, was geschah: Versorgung, Geld, Zustimmung und Ereignisse. Rechts unter „Jahreszeit“ steht der ganze Bericht."
+msgid "First look: Find (top bar) counts the regions that lack water, drink untreated water or have sick rivers. Then act: Build, Research and Law. Then press Next season (top left) and read what happened."
+msgstr "Zuerst schauen: „Suchen“ (oben) zählt die Gebiete, denen Wasser fehlt, die ungereinigtes Wasser trinken oder kranke Flüsse haben. Dann handeln: Bauen, Forschung und Gesetze. Dann „Nächste Jahreszeit“ (oben links) drücken und lesen, was geschah."
 
 #: frontend/scripts/intro.gd
 msgid "You see only what you measure"
 msgstr "Du siehst nur, was du misst"
 
 #: frontend/scripts/intro.gd
-msgid "Map views (left) show what your research and your monitoring stations allow; locked views say what they need. Click the map to inspect a unit or a town."
-msgstr "Die Ansichten (links) zeigen, was deine Forschung und deine Messstellen erlauben; gesperrte Ansichten sagen, was sie brauchen. Klicke auf die Karte, um ein Teilgebiet oder einen Ort anzusehen."
-
-#: frontend/scripts/intro.gd
-msgid "Where things are"
-msgstr "Wo du was findest"
-
-#: frontend/scripts/intro.gd
-msgid "Build (top bar): reservoirs, wells, pipelines, treatment plants, stations and land use. Research buys knowledge and unlocks stations and views. Law, Supply, Budget, Health and Climate open their windows. Projects (right) lists what is being built."
-msgstr "Bauen (obere Leiste): Speicher, Brunnen, Fernleitungen, Aufbereitung, Messstellen und Landnutzung. Forschung bringt Wissen und schaltet Messstellen und Ansichten frei. Gesetze, Versorgung, Budget, Gesundheit und Klima öffnen ihre Fenster. Projekte (rechts) zeigt, was gerade gebaut wird."
+msgid "Much of the country is unknown at the start. Research and stations open more map views and more measures."
+msgstr "Vieles im Land ist am Anfang unbekannt. Forschung und Messstellen öffnen weitere Ansichten und Messgrößen."
 
 #: frontend/scripts/landuse.gd
 msgid "Primary (mechanical)"
@@ -3096,12 +3420,12 @@ msgid "Drag to pan, wheel to zoom, click to inspect"
 msgstr "Ziehen verschiebt, das Mausrad vergrößert, ein Klick gibt Auskunft"
 
 #: frontend/scripts/layout.gd
-msgid "▸ Map views"
-msgstr "▸ Ansichten"
+msgid "▸ Map"
+msgstr "▸ Karte"
 
 #: frontend/scripts/layout.gd
-msgid "▾ Map views"
-msgstr "▾ Ansichten"
+msgid "▾ Map views, find regions"
+msgstr "▾ Ansichten, Gebiete finden"
 
 #: frontend/scripts/layout.gd
 msgid "◂ Report"
@@ -3158,6 +3482,54 @@ msgstr "Mit den alten Daten spielen"
 #: frontend/scripts/main.gd
 msgid "Re-exporting the game data, this takes a minute ..."
 msgstr "Die Spieldaten werden neu erzeugt, das dauert eine Minute ..."
+
+#: frontend/scripts/main.gd
+msgid "Menu"
+msgstr "Menü"
+
+#: frontend/scripts/main.gd
+msgid "Save and load, guided tour, introduction, language and sound."
+msgstr "Speichern und laden, Tour, Einführung, Sprache und Ton."
+
+#: frontend/scripts/main.gd
+msgid "Save and load"
+msgstr "Speichern und laden"
+
+#: frontend/scripts/main.gd
+msgid "Save the campaign or load another one (F5 quick save, F9 quick load)"
+msgstr "Die Kampagne speichern oder eine andere laden (F5 schnell speichern, F9 schnell laden)"
+
+#: frontend/scripts/main.gd
+msgid "Guided tour"
+msgstr "Geführte Tour"
+
+#: frontend/scripts/main.gd
+msgid "A walk through the screen and your first decisions"
+msgstr "Ein Gang durch den Bildschirm und die ersten Entscheidungen"
+
+#: frontend/scripts/main.gd
+msgid "First goals"
+msgstr "Erste Ziele"
+
+#: frontend/scripts/main.gd
+msgid "Show the list of first goals again"
+msgstr "Die Liste der ersten Ziele wieder zeigen"
+
+#: frontend/scripts/main.gd
+msgid "Introduction"
+msgstr "Einführung"
+
+#: frontend/scripts/main.gd
+msgid "Who you are, and what the game is about"
+msgstr "Wer du bist und worum es im Spiel geht"
+
+#: frontend/scripts/main.gd
+msgid "Settings and about"
+msgstr "Einstellungen und Info"
+
+#: frontend/scripts/main.gd
+msgid "Language, sound, map detail, and technical details of the map"
+msgstr "Sprache, Ton, Kartendetail und technische Angaben zur Karte"
 
 #: frontend/scripts/main.gd
 msgid "Terrain"
@@ -3444,12 +3816,12 @@ msgid "+%d more"
 msgstr "+{1} weitere"
 
 #: frontend/scripts/news.gd
-msgid "Newspaper"
+msgid "News"
 msgstr "Zeitung"
 
 #: frontend/scripts/news.gd
-msgid "Front page of the latest season with world news, and the archive"
-msgstr "Titelseite der letzten Jahreszeit mit Weltnachrichten, dazu das Archiv"
+msgid "The newspaper: front page of the latest season with world news, and the archive"
+msgstr "Die Zeitung: Titelseite der letzten Jahreszeit mit Weltnachrichten und das Archiv"
 
 #: frontend/scripts/news.gd
 msgid "Older"
@@ -3516,14 +3888,6 @@ msgid "Nothing ordered. Pick a tool in the action bar and click a unit."
 msgstr "Nichts beauftragt. In der oberen Leiste ein Werkzeug wählen und ein Teilgebiet anklicken."
 
 #: frontend/scripts/orders.gd
-msgid "Show fewer"
-msgstr "Weniger zeigen"
-
-#: frontend/scripts/orders.gd
-msgid "Show all %d"
-msgstr "Alle {1} zeigen"
-
-#: frontend/scripts/orders.gd
 msgid "Other orders of this season"
 msgstr "Weitere Aufträge dieser Jahreszeit"
 
@@ -3550,10 +3914,6 @@ msgstr "eingereiht, Beginn am Ende der Jahreszeit (Bauzeit {1} Jahreszeiten)"
 #: frontend/scripts/orders.gd
 msgid "building, %d seasons left"
 msgstr "im Bau, noch {1} Jahreszeiten"
-
-#: frontend/scripts/orders.gd
-msgid "Keep"
-msgstr "Behalten"
 
 #: frontend/scripts/orders.gd
 msgid "Take the order back and keep the work."
@@ -4168,10 +4528,6 @@ msgid "Saves"
 msgstr "Spielstände"
 
 #: frontend/scripts/saves.gd
-msgid "Save the campaign or load another one (F5 quick save, F9 quick load)"
-msgstr "Die Kampagne speichern oder eine andere laden (F5 schnell speichern, F9 schnell laden)"
-
-#: frontend/scripts/saves.gd
 msgid "Save"
 msgstr "Speichern"
 
@@ -4592,8 +4948,8 @@ msgid "Button"
 msgstr "Knopf"
 
 #: frontend/scripts/tutorial.gd
-msgid "Guided tour, %d of %d"
-msgstr "Geführte Tour, {1} von {2}"
+msgid "%s · step %d of %d"
+msgstr "{1} · Schritt {2} von {3}"
 
 #: frontend/scripts/tutorial.gd
 msgid "Skip this step"
@@ -4612,108 +4968,260 @@ msgid "Play on"
 msgstr "Weiterspielen"
 
 #: frontend/scripts/tutorial.gd
-msgid "Your valley"
-msgstr "Dein Tal"
+msgid "The screen"
+msgstr "Der Bildschirm"
 
 #: frontend/scripts/tutorial.gd
-msgid "This is the land you look after. Drag the map, zoom with the wheel, then click a place. The list on the left shows what you know about it. Much is still locked."
-msgstr "Um dieses Land kümmerst du dich. Ziehe die Karte, vergrößere mit dem Mausrad und klicke dann auf einen Ort. Die Liste links zeigt, was du darüber weißt. Vieles ist noch gesperrt."
+msgid "Your job"
+msgstr "Deine Aufgabe"
+
+#: frontend/scripts/tutorial.gd
+msgid "You run the water of this country. Everybody needs enough clean water, in dry years too. Rivers and groundwater must stay healthy, and the money must last."
+msgstr "Du leitest das Wasser dieses Landes. Alle brauchen genug sauberes Wasser, auch in trockenen Jahren. Flüsse und Grundwasser müssen gesund bleiben, und das Geld muss reichen."
+
+#: frontend/scripts/tutorial.gd
+msgid "Keep an eye on these four"
+msgstr "Behalte diese vier im Auge"
+
+#: frontend/scripts/tutorial.gd
+msgid "Reserve is your money. Approval below 50 can cost you the next election. Influence pays for laws. Stations measure: what nobody measures stays unknown. Click a figure to see what stands behind it."
+msgstr "Die Rücklage ist dein Geld. Eine Zustimmung unter 50 kann dich die nächste Wahl kosten. Einfluss bezahlt Gesetze. Messstellen messen: Was niemand misst, bleibt unbekannt. Ein Klick auf eine Zahl zeigt, was dahintersteht."
+
+#: frontend/scripts/tutorial.gd
+msgid "Find shows where the problems are. Build puts up wells, plants and dams. Research and Law change what is possible. Everything with an outline can be clicked; the mouse shows what it does."
+msgstr "„Suchen“ zeigt, wo die Probleme sind. „Bauen“ errichtet Brunnen, Aufbereitung und Staudämme. Forschung und Gesetze ändern, was möglich ist. Alles mit einem Rahmen kann man anklicken; die Maus zeigt, was es tut."
+
+#: frontend/scripts/tutorial.gd
+msgid "Your land"
+msgstr "Dein Land"
+
+#: frontend/scripts/tutorial.gd
+msgid "Drag moves the map, the wheel zooms."
+msgstr "Ziehen bewegt die Karte, das Mausrad zoomt."
+
+#: frontend/scripts/tutorial.gd
+msgid "Click a place on the map."
+msgstr "Klicke auf einen Ort auf der Karte."
+
+#: frontend/scripts/tutorial.gd
+msgid "What you know about a place"
+msgstr "Was du über einen Ort weißt"
+
+#: frontend/scripts/tutorial.gd
+msgid "The Inspector tells what is known about the place you clicked. The tab Season keeps the report of the season, the tab Projects shows what is being built."
+msgstr "Die „Auskunft“ sagt, was über den angeklickten Ort bekannt ist. Der Reiter „Jahreszeit“ enthält den Bericht, der Reiter „Projekte“ zeigt, was gebaut wird."
+
+#: frontend/scripts/tutorial.gd
+msgid "Look at the land in another way"
+msgstr "Sieh das Land mit anderen Augen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Each map view shows one thing: rivers, groundwater, water use. The small squares show how well you know it. Research and stations open the locked views."
+msgstr "Jede Ansicht zeigt eine Sache: Flüsse, Grundwasser, Wasserverbrauch. Die kleinen Quadrate zeigen, wie gut du sie kennst. Forschung und Messstellen öffnen die gesperrten Ansichten."
+
+#: frontend/scripts/tutorial.gd
+msgid "A season"
+msgstr "Eine Jahreszeit"
 
 #: frontend/scripts/tutorial.gd
 msgid "Time passes in seasons"
 msgstr "Die Zeit vergeht in Jahreszeiten"
 
 #: frontend/scripts/tutorial.gd
-msgid "Press Next season. Rain falls, rivers rise, people drink. You see the result at once."
-msgstr "Drücke „Nächste Jahreszeit“. Regen fällt, Flüsse steigen, Menschen trinken. Das Ergebnis siehst du sofort."
+msgid "One turn is one season. Rain falls, rivers rise, people drink."
+msgstr "Ein Zug ist eine Jahreszeit. Regen fällt, Flüsse steigen, Menschen trinken."
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Next season."
+msgstr "Drücke „Nächste Jahreszeit“."
 
 #: frontend/scripts/tutorial.gd
 msgid "The season report"
 msgstr "Der Bericht"
 
 #: frontend/scripts/tutorial.gd
-msgid "The top story matters most. Read the report on the right, then close the note with Dismiss or Read the season report."
-msgstr "Die oberste Meldung ist die wichtigste. Lies den Bericht rechts und schließe dann die Notiz mit „Ausblenden“ oder „Bericht lesen“."
+msgid "The top story matters most. The report on the right has the rest."
+msgstr "Die oberste Meldung ist die wichtigste. Der Bericht rechts enthält den Rest."
+
+#: frontend/scripts/tutorial.gd
+msgid "Close the note with Dismiss or Read the season report."
+msgstr "Schließe die Meldung mit „Ausblenden“ oder „Bericht lesen“."
 
 #: frontend/scripts/tutorial.gd
 msgid "Ask why"
 msgstr "Frag nach dem Warum"
 
 #: frontend/scripts/tutorial.gd
-msgid "Press Why? under a story in the report. Then follow one of the lines. The map shows the place of every cause."
-msgstr "Drücke „Warum?“ unter einer Meldung im Bericht. Folge dann einer der Zeilen. Die Karte zeigt den Ort jeder Ursache."
+msgid "Every problem has causes, and every cause has a place on the map."
+msgstr "Jedes Problem hat Ursachen, und jede Ursache hat einen Ort auf der Karte."
 
 #: frontend/scripts/tutorial.gd
-msgid "Knowledge comes first"
-msgstr "Zuerst kommt das Wissen"
+msgid "Press Why? under a story in the report. Then follow one of the lines."
+msgstr "Drücke „Warum?“ unter einer Meldung im Bericht. Folge dann einer der Zeilen."
 
 #: frontend/scripts/tutorial.gd
-msgid "Open Research and start Rain gauges or Stream gauges. Without stations the game tells you what it does not know."
-msgstr "Öffne „Forschung“ und beginne mit Niederschlagsmessstellen oder Pegeln. Ohne Messstellen sagt dir das Spiel, was es nicht weiß."
+msgid "Find and fix"
+msgstr "Finden und beheben"
+
+#: frontend/scripts/tutorial.gd
+msgid "Find the trouble"
+msgstr "Finde die Probleme"
+
+#: frontend/scripts/tutorial.gd
+msgid "You do not have to click on every region. Find counts the regions with each problem."
+msgstr "Du musst nicht jedes Gebiet anklicken. „Suchen“ zählt die Gebiete mit jedem Problem."
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Find, then one of the problems in the list."
+msgstr "Drücke „Suchen“, dann eines der Probleme in der Liste."
+
+#: frontend/scripts/tutorial.gd
+msgid "Set your own limit"
+msgstr "Setze deinen eigenen Grenzwert"
+
+#: frontend/scripts/tutorial.gd
+msgid "Coloured regions are beyond the limit, the darker the worse. Hatched ones are not known. You can add more measures and combine them."
+msgstr "Farbige Gebiete liegen jenseits des Grenzwerts, je dunkler, desto schlimmer. Schraffierte sind nicht bekannt. Du kannst weitere Messgrößen hinzufügen und verbinden."
+
+#: frontend/scripts/tutorial.gd
+msgid "Move the slider and watch the map."
+msgstr "Verschiebe den Regler und beobachte die Karte."
+
+#: frontend/scripts/tutorial.gd
+msgid "Go there"
+msgstr "Geh hin"
+
+#: frontend/scripts/tutorial.gd
+msgid "The list puts the worst region first."
+msgstr "Die Liste beginnt mit dem schlimmsten Gebiet."
+
+#: frontend/scripts/tutorial.gd
+msgid "Click a region in the list. Is it empty? Move the slider until regions appear."
+msgstr "Klicke auf ein Gebiet in der Liste. Ist sie leer? Verschiebe den Regler, bis Gebiete erscheinen."
 
 #: frontend/scripts/tutorial.gd
 msgid "Build wells"
 msgstr "Brunnen bauen"
 
 #: frontend/scripts/tutorial.gd
-msgid "Open Build, choose Wells and click a town on the map. The panel below names the price."
-msgstr "Öffne „Bauen“, wähle „Brunnen“ und klicke auf einen Ort auf der Karte. Das Fenster darunter nennt den Preis."
+msgid "Wells are the quickest help for a dry town. The panel below names the price."
+msgstr "Brunnen helfen einem trockenen Ort am schnellsten. Das Feld unten nennt den Preis."
+
+#: frontend/scripts/tutorial.gd
+msgid "Open Build, choose Wells and click a town on the map."
+msgstr "Öffne „Bauen“, wähle „Brunnen“ und klicke auf einen Ort auf der Karte."
 
 #: frontend/scripts/tutorial.gd
 msgid "Look before you pay"
 msgstr "Erst schauen, dann zahlen"
 
 #: frontend/scripts/tutorial.gd
-msgid "Press Preview effect. Grey is the future without the wells, blue with them."
-msgstr "Drücke „Wirkung zeigen“. Grau ist die Zukunft ohne die Brunnen, blau jene mit ihnen."
+msgid "Grey is the future without the wells, blue with them."
+msgstr "Grau ist die Zukunft ohne die Brunnen, blau die mit ihnen."
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Preview effect."
+msgstr "Drücke „Wirkung zeigen“."
 
 #: frontend/scripts/tutorial.gd
 msgid "Give the order"
 msgstr "Den Auftrag geben"
 
 #: frontend/scripts/tutorial.gd
-msgid "Press Order. Construction starts when the season ends. The tab Projects shows the queue."
-msgstr "Drücke „Beauftragen“. Der Bau beginnt am Ende der Jahreszeit. Unter „Projekte“ siehst du, was ansteht."
+msgid "Construction starts when the season ends. The tab Projects shows the queue."
+msgstr "Der Bau beginnt am Ende der Jahreszeit. Der Reiter „Projekte“ zeigt die Aufträge."
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Order."
+msgstr "Drücke „Beauftragen“."
+
+#: frontend/scripts/tutorial.gd
+msgid "Knowledge and laws"
+msgstr "Wissen und Gesetze"
+
+#: frontend/scripts/tutorial.gd
+msgid "Knowledge comes first"
+msgstr "Zuerst kommt das Wissen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Without stations the game tells you what it does not know."
+msgstr "Ohne Messstellen sagt dir das Spiel, was es nicht weiß."
+
+#: frontend/scripts/tutorial.gd
+msgid "Open Research and start Rain gauges or Stream gauges."
+msgstr "Öffne „Forschung“ und beginne Regenmesser oder Pegel an Flüssen."
 
 #: frontend/scripts/tutorial.gd
 msgid "Laws change what people do"
 msgstr "Gesetze ändern, was Menschen tun"
 
 #: frontend/scripts/tutorial.gd
-msgid "Open Law and look at one of them. A law costs political capital and works only after some seasons. Close the window when you have seen enough."
-msgstr "Öffne „Gesetze“ und sieh dir eines an. Ein Gesetz kostet politisches Kapital und wirkt erst nach einigen Jahreszeiten. Schließe das Fenster, wenn du genug gesehen hast."
+msgid "A law costs influence and works only after some seasons, but it works everywhere."
+msgstr "Ein Gesetz kostet Einfluss und wirkt erst nach einigen Jahreszeiten, aber es wirkt überall."
+
+#: frontend/scripts/tutorial.gd
+msgid "Open Law, look at one of them, then close the window."
+msgstr "Öffne „Gesetze“, sieh dir eines an und schließe dann das Fenster."
 
 #: frontend/scripts/tutorial.gd
 msgid "Let it happen"
 msgstr "Lass es geschehen"
 
 #: frontend/scripts/tutorial.gd
-msgid "Press Next season again. Your orders and your research begin."
-msgstr "Drücke noch einmal „Nächste Jahreszeit“. Deine Aufträge und deine Forschung beginnen."
+msgid "Your orders and your research begin when the season ends."
+msgstr "Deine Aufträge und deine Forschung beginnen am Ende der Jahreszeit."
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Next season again."
+msgstr "Drücke noch einmal „Nächste Jahreszeit“."
 
 #: frontend/scripts/tutorial.gd
 msgid "Put up a station"
 msgstr "Eine Messstelle errichten"
 
 #: frontend/scripts/tutorial.gd
-msgid "When the research is done, choose Station under Build and order one near a town. From then on you know its river or its rain. Not ready yet? Play a season or skip this."
-msgstr "Wenn die Forschung fertig ist, wähle unter „Bauen“ die „Messstelle“ und beauftrage eine nahe einem Ort. Von da an kennst du seinen Fluss oder seinen Regen. Noch nicht so weit? Spiele eine Jahreszeit oder überspringe den Schritt."
+msgid "From then on you know its river or its rain."
+msgstr "Ab dann kennst du seinen Fluss oder seinen Regen."
+
+#: frontend/scripts/tutorial.gd
+msgid "When the research is done, choose Station under Build and order one near a town. Not ready yet? Play a season or skip this."
+msgstr "Wenn die Forschung fertig ist, wähle „Messstelle“ unter „Bauen“ und beauftrage eine bei einem Ort. Noch nicht fertig? Spiele eine Jahreszeit oder überspringe den Schritt."
 
 #: frontend/scripts/tutorial.gd
 msgid "Where the water goes"
 msgstr "Wohin das Wasser geht"
 
 #: frontend/scripts/tutorial.gd
-msgid "Open More, then Water balance. Every stream is as wide as its water. Click a place on the map to see only its catchment."
-msgstr "Öffne „Mehr“ und dann „Wasserbilanz“. Jeder Strom ist so breit wie sein Wasser. Klicke auf einen Ort auf der Karte, um nur sein Einzugsgebiet zu sehen."
+msgid "Every stream of the diagram is as wide as its water. Click a place on the map to see only its catchment."
+msgstr "Jeder Strom im Bild ist so breit wie sein Wasser. Ein Klick auf die Karte zeigt nur das Einzugsgebiet dieses Ortes."
+
+#: frontend/scripts/tutorial.gd
+msgid "Open World, then Water balance."
+msgstr "Öffne „Welt“, dann „Wasserbilanz“."
+
+#: frontend/scripts/tutorial.gd
+msgid "On your own"
+msgstr "Ab jetzt allein"
+
+#: frontend/scripts/tutorial.gd
+msgid "What to look out for"
+msgstr "Worauf du achten solltest"
+
+#: frontend/scripts/tutorial.gd
+msgid "Dry summers: stores must be full before. Untreated tap water makes people ill. Debt grows by itself. Before an election the approval counts. The season report and Find tell you first."
+msgstr "Trockene Sommer: Die Speicher müssen vorher voll sein. Ungereinigtes Trinkwasser macht krank. Schulden wachsen von selbst. Vor einer Wahl zählt die Zustimmung. Der Bericht und „Suchen“ sagen es dir zuerst."
 
 #: frontend/scripts/tutorial.gd
 msgid "It is your country now"
 msgstr "Jetzt ist es dein Land"
 
 #: frontend/scripts/tutorial.gd
-msgid "Keep the taps running and the water clean. Ask Why? whenever something goes wrong, and ask your advisors when you want to hear five opinions."
-msgstr "Sorge dafür, dass Wasser aus den Hähnen kommt und sauber bleibt. Frag „Warum?“, wenn etwas schiefgeht, und frag deine Berater, wenn du fünf Meinungen hören willst."
+msgid "Your first goals stand at the lower left, each with a button Show me. Ask Why? whenever something goes wrong."
+msgstr "Deine ersten Ziele stehen links unten, jedes mit dem Knopf „Zeigen“. Frage „Warum?“, wenn etwas schiefgeht."
+
+#: frontend/scripts/tutorial.gd
+msgid "Inspector"
+msgstr "Auskunft"
 
 #: frontend/scripts/views.gd
 msgid "model estimate"
@@ -4866,10 +5374,6 @@ msgstr "Abfluss des Orts in die Becken"
 #: frontend/scripts/views.gd
 msgid "Throttled outflow"
 msgstr "Gedrosselter Abfluss"
-
-#: frontend/scripts/views.gd
-msgid "Inspector"
-msgstr "Auskunft"
 
 #: frontend/scripts/views.gd
 msgid "%s: simulated, not governed. Its water, towns and rivers run in the model, but you cannot build, legislate or spend there, and it does not count in your budget, approval or national figures."

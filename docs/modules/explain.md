@@ -105,11 +105,15 @@ advisors" in the season report shows all of them and the switch. The thresholds 
 
 ## 6. Guided tour
 
-Thirteen steps on `ybbs-opponitz`. A card at the top of the map names one thing to do and goes on when the player has done
-it; a pen frame marks the button. No step blocks the interface; each step and the tour can be skipped.
+22 steps in five parts: the screen (figures, tools, map, docks), a season with its report and the question why, find and
+fix (a search for regions, wells, the preview, the order), knowledge and laws, and what to look out for. It runs on every
+map with player actions. A card at the top of the map explains one thing. Where there is something to do, the task
+stands in a box of its own and the card goes on when the player has done it. A pen frame marks the part of the screen and
+an arrow leads to it. No step blocks the interface; each step and the tour can be skipped, and Back returns.
 
-The start screen offers the tour as its first card once (`user://settings.cfg`, section `tutorial`). Later it is a link
-under New game and a button in the About window, where it runs on the present map. Steps and texts are the table `STEPS`.
+The introduction offers the tour ("Show me around"). The start screen offers it as its first card once
+(`user://settings.cfg`, section `tutorial`). Later it is in the tray Menu, where it runs on the present map. Steps and
+texts are the table `STEPS`. The tour ends in the first goals (`docs/modules/analysis.md`, section 3).
 
 ## 7. Saves and texts
 

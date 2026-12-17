@@ -107,6 +107,7 @@ var _known_open := {}  # views that were open (not locked) before: id -> true
 var _seen := {}  # views selected at least once
 var _new_views := {}  # views opened by research during the game, not looked at yet
 var _legend_hidden := false
+var glance := Callable()  # (box, unit): adds the state of a region to its inspector (analysis.gd)
 var finding := false  # a search for regions colours the map (set_find)
 var _legend_wanted := false
 var _hover_position := Vector2(-1, -1)
@@ -880,6 +881,8 @@ func _refresh_inspector() -> void:
 			Style.gap(_inspector_rows, Style.SPACE_2)
 			_inspector_rows.add_child(flash)
 	_inspector_source.text = Style.units("Source: " + _plain(info["source"]))
+	if glance.is_valid():
+		glance.call(_inspector_rows, selected_unit)
 
 
 ## Headline of a unit: its largest settlement (the inspector of the map names places, not

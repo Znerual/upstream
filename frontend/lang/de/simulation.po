@@ -1627,6 +1627,162 @@ msgstr "kein Ladevorgang gestartet"
 msgid "not loaded"
 msgstr "nicht geladen"
 
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Floods and hazards"
+msgstr "Hochwasser und Gefahren"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "What could be improved"
+msgstr "Was besser werden kann"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Share of the water demand that was delivered in the last season."
+msgstr "Anteil des Wasserbedarfs, der in der letzten Jahreszeit geliefert wurde."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Missing water"
+msgstr "Fehlendes Wasser"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Water that was asked for and not delivered, mean of the last season."
+msgstr "Wasser, das verlangt und nicht geliefert wurde, Mittel der letzten Jahreszeit."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People with untreated tap water"
+msgstr "Menschen mit ungereinigtem Trinkwasser"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People on a public supply without a working treatment plant. A plant (Build, Plant) makes their water safe."
+msgstr "Menschen an einer öffentlichen Versorgung ohne funktionierende Aufbereitung. Eine Aufbereitung (Bauen, Aufbereitung) macht ihr Wasser sicher."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People on their own wells"
+msgstr "Menschen mit eigenem Brunnen"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People who are not connected to a public supply. Nobody tests or treats their water."
+msgstr "Menschen ohne Anschluss an eine öffentliche Versorgung. Niemand prüft oder reinigt ihr Wasser."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "What people, farms and industry ask for at this time of the year."
+msgstr "Was Menschen, Landwirtschaft und Industrie zu dieser Zeit des Jahres verlangen."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People"
+msgstr "Menschen"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Residents. Combine it with another measure to see only the places where many people live."
+msgstr "Einwohner. Zusammen mit einer anderen Messgröße zeigt es nur die Orte, an denen viele Menschen leben."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "% of the mean flow"
+msgstr "% des mittleren Abflusses"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Flow of the last season against the long-term mean of the same river."
+msgstr "Abfluss der letzten Jahreszeit im Vergleich zum langjährigen Mittel desselben Flusses."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Water taken from the river"
+msgstr "Aus dem Fluss entnommenes Wasser"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Water demand of the region against the mean flow of its river. Above 20 % a river is under stress."
+msgstr "Wasserbedarf des Gebiets im Vergleich zum mittleren Abfluss seines Flusses. Über 20 % steht ein Fluss unter Druck."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "River health"
+msgstr "Zustand des Flusses"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Ecological status from 1 (high) to 5 (bad). The European target is 2 (good)."
+msgstr "Ökologischer Zustand von 1 (sehr gut) bis 5 (schlecht). Das europäische Ziel ist 2 (gut)."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Nitrate in the river"
+msgstr "Nitrat im Fluss"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Fertiliser washed off the fields. The limit for drinking water is 50."
+msgstr "Von den Feldern gewaschener Dünger. Der Grenzwert für Trinkwasser ist 50."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Faecal bacteria in the river"
+msgstr "Fäkalbakterien im Fluss"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "per 100 mL"
+msgstr "pro 100 ml"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Sewage and manure. The limit for bathing is 500."
+msgstr "Abwasser und Gülle. Der Grenzwert zum Baden ist 500."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Mud in the river"
+msgstr "Schlamm im Fluss"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Suspended sediment. Turbid water is hard to treat."
+msgstr "Schwebstoffe. Trübes Wasser ist schwer aufzubereiten."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Mean of the last season. Trout suffer above about 20."
+msgstr "Mittel der letzten Jahreszeit. Forellen leiden über etwa 20."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "% of a full soil"
+msgstr "% eines vollen Bodens"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Dry soil means thirsty fields and more irrigation."
+msgstr "Trockener Boden heißt durstige Felder und mehr Bewässerung."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Depth of the groundwater"
+msgstr "Tiefe des Grundwassers"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Distance from the surface to the water table. Deep groundwater is costly to pump."
+msgstr "Abstand von der Oberfläche zum Grundwasserspiegel. Tiefes Grundwasser ist teuer zu pumpen."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People in the flood zone without levees"
+msgstr "Menschen im Hochwassergebiet ohne Dämme"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "People whom a rare flood would reach. Levees (Build, Floods and rivers) protect them."
+msgstr "Menschen, die ein seltenes Hochwasser erreichen würde. Dämme (Bauen, Hochwasser und Flüsse) schützen sie."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Damage by avalanches and debris"
+msgstr "Schäden durch Lawinen und Muren"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "times in 10 years"
+msgstr "Mal in 10 Jahren"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Avalanches, debris flows and ice jams that hit the waterworks."
+msgstr "Lawinen, Muren und Eisstaus, die die Wasseranlagen treffen."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Floodplain to win back"
+msgstr "Rückgewinnbare Auen"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Former floodplain behind dikes. Given back to the river it lowers floods and helps fish and birds."
+msgstr "Frühere Auen hinter Dämmen. Dem Fluss zurückgegeben senken sie Hochwasser und helfen Fischen und Vögeln."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "River to restore"
+msgstr "Renaturierbarer Fluss"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Straightened or walled river that could get a natural bed again."
+msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
+
 #: sim/upstream-godot/src/calendar.rs
 msgid "Winter"
 msgstr "Winter"

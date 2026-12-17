@@ -9,7 +9,8 @@ extends Node
 ## nothing that the map views hide. Ready searches stand at the top with the number of regions they find
 ## now; the player's own ones are kept in `user://settings.cfg` (section `searches`).
 ##
-## UPSTREAM_FIND=<ready search>|<measure>:<limit>[,<measure>:<limit>...] starts a search in automated runs.
+## UPSTREAM_FIND=<ready search>|<measure>:<limit>[,<measure>:<limit>...] starts a search in automated runs;
+## UPSTREAM_FIND_PICK=1 also flies to the first region after each season.
 
 const Style := preload("res://scripts/style.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
@@ -123,6 +124,7 @@ func setup(p_api, p_layout, p_views, p_sites) -> void:
 	_build_chip()
 	_load_own()
 	set_process(false)
+	views.glance = _add_glance
 	refresh()
 	if OS.get_environment(ENV_VAR) != "":
 		_from_env.call_deferred(OS.get_environment(ENV_VAR))
@@ -173,7 +175,11 @@ func refresh() -> void:
 		# Against last season only when the figure was known then.
 		_before = _found.size() if _found.size() > 0 or _unknown == 0 else -1
 		_search()
+		if OS.get_environment(ENV_VAR + "_PICK") == "1" and not _found.is_empty():
+			choose.call_deferred(_found[0])
 	_when_shown()
+	if views.selected_unit >= 0:
+		views._refresh_inspector()
 
 
 func _when_shown() -> void:
@@ -307,13 +313,23 @@ func _search() -> void:
 	_sort_found()
 	views.set_find(_severity, made[1], active())
 	_chip.visible = active()
-	_chip_label.text = "Map shows: %s" % _name_of_search()
+	if active():
+		_chip_label.text = "Map shows: %s" % _name_of_search()
 
 
 func _sort_found() -> void:
 	var list := Array(_found)
+	if list.is_empty():
+		return
+	# Beyond the end of the scale the severity is the same: the value of the first measure decides.
+	var values: PackedFloat32Array = _values_of(conditions[0]["id"])["values"]
+	var sign := -1.0 if conditions[0]["low"] else 1.0
 	var weight: PackedFloat32Array = _values_of("people").get("values", PackedFloat32Array()) if _sort == 1 else _severity
-	list.sort_custom(func(a, b): return weight[a] > weight[b] or (weight[a] == weight[b] and a < b))
+	var second := func(a: int, b: int) -> bool:
+		var va := values[a] * sign if is_finite(values[a]) else -INF
+		var vb := values[b] * sign if is_finite(values[b]) else -INF
+		return va > vb or (va == vb and a < b)
+	list.sort_custom(func(a, b): return weight[a] > weight[b] or (weight[a] == weight[b] and second.call(a, b)))
 	_found = PackedInt32Array(list)
 
 
@@ -321,6 +337,8 @@ func _sort_found() -> void:
 func _name_of_search() -> String:
 	if _title != "":
 		return _title
+	if conditions.size() > 2:
+		return "your own search, %d measures" % conditions.size()
 	var parts := PackedStringArray()
 	for c in conditions:
 		parts.append(_words(c))
@@ -331,7 +349,7 @@ func _words(c: Dictionary) -> String:
 	var m: Dictionary = _measures[c["id"]]
 	if m["unit"] == "class":
 		return "%s: %s or worse" % [m["name"], CLASS_NAMES[clampi(int(c["limit"]) - 1, 0, 4)]] if not c["low"] else "%s better than %s" % [m["name"], CLASS_NAMES[clampi(int(c["limit"]) - 1, 0, 4)]]
-	return ("%s below %s" if c["low"] else "%s from %s") % [m["name"], amount(m, c["limit"])]
+	return ("%s below %s" if c["low"] else "%s at least %s") % [m["name"], amount(m, c["limit"])]
 
 
 ## A value with its unit; `brief` leaves out what the percentage is of.
@@ -543,7 +561,7 @@ func _condition_card(c: Dictionary) -> void:
 		slider.step = 1.0 / (m["high"] - m["low"])
 	box.add_child(slider)
 	var show := func():
-		side.text = "below" if c["low"] else "from"
+		side.text = "below" if c["low"] else "at least"
 		limit.text = amount(m, c["limit"])
 		spread.queue_redraw()
 	show.call()
@@ -612,7 +630,7 @@ func _fill_result() -> void:
 			sum += people[u] if u < people.size() else 0.0
 		Style.text(_result, "%s people live there." % Style.grouped(sum), "small", true)
 	if _before >= 0 and _before != n:
-		Style.text(_result, "%d %s than last season." % [absi(n - _before), "more" if n > _before else "fewer"], "small", true, Style.CAUTION if n > _before else Style.INK_2)
+		Style.text(_result, ("%d more than last season." if n > _before else "%d fewer than last season.") % absi(n - _before), "small", true, Style.CAUTION if n > _before else Style.INK_2)
 	if _unknown > 0:
 		Style.text(_result, "%d more are not known (hatched): nobody measures there." % _unknown, "small", true)
 	if n == 0:
@@ -666,7 +684,7 @@ func _region_row(rank: int, unit: int) -> void:
 	b.clip_text = true
 	b.add_theme_font_size_override("font_size", 13)
 	var m: Dictionary = _measures[conditions[0]["id"]]
-	var lines := PackedStringArray()
+	var lines := PackedStringArray([views.place_title(unit)])
 	for c in conditions:
 		var cm: Dictionary = _measures[c["id"]]
 		lines.append("%s: %s" % [cm["name"], _value_text(c["id"], unit, false)])
@@ -679,7 +697,9 @@ func place(unit: int) -> String:
 	if _places.has(unit):
 		return _places[unit]
 	var name: String = views.place_title(unit)
-	if name == "Unit %d" % unit:
+	if name.begins_with("Unit %d near " % unit):
+		name = name.trim_prefix("Unit %d " % unit)
+	elif name == "Unit %d" % unit:
 		var at: Vector3 = views.focus_point(PackedInt32Array([unit]))
 		var best := INF
 		for town in _town_list():
@@ -703,6 +723,33 @@ func _value_text(id: String, unit: int, brief: bool) -> String:
 func choose(unit: int) -> void:
 	chosen += 1
 	region_chosen.emit(unit)
+
+
+## The state of one region in the inspector, whatever the map shows: the measures of the search in use and of the
+## ready searches, in the caution colour where they are beyond the limit.
+func _add_glance(box: Control, unit: int) -> void:
+	if views.owner_of(unit) != "":
+		return
+	var list := conditions.duplicate()
+	for r in READY:
+		for c in r["conditions"]:
+			if _measures.has(c[0]) and not list.any(func(l): return l["id"] == c[0]):
+				list.append({"id": c[0], "limit": float(c[1]), "low": _measures[c[0]]["low_is_bad"]})
+	Style.gap(box, Style.SPACE_2)
+	Style.text(box, "State of this region", "kicker")
+	for c in list:
+		var m: Dictionary = _measures[c["id"]]
+		var d := _values_of(c["id"])
+		var kind: int = d["kinds"][unit] if unit < d.get("kinds", PackedInt32Array()).size() else UNKNOWN
+		if kind == NOT_APPLICABLE:
+			continue
+		var bad: bool = kind != UNKNOWN and severity(m, c, d["values"][unit]) > 0.0
+		var row := HBoxContainer.new()
+		box.add_child(row)
+		var name := Style.text(row, m["name"], "small", true, Style.INK_2)
+		name.tooltip_text = Style.units(m["note"] if m["needs"] == "" else "Not known yet. %s" % _sentence(m["needs"]))
+		name.mouse_filter = Control.MOUSE_FILTER_STOP
+		Style.text(row, _value_text(c["id"], unit, false), "data", false, Style.CAUTION if bad else (Style.INK_3 if kind == UNKNOWN else Style.INK))
 
 
 static func ramp_color(s: float) -> Color:
