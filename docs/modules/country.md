@@ -244,8 +244,8 @@ writes one committed table per map (`regions/austria/params/regional/`), which `
 the game package (`--precipitation-factors`) read.
 
 1. *The set of every unit* (`pipeline/parameter_sets.py`). Every set and every further seed of it (53 in all, `<set>@<seed>`)
-   runs once on all units of the country. Each gauge scores each run by timing and variability, by the KGE of the logarithms and,
-   with double weight, by the height of the annual maxima of the daily flow. A unit takes the set with the best mean over the
+   runs once on all units of the country. Each gauge scores each run by the modified KGE (half the weight), the KGE of the logarithms and
+   the height of the annual maxima of the daily flow. A unit takes the set with the best mean over the
    gauges, weighted by distance (40 km), elevation (600 m), karst share (0.25) and catchment area; a gauge on a small river counts
    for its whole catchment. Without the maxima the choice damps the rivers: the medians of KGE rise as much, but the annual
    maxima of 150 to 1,000 km2 fall from 0.91 to 0.78 of the observed. A unit far from every gauge keeps its set by similarity.

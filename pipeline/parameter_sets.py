@@ -7,15 +7,15 @@ set describes its catchment. A unit takes the set with the highest weighted mean
 
 Score of set `k` at gauge `g`, over the calibration period only:
 
-    S = (T + KGE_log + 2 P) / 4
-    T = 1 - sqrt((1 - r)^2 + (1 - alpha / beta)^2 + (0.3 (1 - beta))^2)
-    P = 1 - |ln(peak / beta)|
+    S = (2 KGE' + KGE_log + P) / 4
+    KGE' = 1 - sqrt((1 - r)^2 + (1 - alpha / beta)^2 + (1 - beta)^2)
+    P = 1 - |ln(peak)|
 
-`T` is the KGE with the coefficient of variation (Kling et al. 2012) and little weight on the mean flow, which the
-precipitation factors close afterwards (`precipitation_factors.py`); `peak` is the median ratio of the annual maxima of the
+with the modified KGE (Kling et al. 2012), the KGE of the logarithms, and `peak`, the median ratio of the annual maxima of the
 daily flow. Without `P` the choice damps the rivers: a smooth flow scores well as long as the timing of the rain is
-uncertain, and the annual maxima fall to three quarters of the observed (docs/modules/country.md, 1.3). Weight of gauge `g`
-for unit `u`:
+uncertain, and the annual maxima fall to three quarters of the observed (docs/modules/country.md, 1.3). With little weight on the
+mean flow, left to the factors, sets with a third too much water win in the dry east and fail in other years. Weight of gauge
+`g` for unit `u`:
 
     v = exp(-d / L) exp(-|dz| / H) exp(-|dk| / K),    v = OWN max(v, exp(-A / A0))  if u drains to g
     w = v / sqrt(A / 100 km2)
@@ -23,7 +23,7 @@ for unit `u`:
 with the distance `d` of the unit from the centre of the gauge's catchment, the differences of mean elevation `z` and karst
 share `k`, and the catchment's area `A`. A gauge on a small river speaks for the whole of its catchment; a gauge on a large one
 only for the land near its centre (with the full weight on all units above them, the large gauges decide the sets of unmeasured
-valleys, and those get worse than by similarity). `L` and `A0` were chosen by sets from 1963-1977 scored in 1978-1992, at the
+valleys, and those get worse than by similarity). `L`, `A0` and the weights of `S` were chosen by sets from 1963-1977 scored in 1978-1992, at the
 gauges themselves and at gauges left out. The set by similarity keeps a small advantage (`PRIOR`).
 
 Usage: python -I parameter_sets.py UNITS_DIR --runs DIR --gauges gauges.csv --similar unit_donors.csv --out CSV
@@ -53,12 +53,11 @@ def score(r: dict, period: str) -> float:
     beta = number(r[f"beta_{period}"])
     if not beta > 0.01:  # the set dries the river out
         return -0.5
-    t = 1 - np.sqrt((1 - number(r[f"r_{period}"])) ** 2 + (1 - number(r[f"alpha_{period}"]) / beta) ** 2
-                    + (0.3 * (1 - min(beta, 3.0))) ** 2)
-    peak = number(r[f"peak_{period}"]) / min(beta, 9.0)
-    p = 1 - abs(np.log(np.clip(peak, 0.05, 20.0))) if np.isfinite(peak) else t
-    log_kge = max(number(r[f"logkge_{period}"]), -1.0)
-    return float(np.clip((t + log_kge + 2 * max(p, -1.0)) / 4, -0.5, 1.0))
+    kge = 1 - np.sqrt((1 - number(r[f"r_{period}"])) ** 2 + (1 - number(r[f"alpha_{period}"]) / beta) ** 2
+                      + (1 - beta) ** 2)
+    log_kge, peak = number(r[f"logkge_{period}"]), number(r[f"peak_{period}"])
+    p = 1 - abs(np.log(np.clip(peak, 0.05, 20.0))) if np.isfinite(peak) else kge
+    return float(np.clip((2 * max(kge, -1.0) + max(log_kge, -1.0) + max(p, -1.0)) / 4, -0.5, 1.0))
 
 
 def main() -> None:
