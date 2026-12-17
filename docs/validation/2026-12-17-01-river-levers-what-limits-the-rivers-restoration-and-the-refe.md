@@ -76,7 +76,8 @@ the GDP):
 The first rule for the water charge only raised it. The charge stayed high after the debt was paid: the fund held 30 billion EUR in 2100, the mean
 approval was 51, below the 55 at which the script passes other laws, and it passed 7 laws in 130 years. Since then the script
 lowers the charge again once the reserve exceeds its debt limit. The effect on Austria and on this scenario is **not measured**. On
-the Ybbs nothing changes: campaigns to 2100 (seeds 1 to 3) and scenarios (seed 1) give the same numbers.
+the Ybbs nothing changes: campaigns to 2100 (seeds 1 to 3) and the scripted scenarios (seed 1) give the same numbers, except "The rivers come back" at Opponitz,
+whose repeat gave no result and was not run again.
 
 **State of the numbers.** All of them were measured on the packages before the flood-peak change (`sim/peaks-2`) and its rebuild of
 2026-12-17. The Austrian numbers of the script (campaign to 2000, all scenarios) are also from before the rule that lowers the charge.

@@ -153,7 +153,7 @@ towns, weirs and diversions (`river-restoration.md`, section 4). Less income, no
 
 **Austria** is short of money, not of work: without the rise of the water charge the script passed its debt limit after the floods of 1965 and built nothing on the
 rivers (37.2 points to 2000). A charge that only rises fails in the long run: in "The last of the ice" the fund held 30 billion EUR in 2100, the approval
-stayed near 51, the carbon price stood still, and the mean standing of 47.3 missed the target of 50. Hence the rule that lowers the charge; its effect on Austria is not
+stayed near 51, below the 55 that further laws and steps of the carbon price need, and the mean standing of 47.3 missed the target of 50. Hence the rule that lowers the charge; its effect on Austria is not
 measured yet.
 
 ### Elections
