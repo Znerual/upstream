@@ -53,9 +53,10 @@ CATCHMENT_STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", 
 # kept (params-source.txt of regions/austria/params/catchments/<name>). The Oetztal keeps its daily glacier recipe.
 CALIBRATION = ["--steps", "calibrate", "--variant-root", "hourly", "--variant", "package", "--seeds", "1,2,3",
                "--batch", "4", "--set", "soil_layers=1"]
-# Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds`.
+# Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds` (`sets` skips itself while the
+# committed tables of the regional adjustment exist).
 COUNTRY_STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
-                 "regionalise", "glacier_balance", "validate", "population", "landcover", "moisture", "hydropower", "loads",
+                 "regionalise", "glacier_balance", "sets", "validate", "population", "landcover", "moisture", "hydropower", "loads",
                  "irrigation", "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
 
@@ -234,6 +235,8 @@ def step_country(args) -> None:
     steps = list(COUNTRY_STEPS)
     if args.recalibrate:
         steps = [*steps[: steps.index("regionalise") + 1], "zones", "seeds", *steps[steps.index("regionalise"):]]
+        for table in (ROOT / "regions" / REGION / "params/regional").glob("*.csv"):
+            table.unlink()  # the step `sets` fits them to the new sets
     python("build_country.py", str(COUNTRY.relative_to(ROOT)), "--steps", ",".join(steps), "--threads", str(args.threads))
 
 

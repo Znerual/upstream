@@ -1,0 +1,1 @@
+params.txt = seed-3/params.txt (best objective 0.8529 of seed-1 0.8396, seed-2 0.8416, seed-3 0.8529)

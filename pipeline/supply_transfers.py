@@ -34,6 +34,7 @@ NO_UNIT = 0xFFFFFFFF
 # published intake catchment (15 cells: 3 km).
 SNAP_CELLS = 5
 MATCH_CELLS = 15
+NO_LIMIT_M3S = 999.0  # a tunnel without a published capacity
 
 
 def main() -> None:
@@ -126,12 +127,17 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
     lon is a river point instead (a diversion out of the basin, such as a lake drained to a power station in another
     valley): its unit is that of the cell of largest upstream area within `SNAP_CELLS`, and the water enters the reach
     (or the water body of that unit). Writes `diversions.csv`: id, name, year, from_unit, to_unit, capacity_m3s, share
-    (upstream_sim::diversion)."""
+    (upstream_sim::diversion).
+    An intake may carry `share`, the part of the river's water at the point that the scheme takes: for the schemes that
+    publish no intake catchments, read from the gauge's record before and after the scheme (regions/<country>/supply.toml).
+    """
     nr, nc = header["rows"], header["cols"]
     x0, dx, _, y0, _, dy = header["transform"]
     upstream = np.fromfile(units / "upstream_km2.bin", dtype="<f4").reshape(nr, nc)
     with open(units / "units.csv", newline="") as handle:
-        outlet = {int(r["unit"]): float(r["upstream_km2"]) for r in csv.DictReader(handle)}
+        table = list(csv.DictReader(handle))
+    outlet = {int(r["unit"]): float(r["upstream_km2"]) for r in table}
+    downstream = {int(r["unit"]): int(r["downstream"]) for r in table}
     with open(waterbodies, newline="") as handle:
         bodies = {r["id"]: r for r in csv.DictReader(handle)}
     rows = []
@@ -173,7 +179,15 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
             if window.flat[k] <= 0:
                 print(f"{d['id']}: intake {lat}, {lon} outside the units, skipped")
                 continue
-            intakes.append((int(labels[rr, cc]), float(upstream[rr, cc])))
+            unit = int(labels[rr, cc])
+            if "share" in intake:
+                # `share`: the part of the river's water at the point that the scheme takes. The point lies on a river, often
+                # just below a unit outlet: the outlet of the closest upstream area is taken, as for the gauges.
+                near = [unit] + [u for u, down in downstream.items() if down == unit]
+                unit = min(near, key=lambda u: abs(np.log(outlet[u] / float(upstream[rr, cc]))))
+                intakes.append((unit, intake["share"] * outlet[unit]))
+                continue
+            intakes.append((unit, float(upstream[rr, cc])))
         total = sum(a for _, a in intakes)
         by_unit: dict = {}
         for unit, area in intakes:
@@ -183,10 +197,24 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
                 continue
             rows.append({"id": f"{d['id']}-{unit}" if len(by_unit) > 1 else d["id"], "name": d["name"].replace(",", " "),
                          "year": d["year"], "from_unit": unit, "to_unit": target_unit,
-                         "capacity_m3s": round(d["capacity_m3s"] * area / total, 3),
-                         "share": round(min(1.0, area / outlet[unit]), 4)})
-            print(f"{rows[-1]['id']}: unit {unit} ({area:.1f} of {outlet[unit]:.1f} km2) to {target_name} in unit "
-                  f"{target_unit}, {rows[-1]['capacity_m3s']} m3/s from {d['year']}")
+                         "capacity_m3s": round(d.get("capacity_m3s", NO_LIMIT_M3S) * area / total, 3), "share": area,
+                         "target": target_name})
+    # The catchment a tunnel takes is compared with the water that still reaches the unit: the catchments taken further
+    # upstream are gone from its outflow, unless their tunnel returns them above it.
+    def passes(unit: int, goal: int) -> bool:
+        while unit >= 0 and unit != goal:
+            unit = downstream[unit]
+        return unit == goal
+
+    taken = [(r["from_unit"], r["to_unit"], r["share"]) for r in rows]
+    for r in rows:
+        here = r["from_unit"]
+        gone = sum(area for source, target, area in taken
+                   if source != here and passes(source, here) and not passes(target, here))
+        area, left = r["share"], max(outlet[here] - gone, 1e-6)
+        r["share"] = round(min(1.0, area / left), 4)
+        print(f"{r['id']}: unit {here} ({area:.1f} of {left:.1f} km2, {gone:.1f} km2 taken above) to {r.pop('target')} "
+              f"in unit {r['to_unit']}, {r['capacity_m3s']} m3/s from {r['year']}")
     with open(out, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["id", "name", "year", "from_unit", "to_unit", "capacity_m3s", "share"])
         writer.writeheader()

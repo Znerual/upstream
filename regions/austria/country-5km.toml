@@ -17,3 +17,8 @@ shared_from = "austria"
 # memory (the fit grows with the square of the units); the 10 km generator's rank stands as chosen by its storage
 # validation.
 downscale_from = "austria"
+
+[regionalisation]
+# The scores of the parameter sets come from the runs of the 10 km network (every set on every unit); the choice per unit and the
+# precipitation factors are fitted on this network.
+runs_from = "austria"

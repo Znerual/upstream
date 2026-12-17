@@ -222,7 +222,7 @@ the Lech, the Danube and the Drau. Operation by purpose (`regions/common/waterbo
 the seasonal rule curve that fills with the melt (25 % of the live storage in March and April, full in August and
 September) and draws down in winter; flood control, supply and run-of-river keep their curves. The hydropower agent
 (not yet merged) can replace the curves. Bodies on a side stream of their unit take the share of their catchment
-(`docs/modules/lakes.md`, "Share"). Open: the transfer tunnels of the storage plants (Kaunertal, Kaprun, Malta and
+(`docs/modules/lakes.md`, "Share"). Open then (solved in rounds 6 and 10): the transfer tunnels of the storage plants (Kaunertal, Kaprun, Malta and
 Zillertal collect from neighbouring valleys) are not modelled, so the storage reservoirs see only their own catchment
 share; one body per unit drops the Wasserfallboden beside the Mooserboden; the zone calibrations and the seed choice of
 round 4 ran without water bodies.
@@ -237,6 +237,31 @@ with the water bodies and tunnels in the runs (the zone calibration places those
 takes a rain correction at its lower bound (0.61) and a thick, slow aquifer (200 m, drain time 995 days); with it
 the steady start of the spin-up stops at 400 steps with a storage error of 35 mm instead of 0.2 mm, and the
 transient cycles settle it (3 cycles, last change 2.3 mm).
+
+**Sets and precipitation chosen by the gauges (2026-12-17).** Similarity of climate and elevation is a guess about a unit;
+the gauges around it are evidence. The step `sets` of `build_country.py` uses them in two fits, both on 1963-1992 alone, and
+writes one committed table per map (`regions/austria/params/regional/`), which `regionalise` (`--assigned`), `country run` and
+the game package (`--precipitation-factors`) read.
+
+1. *The set of every unit* (`pipeline/parameter_sets.py`). Every set and every further seed of it (53 in all, `<set>@<seed>`)
+   runs once on all units of the country. Each gauge scores each run by the modified KGE (half the weight), the KGE of the logarithms and
+   the height of the annual maxima of the daily flow. A unit takes the set with the best mean over the
+   gauges, weighted by distance (40 km), elevation (600 m), karst share (0.25) and catchment area; a gauge on a small river counts
+   for its whole catchment. Without the maxima the choice damps the rivers: the medians of KGE rise as much, but the annual
+   maxima of 150 to 1,000 km2 fall from 0.91 to 0.78 of the observed. A unit far from every gauge keeps its set by similarity.
+2. *A factor on the precipitation of every unit* (`pipeline/precipitation_factors.py`). Over decades the runoff is the
+   precipitation less the evapotranspiration, so the mean flow of a gauge shows what the grids miss and what a transferred
+   correction adds. The logarithm of the factor is a Gaussian process over the units (a part shared by the units of a set, a part
+   that fades with distance), conditioned on the gauges through the marginal runoff of Fu's curve; its four numbers are chosen by
+   leaving out one gauge at a time. The factor multiplies the rain and the snow correction of the land column; the glaciers
+   keep their own factor. A second round changes nothing.
+
+Gauges whose water passes beside them (storage schemes, canals, rivers that lose water to gravel) are left out by a list with
+reasons in `country.toml`. The sets lose their meaning as regions: a unit in the Alps may run with a set calibrated in the
+lowland when the rivers around it behave that way. The 5 km map takes the scores from the runs of the 10 km map and fits the choice and
+the factors on its own units. Where no gauge is, the fits are worth less: in river systems left out of both, the median KGE of 1993-2023 goes from 0.627 to
+0.654 and that of the logarithms from 0.634 to 0.694, against 0.659 to 0.735 at the gauges that take part (validation entry of
+2026-12-17, Rivers).
 
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
@@ -342,6 +367,8 @@ the regionalisation and shows in the water balance of the validation gauges.
    0.609; the Austrian Danube 0.71 to 0.80 (alpha 1.15 to 1.25), the Inn at Schaerding 0.70, the Traun at Ebensee 0.70.
    Round 6 (reservoir operation, transfer tunnels, zones and seeds again with the water bodies): 0.662 and 0.624; the
    Thaya at Hardegg 0.71 (0.49), the Kamp at Stiefern 0.79 (0.73), the Drau at Amlach 0.73 (0.69), all in 1993-2023.
+   Round 10 (2026-12-17; gauges below cuts at their place, storage schemes, sets and precipitation by the gauges, 1.3): 0.776
+   and 0.742 at 10 km; the Danube at Aschach 0.88, the Inn at Schaerding 0.88, the March at Angern 0.92 in 1993-2023.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
@@ -695,6 +722,9 @@ Woernitz, and with the Woernitz added both maps have the same KGE (0.74 / 0.77) 
 an outlet 13 % too large at 10 km and 7 % too small at 5 km, with the same flow per area (0.77 of the observed). The other
 gauges of the upper Mur are better at 5 km. On 2026-12-15, over the gauges whose outlet lies within 5 % of the gauge's area on
 both maps: 0.682 / 0.672 at 10 km and 0.721 / 0.714 at 5 km (94 and 123 gauges).
+
+Since 2026-12-17 (sets and precipitation by the gauges, 1.3), on the gauges scored before and after: 0.758 / 0.731 at 5 km (239 and
+295 gauges, before 0.686 / 0.665), 0.752 / 0.735 at 10 km.
 
 ### 7.3 Game
 

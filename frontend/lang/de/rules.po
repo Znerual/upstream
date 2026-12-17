@@ -3843,6 +3843,46 @@ msgstr "Beileitung Gößbach (Malta)"
 msgid "Achensee to the Achenseekraftwerk at Jenbach (Inn)"
 msgstr "Achensee zum Achenseekraftwerk in Jenbach (Inn)"
 
+#: regions/austria/supply.toml
+msgid "Zemm intakes (Schlegeis and Rosshag) to Mayrhofen"
+msgstr "Fassungen der Zemm (Schlegeis und Roßhag) nach Mayrhofen"
+
+#: regions/austria/supply.toml
+msgid "Ziller intakes (Haeusling and Stillupp) to Mayrhofen"
+msgstr "Fassungen des Zillers (Häusling und Stillupp) nach Mayrhofen"
+
+#: regions/austria/supply.toml
+msgid "Malta main and lower stage to the Drau"
+msgstr "Malta, Haupt- und Unterstufe, zur Drau"
+
+#: regions/austria/supply.toml
+msgid "Trisanna streams to the Kopssee"
+msgstr "Bäche der Trisanna zum Kopssee"
+
+#: regions/austria/supply.toml
+msgid "Ill from Rodund through the Walgauwerk"
+msgstr "Ill von Rodund durch das Walgauwerk"
+
+#: regions/austria/supply.toml
+msgid "Upper Moell streams to the Fragant plants"
+msgstr "Bäche der oberen Möll zu den Kraftwerken Fragant"
+
+#: regions/austria/supply.toml
+msgid "Melach streams to Sellrain-Silz"
+msgstr "Bäche der Melach nach Sellrain-Silz"
+
+#: regions/austria/supply.toml
+msgid "Kehrbach"
+msgstr "Kehrbach"
+
+#: regions/austria/supply.toml
+msgid "Katzelsdorfer Zuleitung"
+msgstr "Katzelsdorfer Zuleitung"
+
+#: regions/austria/supply.toml
+msgid "Trautmannsdorfer Kanal"
+msgstr "Trautmannsdorfer Kanal"
+
 #: regions/austria/world_events.toml
 msgid "State Treaty"
 msgstr "Staatsvertrag"

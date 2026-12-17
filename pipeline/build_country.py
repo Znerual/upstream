@@ -49,7 +49,7 @@ CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise",
          "glacier_balance", "zones",
-         "seeds", "validate", "population",
+         "seeds", "sets", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
          "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
@@ -359,7 +359,8 @@ class Country:
     def glacier_balance(self):
         """Precipitation factor of every glacier from the area of a later inventory (`upstream-cli country glaciers
         --fit-date`, docs/modules/snow-glacier.md, "Precipitation factor per glacier"): one factor per outline of at
-        least `balance_min_area_km2`, one per mountain group for the smaller ones."""
+        least `balance_min_area_km2`, one per mountain group for the smaller ones; `accumulation_profile` spreads the
+        precipitation over the bands."""
         g = self.config.get("glaciers", {})
         fitted = self.fitted_glacier_bands()
         if fitted is None or (fitted.exists() and not self.force):
@@ -382,14 +383,17 @@ class Country:
         year = g["balance_inventory"]
         raw = ROOT / "data/raw/austrian-glacier-inventory"
         day = self.region["glaciers"].get("hydrological_year_start", "10-01")
+        profile = g.get("accumulation_profile")
         br.run(CLI, "country", "glaciers", self.units(), *self.common_args(),
                "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
                "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
                "--glaciers", start, "--glacier-donor", g["donor"], "--fit-date", f"{year}-{day}",
                "--survey-grid", self.inventory_grid(g["start_inventory"], raw),
-               "--later-grid", self.inventory_grid(year, raw), "--groups", groups, "--fit-out", fitted.parent)
+               "--later-grid", self.inventory_grid(year, raw), "--groups", groups, "--fit-out", fitted.parent,
+               *(["--accumulation-profile", ROOT / profile] if profile else []))
         meta = json.loads((start.parent / "glaciers.json").read_text())
-        (fitted.parent / "glaciers.json").write_text(json.dumps({**meta, "balance_inventory": year}, indent=1))
+        (fitted.parent / "glaciers.json").write_text(json.dumps({
+            **meta, "balance_inventory": year, **({"accumulation_profile": profile} if profile else {})}, indent=1))
 
     def grid_cell(self, x: float, y: float, epsg: int) -> tuple[int, int]:
         from pyproj import Transformer
@@ -422,7 +426,11 @@ class Country:
         """Validation gauges: every eHYD discharge gauge with a daily series and at least `min_area_km2`."""
         if self.region["sources"]["gauges"] != "ehyd":
             raise SystemExit("only eHYD gauges are implemented")
-        min_area = self.config.get("validation", {}).get("min_area_km2", 100)
+        settings = self.config.get("validation", {})
+        min_area = settings.get("min_area_km2", 100)
+        # Gauges left out (with the reason in the table) and areas on the grid that replace the published ones.
+        skipped = {str(g["hzb"]) for g in settings.get("skip", [])}
+        placed = {str(g["hzb"]): g for g in settings.get("area", [])}
         bundle = br.ehyd_bundle("owf")
         have = {p.stem.rsplit("-", 1)[1] for p in (bundle / "Q-Tagesmittel").glob("*.csv")}
         rows = csv.DictReader((bundle / "messstellen_owf.csv").read_text(encoding="latin-1").splitlines(), delimiter=";")
@@ -432,9 +440,12 @@ class Country:
         for r in rows:
             hzb = r["hzbnr01"].strip()
             area = num(r["egarea05"])
-            if hzb not in have or not area >= min_area:
+            if hzb not in have or hzb in skipped or not area >= min_area:
                 continue
             row, col = self.grid_cell(num(r["xrkko08"]), num(r["yhkko09"]), 31287)
+            if hzb in placed:
+                area = placed[hzb]["area_km2"]
+                row, col = placed[hzb].get("cell", (row, col))
             series = self.gauge_series(int(hzb))
             # The Rust CSV reader takes no quoting: no commas in names.
             def clean(v):
@@ -443,7 +454,7 @@ class Country:
                              "col": col, "area_km2": area, "series": br.repo_path(series)})
         # Gauges of other services (the foreign rivers of the domain), listed with their area in the region table
         # (`raw`: the folder of the record when it is not the shared GKD folder).
-        for g in self.config.get("validation", {}).get("gauge", []):
+        for g in settings.get("gauge", []):
             raw = ROOT / g["raw"] if "raw" in g else GKD_RAW
             meta = self.gkd_station(g["gkd"], raw)
             row, col = self.grid_cell(meta["x"], meta["y"], meta["epsg"])
@@ -579,9 +590,11 @@ class Country:
         br.run(CLI, "country", "boundaries", "--cuts", request, "--dates", self.units() / "forcing/dates.txt",
                "--out", self.dir / "boundaries")
 
-    def donors(self) -> pathlib.Path:
-        """donors.csv for the Rust steps: gauge cell, published area and parameter file of every donor, and the
-        parameter zones (`kind = zone`: owners, the point their units drain to, elevation bounds)."""
+    def donors(self, every_seed: bool = False) -> pathlib.Path:
+        """donors.csv for the Rust steps: gauge cell, published area and parameter file of every donor, the
+        parameter zones (`kind = zone`: owners, the point their units drain to, elevation bounds) and the further seeds
+        `<name>@<seed>` of both (`kind = set`) that the table of chosen sets names (`every_seed`: all of them, into
+        parameter-sets/donors.csv, for the step `sets`)."""
         rows = []
         for d in self.config["donor"]:
             x, y, epsg, area = br.outlet_from_ehyd(d["hzb"])
@@ -603,7 +616,23 @@ class Country:
                          "velocity_reference_km2": z["velocity_reference_km2"],
                          "kind": "zone", "owners": ";".join(z.get("owners", [])),
                          "min_elevation_m": z.get("min_elevation_m", ""), "max_elevation_m": z.get("max_elevation_m", "")})
-        path = self.dir / "donors.csv"
+        named = set()
+        table = self.regional_table("sets")
+        if table is not None:
+            with open(table, newline="") as handle:
+                named = {r["donor"] for r in csv.DictReader(handle)}
+        for r in list(rows):
+            base = ROOT / r["params"]
+            for folder in sorted(base.parent.glob("seed-*")):
+                name, params = f"{r['name']}@{folder.name.removeprefix('seed-')}", folder / "params.txt"
+                if not params.exists() or not base.exists():
+                    continue
+                if name in named or (every_seed and params.read_bytes() != base.read_bytes()):
+                    rows.append({"name": name, "row": "", "col": "", "area_km2": "", "minus": "", "params": params,
+                                 "pet": r["pet"], "velocity_reference_km2": r.get("velocity_reference_km2", ""),
+                                 "kind": "set"})
+        path = self.dir / ("parameter-sets/donors.csv" if every_seed else "donors.csv")
+        path.parent.mkdir(exist_ok=True)
         with open(path, "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=["name", "row", "col", "area_km2", "minus", "params", "pet",
                                                         "velocity_reference_km2", "kind", "owners", "min_elevation_m",
@@ -632,12 +661,26 @@ class Country:
         table = self.region["lithology_settings"].get("percolation_table")
         return ["--percolation-table", ROOT / table] if table else []
 
-    def regionalise(self):
+    def regional_table(self, key: str) -> pathlib.Path | None:
+        """A committed table of the regional adjustment (`[regionalisation] sets` and `precipitation_factors`, with
+        `{name}` for the network; written by the step `sets`), or None without the key or the file."""
+        path = self.config.get("regionalisation", {}).get(key)
+        path = path and ROOT / path.replace("{name}", self.name)
+        return path if path and path.exists() else None
+
+    def precipitation_args(self) -> list:
+        table = self.regional_table("precipitation_factors")
+        return ["--precipitation-factors", table] if table else []
+
+    def regionalise(self, by_similarity: bool = False):
+        """Parameter set of every unit: by similarity and the zones, then the sets chosen by the gauges
+        (`[regionalisation] sets`) unless `by_similarity`."""
+        chosen = None if by_similarity else self.regional_table("sets")
         length = self.config.get("regionalisation", {}).get("length_km", 100)
         basin = ["--basin-params", self.config["glaciers"]["donor"]] if self.config.get("glaciers") else []
         settings = self.region["lithology_settings"]
         br.run(CLI, "country", "regionalise", self.units(), *self.common_args(), "--length-km", length, *basin,
-               "--aquifer-table", settings["aquifer_table"],
+               "--aquifer-table", settings["aquifer_table"], *(["--assigned", chosen] if chosen else []),
                "--out", self.units() / "unit_donors.csv")
 
     def zones(self):
@@ -777,6 +820,82 @@ class Country:
                 f"{period.replace('_', '-')} KGE of the served country gauges): {text})\n")
             print(f"{r['name']}: seed {best} ({text})")
 
+    def sets(self):
+        """Regional adjustment to the gauges (docs/modules/country.md, 1.3): the parameter set of every unit
+        (pipeline/parameter_sets.py) and the factor on its precipitation (pipeline/precipitation_factors.py), both from the
+        calibration period alone. Every set and every further seed of it runs once on the whole country
+        (`parameter-sets/runs/<set>/`; `--threads` at a time; a network with `[regionalisation] runs_from` takes the
+        runs of that country); the factors take `[regionalisation] rounds` runs. Writes the committed tables
+        `[regionalisation] sets` and `precipitation_factors`; the steps regionalise, validate and display read them."""
+        reg = self.config.get("regionalisation", {})
+        if "sets" not in reg or "precipitation_factors" not in reg:
+            print("no [regionalisation] sets and precipitation_factors: skipped")
+            return
+        targets = {k: ROOT / reg[k].replace("{name}", self.name) for k in ("sets", "precipitation_factors")}
+        if not self.force and all(t.exists() for t in targets.values()):
+            print("the regional tables exist (--force fits them again)")
+            return
+        for t in targets.values():
+            t.parent.mkdir(parents=True, exist_ok=True)
+            t.unlink(missing_ok=True)
+        v = self.config.get("validation", {})
+        period = v.get("calibration_period", "1963-1992").replace("-", "_")
+        settings = self.region["lithology_settings"]
+        work = self.dir / "parameter-sets"
+        pool = self.donors(every_seed=True)
+        exclude = ",".join(str(x["gauge"]) for x in reg.get("exclude", []))
+
+        def command(donors: pathlib.Path, unit_donors: pathlib.Path, out: pathlib.Path, *extra) -> list:
+            args = [donors if a == self.dir / "donors.csv" else a for a in self.common_args()]
+            return [CLI, "country", "run", self.units(), *args, "--aquifer-table", settings["aquifer_table"],
+                    "--unit-donors", unit_donors, "--boundaries", self.dir / "boundaries/boundaries.csv",
+                    "--gauges", self.dir / "gauges.csv", "--periods", v.get("periods", "1963-1992,1993-2023"),
+                    "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(), *self.waterbody_args(),
+                    *extra, "--out", out]
+
+        self.regionalise(by_similarity=True)
+        similar = work / "similar.csv"
+        br.shutil.copyfile(self.units() / "unit_donors.csv", similar)
+        with open(similar, newline="") as handle:
+            units = [r["unit"] for r in csv.DictReader(handle)]
+        places = []
+        if reg.get("runs_from", self.name) != self.name:
+            runs_dir = ROOT / "data/processed" / reg["runs_from"] / "parameter-sets/runs"
+            br.run(*command(self.donors(), similar, work / "similar"))
+            places = ["--places", work / "similar/validation.csv"]
+        else:
+            runs_dir, runs = work / "runs", []
+            with open(pool, newline="") as handle:
+                names = [r["name"] for r in csv.DictReader(handle) if (ROOT / r["params"]).exists()]
+            for name in names:
+                out = runs_dir / name
+                if not self.force and (out / "validation.csv").exists():
+                    continue
+                out.mkdir(parents=True, exist_ok=True)
+                with open(out / "unit_donors.csv", "w", newline="") as handle:
+                    csv.writer(handle).writerows([["unit", "donor"], *([u, name] for u in units)])
+                runs.append(command(pool, out / "unit_donors.csv", out))
+            br.run_parallel(runs, max(1, self.threads))
+            for f in runs_dir.glob("*/*.f32"):
+                f.unlink()
+        br.python("parameter_sets.py", self.units(), "--runs", runs_dir, "--similar", similar, *places, "--period", period,
+                  "--exclude", exclude, "--out", targets["sets"])
+        self.regionalise()
+        factors = None
+        for k in range(int(reg.get("rounds", 1)) + 1):
+            out = work / f"round-{k}"
+            br.run(*command(self.donors(), self.units() / "unit_donors.csv", out,
+                            *(["--precipitation-factors", factors] if factors else [])))
+            if k == int(reg.get("rounds", 1)):
+                break
+            fitted = work / f"factors-{k + 1}.csv"
+            br.python("precipitation_factors.py", self.units(), "--validation", out / "validation.csv",
+                      "--gauges", self.dir / "gauges.csv", *(["--previous", factors] if factors else []),
+                      "--donors", self.donors(), "--unit-donors", self.units() / "unit_donors.csv", "--period", period,
+                      "--exclude", exclude, "--out", fitted)
+            factors = fitted
+        br.shutil.copyfile(factors, targets["precipitation_factors"])
+
     def validate(self):
         v = self.config.get("validation", {})
         settings = self.region["lithology_settings"]
@@ -785,7 +904,7 @@ class Country:
                "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
                "--periods", v.get("periods", "1963-1992,1993-2023"),
                "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(), *self.waterbody_args(),
-               "--out", self.dir / v.get("folder", "validation"))
+               *self.precipitation_args(), "--out", self.dir / v.get("folder", "validation"))
 
     def waterbody_args(self) -> list:
         """The lakes and reservoirs of the `waterbodies` step for the country runs (validate, seeds), placed from their
@@ -961,7 +1080,7 @@ class Country:
         blocks = self.config["grid"]["unit_blocks"]
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
                "--catchment", self.dir, "--karst-table", settings["karst_table"], "--aquifer-table",
-               settings["aquifer_table"], *self.percolation_args(), "--units", blocks, "--out", out)
+               settings["aquifer_table"], *self.percolation_args(), *self.precipitation_args(), "--units", blocks, "--out", out)
         water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
         if (self.dir / f"population/{units.name}").is_dir():
             br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",

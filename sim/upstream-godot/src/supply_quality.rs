@@ -41,8 +41,8 @@ use upstream_sim::{
         loads::Loads,
         river::{RiverParams, RiverQuality},
         sources::{
-            LeachingWater, Plant, SourceParams, TreatmentLevel, UnitSources, running_surplus_mm,
-            unit_day,
+            LeachingWater, Plant, SourceParams, TreatmentLevel, UnitSources, interflow_share,
+            regional_surplus_factor, running_surplus_mm, unit_day,
         },
         supply::{NodePeople, SourceClass, SupplyParams, SupplySystem, stage_by_name},
         treatment::TreatmentTrain,
@@ -231,6 +231,14 @@ pub struct SupplyQuality {
     /// `nutrients.leaching_surplus_days`, started at the spin-up cycle's surplus); the leaching
     /// rule takes it at every change of year.
     surplus_mean_mm: Vec<f64>,
+    /// Factors of the unit's region on the national nitrogen surplus of cropland and grassland
+    /// (`sources::regional_surplus_factor`); empty without `nitrogen-units.csv`: 1.
+    regional_surplus: Vec<[f64; 2]>,
+    /// Mean slope of every unit, percent (`nitrogen-units.csv`; empty without it).
+    slope_pct: Vec<f64>,
+    /// Share of the leached nitrogen that takes the interflow (`sources::interflow_share`), from
+    /// the water paths of the spin-up cycle; empty: 0.
+    interflow: Vec<f64>,
     air_ema: Vec<f64>,
     local_offset: f64,
     damping: f64,
@@ -369,6 +377,47 @@ fn read_boundary_water(
         }
     }
     Ok(out)
+}
+
+/// Regional nitrogen of the units from the optional table `nitrogen-units.csv`
+/// (`pipeline/loads_nitrogen_units.py`): the factors on the national surplus of cropland and of grassland,
+/// with the shares that follow the livestock (`nutrients.crop_livestock_share`,
+/// `nutrients.grass_livestock_share`; empty without them), and the mean slope in percent.
+fn read_nitrogen_units(
+    dir: &Path,
+    table: &Tables,
+    units: usize,
+    national_kg_ha: f64,
+) -> Result<(Vec<[f64; 2]>, Vec<f64>), String> {
+    let Ok(text) = fs::read_to_string(dir.join("nitrogen-units.csv")) else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    let shares = table
+        .num("nutrients.crop_livestock_share")
+        .zip(table.num("nutrients.grass_livestock_share"));
+    let t = rows(&text, "nitrogen-units.csv")?;
+    let mut factors = vec![[1.0; 2]; units];
+    let mut slope = vec![0.0; units];
+    for k in 0..t.len() {
+        let u = t.number(k, "unit")? as usize;
+        if u >= units {
+            continue;
+        }
+        slope[u] = t.number(k, "slope_pct")?;
+        let (surplus, manure, mean) = (
+            t.number(k, "country_surplus_kg_ha")?,
+            t.number(k, "manure_kg_ha")?,
+            t.number(k, "country_manure_kg_ha")?,
+        );
+        if let Some((crop, grass)) = shares {
+            factors[u] = [crop, grass]
+                .map(|s| regional_surplus_factor(surplus, national_kg_ha, manure, mean, s));
+        }
+    }
+    if shares.is_none() {
+        factors.clear();
+    }
+    Ok((factors, slope))
 }
 
 impl SupplyQuality {
@@ -533,6 +582,7 @@ impl SupplyQuality {
         };
         let redox = read_redox(dir, units);
         let boundary_water = read_boundary_water(dir, &table, units)?;
+        let (regional_surplus, slope_pct) = read_nitrogen_units(dir, &table, units, mean(|s| s.1))?;
         Ok(Self {
             boundary_water,
             redox,
@@ -567,6 +617,9 @@ impl SupplyQuality {
             leaching_water: Vec::new(),
             water_mm: Vec::new(),
             surplus_mean_mm: Vec::new(),
+            regional_surplus,
+            slope_pct,
+            interflow: Vec::new(),
             air_ema: vec![8.0; units],
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
@@ -778,6 +831,8 @@ impl SupplyQuality {
                 drained_leaching_share: levers[2],
                 peat_n_kg_year: levers[3],
                 leaching_water_factor: self.leaching_water.get(u).copied().unwrap_or(1.0),
+                regional_n_surplus: self.regional_surplus.get(u).copied().unwrap_or([1.0; 2]),
+                interflow_leaching_share: self.interflow.get(u).copied().unwrap_or(0.0),
             };
         }
         self.year = year;
@@ -998,6 +1053,26 @@ impl SupplyQuality {
             .map(|w| rule.factor(w[0], w[1], w[2]))
             .collect();
         self.surplus_mean_mm = water_mm.iter().map(|w| w[2]).collect();
+        let slope_range = self
+            .table
+            .num("nutrients.interflow_slope_from_pct")
+            .zip(self.table.num("nutrients.interflow_slope_full_pct"));
+        if let (Some((from, full)), true) = (slope_range, self.slope_pct.len() == n) {
+            self.interflow = (0..n)
+                .map(|u| {
+                    // Runoff that never was groundwater: the unit's runoff less its drain and spring.
+                    let g = &mean_gw[u];
+                    let mm = |m3: f64| m3 * year_days / (package.reaches[u].area_km2 * 1000.0);
+                    let unit_runoff = water_mm[u][2] + mm(g.cell_leak);
+                    interflow_share(
+                        mm(g.cell_recharge + g.karst_input),
+                        unit_runoff - mm(g.cell_drain + g.karst_spring),
+                        self.slope_pct[u],
+                        [from, full],
+                    )
+                })
+                .collect();
+        }
         self.water_mm = water_mm;
         self.dirty = true;
         let t = &self.table;
@@ -1189,7 +1264,12 @@ impl SupplyQuality {
                 &self.unit_sources[u],
                 &self.params,
                 self.prev_runoff_mm[u],
-                self.mean_runoff_mm,
+                // Interflow nitrate follows the unit's own mean runoff, so that its mass is kept.
+                if self.interflow.is_empty() {
+                    self.mean_runoff_mm
+                } else {
+                    (self.surplus_mean_mm[u] / 365.25).max(1e-6)
+                },
                 f.temperature,
             );
             q.loads[u] = day.to_river;
@@ -1290,11 +1370,12 @@ upstream_sim::snapshot! { SupplyQuality {
         road_salt_multiplier: f64,
         governed: Vec<bool>,
         #[serde(default)] foreign_surplus: Vec<f64>,
+        #[serde(default)] interflow: Vec<f64>,
         supply: bool,
         year: i32,
         dirty: bool,
     }
-    fixed { units, base, boundary_water, roads_km, surplus, n_ref, p_ref, area_ha, table }
+    fixed { units, base, boundary_water, regional_surplus, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
     runtime { distances_km }
 } }
 

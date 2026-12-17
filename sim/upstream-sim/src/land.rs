@@ -163,6 +163,13 @@ pub const PARAM_BOUNDS: [(&str, f64, f64); 14] = [
 ];
 
 impl Params {
+    /// Scales the precipitation that reaches the column, rain and snow alike (the regional water
+    /// balance of a unit, `docs/modules/country.md`, 1.3).
+    pub fn scale_precipitation(&mut self, factor: f64) {
+        self.rain_correction *= factor;
+        self.snow_correction *= factor;
+    }
+
     /// Parameters as a vector, in the order of [`PARAM_BOUNDS`].
     pub fn to_vec(&self) -> Vec<f64> {
         vec![
@@ -492,6 +499,35 @@ fn split_csv(line: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn precipitation_factor_scales_rain_and_snow() {
+        let plain = Params {
+            rain_correction: 1.1,
+            snow_correction: 1.4,
+            ..Params::default()
+        };
+        let mut scaled = plain.clone();
+        scaled.scale_precipitation(0.9);
+        for temperature in [-10.0, 15.0] {
+            let forcing = Forcing {
+                precipitation: 20.0,
+                temperature,
+                pet: 0.0,
+            };
+            let gain = |params: &Params| {
+                let mut state = State {
+                    soil: 50.0,
+                    ..State::default()
+                };
+                let start = state.total();
+                let flux = step(params, &mut state, forcing);
+                state.total() - start + flux.runoff() + flux.recharge
+            };
+            assert!((gain(&scaled) - 0.9 * gain(&plain)).abs() < 1e-9);
+            assert!(gain(&plain) > 20.0);
+        }
+    }
 
     #[test]
     fn listed_rocks_take_their_own_percolation() {

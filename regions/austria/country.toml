@@ -419,6 +419,27 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_con
 # with HYRAS-DE. The excess is the gauge's (it measures the Isar channel in Munich, not the city's canals), not the rim's
 # (docs/validation/, runs in data/processed/austria/zone-calibration-trials/bavarian-alps/).
 
+# Inn molasse: the German units of the Inn basin below 800 m (Mangfall, Isen, Alz, Rott), 47 units of 10 km. With the
+# granite set of the Grosse Rodl the Isen and the Rott carried 1.6 and 1.4 times the observed water, and the surplus went down
+# the Danube. Calibrated on the two rivers that drain only this land; the Mangfall, the Alz and the Inn at Schaerding stay
+# out as checks.
+[[zone]]
+name = "inn-molasse"
+params = "data/processed/austria/zone-calibration/inn-molasse/params.txt"
+pet = "pm"
+velocity_reference_km2 = 25
+owners = ["DEU"]
+upstream_of = { hzb = 206201 }
+max_elevation_m = 800
+[zone.calibration]
+gauges = ["gkd:18384509", "gkd:18808004"]
+scale_observed = true
+start = "grosse-rodl-rottenegg"
+seeds = [1, 2, 3]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
+
 # North-east: the Czech and Slovak units of the Thaya (Dyje), Svratka, Jihlava and the March down to Angern (113 units).
 # Before: the Goellersbach and Kamp sets; the Thaya at Raabs and Hardegg too dry, the March at Hohenau too wet. The
 # Austrian units of the Thaya keep their donors (Kamp, Goellersbach: calibrated on Austrian gauges of the region).
@@ -503,6 +524,8 @@ hold_until_survey = true
 # inventories 2006, 2015 and 2021-2023 stay for validation); smaller outlines share the factor of their mountain group.
 balance_inventory = 1998
 balance_min_area_km2 = 1.0
+# Optional and not set: accumulation_profile = "regions/austria/glacier_accumulation.csv" spreads the snow of a glacier by
+# relative elevation (tested and not adopted; docs/modules/snow-glacier.md, "Accumulation by elevation").
 # The thousands of an outline number of these inventories are its mountain group (2125: group 2, Oetztal Alps).
 balance_group_divisor = 1000
 donor = "oetztaler-ache-tumpen"
@@ -526,12 +549,66 @@ parcel_workers = 10
 [regionalisation]
 # Length scale L of the proximity term, km.
 length_km = 100
+# Regional adjustment to the gauges (step `sets`, docs/modules/country.md 1.3): the parameter set of every unit and the factor
+# on its precipitation, both from 1963-1992 alone. Committed tables, one per network; the years after are the check.
+sets = "regions/austria/params/regional/sets-{name}.csv"
+precipitation_factors = "regions/austria/params/regional/precipitation-{name}.csv"
+rounds = 1                # fits of the factors, each on the run with the factors before (a second one changes nothing)
+# Gauges that say nothing about the land above them: the water passes beside them.
+exclude = [
+    { gauge = 201699, reason = "Ziller below the intakes of the Zillertal scheme, share fitted to the gauge itself" },
+    { gauge = 201715, reason = "Zemmbach below the intakes of the Zillertal scheme, share fitted to the gauge itself" },
+    { gauge = 212472, reason = "Malta below the intakes of the Malta scheme" },
+    { gauge = 212498, reason = "Malta below the intakes of the Malta scheme" },
+    { gauge = 201236, reason = "Trisanna below the intakes of the Kops scheme" },
+    { gauge = 231662, reason = "Ill beside the Walgau tunnel" },
+    { gauge = 231688, reason = "Ill beside the Walgau tunnel" },
+    { gauge = 201160, reason = "Schalklbach: a fifth of the runoff expected from its catchment, cause unknown" },
+    { gauge = 202846, reason = "Melach, intakes to the Inn scheme Sellrain-Silz" },
+    { gauge = 208785, reason = "Schwarza, loses a third to half of its flow to the gravel of the Steinfeld" },
+    { gauge = 215517, reason = "Leitha, canals and losses to the gravel" },
+    { gauge = 208777, reason = "Traisen beside the mill channels of Herzogenburg" },
+    { gauge = 208140, reason = "Piesting, canals and losses to the gravel" },
+    { gauge = 208280, reason = "Piesting, canals and losses to the gravel" },
+    { gauge = 208306, reason = "Piesting, canals and losses to the gravel" },
+    { gauge = 204677, reason = "Mattig, the groundwater of the Kobernausserwald leaves below the gauge" },
+    { gauge = 206839, reason = "Schwemmbach, as the Mattig" },
+    { gauge = 206078, reason = "Schwemmbach, as the Mattig" },
+]
 
 [validation]
 min_area_km2 = 100
 # A gauge is scored when a unit outlet's upstream area lies within this share of the published area.
 area_tolerance = 0.2
 periods = "1963-1992,1993-2023"
+
+# Gauges below a cut whose river continues beyond the grid: their area on the grid is the published area less the part of
+# the cut's catchment outside the box. With the published area they land on a unit further down, which drains more land
+# than the gauge (until 2026-12-17 the March at Hohenau and Angern with 3,200 and 1,800 km2 too much, the Rhine at Lustenau
+# with the Bregenzer Ach and the Dornbirner Ach, which reach the lake on their own).
+#   Rhine at Bangs: 4,654 km2 published, 3,378 km2 on the grid (1,276 km2 less).
+#   March above the Thaya: 11,515 km2 (Hohenau less the Thaya at Bernhardsthal), 7,782 km2 on the grid (3,733 km2 less).
+# `cell` (row, column of the 200 m grid) replaces the gauge's position where the terrain leads the river through another part
+# of its floodplain, more than the 2 km within which a gauge is snapped.
+[[validation.area]]
+hzb = 200196              # Rhine at Lustenau, published 6,301 km2
+area_km2 = 5025
+[[validation.area]]
+hzb = 207308              # March at Hohenau, published 24,138 km2
+area_km2 = 20405
+cell = [764, 2841]
+[[validation.area]]
+hzb = 207324              # March at Angern, published 25,624 km2
+area_km2 = 21891
+cell = [888, 2813]
+
+# Gauges that are not compared.
+[[validation.skip]]
+hzb = 200014              # Rhine at Bangs: it is the inflow of the cut, and its unit also receives the Ill below the gauge
+[[validation.skip]]
+hzb = 211326              # Mur at Graz without the mill canal; the sum gauge 211573 measures the whole river
+[[validation.skip]]
+hzb = 200352              # Leiblach without the works canal; the sum gauge is 200394
 
 # Validation gauges on the foreign rivers of the domain (Bavarian GKD). `area_km2` is the upstream area on the terrain
 # grid at the gauge: the box holds the Danube only from 9.3 E, about 4,200 km2 less than the published areas. Gauges
@@ -564,6 +641,66 @@ raw = "data/raw/gkd-bayern-munich-virtual"
 [[validation.gauge]]
 gkd = 16008506            # Isar at Plattling (published 8,839 km2)
 area_km2 = 9028
+# The Inn between Kufstein and Passau and the upper rivers of Swabia (2026-12-17; before, no gauge saw the German part of the
+# Inn basin, about 9,000 km2, and the surplus of the Danube below Passau had no address). Left out: the Isar between Kruen and
+# the Loisach and the Loisach (the Walchensee transfer returns there), the Iller at Wiblingen (its canals), short records.
+[[validation.gauge]]
+gkd = 11402001            # Iller at Kempten
+area_km2 = 961
+[[validation.gauge]]
+gkd = 12406008            # Wertach at Tuerkheim
+area_km2 = 736
+[[validation.gauge]]
+gkd = 12002009            # Lech at Lechbruck
+area_km2 = 1706
+[[validation.gauge]]
+gkd = 12003001            # Lech at Landsberg
+area_km2 = 2163
+[[validation.gauge]]
+gkd = 16000708            # Isar at Mittenwald
+area_km2 = 406
+[[validation.gauge]]
+gkd = 16007006            # Isar at Landshut with the Flutmulde
+area_km2 = 8241
+[[validation.gauge]]
+gkd = 18001508            # Inn at Rosenheim above the Mangfall
+area_km2 = 10160
+[[validation.gauge]]
+gkd = 18209001            # Mangfall at Rosenheim with the Hammerbach
+area_km2 = 1000
+[[validation.gauge]]
+gkd = 18454003            # Tiroler Achen at Staudach
+area_km2 = 1041
+[[validation.gauge]]
+gkd = 18403002            # Alz at Seebruck, outlet of the Chiemsee
+area_km2 = 1450
+[[validation.gauge]]
+gkd = 18483500            # Traun at Stein
+area_km2 = 353
+[[validation.gauge]]
+gkd = 18408201            # Alz at Burgkirchen with the canal
+area_km2 = 2279
+[[validation.gauge]]
+gkd = 18384509            # Isen at Engfurt
+area_km2 = 578
+[[validation.gauge]]
+gkd = 18642003            # Saalach at Unterjettenberg
+area_km2 = 741
+[[validation.gauge]]
+gkd = 18643006            # Saalach at Staufeneck
+area_km2 = 814
+[[validation.gauge]]
+gkd = 18620500            # Berchtesgadener Ache at Berchtesgaden
+area_km2 = 368
+[[validation.gauge]]
+gkd = 18602009            # Salzach at Laufen
+area_km2 = 6043
+[[validation.gauge]]
+gkd = 18606000            # Salzach at Burghausen
+area_km2 = 6598
+[[validation.gauge]]
+gkd = 18808004            # Rott at Ruhstorf
+area_km2 = 1050
 
 # Game package (pipeline/build_country.py, step display): display cells of `block` terrain cells (5 x 200 m = 1 km),
 # rivers from `river_km2` upstream, the observed discharge of the package outlet (the Danube leaving the country,
