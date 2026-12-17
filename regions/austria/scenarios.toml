@@ -102,18 +102,18 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { safe = 0.9116, rivers = 0.563, debt = 0.0032 }
-measured = "Passive: safe 0.9108, ecology 0.559, debt 0.37 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.9119, 0.566, debt 0.27 %, approval 47."
+target = { safe = 0.9116, rivers = 0.527, debt = 0.0032 }
+measured = "Passive: safe 0.9108, ecology 0.525, debt 0.37 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.9117, 0.530, debt 0.28 %, approval 47."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { safe = 0.958, rivers = 0.705, debt = 0.001 }
-measured = "Passive: safe 0.952, ecology 0.686, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.726, reserve 0.09 %."
+target = { safe = 0.958, rivers = 0.64, debt = 0.001 }
+measured = "Passive: safe 0.952, ecology 0.617, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.660, debt 0.06 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { safe = 0.96, rivers = 0.735, debt = 0.001 }
-measured = "Passive: safe 0.963, ecology 0.718, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.750, reserve 0.20 %."
+target = { safe = 0.96, rivers = 0.662, debt = 0.001 }
+measured = "Passive: safe 0.963, ecology 0.658, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.666, reserve 0.19 %."
 
 [[scenario.source]]
 text = "Federal Ministry (BMLUK), history of the funding of urban water management"
@@ -156,18 +156,18 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { rivers = 0.579, debt = 0.002 }
-measured = "Passive: ecology 0.575, reserve 0.15 % of GDP. Scripted: 0.582, debt 0.11 %."
+target = { rivers = 0.532, debt = 0.002 }
+measured = "Passive: ecology 0.528, reserve 0.15 % of GDP. Scripted: 0.536, debt 0.11 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { rivers = 0.715, debt = 0.001 }
-measured = "Passive: ecology 0.695, reserve 0.22 % of GDP. Scripted: 0.733, reserve 0.27 %."
+target = { rivers = 0.645, debt = 0.001 }
+measured = "Passive: ecology 0.617, reserve 0.22 % of GDP. Scripted: 0.668, reserve 0.26 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { rivers = 0.735, debt = 0.001 }
-measured = "Passive: ecology 0.718, reserve 0.23 % of GDP. Scripted: 0.750, reserve 0.40 %."
+target = { rivers = 0.662, debt = 0.001 }
+measured = "Passive: ecology 0.658, reserve 0.23 % of GDP. Scripted: 0.666, reserve 0.40 %."
 
 [[scenario.source]]
 text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
@@ -203,12 +203,12 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { damage = 5500.0, debt = 0.001 }
-measured = "Passive: 5,882 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 5,218 million EUR, debt 0.04 %."
+measured = "Passive: 5,875 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 5,214 million EUR, debt 0.04 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
 target = { damage = 600.0, debt = 0.001 }
-measured = "Passive: 1,892 million EUR, reserve 0.50 % of GDP. Scripted with levees and the two laws: 34 million EUR, reserve 0.67 %."
+measured = "Passive: 1,892 million EUR, reserve 0.50 % of GDP. Scripted with levees and the two laws: 35 million EUR, reserve 0.67 %."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: flood of August 2002"
@@ -311,13 +311,13 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.92, rivers = 0.581, debt = 0.001 }
-measured = "Passive: 0.888, ecology 0.578, reserve 0.31 % of GDP. Scripted: 0.956, 0.584, debt 0.05 %."
+target = { summers = 0.92, rivers = 0.535, debt = 0.001 }
+measured = "Passive: 0.884, ecology 0.533, reserve 0.31 % of GDP. Scripted: 0.955, 0.536, debt 0.05 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summers = 0.85, rivers = 0.715, debt = 0.001 }
-measured = "Passive: 0.804, ecology 0.695. Scripted: 0.878, ecology 0.733; reserve in both."
+target = { summers = 0.85, rivers = 0.645, debt = 0.001 }
+measured = "Passive: 0.798, ecology 0.617. Scripted: 0.878, ecology 0.668; reserve in both."
 
 [[scenario.source]]
 text = "BMLUK, hydrological character of the year 2015"
@@ -340,7 +340,7 @@ needs = ["glaciers"]
 briefing = """
 Between the glacier inventories of 1969 and 1998 the ice of Austria lost 0.6 % of its area a year, and 1.2 % a year after that. Around 2006 some 415 km2 were left, 44 % of the area of the Little Ice Age.
 
-A study of the Ötztal and Stubai Alps expects 2.7 % of the ice of 2017 to be left in 2100 if the world warms by 1.5 °C, and 0.4 % at 2 °C. The ice is melt water for the dry summers, and you can only save some of it together with the rest of the world.
+A study of the Ötztal and Stubai Alps expects 2.7 % of the ice of 2017 to be left in 2100 if the world warms by 1.5 °C, and 0.4 % at 2 °C. Melt water feeds the rivers below the glaciers in dry summers. No small country can save the ice alone: your own cuts hardly change how fast it melts. What you can do is lead by example, and prepare the supply for the time after the ice.
 
 Governments come and go in these 130 years. You run the water administration and stay.
 """
