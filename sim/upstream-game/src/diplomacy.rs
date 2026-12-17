@@ -191,13 +191,19 @@ pub fn check_treaties(
         let (Some(def), Some(nb)) = (cfg.treaty(&t.def), cfg.neighbour(&t.neighbour)) else {
             continue;
         };
-        let observable = observable_by_player(cfg, st, monitored_sites, &t.neighbour);
         let obs = summary.borders.iter().find(|b| b.neighbour == t.neighbour);
+        let observable = observable_by_player(cfg, st, monitored_sites, &t.neighbour)
+            || obs.is_some_and(|o| match def.kind {
+                TreatyKind::MinBorderFlow | TreatyKind::JointDam => o.flow_measured,
+                TreatyKind::PollutionLimit => o.quality_measured,
+                TreatyKind::DataSharing | TreatyKind::HealthChecks => false,
+            });
         let (nv, pv) = match obs {
             Some(o) => violations(def, t.threshold, nb.dependency, o),
             None => (None, None),
         };
         st.treaties[i].neighbour_violating = nv.is_some();
+        st.treaties[i].neighbour_known = observable;
         let nstate = st.neighbours.iter().position(|n| n.id == t.neighbour);
         // Neighbour's side.
         out.reports.push(ComplianceReport {
@@ -295,16 +301,73 @@ pub fn proposal_utility(
     treaty: &TreatyDef,
     side_payment_meur: f64,
 ) -> f64 {
+    proposal_motives(cfg, st, nb, treaty, side_payment_meur)
+        .into_iter()
+        .map(Motive::points)
+        .sum()
+}
+
+/// Chance that the neighbour accepts: the share of the uniform noise that lifts the utility above
+/// zero.
+pub fn acceptance_chance(cfg: &Config, utility: f64) -> f64 {
+    let noise = cfg.rules.diplomacy.response_noise;
+    if noise <= 0.0 {
+        return f64::from(u8::from(utility > 0.0));
+    }
+    ((utility + noise) / (2.0 * noise)).clamp(0.0, 1.0)
+}
+
+/// Why a neighbour would say yes or no: the terms of [`proposal_utility`] that differ from zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Motive {
+    Relation(f64),
+    Trust(f64),
+    Standing(f64),
+    Payment(f64),
+    /// What the neighbour gives up, and what it gains.
+    Cost(f64),
+    Gain(f64),
+}
+
+impl Motive {
+    pub fn points(self) -> f64 {
+        match self {
+            Self::Relation(v)
+            | Self::Trust(v)
+            | Self::Standing(v)
+            | Self::Payment(v)
+            | Self::Cost(v)
+            | Self::Gain(v) => v,
+        }
+    }
+}
+
+/// The terms of [`proposal_utility`]; their points sum to it.
+pub fn proposal_motives(
+    cfg: &Config,
+    st: &CountryState,
+    nb: &NeighbourDef,
+    treaty: &TreatyDef,
+    side_payment_meur: f64,
+) -> Vec<Motive> {
     let r = &cfg.rules.diplomacy;
-    let ns = st.neighbours.iter().find(|n| n.id == nb.id);
-    let (relation, trust) = ns.map_or((nb.relation, nb.trust), |n| (n.relation, n.trust));
+    let (relation, trust) = st
+        .neighbours
+        .iter()
+        .find(|n| n.id == nb.id)
+        .map_or((nb.relation, nb.trust), |n| (n.relation, n.trust));
     let (o, b) = shares(nb.dependency);
-    r.w_relation * relation / 100.0
-        + r.w_trust * (trust - 50.0) / 50.0
-        + r.w_reputation * (st.reputation - 50.0) / 50.0
-        + side_payment_meur / r.side_payment_scale
-        - treaty.obligor_cost * o * (1.0 + nb.water_stress)
-        + treaty.beneficiary_gain * b * (1.0 + nb.water_stress)
+    let stress = 1.0 + nb.water_stress;
+    let mut v = vec![
+        Motive::Relation(r.w_relation * relation / 100.0),
+        Motive::Trust(r.w_trust * (trust - 50.0) / 50.0),
+        Motive::Standing(r.w_reputation * (st.reputation - 50.0) / 50.0),
+        Motive::Payment(side_payment_meur / r.side_payment_scale),
+        Motive::Cost(-treaty.obligor_cost * o * stress),
+        Motive::Gain(treaty.beneficiary_gain * b * stress),
+    ];
+    v.retain(|m| m.points() != 0.0);
+    v
 }
 
 /// Result of a proposal.
@@ -355,6 +418,7 @@ pub fn propose(
             expires_season: st.season + def.duration_seasons,
             threshold: def.threshold,
             neighbour_violating: false,
+            neighbour_known: false,
         });
         if let Some(n) = st.neighbours.iter_mut().find(|n| n.id == neighbour) {
             n.relation = (n.relation + 5.0).clamp(-100.0, 100.0);
@@ -396,6 +460,11 @@ pub enum ComplaintResult {
     Unfounded,
 }
 
+/// Chance that a proven breach stops after a complaint, from the neighbour's trust.
+pub fn complaint_stops(trust: f64) -> f64 {
+    0.2 + 0.6 * trust / 100.0
+}
+
 /// File a complaint. It is upheld only if the neighbour truly violates a treaty and the player
 /// can show it (monitoring or shared data); otherwise it is unfounded and costs relation and
 /// credibility.
@@ -409,20 +478,20 @@ pub fn complaint(
         return Err(format!("unknown neighbour {neighbour}"));
     }
     let r = &cfg.rules.diplomacy;
-    let violating = st
+    let shown = observable_by_player(cfg, st, monitored_sites, neighbour);
+    let proven = st
         .treaties
         .iter()
-        .any(|t| t.neighbour == neighbour && t.neighbour_violating);
-    let proof = observable_by_player(cfg, st, monitored_sites, neighbour);
+        .any(|t| t.neighbour == neighbour && t.neighbour_violating && (shown || t.neighbour_known));
     let draw = rng::next_f64(&mut st.rng);
     let idx = st
         .neighbours
         .iter()
         .position(|n| n.id == neighbour)
         .ok_or("no state")?;
-    if violating && proof {
+    if proven {
         let trust = st.neighbours[idx].trust;
-        let stopped = draw < 0.2 + 0.6 * trust / 100.0;
+        let stopped = draw < complaint_stops(trust);
         let n = &mut st.neighbours[idx];
         n.trust = (n.trust + r.complaint_upheld_trust).clamp(0.0, 100.0);
         if stopped {
@@ -574,6 +643,42 @@ pub fn border_flow_factors(cfg: &Config, st: &CountryState) -> Vec<(String, f64)
         .collect()
 }
 
+/// Factor on the pollution of the fields of every neighbour that keeps a pollution limit (its sewage
+/// plants clean one level better too, `SupplyQuality::set_foreign_surplus` of the adapter),
+/// for the next season's simulation; a neighbour that breaks its treaties farms as before.
+pub fn border_surplus_factors(cfg: &Config, st: &CountryState) -> Vec<(String, f64)> {
+    st.neighbours
+        .iter()
+        .filter(|n| {
+            let owes = cfg
+                .neighbour(&n.id)
+                .is_some_and(|d| d.dependency != Dependency::Downstream);
+            owes && !n.cheating
+                && st.treaties.iter().any(|t| {
+                    t.neighbour == n.id
+                        && cfg
+                            .treaty(&t.def)
+                            .is_some_and(|d| d.kind == TreatyKind::PollutionLimit)
+                })
+        })
+        .map(|n| (n.id.clone(), cfg.rules.border.agreed_surplus_factor))
+        .collect()
+}
+
+/// Level of the data a neighbour shares (0 none, 1 part, 2 all).
+pub fn data_level(cfg: &Config, st: &CountryState, neighbour: &str) -> u8 {
+    st.treaties
+        .iter()
+        .filter(|t| t.neighbour == neighbour)
+        .filter(|t| {
+            cfg.treaty(&t.def)
+                .is_some_and(|d| d.kind == TreatyKind::DataSharing)
+        })
+        .map(|t| if t.threshold > 1.5 { 2 } else { 1 })
+        .max()
+        .unwrap_or(0)
+}
+
 /// Remove expired treaties and finished sanctions; returns the expired treaties.
 pub fn expire(st: &mut CountryState) -> Vec<(String, String)> {
     let season = st.season;
@@ -600,10 +705,22 @@ pub fn summit_due(cfg: &Config, st: &CountryState) -> bool {
         && (st.year() - s.first_year) % s.interval_years.max(1) == 0
 }
 
-/// Reputation change when a pledge falls due: `gain * (ratio - 0.8)` with ratio = achieved cut
-/// over promised cut, capped at 1.5.
-pub fn pledge_reputation_delta(cfg: &Config, achieved_ratio: f64) -> f64 {
-    cfg.rules.summit.reputation_gain * (achieved_ratio.clamp(0.0, 1.5) - 0.8)
+/// Reputation change when a pledge of `cut` falls due, with `achieved_ratio` = achieved cut /
+/// pledged cut. With the ambition `A(c) = min(c / full_cut, 1)` and the ratio `r` held in 0 to 1:
+///
+/// `free_rider (1 - A(cut)) + gain A(r cut) - shortfall_loss A(cut) (1 - r)`
+///
+/// - A pledge of nothing is worth what staying away is worth; a kept pledge gains with its cut up to
+///   `full_cut`, so a token pledge earns little or nothing.
+/// - What was delivered always counts: an ambitious pledge that was half kept is not worse than
+///   staying away.
+/// - For a given delivery the best pledge is the delivery itself; more is not rewarded.
+pub fn pledge_reputation_delta(cfg: &Config, cut: f64, achieved_ratio: f64) -> f64 {
+    let s = &cfg.rules.summit;
+    let ambition = |c: f64| (c / s.full_cut.max(1e-9)).clamp(0.0, 1.0);
+    let r = achieved_ratio.clamp(0.0, 1.0);
+    s.reputation_free_rider * (1.0 - ambition(cut)) + s.reputation_gain * ambition(r * cut)
+        - s.shortfall_loss * ambition(cut) * (1.0 - r)
 }
 
 #[cfg(test)]
@@ -621,6 +738,8 @@ mod tests {
             pollution_in: 0.5,
             pollution_out: 0.5,
             joint_release_share: 0.5,
+            flow_measured: false,
+            quality_measured: false,
         }
     }
 
@@ -633,6 +752,7 @@ mod tests {
             expires_season: 100,
             threshold: def.threshold,
             neighbour_violating: false,
+            neighbour_known: false,
         });
     }
 
@@ -659,7 +779,9 @@ mod tests {
             .find(|r| r.party == Party::Neighbour)
             .unwrap();
         assert_eq!(rep.status, ComplianceStatus::Violated);
-        assert!((rep.severity - 0.375).abs() < 1e-9);
+        // Half of the natural flow against the share the treaty asks for.
+        let owed = cfg.treaty("min_flow").unwrap().threshold;
+        assert!((rep.severity - (owed - 0.5) / owed).abs() < 1e-9);
         assert!(seen.hidden_neighbour_violations.is_empty());
         // Data sharing also makes it visible.
         sign(&cfg, &mut st, "switzerland", "data_partial");
@@ -678,7 +800,9 @@ mod tests {
         let mut st = CountryState::new(&cfg, 1);
         sign(&cfg, &mut st, "switzerland", "min_flow");
         let mut s = SeasonSummary::calm(7e6);
-        s.borders = vec![obs("switzerland", 90.0, 100.0)];
+        // A river that passes just what the treaty asks for.
+        let owed = cfg.treaty("min_flow").unwrap().threshold;
+        s.borders = vec![obs("switzerland", 100.0 * owed, 100.0)];
         let t0 = st
             .neighbours
             .iter()
@@ -929,8 +1053,40 @@ mod tests {
         assert!(summit_due(&cfg, &st));
         st.season = (1996 - 1950) * 4;
         assert!(!summit_due(&cfg, &st));
-        assert!(
-            pledge_reputation_delta(&cfg, 1.0) > 0.0 && pledge_reputation_delta(&cfg, 0.2) < 0.0
-        );
+    }
+
+    #[test]
+    fn an_ambitious_kept_pledge_is_worth_more_than_a_token_one() {
+        let cfg = test_config();
+        let s = &cfg.rules.summit;
+        let d = |cut: f64, r: f64| pledge_reputation_delta(&cfg, cut, r);
+        // Continuous with staying away, full gain at the full cut.
+        assert!((d(0.0, 1.0) - s.reputation_free_rider).abs() < 1e-12);
+        assert!((d(s.full_cut, 1.0) - s.reputation_gain).abs() < 1e-12);
+        // More ambition, kept, is worth strictly more up to the full cut, and never less beyond it.
+        for i in 0..100 {
+            let (a, b) = (f64::from(i) / 100.0, f64::from(i + 1) / 100.0);
+            let up = d(b, 1.0) - d(a, 1.0);
+            assert!(if b <= s.full_cut { up > 0.0 } else { up >= 0.0 }, "{a}");
+            // More fulfilment of the same pledge never costs standing.
+            for cut in [0.02, 0.1, 0.3, 0.6] {
+                assert!(d(cut, b) >= d(cut, a), "{cut} {a}");
+            }
+        }
+        // A token pledge earns less than a tenth of the gain of a full one.
+        assert!(d(0.02, 1.0) < 0.1 * s.reputation_gain);
+        // An ambitious pledge kept by half is not worse than staying away, a broken one is.
+        assert!(d(0.3, 0.5) >= s.reputation_free_rider && d(0.3, 0.0) < s.reputation_free_rider);
+        // For a given delivery the best pledge is the delivery.
+        for done in [0.0, 0.05, 0.12, 0.3] {
+            let value = |cut: f64| d(cut, if cut > 0.0 { done / cut } else { 1.0 });
+            let best = value(done);
+            for i in 1..=60 {
+                assert!(value(f64::from(i) / 100.0) <= best + 1e-12, "{done} {i}");
+            }
+        }
+        // Rising emissions count as nothing delivered, over-delivery as delivered.
+        assert_eq!(d(0.2, -3.0), d(0.2, 0.0));
+        assert_eq!(d(0.2, 4.0), d(0.2, 1.0));
     }
 }

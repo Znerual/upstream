@@ -241,13 +241,16 @@ impl Continuation {
     /// of the ensemble's history: `[year][day of year - 1][unit]`, rotated so that the cursor date
     /// stands at its own day of year, which is what [`upstream_sim::observe::ensemble::run`] reads.
     /// `warming` is the warming against the generator's climate (K) and the rise of CO2 against the generator's
-    /// reference year for the stomatal effect (ppm, see [`Package::pet_co2_rise`]).
+    /// reference year for the stomatal effect (ppm, see [`Package::pet_co2_rise`]). `change` gets the
+    /// warmed days with the epoch day of the first and may change them further.
+    #[allow(clippy::too_many_arguments)]
     pub fn preview_years(
         &self,
         package: &Package,
         index: usize,
         perturbation: &[UnitPerturbation],
         warming: (f64, Option<f64>),
+        change: impl Fn(&mut [f32], i64) + Sync,
         seed: u64,
         years: usize,
     ) -> Result<Vec<Vec<Vec<Forcing>>>, String> {
@@ -272,6 +275,7 @@ impl Continuation {
             g.values = self.to_package(std::mem::take(&mut g.values), g.first_day);
             g.units = self.units();
             perturb_values(&mut g.values, g.first_day, perturbation, dt_k);
+            change(&mut g.values, g.first_day);
             let mut days: Vec<Vec<Forcing>> = vec![Vec::new(); 365];
             for d in 0..365usize {
                 let date = date_of(start_day + d as i64);

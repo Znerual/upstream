@@ -24,6 +24,8 @@
 //!   zone's parameter file in the package and its reference evapotranspiration, `pm` or
 //!   `hargreaves`) and `unit_zones.csv` (`unit,zone`). `params.txt` then holds the basin-wide
 //!   values (frozen ground, glacier layer) and stands for the zone of most units.
+//! - optional `saline.csv` (`unit,kind`, `kind` = `sea` or `brackish`): units where salt water can be
+//!   taken for a desalination plant; without the file there is none;
 //! - optional `owners.csv` (`unit,owner,neighbour`, from the country mask of the pipeline,
 //!   `pipeline/country_mask.py`): per unit the ISO 3166 alpha-3 code of the country that holds
 //!   most of its cells and, for a unit outside the player's country, the id of the neighbour of
@@ -376,6 +378,33 @@ pub fn parse_owners(text: &str, units: usize) -> Result<Owners, String> {
     Ok(owners)
 }
 
+/// Salt water a desalination plant can take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Saline {
+    Sea,
+    Brackish,
+}
+
+/// Reads `saline.csv` (columns `unit`, `kind`): the units with a source of salt water.
+pub fn parse_saline(text: &str, units: usize) -> Result<Vec<Option<Saline>>, String> {
+    let table = Table::parse(text, "saline.csv")?;
+    let (cu, ck) = (table.column("unit")?, table.column("kind")?);
+    let mut out = vec![None; units];
+    for k in 0..table.len() {
+        let bad = |what: &str| format!("saline.csv row {}: {what}", k + 2);
+        let u: usize = table.cell(k, cu).parse().map_err(|_| bad("bad unit"))?;
+        let slot = out
+            .get_mut(u)
+            .ok_or_else(|| bad(&format!("unit {u} out of range")))?;
+        *slot = Some(match table.cell(k, ck) {
+            "sea" => Saline::Sea,
+            "brackish" => Saline::Brackish,
+            other => return Err(bad(&format!("unknown kind {other:?}"))),
+        });
+    }
+    Ok(out)
+}
+
 /// Aquifer links of `links.csv`; `units` is the unit count for range checks.
 pub fn parse_links(text: &str, units: usize) -> Result<Vec<Link>, String> {
     let table = Table::parse(text, "links.csv")?;
@@ -625,6 +654,8 @@ pub struct Package {
     pub zones: Option<Zones>,
     /// Owner of every unit (`owners.csv`); `None`: every unit belongs to the player.
     pub owners: Option<Owners>,
+    /// Source of salt water per unit (`saline.csv`); empty without one.
+    pub saline: Vec<Option<Saline>>,
     pub dates: Vec<Date>,
     /// Daily forcing, `[(day * units + unit) * VARIABLES + variable]`: precipitation (mm),
     /// t_min, t_max (degrees C), vapour pressure (kPa), solar radiation (MJ m-2) and
@@ -692,6 +723,11 @@ impl Package {
         {
             return Err("zones.csv: the zones and params.txt need the same model parts".into());
         }
+        let saline = if dir.join("saline.csv").exists() {
+            parse_saline(&text("saline.csv")?, units)?
+        } else {
+            Vec::new()
+        };
         let owners = if dir.join("owners.csv").exists() {
             Some(parse_owners(&text("owners.csv")?, units)?)
         } else {
@@ -762,6 +798,7 @@ impl Package {
             channel_routing_km2: parameters.channel_routing_km2,
             zones,
             owners,
+            saline,
             dates,
             forcing,
             elevation_m,
@@ -1001,6 +1038,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             channel_routing_km2: _,
             zones: _,
             owners: _,
+            saline: _,
             elevation_m: _,
             latitude_deg: _,
             karst_share: _,
@@ -1063,6 +1101,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
         add("karst", debug_hash(&self.karst));
         add("zones", debug_hash(&self.zones));
         add("owners", debug_hash(&self.owners));
+        add("saline", debug_hash(&self.saline));
         add("elevation_m", debug_hash(&self.elevation_m));
         add("karst_share", debug_hash(&self.karst_share));
         add("percolation", debug_hash(&self.percolation));
@@ -1185,6 +1224,14 @@ mod tests {
     }
 
     #[test]
+    fn saline_units_are_read_and_checked() {
+        let s = parse_saline("unit,kind\n2,sea\n0,brackish\n", 3).unwrap();
+        assert_eq!(s, vec![Some(Saline::Brackish), None, Some(Saline::Sea)]);
+        assert!(parse_saline("unit,kind\n3,sea\n", 3).is_err());
+        assert!(parse_saline("unit,kind\n1,lake\n", 3).is_err());
+    }
+
+    #[test]
     fn owners_mark_foreign_units_and_are_checked() {
         let o = parse_owners("unit,owner,neighbour\n1,DEU,germany\n0,AUT,\n", 2).unwrap();
         assert_eq!(o.neighbour, vec![None, Some("germany".to_string())]);
@@ -1230,6 +1277,7 @@ mod tests {
             observed_m3s: vec![5.0],
             zones: None,
             owners: None,
+            saline: Vec::new(),
             velocity_reference_km2: None,
             channel_routing_km2: None,
             aquifer_pattern: None,

@@ -158,3 +158,88 @@ source = "Deaths per episode of infectious intestinal disease in a high-income c
 value = 0.5
 status = "estimated"
 source = "Share practising handwashing with soap."
+
+# Nutrients of the water that enters from outside the model (sim/upstream-sim/src/quality/boundary.rs), one table per
+# boundary inflow: nitrate-N and total P, mg/L, mean of the year 2018, held constant over the run (the German values fell
+# by 10 to 30 % since the early 1990s). The table of the German states is "Nitratbericht 2024", BMEL and BMUV, tables B.1 to
+# B.6 (13 samples a year; the code is the station). A cut without a station takes the nearest one of the same landscape.
+[boundary_water.danube-neu-ulm]
+n_mg_l = 2.61
+p_mg_l = 0.052
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Danube at Boefinger Halde (BY32), just below Neu-Ulm."
+[boundary_water.woernitz-harburg]
+n_mg_l = 4.68
+p_mg_l = 0.18
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Woernitz at Ronheim (BY44)."
+[boundary_water.altmuehl-beilngries]
+n_mg_l = 4.54
+p_mg_l = 0.128
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Altmuehl at Dietfurt (BY151)."
+[boundary_water.naab-heitzenhofen]
+n_mg_l = 2.91
+p_mg_l = 0.114
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Naab at Heitzenhofen (BY16)."
+[boundary_water.regen-marienthal]
+n_mg_l = 1.72
+p_mg_l = 0.094
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Regen at Marienthal (BY26)."
+[boundary_water.amper-inkofen]
+n_mg_l = 2.38
+p_mg_l = 0.054
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Amper at Moosburg (BY18)."
+[boundary_water.mindel-offingen]
+n_mg_l = 3.77
+p_mg_l = 0.084
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Mindel at Offingen (BY40)."
+[boundary_water.guenz-nattenhausen]
+n_mg_l = 3.77
+p_mg_l = 0.084
+status = "estimated"
+source = "Value of the Mindel at Offingen, the neighbouring valley."
+[boundary_water.zusam-pfaffenhofen]
+n_mg_l = 3.77
+p_mg_l = 0.084
+status = "estimated"
+source = "Value of the Mindel at Offingen, the next valley but one."
+[boundary_water.schwarze-laber-deuerling]
+n_mg_l = 4.54
+p_mg_l = 0.128
+status = "estimated"
+source = "Value of the Altmuehl at Dietfurt, the neighbouring river of the Franconian Alb."
+[boundary_water.grosse-laber-schoenach]
+n_mg_l = 5.08
+p_mg_l = 0.158
+status = "estimated"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Paar at Grossmehring (BY41), the nearest station in the Tertiary hills."
+[boundary_water.vils-grafenmuehle]
+n_mg_l = 2.61
+p_mg_l = 0.151
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Vils at Grafenmuehle (BY43)."
+[boundary_water.ilz-kalteneck]
+n_mg_l = 1.48
+p_mg_l = 0.08
+status = "verified"
+source = "Nitratbericht 2024 (BMEL and BMUV), appendix B: Ilz at Kalteneck (BY37)."
+[boundary_water.inn-martina]
+n_mg_l = 0.48
+p_mg_l = 0.0
+status = "estimated"
+source = "Nitrate: BML Nitratbericht 2024, Zusatzband, table 1 (GZUEV, mean 2015-2019), Inn at Mils (2.11 mg/L nitrate), the first Austrian station below the cut. Phosphorus: no source, counted as zero."
+[boundary_water.rhine-bangs]
+n_mg_l = 0.53
+p_mg_l = 0.0
+status = "estimated"
+source = "Nitrate: BML Nitratbericht 2024, Zusatzband, table 1 (GZUEV, mean 2015-2019), Neuer Rhein at Fussach (2.36 mg/L nitrate). Phosphorus: no source, counted as zero."
+[boundary_water.march-above-thaya]
+n_mg_l = 2.07
+p_mg_l = 0.0
+status = "estimated"
+source = "Nitrate: BML Nitratbericht 2024, Zusatzband, table 1 (GZUEV, mean 2015-2019), March at Devin (9.16 mg/L nitrate), which holds the Thaya too. Phosphorus: no source, counted as zero."

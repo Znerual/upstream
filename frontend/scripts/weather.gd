@@ -21,6 +21,7 @@ extends Node
 signal finished
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Audio := preload("res://scripts/audio.gd")
 
@@ -184,7 +185,7 @@ class Marks:
 				ring.append(p + Vector2(cos(t), sin(t)) * (15.0 + 1.2 * sin(t * 3.0 + x)))
 			draw_polyline(ring, Color(Style.ALERT, a), 2.0, true)
 			draw_circle(p, 3.0, Color(Style.ALERT, a))
-			var text: String = item["label"]
+			var text := Language.text(item["label"])
 			var extent := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 			var box := Rect2(p + Vector2(20, -28), extent + Vector2(10, 6))
 			draw_rect(box, Color(Style.PAPER, 0.92 * a))

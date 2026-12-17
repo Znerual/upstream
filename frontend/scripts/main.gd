@@ -4,6 +4,7 @@ extends Node3D
 ## monitoring network) are `views.gd`.
 ##
 ## Environment variables for automated runs:
+##   UPSTREAM_LANG=de|en    language of the interface (language.gd; automated runs are English without it)
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
 ##   UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]  order floodplain reconnections before the first season
@@ -21,6 +22,7 @@ extends Node3D
 ##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
 ##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
 ##                          Energy and Food windows)
+##                          diplomacy, politics: the windows of these names;
 ##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
 ##                          balance[:country|above:N|unit:N][,year][,m3]: the water balance (water_balance.gd);
 ##                          advisors: all five advisors in the season report (advisors.gd)
@@ -49,6 +51,8 @@ extends Node3D
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election has no effect and no other loss ends the run
 ##   UPSTREAM_DEV_OPPOSITION=1   development: the run starts in opposition (laws by motions, docs/modules/society.md)
+##   UPSTREAM_DEV_OFFERS=1  development: the run starts after a narrow victory, with a coalition partner to choose
+##   UPSTREAM_ACCEPT_OFFER=1  take the first offer of a coalition before the first season (with UPSTREAM_DEV_OFFERS)
 ##   UPSTREAM_LOAD=PATH|latest  go on with a saved campaign (save_store.gd); UPSTREAM_SAVES=DIR keeps the saves
 ##                          in another folder; UPSTREAM_START=1|0 show or skip the start screen (start_screen.gd);
 ##                          UPSTREAM_PANEL=save|load|quick_load opens the window of the saves (saves.gd)
@@ -64,6 +68,8 @@ const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
+const Diplomacy := preload("res://scripts/diplomacy.gd")
+const Politics := preload("res://scripts/politics.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
@@ -77,6 +83,7 @@ const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Weather := preload("res://scripts/weather.gd")
 const SaveStore := preload("res://scripts/save_store.gd")
 const Saves := preload("res://scripts/saves.gd")
@@ -119,6 +126,7 @@ signal _reexport_choice(reexport: bool)
 
 
 func _ready() -> void:
+	Language.setup()
 	# A library built from other sources (after a merge or checkout without frontend/build.sh)
 	# is rebuilt and the game restarted, before any script calls into it (native.gd).
 	var library := Native.problem()
@@ -529,6 +537,11 @@ func _build_actions() -> void:
 	action_panels.energy_panel = energy
 	# Food and virtual water: the Food window.
 	action_panels.food_panel = Food.new(actions.api)
+	# Neighbours and treaties: the Diplomacy window.
+	action_panels.diplomacy_panel = Diplomacy.new(actions.api)
+	# Camps, governments and coalitions: the Politics window.
+	action_panels.politics_panel = Politics.new(actions.api)
+	hud.politics_requested.connect(func(): action_panels.open_window("politics"))
 
 
 func _build_environment() -> void:
@@ -760,6 +773,11 @@ func _centre_in_free_area() -> void:
 func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
 	await get_tree().process_frame
+	if actions != null and OS.get_environment("UPSTREAM_ACCEPT_OFFER") == "1":
+		var offers: Array = actions.api.politics().get("offers", [])
+		var refused: String = actions.api.plan_politics({"kind": "accept", "camp": offers[0]["camp"]}) if not offers.is_empty() else "no offer"
+		if refused != "":
+			push_warning("UPSTREAM_ACCEPT_OFFER: " + refused)
 	if actions != null and OS.get_environment("UPSTREAM_PLAN_LAW") != "":
 		for entry in OS.get_environment("UPSTREAM_PLAN_LAW").split(",", false):
 			var parts := entry.split("=")
@@ -911,5 +929,10 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_energy()
 	elif panel == "law_food":
 		action_panels.show_law_food()
+	elif panel == "removal":
+		# The open plan with an order besides the works, and the question before a removal.
+		action_panels.api.plan_diplomacy({"kind": "pay", "neighbour": action_panels.api.diplomacy()[0]["id"], "meur": 5.0})
+		action_panels.layout.show_page("Projects")
+		action_panels.orders_page.ask_first()
 	elif panel != "":
 		action_panels.open_window(panel)

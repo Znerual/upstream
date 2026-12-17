@@ -31,6 +31,7 @@ extends Control
 ##                                of its time axis
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const TEXT := Style.INK
 const DIM := Style.INK_2
 const GRID := Style.CHART_GRID
@@ -446,15 +447,15 @@ func _draw() -> void:
 	var top := 0.0
 	if title != "":
 		var hand: Font = Style.font("hand_bold")
-		var h := hand.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT).y
-		hand.draw_multiline_string(get_canvas_item(), Vector2(2, TITLE_FONT), Style.units(title), HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT, -1, TEXT)
+		var h := hand.get_multiline_string_size(Language.text(title), HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT).y
+		hand.draw_multiline_string(get_canvas_item(), Vector2(2, TITLE_FONT), Style.units(Language.text(title)), HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT, -1, TEXT)
 		top += h + 2.0
 	var named := _named()
 	if named.size() >= 2 and show_legend:
 		top = _draw_legend(font, named, top)
 	# Title of the y-axis above the tick labels.
 	top += LABEL_FONT + 2.0
-	draw_string(font, Vector2(2, top - 2.0), y_title(), HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, LABEL_FONT, DIM)
+	draw_string(font, Vector2(2, top - 2.0), Language.text(y_title()), HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, LABEL_FONT, DIM)
 	top += 8.0
 	var bottom := 4.0 if x_axis_shared else TICK_FONT + 6.0 + LABEL_FONT + 4.0
 	_x_range = _x_extent()
@@ -465,7 +466,7 @@ func _draw() -> void:
 	var left := 6.0
 	var tick_ys := tick_values(_y)
 	for v in tick_ys:
-		left = maxf(left, font.get_string_size(format_value(v, _y["step"]), HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x + 8.0)
+		left = maxf(left, font.get_string_size(Language.text(format_value(v, _y["step"])), HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x + 8.0)
 	var right := 8.0
 	if end_labels:
 		right = 52.0
@@ -476,14 +477,14 @@ func _draw() -> void:
 		var y := _px(_x_range.x, v).y
 		var strong: bool = absf(v) < _y["step"] * 1e-6
 		draw_line(Vector2(_plot.position.x, y), Vector2(_plot.end.x, y), AXIS if strong else GRID, 1.0)
-		draw_string(font, Vector2(2, y + TICK_FONT * 0.35), format_value(v, _y["step"]), HORIZONTAL_ALIGNMENT_RIGHT, left - 6.0, TICK_FONT, DIM)
+		draw_string(font, Vector2(2, y + TICK_FONT * 0.35), Language.text(format_value(v, _y["step"])), HORIZONTAL_ALIGNMENT_RIGHT, left - 6.0, TICK_FONT, DIM)
 	draw_line(_plot.position, Vector2(_plot.position.x, _plot.end.y), AXIS, 1.0)
 	draw_line(Vector2(_plot.position.x, _plot.end.y), _plot.end, AXIS, 1.0)
 	if not _y["zero"]:
 		_draw_axis_break()
 	_draw_x_axis(font)
 	if not has_data():
-		draw_string(font, _plot.get_center() - Vector2(40, -4), "no data yet", HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, DIM)
+		draw_string(font, _plot.get_center() - Vector2(40, -4), Language.text("no data yet"), HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, DIM)
 		return
 	if enlargeable:
 		# A small magnifier mark in the corner says that a click enlarges the chart.
@@ -514,7 +515,8 @@ func _draw_legend(font: Font, named: Array, top: float) -> float:
 	var x := 2.0
 	var y := top + TICK_FONT
 	for s in named:
-		var w := font.get_string_size(s["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
+		var name := Language.text(s["name"])
+		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
 		if x + 22.0 + w > size.x and x > 2.0:
 			x = 2.0
 			y += TICK_FONT + 4.0
@@ -525,7 +527,7 @@ func _draw_legend(font: Font, named: Array, top: float) -> float:
 			draw_rect(Rect2(x + 4.0, y - 10.0, 8.0, 10.0), Color(c, 0.7))
 		else:
 			draw_line(Vector2(x, y - 4.0), Vector2(x + 16.0, y - 4.0), c, 2.0)
-		draw_string(font, Vector2(x + 20.0, y), s["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, TEXT)
+		draw_string(font, Vector2(x + 20.0, y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, TEXT)
 		x += 20.0 + w + 14.0
 	return y + 4.0
 
@@ -553,12 +555,14 @@ func _draw_x_axis(font: Font) -> void:
 			draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), GRID, 1.0)
 		if x_axis_shared:
 			continue
-		var w := font.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
+		var tick := Language.text(t[1])
+		var w := font.get_string_size(tick, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
 		var px := clampf(x - w / 2.0, 0.0, size.x - w)
-		draw_string(font, Vector2(px, _plot.end.y + TICK_FONT + 3.0), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, DIM)
+		draw_string(font, Vector2(px, _plot.end.y + TICK_FONT + 3.0), tick, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, DIM)
 	if not x_axis_shared:
-		var w := font.get_string_size(x_label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT).x
-		draw_string(font, Vector2(_plot.get_center().x - w / 2.0, size.y - 3.0), x_label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT, DIM)
+		var name := Language.text(x_label)
+		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT).x
+		draw_string(font, Vector2(_plot.get_center().x - w / 2.0, size.y - 3.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT, DIM)
 
 
 func _clamped(p: Vector2) -> Vector2:
@@ -666,9 +670,10 @@ func _draw_marker(font: Font, m: Dictionary) -> void:
 	var x := _px(t, 0.0).x
 	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), Color(m["color"], 0.8), 1.5)
 	if m["label"] != "":
-		var w := font.get_string_size(m["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
+		var name := Language.text(m["label"])
+		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
 		var px := x + 4.0 if x + 4.0 + w <= _plot.end.x else x - 4.0 - w
-		draw_string(font, Vector2(px, _plot.position.y + TICK_FONT), m["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, m["color"])
+		draw_string(font, Vector2(px, _plot.position.y + TICK_FONT), name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, m["color"])
 
 
 func _draw_end_labels(font: Font) -> void:
@@ -701,7 +706,7 @@ func _draw_end_labels(font: Font) -> void:
 		for k in labels.size():
 			labels[k][0] -= over
 	for l in labels:
-		draw_string(font, Vector2(_plot.end.x + 4.0, l[0] + TICK_FONT * 0.35), l[1], HORIZONTAL_ALIGNMENT_LEFT, 48.0, TICK_FONT, TEXT)
+		draw_string(font, Vector2(_plot.end.x + 4.0, l[0] + TICK_FONT * 0.35), Language.text(l[1]), HORIZONTAL_ALIGNMENT_LEFT, 48.0, TICK_FONT, TEXT)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -938,6 +943,8 @@ func _draw_hover(font: Font) -> void:
 	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), Color(Style.INK, 0.45), 1.0)
 	if head == "":
 		head = x_text(at)
+	head = Language.text(head)
+	rows = PackedStringArray(Language.texts(rows))
 	var w := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
 	for r in rows:
 		w = maxf(w, font.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x)

@@ -15,7 +15,8 @@
 //! | Continuity | impassable barriers in the fish regions of the reach (survey of the transverse structures, weighted by the fish region of their segment, per km of fish river; else the plants' weirs and dams) with the player's fish passes | none high, all passable good, by the weighted density moderate, poor, bad |
 //! | Impoundment | share of the fish river impounded above the significance length of the NGP (survey) | none high, then by the share |
 //! | Morphology | bank and bed modification: the length-weighted mean class of the regional hydromorphological survey where it covers the reach, else the corridor index (urban and arable shares of the corridor land cover plus the straightened share of the river) | survey: mean class limits; index: limits set on the training half of the water bodies |
-//! | Combined pressures | weighted sum of the surveyed pressures | four limits of the index (proportional-odds regression on the training half of the water bodies) |
+//! | Combined pressures | weighted sum of the surveyed pressures on the habitat | four limits of the index (proportional-odds regression on the training half of the water bodies) |
+//! | Catchment pollution | weighted sum of the cropland and built-up shares of the catchment and of the corridor | as the combined pressures |
 //! | Sediment | annual mean suspended sediment above the reference run (fields under grass cover) | 5 / 25 / 80 / 400 mg/L (CCME; EU Freshwater Fish Directive guide value; EIFAC) |
 //! | Floodplain | share of the restorable floodplain reconnected | EQR `base + (1 - base) share` |
 //! | Riparian zone | share of the field banks with a buffer strip (`land_levers.rs`) | EQR `base + (1 - base) share`, as the floodplain |
@@ -23,7 +24,7 @@
 //! Where a reach has a survey and the thresholds hold a `[combined]` table, the surveyed pressures
 //! (continuity, impoundment, morphology, and the surveyed residual-flow and hydropeaking reaches,
 //! which hold the small plants the plant list lacks) set the class together through the combined
-//! pressure index ([`combined`]); the single ones are then shown, but do not decide. The simulated
+//! pressure indices ([`combined`]); the single ones are then shown, but do not decide. The simulated
 //! elements stay one-out-all-out beside it.
 //!
 //! An element without data or without the pressure on a reach (no plant, no floodplain, no
@@ -136,10 +137,12 @@ pub enum Element {
     Combined,
     Floodplain,
     Riparian,
+    /// Combined index of the pollution from the land of the catchment (last: saved by its number).
+    Pollution,
 }
 
 impl Element {
-    pub const ALL: [Element; 12] = [
+    pub const ALL: [Element; 13] = [
         Element::Flow,
         Element::ResidualFlow,
         Element::Hydropeaking,
@@ -150,6 +153,7 @@ impl Element {
         Element::Impoundment,
         Element::Morphology,
         Element::Combined,
+        Element::Pollution,
         Element::Floodplain,
         Element::Riparian,
     ];
@@ -166,6 +170,7 @@ impl Element {
             Element::Impoundment => "impoundment",
             Element::Morphology => "morphology",
             Element::Combined => "combined pressures",
+            Element::Pollution => "catchment pollution",
             Element::Floodplain => "floodplain",
             Element::Riparian => "riparian zone",
         }
@@ -185,7 +190,7 @@ impl Element {
     /// Whether the combined pressure index holds the element: the surveyed elements that score one
     /// pressure each. They stay in the score as the parts the player can act on.
     pub fn in_combined(self) -> bool {
-        self.surveyed() && self != Element::Combined
+        self.surveyed() && !matches!(self, Element::Combined | Element::Pollution)
     }
 
     /// Whether the element comes from the hydromorphological survey of the reach rather than
@@ -193,7 +198,11 @@ impl Element {
     pub fn surveyed(self) -> bool {
         matches!(
             self,
-            Element::Continuity | Element::Impoundment | Element::Morphology | Element::Combined
+            Element::Continuity
+                | Element::Impoundment
+                | Element::Morphology
+                | Element::Combined
+                | Element::Pollution
         )
     }
 }
@@ -242,6 +251,9 @@ pub struct Thresholds {
     /// Combined pressure index of the survey; without it (no `[combined]` table) every surveyed
     /// pressure is scored by itself.
     pub combined: Option<CombinedPressures>,
+    /// How well the status agreed with the reported one on rivers the fit did not see (`[agreement]`);
+    /// `None` without the table.
+    pub agreement: Option<Agreement>,
     /// Annual mean suspended sediment above the reference (mg/L) up to which a reach is high,
     /// good, moderate, poor.
     pub sediment_excess_mg_l: [f64; 4],
@@ -260,19 +272,7 @@ pub struct Thresholds {
 impl Thresholds {
     pub fn from_layers(layers: &[&str]) -> Result<Self, String> {
         let d = Defaults::from_layers(layers)?;
-        let four = |path: &str| -> Result<[f64; 4], String> {
-            match d.value(path)? {
-                toml::Value::Array(a) => {
-                    let v: Vec<f64> = a
-                        .iter()
-                        .filter_map(|x| x.as_float().or(x.as_integer().map(|i| i as f64)))
-                        .collect();
-                    v.try_into()
-                        .map_err(|_| format!("{path} needs four numbers"))
-                }
-                _ => Err(format!("{path} needs four numbers")),
-            }
-        };
+        let four = |path: &str| four_numbers(&d, path);
         let regions = match d.value("temperature.fish_regions")? {
             toml::Value::Array(a) => a
                 .iter()
@@ -347,7 +347,16 @@ impl Thresholds {
             morph_survey_limits: four("morphology.survey_class_limits")?,
             morph_index_limits: four("morphology.index_limits")?,
             combined: match d.value("combined") {
-                Ok(_) => Some(CombinedPressures::read(&d, four("combined.limits")?)?),
+                Ok(_) => Some(CombinedPressures::read(&d)?),
+                Err(_) => None,
+            },
+            agreement: match d.value("agreement") {
+                Ok(_) => Some(Agreement {
+                    same_class: d.number("agreement.same_class")?,
+                    within_one: d.number("agreement.within_one")?,
+                    measured_same_class: d.number("agreement.measured_same_class")?,
+                    measured_by_chance: d.number("agreement.measured_by_chance")?,
+                }),
                 Err(_) => None,
             },
             sediment_excess_mg_l: four("sediment.excess_limits_mg_l")?,
@@ -456,6 +465,11 @@ pub struct Survey {
     /// River length with a sinuosity window and the part of it that is straight, km.
     pub sinuosity_km: f64,
     pub straight_km: f64,
+    /// River length with a known catchment, and that length weighted by the cropland and by the
+    /// built-up share of the catchment above it, km.
+    pub catchment_km: f64,
+    pub cropland_upstream_km: f64,
+    pub built_upstream_km: f64,
 }
 
 impl Survey {
@@ -517,6 +531,30 @@ impl Survey {
             .find(|(_, k)| **k > 0.0 && **k >= min_share * length)
             .map(|(i, k)| (Class::ALL[i + 1], k / length))
     }
+}
+
+/// Agreement of the simulated with the reported status on held-out rivers, shares 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Agreement {
+    /// River length with the same class and with a class at most one off.
+    pub same_class: f64,
+    pub within_one: f64,
+    /// Water bodies whose fish, insects and algae were sampled: same class, and the share that the
+    /// same numbers of each class spread at random would reach.
+    pub measured_same_class: f64,
+    pub measured_by_chance: f64,
+}
+
+/// The four numbers of the array `path`.
+fn four_numbers(d: &Defaults, path: &str) -> Result<[f64; 4], String> {
+    let toml::Value::Array(a) = d.value(path)? else {
+        return Err(format!("{path} needs four numbers"));
+    };
+    a.iter()
+        .filter_map(|x| x.as_float().or(x.as_integer().map(|i| i as f64)))
+        .collect::<Vec<f64>>()
+        .try_into()
+        .map_err(|_| format!("{path} needs four numbers"))
 }
 
 /// Continuity of a surveyed reach: the impassable barriers in the fish regions weighted by
@@ -812,7 +850,7 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         .combined
         .as_ref()
         .zip(survey)
-        .and_then(|(c, s)| c.score(s, input.fish_passes, t));
+        .and_then(|(c, s)| c.habitat(s, input.fish_passes, t));
     // The surveyed residual-flow and peaking reaches are in the combined index where there is one.
     let single = survey.filter(|_| combined.is_none());
     // Residual flow: the worst of the simulated diversions and the surveyed reaches (value: the
@@ -894,6 +932,9 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         if let Some((c, v)) = combined {
             out.elements.push((Element::Combined, v, c));
         }
+        if let Some((c, v)) = t.combined.as_ref().and_then(|c| c.pollution(s, t)) {
+            out.elements.push((Element::Pollution, v, c));
+        }
     } else if input.barriers + input.passable > 0 {
         let (c, p) = continuity_class(input.barriers, input.fish_passes, input.passable, t);
         out.elements.push((Element::Continuity, p, c));
@@ -940,7 +981,8 @@ pub fn combine(seasons: &[ReachScore], t: &Thresholds) -> ReachScore {
             | Element::Continuity
             | Element::Impoundment
             | Element::Morphology
-            | Element::Combined => seasons
+            | Element::Combined
+            | Element::Pollution => seasons
                 .iter()
                 .filter_map(|s| s.elements.iter().find(|e| e.0 == el).map(|e| e.2))
                 .max()

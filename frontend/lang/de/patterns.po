@@ -1,0 +1,695 @@
+# Upstream, de: texts that the code puts together from parts, and words with another meaning in one place (context:text)
+#
+# Written by hand (docs/modules/language.md).
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%d January %d"
+msgstr "{1}. Jänner {2}"
+
+msgid "%d February %d"
+msgstr "{1}. Februar {2}"
+
+msgid "%d March %d"
+msgstr "{1}. März {2}"
+
+msgid "%d April %d"
+msgstr "{1}. April {2}"
+
+msgid "%d May %d"
+msgstr "{1}. Mai {2}"
+
+msgid "%d June %d"
+msgstr "{1}. Juni {2}"
+
+msgid "%d July %d"
+msgstr "{1}. Juli {2}"
+
+msgid "%d August %d"
+msgstr "{1}. August {2}"
+
+msgid "%d September %d"
+msgstr "{1}. September {2}"
+
+msgid "%d October %d"
+msgstr "{1}. Oktober {2}"
+
+msgid "%d November %d"
+msgstr "{1}. November {2}"
+
+msgid "%d December %d"
+msgstr "{1}. Dezember {2}"
+
+msgid "%d Jan %d"
+msgstr "{1}. Jänner {2}"
+
+msgid "%d Feb %d"
+msgstr "{1}. Februar {2}"
+
+msgid "%d Mar %d"
+msgstr "{1}. März {2}"
+
+msgid "%d Apr %d"
+msgstr "{1}. April {2}"
+
+msgid "%d Jun %d"
+msgstr "{1}. Juni {2}"
+
+msgid "%d Jul %d"
+msgstr "{1}. Juli {2}"
+
+msgid "%d Aug %d"
+msgstr "{1}. August {2}"
+
+msgid "%d Sep %d"
+msgstr "{1}. September {2}"
+
+msgid "%d Oct %d"
+msgstr "{1}. Oktober {2}"
+
+msgid "%d Nov %d"
+msgstr "{1}. November {2}"
+
+msgid "%d Dec %d"
+msgstr "{1}. Dezember {2}"
+
+msgid "March %d"
+msgstr "März {1}"
+
+msgid "high"
+msgstr "sehr gut"
+
+msgid "good"
+msgstr "gut"
+
+msgid "moderate"
+msgstr "mäßig"
+
+msgid "poor"
+msgstr "unbefriedigend"
+
+msgid "bad"
+msgstr "schlecht"
+
+msgid "ecology:High"
+msgstr "Sehr gut"
+
+msgid "winter"
+msgstr "Winter"
+
+msgid "spring"
+msgstr "Frühling"
+
+msgid "summer"
+msgstr "Sommer"
+
+msgid "autumn"
+msgstr "Herbst"
+
+msgid "day"
+msgstr "Tag"
+
+msgid "days"
+msgstr "Tage"
+
+msgid "year"
+msgstr "Jahr"
+
+msgid "years"
+msgstr "Jahre"
+
+msgid "season"
+msgstr "Jahreszeit"
+
+msgid "seasons"
+msgstr "Jahreszeiten"
+
+msgid "m3/day"
+msgstr "m³/Tag"
+
+msgid "m3 a day"
+msgstr "m³ pro Tag"
+
+msgid "%s a year"
+msgstr "{1} pro Jahr"
+
+msgid "%s a day"
+msgstr "{1} pro Tag"
+
+msgid "%s per year"
+msgstr "{1} pro Jahr"
+
+msgid "%s per day"
+msgstr "{1} pro Tag"
+
+msgid "unknown"
+msgstr "nicht bekannt"
+
+msgid "estimated"
+msgstr "geschätzt"
+
+msgid "model"
+msgstr "Modell"
+
+msgid "law"
+msgstr "Gesetz"
+
+msgid "laws"
+msgstr "Gesetze"
+
+msgid "message"
+msgstr "Meldung"
+
+msgid "messages"
+msgstr "Meldungen"
+
+msgid "%s or %s"
+msgstr "{1} oder {2}"
+
+msgid "%s and %s"
+msgstr "{1} und {2}"
+
+msgid "%s near %s"
+msgstr "{1} bei {2}"
+
+msgid "a %s"
+msgstr "{1}"
+
+msgid "an %s"
+msgstr "{1}"
+
+msgid "More views (%d)"
+msgstr "Weitere Ansichten ({1})"
+
+msgid "Locked views (%d)"
+msgstr "Gesperrte Ansichten ({1})"
+
+msgid "Saved %s."
+msgstr "Gespeichert: {1}."
+
+msgid "because: %s"
+msgstr "Grund: {1}"
+
+msgid "on"
+msgstr "an"
+
+msgid "cloud"
+msgstr "Wolken"
+
+msgid "grass"
+msgstr "Gras"
+
+msgid "NEW"
+msgstr "NEU"
+
+msgid "ALERT"
+msgstr "ALARM"
+
+msgid "economy"
+msgstr "Wirtschaft"
+
+msgid "flood risk"
+msgstr "Hochwasserrisiko"
+
+msgid "shortage risk"
+msgstr "Mangelrisiko"
+
+msgid "temperature"
+msgstr "Temperatur"
+
+msgid "less"
+msgstr "weniger"
+
+msgid "more"
+msgstr "mehr"
+
+msgid "Nutrients"
+msgstr "Nährstoffe"
+
+msgid "Silt"
+msgstr "Feinsediment"
+
+msgid "delivered"
+msgstr "geliefert"
+
+msgid "wind and solar"
+msgstr "Wind und Sonne"
+
+msgid "thermal plants"
+msgstr "Wärmekraftwerke"
+
+msgid "farm shortage"
+msgstr "Wassermangel der Landwirtschaft"
+
+msgid "cool"
+msgstr "kühl"
+
+msgid "correct"
+msgstr "korrekt"
+
+msgid "friendly"
+msgstr "freundschaftlich"
+
+msgid "%s delivered"
+msgstr "{1} geliefert"
+
+msgid "from"
+msgstr "Herkunft"
+
+msgid "to"
+msgstr "Ziel"
+
+msgid "unknown station type %s"
+msgstr "unbekannte Messstelle {1}"
+
+msgid "unknown station type"
+msgstr "unbekannte Messstelle"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "flood"
+msgstr "Hochwasser"
+
+msgid "wetland"
+msgstr "Feuchtgebiet"
+
+msgid "politics"
+msgstr "Politik"
+
+msgid "finished"
+msgstr "Fertiggestellt"
+
+msgid "diplomacy"
+msgstr "Diplomatie"
+
+msgid "climate"
+msgstr "Klima"
+
+msgid "sediment"
+msgstr "Feinsediment"
+
+msgid "rejected"
+msgstr "Nicht ausgeführt"
+
+msgid "world"
+msgstr "Welt"
+
+msgid "research"
+msgstr "Forschung"
+
+msgid "info"
+msgstr "Hinweis"
+
+msgid "hazard"
+msgstr "Naturgefahr"
+
+msgid "turbidity"
+msgstr "Trübung"
+
+msgid "food"
+msgstr "Ernährung"
+
+msgid "quality"
+msgstr "Wassergüte"
+
+msgid "health"
+msgstr "Gesundheit"
+
+msgid "disease"
+msgstr "Krankheit"
+
+msgid "day zero"
+msgstr "Tag Null"
+
+msgid "flash flood"
+msgstr "Sturzflut"
+
+msgid "shortage"
+msgstr "Wassermangel"
+
+msgid "CAUTION"
+msgstr "VORSICHT"
+
+msgid "CRITICAL"
+msgstr "DRINGEND"
+
+msgid "NOTICE"
+msgstr "HINWEIS"
+
+msgid "NOTE"
+msgstr "NOTIZ"
+
+msgid "Alert"
+msgstr "Alarm"
+
+msgid "Caution"
+msgstr "Vorsicht"
+
+msgid "crop"
+msgstr "Feldfrucht"
+
+msgid "weather of %d units over %d days (%s)"
+msgstr "Wetter von {1} Teilgebieten über {2} Tage ({3})"
+
+msgid "weather of %d units over %d days (%s.f32)"
+msgstr "Wetter von {1} Teilgebieten über {2} Tage ({3}.f32)"
+
+msgid "rain_gauge"
+msgstr "Niederschlagsmessstelle"
+
+msgid "weather_station"
+msgstr "Wetterstation"
+
+msgid "soil_temperature_station"
+msgstr "Messstelle für Bodentemperatur"
+
+msgid "stream_gauge_uncalibrated"
+msgstr "Pegel ohne Abflussmessungen"
+
+msgid "stream_gauge"
+msgstr "Pegel mit Schlüsselkurve"
+
+msgid "lake_level_gauge"
+msgstr "Pegel an See oder Speicher"
+
+msgid "groundwater_well"
+msgstr "Grundwassermessstelle"
+
+msgid "spring_gauge"
+msgstr "Quellmessstelle"
+
+msgid "water_quality_lab"
+msgstr "Wassergütelabor"
+
+msgid "grace_satellite"
+msgstr "Gesamter Wasserspeicher aus dem All (GRACE)"
+
+msgid "swot_satellite"
+msgstr "Abfluss der Flüsse aus dem All (SWOT)"
+
+msgid "soil_moisture_satellite"
+msgstr "Satellit für Bodenfeuchte (SMAP/SMOS)"
+
+msgid "weather_radar"
+msgstr "Wetterradar"
+
+msgid "satellite_precipitation"
+msgstr "Niederschlag vom Satelliten (IMERG)"
+
+msgid "%s against the trend."
+msgstr "{1} gegenüber dem Trend."
+
+msgid "%s km2, mean elevation %s m"
+msgstr "{1} km², mittlere Höhe {2} m"
+
+msgid "%s and %d more units"
+msgstr "{1} und {2} weitere Teilgebiete"
+
+msgid "%s and %d more unit"
+msgstr "{1} und {2} weiteres Teilgebiet"
+
+msgid "settlement"
+msgstr "Ort"
+
+msgid "MAM %d"
+msgstr "MAM {1}"
+
+msgid "JJA %d"
+msgstr "JJA {1}"
+
+msgid "SON %d"
+msgstr "SON {1}"
+
+msgid "DJF %d"
+msgstr "DJF {1}"
+
+msgid "%d Jan"
+msgstr "{1}. Jän."
+
+msgid "%d Feb"
+msgstr "{1}. Feb."
+
+msgid "%d Mar"
+msgstr "{1}. März"
+
+msgid "%d Apr"
+msgstr "{1}. Apr."
+
+msgid "%d May"
+msgstr "{1}. Mai"
+
+msgid "%d Jun"
+msgstr "{1}. Juni"
+
+msgid "%d Jul"
+msgstr "{1}. Juli"
+
+msgid "%d Aug"
+msgstr "{1}. Aug."
+
+msgid "%d Sep"
+msgstr "{1}. Sept."
+
+msgid "%d Oct"
+msgstr "{1}. Okt."
+
+msgid "%d Nov"
+msgstr "{1}. Nov."
+
+msgid "%d Dec"
+msgstr "{1}. Dez."
+
+msgid "Enforcement %.0f %%: %.0f %% keep the law"
+msgstr "Vollzug {1} %: {2} % halten das Gesetz ein"
+
+msgid "majority %d"
+msgstr "Mehrheit ab {1}"
+
+msgid "Industrial area near %s"
+msgstr "Industriegebiet bei {1}"
+
+msgid "Industrial area"
+msgstr "Industriegebiet"
+
+msgid "%s coal power plant"
+msgstr "Kohlekraftwerk {1}"
+
+msgid "%s district heating power plant"
+msgstr "Fernheizkraftwerk {1}"
+
+msgid "%s power plant"
+msgstr "Kraftwerk {1}"
+
+msgid "%s coal mine"
+msgstr "Kohlebergwerk {1}"
+
+msgid "%s iron ore mine"
+msgstr "Eisenerzbergwerk {1}"
+
+msgid "%s salt mine"
+msgstr "Salzbergwerk {1}"
+
+msgid "%s salt mine and saline"
+msgstr "Salzbergwerk und Saline {1}"
+
+msgid "%s salt mine and brine pipeline"
+msgstr "Salzbergwerk und Soleleitung {1}"
+
+msgid "%s lead-zinc mine"
+msgstr "Blei-Zink-Bergwerk {1}"
+
+msgid "%s lead smelter"
+msgstr "Bleihütte {1}"
+
+msgid "%s magnesite works"
+msgstr "Magnesitwerk {1}"
+
+msgid "%s magnesite mine and works"
+msgstr "Magnesitbergbau und -werk {1}"
+
+msgid "%s aluminium works"
+msgstr "Aluminiumwerk {1}"
+
+msgid "%s steel works"
+msgstr "Stahlwerk {1}"
+
+msgid "%s sugar factory"
+msgstr "Zuckerfabrik {1}"
+
+msgid "%s %.0f MW"
+msgstr "{1} {2} MW"
+
+msgid "CFU/100 mL"
+msgstr "KBE/100 ml"
+
+msgid "%s CFU/100 mL"
+msgstr "{1} KBE/100 ml"
+
+msgid "mm/day"
+msgstr "mm pro Tag"
+
+msgid "%s mm/day"
+msgstr "{1} mm pro Tag"
+
+msgid "Helvetic Zone i.g.: Liebenstein and Feuerstätter nappe (not differentiated); Liassic - Eocene"
+msgstr "Helvetikum i. Allg.: Liebenstein- und Feuerstätter Decke (ungegliedert); Lias bis Eozän"
+
+msgid "Penninic Units: Rhenodanubian Flysch; Lower Cretaceous - Eocene"
+msgstr "Penninikum: Rhenodanubischer Flysch; Unterkreide bis Eozän"
+
+msgid "Penninic Units: tectonic melange of austroalpine and penninic rocks; Permo-Mesozoic"
+msgstr "Penninikum: tektonische Mélange aus ostalpinen und penninischen Gesteinen; Permomesozoikum"
+
+msgid "Quaternary: Glaciers, permanent snow cover"
+msgstr "Quartär: Gletscher, ganzjährige Schneedecke"
+
+msgid "Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)"
+msgstr "Quartär: Quartär i. Allg. (Alluvium, Pleistozän entlang der großen Flüsse, Moränen)"
+
+msgid "Tertiary Basins: Molasse-Zone; late Eocene - Miocene; intramontane basins; Neogene"
+msgstr "Tertiärbecken: Molassezone; spätes Eozän bis Miozän; inneralpine Becken; Neogen"
+
+msgid "Tertiary Basins: Upper Jurasic-Paleogene klippen"
+msgstr "Tertiärbecken: Klippen aus Oberjura bis Paläogen"
+
+msgid "Tertiary Basins: allochthonous and parautochthonous molasse; late Eocene - Miocene"
+msgstr "Tertiärbecken: allochthone und parautochthone Molasse; spätes Eozän bis Miozän"
+
+msgid "amphibolite"
+msgstr "Amphibolit"
+
+msgid "andesite, dacite, trachyte"
+msgstr "Andesit, Dazit, Trachyt"
+
+msgid "basalt, basenite, nephelinite, tuff"
+msgstr "Basalt, Basanit, Nephelinit, Tuff"
+
+msgid "carbonatic rock"
+msgstr "Karbonatgestein"
+
+msgid "clastic rock"
+msgstr "klastisches Gestein"
+
+msgid "clastic rock and carbonate rock"
+msgstr "klastisches Gestein und Karbonatgestein"
+
+msgid "continental margin sediment"
+msgstr "Sediment des Kontinentalrands"
+
+msgid "crystalline"
+msgstr "Kristallin"
+
+msgid "dyke"
+msgstr "Ganggestein"
+
+msgid "eclogite"
+msgstr "Eklogit"
+
+msgid "granitoid"
+msgstr "Granitoid"
+
+msgid "granulite"
+msgstr "Granulit"
+
+msgid "greenschists, prasinite, serpentinite"
+msgstr "Grünschiefer, Prasinit, Serpentinit"
+
+msgid "limestone, pelitic rock"
+msgstr "Kalkstein, pelitisches Gestein"
+
+msgid "marble"
+msgstr "Marmor"
+
+msgid "marble, calcsilicaschist"
+msgstr "Marmor, Kalksilikatschiefer"
+
+msgid "metasediment"
+msgstr "Metasediment"
+
+msgid "metasediment, metavolcanic rock"
+msgstr "Metasediment, metavulkanisches Gestein"
+
+msgid "migmatite"
+msgstr "Migmatit"
+
+msgid "migmatite, anatexite, migmatitic paragneiss"
+msgstr "Migmatit, Anatexit, migmatitischer Paragneis"
+
+msgid "oceanic metasediment"
+msgstr "ozeanisches Metasediment"
+
+msgid "ophiolite"
+msgstr "Ophiolith"
+
+msgid "orthogneiss"
+msgstr "Orthogneis"
+
+msgid "paragneiss"
+msgstr "Paragneis"
+
+msgid "paragneiss, micaschist"
+msgstr "Paragneis, Glimmerschiefer"
+
+msgid "pelitic-psammitic sediment"
+msgstr "pelitisch-psammitisches Sediment"
+
+msgid "phyllite"
+msgstr "Phyllit"
+
+msgid "phyllite, metaclastic rock, metavolcanic rock"
+msgstr "Phyllit, metaklastisches Gestein, metavulkanisches Gestein"
+
+msgid "porphyroid"
+msgstr "Porphyroid"
+
+msgid "quartzphyllite"
+msgstr "Quarzphyllit"
+
+msgid "siliciclastic rock"
+msgstr "siliziklastisches Gestein"
+
+msgid "tonalite"
+msgstr "Tonalit"
+
+msgid "ultrabasic rock"
+msgstr "ultrabasisches Gestein"
+
+msgid "volcanic rock"
+msgstr "vulkanisches Gestein"
+
+msgid "water bodies: water bodies"
+msgstr "Gewässer"
+
+msgid "water bodies"
+msgstr "Gewässer"
+
+msgid "Quaternary: Quaternary i.g."
+msgstr "Quartär: Quartär i. Allg."
+
+msgid "(Alluvium, Pleistocene along main drainage systems, moraines)"
+msgstr "(Alluvium, Pleistozän entlang der großen Flüsse, Moränen)"
+
+msgid "unit attributes, geology and discharge record"
+msgstr "Eigenschaften der Teilgebiete, Geologie und Abflussreihe"
+
+msgid "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d  |  %s"
+msgstr "{1}  |  Politisches Kapital {2}  |  Zustimmung {3}  |  Messstellen {4}  |  {5}"
+
+msgid "Political capital %.0f"
+msgstr "Politisches Kapital {1}"
+
+msgid "%d saved campaigns"
+msgstr "{1} gespeicherte Kampagnen"
+
+msgid "%d saved campaign"
+msgstr "{1} gespeicherte Kampagne"
+
+msgid "Next level needs: %s"
+msgstr "Nächste Stufe braucht: {1}"
+
+msgid "Locked: needs: %s"
+msgstr "Gesperrt, braucht: {1}"

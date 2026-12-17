@@ -26,6 +26,7 @@ use upstream_godot::{
     load_progress::Progress,
     save,
 };
+use upstream_sim::amoc::Collapse;
 use upstream_sim::snapshot::{Snapshot, debug_hash};
 
 const REGION: &str = "austria";
@@ -267,6 +268,10 @@ fn run_setup(text: &str) -> Result<RunSetup, String> {
                 free_capital: true,
                 all_knowledge: true,
                 emissions_path: value.into(),
+                amoc: Some(Collapse {
+                    onset_year: 0,
+                    strength: 0.0,
+                }),
             },
             ..base
         },

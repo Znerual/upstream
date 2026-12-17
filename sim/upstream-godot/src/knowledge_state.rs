@@ -114,11 +114,7 @@ impl Knowledge {
 
     /// Station type ids that stand in the network.
     pub fn station_types_present(&self) -> BTreeSet<String> {
-        self.network
-            .stations
-            .iter()
-            .map(|s| s.type_id.clone())
-            .collect()
+        self.network.open().map(|s| s.type_id.clone()).collect()
     }
 
     /// Observes a simulated season: stores the observation and ages the network.

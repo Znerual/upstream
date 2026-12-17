@@ -31,3 +31,4 @@ saturation_runoff_share = 0.15
 velocity_reference_km2 = 25
 glacier_firn = 1
 glacier_radiation = 0
+glacier_band_area_exponent = 0.5

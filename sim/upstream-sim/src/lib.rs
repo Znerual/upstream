@@ -16,6 +16,7 @@
 //! - [`groundwater`]: single-layer unconfined aquifer on a cell network (implicit, CG).
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
 //! - [`lakes`]: lake and reservoir water balance, weir outflow, reservoir operating rules.
+//! - [`border_diversion`]: water a neighbour keeps at the reaches of the border
 //! - [`boundary`]: inflows from outside the modelled network (gauge, neighbour model, treaty flow).
 //! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
 //! - [`ecology`]: ecological status of river reaches after the WFD (pressure-based elements, one-out-all-out).
@@ -52,9 +53,11 @@
 //! - [`snapshot`]: saving and restoring the state of running models beside their static data.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
+pub mod amoc;
 pub mod areal_rain;
 pub mod assembly;
 pub mod basin;
+pub mod border_diversion;
 pub mod boundary;
 pub mod calibrate;
 pub mod catchment;
@@ -76,11 +79,13 @@ pub mod glacier_albedo;
 pub mod glacier_balance_fit;
 pub mod glacier_batch;
 pub mod glacier_config;
+pub mod glacier_feedback;
 pub mod glacier_hourly;
 pub mod glacier_hourly_batch;
 pub mod glacier_layer;
 pub mod glacier_start;
 pub mod glacier_terrain;
+pub mod glacier_thickness;
 pub mod groundwater;
 pub mod hazards;
 pub mod homogenise;

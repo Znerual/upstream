@@ -30,8 +30,10 @@ signal intro_requested
 signal tour_requested
 ## The map should show these units in focus with a callout (empty units: clear the focus).
 signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
+signal politics_requested  # the Politics window, after an election that needs an answer
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
@@ -40,6 +42,8 @@ const Audio := preload("res://scripts/audio.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Advisors := preload("res://scripts/advisors.gd")
+## Button of the season summary when an election waits for an answer.
+const OFFER_TEXT := "Answer in the window Politics"
 ## Key figures of the front page: quantity and unit of their history charts.
 const FIGURE_AXES := {
 	"delivered": ["Water delivered", "% of the demand"],
@@ -270,6 +274,7 @@ func _fill_about() -> void:
 	if basin is Dictionary:
 		period = "%s to %s" % [basin.get("first_date", "?"), basin.get("last_date", "?")]
 	_label(_about_body, catchment, 15)
+	Language.choice_into(_about_body)
 	Audio.settings_into(_about_body)
 	var rows := [
 		["Area", "%.0f km2 in %d unit catchments, %.0f km2 of them governed by the player" % [sim.area_km2(), sim.unit_count(), sim.own_area_km2()]],
@@ -1079,6 +1084,14 @@ func _summary_buttons() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Style.SPACE_2)
 	_summary_box.add_child(row)
+	# An election that waits for an answer: one way to the window Politics (politics.gd).
+	if api != null and api.treasury().get("offers", 0) > 0:
+		var answer := Button.new()
+		answer.text = OFFER_TEXT
+		answer.pressed.connect(func():
+			hide_summary()
+			politics_requested.emit())
+		row.add_child(answer)
 	var read := Button.new()
 	read.theme_type_variation = "LinkLikeButton"
 	read.text = "Read the season report"

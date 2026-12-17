@@ -367,7 +367,8 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
 3. **glaciers**: the Austrian Glacier Inventory 1969 (GI 1, 803 outlines, 544 km2) on the grid and the band tables
    per unit (`upstream-cli glaciers`), the start geometry of the 1950 game as for the Oetztal. The geometry is held
    until the survey of 1969 (`[glaciers] hold_until_survey`), and the step **glacier_balance** (after regionalise) fits a
-   precipitation factor per glacier to the inventory of 1998 (`docs/modules/snow-glacier.md`, "Start geometry").
+   precipitation factor per glacier to the inventory of 1998 (`docs/modules/snow-glacier.md`, "Start geometry"). The ice
+   thickness comes from `[glaciers] volume_scaling` and `thickness_profile` (same page, "Geometry that keeps its tongues").
 4. **gauges**: every eHYD discharge gauge with a daily series and at least 100 km2 (372 gauges), plus the GKD gauges of
    `[[validation.gauge]]` on the foreign rivers (Danube at Donauwoerth, Kelheim, Schwabelweis and Hofkirchen, Isar at
    Munich and Plattling), with their upstream area on the terrain grid.
@@ -659,6 +660,8 @@ detail").
   the outfall moves to the nearest cell within 5 km that drains that much. The 200 m routing of the flat valleys had put
   the Neu-Ulm, Munich East and Landau plants into small side units, which at 5 km gave 2,384 mg/L nitrate-N in a 15 km2
   headwater; 149 of 1,119 plants change unit at 5 km (88 at 10 km when the 10 km folder is rebuilt).
+  Since 2026-12-16 the limit of 0.05 follows the region (`--gauges`: twice the median specific runoff of the five
+  nearest gauges, 0.05 at most): the plant of Jaromerice moves from a 30 km2 unit to the Rokytna (479 km2).
 - **Regionalisation.** The donor and zone parameter sets are reused, not recalibrated. The unit-level rules carry over:
   donor footprints (units with half their cells upstream of the donor gauge), the similarity with the proximity term,
   the zones by owner, upstream point and mean elevation, and the aquifer pattern of each set moved to its level by the

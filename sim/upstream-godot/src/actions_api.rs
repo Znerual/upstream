@@ -211,6 +211,10 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
                 .ok_or_else(|| format!("unknown recharge kind {kind}"))?,
             capacity_m3d: f(d, "capacity_m3d", 1000.0),
         },
+        "desalination" => Action::Desalination {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_m3d: f(d, "capacity_m3d", 5000.0),
+        },
         "fish_pass" => Action::FishPass {
             unit: unit_arg(d, "unit", units)?,
             barriers: 0.0,
@@ -638,10 +642,13 @@ impl UpstreamActions {
         d.set("season_index", i64::from(s.season));
         d.set("debt_meur", s.debt_meur);
         d.set("political_capital", s.political_capital);
+        d.set("maintenance_level", c.maintenance_level());
         d.set("credibility", s.credibility);
         // Government or opposition (`upstream_game::opposition`), and the year of the next
         // election (held before its spring; 0: none before the end of the run).
         d.set("in_opposition", s.in_opposition());
+        d.set("role", crate::politics_api::role_id(s));
+        d.set("offers", s.politics.offers.len() as i64);
         d.set(
             "next_election_year",
             i64::from(c.next_election_year().unwrap_or(0)),
@@ -780,6 +787,7 @@ impl UpstreamActions {
                 d.set("uid", i64::from(p.uid));
                 d.set("label", &g(&p.label));
                 d.set("planned", p.planned);
+                d.set("leaving", p.leaving);
                 d.set("building", p.building);
                 d.set("seasons_left", i64::from(p.seasons_left));
                 d.set("condition", p.condition);
@@ -818,7 +826,7 @@ impl UpstreamActions {
                 d.to_variant()
             })
             .collect();
-        for s in &game.knowledge.network.stations {
+        for s in game.knowledge.network.open() {
             if let upstream_sim::observe::stations::Location::Unit(unit) = s.location {
                 let mut d = VarDictionary::new();
                 d.set("unit", unit as i64);
@@ -1244,6 +1252,8 @@ impl UpstreamActions {
                 d.set("delay_seasons", i64::from(p.delay_seasons));
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
+                // The order would be a motion: in opposition, or a junior partner outside its field.
+                d.set("by_motion", c.law_by_motion(&p.id));
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
                 // Rules for buildings (section "Towns and buildings"): the water-saving
                 // building code.
@@ -1340,6 +1350,13 @@ impl UpstreamActions {
                 d.set("motion", motion.is_some());
                 let level = motion.as_ref().map_or(level, |m| m.level);
                 d.set("chance", motion.map_or(1.0, |m| m.probability));
+                crate::politics_api::law_hints(
+                    &mut d,
+                    c,
+                    &id.to_string(),
+                    level,
+                    (!choice.is_empty()).then_some(choice.as_str()),
+                );
                 d.set("level", level);
                 let (approval, enforcement) = c.policy_effects(
                     &id.to_string(),

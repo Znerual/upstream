@@ -151,14 +151,34 @@ violation_relation = -4.0
 status = "estimated"
 source = "Game design: utility-based response, data sharing and side payments from docs/research/games.md."
 
+# Treaties about the rivers of the border (sim/upstream-godot/src/actions/borders.rs measures them
+# in the simulation). Pollution index of a river at the border: the larger of nitrate / limit and
+# phosphorus / limit, flow-weighted season means over the border reaches. outlook_*: factor on the
+# width of the preview bands of the flow when all inflow from abroad comes from neighbours that share
+# their data; a neighbour counts with its share of the inflow.
+[border]
+nitrate_limit_mg_n_l = 5.5
+phosphorus_limit_mg_l = 0.10
+agreed_surplus_factor = 0.7
+outlook_partial = 0.9
+outlook_full = 0.8
+status = "estimated"
+source = "Limits: the class boundary good/moderate of the nutrient status in regions/common/ecology.toml, used as the agreed limit. agreed_surplus_factor: the share of its nitrogen surplus and of the phosphorus lost from its fields that a neighbour still has, a game estimate without a source. outlook_full: the factor of the research node data_treaty (knowledge_tree.toml) for upstream data; outlook_partial: half of that effect."
+
 [summit]
 first_year = 1995
 interval_years = 5
 reputation_gain = 12.0
 reputation_free_rider = -2.0
 reputation_start = 50.0
+# Ambition of a pledge: the cut within one interval that counts in full. A kept pledge of `full_cut`
+# or more earns `reputation_gain`, a smaller one its share of it and, for the rest, the standing of a
+# country that stays away (`reputation_free_rider`). `shortfall_loss` is the standing lost when a
+# full pledge is missed entirely (diplomacy::pledge_reputation_delta).
+full_cut = 0.33
+shortfall_loss = 12.0
 status = "estimated"
-source = "First UN climate conference of the parties 1995 (Berlin); the game uses a fixed interval rather than the annual real calendar."
+source = "First UN climate conference of the parties 1995 (Berlin); the game uses a fixed interval rather than the annual real calendar. full_cut: 7.6 % a year, the global cut the 1.5 degC goal needs in 2020-2030 (UNEP Emissions Gap Report 2019, executive summary), over the five years between two summits: 1 - 0.924^5 = 0.33. The standing points are game design: the loss of a missed pledge equals the gain of a kept one, so that promising what is delivered pays best."
 
 [score]
 safe_water_per_million_person_years = 1.0

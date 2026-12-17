@@ -204,3 +204,40 @@ fn played_record_days_are_warmed_once() {
         assert!((a - b).abs() < 1.0e-4, "{a} {b}");
     }
 }
+
+/// The collapse of the Atlantic circulation reaches the previews as it reaches the weather: in the
+/// record, past it, after a season that wrote it into the package, and after a save.
+#[test]
+fn a_collapse_gives_the_preview_of_a_fresh_computation() {
+    let collapse = SandboxLevers {
+        amoc: Some(upstream_sim::amoc::Collapse {
+            onset_year: 1960,
+            strength: 1.0,
+        }),
+        ..SandboxLevers::default()
+    };
+    for (start, seasons) in [(None, 6), (Some(2000), 20)] {
+        let (mut c, mut g) = climate_sandbox(start);
+        let what = |s: &str| format!("start {start:?}, {s}");
+        let before = preview(&mut c, &g, &what("no lever"));
+        assert!(c.set_levers(&mut g, &collapse));
+        for _ in 0..seasons {
+            c.advance(&mut g).unwrap();
+        }
+        let shown = preview(&mut c, &g, &what("collapse"));
+        assert!(shown.series != before.series);
+        let (mut c2, mut g2) = reload(&c, &g, climate_sandbox(start));
+        assert!(g2.climate.as_ref().unwrap().collapse_begun());
+        assert_eq!(c2.run().state.setup.levers, c.run().state.setup.levers);
+        assert!(preview(&mut c2, &g2, &what("loaded")) == shown);
+        c.advance(&mut g).unwrap();
+        c2.advance(&mut g2).unwrap();
+        // The season just played; older generated days come back from a save as gaps.
+        let last = |g: &Game| {
+            let f = &g.package().forcing;
+            f[f.len() - 80 * 3 * crate::package::VARIABLES..].to_vec()
+        };
+        assert!(last(&g) == last(&g2), "{}", what("weather"));
+        assert!(preview(&mut c, &g, &what("on")) == preview(&mut c2, &g2, &what("loaded, on")));
+    }
+}

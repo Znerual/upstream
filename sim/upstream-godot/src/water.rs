@@ -673,6 +673,8 @@ pub struct Infrastructure {
     pub reservoirs: Vec<ReservoirAsset>,
     /// Managed-recharge works per unit (`actions/recharge.rs`).
     pub recharge: Vec<upstream_sim::managed_recharge::RechargeSite>,
+    /// Desalination capacity, m3/day per unit (`actions/desalination.rs`).
+    pub desalination_m3d: Vec<f64>,
 }
 
 impl Infrastructure {
@@ -681,6 +683,7 @@ impl Infrastructure {
             wells_m3d: vec![0.0; units],
             treatment_m3d: vec![0.0; units],
             recharge: vec![upstream_sim::managed_recharge::RechargeSite::default(); units],
+            desalination_m3d: vec![0.0; units],
             ..Self::default()
         }
     }
@@ -763,7 +766,7 @@ pub struct WaterModel {
     pub works_grown_m3d: Vec<f64>,
     /// Town part of the wells of every unit, m3/day (`baseline_well_m3d` without the farm wells).
     town_well_m3d: Vec<f64>,
-    /// Permit of each claim, m3/day (node-major, [`CLAIMS_PER_NODE`] per node).
+    /// Permit of each claim at the start, m3/day (node-major, [`CLAIMS_PER_NODE`] per node).
     pub baseline_permit_m3d: Vec<f64>,
     pub commercial_consumptive: f64,
     pub livestock_consumptive: f64,
@@ -777,6 +780,9 @@ pub struct WaterModel {
     pub year: i32,
     /// Capacity of the spring and river sources that transfers draw on, without the transfers.
     transfer_base: Vec<(usize, f64)>,
+    /// Units with a desalination plant and its source (kept at capacity 0 when the plant is gone).
+    #[serde(default)]
+    desalination_source: Vec<(usize, usize)>,
 }
 
 fn big_source(kind: SourceKind, capacity: f64) -> Source {
@@ -817,6 +823,7 @@ impl WaterModel {
             transfers: Vec::new(),
             year: i32::MIN,
             transfer_base: Vec::new(),
+            desalination_source: Vec::new(),
         };
         for (u, row) in start.iter().enumerate() {
             let demand =
@@ -934,8 +941,10 @@ impl WaterModel {
         }
     }
 
-    /// Sets the demands and the law of the season, see [`SeasonSetup`]. Permits are the
-    /// baseline permits times the permit scale.
+    /// Sets the demands and the law of the season, see [`SeasonSetup`]. Permits follow the
+    /// demand of the season before any policy ([`ActionParams`] headroom on top) and never fall
+    /// below the permits of the start; the permit scale of the pumping quota applies to the result.
+    /// A quota therefore cuts the same share of the rights in 2060 as in 1960.
     pub fn set_season(
         &self,
         water: &mut upstream_sim::basin::WaterSystem,
@@ -945,9 +954,11 @@ impl WaterModel {
         for (u, row) in setup.rows.iter().enumerate() {
             let factor = Self::household_factor(row, setup.season);
             let demands = self.demands_of(row, factor, setup.multipliers, params, false);
+            let granted = self.demands_of(row, 1.0, [1.0; 5], params, true);
             for (k, mut d) in demands.into_iter().enumerate() {
-                d.permit_m3d =
-                    Some(self.baseline_permit_m3d[u * CLAIMS_PER_NODE + k] * setup.permit_scale);
+                let permit = (granted[k].demand_m3d * params.water.permit_headroom)
+                    .max(self.baseline_permit_m3d[u * CLAIMS_PER_NODE + k]);
+                d.permit_m3d = Some(permit * setup.permit_scale);
                 water.nodes[u].demands[k] = d;
             }
         }
@@ -989,6 +1000,13 @@ impl WaterModel {
                 links.push(Link {
                     source: self.river_source[p.from],
                     max_m3d: p.capacity_m3d.max(0.0),
+                });
+            }
+            // Salt water made fresh is the last choice: it costs the most energy.
+            if let Some((_, s)) = self.desalination_source.iter().find(|(v, _)| *v == u) {
+                links.push(Link {
+                    source: *s,
+                    max_m3d: BIG,
                 });
             }
             // A supply line of the record is the town's first choice (it was built to be its main
@@ -1056,6 +1074,22 @@ impl WaterModel {
                     .push(big_source(SourceKind::Reservoir(a.unit), 0.0));
                 self.reservoir_source[a.unit] = Some(water.sources.len() - 1);
             }
+        }
+        for (u, &cap) in infra.desalination_m3d.iter().enumerate() {
+            let at = self.desalination_source.iter().find(|(v, _)| *v == u);
+            let s = match at {
+                Some((_, s)) => *s,
+                None if cap > 0.0 => {
+                    water
+                        .sources
+                        .push(big_source(SourceKind::Desalination(u), 0.0));
+                    self.desalination_source.push((u, water.sources.len() - 1));
+                    water.sources.len() - 1
+                }
+                None => continue,
+            };
+            water.sources[s].capacity_m3d = cap;
+            water.sources[s].available_m3d = cap;
         }
         let present: Vec<usize> = self.built_reservoirs.clone();
         for u in 0..units {
@@ -1163,7 +1197,7 @@ impl WaterModel {
             SourceKind::River { reach } => format!("river of unit {reach}"),
             SourceKind::Reservoir(u) => format!("reservoir of unit {u}"),
             SourceKind::Transfer(u) => format!("transfer {u}"),
-            SourceKind::Desalination(u) => format!("desalination {u}"),
+            SourceKind::Desalination(u) => format!("desalination plant of unit {u}"),
             SourceKind::Reuse(u) => format!("reuse {u}"),
         }
     }
@@ -1527,6 +1561,34 @@ mod tests {
         assert!(w.nodes[1].network_loss_fraction > 0.0);
         assert_eq!(m.baseline_permit_m3d.len(), 2 * CLAIMS_PER_NODE);
     }
+
+    /// A quota enacted after decades of growth cuts the permits of that time, not those of the first season.
+    #[test]
+    fn permits_follow_the_demand_and_the_quota_cuts_their_share() {
+        let p = params();
+        let (m, mut w) = WaterModel::build(&[row(1000.0)], &[0.0], &p, (0.1, 1.0));
+        let law = w.law.clone();
+        let mut permit = |demand: f64, permit_scale: f64| {
+            let rows = [row(demand)];
+            let setup = SeasonSetup {
+                rows: &rows,
+                season: Season::Spring,
+                multipliers: [1.0; 5],
+                permit_scale,
+                law: law.clone(),
+            };
+            m.set_season(&mut w, &setup, &p);
+            let d = &w.nodes[0].demands[0];
+            (d.permit_m3d.unwrap(), d.demand_m3d)
+        };
+        let (start, _) = permit(1000.0, 1.0);
+        let (grown, demand) = permit(5000.0, 1.0);
+        assert!((grown - demand * p.water.permit_headroom).abs() < 1e-6);
+        assert!((permit(5000.0, 0.76).0 - 0.76 * grown).abs() < 1e-6);
+        // A falling demand does not take rights away.
+        assert!((permit(200.0, 1.0).0 - start).abs() < 1e-6);
+    }
+
     /// A supply line of the record links its source to every town unit from its year on and adds its
     /// capacity to the source; before its year it does nothing.
     #[test]

@@ -84,11 +84,13 @@ impl Campaign {
     /// of the unit's fish region, and on the player's units the residual-flow and peaking laws
     /// in force (their level moves that share of the surveyed reaches below good to good: the
     /// laws make the existing plants meet the QZV values).
-    fn season_survey(&self, unit: usize, weirs: usize) -> Option<Survey> {
+    /// `fields`: what is left of the pressure of the fields upstream ([`Self::field_pressure`]).
+    fn season_survey(&self, unit: usize, weirs: usize, fields: f64) -> Option<Survey> {
         let mut s = self.survey_of(unit)?.clone();
         if weirs > 0 {
             s.barriers.push((s.fish_region, weirs, 0));
         }
+        s.cropland_upstream_km *= fields;
         if self.owners.is_own(unit) {
             let r = self.inputs.residual_flow_level.clamp(0.0, 1.0);
             for i in 1..4 {
@@ -104,6 +106,40 @@ impl Campaign {
             }
         }
         Some(s)
+    }
+
+    /// What the player's measures leave of the pollution from the cropland above every reach, 0 to 1:
+    /// the nitrogen surplus the fertiliser law allows and the share the buffer strips let through,
+    /// averaged over the cropland of the catchment. Without measures, and without the quality chain,
+    /// the value is 1. That the biology follows the surplus in proportion is an assumption of the game: the index
+    /// is fitted between rivers, not on rivers before and after a measure.
+    fn field_pressure(&self, game: &Game) -> Vec<f64> {
+        let Some(quality) = game.landscape.as_ref().and_then(|l| l.quality.as_ref()) else {
+            return vec![1.0; self.units];
+        };
+        let (mut fields, mut left) = (vec![0.0; self.units], vec![0.0; self.units]);
+        let river = &game.basin().river;
+        for &u in river.order() {
+            if let Some(s) = quality.unit_sources(u) {
+                fields[u] += s.cropland_ha;
+                left[u] += s.cropland_ha * s.n_surplus_multiplier * (1.0 - s.buffer_n_retention);
+            }
+            if let Some(d) = river.reaches[u].downstream {
+                fields[d] += fields[u];
+                left[d] += left[u];
+            }
+        }
+        fields
+            .iter()
+            .zip(&left)
+            .map(|(f, l)| {
+                if *f > 0.0 {
+                    (l / f).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                }
+            })
+            .collect()
     }
 
     /// Scores the season's reaches; returns the ecology index (the length-weighted mean class
@@ -127,6 +163,7 @@ impl Campaign {
         };
         let barriers = self.barriers(game);
         let weirs = self.player_weirs(game);
+        let fields = self.field_pressure(game);
         let mut inputs: Vec<ReachInput> = (0..units)
             .map(|u| {
                 let g = &game.package().geometry[u];
@@ -150,7 +187,7 @@ impl Campaign {
                         .copied()
                         .zip(report.unit_phosphorus_mg_l.get(u).copied()),
                     barriers: barriers[u],
-                    survey: self.season_survey(u, weirs[u]),
+                    survey: self.season_survey(u, weirs[u], fields[u]),
                     ssc_excess_mg_l: ssc,
                     fish_passes: self
                         .ecology

@@ -16,6 +16,8 @@ const Style := preload("res://scripts/style.gd")
 const ENV_VAR := "UPSTREAM_MODE"
 const PAGES := [["campaign", "Campaign"], ["scenario", "Scenarios"], ["sandbox", "Sandbox"]]
 const PAGE_SIZE := Vector2(980, 440)
+const SIMPLE_TEXT := "Simple elections"
+const SIMPLE_NOTE := "no political camps, government programmes and coalitions: an election is won or lost"
 const WARMING_STEP := 0.1
 const DEMAND_STEP := 0.25
 
@@ -26,6 +28,7 @@ var _buttons := {}
 var _page: VBoxContainer
 var _scenario := ""
 var _levers := {}
+var _simple := false  # simple elections, for campaigns and scenarios
 
 
 ## The choice of the environment: {} for none or for `ask`.
@@ -42,7 +45,7 @@ static func from_env() -> Dictionary:
 			for entry in value.split(",", false):
 				var kv := entry.split("=")
 				if kv.size() == 2:
-					out[kv[0]] = kv[1] == "1" if kv[0] in ["free_money", "free_capital", "all_knowledge"] else (kv[1] if kv[0] == "emissions_path" else float(kv[1]))
+					out[kv[0]] = kv[1] == "1" if kv[0] in ["free_money", "free_capital", "all_knowledge", "amoc"] else (kv[1] if kv[0] == "emissions_path" else float(kv[1]))
 			return out
 	return {}
 
@@ -127,7 +130,24 @@ func _campaign() -> void:
 		Style.text(text, "%d to %d" % [_info["first_year"], c["end_year"]], "title")
 		Style.text(text, "%d seasons. %s" % [(c["end_year"] - _info["first_year"] + 1) * 4 - 1, c["note"]], "small", true)
 		var year: int = c["end_year"]
-		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year}, i == 0)
+		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year, "simple_elections": _simple}, i == 0)
+	_simple_switch(_page)
+
+
+## The switch for simple elections, off by default.
+func _simple_switch(parent: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", Style.SPACE_3)
+	parent.add_child(row)
+	var check := CheckBox.new()
+	check.name = "SimpleElections"
+	check.text = SIMPLE_TEXT
+	check.button_pressed = _simple
+	check.toggled.connect(func(on): _simple = on)
+	row.add_child(check)
+	var note := Style.text(row, SIMPLE_NOTE, "small", true)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 # ---------------------------------------------------------------------------------------------
@@ -189,13 +209,14 @@ func _scenarios() -> void:
 	for o in shown["objectives"]:
 		Style.text(text, "– " + o, "body", true)
 	Style.text(text, "Sources: " + "; ".join(shown["sources"].map(func(s): return s["text"])) + ".", "caption", true)
+	_simple_switch(side)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", Style.SPACE_3)
 	side.add_child(foot)
 	var why := Style.text(foot, shown["blocked"], "small", true, Style.CAUTION)
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var id: String = shown["id"]
-	var play := _play_button(foot, "Play", func(): return {"mode": "scenario", "scenario": id})
+	var play := _play_button(foot, "Play", func(): return {"mode": "scenario", "scenario": id, "simple_elections": _simple})
 	play.disabled = shown["blocked"] != ""
 
 
@@ -207,7 +228,7 @@ func _sandbox() -> void:
 	var b: Dictionary = _info["sandbox"]
 	if _levers.is_empty():
 		_levers = {"mode": "sandbox", "warming_k": 0.0, "demand_factor": 1.0, "emissions_path": "", "free_money": true, "free_capital": true, "all_knowledge": false}
-	Style.text(_page, "Nothing ends the game before %d and nothing is scored. Set the world, then watch how the water responds. Warming, demand, money and political capital can be changed later in the Run window; the emissions path and the knowledge are fixed at the start." % b["last_year"], "body", true)
+	Style.text(_page, "Nothing ends the game before %d and nothing is scored. Set the world, then watch how the water responds. Warming, demand, money and political capital can be changed later in the Run window, a collapse of the Atlantic circulation until it begins; the emissions path and the knowledge are fixed at the start." % b["last_year"], "body", true)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
@@ -238,11 +259,47 @@ func _sandbox() -> void:
 		check.toggled.connect(func(on): _levers[key] = on)
 		grid.add_child(check)
 		Style.text(grid, c[2], "small")
+	if not b["amoc"].is_empty():
+		amoc_lever(_page, grid, b["amoc"], _levers, int(_info["first_year"]), false, func(): pass)
 	Style.text(_page, b["note"], "caption", true)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_END
 	_page.add_child(foot)
 	_play_button(foot, "Play", func(): return _levers.duplicate())
+
+
+## The collapse of the Atlantic circulation: a switch, the year its decline begins and the share lost in the
+## end, with what is known about its chance below the grid. `levers` is changed in place, `changed` called after it.
+static func amoc_lever(page: Control, grid: GridContainer, range_of: Dictionary, levers: Dictionary, first_year: int, fixed: bool, changed: Callable) -> void:
+	for x in [["amoc", false], ["amoc_year", maxi(range_of["year_default"], first_year)], ["amoc_strength", range_of["strength_default"]]]:
+		if not levers.has(x[0]):
+			levers[x[0]] = x[1]
+	Style.text(grid, "Atlantic collapse", "label")
+	var check := CheckBox.new()
+	check.text = "on"
+	check.button_pressed = levers["amoc"]
+	check.disabled = fixed
+	grid.add_child(check)
+	Style.text(grid, "has begun and goes on" if fixed else "the circulation that warms Europe breaks down", "small")
+	var row := grid.get_child_count()
+	lever_slider(grid, "Decline begins", first_year, range_of["year_last"], 1.0, levers["amoc_year"],
+		func(v): return "in %d, over %d years" % [v, range_of["decline_years"]], func(v):
+			levers["amoc_year"] = int(v)
+			changed.call())
+	lever_slider(grid, "Strength lost", range_of["strength_min"], range_of["strength_max"], 0.05, levers["amoc_strength"],
+		func(v): return "%.0f %% of the circulation in the end" % (100.0 * v), func(v):
+			levers["amoc_strength"] = v
+			changed.call())
+	var sliders: Array[Node] = [grid.get_child(row + 1), grid.get_child(row + 4)]
+	var enable := func(on: bool):
+		for s in sliders:
+			s.editable = on and not fixed
+	enable.call(levers["amoc"])
+	check.toggled.connect(func(on):
+		levers["amoc"] = on
+		enable.call(on)
+		changed.call())
+	Style.text(page, range_of["probability"], "small", true)
 
 
 ## A lever of the sandbox in a grid of three columns: name, slider, value in words (also used by the

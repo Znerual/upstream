@@ -281,5 +281,9 @@ func _run_actions(dir: String) -> int:
 		return _fail("the rain gauge was not placed: " + str(actions.stations()))
 	if actions.unit_reliability().size() != units:
 		return _fail("unit reliability has the wrong size")
+	# Enforcement, removal of works, diplomacy, the list of orders.
+	var levers: String = preload("res://scripts/lever_checks.gd").new().run(actions)
+	if levers != "":
+		return _fail("levers: " + levers)
 	# Newspaper of the world events of these seasons, picture credits and fonts.
 	return preload("res://scripts/news_checks.gd").new().run(actions)

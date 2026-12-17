@@ -306,6 +306,8 @@ pub enum TreatyKind {
 pub struct TreatyDef {
     pub id: String,
     pub name: String,
+    /// What the treaty binds and gives, for the player.
+    pub explain: String,
     pub kind: TreatyKind,
     pub threshold: f64,
     pub tolerance: f64,
@@ -503,6 +505,23 @@ pub struct DiplomacyRules {
     pub source: String,
 }
 
+/// What the treaties about the rivers of the border measure and do (`[border]` of `rules.toml`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BorderRules {
+    /// Concentrations at the border that count as pollution index 1, mg N/L and mg P/L.
+    pub nitrate_limit_mg_n_l: f64,
+    pub phosphorus_limit_mg_l: f64,
+    /// Factor on the nitrogen surplus of a neighbour's fields while it keeps a pollution limit.
+    pub agreed_surplus_factor: f64,
+    /// Factor on the width of the flow outlook when the neighbours upstream share part of their
+    /// data, and when they share all of it.
+    pub outlook_partial: f64,
+    pub outlook_full: f64,
+    pub status: Status,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SummitRules {
@@ -511,6 +530,10 @@ pub struct SummitRules {
     pub reputation_gain: f64,
     pub reputation_free_rider: f64,
     pub reputation_start: f64,
+    /// Cut of the emissions within one interval that counts as fully ambitious (0 to 1).
+    pub full_cut: f64,
+    /// Standing lost when a fully ambitious pledge is missed entirely.
+    pub shortfall_loss: f64,
     pub status: Status,
     pub source: String,
 }
@@ -682,6 +705,7 @@ pub struct Rules {
     pub day_zero: DayZeroRules,
     pub unrest: UnrestRules,
     pub diplomacy: DiplomacyRules,
+    pub border: BorderRules,
     pub summit: SummitRules,
     pub score: ScoreRules,
     pub network: NetworkRules,
@@ -822,6 +846,9 @@ pub struct CountryData {
     pub neighbour: Vec<NeighbourDef>,
     #[serde(default)]
     pub initial_project: Vec<InitialProject>,
+    /// Years in which the largest camps govern together (`politics`).
+    #[serde(default)]
+    pub grand_coalition: Option<crate::politics::tables::GrandCoalition>,
 }
 
 #[derive(Deserialize)]
@@ -860,6 +887,8 @@ pub struct Config {
     /// Food system (`food.toml` of common and region, `food_history.csv` of the region; `None`
     /// without the record).
     pub food: Option<crate::food::FoodConfig>,
+    /// Camps, governments and coalitions (`politics.toml`; `None` without the file: simple elections).
+    pub politics: Option<crate::politics::PoliticsTables>,
 }
 
 impl Config {
@@ -892,6 +921,7 @@ impl Config {
             gdp: None,
             energy: None,
             food: None,
+            politics: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -946,6 +976,20 @@ impl Config {
         Ok(self)
     }
 
+    /// Adds the camps, governments and coalitions (text of `politics.toml`; empty text = none).
+    pub fn with_politics(mut self, text: &str) -> Result<Config, String> {
+        if text.trim().is_empty() {
+            return Ok(self);
+        }
+        let t = crate::politics::PoliticsTables::parse(text)?;
+        let errs = t.validate(&self);
+        if !errs.is_empty() {
+            return Err(errs.join("; "));
+        }
+        self.politics = Some(t);
+        Ok(self)
+    }
+
     /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
     /// from `common` and `society.toml` from `region`, plus the optional `world_events.toml` of
     /// both and the optional `gdp.csv` of the region.
@@ -977,7 +1021,8 @@ impl Config {
             &optional(common.join("food.toml"))?,
             &optional(region.join("food.toml"))?,
             &optional(region.join("food_history.csv"))?,
-        )
+        )?
+        .with_politics(&optional(common.join("politics.toml"))?)
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {
@@ -1041,6 +1086,7 @@ impl Config {
             ("day_zero", &r.day_zero.source),
             ("unrest", &r.unrest.source),
             ("diplomacy", &r.diplomacy.source),
+            ("border", &r.border.source),
             ("summit", &r.summit.source),
             ("score", &r.score.source),
             ("network", &r.network.source),
@@ -1107,6 +1153,9 @@ impl Config {
         }
         for n in &c.neighbour {
             need(&mut errs, "neighbour", &n.id, &n.source);
+        }
+        if let Some(g) = &c.grand_coalition {
+            need(&mut errs, "grand coalition", "", &g.source);
         }
         for i in &c.initial_project {
             need(&mut errs, "initial project", &i.id, &i.source);

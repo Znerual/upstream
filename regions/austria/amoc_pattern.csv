@@ -1,0 +1,68 @@
+# Change of the regional climate for the loss of the whole Atlantic overturning circulation (docs/modules/climate-game.md).
+# temperature in K, the others as the natural logarithm of the ratio; mean of 4 model families, two harmonics of the year.
+# temperature, precipitation: NAHosMIP, years of the run u03-hos against years of piControl: CanESM5 51-100 against 1-100, HadGEM3-GC31-LL 51-100 against 1-100, IPSL-CM6A-LR 51-100 against 1-100, MPI-ESM1-2-LR 71-100 against 1-30
+# (Jackson et al. 2023, Geoscientific Model Development 16, 1975-1995; doi:10.5281/zenodo.14884357, CC BY 4.0).
+# relative_humidity, solar_radiation, wind: ONE model, CESM1, half years (van Westen et al. 2025, Hydrology and Earth System
+# Sciences 29, 6607-6630; doi:10.5281/zenodo.16905376, CC BY 4.0). Changes made: box mean, scaling, smoothing.
+# Written by `upstream-cli climate amoc`; input from pipeline/amoc_download.py. Licence of this table: CC BY 4.0.
+quantity,month,mean,sd,min,max,families
+temperature,1,-3.8650,1.3333,-5.0577,-1.9834,4
+temperature,2,-4.0245,1.5346,-5.4706,-2.6586,4
+temperature,3,-3.8010,0.9719,-5.3215,-3.3359,4
+temperature,4,-3.1354,1.5441,-4.2962,-0.6642,4
+temperature,5,-2.2983,0.8071,-3.2518,-1.5666,4
+temperature,6,-1.7251,1.2157,-3.0070,-0.5000,4
+temperature,7,-1.6885,1.0564,-2.5308,-0.2422,4
+temperature,8,-2.1060,1.3392,-3.7224,-0.7319,4
+temperature,9,-2.6545,0.9165,-3.3587,-1.4389,4
+temperature,10,-3.0682,0.6243,-3.3828,-2.1154,4
+temperature,11,-3.3283,0.7135,-4.4476,-2.7290,4
+temperature,12,-3.5764,1.0387,-5.2039,-2.9364,4
+precipitation,1,-0.0966,0.1308,-0.2986,0.0070,4
+precipitation,2,-0.1356,0.2096,-0.2681,0.2127,4
+precipitation,3,-0.2278,0.0616,-0.3016,-0.1730,4
+precipitation,4,-0.3016,0.0740,-0.4457,-0.2647,4
+precipitation,5,-0.2987,0.1362,-0.4146,-0.0911,4
+precipitation,6,-0.2277,0.1579,-0.3138,0.0184,4
+precipitation,7,-0.1544,0.0372,-0.2455,-0.1629,4
+precipitation,8,-0.1370,0.0978,-0.1892,-0.0025,4
+precipitation,9,-0.1723,0.1743,-0.4019,-0.0292,4
+precipitation,10,-0.2042,0.3363,-0.6817,0.1010,4
+precipitation,11,-0.1854,0.2754,-0.5695,0.0531,4
+precipitation,12,-0.1289,0.1704,-0.3067,0.1078,4
+relative_humidity,1,-0.0345,,,,1
+relative_humidity,2,-0.0435,,,,1
+relative_humidity,3,-0.0591,,,,1
+relative_humidity,4,-0.0771,,,,1
+relative_humidity,5,-0.0927,,,,1
+relative_humidity,6,-0.1017,,,,1
+relative_humidity,7,-0.1017,,,,1
+relative_humidity,8,-0.0927,,,,1
+relative_humidity,9,-0.0771,,,,1
+relative_humidity,10,-0.0591,,,,1
+relative_humidity,11,-0.0435,,,,1
+relative_humidity,12,-0.0345,,,,1
+solar_radiation,1,0.0194,,,,1
+solar_radiation,2,0.0222,,,,1
+solar_radiation,3,0.0271,,,,1
+solar_radiation,4,0.0327,,,,1
+solar_radiation,5,0.0376,,,,1
+solar_radiation,6,0.0404,,,,1
+solar_radiation,7,0.0404,,,,1
+solar_radiation,8,0.0376,,,,1
+solar_radiation,9,0.0327,,,,1
+solar_radiation,10,0.0271,,,,1
+solar_radiation,11,0.0222,,,,1
+solar_radiation,12,0.0194,,,,1
+wind,1,0.1527,,,,1
+wind,2,0.1420,,,,1
+wind,3,0.1234,,,,1
+wind,4,0.1019,,,,1
+wind,5,0.0833,,,,1
+wind,6,0.0725,,,,1
+wind,7,0.0725,,,,1
+wind,8,0.0833,,,,1
+wind,9,0.1019,,,,1
+wind,10,0.1234,,,,1
+wind,11,0.1420,,,,1
+wind,12,0.1527,,,,1

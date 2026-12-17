@@ -367,6 +367,7 @@ impl Campaign {
             }
             self.set_levers(game, &setup.levers);
         }
+        self.begin_politics();
         Ok(())
     }
 
@@ -409,6 +410,11 @@ impl Campaign {
         l.demand_factor = levers.demand_factor.clamp(b.demand_min, b.demand_max);
         l.free_money = levers.free_money;
         l.free_capital = levers.free_capital;
+        let coming_year = game.current_date().map(Date::season_year);
+        l.amoc = match (game.climate.as_mut(), coming_year) {
+            (Some(c), Some(year)) => c.set_collapse(levers.amoc, year),
+            _ => None,
+        };
         let l = l.clone();
         self.stress = l.demand_factor;
         if let Some(c) = game.climate.as_mut() {
@@ -416,6 +422,17 @@ impl Campaign {
         }
         self.apply_free_levers();
         true
+    }
+
+    /// Keeps a turn of the collapse of the Atlantic circulation for the debrief.
+    pub(super) fn note_amoc(&mut self, date: Date, text: &str) {
+        self.run.state.log.push(LogEntry {
+            year: date.season_year(),
+            season: date.season().code().into(),
+            kind: "climate".into(),
+            text: text.into(),
+            weight: 0.0,
+        });
     }
 
     /// Free money and political capital.
@@ -439,8 +456,10 @@ impl Campaign {
             c.extend_horizon(self.run.tables.rules.free_play.last_year);
         }
         self.state.status = GameStatus::Running;
-        // Without loss there is no opposition either.
+        // Without loss there is no opposition either, and no camps.
         self.state.opposition_since = None;
+        self.state.politics = upstream_game::politics::Politics::default();
+        self.plan_politics.clear();
         Ok(())
     }
 
@@ -536,7 +555,9 @@ impl Campaign {
             d.predictions = self.predictions_for(&Self::action_key(a));
             out.push(d);
         }
-        let motion = self.state.in_opposition();
+        out.extend(self.note_politics(decisions, &base));
+        let scratch = self.politics_scratch_of(&decisions.politics);
+        let by_motion = |id: &str| upstream_game::politics::by_motion(&self.cfg, &scratch, id);
         for p in &decisions.policies {
             let name = |id: &str| {
                 self.cfg
@@ -551,13 +572,13 @@ impl Campaign {
                             .policy_level_text(id, *level)
                             .unwrap_or_else(|| format!("{level}")),
                     };
-                    let kind = if motion { "motion" } else { "law" };
+                    let kind = if by_motion(id) { "motion" } else { "law" };
                     let mut d = base(kind, id, format!("{}: {detail}", name(id)), 0.0);
                     d.predictions = self.predictions_for(&Self::law_key(id));
                     out.push(d);
                 }
                 PolicyAction::Repeal { id } => {
-                    out.push(if motion {
+                    out.push(if by_motion(id) {
                         base("motion", id, format!("{}: repeal", name(id)), 0.0)
                     } else {
                         base("repeal", id, format!("{} repealed", name(id)), 0.0)
@@ -575,6 +596,7 @@ impl Campaign {
             let cost = self.research_cost_meur(game, id).unwrap_or_default();
             out.push(base("research", id, format!("Research: {name}"), cost));
         }
+        out.extend(self.note_other_decisions(decisions, &base));
         self.run.pending = out;
         self.run.seen.clear();
     }
@@ -654,6 +676,7 @@ impl Campaign {
                 None => d.text = format!("Motion not tabled, {}", d.text),
             }
         }
+        Self::settle_treaties(&mut pending, turn);
         self.run.state.decisions.append(&mut pending);
         let next = date.next_season_start();
         let from = format!("{} {}", next.season().code(), next.season_year());
@@ -673,7 +696,9 @@ impl Campaign {
                     .zip(self.cfg.policy(&d.id))
                     .is_some_and(|(p, def)| p.pending.is_none() && p.in_force(def)),
                 "repeal" => true,
-                "motion" => false,
+                "motion" | "refused" => false,
+                "treaty" | "payment" | "complaint" | "sanction" | "withdrawal" | "enforcement"
+                | "removal" | "pledge" | "maintenance" | "politics" => true,
                 _ => game.knowledge.owns(&d.id),
             };
             if acts {
@@ -711,9 +736,13 @@ impl Campaign {
                 | Event::ConstructionStalled
                 | Event::Unrest
                 | Event::SanctionByNeighbour { .. } => 0.0,
+                e if politics::is_event(e) => 0.0,
                 _ => continue,
             };
-            if let Some(m) = describe_event(e, &self.cfg) {
+            if diplomacy::already_told(e, self.last.as_ref().map(|o| &o.turn)) {
+                continue;
+            }
+            if let Some(m) = describe_event(e, &self.cfg).or_else(|| self.politics_message(e)) {
                 self.run.state.log.push(LogEntry {
                     year,
                     season: season.into(),

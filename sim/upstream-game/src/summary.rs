@@ -107,6 +107,12 @@ pub struct BorderObs {
     pub pollution_out: f64,
     /// Share of the joint reservoir's release that went to the partner.
     pub joint_release_share: f64,
+    /// The player measured the flow, or the pollution, of the rivers entering from the neighbour
+    /// (own stations at the border), so that it knows whether the neighbour keeps its word.
+    #[serde(default)]
+    pub flow_measured: bool,
+    #[serde(default)]
+    pub quality_measured: bool,
 }
 
 /// Distribution of the annual maximum daily flow of a river reach, m3/s: the generalized

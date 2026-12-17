@@ -48,6 +48,91 @@ func _opposition(actions, sim) -> String:
 	return "no message about the vote"
 
 
+## Camps, programme and coalition (docs/modules/society.md): the programme with its chances and a motion against a
+## bill after a defeat, the choice of a partner after a narrow victory, and the switch for simple elections.
+func _politics(actions, sim) -> String:
+	var setup := {"mode": "campaign", "end_year": 2000}
+	OS.unset_environment("UPSTREAM_DEV_KEEP_OFFICE")
+	OS.set_environment("UPSTREAM_DEV_OPPOSITION", "1")
+	var err := _load(actions, sim, setup)
+	OS.unset_environment("UPSTREAM_DEV_OPPOSITION")
+	var p: Dictionary = actions.politics()
+	if err != "" or p.is_empty() or p["role"] != "opposition" or p["bills"].is_empty():
+		return "no programme: %s %s" % [err, p]
+	var seats := 0
+	for c in p["camps"]:
+		seats += c["seats"]
+	if seats != p["seats"]:
+		return "%d seats of %d" % [seats, p["seats"]]
+	var b: Dictionary = p["bills"][0]
+	print("politics: %s; %s, %s, chance %.2f" % [p["government"], b["text"], b["when"], b["chance"]])
+	var motion := {"kind": "counter", "bill": b["id"]}
+	err = actions.plan_politics(motion)
+	var after: Dictionary = actions.politics()["bills"][0]
+	if err != "" or not after["counter"]["planned"] or after["chance"] >= b["chance"]:
+		return "motion against a bill: %s %s" % [err, after]
+	if actions.other_orders()[0]["kind"] != "politics" or not actions.unplan_politics(motion) or actions.politics()["bills"][0]["chance"] != b["chance"]:
+		return "the order cannot be taken back"
+	OS.set_environment("UPSTREAM_DEV_OFFERS", "1")
+	err = _load(actions, sim, setup)
+	OS.unset_environment("UPSTREAM_DEV_OFFERS")
+	p = actions.politics()
+	if err != "" or p["role"] != "minority" or p["offers"].is_empty() or actions.treasury()["offers"] == 0:
+		return "no offers: %s %s" % [err, p]
+	err = actions.plan_politics({"kind": "accept", "camp": p["offers"][0]["camp"]})
+	if err != "" or not actions.advance_season():
+		return "partner: %s %s" % [err, actions.last_error()]
+	p = actions.politics()
+	if p["role"] != "coalition" or p["promises"].is_empty() or not p["offers"].is_empty():
+		return "no coalition: %s" % p
+	print("politics: %s; %s" % [p["government"], p["promises"].map(func(x): return x["text"])])
+	setup["simple_elections"] = true
+	err = _load(actions, sim, setup)
+	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")
+	if err != "" or not actions.politics().is_empty() or actions.treasury()["role"] != "":
+		return "simple elections: %s %s" % [err, actions.politics()]
+	return ""
+
+
+## A collapse of the Atlantic circulation that begins with the sandbox: the state in the climate window, the
+## message, the lever that is fixed from then on, and the line of the debrief.
+func _atlantic(actions, sim) -> String:
+	var info: Dictionary = actions.modes_info(DataPaths.package_dir(), Actions.regions_dir(), Actions.region())
+	var offered: Dictionary = info["sandbox"]["amoc"]
+	if offered.is_empty() or offered["probability"] == "":
+		return "not offered: %s" % info["sandbox"]
+	var climate = Native.make("UpstreamClimate")
+	climate.bind(sim)
+	var err := _load(actions, sim, {"mode": "sandbox"})
+	if err != "" or not climate.amoc().is_empty():
+		return "without the switch: %s %s" % [err, climate.amoc()]
+	err = _load(actions, sim, {"mode": "sandbox", "amoc": true, "amoc_year": info["first_year"], "amoc_strength": 0.9})
+	if err != "":
+		return err
+	var levers: Dictionary = actions.run_status()["levers"]
+	if not levers["amoc"] or levers["amoc_strength"] != 0.9:
+		return "levers %s" % levers
+	if not actions.advance_season():
+		return actions.last_error()
+	var told := false
+	for m in actions.outcome()["messages"]:
+		if String(m["text"]).contains("Atlantic"):
+			print("Atlantic: ", m["text"])
+			told = true
+	var a: Dictionary = climate.amoc()
+	if not told or a["lost"] <= 0.0 or a["seasons"].size() != 4 or a["seasons"][0]["temperature_k"] >= 0.0:
+		return "told %s, state %s" % [told, a]
+	# It has begun: switching it off does nothing.
+	actions.set_sandbox_levers({"amoc": false})
+	var status: Dictionary = actions.run_status()
+	if not status["levers"]["amoc"] or not status["sandbox"]["amoc_begun"]:
+		return "a collapse under way can be switched off: %s" % status["levers"]
+	for e in actions.debrief()["events"]:
+		if String(e["text"]).contains("Atlantic"):
+			return ""
+	return "the debrief does not name it"
+
+
 func _run() -> int:
 	# An election is drawn at random: the test is about the modes, not about a defeat.
 	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")
@@ -108,6 +193,9 @@ func _run() -> int:
 	err = _opposition(actions, sim)
 	if err != "":
 		return _fail("opposition: " + err)
+	err = _politics(actions, sim)
+	if err != "":
+		return _fail("politics: " + err)
 	# Sandbox: levers apply, nothing is scored.
 	err = _load(actions, sim, {"mode": "sandbox", "warming_k": 2.0, "demand_factor": 3.0, "free_money": true, "all_knowledge": true})
 	if err != "":
@@ -120,5 +208,8 @@ func _run() -> int:
 		return _fail("sandbox state: %s, %s" % [status, actions.treasury()])
 	if not actions.set_sandbox_levers({"demand_factor": 1.0}):
 		return _fail("the sandbox levers cannot be changed")
+	err = _atlantic(actions, sim)
+	if err != "":
+		return _fail("Atlantic collapse: " + err)
 	print("SMOKE MODES OK")
 	return 0

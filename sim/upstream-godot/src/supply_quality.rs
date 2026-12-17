@@ -30,9 +30,11 @@ use std::path::Path;
 use toml::Value;
 use upstream_sim::{
     basin::{Basin, BasinDay, QualityLayer},
+    lakes::Waterbody,
     land::Forcing,
     quality::{
         aquifer::vadose_travel_time_years,
+        boundary::BoundaryWater,
         coupling::{GroundwaterParams, GroundwaterQuality, LakeReach, UnitGroundwater},
         epidemic::{Mixing, network_distances_km},
         industry,
@@ -207,6 +209,8 @@ pub struct SupplyQuality {
     /// and P, the drained share of the leaching and the nitrate of the peat soils, kg N a year.
     land_levers: Vec<[f64; 4]>,
     area_ha: Vec<f64>,
+    /// Nutrients of the water entering each unit from outside the network (empty: clean).
+    boundary_water: Vec<Option<BoundaryWater>>,
     /// Class shares of the land cover (crop, grass, other land, water excluded) if known.
     shares_override: Option<Vec<[f64; 3]>>,
     table: Tables,
@@ -236,6 +240,9 @@ pub struct SupplyQuality {
     /// and the lead of the connection programme act only on governed units; a unit abroad keeps
     /// the loads of no law and the sewer share of the calendar year.
     governed: Vec<bool>,
+    /// Factor on the farm nitrogen surplus of every unit abroad (empty: 1), from the pollution
+    /// limits its country keeps.
+    foreign_surplus: Vec<f64>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -334,6 +341,34 @@ fn read_redox(dir: &Path, units: usize) -> Vec<RedoxType> {
         }
     }
     out
+}
+
+/// Nutrients of the boundary inflow of every unit: the concentrations of the region table
+/// (`[boundary_water.<name of the inflow>]`) for the inflows of `landscape/boundaries/`. Empty
+/// without boundary inflows; an inflow the table does not name stays clean.
+fn read_boundary_water(
+    dir: &Path,
+    table: &Tables,
+    units: usize,
+) -> Result<Vec<Option<BoundaryWater>>, String> {
+    let inflows = match dir
+        .parent()
+        .map(|p| fs::read_to_string(p.join("boundaries/boundaries.csv")))
+    {
+        Some(Ok(text)) => upstream_sim::boundary::parse_table(&text)?,
+        _ => return Ok(Vec::new()),
+    };
+    let mut out = vec![None; units];
+    for row in inflows {
+        let value = |key: &str| table.num(&format!("boundary_water.{}.{key}", row.name));
+        if let (Some(n_mg_l), Some(slot)) = (value("n_mg_l"), out.get_mut(row.reach)) {
+            *slot = Some(BoundaryWater {
+                n_mg_l,
+                p_mg_l: value("p_mg_l").unwrap_or(0.0),
+            });
+        }
+    }
+    Ok(out)
 }
 
 impl SupplyQuality {
@@ -497,7 +532,9 @@ impl SupplyQuality {
             ..SourceParams::default()
         };
         let redox = read_redox(dir, units);
+        let boundary_water = read_boundary_water(dir, &table, units)?;
         Ok(Self {
+            boundary_water,
             redox,
             units,
             params: base.clone(),
@@ -534,6 +571,7 @@ impl SupplyQuality {
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
             governed: Vec::new(),
+            foreign_surplus: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -572,6 +610,21 @@ impl SupplyQuality {
     pub fn set_governed(&mut self, governed: &[bool]) {
         if self.governed != governed {
             self.governed = governed.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    /// Factor per unit that the player does not govern, below 1 where the neighbour keeps a pollution
+    /// limit: it scales the nitrogen surplus of the farms and the phosphorus that leaves the fields,
+    /// and the sewage plants clean one level better than they otherwise would.
+    pub fn set_foreign_surplus(&mut self, factors: &[f64]) {
+        let now = |u: usize| self.foreign_surplus.get(u).copied().unwrap_or(1.0);
+        if factors
+            .iter()
+            .enumerate()
+            .any(|(u, f)| (f - now(u)).abs() > 1e-12)
+        {
+            self.foreign_surplus = factors.to_vec();
             self.dirty = true;
         }
     }
@@ -693,13 +746,21 @@ impl SupplyQuality {
             let (fertiliser, road_salt, sewer) = if self.is_governed(u) {
                 (self.fertiliser_multiplier, self.road_salt_multiplier, rate)
             } else {
-                (1.0, 1.0, calendar_rate)
+                let abroad = self.foreign_surplus.get(u).copied().unwrap_or(1.0);
+                (abroad, 1.0, calendar_rate)
             };
-            let levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
+            let mut levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
+            let mut plants = self.plants[u].clone();
+            if !self.is_governed(u) && fertiliser < 1.0 {
+                levers[1] = 1.0 - (1.0 - levers[1]) * fertiliser;
+                for p in &mut plants {
+                    p.level = p.level.better();
+                }
+            }
             self.unit_sources[u] = UnitSources {
                 people: self.pop.get(u).copied().unwrap_or(0.0),
                 sewer_connection: sewer,
-                plants: self.plants[u].clone(),
+                plants,
                 industry: industrial[u],
                 plant_scale: if reference > 0.0 {
                     self.pop.get(u).copied().unwrap_or(0.0) / reference
@@ -744,6 +805,10 @@ impl SupplyQuality {
     fn river_params(&self) -> RiverParams {
         let d = RiverParams::default();
         RiverParams {
+            n_velocity: self
+                .table
+                .num("river.n_velocity_m_per_day")
+                .unwrap_or(d.n_velocity),
             equilibrium_offset: self
                 .table
                 .num("river.equilibrium_offset_c")
@@ -771,6 +836,7 @@ impl SupplyQuality {
             vec![Loads::default(); n],
             local_t,
         );
+        layer.boundary = self.boundary_water.clone();
         layer.groundwater = Some(GroundwaterQuality::new(
             GroundwaterParams {
                 k_denit_per_day: self
@@ -961,7 +1027,8 @@ impl SupplyQuality {
         self.refresh(year);
         let mut layer = self.make_layer(package, depth, vec![0.0; n], &tau, local_t);
         // Leaching of the first year and the groundwater steady state for the mean flows.
-        for u in 0..n {
+        let mut surface = vec![Loads::default(); n];
+        for (u, load) in surface.iter_mut().enumerate() {
             let day = unit_day(
                 &self.unit_sources[u],
                 &self.params,
@@ -972,10 +1039,22 @@ impl SupplyQuality {
             if let Some(g) = layer.groundwater.as_mut() {
                 g.leaching_n_g_day[u] = day.leaching_n_g;
             }
+            *load = day.to_river;
         }
         for (u, body) in basin.river.waterbodies.iter().enumerate() {
             if let Some(b) = body {
-                layer.lakes[u] = Some(lake_box(b, mean_q[u], mean_t[u]));
+                let mut lake = lake_box(b, mean_q[u], mean_t[u]);
+                let key = match b {
+                    Waterbody::Lake(_) => "lake.n_velocity_m_per_day",
+                    Waterbody::Reservoir(_) => "lake.reservoir_n_velocity_m_per_day",
+                };
+                if let Some(v) = self.table.num(key) {
+                    lake.river.n_velocity = v;
+                }
+                if let Some(theta) = self.table.num("lake.n_theta") {
+                    lake.river.n_theta = theta;
+                }
+                layer.lakes[u] = Some(lake);
             }
         }
         if basin.water.is_some() {
@@ -989,6 +1068,7 @@ impl SupplyQuality {
         }
         let mut out = basin.with_quality(layer);
         out.spin_up_groundwater_quality(&mean_gw);
+        out.spin_up_lake_quality(&surface, &mean_gw, &mean_q, &mean_t);
         out
     }
 
@@ -1167,11 +1247,7 @@ impl SupplyQuality {
 }
 
 /// Lake quality box of a water body from its reference geometry.
-fn lake_box(
-    body: &upstream_sim::lakes::Waterbody,
-    mean_outflow_m3s: f64,
-    mean_air_c: f64,
-) -> LakeReach {
+fn lake_box(body: &Waterbody, mean_outflow_m3s: f64, mean_air_c: f64) -> LakeReach {
     let area = body.reference_area_m2().max(1.0);
     let volume = body.storage_m3().max(0.05 * area * 5.0);
     LakeReach::from_geometry(
@@ -1213,11 +1289,12 @@ upstream_sim::snapshot! { SupplyQuality {
         fertiliser_multiplier: f64,
         road_salt_multiplier: f64,
         governed: Vec<bool>,
+        #[serde(default)] foreign_surplus: Vec<f64>,
         supply: bool,
         year: i32,
         dirty: bool,
     }
-    fixed { units, base, roads_km, surplus, n_ref, p_ref, area_ha, table }
+    fixed { units, base, boundary_water, roads_km, surplus, n_ref, p_ref, area_ha, table }
     runtime { distances_km }
 } }
 

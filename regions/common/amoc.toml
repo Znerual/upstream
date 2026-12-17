@@ -1,0 +1,32 @@
+# Collapse of the Atlantic overturning circulation (AMOC), a lever of the sandbox mode.
+# Read by `sim/upstream-sim/src/amoc.rs` (equations there); the change of the regional climate for the loss of
+# the whole circulation is region data: `regions/<region>/amoc_pattern.csv` (`upstream-cli climate amoc`).
+# Campaigns and scenarios never use this table. Description: docs/modules/climate-game.md, section 3.
+
+[present_sv]
+value = 17.1
+status = "sourced"
+source = "Mean of the RAPID array at 26.5 N, April 2004 to November 2024, standard deviation 3.15 Sv (Earth System Science Data Discussions, essd-2026-922, table of the transport components). Only the display in sverdrup uses it: the rules work with shares of the circulation."
+
+# Time course: the loss follows w(x) = x^2 (3 - 2 x) between the onset and the end of the decline.
+[decline_years]
+value = 50.0
+status = "estimated"
+source = "Armstrong McKay et al. 2022 (Science 377, eabn7950) give 15 to 300 years for a tipping of the AMOC, quoted by Loriani et al. 2025 (Earth System Dynamics 16, 1611-1653), who call the range very dependent on the fresh water the experiments apply, often unrealistically much. The NAHosMIP models under 0.3 Sv of fresh water (Jackson et al. 2023, doi:10.5281/zenodo.14884357) reach half of their loss of years 81 to 100 after 15 to 35 years and 90 % after about 65 (mean of eight models; data/processed/amoc, amoc.csv). The S curve over 50 years has half after 25 and 90 % after 40: a collapse at the fast side of the range. The S shape is game design: a slow begin, the fastest change in the middle."
+
+# The warming patterns come from CMIP6 models that weaken their own AMOC as they warm. A day that carries a warming
+# dT therefore has lost this share times dT already, and the collapse adds the rest only.
+[contained_per_k]
+value = 0.12
+status = "derived"
+source = "IPCC AR6 WGI section 9.2.3.1: decline by 2100 of 24 % (4 to 46) under SSP1-2.6 and 39 % (17 to 55) under SSP5-8.5; warming of 2081-2100 against 1995-2014 of 0.95 and 3.55 K (best estimates 1.8 and 4.4 K above 1850-1900, less 0.85 K). Least squares through the origin, as the patterns themselves are fitted: 0.12 per K. The models spread by a factor of two in both directions."
+
+[lever]
+strength_min = 0.2
+strength_max = 1.0
+strength_default = 0.8
+year_default = 2030
+year_last = 2100
+probability = "How likely a collapse is, is uncertain: the IPCC (2021) has medium confidence that none happens before 2100, and newer studies do not agree on the risk after that."
+status = "estimated"
+source = "Game design. 80 % lies between the weakened states of the hosing runs (39 to 75 % lost) and the collapsed states of CESM1 (72 to 99 %, van Westen et al. 2025, Hydrology and Earth System Sciences 29, 6607-6630, Table 1), whose residual is wind-driven. Probability: IPCC AR6 WGI section 9.2.3.1 (medium confidence that an abrupt collapse will not occur before 2100; very likely decline); Drijfhout et al. 2025, Environmental Research Letters, doi:10.1088/1748-9326/adfa3b (shutdown after 2100 in many CMIP6 runs); Loriani et al. 2025."

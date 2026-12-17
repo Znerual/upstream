@@ -145,7 +145,8 @@ impl Campaign {
                     outbreak_seasons: n.outbreak_seasons,
                     screening: upstream_game::epidemic::screening(&self.cfg, &self.state, &n.id),
                     proposed: self.plan_diplomacy.iter().any(|a| {
-                        matches!(a, DiplomacyAction::Propose { neighbour, .. } if *neighbour == n.id)
+                        matches!(a, DiplomacyAction::Propose { neighbour, treaty: t, .. }
+                            if *neighbour == n.id && Some(t) == treaty.as_ref())
                     }),
                 }
             })
@@ -194,7 +195,7 @@ impl Campaign {
         if self
             .plan_diplomacy
             .iter()
-            .any(|a| matches!(a, DiplomacyAction::Propose { neighbour: n, .. } if n == neighbour))
+            .any(|a| matches!(a, DiplomacyAction::Propose { neighbour: n, treaty: t, .. } if n == neighbour && *t == treaty))
         {
             return Err("already proposed".into());
         }
@@ -208,10 +209,12 @@ impl Campaign {
 
     /// Cancels a queued proposal to `neighbour`.
     pub fn unplan_health_checks(&mut self, neighbour: &str) -> bool {
-        let n = self.plan_diplomacy.len();
-        self.plan_diplomacy.retain(
-            |a| !matches!(a, DiplomacyAction::Propose { neighbour: x, .. } if x == neighbour),
-        );
-        n != self.plan_diplomacy.len()
+        health_treaty(self).is_some_and(|treaty| {
+            self.unplan_diplomacy(&DiplomacyAction::Propose {
+                neighbour: neighbour.to_string(),
+                treaty,
+                side_payment_meur: 0.0,
+            })
+        })
     }
 }

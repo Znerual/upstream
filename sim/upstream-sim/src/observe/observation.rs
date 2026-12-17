@@ -172,7 +172,7 @@ impl Network {
     /// failures). `cfg.season` must increase from call to call.
     pub fn observe(&mut self, truth: &SeasonTruth, cfg: &ObserveConfig) -> Observation {
         let mut readings = Vec::new();
-        if self.stations.is_empty() {
+        if self.is_empty() {
             return Observation {
                 season: cfg.season,
                 readings,
@@ -184,6 +184,9 @@ impl Network {
             let st = self.types.get(&self.stations[si].type_id).cloned();
             let Some(st) = st else { continue };
             let station = &mut self.stations[si];
+            if station.closed {
+                continue;
+            }
             if !station.failed
                 && stream(cfg.seed, &[0xFA11, cfg.season, si as u64]).uniform() < st.failure_prob
             {

@@ -22,6 +22,9 @@ delivered = "{share} delivered"
 "usual.times" = "{n} times the usual"
 "usual.more" = "{p} more than usual"
 "usual.less" = "{p} less than usual"
+"law_fell" = "A law that works against it is missing: {law}, repealed by the {camps} in {when}."
+"law_weakened" = "A law that works against it is weaker than it was: {law}, weakened by the {camps} in {when}."
+"law_by" = "{law} (given up by the {camps})"
 "rest.volume" = "{volume} of the missing water are not explained."
 
 # Where a number comes from.

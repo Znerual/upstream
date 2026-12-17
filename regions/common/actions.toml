@@ -19,8 +19,8 @@ baseline_spring_factor = 1.2
 baseline_river_factor = 0.5
 # Smallest baseline capacity of a source, m3/day (a village always has some intake).
 baseline_intake_min_m3d = 50.0
-# Permit volume of each claim as a multiple of its demand at the start (binds only when the law
-# enforces permits, i.e. the pumping quota policy).
+# Permit volume of each claim as a multiple of its demand before policy (binds only when the law
+# enforces permits, i.e. the pumping quota policy). Permits follow the demand and never fall below those of the start.
 permit_headroom = 1.2
 # Share of the drawable aquifer storage that wells can lift per day (WaterSystem field).
 aquifer_daily_fraction = 0.01

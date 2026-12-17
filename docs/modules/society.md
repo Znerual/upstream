@@ -89,9 +89,67 @@ usual delay; a choice (allocation) or a repeal passes as asked, a repeal without
 passed before the defeat stay in force and pending ones still come into force.
 
 The law and climate windows show the chance and the compromise before the order (`Campaign::quote_motion`), the preview
-computes the compromise, and the decision record of the debrief says whether the motion was adopted. Not modelled: a government with
-an agenda of its own that repeals the player's laws, and coalitions. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
+computes the compromise, and the decision record of the debrief says whether the motion was adopted. This is the whole game of a run with simple elections; the next section adds a
+government with a programme and coalitions. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
 (checks, screenshots); `UPSTREAM_DEV_KEEP_OFFICE=1` takes the consequence out of elections.
+
+### Camps, governments and coalitions
+
+Code: `politics/` (`agenda.rs` programme, votes and reactions; `coalition.rs` seats, offers and promises; `text.rs`
+sentences; `auto.rs` answers for scripted runs). Values and texts: `regions/common/politics.toml` (all game design,
+estimated). State: `CountryState::politics`. Active in campaigns and scenarios with an election before the end; not in the
+sandbox, in free play, with "Simple elections" (New game, `RunSetup::simple_elections`), with `UPSTREAM_DEV_KEEP_OFFICE`, or
+in saves from before 2026-12-16.
+
+**Camps.** Four fictional camps stand for parts of the interest groups (town, countryside, industry, river) and for no real
+party. What a camp wants is the change of the target approval of its groups, weighted by size and influence, from the
+stances of `policies.toml`. Their shares of the votes follow from size, influence and discontent of the groups, so the
+countryside shrinks and the river camp enters parliament when its group has grown.
+
+**Seats and the chance to win.** The election of the section above is unchanged: one draw `u`, won when
+`u < logistic((mean - 45)/8)`. The same draw gives the approval of the day `e = mean - 8 logit(u)`, which is above 45 exactly
+when the election is won, and the votes of the player's camp are `0.40 + 0.006 (e - 45)`, between 0.15 and 0.65. A lost
+election therefore always has fewer seats than a won one. Every other draw of the module comes from a generator of its own
+(`Politics::rng`), so the camps shift no draw of elections, treaties or epidemics. The elections of a run still differ from
+those with simple elections once laws or capital differ, because approval differs. A majority is 51 of 100 seats.
+
+| Role | When | Laws | Political capital |
+|---|---|---|---|
+| alone | won with a majority | player | as before |
+| coalition | won, partner chosen | player; a promised law costs half | a kept promise +5, a broken one -12 |
+| minority | won, no partner, or the partner left | player, at 1.5 times the cost | as before |
+| junior partner | lost narrowly (34 seats or more), offer accepted | own field (tariff, water charge, grants, allocation, environmental flow, pumping quota, public health) at 1.25 times the cost, motions for the rest | half of the loss comes back, 0.75 of the gain |
+| opposition | lost | motions | as above |
+
+**Programme.** The largest other camp forms the government with the fewest partners that give a majority (among equals the
+one that agrees most). It writes 2 to 4 bills for the term: introduce, tighten, weaken or repeal, ranked by the support
+of its camps plus half the support of the country; votes after 4, 7, 10 and 13 seasons. A law that any camp of the
+government wants is never cut. A partner that loses more than 3 points blocks a new law. A law that was passed rests for 8
+years and a failed one for 4, so nothing swings with every election. Laws have a first year and fund-paid programmes need a
+reserve in the water fund (`[introduce]`). The pumping quota is never proposed: it cuts the
+permits of every use, towns included. A bill passes with `0.95 logistic((12 + support of the country - pressure)/10)`.
+
+**Means of the opposition.** A motion against a bill (pressure 8 at an approval of 50, 40 % of the law's capital cost), a
+campaign in each group that loses by it (3 points plus its weighted loss, 5 capital), or a compromise: the player's votes
+make one bill pass for certain and the government gives another one up, with a chance that depends on what it gains and
+loses. The chances are shown before the order. Motions of the player count the support of the government's camps with half
+the weight.
+
+**Reactions.** After a drought, a flood, an outbreak or high debt (`[react]`) the government withdraws a bill that would
+weaken a law against it, or takes such a law up with a vote two seasons later, once per kind of event and term; the message names the reason.
+
+**Coalition.** Every camp that gives a majority offers itself with one or two demands (a law within 8 seasons) and one or two
+laws it rules out, known before the choice. A broken promise costs 12 capital and 20 points of target approval among the
+partner's groups for two seasons; the partner leaves with a chance of 50 % at the first and for certain at the second break,
+and an early election follows two seasons later. In a region with `[grand_coalition]` (Austria until 1966) the run starts in a
+coalition with the largest other camp without any promise, a defeat always brings an offer as junior partner, and a
+partner asks for one law and rules out one.
+
+**Where it shows.** The window Politics (`frontend/scripts/politics.gd`, under More), one line per law in the Law window on
+where the camps stand and what it does to a promise, the messages of the season, the debrief (who governed when, the laws that
+fell), the chain of causes and three rules of the advisors (a law that another government gave up, for five years). Not
+modelled: a second partner in the player's coalition, votes of single camps on single bills, and an upper house.
+`UPSTREAM_DEV_OFFERS=1` starts a run with a partner to choose.
 
 ## Policies and laws
 
@@ -137,7 +195,7 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 |---|---|
 | allocation choice | `Law::model` (`Proportional`, `SectorPriority(order)`, `Seniority`) |
 | env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0); range from Tennant 1976 |
-| pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff` |
+| pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff`; permits are 1.2 times the demand of the season before policy, at least those of the start |
 | tariff price ratio r | demand multiplier `r^e` per sector, constant elasticity e (rules.toml), closing `adjustment` of the gap per season |
 | building_code q | household demand times `1 - 0.15 q_eff` (the player's units only; the demand multiplier closes `adjustment` of the gap to its target each season) |
 | fertiliser_limit q | `fertiliser_surplus_multiplier = 1 - 0.5 q_eff` |
@@ -348,8 +406,8 @@ dependency: the upstream neighbour owes flow and quality, the country owes it to
 neighbours, shared means both.
 
 Observation: the player's compliance panel (`TurnResult::compliance`) shows the neighbour's side
-as `Unknown` unless a monitoring station is built at that neighbour's border (project `site` =
-neighbour id) or a data-sharing treaty exists; the truth is in `hidden_violations` (for the
+as `Unknown` unless a working station measures it where the river enters the country (a stream gauge for
+the flow, a laboratory for the pollution; `BorderObs::flow_measured`, `quality_measured`) or a data-sharing treaty exists; the truth is in `hidden_violations` (for the
 debrief only). Neighbours notice the player's violations with chance `monitoring_quality` per
 season, always under data sharing, and then lose trust, complain, and with probability
 `aggression * (1 + streak)/4 * (1 - trust/100)` sanction. Hostile neighbours with a flow treaty
@@ -363,8 +421,59 @@ is the share of imported cholera cases from that neighbour that the checks catch
 (`epidemic::screening`); there is nothing to violate. Neighbours with a `health_risk` have
 cholera outbreaks (public news, `Event::NeighbourOutbreak`) that raise the imports.
 Summits: every `interval_years` from `first_year`; the player pledges an emission cut at the open
-summit (no pledge costs reputation); at the next summit the achieved share of the pledged cut sets
-the reputation change.
+summit (no pledge costs reputation); at the next summit the share `r` of the pledged cut `c` that was
+achieved sets the reputation change (`pledge_reputation_delta`, values in `[summit]` of `rules.toml`):
+
+`change = reputation_free_rider (1 - A(c)) + reputation_gain A(r c) - shortfall_loss A(c) (1 - r)`, `A(c) = min(c / full_cut, 1)`
+
+`full_cut` is 33 % in five years, the pace of the 1.5 °C path (7.6 % a year, UNEP Emissions Gap Report 2019).
+Until 2026-12-16 only `r` counted, so a token pledge of 2 % earned the most.
+
+| Pledge | kept | half kept | missed |
+|---|---|---|---|
+| stay away | -2 | | |
+| 2 % | -1.2 | -1.9 | -2.6 |
+| 10 % | +2.2 | -1.4 | -5.0 |
+| 33 % | +12 | 0 | -12 |
+
+### The Diplomacy window (`actions/diplomacy.rs`, `actions/borders.rs`, `frontend/scripts/diplomacy.gd`)
+
+The window lists every neighbour with its relation and trust, its place on the rivers, the treaties in force
+with what the player can know about them, the treaties that can be proposed with the chance of a yes
+(`acceptance_chance`, exact for the uniform noise of the rule) and the reasons (`proposal_motives`), side
+payments, a complaint, sanctions and withdrawal with their consequences (the rules run on a copy of the state).
+One order per neighbour and kind; payments are carried out first. What a treaty does in the simulation:
+
+| Treaty | Measured with | Effect |
+|---|---|---|
+| Minimum border flow | season mean flow where rivers cross the border against the natural reference; a country answers only for its own use | a neighbour that keeps it does not hold water back, whatever the relations; one that cheats, or is hostile without the treaty, takes a share out of its last reach before the border (`upstream_sim::border_diversion`) |
+| Pollution limit | flow-weighted nitrate and phosphorus over the limits of `[border]` | the neighbour's fields get `agreed_surplus_factor` of their nitrogen surplus and lose as much less phosphorus, and its sewage plants clean one level better |
+| Data sharing, partial or full | nothing to break | the neighbour's gauges (full: laboratories too) report as stations that cost nothing; the flow outlook narrows by the neighbour's share of the country's outflow (`outlook_partial`, `outlook_full`); both sides see breaches |
+| Health checks | nothing to break | screens the imported cholera cases |
+| Joint dam | | not offered: no dam of the simulation is run by two countries |
+
+Treaties about rivers are offered only where a river crosses the border of the map (a package with foreign units); on
+a single catchment only the health checks remain, and the window says why. A breach of the neighbour that no station or
+shared data shows is told as not known, with what would show it; the debrief reveals it after the run.
+
+### Enforcement, removal of works, orders of the open plan
+
+- Enforcement (`actions/enforcement.rs`): every law in force with a voluntary share below 1 has a slider in the Law
+  window with the compliance, the effect at that compliance and the yearly cost. It is an order of its own beside a
+  change of the law.
+- Removal (`actions/removal.rs`): a work under construction can be stopped (the money spent is lost) and a finished
+  one given up at no price and without a refund; its running cost ends. Reservoirs are opened and run off, wells, pipelines, plants, levees,
+  floodplains and recharge works leave the basin with the next season, a power plant's weir is taken out, fish passes,
+  protection works and stations end. Finished land-use changes, wetlands and sewage plants cannot be removed. A work
+  that retires because it has decayed keeps its power plant, fish pass and protection as before.
+- Desalination (`actions/desalination.rs`): for units with sea or brackish water in the package's `saline.csv`
+  (`unit,kind`; kind `sea` or `brackish`; optional, written by no pipeline step yet); the last source a town draws on, untouched by droughts. Without the file the tool is hidden. Packages of
+  Austria have none.
+- Reuse of wastewater: only through injection wells (`managed-recharge.md`). Direct reuse has a source kind in the
+  allocation but no project, cost or quality model, so it is not offered.
+- The Projects page lists every order of the open plan (`actions/orders.rs`) with a button that takes it back; each enters
+  the decision record of the debrief (`enforcement`, `removal`, `treaty` or `refused`, `payment`, `complaint`, `sanction`,
+  `withdrawal`, `pledge`, `maintenance`).
 
 ### Foreign units belong to the AI neighbour
 
@@ -409,7 +518,7 @@ downstream, climate, land-use weather effects, the river itself). Each lever bel
 | Cholera mobility between units (travel) | physical | between all units | `quality::epidemic` |
 | Energy transition (emissions multiplier) | rule on the player's emissions, physical effect | the player's emissions change the global climate, which acts on every unit | `climate_game` |
 | Climate (pattern scaling, weather generator), land-cover weather effects | physical | all units | `climate_game`, `landcover` |
-| Border-flow factor of a neighbour (diplomacy) | the neighbour's behaviour | scales the inflow at the cut; not a player rule | `Landscape::set_border_factors` |
+| Border-flow factor of a neighbour (diplomacy) | the neighbour's behaviour | scales the inflow at the cut into the player's units and diverts water at the neighbour's last reach before the border; not a player rule | `Landscape::set_border_factors`, `Campaign::prepare_borders` |
 
 The effects of a rule still reach units abroad through physics: a fertiliser law at home lowers
 the nitrate the river carries into Bavaria, and an environmental flow upstream leaves more water
@@ -524,8 +633,8 @@ sector shares, and the elasticity papers.
    fixed table by year?
 3. Is the national water fund the right scope for the budget, or should the player manage the whole
    state budget with water as one item (then Austria's revenue is far larger and debt matters more)?
-4. Elections as a pure probability can feel arbitrary; alternative: a coalition model where the
-   weighted approval of named groups decides which laws pass.
+4. Elections stay a draw on the mean approval. Camps and coalitions (2026-12-16) give the result a shape, but the groups
+   decide which laws pass only through the camps' support.
 5. Sanctions are modelled as GDP hits only; trade in water-intensive goods (virtual water) is
    left to a later module.
 6. Treaty obligations are symmetric by dependency; real treaties (Danube, Rhine, Mur) have

@@ -84,7 +84,7 @@ warming_min_k = -1.0
 warming_max_k = 4.0
 demand_min = 0.25
 demand_max = 20.0
-note = "Not offered because the model has no such process: a collapse of the Atlantic circulation (AMOC) and a cleared Amazon."
+note = "Not offered because the model has no such process: a cleared Amazon."
 status = "estimated"
 source = "Game design. The warming offset acts through the regional patterns per kelvin of the climate model (docs/modules/climate-game.md), which are fitted on warming; the cold side is therefore kept short."
 

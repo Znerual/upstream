@@ -133,17 +133,23 @@ Few levers, centred on data sharing and benefit sharing:
 - Compliance is observable only through own or shared monitoring.
 - Trade, side payments, aid, joint projects; complaints, tariffs, sanctions.
 - Global climate summits with emission pledges and reputation.
+- Status (2026-12-16): the Diplomacy window offers minimum border flow, pollution limits, partial and full data
+  sharing, health checks, side payments, complaints, sanctions and withdrawal (`modules/society.md`). Not built: joint
+  dam operation (no dam of two countries in the simulation), aquifer caps, flood warning, aid.
 
 ### 3.8 Win, lose, modes
 
 - Lose: Day Zero in the capital, epidemic, unrest. A lost election leads into opposition: the player keeps the water
-  administration and influences laws only through motions (`modules/society.md`).
+  administration and influences laws only through motions (`modules/society.md`). The winning camps govern with a programme that can
+  repeal laws of the player; a victory without a majority needs a partner with demands and vetoes, and a narrow defeat can
+  bring a place as junior partner. Camps are fictional. "Simple elections" in New game switches this off.
 - Score: population-years with safe drinking water, ecosystem health, debt, standing.
 - Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
   report after each run.
 - Status (2026-12-15): built (`modules/modes.md`). Campaigns to 2000, 2050 or 2100 with a score and a grade, six
-  scenarios of Austria, a sandbox, free play after a completed run and the debrief. Not built: scenarios of other
-  regions (no packages), an AMOC collapse or a cleared Amazon (no such process in the model).
+  scenarios of Austria, a sandbox (with a collapse of the Atlantic circulation as a lever since 2026-12-16), free play
+  after a completed run and the debrief. Not built: scenarios of other regions (no packages), a cleared Amazon (no such
+  process in the model).
 
 ## 4. Knowledge tree and preview
 
@@ -248,8 +254,11 @@ From `research/quality.md`:
 ### 5.5 Global and ocean layer
 
 - FaIR for emissions to concentrations to global temperature.
-- ENSO and AMOC states from historic indices during the record; simple oscillator and box
-  model beyond it; mapped to precipitation and temperature patterns.
+- ENSO state from historic indices during the record; simple oscillator beyond it; mapped to precipitation and
+  temperature patterns (not built).
+- AMOC: a collapse as a lever of the sandbox with a prescribed time course and a regional pattern per share of the
+  circulation lost, beside the pattern scaling (`modules/climate-game.md`, section 3). No ocean box model: the
+  weakening that goes with the warming is part of the CMIP6 patterns.
 
 ## 6. Technology
 
@@ -273,6 +282,10 @@ back to the weather and the withdrawals, the water balance as a flow diagram, fi
 Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot of the state between two seasons in a
 versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
 screen, named saves, quick save and load, a yearly automatic save.
+
+Language (done 2026-12-16, `docs/modules/language.md`): the game in English or German, chosen on the start screen and in
+About, changed at once in a running game. The sources stay English; a finished sentence is translated when it is shown,
+so saves and the simulation do not depend on the language.
 
 Computing paths (done 2026-12-16, `docs/modules/gpu.md`): the seasons run on the CPU on every machine, so a campaign has the same
 bits everywhere; the preview ensembles run on a graphics adapter where that is faster or allows more members.
@@ -317,7 +330,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    map from GHS-POP, CORINE and HydroWASTE (`docs/modules/sites.md`).
 5. Land surface (done, with options off by default): energy-balance and temperature-index snow, glaciers
    (per-outline delta-h, firn, WGMS-calibrated; country glaciers held until the 1969 survey and with a
-   precipitation factor per glacier from the 1998 inventory; hourly energy balance on the CPU and the GPU, off by
+   precipitation factor per glacier from the 1998 inventory, ice thickness of the Alps and bands that narrow as they
+   melt; hourly energy balance on the CPU and the GPU, off by
    default because it does not improve held-out balances; satellite albedo in progress), vegetation classes,
    interception, CO2 stomatal effect, moisture recycling (`docs/modules/landcover.md`,
    `docs/modules/snow-glacier.md`); frozen ground (CFGI, validated against DWD and ERA5-Land, off by
@@ -325,11 +339,13 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 6. Water quality and health (done): rivers, lakes, aquifers, treatment trains, waterborne disease with a
    regional case fatality, cholera epidemics (SIWR) with introduction, levers and the epidemic lose
    condition (`docs/modules/quality.md`).
-7. Climate layer (done, except land-use kernels and ENSO/AMOC): FaIR port fitted to HadCRUT5, RCMIP and
+7. Climate layer (done, except land-use kernels and ENSO): FaIR port fitted to HadCRUT5, RCMIP and
    PRIMAP-hist emissions with selectable SSP baselines, pattern scaling from a 15-model CMIP6 ensemble with
    EURO-CORDEX precipitation where the region selects it (`docs/modules/climate-layer.md`,
-   `docs/modules/climate-game.md`). Land-use kernels and ENSO/AMOC states: not built (small effect,
-   high cost for Austria).
+   `docs/modules/climate-game.md`). Land-use kernels and an ENSO state: not built (small effect,
+   high cost for Austria). A collapse of the Atlantic overturning circulation: built as a sandbox lever. Its effect on
+   Austria is not small, as this list said until 2026-12-16: the published model runs give a cooling of several
+   kelvin and a drier summer half year (`docs/modules/climate-game.md`, section 3).
 8. Observation model and forecast ensembles (done): fog of knowledge, stations, preview bands
    (`docs/modules/observe.md`, `docs/modules/views.md`).
 9. Weather after the record (done): stochastic multi-site generator in Rust (`docs/modules/weather-generator.md`),
@@ -466,11 +482,12 @@ layer, quality module, front end) are done; section 9 holds their results. What 
 
 **Model (the "Open" notes of section 9)**
 
-5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and ENSO/AMOC states;
+5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and an ENSO state;
    a soil ice store before cold-region countries are added.
 6. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
    without the land-use adjustment, a verified urban temperature value; land subsidence (low relevance for Austria).
-7. Sediment and rivers: karst against dolomite supply, trapping in chains of run-of-river plants, ratings for the German cuts,
+7. Sediment and rivers: karst against dolomite supply (the Steyr carries a fifth of the simulated load), trapping in chains of
+   run-of-river plants, ratings for the German cuts,
    crop-specific cover, bank erosion; a drainage map for field drains.
 8. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
    plans, ice jams beyond the supply works; surface runoff and flood peaks, glaciers, sediment and ecology are being worked

@@ -200,6 +200,7 @@ pub(crate) fn package() -> Package {
         observed_m3s: vec![1.0; n],
         zones: None,
         owners: None,
+        saline: Vec::new(),
         velocity_reference_km2: None,
         channel_routing_km2: None,
         aquifer_pattern: None,
@@ -226,7 +227,149 @@ pub(crate) fn attach_synthetic(g: &mut Game) {
     let start = g.current_date().unwrap().season_year();
     let mut c = ClimateGame::new(data(), UNITS, start, record_end()).unwrap();
     c.ensure_year(start).unwrap();
+    // The tables of a collapse are there in every campaign; only a sandbox lever uses them.
+    c.set_amoc_model(Some(amoc_model()));
     g.climate = Some(c);
+}
+
+/// The rules of the game with a plain pattern: -4 K, 20 % less precipitation in every month.
+pub(crate) fn amoc_model() -> amoc::AmocModel {
+    let mut pattern = String::from("quantity,month,mean\n");
+    for (name, value) in [
+        ("temperature", -4.0),
+        ("precipitation", 0.8f64.ln()),
+        ("relative_humidity", -0.02),
+        ("solar_radiation", 0.03),
+        ("wind", 0.08),
+    ] {
+        for m in 1..=12 {
+            pattern.push_str(&format!("{name},{m},{value}\n"));
+        }
+    }
+    amoc::AmocModel::parse(
+        include_str!("../../../../regions/common/amoc.toml"),
+        &pattern,
+    )
+    .unwrap()
+}
+
+/// Mean difference of the temperature over the days `days` of two packages, K.
+fn cooling(a: &Package, b: &Package, days: std::ops::Range<usize>) -> f64 {
+    let n = days.len() as f64;
+    days.map(|d| t_mean(a, d, 0) - t_mean(b, d, 0)).sum::<f64>() / n
+}
+
+#[test]
+fn a_collapse_cools_the_record_and_the_generated_weather_by_what_the_warming_does_not_hold() {
+    let c = upstream_sim::amoc::Collapse {
+        onset_year: 1992,
+        strength: 1.0,
+    };
+    let (mut with, mut without) = (game(true), game(true));
+    let first = with.current_date().unwrap().season_year();
+    with.climate.as_mut().unwrap().set_collapse(Some(c), first);
+    play_until(&mut with, Date::new(2030, 3, 1));
+    play_until(&mut without, Date::new(2030, 3, 1));
+    let day = |d: Date| {
+        let dates = &with.package().dates;
+        dates.iter().position(|x| *x == d).unwrap()
+    };
+    let year = |y: i32| day(Date::new(y, 3, 1))..day(Date::new(y, 12, 1));
+    let climate = with.climate.as_ref().unwrap();
+    let rules = &climate.amoc_model().unwrap().rules;
+    assert_eq!(
+        cooling(with.package(), without.package(), year(1991)),
+        0.0,
+        "before the onset"
+    );
+    // A record year in itself has no warming, so it takes the whole loss.
+    let t = cooling(with.package(), without.package(), year(2000));
+    assert!((t + 4.0 * rules.lost(c, 2000)).abs() < 1e-4, "{t}");
+    // A generated year has lost a part with its warming.
+    let dt = climate.warming_of_generated(2028).unwrap();
+    assert!(dt > 0.2, "{dt}");
+    let extra = rules.lost(c, 2028) - rules.contained_per_k.value * dt;
+    let t = cooling(with.package(), without.package(), year(2028));
+    assert!((t + 4.0 * extra).abs() < 1e-3, "{t} {extra}");
+    let status = climate.amoc_status(2028).unwrap();
+    assert!((status.seasons[0].1 + 4.0 * extra).abs() < 1e-6);
+    assert!((status.contained - rules.contained_per_k.value * dt).abs() < 1e-9);
+}
+
+/// A record day that the collapse changed in the package is not changed a second time for the preview.
+#[test]
+fn played_record_days_lose_the_circulation_once() {
+    use upstream_sim::observe::ensemble::Weather;
+    let collapse = Some(upstream_sim::amoc::Collapse {
+        onset_year: 1990,
+        strength: 1.0,
+    });
+    // Both previews show the circulation of 1999; only one package holds the collapse already.
+    let days = |before: bool| -> Vec<f64> {
+        let mut g = game(true);
+        if before {
+            g.climate.as_mut().unwrap().set_collapse(collapse, 1990);
+        }
+        play_until(&mut g, Date::new(1999, 9, 1));
+        let index = g
+            .package()
+            .dates
+            .iter()
+            .position(|d| *d == Date::new(1999, 9, 1));
+        g.climate.as_mut().unwrap().amoc.collapse = collapse;
+        let c = g.climate.as_ref().unwrap();
+        let h = c
+            .preview_history(g.package(), index.unwrap(), 1, 2)
+            .unwrap();
+        (0..h.years())
+            .flat_map(|y| (0..365).map(move |d| (y, d)))
+            .map(|(y, d)| h.day(y, d)[0].temperature)
+            .collect()
+    };
+    let (a, b) = (days(true), days(false));
+    assert!(a.len() > 365);
+    for (a, b) in a.into_iter().zip(b) {
+        assert!((a - b).abs() < 1.0e-4, "{a} {b}");
+    }
+}
+
+#[test]
+fn a_collapse_under_way_cannot_be_taken_back_and_is_told_three_times() {
+    let mut g = game(true);
+    let c = g.climate.as_mut().unwrap();
+    let want = |onset_year, strength| {
+        Some(upstream_sim::amoc::Collapse {
+            onset_year,
+            strength,
+        })
+    };
+    assert_eq!(
+        c.set_collapse(want(1980, 0.5), 1990).unwrap().onset_year,
+        1990
+    );
+    assert_eq!(c.set_collapse(None, 1990), None, "not begun yet");
+    let set = c.set_collapse(want(0, 0.0), 1990).unwrap();
+    let lever = &c.amoc_model().unwrap().rules.lever;
+    assert_eq!(
+        (set.onset_year, set.strength),
+        (lever.year_default, lever.strength_default),
+        "zero means the default"
+    );
+    c.set_collapse(want(1995, 0.9), 1990);
+    let mut told = Vec::new();
+    for year in 1990..2060 {
+        for _ in 0..4 {
+            if let Some(m) = c.amoc_message(year) {
+                told.push((year, m));
+            }
+        }
+        if year >= 1995 {
+            assert!(c.collapse_begun());
+            assert_eq!(c.set_collapse(None, year), want(1995, 0.9));
+        }
+    }
+    let years: Vec<i32> = told.iter().map(|t| t.0).collect();
+    assert_eq!(years, [1995, 2020, 2045], "{told:?}");
 }
 
 /// Plays seasons until the next season starts on or after `date`; returns the reports.
@@ -609,6 +752,7 @@ fn summits_move_the_ai_countries_and_missed_pledges_cost_credibility() {
     let targets: Vec<f64> = c.ai().iter().map(|a| a.target_cut).collect();
     c.after_turn(
         &[Event::PledgeEvaluated {
+            cut: 0.3,
             achieved_ratio: 0.0,
             reputation_delta: -9.6,
         }],

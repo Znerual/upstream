@@ -220,6 +220,8 @@ pub struct CampaignFacts {
     /// Ecological status of every unit's reach (Ecology view, `ecology_views.rs`); empty
     /// without the ecology model.
     pub ecology: Vec<ReachFact>,
+    /// How far that status agreed with the reported one in the validation.
+    pub ecology_agreement: Option<upstream_sim::ecology::Agreement>,
     /// Land levers in force per unit (`actions/land_levers.rs`) and the strip area each unit
     /// could plant, ha; empty without player actions.
     pub levers: Vec<crate::actions::land_levers::UnitLevers>,
@@ -256,6 +258,9 @@ pub struct ReachFact {
     /// Share of every surveyed pressure in the combined pressure index, the largest first
     /// (names of `upstream_sim::ecology::combined::TERMS`; empty without any pressure).
     pub pressures: Vec<(String, f64)>,
+    /// Probability of each class, high to bad, from the surveyed pressures alone
+    /// (`upstream_sim::ecology::combined`; none without a survey).
+    pub probabilities: Option<[f64; 5]>,
 }
 
 /// A hydropower plant as the map shows it.
@@ -442,7 +447,7 @@ impl Game {
     }
 
     /// After a restore: what the seasons already played changed in the weather of the package beside
-    /// its days, the sandbox warming of the record days and the rise of CO2 (`advance_season`), so
+    /// its days, the sandbox levers on the record days and the rise of CO2 (`advance_season`), so
     /// that a preview before the next season reads the same weather.
     pub(crate) fn restore_weather(&mut self) {
         let Some(c) = self.climate.as_ref() else {
@@ -1227,6 +1232,7 @@ impl Game {
             // season that lies after the record (climate_game.rs, time.rs).
             let ready = climate.ensure_year(start.season_year()).and_then(|()| {
                 climate.warm_record_days(&mut self.package, self.cursor, end_exclusive);
+                climate.weaken_record_days(&mut self.package, self.cursor, end_exclusive);
                 climate.extend(&mut self.package, self.knowledge.seed, end_exclusive)
             });
             if let Err(e) = ready {
@@ -1608,6 +1614,7 @@ mod tests {
             observed_m3s: obs,
             zones: None,
             owners: None,
+            saline: Vec::new(),
             velocity_reference_km2: None,
             channel_routing_km2: None,
             aquifer_pattern: None,

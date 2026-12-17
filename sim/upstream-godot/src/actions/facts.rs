@@ -36,6 +36,7 @@ impl Campaign {
             hydro: self.plant_facts(game),
             hydro_tables: self.hydro.is_some(),
             ecology: self.reach_facts(game),
+            ecology_agreement: self.ecology.as_ref().and_then(|e| e.thresholds.agreement),
             levers: self.levers_now.clone(),
             strip_ha: (0..self.units).map(|u| self.strip_ha(game, u)).collect(),
             drainage_ban: 1.0 - self.inputs.drainage_multiplier,
@@ -87,6 +88,12 @@ impl Campaign {
                     pressures: survey.map_or_else(Vec::new, |s| {
                         pressure_shares(s, eco.fish_passes[u], &eco.thresholds)
                     }),
+                    probabilities: eco
+                        .thresholds
+                        .combined
+                        .as_ref()
+                        .zip(survey)
+                        .and_then(|(c, s)| c.probabilities(s, eco.fish_passes[u], &eco.thresholds)),
                 }
             })
             .collect()

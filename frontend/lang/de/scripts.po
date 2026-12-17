@@ -1,0 +1,5448 @@
+# Upstream, de: text of scripts
+#
+# Written by frontend/tools/language.py update; translate the msgstr lines (docs/modules/language.md).
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: frontend/scripts/action_panels.gd
+msgid "In coalition"
+msgstr "In einer Koalition"
+
+#: frontend/scripts/action_panels.gd
+msgid "No majority"
+msgstr "Keine Mehrheit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Junior partner"
+msgstr "Juniorpartner"
+
+#: frontend/scripts/action_panels.gd
+msgid "In opposition"
+msgstr "In Opposition"
+
+#: frontend/scripts/action_panels.gd
+msgid "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
+msgstr "Das eigene Lager ist Juniorpartner in der Regierung. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt es selbst. Alle anderen Gesetze gehen nur über Anträge. Angenommen wird dann ein Kompromiss zwischen dem geltenden Gesetz und dem Antrag."
+
+#: frontend/scripts/action_panels.gd
+msgid "Season ahead"
+msgstr "Kommende Jahreszeit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Without"
+msgstr "Ohne"
+
+#: frontend/scripts/action_panels.gd
+msgid "With the action"
+msgstr "Mit der Maßnahme"
+
+#: frontend/scripts/action_panels.gd
+msgid "Debt (or reserve), political capital, approval and number of stations."
+msgstr "Schulden (oder Rücklage), politisches Kapital, Zustimmung und Zahl der Messstellen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
+msgstr "Bauwerkzeuge zeigen oder ausblenden: Speicher, Brunnen, Fernleitungen, Aufbereitung, Messstellen, Land und Auen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Research"
+msgstr "Forschung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Law"
+msgstr "Gesetze"
+
+#: frontend/scripts/action_panels.gd
+msgid "Supply"
+msgstr "Versorgung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Budget"
+msgstr "Budget"
+
+#: frontend/scripts/action_panels.gd
+msgid "More windows: energy and hydropower, food and trade, public health, diplomacy, politics."
+msgstr "Weitere Fenster: Energie und Wasserkraft, Ernährung und Handel, Gesundheit, Diplomatie, Politik."
+
+#: frontend/scripts/action_panels.gd
+msgid "Energy"
+msgstr "Energie"
+
+#: frontend/scripts/action_panels.gd
+msgid "Food"
+msgstr "Ernährung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Health"
+msgstr "Gesundheit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Diplomacy"
+msgstr "Diplomatie"
+
+#: frontend/scripts/action_panels.gd
+msgid "Politics"
+msgstr "Politik"
+
+#: frontend/scripts/action_panels.gd
+msgid "Why?"
+msgstr "Warum?"
+
+#: frontend/scripts/action_panels.gd
+msgid "Water supply"
+msgstr "Wasserversorgung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Floods and rivers"
+msgstr "Hochwasser und Flüsse"
+
+#: frontend/scripts/action_panels.gd
+msgid "Land and wastewater"
+msgstr "Land und Abwasser"
+
+#: frontend/scripts/action_panels.gd
+msgid "Groundwater recharge"
+msgstr "Grundwasseranreicherung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Hydropower"
+msgstr "Wasserkraft"
+
+#: frontend/scripts/action_panels.gd
+msgid "Tools:"
+msgstr "Werkzeuge:"
+
+#: frontend/scripts/action_panels.gd
+msgid "Build mode: %s. Click a unit on the map."
+msgstr "Baumodus: {1}. Ein Teilgebiet auf der Karte anklicken."
+
+#: frontend/scripts/action_panels.gd
+msgid "More ▾"
+msgstr "Mehr ▾"
+
+#: frontend/scripts/action_panels.gd
+msgid "More ▸"
+msgstr "Mehr ▸"
+
+#: frontend/scripts/action_panels.gd
+msgid "Build ▾"
+msgstr "Bauen ▾"
+
+#: frontend/scripts/action_panels.gd
+msgid "Build ▸"
+msgstr "Bauen ▸"
+
+#: frontend/scripts/action_panels.gd
+msgid "▸ Show"
+msgstr "▸ Zeigen"
+
+#: frontend/scripts/action_panels.gd
+msgid "▾ Hide"
+msgstr "▾ Ausblenden"
+
+#: frontend/scripts/action_panels.gd
+msgid "Show the controls and the preview."
+msgstr "Die Einstellungen und die Vorschau zeigen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Fold the panel to keep the map free."
+msgstr "Das Fenster einklappen, damit die Karte frei bleibt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Projects"
+msgstr "Projekte"
+
+#: frontend/scripts/action_panels.gd
+msgid "Close"
+msgstr "Schließen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Content"
+msgstr "Inhalt"
+
+#: frontend/scripts/action_panels.gd
+msgid "Debt %s"
+msgstr "Schulden {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Reserve %s"
+msgstr "Rücklage {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "No debt"
+msgstr "Keine Schulden"
+
+#: frontend/scripts/action_panels.gd
+msgid "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d"
+msgstr "{1}  |  Politisches Kapital {2}  |  Zustimmung {3}  |  Messstellen {4}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Projects (%d)"
+msgstr "Projekte ({1})"
+
+#: frontend/scripts/action_panels.gd
+msgid "Build: %s"
+msgstr "Bauen: {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Preview effect"
+msgstr "Wirkung zeigen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Order"
+msgstr "Beauftragen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Click the unit whose reach gets the dam. Choose the capacity."
+msgstr "Das Teilgebiet anklicken, dessen Fluss die Talsperre bekommt. Dann die Kapazität wählen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit. Wells raise its pumping capacity."
+msgstr "Ein Teilgebiet anklicken. Brunnen erhöhen seine Förderleistung."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click the unit that gives water, then the unit that receives it."
+msgstr "Zuerst das Teilgebiet anklicken, das Wasser gibt, dann jenes, das es bekommt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit. The plant sets the treatment level of its supply."
+msgstr "Ein Teilgebiet anklicken. Die Anlage bestimmt, wie gut sein Trinkwasser aufbereitet wird."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit by the sea or above brackish groundwater. The plant makes drinking water in any weather, at a high running cost."
+msgstr "Ein Teilgebiet am Meer oder über salzigem Grundwasser anklicken. Die Anlage erzeugt bei jedem Wetter Trinkwasser, kostet aber viel im Betrieb."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit for the station. Station types need research."
+msgstr "Ein Teilgebiet für die Messstelle anklicken. Messstellen müssen erst erforscht werden."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit. Levees and walls protect its people in the flood zone against a 100-year flood; floods above it still overtop them."
+msgstr "Ein Teilgebiet anklicken. Dämme und Mauern schützen die Menschen im Hochwassergebiet vor einem 100-jährlichen Hochwasser; größere Hochwässer überströmen sie trotzdem."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out."
+msgstr "Ein Teilgebiet anklicken, dann die Anteile von Wald, Feuchtgebiet, Ackerland und Siedlung einstellen. Die Umstellung dauert Jahre."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with a wastewater plant and choose the better treatment level."
+msgstr "Ein Teilgebiet mit Kläranlage anklicken und die bessere Reinigungsstufe wählen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit and set its wetland share: lower drains (new farmland), higher restores former wetland. It takes years."
+msgstr "Ein Teilgebiet anklicken und den Anteil der Feuchtgebiete einstellen: weniger entwässert (neues Ackerland), mehr stellt frühere Feuchtgebiete wieder her. Das dauert Jahre."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit on a river. Reconnect former floodplain (levees removed or set back) or dike a retention polder; both lower flood peaks downstream."
+msgstr "Ein Teilgebiet an einem Fluss anklicken. Frühere Auen anbinden (Dämme entfernen oder zurücksetzen) oder einen Retentionspolder eindämmen; beides senkt Hochwasserspitzen flussabwärts."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with a town. Retention basins, unsealing or separate sewers for part of its sealed area: less fast runoff, fewer sewer overflows."
+msgstr "Ein Teilgebiet mit einem Ort anklicken. Rückhaltebecken, Entsiegelung oder Trennkanäle für einen Teil der versiegelten Fläche: weniger schneller Abfluss, weniger Überläufe aus dem Kanal."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with fields. Pay for fixed wheel lanes, lighter machines and cover crops: compacted fields loosen over years."
+msgstr "Ein Teilgebiet mit Äckern anklicken. Feste Fahrgassen, leichtere Maschinen und Zwischenfrüchte bezahlen: Verdichtete Äcker lockern sich über Jahre."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with streams beside fields. Pay for strips of trees and grass along the banks: they hold back soil and nutrients and shade the water."
+msgstr "Ein Teilgebiet mit Bächen neben Äckern anklicken. Streifen aus Bäumen und Gras an den Ufern bezahlen: Sie halten Boden und Nährstoffe zurück und beschatten das Wasser."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit on a river with enough water. A weir diverts it to a powerhouse; the reach below keeps the residual flow the law asks for."
+msgstr "Ein Teilgebiet an einem Fluss mit genug Wasser anklicken. Ein Wehr leitet es zu einem Krafthaus; der Abschnitt darunter behält das gesetzliche Restwasser."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with a hydropower plant. New turbines raise its capacity and design flow."
+msgstr "Ein Teilgebiet mit einem Wasserkraftwerk anklicken. Neue Turbinen erhöhen Leistung und Ausbauwassermenge."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched."
+msgstr "Ein Teilgebiet in den Bergen anklicken. Ein Ober- und ein Unterbecken speichern Nachtstrom für die Spitzenstunden; der Fluss bleibt unberührt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with an aquifer. Basins beside the river let its high water seep into the ground; they silt up and are dried and cleaned every few weeks."
+msgstr "Ein Teilgebiet mit Grundwasserleiter anklicken. Aus Becken neben dem Fluss versickert sein Hochwasser in den Boden; sie verschlammen und werden alle paar Wochen getrocknet und gereinigt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with a wastewater plant. Wells put its well-treated wastewater into the aquifer; they clog and are redeveloped every spring."
+msgstr "Ein Teilgebiet mit Kläranlage anklicken. Brunnen leiten sein gut gereinigtes Abwasser in den Grundwasserleiter; sie setzen sich zu und werden jeden Frühling gereinigt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit on a river with an aquifer. Wells beside the river pump water that seeps through the riverbed: cleaner than the river, gentler on the aquifer."
+msgstr "Ein Teilgebiet an einem Fluss mit Grundwasserleiter anklicken. Brunnen neben dem Fluss fördern Wasser, das durch das Flussbett sickert: sauberer als der Fluss, schonender für das Grundwasser."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit in the mountains. Check dams, retention basins and snow bridges protect its intakes, springs and mains: debris flows and avalanches damage them less often."
+msgstr "Ein Teilgebiet in den Bergen anklicken. Sperren, Rückhaltebecken und Schneebrücken schützen Fassungen, Quellen und Leitungen: Muren und Lawinen beschädigen sie seltener."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status."
+msgstr "Ein Teilgebiet mit Talsperre oder Wehr anklicken. Fischaufstiegshilfen lassen Fische an jedem Querbauwerk des Teilgebiets vorbei, das noch keine hat: Das zählt für die Durchgängigkeit im ökologischen Zustand."
+
+#: frontend/scripts/action_panels.gd
+msgid "No station type is available yet. Research rain gauges or stream gauges first."
+msgstr "Noch gibt es keine Messstelle zu bauen. Zuerst Niederschlagsmessstellen oder Pegel erforschen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Preview effect shows the expected effect with and without the action."
+msgstr "„Wirkung zeigen“ zeigt die erwartete Wirkung mit und ohne die Maßnahme."
+
+#: frontend/scripts/action_panels.gd
+msgid "Unit %d belongs to %s: simulated, not governed (%.0f people, demand %.0f m3/d, flow %.2f m3/s)"
+msgstr "Teilgebiet {1} gehört zu {2}: simuliert, nicht regiert ({3} Menschen, Bedarf {4} m³ pro Tag, Abfluss {5} m³/s)"
+
+#: frontend/scripts/action_panels.gd
+msgid "Unit %d%s: %.0f people use %.0f m3 a day; the river carries %.1f m3/s; %.0f %% of the demand delivered, %s"
+msgstr "Teilgebiet {1}{2}: {3} Menschen verbrauchen {4} m³ pro Tag; der Fluss führt {5} m³/s; {6} % des Bedarfs geliefert, {7}"
+
+#: frontend/scripts/action_panels.gd
+msgid "(largest town)"
+msgstr "(größter Ort)"
+
+#: frontend/scripts/action_panels.gd
+msgid "untreated water"
+msgstr "unbehandeltes Wasser"
+
+#: frontend/scripts/action_panels.gd
+msgid "%s treatment"
+msgstr "Aufbereitung: {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Capacity: %s %s"
+msgstr "Kapazität: {1} {2}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Cost %s, built in %d season%s, running cost %s a year."
+msgstr "Kosten {1}, Bauzeit {2} {2|Jahreszeit|Jahreszeiten}, Betrieb {4} pro Jahr."
+
+#: frontend/scripts/action_panels.gd
+msgid "Note:"
+msgstr "Hinweis:"
+
+#: frontend/scripts/action_panels.gd
+msgid "Cannot place:"
+msgstr "Hier nicht möglich:"
+
+#: frontend/scripts/action_panels.gd
+msgid "Preview:"
+msgstr "Vorschau:"
+
+#: frontend/scripts/action_panels.gd
+msgid "Expected effect (grey: without the action, blue: with it)"
+msgstr "Erwartete Wirkung (grau: ohne die Maßnahme, blau: mit ihr)"
+
+#: frontend/scripts/action_panels.gd
+msgid "▸ Notes"
+msgstr "▸ Anmerkungen"
+
+#: frontend/scripts/action_panels.gd
+msgid "▾ Notes"
+msgstr "▾ Anmerkungen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Bands are narrowed to %.0f %% by your monitoring and research."
+msgstr "Messnetz und Forschung verengen die Bereiche auf {1} %."
+
+#: frontend/scripts/action_panels.gd
+msgid "Without research the bands are the full model spread."
+msgstr "Ohne Forschung zeigen die Bereiche die volle Streuung des Modells."
+
+#: frontend/scripts/action_panels.gd
+msgid "Knowledge and monitoring technology: the knowledge tree"
+msgstr "Wissen und Messtechnik: der Wissensbaum"
+
+#: frontend/scripts/action_panels.gd
+msgid "Water allocation, environmental rules, buildings, public health, fields and roads, energy, food"
+msgstr "Wasserzuteilung, Umweltregeln, Gebäude, Gesundheit, Felder und Straßen, Energie, Ernährung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Who received water last season, and why not"
+msgstr "Wer in der letzten Jahreszeit Wasser bekam und warum nicht"
+
+#: frontend/scripts/action_panels.gd
+msgid "Money, approval and maintenance"
+msgstr "Geld, Zustimmung und Instandhaltung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Waterborne disease and epidemics"
+msgstr "Krankheiten aus dem Wasser und Epidemien"
+
+#: frontend/scripts/action_panels.gd
+msgid "Neighbours, treaties about shared water, complaints and sanctions"
+msgstr "Nachbarn, Abkommen über gemeinsames Wasser, Beschwerden und Sanktionen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Seats, the government and its programme, promises"
+msgstr "Sitze, die Regierung und ihr Programm, Versprechen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Electricity mix, hydropower, emissions and the rivers"
+msgstr "Strommix, Wasserkraft, Emissionen und die Flüsse"
+
+#: frontend/scripts/action_panels.gd
+msgid "Harvests, food trade and the water in it"
+msgstr "Ernten, Lebensmittelhandel und das Wasser darin"
+
+#: frontend/scripts/action_panels.gd
+msgid "The fund pays %.0f %% of what municipalities invest in water mains, sewers and the growth of their waterworks (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR."
+msgstr "Der Fonds zahlt {1} % dessen, was die Gemeinden in Wasserleitungen, Kanäle und das Wachstum ihrer Wasserwerke investieren (gesetzlich {2} %); das Programm läuft mit dem {3}-Fachen des historischen Tempos. Noch offene Zusagen: {4} Mio. EUR."
+
+#: frontend/scripts/action_panels.gd
+msgid "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities."
+msgstr "Die Wasserwerke der Gemeinden (Brunnen, Quellen und Flussentnahmen der Orte) wachsen mit dem Bedarf, und ihre Kosten auch. Betrieb: Der Fonds zahlt Personal und Instandhaltung der {1} Mio. m³ pro Tag, die seit dem Beginn dazukamen ({2} EUR pro m³/Tag und Jahr; die Werke von 1950 stecken in der Zeile für das Netz). Investition: Dieselbe Kapazität zählt als Investition der Gemeinden mit {3} EUR pro m³/Tag; davon zahlt der Fonds den Fördersatz (jetzt {4} %) über 25 Jahre. Dieser Teil steht in der Zeile „Förderungen an Gemeinden“."
+
+#: frontend/scripts/action_panels.gd
+msgid "Running cost of the network"
+msgstr "Betriebskosten des Netzes"
+
+#: frontend/scripts/action_panels.gd
+msgid "Grows with the people connected (length of the mains) and the water delivered."
+msgstr "Wächst mit den angeschlossenen Menschen (Länge der Leitungen) und dem gelieferten Wasser."
+
+#: frontend/scripts/action_panels.gd
+msgid "Municipal waterworks"
+msgstr "Wasserwerke der Gemeinden"
+
+#: frontend/scripts/action_panels.gd
+msgid "Grants to municipalities"
+msgstr "Förderungen an Gemeinden"
+
+#: frontend/scripts/action_panels.gd
+msgid "Water administration and gauges"
+msgstr "Wasserverwaltung und Messstellen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."
+msgstr "Wasserrechtsbehörden, Personal für die geltenden Gesetze und der hydrographische Dienst des eigenen Messnetzes."
+
+#: frontend/scripts/action_panels.gd
+msgid "Research staff"
+msgstr "Forschungspersonal"
+
+#: frontend/scripts/action_panels.gd
+msgid "Staff and operation of the researched nodes (see the research window)."
+msgstr "Personal und Betrieb des erforschten Wissens (siehe Fenster Forschung)."
+
+#: frontend/scripts/action_panels.gd
+msgid "Outbreak response"
+msgstr "Seuchenbekämpfung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Sampling, boil-water notices, emergency chlorination and tankers when tap water fails or cholera spreads; health care is paid by the health ministry. Treatment, the public-health law, a laboratory and surveillance lower it."
+msgstr "Proben, Abkochgebote, Notchlorung und Tankwagen, wenn das Leitungswasser schlecht ist oder sich Cholera ausbreitet; die Behandlung der Kranken zahlt das Gesundheitsministerium. Aufbereitung, Gesundheitsgesetz, Labor und Überwachung senken die Kosten."
+
+#: frontend/scripts/action_panels.gd
+msgid "Flood repairs"
+msgstr "Hochwasserreparaturen"
+
+#: frontend/scripts/action_panels.gd
+msgid "The water fund's share of the damage of floods above the protection. Reservoirs, levees, reconnected floodplains and polders lower it."
+msgstr "Der Anteil des Wasserfonds am Schaden durch Hochwasser, das den Schutz übersteigt. Speicher, Dämme, angebundene Auen und Polder senken ihn."
+
+#: frontend/scripts/action_panels.gd
+msgid "Drought emergency supply"
+msgstr "Notversorgung bei Dürre"
+
+#: frontend/scripts/action_panels.gd
+msgid "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."
+msgstr "Tankwagen und Notbrunnen, wenn Quellen versiegen. Brunnen, Fernleitungen und Speicher senken die Kosten."
+
+#: frontend/scripts/action_panels.gd
+msgid "%.1f million m3"
+msgstr "{1} Mio. m³"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.0f years"
+msgstr "{1} Jahre"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.0f days"
+msgstr "{1} Tage"
+
+#: frontend/scripts/action_panels.gd
+msgid "Each node is a real technology, available from the year it first existed. Buying it costs money over its build time and needs its prerequisites; once researched, its staff and operation cost money every year (shown as running). Finished nodes unlock stations and map views and narrow the uncertainty of previews."
+msgstr "Jeder Eintrag ist eine echte Technik, verfügbar ab dem Jahr, in dem es sie gab. Sie kostet Geld über die Entwicklungszeit und setzt andere voraus; danach kosten Personal und Betrieb jedes Jahr Geld (als laufend angegeben). Fertige Einträge schalten Messstellen und Ansichten frei und machen die Vorschau genauer."
+
+#: frontend/scripts/action_panels.gd
+msgid "Show"
+msgstr "Zeigen"
+
+#: frontend/scripts/action_panels.gd
+msgid "All"
+msgstr "Alle"
+
+#: frontend/scripts/action_panels.gd
+msgid "Can be bought now"
+msgstr "Jetzt möglich"
+
+#: frontend/scripts/action_panels.gd
+msgid "Researched"
+msgstr "Erforscht"
+
+#: frontend/scripts/action_panels.gd
+msgid "Tier %d: %s"
+msgstr "Stufe {1}: {2}"
+
+#: frontend/scripts/action_panels.gd
+msgid "%d of %d researched"
+msgstr "{1} von {2} erforscht"
+
+#: frontend/scripts/action_panels.gd
+msgid "No node matches this filter."
+msgstr "Kein Eintrag passt zu diesem Filter."
+
+#: frontend/scripts/action_panels.gd
+msgid "no running cost"
+msgstr "keine laufenden Kosten"
+
+#: frontend/scripts/action_panels.gd
+msgid "running %s a year"
+msgstr "laufend {1} pro Jahr"
+
+#: frontend/scripts/action_panels.gd
+msgid "from %d  |  %s  |  %d season%s  |  %s"
+msgstr "ab {1}  |  {2}  |  {3} {3|Jahreszeit|Jahreszeiten}  |  {5}"
+
+#: frontend/scripts/action_panels.gd
+msgid "In progress, %d season%s left"
+msgstr "In Arbeit, noch {1} {1|Jahreszeit|Jahreszeiten}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Queued (cancel)"
+msgstr "Eingereiht (abbrechen)"
+
+#: frontend/scripts/action_panels.gd
+msgid "Not before %d"
+msgstr "Nicht vor {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Locked"
+msgstr "Gesperrt"
+
+#: frontend/scripts/action_panels.gd
+msgid "Buy"
+msgstr "Erforschen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Queue the research; it starts when the season ends."
+msgstr "Die Forschung einreihen; sie beginnt am Ende der Jahreszeit."
+
+#: frontend/scripts/action_panels.gd
+msgid "Needs"
+msgstr "Braucht"
+
+#: frontend/scripts/action_panels.gd
+msgid "one of:"
+msgstr "eines von:"
+
+#: frontend/scripts/action_panels.gd
+msgid "Stations"
+msgstr "Messstellen"
+
+#: frontend/scripts/action_panels.gd
+msgid "%s (level%s %s)"
+msgstr "{1} ({2|=Stufe|s=Stufen} {3})"
+
+#: frontend/scripts/action_panels.gd
+msgid "Map views"
+msgstr "Ansichten"
+
+#: frontend/scripts/action_panels.gd
+msgid "Unlocks"
+msgstr "Ermöglicht"
+
+#: frontend/scripts/action_panels.gd
+msgid "Previews"
+msgstr "Vorschau"
+
+#: frontend/scripts/action_panels.gd
+msgid "narrower bands:"
+msgstr "genauer bei:"
+
+#: frontend/scripts/action_panels.gd
+msgid "In force:"
+msgstr "In Kraft:"
+
+#: frontend/scripts/action_panels.gd
+msgid "You are in opposition%s. You still build, research, pay and enforce, but the government passes the laws. Table a motion: it costs less political capital than a law, the capital is spent whatever the vote, and it passes more often when your approval is high and the groups want the change. What passes is a compromise between the present law and yours."
+msgstr "Das Land wird gerade von anderen regiert{1}. Bauen, Forschung, Zahlungen und Vollzug bleiben möglich, aber die Gesetze beschließt die Regierung. Ein Antrag kostet weniger politisches Kapital als ein Gesetz; das Kapital ist nach jeder Abstimmung weg. Er gelingt eher, wenn die Zustimmung hoch ist und die Gruppen die Änderung wollen. Angenommen wird ein Kompromiss zwischen geltendem Gesetz und Antrag."
+
+#: frontend/scripts/action_panels.gd
+msgid "until the election before spring %d at least"
+msgstr "mindestens bis zur Wahl vor dem Frühling {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Laws are decided at the end of the turn and come into force after their delay (longer when approval is low). Figures are at full compliance; enforcement raises compliance. Political capital: %.0f."
+msgstr "Gesetze werden am Ende der Jahreszeit beschlossen und gelten nach ihrer Frist (länger bei geringer Zustimmung). Die Zahlen gelten bei voller Einhaltung; Vollzug erhöht die Einhaltung. Politisches Kapital: {1}."
+
+#: frontend/scripts/action_panels.gd
+msgid "Water allocation and rivers"
+msgstr "Wasserzuteilung und Flüsse"
+
+#: frontend/scripts/action_panels.gd
+msgid "Towns and buildings"
+msgstr "Orte und Gebäude"
+
+#: frontend/scripts/action_panels.gd
+msgid "Public health"
+msgstr "Öffentliche Gesundheit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Land, fields and roads"
+msgstr "Land, Felder und Straßen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Energy and hydropower"
+msgstr "Energie und Wasserkraft"
+
+#: frontend/scripts/action_panels.gd
+msgid "Food and trade"
+msgstr "Ernährung und Handel"
+
+#: frontend/scripts/action_panels.gd
+msgid "%s  %s (%d law%s)"
+msgstr "{1}  {2} ({3} {3|Gesetz|Gesetze})"
+
+#: frontend/scripts/action_panels.gd
+msgid "Allocation"
+msgstr "Zuteilung"
+
+#: frontend/scripts/action_panels.gd
+msgid "changes in %d season%s"
+msgstr "ändert sich in {1} {1|Jahreszeit|Jahreszeiten}"
+
+#: frontend/scripts/action_panels.gd
+msgid "change queued"
+msgstr "Änderung eingereiht"
+
+#: frontend/scripts/action_panels.gd
+msgid "Coming:"
+msgstr "Kommt:"
+
+#: frontend/scripts/action_panels.gd
+msgid "(in force)"
+msgstr "(in Kraft)"
+
+#: frontend/scripts/action_panels.gd
+msgid "Enforcement up to %s a year."
+msgstr "Vollzug bis zu {1} pro Jahr."
+
+#: frontend/scripts/action_panels.gd
+msgid "Target approval:"
+msgstr "Zielwert der Zustimmung:"
+
+#: frontend/scripts/action_panels.gd
+msgid "This is the law in force; choose another setting."
+msgstr "Dieses Gesetz gilt schon; eine andere Einstellung wählen."
+
+#: frontend/scripts/action_panels.gd
+msgid "no change"
+msgstr "keine Änderung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Table a motion"
+msgstr "Antrag stellen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Enact at end of turn"
+msgstr "Am Ende der Jahreszeit beschließen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Cancel queued change"
+msgstr "Änderung zurückziehen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Move to repeal"
+msgstr "Aufhebung beantragen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Repeal"
+msgstr "Aufheben"
+
+#: frontend/scripts/action_panels.gd
+msgid "Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s."
+msgstr "Der Beschluss kostet {1} politisches Kapital (vorhanden {2}), gilt {3} Jahreszeiten nach der nächsten und kostet {4}."
+
+#: frontend/scripts/action_panels.gd
+msgid "A motion costs %.1f political capital (you have %.0f); the government adopts it with a chance of %.0f %%."
+msgstr "Ein Antrag kostet {1} politisches Kapital (vorhanden {2}); die Regierung nimmt ihn mit {3} % Wahrscheinlichkeit an."
+
+#: frontend/scripts/action_panels.gd
+msgid "It would pass: %s."
+msgstr "Angenommen würde: {1}."
+
+#: frontend/scripts/action_panels.gd
+msgid "In force %d seasons after the next one, costs %s."
+msgstr "In Kraft {1} Jahreszeiten nach der nächsten, kostet {2}."
+
+#: frontend/scripts/action_panels.gd
+msgid "No season has been simulated yet. Press Next season."
+msgstr "Noch wurde keine Jahreszeit simuliert. „Nächste Jahreszeit“ drücken."
+
+#: frontend/scripts/action_panels.gd
+msgid "%s: %.1f %% of the water demand was delivered. Safe drinking water for %.0f %% of the people."
+msgstr "{1}: {2} % des Wasserbedarfs wurden geliefert. Sicheres Trinkwasser für {3} % der Menschen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Largest town (unit %d, %.0f people)"
+msgstr "Größter Ort (Teilgebiet {1}, {2} Menschen)"
+
+#: frontend/scripts/action_panels.gd
+msgid "Stored water it can fall back on: %s (reservoirs above it and usable groundwater)."
+msgstr "Gespeichertes Wasser als Reserve: {1} (Speicher flussaufwärts und nutzbares Grundwasser)."
+
+#: frontend/scripts/action_panels.gd
+msgid "Day Zero countdown: about %s until that store is empty at the present rate of decline."
+msgstr "Countdown zum Tag Null: Beim jetzigen Rückgang ist diese Reserve in etwa {1} leer."
+
+#: frontend/scripts/action_panels.gd
+msgid "The store is falling; at this rate it would last about %s (no warning yet)."
+msgstr "Die Reserve sinkt; bei diesem Tempo reicht sie etwa {1} (noch keine Warnung)."
+
+#: frontend/scripts/action_panels.gd
+msgid "The store is stable or growing: no Day Zero risk now."
+msgstr "Die Reserve ist stabil oder wächst: Tag Null droht jetzt nicht."
+
+#: frontend/scripts/action_panels.gd
+msgid "By sector: what was delivered, and why not"
+msgstr "Nach Sektoren: was geliefert wurde und warum nicht mehr"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.1f %%  (%s of %s)"
+msgstr "{1} %  ({2} von {3})"
+
+#: frontend/scripts/action_panels.gd
+msgid "No demand this season: %s."
+msgstr "Kein Bedarf in dieser Jahreszeit: {1}."
+
+#: frontend/scripts/action_panels.gd
+msgid "By unit (worst first)"
+msgstr "Nach Teilgebieten (die schlechtesten zuerst)"
+
+#: frontend/scripts/action_panels.gd
+msgid "Every unit received all the water it asked for."
+msgstr "Jedes Teilgebiet bekam alles Wasser, das es brauchte."
+
+#: frontend/scripts/action_panels.gd
+msgid "Unit %d"
+msgstr "Teilgebiet {1}"
+
+#: frontend/scripts/action_panels.gd
+msgid "Abroad on the map (simulated, not governed; not in your figures)"
+msgstr "Ausland auf der Karte (simuliert, nicht regiert; nicht in den eigenen Zahlen)"
+
+#: frontend/scripts/action_panels.gd
+msgid "%d units, %.0f km2"
+msgstr "{1} Teilgebiete, {2} km²"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.0f people, demand %.0f m3/day"
+msgstr "{1} Menschen, Bedarf {2} m³ pro Tag"
+
+#: frontend/scripts/action_panels.gd
+msgid "no debt"
+msgstr "keine Schulden"
+
+#: frontend/scripts/action_panels.gd
+msgid "Treasury: %s. Political capital %.0f, approval %.0f, credibility %.0f. Amounts in million EUR."
+msgstr "Kasse: {1}. Politisches Kapital {2}, Zustimmung {3}, Glaubwürdigkeit {4}. Beträge in Mio. EUR."
+
+#: frontend/scripts/action_panels.gd
+msgid "The catchment stands for the whole country: its water volumes are scaled by %.0f for the society model (budget, approval)."
+msgstr "Das Einzugsgebiet steht für das ganze Land: Für Budget und Zustimmung werden seine Wassermengen mit {1} multipliziert."
+
+#: frontend/scripts/action_panels.gd
+msgid "Last season's budget"
+msgstr "Budget der letzten Jahreszeit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Water levy"
+msgstr "Wasserabgabe"
+
+#: frontend/scripts/action_panels.gd
+msgid "Tariffs"
+msgstr "Gebühren"
+
+#: frontend/scripts/action_panels.gd
+msgid "Electricity sales"
+msgstr "Stromverkauf"
+
+#: frontend/scripts/action_panels.gd
+msgid "The fund's half of the sales of the hydropower plants you built (the other half goes to the operating utility)."
+msgstr "Die Hälfte des Fonds an den Erlösen der selbst gebauten Wasserkraftwerke (die andere Hälfte geht an den Betreiber)."
+
+#: frontend/scripts/action_panels.gd
+msgid "Disaster fund"
+msgstr "Katastrophenfonds"
+
+#: frontend/scripts/action_panels.gd
+msgid "The national disaster fund (Katastrophenfonds, financed by its own share of the income and corporate tax) pays the repair of flood and natural-hazard damage that the water fund books."
+msgstr "Der Katastrophenfonds (aus einem eigenen Anteil an Einkommen- und Körperschaftsteuer) zahlt die Reparatur der Hochwasser- und Naturgefahrenschäden, die der Wasserfonds verbucht."
+
+#: frontend/scripts/action_panels.gd
+msgid "Mandatory costs (paid every season)"
+msgstr "Pflichtausgaben (jede Jahreszeit)"
+
+#: frontend/scripts/action_panels.gd
+msgid "Your decisions"
+msgstr "Eigene Entscheidungen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Operation of new projects"
+msgstr "Betrieb neuer Projekte"
+
+#: frontend/scripts/action_panels.gd
+msgid "Maintenance"
+msgstr "Instandhaltung"
+
+#: frontend/scripts/action_panels.gd
+msgid "Construction"
+msgstr "Bau"
+
+#: frontend/scripts/action_panels.gd
+msgid "Law enforcement"
+msgstr "Vollzug der Gesetze"
+
+#: frontend/scripts/action_panels.gd
+msgid "New laws"
+msgstr "Neue Gesetze"
+
+#: frontend/scripts/action_panels.gd
+msgid "Interest"
+msgstr "Zinsen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Wind and solar programme"
+msgstr "Programm für Wind und Sonne"
+
+#: frontend/scripts/action_panels.gd
+msgid "The fund's share of the market premium for the generation the programme added."
+msgstr "Der Anteil des Fonds an der Marktprämie für den Strom, den das Programm gebracht hat."
+
+#: frontend/scripts/action_panels.gd
+msgid "Food laws"
+msgstr "Ernährungsgesetze"
+
+#: frontend/scripts/action_panels.gd
+msgid "Crop-choice premiums, the irrigation programme, domestic sourcing and the food reserve (Food window)."
+msgstr "Prämien für die Wahl der Feldfrüchte, Bewässerungsprogramm, heimischer Einkauf und Lebensmittelreserve (Fenster Ernährung)."
+
+#: frontend/scripts/action_panels.gd
+msgid "Repairs after ice jams, debris flows, avalanches"
+msgstr "Reparaturen nach Eisstößen, Muren und Lawinen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Supply works damaged by natural hazards this season; protection works (build tool Protection) lower the risk."
+msgstr "Anlagen der Versorgung, die in dieser Jahreszeit durch Naturgefahren beschädigt wurden; Schutzbauten (Werkzeug Schutzbau) senken das Risiko."
+
+#: frontend/scripts/action_panels.gd
+msgid "Lines without money this season are left out."
+msgstr "Zeilen ohne Geld in dieser Jahreszeit fehlen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Balance of the season"
+msgstr "Saldo der Jahreszeit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Grants to municipalities: the fund pays %.0f %% of their investment in mains, sewers and the growth of their waterworks (statutory %.0f %%, change it in the law window); %s of earlier commitments are still to be paid over the coming years."
+msgstr "Förderungen an Gemeinden: Der Fonds zahlt {1} % ihrer Investitionen in Leitungen, Kanäle und das Wachstum der Wasserwerke (gesetzlich {2} %, änderbar im Fenster Gesetze); {3} an früheren Zusagen sind in den kommenden Jahren noch zu zahlen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Why approval moved from %.1f to %.1f"
+msgstr "Warum die Zustimmung von {1} auf {2} ging"
+
+#: frontend/scripts/action_panels.gd
+msgid "%+.2f points"
+msgstr "{1} Punkte"
+
+#: frontend/scripts/action_panels.gd
+msgid "Nothing moved the approval this season."
+msgstr "In dieser Jahreszeit hat nichts die Zustimmung bewegt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Approval by group"
+msgstr "Zustimmung nach Gruppen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Maintenance level of the infrastructure"
+msgstr "Instandhaltung der Anlagen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Full maintenance holds the condition of projects, at a cost; it is set when the season ends."
+msgstr "Volle Instandhaltung erhält den Zustand der Anlagen und kostet Geld; sie gilt ab dem Ende der Jahreszeit."
+
+#: frontend/scripts/actions.gd
+msgid "Reservoir"
+msgstr "Speicher"
+
+#: frontend/scripts/actions.gd
+msgid "Wells"
+msgstr "Brunnen"
+
+#: frontend/scripts/actions.gd
+msgid "Pipeline"
+msgstr "Fernleitung"
+
+#: frontend/scripts/actions.gd
+msgid "Plant"
+msgstr "Aufbereitung"
+
+#: frontend/scripts/actions.gd
+msgid "Desalination"
+msgstr "Entsalzung"
+
+#: frontend/scripts/actions.gd
+msgid "Station"
+msgstr "Messstelle"
+
+#: frontend/scripts/actions.gd
+msgid "Levees"
+msgstr "Dämme"
+
+#: frontend/scripts/actions.gd
+msgid "Land use"
+msgstr "Landnutzung"
+
+#: frontend/scripts/actions.gd
+msgid "Sewage"
+msgstr "Abwasser"
+
+#: frontend/scripts/actions.gd
+msgid "Wetland"
+msgstr "Feuchtgebiet"
+
+#: frontend/scripts/actions.gd
+msgid "Floodplain"
+msgstr "Auen"
+
+#: frontend/scripts/actions.gd
+msgid "Storm water"
+msgstr "Regenwasser"
+
+#: frontend/scripts/actions.gd
+msgid "Soil care"
+msgstr "Bodenschonung"
+
+#: frontend/scripts/actions.gd
+msgid "Buffer strips"
+msgstr "Uferstreifen"
+
+#: frontend/scripts/actions.gd
+msgid "Recharge basin"
+msgstr "Versickerung"
+
+#: frontend/scripts/actions.gd
+msgid "Injection well"
+msgstr "Schluckbrunnen"
+
+#: frontend/scripts/actions.gd
+msgid "Bank filtration"
+msgstr "Uferfiltration"
+
+#: frontend/scripts/actions.gd
+msgid "Upgrade"
+msgstr "Ausbau"
+
+#: frontend/scripts/actions.gd
+msgid "Pumped storage"
+msgstr "Pumpspeicher"
+
+#: frontend/scripts/actions.gd
+msgid "Fish pass"
+msgstr "Fischaufstieg"
+
+#: frontend/scripts/actions.gd
+msgid "Protection"
+msgstr "Schutzbau"
+
+#: frontend/scripts/actions.gd
+msgid "choose a tool"
+msgstr "ein Werkzeug wählen"
+
+#: frontend/scripts/actions.gd
+msgid "%.0f M EUR"
+msgstr "{1} Mio. EUR"
+
+#: frontend/scripts/actions.gd
+msgid "%.1f M EUR"
+msgstr "{1} Mio. EUR"
+
+#: frontend/scripts/actions.gd
+msgid "%.2f M EUR"
+msgstr "{1} Mio. EUR"
+
+#: frontend/scripts/advisors.gd
+msgid "Your advisors"
+msgstr "Berater"
+
+#: frontend/scripts/advisors.gd
+msgid "Ask all five advisors"
+msgstr "Alle fünf Berater fragen"
+
+#: frontend/scripts/advisors.gd
+msgid "Hide the advisors"
+msgstr "Berater ausblenden"
+
+#: frontend/scripts/advisors.gd
+msgid "Nobody asked to speak this season."
+msgstr "In dieser Jahreszeit hat sich niemand gemeldet."
+
+#: frontend/scripts/advisors.gd
+msgid "They speak only when you ask."
+msgstr "Sie sprechen nur auf Nachfrage."
+
+#: frontend/scripts/advisors.gd
+msgid "Advisors may speak without being asked"
+msgstr "Berater dürfen sich ungefragt melden"
+
+#: frontend/scripts/advisors.gd
+msgid "Show on the map"
+msgstr "Auf der Karte zeigen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open the window"
+msgstr "Fenster öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Research"
+msgstr "Forschung öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Law"
+msgstr "Gesetze öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Supply"
+msgstr "Versorgung öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Budget"
+msgstr "Budget öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Energy"
+msgstr "Energie öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Food"
+msgstr "Ernährung öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open Health"
+msgstr "Gesundheit öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open the law"
+msgstr "Das Gesetz öffnen"
+
+#: frontend/scripts/advisors.gd
+msgid "Go to the order"
+msgstr "Zum Auftrag"
+
+#: frontend/scripts/advisors.gd
+msgid "Follow the causes"
+msgstr "Den Ursachen folgen"
+
+#: frontend/scripts/advisors.gd
+msgid "Show the map view"
+msgstr "Die Ansicht zeigen"
+
+#: frontend/scripts/advisors.gd
+msgid "Open the climate window"
+msgstr "Das Fenster Klima öffnen"
+
+#: frontend/scripts/audio.gd
+msgid "Master"
+msgstr "Gesamt"
+
+#: frontend/scripts/audio.gd
+msgid "Ambience"
+msgstr "Umgebung"
+
+#: frontend/scripts/audio.gd
+msgid "Interface"
+msgstr "Oberfläche"
+
+#: frontend/scripts/audio.gd
+msgid "Interface sounds"
+msgstr "Töne der Oberfläche"
+
+#: frontend/scripts/audio.gd
+msgid "Audio"
+msgstr "Ton"
+
+#: frontend/scripts/audio.gd
+msgid "Sound"
+msgstr "Klang"
+
+#: frontend/scripts/audio.gd
+msgid "Mute"
+msgstr "Stumm"
+
+#: frontend/scripts/audio.gd
+msgid "The sounds are generated for the game. They are kept in the settings of this computer."
+msgstr "Die Klänge wurden für das Spiel erzeugt. Die Einstellung bleibt auf diesem Computer gespeichert."
+
+#: frontend/scripts/build_mode.gd
+msgid "Lakes"
+msgstr "Seen"
+
+#: frontend/scripts/build_mode.gd
+msgid "Pipelines"
+msgstr "Fernleitungen"
+
+#: frontend/scripts/chart.gd
+msgid "Jan"
+msgstr "Jän."
+
+#: frontend/scripts/chart.gd
+msgid "Feb"
+msgstr "Feb."
+
+#: frontend/scripts/chart.gd
+msgid "Mar"
+msgstr "März"
+
+#: frontend/scripts/chart.gd
+msgid "Apr"
+msgstr "Apr."
+
+#: frontend/scripts/chart.gd
+msgid "May"
+msgstr "Mai"
+
+#: frontend/scripts/chart.gd
+msgid "Jun"
+msgstr "Juni"
+
+#: frontend/scripts/chart.gd
+msgid "Jul"
+msgstr "Juli"
+
+#: frontend/scripts/chart.gd
+msgid "Aug"
+msgstr "Aug."
+
+#: frontend/scripts/chart.gd
+msgid "Sep"
+msgstr "Sep."
+
+#: frontend/scripts/chart.gd
+msgid "Oct"
+msgstr "Okt."
+
+#: frontend/scripts/chart.gd
+msgid "Nov"
+msgstr "Nov."
+
+#: frontend/scripts/chart.gd
+msgid "Dec"
+msgstr "Dez."
+
+#: frontend/scripts/chart.gd
+msgid "Jan %d"
+msgstr "Jän. {1}"
+
+#: frontend/scripts/chart.gd
+msgid "no data yet"
+msgstr "noch keine Daten"
+
+#: frontend/scripts/chart.gd
+msgid "Reset zoom"
+msgstr "Ganzer Zeitraum"
+
+#: frontend/scripts/chart.gd
+msgid "Mouse wheel: zoom the time axis around the pointer. Drag: move along it. Double click or Reset zoom: the whole range."
+msgstr "Mausrad: die Zeitachse um den Mauszeiger vergrößern. Ziehen: verschieben. Doppelklick oder „Ganzer Zeitraum“: alles zeigen."
+
+#: frontend/scripts/chart.gd
+msgid "not measured"
+msgstr "nicht gemessen"
+
+#: frontend/scripts/chart.gd
+msgid "%s%s to %s %s"
+msgstr "{1}{2} bis {3} {4}"
+
+#: frontend/scripts/chart.gd
+msgid "%s%s (%s to %s) %s"
+msgstr "{1}{2} ({3} bis {4}) {5}"
+
+#: frontend/scripts/chart.gd
+msgid "The axis does not start at zero."
+msgstr "Die Achse beginnt nicht bei null."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Year"
+msgstr "Jahr"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Global mean temperature"
+msgstr "Globale Mitteltemperatur"
+
+#: frontend/scripts/climate_panel.gd
+msgid "°C above 1850–1900"
+msgstr "°C über 1850–1900"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Range, sensitivity 2.5 to 4 °C"
+msgstr "Bereich, Empfindlichkeit 2,5 bis 4 °C"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Central path"
+msgstr "Mittlerer Pfad"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Your country 80 % lower"
+msgstr "Eigenes Land 80 % niedriger"
+
+#: frontend/scripts/climate_panel.gd
+msgid "So far"
+msgstr "Bisher"
+
+#: frontend/scripts/climate_panel.gd
+msgid "simulated weather"
+msgstr "simuliertes Wetter"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Emissions of your country"
+msgstr "Emissionen des eigenen Landes"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Mt CO2 equivalent per year"
+msgstr "Mio. t CO2-Äquivalent pro Jahr"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Without your energy policy"
+msgstr "Ohne eigene Energiepolitik"
+
+#: frontend/scripts/climate_panel.gd
+msgid "With your laws"
+msgstr "Mit den eigenen Gesetzen"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Climate"
+msgstr "Klima"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Global warming, emissions and climate summits"
+msgstr "Erderwärmung, Emissionen und Klimagipfel"
+
+#: frontend/scripts/climate_panel.gd
+msgid "%d simulated"
+msgstr "{1} simuliert"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Simulated weather: after %s the weather generator makes it (record statistics, warming of the climate model)."
+msgstr "Simuliertes Wetter: Nach {1} erzeugt es der Wettergenerator (Statistik der Messreihe, Erwärmung aus dem Klimamodell)."
+
+#: frontend/scripts/climate_panel.gd
+msgid "%d record"
+msgstr "{1} Messreihe"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Observed record: the weather as measured up to %s, then simulated weather to %d."
+msgstr "Messreihe: das Wetter wie gemessen bis {1}, danach simuliertes Wetter bis {2}."
+
+#: frontend/scripts/climate_panel.gd
+msgid "The climate has not run yet."
+msgstr "Das Klima ist noch nicht gerechnet."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Global warming %d"
+msgstr "Erderwärmung {1}"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Global mean surface temperature against 1850–1900 (a difference in K equals one in °C)."
+msgstr "Globale Mitteltemperatur an der Oberfläche gegenüber 1850–1900 (ein Unterschied in K ist gleich groß wie in °C)."
+
+#: frontend/scripts/climate_panel.gd
+msgid "CO2 in the air"
+msgstr "CO2 in der Luft"
+
+#: frontend/scripts/climate_panel.gd
+msgid "%.0f ppm"
+msgstr "{1} ppm"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Atmospheric CO2 concentration, parts per million."
+msgstr "CO2-Gehalt der Atmosphäre, Teile pro Million."
+
+#: frontend/scripts/climate_panel.gd
+msgid "World CO2 emissions"
+msgstr "CO2-Emissionen der Welt"
+
+#: frontend/scripts/climate_panel.gd
+msgid "%.1f Gt a year"
+msgstr "{1} Gt pro Jahr"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Extra heat trapped"
+msgstr "Zusätzlich gehaltene Wärme"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Effective radiative forcing: the extra energy the greenhouse gases and aerosols keep in the climate system against 1750, in watts per square metre of the Earth's surface."
+msgstr "Effektiver Strahlungsantrieb: die zusätzliche Energie, die Treibhausgase und Aerosole gegenüber 1750 im Klimasystem halten, in Watt pro Quadratmeter Erdoberfläche."
+
+#: frontend/scripts/climate_panel.gd
+msgid "observed record"
+msgstr "Messreihe"
+
+#: frontend/scripts/climate_panel.gd
+msgid "The weather of the coming season carries %+.2f °C of global warming against %s."
+msgstr "Das Wetter der kommenden Jahreszeit enthält {1} °C Erderwärmung gegenüber {2}."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Weather now: %s.%s Up to the record's end the temperature and CO2 are observed values; after it they follow the climate model with the emissions of all countries."
+msgstr "Wetter jetzt: {1}.{2} Bis zum Ende der Messreihe sind Temperatur und CO2 gemessen; danach folgen sie dem Klimamodell mit den Emissionen aller Länder."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Research \"Regional climate downscaling and CMIP6 ensembles\" to see the temperature to 2100 and its range."
+msgstr "„Regionale Klimaprojektion und CMIP6-Ensembles“ erforschen, um die Temperatur bis 2100 und ihren Bereich zu sehen."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Red band: the likely range of the warming at the emissions of today (climate sensitivity 2.5 to 4 °C for a doubling of CO2). Research \"Greenhouse-gas attribution and scenario module\" to see other emission paths."
+msgstr "Rotes Band: der wahrscheinliche Bereich der Erwärmung bei den heutigen Emissionen (Klimaempfindlichkeit 2,5 bis 4 °C bei doppeltem CO2). „Zuordnung der Treibhausgase und Szenarien“ erforschen, um andere Emissionspfade zu sehen."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Red band: the likely range of the warming at the emissions of today (climate sensitivity 2.5 to 4 °C for a doubling of CO2); ink line: your country with its emissions 80 % lower (the other countries as they are now)."
+msgstr "Rotes Band: der wahrscheinliche Bereich der Erwärmung bei den heutigen Emissionen (Klimaempfindlichkeit 2,5 bis 4 °C bei doppeltem CO2); dunkle Linie: das eigene Land mit 80 % weniger Emissionen (die anderen Länder wie jetzt)."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Atlantic circulation"
+msgstr "Atlantische Umwälzströmung"
+
+#: frontend/scripts/climate_panel.gd
+msgid "It carries about %.0f million m³ of water a second north and warms Europe. In this sandbox its collapse begins in %d."
+msgstr "Sie trägt etwa {1} Mio. m³ Wasser pro Sekunde nach Norden und wärmt Europa. In dieser Sandbox beginnt ihr Zusammenbruch {2}."
+
+#: frontend/scripts/climate_panel.gd
+msgid "In %d it has lost %.0f %% of its strength: %.0f of %.0f million m³ a second are left. %s"
+msgstr "{1} hat sie {2} % ihrer Stärke verloren: {3} von {4} Mio. m³ pro Sekunde sind übrig. {5}"
+
+#: frontend/scripts/climate_panel.gd
+msgid "The decline goes on to %d, to a loss of %.0f %%."
+msgstr "Der Rückgang dauert bis {1} und erreicht einen Verlust von {2} %."
+
+#: frontend/scripts/climate_panel.gd
+msgid "It stays in this weak state."
+msgstr "Sie bleibt in diesem schwachen Zustand."
+
+#: frontend/scripts/climate_panel.gd
+msgid "%s %+.1f °C and %+.0f %% precipitation"
+msgstr "{1} {2} °C und {3} % Niederschlag"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Change of your weather beside the global warming: %s."
+msgstr "Änderung des eigenen Wetters neben der Erderwärmung: {1}."
+
+#: frontend/scripts/climate_panel.gd
+msgid "%.0f %% of the loss come with the warming itself and are part of its patterns."
+msgstr "{1} % des Verlusts kommen schon mit der Erwärmung und stecken in deren Mustern."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Your country"
+msgstr "Das eigene Land"
+
+#: frontend/scripts/climate_panel.gd
+msgid "%.0f Mt CO2 equivalent in %d (%.0f without your energy policy), %.0f %% of the emissions of 1950."
+msgstr "{1} Mio. t CO2-Äquivalent {2} ({3} ohne eigene Energiepolitik), {4} % der Emissionen von 1950."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Peat soils you rewetted or drained change this by %+.0f thousand t CO2 equivalent a year (IPCC 2013 Wetlands Supplement)."
+msgstr "Selbst wiedervernässte oder entwässerte Moorböden ändern das um {1} Tsd. t CO2-Äquivalent pro Jahr (IPCC 2013 Wetlands Supplement)."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Other countries"
+msgstr "Andere Länder"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Group"
+msgstr "Gruppe"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Emissions against their baseline"
+msgstr "Emissionen gegenüber ihrem Grundpfad"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Aimed cut"
+msgstr "Angestrebte Senkung"
+
+#: frontend/scripts/climate_panel.gd
+msgid "They follow your pledges at the climate summits, the more the better your standing; their emissions glide to the aimed cut over some years."
+msgstr "Sie folgen den eigenen Zusagen auf den Klimagipfeln, umso mehr, je besser das Ansehen ist; ihre Emissionen nähern sich der angestrebten Senkung über einige Jahre."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Climate summits"
+msgstr "Klimagipfel"
+
+#: frontend/scripts/climate_panel.gd
+msgid "A summit is open. Pledge a cut of your emissions; the pledge is judged at the next summit, and staying away costs standing. The pledge is handed over when the season ends."
+msgstr "Ein Gipfel ist offen. Eine Senkung der eigenen Emissionen zusagen; die Zusage wird am nächsten Gipfel beurteilt, Fernbleiben kostet Ansehen. Die Zusage gilt ab dem Ende der Jahreszeit."
+
+#: frontend/scripts/climate_panel.gd
+msgid "No summit is open. Summits are held every five years."
+msgstr "Kein Gipfel ist offen. Gipfel finden alle fünf Jahre statt."
+
+#: frontend/scripts/climate_panel.gd
+msgid "stayed away"
+msgstr "ferngeblieben"
+
+#: frontend/scripts/climate_panel.gd
+msgid "pledged %.0f %%"
+msgstr "{1} % zugesagt"
+
+#: frontend/scripts/climate_panel.gd
+msgid ", not yet judged"
+msgstr ", noch nicht beurteilt"
+
+#: frontend/scripts/climate_panel.gd
+msgid ", %.0f %% fulfilled"
+msgstr ", zu {1} % erfüllt"
+
+#: frontend/scripts/climate_panel.gd
+msgid ", standing %+.0f"
+msgstr ", Ansehen {1}"
+
+#: frontend/scripts/climate_panel.gd
+msgid "%d: %s%s (standing then %.0f of 100)"
+msgstr "{1}: {2}{3} (Ansehen danach {4} von 100)"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Pledge"
+msgstr "Zusage"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Over the last five years your emissions changed by %+.0f %%."
+msgstr "In den letzten fünf Jahren änderten sich die eigenen Emissionen um {1} %."
+
+#: frontend/scripts/climate_panel.gd
+msgid "A cut of %.0f %% in five years"
+msgstr "Eine Senkung um {1} % in fünf Jahren"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Your standing in the world at the next summit: kept %+.1f, half kept %+.1f, missed %+.1f; staying away %+.1f. A small promise earns little."
+msgstr "Ansehen in der Welt am nächsten Gipfel: gehalten {1}, halb gehalten {2}, verfehlt {3}; Fernbleiben {4}. Ein kleines Versprechen bringt wenig."
+
+#: frontend/scripts/climate_panel.gd
+msgid "Pledge this cut"
+msgstr "Diese Senkung zusagen"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Stay away instead"
+msgstr "Stattdessen fernbleiben"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Pledged when the season ends: a cut of %.0f %%."
+msgstr "Wird am Ende der Jahreszeit zugesagt: eine Senkung um {1} %."
+
+#: frontend/scripts/climate_panel.gd
+msgid "No pledge chosen: you stay away, and that costs standing."
+msgstr "Keine Zusage gewählt: Das Land bleibt fern, und das kostet Ansehen."
+
+#: frontend/scripts/climate_panel.gd
+msgid "How your country counts"
+msgstr "Wie das eigene Land zählt"
+
+#: frontend/scripts/climate_panel.gd
+msgid "Your country emits about %.2f %% of the world's greenhouse gases. In this game its emissions count %.0fx (a leading bloc that follows you), because at the real size nothing you do could be seen in the global climate. Effect on the global temperature so far: %+.3f °C with this weight and the other countries' reactions; %+.4f °C for your emissions alone at the real size."
+msgstr "Das eigene Land stößt etwa {1} % der Treibhausgase der Welt aus. In diesem Spiel zählen seine Emissionen {2}-fach (eine führende Gruppe, die ihm folgt), denn in wahrer Größe wäre von den eigenen Entscheidungen im Weltklima nichts zu sehen. Wirkung auf die globale Temperatur bisher: {3} °C mit diesem Gewicht und den Reaktionen der anderen Länder; {4} °C für die eigenen Emissionen allein in wahrer Größe."
+
+#: frontend/scripts/diplomacy.gd
+msgid "This country has no neighbours in the game."
+msgstr "Dieses Land hat im Spiel keine Nachbarn."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Neighbours answer when the season ends. Good relations and trust make them agree, and keep their word."
+msgstr "Nachbarn antworten am Ende der Jahreszeit. Bei guten Beziehungen und Vertrauen stimmen sie eher zu und halten ihr Wort."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Neighbour"
+msgstr "Nachbar"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Relations"
+msgstr "Beziehungen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Trust"
+msgstr "Vertrauen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Treaties"
+msgstr "Abkommen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "%.0f of 100"
+msgstr "{1} von 100"
+
+#: frontend/scripts/diplomacy.gd
+msgid "sanctions on you"
+msgstr "verhängt Sanktionen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "under your sanctions"
+msgstr "unter eigenen Sanktionen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "breaks a treaty"
+msgstr "bricht ein Abkommen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Its trade sanctions against you last %d more seasons."
+msgstr "Seine Handelssanktionen gegen das eigene Land dauern noch {1} Jahreszeiten."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Your sanctions against it last %d more seasons."
+msgstr "Die eigenen Sanktionen gegen ihn dauern noch {1} Jahreszeiten."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Treaties in force"
+msgstr "Geltende Abkommen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Treaties you can propose"
+msgstr "Mögliche Abkommen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "None: every treaty that can act here is in force."
+msgstr "Keine: Jedes Abkommen, das hier wirken kann, gilt schon."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Not possible here: %s (%s)."
+msgstr "Hier nicht möglich: {1} ({2})."
+
+#: frontend/scripts/diplomacy.gd
+msgid "until %d"
+msgstr "bis {1}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Stay in the treaty"
+msgstr "Im Abkommen bleiben"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Leave"
+msgstr "Verlassen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Leaving costs at once: %s."
+msgstr "Verlassen kostet sofort: {1}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "You"
+msgstr "Das eigene Land"
+
+#: frontend/scripts/diplomacy.gd
+msgid "%s %s it."
+msgstr "{1} {2|keep=hält es ein|keeps=hält es ein|break=bricht es|breaks=bricht es}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "%s: nothing to judge before the end of the season."
+msgstr "{1}: vor dem Ende der Jahreszeit nichts zu beurteilen."
+
+#: frontend/scripts/diplomacy.gd
+msgid "%s %s it by %.0f %%."
+msgstr "{1} {2|break=bricht|breaks=bricht|keep=hält|keeps=hält} es um {3} %."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Whether %s keep%s it is not known. %s"
+msgstr "Ob {1} es einhält, ist nicht bekannt. {3}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Build a station where the river leaves the country to see it."
+msgstr "Dort, wo der Fluss das Land verlässt, würde eine Messstelle es zeigen."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Side payment with the proposal"
+msgstr "Ausgleichszahlung zum Vorschlag"
+
+#: frontend/scripts/diplomacy.gd
+msgid "%s, paid only if it signs"
+msgstr "{1}, fällig nur bei Unterschrift"
+
+#: frontend/scripts/diplomacy.gd
+msgid "chance %.0f %%"
+msgstr "Chance {1} %"
+
+#: frontend/scripts/diplomacy.gd
+msgid "with %s"
+msgstr "mit {1}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Proposed%s (cancel)"
+msgstr "Vorgeschlagen{1} (zurückziehen)"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Propose"
+msgstr "Vorschlagen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Speaks for it: %s."
+msgstr "Dafür spricht: {1}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Speaks against it: %s."
+msgstr "Dagegen spricht: {1}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Other steps"
+msgstr "Weitere Schritte"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Payment to improve relations"
+msgstr "Zahlung für bessere Beziehungen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "%s ordered (cancel)"
+msgstr "{1} beauftragt (zurückziehen)"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Relations %+.1f points."
+msgstr "Beziehungen {1} Punkte."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Complaint about a broken treaty"
+msgstr "Beschwerde wegen Vertragsbruchs"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Ordered (cancel)"
+msgstr "Beauftragt (zurückziehen)"
+
+#: frontend/scripts/diplomacy.gd
+msgid "Complain"
+msgstr "Beschweren"
+
+#: frontend/scripts/diplomacy.gd
+msgid "You can prove it: the breach stops with a chance of %.0f %%. It costs: %s."
+msgstr "Der Beweis liegt vor: Der Verstoß endet mit {1} % Wahrscheinlichkeit. Das kostet: {2}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "There is no treaty to break."
+msgstr "Es gibt kein Abkommen, das gebrochen werden könnte."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Complain without proof"
+msgstr "Ohne Beweis beschweren"
+
+#: frontend/scripts/diplomacy.gd
+msgid "You cannot prove a breach; it would be dismissed: %s."
+msgstr "Ein Verstoß ist nicht zu beweisen; die Beschwerde würde abgewiesen: {1}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Trade sanctions for a year"
+msgstr "Handelssanktionen für ein Jahr"
+
+#: frontend/scripts/diplomacy.gd
+msgid "In force."
+msgstr "In Kraft."
+
+#: frontend/scripts/diplomacy.gd
+msgid "Impose"
+msgstr "Verhängen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "They hurt both sides: %s."
+msgstr "Sie schaden beiden Seiten: {1}."
+
+#: frontend/scripts/diplomacy.gd
+msgid "relations %+.0f"
+msgstr "Beziehungen {1}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "trust %+.0f"
+msgstr "Vertrauen {1}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "credibility at home %+.0f"
+msgstr "Glaubwürdigkeit im Land {1}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "standing in the world %+.0f"
+msgstr "Ansehen in der Welt {1}"
+
+#: frontend/scripts/diplomacy.gd
+msgid "output of your economy %+.2f %%"
+msgstr "Wirtschaftsleistung {1} %"
+
+#: frontend/scripts/diplomacy.gd
+msgid "nothing at once"
+msgstr "sofort nichts"
+
+#: frontend/scripts/energy.gd
+msgid "%s %.0f MW"
+msgstr "{1} {2} MW"
+
+#: frontend/scripts/energy.gd
+msgid "Power plants emitted %.2f Mt CO2"
+msgstr "Kraftwerke stießen {1} Mio. t CO2 aus"
+
+#: frontend/scripts/energy.gd
+msgid "%+.2f Mt against the path without your energy policy; hydropower gave %.0f GWh of %.0f GWh consumed."
+msgstr "{1} Mio. t gegenüber dem Pfad ohne eigene Energiepolitik; die Wasserkraft lieferte {2} GWh von {3} GWh Verbrauch."
+
+#: frontend/scripts/energy.gd
+msgid "Rivers below the plants under strain"
+msgstr "Flüsse unter den Kraftwerken belastet"
+
+#: frontend/scripts/energy.gd
+msgid "%.0f %% of the days at diversions and storage plants left too little water or too much peaking."
+msgstr "An {1} % der Tage ließen Ausleitungen und Speicherkraftwerke zu wenig Wasser übrig oder schwankten zu stark."
+
+#: frontend/scripts/energy.gd
+msgid "The hydropower laws cost %.1f %% of the output"
+msgstr "Die Wasserkraftgesetze kosteten {1} % der Erzeugung"
+
+#: frontend/scripts/energy.gd
+msgid "Residual flow and the peaking limit keep the rivers alive; the utilities count the loss."
+msgstr "Restwasser und Schwallbegrenzung halten die Flüsse am Leben; die Versorger rechnen den Verlust vor."
+
+#: frontend/scripts/energy.gd
+msgid "%.0f %% of your river length is now in good or better ecological status."
+msgstr "{1} % der Flusslänge im Land sind jetzt in gutem oder besserem ökologischem Zustand."
+
+#: frontend/scripts/energy.gd
+msgid "The status of %d reach%s fell"
+msgstr "Zustand verschlechtert: {1} {1|Abschnitt|Abschnitte}"
+
+#: frontend/scripts/energy.gd
+msgid "The Ecology view names what limits each reach."
+msgstr "Die Ansicht Ökologie nennt, was jeden Abschnitt begrenzt."
+
+#: frontend/scripts/energy.gd
+msgid "The status of %d reach%s rose"
+msgstr "Zustand verbessert: {1} {1|Abschnitt|Abschnitte}"
+
+#: frontend/scripts/energy.gd
+msgid "Rivers"
+msgstr "Flüsse"
+
+#: frontend/scripts/energy.gd
+msgid "The ecological status is scored once a season has passed."
+msgstr "Der ökologische Zustand wird nach der ersten Jahreszeit bewertet."
+
+#: frontend/scripts/energy.gd
+msgid "(%+.0f points since the first year)"
+msgstr "({1} Punkte seit dem ersten Jahr)"
+
+#: frontend/scripts/energy.gd
+msgid "%.0f %% of your river length is in good or better ecological status%s; the Ecology view shows each reach and what limits it. Residual flow, the peaking limit, fish passes and reconnected floodplains raise it, water use, new plants and warming lower it."
+msgstr "{1} % der Flusslänge im Land sind in gutem oder besserem ökologischem Zustand{2}; die Ansicht Ökologie zeigt jeden Abschnitt und was ihn begrenzt. Restwasser, Schwallbegrenzung, Fischaufstiegshilfen und angebundene Auen heben ihn, Wassernutzung, neue Kraftwerke und Erwärmung senken ihn."
+
+#: frontend/scripts/energy.gd
+msgid "River length by ecological status"
+msgstr "Flusslänge nach ökologischem Zustand"
+
+#: frontend/scripts/energy.gd
+msgid "% of the length"
+msgstr "% der Länge"
+
+#: frontend/scripts/energy.gd
+msgid "Good or better"
+msgstr "Gut oder besser"
+
+#: frontend/scripts/energy.gd
+msgid "Moderate"
+msgstr "Mäßig"
+
+#: frontend/scripts/energy.gd
+msgid "Poor or bad"
+msgstr "Unbefriedigend oder schlecht"
+
+#: frontend/scripts/energy.gd
+msgid "Energy needs the player actions of the package."
+msgstr "Energie braucht die Spieleraktionen dieser Karte."
+
+#: frontend/scripts/energy.gd
+msgid "This region has no energy record."
+msgstr "Diese Region hat keine Energiedaten."
+
+#: frontend/scripts/energy.gd
+msgid "Hydropower comes from the simulated rivers; wind, solar, biomass, thermal plants and imports fill the rest of the consumption. Thermal plants and imports take up what hydropower and the wind and solar programme do not deliver. The national inventory counts the emissions of the thermal plants, not those of the imports."
+msgstr "Die Wasserkraft kommt aus den simulierten Flüssen; Wind, Sonne, Biomasse, Wärmekraftwerke und Importe decken den Rest des Verbrauchs. Wärmekraftwerke und Importe übernehmen, was Wasserkraft und das Programm für Wind und Sonne nicht liefern. Die nationale Bilanz zählt die Emissionen der Wärmekraftwerke, nicht jene der Importe."
+
+#: frontend/scripts/energy.gd
+msgid "The mix is computed when the first season has been played."
+msgstr "Der Strommix wird nach der ersten gespielten Jahreszeit berechnet."
+
+#: frontend/scripts/energy.gd
+msgid "Last season (%s %d)"
+msgstr "Letzte Jahreszeit ({1} {2})"
+
+#: frontend/scripts/energy.gd
+msgid "Consumption"
+msgstr "Verbrauch"
+
+#: frontend/scripts/energy.gd
+msgid "domestic consumption with the energy sector and the losses"
+msgstr "Inlandsverbrauch mit Energiesektor und Verlusten"
+
+#: frontend/scripts/energy.gd
+msgid "simulated; %.0f GWh without your hydropower decisions"
+msgstr "simuliert; {1} GWh ohne die eigenen Entscheidungen zur Wasserkraft"
+
+#: frontend/scripts/energy.gd
+msgid "Wind and solar"
+msgstr "Wind und Sonne"
+
+#: frontend/scripts/energy.gd
+msgid "with %.0f GWh a year from your programme"
+msgstr "davon {1} GWh pro Jahr aus dem eigenen Programm"
+
+#: frontend/scripts/energy.gd
+msgid "Biomass and waste"
+msgstr "Biomasse und Abfall"
+
+#: frontend/scripts/energy.gd
+msgid "Thermal plants"
+msgstr "Wärmekraftwerke"
+
+#: frontend/scripts/energy.gd
+msgid "coal and lignite %.0f %%, gas %.0f %% of the fuel"
+msgstr "Kohle und Braunkohle {1} %, Gas {2} % des Brennstoffs"
+
+#: frontend/scripts/energy.gd
+msgid "Net imports"
+msgstr "Nettoimporte"
+
+#: frontend/scripts/energy.gd
+msgid "the country exported"
+msgstr "das Land hat exportiert"
+
+#: frontend/scripts/energy.gd
+msgid "%.0f GWh"
+msgstr "{1} GWh"
+
+#: frontend/scripts/energy.gd
+msgid "no carbon price"
+msgstr "kein CO2-Preis"
+
+#: frontend/scripts/energy.gd
+msgid "carbon price %.0f EUR per tonne"
+msgstr "CO2-Preis {1} EUR pro Tonne"
+
+#: frontend/scripts/energy.gd
+msgid "Nothing this season from %s."
+msgstr "In dieser Jahreszeit nichts von: {1}."
+
+#: frontend/scripts/energy.gd
+msgid "; imports carried %.2f Mt abroad"
+msgstr "; Importe verursachten {1} Mio. t im Ausland"
+
+#: frontend/scripts/energy.gd
+msgid "Power plants emitted %.2f Mt CO2 (%.2f Mt without your energy policy)%s. Electricity costs %.0f %% of the reference price (%s); renewables covered %.0f %% of the consumption."
+msgstr "Kraftwerke stießen {1} Mio. t CO2 aus ({2} Mio. t ohne eigene Energiepolitik){3}. Strom kostet {4} % des Referenzpreises ({5}); erneuerbare Energie deckte {6} % des Verbrauchs."
+
+#: frontend/scripts/energy.gd
+msgid "the plants of this map"
+msgstr "die Kraftwerke dieser Karte"
+
+#: frontend/scripts/energy.gd
+msgid "small hydropower"
+msgstr "Kleinwasserkraft"
+
+#: frontend/scripts/energy.gd
+msgid "the rest of the country"
+msgstr "der Rest des Landes"
+
+#: frontend/scripts/energy.gd
+msgid "your plants"
+msgstr "eigene Kraftwerke"
+
+#: frontend/scripts/energy.gd
+msgid "%s %.0f GWh"
+msgstr "{1} {2} GWh"
+
+#: frontend/scripts/energy.gd
+msgid "Hydropower %.0f GWh: %s."
+msgstr "Wasserkraft {1} GWh: {2}."
+
+#: frontend/scripts/energy.gd
+msgid "The hydropower laws cost %.1f %% of the output."
+msgstr "Die Wasserkraftgesetze kosteten {1} % der Erzeugung."
+
+#: frontend/scripts/energy.gd
+msgid "%.0f %% of the days at diversions and storage plants left their river in poor state."
+msgstr "An {1} % der Tage ließen Ausleitungen und Speicherkraftwerke ihren Fluss in schlechtem Zustand."
+
+#: frontend/scripts/energy.gd
+msgid "Electricity by source"
+msgstr "Strom nach Quellen"
+
+#: frontend/scripts/energy.gd
+msgid "GWh per season"
+msgstr "GWh pro Jahreszeit"
+
+#: frontend/scripts/energy.gd
+msgid "Emissions of the power plants"
+msgstr "Emissionen der Kraftwerke"
+
+#: frontend/scripts/energy.gd
+msgid "Mt CO2 per season"
+msgstr "Mio. t CO2 pro Jahreszeit"
+
+#: frontend/scripts/energy.gd
+msgid "With your policy"
+msgstr "Mit eigener Politik"
+
+#: frontend/scripts/energy.gd
+msgid "The energy laws (carbon price, residual flow, peaking limit, wind and solar programme) are in the Law window, section Energy and hydropower; new plants, upgrades and pumped storage are build tools."
+msgstr "Die Energiegesetze (CO2-Preis, Restwasser, Schwallbegrenzung, Programm für Wind und Sonne) stehen im Fenster Gesetze unter „Energie und Wasserkraft“; neue Kraftwerke, Ausbau und Pumpspeicher sind Bauwerkzeuge."
+
+#: frontend/scripts/enforcement.gd
+msgid "Enforcement %.0f %%: %.0f %% keep the law %s"
+msgstr "Vollzug {1} %: {2} % halten das Gesetz ein {3}"
+
+#: frontend/scripts/enforcement.gd
+msgid "Inspectors, permits and fines. Without them only those who agree keep the law."
+msgstr "Kontrollen, Bewilligungen und Strafen. Ohne sie halten nur jene das Gesetz ein, die ihm zustimmen."
+
+#: frontend/scripts/enforcement.gd
+msgid "Enforcement %.0f %%: %.0f %% keep the law, %s a year"
+msgstr "Vollzug {1} %: {2} % halten das Gesetz ein, {3} pro Jahr"
+
+#: frontend/scripts/enforcement.gd
+msgid "In effect now: %s"
+msgstr "Wirkt jetzt: {1}"
+
+#: frontend/scripts/enforcement.gd
+msgid "Then: %s"
+msgstr "Danach: {1}"
+
+#: frontend/scripts/enforcement.gd
+msgid "Enforce from next season"
+msgstr "Ab der nächsten Jahreszeit vollziehen"
+
+#: frontend/scripts/enforcement.gd
+msgid "Cancel the order"
+msgstr "Auftrag zurückziehen"
+
+#: frontend/scripts/explain.gd
+msgid "Why"
+msgstr "Warum"
+
+#: frontend/scripts/explain.gd
+msgid "Back"
+msgstr "Zurück"
+
+#: frontend/scripts/explain.gd
+msgid "What do you want to know?"
+msgstr "Was soll erklärt werden?"
+
+#: frontend/scripts/explain.gd
+msgid "Nothing to explain yet. Press Next season."
+msgstr "Noch gibt es nichts zu erklären. „Nächste Jahreszeit“ drücken."
+
+#: frontend/scripts/explain.gd
+msgid "This question has no answer this season."
+msgstr "Auf diese Frage gibt es in dieser Jahreszeit keine Antwort."
+
+#: frontend/scripts/explain.gd
+msgid "What remains"
+msgstr "Was übrig bleibt"
+
+#: frontend/scripts/explain.gd
+msgid "What would tell more"
+msgstr "Was mehr verraten würde"
+
+#: frontend/scripts/explain.gd
+msgid "What you can do"
+msgstr "Was sich tun lässt"
+
+#: frontend/scripts/explain.gd
+msgid "What is behind it"
+msgstr "Was dahintersteckt"
+
+#: frontend/scripts/explain.gd
+msgid "Choose a line to follow it. The map shows the place."
+msgstr "Eine Zeile anklicken, um ihr zu folgen. Die Karte zeigt den Ort."
+
+#: frontend/scripts/explain.gd
+msgid "The chain ends here."
+msgstr "Hier endet die Kette."
+
+#: frontend/scripts/explain.gd
+msgid "Season"
+msgstr "Jahreszeit"
+
+#: frontend/scripts/explain_words.gd
+msgid "unit %d"
+msgstr "Teilgebiet {1}"
+
+#: frontend/scripts/explain_words.gd
+msgid "unit %d %s"
+msgstr "Teilgebiet {1} {2}"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Reconnect floodplain"
+msgstr "Auen anbinden"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Retention polder"
+msgstr "Retentionspolder"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Retention basins"
+msgstr "Rückhaltebecken"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Basins catch the runoff of roofs and streets, release it slowly and let part of it soak away."
+msgstr "Becken fangen den Abfluss von Dächern und Straßen auf, geben ihn langsam ab und lassen einen Teil versickern."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Unsealing and roof disconnection"
+msgstr "Entsiegelung und Dachabkopplung"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Roofs and yards drain to soakaways, swales and green roofs instead of the sewer."
+msgstr "Dächer und Höfe entwässern in Sickerschächte, Mulden und Gründächer statt in den Kanal."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Separate sewers"
+msgstr "Trennkanäle"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Storm water gets its own sewer; the combined sewer no longer overflows into the river."
+msgstr "Regenwasser bekommt einen eigenen Kanal; der Mischkanal läuft nicht mehr in den Fluss über."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Move over a unit to see its river, towns and fields."
+msgstr "Mit der Maus auf ein Teilgebiet zeigen, um Fluss, Orte und Felder zu sehen."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Unit %d: %.0f ha of restorable floodplain along its river; %.0f ha reconnected, %.0f ha polder."
+msgstr "Teilgebiet {1}: {2} ha wiederherstellbare Auen am Fluss; {3} ha angebunden, {4} ha Polder."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Area: %.0f ha"
+msgstr "Fläche: {1} ha"
+
+#: frontend/scripts/flood_tool.gd
+msgid "A reconnected floodplain floods every year or two and becomes habitat; a polder is diked farmland that is flooded only when the river passes the 10-year flood."
+msgstr "Angebundene Auen werden alle ein bis zwei Jahre überflutet und zum Lebensraum; ein Polder ist eingedämmtes Ackerland, das erst geflutet wird, wenn der Fluss das 10-jährliche Hochwasser überschreitet."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Unit %d: %.0f ha sealed (roofs, streets, yards); retention %.0f %%, disconnected %.0f %%, separate sewers %.0f %% of it."
+msgstr "Teilgebiet {1}: {2} ha versiegelt (Dächer, Straßen, Höfe); davon {3} % mit Rückhalt, {4} % abgekoppelt, {5} % mit Trennkanälen."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Adds %.0f %% of the sealed area"
+msgstr "Weitere {1} % der versiegelten Fläche"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Unit %d: %.0f ha of strip along the streams beside its fields%s."
+msgstr "Teilgebiet {1}: {2} ha Streifen an den Bächen neben seinen Äckern{3}."
+
+#: frontend/scripts/flood_tool.gd
+msgid ", already planted"
+msgstr ", schon bepflanzt"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Trees and grass on the banks hold back soil and nutrients from the fields and shade the water; farmers give up the strip for a yearly payment."
+msgstr "Bäume und Gras an den Ufern halten Boden und Nährstoffe von den Äckern zurück und beschatten das Wasser; die Landwirte geben den Streifen gegen eine jährliche Zahlung auf."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Unit %d: %.0f ha of farmland"
+msgstr "Teilgebiet {1}: {2} ha Ackerland"
+
+#: frontend/scripts/flood_tool.gd
+msgid ", fields %.0f %% compacted"
+msgstr ", Äcker zu {1} % verdichtet"
+
+#: frontend/scripts/flood_tool.gd
+msgid "No effect on the water here: this package simulates the soil as one store, which does not respond to compaction."
+msgstr "Hier ohne Wirkung auf das Wasser: Diese Karte simuliert den Boden als einen Speicher, der nicht auf Verdichtung reagiert."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Fixed wheel lanes, lighter machines and cover crops: the fields loosen over years and take up more of a heavy rain."
+msgstr "Feste Fahrgassen, leichtere Maschinen und Zwischenfrüchte: Die Äcker lockern sich über Jahre und nehmen mehr von einem Starkregen auf."
+
+#: frontend/scripts/food.gd
+msgid "Poor harvest %d"
+msgstr "Schlechte Ernte {1}"
+
+#: frontend/scripts/food.gd
+msgid "Dry fields:"
+msgstr "Trockene Felder:"
+
+#: frontend/scripts/food.gd
+msgid "against the trend. Imports fill the gap and bring their water from abroad."
+msgstr "gegenüber dem Trend. Importe füllen die Lücke und bringen ihr Wasser aus dem Ausland mit."
+
+#: frontend/scripts/food.gd
+msgid "Good harvest %d"
+msgstr "Gute Ernte {1}"
+
+#: frontend/scripts/food.gd
+msgid "against the trend."
+msgstr "gegenüber dem Trend."
+
+#: frontend/scripts/food.gd
+msgid "%.2f Mt"
+msgstr "{1} Mio. t"
+
+#: frontend/scripts/food.gd
+msgid "Food needs the player actions of the package."
+msgstr "Ernährung braucht die Spieleraktionen dieser Karte."
+
+#: frontend/scripts/food.gd
+msgid "This region has no food record."
+msgstr "Diese Region hat keine Ernährungsdaten."
+
+#: frontend/scripts/food.gd
+msgid "The fields of the map grow every day with the simulated weather and water; their harvest moves the country's production against its trend (FAOSTAT). Trade closes the gap to the consumption. Every tonne carries the water it took to grow: from the fields of the country (green rain water, blue irrigation water, grey water to dilute the fertiliser), or from abroad in the imports (virtual water, global averages of Mekonnen and Hoekstra 2011). Meat, milk and eggs count in tonnes only."
+msgstr "Die Felder der Karte wachsen jeden Tag mit dem simulierten Wetter und Wasser; ihre Ernte bewegt die Produktion des Landes gegenüber ihrem Trend (FAOSTAT). Der Handel schließt die Lücke zum Verbrauch. Jede Tonne trägt das Wasser, das ihr Wachstum brauchte: von den Feldern des Landes (grünes Regenwasser, blaues Bewässerungswasser, graues Wasser zum Verdünnen des Düngers) oder mit den Importen aus dem Ausland (virtuelles Wasser, weltweite Mittelwerte von Mekonnen und Hoekstra 2011). Fleisch, Milch und Eier zählen nur in Tonnen."
+
+#: frontend/scripts/food.gd
+msgid "The food balance is computed after the first autumn, when the year's fields are harvested."
+msgstr "Die Lebensmittelbilanz wird nach dem ersten Herbst berechnet, wenn die Felder des Jahres geerntet sind."
+
+#: frontend/scripts/food.gd
+msgid "Harvest year %d"
+msgstr "Erntejahr {1}"
+
+#: frontend/scripts/food.gd
+msgid "Harvest"
+msgstr "Ernte"
+
+#: frontend/scripts/food.gd
+msgid "Trend"
+msgstr "Trend"
+
+#: frontend/scripts/food.gd
+msgid "Imports"
+msgstr "Importe"
+
+#: frontend/scripts/food.gd
+msgid "Exports"
+msgstr "Exporte"
+
+#: frontend/scripts/food.gd
+msgid "Water per t"
+msgstr "Wasser pro t"
+
+#: frontend/scripts/food.gd
+msgid "(%.2f km3 of it irrigation: %.0f million m3 on %.0f ha)"
+msgstr "(davon {1} km³ Bewässerung: {2} Mio. m³ auf {3} ha)"
+
+#: frontend/scripts/food.gd
+msgid "The country's fields used %.1f km3 of water%s; the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption."
+msgstr "Die Felder des Landes verbrauchten {1} km³ Wasser{2}; die Importe brachten {3} km³ aus dem Ausland, die Exporte trugen {4} km³ hinaus. {5} % des Wassers in den Lebensmitteln des Landes liegen im Ausland; die heimischen Feldfrüchte decken {6} % ihres Verbrauchs."
+
+#: frontend/scripts/food.gd
+msgid "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.0f %%, farm income at %.0f %% of the trend."
+msgstr "Die Weltmarktpreise für Lebensmittel standen bei {1} % ihres Trends{2}; die Lebensmittelpreise der Haushalte bei {3} %, das Einkommen der Landwirte bei {4} % des Trends."
+
+#: frontend/scripts/food.gd
+msgid "(a spike: droughts or crises in the exporting countries)"
+msgstr "(ein Preissprung: Dürren oder Krisen in den Exportländern)"
+
+#: frontend/scripts/food.gd
+msgid "The food laws cost %.1f million EUR a year."
+msgstr "Die Ernährungsgesetze kosteten {1} Mio. EUR pro Jahr."
+
+#: frontend/scripts/food.gd
+msgid "Water in the food"
+msgstr "Wasser in den Lebensmitteln"
+
+#: frontend/scripts/food.gd
+msgid "km3 per year"
+msgstr "km³ pro Jahr"
+
+#: frontend/scripts/food.gd
+msgid "Fields of the country"
+msgstr "Felder des Landes"
+
+#: frontend/scripts/food.gd
+msgid "Imports (from abroad)"
+msgstr "Importe (aus dem Ausland)"
+
+#: frontend/scripts/food.gd
+msgid "Imports, FAOSTAT trade"
+msgstr "Importe, Handel laut FAOSTAT"
+
+#: frontend/scripts/food.gd
+msgid "Food production and trade"
+msgstr "Produktion und Handel"
+
+#: frontend/scripts/food.gd
+msgid "Mt per year"
+msgstr "Mio. t pro Jahr"
+
+#: frontend/scripts/food.gd
+msgid "Production (simulated harvests)"
+msgstr "Produktion (simulierte Ernten)"
+
+#: frontend/scripts/food.gd
+msgid "Production, FAOSTAT"
+msgstr "Produktion, FAOSTAT"
+
+#: frontend/scripts/food.gd
+msgid "Dependence on water abroad"
+msgstr "Abhängigkeit von Wasser im Ausland"
+
+#: frontend/scripts/food.gd
+msgid "share of the water in the food"
+msgstr "Anteil am Wasser in den Lebensmitteln"
+
+#: frontend/scripts/food.gd
+msgid "Water from abroad"
+msgstr "Wasser aus dem Ausland"
+
+#: frontend/scripts/food.gd
+msgid "World food price index"
+msgstr "Weltmarktindex für Lebensmittel"
+
+#: frontend/scripts/food.gd
+msgid "Levers: the food laws in the Law window (section Food and trade): protein crops instead of maize, an irrigation programme, domestic sourcing, a food reserve. Irrigation takes its water from the rivers and the groundwater of the map."
+msgstr "Was sich tun lässt: die Ernährungsgesetze im Fenster Gesetze (unter „Ernährung und Handel“): Eiweißpflanzen statt Mais, ein Bewässerungsprogramm, heimischer Einkauf, eine Lebensmittelreserve. Die Bewässerung nimmt ihr Wasser aus den Flüssen und dem Grundwasser der Karte."
+
+#: frontend/scripts/health.gd
+msgid "Public health needs the player actions of the package."
+msgstr "Öffentliche Gesundheit braucht die Spieleraktionen dieser Karte."
+
+#: frontend/scripts/health.gd
+msgid "No campaign is loaded."
+msgstr "Es ist keine Kampagne geladen."
+
+#: frontend/scripts/health.gd
+msgid "Cholera spreads only when infected people arrive and the water or the hygiene fails. What you know depends on health surveillance: with it the cases of a season are known in that season; without it only the deaths, one season late."
+msgstr "Cholera breitet sich nur aus, wenn Infizierte einreisen und das Wasser oder die Hygiene versagt. Was bekannt ist, hängt von der Gesundheitsüberwachung ab: Mit ihr sind die Fälle noch in derselben Jahreszeit bekannt, ohne sie nur die Toten, eine Jahreszeit später."
+
+#: frontend/scripts/health.gd
+msgid "Situation"
+msgstr "Lage"
+
+#: frontend/scripts/health.gd
+msgid "Cholera epidemic declared %d seasons ago; %.1f deaths per 100,000 reported since."
+msgstr "Choleraepidemie, erklärt vor {1} Jahreszeiten; seither {2} Tote pro 100.000 gemeldet."
+
+#: frontend/scripts/health.gd
+msgid "No cholera epidemic is known."
+msgstr "Keine Choleraepidemie bekannt."
+
+#: frontend/scripts/health.gd
+msgid "Last season: %s cases and %s deaths per 100,000 (declaration at %.0f cases)."
+msgstr "Letzte Jahreszeit: {1} Fälle und {2} Tote pro 100.000 (Epidemie ab {3} Fällen)."
+
+#: frontend/scripts/health.gd
+msgid "Registry: no cholera deaths reported in the season before last."
+msgstr "Sterberegister: in der vorletzten Jahreszeit keine Choleratoten gemeldet."
+
+#: frontend/scripts/health.gd
+msgid "Registry: %s cholera deaths per 100,000 in the season before last."
+msgstr "Sterberegister: {1} Choleratote pro 100.000 in der vorletzten Jahreszeit."
+
+#: frontend/scripts/health.gd
+msgid "%s An epidemic is noticed at %.1f deaths per 100,000. Cases are not known without health surveillance."
+msgstr "{1} Eine Epidemie fällt ab {2} Toten pro 100.000 auf. Ohne Gesundheitsüberwachung sind die Fälle nicht bekannt."
+
+#: frontend/scripts/health.gd
+msgid "Show the Health map"
+msgstr "Ansicht Gesundheit zeigen"
+
+#: frontend/scripts/health.gd
+msgid "Measures"
+msgstr "Maßnahmen"
+
+#: frontend/scripts/health.gd
+msgid "Public-health law in force: %s. With the compliance reached, people meet %.0f %% of the waterborne pathogens they would meet without it. Change it in the Law window."
+msgstr "Geltendes Gesundheitsgesetz: {1}. Bei der erreichten Einhaltung kommen die Menschen mit {2} % der Krankheitserreger aus dem Wasser in Kontakt, die sie ohne das Gesetz träfen. Änderbar im Fenster Gesetze."
+
+#: frontend/scripts/health.gd
+msgid "Open the Law window"
+msgstr "Fenster Gesetze öffnen"
+
+#: frontend/scripts/health.gd
+msgid "Healthcare: %.0f %% of the severe cases get effective treatment%s."
+msgstr "Medizinische Versorgung: {1} % der schweren Fälle werden wirksam behandelt{2}."
+
+#: frontend/scripts/health.gd
+msgid "(oral rehydration)"
+msgstr "(Trinklösung mit Salz und Zucker)"
+
+#: frontend/scripts/health.gd
+msgid "Disinfection: build a drinking-water treatment plant (Plant tool) where the supply is untreated; the simplest plant only chlorinates. People on their own wells are not reached."
+msgstr "Desinfektion: dort, wo die Versorgung unbehandelt ist, eine Trinkwasseraufbereitung bauen (Werkzeug Aufbereitung); die einfachste Anlage chlort nur. Menschen mit eigenem Brunnen erreicht sie nicht."
+
+#: frontend/scripts/health.gd
+msgid "Health research"
+msgstr "Gesundheitsforschung"
+
+#: frontend/scripts/health.gd
+msgid "in progress, %d seasons left"
+msgstr "in Arbeit, noch {1} Jahreszeiten"
+
+#: frontend/scripts/health.gd
+msgid "not before %d"
+msgstr "nicht vor {1}"
+
+#: frontend/scripts/health.gd
+msgid "Border health checks (treaty)"
+msgstr "Gesundheitskontrollen an der Grenze (Abkommen)"
+
+#: frontend/scripts/health.gd
+msgid "The rules have no health-checks treaty."
+msgstr "Die Regeln enthalten kein Abkommen über Gesundheitskontrollen."
+
+#: frontend/scripts/health.gd
+msgid "Screening at the border catches most imported cases from a neighbour. A proposal is answered at the end of the turn."
+msgstr "Kontrollen an der Grenze erkennen die meisten eingeschleppten Fälle aus einem Nachbarland. Die Antwort auf einen Vorschlag kommt am Ende der Jahreszeit."
+
+#: frontend/scripts/health.gd
+msgid "Open the Diplomacy window"
+msgstr "Fenster Diplomatie öffnen"
+
+#: frontend/scripts/health.gd
+msgid "Cholera risk"
+msgstr "Cholerarisiko"
+
+#: frontend/scripts/health.gd
+msgid "Now"
+msgstr "Jetzt"
+
+#: frontend/scripts/health.gd
+msgid "Treaty"
+msgstr "Abkommen"
+
+#: frontend/scripts/health.gd
+msgid "Cholera risk of %s: %.0f on a scale of 0 to 100 (chance and size of its outbreaks)."
+msgstr "{1}: Cholerarisiko {2} auf einer Skala von 0 bis 100 (Wahrscheinlichkeit und Größe der Ausbrüche)."
+
+#: frontend/scripts/health.gd
+msgid "outbreak (%d seasons)"
+msgstr "Ausbruch ({1} Jahreszeiten)"
+
+#: frontend/scripts/health.gd
+msgid "no outbreak"
+msgstr "kein Ausbruch"
+
+#: frontend/scripts/health.gd
+msgid "in force, catches %.0f %%"
+msgstr "in Kraft, erkennt {1} %"
+
+#: frontend/scripts/health.gd
+msgid "Proposed (cancel)"
+msgstr "Vorgeschlagen (zurückziehen)"
+
+#: frontend/scripts/health.gd
+msgid "not reported"
+msgstr "nicht gemeldet"
+
+#: frontend/scripts/hud.gd
+msgid "Answer in the window Politics"
+msgstr "Im Fenster Politik antworten"
+
+#: frontend/scripts/hud.gd
+msgid "Water delivered"
+msgstr "Geliefertes Wasser"
+
+#: frontend/scripts/hud.gd
+msgid "% of the demand"
+msgstr "% des Bedarfs"
+
+#: frontend/scripts/hud.gd
+msgid "Safe drinking water"
+msgstr "Sicheres Trinkwasser"
+
+#: frontend/scripts/hud.gd
+msgid "% of the people"
+msgstr "% der Menschen"
+
+#: frontend/scripts/hud.gd
+msgid "Reserve (below zero: debt)"
+msgstr "Rücklage (unter null: Schulden)"
+
+#: frontend/scripts/hud.gd
+msgid "million EUR"
+msgstr "Mio. EUR"
+
+#: frontend/scripts/hud.gd
+msgid "Approval"
+msgstr "Zustimmung"
+
+#: frontend/scripts/hud.gd
+msgid "points of 100"
+msgstr "Punkte von 100"
+
+#: frontend/scripts/hud.gd
+msgid "Next season"
+msgstr "Nächste Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "Play the season: the simulation runs its days, your orders take effect, and a summary follows."
+msgstr "Die Jahreszeit spielen: Die Simulation rechnet ihre Tage, die Aufträge werden wirksam, und eine Zusammenfassung folgt."
+
+#: frontend/scripts/hud.gd
+msgid "Date"
+msgstr "Datum"
+
+#: frontend/scripts/hud.gd
+msgid "Discharge"
+msgstr "Abfluss"
+
+#: frontend/scripts/hud.gd
+msgid "Daily discharge at the outlet"
+msgstr "Täglicher Abfluss am Gebietsauslass"
+
+#: frontend/scripts/hud.gd
+msgid "Mean discharge"
+msgstr "Mittlerer Abfluss"
+
+#: frontend/scripts/hud.gd
+msgid "Outlet discharge per season"
+msgstr "Abfluss am Gebietsauslass pro Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "Your measured outlet discharge per season"
+msgstr "Gemessener Abfluss am Gebietsauslass pro Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "About this map"
+msgstr "Über diese Karte"
+
+#: frontend/scripts/hud.gd
+msgid "Landscape package: no towns, water use or budget here. Watch rain, snow, ice and rivers season by season."
+msgstr "Landschaftskarte: hier gibt es keine Orte, keine Wassernutzung und kein Budget. Regen, Schnee, Eis und Flüsse ziehen Jahreszeit für Jahreszeit vorbei."
+
+#: frontend/scripts/hud.gd
+msgid "This catchment was exported without population and water-demand tables, so building, research, laws and the budget are not part of it. The water cycle runs in full."
+msgstr "Dieses Einzugsgebiet hat keine Tabellen zu Bevölkerung und Wasserbedarf; Bauen, Forschung, Gesetze und Budget gehören daher nicht dazu. Der Wasserkreislauf läuft vollständig."
+
+#: frontend/scripts/hud.gd
+msgid "Unit %s"
+msgstr "Teilgebiet {1}"
+
+#: frontend/scripts/hud.gd
+msgid "(%s, simulated, not governed)"
+msgstr "({1}, simuliert, nicht regiert)"
+
+#: frontend/scripts/hud.gd
+msgid "%s, %.0f km2"
+msgstr "{1}, {2} km²"
+
+#: frontend/scripts/hud.gd
+msgid "(map %.0f km2 with the foreign rivers)"
+msgstr "(Karte {1} km² mit den ausländischen Flüssen)"
+
+#: frontend/scripts/hud.gd
+msgid "%s to %s"
+msgstr "{1} bis {2}"
+
+#: frontend/scripts/hud.gd
+msgid "Area"
+msgstr "Fläche"
+
+#: frontend/scripts/hud.gd
+msgid "%.0f km2 in %d unit catchments, %.0f km2 of them governed by the player"
+msgstr "{1} km² in {2} Teilgebieten, davon {3} km² selbst regiert"
+
+#: frontend/scripts/hud.gd
+msgid "Weather record"
+msgstr "Wetterreihe"
+
+#: frontend/scripts/hud.gd
+msgid "; simulated weather after it where the package has a climate layer"
+msgstr "; danach simuliertes Wetter, wo die Karte Klimadaten hat"
+
+#: frontend/scripts/hud.gd
+msgid "Evaporation"
+msgstr "Verdunstung"
+
+#: frontend/scripts/hud.gd
+msgid "%s, per unit from the daily forcing"
+msgstr "{1}, pro Teilgebiet aus den täglichen Wetterdaten"
+
+#: frontend/scripts/hud.gd
+msgid "Model parameters"
+msgstr "Modellparameter"
+
+#: frontend/scripts/hud.gd
+msgid "Spin-up"
+msgstr "Einschwingphase"
+
+#: frontend/scripts/hud.gd
+msgid "%d cycles of the first year%s"
+msgstr "{1} Durchläufe des ersten Jahres{2}"
+
+#: frontend/scripts/hud.gd
+msgid "(not converged)"
+msgstr "(nicht eingeschwungen)"
+
+#: frontend/scripts/hud.gd
+msgid "Computing"
+msgstr "Berechnung"
+
+#: frontend/scripts/hud.gd
+msgid "Player actions"
+msgstr "Spieleraktionen"
+
+#: frontend/scripts/hud.gd
+msgid "towns, water demand and budget"
+msgstr "Orte, Wasserbedarf und Budget"
+
+#: frontend/scripts/hud.gd
+msgid "none (landscape-only package)"
+msgstr "keine (reine Landschaftskarte)"
+
+#: frontend/scripts/hud.gd
+msgid "Society model"
+msgstr "Gesellschaftsmodell"
+
+#: frontend/scripts/hud.gd
+msgid "the catchment stands for the country; its water volumes are scaled by %.0f"
+msgstr "das Einzugsgebiet steht für das Land; seine Wassermengen werden mit {1} multipliziert"
+
+#: frontend/scripts/hud.gd
+msgid "Borders"
+msgstr "Grenzen"
+
+#: frontend/scripts/hud.gd
+msgid "none in the package"
+msgstr "auf dieser Karte keine"
+
+#: frontend/scripts/hud.gd
+msgid "Package"
+msgstr "Karte"
+
+#: frontend/scripts/hud.gd
+msgid "The map shows only what your research and monitoring network allow; the model state underneath stays hidden. Developer mode: UPSTREAM_DEV_TRUTH=1 shows the true state in the Season tab."
+msgstr "Die Karte zeigt nur, was Forschung und Messnetz erlauben; der Zustand des Modells darunter bleibt verborgen. Entwicklermodus: UPSTREAM_DEV_TRUTH=1 zeigt den wahren Zustand im Bericht."
+
+#: frontend/scripts/hud.gd
+msgid "Show the introduction"
+msgstr "Einführung zeigen"
+
+#: frontend/scripts/hud.gd
+msgid "Start the guided tour"
+msgstr "Geführte Tour starten"
+
+#: frontend/scripts/hud.gd
+msgid "Map detail"
+msgstr "Kartendetail"
+
+#: frontend/scripts/hud.gd
+msgid "in play"
+msgstr "im Spiel"
+
+#: frontend/scripts/hud.gd
+msgid "Restart with it"
+msgstr "Damit neu starten"
+
+#: frontend/scripts/hud.gd
+msgid "The choice is remembered for the next start; the season you are in is not kept."
+msgstr "Die Wahl gilt auch für den nächsten Start; die laufende Jahreszeit geht verloren."
+
+#: frontend/scripts/hud.gd
+msgid "Computing on the CPU"
+msgstr "Rechnet auf dem Prozessor"
+
+#: frontend/scripts/hud.gd
+msgid "; previews with %d members"
+msgstr "; Vorschau mit {1} Rechenläufen"
+
+#: frontend/scripts/hud.gd
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: frontend/scripts/hud.gd
+msgid "Graphics card (GPU)"
+msgstr "Grafikkarte (GPU)"
+
+#: frontend/scripts/hud.gd
+msgid "Processor (CPU)"
+msgstr "Prozessor (CPU)"
+
+#: frontend/scripts/hud.gd
+msgid "Previews at the next start"
+msgstr "Vorschau ab dem nächsten Start"
+
+#: frontend/scripts/hud.gd
+msgid "The seasons always run on the processor, with the same results on every computer. Automatic takes the graphics card for the previews when they are faster or larger there."
+msgstr "Die Jahreszeiten rechnet immer der Prozessor, mit gleichen Ergebnissen auf jedem Computer. „Automatisch“ nimmt für die Vorschau die Grafikkarte, wenn sie dort schneller ist oder mehr Rechenläufe schafft."
+
+#: frontend/scripts/hud.gd
+msgid "UPSTREAM_COMPUTE=%s overrides the setting."
+msgstr "UPSTREAM_COMPUTE={1} übersteuert die Einstellung."
+
+#: frontend/scripts/hud.gd
+msgid "Next turn starts %s"
+msgstr "Nächster Zug ab {1}"
+
+#: frontend/scripts/hud.gd
+msgid "One turn is one season."
+msgstr "Ein Zug ist eine Jahreszeit."
+
+#: frontend/scripts/hud.gd
+msgid "End of the weather data reached."
+msgstr "Ende der Wetterdaten erreicht."
+
+#: frontend/scripts/hud.gd
+msgid "%s lies ahead"
+msgstr "{1} steht bevor"
+
+#: frontend/scripts/hud.gd
+msgid "Look at the map, place your first orders, then press Next season to play the season."
+msgstr "Die Karte ansehen, erste Aufträge geben, dann mit „Nächste Jahreszeit“ spielen."
+
+#: frontend/scripts/hud.gd
+msgid "Press Next season to play the season and watch the water move through the landscape."
+msgstr "„Nächste Jahreszeit“ drücken und zusehen, wie das Wasser durch die Landschaft fließt."
+
+#: frontend/scripts/hud.gd
+msgid "Nothing has happened yet. %s Its report appears here."
+msgstr "Noch ist nichts geschehen. {1} Der Bericht erscheint hier."
+
+#: frontend/scripts/hud.gd
+msgid "The run is over"
+msgstr "Der Lauf ist zu Ende"
+
+#: frontend/scripts/hud.gd
+msgid "Sandbox"
+msgstr "Sandbox"
+
+#: frontend/scripts/hud.gd
+msgid "Free play"
+msgstr "Freies Spiel"
+
+#: frontend/scripts/hud.gd
+msgid "Precipitation"
+msgstr "Niederschlag"
+
+#: frontend/scripts/hud.gd
+msgid "%.0f mm (rain %.0f, snow %.0f)"
+msgstr "{1} mm (Regen {2}, Schnee {3})"
+
+#: frontend/scripts/hud.gd
+msgid "Measured by %d station%s."
+msgstr "Gemessen von {1} {1|Messstelle|Messstellen}."
+
+#: frontend/scripts/hud.gd
+msgid "rain gauges measure precipitation"
+msgstr "Niederschlagsmessstellen messen den Niederschlag"
+
+#: frontend/scripts/hud.gd
+msgid "Evapotranspiration"
+msgstr "Verdunstung"
+
+#: frontend/scripts/hud.gd
+msgid "about %.0f mm (model)"
+msgstr "etwa {1} mm (Modell)"
+
+#: frontend/scripts/hud.gd
+msgid "not known"
+msgstr "nicht bekannt"
+
+#: frontend/scripts/hud.gd
+msgid "an operational hydrological model (research) estimates evaporation"
+msgstr "ein hydrologisches Modell im Betrieb (Forschung) schätzt die Verdunstung"
+
+#: frontend/scripts/hud.gd
+msgid "Outlet discharge"
+msgstr "Abfluss am Gebietsauslass"
+
+#: frontend/scripts/hud.gd
+msgid "%.1f m3/s (measured)"
+msgstr "{1} m³/s (gemessen)"
+
+#: frontend/scripts/hud.gd
+msgid "about %.1f m3/s (estimate)"
+msgstr "etwa {1} m³/s (Schätzung)"
+
+#: frontend/scripts/hud.gd
+msgid "a stream gauge at the outlet measures its discharge"
+msgstr "ein Pegel am Gebietsauslass misst seinen Abfluss"
+
+#: frontend/scripts/hud.gd
+msgid "%s to %s, %d days"
+msgstr "{1} bis {2}, {3} Tage"
+
+#: frontend/scripts/hud.gd
+msgid "Also this season"
+msgstr "Außerdem in dieser Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "All messages of the season (%d)"
+msgstr "Alle Meldungen der Jahreszeit ({1})"
+
+#: frontend/scripts/hud.gd
+msgid "The accounts"
+msgstr "Die Abrechnung"
+
+#: frontend/scripts/hud.gd
+msgid "Your measurements"
+msgstr "Eigene Messungen"
+
+#: frontend/scripts/hud.gd
+msgid "Seen from the ground"
+msgstr "Vom Boden aus gesehen"
+
+#: frontend/scripts/hud.gd
+msgid "Season report"
+msgstr "Bericht"
+
+#: frontend/scripts/hud.gd
+msgid "%s to %s · season report no. %d"
+msgstr "{1} bis {2} · Bericht Nr. {3}"
+
+#: frontend/scripts/hud.gd
+msgid "Show on the map: %s"
+msgstr "Auf der Karte zeigen: {1}"
+
+#: frontend/scripts/hud.gd
+msgid "The figures"
+msgstr "Die Zahlen"
+
+#: frontend/scripts/hud.gd
+msgid "of the demand"
+msgstr "des Bedarfs"
+
+#: frontend/scripts/hud.gd
+msgid "of the people"
+msgstr "der Menschen"
+
+#: frontend/scripts/hud.gd
+msgid "%+.1f points"
+msgstr "{1} Punkte"
+
+#: frontend/scripts/hud.gd
+msgid "Debt"
+msgstr "Schulden"
+
+#: frontend/scripts/hud.gd
+msgid "Reserve"
+msgstr "Rücklage"
+
+#: frontend/scripts/hud.gd
+msgid "%s%s this season"
+msgstr "{1}{2} in dieser Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "%+.0f since last season"
+msgstr "{1} seit der letzten Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "Click: %s over the seasons played, enlarged"
+msgstr "Klick: {1} über alle gespielten Jahreszeiten, vergrößert"
+
+#: frontend/scripts/hud.gd
+msgid "Revenue"
+msgstr "Einnahmen"
+
+#: frontend/scripts/hud.gd
+msgid "Treasury"
+msgstr "Kasse"
+
+#: frontend/scripts/hud.gd
+msgid "Approval moved by:"
+msgstr "Zustimmung bewegt durch:"
+
+#: frontend/scripts/hud.gd
+msgid "Day Zero in %d days"
+msgstr "Tag Null in {1} Tagen"
+
+#: frontend/scripts/hud.gd
+msgid "The stored water of the largest town runs out at this rate; it holds %.1f million m3."
+msgstr "Bei diesem Verbrauch geht dem größten Ort das gespeicherte Wasser aus; noch sind es {1} Mio. m³."
+
+#: frontend/scripts/hud.gd
+msgid "%s received %.0f %% of their water"
+msgstr "{1}: nur {2} % des Wasserbedarfs geliefert"
+
+#: frontend/scripts/hud.gd
+msgid "%.0f of %.0f thousand m3 delivered."
+msgstr "{1} von {2} Tsd. m³ geliefert."
+
+#: frontend/scripts/hud.gd
+msgid "%s: %.0f %% of its demand delivered"
+msgstr "{1}: {2} % des Bedarfs geliefert"
+
+#: frontend/scripts/hud.gd
+msgid "Worst unit"
+msgstr "Schlechtestes Teilgebiet"
+
+#: frontend/scripts/hud.gd
+msgid "Safe drinking water for %.0f %% of the people."
+msgstr "Sicheres Trinkwasser für {1} % der Menschen."
+
+#: frontend/scripts/hud.gd
+msgid "The public supply of %d unit%s is not treated; a drinking-water plant (Plant tool) disinfects it."
+msgstr "Die öffentliche Versorgung von {1} {1|Teilgebiet|Teilgebieten} ist nicht aufbereitet; eine Trinkwasseraufbereitung (Werkzeug Aufbereitung) desinfiziert das Wasser."
+
+#: frontend/scripts/hud.gd
+msgid "Drinking water"
+msgstr "Trinkwasser"
+
+#: frontend/scripts/hud.gd
+msgid "%d in 100 people drink unsafe water"
+msgstr "{1} von 100 Menschen trinken unsicheres Wasser"
+
+#: frontend/scripts/hud.gd
+msgid "untreated public supply"
+msgstr "öffentliche Versorgung ohne Aufbereitung"
+
+#: frontend/scripts/hud.gd
+msgid "Approval %s from %.0f to %.0f"
+msgstr "Zustimmung {1|rises=steigt|falls=sinkt} von {2} auf {3}"
+
+#: frontend/scripts/hud.gd
+msgid "Mainly:"
+msgstr "Vor allem:"
+
+#: frontend/scripts/hud.gd
+msgid "%d %s messages this season"
+msgstr "{1} Meldungen in dieser Jahreszeit: {2}"
+
+#: frontend/scripts/hud.gd
+msgid "%s; and %d more in All messages below."
+msgstr "{1}; und {2} weitere unten in „Alle Meldungen“."
+
+#: frontend/scripts/hud.gd
+msgid "The season"
+msgstr "Die Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "A quiet season"
+msgstr "Eine ruhige Jahreszeit"
+
+#: frontend/scripts/hud.gd
+msgid "%.1f %% of the water demand delivered; safe drinking water for %.0f %% of the people."
+msgstr "{1} % des Wasserbedarfs geliefert; sicheres Trinkwasser für {2} % der Menschen."
+
+#: frontend/scripts/hud.gd
+msgid "and %d more unit%s"
+msgstr "und {1} {1|weiteres Teilgebiet|weitere Teilgebiete}"
+
+#: frontend/scripts/hud.gd
+msgid "Unit %d %s"
+msgstr "Teilgebiet {1} {2}"
+
+#: frontend/scripts/hud.gd
+msgid "Farms"
+msgstr "Landwirtschaft"
+
+#: frontend/scripts/hud.gd
+msgid "Industry and services"
+msgstr "Industrie und Gewerbe"
+
+#: frontend/scripts/hud.gd
+msgid "Livestock farms"
+msgstr "Viehhaltung"
+
+#: frontend/scripts/hud.gd
+msgid "The season in the model"
+msgstr "Die Jahreszeit im Modell"
+
+#: frontend/scripts/hud.gd
+msgid "This package has no monitoring network; the values are the simulation's."
+msgstr "Diese Karte hat kein Messnetz; die Werte stammen aus der Simulation."
+
+#: frontend/scripts/hud.gd
+msgid "Snow and ice melt"
+msgstr "Schnee- und Eisschmelze"
+
+#: frontend/scripts/hud.gd
+msgid "%.0f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/hud.gd
+msgid "%.1f m3/s (%.0f mm)"
+msgstr "{1} m³/s ({2} mm)"
+
+#: frontend/scripts/hud.gd
+msgid "Gauge record"
+msgstr "Pegelreihe"
+
+#: frontend/scripts/hud.gd
+msgid "Ice"
+msgstr "Eis"
+
+#: frontend/scripts/hud.gd
+msgid "Model"
+msgstr "Modell"
+
+#: frontend/scripts/hud.gd
+msgid "%s (model truth)"
+msgstr "{1} (wahrer Zustand im Modell)"
+
+#: frontend/scripts/hud.gd
+msgid "%s to %s: storage %.0f to %.0f mm"
+msgstr "{1} bis {2}: gespeichertes Wasser von {3} auf {4} mm"
+
+#: frontend/scripts/hud.gd
+msgid "Rain %.0f mm, snowfall %.0f mm, snow melt %.0f mm, recharge %.0f mm"
+msgstr "Regen {1} mm, Schneefall {2} mm, Schneeschmelze {3} mm, Grundwasserneubildung {4} mm"
+
+#: frontend/scripts/hud.gd
+msgid "Outlet discharge, simulated"
+msgstr "Abfluss am Gebietsauslass, simuliert"
+
+#: frontend/scripts/hud.gd
+msgid "%.0f mm (%.1f m3/s)"
+msgstr "{1} mm ({2} m³/s)"
+
+#: frontend/scripts/hud.gd
+msgid "Outlet discharge, historic record"
+msgstr "Abfluss am Gebietsauslass, Messreihe"
+
+#: frontend/scripts/hud.gd
+msgid "no observation"
+msgstr "keine Beobachtung"
+
+#: frontend/scripts/hud.gd
+msgid "Water balance residual of the season: %.3f mm"
+msgstr "Restfehler der Wasserbilanz in dieser Jahreszeit: {1} mm"
+
+#: frontend/scripts/hud.gd
+msgid "Daily discharge at the outlet, %s"
+msgstr "Täglicher Abfluss am Gebietsauslass, {1}"
+
+#: frontend/scripts/hud.gd
+msgid "Simulated"
+msgstr "Simuliert"
+
+#: frontend/scripts/hud.gd
+msgid "· the season in the model"
+msgstr "· die Jahreszeit im Modell"
+
+#: frontend/scripts/hud.gd
+msgid "Precipitation %.0f mm (snow %.0f), melt %.0f mm, outlet discharge %.1f m3/s."
+msgstr "Niederschlag {1} mm (Schnee {2}), Schmelze {3} mm, Abfluss am Gebietsauslass {4} m³/s."
+
+#: frontend/scripts/hud.gd
+msgid "%d more stor%s in the season report."
+msgstr "{1} weitere {1|Meldung|Meldungen} im Bericht."
+
+#: frontend/scripts/hud.gd
+msgid "Read the season report"
+msgstr "Bericht lesen"
+
+#: frontend/scripts/hud.gd
+msgid "Dismiss"
+msgstr "Ausblenden"
+
+#: frontend/scripts/intro.gd
+msgid "Welcome to Upstream"
+msgstr "Willkommen bei Upstream"
+
+#: frontend/scripts/intro.gd
+msgid "Skip"
+msgstr "Überspringen"
+
+#: frontend/scripts/intro.gd
+msgid "Start playing"
+msgstr "Spielen"
+
+#: frontend/scripts/intro.gd
+msgid "Your map"
+msgstr "Deine Karte"
+
+#: frontend/scripts/intro.gd
+msgid "This is the catchment of the %s, a landscape package: it has no towns, water use or budget, only the water cycle. Rain and snow fall as the weather of the record, snow and ice store water and release it, rivers carry it to the outlet gauge."
+msgstr "Das ist das Einzugsgebiet {1}, eine Landschaftskarte: Es hat keine Orte, keine Wassernutzung und kein Budget, nur den Wasserkreislauf. Regen und Schnee fallen wie in der Messreihe, Schnee und Eis speichern Wasser und geben es ab, Flüsse tragen es zum Pegel am Gebietsauslass."
+
+#: frontend/scripts/intro.gd
+msgid "One turn is one season. Next season (top left) plays its days; a short summary of what you could see follows, and the Season tab on the right keeps the full report."
+msgstr "Ein Zug ist eine Jahreszeit. „Nächste Jahreszeit“ (oben links) spielt ihre Tage; danach fasst ein kurzer Text zusammen, was du sehen konntest, und rechts unter „Jahreszeit“ steht der ganze Bericht."
+
+#: frontend/scripts/intro.gd
+msgid "What you can see"
+msgstr "Was du siehst"
+
+#: frontend/scripts/intro.gd
+msgid "Map views (left) show the land and what can be seen from the ground: snow cover, glaciers and rivers. Locked views say what they would need. Click the map to inspect a unit; drag to pan and use the wheel to zoom."
+msgstr "Die Ansichten (links) zeigen das Land und was vom Boden aus zu sehen ist: Schneedecke, Gletscher und Flüsse. Gesperrte Ansichten sagen, was sie brauchen. Klicke auf die Karte, um ein Teilgebiet anzusehen; ziehe, um sie zu verschieben, und vergrößere mit dem Mausrad."
+
+#: frontend/scripts/intro.gd
+msgid "Your role"
+msgstr "Deine Aufgabe"
+
+#: frontend/scripts/intro.gd
+msgid "You run the water administration of a country whose rivers, lakes and aquifers are those of the %s. Season by season you decide what to build, what to research and which laws to pass."
+msgstr "Du leitest die Wasserverwaltung eines Landes, dessen Flüsse, Seen und Grundwasserleiter jene des Gebiets {1} sind. Jede Jahreszeit entscheidest du, was gebaut, was erforscht und welches Gesetz beschlossen wird."
+
+#: frontend/scripts/intro.gd
+msgid "Your goal"
+msgstr "Dein Ziel"
+
+#: frontend/scripts/intro.gd
+msgid "Keep every person supplied with safe drinking water through droughts, floods and epidemics, without running out of money or the approval of the people."
+msgstr "Versorge alle Menschen mit sicherem Trinkwasser, durch Dürren, Hochwasser und Epidemien, ohne dass dir das Geld oder die Zustimmung der Menschen ausgeht."
+
+#: frontend/scripts/intro.gd
+msgid "One turn, one season"
+msgstr "Ein Zug, eine Jahreszeit"
+
+#: frontend/scripts/intro.gd
+msgid "Plan your orders, then press Next season (top left). The simulation plays the season, your projects and laws take effect, and a summary shows what happened: supply, money, approval and the events. The Season tab on the right keeps the full report."
+msgstr "Plane deine Aufträge und drücke dann „Nächste Jahreszeit“ (oben links). Die Simulation spielt die Jahreszeit, deine Projekte und Gesetze werden wirksam, und eine Zusammenfassung zeigt, was geschah: Versorgung, Geld, Zustimmung und Ereignisse. Rechts unter „Jahreszeit“ steht der ganze Bericht."
+
+#: frontend/scripts/intro.gd
+msgid "You see only what you measure"
+msgstr "Du siehst nur, was du misst"
+
+#: frontend/scripts/intro.gd
+msgid "Map views (left) show what your research and your monitoring stations allow; locked views say what they need. Click the map to inspect a unit or a town."
+msgstr "Die Ansichten (links) zeigen, was deine Forschung und deine Messstellen erlauben; gesperrte Ansichten sagen, was sie brauchen. Klicke auf die Karte, um ein Teilgebiet oder einen Ort anzusehen."
+
+#: frontend/scripts/intro.gd
+msgid "Where things are"
+msgstr "Wo du was findest"
+
+#: frontend/scripts/intro.gd
+msgid "Build (top bar): reservoirs, wells, pipelines, treatment plants, stations and land use. Research buys knowledge and unlocks stations and views. Law, Supply, Budget, Health and Climate open their windows. Projects (right) lists what is being built."
+msgstr "Bauen (obere Leiste): Speicher, Brunnen, Fernleitungen, Aufbereitung, Messstellen und Landnutzung. Forschung bringt Wissen und schaltet Messstellen und Ansichten frei. Gesetze, Versorgung, Budget, Gesundheit und Klima öffnen ihre Fenster. Projekte (rechts) zeigt, was gerade gebaut wird."
+
+#: frontend/scripts/landuse.gd
+msgid "Primary (mechanical)"
+msgstr "Erste Stufe (mechanisch)"
+
+#: frontend/scripts/landuse.gd
+msgid "Secondary (biological)"
+msgstr "Zweite Stufe (biologisch)"
+
+#: frontend/scripts/landuse.gd
+msgid "Advanced (nutrient removal)"
+msgstr "Dritte Stufe (Nährstoffentfernung)"
+
+#: frontend/scripts/landuse.gd
+msgid "Forest"
+msgstr "Wald"
+
+#: frontend/scripts/landuse.gd
+msgid "Farmland"
+msgstr "Ackerland"
+
+#: frontend/scripts/landuse.gd
+msgid "Town"
+msgstr "Siedlung"
+
+#: frontend/scripts/landuse.gd
+msgid "%s: %.0f %% of the land"
+msgstr "{1}: {2} % der Fläche"
+
+#: frontend/scripts/landuse.gd
+msgid "Grass, shrub and bare rock take the remaining %.0f %%."
+msgstr "Gras, Gebüsch und blanker Fels nehmen die übrigen {1} % ein."
+
+#: frontend/scripts/landuse.gd
+msgid "No water-quality data in this package."
+msgstr "Diese Karte hat keine Wassergütedaten."
+
+#: frontend/scripts/landuse.gd
+msgid "Move over a unit with a wastewater plant (marked in the Nitrate view), then click it."
+msgstr "Mit der Maus auf ein Teilgebiet mit Kläranlage zeigen (markiert in der Ansicht Nitrat), dann anklicken."
+
+#: frontend/scripts/landuse.gd
+msgid "%d plant(s), %.0f people served, now %s treatment."
+msgstr "{1} {1|Kläranlage|Kläranlagen}, {2} angeschlossene Menschen, derzeit: {3}."
+
+#: frontend/scripts/landuse.gd
+msgid "%s (cost x%.1f)"
+msgstr "{1} ({2}-fache Kosten)"
+
+#: frontend/scripts/language.gd
+msgid "English"
+msgstr "English"
+
+#: frontend/scripts/language.gd
+msgid "Deutsch"
+msgstr "Deutsch"
+
+#: frontend/scripts/language.gd
+msgid "Language"
+msgstr "Sprache"
+
+#: frontend/scripts/layout.gd
+msgid "Drag to pan, wheel to zoom, click to inspect"
+msgstr "Ziehen verschiebt, das Mausrad vergrößert, ein Klick gibt Auskunft"
+
+#: frontend/scripts/layout.gd
+msgid "▸ Map views"
+msgstr "▸ Ansichten"
+
+#: frontend/scripts/layout.gd
+msgid "▾ Map views"
+msgstr "▾ Ansichten"
+
+#: frontend/scripts/layout.gd
+msgid "◂ Report"
+msgstr "◂ Bericht"
+
+#: frontend/scripts/layout.gd
+msgid "▾ Report, projects, inspector"
+msgstr "▾ Bericht, Projekte, Auskunft"
+
+#: frontend/scripts/loading.gd
+msgid "Drawing the map"
+msgstr "Karte wird gezeichnet"
+
+#: frontend/scripts/loading.gd
+msgid "Upstream"
+msgstr "Upstream"
+
+#: frontend/scripts/loading.gd
+msgid "Starting"
+msgstr "Das Spiel startet"
+
+#: frontend/scripts/loading.gd
+msgid "%d unit catchments, weather %s to %s"
+msgstr "{1} Teilgebiete, Wetter {2} bis {3}"
+
+#: frontend/scripts/loading.gd
+msgid "terrain, rivers, towns and the panels"
+msgstr "Gelände, Flüsse, Orte und Fenster"
+
+#: frontend/scripts/loading.gd
+msgid "The package could not be loaded:"
+msgstr "Die Karte konnte nicht geladen werden:"
+
+#: frontend/scripts/loading.gd
+msgid "The save could not be loaded:"
+msgstr "Der Spielstand konnte nicht geladen werden:"
+
+#: frontend/scripts/loading.gd
+msgid "Back to the start screen"
+msgstr "Zurück zum Startbildschirm"
+
+#: frontend/scripts/main.gd
+msgid "Updating the game library, this takes a minute ..."
+msgstr "Die Spielbibliothek wird erneuert, das dauert eine Minute ..."
+
+#: frontend/scripts/main.gd
+msgid "Re-export and restart"
+msgstr "Neu erzeugen und starten"
+
+#: frontend/scripts/main.gd
+msgid "Play with the old data"
+msgstr "Mit den alten Daten spielen"
+
+#: frontend/scripts/main.gd
+msgid "Re-exporting the game data, this takes a minute ..."
+msgstr "Die Spieldaten werden neu erzeugt, das dauert eine Minute ..."
+
+#: frontend/scripts/main.gd
+msgid "Terrain"
+msgstr "Gelände"
+
+#: frontend/scripts/main.gd
+msgid "Gauge"
+msgstr "Pegel"
+
+#: frontend/scripts/main.gd
+msgid "Outlet gauge"
+msgstr "Pegel am Gebietsauslass"
+
+#: frontend/scripts/main.gd
+msgid "no offer"
+msgstr "kein Angebot"
+
+#: frontend/scripts/map_detail.gd
+msgid "%d km units"
+msgstr "Teilgebiete mit {1} km"
+
+#: frontend/scripts/map_detail.gd
+msgid "%d units"
+msgstr "{1} Teilgebiete"
+
+#: frontend/scripts/map_detail.gd
+msgid "%s unit catchments of about %d km; %.1f GB of weather in memory"
+msgstr "{1} Teilgebiete mit etwa {2} km; {3} GB Wetterdaten im Speicher"
+
+#: frontend/scripts/map_detail.gd
+msgid "This map comes in more than one detail. Finer units show smaller rivers, towns and valleys on their own, but take longer to load and to play each season and need more memory. Choose the coarser map on a laptop or an older computer."
+msgstr "Diese Karte gibt es in mehreren Detailstufen. Feinere Teilgebiete zeigen kleinere Flüsse, Orte und Täler einzeln, brauchen aber länger zum Laden und für jede Jahreszeit und mehr Arbeitsspeicher. Für einen Laptop oder einen älteren Computer passt die gröbere Karte."
+
+#: frontend/scripts/map_detail.gd
+msgid "Play"
+msgstr "Spielen"
+
+#: frontend/scripts/map_detail.gd
+msgid "Remember my choice (change it later in About this map)"
+msgstr "Wahl merken (später änderbar unter „Über diese Karte“)"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Campaign"
+msgstr "Kampagne"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Scenarios"
+msgstr "Szenarien"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Simple elections"
+msgstr "Einfache Wahlen"
+
+#: frontend/scripts/mode_screen.gd
+msgid "no political camps, government programmes and coalitions: an election is won or lost"
+msgstr "keine politischen Lager, Regierungsprogramme und Koalitionen: Eine Wahl wird gewonnen oder verloren"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Run the water administration from %d on. At the end you get a score for safe drinking water, living rivers, sound finances and standing abroad, and a debrief of what happened and why. You can lose office on the way; after a completed campaign you may play on without a score."
+msgstr "Die Wasserverwaltung ab {1} leiten. Am Ende gibt es eine Wertung für sicheres Trinkwasser, lebendige Flüsse, gesunde Finanzen und Ansehen im Ausland und eine Bilanz, was geschah und warum. Das Amt kann unterwegs verloren gehen; nach einer abgeschlossenen Kampagne geht es auf Wunsch ohne Wertung weiter."
+
+#: frontend/scripts/mode_screen.gd
+msgid "%d to %d"
+msgstr "{1} bis {2}"
+
+#: frontend/scripts/mode_screen.gd
+msgid "%d seasons. %s"
+msgstr "{1} Jahreszeiten. {2}"
+
+#: frontend/scripts/mode_screen.gd
+msgid "This region has no scenarios."
+msgstr "Diese Region hat keine Szenarien."
+
+#: frontend/scripts/mode_screen.gd
+msgid "%s\n%d to %d%s"
+msgstr "{1}\n{2} bis {3}{4}"
+
+#: frontend/scripts/mode_screen.gd
+msgid "· other map needed"
+msgstr "· andere Karte nötig"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Spring %d to autumn %d"
+msgstr "Frühling {1} bis Herbst {2}"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Your task"
+msgstr "Die Aufgabe"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Sources:"
+msgstr "Quellen:"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Nothing ends the game before %d and nothing is scored. Set the world, then watch how the water responds. Warming, demand, money and political capital can be changed later in the Run window, a collapse of the Atlantic circulation until it begins; the emissions path and the knowledge are fixed at the start."
+msgstr "Vor {1} beendet nichts das Spiel, und nichts wird gewertet. Die Welt einstellen und zusehen, wie das Wasser antwortet. Erwärmung, Bedarf, Geld und politisches Kapital lassen sich später im Fenster Lauf ändern, der Zusammenbruch der Atlantikströmung bis zu seinem Beginn; Emissionspfad und Wissen stehen ab dem Start fest."
+
+#: frontend/scripts/mode_screen.gd
+msgid "Extra warming"
+msgstr "Zusätzliche Erwärmung"
+
+#: frontend/scripts/mode_screen.gd
+msgid "%+.1f °C on every day of the weather"
+msgstr "{1} °C an jedem Tag des Wetters"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Water demand"
+msgstr "Wasserbedarf"
+
+#: frontend/scripts/mode_screen.gd
+msgid "%.2f times the demand of the record"
+msgstr "{1}-facher Bedarf der Messreihe"
+
+#: frontend/scripts/mode_screen.gd
+msgid "World emissions"
+msgstr "Emissionen der Welt"
+
+#: frontend/scripts/mode_screen.gd
+msgid "As the world acts (energy model)"
+msgstr "Wie die Welt handelt (Energiemodell)"
+
+#: frontend/scripts/mode_screen.gd
+msgid "a fixed path of the climate projections"
+msgstr "ein fester Pfad der Klimaprojektionen"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Free money"
+msgstr "Unbegrenzt Geld"
+
+#: frontend/scripts/mode_screen.gd
+msgid "building and laws cost nothing"
+msgstr "Bauen und Gesetze kosten nichts"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Free political capital"
+msgstr "Unbegrenzt politisches Kapital"
+
+#: frontend/scripts/mode_screen.gd
+msgid "any law can be passed at once"
+msgstr "jedes Gesetz lässt sich sofort beschließen"
+
+#: frontend/scripts/mode_screen.gd
+msgid "All knowledge"
+msgstr "Alles Wissen"
+
+#: frontend/scripts/mode_screen.gd
+msgid "every technology and view from the start"
+msgstr "alle Techniken und Ansichten von Anfang an"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Atlantic collapse"
+msgstr "Zusammenbruch im Atlantik"
+
+#: frontend/scripts/mode_screen.gd
+msgid "has begun and goes on"
+msgstr "hat begonnen und geht weiter"
+
+#: frontend/scripts/mode_screen.gd
+msgid "the circulation that warms Europe breaks down"
+msgstr "die Strömung, die Europa wärmt, bricht zusammen"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Decline begins"
+msgstr "Beginn des Rückgangs"
+
+#: frontend/scripts/mode_screen.gd
+msgid "in %d, over %d years"
+msgstr "{1}, über {2} Jahre"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Strength lost"
+msgstr "Verlorene Stärke"
+
+#: frontend/scripts/mode_screen.gd
+msgid "%.0f %% of the circulation in the end"
+msgstr "{1} % der Strömung am Ende"
+
+#: frontend/scripts/native.gd
+msgid "The game data is older than the region tables."
+msgstr "Die Spieldaten sind älter als die Regionaltabellen."
+
+#: frontend/scripts/native.gd
+msgid "The game library frontend/bin/libupstream_godot.so is missing or lacks %s."
+msgstr "Die Spielbibliothek frontend/bin/libupstream_godot.so fehlt oder enthält {1} nicht."
+
+#: frontend/scripts/native.gd
+msgid "The game library frontend/bin/libupstream_godot.so is older than the scripts."
+msgstr "Die Spielbibliothek frontend/bin/libupstream_godot.so ist älter als die Skripte."
+
+#: frontend/scripts/native.gd
+msgid "The game library frontend/bin/libupstream_godot.so was built from other Rust sources than the checkout."
+msgstr "Die Spielbibliothek frontend/bin/libupstream_godot.so wurde aus anderen Rust-Quellen gebaut als jenen im Verzeichnis."
+
+#: frontend/scripts/native.gd
+msgid "The re-export did not make it current:"
+msgstr "Das Neuerzeugen brachte sie nicht auf den aktuellen Stand:"
+
+#: frontend/scripts/native.gd
+msgid "The catchment configuration of the package is unknown; run pipeline/build_region.py <catchment toml> --steps display."
+msgstr "Die Konfiguration des Einzugsgebiets dieser Karte ist nicht bekannt; pipeline/build_region.py <catchment toml> --steps display ausführen."
+
+#: frontend/scripts/native.gd
+msgid "%s\nThe re-export failed (exit %d):\n%s"
+msgstr "{1}\nDas Neuerzeugen ist fehlgeschlagen (Code {2}):\n{3}"
+
+#: frontend/scripts/news.gd
+msgid "The Upstream Chronicle"
+msgstr "Upstream-Chronik"
+
+#: frontend/scripts/news.gd
+msgid "Water, weather and the wide world, every season since 1950"
+msgstr "Wasser, Wetter und die weite Welt, jede Jahreszeit seit 1950"
+
+#: frontend/scripts/news.gd
+msgid "January"
+msgstr "Jänner"
+
+#: frontend/scripts/news.gd
+msgid "February"
+msgstr "Februar"
+
+#: frontend/scripts/news.gd
+msgid "March"
+msgstr "March"
+
+#: frontend/scripts/news.gd
+msgid "April"
+msgstr "April"
+
+#: frontend/scripts/news.gd
+msgid "June"
+msgstr "Juni"
+
+#: frontend/scripts/news.gd
+msgid "July"
+msgstr "Juli"
+
+#: frontend/scripts/news.gd
+msgid "August"
+msgstr "August"
+
+#: frontend/scripts/news.gd
+msgid "September"
+msgstr "September"
+
+#: frontend/scripts/news.gd
+msgid "October"
+msgstr "Oktober"
+
+#: frontend/scripts/news.gd
+msgid "November"
+msgstr "November"
+
+#: frontend/scripts/news.gd
+msgid "December"
+msgstr "Dezember"
+
+#: frontend/scripts/news.gd
+msgid "Put the paper away (the Newspaper button of the top bar opens it again)"
+msgstr "Die Zeitung weglegen (der Knopf „Zeitung“ in der oberen Leiste öffnet sie wieder)"
+
+#: frontend/scripts/news.gd
+msgid "Read the newspaper of %s"
+msgstr "Die Zeitung lesen: {1}"
+
+#: frontend/scripts/news.gd
+msgid "+%d more"
+msgstr "+{1} weitere"
+
+#: frontend/scripts/news.gd
+msgid "Newspaper"
+msgstr "Zeitung"
+
+#: frontend/scripts/news.gd
+msgid "Front page of the latest season with world news, and the archive"
+msgstr "Titelseite der letzten Jahreszeit mit Weltnachrichten, dazu das Archiv"
+
+#: frontend/scripts/news.gd
+msgid "Older"
+msgstr "Älter"
+
+#: frontend/scripts/news.gd
+msgid "Newer"
+msgstr "Neuer"
+
+#: frontend/scripts/news.gd
+msgid "Archive"
+msgstr "Archiv"
+
+#: frontend/scripts/news.gd
+msgid "Seasonal edition, price one season"
+msgstr "Erscheint jede Jahreszeit, Preis: eine Jahreszeit"
+
+#: frontend/scripts/news.gd
+msgid "No. %d"
+msgstr "Nr. {1}"
+
+#: frontend/scripts/news.gd
+msgid "ALSO THIS SEASON"
+msgstr "AUSSERDEM IN DIESER JAHRESZEIT"
+
+#: frontend/scripts/news.gd
+msgid "Front page %d of %d"
+msgstr "Titelseite {1} von {2}"
+
+#: frontend/scripts/news.gd
+msgid "Source:"
+msgstr "Quelle:"
+
+#: frontend/scripts/news.gd
+msgid "WHAT IT MEANS FOR YOUR TERM"
+msgstr "WAS DAS FÜR DIE AMTSZEIT BEDEUTET"
+
+#: frontend/scripts/news.gd
+msgid "IN THE GAME"
+msgstr "IM SPIEL"
+
+#: frontend/scripts/news.gd
+msgid "Winter %d/%02d"
+msgstr "Winter {1}/{2}"
+
+#: frontend/scripts/news.gd
+msgid "EARLIER FRONT PAGES"
+msgstr "FRÜHERE TITELSEITEN"
+
+#: frontend/scripts/news.gd
+msgid "This is the first front page of your term. Each season with world news brings a new one; the Archive keeps them all."
+msgstr "Das ist die erste Titelseite dieser Amtszeit. Jede Jahreszeit mit Weltnachrichten bringt eine neue; das Archiv bewahrt alle auf."
+
+#: frontend/scripts/news.gd
+msgid "%d front pages"
+msgstr "{1} Titelseiten"
+
+#: frontend/scripts/news.gd
+msgid "Archive: click a season to read its front page"
+msgstr "Archiv: eine Jahreszeit anklicken, um ihre Titelseite zu lesen"
+
+#: frontend/scripts/orders.gd
+msgid "Nothing ordered. Pick a tool in the action bar and click a unit."
+msgstr "Nichts beauftragt. In der oberen Leiste ein Werkzeug wählen und ein Teilgebiet anklicken."
+
+#: frontend/scripts/orders.gd
+msgid "Show fewer"
+msgstr "Weniger zeigen"
+
+#: frontend/scripts/orders.gd
+msgid "Show all %d"
+msgstr "Alle {1} zeigen"
+
+#: frontend/scripts/orders.gd
+msgid "Other orders of this season"
+msgstr "Weitere Aufträge dieser Jahreszeit"
+
+#: frontend/scripts/orders.gd
+msgid "Take this order back."
+msgstr "Diesen Auftrag zurückziehen."
+
+#: frontend/scripts/orders.gd
+msgid "working, condition %.0f %%"
+msgstr "in Betrieb, Zustand {1} %"
+
+#: frontend/scripts/orders.gd
+msgid "given up when the season ends"
+msgstr "wird am Ende der Jahreszeit aufgegeben"
+
+#: frontend/scripts/orders.gd
+msgid "stopped when the season ends"
+msgstr "wird am Ende der Jahreszeit gestoppt"
+
+#: frontend/scripts/orders.gd
+msgid "queued, starts when the season ends (%d seasons to build)"
+msgstr "eingereiht, Beginn am Ende der Jahreszeit (Bauzeit {1} Jahreszeiten)"
+
+#: frontend/scripts/orders.gd
+msgid "building, %d seasons left"
+msgstr "im Bau, noch {1} Jahreszeiten"
+
+#: frontend/scripts/orders.gd
+msgid "Keep"
+msgstr "Behalten"
+
+#: frontend/scripts/orders.gd
+msgid "Take the order back and keep the work."
+msgstr "Den Auftrag zurückziehen und die Anlage behalten."
+
+#: frontend/scripts/orders.gd
+msgid "Stop"
+msgstr "Stoppen"
+
+#: frontend/scripts/orders.gd
+msgid "Remove"
+msgstr "Entfernen"
+
+#: frontend/scripts/orders.gd
+msgid "What giving it up would mean, before you decide."
+msgstr "Zeigt vor der Entscheidung, was die Aufgabe bedeuten würde."
+
+#: frontend/scripts/orders.gd
+msgid "It cannot be removed: %s."
+msgstr "Sie kann nicht entfernt werden: {1}."
+
+#: frontend/scripts/orders.gd
+msgid "%s spent on it are lost."
+msgstr "{1} sind dafür schon ausgegeben und verloren."
+
+#: frontend/scripts/orders.gd
+msgid "%s need not be spent any more."
+msgstr "{1} müssen nicht mehr ausgegeben werden."
+
+#: frontend/scripts/orders.gd
+msgid "You save %s a year for running it."
+msgstr "Das spart {1} Betriebskosten pro Jahr."
+
+#: frontend/scripts/orders.gd
+msgid "Stop at season end"
+msgstr "Am Ende der Jahreszeit stoppen"
+
+#: frontend/scripts/orders.gd
+msgid "Remove at season end"
+msgstr "Am Ende der Jahreszeit entfernen"
+
+#: frontend/scripts/orders.gd
+msgid "Keep it"
+msgstr "Doch behalten"
+
+#: frontend/scripts/politics.gd
+msgid "This run has simple elections: no camps, no programmes and no coalitions. After a lost election laws pass only by motions (window Law)."
+msgstr "Dieser Lauf hat einfache Wahlen: keine Lager, keine Programme und keine Koalitionen. Nach einer verlorenen Wahl gibt es Gesetze nur über Anträge (Fenster Gesetze)."
+
+#: frontend/scripts/politics.gd
+msgid "This run has no elections: there are no camps and no coalitions."
+msgstr "In diesem Lauf gibt es keine Wahlen und damit keine Lager und keine Koalitionen."
+
+#: frontend/scripts/politics.gd
+msgid "Choose a partner"
+msgstr "Einen Partner wählen"
+
+#: frontend/scripts/politics.gd
+msgid "Your camp won the election without a majority. A partner gives you one. It asks for laws and rules others out. A kept promise brings political capital, a broken one costs capital and approval and can end the coalition."
+msgstr "Das eigene Lager hat die Wahl ohne Mehrheit gewonnen. Ein Partner bringt die Mehrheit. Er verlangt Gesetze und schließt andere aus. Ein gehaltenes Versprechen bringt politisches Kapital, ein gebrochenes kostet Kapital und Zustimmung und kann die Koalition beenden."
+
+#: frontend/scripts/politics.gd
+msgid "If you choose nobody this season, you govern without a majority: every law costs half as much political capital again."
+msgstr "Ohne Partner in dieser Jahreszeit bleibt eine Regierung ohne Mehrheit: Jedes Gesetz kostet dann um die Hälfte mehr politisches Kapital."
+
+#: frontend/scripts/politics.gd
+msgid "An offer to join the government"
+msgstr "Ein Angebot, in die Regierung einzutreten"
+
+#: frontend/scripts/politics.gd
+msgid "You lost the election, but the {camp} offers you a place in its government. You then pass the laws on water supply and water rights yourself, and table motions for all others. You get back half of the political capital you lost. You cannot fight the bills of your own government."
+msgstr "Die Wahl ging verloren, aber {1} bietet einen Platz in der Regierung an. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt dann das eigene Lager, für alle anderen stellt es Anträge. Die Hälfte des verlorenen politischen Kapitals kommt zurück. Gegen die Vorhaben der eigenen Regierung lässt sich dann nichts unternehmen."
+
+#: frontend/scripts/politics.gd
+msgid "If you do not answer this season, you stay in opposition."
+msgstr "Ohne Antwort in dieser Jahreszeit bleibt es bei der Opposition."
+
+#: frontend/scripts/politics.gd
+msgid "{seats} of {all} seats together"
+msgstr "{1} von {2} Sitzen gemeinsam"
+
+#: frontend/scripts/politics.gd
+msgid "It asks for"
+msgstr "Verlangt"
+
+#: frontend/scripts/politics.gd
+msgid "It asks for no law."
+msgstr "Verlangt kein Gesetz."
+
+#: frontend/scripts/politics.gd
+msgid "It rules out"
+msgstr "Schließt aus"
+
+#: frontend/scripts/politics.gd
+msgid "{n} political capital"
+msgstr "{1#} politisches Kapital"
+
+#: frontend/scripts/politics.gd
+msgid "Govern with the {camp}"
+msgstr "Mit {1} regieren"
+
+#: frontend/scripts/politics.gd
+msgid "Join the government"
+msgstr "In die Regierung eintreten"
+
+#: frontend/scripts/politics.gd
+msgid "Chosen (cancel)"
+msgstr "Gewählt (zurückziehen)"
+
+#: frontend/scripts/politics.gd
+msgid "Seats in parliament"
+msgstr "Sitze im Parlament"
+
+#: frontend/scripts/politics.gd
+msgid "majority"
+msgstr "Mehrheit"
+
+#: frontend/scripts/politics.gd
+msgid "The next election is before spring {year}."
+msgstr "Die nächste Wahl ist vor dem Frühling {1}."
+
+#: frontend/scripts/politics.gd
+msgid "There is no further election in this run."
+msgstr "In diesem Lauf gibt es keine weitere Wahl."
+
+#: frontend/scripts/politics.gd
+msgid "in government"
+msgstr "in der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "Programme of the government"
+msgstr "Programm der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "The government brings these bills to a vote. You can turn a bill, trade your votes, or let it pass. Select a bill to see what you can do."
+msgstr "Diese Vorhaben bringt die Regierung zur Abstimmung. Jedes lässt sich abwenden, gegen Stimmen tauschen oder hinnehmen. Ein Vorhaben wählen, um die Möglichkeiten zu sehen."
+
+#: frontend/scripts/politics.gd
+msgid "The {n} bills of the government you belong to. You vote for them. You can offer a compromise."
+msgstr "Die {1} Vorhaben der eigenen Regierung. Das eigene Lager stimmt dafür. Ein Kompromiss lässt sich anbieten."
+
+#: frontend/scripts/politics.gd
+msgid "The government has no more bills before the next election."
+msgstr "Die Regierung hat vor der nächsten Wahl keine Vorhaben mehr."
+
+#: frontend/scripts/politics.gd
+msgid "vote at the end of {when}"
+msgstr "Abstimmung am Ende von: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "passes: {p} %"
+msgstr "Chance {1} %"
+
+#: frontend/scripts/politics.gd
+msgid "a law of yours"
+msgstr "ein eigenes Gesetz"
+
+#: frontend/scripts/politics.gd
+msgid "You have agreed to vote for this bill."
+msgstr "Das eigene Lager hat zugesagt, für dieses Vorhaben zu stimmen."
+
+#: frontend/scripts/politics.gd
+msgid "The government has refused to give this bill up."
+msgstr "Die Regierung hat abgelehnt, dieses Vorhaben aufzugeben."
+
+#: frontend/scripts/politics.gd
+msgid "Camps"
+msgstr "Lager"
+
+#: frontend/scripts/politics.gd
+msgid "Table a motion against it"
+msgstr "Einen Gegenantrag stellen"
+
+#: frontend/scripts/politics.gd
+msgid "Campaign among {group}"
+msgstr "Kampagne bei: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "this group loses {n} points"
+msgstr "diese Gruppe verliert {1} Punkte"
+
+#: frontend/scripts/politics.gd
+msgid "costs {capital} political capital, the bill then passes with {p} %"
+msgstr "kostet {1} politisches Kapital, das Vorhaben wird dann mit {2} % angenommen"
+
+#: frontend/scripts/politics.gd
+msgid "ordered"
+msgstr "beauftragt"
+
+#: frontend/scripts/politics.gd
+msgid "done"
+msgstr "erledigt"
+
+#: frontend/scripts/politics.gd
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: frontend/scripts/politics.gd
+msgid "Compromise: the government gives this bill up, and you vote for another one"
+msgstr "Kompromiss: Die Regierung gibt dieses Vorhaben auf, dafür stimmt das eigene Lager für ein anderes"
+
+#: frontend/scripts/politics.gd
+msgid "Vote for: {bill}"
+msgstr "Stimmen für: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "costs {capital} political capital, the government agrees with {p} %"
+msgstr "kostet {1} politisches Kapital, die Regierung stimmt mit {2} % zu"
+
+#: frontend/scripts/politics.gd
+msgid "No group loses by this bill, so there is no campaign against it."
+msgstr "Keine Gruppe verliert durch dieses Vorhaben, daher ist keine Kampagne dagegen möglich."
+
+#: frontend/scripts/politics.gd
+msgid "Your promises"
+msgstr "Eigene Versprechen"
+
+#: frontend/scripts/politics.gd
+msgid "until the end of {when}"
+msgstr "bis zum Ende von: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "for the whole term"
+msgstr "für die ganze Amtszeit"
+
+#: frontend/scripts/politics.gd
+msgid "kept"
+msgstr "gehalten"
+
+#: frontend/scripts/politics.gd
+msgid "broken"
+msgstr "gebrochen"
+
+#: frontend/scripts/politics.gd
+msgid "Your partner holds you to no promise in this term."
+msgstr "In dieser Amtszeit verlangt der Partner kein Versprechen."
+
+#: frontend/scripts/politics.gd
+msgid "Laws that other governments took back"
+msgstr "Gesetze, die andere Regierungen zurückgenommen haben"
+
+#: frontend/scripts/politics.gd
+msgid "Governments so far"
+msgstr "Bisherige Regierungen"
+
+#: frontend/scripts/politics.gd
+msgid "from {when}"
+msgstr "ab {1}"
+
+#: frontend/scripts/politics.gd
+msgid "Camps: {list}."
+msgstr "Lager: {1}."
+
+#: frontend/scripts/politics.gd
+msgid "{camp} for it ({n})"
+msgstr "{1} dafür ({2})"
+
+#: frontend/scripts/politics.gd
+msgid "{camp} against it ({n})"
+msgstr "{1} dagegen ({2})"
+
+#: frontend/scripts/politics.gd
+msgid "{camp} indifferent"
+msgstr "{1} unentschieden"
+
+#: frontend/scripts/politics.gd
+msgid ", in government"
+msgstr ", in der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "This breaks your promise to the {camp}: it costs capital and approval and can end the coalition."
+msgstr "Das bricht ein Versprechen an {1}: Es kostet Kapital und Zustimmung und kann die Koalition beenden."
+
+#: frontend/scripts/politics.gd
+msgid "This keeps your promise to the {camp} and costs half the capital."
+msgstr "Das hält ein Versprechen an {1} und kostet nur die Hälfte des Kapitals."
+
+#: frontend/scripts/politics.gd
+msgid "The government has a bill on this law: {bill}."
+msgstr "Die Regierung hat zu diesem Gesetz ein Vorhaben: {1}."
+
+#: frontend/scripts/run_panel.gd
+msgid "Junior partner: laws on water supply and water rights, motions for all others."
+msgstr "Juniorpartner: Gesetze zu Wasserversorgung und Wasserrechten selbst, alle anderen über Anträge."
+
+#: frontend/scripts/run_panel.gd
+msgid "You govern without a majority: every law costs more political capital."
+msgstr "Regierung ohne Mehrheit: Jedes Gesetz kostet mehr politisches Kapital."
+
+#: frontend/scripts/run_panel.gd
+msgid "Who governed"
+msgstr "Wer regierte"
+
+#: frontend/scripts/run_panel.gd
+msgid "Free play, no score"
+msgstr "Freies Spiel, ohne Wertung"
+
+#: frontend/scripts/run_panel.gd
+msgid "Scenario: %s"
+msgstr "Szenario: {1}"
+
+#: frontend/scripts/run_panel.gd
+msgid "Sandbox, no score"
+msgstr "Sandbox, ohne Wertung"
+
+#: frontend/scripts/run_panel.gd
+msgid "Campaign to %d"
+msgstr "Kampagne bis {1}"
+
+#: frontend/scripts/run_panel.gd
+msgid "Debrief"
+msgstr "Bilanz"
+
+#: frontend/scripts/run_panel.gd
+msgid "Details"
+msgstr "Einzelheiten"
+
+#: frontend/scripts/run_panel.gd
+msgid "The run is over."
+msgstr "Der Lauf ist zu Ende."
+
+#: frontend/scripts/run_panel.gd
+msgid "%d season%s left, to autumn %d"
+msgstr "noch {1} {1|Jahreszeit|Jahreszeiten}, bis Herbst {3}"
+
+#: frontend/scripts/run_panel.gd
+msgid "In opposition: laws only by motions"
+msgstr "In Opposition: Gesetze nur über Anträge"
+
+#: frontend/scripts/run_panel.gd
+msgid ", next election before spring %d."
+msgstr ", nächste Wahl vor dem Frühling {1}."
+
+#: frontend/scripts/run_panel.gd
+msgid "to the end of the run."
+msgstr "bis zum Ende des Laufs."
+
+#: frontend/scripts/run_panel.gd
+msgid "on track"
+msgstr "auf Kurs"
+
+#: frontend/scripts/run_panel.gd
+msgid "not counted yet"
+msgstr "noch nicht gezählt"
+
+#: frontend/scripts/run_panel.gd
+msgid "Reached"
+msgstr "Erreicht"
+
+#: frontend/scripts/run_panel.gd
+msgid ", debrief"
+msgstr ", Bilanz"
+
+#: frontend/scripts/run_panel.gd
+msgid "From %d on. The debrief at the end uses the same record."
+msgstr "Ab {1}. Die Bilanz am Ende nutzt dieselbe Messreihe."
+
+#: frontend/scripts/run_panel.gd
+msgid "Play on without a score"
+msgstr "Ohne Wertung weiterspielen"
+
+#: frontend/scripts/run_panel.gd
+msgid "New run"
+msgstr "Neuer Lauf"
+
+#: frontend/scripts/run_panel.gd
+msgid "Why it ended"
+msgstr "Warum er endete"
+
+#: frontend/scripts/run_panel.gd
+msgid "What was missed"
+msgstr "Was verfehlt wurde"
+
+#: frontend/scripts/run_panel.gd
+msgid "Objectives"
+msgstr "Ziele"
+
+#: frontend/scripts/run_panel.gd
+msgid "What happened"
+msgstr "Was geschah"
+
+#: frontend/scripts/run_panel.gd
+msgid "What you never saw"
+msgstr "Was verborgen blieb"
+
+#: frontend/scripts/run_panel.gd
+msgid "Score"
+msgstr "Wertung"
+
+#: frontend/scripts/run_panel.gd
+msgid "Score so far"
+msgstr "Wertung bisher"
+
+#: frontend/scripts/run_panel.gd
+msgid "For the seasons you played. Only a completed run gets a grade."
+msgstr "Für die gespielten Jahreszeiten. Eine Note gibt es nur für einen abgeschlossenen Lauf."
+
+#: frontend/scripts/run_panel.gd
+msgid "For comparison on this map: %.0f points without any decision, %.0f with a simple steady plan."
+msgstr "Zum Vergleich auf dieser Karte: {1} Punkte ganz ohne Entscheidung, {2} mit einem einfachen, stetigen Plan."
+
+#: frontend/scripts/run_panel.gd
+msgid "%d of the %d seasons were played in opposition, with laws only by motions."
+msgstr "{1} der {2} Jahreszeiten wurden in Opposition gespielt, mit Gesetzen nur über Anträge."
+
+#: frontend/scripts/run_panel.gd
+msgid "%.0f of %.0f points"
+msgstr "{1} von {2} Punkten"
+
+#: frontend/scripts/run_panel.gd
+msgid "The parts over time"
+msgstr "Die Teile im Lauf der Zeit"
+
+#: frontend/scripts/run_panel.gd
+msgid "People with safe drinking water"
+msgstr "Menschen mit sicherem Trinkwasser"
+
+#: frontend/scripts/run_panel.gd
+msgid "Share of the people"
+msgstr "Anteil der Menschen"
+
+#: frontend/scripts/run_panel.gd
+msgid "Ecology index of the rivers"
+msgstr "Ökologie-Index der Flüsse"
+
+#: frontend/scripts/run_panel.gd
+msgid "Index"
+msgstr "Index"
+
+#: frontend/scripts/run_panel.gd
+msgid "0 bad to 1 high"
+msgstr "0 schlecht bis 1 sehr gut"
+
+#: frontend/scripts/run_panel.gd
+msgid "Debt of the water fund (below zero: reserve)"
+msgstr "Schulden des Wasserfonds (unter null: Rücklage)"
+
+#: frontend/scripts/run_panel.gd
+msgid "% of GDP"
+msgstr "% des BIP"
+
+#: frontend/scripts/run_panel.gd
+msgid "Standing abroad"
+msgstr "Ansehen im Ausland"
+
+#: frontend/scripts/run_panel.gd
+msgid "Standing"
+msgstr "Ansehen"
+
+#: frontend/scripts/run_panel.gd
+msgid "None: you built nothing and passed no law."
+msgstr "Keine: Es wurde nichts gebaut und kein Gesetz beschlossen."
+
+#: frontend/scripts/run_panel.gd
+msgid "Open the preview of an order before you place it, and the debrief compares it with what came."
+msgstr "Wer vor einem Auftrag die Vorschau öffnet, kann sie in der Bilanz mit dem Ergebnis vergleichen."
+
+#: frontend/scripts/run_panel.gd
+msgid ", %.1f million EUR"
+msgstr ", {1} Mio. EUR"
+
+#: frontend/scripts/run_panel.gd
+msgid ". In effect from %s."
+msgstr ". Wirksam ab {1}."
+
+#: frontend/scripts/run_panel.gd
+msgid "%s in %s: expected %s to %s%s, came out at %s%s. %s"
+msgstr "{1} im {2}: erwartet {3} bis {4}{5}, eingetreten {6}{7}. {8}"
+
+#: frontend/scripts/run_panel.gd
+msgid "Within the preview."
+msgstr "Innerhalb der Vorschau."
+
+#: frontend/scripts/run_panel.gd
+msgid "Outside the preview."
+msgstr "Außerhalb der Vorschau."
+
+#: frontend/scripts/run_panel.gd
+msgid "Show all %d decisions"
+msgstr "Alle {1} Entscheidungen zeigen"
+
+#: frontend/scripts/run_panel.gd
+msgid "Levers"
+msgstr "Einstellungen"
+
+#: frontend/scripts/run_panel.gd
+msgid "A change counts from the next season on."
+msgstr "Eine Änderung gilt ab der nächsten Jahreszeit."
+
+#: frontend/scripts/run_panel.gd
+msgid "%.2f times"
+msgstr "{1}-fach"
+
+#: frontend/scripts/sankey.gd
+msgid "usual %s"
+msgstr "üblich {1}"
+
+#: frontend/scripts/sankey.gd
+msgid "%.0f %% of all water that came in"
+msgstr "{1} % des gesamten Zuflusses"
+
+#: frontend/scripts/sankey.gd
+msgid "Nothing flowed."
+msgstr "Nichts floss."
+
+#: frontend/scripts/sankey.gd
+msgid "%.1f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/sankey.gd
+msgid "%.2f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/sankey.gd
+msgid "%.1f billion m³"
+msgstr "{1} Mrd. m³"
+
+#: frontend/scripts/sankey.gd
+msgid "%.0f million m³"
+msgstr "{1} Mio. m³"
+
+#: frontend/scripts/sankey.gd
+msgid "%.1f million m³"
+msgstr "{1} Mio. m³"
+
+#: frontend/scripts/save_list.gd
+msgid "Automatic save"
+msgstr "Automatisch gespeichert"
+
+#: frontend/scripts/save_list.gd
+msgid "Quick save"
+msgstr "Schnell gespeichert"
+
+#: frontend/scripts/save_list.gd
+msgid "No saved campaign yet."
+msgstr "Noch keine Kampagne gespeichert."
+
+#: frontend/scripts/save_list.gd
+msgid "No named save yet. Give this one a name above."
+msgstr "Noch kein Spielstand mit Namen. Oben einen Namen eingeben."
+
+#: frontend/scripts/save_list.gd
+msgid "Its map is not installed here (package %s), so it cannot be loaded."
+msgstr "Seine Karte ist hier nicht installiert (Paket {1}), er lässt sich daher nicht laden."
+
+#: frontend/scripts/save_list.gd
+msgid "Delete"
+msgstr "Löschen"
+
+#: frontend/scripts/save_list.gd
+msgid "Overwrite"
+msgstr "Überschreiben"
+
+#: frontend/scripts/save_list.gd
+msgid "Load"
+msgstr "Laden"
+
+#: frontend/scripts/save_list.gd
+msgid "Delete %s?"
+msgstr "{1} löschen?"
+
+#: frontend/scripts/save_list.gd
+msgid "The file is removed for good."
+msgstr "Die Datei wird endgültig entfernt."
+
+#: frontend/scripts/save_list.gd
+msgid "Overwrite %s?"
+msgstr "{1} überschreiben?"
+
+#: frontend/scripts/save_list.gd
+msgid "The campaign saved there is replaced by the running one."
+msgstr "Die dort gespeicherte Kampagne wird durch die laufende ersetzt."
+
+#: frontend/scripts/save_list.gd
+msgid "This save cannot be loaded"
+msgstr "Dieser Spielstand lässt sich nicht laden"
+
+#: frontend/scripts/save_list.gd
+msgid "Try again"
+msgstr "Noch einmal versuchen"
+
+#: frontend/scripts/save_list.gd
+msgid "What you did in the running campaign since its last save is lost."
+msgstr "Alles, was in der laufenden Kampagne seit dem letzten Speichern geschah, geht verloren."
+
+#: frontend/scripts/save_list.gd
+msgid "Load %s?"
+msgstr "{1} laden?"
+
+#: frontend/scripts/save_list.gd
+msgid "Load anyway"
+msgstr "Trotzdem laden"
+
+#: frontend/scripts/save_store.gd
+msgid "This save cannot be read: %s."
+msgstr "Dieser Spielstand ist nicht lesbar: {1}."
+
+#: frontend/scripts/save_store.gd
+msgid ", ended"
+msgstr ", beendet"
+
+#: frontend/scripts/save_store.gd
+msgid ", %d %s planned"
+msgstr ", {1} {2} geplant"
+
+#: frontend/scripts/save_store.gd
+msgid ". Saved %s."
+msgstr ". Gespeichert: {1}."
+
+#: frontend/scripts/saves.gd
+msgid "Saves"
+msgstr "Spielstände"
+
+#: frontend/scripts/saves.gd
+msgid "Save the campaign or load another one (F5 quick save, F9 quick load)"
+msgstr "Die Kampagne speichern oder eine andere laden (F5 schnell speichern, F9 schnell laden)"
+
+#: frontend/scripts/saves.gd
+msgid "Save"
+msgstr "Speichern"
+
+#: frontend/scripts/saves.gd
+msgid "Name of the save"
+msgstr "Name des Spielstands"
+
+#: frontend/scripts/saves.gd
+msgid "Save the campaign"
+msgstr "Kampagne speichern"
+
+#: frontend/scripts/saves.gd
+msgid "Load a campaign"
+msgstr "Kampagne laden"
+
+#: frontend/scripts/saves.gd
+msgid "The map, the state of the country, works under construction and your open plan are kept."
+msgstr "Die Karte, der Zustand des Landes, laufende Bauten und der offene Plan bleiben erhalten."
+
+#: frontend/scripts/saves.gd
+msgid "Give the save a name first."
+msgstr "Zuerst einen Namen eingeben."
+
+#: frontend/scripts/saves.gd
+msgid "Saved as \"%s\"."
+msgstr "Gespeichert als „{1}“."
+
+#: frontend/scripts/saves.gd
+msgid "Not saved: %s"
+msgstr "Nicht gespeichert: {1}"
+
+#: frontend/scripts/saves.gd
+msgid "Quick save written (F9 loads it)"
+msgstr "Schnell gespeichert (F9 lädt den Stand)"
+
+#: frontend/scripts/saves.gd
+msgid "There is no quick save of this map yet. F5 makes one."
+msgstr "Für diese Karte gibt es noch keinen schnellen Spielstand. F5 legt einen an."
+
+#: frontend/scripts/saves.gd
+msgid "Saved automatically"
+msgstr "Automatisch gespeichert"
+
+#: frontend/scripts/sites.gd
+msgid "Sites"
+msgstr "Orte und Werke"
+
+#: frontend/scripts/sites.gd
+msgid "%s (%d sites)"
+msgstr "{1} ({2} Standorte)"
+
+#: frontend/scripts/sites.gd
+msgid "%s (closed %d)"
+msgstr "{1} (geschlossen {2})"
+
+#: frontend/scripts/sites.gd
+msgid "Site of"
+msgstr "Standort von"
+
+#: frontend/scripts/sites.gd
+msgid "Settlements and industry in"
+msgstr "Orte und Industrie in"
+
+#: frontend/scripts/sites.gd
+msgid "Back to now"
+msgstr "Zurück zu heute"
+
+#: frontend/scripts/sites.gd
+msgid "Preview of %d: towns, suburbs and works as they stood then. The game stays in %d."
+msgstr "Vorschau auf {1}: Orte, Vororte und Werke, wie sie damals standen. Das Spiel bleibt im Jahr {2}."
+
+#: frontend/scripts/sites.gd
+msgid "Drag to see how the towns and works grew and closed (%d to %d)."
+msgstr "Ziehen zeigt, wie Orte und Werke wuchsen und schlossen ({1} bis {2})."
+
+#: frontend/scripts/sites.gd
+msgid "%s m3/d, %d %% wells"
+msgstr "{1} m³ pro Tag, {2} % Brunnen"
+
+#: frontend/scripts/sites.gd
+msgid "%s (hamlet)"
+msgstr "{1} (Weiler)"
+
+#: frontend/scripts/sites.gd
+msgid "Kind"
+msgstr "Art"
+
+#: frontend/scripts/sites.gd
+msgid "town abroad"
+msgstr "Ort im Ausland"
+
+#: frontend/scripts/sites.gd
+msgid "outlying settlement of %s"
+msgstr "Außenort von {1}"
+
+#: frontend/scripts/sites.gd
+msgid "Country"
+msgstr "Land"
+
+#: frontend/scripts/sites.gd
+msgid "Population"
+msgstr "Einwohner"
+
+#: frontend/scripts/sites.gd
+msgid "about %s people in %d (population grid scaled to the municipal censuses)"
+msgstr "etwa {1} Menschen {2} (Bevölkerungsraster, an die Volkszählungen der Gemeinden angepasst)"
+
+#: frontend/scripts/sites.gd
+msgid "Water use"
+msgstr "Wassernutzung"
+
+#: frontend/scripts/sites.gd
+msgid "about %s m3/day (model estimate)"
+msgstr "etwa {1} m³ pro Tag (Modellschätzung)"
+
+#: frontend/scripts/sites.gd
+msgid "Growth"
+msgstr "Wachstum"
+
+#: frontend/scripts/sites.gd
+msgid "Unit"
+msgstr "Teilgebiet"
+
+#: frontend/scripts/sites.gd
+msgid "GHS-POP population grid (European Commission JRC, CC BY 4.0) scaled to the municipal censuses of the neighbour (Bavaria: Landesamt fuer Statistik; Czechia: CZSO; both CC BY 4.0) or, in the small foreign parts, to a national population index (UN WPP 2024, CC BY 3.0 IGO); name from GeoNames (CC BY 4.0); water use per head of the unit's demand table"
+msgstr "Bevölkerungsraster GHS-POP (Europäische Kommission, JRC, CC BY 4.0), angepasst an die Volkszählungen der Gemeinden im Nachbarland (Bayern: Landesamt für Statistik; Tschechien: CZSO; beide CC BY 4.0) oder, in den kleinen ausländischen Teilen, an einen nationalen Bevölkerungsindex (UN WPP 2024, CC BY 3.0 IGO); Name aus GeoNames (CC BY 4.0); Verbrauch pro Kopf aus der Bedarfstabelle des Teilgebiets"
+
+#: frontend/scripts/sites.gd
+msgid "%.0f people in %d (census)"
+msgstr "{1} Menschen {2} (Volkszählung)"
+
+#: frontend/scripts/sites.gd
+msgid "Connected"
+msgstr "Angeschlossen"
+
+#: frontend/scripts/sites.gd
+msgid "%.0f %% to the public supply (%.0f people)"
+msgstr "{1} % an der öffentlichen Versorgung ({2} Menschen)"
+
+#: frontend/scripts/sites.gd
+msgid "Public supply"
+msgstr "Öffentliche Versorgung"
+
+#: frontend/scripts/sites.gd
+msgid "%s m3/day, %.0f L per resident and day, with trade and network losses (supply statistics)"
+msgstr "{1} m³ pro Tag, {2} l pro Einwohner und Tag, mit Gewerbe und Netzverlusten (Versorgungsstatistik)"
+
+#: frontend/scripts/sites.gd
+msgid "Household wells"
+msgstr "Hausbrunnen"
+
+#: frontend/scripts/sites.gd
+msgid "about %s +- %s m3/day (estimate: wells are not metered)"
+msgstr "etwa {1} ± {2} m³ pro Tag (Schätzung: Brunnen haben keine Zähler)"
+
+#: frontend/scripts/sites.gd
+msgid "Total water use"
+msgstr "Wassernutzung gesamt"
+
+#: frontend/scripts/sites.gd
+msgid "about %s m3/day, %.0f %% from wells"
+msgstr "etwa {1} m³ pro Tag, {2} % aus Brunnen"
+
+#: frontend/scripts/sites.gd
+msgid "%s m3/day"
+msgstr "{1} m³ pro Tag"
+
+#: frontend/scripts/sites.gd
+msgid "Household use"
+msgstr "Verbrauch der Haushalte"
+
+#: frontend/scripts/sites.gd
+msgid "%.0f L per person and day (supply statistics)"
+msgstr "{1} l pro Person und Tag (Versorgungsstatistik)"
+
+#: frontend/scripts/sites.gd
+msgid "Built-up area"
+msgstr "Verbaute Fläche"
+
+#: frontend/scripts/sites.gd
+msgid "%.0f %% of its largest extent in the table years (the town grows outwards)"
+msgstr "{1} % ihrer größten Ausdehnung in den Tabellenjahren (der Ort wächst nach außen)"
+
+#: frontend/scripts/sites.gd
+msgid "population grid scaled to the municipal censuses; public supply and use per head from the supply statistics; household wells estimated from the unconnected population"
+msgstr "Bevölkerungsraster, angepasst an die Volkszählungen der Gemeinden; öffentliche Versorgung und Verbrauch pro Kopf aus der Versorgungsstatistik; Hausbrunnen aus der nicht angeschlossenen Bevölkerung geschätzt"
+
+#: frontend/scripts/sites.gd
+msgid "wastewater treatment plant"
+msgstr "Kläranlage"
+
+#: frontend/scripts/sites.gd
+msgid "People served"
+msgstr "Angeschlossene Menschen"
+
+#: frontend/scripts/sites.gd
+msgid "In operation"
+msgstr "In Betrieb"
+
+#: frontend/scripts/sites.gd
+msgid "since about %d (estimated from the national share of people connected to treatment and the plant size)"
+msgstr "seit etwa {1} (geschätzt aus dem landesweiten Anschlussgrad und der Größe der Anlage)"
+
+#: frontend/scripts/sites.gd
+msgid "since %d (plant history)"
+msgstr "seit {1} (Geschichte der Anlage)"
+
+#: frontend/scripts/sites.gd
+msgid "industrial or commercial estate abroad"
+msgstr "Industrie- oder Gewerbegebiet im Ausland"
+
+#: frontend/scripts/sites.gd
+msgid "industrial site"
+msgstr "Industriestandort"
+
+#: frontend/scripts/sites.gd
+msgid "%s works"
+msgstr "Werk: {1}"
+
+#: frontend/scripts/sites.gd
+msgid "Site area"
+msgstr "Fläche"
+
+#: frontend/scripts/sites.gd
+msgid "%.0f ha"
+msgstr "{1} ha"
+
+#: frontend/scripts/sites.gd
+msgid "(carried over from earlier reports)"
+msgstr "(aus früheren Berichten übernommen)"
+
+#: frontend/scripts/sites.gd
+msgid "Reported releases to water"
+msgstr "Gemeldete Einleitungen ins Wasser"
+
+#: frontend/scripts/sites.gd
+msgid "Nitrogen"
+msgstr "Stickstoff"
+
+#: frontend/scripts/sites.gd
+msgid "%s kg per year"
+msgstr "{1} kg pro Jahr"
+
+#: frontend/scripts/sites.gd
+msgid "Phosphorus"
+msgstr "Phosphor"
+
+#: frontend/scripts/sites.gd
+msgid "Oxygen demand (BOD)"
+msgstr "Sauerstoffbedarf (BSB)"
+
+#: frontend/scripts/sites.gd
+msgid "Equal to the wastewater of"
+msgstr "So viel wie das Abwasser von"
+
+#: frontend/scripts/sites.gd
+msgid "%s people"
+msgstr "{1} Menschen"
+
+#: frontend/scripts/sites.gd
+msgid "Size class"
+msgstr "Größenklasse"
+
+#: frontend/scripts/sites.gd
+msgid "Status"
+msgstr "Zustand"
+
+#: frontend/scripts/sites.gd
+msgid "not yet built in %d"
+msgstr "{1} noch nicht gebaut"
+
+#: frontend/scripts/sites.gd
+msgid "closed in %d, standing derelict in %d"
+msgstr "geschlossen {1}, steht {2} leer"
+
+#: frontend/scripts/sites.gd
+msgid "closed in %d, cleared site (brownfield) in %d"
+msgstr "geschlossen {1}, {2} geräumte Fläche (Brache)"
+
+#: frontend/scripts/sites.gd
+msgid "not standing in %d"
+msgstr "{1} nicht vorhanden"
+
+#: frontend/scripts/sites.gd
+msgid "into the river of unit %d"
+msgstr "in den Fluss von Teilgebiet {1}"
+
+#: frontend/scripts/sites.gd
+msgid "no river within reach"
+msgstr "kein Fluss in Reichweite"
+
+#: frontend/scripts/sites.gd
+msgid "site register (%s)"
+msgstr "Standortregister ({1})"
+
+#: frontend/scripts/sites.gd
+msgid "Dates:"
+msgstr "Daten:"
+
+#: frontend/scripts/sites.gd
+msgid "Opened"
+msgstr "Eröffnet"
+
+#: frontend/scripts/sites.gd
+msgid "%d (company and regional histories)"
+msgstr "{1} (Firmen- und Regionalgeschichte)"
+
+#: frontend/scripts/sites.gd
+msgid "before the records"
+msgstr "vor den Aufzeichnungen"
+
+#: frontend/scripts/sites.gd
+msgid "Closed"
+msgstr "Geschlossen"
+
+#: frontend/scripts/sites.gd
+msgid "still working"
+msgstr "noch in Betrieb"
+
+#: frontend/scripts/sites.gd
+msgid "First mapped"
+msgstr "Zuerst kartiert"
+
+#: frontend/scripts/sites.gd
+msgid "about %d (land-cover surveys 1990 to 2018; built between two surveys)"
+msgstr "etwa {1} (Landbedeckungskarten 1990 bis 2018; zwischen zwei Aufnahmen gebaut)"
+
+#: frontend/scripts/sites.gd
+msgid "in the first land-cover survey (1990); its earlier history is not recorded"
+msgstr "in der ersten Landbedeckungskarte (1990); die Zeit davor ist nicht erfasst"
+
+#: frontend/scripts/sites.gd
+msgid "Last mapped"
+msgstr "Zuletzt kartiert"
+
+#: frontend/scripts/sites.gd
+msgid "about %d (no longer an industrial area in the next survey)"
+msgstr "etwa {1} (in der nächsten Aufnahme keine Industriefläche mehr)"
+
+#: frontend/scripts/sites.gd
+msgid "about %d (built-up surveys of the GHSL 1975 to 2020; built between two of them)"
+msgstr "etwa {1} (Siedlungsaufnahmen GHSL 1975 bis 2020; zwischen zwei davon gebaut)"
+
+#: frontend/scripts/sites.gd
+msgid "about %d (no longer a large estate in the next survey)"
+msgstr "etwa {1} (in der nächsten Aufnahme kein großes Gebiet mehr)"
+
+#: frontend/scripts/sites.gd
+msgid "in the first built-up survey (1975); its earlier history is not recorded"
+msgstr "in der ersten Siedlungsaufnahme (1975); die Zeit davor ist nicht erfasst"
+
+#: frontend/scripts/sites.gd
+msgid "%d of 3"
+msgstr "{1} von 3"
+
+#: frontend/scripts/sites.gd
+msgid "%s from %s"
+msgstr "{1} aus {2}"
+
+#: frontend/scripts/sites.gd
+msgid "%.0f in %d, %.0f in %d"
+msgstr "{1} im Jahr {2}, {3} im Jahr {4}"
+
+#: frontend/scripts/start_screen.gd
+msgid "Your first game"
+msgstr "Dein erstes Spiel"
+
+#: frontend/scripts/start_screen.gd
+msgid "A guided tour in a small valley. You can leave it at any time."
+msgstr "Eine geführte Tour durch ein kleines Tal. Du kannst sie jederzeit verlassen."
+
+#: frontend/scripts/start_screen.gd
+msgid "First time here? Take the guided tour in a small valley."
+msgstr "Zum ersten Mal hier? Mach die geführte Tour durch ein kleines Tal."
+
+#: frontend/scripts/start_screen.gd
+msgid "A game about water"
+msgstr "Ein Spiel über Wasser"
+
+#: frontend/scripts/start_screen.gd
+msgid "Continue"
+msgstr "Weiterspielen"
+
+#: frontend/scripts/start_screen.gd
+msgid "Start"
+msgstr "Starten"
+
+#: frontend/scripts/start_screen.gd
+msgid "New game"
+msgstr "Neues Spiel"
+
+#: frontend/scripts/start_screen.gd
+msgid "%s: a campaign, a scenario from the record or the sandbox."
+msgstr "{1}: eine Kampagne, ein Szenario aus der Messreihe oder die Sandbox."
+
+#: frontend/scripts/start_screen.gd
+msgid "Choose"
+msgstr "Wählen"
+
+#: frontend/scripts/start_screen.gd
+msgid "%s, from the first season of the record."
+msgstr "{1}, ab der ersten Jahreszeit der Messreihe."
+
+#: frontend/scripts/start_screen.gd
+msgid "%d saved %s."
+msgstr "{1} {2} gespeichert."
+
+#: frontend/scripts/start_screen.gd
+msgid "New game: %s"
+msgstr "Neues Spiel: {1}"
+
+#: frontend/scripts/style.gd
+msgid "Label"
+msgstr "Beschriftung"
+
+#: frontend/scripts/style.gd
+msgid "Button"
+msgstr "Knopf"
+
+#: frontend/scripts/tutorial.gd
+msgid "Guided tour, %d of %d"
+msgstr "Geführte Tour, {1} von {2}"
+
+#: frontend/scripts/tutorial.gd
+msgid "Skip this step"
+msgstr "Schritt überspringen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Go on"
+msgstr "Weiter"
+
+#: frontend/scripts/tutorial.gd
+msgid "End the tour"
+msgstr "Tour beenden"
+
+#: frontend/scripts/tutorial.gd
+msgid "Play on"
+msgstr "Weiterspielen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Your valley"
+msgstr "Dein Tal"
+
+#: frontend/scripts/tutorial.gd
+msgid "This is the land you look after. Drag the map, zoom with the wheel, then click a place. The list on the left shows what you know about it. Much is still locked."
+msgstr "Um dieses Land kümmerst du dich. Ziehe die Karte, vergrößere mit dem Mausrad und klicke dann auf einen Ort. Die Liste links zeigt, was du darüber weißt. Vieles ist noch gesperrt."
+
+#: frontend/scripts/tutorial.gd
+msgid "Time passes in seasons"
+msgstr "Die Zeit vergeht in Jahreszeiten"
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Next season. Rain falls, rivers rise, people drink. You see the result at once."
+msgstr "Drücke „Nächste Jahreszeit“. Regen fällt, Flüsse steigen, Menschen trinken. Das Ergebnis siehst du sofort."
+
+#: frontend/scripts/tutorial.gd
+msgid "The season report"
+msgstr "Der Bericht"
+
+#: frontend/scripts/tutorial.gd
+msgid "The top story matters most. Read the report on the right, then close the note with Dismiss or Read the season report."
+msgstr "Die oberste Meldung ist die wichtigste. Lies den Bericht rechts und schließe dann die Notiz mit „Ausblenden“ oder „Bericht lesen“."
+
+#: frontend/scripts/tutorial.gd
+msgid "Ask why"
+msgstr "Frag nach dem Warum"
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Why? under a story in the report. Then follow one of the lines. The map shows the place of every cause."
+msgstr "Drücke „Warum?“ unter einer Meldung im Bericht. Folge dann einer der Zeilen. Die Karte zeigt den Ort jeder Ursache."
+
+#: frontend/scripts/tutorial.gd
+msgid "Knowledge comes first"
+msgstr "Zuerst kommt das Wissen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Open Research and start Rain gauges or Stream gauges. Without stations the game tells you what it does not know."
+msgstr "Öffne „Forschung“ und beginne mit Niederschlagsmessstellen oder Pegeln. Ohne Messstellen sagt dir das Spiel, was es nicht weiß."
+
+#: frontend/scripts/tutorial.gd
+msgid "Build wells"
+msgstr "Brunnen bauen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Open Build, choose Wells and click a town on the map. The panel below names the price."
+msgstr "Öffne „Bauen“, wähle „Brunnen“ und klicke auf einen Ort auf der Karte. Das Fenster darunter nennt den Preis."
+
+#: frontend/scripts/tutorial.gd
+msgid "Look before you pay"
+msgstr "Erst schauen, dann zahlen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Preview effect. Grey is the future without the wells, blue with them."
+msgstr "Drücke „Wirkung zeigen“. Grau ist die Zukunft ohne die Brunnen, blau jene mit ihnen."
+
+#: frontend/scripts/tutorial.gd
+msgid "Give the order"
+msgstr "Den Auftrag geben"
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Order. Construction starts when the season ends. The tab Projects shows the queue."
+msgstr "Drücke „Beauftragen“. Der Bau beginnt am Ende der Jahreszeit. Unter „Projekte“ siehst du, was ansteht."
+
+#: frontend/scripts/tutorial.gd
+msgid "Laws change what people do"
+msgstr "Gesetze ändern, was Menschen tun"
+
+#: frontend/scripts/tutorial.gd
+msgid "Open Law and look at one of them. A law costs political capital and works only after some seasons. Close the window when you have seen enough."
+msgstr "Öffne „Gesetze“ und sieh dir eines an. Ein Gesetz kostet politisches Kapital und wirkt erst nach einigen Jahreszeiten. Schließe das Fenster, wenn du genug gesehen hast."
+
+#: frontend/scripts/tutorial.gd
+msgid "Let it happen"
+msgstr "Lass es geschehen"
+
+#: frontend/scripts/tutorial.gd
+msgid "Press Next season again. Your orders and your research begin."
+msgstr "Drücke noch einmal „Nächste Jahreszeit“. Deine Aufträge und deine Forschung beginnen."
+
+#: frontend/scripts/tutorial.gd
+msgid "Put up a station"
+msgstr "Eine Messstelle errichten"
+
+#: frontend/scripts/tutorial.gd
+msgid "When the research is done, choose Station under Build and order one near a town. From then on you know its river or its rain. Not ready yet? Play a season or skip this."
+msgstr "Wenn die Forschung fertig ist, wähle unter „Bauen“ die „Messstelle“ und beauftrage eine nahe einem Ort. Von da an kennst du seinen Fluss oder seinen Regen. Noch nicht so weit? Spiele eine Jahreszeit oder überspringe den Schritt."
+
+#: frontend/scripts/tutorial.gd
+msgid "Where the water goes"
+msgstr "Wohin das Wasser geht"
+
+#: frontend/scripts/tutorial.gd
+msgid "Open More, then Water balance. Every stream is as wide as its water. Click a place on the map to see only its catchment."
+msgstr "Öffne „Mehr“ und dann „Wasserbilanz“. Jeder Strom ist so breit wie sein Wasser. Klicke auf einen Ort auf der Karte, um nur sein Einzugsgebiet zu sehen."
+
+#: frontend/scripts/tutorial.gd
+msgid "It is your country now"
+msgstr "Jetzt ist es dein Land"
+
+#: frontend/scripts/tutorial.gd
+msgid "Keep the taps running and the water clean. Ask Why? whenever something goes wrong, and ask your advisors when you want to hear five opinions."
+msgstr "Sorge dafür, dass Wasser aus den Hähnen kommt und sauber bleibt. Frag „Warum?“, wenn etwas schiefgeht, und frag deine Berater, wenn du fünf Meinungen hören willst."
+
+#: frontend/scripts/views.gd
+msgid "model estimate"
+msgstr "Modellschätzung"
+
+#: frontend/scripts/views.gd
+msgid "Ecological status after the EU Water Framework Directive (high, good, moderate, poor, bad), estimated from the pressures the model computes; the worst element sets the class (one out, all out). Not a biological survey."
+msgstr "Ökologischer Zustand nach der Wasserrahmenrichtlinie der EU (sehr gut, gut, mäßig, unbefriedigend, schlecht), geschätzt aus den Belastungen, die das Modell berechnet; der schlechteste Teil bestimmt die Klasse (Worst-Case-Prinzip). Keine biologische Erhebung."
+
+#: frontend/scripts/views.gd
+msgid "The quality element with the worst class, which sets the status of the reach."
+msgstr "Die Qualitätskomponente mit der schlechtesten Klasse; sie bestimmt den Zustand des Abschnitts."
+
+#: frontend/scripts/views.gd
+msgid "Combined pressure index: barriers, impounded, residual-flow and peaking reaches, built-up and farmed land beside the river, straightened length and built banks (NGP 2021 survey, CORINE), weighted by a proportional-odds regression on the reported status of half of the rivers. Where it exists it sets the class in place of the single surveyed pressures."
+msgstr "Gemeinsamer Belastungsindex: Querbauwerke, Stau-, Restwasser- und Schwallstrecken, bebautes und bewirtschaftetes Land am Fluss, begradigte Länge und verbaute Ufer (Erhebung NGP 2021, CORINE), gewichtet mit einer ordinalen Regression auf den gemeldeten Zustand der Hälfte der Flüsse. Wo er vorliegt, bestimmt er die Klasse statt der einzelnen erhobenen Belastungen."
+
+#: frontend/scripts/views.gd
+msgid "Continuity: impassable transverse structures (weirs, dams, steps) in the fish regions, weighted by region, per km of fish river (NGP 2021 survey)."
+msgstr "Durchgängigkeit: unpassierbare Querbauwerke (Wehre, Talsperren, Sohlstufen) in den Fischregionen, nach Region gewichtet, pro km Fischgewässer (Erhebung NGP 2021)."
+
+#: frontend/scripts/views.gd
+msgid "Hydropeaking: ratio of peak to base flow below storage plants; good up to 1:3 (QZV Oekologie OG 2010, section 13)."
+msgstr "Schwall und Sunk: Verhältnis von höchstem zu niedrigstem Abfluss unter Speicherkraftwerken; gut bis 1:3 (QZV Ökologie OG 2010, § 13)."
+
+#: frontend/scripts/views.gd
+msgid "Impoundment: share of the fish river held back above weirs (NGP 2021 survey)."
+msgstr "Stau: Anteil des Fischgewässers, der über Wehren aufgestaut ist (Erhebung NGP 2021)."
+
+#: frontend/scripts/views.gd
+msgid "Residual flow below diversions against the minimum of the QZV Oekologie OG 2010, section 13."
+msgstr "Restwasser unter Ausleitungen gegenüber dem Mindestabfluss der QZV Ökologie OG 2010, § 13."
+
+#: frontend/scripts/views.gd
+msgid "Flow regime: mean, low, high flow and day-to-day variability against a run without water use and reservoirs (IAHRIS ratio indices)."
+msgstr "Abflussgeschehen: Mittel-, Nieder- und Hochwasser und Schwankung von Tag zu Tag gegenüber einem Lauf ohne Wassernutzung und Speicher (Verhältniszahlen nach IAHRIS)."
+
+#: frontend/scripts/views.gd
+msgid "Fine sediment: suspended sediment above the reference with the fields under grass."
+msgstr "Feinsediment: Schwebstoffe über dem Bezugswert, bei dem die Äcker Grünland wären."
+
+#: frontend/scripts/views.gd
+msgid "Floodplain index: 0.60 with all banks diked, 1 with all floodplains reconnected."
+msgstr "Auenindex: 0,60, wenn alle Ufer eingedämmt sind, 1, wenn alle Auen angebunden sind."
+
+#: frontend/scripts/views.gd
+msgid "Season maximum of the daily water temperature against the limit of the fish region (QZV Oekologie OG Anlage H1): upper trout zone = epirhithral, lower trout zone = metarhithral, grayling zone = hyporhithral, barbel zone = epipotamal, bream zone = metapotamal."
+msgstr "Höchste Tagestemperatur des Wassers in der Jahreszeit gegenüber dem Grenzwert der Fischregion (QZV Ökologie OG, Anlage H1): obere Forellenregion = Epirhithral, untere Forellenregion = Metarhithral, Äschenregion = Hyporhithral, Barbenregion = Epipotamal, Brachsenregion = Metapotamal."
+
+#: frontend/scripts/views.gd
+msgid "Lithology: the dominant rock group of the unit (geological map 1:500,000)."
+msgstr "Gestein: die vorherrschende Gesteinsgruppe des Teilgebiets (geologische Karte 1:500.000)."
+
+#: frontend/scripts/views.gd
+msgid "Karst share: the part of the unit on soluble rock (limestone, dolomite, gypsum) that drains through caves to springs."
+msgstr "Karstanteil: der Teil des Teilgebiets auf löslichem Gestein (Kalk, Dolomit, Gips), der durch Höhlen zu Quellen entwässert."
+
+#: frontend/scripts/views.gd
+msgid "Hydraulic conductivity (the speed of water through the rock at a unit gradient) and specific yield (the share of the rock volume that drains under gravity)."
+msgstr "Hydraulische Leitfähigkeit (wie schnell Wasser bei einem Gefälle von 1 durch das Gestein fließt) und entwässerbare Porosität (der Anteil des Gesteinsvolumens, der unter Schwerkraft ausläuft)."
+
+#: frontend/scripts/views.gd
+msgid "Season mean nitrate-N and total phosphorus against the good/moderate boundaries."
+msgstr "Mittleres Nitrat (als Stickstoff) und Gesamtphosphor der Jahreszeit gegenüber den Grenzen zwischen gut und mäßig."
+
+#: frontend/scripts/views.gd
+msgid "map %d"
+msgstr "Karte {1}"
+
+#: frontend/scripts/views.gd
+msgid "Soil loss per season"
+msgstr "Bodenabtrag pro Jahreszeit"
+
+#: frontend/scripts/views.gd
+msgid "Soil eroded on the land (estimate)"
+msgstr "Auf dem Land abgetragener Boden (Schätzung)"
+
+#: frontend/scripts/views.gd
+msgid "Reservoir capacity left"
+msgstr "Verbliebener Speicherraum"
+
+#: frontend/scripts/views.gd
+msgid "% of the original"
+msgstr "% des ursprünglichen"
+
+#: frontend/scripts/views.gd
+msgid "Reservoir filling with sediment"
+msgstr "Verlandung des Speichers"
+
+#: frontend/scripts/views.gd
+msgid "Emissions of the peat soils"
+msgstr "Emissionen der Moorböden"
+
+#: frontend/scripts/views.gd
+msgid "t CO2 equivalent per year"
+msgstr "t CO2-Äquivalent pro Jahr"
+
+#: frontend/scripts/views.gd
+msgid "Peat soils (IPCC factors)"
+msgstr "Moorböden (Faktoren des IPCC)"
+
+#: frontend/scripts/views.gd
+msgid "Basins"
+msgstr "Becken"
+
+#: frontend/scripts/views.gd
+msgid "Injection"
+msgstr "Einleitung"
+
+#: frontend/scripts/views.gd
+msgid "Bank filtrate"
+msgstr "Uferfiltrat"
+
+#: frontend/scripts/views.gd
+msgid "Water put into the aquifer"
+msgstr "In den Grundwasserleiter eingebrachtes Wasser"
+
+#: frontend/scripts/views.gd
+msgid "thousand m3 per season"
+msgstr "Tsd. m³ pro Jahreszeit"
+
+#: frontend/scripts/views.gd
+msgid "Managed recharge"
+msgstr "Grundwasseranreicherung"
+
+#: frontend/scripts/views.gd
+msgid "Hour of"
+msgstr "Stunde am"
+
+#: frontend/scripts/views.gd
+msgid "Flow at the unit outlet"
+msgstr "Abfluss am Auslass des Teilgebiets"
+
+#: frontend/scripts/views.gd
+msgid "Highest hourly peak of the season"
+msgstr "Höchste Stundenspitze der Jahreszeit"
+
+#: frontend/scripts/views.gd
+msgid "Hourly flow"
+msgstr "Stündlicher Abfluss"
+
+#: frontend/scripts/views.gd
+msgid "Daily mean (the daily model)"
+msgstr "Tagesmittel (das Tagesmodell)"
+
+#: frontend/scripts/views.gd
+msgid "Town runoff into the basins"
+msgstr "Abfluss des Orts in die Becken"
+
+#: frontend/scripts/views.gd
+msgid "Throttled outflow"
+msgstr "Gedrosselter Abfluss"
+
+#: frontend/scripts/views.gd
+msgid "Inspector"
+msgstr "Auskunft"
+
+#: frontend/scripts/views.gd
+msgid "%s: simulated, not governed. Its water, towns and rivers run in the model, but you cannot build, legislate or spend there, and it does not count in your budget, approval or national figures."
+msgstr "{1}: simuliert, nicht regiert. Wasser, Orte und Flüsse laufen im Modell mit, aber Bauen, Gesetze und Ausgaben sind dort nicht möglich, und das Land zählt nicht in Budget, Zustimmung oder nationalen Zahlen."
+
+#: frontend/scripts/views.gd
+msgid "The other map views your knowledge allows: snow, soil, springs, land cover, ecology and more."
+msgstr "Die anderen Ansichten, die das Wissen schon erlaubt: Schnee, Boden, Quellen, Landbedeckung, Ökologie und mehr."
+
+#: frontend/scripts/views.gd
+msgid "%s More views (%d)"
+msgstr "{1} Weitere Ansichten ({2})"
+
+#: frontend/scripts/views.gd
+msgid "Views that need research, stations or knowledge you do not have yet."
+msgstr "Ansichten, für die noch Forschung, Messstellen oder Wissen fehlen."
+
+#: frontend/scripts/views.gd
+msgid "%s Locked views (%d)"
+msgstr "{1} Gesperrte Ansichten ({2})"
+
+#: frontend/scripts/views.gd
+msgid "Over the map"
+msgstr "Über der Karte"
+
+#: frontend/scripts/views.gd
+msgid "Opened by your research: look at it once to file it under More views."
+msgstr "Durch die Forschung geöffnet: einmal ansehen, dann steht sie unter „Weitere Ansichten“."
+
+#: frontend/scripts/views.gd
+msgid "%s\nLocked: %s"
+msgstr "{1}\nGesperrt: {2}"
+
+#: frontend/scripts/views.gd
+msgid "Detail level %d of %d: %s\n%s"
+msgstr "Detailstufe {1} von {2}: {3}\n{4}"
+
+#: frontend/scripts/views.gd
+msgid "Next level %s"
+msgstr "Nächste Stufe: {1}"
+
+#: frontend/scripts/views.gd
+msgid "Map view · detail %d of %d: %s"
+msgstr "Ansicht · Stufe {1} von {2}: {3}"
+
+#: frontend/scripts/views.gd
+msgid "Next level"
+msgstr "Nächste Stufe"
+
+#: frontend/scripts/views.gd
+msgid "▾ Fewer classes"
+msgstr "▾ Weniger Klassen"
+
+#: frontend/scripts/views.gd
+msgid "▸ All %d classes"
+msgstr "▸ Alle {1} Klassen"
+
+#: frontend/scripts/views.gd
+msgid "estimated (hatching grows with the uncertainty)"
+msgstr "geschätzt (dichter: unsicherer)"
+
+#: frontend/scripts/views.gd
+msgid "Nothing selected"
+msgstr "Nichts ausgewählt"
+
+#: frontend/scripts/views.gd
+msgid "Click a unit, a town or a factory on the map."
+msgstr "Ein Teilgebiet, einen Ort oder ein Werk auf der Karte anklicken."
+
+#: frontend/scripts/views.gd
+msgid "%s · unit %d"
+msgstr "{1} · Teilgebiet {2}"
+
+#: frontend/scripts/views.gd
+msgid "NOT KNOWN"
+msgstr "NICHT BEKANNT"
+
+#: frontend/scripts/views.gd
+msgid "Site"
+msgstr "Standort"
+
+#: frontend/scripts/water_balance.gd
+msgid "Water balance"
+msgstr "Wasserbilanz"
+
+#: frontend/scripts/water_balance.gd
+msgid "Above %s"
+msgstr "Oberhalb von {1}"
+
+#: frontend/scripts/water_balance.gd
+msgid "Only %s"
+msgstr "Nur {1}"
+
+#: frontend/scripts/water_balance.gd
+msgid "Click a place on the map first to see the water above it."
+msgstr "Zuerst einen Ort auf der Karte anklicken, um das Wasser oberhalb zu sehen."
+
+#: frontend/scripts/water_balance.gd
+msgid "mm"
+msgstr "mm"
+
+#: frontend/scripts/water_balance.gd
+msgid "No season has been played yet. Press Next season."
+msgstr "Noch wurde keine Jahreszeit gespielt. „Nächste Jahreszeit“ drücken."
+
+#: frontend/scripts/water_balance.gd
+msgid "The balance closes: everything that came in went out or is still stored."
+msgstr "Die Bilanz geht auf: Alles, was hereinkam, floss hinaus oder ist noch gespeichert."
+
+#: frontend/scripts/water_balance.gd
+msgid "The balance does not close: %s are not explained."
+msgstr "Die Bilanz geht nicht auf: {1} sind nicht erklärt."
+
+#: frontend/scripts/water_balance.gd
+msgid "Only what somebody measures or writes down is shown."
+msgstr "Gezeigt wird nur, was jemand misst oder aufschreibt."
+
+#: frontend/scripts/water_balance.gd
+msgid "Water use, drawn larger"
+msgstr "Wassernutzung, größer gezeichnet"
+
+#: frontend/scripts/water_balance.gd
+msgid "Nobody took water here."
+msgstr "Hier hat niemand Wasser entnommen."
+
+#: frontend/scripts/water_balance.gd
+msgid "Hatched: not measured, the difference of the other streams."
+msgstr "Schraffiert: nicht gemessen, die Differenz der anderen Ströme."
+
+#: frontend/scripts/weather.gd
+msgid "Flash flood"
+msgstr "Sturzflut"
+
+#: frontend/scripts/weather.gd
+msgid "Debris flow"
+msgstr "Mure"
+
+#: frontend/scripts/weather.gd
+msgid "Avalanche"
+msgstr "Lawine"
+
+#: frontend/scripts/weather.gd
+msgid "Ice jam"
+msgstr "Eisstoß"
+
+#: frontend/scripts/weather.gd
+msgid "Weather of the season"
+msgstr "Wetter der Jahreszeit"
+
+#: frontend/scripts/weather.gd
+msgid "Plays the weather of each season on the map after Next season: rain, snowfall, clouds and strong wind, storms hour by hour, flash floods where they happen. Drawn from the weather of the simulation; the wind direction is drawn from the prevailing winds, not measured."
+msgstr "Spielt nach „Nächste Jahreszeit“ das Wetter der Jahreszeit auf der Karte: Regen, Schneefall, Wolken und starken Wind, Gewitter Stunde für Stunde, Sturzfluten dort, wo sie geschehen. Gezeichnet nach dem Wetter der Simulation; die Windrichtung folgt den vorherrschenden Winden und ist nicht gemessen."
+
+#: frontend/scripts/weather.gd
+msgid "Replay"
+msgstr "Wiederholen"
+
+#: frontend/scripts/weather.gd
+msgid "Play the weather of the last season again."
+msgstr "Das Wetter der letzten Jahreszeit noch einmal spielen."
+
+#: frontend/scripts/weather.gd
+msgid "%s, %02d:00 · the storm hour by hour"
+msgstr "{1}, {2}:00 Uhr · das Gewitter Stunde für Stunde"
+
+#: frontend/scripts/weather.gd
+msgid "heavy rain"
+msgstr "Starkregen"
+
+#: frontend/scripts/weather.gd
+msgid "strong wind"
+msgstr "starker Wind"
+
+#: frontend/scripts/weather.gd
+msgid "Skip to the season report"
+msgstr "Zum Bericht springen"
+
+#: frontend/scripts/weather.gd
+msgid "Ends the weather of the season; the weather layer can be switched off in the view list."
+msgstr "Beendet das Wetter der Jahreszeit; die Wetterebene lässt sich in der Liste der Ansichten abschalten."
+
+#: frontend/scripts/weather.gd
+msgid "Precipitation, mean of the land"
+msgstr "Niederschlag, Mittel des Landes"
+
+#: frontend/scripts/weather.gd
+msgid "mm per day"
+msgstr "mm pro Tag"
+
+#: frontend/scripts/weather.gd
+msgid "Rain and snow of the season (rain gauges)"
+msgstr "Regen und Schnee der Jahreszeit (Niederschlagsmessstellen)"
+
+#: frontend/scripts/weather.gd
+msgid "Rain and snow of the season"
+msgstr "Regen und Schnee der Jahreszeit"
+
+#: frontend/scripts/weather.gd
+msgid "%s %d · the weather of the season"
+msgstr "{1} {2} · das Wetter der Jahreszeit"
+
+#: frontend/scripts/weather.gd
+msgid "Rain and snow"
+msgstr "Regen und Schnee"
+
+#: frontend/scripts/weather.gd
+msgid "Of it snow"
+msgstr "Davon Schnee"
+
+#: frontend/scripts/weather.gd
+msgid "Storm"
+msgstr "Gewitter"
+
+#: frontend/scripts/weather.gd
+msgid "Heavy snowfall in places"
+msgstr "Örtlich starker Schneefall"
+
+#: frontend/scripts/weather.gd
+msgid "Storm: heavy rain in places"
+msgstr "Gewitter: örtlich Starkregen"
+
+#: frontend/scripts/weather.gd
+msgid "Snowfall"
+msgstr "Schneefall"
+
+#: frontend/scripts/weather.gd
+msgid "Rain across the land"
+msgstr "Regen im ganzen Land"
+
+#: frontend/scripts/weather.gd
+msgid "Snow showers"
+msgstr "Schneeschauer"
+
+#: frontend/scripts/weather.gd
+msgid "Showers"
+msgstr "Schauer"
+
+#: frontend/scripts/weather.gd
+msgid "Overcast"
+msgstr "Bedeckt"
+
+#: frontend/scripts/weather.gd
+msgid "Clouds and sun"
+msgstr "Wolken und Sonne"
+
+#: frontend/scripts/weather.gd
+msgid "Fair weather"
+msgstr "Schönes Wetter"
+
+#: frontend/scripts/weather.gd
+msgid "Dry and windy"
+msgstr "Trocken und windig"
+
+#: frontend/scripts/weather.gd
+msgid ", windy"
+msgstr ", windig"
+
+#: frontend/scripts/wetland_tool.gd
+msgid "Move over a unit to see its wetland."
+msgstr "Mit der Maus auf ein Teilgebiet zeigen, um sein Feuchtgebiet zu sehen."
+
+#: frontend/scripts/wetland_tool.gd
+msgid "Unit %d has no wetland data."
+msgstr "Teilgebiet {1} hat keine Daten zu Feuchtgebieten."
+
+#: frontend/scripts/wetland_tool.gd
+msgid "Unit %d: wetland %.0f ha (%.2f %% of the unit), %.0f ha at the start."
+msgstr "Teilgebiet {1}: Feuchtgebiet {2} ha ({3} % des Teilgebiets), am Beginn {4} ha."
+
+#: frontend/scripts/wetland_tool.gd
+msgid "No more former wetland to restore here."
+msgstr "Hier lässt sich kein früheres Feuchtgebiet mehr wiederherstellen."
+
+#: frontend/scripts/wetland_tool.gd
+msgid "One order can restore up to %.2f %%."
+msgstr "Ein Auftrag kann bis zu {1} % wiederherstellen."
+
+#: frontend/scripts/wetland_tool.gd
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: frontend/scripts/wetland_tool.gd
+msgid "Drain"
+msgstr "Entwässern"
+
+#: frontend/scripts/wetland_tool.gd
+msgid "%s: %.2f %% of the unit after the order (%+.0f ha)"
+msgstr "{1}: {2} % des Teilgebiets nach dem Auftrag ({3} ha)"
+
+#: frontend/assets/news/credits.cfg
+msgid "Sputnik 1 (replica)"
+msgstr "Sputnik 1 (Nachbau)"
+
+#: frontend/assets/news/credits.cfg
+msgid "NASA, public domain, via Wikimedia Commons"
+msgstr "NASA, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Replica of Sputnik 1, the first artificial satellite, launched in October 1957."
+msgstr "Nachbau von Sputnik 1, dem ersten künstlichen Satelliten, gestartet im Oktober 1957."
+
+#: frontend/assets/news/credits.cfg
+msgid "TIROS-1 television image of Earth"
+msgstr "Fernsehbild der Erde von TIROS-1"
+
+#: frontend/assets/news/credits.cfg
+msgid "An early television picture of Earth's clouds from the TIROS-1 weather satellite, 1960."
+msgstr "Ein frühes Fernsehbild der Wolken über der Erde vom Wettersatelliten TIROS-1, 1960."
+
+#: frontend/assets/news/credits.cfg
+msgid "Rachel Carson"
+msgstr "Rachel Carson"
+
+#: frontend/assets/news/credits.cfg
+msgid "U.S. Fish and Wildlife Service, public domain, via Wikimedia Commons"
+msgstr "U.S. Fish and Wildlife Service, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Rachel Carson, the biologist and author of Silent Spring."
+msgstr "Rachel Carson, Biologin und Autorin von „Der stumme Frühling“."
+
+#: frontend/assets/news/credits.cfg
+msgid "Earthrise, Apollo 8"
+msgstr "Erdaufgang, Apollo 8"
+
+#: frontend/assets/news/credits.cfg
+msgid "Earth rising over the lunar horizon, photographed by Apollo 8 in December 1968."
+msgstr "Die Erde geht über dem Mondhorizont auf, fotografiert von Apollo 8 im Dezember 1968."
+
+#: frontend/assets/news/credits.cfg
+msgid "Landsat 1 (ERTS-1) satellite"
+msgstr "Satellit Landsat 1 (ERTS-1)"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Landsat 1 satellite with solar panels deployed, shortly before its 1972 launch."
+msgstr "Der Satellit Landsat 1 mit ausgeklappten Solarflügeln, kurz vor seinem Start 1972."
+
+#: frontend/assets/news/credits.cfg
+msgid "Reading about gas rationing, 1974"
+msgstr "Zeitungsbericht über die Benzinrationierung, 1974"
+
+#: frontend/assets/news/credits.cfg
+msgid "EPA Documerica, National Archives, public domain, via Wikimedia Commons"
+msgstr "EPA Documerica, National Archives, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "A motorist reads of gas rationing next to a 'No gas' sign, Oregon, January 1974."
+msgstr "Ein Autofahrer liest neben einem Schild „Kein Benzin“ über die Rationierung, Oregon, Jänner 1974."
+
+#: frontend/assets/news/credits.cfg
+msgid "Cars queueing at a gas station, 1979"
+msgstr "Autoschlange an einer Tankstelle, 1979"
+
+#: frontend/assets/news/credits.cfg
+msgid "Library of Congress, public domain, via Wikimedia Commons"
+msgstr "Library of Congress, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Cars line up for fuel at a Maryland service station in June 1979."
+msgstr "Autos stehen im Juni 1979 an einer Tankstelle in Maryland um Treibstoff an."
+
+#: frontend/assets/news/credits.cfg
+msgid "Damaged unit 4 reactor and shelter at Chernobyl"
+msgstr "Beschädigter Block 4 und Schutzhülle in Tschernobyl"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: IAEA Imagebank, CC BY-SA 2.0, via Wikimedia Commons"
+msgstr "Foto: IAEA Imagebank, CC BY-SA 2.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The damaged unit 4 reactor building and its shelter at the Chernobyl plant."
+msgstr "Das beschädigte Reaktorgebäude von Block 4 und seine Schutzhülle im Kraftwerk Tschernobyl."
+
+#: frontend/assets/news/credits.cfg
+msgid "Opening in the Berlin Wall at the Brandenburg Gate, 1989"
+msgstr "Öffnung der Berliner Mauer am Brandenburger Tor, 1989"
+
+#: frontend/assets/news/credits.cfg
+msgid "U.S. Department of Defense, public domain, via Wikimedia Commons"
+msgstr "U.S. Department of Defense, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "East and West Germans meet at a new opening in the Berlin Wall, December 1989."
+msgstr "Ost- und Westdeutsche treffen sich an einer neuen Öffnung der Berliner Mauer, Dezember 1989."
+
+#: frontend/assets/news/credits.cfg
+msgid "NeXT computer used as the first Web server"
+msgstr "NeXT-Computer, der erste Webserver"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Coolcaesar, CC BY-SA 3.0, via Wikimedia Commons"
+msgstr "Foto: Coolcaesar, CC BY-SA 3.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The NeXT workstation at CERN that served as the first Web server."
+msgstr "Der NeXT-Rechner am CERN, der als erster Webserver diente."
+
+#: frontend/assets/news/credits.cfg
+msgid "TRMM satellite during assembly"
+msgstr "Satellit TRMM beim Zusammenbau"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Tropical Rainfall Measuring Mission satellite during assembly at Goddard."
+msgstr "Der Satellit der Tropical Rainfall Measuring Mission beim Zusammenbau in Goddard."
+
+#: frontend/assets/news/credits.cfg
+msgid "GRACE satellite (artist's concept)"
+msgstr "Satellit GRACE (künstlerische Darstellung)"
+
+#: frontend/assets/news/credits.cfg
+msgid "Artist's concept of a GRACE satellite, which maps Earth's gravity and water mass."
+msgstr "Künstlerische Darstellung eines GRACE-Satelliten, der Schwerefeld und Wassermassen der Erde vermisst."
+
+#: frontend/assets/news/credits.cfg
+msgid "Lehman Brothers headquarters, 15 September 2008"
+msgstr "Zentrale von Lehman Brothers, 15. September 2008"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Robert Scoble, CC BY 2.0, via Wikimedia Commons"
+msgstr "Foto: Robert Scoble, CC BY 2.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Crowds outside the Lehman Brothers headquarters in New York on the day of its bankruptcy."
+msgstr "Menschenmenge vor der Zentrale von Lehman Brothers in New York am Tag der Insolvenz."
+
+#: frontend/assets/news/credits.cfg
+msgid "SMOS satellite scale model"
+msgstr "Modell des Satelliten SMOS"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: DLR German Aerospace Center, CC BY 2.0, via Wikimedia Commons"
+msgstr "Foto: DLR, Deutsches Zentrum für Luft- und Raumfahrt, CC BY 2.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Scale model of ESA's SMOS satellite, which measures soil moisture and ocean salinity."
+msgstr "Modell des ESA-Satelliten SMOS, der Bodenfeuchte und Salzgehalt der Meere misst."
+
+#: frontend/assets/news/credits.cfg
+msgid "Model of the Sentinel-1 satellite"
+msgstr "Modell des Satelliten Sentinel-1"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Rama, CC BY-SA 2.0 FR, via Wikimedia Commons"
+msgstr "Foto: Rama, CC BY-SA 2.0 FR, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Model of the Sentinel-1 radar satellite, the first Copernicus mission."
+msgstr "Modell des Radarsatelliten Sentinel-1, der ersten Copernicus-Mission."
+
+#: frontend/assets/news/credits.cfg
+msgid "COP21 plenary session, Paris, 12 December 2015"
+msgstr "Plenarsitzung der COP21, Paris, 12. Dezember 2015"
+
+#: frontend/assets/news/credits.cfg
+msgid "U.S. Department of State, public domain, via Wikimedia Commons"
+msgstr "U.S. Department of State, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Delegates and U.S. Secretary of State John Kerry at the COP21 plenary in Paris."
+msgstr "Delegierte und US-Außenminister John Kerry im Plenum der COP21 in Paris."
+
+#: frontend/assets/news/credits.cfg
+msgid "Illustration of SARS-CoV-2"
+msgstr "Darstellung von SARS-CoV-2"
+
+#: frontend/assets/news/credits.cfg
+msgid "CDC, public domain, via Wikimedia Commons"
+msgstr "CDC, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Illustration of the novel coronavirus SARS-CoV-2 created at the CDC."
+msgstr "Darstellung des neuartigen Coronavirus SARS-CoV-2, erstellt am CDC."
+
+#: frontend/assets/news/credits.cfg
+msgid "SWOT satellite (artist's concept)"
+msgstr "Satellit SWOT (künstlerische Darstellung)"
+
+#: frontend/assets/news/credits.cfg
+msgid "NASA/JPL, public domain, via Wikimedia Commons"
+msgstr "NASA/JPL, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Artist's concept of the SWOT satellite surveying Earth's surface water from orbit."
+msgstr "Künstlerische Darstellung des Satelliten SWOT, der die Gewässer der Erde aus der Umlaufbahn vermisst."
+
+#: frontend/assets/news/credits.cfg
+msgid "USGS stream gauge, Steele Creek, Ilion, New York"
+msgstr "Pegel des USGS, Steele Creek, Ilion, New York"
+
+#: frontend/assets/news/credits.cfg
+msgid "USGS, public domain, via Wikimedia Commons"
+msgstr "USGS, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "A stream gauging station that records the water level of a small river."
+msgstr "Ein Pegel, der den Wasserstand eines kleinen Flusses aufzeichnet."
+
+#: frontend/assets/news/credits.cfg
+msgid "Drinking water flowing from a public tap"
+msgstr "Trinkwasser aus einem öffentlichen Brunnen"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Mateusz Konieczny (CC0), via Wikimedia Commons"
+msgstr "Foto: Mateusz Konieczny (CC0), über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Drinking water flows from a public tap."
+msgstr "Trinkwasser fließt aus einem öffentlichen Hahn."
+
+#: frontend/assets/news/credits.cfg
+msgid "Gas burner flame"
+msgstr "Flamme eines Gasbrenners"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Lisafern (CC0), via Wikimedia Commons"
+msgstr "Foto: Lisafern (CC0), über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Blue flame of a gas burner on a household stove."
+msgstr "Blaue Flamme eines Gasherds im Haushalt."
+
+#: frontend/assets/news/credits.cfg
+msgid "Voelklingen iron and steel works, Saar"
+msgstr "Völklinger Hütte, Saar"
+
+#: frontend/assets/news/credits.cfg
+msgid "U.S. National Archives, public domain, via Wikimedia Commons"
+msgstr "U.S. National Archives, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Voelklingen iron and steel works, the largest steel mill in the Saar."
+msgstr "Die Völklinger Hütte, das größte Stahlwerk an der Saar."
+
+#: frontend/assets/news/credits.cfg
+msgid "Signatures on the Austrian State Treaty"
+msgstr "Unterschriften unter dem österreichischen Staatsvertrag"
+
+#: frontend/assets/news/credits.cfg
+msgid "Karl Gruber, public domain, via Wikimedia Commons"
+msgstr "Karl Gruber, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The signatures of the ministers on the Austrian State Treaty of 1955."
+msgstr "Die Unterschriften der Minister unter dem österreichischen Staatsvertrag von 1955."
+
+#: frontend/assets/news/credits.cfg
+msgid "Zwentendorf nuclear power plant"
+msgstr "Kernkraftwerk Zwentendorf"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: C.Stadler/Bwag, CC BY-SA 4.0, via Wikimedia Commons"
+msgstr "Foto: C.Stadler/Bwag, CC BY-SA 4.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Zwentendorf nuclear power plant on the Danube, built but never put into operation."
+msgstr "Das Kernkraftwerk Zwentendorf an der Donau, gebaut, aber nie in Betrieb genommen."
+
+#: frontend/assets/news/credits.cfg
+msgid "Stopfenreuther Au (Hainburger Au), Donau-Auen National Park"
+msgstr "Stopfenreuther Au (Hainburger Au), Nationalpark Donau-Auen"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: L.Spelitz, CC BY-SA 4.0, via Wikimedia Commons"
+msgstr "Foto: L.Spelitz, CC BY-SA 4.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Floodplain forest of the Donau-Auen National Park near Hainburg."
+msgstr "Auwald im Nationalpark Donau-Auen bei Hainburg."
+
+#: frontend/assets/news/credits.cfg
+msgid "Dismantling the Iron Curtain on the Hungarian-Austrian border, 1989"
+msgstr "Abbau des Eisernen Vorhangs an der ungarisch-österreichischen Grenze, 1989"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: FORTEPAN / Urbán Tamás, CC BY-SA 3.0, via Wikimedia Commons"
+msgstr "Foto: FORTEPAN / Urbán Tamás, CC BY-SA 3.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The border fence between Hungary and Austria is cut open in 1989."
+msgstr "Der Grenzzaun zwischen Ungarn und Österreich wird 1989 aufgeschnitten."
+
+#: frontend/assets/news/credits.cfg
+msgid "The Danube near Melk, Wachau"
+msgstr "Die Donau bei Melk, Wachau"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Jakub Hałun, CC BY-SA 4.0, via Wikimedia Commons"
+msgstr "Foto: Jakub Hałun, CC BY-SA 4.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Danube flowing through the Wachau near Melk in Lower Austria."
+msgstr "Die Donau in der Wachau bei Melk in Niederösterreich."
+
+#: frontend/assets/news/credits.cfg
+msgid "Flag of Europe"
+msgstr "Europaflagge"
+
+#: frontend/assets/news/credits.cfg
+msgid "Flag of Europe, public domain, via Wikimedia Commons"
+msgstr "Europaflagge, gemeinfrei, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Flag of Europe, a circle of twelve golden stars on blue."
+msgstr "Die Europaflagge, ein Kreis aus zwölf goldenen Sternen auf Blau."
+
+#: frontend/assets/news/credits.cfg
+msgid "Traun River near Obertraun"
+msgstr "Die Traun bei Obertraun"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Андрей Романенко, CC BY-SA 4.0, via Wikimedia Commons"
+msgstr "Foto: Андрей Романенко, CC BY-SA 4.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "The Traun, a clear alpine river near Obertraun in Upper Austria."
+msgstr "Die Traun, ein klarer Alpenfluss bei Obertraun in Oberösterreich."
+
+#: frontend/assets/news/credits.cfg
+msgid "Flood in Schladming, August 2002"
+msgstr "Hochwasser in Schladming, August 2002"
+
+#: frontend/assets/news/credits.cfg
+msgid "Photo: Ewald Gabardi, CC BY-SA 3.0, via Wikimedia Commons"
+msgstr "Foto: Ewald Gabardi, CC BY-SA 3.0, über Wikimedia Commons"
+
+#: frontend/assets/news/credits.cfg
+msgid "Floodwater of the August 2002 flood in Schladming, Styria."
+msgstr "Das Hochwasser vom August 2002 in Schladming, Steiermark."

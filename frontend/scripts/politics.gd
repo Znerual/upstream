@@ -1,0 +1,407 @@
+## Politics window: the choice after an election, the seats, the government, its programme with the
+## chance of every bill and what the player can do about it, the promises of a coalition, and the
+## laws that fell. Orders are carried out when the season ends. All figures come from
+## `UpstreamActions.politics` (`sim/upstream-godot/src/politics_api.rs`); the rules are in
+## docs/modules/society.md, section Camps, governments and coalitions.
+extends RefCounted
+
+const Style := preload("res://scripts/style.gd")
+const Audio := preload("res://scripts/audio.gd")
+const Language := preload("res://scripts/language.gd")
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const WARN := Style.CAUTION
+
+## Every text of this script ({names} are filled by the game and stay as they are in a translation).
+const T := {
+	"simple": "This run has simple elections: no camps, no programmes and no coalitions. After a lost election laws pass only by motions (window Law).",
+	"none": "This run has no elections: there are no camps and no coalitions.",
+	"choose": "Choose a partner",
+	"choose_note": "Your camp won the election without a majority. A partner gives you one. It asks for laws and rules others out. A kept promise brings political capital, a broken one costs capital and approval and can end the coalition.",
+	"choose_none": "If you choose nobody this season, you govern without a majority: every law costs half as much political capital again.",
+	"join": "An offer to join the government",
+	"join_note": "You lost the election, but the {camp} offers you a place in its government. You then pass the laws on water supply and water rights yourself, and table motions for all others. You get back half of the political capital you lost. You cannot fight the bills of your own government.",
+	"join_none": "If you do not answer this season, you stay in opposition.",
+	"together": "{seats} of {all} seats together",
+	"asks": "It asks for",
+	"asks_nothing": "It asks for no law.",
+	"rules_out": "It rules out",
+	"capital": "{n} political capital",
+	"pick": "Govern with the {camp}",
+	"pick_join": "Join the government",
+	"picked": "Chosen (cancel)",
+	"seats": "Seats in parliament",
+	"majority": "majority",
+	"election": "The next election is before spring {year}.",
+	"no_election": "There is no further election in this run.",
+	"governs": "in government",
+	"programme": "Programme of the government",
+	"programme_note": "The government brings these bills to a vote. You can turn a bill, trade your votes, or let it pass. Select a bill to see what you can do.",
+	"programme_junior": "The {n} bills of the government you belong to. You vote for them. You can offer a compromise.",
+	"programme_empty": "The government has no more bills before the next election.",
+	"vote": "vote at the end of {when}",
+	"chance": "passes: {p} %",
+	"yours": "a law of yours",
+	"agreed": "You have agreed to vote for this bill.",
+	"refused": "The government has refused to give this bill up.",
+	"stands": "Camps",
+	"counter": "Table a motion against it",
+	"campaign": "Campaign among {group}",
+	"campaign_note": "this group loses {n} points",
+	"effect": "costs {capital} political capital, the bill then passes with {p} %",
+	"planned": "ordered",
+	"done": "done",
+	"cancel": "Cancel",
+	"trade": "Compromise: the government gives this bill up, and you vote for another one",
+	"trade_for": "Vote for: {bill}",
+	"trade_effect": "costs {capital} political capital, the government agrees with {p} %",
+	"nothing": "No group loses by this bill, so there is no campaign against it.",
+	"promises": "Your promises",
+	"promise_open": "until the end of {when}",
+	"promise_veto": "for the whole term",
+	"promise_kept": "kept",
+	"promise_broken": "broken",
+	"no_promises": "Your partner holds you to no promise in this term.",
+	"fallen": "Laws that other governments took back",
+	"governments": "Governments so far",
+	"from": "from {when}",
+	"law_stands": "Camps: {list}.",
+	"law_for": "{camp} for it ({n})",
+	"law_against": "{camp} against it ({n})",
+	"law_neutral": "{camp} indifferent",
+	"law_governs": ", in government",
+	"law_breaks": "This breaks your promise to the {camp}: it costs capital and approval and can end the coalition.",
+	"law_keeps": "This keeps your promise to the {camp} and costs half the capital.",
+	"law_bill": "The government has a bill on this law: {bill}.",
+}
+
+const CHANCE_WIDTH := 90.0
+
+var api  # UpstreamActions or null
+var selected := -1  # bill shown in detail
+var _refusal := ""  # why the last order was not possible
+var _panels
+
+
+func _init(p_api) -> void:
+	api = p_api
+
+
+static func say(key: String, values := {}) -> String:
+	return Style.units(String(T[key]).format(values))
+
+
+static func _first_up(s: String) -> String:
+	return s.substr(0, 1).to_upper() + s.substr(1)
+
+
+func fill(panels, body: VBoxContainer) -> void:
+	_panels = panels
+	var p: Dictionary = api.politics() if api != null else {}
+	if p.is_empty():
+		var run: Dictionary = api.run_status() if api != null else {}
+		panels._label(body, say("simple" if run.get("next_election_year", 0) > 0 else "none"), 13, DIM_TEXT, true)
+		return
+	if _refusal != "":
+		panels._label(body, Style.units(_first_up(_refusal) + "."), 13, WARN, true)
+		_refusal = ""
+	if not p["offers"].is_empty():
+		_offers(body, p)
+	_government(body, p)
+	if p["role"] in ["opposition", "junior"]:
+		_programme(body, p)
+	elif p["role"] == "coalition":
+		_promises(body, p["promises"])
+	_history(body, p)
+
+
+func _head(body: Control, text: String) -> void:
+	Style.gap(body, Style.SPACE_1)
+	Style.text(body, text, "title", true)
+	Style.rule(body)
+
+
+# ---------------------------------------------------------------------------------------------
+# The choice after an election
+# ---------------------------------------------------------------------------------------------
+
+func _offers(body: VBoxContainer, p: Dictionary) -> void:
+	var junior: bool = p["offers"][0]["junior"]
+	_head(body, say("join" if junior else "choose"))
+	_panels._label(body, say("join_note" if junior else "choose_note", {"camp": p["offers"][0]["name"]}), 13, TEXT, true)
+	var cards := GridContainer.new()
+	cards.columns = 2
+	cards.add_theme_constant_override("h_separation", Style.SPACE_3)
+	cards.add_theme_constant_override("v_separation", Style.SPACE_3)
+	body.add_child(cards)
+	for o in p["offers"]:
+		_offer(cards, p, o)
+	_panels._label(body, say("join_none" if junior else "choose_none"), 12, DIM_TEXT, true)
+
+
+func _offer(cards: Control, p: Dictionary, o: Dictionary) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", Style.ink_box(Style.PAPER_PANEL, Style.INK if o["planned"] else Style.INK_3, 2.0 if o["planned"] else 1.2, 0, Style.SPACE_3))
+	cards.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", Style.SPACE_1)
+	card.add_child(box)
+	Style.text(box, o["name"], "title")
+	_panels._label(box, say("together", {"seats": o["seats"], "all": p["seats"]}), 12, DIM_TEXT)
+	if not o["junior"]:
+		var wants: Array = o["promises"].filter(func(x): return not x["veto"])
+		if wants.is_empty():
+			_panels._label(box, say("asks_nothing"), 13, TEXT, true)
+		else:
+			Style.text(box, say("asks"), "label")
+			for x in wants:
+				_panels._label(box, "%s (%s)" % [_first_up(x["text"]), say("capital", {"n": "%.0f" % x["capital"]})], 13, TEXT, true)
+		var vetoes: Array = o["promises"].filter(func(x): return x["veto"])
+		if not vetoes.is_empty():
+			Style.text(box, say("rules_out"), "label")
+			for x in vetoes:
+				_panels._label(box, _first_up(x["text"]), 13, TEXT, true)
+	var order := {"kind": "accept", "camp": o["camp"]}
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(push)
+	var b: Button
+	if o["planned"]:
+		b = _panels._button(box, say("picked"), func(): _undo(order))
+	else:
+		b = _panels._button(box, say("pick_join" if o["junior"] else "pick", {"camp": o["name"]}), func(): _do(order))
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+
+# ---------------------------------------------------------------------------------------------
+# Seats and government
+# ---------------------------------------------------------------------------------------------
+
+func _government(body: VBoxContainer, p: Dictionary) -> void:
+	_head(body, p["government"])
+	var year: int = p["next_election_year"]
+	_panels._label(body, say("election", {"year": year}) if year > 0 else say("no_election"), 12, DIM_TEXT, true)
+	var bar := SeatsBar.new()
+	bar.camps = p["camps"]
+	bar.seats = p["seats"]
+	bar.majority = p["majority"]
+	body.add_child(bar)
+	for c in p["camps"]:
+		var row: HBoxContainer = _panels._row(body)
+		_panels._cell(row, c["name"], 150.0)
+		_panels._cell(row, "%d" % c["seats"], 40.0)
+		_panels._cell(row, say("governs") if c["governs"] else "", 110.0, DIM_TEXT)
+		_panels._cell(row, c["about"], 420.0, DIM_TEXT)
+
+
+## The seats as one ruled bar, the government first and shaded, with the mark of the majority.
+class SeatsBar extends Control:
+	const HEIGHT := 46.0
+	const BAR := 22.0
+	var camps: Array = []
+	var seats := 100
+	var majority := 51
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, HEIGHT)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	func _draw() -> void:
+		var font := Style.font("sans")
+		var top := HEIGHT - BAR - 2.0
+		var x := 0.0
+		for c in camps:
+			var w: float = size.x * float(c["seats"]) / float(seats)
+			var box := Rect2(x, top, w, BAR)
+			if c["governs"]:
+				draw_rect(box, Style.INK_3)
+			draw_rect(box, Style.INK, false, 1.2)
+			var label := Language.text("%s %d" % [c["name"], c["seats"]])
+			if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > w - 8.0:
+				label = "%d" % c["seats"]
+			if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x < w - 4.0:
+				draw_string(font, Vector2(x + 5.0, top + BAR - 6.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.PAPER if c["governs"] else Style.INK)
+			x += w
+		# Between the last seat of a minority and the first of a majority.
+		var at := size.x * (float(majority) - 0.5) / float(seats)
+		draw_line(Vector2(at, top - 6.0), Vector2(at, top + BAR + 2.0), Style.CAUTION, 2.0)
+		var word := Language.text("%s %d" % [T["majority"], majority])
+		draw_string(font, Vector2(at + 5.0, top - 4.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
+
+
+# ---------------------------------------------------------------------------------------------
+# Programme
+# ---------------------------------------------------------------------------------------------
+
+func _programme(body: VBoxContainer, p: Dictionary) -> void:
+	var bills: Array = p["bills"]
+	_head(body, say("programme"))
+	if bills.is_empty():
+		_panels._label(body, say("programme_empty"), 12, DIM_TEXT, true)
+		return
+	_panels._label(body, say("programme_junior" if p["role"] == "junior" else "programme_note", {"n": bills.size()}), 12, DIM_TEXT, true)
+	if not bills.any(func(b): return b["id"] == selected):
+		# The next vote against a law of the player first.
+		selected = bills[0]["id"]
+		for b in bills:
+			if b["yours"]:
+				selected = b["id"]
+				break
+	for b in bills:
+		_bill(body, b)
+
+
+func _bill(body: VBoxContainer, b: Dictionary) -> void:
+	var open: bool = b["id"] == selected
+	var row: HBoxContainer = _panels._row(body)
+	var name := Button.new()
+	name.theme_type_variation = "QuietButton"
+	name.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	name.text = "%s  %s" % ["▾" if open else "▸", Style.units(_first_up(b["text"]))]
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.tooltip_text = Style.units(_first_up(b["text"]))
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.pressed.connect(func():
+		selected = -2 if open else b["id"]
+		_panels.refresh())
+	row.add_child(name)
+	row.add_child(_panels._meter(b["chance"], 1.0, WARN if b["yours"] else TEXT, CHANCE_WIDTH))
+	_panels._cell(row, say("chance", {"p": "%.0f" % (100.0 * b["chance"])}), 90.0)
+	var notes := PackedStringArray([say("vote", {"when": b["when"]})])
+	if b["reason"] != "":
+		notes.append(b["reason"])
+	if b["yours"]:
+		notes.append(say("yours"))
+	_panels._label(body, "      " + _first_up(", ".join(notes)) + ".", 12, WARN if b["yours"] else DIM_TEXT, true)
+	if open:
+		_responses(body, b)
+
+
+func _responses(body: VBoxContainer, b: Dictionary) -> void:
+	var inset := MarginContainer.new()
+	inset.add_theme_constant_override("margin_left", 24)
+	inset.add_theme_constant_override("margin_bottom", Style.SPACE_2)
+	body.add_child(inset)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", Style.SPACE_1)
+	inset.add_child(box)
+	if not b["camps"].is_empty():
+		_panels._label(box, stands_text(b["camps"]), 12, DIM_TEXT, true)
+	if b["agreed"]:
+		_panels._label(box, say("agreed"), 12, TEXT, true)
+		return
+	var id: int = b["id"]
+	if not b["counter"].is_empty():
+		_means(box, say("counter"), "", b["counter"], {"kind": "counter", "bill": id}, "effect")
+		if b["campaigns"].is_empty():
+			_panels._label(box, say("nothing"), 12, DIM_TEXT, true)
+		for m in b["campaigns"]:
+			_means(box, say("campaign", {"group": m["text"]}), say("campaign_note", {"n": "%.0f" % m["loss"]}), m, {"kind": "campaign", "bill": id, "group": m["id"]}, "effect")
+	if b["refused"]:
+		_panels._label(box, say("refused"), 12, DIM_TEXT, true)
+	elif not b["compromises"].is_empty():
+		_panels._label(box, say("trade"), 13, TEXT, true)
+		for m in b["compromises"]:
+			_means(box, say("trade_for", {"bill": m["text"]}), "", m, {"kind": "compromise", "bill": id, "support": int(m["id"])}, "trade_effect")
+
+
+## One means: its button, what it costs and what it does.
+func _means(box: VBoxContainer, label: String, note: String, m: Dictionary, order: Dictionary, effect: String) -> void:
+	var row: HBoxContainer = _panels._row(box)
+	if m["done"]:
+		_panels._cell(row, label, 300.0, DIM_TEXT)
+		_panels._cell(row, say("done"), 200.0, DIM_TEXT)
+		return
+	var b: Button = _panels._button(row, label if not m["planned"] else "%s: %s" % [say("cancel"), label.substr(0, 1).to_lower() + label.substr(1)], func():
+		if m["planned"]:
+			_undo(order)
+		else:
+			_do(order))
+	b.custom_minimum_size = Vector2(300, 0)
+	b.clip_text = true
+	b.tooltip_text = label
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var text := say("planned") if m["planned"] else say(effect, {"capital": "%.0f" % m["capital"], "p": "%.0f" % (100.0 * m["chance"])})
+	if note != "":
+		text = note + ", " + text
+	var l: Label = _panels._label(row, _first_up(text), 12, TEXT if m["planned"] else DIM_TEXT, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+## Who stands where: "Town camp for it (+4), Countryside camp against it (-12), in government."
+static func stands_text(camps: Array) -> String:
+	var out := PackedStringArray()
+	for c in camps:
+		var n: float = c["points"]
+		var key := "law_neutral" if absf(n) < 0.5 else ("law_for" if n > 0.0 else "law_against")
+		out.append(say(key, {"camp": c["name"], "n": "%+.0f" % n}) + (say("law_governs") if c.get("governs", false) else ""))
+	return say("law_stands", {"list": "; ".join(out)})
+
+
+## Lines for a law change in the law window: promises it touches, a bill on the same law, the camps.
+## `q` is `UpstreamActions.quote_policy`; empty with simple elections.
+static func law_tail(q: Dictionary) -> String:
+	var out := PackedStringArray()
+	if not q.has("camps"):
+		return ""
+	if q["breaks"] != "":
+		out.append(say("law_breaks", {"camp": q["breaks"]}))
+	elif q["keeps"] != "":
+		out.append(say("law_keeps", {"camp": q["keeps"]}))
+	if q["bill"] != "":
+		out.append(say("law_bill", {"bill": q["bill"]}))
+	if not q["camps"].is_empty():
+		out.append(stands_text(q["camps"]))
+	return "" if out.is_empty() else "\n" + "\n".join(out)
+
+
+# ---------------------------------------------------------------------------------------------
+# Promises and history
+# ---------------------------------------------------------------------------------------------
+
+func _promises(body: VBoxContainer, list: Array) -> void:
+	_head(body, say("promises"))
+	if list.is_empty():
+		_panels._label(body, say("no_promises"), 12, DIM_TEXT, true)
+	for x in list:
+		var row: HBoxContainer = _panels._row(body)
+		var l: Label = _panels._label(row, _first_up(x["text"]), 13, TEXT, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var state := ""
+		match x["state"]:
+			"kept": state = say("promise_kept")
+			"broken": state = say("promise_broken")
+			_: state = say("promise_veto") if x["veto"] else say("promise_open", {"when": x["when"]})
+		_panels._cell(row, state, 200.0, WARN if x["state"] == "broken" or (x["state"] == "open" and not x["veto"] and x["seasons"] <= 2) else DIM_TEXT)
+
+
+func _history(body: VBoxContainer, p: Dictionary) -> void:
+	if not p["fallen"].is_empty():
+		_head(body, say("fallen"))
+		_lines(body, p["fallen"], "{when}")
+	if p["governments"].size() > 1:
+		_head(body, say("governments"))
+		_lines(body, p["governments"], T["from"])
+
+
+## Lines of `when` and `text`, the latest first.
+func _lines(body: VBoxContainer, list: Array, when: String) -> void:
+	for i in range(list.size() - 1, -1, -1):
+		var row: HBoxContainer = _panels._row(body)
+		_panels._cell(row, _first_up(when.format({"when": list[i]["when"]})), 150.0, DIM_TEXT)
+		var l: Label = _panels._label(row, list[i]["text"], 12, TEXT, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _do(order: Dictionary) -> void:
+	var err: String = api.plan_politics(order)
+	_refusal = err
+	Audio.cue("stamp" if err == "" else "warn")
+	_panels.refresh()
+
+
+func _undo(order: Dictionary) -> void:
+	api.unplan_politics(order)
+	_panels.refresh()

@@ -19,6 +19,10 @@
 //!   slope and aspect ([`crate::glacier_terrain`]);
 //! - `glacier_thickness_slope = 1`: the initial ice volume is spread over the bands by their
 //!   slope ([`ThicknessShape::Slope`]) instead of the plastic profile over the elevation range;
+//! - `glacier_band_area_exponent = p`: bands narrow as they thin ([`GlacierParams::band_area_exponent`])
+//!   instead of keeping their area until their ice is gone;
+//! - `glacier_even_thinning = u`: share of the ice loss spread evenly over the glacier
+//!   ([`GlacierParams::even_thinning`]) instead of by the delta-h function;
 //! - `glacier_turbulent = 1` (radiation model only): the sensible and latent heat of the melting
 //!   snow and ice surface ([`crate::turbulent`]) add to the melt energy ([`TurbulentConfig`]);
 //! - `glacier_hourly = 1` (with `glacier_radiation = 1`, which hands the daily weather over): the hourly
@@ -87,6 +91,10 @@ pub struct GlacierConfig {
     pub terrain: bool,
     /// Distribution of the initial ice volume over the bands.
     pub thickness: ThicknessShape,
+    /// Exponent of the band area with its ice volume ([`GlacierParams::band_area_exponent`]), 0: off.
+    pub band_area_exponent: f64,
+    /// Share of the ice loss spread evenly over the glacier ([`GlacierParams::even_thinning`]), 0: off.
+    pub even_thinning: f64,
     /// Constant bare-ice albedo of the radiation model; `None` keeps the default 0.34
     /// (Oerlemans and Knap 1998).
     pub ice_albedo: Option<f64>,
@@ -137,6 +145,8 @@ impl Default for GlacierConfig {
             snow_radiation: false,
             terrain: false,
             thickness: ThicknessShape::Plastic,
+            band_area_exponent: 0.0,
+            even_thinning: 0.0,
             ice_albedo: None,
             albedo_weight: None,
             snow_albedo_reference: None,
@@ -160,7 +170,7 @@ impl Default for GlacierConfig {
 }
 
 /// Names of a parameter file that belong to the glacier layer (fitted values and structure).
-pub const NAMES: [&str; 26] = [
+pub const NAMES: [&str; 28] = [
     "ice_degree_day_factor",
     "ice_temp_factor",
     "ice_shortwave_factor",
@@ -172,6 +182,8 @@ pub const NAMES: [&str; 26] = [
     "glacier_snow_radiation",
     "glacier_terrain",
     "glacier_thickness_slope",
+    "glacier_band_area_exponent",
+    "glacier_even_thinning",
     "glacier_ice_albedo",
     "glacier_albedo_weight",
     "glacier_snow_albedo",
@@ -209,6 +221,8 @@ impl GlacierConfig {
             } else {
                 ThicknessShape::Plastic
             },
+            band_area_exponent: get("glacier_band_area_exponent").unwrap_or(0.0),
+            even_thinning: get("glacier_even_thinning").unwrap_or(0.0),
             ice_albedo: get("glacier_ice_albedo"),
             albedo_weight: get("glacier_albedo_weight"),
             snow_albedo_reference: get("glacier_snow_albedo").filter(|v| *v != 0.0),
@@ -304,6 +318,15 @@ impl GlacierConfig {
         }
         if self.thickness == ThicknessShape::Slope {
             text.push_str("glacier_thickness_slope = 1\n");
+        }
+        if self.band_area_exponent > 0.0 {
+            text.push_str(&format!(
+                "glacier_band_area_exponent = {}\n",
+                self.band_area_exponent
+            ));
+        }
+        if self.even_thinning > 0.0 {
+            text.push_str(&format!("glacier_even_thinning = {}\n", self.even_thinning));
         }
         if self.gradient_fixed {
             text.push_str(&format!(
@@ -420,6 +443,8 @@ impl GlacierConfig {
         let n = area_km2.len();
         let mut params = GlacierParams {
             retreat: Retreat::DeltaHBySize,
+            band_area_exponent: self.band_area_exponent,
+            even_thinning: self.even_thinning,
             ..GlacierParams::default()
         };
         // Snow on the glacier melts with its own degree-day factor (1.5 to 6 mm K-1 day-1): the

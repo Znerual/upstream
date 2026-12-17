@@ -77,6 +77,16 @@ UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-godot --example modes_run -
 The run prints the points at every campaign length and the elections lost. `UPSTREAM_DEV_KEEP_OFFICE=1` takes the elections
 out and plays on after a loss.
 
+The strategy pledges 5 % at every summit since 2026-12-16 (2 % before). With the pledge rule by ambition
+(`society.md`, Diplomacy) the Ybbs at Opponitz to 2100 gives, for seeds 1 to 3 alike:
+
+| Pledge at every summit | 2 % | 5 % | 10 % | 30 % (seed 1) | cut of the last five years | none |
+|---|---|---|---|---|---|---|
+| Mean standing | 47.5 | 48.4 | 41.7 | 24.2 | 48.4 | 44.3 |
+| Points | 76.7 | 76.9 | 75.2 | 70.9 | 76.9 | 75.9 |
+
+The grades and scenario targets were set with the rule before and have not been measured again.
+
 What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 before the combined pressure index of the
 ecology (passive 64.1 then): municipal grants at 45 % of
 the range (56.8, the fund goes into debt), the renewables programme from 2012 (59.6; from 1950 it costs about 1.1 billion
@@ -89,7 +99,11 @@ An election is a draw: the chance to win is a logistic function of the approval 
 opposition and influences laws through motions (`society.md`, Opposition). Over the about 32 elections to 2100 the measured
 runs lost 1 to 2 (passive, Ybbs), 5 to 7 (scripted, Ybbs, approval 57) and 7 to 12 (Austria, approval 48 to 51), with 16 to 224 of
 603 seasons in opposition; every one of the 18 runs reached 2100. A game that a person starts draws a new seed
-(`RunSetup::seed`), automated runs keep 1.
+(`RunSetup::seed`), automated runs keep 1. These numbers are from before the camps and coalitions of 2026-12-16
+(`society.md`, Camps, governments and coalitions), which campaigns and scenarios with an election play unless
+`RunSetup::simple_elections` is set (New game: "Simple elections"; `UPSTREAM_RUNS_SIMPLE=1` for `modes_run`). The scripted runs
+answer offers, trade bills and keep promises by the rules of `politics/auto.rs`; the comparison is in the validation entry
+"Camps, governments and coalitions".
 
 ## 2. Scenarios
 
@@ -104,32 +118,35 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.16 % | 91.08 % | 91.19 % |
-| | | ecology index | 0.563 | 0.559 | 0.566 |
-| | | debt, share of the GDP, at most | 0.32 % | 0.37 % | 0.27 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.16 % | 91.08 % | 91.17 % |
+| | | ecology index | 0.527 | 0.525 | 0.530 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.37 % | 0.28 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
-| | | ecology index | 0.705 | 0.686 | 0.726 |
-| | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.579 | 0.575 | 0.582 |
-| | Greimpersdorf | ecology index | 0.715 | 0.695 | 0.733 |
-| | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,500 | 5,882 | 5,218 |
-| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 34 |
+| | | ecology index | 0.640 | 0.617 | 0.660 |
+| | Opponitz | ecology index | 0.662 | 0.658 | 0.666 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.532 | 0.528 | 0.536 |
+| | Greimpersdorf | ecology index | 0.645 | 0.617 | 0.668 |
+| | Opponitz | ecology index | 0.662 | 0.658 | 0.666 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,500 | 5,875 | 5,214 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 35 |
 | The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.5 % | 90.1 % |
 | | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.8 % |
-| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.8 % | 95.6 % |
-| | | ecology index | 0.581 | 0.578 | 0.584 |
-| | Greimpersdorf | demand delivered, mean summer | 85 % | 80.4 % | 87.8 % |
-| | | ecology index | 0.715 | 0.695 | 0.733 |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.4 % | 95.5 % |
+| | | ecology index | 0.535 | 0.533 | 0.536 |
+| | Greimpersdorf | demand delivered, mean summer | 85 % | 79.8 % | 87.8 % |
+| | | ecology index | 0.645 | 0.617 | 0.668 |
 | The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.2 % |
 | | | standing abroad, mean | 50 | 38 | 61 |
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with three
 exceptions: the last of the ice adds a carbon price from 1990 and pledges of 2 %, which it keeps (pledges of 5 % and
-more are missed and cost standing); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
+more are missed and cost standing; measured with the pledge rule before 2026-12-16, the standing of this scenario has to be
+measured again); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
 grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
 
-Every scenario was measured with elections and seeds 1 to 3 (2026-12-16; "The last of the ice" so far passive only). The
+The table was measured again on 2026-12-17 with seed 1, after the change of the river ecology, the glaciers and the politics
+(scripts borrow up to 0.1 % of GDP: `UPSTREAM_RUNS_DEBT=0.001`); "The last of the ice" still holds the values of 2026-12-16. An
+earlier round measured every scenario with elections and seeds 1 to 3 (2026-12-16). The
 passive run reaches no scenario's full set of targets and the scripted run reaches all of them, with each seed, also where an
 election was lost: lost elections cost up to 16 seasons in opposition and change no target.
 
@@ -169,13 +186,14 @@ No loss and no score; the top bar, the strip and the Run window say Sandbox. Lev
 |---|---|---|
 | Extra warming | -1 to +4 K | added to the warming of every season through the regional patterns per kelvin of the climate model; the CO2 level, the global temperature shown and the flood design statistics do not follow it |
 | Water demand | 0.25 to 20 times | factor on every demand |
+| Atlantic collapse | on, off; begin of the decline up to 2100; 20 to 100 % of the circulation lost | a collapse of the Atlantic overturning circulation over 50 years beside the warming: colder, and drier above all in summer (`climate-game.md`, section 3). It can be changed until the decline has begun, then it goes on |
 | World emissions | energy model, SSP1-2.6, SSP2-4.5 or SSP3-7.0 | baseline of the world; fixed at the start |
 | Free money | on, off | the fund never keeps a debt |
 | Free political capital | on, off | the capital is full every season |
 | All knowledge | on, off | every node of the knowledge tree; fixed at the start |
 
-A collapse of the Atlantic circulation and a cleared Amazon (`docs/brainstorm/game-loop.md`) are not offered: the model
-has no such process.
+A cleared Amazon (`docs/brainstorm/game-loop.md`) is not offered: the model has no such process. Campaigns and scenarios
+never have a collapse of the Atlantic circulation; the screen says that its probability is uncertain.
 
 ## 4. Debrief
 

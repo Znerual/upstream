@@ -9,15 +9,21 @@
 //!   (`laws`, `rivers`, `health`, `supply`, `climate`)
 //! - `SEEDS`: comma list (default 1)
 //!
-//! Elections are held: after a defeat the strategy tables motions (`upstream_game::opposition`).
+//! Elections are held: after a defeat the strategy tables motions (`upstream_game::opposition`), takes
+//! the partner whose demands cost least and compromises for its own laws (`politics::auto`).
+//! `UPSTREAM_RUNS_SIMPLE=1` plays without camps, programmes and coalitions.
 //! `UPSTREAM_DEV_KEEP_OFFICE=1` takes them out and plays on after a loss.
 //! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
 //! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
-//! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions.
+//! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions
+//! and the summits.
 
 use std::path::Path;
 
-use upstream_game::modes::{self, Mode, RunSetup};
+use upstream_game::{
+    modes::{self, Mode, RunSetup},
+    politics::{self, BillKind, auto},
+};
 use upstream_godot::{
     actions::{Action, Campaign, run::package_id},
     game::Game,
@@ -26,7 +32,7 @@ use upstream_godot::{
 };
 
 /// Share of the GDP up to which the strategy borrows; `UPSTREAM_RUNS_DEBT` for tuning.
-const DEBT_LIMIT: f64 = 0.001;
+const DEBT_LIMIT: f64 = 0.003;
 
 fn debt_limit() -> f64 {
     std::env::var("UPSTREAM_RUNS_DEBT")
@@ -40,8 +46,8 @@ fn debt_limit() -> f64 {
 /// the rivers at no cost to the fund, the water charge finances the building, and the carbon price
 /// cuts the emissions that the pledges at the summits promise to cut.
 const LAWS: [(&str, f64, i32); 3] = [
-    ("residual_flow", 0.7, 0),
-    ("water_tax", 0.3, 0),
+    ("residual_flow", 1.0, 0),
+    ("water_tax", 0.6, 0),
     ("carbon_price", 0.4, 1990),
 ];
 
@@ -51,13 +57,22 @@ struct Strategy {
     laws: Vec<(String, f64, i32)>,
 }
 
-/// Share of its baseline emissions that the strategy pledges to cut, once it has a law that cuts
-/// them (a missed pledge costs standing); `UPSTREAM_RUNS_PLEDGE` for tuning.
-fn pledge() -> f64 {
-    std::env::var("UPSTREAM_RUNS_PLEDGE")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0.02)
+/// Default pledge: what the laws of the strategy deliver on the Ybbs every five years to 2100. Measured
+/// with seeds 1 to 3 (mean standing): 2 % 47.5, 5 % 48.4, 10 % 41.7, 30 % 24.2, the
+/// cut of the last five years 48.4, staying away 44.3 (`docs/modules/modes.md`).
+const PLEDGE: f64 = 0.05;
+
+/// Cut the strategy pledges at a summit once it has a law that cuts emissions (a missed pledge
+/// costs standing). `UPSTREAM_RUNS_PLEDGE` for tuning: a fixed cut, a negative number to stay away,
+/// or `recent`, the cut of the last five years.
+fn pledge(climate: &upstream_godot::climate_game::ClimateGame) -> Option<f64> {
+    let recent = || climate.recent_change(5).map(|c| (-c).max(0.0));
+    let cut = match std::env::var("UPSTREAM_RUNS_PLEDGE").ok().as_deref() {
+        None => Some(PLEDGE),
+        Some("recent") => recent(),
+        Some(v) => v.parse().ok(),
+    };
+    cut.filter(|c| *c > 0.0)
 }
 
 /// `UPSTREAM_RUNS_LAWS=id=share@year,...` replaces the laws of the strategy (tuning).
@@ -92,11 +107,24 @@ impl Strategy {
         if self.passive() {
             return;
         }
+        // Coalition partners, compromises and promised laws (`politics::auto`).
+        for a in auto::orders(c.config(), c.state()) {
+            let _ = c.plan_politics(a);
+        }
+        if let Some(p) = auto::promised_law(c.config(), c.state()) {
+            let _ = if p.kind == BillKind::Repeal {
+                c.plan_repeal(&p.law)
+            } else {
+                c.plan_policy(&p.law, p.level, p.choice.as_deref())
+            };
+        }
         let approval = c.state().mean_approval(c.config());
         if self.has("laws") && approval > 55.0 {
             let views = c.policy_views();
             let year = g.current_date().map_or(0, |d| d.year);
-            let next = self.laws.iter().filter(|l| year >= l.2).find_map(|l| {
+            let free = |id: &str| !auto::vetoed(c.state(), id);
+            let wanted = self.laws.iter().filter(|l| year >= l.2 && free(&l.0));
+            let next = wanted.into_iter().find_map(|l| {
                 let v = views.iter().find(|v| v.id == l.0)?;
                 let level = v.min + l.1 * (v.max - v.min);
                 let done = (v.level - v.default).abs() > 1e-9 || v.pending_level.is_some();
@@ -115,7 +143,8 @@ impl Strategy {
             && let Some(cl) = g.climate.as_mut()
             && cl.summit_open()
         {
-            cl.set_pledge(Some(pledge()));
+            let cut = pledge(cl);
+            cl.set_pledge(cut);
         }
         let limit = debt_limit() * c.state().gdp_meur_year;
         let mut room = 0.15 * (limit - c.state().debt_meur);
@@ -249,6 +278,10 @@ fn main() {
             ..RunSetup::default()
         },
     };
+    let setup = RunSetup {
+        simple_elections: std::env::var_os("UPSTREAM_RUNS_SIMPLE").is_some(),
+        ..setup
+    };
     let strategy = Strategy {
         parts: args[3].split(',').map(str::to_string).collect(),
         laws: laws(),
@@ -342,6 +375,33 @@ fn main() {
             .collect();
         let out = s.samples.iter().filter(|x| x.in_opposition).count();
         println!("    elections lost: {defeats:?}, {out} seasons in opposition");
+        let p = &c.state().politics;
+        if p.enabled {
+            let mut seasons = std::collections::BTreeMap::new();
+            for (i, t) in p.history.iter().enumerate() {
+                let end = p.history.get(i + 1).map_or(c.state().season, |n| n.from);
+                *seasons.entry(format!("{:?}", t.role)).or_insert(0) += end - t.from;
+            }
+            let count =
+                |f: &dyn Fn(&politics::Fallen) -> bool| p.fallen.iter().filter(|x| f(x)).count();
+            println!(
+                "    seasons by role: {seasons:?}; laws repealed {} (yours {}), weakened {} (yours {}); bills passed by others still in force {:?}",
+                count(&|x| x.repealed),
+                count(&|x| x.repealed && x.yours),
+                count(&|x| !x.repealed),
+                count(&|x| !x.repealed && x.yours),
+                p.government_laws
+            );
+            if std::env::var_os("UPSTREAM_RUNS_DEBRIEF").is_some() {
+                let v = c.politics_view().expect("enabled");
+                for l in v.governments.iter().chain(&v.fallen) {
+                    println!("    {}: {}", l.when, l.text);
+                }
+                for l in s.log.iter().filter(|l| l.kind == "politics") {
+                    println!("    {} {}: {}", l.season, l.year, l.text);
+                }
+            }
+        }
         for o in end.map_or_else(
             || s.objectives(&run.tables, &run.package),
             |e| e.objectives.clone(),
@@ -356,6 +416,12 @@ fn main() {
                 println!(
                     "    {} {} {} {:.1} MEUR {} in effect {} {:?}",
                     d.season, d.year, d.kind, d.cost_meur, d.text, d.in_effect, d.outcomes
+                );
+            }
+            for x in g.climate.iter().flat_map(|c| c.summits()) {
+                println!(
+                    "    summit {}: pledge {:?} achieved {:?} standing {:.1} change {:?}",
+                    x.year, x.pledge, x.achieved, x.reputation, x.standing_change
                 );
             }
         }

@@ -11,6 +11,9 @@ taken so far.
 - After any merge or change that touches `sim/` or `frontend/`, run `frontend/check.sh` (build, import,
   parse check, smoke tests, game start). It must report no failure before a commit. In GDScript, create the
   extension classes with `Native.make("<Class>")` (`frontend/scripts/native.gd`), never by name.
+- The player's text is English in the code and the tables, and every text has a German entry in `frontend/lang/de/*.po`:
+  run `frontend/tools/language.py update` after a new text and translate it (`docs/modules/language.md`, terms in
+  `docs/glossary-de.md`).
 - Implement models from published equations. Cite the source (paper, equation number) in the
   module documentation. Do not copy code from GPL, AGPL or non-commercial models
   (TUWmodel, PCR-GLOBWB, CWatM, LPJmL, JULES); reading their papers is fine.

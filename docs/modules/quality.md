@@ -163,6 +163,12 @@ Non-negative states are asserted in the long runs.
 
 ## 6. Known limits
 
+- **River nitrate against 182 stations** (validation entry 2026-12-16, mean 2015-2019): on the 10 km map 89 % of
+  the resolved rivers are within a factor 2, median ratio 0.86; on the 5 km map the rivers below 150 km2 are 20 to 40 % too low,
+  not too high. A unit has one national surplus per hectare of cropland and of grassland, so the intensive grassland
+  and fields of the Muehlviertel (Feldaist 3.8 mg/L N measured, 1.6 simulated) are missed.
+- **Dry brooks.** Where the hydrology leaves a small stream almost dry (Bavarian Molasse, Weinviertel), the waste water
+  of a plant is hardly diluted; five units have less than 0.02 m3/s below a plant.
 - Groundwater nitrate against the GZUEV groundwater bodies (2015-2019 means, BML Nitratbericht 2024,
   Zusatzband), Ybbs at Greimpersdorf, with the denitrification of section 9 tuned on two bodies:
   Molasse units 27.4 mg NO3/L (NOe Alpenvorland 27.0, tuned), Flysch units 8.3 (Flyschzone 8.1,
@@ -554,12 +560,22 @@ modelled, so the river FC comes from the plants only.
 
 `basin::QualityLayer::new(river, loads, local_water_temp_c)` plus the optional parts:
 
+- **Water from outside** (`QualityLayer::boundary`, `quality/boundary.rs`). The boundary inflow of a reach
+  (`docs/modules/boundaries.md`) brings nitrogen and phosphorus at the concentration of
+  `[boundary_water.<name>]` in the region's `quality.toml`, constant over the run. Austria: nitrate-N and total P
+  measured at the cuts in 2018 (German Nitratbericht 2024, eleven of sixteen at or near the cut; the others take the
+  nearest station). An inflow without an entry is clean. Until 2026-12-16 all were, and the Danube
+  had half of its nitrate. Dissolved solids and BOD of the boundary water are still zero (no source), so the Danube's
+  salinity is too low; the concentrations do not follow the years or the neighbour's policy.
 - **Lakes** (`QualityLayer::lakes[reach] = Some(LakeReach)`). For a reach with a water body the
   river box holds only the reach's own water; its outflow is the water body's inflow
   (`RiverDay::body_inflow_m3`, new). The lake takes that mass, runs `quality::lake::step` for
   phosphorus, chlorophyll, stratification and oxygen, and mixed boxes for BOD, FC, TDS and N (the
-  river's decay rates at the surface temperature, settling and net removal over the mean
-  depth). Release and intake leave with the lake concentration; the mass released flows to the
+  river's decay rates at the surface temperature, settling over the mean depth; nitrogen with the removal
+  velocity of lakes and reservoirs, 4.6 and 9.1 m a year, the medians of 80 lakes and 35 reservoirs in Harrison et al.
+  2009, `[lake]`; the streams' 0.1 m/day had applied before). A lake starts with the nitrogen and solids of its steady state
+  (`quality/lake_start.rs`, `Basin::spin_up_lake_quality`): the Attersee renews its water in seven years and would
+  start almost without nitrate. Release and intake leave with the lake concentration; the mass released flows to the
   downstream reach, with the lake surface temperature
   (`RiverQuality::step_with_outlets`, hook per reach). `BasinDay::lakes` holds the budgets.
 - **Aquifers and karst** (`QualityLayer::groundwater`). Per unit the leaching of
@@ -647,7 +663,9 @@ temperature comparison and the published reference values, and writes `quality-d
 | Eurostat aei_pr_gnb (gross nutrient balance, Austria) | surplus level and trend of N and P per ha of agricultural area | Eurostat reuse policy, CC BY 4.0 | series yes |
 | OpenStreetMap via Geofabrik | road length per class and unit | ODbL 1.0 (share-alike) | **offline only**; the per-unit table is not shipped |
 | eHYD (BML): WT-Monatsmittel, spring temperature and conductivity | validation, recharge TDS | CC BY 4.0 (as the other eHYD data used) | no (validation only) |
-| BML Nitratbericht 2024, Zusatzband | published nitrate values for comparison | publication; values quoted with source | quoted |
+| BML Nitratbericht 2024, Zusatzband | published nitrate values for comparison; three boundary concentrations | publication; values quoted with source | quoted |
+| Nitratbericht 2024 of Germany (BMEL and BMUV), appendix B | nitrate and phosphorus of the German boundary inflows | official publication; single values quoted with source | quoted (`[boundary_water]`) |
+| Land Oberoesterreich, Amtliches Immissionsmessnetz (`ooe-chemistry`) | nitrate of 96 stations, 37 below 100 km2 | CC BY 4.0 | no (validation only) |
 
 Not found as open data: station time series of river nitrate or phosphorus for the Ybbs (the EEA
 Waterbase discodata endpoint returned errors on 2026-11-23, the Austrian GZUEV chemistry data are

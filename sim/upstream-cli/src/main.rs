@@ -49,16 +49,19 @@
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 mod albedo_cmd;
+mod amoc_cmd;
 mod assemble_cmd;
 mod climate_cmd;
 mod co2_pet;
 mod country_cmd;
+mod country_glacier_variants;
 mod country_glaciers;
 mod country_links;
 mod country_model;
 mod country_peaks;
 mod country_zone;
 mod demand_cmd;
+mod directions_cmd;
 mod forcing_cmd;
 mod frost_cmd;
 mod glacier_cmd;
@@ -2524,6 +2527,7 @@ fn usage() -> ! {
     eprintln!(
         "       upstream-cli network <grid_prefix> --row R --col C --area-km2 A [--factor N] [--snap-cells N] [--compare PREFIX] [--out DIR]"
     );
+    eprintln!("       upstream-cli directions <grid_prefix> --out FILE");
     eprintln!(
         "       upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]\n\
        upstream-cli hydropower <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]"
@@ -2583,6 +2587,8 @@ fn main() {
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }
+        (Some("directions"), Some(prefix)) => Options::parse(args.get(3..).unwrap_or(&[]))
+            .and_then(|o| directions_cmd::run(prefix, &o)),
         (Some("calibrate"), Some(dir)) => {
             latitude().and_then(|lat| run_calibrate(dir, lat, &options()?))
         }

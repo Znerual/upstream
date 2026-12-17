@@ -14,21 +14,25 @@
 //! - [`river`]: reach temperature, BOD, faecal coliforms, TDS, nitrogen, phosphorus.
 //! - [`loads`]: domestic, diffuse and conservative loads feeding a reach.
 //! - [`lake`]: lake or reservoir phosphorus, chlorophyll, cyanobacteria, oxygen, internal load.
+//! - [`lake_start`]: nitrogen and solids of the lakes at the start of a run.
 //! - [`aquifer`]: vadose-zone nitrate delay, aquifer nitrate and salinity, geogenic hazards.
 //! - [`treatment`]: drinking-water treatment trains and distribution.
 //! - [`health`]: diarrhoeal disease by service level and WASH modifiers.
 //! - [`sources`]: loads per unit and day (plants, on-site, diffuse nutrients, road salt).
+//! - [`boundary`]: nutrients of the water entering from outside the network.
 //! - [`industry`]: reported direct releases to water of industrial facilities as point sources.
 //! - [`coupling`]: lake quality on reaches and aquifer and karst nitrate for the basin.
 //! - [`epidemic`]: cholera (SIWR with drinking-water dose-response), severe epidemics.
 //! - [`supply`]: raw water, treatment, tap water and health per demand node.
 
 pub mod aquifer;
+pub mod boundary;
 pub mod coupling;
 pub mod epidemic;
 pub mod health;
 pub mod industry;
 pub mod lake;
+pub mod lake_start;
 pub mod loads;
 pub mod river;
 pub mod sources;

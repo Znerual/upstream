@@ -136,7 +136,10 @@ pub fn enact_capital_cost(
             s += gs.share * (-pts) / scale * (1.0 + (100.0 - gs.approval) / 100.0);
         }
     }
-    def.capital_cost * (1.0 + s) * crate::world_events::law_capital_factor(cfg, st, &def.id)
+    def.capital_cost
+        * (1.0 + s)
+        * crate::world_events::law_capital_factor(cfg, st, &def.id)
+        * crate::politics::law_capital_factor(cfg, st, &def.id, level, choice)
 }
 
 /// Whether `level`/`choice` is a valid change of the law `ps`.
@@ -260,7 +263,15 @@ pub fn repeal(cfg: &Config, st: &mut CountryState, id: &str) -> Result<Repealed,
         };
     }
     let c = &cfg.rules.capital;
-    let cost = def.capital_cost * c.repeal_capital_factor;
+    let cost = def.capital_cost
+        * c.repeal_capital_factor
+        * crate::politics::law_capital_factor(
+            cfg,
+            st,
+            id,
+            def.default,
+            def.default_choice.as_deref(),
+        );
     if st.political_capital < cost {
         return Err(format!(
             "not enough political capital for repeal ({cost:.1} needed)"
@@ -416,6 +427,10 @@ pub struct SimInputs {
     pub capacity: CapacityTotals,
     /// Factor on the natural flow the neighbour passes to the country, by neighbour id.
     pub border_flow_factor: Vec<(String, f64)>,
+    /// Factor on the nitrogen surplus of the fields of a neighbour that keeps a pollution limit
+    /// (`diplomacy::border_surplus_factors`); neighbours without one are left out.
+    #[serde(default)]
+    pub border_surplus_factor: Vec<(String, f64)>,
     /// Factor on the exposure to waterborne pathogens (public-health law: boil-water notices,
     /// hygiene promotion), 1 = no law.
     pub public_health_multiplier: f64,
@@ -453,6 +468,7 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
+        border_surplus_factor: crate::diplomacy::border_surplus_factors(cfg, st),
         public_health_multiplier: strict_mult(cfg, st, PolicyKind::PublicHealth),
         cholera_imports: st.epidemic.imports_next,
         compaction_multiplier: strict_mult(cfg, st, PolicyKind::SoilProtection),

@@ -215,12 +215,76 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
   **Licence flag**: they come from `cmip6-pangeo` (some models CC BY-SA); the package is for development, not for
   distribution, until the ISIMIP3b (CC0) fit replaces them (`climate-layer.md`).
 
-## 3. Front end
+## 3. Collapse of the Atlantic circulation (sandbox)
+
+A sandbox can let the Atlantic meridional overturning circulation (AMOC) collapse: the player sets whether, the year the decline
+begins and the share of the circulation that is lost. Campaigns and scenarios never do. Code: `upstream-sim/src/amoc.rs`
+(equations, fit), `climate_game/amoc.rs` (the game's side); rules with status and source per value:
+`regions/common/amoc.toml`; regional pattern: `regions/<region>/amoc_pattern.csv`, read when a game is loaded, so no package
+has to be exported again. A region without that file does not offer the lever.
+
+**Why a term of its own.** Pattern scaling ties the weather to the global mean temperature. A collapse cools the globe by 0.5 K
+(CESM1) and the country by several kelvin, so it cannot be a part of it. In CESM1 the two effects add up: the collapse changes
+the country box by -3.4 K and -19 % precipitation with RCP4.5 forcing and by -3.3 to -3.6 K and -14 to -17 % without.
+
+**Time course.** Loss `L = S w(x)` with `w = x^2 (3 - 2 x)`, `x` the share of the 50 years of the decline that has passed. 50 years
+is on the fast side of the published 15 to 300 (Armstrong McKay et al. 2022); in the hosing runs half of the loss is reached
+after 15 to 35 years.
+
+**No double counting.** The CMIP6 models behind the warming patterns weaken their own circulation as they warm, about 12 % per
+kelvin (AR6: 24 % by 2100 under SSP1-2.6, 39 % under SSP5-8.5). A day with the warming `dT` gets the loss
+`E = max(0, L - 0.12 dT)`. A record day replayed in its own year has `dT = 0` and takes the whole loss.
+
+**Change of a day** (calendar month `m`): `t_min` and `t_max` shift by `a_m E`; precipitation, relative humidity, radiation and wind
+are multiplied by `exp(b_m E)`; the vapour pressure follows the temperature at the changed relative humidity; the true
+precipitation is kept across the gauge corrections of snow and rain, as for the warming. It is applied after the warming to the
+record days of a coming season (`weaken_record_days`), to the generated days (`extend`) and to the weather of the
+previews, where days that the package holds changed already get the rest only.
+
+**Pattern.** `upstream-cli climate amoc` from the box means of `pipeline/amoc_download.py` (country box 46.15 to 49.95 N, 9.3 to
+17.4 E, widened by 1 degree): hosing runs with 0.3 Sv of fresh water against their control runs (NAHosMIP, Jackson et al. 2023),
+change divided by the share of the circulation lost, mean of four model families, two harmonics of the year. For the loss
+of the whole circulation:
+
+| Season | Pattern | CanESM5 | HadGEM3-GC31-LL | IPSL-CM6A-LR | MPI-ESM1-2-LR |
+|---|---|---|---|---|---|
+| DJF | -3.8 K, -11 % | -2.6, -3 | -3.2, -14 | -4.9, -25 | -4.5, +3 |
+| MAM | -3.1 K, -24 % | -3.0, -26 | -3.4, -18 | -4.3, -24 | -1.9, -31 |
+| JJA | -1.8 K, -16 % | -0.5, -22 | -2.7, -17 | -2.9, -20 | -1.4, -5 |
+| SON | -3.0 K, -17 % | -2.4, -5 | -3.4, +3 | -3.4, -17 | -2.7, -42 |
+| Year | -2.9 K, -17 % | -2.1, -15 | -3.1, -12 | -3.9, -22 | -2.6, -22 |
+
+- **Consensus:** colder in every season in every model, the least in summer; drier over the year in every model, and in
+  spring and summer. The models disagree on the size (annual cooling by a factor of two) and on the sign of the winter and autumn
+  precipitation.
+- **Independent check:** CESM1 (van Westen et al. 2025), not used for temperature and precipitation: -5.5 K and -11 % from October to
+  March, -2.5 K and -27 % from April to September; the pattern has -3.6 K, -15 % and -2.3 K, -19 %.
+- **One model only:** relative humidity (-4 % and -9 % in the two halves of the year), radiation (+2 %, +4 %) and wind (+15 %, +9 %)
+  come from CESM1, as half years, because the other data set does not hold them.
+- **Extrapolated:** the models lost 42 to 64 % of their circulation; the pattern takes the response as linear in the loss. CESM1, with
+  72 to 99 % lost, does not contradict it.
+- **Data gaps:** the years are 51 to 100 of the hosing against 1 to 100 of the control; MPI-ESM1-2-LR has 30 years each. CESM2,
+  HadGEM3-GC31-MM, MPI-ESM1-2-HR and EC-Earth3 of the same archive are not used (download volume).
+
+**What it does not do.** The global mean temperature shown does not fall by the half kelvin. The day-to-day variability stays:
+storyline runs at 2 K of warming (Kumar et al., doi:10.5281/zenodo.24954407) cool the coldest night of the year about twice as much
+as the mean. The flood design statistics, sea level and the economy of other countries do not follow.
+
+**How likely it is** stays open, and the game says so in both windows: the IPCC has medium confidence that no collapse happens
+before 2100 (AR6 WGI 9.2.3.1); Drijfhout et al. (2025) find shutdowns after 2100 in many extended CMIP6 runs.
+
+**Interface.** `configure_run` and `set_sandbox_levers` take `amoc`, `amoc_year`, `amoc_strength`; `UpstreamClimate.amoc()` gives the
+state for the climate window. The lever is fixed once the decline has begun. Messages come at the begin, half-way and
+at the end; the debrief lists them.
+
+Measured on the maps: `docs/validation.md`, entry "Collapse of the Atlantic circulation".
+
+## 4. Front end
 
 - `climate_panel.gd`: badge at the bottom left (year and "observed record" or "simulated weather"), button "Climate" opens the window
   (`UPSTREAM_PANEL=climate` for screenshots): global temperature, CO2, world emissions and forcing; temperature chart 1950 to 2100;
   the country's emissions chart with and without the law and a slider for the energy transition law (quote, enact at the end of the
-  turn); the AI groups; the summit with the pledge buttons (Stay away, 10, 20, 30, 50 %) and the list of past summits with the
+  turn); the AI groups; the summit with the pledge slider (what the standing would do when the pledge is kept, half kept or missed, and what the country cut over the last five years) and the list of past summits with the
   judged pledges; the weight statement.
 - Knowledge (`climate_api.rs`): the past is public. `climate_downscaling` (feature `multi_decade_plume`) shows the plume to 2100
   (climate sensitivity 2.5 to 4 K at the emissions of today) and the regional warming lines in the preview ghost;
@@ -237,6 +301,8 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
 | `actions_api.rs` | the law `energy_transition` is listed as a water-window law |
 | `package.rs` | `forcing_from` (refactor of `forcing`), `append_days` |
 | `lib.rs` | modules, `attach` in `UpstreamSim::load`, Godot class registration (by the macro) |
+| `preview_weather.rs`, `time.rs` | a record day of a preview carries a `DayChange` (warming and loss of the Atlantic circulation), `preview_years` takes a further change of the generated days |
+| `modes.rs` (`upstream-game`), `actions/run.rs`, `modes_api.rs` | the sandbox lever `amoc` |
 | `main.gd` | the climate panel is created, refreshed after a season, opened by `UPSTREAM_PANEL=climate` |
 | `upstream-game` | `PolicyKind::EnergyTransition`, `SimInputs::emissions_multiplier` |
 
@@ -253,6 +319,12 @@ deterministic; the export round trip; the chain: generated days equal the unpert
 `frontend/scripts/smoke_climate.gd` plays 1950 to 2028 (`UPSTREAM_SMOKE_UNTIL=2100` the whole campaign: 603 seasons in about a
 second; `UPSTREAM_SMOKE_DUMP=PREFIX` writes the seasons and the daily discharge to CSV for analysis, results in `validation.md`) and checks the first simulated season, balances, precipitation of the simulated weather against the record, temperature, CO2, the
 knowledge gates and the plume.
+
+Collapse of the Atlantic circulation: `cargo test -p upstream-sim amoc` (time course, no double counting, no loss changes no bit,
+steps add up, the true precipitation is kept, the fit recovers a known pattern), `climate_game` (record and generated
+days get the part that the warming does not hold; a collapse under way cannot be taken back), `preview_tests` (the preview
+equals a fresh computation, also after a save). Every test of a campaign runs with the tables loaded and no lever. `smoke_modes.gd`
+plays the lever through the interface. `examples/amoc_run.rs` measures the climate with and without it.
 
 ## How to add a region
 

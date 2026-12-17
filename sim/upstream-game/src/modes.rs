@@ -508,6 +508,9 @@ pub struct SandboxLevers {
     pub free_capital: bool,
     /// Every knowledge node is owned from the start (also those of later years).
     pub all_knowledge: bool,
+    /// A collapse of the Atlantic overturning circulation (`regions/common/amoc.toml`).
+    #[serde(default)]
+    pub amoc: Option<upstream_sim::amoc::Collapse>,
 }
 
 impl Default for SandboxLevers {
@@ -519,6 +522,7 @@ impl Default for SandboxLevers {
             free_money: false,
             free_capital: false,
             all_knowledge: false,
+            amoc: None,
         }
     }
 }
@@ -537,6 +541,9 @@ pub struct RunSetup {
     /// Seed of the weather generator and of the draws (elections, events); set by the load.
     pub seed: u64,
     pub levers: SandboxLevers,
+    /// Elections without camps, government programmes and coalitions (`politics`).
+    #[serde(default)]
+    pub simple_elections: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -617,7 +624,8 @@ pub struct Outcome {
 pub struct DecisionRecord {
     pub year: i32,
     pub season: String,
-    /// `build`, `law`, `repeal` or `research`.
+    /// `build`, `law`, `repeal`, `motion`, `research`, `enforcement`, `removal`, `treaty`, `refused`,
+    /// `payment`, `complaint`, `sanction`, `withdrawal`, `pledge` or `maintenance`.
     pub kind: String,
     /// Project kind, law id or node id.
     pub id: String,

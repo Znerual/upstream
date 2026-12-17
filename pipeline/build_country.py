@@ -331,14 +331,18 @@ class Country:
                           *[a for f in files_later[1:] for a in ("--more", f)])
             surface = ["--surface-later", grid_later]
         bands = self.start_glacier_bands()
+        # Ice thickness of the region in the band table (docs/modules/snow-glacier.md, "Geometry that keeps its tongues").
+        thickness = ["--volume-scaling", ",".join(map(str, g["volume_scaling"])), "--thickness-profile",
+                     ROOT / g["thickness_profile"]] if g.get("volume_scaling") else []
         if self.force or not bands.exists():
             br.run(CLI, "glaciers", self.units(), "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
                    "--band-m", settings.get("band_m", 50), "--latitude", self.dir / "grid/dem_lat.bin", *surface,
-                   "--out", bands.parent)
+                   *thickness, "--out", bands.parent)
         (bands.parent / "glaciers.json").write_text(json.dumps({
             "source": inv["name"], "year": inv["year"], **({"surface_inventory": later} if surface else {}),
             # The geometry stays as surveyed until the survey ("Geometry before the survey").
             **({"geometry_held_until": inv["year"]} if g.get("hold_until_survey") else {}),
+            **({"volume_scaling": g["volume_scaling"], "thickness_profile": g["thickness_profile"]} if thickness else {}),
             "hydrological_year_start": settings.get("hydrological_year_start", "10-01")}, indent=1))
 
     def inventory_grid(self, year: int, raw: pathlib.Path) -> pathlib.Path:
@@ -1058,7 +1062,7 @@ class Country:
             # Outfalls snapped to their receiving river on the network (the 200 m routing of the flat valleys can put
             # them into a side catchment, which small units no longer absorb).
             br.python("loads_plants_hydrowaste.py", plants, labels, out / "plants.csv", "--country", ",".join(countries),
-                      "--upstream", self.units() / "upstream_km2.bin")
+                      "--upstream", self.units() / "upstream_km2.bin", "--gauges", self.dir / "gauges.csv")
         br.Catchment.loads(self.layers())
 
     def parcel_tiles(self, year: str) -> list[pathlib.Path]:

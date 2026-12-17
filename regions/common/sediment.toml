@@ -115,6 +115,15 @@ critical_flow_ratio = 2.0
 start_runoff_mm_day = 1.5
 mean_flow_days = 365.0
 
+[channel_supply]
+# Fines that banks, side slopes and fans hand to the streams, t per km of stream and year at lithology factor 1, and the
+# size of the store they fill, years of supply: after a flood has emptied the store the bed is armoured and the channel
+# gives nothing more until it fills again (sim/upstream-sim/src/sediment/channel.rs). 0 t: unlimited. Calibrated on half
+# of the eHYD gauges (100 to 600 t with the constants of [transport] unchanged; docs/validation, entry 2026-12-16
+# on the supply limit); the size of the store hardly matters (1 to 5 years).
+t_per_km_year = 450.0
+stock_years = 2.0
+
 [deposits]
 # Dry bulk density of lake and reservoir deposits, t/m3: initial weight of silt in a submerged
 # reservoir, 1120 kg/m3 (Lara and Pemberton 1965; recollection, not verified).

@@ -70,13 +70,19 @@ with it. Four ways:
   Austria), INVEKOS, GLWD v2, CMIP6 (Pangeo), EURO-CORDEX (ESGF), RCMIP and PRIMAP-hist, and for the country Copernicus
   GLO-90, HYRAS-DE, GKD Bayern, GeoNames and GHSL built-up.
 - **`pipeline/raw_fetch.py`** (step `downloads`): the EEA Industrial Reporting v16 tables (Zenodo copy), the geology map of Austria (GeoSphere), Global Dam Watch, HydroLAKES,
-  GLOBathy, Natural Earth, the hydropower plant lists (JRC, OPSD, WRI), the NGP 2021 river layers (Umweltbundesamt), and
+  GLOBathy, Natural Earth, the hydropower plant lists (JRC, OPSD, WRI), the NGP 2021 river layers (Umweltbundesamt), the river biology and
+  chemistry of Upper Austria and Carinthia (validation), and
   for the country population abroad BKG VG250, CUZK RUIAN, CZSO censuses, UN WPP 2024 and the Bavarian Heft 451.
 - **Standalone scripts** for experiments: `geosphere_hourly_download.py` (the rain cascade), `gdp_series.py`, the
   satellite albedo, soil temperature and ISIMIP scripts.
 - **By hand**, with instructions in the manifest: the Bavarian municipal population table (GENESIS-Online needs a browser
   session; country only), and a few validation sources (E-Control balances, GZUEV station layer, mire inventories, the
   text sources of the water-use table).
+
+**Ice thickness of the Austrian glaciers**: the step `glaciers` of the country reads `regions/austria/glacier_thickness.csv`, ten
+averages made from the dataset of Helfricht, Huss, Fischer and Otto (2019), PANGAEA, doi:10.1594/PANGAEA.898651, CC BY-SA 4.0. The
+file is committed and itself under CC BY-SA 4.0 (its header); the dataset is not downloaded by any step. To repeat the averages, take the
+thickness raster of that record and average the thickness over ten classes of normalised elevation per glacier, then over the glaciers.
 
 **E-PRTR / EEA industrial releases**: the EEA hosts were unreachable in November 2026; `raw_fetch.py` fetches the
 unchanged v16 tables as one DuckDB file from Zenodo (DOI 10.5281/zenodo.19151109, CC BY 4.0, 283 MB, folder

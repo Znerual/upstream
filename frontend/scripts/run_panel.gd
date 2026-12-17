@@ -10,6 +10,12 @@ const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
 const ModeScreen := preload("res://scripts/mode_screen.gd")
 
+const ROLE_TEXT := {
+	"junior": "Junior partner: laws on water supply and water rights, motions for all others.",
+	"minority": "You govern without a majority: every law costs more political capital.",
+}
+const FALLEN_TEXT := "Laws that other governments took back"
+const GOVERNMENTS_TEXT := "Who governed"
 ## Lines of a list before it is folded.
 const MAX_DECISIONS := 12
 
@@ -103,6 +109,8 @@ func refresh() -> void:
 		_strip.add_child(bar)
 		var left: int = s["seasons_left"]
 		Style.text(_strip, "The run is over." if s["phase"] == "ended" else "%d season%s left, to autumn %d" % [left, "" if left == 1 else "s", s["end_year"]], "small")
+		if s["role"] in ["junior", "minority"] and s["phase"] == "playing":
+			Style.text(_strip, ROLE_TEXT[s["role"]], "small", true)
 		if s["in_opposition"] and s["phase"] == "playing":
 			var until: int = s["next_election_year"]
 			Style.text(_strip, "In opposition: laws only by motions" + (", next election before spring %d." % until if until > 0 else " to the end of the run."), "small", true, Style.CAUTION)
@@ -263,6 +271,23 @@ func _score(d: Dictionary, over: bool) -> void:
 		grid.add_child(bar)
 		Style.text(grid, "%.0f of %.0f points" % [c["points"], c["weight"]], "data")
 		Style.text(grid, c["detail"], "small", true)
+	for part in [["governments", GOVERNMENTS_TEXT], ["fallen", FALLEN_TEXT]]:
+		_politics_lines(d[part[0]], part[1])
+
+
+## Who governed when, and the laws that other governments took back; nothing with simple elections.
+func _politics_lines(list: Array, head: String) -> void:
+	if list.is_empty():
+		return
+	Style.gap(_body, Style.SPACE_1)
+	Style.text(_body, head, "title")
+	for x in list:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", Style.SPACE_3)
+		_body.add_child(row)
+		Style.text(row, String(x["when"]).capitalize(), "small").custom_minimum_size = Vector2(110, 0)
+		var text := Style.text(row, x["text"], "small", true)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _charts(d: Dictionary) -> void:
@@ -353,6 +378,8 @@ func _sandbox(s: Dictionary) -> void:
 		func(v): return "%.2f times" % v, func(v):
 			levers["demand_factor"] = v
 			send.call())
+	if not range_of["amoc"].is_empty():
+		ModeScreen.amoc_lever(_body, grid, range_of["amoc"], levers, range_of["coming_year"], range_of["amoc_begun"], send)
 	for c in [["free_money", "Free money"], ["free_capital", "Free political capital"]]:
 		var check := CheckBox.new()
 		check.text = c[1]

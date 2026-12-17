@@ -260,6 +260,11 @@ impl RiverQuality {
         }
     }
 
+    /// Reach below each reach, and the reaches from the sources down.
+    pub fn network(&self) -> (&[Option<usize>], &[usize]) {
+        (&self.downstream, &self.order)
+    }
+
     /// Sets the initial state of reach `i` from concentrations and the reach storage (m3).
     pub fn set_concentration(&mut self, i: usize, c: &ReachConcentration, storage_m3: f64) {
         self.state[i] = ReachQuality {

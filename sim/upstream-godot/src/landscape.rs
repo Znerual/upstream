@@ -1219,13 +1219,23 @@ impl Landscape {
         basin.set_wetland_share(unit, share)
     }
 
-    /// Applies the neighbours' border-flow factors of the society module (once per season).
-    pub fn set_border_factors(&mut self, basin: &mut Basin, factors: &[(String, f64)]) {
-        if let Some(b) = basin.boundary.as_mut() {
+    /// Applies the neighbours' border-flow factors of the society module (once per season) to the
+    /// rivers that enter the map in a unit of `own` (the player's); a river that enters it abroad
+    /// crosses the border inside the map, where its flow is held back (`actions::borders`).
+    pub fn set_border_factors(
+        &mut self,
+        basin: &mut Basin,
+        factors: &[(String, f64)],
+        own: impl Fn(usize) -> bool,
+    ) {
+        for b in [basin.boundary.as_mut(), self.boundary.as_mut()]
+            .into_iter()
+            .flatten()
+        {
             b.apply_border_flow_factors(factors);
-        }
-        if let Some(b) = self.boundary.as_mut() {
-            b.apply_border_flow_factors(factors);
+            for i in b.inflows.iter_mut().filter(|i| !own(i.reach)) {
+                i.factor = 1.0;
+            }
         }
     }
 

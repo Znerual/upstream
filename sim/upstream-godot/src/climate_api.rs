@@ -149,6 +149,46 @@ impl UpstreamClimate {
         d
     }
 
+    /// The Atlantic overturning circulation in the coming season of a sandbox with a collapse (empty
+    /// without one): `year`, `onset_year`, `end_year`, `strength` (final share lost), `lost` (share lost
+    /// now), `left_sv`, `present_sv`, `contained` (share of the loss that the warming patterns hold
+    /// already), `seasons` (`name`, `temperature_k`, `precipitation` as a share: change beside the
+    /// warming), `probability` (how likely it is, in words).
+    #[func]
+    fn amoc(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let _ = self.with(|game, c| {
+            let year = game
+                .current_date()
+                .map_or_else(|| c.last_year().unwrap_or(0), |x| x.season_year());
+            let (Some(s), Some(m)) = (c.amoc_status(year), c.amoc_model()) else {
+                return;
+            };
+            d.set("year", i64::from(year));
+            d.set("onset_year", i64::from(s.collapse.onset_year));
+            d.set("end_year", i64::from(s.end_year));
+            d.set("strength", s.collapse.strength);
+            d.set("lost", s.lost);
+            d.set("left_sv", s.left_sv);
+            d.set("present_sv", s.present_sv);
+            d.set("contained", s.contained);
+            let seasons: VarArray = s
+                .seasons
+                .iter()
+                .map(|(name, t, p)| {
+                    let mut e = VarDictionary::new();
+                    e.set("name", *name);
+                    e.set("temperature_k", *t);
+                    e.set("precipitation", *p);
+                    e.to_variant()
+                })
+                .collect();
+            d.set("seasons", &seasons);
+            d.set("probability", &g(&m.rules.lever.probability));
+        });
+        d
+    }
+
     /// Series of every year the engine has run: `years`, `temperature`, `co2`, `player_mt`,
     /// `player_bau_mt`, `world_co2_gt`, `baseline_co2_gt` as arrays.
     #[func]
@@ -233,7 +273,8 @@ impl UpstreamClimate {
     }
 
     /// Summit state: `open`, `plan` (planned pledge, -1 if none), `summits` (array of `year`,
-    /// `pledge` (-1 free rider), `reputation`, `achieved` (-1 until evaluated), `targets`).
+    /// `pledge` (-1 free rider), `reputation`, `achieved` (-1 until evaluated), `standing_change`
+    /// when it was evaluated, `targets`).
     #[func]
     fn summits(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -249,6 +290,9 @@ impl UpstreamClimate {
                     e.set("pledge", s.pledge.unwrap_or(-1.0));
                     e.set("reputation", s.reputation);
                     e.set("achieved", s.achieved.unwrap_or(-1.0));
+                    if let Some(c) = s.standing_change {
+                        e.set("standing_change", c);
+                    }
                     e.set("targets", &floats(s.ai_targets.iter().copied()));
                     e.to_variant()
                 })
