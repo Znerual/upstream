@@ -66,6 +66,8 @@ records, as the comments of the table say.
   to expect ("outlook") compares the reach with everything built or ordered before and after the order, both grown in, and names two classes
   where the range of the response gives two. It adds the share of rivers with such pressures that miss good status. The quotes of fish
   passes, floodplains and buffer strips name it too.
+- **Preview**: as for the fish passes, the ensemble of the water model shows no change, because the model has no effect of the bed on
+  floods or groundwater (order a floodplain for that). The quote carries the expected effect and its range.
 - **Inspector** (Ecology view): the row "Restoration" gives the restored and restorable length and how far the animals have followed. The pressures, the two
   likeliest classes and the chance to miss good now read the survey as the season was scored, with the laws and works; before, they
   read the survey without them.
