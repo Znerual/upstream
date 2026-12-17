@@ -100,7 +100,7 @@ that a player sees only one quote at a time, and it knows that a step of the car
 
 - **Laws**, one a season while the approval is above 55: residual flow at the strict rule, the water charge at 30 % of its range, the
   fertiliser limit and the peaking limit in full. While the debt is above half of the script's limit the charge rises by steps of 30 % of the range, before
-  any other law and from an approval of 50.
+  any other law and from an approval of 50. Once the reserve exceeds the same limit the charge falls by such steps, down to 30 %.
 - **Climate**: at every summit it raises the carbon price by 40 EUR/t, if it governs and approval and capital allow. It pledges 90 % of the cut to
   expect: the change of the last five years without its policy (the grey line of the Climate window) and 8 % for a new step. Without a cut to
   expect it stays away.
@@ -111,7 +111,8 @@ that a player sees only one quote at a time, and it knows that a step of the car
 - **Money**: full upkeep of all works; each season 15 % of the room below a debt of 0.3 % of the GDP, best value first. A reserve counts as
   room, so it is spent once there is work that helps.
 
-Points of the new script (2026-12-17; Ybbs: means of seeds 1 to 3, spread at most 1.0 point; Austria: seed 1):
+Points of the new script (2026-12-17; Ybbs: means of seeds 1 to 3, spread at most 1.0 point; Austria: seed 1). All were measured
+on the packages before the flood-peak change (`sim/peaks-2`), and Austria before the script learned to lower the water charge:
 
 | Package | To | Passive | Scripted before | Scripted now |
 |---|---|---:|---:|---:|
@@ -151,7 +152,9 @@ of the country rise until about 2005 and then swing with the laws; the mean stan
 towns, weirs and diversions (`river-restoration.md`, section 4). Less income, not more spending, is the sensible answer, and the script takes it.
 
 **Austria** is short of money, not of work: without the rise of the water charge the script passed its debt limit after the floods of 1965 and built nothing on the
-rivers (37.2 points to 2000).
+rivers (37.2 points to 2000). A charge that only rises fails in the long run: in "The last of the ice" the fund held 30 billion EUR in 2100, the approval
+stayed near 51, the carbon price stood still, and the mean standing of 47.3 missed the target of 50. Hence the rule that lowers the charge; its effect on Austria is not
+measured yet.
 
 ### Elections
 
@@ -213,7 +216,8 @@ election was lost: lost elections cost up to 16 seasons in opposition and change
 
 With the script of 2026-12-17 (The reference script; upkeep, floodplains and the rise of the water charge included) the scripted runs reach
 far more on the rivers: 0.74 to 0.79 on the Ybbs and 0.54 to 0.57 on Austria. The values stand in the validation entry of that day;
-the targets above are not yet set again.
+the targets above are not yet set again. They are from the packages before `sim/peaks-2`, those of Austria also from before the rule that lowers the
+charge; "The last of the ice" missed its standing target.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).
