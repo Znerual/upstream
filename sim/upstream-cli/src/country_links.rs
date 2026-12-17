@@ -15,8 +15,10 @@ pub(crate) fn run(units_dir: &str, options: &Options) -> Result<(), String> {
     let dem = raw.f32_grid()?;
     let label: Vec<usize> = RawGrid::read(&format!("{units_dir}/labels"))?
         .bytes
-        .chunks_exact(4)
-        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_le_bytes(*b) as usize)
         .collect();
     if label.len() != dem.data.len() {
         return Err("the labels do not match the terrain grid".into());
