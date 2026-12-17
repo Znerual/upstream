@@ -163,10 +163,13 @@ Non-negative states are asserted in the long runs.
 
 ## 6. Known limits
 
-- **River nitrate against 182 stations** (validation entry 2026-12-16, mean 2015-2019): on the 10 km map 89 % of
-  the resolved rivers are within a factor 2, median ratio 0.86; on the 5 km map the rivers below 150 km2 are 20 to 40 % too low,
-  not too high. A unit has one national surplus per hectare of cropland and of grassland, so the intensive grassland
-  and fields of the Muehlviertel (Feldaist 3.8 mg/L N measured, 1.6 simulated) are missed.
+- **River nitrate against measurements** (validation entry 2026-12-17, nitrogen surplus of the regions; mean 2015-2019, 10 km
+  map): 93 to 95 % of the resolved rivers are within a factor 2, median ratio 0.95. The Krems at Ansfelden stays at a fifth of
+  the measurement: its catchment shares a unit with a larger area and cannot be resolved on 10 km.
+- **Groundwater of single gravel bodies.** Leibnitzer Feld (0.34 of the measurement), Welser Heide and Eferdinger Becken (0.45)
+  cover a fifth to a third of their unit, whose cell mixes their water with that of the hills. The arable east
+  (Parndorfer Platte 0.3, Marchfeld 0.6, Suedliches Wiener Becken-Ostrand [DUJ] 0.2) is too low: few animals, and probably mineral
+  fertiliser above the national mean, which the model does not know.
 - **Dry brooks.** Where the hydrology leaves a small stream almost dry (Bavarian Molasse, Weinviertel), the waste water
   of a plant is hardly diluted; five units have less than 0.02 m3/s below a plant.
 - Groundwater nitrate against the GZUEV groundwater bodies (2015-2019 means, BML Nitratbericht 2024,
@@ -174,12 +177,14 @@ Non-negative states are asserted in the long runs.
   Molasse units 27.4 mg NO3/L (NOe Alpenvorland 27.0, tuned), Flysch units 8.3 (Flyschzone 8.1,
   tuned); not tuned: Quaternary units 16.6 (Ybbstal / Ybbser Scheibe 26.9: low by 38 %, the
   valley cells receive denitrified water from the Molasse and Flysch cells), limestone units 2.8
-  and Opponitz 1.7 (Noerdliche Kalkalpen 4.5: low). Haag's tap water 27.0 mg/L. The outlet river
-  falls from 6.2 to 4.4 mg NO3/L (Ybbs at Amstetten, 20 km below, 8.28). The leaching share 0.30 of
-  the surplus is checked, not tuned: the Austrian inventory's FracLEACH 0.15 of the N inputs (Eder et
+  and Opponitz 1.7 (Noerdliche Kalkalpen 4.5: low). These are the values of 2026-11-25-05; on the packages of
+  2026-12-17 the same parameters gave only 16.1 for Molasse, and the check failed. With the regional surplus, the
+  interflow share and the two shares tuned again: Molasse 27.1, Flysch 8.2 (tuned), Quaternary 33.6 (26.9: high by
+  25 %), limestone 2.3 and 1.8 (4.5: low), outlet river 4.4 mg NO3/L (Ybbs at Amstetten, 20 km below, 8.28). The leaching
+  share of the surplus is 0.45, not tuned: the Austrian inventory's FracLEACH 0.15 of the N inputs (Eder et
   al. 2015, lysimeters, arable about 0.25 and grassland about 0.02; secondary) is about 0.45 of the
   surplus at the national inputs of 129 kg N/ha and surplus of 40 kg N/ha (Eurostat aei_pr_gnb,
-  2015-2019), so 0.30 is not the cause of the former excess.
+  2015-2019); it was 0.30 until 2026-12-17.
   `actions::tap_water_tests::measure_tap_water_nitrate_on_the_packages` (ignored) measures it.
 - A nearly dry aquifer cell (saturated volume below `DRY_CELL_M3`, 1e4 m3) keeps at most the
   concentration of the water entering it; the rest is held in the unsaturated zone above it and
@@ -518,6 +523,8 @@ aquifer (`leaching_n_g`).
 | Combined-sewer bypass | share of the plant load untreated when runoff > ratio x mean runoff (heuristic) | `sewer_overflow.*` |
 | Diffuse N and P | surplus (kg/ha/yr) per cropland and grassland x area x delivery, scaled with runoff / mean runoff, clamped (`diffuse_agri_load`; SPARROW, Smith et al. 1997; Global NEWS, Seitzinger et al. 2005) | land use, surplus per class, scaled by year with the Eurostat national series |
 | N leaching | (surplus x leaching share + deposition x land x deposition leaching) x water factor / 365 to the vadose zone and aquifer or karst. Water factor (`nutrients.leaching_water`, `sources::LeachingWater`): with "surplus" the MITERRA-Europe step table of the unit's annual precipitation surplus (runoff with groundwater drain, less the river water that leaked into the unit's cell when river leakage is on, `docs/modules/groundwater.md`; a running mean over `nutrients.leaching_surplus_days`, 365, started at the spin-up cycle's mean and taken at every change of year, `sources::running_surplus_mm`; until round 2 of the water accuracy the spin-up cycle alone, the dry year 1950; below 50 mm 0.25, 50 to 100 mm 0.5, 100 to 300 mm 0.75, from 300 mm 1; Velthof et al. 2009), with "ipcc" 1 where P > PET and 0 elsewhere (IPCC 2019 Tier 1), "constant" 1 | `nutrients.*`; Austria "surplus" (round 8, chosen on half of the GZUEV groundwater bodies) |
+| Regional N surplus (optional) | national surplus of the land use x (balance of the unit's country / national balance) x (1 - s + s x manure per hectare around the unit / mean of its country); s = `nutrients.crop_livestock_share`, `nutrients.grass_livestock_share` (`sources::regional_surplus_factor`); the farmland-weighted mean of a country keeps its balance | table `loads/nitrogen-units.csv` (`pipeline/loads_nitrogen_units.py`); Austria 0.5 and 1. Without the table or the keys every unit has the national surplus |
+| Interflow share (optional) | share of the leached N that goes to the river with the interflow: (1 - recharge / water leaving the soil) x weight of the mean slope, 0 at `nutrients.interflow_slope_from_pct`, 1 at `nutrients.interflow_slope_full_pct` (`sources::interflow_share`), from the spin-up water, scaled over the days like the diffuse load; the rest leaches | `slope_pct` of the same table; Austria 8 and 30 %. Without it all leached N enters the groundwater |
 | Natural P export | `p_background` kg/ha/yr on all land | assumed |
 | Atmospheric deposition (optional) | `deposition_n` kg N/ha/yr on all land, surface and leaching parts; 0 switches it off (`--deposition`) | assumed 12 |
 | Road salt | on days below `salt_below_c`: salted km (class weights x km) x width x dose, as dissolved solids | road length per class from OSM, `roads.*` |
@@ -661,6 +668,9 @@ temperature comparison and the published reference values, and writes `quality-d
 | EEA UWWTD plant data | alternative plant source | public GIS layers with INSPIRE access limits; downloads need Eionet login; not used | no |
 | ESA WorldCover 2021 v200, Zanaga et al. 2022 | land use (cropland, grassland, forest, built-up) | CC BY 4.0 | per-unit areas yes |
 | Eurostat aei_pr_gnb (gross nutrient balance, Austria) | surplus level and trend of N and P per ha of agricultural area | Eurostat reuse policy, CC BY 4.0 | series yes |
+| Eurostat aei_pr_gnb of CZ, DE, SK, HU, SI, IT and CH | balance and manure of the countries of the units abroad | as above | `nitrogen-units.csv` yes |
+| FAO Gridded Livestock of the World 4, reference year 2020 (catalogue record 9d1e149b-d63f-4213-978b-317a8eb42d02) | manure per hectare of farmland around every unit: cattle, pigs, chickens, sheep, goats on about 10 km | CC BY 4.0 (catalogue page, 2026-12-17) | `nitrogen-units.csv` yes, with attribution |
+| Umweltbundesamt, groundwater bodies of the plan of 2021 (`gwk-ngp`, data.gv.at 071880b2-9790-4e8f-9659-a9fe1e36110e) | place of the groundwater bodies in `quality_groundwater_at.py` | CC BY 4.0 | no (validation only) |
 | OpenStreetMap via Geofabrik | road length per class and unit | ODbL 1.0 (share-alike) | **offline only**; the per-unit table is not shipped |
 | eHYD (BML): WT-Monatsmittel, spring temperature and conductivity | validation, recharge TDS | CC BY 4.0 (as the other eHYD data used) | no (validation only) |
 | BML Nitratbericht 2024, Zusatzband | published nitrate values for comparison; three boundary concentrations | publication; values quoted with source | quoted |
@@ -680,7 +690,8 @@ that was checked).
    yet is a function in the pipeline step `loads` of `pipeline/build_region.py` that writes the same
    CSV layout (`plants.csv`: unit, name, pop_served, discharge_m3d, level, design_cap, status;
    `landuse-units.csv`: unit, area_ha and `<class>_ha`; `roads-units.csv`: unit, major_km,
-   minor_km, local_km; `surplus.csv`: year, n_kg_ha, p_kg_ha, uaa_kha; `quality-obs/stations.csv`).
+   minor_km, local_km; `surplus.csv`: year, n_kg_ha, p_kg_ha, uaa_kha; optional `nitrogen-units.csv` (`livestock = "glw4"`): unit, country,
+   manure_kg_ha, country_manure_kg_ha, country_surplus_kg_ha, slope_pct; `quality-obs/stations.csv`).
    HydroWASTE, WorldCover, Eurostat and OSM cover most countries (change the ISO and Eurostat codes).
 2. `regions/<country>/quality.toml`: sewer connection series, plant reference year, nutrient
    surplus per class and delivery shares, deposition, road salt, bypass, supply trains and

@@ -75,13 +75,13 @@ value = 2.5
 status = "derived"
 source = "Half-life of nitrate in reduced groundwater (first-order decay N(t) = N0 exp(-k t) after Boettcher et al. 1989): 1.4 to 3.5 years in the WEKU model of Kunkel and Wendland (FZ Juelich, 'Modellierung der Denitrifikation in Boden und Grundwasser niedersaechsischer Flusseinzugsgebiete mit DENUZ und WEKU', LBEG 2012, slide 13; reduced: O2 < 2 mg/L, Fe(II) > 0.2 mg/L, Mn(II) > 0.05 mg/L, nitrate < 1 mg/L; oxidised groundwater: no denitrification). 2.5 years is the middle of the range. The rate of a cell is the reduced share of its rock type (below) times ln 2 / half-life."
 [groundwater.reduced_share_molasse]
-value = 0.025
+value = 0.05
 status = "calibrated"
-source = "Share of the aquifer volume of Tertiary basin fills (Molasse, Schlier) in reduced conditions: tuned on the GZUEV groundwater body NOe Alpenvorland (27.0 mg/L 2015-2019; simulated 27.4 on the three Molasse units of the Ybbs at Greimpersdorf; sweep 0.005 to 0.04 with the Flysch share, validation entry 2026-11-25-05). The Ybbstal and Kalkalpen bodies are not used for tuning. With the thick Molasse cells (residence times of a century) a small reduced share suffices."
+source = "Share of the aquifer volume of Tertiary basin fills (Molasse, Schlier) in reduced conditions: tuned on the GZUEV groundwater body NOe Alpenvorland (27.0 mg/L 2015-2019; simulated 27.1 on the three Molasse units of the Ybbs at Greimpersdorf; sweep 0.025 to 0.052 with the Flysch share after the regional nitrogen surplus, 2026-12-17; 0.025 before, validation entry 2026-11-25-05). The Ybbstal and Kalkalpen bodies are not used for tuning. With the thick Molasse cells (residence times of a century) a small reduced share suffices."
 [groundwater.reduced_share_flysch]
-value = 0.45
+value = 0.18
 status = "calibrated"
-source = "Share of Flysch and Helvetic aquifers in reduced conditions: tuned on the GZUEV groundwater body Flyschzone [DUJ] (8.1 mg/L 2015-2019; simulated 8.3 on the six Flysch units; sweep 0.02 to 1.0). Flysch marls with low permeability and organic matter; an effective half-life of 5.6 years."
+source = "Share of Flysch and Helvetic aquifers in reduced conditions: tuned on the GZUEV groundwater body Flyschzone [DUJ] (8.1 mg/L 2015-2019; simulated 8.2 on the six Flysch units; sweep 0.1 to 0.45, 2026-12-17; 0.45 before the nitrogen of sloping land left with the interflow). Flysch marls with low permeability and organic matter; an effective half-life of 14 years."
 [groundwater.reduced_share_quaternary]
 value = 0.0
 status = "estimated"
