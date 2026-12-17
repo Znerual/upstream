@@ -48,6 +48,8 @@ landuse = "esa-worldcover"
 roads = "osm-geofabrik"
 # Nutrient surplus per hectare of agricultural land: Eurostat gross nutrient balance (CC BY 4.0).
 nutrient_surplus = "eurostat-gnb"
+# Livestock for the regional nitrogen surplus: Gridded Livestock of the World 4, 2020 (FAO, CC BY 4.0).
+livestock = "glw4"
 # Industrial point sources: direct releases to water of the EEA Industrial Reporting database
 # (IED and E-PRTR, CC BY 4.0), table data/processed/eprtr/<eprtr_iso2>-water.csv made by
 # pipeline/eprtr_convert.py. Skipped (with a note) while the table is missing.

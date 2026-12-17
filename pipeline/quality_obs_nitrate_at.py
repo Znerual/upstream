@@ -11,6 +11,8 @@ A station is placed on the cell with the largest upstream area within `--radius`
 the units (the river, not a side slope), and takes the unit of that cell; stations outside the units are dropped. With
 `--rivers` the cell is the one whose catchment is nearest to that of the water body at the station (DETAIL_EZGKM2):
 without it a station beside a small stream can land on the main river, and one at the edge of the window on a ditch.
+The plan counts the catchment of a border river within Austria only: such a station takes the largest river near it when
+no catchment fits, and at once when the body holds less than 50 km2 (the Gailitz enters with 2 km2 of its 210).
 
 Writes OUT.csv: code, name, river, unit, upstream_km2, samples, no3_mean_mg_l, no3_winter_mg_l, no3_max_mg_l.
 
@@ -29,6 +31,10 @@ from pyproj import Transformer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import quality_obs_snap
+
+# Catchments that the plan gives wrongly, km2: the last body of the Krems carries that of the Traun. Value of the gauge
+# Kremsdorf just above the station (Land Oberoesterreich, Amtliches Immissionsmessnetz, CC BY 4.0).
+CATCHMENT_KM2 = {"FW40713047": 365.64}
 
 ROW = re.compile(r"^\s*(FW\d{8})\s+(.*?)\s+(\d+)\s+(\d+,\d+)\s+(\d+,\d+)\s+(\d+,\d+)\s*$")
 
@@ -53,6 +59,20 @@ def table_one(text: str) -> dict[str, dict]:
     return rows
 
 
+def place(network: quality_obs_snap.Network, x: float, y: float, area: float | None, border: bool, radius: int):
+    """(unit, upstream km2) of a station whose water body ends with `area` km2 (None: the largest river near it)."""
+    if area is None:
+        return network.place(x, y, None, radius)
+    # The published catchment is that of the end of the water body; the station may lie well above it.
+    found = network.place(x, y, area, radius, tolerance=0.5)
+    if found is None and not (border and area < 50.0):
+        found = network.place(x, y, area, 3 * radius)
+    if found is None and (border or area > 10000.0):
+        largest = network.place(x, y, None, radius)
+        found = largest if largest and largest[1] > area else None
+    return found
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("report", type=pathlib.Path)
@@ -67,24 +87,20 @@ def main() -> None:
     network = quality_obs_snap.Network(args.units)
     points = pyogrio.read_dataframe(args.stations, columns=["PK"])
     to_grid = Transformer.from_crs(points.crs, network.crs, always_xy=True)
-    areas = [None] * len(points)
+    areas, border = [None] * len(points), [False] * len(points)
     if args.rivers:
-        bodies = pyogrio.read_dataframe(args.rivers, columns=["DETAIL_EZGKM2"]).to_crs(points.crs)
+        bodies = pyogrio.read_dataframe(args.rivers, columns=["DETAIL_EZGKM2", "GRENZUEBERSCHR"]).to_crs(points.crs)
         bodies = bodies[bodies.geometry.notna()]
         near, body = bodies.sindex.nearest(points.geometry, max_distance=300.0, return_all=False)
         for k, b in zip(near, body):
             areas[k] = float(str(bodies["DETAIL_EZGKM2"].values[b]).replace(",", ".") or "nan")
+            border[k] = str(bodies["GRENZUEBERSCHR"].values[b]) in ("1", "ja")
     out = []
-    for code, geom, area in zip(points["PK"], points.geometry, areas):
+    for code, geom, area, crosses in zip(points["PK"], points.geometry, areas, border):
         if code not in rows:
             continue
         x, y = to_grid.transform(geom.x, geom.y)
-        # The published catchment is that of the end of the water body; the station may lie well above it.
-        found = network.place(x, y, area, args.radius, tolerance=0.5) or network.place(x, y, area, 3 * args.radius)
-        if found is None:
-            # The plan counts the catchment of a border river within the country only.
-            largest = network.place(x, y, None, args.radius)
-            found = largest if largest and largest[1] > max(area, 1000.0) else None
+        found = place(network, x, y, CATCHMENT_KM2.get(code, area), crosses, args.radius)
         if found is None:
             continue
         s = rows[code]

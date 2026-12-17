@@ -122,6 +122,56 @@ pub struct UnitSources {
     /// where little water percolates, more of the surplus stays in the soil and is denitrified
     /// (`leaching_water_factor`); 1 = the share of a wet climate.
     pub leaching_water_factor: f64,
+    /// Regional factors on the nitrogen surplus of the unit's cropland and of its grassland relative to
+    /// the national values of [`SourceParams`] ([`regional_surplus_factor`]), dimensionless.
+    #[serde(default = "even")]
+    pub regional_n_surplus: [f64; 2],
+    /// Share of the leached nitrogen that leaves the soil with the interflow to the river instead
+    /// of the recharge of the groundwater ([`interflow_share`]), 0..1.
+    #[serde(default)]
+    pub interflow_leaching_share: f64,
+}
+
+fn even() -> [f64; 2] {
+    [1.0; 2]
+}
+
+impl UnitSources {
+    /// Nitrogen surplus of the unit's fields before any law, kg per hectare and year, of cropland and
+    /// of grassland.
+    pub fn n_surplus_kg_ha(&self, p: &SourceParams) -> [f64; 2] {
+        let [crop, grass] = self.regional_n_surplus;
+        [
+            p.crop_n_surplus.max(0.0) * crop.max(0.0),
+            p.grass_n_surplus.max(0.0) * grass.max(0.0),
+        ]
+    }
+}
+
+/// Factor on the national nitrogen surplus per hectare for a unit, from the livestock around it:
+/// the gross balance of its country over the national one, of which the part `livestock_share`
+/// (0..1) follows the manure nitrogen per hectare of farmland and the rest is even,
+/// `balance / national * (1 - s + s * manure / mean manure of the country)`. With the country's
+/// farmland as weights the mean of the bracket is 1, so the country keeps its balance.
+pub fn regional_surplus_factor(
+    country_balance_kg_ha: f64,
+    national_balance_kg_ha: f64,
+    manure_kg_ha: f64,
+    country_manure_kg_ha: f64,
+    livestock_share: f64,
+) -> f64 {
+    let ratio = |a: f64, b: f64| if b > 0.0 { a.max(0.0) / b } else { 1.0 };
+    let s = livestock_share.clamp(0.0, 1.0);
+    ratio(country_balance_kg_ha, national_balance_kg_ha)
+        * (1.0 - s + s * ratio(manure_kg_ha, country_manure_kg_ha))
+}
+
+/// Share of the water leaving the soil that runs off as surface runoff and interflow without
+/// passing the groundwater: 1 - recharge / water leaving the soil (mm per year). Nitrate is
+/// dissolved, so the leached nitrogen takes the paths of the water in their proportions.
+pub fn interflow_share(recharge_mm: f64, quick_runoff_mm: f64) -> f64 {
+    let (r, q) = (recharge_mm.max(0.0), quick_runoff_mm.max(0.0));
+    if r + q > 0.0 { q / (r + q) } else { 0.0 }
 }
 
 impl Default for UnitSources {
@@ -143,6 +193,8 @@ impl Default for UnitSources {
             drained_leaching_share: 0.0,
             peat_n_kg_year: 0.0,
             leaching_water_factor: 1.0,
+            regional_n_surplus: [1.0; 2],
+            interflow_leaching_share: 0.0,
         }
     }
 }
@@ -261,8 +313,8 @@ pub fn unit_day(
 
     let surplus =
         |crop: f64, grass: f64| crop.max(0.0) * u.cropland_ha + grass.max(0.0) * u.grassland_ha;
-    let n_surplus_kg =
-        surplus(p.crop_n_surplus, p.grass_n_surplus) * u.n_surplus_multiplier.max(0.0);
+    let [crop_n, grass_n] = u.n_surplus_kg_ha(p);
+    let n_surplus_kg = surplus(crop_n, grass_n) * u.n_surplus_multiplier.max(0.0);
     let p_surplus_kg = surplus(p.crop_p_surplus, p.grass_p_surplus);
     // `diffuse_agri_load` takes kg/ha and ha; pass the area-weighted total as one block.
     // Riparian strips hold back part of what the fields deliver at the surface.
@@ -309,19 +361,30 @@ pub fn unit_day(
         (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0) + u.peat_n_kg_year.max(0.0)) * water * 1000.0
             / 365.0;
     let drained_g = field_leach_g * u.drained_leaching_share.clamp(0.0, 1.0);
-    let diffuse = Loads {
-        n_g: n_surface + deposition_surface + drained_g,
-        p_g: p_surface,
-        tds_g: salt,
-        ..Loads::default()
-    };
-    let leaching_n_g = field_leach_g - drained_g
+    let seeping_g = field_leach_g - drained_g
         + p.deposition_n.max(0.0)
             * u.land_ha()
             * p.deposition_leaching.clamp(0.0, 1.0)
             * water
             * 1000.0
             / 365.0;
+    // The seeping nitrogen takes the paths of the water: the interflow part follows the day's runoff.
+    let interflow = u.interflow_leaching_share.clamp(0.0, 1.0);
+    let interflow_g = diffuse_agri_load(
+        seeping_g * 365.0 / 1000.0,
+        1.0,
+        interflow,
+        runoff_mm,
+        mean_runoff_mm,
+        p.max_runoff_scale,
+    );
+    let leaching_n_g = seeping_g * (1.0 - interflow);
+    let diffuse = Loads {
+        n_g: n_surface + deposition_surface + drained_g + interflow_g,
+        p_g: p_surface,
+        tds_g: salt,
+        ..Loads::default()
+    };
     UnitDay {
         to_river: domestic + diffuse + u.industry,
         domestic,
@@ -469,6 +532,67 @@ mod tests {
         assert_eq!(half.to_river.p_g, full.to_river.p_g);
         u.n_surplus_multiplier = 1.0;
         assert_eq!(unit_day(&u, &p, 2.0, 2.0, 10.0).to_river, full.to_river);
+    }
+
+    /// The factor spreads a country's balance over its farmland without changing its total, and a country
+    /// with twice the national balance has twice the surplus everywhere.
+    #[test]
+    fn the_regional_surplus_keeps_the_balance_of_the_country() {
+        // Farmland shares and manure of three regions; their mean is the country's manure.
+        let (land, manure) = ([0.5, 0.3, 0.2], [20.0, 60.0, 160.0]);
+        let mean: f64 = land.iter().zip(&manure).map(|(a, m)| a * m).sum();
+        for share in [0.0, 0.5, 1.0] {
+            let total: f64 = land
+                .iter()
+                .zip(&manure)
+                .map(|(a, m)| a * regional_surplus_factor(40.0, 40.0, *m, mean, share))
+                .sum();
+            assert!((total - 1.0).abs() < 1e-12);
+        }
+        assert_eq!(regional_surplus_factor(80.0, 40.0, 10.0, 60.0, 0.0), 2.0);
+        assert!(regional_surplus_factor(40.0, 40.0, 120.0, 60.0, 0.5) > 1.0);
+        assert_eq!(regional_surplus_factor(40.0, 40.0, 0.0, 60.0, 1.0), 0.0);
+        // The factor acts on the fields as a law does, and not on deposition or sewage.
+        let p = SourceParams::default();
+        let region = UnitSources {
+            regional_n_surplus: [2.0; 2],
+            ..unit()
+        };
+        let (a, b) = (
+            unit_day(&unit(), &p, 1.0, 1.0, 10.0),
+            unit_day(&region, &p, 1.0, 1.0, 10.0),
+        );
+        assert!((b.leaching_n_g - 2.0 * a.leaching_n_g).abs() < 1e-9 * a.leaching_n_g);
+        assert_eq!(a.domestic, b.domestic);
+        assert_eq!(a.to_river.p_g, b.to_river.p_g);
+    }
+
+    /// The leached nitrogen is divided like the water: what the recharge does not take reaches the
+    /// river with the runoff, and over a year of changing runoff nothing is lost.
+    #[test]
+    fn leached_nitrogen_takes_the_paths_of_the_water() {
+        assert_eq!(interflow_share(100.0, 300.0), 0.75);
+        assert_eq!(interflow_share(0.0, 0.0), 0.0);
+        assert_eq!(interflow_share(200.0, -5.0), 0.0);
+        let p = SourceParams {
+            deposition_n: 12.0,
+            ..SourceParams::default()
+        };
+        let split = UnitSources {
+            interflow_leaching_share: 0.75,
+            ..unit()
+        };
+        let (mut whole, mut divided, mut ground) = (0.0, 0.0, 0.0);
+        for day in 0..365 {
+            let runoff = 2.0 + 1.5 * f64::from(day % 5 - 2);
+            let a = unit_day(&unit(), &p, runoff, 2.0, 10.0);
+            let b = unit_day(&split, &p, runoff, 2.0, 10.0);
+            whole += a.to_river.n_g + a.leaching_n_g;
+            divided += b.to_river.n_g + b.leaching_n_g;
+            ground += b.leaching_n_g / a.leaching_n_g / 365.0;
+        }
+        assert!((whole - divided).abs() < 1e-9 * whole, "{whole} {divided}");
+        assert!((ground - 0.25).abs() < 1e-12);
     }
 
     #[test]

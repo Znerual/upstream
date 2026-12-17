@@ -19,7 +19,7 @@ region specific, the tables of the region are passed as arguments):
 | `waterbodies` | `waterbodies.csv` (region table with construction years) | lakes and dams |
 | `glaciers` | `glacier-bands.csv`, `glaciers.json` | glacier layer, year-end hook |
 | `boundaries` | `boundaries.csv` and the series | boundary inflows |
-| `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | quality chain |
+| `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `surplus-units.csv` and `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | quality chain |
 | `irrigation` | `class_areas.csv`, `crops.toml`, `irrigation.toml` | irrigation fields |
 | `wetlands` | `wetlands.csv` (present extent), `wetlands.toml` (store parameters), `potential.csv` (restoration potential) | wetland store, drain and restore order, Wetlands view (`docs/modules/wetlands.md`) |
 
