@@ -134,6 +134,28 @@ fainter halo. The widths are in screen pixels at every zoom.
   `package_manifest::EXPECTED_OUTPUTS` lists `borders.json` for the section `display`: a package exported before
   the borders existed is stale as well and is offered for re-export.
 
+## The land around the map
+
+Code: `pipeline/continent_map.py` (data), `frontend/scripts/continent.gd`, `frontend/shaders/continent_sheet.gdshader` and
+`continent_lines.gdshader` (drawing), `terrain.rs margin_fade` (transition), check `continent_checks.gd`.
+
+The map of a package lies on a drawing of Europe with coasts, seas, large lakes, the larger rivers, the borders of the
+countries and the names of countries, seas, rivers and cities. It is for orientation only: no view colours it and nothing
+in the simulation reads it.
+
+- **Data.** `regions/common/continents/europe.json` (lines and names, km in EPSG:3035) and `europe-water.png` (signed
+  distance to the shore, 2.5 km a pixel), about 1 MB together, committed. Source: Natural Earth 1:10 million (public
+  domain), simplified to about 5 km (rivers finer). Rebuild with
+  `uv run -q --project pipeline python -I pipeline/continent_map.py` after `pipeline/raw_fetch.py` has the layers of
+  `raw_sources.toml`. A package finds its continent by its coordinate system; without one it keeps the plain paper.
+- **Borders are those of today** in every year of the campaign, as the national borders above: the drawing does not
+  follow the history (Czechoslovakia, Yugoslavia, the Soviet Union, the two German states).
+- **Transition.** `margin_fade` is 0 in the catchment and 1 at the edge of the display grid. The terrain shader lowers the
+  relief to the sheet by it and blends its colour into the paper, so the rectangle of the package does not show.
+- **Names** are placed with the names of the basin (`sites.gd`) and give way to them; each kind and rank has a largest
+  height of the view. Beyond 2.6 times the first view (`FAR_ZOOM`) the names of the basin disappear, and a catchment gets
+  its own name in red at its place in the continent.
+
 ## Charts
 
 Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so all look and behave the same

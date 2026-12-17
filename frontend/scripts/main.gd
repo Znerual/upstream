@@ -42,6 +42,7 @@ extends Node3D
 ##   UPSTREAM_CHART_ENLARGE=TEXT, UPSTREAM_CHART_ZOOM=F  enlarge (and zoom) a chart (chart.gd)
 ##   UPSTREAM_WEATHER_DAY=F weather of the last season at day F on the map (weather.gd)
 ##   UPSTREAM_WEATHER_BENCH=S  print the mean frame time over S seconds with and without the weather
+##   UPSTREAM_NAV_BENCH=1   print the time of a frame while the map pans and zooms
 ##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_SITES_YEAR=Y  show the settlements and industry of year Y (the history control of the
@@ -220,6 +221,8 @@ func _ready() -> void:
 	_build_environment()
 	_build_map()
 	_build_camera()
+	_fit_smoothing()
+	get_viewport().size_changed.connect(_fit_smoothing)
 	continent = Continent.new()
 	add_child(continent)
 	if not continent.setup(terrain, terrain_material, DataPaths.catchment_title(dir)):
@@ -378,7 +381,7 @@ func _dev_camera() -> void:
 	var focus := OS.get_environment("UPSTREAM_FOCUS")
 	var zoom := OS.get_environment("UPSTREAM_ZOOM")
 	if zoom != "":
-		_zoom(float(zoom))
+		_set_view_size(clampf(camera.size * float(zoom), 15.0, max_size))
 	if focus != "" and "," in focus:
 		var parts := focus.split(",")
 		var x := float(parts[0])
@@ -673,6 +676,14 @@ func _apply_borders() -> void:
 		print("upstream: borders: %d lines on the map" % drawn)
 
 
+## Edge smoothing by the number of pixels of the window: on a 4K screen four samples cost an integrated graphics card more
+## than half of its frame, so the map would move at 30 instead of 60 frames a second, and the pixels are small enough.
+func _fit_smoothing() -> void:
+	var size := get_window().size
+	var pixels := size.x * size.y
+	get_viewport().msaa_3d = Viewport.MSAA_4X if pixels < 3_000_000 else (Viewport.MSAA_2X if pixels < 5_500_000 else Viewport.MSAA_DISABLED)
+
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -685,33 +696,116 @@ func _build_camera() -> void:
 	add_child(camera)
 
 
+## The wheel and the trackpad zoom, a press on the map starts to drag it.
 func _unhandled_input(event: InputEvent) -> void:
 	if camera == null:
 		return
 	if event is InputEventMouseButton:
+		# A trackpad and a fine wheel send parts of a step.
+		var steps: float = event.factor if event.factor > 0.0 else 1.0
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				_zoom(0.9 if camera.size < 1.5 * basin_size else 0.8)
+				if event.pressed:
+					_zoom(pow(_wheel_step(), steps), event.position)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				_zoom(1.0 / (0.9 if camera.size < 1.5 * basin_size else 0.8))
+				if event.pressed:
+					_zoom(pow(_wheel_step(), -steps), event.position)
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT:
-				_dragging = event.pressed
-	elif event is InputEventMouseMotion and _dragging:
+				if event.pressed:
+					_dragging = true
+					_dragged = Vector2.ZERO
+					_glide = Vector2.ZERO
+	elif event is InputEventMagnifyGesture:
+		_zoom(1.0 / maxf(event.factor, 0.1), event.position)
+	elif event is InputEventPanGesture:
+		_pan(event.delta * 12.0)
+
+
+## A drag that began on the map goes on over the panels: they would keep its motion and its release for themselves.
+func _input(event: InputEvent) -> void:
+	if not _dragging:
+		return
+	if event is InputEventMouseMotion:
+		_dragged -= event.relative
 		_pan(-event.relative)
+	elif event is InputEventMouseButton and not event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+		_dragging = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_dragging = false
+		_glide = Vector2.ZERO
 
 
 ## Distance of the camera from the ground point it looks at, world units.
 var _camera_back := 220.0
 
 
-## Multiplies the height of the view. A wide view needs the camera farther back, or the near ground lies behind it.
-func _zoom(factor: float) -> void:
-	camera.size = clampf(camera.size * factor, 15.0, max_size)
+## Movement of the map: the height of the view that a zoom is on its way to (0 at rest) and the point of the screen that
+## keeps its ground, the way of the drag since the last frame and the speed of the map after it, pixels and pixels a second.
+var _zoom_target := 0.0
+var _zoom_anchor := Vector2.INF
+var _dragged := Vector2.ZERO
+var _glide := Vector2.ZERO
+var _key_speed := Vector2.ZERO
+## Time constants of the zoom, of the glide after a drag and of the arrow keys, seconds.
+const ZOOM_EASE := 0.075
+const GLIDE_EASE := 0.16
+const KEY_EASE := 0.07
+const KEY_PX_S := 750.0
+
+
+## Factor of one step of the wheel; larger once the continent is in view.
+func _wheel_step() -> float:
+	return 0.86 if camera.size < 1.5 * basin_size else 0.78
+
+
+## Starts to change the height of the view by `factor`; the ground under the point `at` of the screen stays there.
+func _zoom(factor: float, at: Vector2) -> void:
+	_zoom_target = clampf((_zoom_target if _zoom_target > 0.0 else camera.size) * factor, 15.0, max_size)
+	_zoom_anchor = at
+	_glide = Vector2.ZERO
+
+
+## Sets the height of the view. A wide view needs the camera farther back, or the near ground lies behind it.
+func _set_view_size(size: float) -> void:
+	var free: Vector2 = layout.free_rect().get_center() if layout != null else get_viewport().get_visible_rect().size / 2.0
+	var before := camera.size
+	camera.size = size
 	var back := maxf(220.0, camera.size)
 	camera.position += camera.transform.basis.z * (back - _camera_back)
 	_camera_back = back
 	camera.far = maxf(600.0, back * 2.5)
-	_keep_on_sheet()
+	_pan((_zoom_anchor - free) * (before / size - 1.0) if _zoom_anchor.is_finite() else Vector2.ZERO)
+
+
+## Moves the map on by one frame: the zoom eases in, the map glides on after a drag and follows the arrow keys.
+func _move_map(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	if _zoom_target > 0.0:
+		var rest := log(_zoom_target / camera.size)
+		if absf(rest) < 0.002:
+			_set_view_size(_zoom_target)
+			_zoom_target = 0.0
+		else:
+			_set_view_size(camera.size * exp(rest * (1.0 - exp(-delta / ZOOM_EASE))))
+	if _dragging:
+		# The speed of the last few frames: a hand that rests before it lets go leaves the map where it is.
+		_glide = _glide.lerp(_dragged / delta, 1.0 - exp(-delta / 0.04))
+		_dragged = Vector2.ZERO
+	elif _glide != Vector2.ZERO:
+		_pan(_glide * delta)
+		_glide *= exp(-delta / GLIDE_EASE)
+		if _glide.length() < 8.0:
+			_glide = Vector2.ZERO
+	var step := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
+	_key_speed = _key_speed.lerp(step * KEY_PX_S, 1.0 - exp(-delta / KEY_EASE))
+	if step == Vector2.ZERO and _key_speed.length() < 8.0:
+		_key_speed = Vector2.ZERO
+	if _key_speed != Vector2.ZERO:
+		_pan(_key_speed * delta)
 
 
 ## The view stays on the continent: its free area does not reach past the edge of the drawing, or it shows the whole
@@ -743,16 +837,12 @@ func _pan(delta_px: Vector2) -> void:
 func _process(delta: float) -> void:
 	if camera == null:
 		return
+	_move_map(delta)
 	_centre_in_free_area()
 	if sites == null:
 		# Without the site labels (which place the gauge label too) it keeps its screen size.
 		$GaugeLabel.font_size = 22
 		$GaugeLabel.pixel_size = camera.size / maxf(get_viewport().get_visible_rect().size.y, 1.0) * Sites.LABEL_SCALE
-	var step := Vector2(
-		Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down")
-	)
-	if step != Vector2.ZERO:
-		_pan(step * delta * 500.0)
 
 
 ## Sets the zoom so that the catchment fits the free area between the docks, and centres the
@@ -761,6 +851,8 @@ func _process(delta: float) -> void:
 func _fit_camera(dir: String) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var free: Rect2 = layout.free_rect()
+	# A window too small for the docks leaves no free area; the view must stay finite.
+	free.size = free.size.max(Vector2(50.0, 50.0))
 	var tilt := deg_to_rad(52.0)
 	var fit := catchment_extent(dir)
 	var rect: Rect2 = fit["rect"]
@@ -879,6 +971,8 @@ func _screenshot_run(path: String) -> void:
 		hud.open_figure(OS.get_environment("UPSTREAM_FIGURE"))
 	if OS.get_environment("UPSTREAM_WEATHER_BENCH") != "":
 		await _bench_weather(float(OS.get_environment("UPSTREAM_WEATHER_BENCH")))
+	if OS.get_environment("UPSTREAM_NAV_BENCH") != "":
+		await _bench_navigation()
 	if OS.get_environment("UPSTREAM_WEATHER_DAY") != "":
 		hud.hide_summary()
 		var pen := OS.get_environment("UPSTREAM_WEATHER_TIME")
@@ -915,6 +1009,54 @@ func _bench_weather(seconds: float) -> void:
 			frames += 1
 		results.append((Time.get_ticks_usec() - t0) / 1000.0 / maxf(frames, 1))
 	print("upstream: weather bench: %.2f ms a frame with the weather, %.2f ms without" % [results[0], results[1]])
+
+
+## Development: the cost of moving the map (UPSTREAM_NAV_BENCH=1, uncapped frame rate): drags it, turns the wheel out
+## and in, moves the mouse over it with real input events and plays the weather; prints the time of a frame: mean, 95th
+## percentile and longest. It needs a graphics card to mean anything (the drawing in software takes most of it).
+func _bench_navigation() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	for i in 40:
+		await get_tree().process_frame
+	var centre: Vector2 = layout.free_rect().get_center()
+	for mode in ["still", "drag", "wheel", "hover", "weather"]:
+		var times := PackedFloat32Array()
+		if mode == "drag":
+			_bench_button(MOUSE_BUTTON_LEFT, true, centre)
+		if mode == "weather":
+			weather.start(false)
+		else:
+			weather.stop()
+		var last := Time.get_ticks_usec()
+		for i in 160:
+			if mode == "drag" or mode == "hover":
+				var motion := InputEventMouseMotion.new()
+				motion.relative = Vector2(5.0, 2.0) * (1.0 if i < 80 else -1.0)
+				motion.position = centre + Vector2(5.0, 2.0) * (mini(i, 160 - i) - 40)
+				motion.button_mask = MOUSE_BUTTON_MASK_LEFT if mode == "drag" else 0
+				get_viewport().push_input(motion)
+			elif mode == "wheel" and i % 8 == 0 and i < 128:
+				_bench_button(MOUSE_BUTTON_WHEEL_DOWN if i < 64 else MOUSE_BUTTON_WHEEL_UP, true, centre)
+			await get_tree().process_frame
+			times.append((Time.get_ticks_usec() - last) / 1000.0)
+			last = Time.get_ticks_usec()
+		if mode == "drag":
+			_bench_button(MOUSE_BUTTON_LEFT, false, centre)
+		times.sort()
+		var sum := 0.0
+		for v in times:
+			sum += v
+		print("upstream: navigation bench: %s: %.1f ms a frame, 95 %% below %.1f, longest %.1f ms" % [mode, sum / times.size(), times[int(times.size() * 0.95)], times[-1]])
+
+
+func _bench_button(button: MouseButton, pressed: bool, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	get_viewport().push_input(event)
 
 
 ## Opens the build mode, a pick, the preview or a window for the screenshot, from the

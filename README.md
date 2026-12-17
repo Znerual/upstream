@@ -14,11 +14,11 @@ precipitation), an observation model with forecast ensembles, a stochastic weath
 a society model (budget, interest groups, laws, diplomacy, neighbours), the whole country as one connected model, land use and
 moisture recycling, floodplains and storm water, hydropower, erosion and sediment, river ecology, an hourly step for small
 catchments, virtual water and food trade, managed aquifer recharge, land levers and river ice with Alpine hazards. The front end
-plays a season per turn from 1950 on the ink-on-paper map: views, the weather of each season on the map, build, research, law,
+plays a season per turn from 1950 on the ink-on-paper map: views, the weather of each season on the map, the rest of Europe drawn around it, build, research, law,
 supply and budget windows, a newspaper of historic world events, a climate window and now a procedural soundscape. Game
 packages exist for the Ybbs at Opponitz and at Greimpersdorf, the Oetztaler Ache and the whole of Austria (10 km and 5 km
-units). `scripts/release.sh` builds a self-contained Linux x86_64 (and, untested, Windows x86_64) release folder and archive. Not done: saving and loading a
-game, campaign goals, scenarios and a debrief (in progress on separate branches), a test of the Windows build (it is cross-compiled and
+units). `scripts/release.sh` builds a self-contained Linux x86_64 (and, untested, Windows x86_64) release folder and archive. Campaigns can be saved and loaded, and end after 2100
+with a grade; scenarios and a sandbox are the other modes. Not done: a test of the Windows build (it is cross-compiled and
 exported, never run), a listening test of the sound, and the choice of a licence (an owner decision; `CREDITS.md` lists the attributions and the data that restrict a public
 release). The open points are in `docs/design.md` section 10.
 

@@ -18,7 +18,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -80,6 +80,8 @@ packages="$(find "$root/data/export" -mindepth 2 -maxdepth 2 -name borders.json 
 step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --headless --path "$here" -s res://scripts/border_checks.gd
 # The continent drawn around the map (docs/modules/views.md, "The land around the map").
 step continent "CONTINENT OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --headless --path "$here" -s res://scripts/continent_checks.gd
+# Wheel, drag and edge of the map with real input events (docs/ui-design.md 4.7, "Moving the map").
+step navigation "NAVIGATION OK" "$godot" --headless --path "$here" -s res://scripts/navigation_checks.gd
 step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
 # Saved campaigns (docs/modules/save.md): one process plays and saves, a new one loads and goes on as the first.
 saves="$(mktemp -d)"

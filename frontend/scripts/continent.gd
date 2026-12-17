@@ -53,7 +53,6 @@ var _fade := PackedFloat32Array()
 
 ## Draws the continent under the map; false when there is none for this package.
 func setup(p_terrain, terrain_material: ShaderMaterial, basin: String) -> bool:
-	name = "Continent"
 	_terrain = p_terrain
 	var geo: Dictionary = _terrain.georeference()
 	var data := find(str(geo.get("crs", "")))
@@ -117,7 +116,6 @@ func _sheet(data: Dictionary, image: Image) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = box.size + Vector2.ONE * 2.0 * PAPER_KM / _km
 	var node := MeshInstance3D.new()
-	node.name = "Sheet"
 	node.mesh = plane
 	node.material_override = m
 	node.position = Vector3(box.get_center().x, _level, box.get_center().y)
@@ -214,7 +212,6 @@ func _lines(lines: Array) -> void:
 	m.set_shader_parameter("km_per_cell", _km)
 	m.render_priority = -10
 	var node := MeshInstance3D.new()
-	node.name = "Lines"
 	node.mesh = mesh
 	node.material_override = m
 	add_child(node)

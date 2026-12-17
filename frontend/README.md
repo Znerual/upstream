@@ -214,7 +214,7 @@ depends on the owned knowledge nodes and the stations of the monitoring network 
 `docs/modules/views.md`). Measured values are solid, estimates are desaturated and hatched in
 proportion to their uncertainty, unknown places are grey and hatched; the legend says which is
 which. A click on a unit opens the inspector (value, uncertainty, source). Drag with any mouse
-button or use the arrow keys to pan, wheel to zoom.
+button or use the arrow keys to pan; the wheel zooms towards the pointer, out to the whole of Europe.
 
 Spin-up: the first forcing year (1950-01-02 to 1950-12-31) is run repeatedly as one cycle
 with `Basin::spin_up` until the active storage (all water stores minus the water below the
@@ -287,7 +287,8 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # satellites, wetlands, springs, quality, health, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
 # UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
 # settlement or industrial site, UPSTREAM_HOVER_SITE=town:N or works:N shows the hover label of a site;
-# UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups; UPSTREAM_SITES_YEAR=Y
+# UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups; UPSTREAM_NAV_BENCH=1 prints the time of a
+# frame while the map moves (needs a graphics card); UPSTREAM_SITES_YEAR=Y
 # shows the settlements and industry of year Y (the history control of the water use view);
 # UPSTREAM_SUMMARY=1 shows the end-of-season summary (automated runs hide it; UPSTREAM_HIDE_MESSAGES=1
 # hides it even then); UPSTREAM_INTRO=1 shows the introduction (interactive games only otherwise,
@@ -331,6 +332,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector (place, the view value as a figure with its source, a ruled table, the population chart of a town), station markers, lake surfaces, the focus of the map (`set_focus`: dimming outside, ink outline, callout) |
 | `scripts/chart.gd` | The shared chart of every graph (season report, inspector, climate window, previews): time axis in years, months or categories with its title, y-axis with quantity and unit and round ticks, y range from the data with the zero rule and a break mark, hover box, markers, end labels, legend; `chart_checks.gd` is its check (every `Chart.new` with labels, the scales, the game's charts) |
 | `scripts/border_checks.gd` | Check of the national borders: `borders.json` of each package, the lines the extension loads, the distance field drawn by the terrain shader |
+| `scripts/continent.gd`, `shaders/continent_*.gdshader` | The rough ink map of Europe around the basin (`docs/modules/views.md`, "The land around the map"); `continent_checks.gd` is its check |
+| `scripts/navigation_checks.gd` | Check of moving the map with input events: wheel, drag over panels, glide, edge of the continent |
 | `scripts/hud.gd` | Season header and Next season button; Season tab with the season report as a front page (the season's stories ranked by alert level, the lead with its place on the map, four key figures that open their history, briefs, the accounts and measurements folded, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary with the lead story at the top of the map (dismissible, never blocking), which puts the lead's place in focus (views.gd `set_focus`); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
 | `scripts/news.gd`, `shaders/newsprint.gdshader` | Newspaper of historic world events (`docs/modules/events.md`): folded paper on the map after a season with news, front page (fictional masthead, lead story with picture, caption and credit, effects in the game, side stories or earlier front pages), Older, Newer and archive, Newspaper button in the top bar; pictures printed as halftone by the shader; `news_checks.gd` is its smoke test (pages, picture credits and licences, fonts) |
 | `assets/news/`, `assets/fonts/` | Pictures of the front pages (`<event id>.jpg`, at most 640 x 480 px) with `credits.cfg` (title, author, licence, source, attribution, caption) and `CREDITS.md`; fonts Kalam (headings, map lettering), Source Sans 3 (numbers and text), Old Standard TT and UnifrakturMaguntia (the newspaper), all SIL OFL 1.1 with the licence texts beside them |

@@ -240,6 +240,20 @@ fill); unknown cells are `UNKNOWN` with full hatching. The value stays readable 
 **Borders.** The national border is an ink line (1.6 px core) on a paper halo, between two neighbours
 a thinner `INK_3` line; foreign land is a paper wash with a fine counter-hatching.
 
+**Around the basin.** The map lies on a rough pen drawing of Europe (`continent.gd`; `docs/modules/views.md`, "The
+land around the map"): paper land, a pale wash of sea with two shore lines, coasts in ink, borders thinner, rivers in
+the river colours. It is orientation, not data, so it stays paler than everything inside the catchment. The relief
+outside the catchment sinks and fades into this sheet, so the map has no edge.
+
+**Moving the map.** The wheel sets a target and the view eases to it (time constant 75 ms); the ground under the pointer
+stays there. A drag follows the hand one to one, also over the panels, and the map glides on for a moment after a quick
+drag. Labels keep their size on the screen and are placed again every 0.12 s while the map moves; the models of the
+towns take their new size once the zoom rests, for at most 2 ms of a frame. The samples of the edge smoothing go down
+with the pixels of the window (`main.gd _fit_smoothing`: 4 below 3 million, 2 below 5.5 million, none above). Measured
+on an integrated Arrow Lake card with the country map (`UPSTREAM_NAV_BENCH=1`): 10 ms a frame at 1920 x 1200 and at
+3840 x 2160 (22 ms before, which a 60 Hz screen shows as 30 frames a second); the longest stop under a moving mouse
+fell from 110 ms to about 30 ms at 2560 x 1500.
+
 **Build mode.** A valid place is tinted marker yellow, a refused one alert red, the picked unit model
 blue.
 

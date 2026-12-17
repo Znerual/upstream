@@ -124,7 +124,6 @@ func refresh() -> void:
 				# Placed with the place names: a plant name gives way to none but a hovered site, and
 				# hides where it would overprint a placed label (the dense Alpine valleys).
 				sites.add_map_label(label, 1e8 + float(m["mw"]))
-				label.fixed_size = false
 				label.font = Style.font("hand_bold")
 				_labels.append(label)
 

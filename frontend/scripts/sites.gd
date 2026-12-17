@@ -175,6 +175,8 @@ func add_map_label(label: Label3D, priority: float) -> void:
 	label.render_priority = 20
 	label.outline_render_priority = 19
 	_extra.append({"label": label, "tag": _tag(label.text, priority, INF)})
+	_fixed_for = 0.0
+	_labels_dirty = true
 
 
 ## The names of the continent around the map (continent.gd) join the placement, below every name of the basin.
@@ -196,6 +198,20 @@ func _continent_zoom(entry: Dictionary, ratio: float) -> float:
 ## Takes a label of another script off the placement, before that script frees it.
 func remove_map_label(label: Label3D) -> void:
 	_extra = _extra.filter(func(e): return e["label"] != label)
+	_labels_dirty = true
+
+
+## The labels keep their size on the screen without a new mesh at every zoom: the engine scales a label of fixed size by
+## half the height of the view. Only the height of the window changes the factor.
+func _fix_sizes() -> void:
+	var height := get_viewport().get_visible_rect().size.y
+	if height == _fixed_for and _towns.size() + _works.size() + _extra.size() == _fixed_count:
+		return
+	_fixed_for = height
+	_fixed_count = _towns.size() + _works.size() + _extra.size()
+	for entry in _towns + _works + _extra:
+		entry["label"].fixed_size = true
+		entry["label"].pixel_size = 2.0 * LABEL_SCALE / maxf(height, 1.0)
 
 
 func _make_material() -> ShaderMaterial:
@@ -327,6 +343,26 @@ func game_year() -> int:
 	return int(sim.current_year())
 
 
+var _last_size := 0.0
+var _zoom_rest := 0.0
+var _resize := []  # towns and works whose models wait for the size of the zoom
+var _labels_dirty := true  # texts, weights or sites changed
+var _view_moved := false
+var _place_key := []
+var _place_wait := 0.0
+var _spots := {}  # square of the map (SPOT_CELLS wide): sites whose reach touches it, [x, z, reach, hit]
+const SPOT_CELLS := 12.0
+var _wanted := []  # labels that may show at the zoom `_wanted_ratio`; -1 after a change of the labels
+var _wanted_ratio := -1.0
+var _fixed_for := 0.0  # height of the window and number of labels that the size of the labels is set for
+var _fixed_count := 0
+## Rest of the zoom before the models change their size, s; time a frame gives to them, ms; least time between two
+## placements of the labels while the map moves, s.
+const ZOOM_REST := 0.12
+const RESIZE_MS := 2.0
+const PLACE_SECONDS := 0.12
+
+
 func _process(delta: float) -> void:
 	if _preview_wait > 0.0:
 		_preview_wait -= delta
@@ -343,13 +379,84 @@ func _process(delta: float) -> void:
 	if camera == null or _reference_size <= 0.0:
 		return
 	var wanted := _zoom_scale()
-	if absf(wanted / _scale - 1.0) > 0.12:
+	# The models follow the zoom once it rests, a few in every frame: all at once would stop the picture.
+	_zoom_rest = _zoom_rest + delta if is_equal_approx(camera.size, _last_size) else 0.0
+	if camera.size != _last_size:
+		# Markers keep a size of about 9 px radius on the screen.
+		var per_px := camera.size / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+		for entry in _works:
+			entry["marker"].scale = Vector3.ONE * (9.0 * per_px / 1.25) * (1.0 if _zoom_ratio() <= FAR_ZOOM else 0.001)
+	_last_size = camera.size
+	if absf(wanted / _scale - 1.0) > 0.12 and _zoom_rest > ZOOM_REST:
 		_scale = wanted
-		refresh()
+		_resize = _towns + _works
+	_resize_some()
 	if _hover_dirty:
 		_hover_dirty = false
 		_update_hover()
-	_place_labels()
+	_place_when_moved(delta)
+
+
+## Size of the houses and of the works in a view at the zoom of the models.
+func _town_size(view: String) -> float:
+	return _scale * (1.3 if view in WATER_VIEWS else (0.8 if view in QUALITY_VIEWS else 1.0))
+
+
+func _works_size(view: String) -> float:
+	return maxf(_scale, 0.8) * 1.8 if view in QUALITY_VIEWS else _scale
+
+
+## Rebuilds the models that wait for the size of the new zoom, for at most RESIZE_MS in a frame.
+func _resize_some() -> void:
+	var started := Time.get_ticks_usec()
+	while not _resize.is_empty() and Time.get_ticks_usec() - started < int(RESIZE_MS * 1000.0):
+		var entry: Dictionary = _resize.pop_back()
+		var info: Dictionary = entry.get("info", {})
+		if info.is_empty():
+			continue
+		var index: int = info["index"]
+		var year := current_year()
+		var view: String = views.current if views != null else "terrain"
+		if entry.has("marker"):
+			var size := _works_size(view)
+			entry["key"] = _works_key(info, size)
+			if entry["node"].visible:
+				entry["node"].mesh = data.industry_mesh_at(index, year, size)
+			entry["label"].position.y = info["y"] + 3.0 * size + 1.0
+		else:
+			var size := _town_size(view)
+			entry["key"] = Vector2(year, snappedf(size, 0.01))
+			entry["node"].mesh = data.settlement_mesh(index, year, size)
+			entry["label"].position.y = info["y"] + 3.2 * size + 1.0
+		_labels_dirty = true
+
+
+## What the model of a works depends on: its state, its size class of the year and the zoom.
+func _works_key(info: Dictionary, size: float) -> String:
+	return "%s|%d|%.2f" % [info["state"], int(info["size_now"]), size]
+
+
+## Places the labels again when the view or their texts have changed: at once when the map was at rest, while it moves
+## only every PLACE_SECONDS (in between they move along with the map).
+func _place_when_moved(delta: float) -> void:
+	_place_wait -= delta
+	var layout = views.layout if views != null else null
+	var key := [camera.global_transform, camera.size, camera.h_offset, camera.v_offset, get_viewport().get_visible_rect().size]
+	if layout != null:
+		key.append(layout.free_rect())
+		key.append(layout.covered_rects())
+	if key != _place_key:
+		if _place_key.size() < 5 or key[4] != _place_key[4]:
+			_labels_dirty = true
+		_place_key = key
+		_view_moved = true
+	if (_labels_dirty or _view_moved) and _place_wait <= 0.0:
+		if _labels_dirty:
+			_wanted_ratio = -1.0
+		_labels_dirty = false
+		_view_moved = false
+		_place_wait = PLACE_SECONDS
+		_place_labels()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -368,8 +475,39 @@ func _update_hover() -> void:
 		if ground.is_finite():
 			hit = pick(ground)
 	if hit != _hovered:
+		# Only the two sites change: a refresh of all the sites of a country would stop the picture.
+		var before := _hovered
 		_hovered = hit
-		refresh()
+		_hover_label(before, false)
+		_hover_label(hit, true)
+		_place_wait = minf(_place_wait, 0.04)
+
+
+## Gives the label of a site its text and weight under the mouse (`on`), or those it has at rest.
+func _hover_label(hit: Dictionary, on: bool) -> void:
+	if hit.is_empty():
+		return
+	var works: bool = hit["kind"] == "works"
+	var entry: Dictionary = (_works if works else _towns)[hit["index"]]
+	if not entry.has("rest"):
+		return
+	_apply_glow(entry, hit)
+	_labels_dirty = true
+	var rest: Array = entry["rest"]
+	var text: String = rest[0]
+	var info: Dictionary = entry["info"]
+	if not on or (works and not info["state"] in ["active", "derelict", "brownfield"]):
+		_set_label(entry, text, rest[1], rest[2], rest[3], rest[4])
+		return
+	if works:
+		text = info["name"]
+		if not info["active"]:
+			text = "%s (closed %d)" % [info["name"], info["year_to"]]
+			if info["state"] == "brownfield":
+				text = "Site of " + text
+		if rest[4]:
+			text = _foreign_text(text, _country(info))
+	_set_label(entry, text, 1e9, INF, rest[3], rest[4])
 
 
 ## The ramp colour of a view at a normalised value, desaturated by the uncertainty amount.
@@ -378,10 +516,6 @@ func _ramp_color(ramp: PackedColorArray, value: float, amount: float) -> Color:
 	var c: Color = ramp[0].lerp(ramp[1], x * 2.0) if x < 0.5 else ramp[1].lerp(ramp[2], x * 2.0 - 1.0)
 	var grey := c.get_luminance()
 	return c.lerp(Color(grey, grey, grey), 0.85 * clampf(amount, 0.0, 1.0))
-
-
-func _hovered_is(kind: String, index: int) -> bool:
-	return _hovered.get("kind", "") == kind and _hovered.get("index", -1) == index
 
 
 ## Updates models, colours, the plate under emphasised sites and the label texts for the
@@ -406,8 +540,8 @@ func refresh() -> void:
 		range_low = float(info.get("range_low", 1.0))
 		range_high = float(info.get("range_high", 1000.0))
 		log_scale = bool(info.get("log_scale", false))
-	var town_size := _scale * (1.3 if water else (0.8 if quality else 1.0))
-	var works_size := maxf(_scale, 0.8) * 1.8 if quality else _scale
+	var town_size := _town_size(view)
+	var works_size := _works_size(view)
 	var plates := []  # [x, z, semi-axis a, semi-axis b, angle in radians]
 	var growing := false
 	if not _abroad_found and views != null:
@@ -466,11 +600,9 @@ func refresh() -> void:
 			# border regions of a country map do not fill with grey names.
 			zoom_max = minf(zoom_max, sqrt(population / (FOREIGN_NAME_FACTOR * NAME_FROM)))
 			priority *= 0.25
-		if _hovered_is("town", i):
-			zoom_max = INF
-			priority = 1e9
 		if country != "":
 			text = _foreign_text(text, country)
+		entry["rest"] = [text, priority, zoom_max, main, country != ""]
 		_set_label(entry, text, priority, zoom_max, main, country != "")
 		material.set_shader_parameter("accent_amount", 1.0 if accent else 0.0)
 		label.position = Vector3(info["x"], info["y"] + 3.2 * town_size + 1.0, info["z"])
@@ -499,7 +631,7 @@ func refresh() -> void:
 		entry["node"].visible = shown
 		# The mesh depends on the state, the size class of the year and the zoom; a works that
 		# opens rises out of the ground.
-		var key := "%s|%d|%.2f" % [state, int(info["size_now"]), works_size]
+		var key := _works_key(info, works_size)
 		if entry.get("key") != key:
 			var opened: bool = entry.has("key") and state == "active" and entry.get("state", "") in ["planned", "gone"]
 			entry["key"] = key
@@ -551,26 +683,22 @@ func refresh() -> void:
 		# One label per cluster: the others show theirs only when hovered.
 		if cluster.is_empty() or not active:
 			zoom_max = 0.0
-		if _hovered_is("works", i) and shown:
-			text = info["name"]
-			if not active:
-				text = "%s (closed %d)" % [info["name"], info["year_to"]]
-				if state == "brownfield":
-					text = "Site of " + text
-			zoom_max = INF
-			priority = 1e9
 		if country != "":
 			text = _foreign_text(text, country)
-			if not _hovered_is("works", i):
-				priority *= 0.25
+			priority *= 0.25
+		entry["rest"] = [text, priority, zoom_max, true, country != ""]
 		_set_label(entry, text, priority, zoom_max, true, country != "")
 		material.set_shader_parameter("accent_amount", 1.0 if accent else 0.0)
 		entry["label"].position = Vector3(info["x"], info["y"] + 3.0 * works_size + 1.0, info["z"])
 	_apply_plates(plates, PLATE_STRENGTH if water or quality else 0.0, frame)
+	_hover_label(_hovered, true)
 	_apply_selection()
 	if growing:
 		_grow_t = 0.0
 	_sync_history_control()
+	_resize.clear()
+	_find_spots()
+	_labels_dirty = true
 
 
 ## History control: a year slider for the settlements and industry, shown in the legend of the
@@ -835,41 +963,48 @@ func _label_rect(label: Label3D, tag: Dictionary) -> Rect2:
 	return Rect2(at - size / 2.0, size)
 
 
+## The labels that may show at a zoom, wherever they lie; the others are hidden. A pan needs only these.
+func _find_wanted(ratio: float) -> void:
+	_extra = _extra.filter(func(e): return is_instance_valid(e["label"]))
+	_fix_sizes()
+	_wanted.clear()
+	var far := ratio > FAR_ZOOM
+	for entry in _towns + _works + _extra:
+		var tag: Dictionary = entry["tag"]
+		var node = entry.get("node")
+		var wanted: bool = tag["text"] != "" and (node == null or node.visible)
+		if entry.has("continent"):
+			wanted = wanted and _continent_zoom(entry["continent"], ratio) >= ratio
+		else:
+			# From afar the basin is a spot on the continent: its own names would cover it.
+			wanted = wanted and not far and tag["zoom_max"] >= ratio
+		if wanted:
+			_wanted.append(entry)
+		else:
+			entry["label"].visible = false
+
+
 ## Shows the wanted labels by priority; a label is hidden when it would overlap a label of
 ## higher priority, reach outside the free map area or lie under a panel of the interface.
 func _place_labels() -> void:
-	var per_px := camera.size / maxf(get_viewport().get_visible_rect().size.y, 1.0)
 	var ratio := _zoom_ratio()
-	var candidates := []
-	_extra = _extra.filter(func(e): return is_instance_valid(e["label"]))
-	for entry in _towns + _works + _extra:
-		var label: Label3D = entry["label"]
-		label.pixel_size = per_px * LABEL_SCALE
-		var tag: Dictionary = entry["tag"]
-		var node = entry.get("node")
-		if entry.has("continent"):
-			tag["zoom_max"] = _continent_zoom(entry["continent"], ratio)
-		elif ratio > FAR_ZOOM:
-			# From afar the basin is a spot on the continent: its own names would cover it.
-			label.visible = false
-			continue
-		if tag["zoom_max"] < ratio or tag["text"] == "" or (node != null and not node.visible):
-			label.visible = false
-			continue
-		candidates.append(entry)
-	# Markers keep a size of about 9 px radius on the screen.
-	for entry in _works:
-		entry["marker"].scale = Vector3.ONE * (9.0 * per_px / 1.25) * (1.0 if ratio <= FAR_ZOOM else 0.001)
-	candidates.sort_custom(func(a, b): return a["tag"]["priority"] > b["tag"]["priority"])
 	var layout = views.layout if views != null else null
 	var free: Rect2 = layout.free_rect() if layout != null else get_viewport().get_visible_rect()
+	if ratio != _wanted_ratio:
+		_wanted_ratio = ratio
+		_find_wanted(ratio)
+	var candidates := []
+	for entry in _wanted:
+		# Most names lie outside the view: no need to sort and measure them.
+		if free.has_point(camera.unproject_position(entry["label"].global_position)):
+			candidates.append(entry)
+		else:
+			entry["label"].visible = false
+	candidates.sort_custom(func(a, b): return a["tag"]["priority"] > b["tag"]["priority"])
 	var covered: Array = layout.covered_rects() if layout != null and layout.has_method("covered_rects") else []
 	var placed: Array[Rect2] = []
 	for entry in candidates:
 		var label: Label3D = entry["label"]
-		if camera.is_position_behind(label.global_position):
-			label.visible = false
-			continue
 		var rect := _label_rect(label, entry["tag"])
 		var ok := free.encloses(rect)
 		if ok:
@@ -895,39 +1030,43 @@ func select(hit: Dictionary) -> void:
 
 func _apply_selection() -> void:
 	for i in _towns.size():
-		var glow := 0.22 if _selected.get("kind", "") == "town" and _selected.get("index", -1) == i else 0.0
-		if glow == 0.0 and _hovered_is("town", i):
-			glow = 0.12
-		_towns[i]["material"].set_shader_parameter("glow", glow)
+		_apply_glow(_towns[i], {"kind": "town", "index": i})
 	for i in _works.size():
-		var glow := 0.22 if _selected.get("kind", "") == "works" and _selected.get("index", -1) == i else 0.0
-		if glow == 0.0 and _hovered_is("works", i):
-			glow = 0.12
-		_works[i]["material"].set_shader_parameter("glow", glow)
+		_apply_glow(_works[i], {"kind": "works", "index": i})
+
+
+## Light of a site: the selected one most, the one under the mouse less.
+func _apply_glow(entry: Dictionary, hit: Dictionary) -> void:
+	entry["material"].set_shader_parameter("glow", 0.22 if _selected == hit else (0.12 if _hovered == hit else 0.0))
 
 
 ## The site under a ground point (world x, z), or an empty dictionary: `{kind, index}`.
 func pick(ground: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := 1e9
-	for i in _towns.size():
-		var info: Dictionary = _towns[i].get("info", {})
-		if info.is_empty() or not _towns[i]["node"].visible:
-			continue
-		var d := Vector2(info["x"] - ground.x, info["z"] - ground.z).length()
-		var reach := 1.3 + 0.5 * minf(float(info["radius"]), 6.0)
-		if d < reach and d < best_d:
-			best = {"kind": "town", "index": i}
-			best_d = d
-	for i in _works.size():
-		var info: Dictionary = _works[i].get("info", {})
-		if info.is_empty() or not _works[i]["node"].visible:
-			continue
-		var d := Vector2(info["x"] - ground.x, info["z"] - ground.z).length()
-		if d < maxf(1.6, float(info.get("radius", 1.6))) and d < best_d:
-			best = {"kind": "works", "index": i}
+	for spot in _spots.get(Vector2i(int(floorf(ground.x / SPOT_CELLS)), int(floorf(ground.z / SPOT_CELLS))), []):
+		var d := Vector2(spot[0] - ground.x, spot[1] - ground.z).length()
+		if d < spot[2] and d < best_d:
+			best = spot[3]
 			best_d = d
 	return best
+
+
+## Sorts the visible sites into squares of the map, each into all squares that its reach touches: the mouse asks for the
+## site under it in every frame.
+func _find_spots() -> void:
+	_spots.clear()
+	for list in [_towns, _works]:
+		for i in list.size():
+			var info: Dictionary = list[i].get("info", {})
+			if info.is_empty() or not list[i]["node"].visible:
+				continue
+			var town: bool = not list[i].has("marker")
+			var reach: float = 1.3 + 0.5 * minf(float(info["radius"]), 6.0) if town else maxf(1.6, float(info.get("radius", 1.6)))
+			var spot := [float(info["x"]), float(info["z"]), reach, {"kind": "town" if town else "works", "index": i}]
+			for x in range(int(floorf((spot[0] - reach) / SPOT_CELLS)), int(floorf((spot[0] + reach) / SPOT_CELLS)) + 1):
+				for z in range(int(floorf((spot[1] - reach) / SPOT_CELLS)), int(floorf((spot[1] + reach) / SPOT_CELLS)) + 1):
+					_spots.get_or_add(Vector2i(x, z), []).append(spot)
 
 
 ## Inspector content of a site: `{title, rows [[label, text]], unit, source}`. Census and
