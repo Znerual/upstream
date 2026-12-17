@@ -8,6 +8,7 @@
 
 pub mod actions;
 pub mod actions_api;
+mod analysis_api;
 pub mod borders;
 pub mod calendar;
 pub mod climate_api;

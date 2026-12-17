@@ -233,6 +233,44 @@ fn color(c: [f32; 3]) -> Color {
     Color::from_rgb(c[0], c[1], c[2])
 }
 
+/// What a view still needs before it shows values per unit ("" when it shows them, the text of
+/// `View::resolve` else); `None` when the package lacks the view's layer. For the search "Find
+/// regions" (`analysis_api.rs`).
+pub(crate) fn view_gap(sim: &UpstreamSim, id: &str) -> Option<String> {
+    let (game, rt) = game_runtime(sim)?;
+    let view = rt.table.view(id)?;
+    if !rt.has_layer(id, game) {
+        return None;
+    }
+    let k = &game.knowledge;
+    let s = view.resolve(
+        k.owned(),
+        &k.station_types_present(),
+        &k.tree,
+        &k.network.types,
+    );
+    let values = view.level_def(s.level).is_some_and(|l| {
+        matches!(
+            l.source,
+            crate::views::Source::Stations
+                | crate::views::Source::Model
+                | crate::views::Source::Static
+        )
+    });
+    Some(if values { String::new() } else { s.needs })
+}
+
+/// The unit values of a view with the code of their kind (`Kind`), as the map shows them.
+pub(crate) fn unit_values(sim: &UpstreamSim, id: &str) -> Option<(Vec<f64>, Vec<i32>)> {
+    let (game, rt) = game_runtime(sim)?;
+    rt.with_frame(game, id, |_, _, f| {
+        (
+            f.unit_value.clone(),
+            f.unit_kind.iter().map(|k| *k as i32).collect(),
+        )
+    })
+}
+
 #[godot_api(secondary)]
 impl UpstreamSim {
     /// Ids of the map views in display order.
