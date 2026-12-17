@@ -260,6 +260,14 @@ func _live() -> void:
 	_expect(audio._players["rain_heavy"].playing and audio._players["wind"].playing and audio._players["river"].playing, "rain, wind and river play in a storm")
 	audio.weather_end()
 	audio.season_played({"season": "Winter", "mean_discharge": 1.0})
+	_expect(audio._thunder_at.is_empty(), "no thunder is left for the next season")
+	# The recorded rolls take up to 17 s to die away; the winter is measured after them.
+	var waited := 0.0
+	while audio._one_shot.any(func(p): return p.playing) and waited < 20.0:
+		await create_timer(0.25).timeout
+		waited += 0.25
+	print("  thunder died away after %.1f s" % waited)
+	_expect(waited < 20.0, "the thunder ends")
 	await create_timer(3.0).timeout
 	var peak_winter := await _measure(2.0)
 	print("  quiet winter: master peak %.1f dB (left), players: %s" % [peak_winter, _playing(audio)])

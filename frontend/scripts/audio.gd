@@ -418,6 +418,7 @@ func season_played(info: Dictionary) -> void:
 		_flow_count += 1
 		_flow = q / (_flow_sum / float(_flow_count))
 	_day_state = {}
+	_thunder_at.clear()
 	_retarget()
 
 
@@ -433,6 +434,7 @@ func weather_day(data: Dictionary, day: int, slow: bool) -> void:
 
 func weather_end() -> void:
 	_day_state = {}
+	_thunder_at.clear()  # a roll in play dies away, none starts in the calm after it
 	_retarget()
 
 
