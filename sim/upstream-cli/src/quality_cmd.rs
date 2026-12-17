@@ -813,6 +813,8 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                     salted_road_km: roads[u],
                     overflow_factor: 1.0,
                     n_surplus_multiplier: 1.0,
+                    regional_n_surplus: [1.0; 2],
+                    interflow_leaching_share: 0.0,
                     ..UnitSources::default()
                 };
             }

@@ -107,6 +107,21 @@ group = "game"
 licence = "Eurostat re-use policy (CC BY 4.0)"
 
 [[source]]
+folder = "glw4"
+how = "step"
+by = "build_region.py --steps loads (loads_nitrogen_units.py, FAO GLW4-2020 dasymetric rasters)"
+group = "game"
+licence = "CC BY 4.0 (FAO, Gridded Livestock of the World 4, 2020; data.apps.fao.org/catalog 9d1e149b-d63f-4213-978b-317a8eb42d02)"
+
+[[source]]
+folder = "gwk-ngp"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (Umweltbundesamt, Oberflaechennahe Grundwasserkoerper NGP, data.gv.at 071880b2-9790-4e8f-9659-a9fe1e36110e)"
+notes = "Groundwater bodies of the plan of 2021; only quality_groundwater_at.py (validation)."
+files = [{ url = "https://docs.umweltbundesamt.at/s/XoJ6XsDzfoXjpWr/download", name = "OberflGWK_NGP21.gpkg" }]
+
+[[source]]
 folder = "geonames"
 how = "step"
 by = "build_country.py --steps display with sites_abroad (sites_abroad.py, cities500.zip)"

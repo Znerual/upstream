@@ -547,17 +547,17 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
     match view_id {
         "bacteria" | "watertemp" => Vec::new(),
         "nitrate" => {
-            let kg = p.crop_n_surplus.max(0.0) * u.cropland_ha
-                + p.grass_n_surplus.max(0.0) * u.grassland_ha;
+            let [crop_n, grass_n] = u.n_surplus_kg_ha(p);
+            let kg = crop_n * u.cropland_ha + grass_n * u.grassland_ha;
             vec![(
                 "Fertiliser limit".into(),
                 format!(
                     "nitrogen surplus of the fields {:.0} t N a year ({:.0} ha cropland at {:.0} kg/ha, {:.0} ha grassland at {:.0} kg/ha), {}; {:.0} % leaches to the groundwater and arrives there over years",
                     kg / 1000.0,
                     u.cropland_ha,
-                    p.crop_n_surplus,
+                    crop_n,
                     u.grassland_ha,
-                    p.grass_n_surplus,
+                    grass_n,
                     cut(fert),
                     100.0 * p.n_leaching
                 ),
