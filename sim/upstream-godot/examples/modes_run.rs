@@ -80,6 +80,20 @@ fn raise(c: &mut Campaign, law: &str, step: f64, top: f64) -> bool {
         && c.plan_policy(law, level, None).is_ok()
 }
 
+/// Lowers a law by `step` of its range, down to the share `floor`; whether the law was ordered.
+fn lower(c: &mut Campaign, law: &str, step: f64, floor: f64) -> bool {
+    let views = c.policy_views();
+    let Some(v) = views.iter().find(|v| v.id == law) else {
+        return false;
+    };
+    let share = (v.level - v.min) / (v.max - v.min);
+    let level = v.min + (share - step).max(floor) * (v.max - v.min);
+    level < v.level - 1e-9
+        && v.pending_level.is_none()
+        && c.state().political_capital >= v.capital_cost
+        && c.plan_policy(law, level, None).is_ok()
+}
+
 /// Highest carbon price of the strategy, share of the range of the law.
 const CARBON_TOP: f64 = 1.0;
 
@@ -256,6 +270,9 @@ impl Strategy {
             && approval > tuning("LEVY_APPROVAL", LEVY_APPROVAL)
             && c.state().debt_meur > 0.5 * limit
             && raise(c, "water_tax", 0.3, 1.0);
+        // A reserve above the debt limit is money nobody needs: the charge goes back.
+        let levied = levied
+            || self.has("laws") && c.state().debt_meur < -limit && lower(c, "water_tax", 0.3, 0.3);
         let summit = g.climate.as_ref().is_some_and(|cl| cl.summit_open());
         if self.has("climate") && summit {
             // Each summit one step of the carbon price, if the country and parliament bear it.

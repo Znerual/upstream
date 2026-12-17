@@ -62,8 +62,25 @@ reached good status (Haase et al. 2013).
 | | Greimpersdorf | demand delivered | 0.850 | 0.798 | 0.878 | 0.881 |
 | | | ecology index | 0.645 | 0.617 | 0.668 | 0.742 |
 
-Every scripted run meets all its targets and every passive run misses at least one. The river targets are now close to the passive end and
-can be set higher.
+In these five scenarios every scripted run meets all its targets and every passive run misses at least one. The river targets are now close to
+the passive end.
+
+**The sixth scenario is missed.** "The last of the ice" (Austria, 1970 to 2100, seed 1, `laws,rivers,health,supply,climate`, debt limit 0.1 % of
+the GDP):
+
+| | Target | Passive | Scripted |
+|---|---:|---:|---:|
+| demand delivered, mean summer from 2070 | 0.93 | 0.864 | 0.986 |
+| standing abroad, mean | 50 | 37.9 | 47.3 |
+
+The first rule for the water charge only raised it. The charge stayed high after the debt was paid: the fund held 30 billion EUR in 2100, the mean
+approval was 51, below the 55 at which the script passes other laws, and it passed 7 laws in 130 years. Since then the script
+lowers the charge again once the reserve exceeds its debt limit. The effect on Austria and on this scenario is **not measured**. On
+the Ybbs nothing changes: campaigns to 2100 (seeds 1 to 3) and the scripted scenarios (seed 1) give the same numbers, except "The rivers come back" at Opponitz,
+whose repeat gave no result and was not run again.
+
+**State of the numbers.** All of them were measured on the packages before the flood-peak change (`sim/peaks-2`) and its rebuild of
+2026-12-17. The Austrian numbers of the script (campaign to 2000, all scenarios) are also from before the rule that lowers the charge.
 
 **Limits.** The response share is derived from success counts, not measured as a change of class. The floodplain element counts
 every reach as diked, also brooks in forest, so the gain of the reconnection is an upper bound there. Nothing here was compared with
