@@ -303,37 +303,58 @@ impl Campaign {
             .map(|p| (works.floodplain_ha / p).clamp(0.0, 1.0))
     }
 
+    /// Status of the reach of `unit` once everything built, ordered and in `extra` has grown in.
+    fn settled(
+        &self,
+        game: &Game,
+        unit: usize,
+        extra: &[Action],
+        response: f64,
+    ) -> Option<Outlook> {
+        let eco = self.ecology.as_ref()?;
+        eco.classes.get(unit).copied().flatten()?;
+        let barriers = self.barriers(game)[unit];
+        let mut passes = eco.fish_passes[unit].min(barriers);
+        let mut works = vec![RiverWorks::default(); self.units];
+        for a in self.committed().iter().chain(extra) {
+            if matches!(a, Action::FishPass { unit: u, .. } if *u == unit) {
+                passes = barriers;
+            }
+            self.add_river_work(&mut works, a, 1.0);
+        }
+        let fields = self.field_pressure(game)[unit];
+        self.outlook(game, unit, &works[unit], passes, fields, response)
+    }
+
+    /// Class of the reach of `unit` (1 high to 5 bad) to expect once all that is built or ordered has
+    /// grown in, and with `extra` too: the numbers behind the sentence of a quote.
+    pub fn class_outlook(
+        &self,
+        game: &Game,
+        unit: usize,
+        extra: &[Action],
+    ) -> Option<(usize, usize)> {
+        let response = self.scape.rules.restoration.response_share;
+        let now = self.settled(game, unit, &[], response)?;
+        let then = self.settled(game, unit, extra, response)?;
+        Some((now.class as usize + 1, then.class as usize + 1))
+    }
+
     /// What `action` does to the status of its reach, one sentence with its uncertainty (empty without
     /// a survey, the combined index or a first season).
     pub(super) fn outlook_text(&self, game: &Game, action: &Action) -> String {
-        let (Some(unit), Some(eco)) = (action.site_unit(), self.ecology.as_ref()) else {
+        let Some(unit) = action.site_unit() else {
             return String::new();
         };
-        if eco.classes.get(unit).copied().flatten().is_none() {
-            return String::new();
-        }
         let rules = &self.scape.rules.restoration;
-        let barriers = self.barriers(game)[unit];
-        let built = eco.fish_passes[unit].min(barriers);
-        let passes = match action {
-            Action::FishPass { .. } => barriers,
-            _ => built,
-        };
-        // All that is built or ordered counts as grown in: both sides of the comparison settle.
-        let mut works = vec![RiverWorks::default(); self.units];
-        for a in self.committed() {
-            self.add_river_work(&mut works, &a, 1.0);
-        }
-        let before = works[unit];
-        self.add_river_work(&mut works, action, 1.0);
-        let after = works[unit];
-        let fields = self.field_pressure(game)[unit];
+        let with = |response: f64| self.settled(game, unit, std::slice::from_ref(action), response);
         let [low, high] = rules.response_range;
-        let now = self.outlook(game, unit, &before, built, fields, rules.response_share);
-        let then = self.outlook(game, unit, &after, passes, fields, rules.response_share);
-        let worst = self.outlook(game, unit, &after, passes, fields, low);
-        let best = self.outlook(game, unit, &after, passes, fields, high);
-        let (Some(now), Some(then), Some(worst), Some(best)) = (now, then, worst, best) else {
+        let (Some(now), Some(then), Some(worst), Some(best)) = (
+            self.settled(game, unit, &[], rules.response_share),
+            with(rules.response_share),
+            with(low),
+            with(high),
+        ) else {
             return String::new();
         };
         let class = if worst.class == best.class {

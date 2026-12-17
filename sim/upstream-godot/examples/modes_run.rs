@@ -35,21 +35,57 @@ use upstream_godot::{
 const DEBT_LIMIT: f64 = 0.003;
 
 fn debt_limit() -> f64 {
-    std::env::var("UPSTREAM_RUNS_DEBT")
+    tuning("DEBT", DEBT_LIMIT)
+}
+
+/// A number of the strategy, or `UPSTREAM_RUNS_<name>` in its place.
+fn tuning(name: &str, value: f64) -> f64 {
+    std::env::var(format!("UPSTREAM_RUNS_{name}"))
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(DEBT_LIMIT)
+        .unwrap_or(value)
 }
 
 /// Laws the strategy passes in order: level as a share of the range and first year. They pay for
 /// themselves (measured, `docs/modules/modes.md`): residual flows below the hydropower plants help
 /// the rivers at no cost to the fund, the water charge finances the building, and the carbon price
 /// cuts the emissions that the pledges at the summits promise to cut.
-const LAWS: [(&str, f64, i32); 3] = [
+const LAWS: [(&str, f64, i32); 4] = [
     ("residual_flow", 1.0, 0),
-    ("water_tax", 0.6, 0),
-    ("carbon_price", 0.4, 1990),
+    ("water_tax", 0.3, 0),
+    ("fertiliser_limit", 1.0, 0),
+    ("peaking_limit", 1.0, 0),
 ];
+
+/// Approval above which the strategy passes a law.
+const LAW_APPROVAL: f64 = 55.0;
+
+/// Raises the carbon price by a fifth of its range (40 EUR/t); whether the law was ordered.
+fn carbon_step(c: &mut Campaign) -> bool {
+    let views = c.policy_views();
+    let Some(v) = views.iter().find(|v| v.id == "carbon_price") else {
+        return false;
+    };
+    let level = v.min + ((v.level - v.min) / (v.max - v.min) + 0.2) * (v.max - v.min);
+    level <= v.min + tuning("CARBON", CARBON_TOP) * (v.max - v.min) + 1e-9
+        && v.pending_level.is_none()
+        && !auto::vetoed(c.state(), "carbon_price")
+        && c.state().political_capital >= v.capital_cost
+        && c.plan_policy("carbon_price", level, None).is_ok()
+}
+
+/// Highest carbon price of the strategy, share of the range of the law.
+const CARBON_TOP: f64 = 1.0;
+
+/// Share of the diked floodplain the strategy reconnects: above the half at which the element no
+/// longer keeps a reach from high status.
+const FLOODPLAIN_SHARE: f64 = 0.8;
+
+/// Maintenance the strategy pays, share of what keeps the works in full condition.
+const MAINTENANCE: f64 = 1.0;
+
+/// Value of a kilometre of river that rises by one class, in people who get clean water.
+const RIVER_KM_VALUE: f64 = 1000.0;
 
 struct Strategy {
     parts: Vec<String>,
@@ -57,19 +93,34 @@ struct Strategy {
     laws: Vec<(String, f64, i32)>,
 }
 
-/// Default pledge: what the laws of the strategy deliver on the Ybbs every five years to 2100. Measured
-/// with seeds 1 to 3 (mean standing): 2 % 47.5, 5 % 48.4, 10 % 41.7, 30 % 24.2, the
-/// cut of the last five years 48.4, staying away 44.3 (`docs/modules/modes.md`).
-const PLEDGE: f64 = 0.05;
+/// Cut of the country's emissions by one step of the carbon price (40 EUR/t) within five years.
+const STEP_CUT: f64 = 0.08;
+
+/// Part of the expected cut the strategy promises.
+const PLEDGE_CAUTION: f64 = 0.9;
 
 /// Cut the strategy pledges at a summit once it has a law that cuts emissions (a missed pledge
 /// costs standing). `UPSTREAM_RUNS_PLEDGE` for tuning: a fixed cut, a negative number to stay away,
 /// or `recent`, the cut of the last five years.
-fn pledge(climate: &upstream_godot::climate_game::ClimateGame) -> Option<f64> {
+fn pledge(climate: &upstream_godot::climate_game::ClimateGame, step: bool) -> Option<f64> {
     let recent = || climate.recent_change(5).map(|c| (-c).max(0.0));
     let cut = match std::env::var("UPSTREAM_RUNS_PLEDGE").ok().as_deref() {
-        None => Some(PLEDGE),
+        None => {
+            // What the country does without the laws, by the grey line of the Climate window over the
+            // last five years, and what the new step of the carbon price cuts.
+            let path = climate.last_year().and_then(|y| {
+                let mt = |y| climate.record(y).map(|r| r.player_bau_mt);
+                Some(mt(y)? / mt(y - 5)?)
+            })?;
+            let law = if step {
+                1.0 - tuning("STEP", STEP_CUT)
+            } else {
+                1.0
+            };
+            Some(tuning("CAUTION", PLEDGE_CAUTION) * (1.0 - path * law))
+        }
         Some("recent") => recent(),
+        Some(v) if v.starts_with("recent") => recent().map(|c| c * v[6..].parse().unwrap_or(1.0)),
         Some(v) => v.parse().ok(),
     };
     cut.filter(|c| *c > 0.0)
@@ -103,6 +154,83 @@ impl Strategy {
         self.parts.iter().any(|p| p == "passive")
     }
 
+    /// The works that lift the class of a reach at the least cost by what their quotes promise: fish
+    /// passes, more than half of the diked floodplain, the restoration of the banks, or several of
+    /// them together, because the worst element sets the class.
+    fn river_works(
+        &self,
+        c: &Campaign,
+        g: &Game,
+        busy: &[String],
+        list: &mut Vec<(f64, f64, Action)>,
+    ) {
+        for (u, f) in g.facts.ecology.iter().enumerate() {
+            if !c.ownership().is_own(u) || f.class.is_none_or(|k| k <= 1) {
+                continue;
+            }
+            let mut works = vec![
+                Action::FishPass {
+                    unit: u,
+                    barriers: 0.0,
+                },
+                Action::RiverRestoration {
+                    unit: u,
+                    km: 0.0,
+                    units: 0.0,
+                },
+            ];
+            if let Some(ha) = c.floodplain_potential_ha(g, u) {
+                works.push(Action::Floodplain {
+                    unit: u,
+                    // Small ones as a whole: an order has at least 5 ha.
+                    hectares: (tuning("FLOODPLAIN", FLOODPLAIN_SHARE) * ha).max(ha.min(5.0)),
+                    polder: false,
+                });
+            }
+            let priced: Vec<(f64, Action)> = works
+                .into_iter()
+                .filter_map(|a| {
+                    let q = c.quote(g, &a).ok().filter(|q| q.capex_meur > 0.0)?;
+                    // Zero stands for all that is left; the outlook needs the length.
+                    let a = match a {
+                        Action::RiverRestoration { unit, .. } => {
+                            let (done, all) = c.restoration_km(unit);
+                            Action::RiverRestoration {
+                                unit,
+                                km: all - done,
+                                units: 0.0,
+                            }
+                        }
+                        a => a,
+                    };
+                    (!busy.contains(&a.label())).then_some((q.capex_meur, a))
+                })
+                .collect();
+            let km = g.package().reaches[u].length_km;
+            let mut best: Option<(f64, Vec<(f64, Action)>)> = None;
+            for set in 1..1usize << priced.len() {
+                let chosen: Vec<(f64, Action)> = priced
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| set >> i & 1 == 1)
+                    .map(|(_, x)| x.clone())
+                    .collect();
+                let actions: Vec<Action> = chosen.iter().map(|x| x.1.clone()).collect();
+                let Some((now, then)) = c.class_outlook(g, u, &actions) else {
+                    break;
+                };
+                let cost: f64 = chosen.iter().map(|x| x.0).sum();
+                let value = RIVER_KM_VALUE * km * now.saturating_sub(then) as f64 / cost;
+                if value > best.as_ref().map_or(0.0, |b| b.0) {
+                    best = Some((value, chosen));
+                }
+            }
+            if let Some((value, chosen)) = best {
+                list.extend(chosen.into_iter().map(|(cost, a)| (value, cost, a)));
+            }
+        }
+    }
+
     fn play(&self, c: &mut Campaign, g: &mut Game) {
         if self.passive() {
             return;
@@ -119,7 +247,17 @@ impl Strategy {
             };
         }
         let approval = c.state().mean_approval(c.config());
-        if self.has("laws") && approval > 55.0 {
+        let summit = g.climate.as_ref().is_some_and(|cl| cl.summit_open());
+        if self.has("climate") && summit {
+            // Each summit one step of the carbon price, if the country and parliament bear it.
+            let governs = c.state().opposition_since.is_none();
+            let step = governs && approval > tuning("APPROVAL", LAW_APPROVAL) && carbon_step(c);
+            if let Some(cl) = g.climate.as_mut() {
+                let cut = pledge(cl, step);
+                cl.set_pledge(cut);
+            }
+        }
+        if self.has("laws") && approval > tuning("APPROVAL", LAW_APPROVAL) {
             let views = c.policy_views();
             let year = g.current_date().map_or(0, |d| d.year);
             let free = |id: &str| !auto::vetoed(c.state(), id);
@@ -127,7 +265,7 @@ impl Strategy {
             let next = wanted.into_iter().find_map(|l| {
                 let v = views.iter().find(|v| v.id == l.0)?;
                 let level = v.min + l.1 * (v.max - v.min);
-                let done = (v.level - v.default).abs() > 1e-9 || v.pending_level.is_some();
+                let done = v.level >= level - 1e-9 || v.pending_level.is_some();
                 (!done && c.state().political_capital >= v.capital_cost)
                     .then_some((l.0.clone(), level))
             });
@@ -135,16 +273,9 @@ impl Strategy {
                 let _ = c.plan_policy(&id, level, None);
             }
         }
-        let carbon = c.policy_views().iter().any(|v| {
-            (v.id == "carbon_price" || v.id == "renewables") && (v.level - v.default).abs() > 1e-9
-        });
-        if self.has("climate")
-            && carbon
-            && let Some(cl) = g.climate.as_mut()
-            && cl.summit_open()
-        {
-            let cut = pledge(cl);
-            cl.set_pledge(cut);
+        let upkeep = tuning("MAINTENANCE", MAINTENANCE);
+        if (c.state().maintenance_level - upkeep).abs() > 1e-9 {
+            c.plan_maintenance_level(upkeep);
         }
         let limit = debt_limit() * c.state().gdp_meur_year;
         let mut room = 0.15 * (limit - c.state().debt_meur);
@@ -205,13 +336,6 @@ impl Strategy {
                     },
                 );
                 add(
-                    800.0,
-                    Action::FishPass {
-                        unit: u,
-                        barriers: 0.0,
-                    },
-                );
-                add(
                     300.0,
                     Action::BufferStrip {
                         unit: u,
@@ -248,6 +372,9 @@ impl Strategy {
                     }
                 }
             }
+        }
+        if self.has("rivers") {
+            self.river_works(c, g, &busy, &mut list);
         }
         list.sort_by(|a, b| b.0.total_cmp(&a.0));
         // A country works in many places at once.
