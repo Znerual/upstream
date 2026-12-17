@@ -42,18 +42,20 @@ score but no grade. Packages without a reference use `[default_reference]`.
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 62.1 | 72.0 |
+| Ybbs at Greimpersdorf | 2000 | 62.1 | 71.9 |
 | | 2050 | 65.1 | 77.5 |
 | | 2100 | 64.2 | 78.5 |
 | Ybbs at Opponitz | 2000 | 66.3 | 73.8 |
 | | 2050 | 69.9 | 78.5 |
 | | 2100 | 69.7 | 79.6 |
-| Austria | 2000 | 36.3 | 42.2 |
-| | 2050 | 36.1 | 47.4 |
-| | 2100 | 36.9 | 52.3 |
+| Austria | 2000 | 42.8 | 47.8 |
+| | 2050 | 46.1 | 55.8 |
+| | 2100 | 47.2 | 58.7 |
 
 Measured on 2026-12-17 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.0 point
-on the Ybbs. On Austria they spread by up to 1.7 (passive) and 2.7 points (scripted, to 2100), because 9 to 12 lost elections fall in different years.
+on the Ybbs. On Austria they spread by up to 2.3 (passive) and 1.1 points (scripted), because the lost elections fall in different years.
+The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
+safe water; the Ybbs did not change.
 With the script before, the two runs on the Ybbs at Opponitz lay only 0.5 to 1.4 points apart.
 
 **A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
@@ -128,7 +130,7 @@ towns, weirs and diversions (`river-restoration.md`, section 4). Less income, no
 **Austria** is short of money, not of work: without the rise of the water charge the script passed its debt limit after the floods of 1965 and built nothing on the
 rivers (37.2 points to 2000). A charge that only rises fails in the long run: in "The last of the ice" the fund held 30 billion EUR in 2100, the approval
 stayed near 51, below the 55 that further laws and steps of the carbon price need, and the mean standing of 47.3 missed the target of 50. Hence the rule that lowers the charge. With it the same
-run reaches a standing of 49.5 and a reserve of 0.02 % of the GDP; the target was set to 45. The campaign to 2100 reaches 52.3 points.
+run reaches a standing of 49.5 and a reserve of 0.02 % of the GDP; the target was set to 45. The campaign to 2100 reaches 58.7 points.
 
 ### Elections
 
@@ -152,37 +154,37 @@ conditions and the packages it is balanced for. An objective takes a quantity (`
 first year that count, and a direction. The threshold is set per package. The scenario is won when every
 objective is met at the end. The format names no place, so another region writes its own file.
 
-The scenarios of Austria and what the two headless runs reached (seed 1; thresholds lie between them):
+The scenarios of Austria and what the two headless runs reached (seed 1; thresholds lie between them, except the safe water of the recovery, where the debt decides):
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 91.0 % | 92.0 % |
-| | | ecology index | 0.534 | 0.530 | 0.537 |
-| | | debt, share of the GDP, at most | 0.32 % | 0.42 % | -0.04 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 92.7 % | 92.9 % |
+| | | ecology index | 0.534 | 0.534 | 0.540 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.59 % | 0.14 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.680 | 0.617 | 0.736 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.532 | 0.575 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.535 | 0.576 |
 | | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.761 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,636 | 4,989 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,821 | 5,156 |
 | | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 23 |
-| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.5 % | 90.2 % |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.4 % | 90.1 % |
 | | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.9 % |
 | The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.4 % | 95.6 % |
-| | | ecology index | 0.538 | 0.532 | 0.543 |
+| | | ecology index | 0.538 | 0.530 | 0.543 |
 | | Greimpersdorf | demand delivered, mean summer | 85 % | 79.8 % | 88.1 % |
 | | | ecology index | 0.680 | 0.617 | 0.742 |
 | The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.6 % |
-| | | standing abroad, mean | 45 | 37.9 | 49.5 |
+| | | standing abroad, mean | 45 | 37.9 | 49.3 |
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is the one of "The reference script" with a debt limit of
 0.1 % of the GDP (`UPSTREAM_RUNS_DEBT=0.001`) and without climate policy (`laws,rivers,health,supply`). The floods take levees and the laws
 (`laws,floods`), the last of the ice adds climate policy. On the Ybbs the river targets need the reconnected floodplain:
 fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 
-Measured on 2026-12-17 after the change of the flood peaks (`data/logs/meas/r6.sh`, `r7seeds.sh`). With each of the seeds 1 to 3 the scripted run meets
-every target and the passive run misses at least one. The seed matters most for "The rivers come back" on Austria: the scripted run reaches 0.556 to 0.575,
+Measured on 2026-12-17 after the rivers round (`data/logs/meas/r9.sh`). With each of the seeds 1 to 3 the scripted run meets
+every target and the passive run misses at least one. The seed matters most for "The rivers come back" on Austria: the scripted run reaches 0.557 to 0.577,
 because laws and money depend on the elections.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
