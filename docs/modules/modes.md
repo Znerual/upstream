@@ -30,7 +30,7 @@ Weights and anchors are game design. They cover the range that the Austrian pack
 
 ### Grades
 
-Maps differ in what a player can reach: without any decision the Ybbs at Opponitz gets 73.7 points to 2100 and the
+Maps differ in what a player can reach: without any decision the Ybbs at Opponitz gets 69.7 points to 2100 and the
 whole of Austria far fewer. A fixed boundary would grade the map, not the player. The grade is therefore the position of
 the score between two measured runs of the same package and length (`[[reference]]`):
 
@@ -40,30 +40,21 @@ the score between two measured runs of the same package and length (`[[reference
 Excellent from 1.0, good from 0.6, fair from 0.25, else poor. A passive run is poor by construction. A lost run gets its
 score but no grade. Packages without a reference use `[default_reference]`.
 
-**The numbers below and in the tables are from the script before 2026-12-17** (fish passes and buffer strips as the only river
-works, a fixed pledge of 5 %, no upkeep above the default). The section "The reference script" gives the new ones; the tables follow
-with the next measurement of the references.
-
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 66.6 | 71.0 |
-| | 2050 | 70.2 | 75.9 |
-| | 2100 | 69.4 | 79.7 |
-| Ybbs at Opponitz | 2000 | 70.8 | 72.7 |
-| | 2050 | 74.2 | 77.3 |
-| | 2100 | 73.7 | 80.7 |
-| Austria | 2000 | 38.4 | 40.1 |
-| | 2050 | 36.4 | 42.0 |
-| | 2100 | 36.9 | 47.2 |
+| Ybbs at Greimpersdorf | 2000 | 62.1 | 72.0 |
+| | 2050 | 65.1 | 77.5 |
+| | 2100 | 64.2 | 78.5 |
+| Ybbs at Opponitz | 2000 | 66.3 | 73.8 |
+| | 2050 | 69.9 | 78.5 |
+| | 2100 | 69.7 | 79.6 |
+| Austria | 2000 | 36.3 | 42.2 |
+| | 2050 | 36.1 | 47.4 |
+| | 2100 | 36.9 | 52.3 |
 
-Measured on 2026-12-16 with elections; means of seeds 1 to 3, which agree within 0.1 point on the Ybbs and 0.3 on Austria. Until
-then the script took no part in climate diplomacy and Austria had 42.9 to 2100.
-
-The two runs lie close together to 2000, because the first summit is in 1995 and works need decades. Stronger scripts (residual
-flow at the strict rule, water charge at 60 % of its range, debt up to 0.3 % of GDP) were measured with seed 1. On the Ybbs they
-gain 0.3 points at most to 2000 and 0.2 to 2100, so a minimum distance between the references would put "Excellent" out of
-reach there. On Austria the same script reaches 43.8 points to 2000 against 40.1: the scripted reference of Austria is too easy to 2000.
-The next measurement of the references takes the stronger script, once its Austrian run to 2100 is known.
+Measured on 2026-12-17 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.0 point
+on the Ybbs. On Austria they spread by up to 1.7 (passive) and 2.7 points (scripted, to 2100), because 9 to 12 lost elections fall in different years.
+With the script before, the two runs on the Ybbs at Opponitz lay only 0.5 to 1.4 points apart.
 
 **A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
 scenarios.** The combined pressure index of 2026-12-15 raised the ecology index of the Ybbs by 0.05 to 0.08, and four
@@ -85,8 +76,6 @@ The strategy pledged 5 % at every summit from 2026-12-16 (2 % before) until 2026
 |---|---|---|---|---|---|---|
 | Mean standing | 47.5 | 48.4 | 41.7 | 24.2 | 48.4 | 44.3 |
 | Points | 76.7 | 76.9 | 75.2 | 70.9 | 76.9 | 75.9 |
-
-The grades and scenario targets were set with the rule before and have not been measured again.
 
 What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 before the combined pressure index of the
 ecology (passive 64.1 then): municipal grants at 45 % of
@@ -110,21 +99,6 @@ that a player sees only one quote at a time, and it knows that a step of the car
 - **Supply and health** as before: treatment, and wells and reservoirs where the supply fails.
 - **Money**: full upkeep of all works; each season 15 % of the room below a debt of 0.3 % of the GDP, best value first. A reserve counts as
   room, so it is spent once there is work that helps.
-
-Points of the new script (2026-12-17; Ybbs: means of seeds 1 to 3, spread at most 1.0 point; Austria: seed 1). All were measured
-on the packages before the flood-peak change (`sim/peaks-2`), and Austria before the script learned to lower the water charge:
-
-| Package | To | Passive | Scripted before | Scripted now |
-|---|---|---:|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 62.1 | 66.5 | 72.0 |
-| | 2050 | 65.1 | 70.3 | 77.5 |
-| | 2100 | 64.2 | 70.6 | 78.5 |
-| Ybbs at Opponitz | 2000 | 66.3 | 66.8 | 73.8 |
-| | 2050 | 69.9 | 70.8 | 78.5 |
-| | 2100 | 69.7 | 71.1 | 79.6 |
-| Austria | 2000 | 36.4 | 40.5 | 42.4 |
-
-"Before" is seed 1 with a debt limit of 0.1 % of the GDP on the same rules. The passive runs do not change.
 
 What each part adds (points to 2100 and mean ecology index, seed 1):
 
@@ -153,8 +127,8 @@ towns, weirs and diversions (`river-restoration.md`, section 4). Less income, no
 
 **Austria** is short of money, not of work: without the rise of the water charge the script passed its debt limit after the floods of 1965 and built nothing on the
 rivers (37.2 points to 2000). A charge that only rises fails in the long run: in "The last of the ice" the fund held 30 billion EUR in 2100, the approval
-stayed near 51, below the 55 that further laws and steps of the carbon price need, and the mean standing of 47.3 missed the target of 50. Hence the rule that lowers the charge; its effect on Austria is not
-measured yet.
+stayed near 51, below the 55 that further laws and steps of the carbon price need, and the mean standing of 47.3 missed the target of 50. Hence the rule that lowers the charge. With it the same
+run reaches a standing of 49.5 and a reserve of 0.02 % of the GDP; the target was set to 45. The campaign to 2100 reaches 52.3 points.
 
 ### Elections
 
@@ -182,42 +156,34 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.16 % | 91.08 % | 91.17 % |
-| | | ecology index | 0.527 | 0.525 | 0.530 |
-| | | debt, share of the GDP, at most | 0.32 % | 0.37 % | 0.28 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 91.0 % | 92.0 % |
+| | | ecology index | 0.534 | 0.530 | 0.537 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.42 % | -0.04 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
-| | | ecology index | 0.640 | 0.617 | 0.660 |
-| | Opponitz | ecology index | 0.662 | 0.658 | 0.666 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.532 | 0.528 | 0.536 |
-| | Greimpersdorf | ecology index | 0.645 | 0.617 | 0.668 |
-| | Opponitz | ecology index | 0.662 | 0.658 | 0.666 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,500 | 5,875 | 5,214 |
-| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 35 |
-| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.5 % | 90.1 % |
-| | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.8 % |
-| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.4 % | 95.5 % |
-| | | ecology index | 0.535 | 0.533 | 0.536 |
-| | Greimpersdorf | demand delivered, mean summer | 85 % | 79.8 % | 87.8 % |
-| | | ecology index | 0.645 | 0.617 | 0.668 |
-| The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.2 % |
-| | | standing abroad, mean | 50 | 38 | 61 |
+| | | ecology index | 0.680 | 0.617 | 0.736 |
+| | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.555 | 0.532 | 0.575 |
+| | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.761 |
+| | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,636 | 4,989 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 23 |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.5 % | 90.2 % |
+| | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.9 % |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.4 % | 95.6 % |
+| | | ecology index | 0.538 | 0.532 | 0.543 |
+| | Greimpersdorf | demand delivered, mean summer | 85 % | 79.8 % | 88.1 % |
+| | | ecology index | 0.680 | 0.617 | 0.742 |
+| The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.6 % |
+| | | standing abroad, mean | 45 | 37.9 | 49.5 |
 
-Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with three
-exceptions: the last of the ice adds a carbon price from 1990 and pledges of 2 %, which it keeps (pledges of 5 % and
-more are missed and cost standing; measured with the pledge rule before 2026-12-16, the standing of this scenario has to be
-measured again); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
-grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
+Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is the one of "The reference script" with a debt limit of
+0.1 % of the GDP (`UPSTREAM_RUNS_DEBT=0.001`) and without climate policy (`laws,rivers,health,supply`). The floods take levees and the laws
+(`laws,floods`), the last of the ice adds climate policy. On the Ybbs the river targets need the reconnected floodplain:
+fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 
-The table was measured again on 2026-12-17 with seed 1, after the change of the river ecology, the glaciers and the politics
-(scripts borrow up to 0.1 % of GDP: `UPSTREAM_RUNS_DEBT=0.001`); "The last of the ice" still holds the values of 2026-12-16. An
-earlier round measured every scenario with elections and seeds 1 to 3 (2026-12-16). The
-passive run reaches no scenario's full set of targets and the scripted run reaches all of them, with each seed, also where an
-election was lost: lost elections cost up to 16 seasons in opposition and change no target.
-
-With the script of 2026-12-17 (The reference script; upkeep, floodplains and the rise of the water charge included) the scripted runs reach
-far more on the rivers: 0.74 to 0.79 on the Ybbs and 0.54 to 0.57 on Austria. The values stand in the validation entry of that day;
-the targets above are not yet set again. They are from the packages before `sim/peaks-2`, those of Austria also from before the rule that lowers the
-charge; "The last of the ice" missed its standing target.
+Measured on 2026-12-17 after the change of the flood peaks (`data/logs/meas/r6.sh`). An earlier round with seeds 1 to 3
+(2026-12-16) gave the same outcome with every seed, also where an election was lost: lost elections cost up to 16 seasons in
+opposition and changed no target.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).

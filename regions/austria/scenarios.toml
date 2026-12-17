@@ -4,61 +4,62 @@
 # decision and a scripted run (`measured`; tool: sim/upstream-godot/examples/modes_run.rs).
 
 # Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
-# strategy `steady`, elections held; mean of seeds 1 to 3, which lie within 0.3 points of each other.
+# strategy `steady`, elections held; mean of seeds 1 to 3, which lie within 1.0 point of each other on the
+# Ybbs and 2.7 on Austria.
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2000
-passive = 66.6
-played = 71.0
+passive = 62.1
+played = 72.0
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2050
-passive = 70.2
-played = 75.9
+passive = 65.1
+played = 77.5
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2100
-passive = 69.4
-played = 79.7
+passive = 64.2
+played = 78.5
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2000
-passive = 70.8
-played = 72.7
+passive = 66.3
+played = 73.8
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2050
-passive = 74.2
-played = 77.3
+passive = 69.9
+played = 78.5
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2100
-passive = 73.7
-played = 80.7
+passive = 69.7
+played = 79.6
 
 [[reference]]
 package = "austria"
 end_year = 2000
-passive = 38.4
-played = 40.1
+passive = 36.3
+played = 42.2
 
 [[reference]]
 package = "austria"
 end_year = 2050
-passive = 36.4
-played = 42.0
+passive = 36.1
+played = 47.4
 
 [[reference]]
 package = "austria"
 end_year = 2100
 passive = 36.9
-played = 47.2
+played = 52.3
 
 [[scenario]]
 id = "recovery"
@@ -102,18 +103,18 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { safe = 0.9116, rivers = 0.527, debt = 0.0032 }
-measured = "Passive: safe 0.9108, ecology 0.525, debt 0.37 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.9117, 0.530, debt 0.28 %, approval 47."
+target = { safe = 0.915, rivers = 0.534, debt = 0.0032 }
+measured = "Passive: safe 0.910, ecology 0.530, debt 0.42 % of GDP. Scripted: 0.920, 0.537, reserve 0.04 %, approval 45."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { safe = 0.958, rivers = 0.64, debt = 0.001 }
-measured = "Passive: safe 0.952, ecology 0.617, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.660, debt 0.06 %."
+target = { safe = 0.958, rivers = 0.68, debt = 0.001 }
+measured = "Passive: safe 0.952, ecology 0.617, reserve 0.15 % of GDP. Scripted: 0.964, 0.736, reserve 0.09 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { safe = 0.96, rivers = 0.662, debt = 0.001 }
-measured = "Passive: safe 0.963, ecology 0.658, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.666, reserve 0.19 %."
+target = { safe = 0.96, rivers = 0.71, debt = 0.001 }
+measured = "Passive: safe 0.963, ecology 0.658, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.755, reserve 0.25 %."
 
 [[scenario.source]]
 text = "Federal Ministry (BMLUK), history of the funding of urban water management"
@@ -135,9 +136,9 @@ end_year = 1991
 briefing = """
 In 1971 fewer than half of the people were connected to a sewer, and much of what the sewers carried ran untreated into the rivers. Twenty years of building followed: 58 of 100 people were connected in 1981 and 71 in 1991.
 
-A sewer alone only moves the waste to the river: the plant at its end decides. And a clean river is not yet a living one while weirs keep the fish from passing.
+A sewer alone only moves the waste to the river: the plant at its end decides. And a clean river is not yet a living one while weirs keep the fish from passing and dikes cut it off from its floodplain.
 """
-task = "Bring life back to the rivers by 1991: treat the waste water, open the weirs and keep the fund solvent."
+task = "Bring life back to the rivers by 1991: treat the waste water, open the weirs, give the rivers room and keep the fund solvent."
 status = "estimated"
 
 [[scenario.objective]]
@@ -156,18 +157,18 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { rivers = 0.532, debt = 0.002 }
-measured = "Passive: ecology 0.528, reserve 0.15 % of GDP. Scripted: 0.536, debt 0.11 %."
+target = { rivers = 0.555, debt = 0.002 }
+measured = "Passive: ecology 0.532, reserve 0.15 % of GDP. Scripted: 0.575, no debt."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { rivers = 0.645, debt = 0.001 }
-measured = "Passive: ecology 0.617, reserve 0.22 % of GDP. Scripted: 0.668, reserve 0.26 %."
+target = { rivers = 0.7, debt = 0.001 }
+measured = "Passive: ecology 0.617, reserve 0.22 % of GDP. Scripted: 0.761, reserve 0.29 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { rivers = 0.662, debt = 0.001 }
-measured = "Passive: ecology 0.658, reserve 0.23 % of GDP. Scripted: 0.666, reserve 0.40 %."
+target = { rivers = 0.73, debt = 0.001 }
+measured = "Passive: ecology 0.658, reserve 0.23 % of GDP. Scripted: 0.792, reserve 0.42 %."
 
 [[scenario.source]]
 text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
@@ -202,13 +203,13 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { damage = 5500.0, debt = 0.001 }
-measured = "Passive: 5,875 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 5,214 million EUR, debt 0.04 %."
+target = { damage = 5300.0, debt = 0.001 }
+measured = "Passive: 5,636 million EUR, reserve 0.47 % of GDP. Scripted (levees and laws): 4,989 million EUR, debt 0.05 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
 target = { damage = 600.0, debt = 0.001 }
-measured = "Passive: 1,892 million EUR, reserve 0.50 % of GDP. Scripted with levees and the two laws: 35 million EUR, reserve 0.67 %."
+measured = "Passive: 1,892 million EUR, reserve 0.50 % of GDP. Scripted (levees and laws): 23 million EUR, reserve 0.65 %."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: flood of August 2002"
@@ -258,12 +259,12 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { summer = 0.875, debt = 0.001 }
-measured = "Passive: 0.845. Scripted (wells and reservoirs where the supply fails): 0.901, debt 0.02 % of GDP."
+measured = "Passive: 0.845. Scripted (wells and reservoirs where the supply fails): 0.902, debt 0.03 % of GDP."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
 target = { summer = 0.75, debt = 0.001 }
-measured = "Passive: 0.699, reserve 0.21 % of GDP. Scripted (wells and reservoirs where the supply fails): 0.778, reserve 0.15 %."
+measured = "Passive: 0.699, reserve 0.21 % of GDP. Scripted (wells and reservoirs where the supply fails): 0.779, reserve 0.19 %."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: drought of 2003"
@@ -311,13 +312,13 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.92, rivers = 0.535, debt = 0.001 }
-measured = "Passive: 0.884, ecology 0.533, reserve 0.31 % of GDP. Scripted: 0.955, 0.536, debt 0.05 %."
+target = { summers = 0.92, rivers = 0.538, debt = 0.001 }
+measured = "Passive: 0.884, ecology 0.532, reserve 0.31 % of GDP. Scripted: 0.956, 0.543, debt 0.05 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summers = 0.85, rivers = 0.645, debt = 0.001 }
-measured = "Passive: 0.798, ecology 0.617. Scripted: 0.878, ecology 0.668; reserve in both."
+target = { summers = 0.85, rivers = 0.68, debt = 0.001 }
+measured = "Passive: 0.798, ecology 0.617. Scripted: 0.881, ecology 0.742; reserve in both."
 
 [[scenario.source]]
 text = "BMLUK, hydrological character of the year 2015"
@@ -370,8 +371,8 @@ at_least = true
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.93, standing = 50.0 }
-measured = "Passive: 0.864, standing 38. Scripted with a carbon price from 1990 (40 % of its range) and climate pledges of 2 %: 0.982, standing 61, approval 48."
+target = { summers = 0.93, standing = 45.0 }
+measured = "Passive: 0.864, standing 38. Scripted (climate policy by steps of the carbon price, pledges by the expected cut): 0.986, standing 49, approval 50."
 
 [[scenario.source]]
 text = "Fischer et al. 2015, Tracing glacier changes in Austria from the Little Ice Age to the present, The Cryosphere 9, 753"

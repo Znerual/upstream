@@ -3612,12 +3612,12 @@ msgid "The rivers come back"
 msgstr "Die Flüsse kehren zurück"
 
 #: regions/austria/scenarios.toml
-msgid "In 1971 fewer than half of the people were connected to a sewer, and much of what the sewers carried ran untreated into the rivers. Twenty years of building followed: 58 of 100 people were connected in 1981 and 71 in 1991.\n\nA sewer alone only moves the waste to the river: the plant at its end decides. And a clean river is not yet a living one while weirs keep the fish from passing."
-msgstr "1971 war weniger als die Hälfte der Menschen an einen Kanal angeschlossen, und vieles aus den Kanälen lief ungereinigt in die Flüsse. Es folgten zwanzig Jahre Bau: 1981 waren 58 von 100 Menschen angeschlossen, 1991 waren es 71.\n\nEin Kanal allein bringt den Schmutz nur zum Fluss: Erst die Anlage an seinem Ende entscheidet. Und ein sauberer Fluss ist noch kein lebendiger, solange Wehre die Fische aufhalten."
+msgid "In 1971 fewer than half of the people were connected to a sewer, and much of what the sewers carried ran untreated into the rivers. Twenty years of building followed: 58 of 100 people were connected in 1981 and 71 in 1991.\n\nA sewer alone only moves the waste to the river: the plant at its end decides. And a clean river is not yet a living one while weirs keep the fish from passing and dikes cut it off from its floodplain."
+msgstr "1971 war weniger als die Hälfte der Menschen an einen Kanal angeschlossen, und vieles aus den Kanälen lief ungereinigt in die Flüsse. Es folgten zwanzig Jahre Bau: 1981 waren 58 von 100 Menschen angeschlossen, 1991 waren es 71.\n\nEin Kanal allein bringt den Schmutz nur zum Fluss: Erst die Anlage an seinem Ende entscheidet. Und ein sauberer Fluss ist noch kein lebendiger, solange Wehre die Fische aufhalten und Dämme ihn von seiner Au trennen."
 
 #: regions/austria/scenarios.toml
-msgid "Bring life back to the rivers by 1991: treat the waste water, open the weirs and keep the fund solvent."
-msgstr "Bis 1991 das Leben in die Flüsse zurückbringen: Abwasser reinigen, Wehre öffnen und den Fonds zahlungsfähig halten."
+msgid "Bring life back to the rivers by 1991: treat the waste water, open the weirs, give the rivers room and keep the fund solvent."
+msgstr "Bis 1991 das Leben in die Flüsse zurückbringen: Abwasser reinigen, Wehre öffnen, den Flüssen Raum geben und den Fonds zahlungsfähig halten."
 
 #: regions/austria/scenarios.toml
 msgid "The ecology index of the rivers is at least {target} in autumn 1991"

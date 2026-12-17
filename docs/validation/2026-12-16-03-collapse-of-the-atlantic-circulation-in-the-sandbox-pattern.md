@@ -44,8 +44,19 @@ Full collapse (100 %, onset 1950) on the record weather of 2001 to 2023:
 Supply: at Opponitz nothing is missing with or without. At Greimpersdorf the summer demand delivered falls from 75.6 to 71.3 % on the
 record weather and from 73.4 to 69.9 % under SSP2-4.5.
 
-**Open (stopped 2026-12-16): the country run.** `amoc_run data/export/austria 1950 1.0 2001 2010 1` was stopped before it printed a
-result, so temperature, snow, runoff and supply with a collapse are measured on the two Ybbs packages only.
+**The country** (package `austria`, run of 2026-12-17 after the flood-peak change; full collapse, onset 1950, record weather of 2001 to 2010,
+seed 1). Area means over all units, the units abroad included; delivered is the share of the demand:
+
+| Season | K | Precipitation | Snow share | Evapotranspiration | Runoff | Low flow (5 %) | High flow (99 %) | Delivered |
+|---|---|---|---|---|---|---|---|---|
+| DJF | -3.8 | -9 % | 62 to 90 % | -24 % | -39 % | -31 % | -43 % | 100 % in both |
+| MAM | -3.1 | -24 % | 17 to 33 % | -7 % | -17 % | -36 % | -11 % | 98.2 to 97.7 % |
+| JJA | -1.8 | -16 % | 0 to 1 % | -6 % | -7 % | -11 % | -17 % | 86.6 to 84.5 % |
+| SON | -3.0 | -16 % | 16 to 31 % | -10 % | -27 % | -22 % | -31 % | 100 % in both |
+| year | -2.9 | -16 % | 19 to 32 % | -8 % | -20 % | -24 % | -23 % | 96.2 to 95.5 % |
+
+The country loses less runoff in summer than the Ybbs, because the snow of the high Alps melts later (summer melt 8 to 34 mm). In spring
+it loses runoff where the Ybbs gains some.
 
 **3. Against the literature.**
 
@@ -53,7 +64,7 @@ result, so temperature, snow, runoff and supply with a collapse are measured on 
 - Snow: more of it and a later melt, as Jackson et al. (2015, Climate Dynamics 45, 3299-3316) describe for central Europe. Melt
   moves from winter to spring, which is why the spring runoff does not fall although the spring loses most precipitation.
 - Runoff: Jackson et al. give 30 to 80 % less flow for rivers of central and eastern Europe in one model. The game has
-  22 to 25 % for the full loss on the wet Ybbs, which is below that range. A wet mountain catchment has to
+  22 to 25 % for the full loss on the wet Ybbs and 20 % for the country, which is below that range. A wet mountain catchment has to
   respond less than the Danube plain, but the difference also reflects the milder drying of the pattern.
 - The flood design statistics do not follow the collapse, so the fall of the high flows is not seen by the flood works.
 
