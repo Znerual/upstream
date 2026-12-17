@@ -98,6 +98,9 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | impounded reach | Stau, Staubereich | |
 | floodplain | Au, Auen | |
 | reconnect a floodplain | Auen anbinden | |
+| river restoration, restored | Renaturierung, renaturiert | |
+| straightened, built river | begradigter, verbauter Fluss | |
+| bank protection, gravel bar, side arm | Ufersicherung, Schotterbank, Nebenarm | |
 | wetland | Feuchtgebiet | |
 | peat soil | Moorboden | |
 | buffer strip | Gewässerrandstreifen | |

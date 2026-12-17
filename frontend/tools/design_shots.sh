@@ -58,6 +58,7 @@ shots=(
   "35-view-ecology|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_DATA=$root/data/export/austria-full"
   "36-ecology-inspector|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=372 UPSTREAM_DATA=$root/data/export/austria-full"
   "37-view-ecology-ybbs|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=6"
+  "70-build-restoration|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=river_restoration UPSTREAM_VIEW=ecology UPSTREAM_PICK=3"
   "38-build-fish-pass|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=fish_pass UPSTREAM_PICK=6 UPSTREAM_PREVIEW=1"
   "39-energy-rivers|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=residual_flow=1 UPSTREAM_PANEL=energy UPSTREAM_CHART_ENLARGE=length"
   # Food and virtual water (docs/modules/food-trade.md): the Food window on the country, the food laws.

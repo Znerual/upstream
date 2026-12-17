@@ -3,9 +3,10 @@
 //! of the status.
 
 use upstream_game::groups::Shock;
-use upstream_sim::ecology::{ReachInput, Survey};
+use upstream_sim::ecology::{ReachInput, RestorationParams, Survey};
 use upstream_sim::hydropower::PlantKind;
 
+use super::restoration::RiverWorks;
 use super::{Action, Campaign};
 use crate::calendar::Date;
 use crate::game::{Game, SeasonReport};
@@ -54,7 +55,7 @@ impl Campaign {
     }
 
     /// Weirs of the run-of-river plants the player built, per unit.
-    fn player_weirs(&self, game: &Game) -> Vec<usize> {
+    pub(super) fn player_weirs(&self, game: &Game) -> Vec<usize> {
         let mut out = vec![0usize; self.units];
         let year = game.current_date().map_or(i32::MIN, |d| d.season_year());
         if let Some(h) = self.hydro.as_ref() {
@@ -85,8 +86,17 @@ impl Campaign {
     /// in force (their level moves that share of the surveyed reaches below good to good: the
     /// laws make the existing plants meet the QZV values).
     /// `fields`: what is left of the pressure of the fields upstream ([`Self::field_pressure`]).
-    fn season_survey(&self, unit: usize, weirs: usize, fields: f64) -> Option<Survey> {
+    /// `works`: the restored river and the land given back to it (`actions/restoration.rs`).
+    pub(super) fn season_survey(
+        &self,
+        unit: usize,
+        weirs: usize,
+        fields: f64,
+        works: &RiverWorks,
+        response: &RestorationParams,
+    ) -> Option<Survey> {
         let mut s = self.survey_of(unit)?.clone();
+        self.apply_river_works(&mut s, works, response);
         if weirs > 0 {
             s.barriers.push((s.fish_region, weirs, 0));
         }
@@ -113,7 +123,7 @@ impl Campaign {
     /// averaged over the cropland of the catchment. Without measures, and without the quality chain,
     /// the value is 1. That the biology follows the surplus in proportion is an assumption of the game: the index
     /// is fitted between rivers, not on rivers before and after a measure.
-    fn field_pressure(&self, game: &Game) -> Vec<f64> {
+    pub(super) fn field_pressure(&self, game: &Game) -> Vec<f64> {
         let Some(quality) = game.landscape.as_ref().and_then(|l| l.quality.as_ref()) else {
             return vec![1.0; self.units];
         };
@@ -164,6 +174,10 @@ impl Campaign {
         let barriers = self.barriers(game);
         let weirs = self.player_weirs(game);
         let fields = self.field_pressure(game);
+        let river = self.river_works();
+        let planted = self.works(None);
+        let rules = &self.scape.rules.restoration;
+        let response = rules.params(rules.response_share);
         let mut inputs: Vec<ReachInput> = (0..units)
             .map(|u| {
                 let g = &game.package().geometry[u];
@@ -187,24 +201,15 @@ impl Campaign {
                         .copied()
                         .zip(report.unit_phosphorus_mg_l.get(u).copied()),
                     barriers: barriers[u],
-                    survey: self.season_survey(u, weirs[u], fields[u]),
+                    survey: self.season_survey(u, weirs[u], fields[u], &river[u], &response),
                     ssc_excess_mg_l: ssc,
                     fish_passes: self
                         .ecology
                         .as_ref()
                         .map_or(0, |e| e.fish_passes[u])
                         .min(barriers[u]),
-                    floodplain_share: self
-                        .floodplain_potential_ha(game, u)
-                        .filter(|p| *p > 0.0)
-                        .map(|p| {
-                            let ha = game
-                                .basin()
-                                .river
-                                .floodplain(u)
-                                .map_or(0.0, |f| f.params.area_m2 / 1e4);
-                            (ha / p).clamp(0.0, 1.0)
-                        }),
+                    // The reconnected share as far as its animals and plants have followed.
+                    floodplain_share: self.floodplain_share(game, u, &river[u]),
                     // Streams through fields with strips: the share of their banks planted (the
                     // element only where strips exist, `upstream_sim::ecology::score`).
                     riparian_share: game
@@ -213,7 +218,7 @@ impl Campaign {
                         .as_ref()
                         .and_then(|s| s.units.get(u))
                         .filter(|f| f.field_bank_share >= 0.2 && f.stream_km > 0.0)
-                        .map(|_| self.works(None)[u].buffer)
+                        .map(|_| planted[u].buffer)
                         .filter(|b| *b > 0.0),
                     ..ReachInput::default()
                 }

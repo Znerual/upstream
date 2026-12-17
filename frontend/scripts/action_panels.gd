@@ -212,7 +212,7 @@ func _why_link(parent: Control, id: String) -> void:
 ## water supply first, so a new player meets five tools, not twenty.
 const TOOL_CATEGORIES := [
 	["supply", "Water supply", ["reservoir", "wells", "pipeline", "treatment", "desalination", "station"]],
-	["rivers", "Floods and rivers", ["flood_protection", "floodplain", "storm_water", "wetland", "fish_pass", "hazard_protection"]],
+	["rivers", "Floods and rivers", ["flood_protection", "floodplain", "storm_water", "wetland", "river_restoration", "fish_pass", "hazard_protection"]],
 	["land", "Land and wastewater", ["landuse", "soil_care", "buffer_strip", "wastewater"]],
 	["recharge", "Groundwater recharge", ["infiltration_basin", "injection_well", "bank_filtration"]],
 	["energy", "Hydropower", ["hydropower", "hydropower_upgrade", "pumped_storage"]],
@@ -441,6 +441,7 @@ func _rebuild_tool() -> void:
 		"injection_well": "Click a unit with a wastewater plant. Wells put its well-treated wastewater into the aquifer; they clog and are redeveloped every spring.",
 		"bank_filtration": "Click a unit on a river with an aquifer. Wells beside the river pump water that seeps through the riverbed: cleaner than the river, gentler on the aquifer.",
 		"hazard_protection": "Click a unit in the mountains. Check dams, retention basins and snow bridges protect its intakes, springs and mains: debris flows and avalanches damage them less often.",
+		"river_restoration": "Click a unit with a straightened or built river. Widen the bed, take out bank protection and let the river shift; the animals follow over years.",
 		"fish_pass": "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
@@ -493,7 +494,7 @@ func _rebuild_tool() -> void:
 
 func _on_hover(unit: int) -> void:
 	_hover_unit = unit
-	if controller.tool in ["landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip"]:
+	if controller.tool in ["landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip", "river_restoration"]:
 		controller.landuse.on_unit(controller.tool, controller.picked["unit"] if controller.picked["unit"] >= 0 else unit)
 	_update_quote()
 

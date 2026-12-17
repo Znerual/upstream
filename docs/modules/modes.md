@@ -35,13 +35,14 @@ whole of Austria far fewer. A fixed boundary would grade the map, not the player
 the score between two measured runs of the same package and length (`[[reference]]`):
 
 - **passive** (0): no decision at all;
-- **scripted** (1): the strategy `steady` of `sim/upstream-godot/examples/modes_run.rs`: residual flow at 70 % of the
-  strict rule, a water charge at 30 % of its range, a carbon price of 80 EUR/t from 1990 and pledges at the climate summits that it
-  keeps, then every season the orders with the highest value per euro among drinking-water treatment, wastewater treatment,
-  fish passes, buffer strips, wells and reservoirs where the supply fails, with 15 % of the room below a debt of 0.1 % of GDP.
+- **scripted** (1): the strategy `steady` of `sim/upstream-godot/examples/modes_run.rs`, described below.
 
 Excellent from 1.0, good from 0.6, fair from 0.25, else poor. A passive run is poor by construction. A lost run gets its
 score but no grade. Packages without a reference use `[default_reference]`.
+
+**The numbers below and in the tables are from the script before 2026-12-17** (fish passes and buffer strips as the only river
+works, a fixed pledge of 5 %, no upkeep above the default). The section "The reference script" gives the new ones; the tables follow
+with the next measurement of the references.
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
@@ -77,7 +78,7 @@ UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-godot --example modes_run -
 The run prints the points at every campaign length and the elections lost. `UPSTREAM_DEV_KEEP_OFFICE=1` takes the elections
 out and plays on after a loss.
 
-The strategy pledges 5 % at every summit since 2026-12-16 (2 % before). With the pledge rule by ambition
+The strategy pledged 5 % at every summit from 2026-12-16 (2 % before) until 2026-12-17. With the pledge rule by ambition
 (`society.md`, Diplomacy) the Ybbs at Opponitz to 2100 gives, for seeds 1 to 3 alike:
 
 | Pledge at every summit | 2 % | 5 % | 10 % | 30 % (seed 1) | cut of the last five years | none |
@@ -91,6 +92,66 @@ What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 befor
 ecology (passive 64.1 then): municipal grants at 45 % of
 the range (56.8, the fund goes into debt), the renewables programme from 2012 (59.6; from 1950 it costs about 1.1 billion
 EUR a season), climate pledges without a law that cuts emissions (60.6, missed pledges cost standing).
+
+### The reference script
+
+`steady` plays what a careful player could decide from the quotes and windows. Two shortcuts remain: it compares combinations of works
+that a player sees only one quote at a time, and it knows that a step of the carbon price cuts about 8 % in five years.
+
+- **Laws**, one a season while the approval is above 55: residual flow at the strict rule, the water charge at 30 % of its range, the
+  fertiliser limit and the peaking limit in full. While the debt is above half of the script's limit the charge rises by steps of 30 % of the range, before
+  any other law and from an approval of 50.
+- **Climate**: at every summit it raises the carbon price by 40 EUR/t, if it governs and approval and capital allow. It pledges 90 % of the cut to
+  expect: the change of the last five years without its policy (the grey line of the Climate window) and 8 % for a new step. Without a cut to
+  expect it stays away.
+- **Rivers**: for every reach it asks the quotes which of fish passes, 80 % of the diked floodplain and the restoration of the
+  straightened river, alone or together, raise the class (`Campaign::class_outlook`, `river-restoration.md`), and takes the cheapest per kilometre. Besides, wastewater
+  plants and buffer strips.
+- **Supply and health** as before: treatment, and wells and reservoirs where the supply fails.
+- **Money**: full upkeep of all works; each season 15 % of the room below a debt of 0.3 % of the GDP, best value first. A reserve counts as
+  room, so it is spent once there is work that helps.
+
+Points of the new script (2026-12-17; Ybbs: means of seeds 1 to 3, spread at most 1.0 point; Austria: seed 1):
+
+| Package | To | Passive | Scripted before | Scripted now |
+|---|---|---:|---:|---:|
+| Ybbs at Greimpersdorf | 2000 | 62.1 | 66.5 | 72.0 |
+| | 2050 | 65.1 | 70.3 | 77.5 |
+| | 2100 | 64.2 | 70.6 | 78.5 |
+| Ybbs at Opponitz | 2000 | 66.3 | 66.8 | 73.8 |
+| | 2050 | 69.9 | 70.8 | 78.5 |
+| | 2100 | 69.7 | 71.1 | 79.6 |
+| Austria | 2000 | 36.4 | 40.5 | 42.4 |
+
+"Before" is seed 1 with a debt limit of 0.1 % of the GDP on the same rules. The passive runs do not change.
+
+What each part adds (points to 2100 and mean ecology index, seed 1):
+
+| Variant | Opponitz | Greimpersdorf |
+|---|---:|---:|
+| script as above | 79.6, 0.742 | 78.4, 0.727 |
+| without river restoration | 79.6, 0.742 | 78.0, 0.722 |
+| without fish passes | 78.6, 0.729 | 73.8, 0.665 |
+| without floodplains | 73.9, 0.666 | 74.4, 0.673 |
+| without all three | 73.3, 0.658 | 70.9, 0.626 |
+| 60 % or 100 % of the floodplain | 79.1 or 79.7 | 77.9 or 78.5 |
+| upkeep 80 % | 79.4 | 77.6 |
+| no rise of the water charge | 78.7 | 78.1 |
+| debt limit 0.1 % of the GDP | 79.5 | 78.3 |
+
+Measured on the way, with 80 % of the floodplain and the water charge at 60 %: a carbon price that stops at 80 EUR/t gives 77.0 and 77.2 points
+(78.6 and 77.6 with all steps); the charge at 30 % instead adds 0.7 and 0.8 through the approval. The renewables programme
+at 30 % changes the points by 0.1 and -0.2.
+
+**Standing.** Only summits move the standing that the score counts (and one point for a justified complaint). Treaties and payments change
+trust and relations, not the standing, so the script signs none. A fixed pledge of 5 % was missed about every second time, because the emissions
+of the country rise until about 2005 and then swing with the laws; the mean standing was 46 to 48. The new rule gives 59 to 60.
+
+**Reserve.** On the Ybbs the fund still ends with about 1 % of the GDP. After about 1965 no further work raises the class of a reach: what is left is held by
+towns, weirs and diversions (`river-restoration.md`, section 4). Less income, not more spending, is the sensible answer, and the script takes it.
+
+**Austria** is short of money, not of work: without the rise of the water charge the script passed its debt limit after the floods of 1965 and built nothing on the
+rivers (37.2 points to 2000).
 
 ### Elections
 
@@ -149,6 +210,10 @@ The table was measured again on 2026-12-17 with seed 1, after the change of the 
 earlier round measured every scenario with elections and seeds 1 to 3 (2026-12-16). The
 passive run reaches no scenario's full set of targets and the scripted run reaches all of them, with each seed, also where an
 election was lost: lost elections cost up to 16 seasons in opposition and change no target.
+
+With the script of 2026-12-17 (The reference script; upkeep, floodplains and the rise of the water charge included) the scripted runs reach
+far more on the rivers: 0.74 to 0.79 on the Ybbs and 0.54 to 0.57 on Austria. The values stand in the validation entry of that day;
+the targets above are not yet set again.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).

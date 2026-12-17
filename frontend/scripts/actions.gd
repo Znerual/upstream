@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
 ## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care,
-## hydropower, hydropower_upgrade, pumped_storage, fish_pass, hazard_protection, infiltration_basin, injection_well,
+## hydropower, hydropower_upgrade, pumped_storage, river_restoration, fish_pass, hazard_protection, infiltration_basin, injection_well,
 ## bank_filtration, desalination.
 
 signal tool_changed
@@ -52,6 +52,7 @@ const TOOLS := [
 	{"id": "hydropower_upgrade", "name": "Upgrade", "param": "capacity_mw", "min": 5.0, "max": 200.0, "step": 5.0, "default": 20.0, "unit": "MW", "needs": "hydropower"},
 	{"id": "pumped_storage", "name": "Pumped storage", "param": "capacity_mw", "min": 50.0, "max": 1000.0, "step": 50.0, "default": 300.0, "unit": "MW", "needs": "hydropower"},
 	# Fish passes at the dams and weirs of a unit (docs/modules/ecology.md): continuity of the status.
+	{"id": "river_restoration", "name": "River restoration", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "river_restoration", "landscape": true, "needs": "ecology"},
 	{"id": "fish_pass", "name": "Fish pass", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "ecology"},
 	# Torrent and avalanche protection of a unit's supply works (docs/modules/hazards.md).
 	{"id": "hazard_protection", "name": "Protection", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "hazards"},
@@ -229,7 +230,7 @@ func params(hover_unit := -1) -> Dictionary:
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))
-		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip":
+		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip", "river_restoration":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
 		"flood_protection", "fish_pass", "hazard_protection":

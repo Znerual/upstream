@@ -792,6 +792,10 @@ msgid "Fish are stopped again at the barriers of unit {unit}."
 msgstr "Die Querbauwerke von Teilgebiet {1} halten die Fische wieder auf."
 
 #: sim/upstream-godot/src/actions/removal.rs
+msgid "The banks of {km:.1} km of river in unit {unit} are fixed and straightened again; the animals that came back leave."
+msgstr "Die Ufer von {1} km Fluss in Teilgebiet {2} werden wieder gesichert und begradigt; die zurückgekehrten Tiere verschwinden."
+
+#: sim/upstream-godot/src/actions/removal.rs
 msgid "Debris flows and avalanches hit the supply works of unit {unit} as often as before."
 msgstr "Muren und Lawinen treffen die Wasserversorgung von Teilgebiet {1} so oft wie früher."
 
@@ -802,6 +806,46 @@ msgstr "Teilgebiet {1} verliert {2} m³ pro Tag aus {3}; das angereicherte Grund
 #: sim/upstream-godot/src/actions/removal.rs
 msgid "Unit {unit} loses {:.0} m3/day that no drought could touch."
 msgstr "Teilgebiet {1} verliert {2} m³ pro Tag, die keine Dürre treffen konnte."
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "this package has no river survey (banks, bed, barriers)"
+msgstr "diese Karte hat keine Erhebung der Flüsse (Ufer, Sohle, Querbauwerke)"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "the rivers of unit {unit} have almost no straightened or built reaches with room to restore"
+msgstr "die Flüsse im Teilgebiet {1} haben fast keine begradigten oder verbauten Abschnitte mit Platz für eine Renaturierung"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "the {all:.1} km of river in unit {unit} that have room are restored or ordered"
+msgstr "die {1} km Fluss in Teilgebiet {2}, die Platz haben, sind renaturiert oder beauftragt"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "an order covers at least {:.1} km; shorter reaches help few animals"
+msgstr "ein Auftrag umfasst mindestens {1} km; kürzere Abschnitte helfen wenigen Tieren"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "at most {free:.1} km of river in unit {unit} are left to restore: {:.1} km are straightened, built or in towns, {all:.1} km of them have room and lie outside the reservoirs of weirs"
+msgstr "höchstens {1} km Fluss in Teilgebiet {2} sind noch zu renaturieren: {3} km sind begradigt, verbaut oder im Ort, {4} km davon haben Platz und liegen außerhalb der Staubereiche von Wehren"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "Restores {km:.1} km of river in unit {unit}: {:.1} km in open country get a wider bed without bank protection, with gravel bars and side arms, on {:.0} ha of land; {:.1} km in towns get groynes, dead wood and stones inside the old walls. Weirs and the still water above them stay, and so do pipes. The fish take about {:.0} years to follow, and in a third of such projects they did not."
+msgstr "Renaturiert {1} km Fluss in Teilgebiet {2}: {3} km im freien Land bekommen ein breiteres Bett ohne Ufersicherung, mit Schotterbänken und Nebenarmen, auf {4} ha Grund; {5} km in Orten bekommen Buhnen, Totholz und Steine zwischen den alten Mauern. Wehre und ihr Stau bleiben, verrohrte Strecken auch. Die Fische brauchen etwa {6} Jahre, um zu folgen, und in einem Drittel solcher Projekte blieben sie aus."
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "rivers restored"
+msgstr "renaturierte Flüsse"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "With all such works, {percent:.1} percent of the country's straightened and built rivers then restored; target approval while they work: {}."
+msgstr "Mit allen solchen Anlagen sind dann {1} Prozent der begradigten und verbauten Flüsse des Landes renaturiert; Zielwert der Zustimmung, solange sie wirken: {2}."
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "{} or {}"
+msgstr "{1} oder {2}"
+
+#: sim/upstream-godot/src/actions/restoration.rs
+msgid "Status of the main river with the works built or ordered so far: {}; with this one, once the animals have followed and if nothing else changes: {class}. Of rivers with such pressures {:.0} % miss good status, then {:.0} %."
+msgstr "Zustand des Hauptflusses mit den bisher gebauten und beauftragten Anlagen: {1}; mit dieser, sobald die Tiere gefolgt sind und wenn sich sonst nichts ändert: {2}. Von Flüssen mit solchen Belastungen verfehlen {3} % den guten Zustand, danach {4} %."
 
 #: sim/upstream-godot/src/actions/run.rs
 msgid "Scenario: {}"
@@ -922,6 +966,10 @@ msgstr "Pumpspeicherkraftwerk mit {1} MW in Teilgebiet {2}"
 #: sim/upstream-godot/src/actions.rs
 msgid "Fish passes at {barriers:.0} barriers of unit {unit}"
 msgstr "Fischaufstiegshilfen an {1} Querbauwerken von Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{km:.1} km of river restored in unit {unit}"
+msgstr "{1} km Fluss in Teilgebiet {2} renaturiert"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "Torrent and avalanche protection at unit {unit}"
@@ -1740,34 +1788,6 @@ msgid "land upstream"
 msgstr "Land flussaufwärts"
 
 #: sim/upstream-godot/src/ecology_views.rs
-msgid "Checked against the national river plan on rivers the model had not seen: the same class on {:.0} % of the river length, at most one class off on {:.0} %. Where fish, insects and algae were sampled, it named the right class for {:.0} of 100 rivers; chance would give {:.0}. Trust the pattern more than a single river."
-msgstr "Geprüft am Nationalen Gewässerbewirtschaftungsplan, an Flüssen, die das Modell nicht kannte: dieselbe Klasse auf {1} % der Flusslänge, höchstens eine Klasse daneben auf {2} %. Wo Fische, Insekten und Algen beprobt wurden, traf es die Klasse bei {3} von 100 Flüssen; der Zufall träfe {4}. Das Gesamtbild ist verlässlicher als ein einzelner Fluss."
-
-#: sim/upstream-godot/src/ecology_views.rs
-msgid "rivers with these surveyed pressures are most often {} ({:.0} %) or {} ({:.0} %); {:.0} % of them miss good status"
-msgstr "Flüsse mit diesen erhobenen Belastungen sind am häufigsten {1} ({2} %) oder {3} ({4} %); {5} % von ihnen verfehlen den guten Zustand"
-
-#: sim/upstream-godot/src/ecology_views.rs
-msgid "fields upstream"
-msgstr "Äcker flussaufwärts"
-
-#: sim/upstream-godot/src/ecology_views.rs
-msgid "towns and roads upstream"
-msgstr "Orte und Straßen flussaufwärts"
-
-#: sim/upstream-godot/src/ecology_views.rs
-msgid "what the land sends into the river: {:.0} % of the catchment is cropland, {:.0} % built-up"
-msgstr "was das Land in den Fluss einträgt: {1} % des Einzugsgebiets sind Ackerland, {2} % bebaut"
-
-#: sim/upstream-godot/src/ecology_views.rs
-msgid "what the land of the catchment sends into the river"
-msgstr "was das Land des Einzugsgebiets in den Fluss einträgt"
-
-#: sim/upstream-godot/src/ecology_views.rs
-msgid "How sure"
-msgstr "Wie sicher"
-
-#: sim/upstream-godot/src/ecology_views.rs
 msgid "residual flow"
 msgstr "Restwasser"
 
@@ -1796,8 +1816,16 @@ msgid "The status of the rivers is scored once a season has passed."
 msgstr "Der Zustand der Flüsse wird nach der ersten gespielten Jahreszeit bewertet."
 
 #: sim/upstream-godot/src/ecology_views.rs
-msgid "{:.0} % of your river length is in good or better ecological status, {:.0} % moderate, {:.0} % poor or bad. The worst pressure sets the class of a reach: water taken or held back, warm or polluted water, silt, weirs without fish passes, diked banks. A model estimate, not a survey of the fish; the inspector names what limits each reach."
-msgstr "{1} % der Flusslänge sind in gutem oder besserem ökologischem Zustand, {2} % mäßig, {3} % unbefriedigend oder schlecht. Die stärkste Belastung bestimmt die Klasse eines Abschnitts: entnommenes oder aufgestautes Wasser, warmes oder verschmutztes Wasser, Feinsediment, Wehre ohne Fischaufstiegshilfe, eingedämmte Ufer. Eine Modellschätzung, keine Erhebung der Fische; die Auskunft nennt, was den Abschnitt begrenzt."
+msgid "{:.0} % of your river length is in good or better ecological status, {:.0} % moderate, {:.0} % poor or bad. The worst pressure sets the class of a reach: water taken or held back, warm or polluted water, silt, weirs without fish passes, straightened or built rivers, diked banks. A model estimate, not a survey of the fish; the inspector names what limits each reach."
+msgstr "{1} % der Flusslänge sind in gutem oder besserem ökologischem Zustand, {2} % mäßig, {3} % unbefriedigend oder schlecht. Die stärkste Belastung bestimmt die Klasse eines Abschnitts: entnommenes oder aufgestautes Wasser, warmes oder verschmutztes Wasser, Feinsediment, Wehre ohne Fischaufstiegshilfe, begradigte oder verbaute Flüsse, eingedämmte Ufer. Eine Modellschätzung, keine Erhebung der Fische; die Auskunft nennt, was den Abschnitt begrenzt."
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "Checked against the national river plan on rivers the model had not seen: the same class on {:.0} % of the river length, at most one class off on {:.0} %. Where fish, insects and algae were sampled, it named the right class for {:.0} of 100 rivers; chance would give {:.0}. Trust the pattern more than a single river."
+msgstr "Geprüft am Nationalen Gewässerbewirtschaftungsplan, an Flüssen, die das Modell nicht kannte: dieselbe Klasse auf {1} % der Flusslänge, höchstens eine Klasse daneben auf {2} %. Wo Fische, Insekten und Algen beprobt wurden, traf es die Klasse bei {3} von 100 Flüssen; der Zufall träfe {4}. Das Gesamtbild ist verlässlicher als ein einzelner Fluss."
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "rivers with these surveyed pressures are most often {} ({:.0} %) or {} ({:.0} %); {:.0} % of them miss good status"
+msgstr "Flüsse mit diesen erhobenen Belastungen sind am häufigsten {1} ({2} %) oder {3} ({4} %); {5} % von ihnen verfehlen den guten Zustand"
 
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "surveyed banks and bed: mean class {v:.1} of 5 (1 natural), {:.0} % of {surveyed:.0} km built or worse"
@@ -1830,6 +1858,14 @@ msgstr "begradigter Fluss"
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "built banks and bed"
 msgstr "verbaute Ufer und Sohle"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "fields upstream"
+msgstr "Äcker flussaufwärts"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "towns and roads upstream"
+msgstr "Orte und Straßen flussaufwärts"
 
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "no surveyed pressure"
@@ -1884,16 +1920,24 @@ msgid "bank and bed index {v:.2}"
 msgstr "Index für Ufer und Sohle {1}"
 
 #: sim/upstream-godot/src/ecology_views.rs
+msgid "what the land sends into the river: {:.0} % of the catchment is cropland, {:.0} % built-up"
+msgstr "was das Land in den Fluss einträgt: {1} % des Einzugsgebiets sind Ackerland, {2} % bebaut"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "what the land of the catchment sends into the river"
+msgstr "was das Land des Einzugsgebiets in den Fluss einträgt"
+
+#: sim/upstream-godot/src/ecology_views.rs
 msgid "the banks are diked; no floodplain reconnected"
 msgstr "die Ufer sind eingedämmt; keine Au ist angebunden"
 
 #: sim/upstream-godot/src/ecology_views.rs
-msgid "all floodplains reconnected"
-msgstr "alle Auen angebunden"
+msgid "all floodplains reconnected and grown in"
+msgstr "alle Auen angebunden und eingewachsen"
 
 #: sim/upstream-godot/src/ecology_views.rs
-msgid "{:.0} % of the diked floodplain reconnected"
-msgstr "{1} % der abgedämmten Auen angebunden"
+msgid "{:.0} % of the diked floodplain reconnected and grown in"
+msgstr "{1} % der abgedämmten Auen angebunden und eingewachsen"
 
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "{:.1} km below diversions keep less than the legal minimum flow, {:.1} km keep enough"
@@ -1906,6 +1950,14 @@ msgstr "die Ausleitung lässt {1} % des natürlichen Niederwassers unter ihrem W
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "the flow keeps {:.0} % of its natural rhythm"
 msgstr "der Abfluss behält {1} % seines natürlichen Rhythmus"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.1} km of straightened or built river could be restored"
+msgstr "{1} km begradigter oder verbauter Fluss ließen sich renaturieren"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.1} of {:.1} km of straightened or built river restored; the animals have followed on {:.1} km"
+msgstr "{1} von {2} km begradigtem oder verbautem Fluss renaturiert; auf {3} km sind die Tiere gefolgt"
 
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "upper trout zone"
@@ -1946,6 +1998,14 @@ msgstr "; am weitesten vom natürlichen Zustand: {1} ({2} % des natürlichen)"
 #: sim/upstream-godot/src/ecology_views.rs
 msgid "Limited by"
 msgstr "Begrenzt durch"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "How sure"
+msgstr "Wie sicher"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "Restoration"
+msgstr "Renaturierung"
 
 #: sim/upstream-game/src/modes.rs
 msgid "{v:.0} million EUR"

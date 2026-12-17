@@ -179,6 +179,55 @@ pub struct BufferStripRules {
     pub approval: Vec<WetlandApproval>,
 }
 
+/// River restoration (`[restoration]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct RestorationRules {
+    pub project: String,
+    /// Smallest order, km of river (less only for the rest of a unit).
+    pub min_km: f64,
+    pub max_share: f64,
+    pub town_bank_share: f64,
+    pub response_share: f64,
+    /// Range of the response share in the literature, low and high.
+    pub response_range: [f64; 2],
+    pub response_years: f64,
+    pub corridor_width_m: f64,
+    /// Prices and land need by fish region; the first row serves the reaches without one.
+    pub size: Vec<RestorationSize>,
+    #[serde(default)]
+    pub approval: Vec<WetlandApproval>,
+}
+
+/// Price and land need of a restored kilometre (`[[restoration.size]]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct RestorationSize {
+    pub fish_regions: Vec<u16>,
+    pub open_meur_per_km: f64,
+    pub town_meur_per_km: f64,
+    pub land_ha_per_km: f64,
+}
+
+impl RestorationRules {
+    /// The response with the share `response` in place of the central one.
+    pub fn params(&self, response: f64) -> upstream_sim::ecology::RestorationParams {
+        upstream_sim::ecology::RestorationParams {
+            max_share: self.max_share,
+            town_bank_share: self.town_bank_share,
+            response_share: response,
+            response_years: self.response_years,
+            corridor_width_m: self.corridor_width_m,
+        }
+    }
+
+    /// The price row of a fish region.
+    pub fn size_of(&self, fish_region: u16) -> &RestorationSize {
+        self.size
+            .iter()
+            .find(|s| s.fish_regions.contains(&fish_region))
+            .unwrap_or(&self.size[0])
+    }
+}
+
 /// Field drains (`[drainage]`).
 #[derive(Clone, Debug, Deserialize)]
 pub struct DrainageRules {
@@ -253,6 +302,7 @@ pub struct LandscapeRules {
     pub storm_water: StormWaterRules,
     pub soil_care: SoilCareRules,
     pub buffer_strip: BufferStripRules,
+    pub restoration: RestorationRules,
     pub drainage: DrainageRules,
     pub compaction: CompactionRules,
     pub wastewater: WastewaterRules,
@@ -267,6 +317,9 @@ impl LandscapeRules {
             if t.stages.iter().any(|s| stage_by_name(s).is_none()) {
                 return Err(format!("train {}: unknown stage", t.id));
             }
+        }
+        if rules.restoration.size.is_empty() {
+            return Err("landscape.toml has no [[restoration.size]]".into());
         }
         if rules.trains.is_empty() {
             return Err("landscape.toml has no treatment train".into());

@@ -57,7 +57,7 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
     let other = own[(k * 5 + 1) % own.len()];
     let mut accepted = 0;
     // One kind of order per season, in turn.
-    let action = match k % 16 {
+    let action = match k % 17 {
         0 => Action::Wells {
             unit,
             capacity_m3d: 800.0,
@@ -118,6 +118,11 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
         14 => Action::FishPass {
             unit,
             barriers: 0.0,
+        },
+        15 => Action::RiverRestoration {
+            unit,
+            km: 0.0,
+            units: 0.0,
         },
         _ => Action::FloodProtection { unit, persons: 0.0 },
     };

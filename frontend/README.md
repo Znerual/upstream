@@ -445,7 +445,8 @@ Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK
 farmland and town of a unit), `wastewater` (upgrade of the plants of a unit) and `wetland` (drain or restore the
 wetland of a unit; `UPSTREAM_WETLAND_SHARE=P` sets the target to P percent of the unit; the tool is shown only for
 packages with a wetland layer, `docs/modules/wetlands.md`), `floodplain` (`UPSTREAM_FLOOD_MODE=polder`,
-`UPSTREAM_FLOOD_HA=H`), `storm_water` (`UPSTREAM_STORM_MEASURE=retention|unsealing|separation`, `UPSTREAM_STORM_SHARE=P`) and
+`UPSTREAM_FLOOD_HA=H`), `storm_water` (`UPSTREAM_STORM_MEASURE=retention|unsealing|separation`, `UPSTREAM_STORM_SHARE=P`),
+`river_restoration` (`UPSTREAM_RESTORE_KM=K`, `docs/modules/river-restoration.md`) and
 `soil_care` (`docs/modules/floodplains.md`, `stormwater.md`, `soil.md`); the plant tool has a
 treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`). `UpstreamActions.wetland_info(unit)`
 gives the wetland state and the limits of one order.

@@ -176,6 +176,9 @@ impl Campaign {
             Action::FishPass { unit, .. } => v.push(format!(
                 "Fish are stopped again at the barriers of unit {unit}."
             )),
+            Action::RiverRestoration { unit, km, .. } => v.push(format!(
+                "The banks of {km:.1} km of river in unit {unit} are fixed and straightened again; the animals that came back leave."
+            )),
             Action::HazardProtection { unit } => v.push(format!(
                 "Debris flows and avalanches hit the supply works of unit {unit} as often as before."
             )),

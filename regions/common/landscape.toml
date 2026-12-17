@@ -193,6 +193,81 @@ points_per_percent = 0.08
 group = "rural"
 points_per_percent = 0.02
 
+[restoration]
+# River restoration (sim/upstream-sim/src/ecology/restoration.rs, sim/upstream-godot/src/actions/restoration.rs,
+# docs/modules/river-restoration.md): banks and bed of a unit's rivers set free. In open country the bed is widened by half to
+# three times, bank protection goes, gravel bars and side arms form; in towns the bed is structured inside the old profile
+# (groynes, dead wood, stones), without land. Project `river_restoration`, one project unit per km at its central price.
+# Source of the measure types, prices, land need and limits: BMLRT 2021, "Morphologische Sanierung der Fliessgewaesser in
+# Umsetzung der WRRL", final report of 2 December 2021 for the NGP 2021 (restoration concepts of 122 water bodies, the Ybbs
+# among them; info.bml.gv.at, read; below "concept report").
+project = "river_restoration"
+# Smallest order, km: the concept report asks for 0.5 to 1 km in small upland streams and 1 to 2 km in larger rivers before a
+# restored reach helps its neighbours (section 3.6). status: verified (lower end).
+min_km = 0.5
+# Share of the altered free-flowing river with room for a measure: the concept of the lower Ybbs finds none on 2.3 of 20.3
+# km from the mouth to Amstetten and on 4.2 of 7.5 km upstream, so 77 % of the altered length outside the impoundments can
+# be restored (section 6.3.3). status: derived (one river).
+max_share = 0.77
+# Part of the pressure of a built-up corridor that its banks and bed carry. The town stays; the habitat index weighs a
+# fully built-up corridor 2.57 and fully built banks 0.844 (ecology.toml, fitted together), so a third. status: derived.
+town_bank_share = 0.33
+# Share of the pressure removed that the status follows. The status answers less than the morphology: positive effects on the
+# fish in 11 of 24 restored sections in Germany and only one of them in good status over all groups (Haase, Hering, Jaehnig,
+# Lorenz and Sundermann 2013, Hydrobiologia 704, 475-488; abstract by search record), about a third of the projects without or
+# with a negative effect (Kail, Brabec, Poppe and Januschke 2015, Ecological Indicators 58, 311-321; highlights read). The
+# mean of 0.46 and 0.67, and the two as the range the player is shown. status: derived.
+response_share = 0.56
+response_range = [0.46, 0.67]
+# Years until the animals have followed: on the restored Lippe the number of fish species and the abundance stabilised 5
+# to 7 years after the works (Hoeckendorff et al. 2017, Conservation Biology 31, 1098-1108; abstract read). Also used for the
+# reconnected floodplain and the strips (estimate). The straight line to it is an estimate. Schmutz
+# et al. 2016 (Hydrobiologia 769, 67-78; abstract read) found weaker effects between 3 and 12 years than before and after:
+# the path is uncertain. status: verified (the years).
+response_years = 6.0
+# Width of the corridor the survey looks at, m: 100 m on both sides (pipeline/ecology_reaches.py, CORRIDOR_M).
+corridor_width_m = 200.0
+
+# Price per metre of river and land need by fish region (codes of ecology.toml, the region of most of the unit's fish river):
+# means of the concept report over Austria, tables 7 and 8: the middle measure type (widening) in open country, the small type
+# (structures inside the profile) in towns. Land for the middle type: 25 to 35 m2 per m on small rivers, 40 to 80 on the
+# lower Ybbs (sections 6.1 to 6.3). The report's prices include the land (section 4.1 explains the Alpine prices by it). Upland streams 326
+# and 955 EUR/m; small lowland streams 348 and 846; middle rivers 408 and 1,071; large rivers 926 and 1,698. status: verified
+# (means of a wide spread, 72 to 3,480 EUR/m); the first row also serves reaches without a fish region (estimate).
+[[restoration.size]]
+fish_regions = [0, 10, 30]
+open_meur_per_km = 0.955
+town_meur_per_km = 0.326
+land_ha_per_km = 3.0
+[[restoration.size]]
+fish_regions = [35, 40, 45, 60]
+open_meur_per_km = 0.846
+town_meur_per_km = 0.348
+land_ha_per_km = 3.0
+[[restoration.size]]
+fish_regions = [50, 70, 71, 72]
+open_meur_per_km = 1.071
+town_meur_per_km = 0.408
+land_ha_per_km = 6.0
+[[restoration.size]]
+fish_regions = [80, 90]
+open_meur_per_km = 1.698
+town_meur_per_km = 0.926
+land_ha_per_km = 6.0
+
+# Target approval per percent of the altered river length of the player that is restored. Anglers (rural communities) and
+# environmental groups want free rivers; farmers lose the land beside them. status: estimated (game design), between the buffer
+# strips and the floodplains.
+[[restoration.approval]]
+group = "environmentalists"
+points_per_percent = 0.10
+[[restoration.approval]]
+group = "rural"
+points_per_percent = 0.04
+[[restoration.approval]]
+group = "farmers"
+points_per_percent = -0.05
+
 [drainage]
 # Field drains (tiles) on farmland. Austria had 195,000 ha of drained agricultural land about 2000
 # (Feick, Siebert and Doell 2005, results table, read; about 7.5 percent of the farmland), most of it laid

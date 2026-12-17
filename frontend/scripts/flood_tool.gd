@@ -1,5 +1,5 @@
 extends RefCounted
-## Controls of the floodplain, storm-water and soil-care tools of the build panel. It holds no
+## Controls of the floodplain, river, storm-water and soil-care tools of the build panel. It holds no
 ## rules: the limits (restorable floodplain, caps per measure), costs, delays, effects and the
 ## note where the soil does not respond come from Rust (`UpstreamActions.unit_info`, `quote`,
 ## `preview`; rules in `sim/upstream-godot/src/actions/flood_land.rs` and
@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## Environment for automated runs: UPSTREAM_FLOOD_MODE=polder picks the polder,
 ## UPSTREAM_FLOOD_HA=H the hectares, UPSTREAM_STORM_MEASURE=retention|unsealing|separation the
-## storm-water measure and UPSTREAM_STORM_SHARE=P its share in percent.
+## storm-water measure and UPSTREAM_STORM_SHARE=P its share in percent. UPSTREAM_RESTORE_KM=K sets the
+## length of river to restore.
 
 const Style := preload("res://scripts/style.gd")
 const DIM := Style.INK_2
@@ -27,6 +28,7 @@ var _controller: WeakRef
 var api
 var mode := "floodplain"
 var hectares := 0.0
+var river_km := 0.0
 var measure := "retention"
 var share := 0.1
 var _unit := -2
@@ -54,6 +56,7 @@ func reset() -> void:
 	_unit = -2
 	_info = {}
 	hectares = 0.0
+	river_km = 0.0
 
 
 ## Kind string of the Rust API for the floodplain tool: reconnection or polder.
@@ -65,6 +68,8 @@ func extra_params(tool: String) -> Dictionary:
 	match tool:
 		"floodplain":
 			return {"hectares": hectares}
+		"river_restoration":
+			return {"km": river_km}
 		"storm_water":
 			return {"measure": measure, "share": share}
 	return {}
@@ -79,6 +84,9 @@ func follow_unit(unit: int) -> bool:
 	if _tool == "floodplain" and not _info.is_empty():
 		var wanted := OS.get_environment("UPSTREAM_FLOOD_HA")
 		hectares = float(wanted) if wanted != "" else floorf(_free_ha() * 0.5)
+	elif _tool == "river_restoration" and not _info.is_empty():
+		var wanted := OS.get_environment("UPSTREAM_RESTORE_KM")
+		river_km = float(wanted) if wanted != "" else _free_km()
 	_refresh()
 	return true
 
@@ -87,6 +95,13 @@ func _free_ha() -> float:
 	if _info.is_empty():
 		return 0.0
 	return maxf(0.0, _info["floodplain_potential_ha"] - _info["floodplain_ha"] - _info["polder_ha"])
+
+
+## Length left to restore, rounded down to the step of the slider.
+func _free_km() -> float:
+	if _info.is_empty():
+		return 0.0
+	return floorf(10.0 * maxf(0.0, _info["restorable_km"] - _info["restored_km"])) / 10.0
 
 
 func build_controls(box: VBoxContainer, tool: String) -> void:
@@ -128,6 +143,8 @@ func build_controls(box: VBoxContainer, tool: String) -> void:
 		_slider.value_changed.connect(func(v: float):
 			if _tool == "floodplain":
 				hectares = v
+			elif _tool == "river_restoration":
+				river_km = v
 			else:
 				share = v
 			_update_labels()
@@ -154,17 +171,23 @@ func _refresh() -> void:
 		# A new range clamps the slider value and emits value_changed: keep the chosen values.
 		var keep_ha := hectares
 		var keep_share := share
+		var keep_km := river_km
 		if _tool == "floodplain":
 			_slider.min_value = 0.0
 			_slider.max_value = maxf(_free_ha(), 1.0)
 			_slider.step = 1.0
+		elif _tool == "river_restoration":
+			_slider.min_value = 0.0
+			_slider.max_value = maxf(_free_km(), 0.1)
+			_slider.step = 0.1
 		else:
 			_slider.min_value = 0.01
 			_slider.max_value = 0.25
 			_slider.step = 0.01
 		hectares = keep_ha
 		share = keep_share
-		_slider.set_value_no_signal(hectares if _tool == "floodplain" else share)
+		river_km = keep_km
+		_slider.set_value_no_signal({"floodplain": hectares, "river_restoration": river_km}.get(_tool, share))
 	_update_labels()
 
 
@@ -191,6 +214,11 @@ func _update_labels() -> void:
 			for m in MEASURES:
 				if m[0] == measure:
 					_note.text = m[2]
+		"river_restoration":
+			_state_label.text = "Unit %d: %.1f km of straightened or built river with room to restore; %.1f km restored." % [
+				_unit, _info["restorable_km"], _info["restored_km"]]
+			_value_label.text = "Length: %.1f km" % river_km
+			_note.text = "The price includes the land. Weirs, the still water above them and pipes stay as they are; a town keeps its walls and gets a better bed."
 		"buffer_strip":
 			_state_label.text = "Unit %d: %.0f ha of strip along the streams beside its fields%s." % [
 				_unit, _info["strip_ha"], ", already planted" if _info["buffer_strip"] > 0.0 else ""]

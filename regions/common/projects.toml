@@ -385,6 +385,25 @@ status = "estimated"
 source = "Order of 1,000 EUR/kW of Alpine pumped storage in existing reservoir systems (Reisseck II 430 MW, Limberg III 480 MW; costs from press reports, search summary, not read). Build time and running costs: estimates."
 
 [[project]]
+id = "river_restoration"
+name = "River restoration"
+kind = "landscape"
+capacity_unit = "km of river at the price of an upland stream"
+unit_size = 1.0
+capex_central_eur = 955000.0
+capex_low = 72000.0
+capex_high = 3480000.0
+capex_meur_per_unit = 0.955
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.0
+upkeep_frac_year = 0.0075
+lifetime_years = 100
+decay_per_season = 0.002
+status = "verified"
+source = "Price per metre of river from the restoration concepts of 122 Austrian water bodies (BMLRT 2021, Morphologische Sanierung der Fliessgewaesser in Umsetzung der WRRL, final report for the NGP 2021, tables 7 and 8, read): 72 to 3,480 EUR per m over all measure types and rivers, 955 EUR per m as the mean of the middle type in small upland streams; the game prices every river by its fish region and its built-up share (landscape.toml, [[restoration.size]]). Upkeep 0.5 % of the building cost a year for widened reaches and 1 % for structures inside the profile (BMLFUW, Massnahmenkatalog Hydromorphologie, table 6.2-17, after BMLFUW 2006, read), 0.75 % for the mix. Build time of two years (as floodplain_restoration), lifetime and decay are estimates."
+
+[[project]]
 id = "fish_pass"
 name = "Fish pass"
 kind = "landscape"

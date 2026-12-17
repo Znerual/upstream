@@ -76,6 +76,7 @@ floodplain map in the package; a height-above-river analysis of the DEM would re
 | Cost | 50,000 EUR/ha (10,000 to 100,000); the Bavarian Danube setbacks cost about 10 MEUR per Mm3 of retention (Bavarian Landtag Drucksache 17/1520, 2014, answer 8), 100,000 EUR/ha at 1 m | 4 EUR/m3 (3 to 5, same source: controlled Danube polders) |
 | Build time | 8 seasons | 12 seasons |
 | Refusals | no flood record for the river; below 5 ha; above the restorable floodplain left (reconnected, diked or ordered) | the same with 10 ha minimum |
+| Ecology | the floodplain element and the fields of the corridor, over six years (`river-restoration.md`); the quote names the status to expect | none |
 | Interest groups | environmental groups +10, farmers -4 target points per percent of the player's area reconnected | farmers -3 per percent |
 
 The effect of every working project is applied each season (`Campaign::apply_flood_land`), scaled by its condition: a

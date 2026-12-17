@@ -275,8 +275,8 @@ func _wetlands(dir: String) -> int:
 	return 0
 
 
-## Floodplain, polder, storm-water and soil-care orders (docs/modules/floodplains.md,
-## stormwater.md, soil.md): quotes from Rust, the orders go through the budget, the works reach
+## Floodplain, polder, river-restoration, storm-water and soil-care orders
+## (docs/modules/floodplains.md, river-restoration.md, stormwater.md, soil.md): quotes from Rust, the orders go through the budget, the works reach
 ## the unit facts and the inspector of the land-cover view.
 func _flood_land(dir: String) -> int:
 	var c := _campaign(dir, false, false)
@@ -288,7 +288,8 @@ func _flood_land(dir: String) -> int:
 	var river := -1
 	var town := -1
 	var farm := -1
-	var best := [0.0, 0.0, 0.0]
+	var straight := -1
+	var best := [0.0, 0.0, 0.0, 0.5]
 	for u in sim.unit_count():
 		if u < owners.size() and owners[u] != "":
 			continue
@@ -302,6 +303,9 @@ func _flood_land(dir: String) -> int:
 		if i["farmland_ha"] > best[2]:
 			best[2] = i["farmland_ha"]
 			farm = u
+		if i["restorable_km"] > best[3]:
+			best[3] = i["restorable_km"]
+			straight = u
 	print("flood and land units: river %d (%.0f ha restorable), town %d (%.0f ha sealed), fields %d (%.0f ha)" % [river, best[0], town, best[1], farm, best[2]])
 	var orders := []
 	if river >= 0 and best[0] >= 20.0:
@@ -312,6 +316,8 @@ func _flood_land(dir: String) -> int:
 		orders.append(["storm_water", {"unit": town, "measure": "unsealing", "share": 0.25}])
 	if farm >= 0 and best[2] >= 10.0:
 		orders.append(["soil_care", {"unit": farm}])
+	if straight >= 0:
+		orders.append(["river_restoration", {"unit": straight, "km": best[3]}])
 	if orders.is_empty():
 		print("flood and land: no unit fits, orders skipped")
 		return 0
@@ -342,8 +348,12 @@ func _flood_land(dir: String) -> int:
 		var i: Dictionary = actions.unit_info(farm)
 		print("field unit %d: %s" % [farm, i["soil_text"]])
 		checks.append(i["soil_care"] > 0.0 and i["compaction"] >= 0.0)
+	if straight >= 0:
+		var i: Dictionary = actions.unit_info(straight)
+		print("straight river of unit %d: %.1f of %.1f km restored" % [straight, i["restored_km"], i["restorable_km"]])
+		checks.append(i["restored_km"] > 0.0)
 	if false in checks:
-		return _fail("a floodplain, storm-water or soil-care order did not reach the unit")
+		return _fail("a floodplain, restoration, storm-water or soil-care order did not reach the unit")
 	for u in [river, town]:
 		if u >= 0:
 			print("land-cover inspector of unit %d: %s" % [u, sim.view_inspect("landcover", u)["rows"]])
