@@ -76,5 +76,12 @@ Mitterdorf, Muerz at Kindtal: the dry east and the edge of the Alps vary too muc
 **Not solved.** Mattig and Schwemmbach (groundwater leaves below the gauge), the Schwarza, Piesting and Leitha (losses to the gravel), the
 Traisen at Herzogenburg (mill channels without published flows), the Malta and the Lieser (too dry), small Bavarian tributaries.
 
+**Effects elsewhere.** Nitrate was tuned on the rivers before this change (`2026-12-17-02-nitrogen-surplus-of-the-regions-interflow-share-and-leaching.md`)
+and needs no new tuning: with the new rivers the error of all gauges stays at 0.30 with a correlation of 0.95 (0.94 before), the median
+ratio goes from 0.95 to 1.09; groundwater 0.48 and 0.76 (0.49 and 0.77). The hydropower of the fleet keeps its mean, 26,899 GWh a year
+after 26,915; storage and pumped-storage plants give 4 and 16 % less after 1993, run-of-river plants 1 % more.
+A campaign on the 10 km map without any decision gets more points, because more people have safe water (mean share to 2023 of 0.936
+after 0.911, seed 1). The references and the scenarios were measured again (`docs/modules/modes.md`).
+
 Reproduce: `build_country.py regions/austria/country.toml --steps gauges,supply,sets,validate` without the tables in
 `regions/austria/params/regional/`, then `country-5km.toml`.

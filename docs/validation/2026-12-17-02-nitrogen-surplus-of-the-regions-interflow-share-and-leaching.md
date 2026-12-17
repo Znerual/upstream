@@ -74,8 +74,8 @@ entries. Only the first and the final state were run on 5 km. Without the two tu
 Feldaist at Hohensteg 0.36 to 0.56, Krems at Wartberg 0.30 and 0.35 to 0.54 and 0.62.
 
 **Uncertain.** The leaching share rests on FracLEACH of Eder et al. 2015, read in summaries. The slope limits 8 and 30 % are assumed. The
-livestock grid is a model of 2020, held constant over the years, and the manure of a cell stays on the farmland of the cell. Campaign
-balance and scenario grades were not replayed. The interflow nitrogen of a day is limited at eight times the mean runoff like
+livestock grid is a model of 2020, held constant over the years, and the manure of a cell stays on the farmland of the cell. The references and
+scenarios were replayed with the rivers round of the same day (entry 2026-12-17-03). The interflow nitrogen of a day is limited at eight times the mean runoff like
 the surface load; what lies above is lost (3 % of the runoff of the Ybbs at Opponitz lies above five times, 1 % above ten times the mean).
 
 Reproduce: `river_quality PACKAGE 2013 2015 2019 OUT.csv` (example of upstream-godot), then `pipeline/quality_compare.py` and
