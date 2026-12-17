@@ -232,8 +232,10 @@ pub struct SupplyQuality {
     /// rule takes it at every change of year.
     surplus_mean_mm: Vec<f64>,
     /// Factors of the unit's region on the national nitrogen surplus of cropland and grassland
-    /// (`sources::regional_surplus_factor`); empty without `surplus-units.csv`: 1.
+    /// (`sources::regional_surplus_factor`); empty without `nitrogen-units.csv`: 1.
     regional_surplus: Vec<[f64; 2]>,
+    /// Mean slope of every unit, percent (`nitrogen-units.csv`; empty without it).
+    slope_pct: Vec<f64>,
     /// Share of the leached nitrogen that takes the interflow (`sources::interflow_share`), from
     /// the water paths of the spin-up cycle; empty: 0.
     interflow: Vec<f64>,
@@ -377,36 +379,45 @@ fn read_boundary_water(
     Ok(out)
 }
 
-/// Factors of every unit on the national nitrogen surplus of cropland and of grassland, from the optional
-/// table `surplus-units.csv` (`pipeline/loads_surplus_units.py`) and the shares that follow the livestock
-/// (`nutrients.crop_livestock_share`, `nutrients.grass_livestock_share`); empty without one of them.
-fn read_regional_surplus(
+/// Regional nitrogen of the units from the optional table `nitrogen-units.csv`
+/// (`pipeline/loads_nitrogen_units.py`): the factors on the national surplus of cropland and of grassland,
+/// with the shares that follow the livestock (`nutrients.crop_livestock_share`,
+/// `nutrients.grass_livestock_share`; empty without them), and the mean slope in percent.
+fn read_nitrogen_units(
     dir: &Path,
     table: &Tables,
     units: usize,
     national_kg_ha: f64,
-) -> Result<Vec<[f64; 2]>, String> {
-    let (Ok(text), Some(crop), Some(grass)) = (
-        fs::read_to_string(dir.join("surplus-units.csv")),
-        table.num("nutrients.crop_livestock_share"),
-        table.num("nutrients.grass_livestock_share"),
-    ) else {
-        return Ok(Vec::new());
+) -> Result<(Vec<[f64; 2]>, Vec<f64>), String> {
+    let Ok(text) = fs::read_to_string(dir.join("nitrogen-units.csv")) else {
+        return Ok((Vec::new(), Vec::new()));
     };
-    let t = rows(&text, "surplus-units.csv")?;
-    let mut out = vec![[1.0; 2]; units];
+    let shares = table
+        .num("nutrients.crop_livestock_share")
+        .zip(table.num("nutrients.grass_livestock_share"));
+    let t = rows(&text, "nitrogen-units.csv")?;
+    let mut factors = vec![[1.0; 2]; units];
+    let mut slope = vec![0.0; units];
     for k in 0..t.len() {
-        if let Some(slot) = out.get_mut(t.number(k, "unit")? as usize) {
-            let (surplus, manure, mean) = (
-                t.number(k, "country_surplus_kg_ha")?,
-                t.number(k, "manure_kg_ha")?,
-                t.number(k, "country_manure_kg_ha")?,
-            );
-            *slot = [crop, grass]
+        let u = t.number(k, "unit")? as usize;
+        if u >= units {
+            continue;
+        }
+        slope[u] = t.number(k, "slope_pct")?;
+        let (surplus, manure, mean) = (
+            t.number(k, "country_surplus_kg_ha")?,
+            t.number(k, "manure_kg_ha")?,
+            t.number(k, "country_manure_kg_ha")?,
+        );
+        if let Some((crop, grass)) = shares {
+            factors[u] = [crop, grass]
                 .map(|s| regional_surplus_factor(surplus, national_kg_ha, manure, mean, s));
         }
     }
-    Ok(out)
+    if shares.is_none() {
+        factors.clear();
+    }
+    Ok((factors, slope))
 }
 
 impl SupplyQuality {
@@ -571,7 +582,7 @@ impl SupplyQuality {
         };
         let redox = read_redox(dir, units);
         let boundary_water = read_boundary_water(dir, &table, units)?;
-        let regional_surplus = read_regional_surplus(dir, &table, units, mean(|s| s.1))?;
+        let (regional_surplus, slope_pct) = read_nitrogen_units(dir, &table, units, mean(|s| s.1))?;
         Ok(Self {
             boundary_water,
             redox,
@@ -607,6 +618,7 @@ impl SupplyQuality {
             water_mm: Vec::new(),
             surplus_mean_mm: Vec::new(),
             regional_surplus,
+            slope_pct,
             interflow: Vec::new(),
             air_ema: vec![8.0; units],
             fertiliser_multiplier: 1.0,
@@ -1041,12 +1053,11 @@ impl SupplyQuality {
             .map(|w| rule.factor(w[0], w[1], w[2]))
             .collect();
         self.surplus_mean_mm = water_mm.iter().map(|w| w[2]).collect();
-        if self
+        let slope_range = self
             .table
-            .num("nutrients.interflow_leaching")
-            .unwrap_or(0.0)
-            > 0.0
-        {
+            .num("nutrients.interflow_slope_from_pct")
+            .zip(self.table.num("nutrients.interflow_slope_full_pct"));
+        if let (Some((from, full)), true) = (slope_range, self.slope_pct.len() == n) {
             self.interflow = (0..n)
                 .map(|u| {
                     // Runoff that never was groundwater: the unit's runoff less its drain and spring.
@@ -1056,6 +1067,8 @@ impl SupplyQuality {
                     interflow_share(
                         mm(g.cell_recharge + g.karst_input),
                         unit_runoff - mm(g.cell_drain + g.karst_spring),
+                        self.slope_pct[u],
+                        [from, full],
                     )
                 })
                 .collect();
@@ -1362,7 +1375,7 @@ upstream_sim::snapshot! { SupplyQuality {
         year: i32,
         dirty: bool,
     }
-    fixed { units, base, boundary_water, regional_surplus, roads_km, surplus, n_ref, p_ref, area_ha, table }
+    fixed { units, base, boundary_water, regional_surplus, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
     runtime { distances_km }
 } }
 

@@ -821,14 +821,14 @@ class Catchment:
             python("loads_landuse_worldcover.py", ROOT / "data/raw/worldcover", labels, out / "landuse-units.csv")
         if src.get("nutrient_surplus") == "eurostat-gnb" and self.missing("loads/surplus.csv"):
             python("loads_surplus_eurostat.py", ROOT / "data/raw/eurostat", q["eurostat_geo"], out / "surplus.csv")
-        if src.get("livestock") == "glw4" and self.missing("loads/surplus-units.csv"):
+        if src.get("livestock") == "glw4" and self.missing("loads/nitrogen-units.csv"):
             # Regional nitrogen surplus: needs the land-cover raster of the landcover step on the grid of the units.
             cover = self.dir / f"landcover/esa-worldcover-{self.country['landcover']['present_year']}"
             borders = ROOT / "data/raw/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries.shp"
             if cover.with_suffix(".bin").exists() and borders.exists():
                 owners = labels.parent / "owners.csv"
-                python("loads_surplus_units.py", ROOT / "data/raw/glw4", ROOT / "data/raw/eurostat", borders, labels, cover,
-                       out / "surplus-units.csv", *(["--owners", owners] if owners.exists() else ["--geo", q["eurostat_geo"]]))
+                python("loads_nitrogen_units.py", ROOT / "data/raw/glw4", ROOT / "data/raw/eurostat", borders, labels, cover,
+                       self.dir / "grid/dem", out / "nitrogen-units.csv", *(["--owners", owners] if owners.exists() else ["--geo", q["eurostat_geo"]]))
             else:
                 print("loads: no land cover on the grid or no country borders, every unit keeps the national nitrogen surplus")
         if src.get("roads") == "osm-geofabrik" and self.missing("loads/roads-units.csv"):

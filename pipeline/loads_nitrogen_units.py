@@ -1,23 +1,24 @@
-"""Livestock manure per hectare of farmland and national nitrogen balance of every unit: the regional nitrogen surplus.
+"""Nitrogen of every unit: livestock manure per hectare of farmland, the balance of its country and the mean slope.
 
-Format conversion and spatial join only; the factor on the surplus is computed in Rust
-(`quality::sources::regional_surplus_factor`). Inputs, all CC BY 4.0:
+Format conversion and spatial join only; the regional surplus and the interflow share are computed in Rust
+(`quality::sources::regional_surplus_factor`, `interflow_share`). Inputs, the first two CC BY 4.0:
   - Gridded Livestock of the World 4, reference year 2020 (FAO, data.apps.fao.org/catalog
     9d1e149b-d63f-4213-978b-317a8eb42d02): heads per km2 of cattle, pigs, chickens, sheep and goats on 5 arc minutes
     (about 10 km), dasymetric, the same method in every country of the domain;
   - Eurostat aei_pr_gnb (gross nutrient balance, Commission Decision 2011/833/EU): balance, manure by species and utilised
     agricultural area of every country, means of `--years`;
   - the WorldCover codes on the grid of the units (cropland 40, grassland 30 are the farmland of the model).
-Natural Earth (public domain) gives the countries of the livestock cells.
+Natural Earth (public domain) gives the countries of the livestock cells, the elevation raster on the grid of the units
+the mean slope, on blocks of about 200 m, so that networks of any cell size compare.
 
 The manure nitrogen of a head is the national manure of its species over the national heads of the grid, so that the
 grid holds the manure of the balance. In a grid cell the manure lies on the cell's farmland, at most `--cap` kg N per
 hectare (the limit of the Nitrates Directive, 91/676/EEC, annex III; more is carried away); a unit takes the mean over its farmland.
 
-Writes OUT.csv: unit, country, manure_kg_ha, country_manure_kg_ha, country_surplus_kg_ha (kg N per ha and year).
+Writes OUT.csv: unit, country, manure_kg_ha, country_manure_kg_ha, country_surplus_kg_ha (kg N per ha and year), slope_pct.
 
-Usage: uv run --project pipeline python -I pipeline/loads_surplus_units.py LIVESTOCK_DIR EUROSTAT_DIR COUNTRIES_SHP
-       LABELS_PREFIX WORLDCOVER_PREFIX OUT.csv (--owners OWNERS.csv | --geo AT) [--years 2015-2019] [--cap 170]
+Usage: uv run --project pipeline python -I pipeline/loads_nitrogen_units.py LIVESTOCK_DIR EUROSTAT_DIR COUNTRIES_SHP
+       LABELS_PREFIX WORLDCOVER_PREFIX DEM_PREFIX OUT.csv (--owners OWNERS.csv | --geo AT) [--years 2015-2019] [--cap 170]
 """
 
 import argparse
@@ -74,9 +75,31 @@ def balance(path: pathlib.Path, years: range) -> dict[str, float]:
     return out
 
 
+def raster(prefix: pathlib.Path, like: dict) -> np.ndarray:
+    """The raster PREFIX.bin/.json, which must lie on the grid of the labels."""
+    header = json.loads(prefix.with_suffix(".json").read_text())
+    if any(header[k] != like[k] for k in ("rows", "cols", "transform")):
+        raise SystemExit(f"{prefix} is not on the grid of the labels")
+    return np.fromfile(prefix.with_suffix(".bin"), dtype=header.get("dtype", "uint8")).reshape(like["rows"], like["cols"])
+
+
+def slope_pct(elevation: np.ndarray, cell_m: float, block_m: float = 200.0) -> np.ndarray:
+    """Slope in percent of every cell: that of its block of about `block_m` (not finite without elevation)."""
+    k = max(round(block_m / cell_m), 1)
+    rows, cols = (-(-n // k) for n in elevation.shape)
+    padded = np.full((rows * k, cols * k), np.nan)
+    padded[: elevation.shape[0], : elevation.shape[1]] = elevation
+    blocks = padded.reshape(rows, k, cols, k)
+    known = np.isfinite(blocks).sum(axis=(1, 3))
+    mean = np.where(known > 0, np.nansum(blocks, axis=(1, 3)) / np.maximum(known, 1), np.nan)
+    down, right = np.gradient(mean, k * cell_m)
+    slope = 100.0 * np.hypot(down, right)
+    return np.repeat(np.repeat(slope, k, axis=0), k, axis=1)[: elevation.shape[0], : elevation.shape[1]]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for name in ("livestock", "eurostat", "countries", "labels", "worldcover", "out"):
+    for name in ("livestock", "eurostat", "countries", "labels", "worldcover", "dem", "out"):
         parser.add_argument(name, type=pathlib.Path)
     parser.add_argument("--owners", type=pathlib.Path, help="unit,owner (ISO alpha-3) of the units")
     parser.add_argument("--geo", default="AT", help="country of every unit without --owners")
@@ -88,10 +111,7 @@ def main() -> None:
     header = json.loads(args.labels.with_suffix(".json").read_text())
     shape = header["rows"], header["cols"]
     labels = np.fromfile(args.labels.with_suffix(".bin"), dtype="<u4").reshape(shape)
-    cover = json.loads(args.worldcover.with_suffix(".json").read_text())
-    if (cover["rows"], cover["cols"]) != shape or cover["transform"] != header["transform"]:
-        raise SystemExit("the WorldCover raster is not on the grid of the labels")
-    codes = np.fromfile(args.worldcover.with_suffix(".bin"), dtype=np.dtype(cover.get("dtype", "uint8"))).reshape(shape)
+    codes = raster(args.worldcover, header)
     inside = labels != NO_UNIT
     farmland = np.isin(codes, FARMLAND)[inside]
     unit = labels[inside]
@@ -140,9 +160,14 @@ def main() -> None:
     on_farmland = np.minimum(own_density / 100.0 / np.maximum(share[cell_index], 1e-3), args.cap)
     farm_cells = np.bincount(unit, farmland, minlength=units)
     manure = np.bincount(unit, farmland * on_farmland, minlength=units) / np.maximum(farm_cells, 1.0)
+    steep = slope_pct(raster(args.dem, header).astype(float), abs(header["transform"][1]))[inside]
+    sloped = np.isfinite(steep)
+    slope = (np.bincount(unit[sloped], steep[sloped], minlength=units)
+             / np.maximum(np.bincount(unit[sloped], minlength=units), 1))
     table = pd.DataFrame({"unit": range(units), "country": country.values, "manure_kg_ha": manure.round(2),
                           "country_manure_kg_ha": [round(national[g]["manure"], 2) for g in country],
-                          "country_surplus_kg_ha": [round(national[g]["BAL_UAA"], 2) for g in country]})
+                          "country_surplus_kg_ha": [round(national[g]["BAL_UAA"], 2) for g in country],
+                          "slope_pct": slope.round(1)})
     args.out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(args.out, index=False)
     weight = farm_cells / farm_cells.sum()

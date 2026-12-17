@@ -64,9 +64,8 @@ def place(network: quality_obs_snap.Network, x: float, y: float, area: float | N
     if area is None:
         return network.place(x, y, None, radius)
     # The published catchment is that of the end of the water body; the station may lie well above it.
-    found = network.place(x, y, area, radius, tolerance=0.5)
-    if found is None and not (border and area < 50.0):
-        found = network.place(x, y, area, 3 * radius)
+    foreign = border and area < 50.0
+    found = None if foreign else network.place(x, y, area, radius, tolerance=0.5) or network.place(x, y, area, 3 * radius)
     if found is None and (border or area > 10000.0):
         largest = network.place(x, y, None, radius)
         found = largest if largest and largest[1] > area else None

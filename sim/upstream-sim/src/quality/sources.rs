@@ -166,12 +166,25 @@ pub fn regional_surplus_factor(
         * (1.0 - s + s * ratio(manure_kg_ha, country_manure_kg_ha))
 }
 
-/// Share of the water leaving the soil that runs off as surface runoff and interflow without
-/// passing the groundwater: 1 - recharge / water leaving the soil (mm per year). Nitrate is
-/// dissolved, so the leached nitrogen takes the paths of the water in their proportions.
-pub fn interflow_share(recharge_mm: f64, quick_runoff_mm: f64) -> f64 {
+/// Share of the leached nitrogen that leaves with the interflow: the part of the water leaving the soil
+/// that never was groundwater, 1 - recharge / water leaving the soil (mm per year), times the weight of
+/// the slope. Nitrate is dissolved and takes the paths of the water; water moves sideways in the soil
+/// where the ground slopes (Sloan and Moore 1984, Water Resour. Res. 20, 1815), so the weight rises from
+/// 0 at `slope_range[0]` to 1 at `slope_range[1]` percent.
+pub fn interflow_share(
+    recharge_mm: f64,
+    quick_runoff_mm: f64,
+    slope_pct: f64,
+    slope_range: [f64; 2],
+) -> f64 {
     let (r, q) = (recharge_mm.max(0.0), quick_runoff_mm.max(0.0));
-    if r + q > 0.0 { q / (r + q) } else { 0.0 }
+    let [from, full] = slope_range;
+    let weight = ((slope_pct - from) / (full - from).max(1e-6)).clamp(0.0, 1.0);
+    if r + q > 0.0 {
+        weight * q / (r + q)
+    } else {
+        0.0
+    }
 }
 
 impl Default for UnitSources {
@@ -571,9 +584,12 @@ mod tests {
     /// river with the runoff, and over a year of changing runoff nothing is lost.
     #[test]
     fn leached_nitrogen_takes_the_paths_of_the_water() {
-        assert_eq!(interflow_share(100.0, 300.0), 0.75);
-        assert_eq!(interflow_share(0.0, 0.0), 0.0);
-        assert_eq!(interflow_share(200.0, -5.0), 0.0);
+        let range = [8.0, 30.0];
+        assert_eq!(interflow_share(100.0, 300.0, 45.0, range), 0.75);
+        assert_eq!(interflow_share(100.0, 300.0, 19.0, range), 0.375);
+        assert_eq!(interflow_share(100.0, 300.0, 2.0, range), 0.0);
+        assert_eq!(interflow_share(0.0, 0.0, 45.0, range), 0.0);
+        assert_eq!(interflow_share(200.0, -5.0, 45.0, range), 0.0);
         let p = SourceParams {
             deposition_n: 12.0,
             ..SourceParams::default()
