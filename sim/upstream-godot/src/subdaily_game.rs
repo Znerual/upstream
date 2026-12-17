@@ -10,7 +10,7 @@ use upstream_sim::basin::BasinDay;
 use upstream_sim::channel::reach_slopes;
 use upstream_sim::quickflow::QuickPaths;
 use upstream_sim::rain_cascade::CascadeParams;
-use upstream_sim::subdaily::{SubdailyLayer, lag_hours, network_streams};
+use upstream_sim::subdaily::{SubdailyLayer, catchment_lag_hours, network_streams};
 
 use crate::calendar::Date;
 use crate::game::Game;
@@ -167,16 +167,10 @@ impl FlashRecord {
     }
 }
 
-/// Main stream length of a catchment of `area_km2`, m: Hack (1957), `1.4 A^0.6` in miles and
-/// square miles.
-fn hack_length_m(area_km2: f64) -> f64 {
-    1.4 * (area_km2 / 2.59).powf(0.6) * 1609.0
-}
-
 /// Attaches the hourly step to the game when the region has a cascade table
 /// (`regions/<region>/rain_cascade.toml`) and the nesting settings (`regions/common/
 /// subdaily.toml`): the units with at most `nest_upstream_km2` of upstream area are nested; the
-/// lag of each from Kirpich's time of concentration over a flow path after Hack's law.
+/// lag of each from Giandotti's time of concentration over a flow path after Hack's law.
 pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), String> {
     let (Ok(cascade), Ok(settings)) = (
         std::fs::read_to_string(regions_dir.join(region).join("rain_cascade.toml")),
@@ -203,9 +197,8 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
     let basin = game.basin();
     let lag: Vec<f64> = (0..n)
         .map(|u| {
-            let length_m = hack_length_m(upstream[u]);
             let g = &package.geometry[u];
-            let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
+            let height_m = g.mean_elevation_m - g.outlet_elevation_m;
             // The daily model releases the quick flow from the upper zone with the storage
             // coefficient k0 (days); on the hour it passes that store, then the channel to the
             // outlet: one linear reservoir with the sum of both (mean residence times of
@@ -216,7 +209,7 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
                 .and_then(|v| v.get(u))
                 .unwrap_or(&basin.params.land)
                 .k0;
-            lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3)) + 24.0 * k0.max(0.0)
+            catchment_lag_hours(upstream[u], height_m) + 24.0 * k0.max(0.0)
         })
         .collect();
     let mut layer = SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018);
@@ -227,17 +220,19 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
         let package = game.package();
         let lag = (0..n)
             .map(|u| {
-                let length_m = hack_length_m(package.reaches[u].area_km2);
                 let g = &package.geometry[u];
-                let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
-                lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3))
+                catchment_lag_hours(
+                    package.reaches[u].area_km2,
+                    g.mean_elevation_m - g.outlet_elevation_m,
+                )
             })
             .collect();
         let outlets: Vec<f64> = (package.geometry.iter())
             .map(|g| g.outlet_elevation_m)
             .collect();
         let slopes = reach_slopes(&package.reaches, &outlets);
-        layer.quick = Some(QuickPaths::new(lag, slopes));
+        let areas = package.reaches.iter().map(|r| r.area_km2);
+        layer.quick = Some(QuickPaths::new(lag, slopes).with_areal_rain(areas));
     }
     game.basin_mut().subdaily = Some(layer);
     game.subdaily = FlashRecord {

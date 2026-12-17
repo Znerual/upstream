@@ -66,3 +66,10 @@ def test_domain_exports_need_the_same_cells(tmp_path, monkeypatch):
     np.array([0, 1, 2, nodata], dtype="<u4").tofile(fine.dir / "units-25/labels.bin")
     fine.share()
     assert (fine.dir / "era5land-raw/index.bin").is_symlink()
+
+
+def test_a_tributary_is_taken_off_a_gauge_on_the_common_days(tmp_path):
+    (tmp_path / "a.csv").write_text("date,q_m3s\n2000-01-01,10.0\n2000-01-02,12.5\n2000-01-03,\n2000-01-04,9.0\n")
+    (tmp_path / "b.csv").write_text("date,q_m3s\n2000-01-02,2.5\n2000-01-03,1.0\n2000-01-04,\n")
+    out = bc.difference(tmp_path / "a.csv", tmp_path / "b.csv", tmp_path / "derived/c.csv")
+    assert out.read_text() == "date,q_m3s\n2000-01-02,10.000\n"

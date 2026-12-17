@@ -7,7 +7,8 @@ that changes simulation results in the Rust command line (`upstream-cli country 
 Usage: uv run --project pipeline python -I pipeline/build_country.py regions/<country>/country.toml
        [--steps terrain,network,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, country mask, lithology), network (cut
-points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
+points, domain, units), links (aquifer links of the units without those across groundwater divides, `[groundwater]
+divide_m`; also run by network), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), waterbodies (a landscape layer, see
 below; before the country runs, which place its lakes and reservoirs as the game does), regionalise (donor of every unit;
 parameter zones take their units), glacier_balance (precipitation factor of every glacier from a later inventory, with
@@ -46,7 +47,7 @@ import build_region as br
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise",
+STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise",
          "glacier_balance", "zones",
          "seeds", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
@@ -85,6 +86,19 @@ SHARED_COPY = ["climate/patterns.csv", "climate/patterns-monthly.csv", "climate/
 # every file of the folder resolves and, for those indexed by the units' labels, when both networks cover the same
 # cells; else the second network exports its own.
 SHARED_WHOLE = {"spartacus-raw": False, "era5land-raw": True, "hyras-raw": True}
+
+
+def difference(plus: pathlib.Path, minus: pathlib.Path, out: pathlib.Path) -> pathlib.Path:
+    """Writes the daily discharge `plus` minus `minus` (date,q_m3s CSV) on the days both have."""
+    def read(path):
+        with open(path, newline="") as handle:
+            return {r["date"]: r["q_m3s"] for r in csv.DictReader(handle) if r["q_m3s"]}
+    a, b = read(plus), read(minus)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as handle:
+        handle.write("date,q_m3s\n")
+        handle.writelines(f"{d},{float(q) - float(b[d]):.3f}\n" for d, q in a.items() if d in b)
+    return out
 
 
 class Country:
@@ -236,6 +250,14 @@ class Country:
         br.run(CLI, "country", "network", self.dir / "grid/dem", "--country", self.dir / "grid/country",
                "--cuts", cuts, "--factor", self.config["grid"]["unit_blocks"], "--out", out)
         self.owners()
+        self.links()
+
+    def links(self):
+        """Aquifer links of the units without those across groundwater divides (`[groundwater] divide_m` of the country
+        table; docs/modules/groundwater.md, 1.1). Part of the network step, and a step of its own for a network that
+        exists; the numbers of the units do not change."""
+        divide = self.config.get("groundwater", {}).get("divide_m", "inf")
+        br.run(CLI, "country", "links", self.units(), "--dem", self.dir / "grid/dem", "--divide-m", divide)
 
     def owners(self):
         """owners.csv of the units folder: `unit,owner,neighbour` with the country holding most of the unit's cells
@@ -425,10 +447,15 @@ class Country:
             raw = ROOT / g["raw"] if "raw" in g else GKD_RAW
             meta = self.gkd_station(g["gkd"], raw)
             row, col = self.grid_cell(meta["x"], meta["y"], meta["epsg"])
-            selected.append({"hzb": f"gkd:{g['gkd']}", "name": meta["name"].replace(",", " "),
+            name, series = meta["name"], self.gauge_series(f"gkd:{g['gkd']}", raw)
+            if "minus" in g:
+                # A tributary that joins between the last unit outlet and the gauge.
+                name += f" ohne {self.gkd_station(g['minus'])['river']}"
+                series = difference(series, self.gauge_series(f"gkd:{g['minus']}"),
+                                    self.dir / f"gauges-derived/{g['gkd']}-minus-{g['minus']}.csv")
+            selected.append({"hzb": f"gkd:{g['gkd']}", "name": name.replace(",", " "),
                              "river": meta["river"].replace(",", " "), "row": row, "col": col,
-                             "area_km2": g["area_km2"],
-                             "series": br.repo_path(self.gauge_series(f"gkd:{g['gkd']}", raw))})
+                             "area_km2": g["area_km2"], "series": br.repo_path(series)})
         with open(self.dir / "gauges.csv", "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(selected[0]))
             writer.writeheader()
@@ -643,7 +670,9 @@ class Country:
                              "--params", ROOT / donors[k["start"]]["params"],
                              "--calibrate", k.get("evaluations", 3000), "--seed", seed,
                              "--objective", k.get("objective", "kge-logkge-mam7"),
-                             *(["--bounds", bounds] if bounds else []), *self.waterbody_args(), "--out", out])
+                             *(["--bounds", bounds] if bounds else []),
+                             *(["--scale-observed", 1] if k.get("scale_observed") else []),
+                             *self.waterbody_args(), "--out", out])
         plan = br.thread_plan(self.threads, len(runs), self.batch)
         for cmd, threads in zip(runs, plan.threads):
             if threads > 1 or plan.batch > 1:

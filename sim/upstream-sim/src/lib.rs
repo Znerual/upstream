@@ -54,6 +54,7 @@
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
 pub mod amoc;
+pub mod areal_rain;
 pub mod assembly;
 pub mod basin;
 pub mod border_diversion;
@@ -65,6 +66,7 @@ pub mod climate;
 pub mod climate_delta;
 pub mod country;
 pub mod diversion;
+pub mod divides;
 pub mod ecology;
 pub mod emissions_data;
 pub mod fair;

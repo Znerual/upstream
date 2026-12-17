@@ -16,7 +16,8 @@
 //! (`--spinup-years`, default 1: steady-state aquifer start, `docs/modules/groundwater.md`) and runs
 //! it to the end of the calibration years. The objective is the mean over the gauges of the
 //! catchment objective (`--objective kge|kge-logkge|kge-logkge-mam7`, as `upstream-cli basin`) on
-//! the days with observations. DDS (`--calibrate N`, `--seed S`; `--threads N` runs up to `--batch B`
+//! the days with observations; `--scale-observed 1` scales their flow by the area of the unit outlet
+//! over that of the gauge (small zones, whose gauges lie off the outlets). DDS (`--calibrate N`, `--seed S`; `--threads N` runs up to `--batch B`
 //! candidates at once, `docs/modules/calibration.md`). Outputs in `--out DIR`:
 //! `params.txt` (the vector in the donor format, `soil_layers = 1`), `gauges.csv` (KGE, r, alpha,
 //! beta, NSE of every calibration gauge for `--cal` and `--val`), `log.txt`.
@@ -27,7 +28,7 @@ use upstream_sim::land::Forcing;
 use upstream_sim::{calibrate, karst, land, metrics, soil};
 
 use crate::country_model::{
-    Inputs, ParamSet, load_inputs, load_network, place_gauges, read_donors, zone_units,
+    Gauge, Inputs, ParamSet, load_inputs, load_network, place_gauges, read_donors, zone_units,
 };
 use crate::{AQUIFER_BOUNDS, Options, decode, decode_karst, mam7, period_of, year_of};
 
@@ -97,6 +98,13 @@ fn objective_of(
     }
 }
 
+/// Brings the observed flow of a gauge to the area of the unit outlet it is compared at (equal specific
+/// discharge), so that the precipitation corrections do not fit the difference of the two areas.
+fn scale_to_unit(gauge: &mut Gauge, unit_km2: f64) {
+    let factor = unit_km2 / gauge.area_km2;
+    gauge.observed.iter_mut().for_each(|q| *q *= factor);
+}
+
 /// Every unit upstream of (and including) the units `outlets`, in ascending order.
 fn upstream_closure(inputs: &Inputs, outlets: &[usize]) -> Vec<usize> {
     let n = inputs.net.reaches.len();
@@ -141,7 +149,7 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         net,
         Some((&in_zone, spec.hargreaves, spec.velocity_reference_km2)),
     )?;
-    let (gauges, _) = place_gauges(
+    let (mut gauges, _) = place_gauges(
         units_dir,
         &inputs.net,
         &need("gauges")?,
@@ -159,6 +167,15 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         .collect::<Result<Vec<_>, _>>()?;
     let outlets: Vec<usize> = chosen.iter().map(|&g| gauges[g].unit).collect();
     let subset = upstream_closure(&inputs, &outlets);
+    if options.get("scale-observed", 0)? == 1u8 {
+        for &g in &chosen {
+            let unit_km2: f64 = upstream_closure(&inputs, &[gauges[g].unit])
+                .iter()
+                .map(|&u| inputs.net.reaches[u].area_km2)
+                .sum();
+            scale_to_unit(&mut gauges[g], unit_km2);
+        }
+    }
     let local = |u: usize| subset.binary_search(&u).expect("in the part");
     let zone_in_part = subset.iter().filter(|&&u| in_zone[u]).count();
     if zone_in_part == 0 {
@@ -427,5 +444,20 @@ mod tests {
         };
         assert_eq!(share(&read), Some(0.15));
         assert_eq!(share(&read), share(&set));
+    }
+
+    #[test]
+    fn scaled_observations_keep_the_specific_discharge() {
+        let mut g = Gauge {
+            hzb: String::new(),
+            name: String::new(),
+            river: String::new(),
+            area_km2: 200.0,
+            unit: 0,
+            observed: vec![4.0, f64::NAN, 0.0],
+        };
+        scale_to_unit(&mut g, 250.0);
+        assert_eq!((g.observed[0], g.observed[2]), (5.0, 0.0));
+        assert!(g.observed[1].is_nan());
     }
 }

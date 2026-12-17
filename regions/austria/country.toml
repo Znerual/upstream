@@ -33,6 +33,13 @@ source = "copernicus-glo90"
 resolution_m = 200
 unit_blocks = 50
 
+[groundwater]
+# Two units exchange no groundwater when the lowest point of their boundary lies more than this above both rivers
+# (metres; upstream_sim::divides): the groundwater divides under a ridge where the surface water does. Chosen on
+# 1963-1992 at 10 km: 5, 25 and 50 m give the same scores (mean KGE 0.549, 0.549, 0.548), 100 and 200 m less (0.545,
+# 0.544), no divides 0.541.
+divide_m = 25
+
 [weather]
 # Storage of the trained weather generator (docs/modules/weather-generator.md, "Storage"): the residual field of the
 # other variables as its 800 leading components plus a nugget. Since the residual correlation is tapered by distance
@@ -104,7 +111,11 @@ last_break_year = 1990
 # mean of the same day of year (docs/modules/boundaries.md).
 [[cut]]
 name = "danube-neu-ulm"
-gkd = 10026293            # Danube at Neu-Ulm, above the Iller (7,578 km2), from November 1953
+# The Danube above the Iller: the gauge Neu-Ulm minus the Iller at Wiblingen. Neu-Ulm (river km 2,586.7; 7,578 km2) lies
+# below the mouth of the Iller, which stays in the model for its Austrian water: daily changes of both records correlate at
+# 0.95, Neu-Ulm never falls below Wiblingen in 19,358 days, and Neu-Ulm plus the tributaries down to Donauwoerth give the
+# observed Danube there without the Iller. Until 2026-12-16 the whole record entered, and the Iller (54 m3/s) twice.
+gkd = 10026293
 # The box ends at 9.3 E, so the grid holds only the lower half of the Danube above Ulm: the nearest river cell with at
 # least 3,000 km2 on the grid (the Danube, about 3,400 km2 there; the Iller below has 2,150 km2 more).
 snap = "min"
@@ -112,7 +123,11 @@ min_km2 = 3000
 radius = 6
 neighbour = "germany"
 plus = ["gkd:10026293"]
-[[cut.fallback]]          # 1950 to October 1953: the Danube at Guenzburg below the Iller, scaled to Neu-Ulm
+minus = ["gkd:11405000"]
+[[cut.fallback]]          # November 1953 to October 1970, before the record at Wiblingen: Neu-Ulm, scaled
+plus = ["gkd:10026293"]
+scale = "fit"
+[[cut.fallback]]          # 1950 to October 1953: the Danube at Guenzburg, scaled
 plus = ["gkd:10032009"]
 scale = "fit"
 
@@ -394,7 +409,7 @@ max_elevation_m = 800
 gauges = ["gkd:10039802", "gkd:10053009", "gkd:10062000", "gkd:10088003", "gkd:16008506"]
 start = "grosse-rodl-rottenegg"
 seeds = [1, 2, 3]
-evaluations = 3000
+evaluations = 1200        # one evaluation takes 5 s (226 units); 3000 until 2026-12-16
 objective = "kge-logkge-mam7"
 bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
 
@@ -424,6 +439,50 @@ seeds = [1, 2, 3]
 evaluations = 3000
 objective = "kge-logkge-mam7"
 bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
+
+# Upper Mur: the units above Zeltweg (Lungau and upper Styrian Mur valley). With the sets of the Gurk, Kainach and
+# Liesing every gauge carried 0.61 to 0.82 of the observed water per area in 1963-1992 on both networks. The grid's
+# precipitation less the observed runoff leaves only 150 to 400 mm a year for evapotranspiration at 1,400 to 1,850 m
+# (450 to 520 mm in the Gurktal Alps next to it): the grid misses precipitation here, and the corrections of those donors
+# (snow 1.03 to 1.27, rain 1.02 to 1.04) were fitted where it does not. The bounds of both corrections are those of the
+# donors (gauge undercatch). Zeltweg (unit 13 % larger than the gauge's catchment), Tamsweg (shares the unit of
+# Moertelsdorf) and the gauges that start after 1992 stay out of the objective. The ice of the unit at St. Michael (1 km2
+# of 221) is left out of the calibration.
+[[zone]]
+name = "upper-mur"
+params = "data/processed/austria/zone-calibration/upper-mur/params.txt"
+pet = "pm"
+velocity_reference_km2 = 25
+owners = ["AUT"]
+# Area at the gauge on the grid, with the Poels: the published 2,958 km2 would snap to the Mur above its mouth.
+upstream_of = { hzb = 211136, area_km2 = 3250 }
+[zone.calibration]
+gauges = ["203752", "203794", "211086", "211102", "211128"]
+start = "gurk-gnesau"
+seeds = [1, 2, 3]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+bounds = { log10_conductivity_ms = [-7.0, -4.0] }
+
+# Upper Enns: the units above Admont, the northern side of the same belt. Gauges 0.60 to 0.75 of the observed water per area
+# in both periods with the sets of the Gurk and Liesing; precipitation less observed runoff 210 to 370 mm a year at 1,410
+# to 1,500 m. The outlets lie 9 to 15 % off the gauges' areas, so the observed flow is scaled to the outlets (with Admont,
+# 2,922 days in 1963-1992, and Trautenfels, which starts later, left out as checks). 0.8 km2 of ice on the Dachstein unit.
+[[zone]]
+name = "upper-enns"
+params = "data/processed/austria/zone-calibration/upper-enns/params.txt"
+pet = "pm"
+velocity_reference_km2 = 25
+owners = ["AUT"]
+upstream_of = { hzb = 210823, area_km2 = 2405 }       # area on the grid (published 2,651 km2)
+[zone.calibration]
+gauges = ["210641", "210773", "210799"]
+scale_observed = true
+start = "liesing-kammern"
+seeds = [1, 2, 3]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+bounds = { log10_conductivity_ms = [-7.0, -4.0] }
 
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).
@@ -479,8 +538,12 @@ periods = "1963-1992,1993-2023"
 # where the 200 m terrain misroutes the rivers in the flat Lechfeld (Lech at Augsburg) or where the gauge position lies
 # off the grid's river (Ingolstadt, Landau, Guenzburg, the Iller at Wiblingen) are left out.
 [[validation.gauge]]
-gkd = 10039802            # Danube at Donauwoerth (published 15,037 km2)
-area_km2 = 12017
+# Danube at Donauwoerth (published 15,037 km2, 12,017 km2 on the grid) without the Woernitz, which joins just above the
+# gauge: the 10 km network has no outlet between the two, so the river is compared above the mouth on every network
+# (12,017 km2 less the 1,568 km2 at Harburg).
+gkd = 10039802
+minus = 11809009
+area_km2 = 10449
 [[validation.gauge]]
 gkd = 10053009            # Danube at Kelheim
 area_km2 = 20450

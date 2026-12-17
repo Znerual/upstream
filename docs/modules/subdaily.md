@@ -54,14 +54,14 @@ catchment of 500 km2 is about 11 km, inside the first class.
    Nathan and McMahon 1990) passes a linear reservoir with the unit's lag. The rise of the quick flow over its recession
    from the days before, at most the day's precipitation over the unit, enters in the rain's hourly shares; the
    recession and the rest (snowmelt) enter evenly over the day; the storm-water basins' outflow keeps its own hours. The
-   lag is 0.6 times Kirpich's (1940) time of concentration `t_c = 0.0195 L^0.77 S^-0.385` minutes (`L` the main stream
-   length after Hack's (1957) law `1.4 A^0.6`, miles and square miles, `S` twice the unit's mean height above its outlet
-   over `L`) plus 24 times the storage coefficient `k0` (days) of the unit's upper zone, from which the daily model
+   lag is 0.6 times Giandotti's (1934) time of concentration `t_c = (4 sqrt(A) + 1.5 L) / (0.8 sqrt(H))` hours, at least
+   one hour (`A` the area in km2, `L` the main stream length in km after Hack's (1957) law `1.4 A^0.6`, miles and square
+   miles, `H` the unit's mean height above its outlet in m) plus 24 times the storage coefficient `k0` (days) of the unit's upper zone, from which the daily model
    releases its quick flow (mean residence times of reservoirs in series add). The instantaneous peak is the daily
    outflow of the unit plus the hourly deviation of the local quick flow from its daily mean. A flash flood (message)
    further needs at least `flash_rain_mm_h` (2 mm) in the wettest hour and the peak not before the first such hour.
 
-   Until 2026-11-25 the whole quick flow followed the rain hours and the lag was Kirpich's alone. Most donors have `k0`
+   Until 2026-11-25 the whole quick flow followed the rain hours and the lag was the time of concentration alone. Most donors have `k0`
    near 2 days, so the daily model's quick flow was concentrated into 1 to 3 hours: peaks of the small units 3.7 times
    the eHYD instantaneous maxima on the country package, and flash floods after a trace of rain on days of snowmelt
    (validation entry "Hourly step: faults of the cascade, ...").
@@ -74,12 +74,25 @@ the infiltration excess in it as separate fluxes (`Fluxes::surface_runoff`, `inf
 the GPU land kernel). Every component is a linear reservoir `S' = I - S / K`, solved exactly per hour (Chow, Maidment and
 Mays 1988, Applied Hydrology, section 8.5):
 
-1. **Surface runoff** passes one reservoir with 0.6 times Kirpich's time of concentration of the unit's own area. The
+0. **Areal rain** (2026-12-16, `upstream_sim::areal_rain`). The cascade is fitted on stations, so its hours are those of a
+   point; over a unit a burst is less concentrated. The hours that shape the quick flow are reduced by the areal
+   reduction factor of the Flood Studies Report (NERC 1975; as `1 - 0.048 A^(0.36 - 0.01 ln A) / d^0.35`, Koutsoyiannis and
+   Xanthopoulos 1999, checked against the values in Bell 1976, Institute of Hydrology Report 35) for one hour over that
+   for a day, because the daily rain is an areal mean already: 0.85 on 100 km2, 0.90 on 25 km2. The water taken from an hour
+   moves to the two hours beside it. The land phase (infiltration excess) keeps the point hours it is calibrated with, so
+   the daily model does not change and the CPU and the GPU path stay one model.
+1. **Surface runoff** passes one reservoir with 0.6 times Giandotti's time of concentration of the unit's own area
+   (median 3.6 hours on the 10 km units, 2.0 hours on the 5 km units). Until 2026-12-17 it was Kirpich's (1940), fitted to
+   fields of less than a square kilometre, which gives 1.7 and 1 hour; Giandotti's comes from catchments of 170 km2 and more. The
    infiltration excess falls in the hours above one effective capacity `f` with `sum (P_h - f)+` equal to the day's
    excess; the rest follows the hours of the rain, melt is even over the day.
 2. **Upper-zone quick flow** passes a store with the calibrated `k0`, then the reservoir of point 1. The input of the
    store is the water that entered the daily store, recovered from its outflow. The scheme of point 4 sends the outflow
-   of the daily store through `24 k0` hours once more, which delays it twice.
+   of the daily store through `24 k0` hours once more, which delays it twice. The coefficient of the hourly store is not
+   `k0` itself (2026-12-16): the daily store takes the day's input at once and releases `1 - exp(-1/k0)` of it on the same
+   day, an hourly store fed over the day releases less. `quickflow::even_input_k` gives the coefficient `K` with the same
+   release for an even input, `1 - K (1 - exp(-1/K)) = 1 - exp(-1/k0)` (`k0` = 2 days: `K` = 0.9 days); both stores then hold
+   the same water at the end of such a day.
 3. **Karst**: in the karst share of a unit both components pass the conduits with the calibrated conduit coefficient.
 4. **Network**: the hourly quick flow of the units upstream passes each reach by Muskingum-Cunge with the channel
    geometry of `upstream_sim::channel` (celerity `(5/3) v` at the mean discharge of the run so far, renewed once a year;
@@ -120,7 +133,7 @@ eHYD (monthly maxima of the instantaneous flow and daily means, CC BY 4.0):
 | Ois at Lunz am See, 117.9 km2 (unit 21, 114.1 km2) | 76.0 | 96.2 | 48.9 | 61.5 | 1.51 | 1.62 |
 | Kleine Ybbs at Ybbsitz, 98.5 km2 (unit 15, 107.6 km2) | 74.5 | 67.5 | 34.2 | 34.2 | 2.22 | 1.92 |
 
-Nothing of the peaks was tuned (the lag from Kirpich and Hack, the filter constant from the literature). The ratio of the
+Nothing of the peaks was tuned (the lag from Giandotti and Hack, the filter constant from the literature). The ratio of the
 peak to the daily maximum is within 7 % (Ois) and 16 % (Kleine Ybbs) of the observed; the level follows the daily
 model (Ois 20 % low in both). The outlet runoff changes by 0.1 %.
 
@@ -128,13 +141,15 @@ This table is the state before the parameters were calibrated with the hourly st
 the peaks (ratio 1.03 to 1.06). With the quick-flow paths and the shared storms (2026-12-15, section 2.1) the Greimpersdorf
 package gives 1.31 at Lunz and 1.25 at Ybbsitz in 2001-2019, observed 1.47 and 2.03. In the country the median ratio of
 110 gauges with 150 to 1,000 km2 is 1.64 in 2006-2019 (observed 1.56, before 1.02); 19 smaller gauges overshoot (2.35,
-observed 1.69). Tables by period and size: validation entry "Flood peaks: surface runoff and upper-zone quick flow with
+observed 1.69). With the areal reduction and the lag of Giandotti (2026-12-17) the ratios are 2.02, 1.54 and, above 1,000 km2, 1.19
+(observed 1.69, 1.56 and 1.26); the annual daily maxima above 150 km2 stay 10 to 20 % low, and the peaks with them. Tables by
+period and size: validation entry of 2026-12-16 "Groundwater divides, ..." and "Flood peaks: surface runoff and upper-zone quick flow with
 their own time constants".
 
 ## 5. Limits
 
 - The rain of the units is disaggregated independently, or identically within `storm_km2`: no storm cell moves across
-  units, no areal reduction.
+  units, and the areal reduction (section 2.1) is that of the single unit, not of the catchment above a gauge.
 - With `quick_paths` off the instantaneous peak adds only the local quick flow: peaks arriving from units upstream
   within the same day are not routed by the hour.
 - With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, karst units are damped by the conduit

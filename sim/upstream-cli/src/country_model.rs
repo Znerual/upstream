@@ -262,6 +262,11 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
         .collect()
 }
 
+/// Largest ice share of a unit in a part of the model without the glacier layer (zone calibrations): the unit then
+/// runs as if free of ice. A melt of 1 m a year on 1 % of a unit is 10 mm a year over it, about 1 % of the runoff of the
+/// Alpine units that hold ice.
+const MAX_PART_ICE: f64 = 0.01;
+
 /// Units of a parameter zone (see [`ZoneSelect`]).
 pub(crate) fn zone_units(
     units_dir: &str,
@@ -1151,7 +1156,7 @@ impl Inputs {
     /// the units `in_zone` with `zone` instead when given. The aquifer is built for the whole
     /// domain and then cut to the subset, so each set's aquifer level and the map pattern are the
     /// same as in the whole model; lateral groundwater flow across the subset's edge is left out.
-    /// A subset model has no glaciers (it refuses units with ice).
+    /// A subset model has no glaciers (it refuses units with more than [`MAX_PART_ICE`] of ice).
     pub(crate) fn basin(
         &self,
         zone: Option<&ParamSet>,
@@ -1284,8 +1289,11 @@ impl Inputs {
                 // The layer's rain/snow partition follows the basin-wide land parameters.
                 model.params = land.clone();
                 model = model.with_glaciers(layer.clone());
-            } else if let Some(&u) = units.iter().find(|&&u| layer.share(u) > 0.0) {
-                return Err(format!("unit {u} of the part has glaciers"));
+            } else if let Some(&u) = (units.iter()).find(|&&u| layer.share(u) > MAX_PART_ICE) {
+                return Err(format!(
+                    "unit {u} of the part has glaciers on {:.1} % of its area",
+                    100.0 * layer.share(u)
+                ));
             }
         }
         let inflows: Vec<BoundaryInflow> = self
@@ -1655,6 +1663,10 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
     spin_up(&mut model, options)?;
+    // Annual maxima of the hourly and daily flow at the gauges (`--peaks-out CSV`).
+    let mut peaks = (options.0.get("peaks-out"))
+        .map(|path| crate::country_peaks::Recorder::attach(path, &mut model.basin, &net.geometry))
+        .transpose()?;
     // Soil erosion and sediment (`--sediment DIR`, docs/modules/sediment.md): attached after the
     // spin-up, compared with the suspended loads of `--sediment-gauges` from `--sediment-from` on.
     let sediment = crate::sediment_cmd::Settings::load(options)?;
@@ -1777,6 +1789,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         for (s, &u) in sim.iter_mut().zip(&watched) {
             s.push(d.outflow[u]);
         }
+        if let Some(p) = peaks.as_mut() {
+            p.day(date, &watched, &d);
+        }
         if let Some(rec) = recorder.as_mut() {
             rec.day(date, &model.basin, &d);
             for (s, g) in sed_sim.iter_mut().zip(&sed_gauges) {
@@ -1796,6 +1811,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
                 .collect();
             let month = date.get(5..7).and_then(|v| v.parse().ok()).unwrap_or(1) - 1;
             flow.day(month, &d.outflow, &spring);
+            flow.groundwater(&d.aquifer_recharge_mm, &d.aquifer_drain_m3, |u| {
+                net.reaches[u].area_km2
+            });
         }
         if let Some(h) = hydro.as_mut() {
             h.record(&d.outflow);
@@ -1814,6 +1832,14 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
             body_days[m] += 1;
         }
+    }
+    if let Some(p) = &peaks {
+        p.write(
+            &gauges
+                .iter()
+                .map(|g| (g.hzb.as_str(), g.unit))
+                .collect::<Vec<_>>(),
+        )?;
     }
     if let (Some(path), Some(flow)) = (options.0.get("unit-flow-out"), &unit_flow) {
         fs::write(path, flow.table()).map_err(|e| format!("{path}: {e}"))?;
