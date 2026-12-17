@@ -91,8 +91,12 @@ loudness range) and encoded as Ogg Vorbis. The performers do not endorse the gam
 | Sarabande from the Holberg Suite (`holberg-sarabande.ogg`) | Edvard Grieg | Marine Chamber Orchestra, strings | public domain | <https://commons.wikimedia.org/wiki/File:Grieg%27s_Suite_for_Strings%2C_Op._40%2C_%22From_Holberg%E2%80%99s_Time%22_-_II._Sarabande_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3> |
 | As The Crow Flies (`axletree-crow.ogg`) | Axletree | Axletree, guitar | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | <https://archive.org/details/jamendo-165199> |
 | Lágrima (`bodino-lagrima.ogg`) | Francisco Tárrega | Mark Bodino, guitar | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | <https://archive.org/details/jamendo-170782> |
+| Allegro moderato from the Piano Sonata in F major (`haydn-ilic-1.ogg`) | Joseph Haydn | Ivan Ilić, piano | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | <https://commons.wikimedia.org/wiki/File:Haydn_sonata_hob._XVI_23_mvt_1.oga> |
+| Romanza from the String Quartet op. 51 (`dvorak-romanza.ogg`) | Antonín Dvořák | Musopen String Quartet | public domain | <https://archive.org/details/MusopenCollectionAsFlac> |
+| Morning Mood from Peer Gynt (`grieg-morning.ogg`) | Edvard Grieg | Czech National Symphony Orchestra | public domain | <https://archive.org/details/MusopenCollectionAsFlac> |
+| Romance (`bodino-romance.ogg`) | Anonymous (Spain) | Mark Bodino, guitar | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | <https://archive.org/details/jamendo-170782> |
 
-The two recordings from the Musopen collection on the Internet Archive carry the Public Domain Mark there. The recording of the Marine
+The four recordings from the Musopen collection on the Internet Archive carry the Public Domain Mark there. The recording of the Marine
 Chamber Orchestra is a work of the United States federal government: public domain in the United States; Wikimedia Commons hosts it
 as public domain, the status elsewhere was not checked further.
 

@@ -5,7 +5,8 @@ extends Node
 ## its mean, wind, rain and a heavier downpour while the weather of a season plays on the map (weather.gd),
 ## thunder on storm days, a low surge where a flash flood, debris flow or avalanche is marked, and a
 ## quiet muffled winter (snowfall makes no rain sound, winter lowers wind and river and rolls off the
-## treble). Small interface sounds: a pen stroke for every button, a turning page for the newspaper and
+## treble). While the music rests after a set of pieces, river, rain, wind or far thunder come forward (`SCENES`).
+## Small interface sounds: a pen stroke for every button, a turning page for the newspaper and
 ## the season report, a stamp when a law is enacted, a soft warning.
 ##
 ## River, wind, rain, thunder, the surge, the pen and the page are recordings (`scripts/fetch_audio.py`); the stamp
@@ -54,6 +55,35 @@ const OPEN_CUTOFF := 20000.0
 const PEN_GAP := 0.07
 const FLOW_EDGES := [0.25, 4.0]
 
+## What is heard while the music rests after a set (music.gd): the layers come forward and a small weather passes that
+## belongs to the season. river: its gain at a normal flow, dB; rain, wind: strength 0 to 1 as in `mix`, raised by
+## rain_lift and wind_lift, dB; thunder: far rolls.
+const SCENES := {
+	"river": {"title": "Interlude: the river", "river": 4.0},
+	"shower": {"title": "Interlude: a passing shower", "river": -5.0, "rain": 0.45, "rain_lift": 14.0},
+	"thunder": {"title": "Interlude: rain and distant thunder", "river": -6.0, "rain": 0.6, "rain_lift": 13.0, "thunder": 2},
+	"wind": {"title": "Interlude: wind in the trees", "river": -4.0, "wind": 0.5, "wind_lift": 26.0},
+}
+## Share of the difference to a normal flow (low water, a quiet winter) that the river keeps in a rest.
+const RIVER_KEEPS := 0.4
+const RIVER_NORMAL_DB := -14.0
+const SEASON_SCENES := {
+	"spring": ["river", "shower", "wind"],
+	"summer": ["river", "shower", "thunder"],
+	"autumn": ["river", "shower", "wind"],
+	"winter": ["river", "wind"],
+}
+## The layers come forward in this time and go back under the next piece; the weather of a rest takes longer, s.
+const LIFT_IN := 9.0
+const LIFT_OUT := 14.0
+const WEATHER_IN := 22.0
+## The weather of a rest arrives and leaves at these shares of its length.
+const WEATHER_SPAN := [0.12, 0.75]
+## No layer goes above this gain in a rest, dB (the recordings have their peaks below -4 dBFS, the bus lowers them by 6).
+const LIFT_TOP := 6.0
+## River and rain have a second voice at another speed: two loops of different length do not repeat together.
+const SECOND_VOICE := {"river": 0.91, "rain_light": 1.07}
+
 static var instance: Node = null
 
 var _streams := {}
@@ -64,6 +94,15 @@ var _cutoff := OPEN_CUTOFF
 var _cutoff_target := OPEN_CUTOFF
 var _filter: AudioEffectLowPassFilter
 var _music: Node  # music.gd
+var _second := {}  # layer -> AudioStreamPlayer of its second voice
+var _scene := ""  # scene of the rest in play or fading out, "" for none
+var _last_scene := ""
+var _rest_length := 0.0
+var _rest_time := 0.0
+var _resting := false
+var _lift := 0.0  # how far the layers have come forward, 0 to 1
+var _scene_weather := 0.0  # how far the weather of the scene has come, 0 to 1
+var _far_thunder: Array[float] = []  # seconds into the rest of the far rolls
 var _one_shot: Array[AudioStreamPlayer] = []
 var _ui: Array[AudioStreamPlayer] = []
 var _season := "spring"
@@ -116,7 +155,7 @@ static func mix(state: Dictionary) -> Dictionary:
 	# Wind tires the ear most: none without wind, low in a storm.
 	var wind_db := -34.0 + 20.0 * wind if wind > 0.0 else SILENT_DB
 	# One doubling of the flow is 5 dB; a normal flow murmurs at -14 dB.
-	var river_db := -14.0 + 5.0 * log(flow) / log(2.0)
+	var river_db := RIVER_NORMAL_DB + 5.0 * log(flow) / log(2.0)
 	var cutoff := OPEN_CUTOFF
 	if winter:
 		# A quiet winter: ice and snow damp the river, the wind is thin, the treble is gone.
@@ -151,6 +190,29 @@ static func day_state(data: Dictionary, day: int, season: String, flow: float) -
 		"wind": clampf(wind / 8.0, 0.0, 1.0),
 		"flow": flow,
 	}
+
+
+## The gains of `mix` for a rest of the music: `lift` and `weather` (0 to 1) bring the scene in. `playback` is true while the
+## weather of a season plays on the map: then that weather is heard and the scene adds none of its own.
+static func mix_rest(state: Dictionary, scene: Dictionary, lift: float, weather: float, playback: bool) -> Dictionary:
+	var own := state.duplicate()
+	if not playback:
+		own["rain"] = maxf(float(own.get("rain", 0.0)), float(scene.get("rain", 0.0)) * weather)
+		own["wind"] = maxf(float(own.get("wind", 0.0)), float(scene.get("wind", 0.0)) * weather)
+	var out := mix(own)
+	var lifts := {"rain_light": "rain_lift", "rain_heavy": "rain_lift", "wind": "wind_lift"}
+	for name in lifts:
+		if out[name] > SILENT_DB:
+			out[name] = minf(out[name] + lift * float(scene.get(lifts[name], 0.0)), maxf(LIFT_TOP, out[name]))
+	var river: float = float(scene["river"]) + RIVER_KEEPS * (out["river"] - RIVER_NORMAL_DB)
+	out["river"] = lerpf(out["river"], clampf(river, out["river"], maxf(LIFT_TOP, out["river"])), lift)
+	return out
+
+
+## The scene of the next rest: one of the season, not the last one again.
+static func pick_scene(season: String, last: String, rng: RandomNumberGenerator) -> String:
+	var fitting: Array = SEASON_SCENES.get(season.to_lower(), SEASON_SCENES["spring"]).filter(func(s): return s != last)
+	return fitting[rng.randi() % fitting.size()]
 
 
 ## Linear volume to bus gain, dB (silence at 0).
@@ -214,6 +276,13 @@ func setup(sim) -> void:
 		_players[name] = player
 		_gain[name] = SILENT_DB
 		_target[name] = SILENT_DB
+		if SECOND_VOICE.has(name):
+			var second := AudioStreamPlayer.new()
+			second.bus = AMBIENCE
+			second.stream = player.stream
+			second.pitch_scale = SECOND_VOICE[name]
+			add_child(second)
+			_second[name] = second
 	for i in 2:
 		var shot := AudioStreamPlayer.new()
 		shot.bus = AMBIENCE
@@ -228,6 +297,8 @@ func setup(sim) -> void:
 	_music.name = "Music"
 	add_child(_music)
 	_music.setup(MUSIC)
+	_music.rest_started.connect(_on_rest)
+	_music.piece_changed.connect(_on_piece)
 	# The ambience starts in the season the game is in, with a normal flow.
 	_season = str(sim.current_season()).to_lower() if sim != null else "spring"
 	_retarget()
@@ -244,10 +315,11 @@ func setup(sim) -> void:
 func _exit_tree() -> void:
 	if instance == self:
 		instance = null
-	for player in _players.values() + _one_shot + _ui:
+	for player in _players.values() + _second.values() + _one_shot + _ui:
 		player.stop()
 		player.stream = null
 	_players.clear()
+	_second.clear()
 	_streams.clear()
 	_one_shot.clear()
 	_ui.clear()
@@ -308,24 +380,68 @@ func _retarget() -> void:
 	var state := _day_state
 	if state.is_empty():
 		state = {"season": _season, "rain": 0.0, "snow": false, "wind": 0.0, "flow": _flow}
-	var layers := mix(state)
+	var layers := mix(state) if _scene == "" else mix_rest(state, SCENES[_scene], smoothstep(0.0, 1.0, _lift), smoothstep(0.0, 1.0, _scene_weather), not _day_state.is_empty())
 	for name in LOOPS:
 		_target[name] = layers[name]
 	_cutoff_target = layers["cutoff"]
 
 
+## The music rests for `seconds`: the water and the weather come forward.
+func _on_rest(seconds: float) -> void:
+	_scene = pick_scene(_season, _last_scene, _rng)
+	_last_scene = _scene
+	_rest_length = seconds
+	_rest_time = 0.0
+	_resting = true
+	_far_thunder.clear()
+	for i in int(SCENES[_scene].get("thunder", 0)):
+		_far_thunder.append(seconds * (0.35 + 0.3 * i + _rng.randf_range(-0.06, 0.06)))
+	_music.rest_title = SCENES[_scene]["title"]
+
+
+## A piece starts (also one the player asked for): the rest is over and fades out under it.
+func _on_piece(id: String) -> void:
+	if id != "":
+		_resting = false
+		_far_thunder.clear()
+
+
+func _move_scene(delta: float) -> void:
+	if _scene == "":
+		return
+	_rest_time += delta
+	_lift = move_toward(_lift, 1.0 if _resting else 0.0, delta / (LIFT_IN if _resting else LIFT_OUT))
+	var weather := _resting and _rest_time > WEATHER_SPAN[0] * _rest_length and _rest_time < WEATHER_SPAN[1] * _rest_length
+	_scene_weather = move_toward(_scene_weather, 1.0 if weather else 0.0, delta / (WEATHER_IN if _resting else LIFT_OUT))
+	while not _far_thunder.is_empty() and _rest_time >= _far_thunder[0]:
+		_far_thunder.pop_front()
+		if _day_state.is_empty():
+			_play_shot(THUNDER[_rng.randi() % THUNDER.size()], _rng.randf_range(-6.0, -3.0), _rng.randf_range(0.78, 0.88))
+	if not _resting and _lift <= 0.0 and _scene_weather <= 0.0:
+		_scene = ""
+	_retarget()
+
+
 func _process(delta: float) -> void:
+	_move_scene(delta)
 	for name in LOOPS:
 		var player: AudioStreamPlayer = _players[name]
 		_gain[name] = move_toward(_gain[name], _target[name], FADE_DB_PER_S * delta)
 		if _gain[name] <= SILENT_DB + 0.5 and _target[name] <= SILENT_DB + 0.5:
 			if player.playing:
 				player.stop()
+				if _second.has(name):
+					_second[name].stop()
 			continue
 		if not player.playing and player.stream != null:
 			# Each start from a random point: the loops never line up the same way twice.
 			player.play(_rng.randf() * player.stream.get_length())
-		player.volume_db = _gain[name]
+			if _second.has(name):
+				_second[name].play(_rng.randf() * player.stream.get_length())
+		# Two voices at 3 dB less are as loud as one.
+		player.volume_db = _gain[name] - (3.0 if _second.has(name) else 0.0)
+		if _second.has(name):
+			_second[name].volume_db = player.volume_db
 	if not is_equal_approx(_cutoff, _cutoff_target):
 		_cutoff = move_toward(_cutoff, _cutoff_target, 24000.0 * delta)
 		_apply_cutoff()

@@ -5,21 +5,28 @@ Code: `frontend/scripts/audio.gd` (ambience, interface sounds, buses, settings),
 `scripts/make_sounds.py` (generates the stamp and the warning). Files: `frontend/assets/music/` and `frontend/assets/audio/`, committed.
 Design direction: `docs/ui-design.md` (ink on paper, calm by default). Nothing here changes the simulation.
 
-The music leads and the water stays in the background. Pieces and recordings were chosen by documented performer, instrument
-and character and by measurement; the author of this page had no audio output. A listening test by the owner is open
-(`docs/design.md` section 10).
+The music leads and the water stays in the background, until the music rests and the water comes forward. Pieces and recordings were
+chosen by documented performer, instrument and character and by measurement; the owner listened to them on 2026-12-17 and kept
+all. The levels and the timing of the rests are measured, not yet heard.
 
 ## Music
 
-Recordings of acoustic instruments (piano, guitar, string quartet, string orchestra), listed in
+Recordings of acoustic instruments (piano, guitar, string quartet, orchestra), listed in
 `frontend/assets/music/playlist.cfg`, one section per piece; the recording is `<section>.ogg` in the same folder. The game reads the
 table and shows title, composer, performer and licence from it.
 
-- Order: rounds in which every piece plays once, shuffled. None of the last two fifths of a round is among the first two fifths of
-  the next one, so a piece never returns early (`Music.new_round`).
-- Silence of 20 to 60 s (random) after each piece, 3 to 8 s before the first one.
+- **Rounds.** Every piece plays once in a round of about 75 minutes (59 of them music), and no round has the order of another. None of
+  the last two fifths of a round is among the first two fifths of the next one (`Music.new_round`).
+- **Taking turns.** Each piece has a `pace` (1 slow, 2 flowing, 3 lively; from the tempo marking and the measured number of notes a
+  second, 1.2 in the Sarabande to 7.7 in the Romance) and a `group` (piano, guitar, strings). The composer swaps pieces until
+  neighbours differ in both, no composer or player comes twice in a row, a lively piece comes at least every fourth time and no two pieces follow
+  each other that did so in the round before (`Music.cost`). Over 60 rounds 4 % of the neighbours are still alike in one of the two.
+- **Sets and rests.** Two or three pieces, or eight minutes of music, make a set, with 8 to 18 s between the pieces. After a set the music
+  rests for 70 to 120 s and only the water and the weather are heard (next section). 3 to 8 s before the first piece of a game.
+- **Memory.** The rest of the round and the pieces heard last are kept in `user://settings.cfg` (`programme_queue`, `programme_heard`): the
+  next game goes on in the programme instead of starting with the same pieces again.
 - Fades: each file has its own at both ends; a piece starts over 2 s and a skipped piece fades out over 3 s.
-- "Next piece" in the About window skips; in a silence it starts the next piece at once.
+- "Next piece" in the About window skips; in a pause or a rest it starts the next piece at once.
 
 **Changing the list** needs no change of code:
 
@@ -48,6 +55,22 @@ Thunder (`thunder_1` to `thunder_3`, random pitch 0.9 to 1.1) follows storm days
 a unit with 60 mm or more) once or twice at random moments. Where a flash flood is marked on the map a low surge of water
 (`flood.ogg`) plays together with a thunder roll; a debris flow or an avalanche plays the surge softer and lower; an ice jam
 gives the soft warning. Layers fade at 24 dB per second and stop their player when silent; each loop starts at a random point.
+
+**While the music rests** the layers come forward within 9 s and go back under the next piece within 14 s; a small weather arrives and
+leaves in between (`Audio.SCENES`, `Audio.mix_rest`). The scene belongs to the season and is never the last one again:
+
+| Scene | Heard | Seasons |
+|---|---|---|
+| The river | the river alone, close | all |
+| A passing shower | rain comes over the river, stays for half of the rest and moves on | spring, summer, autumn |
+| Rain and distant thunder | the same, denser, with two far rolls | summer |
+| Wind in the trees | a gust of wind that dies down | spring, autumn, winter |
+
+The river keeps 40 % of its difference to a normal flow, so low water and winter are still audible. While the weather of a season plays on the
+map, that weather is heard and the scene adds none. The About window names the scene where it names the piece otherwise. These small
+weathers are sound only and say nothing about the simulated season. Rendered through the engine, the rests lie about 8 dB below the
+music (winter 12 dB), the bed under the music about 20 dB. River and rain play in two voices at different speed, because a loop of 36 s
+would be noticed when it is alone.
 
 **Interface sounds** on the Interface bus: a pen stroke (two recordings, random pitch) for every button, at most one per 70 ms; a
 page turn when the newspaper opens or turns a page and when the season summary appears; a stamp when a law is enacted
@@ -89,12 +112,12 @@ error) while the engine starts, before any game code runs, and carries on; the g
 `scripts/make_sounds.py --check` checks the WAV files (peak, clipping, DC offset, clicks at the ends) and then runs
 `scripts/fetch_audio.py --check`: loudness within 1 LU of the target, true peak at most -2 dBTP, at most 3 s of silence at an end,
 at least 95 kbit/s, loop seams (step at most 5 times the typical one, level within 3 dB), licences, complete tables, no
-unused file, at most 35 MB in all.
+unused file, at most 50 MB in all.
 
 `audio_checks.gd` decodes the files in the engine and repeats the seam and peak checks there, checks the playlist (files, credits,
-licences), the order of the rounds, the mixing rules and the settings, and runs sound and music on Godot's dummy driver: a piece starts, leads
+licences), the order of the rounds, the programme (taking turns, sets, memory), the scenes of the rests, the mixing rules and the settings, and runs sound and music on Godot's dummy driver: a piece starts, leads
 over the river, is named in the About window and can be skipped.
 
-Measured on 2026-12-17: 11 pieces, 42.6 minutes, -19.9 to -20.1 LUFS, true peak -2.4 dBTP or lower, noise floor in the quiet
+Measured on 2026-12-17: 15 pieces, 59.0 minutes, -19.9 to -20.1 LUFS, true peak -2.4 dBTP or lower, noise floor in the quiet
 moments -63 dB (Sarabande) to -92 dB; loops at -26.0 LUFS with a step at the seam of 0.48 to 0.80 times the typical one and a level
-difference of at most 1.1 dB; 34.0 MB in all.
+difference of at most 1.1 dB; 46.4 MB in all.

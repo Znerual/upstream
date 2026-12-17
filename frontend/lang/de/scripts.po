@@ -1084,6 +1084,22 @@ msgid "Interface sounds"
 msgstr "Töne der Oberfläche"
 
 #: frontend/scripts/audio.gd
+msgid "Interlude: the river"
+msgstr "Zwischenspiel: der Fluss"
+
+#: frontend/scripts/audio.gd
+msgid "Interlude: a passing shower"
+msgstr "Zwischenspiel: ein Schauer zieht vorbei"
+
+#: frontend/scripts/audio.gd
+msgid "Interlude: rain and distant thunder"
+msgstr "Zwischenspiel: Regen und ferner Donner"
+
+#: frontend/scripts/audio.gd
+msgid "Interlude: wind in the trees"
+msgstr "Zwischenspiel: Wind in den Bäumen"
+
+#: frontend/scripts/audio.gd
 msgid "Audio"
 msgstr "Ton"
 
@@ -3324,8 +3340,8 @@ msgid "Next piece"
 msgstr "Nächstes Stück"
 
 #: frontend/scripts/music.gd
-msgid "Silence between two pieces"
-msgstr "Stille zwischen zwei Stücken"
+msgid "Short pause"
+msgstr "Kurze Pause"
 
 #: frontend/scripts/music.gd
 msgid "All pieces and their credits"
@@ -4204,16 +4220,16 @@ msgid "Sites"
 msgstr "Orte und Werke"
 
 #: frontend/scripts/sites.gd
-msgid "%s (%d sites)"
-msgstr "{1} ({2} Standorte)"
-
-#: frontend/scripts/sites.gd
 msgid "%s (closed %d)"
 msgstr "{1} (geschlossen {2})"
 
 #: frontend/scripts/sites.gd
 msgid "Site of"
 msgstr "Standort von"
+
+#: frontend/scripts/sites.gd
+msgid "%s (%d sites)"
+msgstr "{1} ({2} Standorte)"
 
 #: frontend/scripts/sites.gd
 msgid "Settlements and industry in"

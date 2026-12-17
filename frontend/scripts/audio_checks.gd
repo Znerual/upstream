@@ -37,6 +37,8 @@ func _run() -> void:
 	_files()
 	_playlist()
 	_order()
+	_programme()
+	_rests()
 	_no_instance()
 	await _live()
 	await _live_music()
@@ -223,6 +225,79 @@ func _order() -> void:
 		_expect(nearest > int(Music.APART * count) or count == 1, "%d pieces: one returns after %d" % [count, nearest])
 
 
+## The programme of the real pieces: slow and lively, piano, guitar and strings take turns, no round repeats another, sets
+## and rests have their length, and the programme survives the end of the game.
+func _programme() -> void:
+	var pieces := Music.load_playlist()
+	for id in pieces:
+		_expect(int(pieces[id].get("pace", 0)) in [1, 2, 3] and pieces[id].get("group", "") in ["piano", "guitar", "strings"], "%s has a pace and a group" % id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var before: Array = []
+	var alike := 0  # neighbours of the same pace or instrument
+	var again := 0  # pairs that return in the next round
+	var orders := {}
+	var slowest := 0.0
+	var rounds := 60
+	for i in rounds:
+		var started := Time.get_ticks_usec()
+		var order := Music.new_round(pieces.keys(), before, rng, pieces)
+		slowest = maxf(slowest, (Time.get_ticks_usec() - started) / 1000.0)
+		orders[",".join(order)] = true
+		var old := ",".join(before)
+		for k in range(1, order.size()):
+			var a: Dictionary = pieces[order[k - 1]]
+			var b: Dictionary = pieces[order[k]]
+			alike += int(a["pace"] == b["pace"] or a["group"] == b["group"])
+			again += int(("%s,%s" % [order[k - 1], order[k]]) in old)
+		before = order
+	var pairs := float(rounds * (pieces.size() - 1))
+	print("  programme: %.1f %% of neighbours alike, %.1f %% of pairs return in the next round, composed in at most %.0f ms" % [100.0 * alike / pairs, 100.0 * again / pairs, slowest])
+	print("  a round: " + ", ".join(before.map(func(id): return "%s (%d)" % [id, pieces[id]["pace"]])))
+	_expect(orders.size() == rounds, "no round is like another")
+	_expect(alike / pairs < 0.05, "neighbours differ in pace and instrument")
+	_expect(again / pairs < 0.03, "pairs do not return in the next round")
+	_expect(not Music.ends_set(1, 200.0, 0.0), "one short piece is no set")
+	_expect(Music.ends_set(3, 300.0, 0.9) and Music.ends_set(2, 300.0, 0.1) and not Music.ends_set(2, 300.0, 0.9), "two or three pieces make a set")
+	_expect(Music.REST[0] > 3.0 * Music.GAP[1], "a rest is much longer than the pause inside a set")
+	var path := "user://audio_check_programme.cfg"
+	Audio.save_setting(Audio.MUSIC, 0.35, false, path)
+	Music.save_programme(path, before.slice(3), before.slice(0, 3) + ["gone"])
+	var kept := Music.load_programme(path, pieces)
+	_expect(kept["queue"] == before.slice(3) and kept["heard"] == before.slice(0, 3), "the programme goes on after a restart")
+	_expect(absf(Audio.load_settings(path)[Audio.MUSIC]["volume"] - 0.35) < 0.001, "the programme leaves the volumes alone")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## The rests of the music: the layers of the scene come forward, rain only where the season has it.
+func _rests() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for season in ["spring", "summer", "autumn", "winter"]:
+		var last := ""
+		for i in 20:
+			var scene := Audio.pick_scene(season, last, rng)
+			_expect(scene != last, "no scene twice in a row")
+			_expect(season != "winter" or not Audio.SCENES[scene].has("rain"), "no rain in winter")
+			last = scene
+	var state := {"season": "summer", "rain": 0.0, "wind": 0.0, "flow": 1.0}
+	var bed := Audio.mix(state)
+	for id in Audio.SCENES:
+		var scene: Dictionary = Audio.SCENES[id]
+		var none := Audio.mix_rest(state, scene, 0.0, 0.0, false)
+		var full := Audio.mix_rest(state, scene, 1.0, 1.0, false)
+		var playback := Audio.mix_rest(state, scene, 1.0, 1.0, true)
+		_expect(none == bed, id + ": the scene begins from the bed")
+		_expect(full["river"] >= bed["river"] + 4.0, id + ": the river comes forward")
+		_expect((full["rain_light"] > -20.0) == scene.has("rain"), id + ": rain")
+		_expect((full["wind"] > -20.0) == scene.has("wind"), id + ": wind")
+		_expect(playback["rain_light"] == bed["rain_light"] and playback["wind"] == bed["wind"], id + ": no invented weather during a playback")
+		var winter := {"season": "winter", "rain": 0.0, "wind": 0.0, "flow": 0.5}
+		_expect(Audio.mix_rest(winter, scene, 1.0, 1.0, false)["river"] > Audio.mix(winter)["river"] + 8.0, id + ": also low water in winter comes forward")
+		for name in Audio.LOOPS:
+			_expect(full[name] <= Audio.LIFT_TOP, "%s: %s within the scale" % [id, name])
+
+
 ## The hooks of the game do nothing without an instance.
 func _no_instance() -> void:
 	_expect(Audio.instance == null, "no instance in a headless run")
@@ -330,7 +405,20 @@ func _live_music() -> void:
 	await create_timer(Music.SKIP_PAUSE + 0.5).timeout
 	_expect(music.playing != "" and music.playing != first, "another piece follows a skipped one")
 	music._player.finished.emit()
-	_expect(music.playing == "" and music._pause >= Music.PAUSE[0] and music._pause <= Music.PAUSE[1], "a long silence follows a piece")
+	_expect(music.playing == "" and music._pause >= Music.GAP[0] and music._pause <= Music.REST[1], "a pause follows a piece")
+	# The last piece of a set: the river comes forward, and the next piece sends it back.
+	music._set_count = Music.SET_PIECES
+	music.playing = first
+	music._player.finished.emit()
+	_expect(music._pause >= Music.REST[0] and audio._resting, "a rest follows a set")
+	_expect(_shows(box, music.rest_title), "the rest is named")
+	await create_timer(Audio.LIFT_IN + 1.0).timeout
+	var forward := await _measure(2.0)
+	print("  %s: %.1f dB, river under the music %.1f dB (peaks, left)" % [music.rest_title, forward, river])
+	_expect(forward > river + 3.0 and forward < loud, "the rest is louder than the bed and quieter than the music")
+	music.skip()
+	await create_timer(Audio.LIFT_OUT + 1.0).timeout
+	_expect(audio._scene == "" and audio._target["river"] < -9.0, "the river goes back under the next piece")
 	box.free()
 	OS.set_environment(Audio.ENV_VAR, "")
 	audio.get_parent().remove_child(audio)

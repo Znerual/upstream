@@ -480,24 +480,22 @@ layer, quality module, front end) are done; section 9 holds their results. What 
    published. Open: the flags of `CREDITS.md`, the country package (about 1.1 GB of data, about 1.0 GB as an archive), a run of
    the Windows build (`scripts/release.sh --platform windows` cross-compiles and exports it; it was never run) and a macOS
    build.
-3. Listening test of the music and the sounds (`docs/modules/audio.md`): the recordings were chosen by documentation and
-   measurement, never heard by their editor.
-4. Saving and loading a game, campaign goals, scenarios, a sandbox mode and a debrief: in progress on separate branches
-   (2026-12-15).
+3. Music and sounds: the owner listened to all recordings and kept them (2026-12-17). Open: the levels and the timing of the rests
+   between the sets (`docs/modules/audio.md`), which were measured only.
 
 **Model (the "Open" notes of section 9)**
 
-5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and an ENSO state;
+4. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and an ENSO state;
    a soil ice store before cold-region countries are added.
-6. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
+5. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
    without the land-use adjustment, a verified urban temperature value; land subsidence (low relevance for Austria).
-7. Sediment and rivers: karst against dolomite supply (the Steyr carries a fifth of the simulated load), trapping in chains of
+6. Sediment and rivers: karst against dolomite supply (the Steyr carries a fifth of the simulated load), trapping in chains of
    run-of-river plants, ratings for the German cuts,
    crop-specific cover, bank erosion; a drainage map for field drains.
-8. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
+7. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
    plans, ice jams beyond the supply works; surface runoff and flood peaks, glaciers, sediment and ecology are being worked
    on in separate branches.
-9. Managed recharge: a groundwater mound under basins (one cell per unit) and the effluent load of injected wastewater.
+8. Managed recharge: a groundwater mound under basins (one cell per unit) and the effluent load of injected wastewater.
 
 **Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a
 primary source (`docs/verification.md` section 7.3), springs without a global database, benchmarks of Rust land columns

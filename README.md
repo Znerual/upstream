@@ -19,7 +19,7 @@ supply and budget windows, a newspaper of historic world events, a climate windo
 packages exist for the Ybbs at Opponitz and at Greimpersdorf, the Oetztaler Ache and the whole of Austria (10 km and 5 km
 units). `scripts/release.sh` builds a self-contained Linux x86_64 (and, untested, Windows x86_64) release folder and archive. Campaigns can be saved and loaded, and end after 2100
 with a grade; scenarios and a sandbox are the other modes. Not done: a test of the Windows build (it is cross-compiled and
-exported, never run), a listening test of the music and the sounds, and the choice of a licence (an owner decision; `CREDITS.md` lists the attributions and the data that restrict a public
+exported, never run), and the choice of a licence (an owner decision; `CREDITS.md` lists the attributions and the data that restrict a public
 release). The open points are in `docs/design.md` section 10.
 
 ## Layout

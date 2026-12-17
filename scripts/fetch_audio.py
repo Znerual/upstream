@@ -66,7 +66,7 @@ PEAK_LIMIT = -2.0  # dBTP of the encoded music
 SILENCE_LIMIT = 3.0  # seconds below -60 dB at either end of a piece
 SEAM_RATIO_LIMIT = 5.0  # step across the loop point against the typical step
 SEAM_LEVEL_LIMIT_DB = 3.0  # last against first 500 ms of a loop
-TOTAL_LIMIT_MB = 35.0
+TOTAL_LIMIT_MB = 50.0
 
 
 def table(path: Path) -> dict[str, dict]:
