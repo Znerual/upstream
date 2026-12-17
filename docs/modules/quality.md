@@ -607,7 +607,7 @@ modelled, so the river FC comes from the plants only.
   spring intakes leave with the store concentration. Denitrification of the aquifer cells is
   first order (Boettcher et al. 1989): `k = s ln 2 / t_half` with the half-life of nitrate in reduced
   groundwater, 2.5 years (1.4 to 3.5 in the WEKU model of Kunkel and Wendland), times the reduced
-  share `s` of the unit's dominant rock (Molasse 0.025 and Flysch 0.45 tuned, Quaternary gravels,
+  share `s` of the unit's dominant rock (Molasse 0.05 and Flysch 0.18 tuned, Quaternary gravels,
   limestone and other rocks 0: oxic); `SupplyQuality::denitrification_per_day`. The lateral flow between aquifer cells
   carries the cell concentration to the cell it enters. `Basin::spin_up_groundwater_quality` fills
   the stores with the steady state for mean flows and the lateral flows of the spin-up heads, cells
