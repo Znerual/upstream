@@ -90,10 +90,9 @@ def main() -> None:
             continue
         up = np.array(net.upstream(int(places.get(hzb, row["unit"]))))
         area = net.area[up]
-        mean = lambda v: np.average(v[up], axis=0, weights=area)
-        d = np.sqrt(((net.xy - mean(net.xy)) ** 2).sum(axis=1))
-        w = (np.exp(-d / LENGTH_KM) * np.exp(-np.abs(attribute["elevation_m"] - mean(attribute["elevation_m"])) / ELEVATION_M)
-             * np.exp(-np.abs(attribute["karst_share"] - mean(attribute["karst_share"])) / KARST))
+        distance = [np.abs(v - np.average(v[up], axis=0, weights=area))
+                    for v in (net.xy, attribute["elevation_m"], attribute["karst_share"])]
+        w = np.exp(-np.sqrt((distance[0] ** 2).sum(axis=1)) / LENGTH_KM - distance[1] / ELEVATION_M - distance[2] / KARST)
         w[up] = OWN * np.maximum(w[up], np.exp(-area.sum() / OWN_AREA_KM2))
         w /= np.sqrt(max(area.sum(), 100.0) / 100.0)
         s = np.array([score(runs[k][hzb], args.period) for k in names])

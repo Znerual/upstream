@@ -49,11 +49,11 @@ def test_a_unit_takes_the_set_that_fits_the_gauge_below_it(country, monkeypatch)
             "--out", str(out)]
     monkeypatch.setattr(sys, "argv", argv)
     parameter_sets.main()
-    assert [r["donor"] for r in csv.DictReader(open(out))] == ["a"] * 4 + ["b"] * 4
+    assert [r["donor"] for r in precipitation_factors.read(out)] == ["a"] * 4 + ["b"] * 4
     # Without the gauge of the second river its units keep the set by similarity.
     monkeypatch.setattr(sys, "argv", [*argv, "--hold-out", "2"])
     parameter_sets.main()
-    assert [r["donor"] for r in csv.DictReader(open(out))] == ["a"] * 8
+    assert [r["donor"] for r in precipitation_factors.read(out)] == ["a"] * 8
 
 
 def test_a_set_that_damps_the_floods_loses():
@@ -76,7 +76,7 @@ def test_the_factors_close_the_water_balance_where_the_gauge_is(country, monkeyp
         str(country / "gauges.csv"), "--donors", str(country / "donors.csv"), "--unit-donors",
         str(country / "similar.csv"), "--covariance", "0,0.15,30,0.01", "--out", str(country / "f.csv")])
     precipitation_factors.main()
-    f = np.array([float(r["factor"]) for r in csv.DictReader(open(country / "f.csv"))])
+    f = np.array([float(r["factor"]) for r in precipitation_factors.read(country / "f.csv")])
     # The first river lacks a tenth of its water, the second none; the two are too far apart to share an error.
     assert (f[:4] > 1.02).all() and (f[:4] < 1.15).all()
     assert np.allclose(f[4:], 1.0, atol=1e-3)
