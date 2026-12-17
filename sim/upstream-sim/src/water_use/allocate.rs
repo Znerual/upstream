@@ -616,6 +616,9 @@ pub(super) fn allocate_inner(
         for &ci in group {
             let c = &claims[ci];
             for (li, l) in nodes[c.node].links.iter().enumerate() {
+                if let Some(n) = &net {
+                    n.refresh_source(l.source, &mut src_left);
+                }
                 outranked[c.link_at + li] = src_left[l.source] < usable0[l.source] - EPS;
             }
         }
@@ -628,6 +631,9 @@ pub(super) fn allocate_inner(
             &mut treat_left,
             &mut net,
         );
+    }
+    if let Some(n) = &net {
+        n.refresh(&mut src_left);
     }
 
     // Results, return flows.
@@ -766,7 +772,9 @@ impl Route<'_> {
 /// round, every ask on it is scaled by the same factor, so the order of the claims does not
 /// matter. The work per round is proportional to the claims still active (a claim that has its
 /// water or no usable link left stays inactive: the capacities only shrink) and the buffers are
-/// reused between rounds.
+/// reused between rounds. With the river-aware sweep a draw changes the limit of every source on
+/// its river, so `src_left` of a river source is computed where it is read (a network of a thousand
+/// reaches has thousands of draws a day).
 fn fill_group(
     group: &[usize],
     claims: &mut [Claim],
@@ -810,9 +818,13 @@ fn fill_group(
                 return !compact;
             }
             let node = &nodes[c.node];
-            let Some(li) = (0..node.links.len())
-                .find(|&li| link_left[c.node][li] > EPS && src_left[node.links[li].source] > EPS)
-            else {
+            let Some(li) = (0..node.links.len()).find(|&li| {
+                let s = node.links[li].source;
+                if let Some(n) = net.as_ref() {
+                    n.refresh_source(s, src_left);
+                }
+                link_left[c.node][li] > EPS && src_left[s] > EPS
+            }) else {
                 return !compact;
             };
             let s = node.links[li].source;
@@ -849,6 +861,9 @@ fn fill_group(
             if public {
                 f = f.min(a.treat0 / treat_ask[node_i]);
             }
+            if let Some(n) = net.as_ref() {
+                n.refresh_source(s, src_left);
+            }
             let take = (a.want * f).min(src_left[s]).min(link_left[node_i][li]);
             let take = if public {
                 take.min(treat_left[node_i])
@@ -858,7 +873,6 @@ fn fill_group(
             src_left[s] -= take;
             if let Some(n) = net.as_mut() {
                 n.draw(s, take);
-                n.refresh(src_left);
             }
             link_left[node_i][li] -= take;
             if public {

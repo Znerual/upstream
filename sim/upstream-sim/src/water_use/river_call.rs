@@ -219,10 +219,15 @@ impl CallState {
 
     /// Writes the current limit of every river source into `src_left`.
     pub(crate) fn refresh(&self, src_left: &mut [f64]) {
-        for (k, r) in self.reach_of.iter().enumerate() {
-            if r.is_some() {
-                src_left[k] = self.limit(k);
-            }
+        for k in 0..self.reach_of.len() {
+            self.refresh_source(k, src_left);
+        }
+    }
+
+    /// Writes the current limit of source `k` into `src_left` if it is a river source.
+    pub(crate) fn refresh_source(&self, k: usize, src_left: &mut [f64]) {
+        if self.reach_of[k].is_some() {
+            src_left[k] = self.limit(k);
         }
     }
 

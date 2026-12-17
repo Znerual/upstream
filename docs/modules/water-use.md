@@ -159,6 +159,10 @@ seniority, a shared reach pool, a comparison with an independent chain sweep on 
 (also checking flow conservation and the flow minimum at every intake), pass-through of the
 other models, and a basin water balance with and without the sweep.
 
+Run time: a withdrawal changes the limit of every source on its river, so the limit of a source is computed where it is
+read. Until 2026-12-17 every withdrawal renewed all limits, and a season on the 10 km map of Austria under this law took 16 times as
+long (21 years with the law from 1974: 1,484 s, now 94 s, same results).
+
 Demo (`upstream-cli irrigation call-demo`, Ybbs at Greimpersdorf, results in `docs/validation.md`):
 two rights holders, an artificial drought, three laws.
 
