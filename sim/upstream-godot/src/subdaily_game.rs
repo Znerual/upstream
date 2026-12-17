@@ -170,7 +170,7 @@ impl FlashRecord {
 /// Attaches the hourly step to the game when the region has a cascade table
 /// (`regions/<region>/rain_cascade.toml`) and the nesting settings (`regions/common/
 /// subdaily.toml`): the units with at most `nest_upstream_km2` of upstream area are nested; the
-/// lag of each from Kirpich's time of concentration over a flow path after Hack's law.
+/// lag of each from Giandotti's time of concentration over a flow path after Hack's law.
 pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), String> {
     let (Ok(cascade), Ok(settings)) = (
         std::fs::read_to_string(regions_dir.join(region).join("rain_cascade.toml")),

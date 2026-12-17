@@ -10,7 +10,7 @@ source = "Units with at most this upstream area run the hourly step: every unit 
 [quick_paths]
 value = 1
 status = "estimated"
-source = "1: surface runoff, upper-zone quick flow and karst conduits pass the hours with their own time constants and the rivers carry them downstream at the celerity of their channel (docs/modules/subdaily.md, section 2.1; linear reservoirs of Chow, Maidment and Mays 1988, lag of Kirpich 1940, Muskingum-Cunge after Cunge 1969). 0: one reservoir per unit for the filtered local runoff (until 2026-12-15); its peaks were 0.6 of the eHYD instantaneous maxima at the gauges above 150 km2."
+source = "1: surface runoff, upper-zone quick flow and karst conduits pass the hours with their own time constants and the rivers carry them downstream at the celerity of their channel (docs/modules/subdaily.md, section 2.1; linear reservoirs of Chow, Maidment and Mays 1988, lag of Giandotti 1934, Muskingum-Cunge after Cunge 1969). 0: one reservoir per unit for the filtered local runoff (until 2026-12-15); its peaks were 0.6 of the eHYD instantaneous maxima at the gauges above 150 km2."
 
 [flash_specific_m3s_km2]
 value = 0.5

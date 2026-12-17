@@ -4,7 +4,7 @@
 //! hourly infiltration capacity instead of the daily expectation), the storm-water basins step by
 //! the hour (their throttle cuts the urban peak; [`crate::stormwater::DetentionBasin::step_hours`])
 //! and the quick part of the unit's local runoff passes an hourly linear reservoir whose constant
-//! is the lag of the small catchment (0.6 times Kirpich's time of concentration, SCS lag). The
+//! is the lag of the small catchment (0.6 times Giandotti's time of concentration, SCS lag). The
 //! quick part is separated from the daily local runoff by the one-parameter digital filter of
 //! Lyne and Hollick (1979), `q_f(t) = a q_f(t-1) + (1 + a)/2 (Q(t) - Q(t-1))`, `a = 0.925`
 //! (Nathan and McMahon 1990, Water Resources Research 26, 1465-1473), so karst units, whose
@@ -67,15 +67,12 @@ pub struct SubdailyLayer {
     shape: Vec<Option<[f64; 24]>>,
 }
 
-/// Kirpich's (1940) time of concentration, hours, for a flow path of `length_m` with the mean
-/// slope `slope` (m/m): `t_c = 0.0195 L^0.77 S^-0.385` minutes (L in m).
-pub fn kirpich_tc_hours(length_m: f64, slope: f64) -> f64 {
-    0.0195 * length_m.max(10.0).powf(0.77) * slope.max(1e-4).powf(-0.385) / 60.0
-}
-
-/// SCS lag of a small catchment, hours: 0.6 times the time of concentration, at least an hour.
-pub fn lag_hours(length_m: f64, slope: f64) -> f64 {
-    (0.6 * kirpich_tc_hours(length_m, slope)).max(1.0)
+/// Giandotti's (1934) time of concentration, hours, of a catchment of `area_km2` with a main stream
+/// of `length_m` and a mean elevation `height_m` above the outlet:
+/// `t_c = (4 sqrt(A) + 1.5 L) / (0.8 sqrt(H))` (km2, km, m). Fitted to catchments of 170 km2 and more;
+/// Kirpich's (1940) formula, used until 2026-12-17, comes from fields of less than a square kilometre.
+pub fn giandotti_tc_hours(area_km2: f64, length_m: f64, height_m: f64) -> f64 {
+    (4.0 * area_km2.sqrt() + 1.5 * length_m / 1000.0) / (0.8 * height_m.max(1.0).sqrt())
 }
 
 /// Main stream length of a catchment of `area_km2`, m: Hack (1957), `1.4 A^0.6` in miles and
@@ -85,13 +82,10 @@ pub fn hack_length_m(area_km2: f64) -> f64 {
 }
 
 /// Lag of a catchment of `area_km2` whose mean elevation lies `height_m` above its outlet, hours:
-/// [`lag_hours`] over the stream length of [`hack_length_m`] with twice that height as its relief.
+/// 0.6 times the time of concentration (SCS lag) over the stream length of [`hack_length_m`], at
+/// least an hour.
 pub fn catchment_lag_hours(area_km2: f64, height_m: f64) -> f64 {
-    let length_m = hack_length_m(area_km2);
-    lag_hours(
-        length_m,
-        (2.0 * height_m.max(1.0) / length_m).clamp(0.002, 0.3),
-    )
+    (0.6 * giandotti_tc_hours(area_km2, hack_length_m(area_km2), height_m)).max(1.0)
 }
 
 /// Random stream of every unit's rain cascade when neighbouring units share their storms: the
@@ -377,13 +371,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn kirpich_and_lag_of_small_catchments() {
-        // 10 km at 2 %: about 1.4 hours (Kirpich), lag about 0.8 h, at least 1 h.
-        let tc = kirpich_tc_hours(10_000.0, 0.02);
-        assert!((tc - 0.0195 * 10_000f64.powf(0.77) * 0.02f64.powf(-0.385) / 60.0).abs() < 1e-12);
-        assert!(tc > 1.0 && tc < 2.0, "{tc}");
-        assert_eq!(lag_hours(1_000.0, 0.2), 1.0);
-        assert!(lag_hours(60_000.0, 0.005) > lag_hours(10_000.0, 0.02));
+    fn concentration_time_and_lag_of_catchments() {
+        // 100 km2, 20 km of stream, 400 m above the outlet: (40 + 30) / 16 = 4.375 hours.
+        assert!((giandotti_tc_hours(100.0, 20_000.0, 400.0) - 4.375).abs() < 1e-12);
+        // A small steep catchment answers within the hour, a flat or large one later.
+        assert_eq!(catchment_lag_hours(1.0, 400.0), 1.0);
+        assert!(catchment_lag_hours(100.0, 50.0) > catchment_lag_hours(100.0, 800.0));
+        assert!(catchment_lag_hours(200.0, 400.0) > catchment_lag_hours(50.0, 400.0));
+        // A flat unit (mean elevation at or below the outlet) stays finite.
+        assert!(catchment_lag_hours(100.0, -5.0).is_finite());
     }
 
     /// The same daily quick runoff falling in a short burst gives a higher instantaneous peak

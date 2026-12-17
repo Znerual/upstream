@@ -9,7 +9,7 @@
 //!
 //! 1. **Surface runoff** (infiltration excess, frozen ground, sealed surfaces) reaches the unit's
 //!    outlet through one reservoir with the lag of the overland and channel path, 0.6 times the
-//!    time of concentration of Kirpich (1940) ([`crate::subdaily::lag_hours`]). The infiltration
+//!    time of concentration of Giandotti (1934) ([`crate::subdaily::catchment_lag_hours`]). The infiltration
 //!    excess falls in the hours whose rain exceeds the unit's effective capacity
 //!    ([`excess_hours`]), the rest in the hours of the rain.
 //! 2. **Upper-zone quick flow** passes its own store with the calibrated coefficient `k0` first.
