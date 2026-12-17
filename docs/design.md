@@ -417,6 +417,10 @@ then 19-22):
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
     through approval.
+    Since 2026-12-17 straightened and built rivers can be restored (`docs/modules/river-restoration.md`: prices of the Austrian
+    restoration concepts, response over six years), quotes name the status to expect, and the reference script joins river
+    works: the ecology index of the Ybbs to 2100 rises from 0.66 to 0.74 (Opponitz) and from 0.62 to 0.73 (Greimpersdorf), almost
+    all of it by floodplains and fish passes. Open: impoundments and water rights, a survey of the diked reaches.
 18. Sub-daily hydrology (done 2026-11-25, `docs/modules/subdaily.md`): an hourly step nested in the daily model for
     small catchments (upstream area up to 150 km2) and towns with storm-water basins. Daily rain is disaggregated by a
     multiplicative cascade fitted on six GeoSphere hourly stations (held-out stations: annual maximum hour 13 % high,

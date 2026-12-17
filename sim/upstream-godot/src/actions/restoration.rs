@@ -105,7 +105,7 @@ impl Campaign {
                 Some(Action::RiverRestoration { unit: u, km, .. }) if *u == unit => Some(*km),
                 _ => None,
             })
-            .sum();
+            .fold(0.0, |sum, km| sum + km);
         let all = self.survey_of(unit).map_or(0.0, |s| {
             s.restorable_km(&rules.params(rules.response_share))
         });

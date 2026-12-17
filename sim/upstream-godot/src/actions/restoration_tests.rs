@@ -66,6 +66,7 @@ fn an_order_is_priced_by_river_and_town_and_bounded_by_the_room() {
     // Straight 0.5, built 0.2, town 0.1: 8 km altered, nine tenths of it free-flowing.
     let all = rules.max_share * 0.9 * 8.0;
     assert!((c.restoration_km(1).1 - all).abs() < 1e-9);
+    assert_eq!(format!("{:.1}", c.restoration_km(1).0), "0.0");
     let q = c.quote(&g, &order(1, 4.0)).unwrap();
     let size = rules.size_of(30);
     let price = 4.0 * (size.town_meur_per_km / 8.0 + 7.0 * size.open_meur_per_km / 8.0);
