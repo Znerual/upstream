@@ -62,18 +62,22 @@ const LAWS: [(&str, f64, i32); 4] = [
 /// Approval above which the strategy passes a law.
 const LAW_APPROVAL: f64 = 55.0;
 
-/// Raises the carbon price by a fifth of its range (40 EUR/t); whether the law was ordered.
-fn carbon_step(c: &mut Campaign) -> bool {
+/// Approval above which it raises the water charge while the fund is in debt.
+const LEVY_APPROVAL: f64 = 50.0;
+
+/// Raises a law by `step` of its range, up to the share `top`; whether the law was ordered.
+fn raise(c: &mut Campaign, law: &str, step: f64, top: f64) -> bool {
     let views = c.policy_views();
-    let Some(v) = views.iter().find(|v| v.id == "carbon_price") else {
+    let Some(v) = views.iter().find(|v| v.id == law) else {
         return false;
     };
-    let level = v.min + ((v.level - v.min) / (v.max - v.min) + 0.2) * (v.max - v.min);
-    level <= v.min + tuning("CARBON", CARBON_TOP) * (v.max - v.min) + 1e-9
+    let share = (v.level - v.min) / (v.max - v.min);
+    let level = v.min + (share + step).min(top) * (v.max - v.min);
+    level > v.level + 1e-9
         && v.pending_level.is_none()
-        && !auto::vetoed(c.state(), "carbon_price")
+        && !auto::vetoed(c.state(), law)
         && c.state().political_capital >= v.capital_cost
-        && c.plan_policy("carbon_price", level, None).is_ok()
+        && c.plan_policy(law, level, None).is_ok()
 }
 
 /// Highest carbon price of the strategy, share of the range of the law.
@@ -246,17 +250,25 @@ impl Strategy {
             };
         }
         let approval = c.state().mean_approval(c.config());
+        // A fund in debt builds nothing: the water charge comes before the other laws.
+        let limit = debt_limit() * c.state().gdp_meur_year;
+        let levied = self.has("laws")
+            && approval > tuning("LEVY_APPROVAL", LEVY_APPROVAL)
+            && c.state().debt_meur > 0.5 * limit
+            && raise(c, "water_tax", 0.3, 1.0);
         let summit = g.climate.as_ref().is_some_and(|cl| cl.summit_open());
         if self.has("climate") && summit {
             // Each summit one step of the carbon price, if the country and parliament bear it.
             let governs = c.state().opposition_since.is_none();
-            let step = governs && approval > tuning("APPROVAL", LAW_APPROVAL) && carbon_step(c);
+            let step = governs
+                && approval > tuning("APPROVAL", LAW_APPROVAL)
+                && raise(c, "carbon_price", 0.2, tuning("CARBON", CARBON_TOP));
             if let Some(cl) = g.climate.as_mut() {
                 let cut = pledge(cl, step);
                 cl.set_pledge(cut);
             }
         }
-        if self.has("laws") && approval > tuning("APPROVAL", LAW_APPROVAL) {
+        if self.has("laws") && !levied && approval > tuning("APPROVAL", LAW_APPROVAL) {
             let views = c.policy_views();
             let year = g.current_date().map_or(0, |d| d.year);
             let free = |id: &str| !auto::vetoed(c.state(), id);
@@ -276,7 +288,6 @@ impl Strategy {
         if (c.state().maintenance_level - upkeep).abs() > 1e-9 {
             c.plan_maintenance_level(upkeep);
         }
-        let limit = debt_limit() * c.state().gdp_meur_year;
         let mut room = 0.15 * (limit - c.state().debt_meur);
         if self.has("research") {
             let mut list = c.research_list(g);
