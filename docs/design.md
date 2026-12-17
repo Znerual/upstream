@@ -480,7 +480,8 @@ layer, quality module, front end) are done; section 9 holds their results. What 
    published. Open: the flags of `CREDITS.md`, the country package (about 1.1 GB of data, about 1.0 GB as an archive), a run of
    the Windows build (`scripts/release.sh --platform windows` cross-compiles and exports it; it was never run) and a macOS
    build.
-3. Listening test of the sound (`docs/modules/audio.md`): the files were generated and measured, never heard.
+3. Listening test of the music and the sounds (`docs/modules/audio.md`): the recordings were chosen by documentation and
+   measurement, never heard by their editor.
 4. Saving and loading a game, campaign goals, scenarios, a sandbox mode and a debrief: in progress on separate branches
    (2026-12-15).
 

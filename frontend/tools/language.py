@@ -6,7 +6,7 @@ Rust sources and the region tables and compares it with the catalogues `frontend
     uv run -q --no-project python frontend/tools/language.py update   write missing entries (empty) and references
     uv run -q --no-project python frontend/tools/language.py todo [FILE]   the entries without a translation
 
-A source text is the key. Catalogues: `scripts.po` (frontend/scripts, news captions), `rules.po` (regions),
+A source text is the key. Catalogues: `scripts.po` (frontend/scripts, news captions, pieces of music), `rules.po` (regions),
 `simulation.po` (Rust), and `patterns.po`, written by hand: texts that the code puts together from
 parts, so that no source holds them in one piece.
 """
@@ -122,11 +122,14 @@ def script_texts():
                 word = table and re.search(r":\s*$", before) and re.search(r"[a-z]{2}", text)
                 if word or is_text(text):
                     yield text, f"frontend/scripts/{path.name}:{number}"
-    for section in (ROOT / "frontend/assets/news/credits.cfg",):
+    for section, fields in (
+        (ROOT / "frontend/assets/news/credits.cfg", "title|caption|credit"),
+        (ROOT / "frontend/assets/music/playlist.cfg", "title|composer|performer|licence"),
+    ):
         for number, line in enumerate(section.read_text().split("\n"), 1):
-            m = re.match(r'(title|caption|credit)\s*=\s*"(.*)"\s*$', line)
+            m = re.match(rf'({fields})\s*=\s*"(.*)"\s*$', line)
             if m:
-                yield m.group(2).replace('\\"', '"'), f"frontend/assets/news/credits.cfg:{number}"
+                yield m.group(2).replace('\\"', '"'), f"{section.relative_to(ROOT)}:{number}"
 
 
 def table_texts():

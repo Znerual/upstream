@@ -1068,6 +1068,10 @@ msgid "Master"
 msgstr "Gesamt"
 
 #: frontend/scripts/audio.gd
+msgid "Music"
+msgstr "Musik"
+
+#: frontend/scripts/audio.gd
 msgid "Ambience"
 msgstr "Umgebung"
 
@@ -1092,8 +1096,8 @@ msgid "Mute"
 msgstr "Stumm"
 
 #: frontend/scripts/audio.gd
-msgid "The sounds are generated for the game. They are kept in the settings of this computer."
-msgstr "Die Klänge wurden für das Spiel erzeugt. Die Einstellung bleibt auf diesem Computer gespeichert."
+msgid "River, wind, rain, thunder, pen and paper are recordings from BigSoundBank (CC0). The volumes are kept on this computer."
+msgstr "Fluss, Wind, Regen, Donner, Stift und Papier sind Aufnahmen von BigSoundBank (CC0). Die Lautstärken bleiben auf diesem Computer gespeichert."
 
 #: frontend/scripts/build_mode.gd
 msgid "Lakes"
@@ -3315,6 +3319,22 @@ msgstr "Verlorene Stärke"
 msgid "%.0f %% of the circulation in the end"
 msgstr "{1} % der Strömung am Ende"
 
+#: frontend/scripts/music.gd
+msgid "Next piece"
+msgstr "Nächstes Stück"
+
+#: frontend/scripts/music.gd
+msgid "Silence between two pieces"
+msgstr "Stille zwischen zwei Stücken"
+
+#: frontend/scripts/music.gd
+msgid "All pieces and their credits"
+msgstr "Alle Stücke und ihre Nachweise"
+
+#: frontend/scripts/music.gd
+msgid "The recordings were cut, faded at the ends and brought to one loudness for the game. Their sources are in CREDITS.md."
+msgstr "Die Aufnahmen wurden für das Spiel geschnitten, an den Enden ein- und ausgeblendet und auf eine Lautheit gebracht. Ihre Quellen stehen in CREDITS.md."
+
 #: frontend/scripts/native.gd
 msgid "The game data is older than the region tables."
 msgstr "Die Spieldaten sind älter als die Regionaltabellen."
@@ -5462,3 +5482,159 @@ msgstr "Foto: Ewald Gabardi, CC BY-SA 3.0, über Wikimedia Commons"
 #: frontend/assets/news/credits.cfg
 msgid "Floodwater of the August 2002 flood in Schladming, Styria."
 msgstr "Das Hochwasser vom August 2002 in Schladming, Steiermark."
+
+#: frontend/assets/music/playlist.cfg
+msgid "Aria from the Goldberg Variations"
+msgstr "Aria aus den Goldberg-Variationen"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Johann Sebastian Bach"
+msgstr "Johann Sebastian Bach"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Kimiko Ishizaka, piano"
+msgstr "Kimiko Ishizaka, Klavier"
+
+#: frontend/assets/music/playlist.cfg
+msgid "CC0 1.0"
+msgstr "CC0 1.0"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Prelude in C major"
+msgstr "Präludium in C-Dur"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Prelude in E major"
+msgstr "Präludium in E-Dur"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Adagio from the Lark Quartet"
+msgstr "Adagio aus dem Lerchenquartett"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Joseph Haydn"
+msgstr "Joseph Haydn"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Musopen String Quartet"
+msgstr "Musopen String Quartet"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Public domain"
+msgstr "Gemeinfrei"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Andante cantabile from the Piano Sonata K. 333"
+msgstr "Andante cantabile aus der Klaviersonate KV 333"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Wolfgang Amadeus Mozart"
+msgstr "Wolfgang Amadeus Mozart"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Brendan Kinsella, piano"
+msgstr "Brendan Kinsella, Klavier"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Andante from the Piano Sonata D. 664"
+msgstr "Andante aus der Klaviersonate D 664"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Franz Schubert"
+msgstr "Franz Schubert"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Paul Pitman, piano"
+msgstr "Paul Pitman, Klavier"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Nocturne in E flat major"
+msgstr "Nocturne in Es-Dur"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Frédéric Chopin"
+msgstr "Frédéric Chopin"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Frank Levy, piano"
+msgstr "Frank Levy, Klavier"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Waltz in A flat major"
+msgstr "Walzer in As-Dur"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Johannes Brahms"
+msgstr "Johannes Brahms"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Mark Bodino, guitar"
+msgstr "Mark Bodino, Gitarre"
+
+#: frontend/assets/music/playlist.cfg
+msgid "CC BY 3.0"
+msgstr "CC BY 3.0"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Sarabande from the Holberg Suite"
+msgstr "Sarabande aus der Holberg-Suite"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Edvard Grieg"
+msgstr "Edvard Grieg"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Marine Chamber Orchestra, strings"
+msgstr "Marine Chamber Orchestra, Streicher"
+
+#: frontend/assets/music/playlist.cfg
+msgid "As The Crow Flies"
+msgstr "As The Crow Flies"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Axletree"
+msgstr "Axletree"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Axletree, guitar"
+msgstr "Axletree, Gitarre"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Lágrima"
+msgstr "Lágrima"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Francisco Tárrega"
+msgstr "Francisco Tárrega"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Allegro moderato from the Piano Sonata in F major"
+msgstr "Allegro moderato aus der Klaviersonate in F-Dur"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Ivan Ilić, piano"
+msgstr "Ivan Ilić, Klavier"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Romanza from the String Quartet op. 51"
+msgstr "Romanze aus dem Streichquartett op. 51"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Antonín Dvořák"
+msgstr "Antonín Dvořák"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Morning Mood from Peer Gynt"
+msgstr "Morgenstimmung aus Peer Gynt"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Czech National Symphony Orchestra"
+msgstr "Tschechisches Nationales Symphonieorchester"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Romance"
+msgstr "Romanze"
+
+#: frontend/assets/music/playlist.cfg
+msgid "Anonymous (Spain)"
+msgstr "Anonym (Spanien)"
