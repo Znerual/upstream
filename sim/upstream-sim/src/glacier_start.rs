@@ -148,8 +148,6 @@ pub fn start_geometry(part: &Part, excess_km3: f64, cell_km2: f64, band_m: f64) 
                 slope_deg: None,
                 radiation: None,
                 precipitation_factor: 1.0,
-                factor_season: None,
-                melt_factor: 1.0,
             },
             cells,
         });
@@ -318,8 +316,6 @@ mod tests {
                 slope_deg: None,
                 radiation: None,
                 precipitation_factor: 1.0,
-                factor_season: None,
-                melt_factor: 1.0,
             })
             .collect();
         let forefield = (0..20)

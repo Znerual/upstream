@@ -17,8 +17,7 @@
 //! - `phase`: shift of the temperatures between which snow turns to rain, K;
 //! - `bands`: band table instead of `--glaciers`;
 //! - `fit`: 1 fits the precipitation factors (options of `--fit-date`), 0 (default) takes those of the table;
-//! - `factor-season`, `factor-range`, `fit-melt`, `accumulation-profile`,
-//!   `prior-spread`, `also-date`, `also-grid`, `geodetic`, `geodetic-years`: as the options of `--fit-date`, for this set;
+//! - `accumulation-profile`: as the option of `--fit-date`, for this set;
 //! - `hold`: year until which the geometry is held.
 //!
 //! `--future CSV` continues every set after the record: one line per year, `year,source_year,dt_01..dt_12,p_01..p_12`, a
@@ -216,20 +215,8 @@ pub fn run(inputs: &Inputs, options: &Options, layer: &GlacierLayer) -> Result<(
         if let Some(bands) = keys.get("bands") {
             own.insert("glaciers".into(), bands.clone());
         }
-        for k in [
-            "factor-season",
-            "factor-range",
-            "fit-melt",
-            "accumulation-profile",
-            "prior-spread",
-            "also-date",
-            "also-grid",
-            "geodetic",
-            "geodetic-years",
-        ] {
-            if let Some(v) = keys.get(k) {
-                own.insert(k.into(), v.clone());
-            }
+        if let Some(profile) = keys.get("accumulation-profile") {
+            own.insert("accumulation-profile".into(), profile.clone());
         }
         let rows = if keys.get("fit").is_some_and(|v| v != "0") {
             own.insert("fit-out".into(), format!("{dir}/{name}"));

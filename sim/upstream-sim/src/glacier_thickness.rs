@@ -11,6 +11,9 @@
 //!   terminus). Mapped ice is thin below the headwalls and thickest in the lower half, so a tongue
 //!   outlasts the first decades of a retreat (`docs/modules/snow-glacier.md`, "Geometry that keeps its
 //!   tongues").
+//!
+//! [`profile_accumulation`] uses the same kind of profile for the snow: the accumulation of a band over the mean of its
+//! glacier, from measured winter balances.
 
 use crate::glacier::{BAHR_C_KM, BAHR_GAMMA};
 
@@ -162,5 +165,21 @@ mod tests {
         assert!((volume - s.volume_km3(area)).abs() < 1e-12);
         assert!(h[3] > h[0] && h[0] > h[9]);
         assert!(Profile::parse("position,relative_thickness\n0.5,1\n0.2,1\n").is_err());
+    }
+
+    #[test]
+    fn the_accumulation_profile_moves_snow_within_the_glacier_and_adds_none() {
+        let p = Profile::parse("relative_elevation,factor\n0.0,0.8\n0.5,1.1\n1.0,0.7\n").unwrap();
+        let bands: Vec<(f64, f64)> = (0..9)
+            .map(|k| (2600.0 + 100.0 * f64::from(k), 0.3 + 0.1 * f64::from(k)))
+            .collect();
+        let f = profile_accumulation(&bands, &p);
+        let area: f64 = bands.iter().map(|b| b.1).sum();
+        let mean = f.iter().zip(&bands).map(|(f, b)| f * b.1).sum::<f64>() / area;
+        assert!((mean - 1.0).abs() < 1e-12);
+        // Top to middle and terminus to middle as in the profile, whatever the area of the bands.
+        assert!((f[8] / f[4] - 0.8 / 1.1).abs() < 1e-12);
+        assert!((f[0] / f[4] - 0.7 / 1.1).abs() < 1e-12);
+        assert_eq!(profile_accumulation(&[(3000.0, 0.04)], &p), vec![1.0]);
     }
 }

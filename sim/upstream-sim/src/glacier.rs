@@ -286,13 +286,6 @@ pub struct GlacierBand {
     /// a correction: the precipitation correction of a glacier or mountain range
     /// ([`crate::glacier_balance_fit`]).
     pub precipitation_factor: f64,
-    /// First and last day of the 365-day calendar (across the turn of the year when the first is the later one) on
-    /// which [`GlacierBand::precipitation_factor`] applies, 1 on the other days; `None`: the whole year. Snow
-    /// that drifts and avalanches onto a glacier, and the snow a gauge misses, belong to the winter.
-    pub factor_season: Option<(u32, u32)>,
-    /// Factor on the degree-day factors of snow and ice of the band, 1 without: glaciers differ in shade,
-    /// aspect, albedo and wind (temperature-index melt only, [`crate::glacier_balance_fit`]).
-    pub melt_factor: f64,
     /// Area (km2) and mean ice thickness (m) of the band at the survey: the reference of
     /// [`GlacierParams::band_area_exponent`].
     pub survey_area_km2: f64,
@@ -319,8 +312,6 @@ impl GlacierBand {
             ice_albedo: None,
             radiation_factor: None,
             precipitation_factor: 1.0,
-            factor_season: None,
-            melt_factor: 1.0,
             survey_area_km2: if live { area_km2 } else { 0.0 },
             survey_thickness_m: if live { ice_thickness_m } else { 0.0 },
             ice_feedback: 1.0,
@@ -359,25 +350,6 @@ impl GlacierBand {
         self.area_km2 = area;
         self.ice_thickness_m = after / area;
         self.elevation_m += depth - depth_before;
-    }
-
-    /// Precipitation factor of the band on `day_of_year`; without a day the factor of the season.
-    pub fn precipitation_factor_on(&self, day_of_year: Option<u32>) -> f64 {
-        match (self.factor_season, day_of_year) {
-            (Some((first, last)), Some(day)) => {
-                let inside = if first <= last {
-                    (first..=last).contains(&day)
-                } else {
-                    day >= first || day <= last
-                };
-                if inside {
-                    self.precipitation_factor
-                } else {
-                    1.0
-                }
-            }
-            _ => self.precipitation_factor,
-        }
     }
 
     /// The same band assigned to outline `outline` of total area `outline_area_km2`.
@@ -516,7 +488,7 @@ impl Glacier {
             bi.temperature_c = t;
             bi.precipitation_mm = input.precipitation_mm
                 * (1.0 + params.precipitation_gradient * dz).max(0.0)
-                * band.precipitation_factor_on(day_of_year);
+                * band.precipitation_factor;
             if humid {
                 bi.vapour_pressure_kpa = input.vapour_pressure_kpa * saturation_vapour_pressure(t)
                     / saturation_vapour_pressure(input.temperature_c);
@@ -535,21 +507,7 @@ impl Glacier {
                 ice_albedo
             };
 
-            let own_snow = match params.snow.melt {
-                MeltModel::DegreeDay { factor, t_melt } if band.melt_factor != 1.0 => {
-                    Some(SnowParams {
-                        melt: MeltModel::DegreeDay {
-                            factor: factor * band.melt_factor,
-                            t_melt,
-                        },
-                        ..params.snow.clone()
-                    })
-                }
-                _ => None,
-            };
-            let sf: SnowFluxes = band
-                .snow
-                .step(own_snow.as_ref().unwrap_or(&params.snow), &bi);
+            let sf: SnowFluxes = band.snow.step(&params.snow, &bi);
             let ice = &params.ice;
             // Surface type feedback (Huss and Hock 2015, section 3.1.4): firn below the snow.
             let firn = band.firn && ice.firn_melt_ratio.is_some();
@@ -566,14 +524,11 @@ impl Glacier {
                 Some(_) if firn => (ice.temp_factor, ice.firn_albedo),
                 _ => (ice_factor, ice_albedo),
             };
-            let mut feedback = if ice.shortwave_factor == 0.0 && !firn {
+            let feedback = if ice.shortwave_factor == 0.0 && !firn {
                 band.ice_feedback * params.feedback.season_factor(band.ice_melt_year_mm)
             } else {
                 1.0
             };
-            if ice.shortwave_factor == 0.0 {
-                feedback *= band.melt_factor;
-            }
             let mut potential = if t > ice.t_threshold {
                 temp_factor * feedback * t + ice.shortwave_factor * (1.0 - albedo) * bi.shortwave_mj
             } else {
@@ -890,12 +845,6 @@ crate::snapshot! { GlacierBand {
         outline_area_km2: f64,
         outline: u32,
         precipitation_factor: f64,
-        // Absent in campaigns saved before the season of the factor: the whole year.
-        #[serde(default)]
-        factor_season: Option<(u32, u32)>,
-        // Absent in campaigns saved before the melt factor of a band.
-        #[serde(default = "one")]
-        melt_factor: f64,
         // Absent in campaigns saved before the band area exponent, which they do not use.
         #[serde(default)]
         survey_area_km2: f64,

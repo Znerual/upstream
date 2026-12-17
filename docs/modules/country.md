@@ -368,7 +368,8 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    per unit (`upstream-cli glaciers`), the start geometry of the 1950 game as for the Oetztal. The geometry is held
    until the survey of 1969 (`[glaciers] hold_until_survey`), and the step **glacier_balance** (after regionalise) fits a
    precipitation factor per glacier to the inventory of 1998 (`docs/modules/snow-glacier.md`, "Start geometry"). The ice
-   thickness comes from `[glaciers] volume_scaling` and `thickness_profile` (same page, "Geometry that keeps its tongues").
+   thickness comes from `[glaciers] volume_scaling` and `thickness_profile` (same page, "Geometry that keeps its tongues"),
+   the spread of the snow over the bands from `accumulation_profile` ("Accumulation by elevation").
 4. **gauges**: every eHYD discharge gauge with a daily series and at least 100 km2 (372 gauges), plus the GKD gauges of
    `[[validation.gauge]]` on the foreign rivers (Danube at Donauwoerth, Kelheim, Schwabelweis and Hofkirchen, Isar at
    Munich and Plattling), with their upstream area on the terrain grid.

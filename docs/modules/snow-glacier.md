@@ -645,6 +645,30 @@ glaciers --variants` (parameter sets and futures), `pipeline/glacier_response.py
 `pipeline/glacier_geodetic.py` with `--geodetic` (factor from the measured balance of 2000 to 2019 instead of the area of 1998;
 not used: tested with the volumes of the Alps it gives 421 km2 in 1998 against 450 observed).
 
+### Accumulation by elevation
+
+Until 2026-12-17 the precipitation of a glacier was the same on all its bands (but for the small gradient). Against the balances per
+elevation band of the WGMS the uppermost 30 % of the glaciers then gained on average 493 (three calibration glaciers) and 382 mm w.e. a
+year (eight others) too much, hidden in the glacier means by errors of the other sign lower down. It is the part of a glacier that outlasts the warming.
+
+Wind and avalanches take snow from the upper rim and leave it lower down. The table `regions/austria/glacier_accumulation.csv`
+(`[glaciers] accumulation_profile`) holds the measured shape: the winter balance per band over its glacier mean, divided by the modelled
+snow of the same day over its mean, averaged over the Hintereisferner, Vernagtferner and Goldbergkees (`pipeline/glacier_accumulation.py`,
+78 glacier years). It is 0.83 at the top, 1.09 at half the elevation range and 0.78 at the terminus; nine glaciers that did not enter it
+have 0.91, 1.00 and 0.83. `glacier_thickness::profile_accumulation` scales it to a mean of 1 over the area of
+every outline, so it moves snow and adds none, and `country glaciers --fit-date --accumulation-profile CSV` multiplies it into the
+`precipitation_factor` of the bands before the factor per glacier is fitted. The models, the GPU path and the saved
+games need no change: only the values of the column differ. The shape belongs to the ground (the place of a band in the range of the
+surveyed outline) and stays when the glacier shrinks. The small glaciers get the same shape as the large ones, although none
+below 1 km2 was measured.
+
+Result (docs/validation, "Glacier balance by elevation"): the surplus at the top falls from 382 to 146 mm w.e. a year on the eight held-out
+glaciers with band balances, and their annual balances improve; on the calibration glaciers the band balances improve and the score of the
+annual balances gets slightly worse. In the same entry, tested and not adopted: a precipitation factor for the winter only (the measured winter snow on
+the glaciers is 1.8 to 2.9 times the gridded winter precipitation, while the gauges near the ice agree with the grid in both
+seasons), a melt factor per glacier with a given precipitation factor, a lower melt threshold of the snow on the glacier
+(`snowmelt` of `--variants`), and the factor from the outlines of 1998 and 2006 and the geodetic balance together.
+
 ### Feedbacks of the ice surface
 
 `upstream_sim::glacier_feedback` multiplies the degree-day factor of bare ice by up to three factors: darkening with the loss of the last five
@@ -820,4 +844,8 @@ names or coordinates are never in code.
 3. Glacier area advance (positive balance) is not modelled; acceptable for a century-scale warming game?
 4. Delta-h coefficients are for Swiss glaciers (Huss et al. 2010, fig. 3b, verified; samples of 8, 12 and 14 glaciers); keep or refit for Austria from repeated inventories?
 5. Should glacier runoff partly recharge the aquifer instead of going directly to the reach?
-6. Debris-covered glaciers and avalanche or wind redistribution are ignored.
+6. Debris-covered glaciers are ignored; avalanches and wind enter only as a mean profile (section "Accumulation by elevation").
+7. In summer the high ice loses less in the model than measured (top of the glaciers 845 against 1,389 mm w.e.), and so do the tongues. No melt
+   law driven by temperature closed the gap without losing the response to warming; radiation on cold days, sublimation and the
+   loss of summer snow are open.
+8. Outlines below 1 km2 keep too much ice (88 against 63 km2 in 2015): they share one factor per mountain group.
