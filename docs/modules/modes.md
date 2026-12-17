@@ -121,7 +121,7 @@ Points of the new script (2026-12-17; Ybbs: means of seeds 1 to 3, spread at mos
 | Ybbs at Opponitz | 2000 | 66.3 | 66.8 | 73.8 |
 | | 2050 | 69.9 | 70.8 | 78.5 |
 | | 2100 | 69.7 | 71.1 | 79.6 |
-| Austria | 2000 | @AP@ | @AO@ | 42.4 |
+| Austria | 2000 | 36.4 | 40.5 | 42.4 |
 
 "Before" is seed 1 with a debt limit of 0.1 % of the GDP on the same rules. The passive runs do not change.
 
@@ -210,6 +210,10 @@ The table was measured again on 2026-12-17 with seed 1, after the change of the 
 earlier round measured every scenario with elections and seeds 1 to 3 (2026-12-16). The
 passive run reaches no scenario's full set of targets and the scripted run reaches all of them, with each seed, also where an
 election was lost: lost elections cost up to 16 seasons in opposition and change no target.
+
+With the script of 2026-12-17 (The reference script; upkeep, floodplains and the rise of the water charge included) the scripted runs reach
+far more on the rivers: 0.74 to 0.79 on the Ybbs and 0.54 to 0.57 on Austria. The values stand in the validation entry of that day;
+the targets above are not yet set again.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).

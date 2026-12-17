@@ -37,12 +37,33 @@ reached good status (Haase et al. 2013).
 |---|---:|---:|---:|---:|---:|
 | Opponitz to 2100 | 0.658 | 0.665 | 0.740 | 48.0 | 59.5 |
 | Greimpersdorf to 2100 | 0.616 | 0.664 | 0.726 | 46.4 | 59.6 |
-| Austria to 2000 | @AEP@ | @AEO@ | 0.562 | @ASO@ | 54.8 |
+| Austria to 2000 | 0.528 | 0.533 | 0.562 | 54.9 | 54.8 |
 
 **Scenarios** with the new script (seed 1, debt limit 0.1 % of the GDP, `laws,rivers,health,supply`, floods with `laws,floods`). The targets of
 `scenarios.toml` are unchanged:
 
-@SC@
+| Scenario | Package | Objective | Target | Passive | Scripted before | Scripted now |
+|---|---|---|---:|---:|---:|---:|
+| Water for the recovery | Austria | safe water | 0.9116 | 0.9108 | 0.9117 | 0.9206 |
+| | | ecology index | 0.527 | 0.525 | 0.530 | 0.551 |
+| | | debt over GDP, at most | 0.0032 | 0.0037 | 0.0028 | -0.0001 |
+| | Greimpersdorf | safe water | 0.958 | 0.952 | 0.964 | 0.964 |
+| | | ecology index | 0.640 | 0.617 | 0.660 | 0.736 |
+| | Opponitz | ecology index | 0.662 | 0.658 | 0.666 | 0.755 |
+| The rivers come back | Austria | ecology index | 0.532 | 0.528 | 0.536 | 0.571 |
+| | Greimpersdorf | ecology index | 0.645 | 0.617 | 0.668 | 0.761 |
+| | Opponitz | ecology index | 0.662 | 0.658 | 0.666 | 0.792 |
+| The floods of 2002 to 2013 | Austria | damage, million EUR, at most | 5,500 | 5,875 | 5,214 | 5,212 |
+| | Greimpersdorf | damage, million EUR, at most | 600 | 1,892 | 35 | 23 |
+| The summer of 2003 | Austria | demand delivered | 0.875 | 0.845 | 0.901 | 0.902 |
+| | Greimpersdorf | demand delivered | 0.750 | 0.699 | 0.777 | 0.779 |
+| The dry years | Austria | demand delivered | 0.920 | 0.884 | 0.955 | 0.956 |
+| | | ecology index | 0.535 | 0.533 | 0.536 | 0.544 |
+| | Greimpersdorf | demand delivered | 0.850 | 0.798 | 0.878 | 0.881 |
+| | | ecology index | 0.645 | 0.617 | 0.668 | 0.742 |
+
+Every scripted run meets all its targets and every passive run misses at least one. The river targets are now close to the passive end and
+can be set higher.
 
 **Limits.** The response share is derived from success counts, not measured as a change of class. The floodplain element counts
 every reach as diked, also brooks in forest, so the gain of the reconnection is an upper bound there. Nothing here was compared with
