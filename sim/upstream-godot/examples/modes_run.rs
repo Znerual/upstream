@@ -16,7 +16,7 @@
 //! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
 //! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions
-//! and the summits.
+//! and the summits, `UPSTREAM_RUNS_REACHES=1` what sets the class of every reach at the end.
 
 use std::path::Path;
 
@@ -262,6 +262,57 @@ impl Strategy {
     }
 }
 
+/// What sets the class of the player's reaches now: length, class, the elements at the worst class
+/// and the shares of the pressures in the combined index; then the length of every class by the
+/// element that limits it.
+fn print_reaches(c: &Campaign, g: &Game) {
+    let mut by = std::collections::BTreeMap::<(u8, String), f64>::new();
+    let mut total = 0.0;
+    for (u, f) in g.facts.ecology.iter().enumerate() {
+        let (Some(class), true) = (f.class, c.ownership().is_own(u)) else {
+            continue;
+        };
+        let km = g.package().reaches[u].length_km;
+        total += km;
+        let at: Vec<String> = f
+            .elements
+            .iter()
+            .filter(|e| e.2 == class)
+            .map(|e| format!("{} {:.2}", e.0, e.1))
+            .collect();
+        let only = if at.len() == 1 { "only " } else { "" };
+        let first = f.elements.first().map_or("", |e| e.0.as_str());
+        *by.entry((class, format!("{only}{first}"))).or_insert(0.0) += km;
+        if g.facts.ecology.len() < 100 {
+            let parts: Vec<String> = f
+                .pressures
+                .iter()
+                .map(|(n, s)| format!("{n} {:.0}%", 100.0 * s))
+                .collect();
+            let rest: Vec<String> = f
+                .elements
+                .iter()
+                .filter(|e| e.2 != class)
+                .map(|e| format!("{}:{}", e.0, e.2))
+                .collect();
+            println!(
+                "    reach {u} {km:.1} km class {class} by [{}] terms [{}] barriers {} passes {} others [{}]",
+                at.join("; "),
+                parts.join(", "),
+                f.barriers,
+                f.fish_passes,
+                rest.join(" ")
+            );
+        }
+    }
+    for ((class, element), km) in &by {
+        println!(
+            "    class {class} by {element}: {:.1} % of the length",
+            100.0 * km / total
+        );
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let dir = Path::new(&args[1]);
@@ -330,6 +381,9 @@ fn main() {
                     println!("    {:?}", c.last().expect("played").turn.budget);
                 }
             }
+        }
+        if std::env::var_os("UPSTREAM_RUNS_REACHES").is_some() {
+            print_reaches(&c, &g);
         }
         let run = c.run();
         let s = &run.state;
