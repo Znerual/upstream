@@ -78,8 +78,10 @@ Traisen at Herzogenburg (mill channels without published flows), the Malta and t
 
 **Effects elsewhere.** Nitrate was tuned on the rivers before this change (`2026-12-17-02-nitrogen-surplus-of-the-regions-interflow-share-and-leaching.md`)
 and needs no new tuning: with the new rivers the error of all gauges stays at 0.30 with a correlation of 0.95 (0.94 before), the median
-ratio goes from 0.95 to 1.09; groundwater 0.48 and 0.76 (0.49 and 0.77). The hydropower of the fleet keeps its mean, 26,899 GWh a year
-after 26,915; storage and pumped-storage plants give 4 and 16 % less after 1993, run-of-river plants 1 % more.
+ratio goes from 0.95 to 1.09; groundwater 0.48 and 0.76 (0.49 and 0.77). The hydropower of the fleet rises from 26,915 to 27,164 GWh a year
+(1950 to 2023). The new transfers first took the water past the plants they feed (Haeusling 53 GWh a year); Haeusling, Mayrhofen and the
+Walgauwerk now take it at the end of the transfer: 192, 698 and 241 GWh against 192, 700 and 333 published (natural inflow).
+The plant table of the 10 km package was older than the scheme table and was built again.
 A campaign on the 10 km map without any decision gets more points, because more people have safe water (mean share to 2023 of 0.936
 after 0.911, seed 1). The references and the scenarios were measured again (`docs/modules/modes.md`).
 
