@@ -693,3 +693,15 @@ msgstr "Nächste Stufe braucht: {1}"
 
 msgid "Locked: needs: %s"
 msgstr "Gesperrt, braucht: {1}"
+
+msgid "below"
+msgstr "unter"
+
+msgid "all"
+msgstr "alle"
+
+msgid "any"
+msgstr "eine"
+
+msgid "at least"
+msgstr "ab"

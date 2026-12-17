@@ -117,6 +117,35 @@ func _run() -> void:
 			main.actions.select_tool(tool["id"])
 			await _walk(main, "tool " + tool["id"])
 		main.actions.select_tool("")
+		for tray in ["build", "world", "menu"]:
+			main.layout.open_tray(tray)
+			await _walk(main, "tray " + tray)
+		main.layout.open_tray("")
+	if main.analysis != null:
+		main.analysis.open()
+		await _walk(main, "find regions, state of the country")
+		main.analysis._start("", main.analysis._order_open().map(func(id): return [id, main.analysis._measures[id]["start"]]), false)
+		await _walk(main, "find regions, every measure")
+		for r in main.analysis.READY:
+			main.analysis.start_ready(r["id"])
+			await _walk(main, "find regions, " + r["id"])
+		main.analysis._fill_names("zzzz")
+		await _walk(main, "find regions, no town")
+		main.analysis._fill_names("")
+		main.analysis.clear()
+		main.layout.show_page("Map views")
+		main.goals._all = true
+		main.goals.show_again()
+		for goal in main.goals._list():
+			main.goals._last = goal["title"]
+			main.goals._praise = 60.0
+			main.goals._fill()
+			await _walk(main, "goals, " + goal["id"])
+			main.goals.done[goal["id"]] = true
+		main.goals._fill()
+		await _walk(main, "goals, all met")
+		main.goals._all = false
+		main.goals.close()
 	if main.run_panel != null:
 		main.run_panel.open()
 		await _walk(main, "run window")

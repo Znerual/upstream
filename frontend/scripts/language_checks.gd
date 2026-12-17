@@ -143,6 +143,10 @@ func _widths() -> Array:
 
 func _check_switch() -> void:
 	var language := Language.current()
+	# The date of the weather on the map runs on and would change its width by itself.
+	for main in root.get_children():
+		if main.get("weather") != null:
+			main.weather.stop()
 	var before: Array = await _widths()
 	Language._apply(Language.SOURCE)
 	var english: Array = await _widths()

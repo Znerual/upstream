@@ -95,5 +95,4 @@ German in `language.rs` (`german_numbers`) and needs a switch for a language wit
   its sentence but not every combination of inserts.
 - German nouns in an insert keep the nominative and take no article; only countries with an article have a choice. An entry must
   be worded so that this is right ("Versprechen an {1}").
-- In German the top bar often takes two rows at 1440 pixels.
 - The German text was written by a language model. No person has proofread it yet.

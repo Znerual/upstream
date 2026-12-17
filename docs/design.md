@@ -277,7 +277,8 @@ Findings from `research/languages-runtime.md`:
 - Engines: Bevy 0.20 and godot-rust gdext 0.5 are both pre-1.0.
 
 Explanations (done 2026-12-16, `docs/modules/explain.md`): chain of causes from a shortage, disease, flood or approval
-back to the weather and the withdrawals, the water balance as a flow diagram, five advisors, a guided tour.
+back to the weather and the withdrawals, the water balance as a flow diagram, five advisors, a guided tour with first goals,
+and a search for regions by measures and limits (`docs/modules/analysis.md`).
 
 Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot of the state between two seasons in a
 versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start

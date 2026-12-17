@@ -471,6 +471,8 @@ pub struct ProjectView {
     pub uid: u32,
     /// Its removal is ordered for the end of the season.
     pub leaving: bool,
+    /// Society project id (`Action::project_id`).
+    pub kind: &'static str,
     pub label: String,
     pub planned: bool,
     pub building: bool,
@@ -1947,6 +1949,7 @@ impl Campaign {
             v.push(ProjectView {
                 uid: 0,
                 leaving: false,
+                kind: a.project_id(),
                 label: a.label(),
                 planned: true,
                 building: false,
@@ -1973,6 +1976,7 @@ impl Campaign {
             v.push(ProjectView {
                 uid: p.uid,
                 leaving: self.plan_removals.contains(&p.uid),
+                kind: meta.action.project_id(),
                 label: meta.action.label(),
                 planned: false,
                 building,

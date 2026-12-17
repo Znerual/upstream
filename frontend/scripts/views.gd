@@ -107,6 +107,8 @@ var _known_open := {}  # views that were open (not locked) before: id -> true
 var _seen := {}  # views selected at least once
 var _new_views := {}  # views opened by research during the game, not looked at yet
 var _legend_hidden := false
+var glance := Callable()  # (box, unit): adds the state of a region to its inspector (analysis.gd)
+var finding := false  # a search for regions colours the map (set_find)
 var _legend_wanted := false
 var _hover_position := Vector2(-1, -1)
 var _hover_dirty := false
@@ -119,7 +121,7 @@ var _focus_tween: Tween
 var _callout: Callout
 var _unit_bytes := PackedByteArray()  # unit.u16 of the package (focus outline and callout)
 var _unit_grid := Vector2i.ZERO
-var _points := {}  # str(units) -> focus_point
+var _unit_sums := PackedVector3Array()  # per unit: sum of x, sum of z and number of map cells
 ## Layers drawn over every view (the weather of the season, weather.gd): {name, tooltip, is_on, toggled,
 ## extra}, listed under the views as check boxes.
 var _overlays: Array[Dictionary] = []
@@ -690,7 +692,7 @@ func _apply_rivers(frame: Dictionary) -> void:
 func set_legend_visible(shown: bool) -> void:
 	_legend_hidden = not shown
 	if _legend_panel != null:
-		_legend_panel.visible = shown and _legend_wanted
+		_legend_panel.visible = shown and _legend_wanted and not finding
 
 
 func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
@@ -842,7 +844,7 @@ func _refresh_inspector() -> void:
 		return
 	var rows: Array = info["rows"]
 	_inspector_kicker.text = Style.units(("%s · unit %d" % [info["title"], selected_unit]).to_upper())
-	_inspector_title.text = Style.units(_place_title(selected_unit))
+	_inspector_title.text = Style.units(place_title(selected_unit))
 	# The first row describes the unit (number, area, elevation): the deck under the headline.
 	var first := 0
 	_inspector_deck.text = ""
@@ -879,11 +881,13 @@ func _refresh_inspector() -> void:
 			Style.gap(_inspector_rows, Style.SPACE_2)
 			_inspector_rows.add_child(flash)
 	_inspector_source.text = Style.units("Source: " + _plain(info["source"]))
+	if glance.is_valid():
+		glance.call(_inspector_rows, selected_unit)
 
 
 ## Headline of a unit: its largest settlement (the inspector of the map names places, not
 ## numbers), else "Unit N"; a foreign unit adds its country.
-func _place_title(unit: int) -> String:
+func place_title(unit: int) -> String:
 	var place: String = sites.place_of(unit) if sites != null else ""
 	var title := "Unit %d" % unit
 	if place.begins_with("near "):
@@ -1070,6 +1074,23 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 	_callout.visible = not units.is_empty() and line != ""
 
 
+## The search for regions (analysis.gd) colours the map: `severity` per unit (0: no match, else to 1) and
+## `unknown` 1 where the value is not known. While it is on, a selected unit gets its outline only, so the
+## found regions stay in colour, and the legend of the view gives way.
+func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool) -> void:
+	var was := finding
+	finding = on
+	terrain_material.set_shader_parameter("has_find", on)
+	if on:
+		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGF)
+		for u in severity.size():
+			image.set_pixel(u, 0, Color(severity[u], float(unknown[u]), 0.0))  # ink: data
+		terrain_material.set_shader_parameter("find_units", ImageTexture.create_from_image(image))
+	if was != on:
+		_focus_selection()
+		_legend_panel.visible = _legend_wanted and not _legend_hidden and not finding
+
+
 func clear_focus() -> void:
 	set_focus(PackedInt32Array())
 
@@ -1082,7 +1103,7 @@ func _set_focus_amount(amount: float) -> void:
 
 ## The selected unit is the focus while nothing else is (a light fade, no callout).
 func _focus_selection() -> void:
-	if selected_unit >= 0:
+	if selected_unit >= 0 and not finding:
 		set_focus(PackedInt32Array([selected_unit]), "", "", Style.FOCUS_DIM * 0.55)
 	else:
 		clear_focus()
@@ -1106,26 +1127,29 @@ func _load_unit_cells() -> void:
 func focus_point(units: PackedInt32Array) -> Vector3:
 	if _unit_bytes.is_empty() or units.is_empty():
 		return Vector3(INF, INF, INF)
-	var key := str(units)
-	if _points.has(key):
-		return _points[key]
-	var wanted := {}
-	for u in units:
-		wanted[u] = true
-	var stride := maxi(1, int(sqrt(float(_unit_grid.x * _unit_grid.y) / 200000.0)))
+	if _unit_sums.is_empty():
+		_sum_units()
 	var sum := Vector2.ZERO
-	var count := 0
+	var count := 0.0
+	for u in units:
+		if u >= 0 and u < _unit_sums.size():
+			sum += Vector2(_unit_sums[u].x, _unit_sums[u].y)
+			count += _unit_sums[u].z
+	if count == 0.0:
+		return Vector3(INF, INF, INF)
+	var c := sum / count
+	return Vector3(c.x, sim.ground_height(c.x, c.y), c.y)
+
+
+## One pass over the map for the middle of every unit.
+func _sum_units() -> void:
+	_unit_sums.resize(sim.unit_count())
+	var stride := maxi(1, int(sqrt(float(_unit_grid.x * _unit_grid.y) / 400000.0)))
 	for z in range(0, _unit_grid.y, stride):
 		for x in range(0, _unit_grid.x, stride):
-			if wanted.has(_unit_bytes.decode_u16((z * _unit_grid.x + x) * 2)):
-				sum += Vector2(x + 0.5, z + 0.5)
-				count += 1
-	var point := Vector3(INF, INF, INF)
-	if count > 0:
-		var c := sum / count
-		point = Vector3(c.x, sim.ground_height(c.x, c.y), c.y)
-	_points[key] = point
-	return point
+			var u := _unit_bytes.decode_u16((z * _unit_grid.x + x) * 2)
+			if u < _unit_sums.size():
+				_unit_sums[u] += Vector3(x + 0.5, z + 0.5, 1.0)
 
 
 func _process(_delta: float) -> void:

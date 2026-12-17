@@ -148,7 +148,7 @@ same bits with and without an adapter, and a save goes on identically on another
 
 - **Start screen** (interactive games): Continue (the newest save that can be loaded and has not ended), New game (campaign,
   scenario or sandbox), Load a campaign.
-- **Saves** (top bar): save under a name, overwrite or delete after a question, load. A name that is taken asks first.
+- **Save and load** (top bar, Menu): save under a name, overwrite or delete after a question, load. A name that is taken asks first.
 - **F5** quick save (one per map and mode), **F9** quick load (asks, because the running campaign is dropped), **Esc** closes the window.
 - **Automatic save** when a new year begins, three files per map and mode in rotation, so that a
   scenario or the sandbox does not replace the saves of the campaign. Automated runs do not write any

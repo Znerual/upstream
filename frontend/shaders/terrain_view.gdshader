@@ -46,6 +46,10 @@
 // With `has_focus` everything outside the focus is faded and desaturated by `focus_dim`, and the
 // focus units and the selected unit get an ink outline along their border, found with
 // `unit_cells` (the unit of every display cell, `unit.u16` of the package as RG8: low, high byte).
+//
+// Find regions (analysis.gd): `find_units` has one texel per unit, R the severity (0 no match, else 0.1 to 1) and G = 1
+// where the player does not know the value. With `has_find` the matching units take the wash from `find_low` to
+// `find_high` with an ink outline around each group, the others fade to the paper, unknown ones under hatching.
 shader_type spatial;
 
 uniform sampler2D view_cells : filter_nearest, repeat_disable;
@@ -65,6 +69,11 @@ uniform bool has_unit_cells = false;
 uniform sampler2D focus_units : filter_nearest, repeat_disable;
 uniform bool has_focus = false;
 uniform float focus_dim = 0.0;
+uniform sampler2D find_units : filter_nearest, repeat_disable;
+uniform bool has_find = false;
+uniform vec3 find_low : source_color = vec3(0.95, 0.81, 0.29);
+uniform vec3 find_mid : source_color = vec3(0.85, 0.55, 0.20);
+uniform vec3 find_high : source_color = vec3(0.70, 0.19, 0.12);
 uniform float wash = 0.0;
 uniform sampler2D ice_cells : filter_nearest, repeat_disable;
 uniform bool has_ice = false;
@@ -129,6 +138,14 @@ bool in_focus(int u) {
 	}
 	ivec2 sz = textureSize(focus_units, 0);
 	return u < sz.x && texelFetch(focus_units, ivec2(u, 0), 0).r > 0.5;
+}
+
+// Severity (R) and gap (G) of a unit in the search; zero outside.
+vec2 find_of(int u) {
+	if (u < 0 || u >= textureSize(find_units, 0).x) {
+		return vec2(0.0);
+	}
+	return texelFetch(find_units, ivec2(u, 0), 0).rg;
 }
 
 float luma(vec3 c) {
@@ -253,6 +270,34 @@ void fragment() {
 		col = mix(col, paper_color, outside_fade);
 	}
 	int me = v_unit > -0.5 ? int(v_unit + 0.5) : -1;
+	if (has_find && me >= 0) {
+		vec2 found = find_of(me);
+		vec3 quiet = mix(vec3(luma(col)), paper_color, 0.62);
+		if (found.r > 0.0) {
+			float x = clamp((found.r - 0.1) / 0.9, 0.0, 1.0);
+			vec3 fc = x < 0.5 ? mix(find_low, find_mid, x * 2.0) : mix(find_mid, find_high, x * 2.0 - 1.0);
+			// The relief stays readable under the wash.
+			col = fc * (0.82 + 0.36 * clamp(luma(base) * 2.0, 0.0, 0.5)) * (1.0 + wash * 0.14 * (vnoise(v_cell * 0.35) - 0.5));
+		} else if (found.g > 0.5) {
+			float stripe = smoothstep(0.62, 0.72, fract((v_cell.x + v_cell.y) * hatch_scale * 0.5));
+			col = mix(quiet, quiet * 0.68, stripe);
+		} else {
+			col = quiet;
+		}
+		if (has_unit_cells && found.r > 0.0) {
+			// The outline runs around a group of matching units, not around each one.
+			vec2 f = fract(v_cell);
+			ivec2 cell = ivec2(floor(v_cell));
+			vec2 w = vec2(fwidth(v_cell.x), fwidth(v_cell.y)) * 1.5;
+			bool edge = (f.x < w.x && find_of(unit_of(cell + ivec2(-1, 0))).r <= 0.0)
+				|| (f.x > 1.0 - w.x && find_of(unit_of(cell + ivec2(1, 0))).r <= 0.0)
+				|| (f.y < w.y && find_of(unit_of(cell + ivec2(0, -1))).r <= 0.0)
+				|| (f.y > 1.0 - w.y && find_of(unit_of(cell + ivec2(0, 1))).r <= 0.0);
+			if (edge) {
+				col = outline_color;
+			}
+		}
+	}
 	bool focused = has_focus && in_focus(me);
 	if (has_focus && !focused) {
 		col = mix(col, mix(vec3(luma(col)), paper_color, 0.55), focus_dim);

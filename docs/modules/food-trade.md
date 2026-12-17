@@ -53,7 +53,7 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   (`food_programmes`).
 - **Society**: households feel the consumer food price (driver `food_price`), farmers the farm income (`farm_income`);
   a price spike of world food prices is a message with the dependence on water abroad.
-- **Food window** (top bar): the harvest year by group (harvest, trend, imports, exports, water per tonne), the national
+- **Food window** (top bar, World): the harvest year by group (harvest, trend, imports, exports, water per tonne), the national
   water balance and prices, charts of the water in the food, production and trade against FAOSTAT, and the dependence.
   The season report has a brief only for a poor or a good harvest.
 
