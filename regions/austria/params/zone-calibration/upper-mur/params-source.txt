@@ -1,1 +1,1 @@
-params.txt = seed-1/params.txt (calibration objective seed-1 0.8876, seed-2 0.8765; seed 3 was stopped on 2026-12-16, the seeds step has not run)
+params.txt = seed-1/params.txt (best of 0.5 * (calibration objective + median 1963-1992 KGE of the served country gauges): seed-1 0.8876 / 0.836 (7 gauges) -> 0.8616, seed-2 0.8765 / 0.798 (7 gauges) -> 0.8372, seed-3 0.8902 / 0.812 (7 gauges) -> 0.8510)
