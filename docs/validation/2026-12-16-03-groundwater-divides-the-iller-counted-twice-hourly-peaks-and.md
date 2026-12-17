@@ -92,9 +92,15 @@ the mean absolute logarithm of simulated over observed for this ratio and for th
   and from 0.446 to 0.457, because the daily maxima above 150 km2 are 8 to 19 % too low already.
 - Country runs after all changes, up to 150 / 150 to 1,000 / above 1,000 km2, 2006-2019: 10 km 1.61 / 1.51 / 1.22 (observed 1.69 /
   1.58 / 1.26), 5 km 1.57 / 1.55 / 1.24 (1.70 / 1.59 / 1.25).
+- The game on the 5 km map after all changes (no run before them), up to 150 / 150 to 1,000 / above 1,000 km2: 1976-1992 1.57 / 1.50 /
+  1.20 (observed 1.50 / 1.46 / 1.25), 2006-2019 1.67 / 1.62 / 1.25 (1.72 / 1.59 / 1.24; 48, 150 and 39 gauges).
 - Ybbs at Greimpersdorf, 2006-2019 (observed 1.62 and 1.92): Ois at Lunz 1.39 with both lags, Kleine Ybbs at Ybbsitz 1.44 to 1.45.
 - Not adopted: damping the hours by the reach store of the daily model (the sum of both errors 0.643 against 0.620), and
   less bare ground in the game's land cover (no relation between the overshoot and the bare share).
+
+**7. What it moves in the game.** Passive scenarios on the 10 km map, seed 1, against `integrate/round5`: damage of the floods of 2002 to 2013
+5,875 to 5,676, with the flood laws 5,214 to 4,583; river index of "recovery" 0.525 to 0.530 and of "clean rivers" 0.528 to 0.532; safe
+water within 0.002; points within 0.3. The targets of `scenarios.toml` were not changed.
 
 **Open.** The Danube below the Enns carries 8 to 10 % too much (Kienstock 1.06 to 1.10 at 10 km, KGE 0.85 to 0.82 in 1993-2023; 0.86 to 0.84 at
 5 km): the dry Mur and Enns had hidden part of a surplus that comes with the Inn (Achleiten 1.10). Graz has 1.10 to 1.14. The
