@@ -671,6 +671,9 @@ pub struct Package {
     /// their weighted capacity, mm/day (`unit_attributes.csv`, optional;
     /// `upstream_sim::land::blended_percolation`).
     pub percolation: Option<(Vec<f64>, Vec<f64>)>,
+    /// Factor on the rain and snow corrections of every unit (optional column
+    /// `precipitation_factor`; the regional water balance, `docs/modules/country.md`, 1.3).
+    pub precipitation_factor: Option<Vec<f64>>,
     /// Map pattern of the aquifer per unit (`unit_geology.csv`: the mean log10 conductivity and
     /// specific yield of the lithology classes, NaN for a unit without mapped cells); `None` without
     /// the file or an aquifer table. The calibrations move it to their aquifer values.
@@ -773,6 +776,16 @@ impl Package {
             (Ok(_), Ok(_)) => Some((column("percolation_share")?, column("percolation_mm_day")?)),
             _ => None,
         };
+        let precipitation_factor = match attributes.column("precipitation_factor") {
+            Ok(_) => Some(column("precipitation_factor")?),
+            Err(_) => None,
+        };
+        if precipitation_factor
+            .as_ref()
+            .is_some_and(|f| f.iter().any(|f| !(0.1..=10.0).contains(f)))
+        {
+            return Err("unit_attributes.csv: precipitation_factor outside 0.1..10".into());
+        }
         let aquifer_pattern = if dir.join("unit_geology.csv").exists() {
             parse_aquifer_pattern(&text("unit_geology.csv")?, units)?
         } else {
@@ -805,6 +818,7 @@ impl Package {
             latitude_deg,
             karst_share,
             percolation,
+            precipitation_factor,
             aquifer_pattern,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
@@ -1043,6 +1057,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             latitude_deg: _,
             karst_share: _,
             percolation: _,
+            precipitation_factor: _,
             aquifer_pattern: _,
             pet_co2_rise: _,
             start: _,
@@ -1105,6 +1120,13 @@ impl upstream_sim::snapshot::Snapshot for Package {
         add("elevation_m", debug_hash(&self.elevation_m));
         add("karst_share", debug_hash(&self.karst_share));
         add("percolation", debug_hash(&self.percolation));
+        // Only a package with the column hashes it: the keys of the others stay as they are.
+        if self.precipitation_factor.is_some() {
+            add(
+                "precipitation_factor",
+                debug_hash(&self.precipitation_factor),
+            );
+        }
         add("aquifer_pattern", debug_hash(&self.aquifer_pattern));
         add("pet_co2_rise", debug_hash(&self.pet_co2_rise));
         add("start", debug_hash(&self.start));
@@ -1274,6 +1296,7 @@ mod tests {
             latitude_deg: vec![30.0, 60.0],
             karst_share: vec![0.0, 0.5],
             percolation: None,
+            precipitation_factor: None,
             observed_m3s: vec![5.0],
             zones: None,
             owners: None,

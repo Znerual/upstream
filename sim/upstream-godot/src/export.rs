@@ -183,6 +183,9 @@ pub struct Options {
     /// `upstream_sim::land::PercolationTable`); with it `unit_attributes.csv` carries every unit's
     /// share in the listed classes and their weighted percolation capacity.
     pub percolation_table: Option<String>,
+    /// Factor on the precipitation corrections per unit (CSV `unit,factor`,
+    /// `pipeline/precipitation_factors.py`): column `precipitation_factor` of the attributes.
+    pub precipitation_factors: Option<String>,
     /// Unit resolution, the `n` of `units-<n>` (200 for 5 km, 40 for 1 km units).
     pub units: u32,
     /// Package directory; must already hold the display terrain (`terrain.json`, `band.u8`).
@@ -450,9 +453,30 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         }
         None => None,
     };
+    let precipitation_factor = match &options.precipitation_factors {
+        Some(path) => {
+            let table = Table::parse(&read_text(path)?, path)?;
+            let mut factor = vec![f64::NAN; units];
+            for k in 0..table.len() {
+                let u = table.number(k, "unit")? as usize;
+                *factor
+                    .get_mut(u)
+                    .ok_or(format!("{path}: unit {u} out of range"))? =
+                    table.number(k, "factor")?;
+            }
+            if factor.iter().any(|f| f.is_nan()) {
+                return Err(format!("{path} does not cover every unit"));
+            }
+            Some(factor)
+        }
+        None => None,
+    };
     let mut attributes = String::from("unit,elevation_m,latitude_deg,karst_share");
     if percolation.is_some() {
         attributes.push_str(",percolation_share,percolation_mm_day");
+    }
+    if precipitation_factor.is_some() {
+        attributes.push_str(",precipitation_factor");
     }
     attributes.push('\n');
     for u in 0..units {
@@ -462,6 +486,9 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         ));
         if let Some((share, value)) = &percolation {
             attributes.push_str(&format!(",{:.6},{:.6}", share[u], value[u]));
+        }
+        if let Some(factor) = &precipitation_factor {
+            attributes.push_str(&format!(",{:.4}", factor[u]));
         }
         attributes.push('\n');
     }

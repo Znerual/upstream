@@ -192,9 +192,21 @@ storage. The region lists the tunnels as `[[diversion]]` in `regions/<country>/s
 lines), with sources; `pipeline/supply_transfers.py` snaps each intake to the cell whose upstream area matches the
 published intake catchment and writes `supply/diversions.csv`; the country runs take it with `--diversions`, the game
 package carries it as `landscape/waterbodies/diversions.csv`, and `WaterbodySchedule::with_diversions` puts the tunnels
-in service in their year. Only tunnels with a published capacity are listed. A line may also end at a river point
+in service in their year. A line may also end at a river point
 (`to = {lat, lon}`): the Achensee, which drains north into the Isar in the terrain, feeds the Achenseekraftwerk on the
 Inn since 1927 (out of the basin).
+
+**Schemes known from the gauge records (2026-12-17).** Most storage schemes publish neither their intakes nor the catchments
+they take from, yet the gauges below them fall to a tenth of their flow in the year the scheme starts, and the model, right
+until then, carries several times the observed water afterwards (Zemmbach at Sausteinaste: 1.02 until 1968, 8 after 1971).
+An intake may therefore name the `share` of the river's water it takes at the gauge, with `catchment_km2` the catchment of
+the river at that point: `share = 1 - (observed / simulated after the start) (simulated / observed before it)`, both from years
+up to 1992. The same ratio in 1993-2023, which the fit has not seen, differs by 0.01 for the three largest schemes and by at
+most 0.08. Ten lines were added this way or from published canal capacities: the Zemm, Ziller, Malta, Trisanna, Ill (Walgau),
+Moell (Fragant) and Melach (Silz), and the Kehrbach, the Katzelsdorfer Zuleitung and the Trautmannsdorfer Kanal of the Leitha.
+A line without a published capacity has no limit (999 m3/s). The catchment that an older line has already taken further
+upstream is subtracted from the area at the outlet. Not modelled for want of flows: the mill channels of the Traisen at
+Herzogenburg, the canals of the Piesting, the collectors of the Stubai and Oetztal valleys and of the upper Lieser.
 
 **Published reservoir catchments.** `reservoir_operation.csv` takes an optional `inflow_catchment_km2`: the published
 catchment with the collector intakes of the reservoir's own unit. It replaces the snapped catchment that sets the

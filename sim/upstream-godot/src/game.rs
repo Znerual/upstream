@@ -652,6 +652,17 @@ impl Game {
             }
             model.unit_land = Some(lands);
         }
+        // The regional water balance: precipitation the grid misses or adds, per unit.
+        if let Some(factor) = &package.precipitation_factor {
+            let mut lands = model
+                .unit_land
+                .take()
+                .unwrap_or_else(|| vec![model.params.land.clone(); package.units()]);
+            for (land, f) in lands.iter_mut().zip(factor) {
+                land.scale_precipitation(*f);
+            }
+            model.unit_land = Some(lands);
+        }
         let mut dead_storage_mm = 0.0;
         if let Some(aq) = &package.aquifer {
             let aquifer = match &package.zones {
@@ -1617,6 +1628,7 @@ mod tests {
                 vec![0.0; 3]
             },
             percolation: None,
+            precipitation_factor: None,
             observed_m3s: obs,
             zones: None,
             owners: None,
@@ -1637,6 +1649,29 @@ mod tests {
     fn first_turn_starts_in_spring_of_the_first_forcing_year() {
         let g = game(6, 3.0, true);
         assert_eq!(g.current_date(), Some(Date::new(2000, 3, 1)));
+    }
+
+    /// The factor of the regional water balance on the precipitation of every unit: 1 changes nothing, a
+    /// factor of 1.2 gives the discharge of a fifth more rain.
+    #[test]
+    fn precipitation_factor_acts_like_more_rain() {
+        let run = |precipitation: f64, factor: Option<f64>| -> Vec<f64> {
+            let mut package = package(4, precipitation, true);
+            package.precipitation_factor = factor.map(|f| vec![f; 3]);
+            let mut g = Game::new(package, DEFAULT_WARMUP_YEARS).unwrap();
+            let mut q = Vec::new();
+            while let Some(r) = g.advance_season() {
+                q.extend(r.daily_discharge_m3s);
+            }
+            q
+        };
+        let plain = run(3.0, None);
+        assert_eq!(plain, run(3.0, Some(1.0)));
+        let (more, wetter) = (run(3.0, Some(1.2)), run(3.6, None));
+        assert!(more.iter().sum::<f64>() > 1.1 * plain.iter().sum::<f64>());
+        for (a, b) in more.iter().zip(&wetter) {
+            assert!((a - b).abs() < 1e-4 * b.max(1e-3), "{a} {b}");
+        }
     }
 
     /// With the frozen-ground routine off the season truth still carries a frozen fraction (the

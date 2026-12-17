@@ -241,6 +241,8 @@ impl SeasonWeather {
         for u in 0..n {
             let v = |k: usize| f64::from(values[u * VARIABLES + k]);
             let p = if v(0).is_finite() { v(0).max(0.0) } else { 0.0 };
+            // With the factor of the regional water balance, which the model's rain carries too.
+            let p = p * package.precipitation_factor.as_ref().map_or(1.0, |f| f[u]);
             let t = 0.5 * (v(1) + v(2));
             let (params, _, _) = package.unit_params(u);
             // Snowfall with the model's gauge-undercatch correction, as the land step takes it.

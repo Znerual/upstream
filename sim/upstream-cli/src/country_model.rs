@@ -176,6 +176,9 @@ pub(crate) struct DonorSpec {
     pub(crate) velocity_reference_km2: f64,
     /// For a parameter zone (`kind = zone`): the units it takes, instead of a catchment.
     pub(crate) zone: Option<ZoneSelect>,
+    /// A further parameter set (`kind = set`: another seed of a donor or zone) that serves only the units a
+    /// table of chosen sets names (`country regionalise --assigned`), never by similarity.
+    chosen_only: bool,
 }
 
 /// The units of a parameter zone (`docs/modules/country.md`, 1.3): those owned by one of
@@ -204,8 +207,9 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
                     None => Ok(None),
                 }
             };
-            let zone = match r.get("kind").map(String::as_str) {
-                None | Some("" | "donor") => None,
+            let kind = r.get("kind").map(String::as_str);
+            let zone = match kind {
+                None | Some("" | "donor" | "set") => None,
                 Some("zone") => Some(ZoneSelect {
                     owners: r
                         .get("owners")
@@ -227,6 +231,7 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
                 match (optional(k)?, &zone) {
                     (Some(v), _) => Ok(v),
                     (None, Some(_)) => Ok(0.0),
+                    (None, None) if kind == Some("set") => Ok(0.0),
                     (None, None) => Err(format!("{path}: donor without {k}")),
                 }
             };
@@ -243,6 +248,9 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
                     return Err(format!("{path}: a zone needs velocity_reference_km2"));
                 }
             };
+            if velocity_reference_km2 <= 0.0 {
+                return Err(format!("{path}: a set needs velocity_reference_km2"));
+            }
             Ok(DonorSpec {
                 name: text("name")?,
                 row: position("row")? as usize,
@@ -257,6 +265,7 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
                     other => return Err(format!("{path}: unknown pet {other:?}")),
                 },
                 zone,
+                chosen_only: kind == Some("set"),
             })
         })
         .collect()
@@ -300,6 +309,7 @@ pub(crate) fn zone_units(
             hargreaves: false,
             velocity_reference_km2: 0.0,
             zone: None,
+            chosen_only: false,
         };
         let inside = donor_footprints(units_dir, net, &[point])?.remove(0);
         let mut upstream = vec![false; n];
@@ -367,7 +377,7 @@ const BLOCK_KM: f64 = 5.0;
 /// pattern to its calibrated values by the mean over its catchment, so the transfer keeps each
 /// cell's calibrated value whatever other units take the donor. The level's range is that of the
 /// means over the 5 km blocks of the catchment (the units of the donor calibrations): units outside
-/// it are held at its edge. `None` for zones.
+/// it are held at its edge. `None` for zones and for sets without a catchment in the table.
 pub(crate) fn donor_levels(
     units_dir: &str,
     net: &Network,
@@ -394,7 +404,7 @@ pub(crate) fn donor_levels(
     donors
         .iter()
         .map(|d| {
-            if d.zone.is_some() {
+            if d.zone.is_some() || d.chosen_only {
                 return Ok(None);
             }
             let cell = terrain::snap_outlet(&acc, d.row, d.col, 10, d.area_km2 / cell_km2);
@@ -563,9 +573,11 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     let n = net.reaches.len();
     // Catchment donors take part in the similarity; parameter zones take their units after it.
     let all = read_donors(&need("donors")?)?;
-    let catchment: Vec<usize> = (0..all.len()).filter(|&k| all[k].zone.is_none()).collect();
-    let (donors, zones): (Vec<&DonorSpec>, Vec<&DonorSpec>) =
-        all.iter().partition(|d| d.zone.is_none());
+    let catchment: Vec<usize> = (0..all.len())
+        .filter(|&k| all[k].zone.is_none() && !all[k].chosen_only)
+        .collect();
+    let donors: Vec<&DonorSpec> = catchment.iter().map(|&k| &all[k]).collect();
+    let zones: Vec<&DonorSpec> = all.iter().filter(|d| d.zone.is_some()).collect();
     let latitude = unit_latitude(&net, &need("latitude-raster")?)?;
     let (dates, forcing) = load_forcing(&need("forcing")?, &net, &latitude, &vec![false; n])?;
     let karst = karst_share_per_unit(&net.labels, n, &need("lithology")?, &need("karst-table")?)?;
@@ -650,6 +662,25 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
             assigned[u] = k;
             zoned[u] = true;
         }
+    }
+    // `--assigned CSV` (`unit,donor`): the sets chosen by the gauges (`pipeline/parameter_sets.py`)
+    // replace the choice by similarity for the units it lists.
+    if let Some(path) = options.0.get("assigned") {
+        let mut changed = 0;
+        for row in read_csv(path)? {
+            let u = field(&row, "unit")? as usize;
+            let name = row.get("donor").ok_or(format!("{path}: no column donor"))?;
+            let k = all
+                .iter()
+                .position(|d| &d.name == name)
+                .ok_or(format!("{path}: unknown donor {name}"))?;
+            let slot = assigned
+                .get_mut(u)
+                .ok_or(format!("{path}: unit {u} out of range"))?;
+            changed += usize::from(*slot != k);
+            *slot = k;
+        }
+        println!("{changed} of {n} units take another set than by similarity ({path})");
     }
     let donors = &all;
     let total: f64 = net.reaches.iter().map(|r| r.area_km2).sum();
@@ -920,6 +951,9 @@ pub(crate) struct Inputs {
     /// Share of every unit in the classes of the percolation table and their weighted capacity
     /// (`--percolation-table`; `None`: the donors' percolation everywhere).
     percolation: Option<(Vec<f64>, Vec<f64>)>,
+    /// Factor on the precipitation corrections of every unit (`--precipitation-factors CSV`,
+    /// `unit,factor`; `pipeline/precipitation_factors.py`).
+    precipitation_factor: Option<Vec<f64>>,
     pattern: Option<basin::AquiferPattern>,
     /// Pattern level of every donor's calibration catchment (`None` for zones).
     levels: Vec<Option<basin::PatternLevel>>,
@@ -983,6 +1017,21 @@ pub(crate) fn load_inputs(
             &need("lithology")?,
             t,
         )?),
+        None => None,
+    };
+    let precipitation_factor = match options.0.get("precipitation-factors") {
+        Some(path) => {
+            let mut factor = vec![f64::NAN; n];
+            for row in read_csv(path)? {
+                *factor
+                    .get_mut(field(&row, "unit")? as usize)
+                    .ok_or(format!("{path}: unit out of range"))? = field(&row, "factor")?;
+            }
+            if factor.iter().any(|f| !f.is_finite()) {
+                return Err(format!("{path} does not cover every unit"));
+            }
+            Some(factor)
+        }
         None => None,
     };
     let pattern = match options.0.get("aquifer-table") {
@@ -1131,6 +1180,7 @@ pub(crate) fn load_inputs(
         unit_set,
         karst_share,
         percolation,
+        precipitation_factor,
         pattern,
         levels,
         velocity_reference_km2: (options.get::<u8>("downstream-velocity", 1)? != 0).then(|| {
@@ -1243,6 +1293,9 @@ impl Inputs {
                             share[units[k]],
                             value[units[k]],
                         );
+                    }
+                    if let Some(factor) = &self.precipitation_factor {
+                        land.scale_precipitation(factor[units[k]]);
                     }
                     land
                 })
@@ -1622,9 +1675,40 @@ struct Scores {
     kge: metrics::Kge,
     nse: f64,
     log_kge: f64,
+    /// Median over the years of the simulated over the observed annual maximum of the daily flow.
+    peak: f64,
 }
 
-fn scores(sim: &[f64], obs: &[f64], range: std::ops::Range<usize>) -> Scores {
+/// Days of observed flow a year needs for its maximum to count in [`annual_peak_ratio`].
+const PEAK_YEAR_DAYS: usize = 330;
+
+/// Median over the years of the simulated over the observed maximum daily flow, on the observed days;
+/// NaN without a full year.
+fn annual_peak_ratio(
+    years: &[i32],
+    sim: &[f64],
+    obs: &[f64],
+    range: std::ops::Range<usize>,
+) -> f64 {
+    let mut by_year: BTreeMap<i32, (usize, f64, f64)> = BTreeMap::new();
+    for k in range.filter(|&k| obs[k].is_finite()) {
+        let e = by_year.entry(years[k]).or_default();
+        *e = (e.0 + 1, e.1.max(sim[k]), e.2.max(obs[k]));
+    }
+    let mut ratio: Vec<f64> = by_year
+        .values()
+        .filter(|(days, _, o)| *days >= PEAK_YEAR_DAYS && *o > 0.0)
+        .map(|(_, s, o)| s / o)
+        .collect();
+    ratio.sort_by(f64::total_cmp);
+    match ratio.len() {
+        0 => f64::NAN,
+        n => 0.5 * (ratio[(n - 1) / 2] + ratio[n / 2]),
+    }
+}
+
+fn scores(years: &[i32], sim: &[f64], obs: &[f64], range: std::ops::Range<usize>) -> Scores {
+    let peak = annual_peak_ratio(years, sim, obs, range.clone());
     let (s, o): (Vec<f64>, Vec<f64>) = range
         .filter(|&k| obs[k].is_finite())
         .map(|k| (sim[k], obs[k]))
@@ -1635,6 +1719,7 @@ fn scores(sim: &[f64], obs: &[f64], range: std::ops::Range<usize>) -> Scores {
         kge: metrics::kge(&s, &o),
         nse: metrics::nse(&s, &o),
         log_kge: metrics::kge(&log(&s), &log(&o)).kge,
+        peak,
     }
 }
 
@@ -1921,11 +2006,12 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
     let mut header = String::from("hzb,name,river,unit,donor,area_km2,unit_area_km2");
     for (a, b) in &periods {
         header.push_str(&format!(
-            ",days_{a}_{b},kge_{a}_{b},r_{a}_{b},alpha_{a}_{b},beta_{a}_{b},nse_{a}_{b},logkge_{a}_{b}"
+            ",days_{a}_{b},kge_{a}_{b},r_{a}_{b},alpha_{a}_{b},beta_{a}_{b},nse_{a}_{b},logkge_{a}_{b},peak_{a}_{b}"
         ));
     }
     header.push('\n');
     let mut text = header;
+    let years: Vec<i32> = model.dates.iter().map(|d| crate::year_of(d)).collect();
     let mut all: Vec<Vec<f64>> = vec![Vec::new(); periods.len()];
     for (g, s) in gauges.iter().zip(&sim) {
         text.push_str(&format!(
@@ -1940,10 +2026,17 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         ));
         for (k, (a, b)) in periods.iter().enumerate() {
             let range = crate::period_of(&model.dates, *a, *b);
-            let sc = scores(s, &g.observed, range);
+            let sc = scores(&years, s, &g.observed, range);
             text.push_str(&format!(
-                ",{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4}",
-                sc.days, sc.kge.kge, sc.kge.r, sc.kge.alpha, sc.kge.beta, sc.nse, sc.log_kge
+                ",{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4}",
+                sc.days,
+                sc.kge.kge,
+                sc.kge.r,
+                sc.kge.alpha,
+                sc.kge.beta,
+                sc.nse,
+                sc.log_kge,
+                sc.peak
             ));
             if sc.days >= 3650 {
                 all[k].push(sc.kge.kge);
