@@ -162,7 +162,7 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.680 | 0.617 | 0.736 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.555 | 0.532 | 0.575 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.532 | 0.575 |
 | | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.761 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
 | The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,636 | 4,989 |
@@ -181,9 +181,9 @@ Every scenario but the last also limits the debt, which the scripted runs keep. 
 (`laws,floods`), the last of the ice adds climate policy. On the Ybbs the river targets need the reconnected floodplain:
 fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 
-Measured on 2026-12-17 after the change of the flood peaks (`data/logs/meas/r6.sh`). An earlier round with seeds 1 to 3
-(2026-12-16) gave the same outcome with every seed, also where an election was lost: lost elections cost up to 16 seasons in
-opposition and changed no target.
+Measured on 2026-12-17 after the change of the flood peaks (`data/logs/meas/r6.sh`, `r7seeds.sh`). With each of the seeds 1 to 3 the scripted run meets
+every target and the passive run misses at least one. The seed matters most for "The rivers come back" on Austria: the scripted run reaches 0.556 to 0.575,
+because laws and money depend on the elections.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).

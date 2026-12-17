@@ -157,8 +157,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { rivers = 0.555, debt = 0.002 }
-measured = "Passive: ecology 0.532, reserve 0.15 % of GDP. Scripted: 0.575, no debt."
+target = { rivers = 0.548, debt = 0.002 }
+measured = "Passive: ecology 0.532 to 0.533, reserve 0.15 to debt 0.18 % of GDP. Scripted: 0.556 to 0.575 (seeds 1 to 3), debt 0.02 % at most."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
