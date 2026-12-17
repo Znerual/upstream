@@ -115,6 +115,9 @@ Recipes (seeds 1, 2, 3; batch 4; the seed rule as before):
 - Donors: the same with `--variant donor --set velocity_reference_km2=25 --set saturation_runoff_share=0.15`; the runs go to
   `donor-calibration/<set>/seed-<n>/` and the country's seed step chooses.
 - Zones: `build_country.py --steps zones --threads 12 --batch 4`, then `seeds`, `regionalise`, `validate`.
+  The small inner zones (upper Mur, upper Enns) take 3,000 evaluations per seed, the Bavarian zone 1,200: a run of its
+  large part model takes about 5 s. `scale_observed` compares a gauge whose catchment the 10 km units do not
+  resolve by runoff per area (`docs/modules/country.md`, section 1.3).
 
 Changes of 2026-12-15 (validation entry "Flood peaks: surface runoff and upper-zone quick flow with their own time
 constants"):
