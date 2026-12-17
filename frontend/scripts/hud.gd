@@ -165,7 +165,7 @@ func _clear(node: Node) -> void:
 
 func _build() -> void:
 	# Top bar: season, date and the Next season button.
-	var group: HBoxContainer = layout.add_top_group(12)
+	var group: HBoxContainer = layout.top_time
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	group.add_child(names)
@@ -224,7 +224,7 @@ func _build() -> void:
 
 ## Top-bar note of a package without towns and water demand: the player watches the landscape.
 func _show_landscape_note() -> void:
-	var group: HBoxContainer = layout.add_top_group(8)
+	var group: HBoxContainer = layout.top_figures
 	var note := _label(group, "Landscape package: no towns, water use or budget here. Watch rain, snow, ice and rivers season by season.", 13, NOTE_COLOR)
 	note.tooltip_text = "This catchment was exported without population and water-demand tables, so building, research, laws and the budget are not part of it. The water cycle runs in full."
 	note.mouse_filter = Control.MOUSE_FILTER_STOP

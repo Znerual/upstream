@@ -148,14 +148,8 @@ func setup(p_api, p_layout) -> void:
 	layer.layer = 3  # above the map interface, below the windows
 	add_child(layer)
 	layer.add_child(_folded)
-	var group: HBoxContainer = layout.add_top_group(6)
-	_top_button = Button.new()
-	_top_button.text = "Newspaper"
-	_top_button.tooltip_text = "Front page of the latest season with world news, and the archive"
-	_top_button.add_theme_font_size_override("font_size", 13)
-	_top_button.pressed.connect(func(): open_page(-1))
-	_top_button.visible = false
-	group.add_child(_top_button)
+	_top_button = layout.add_tool("News", "news", "The newspaper: front page of the latest season with world news, and the archive", func(): open_page(-1))
+	_top_button.disabled = true
 
 
 func _load_fonts() -> void:
@@ -168,7 +162,7 @@ func _load_fonts() -> void:
 ## Called after every season: a new front page puts the folded paper on the map.
 func refresh() -> void:
 	var count: int = api.news_count()
-	_top_button.visible = count > 0
+	_top_button.disabled = count == 0
 	if count > _seen and (not _automated or OS.get_environment("UPSTREAM_NEWS") != ""):
 		var page: Dictionary = api.news_page(-1)
 		var stories: Array = page.get("stories", [])

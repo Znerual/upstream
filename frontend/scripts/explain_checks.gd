@@ -78,6 +78,13 @@ func _tour(main: Node) -> void:
 					main.explain.open(l["id"], true)
 					return
 			main.explain.open("approval", true),
+		"find": func():
+			main.analysis.open()
+			main.analysis.start_ready("untreated"),
+		"limit": func():
+			main.analysis.conditions[0]["limit"] = 50.0
+			main.analysis._changed(),
+		"pick": func(): main.analysis.choose(main.analysis.found()[0]),
 		"research": func(): _check(main.actions.api.plan_research("rain_gauges") == "", "tour: research"),
 		"wells": func(): main.explain.open_target("tool:wells", PackedInt32Array([town])),
 		"preview": func(): main.actions.preview(),
@@ -103,6 +110,10 @@ func _tour(main: Node) -> void:
 			t._process(1.0)
 			_check(t._target(s["mark"]) != null or id in ["preview", "order"], "tour: step %s marks its button" % id)
 		if not acts.has(id):
+			# A step to read: it waits for "Go on", the last one stays.
+			_check(s["done"] == "", "tour: step %s has no act in this check" % id)
+			if id != "end":
+				t.skip_step()
 			continue
 		_check(not t._met, "tour: step %s waits for the player" % id)
 		acts[id].call()

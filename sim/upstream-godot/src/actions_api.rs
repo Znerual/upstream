@@ -791,6 +791,7 @@ impl UpstreamActions {
                 d.set("index", i as i64);
                 d.set("uid", i64::from(p.uid));
                 d.set("label", &g(&p.label));
+                d.set("kind", p.kind);
                 d.set("planned", p.planned);
                 d.set("leaving", p.leaving);
                 d.set("building", p.building);

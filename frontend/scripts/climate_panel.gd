@@ -38,6 +38,7 @@ var sim
 var layout  # layout.gd
 var controller  # actions.gd or null
 var climate  # UpstreamClimate
+var world: Container  # tray "World" of the top bar (action_panels.gd), set by main.gd
 var _badge_label: Label
 var _badge_button: Button
 var _badge_panel: HBoxContainer
@@ -136,10 +137,14 @@ func _stat(parent: Control, title: String, value: String, color := TEXT, tip := 
 
 
 func _build_badge() -> void:
-	# Top bar group: the button of the climate window and the era of the weather.
-	_badge_panel = layout.add_top_group(8)
+	# The button of the climate window and the era of the weather: in the tray "World" of the top bar; a
+	# package without player actions has no such tray and gets them in the bar itself.
+	_badge_panel = HBoxContainer.new()
+	_badge_panel.add_theme_constant_override("separation", 8)
 	_badge_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	# The button first, so that it follows the other window buttons of the top bar.
+	if world == null:
+		world = layout.top_tools
+	world.add_child(_badge_panel)
 	_badge_button = _button(_badge_panel, "Climate", toggle, true)
 	_badge_label = _label(_badge_panel, "", 13)
 

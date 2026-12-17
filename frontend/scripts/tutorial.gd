@@ -20,42 +20,65 @@ const SETTINGS := "user://settings.cfg"
 const PACKAGE := "ybbs-opponitz"
 
 const TEXTS := {
-	"kicker": "Guided tour, %d of %d",
+	"kicker": "%s · step %d of %d",
+	"back": "Back",
 	"skip": "Skip this step",
 	"next": "Go on",
 	"end": "End the tour",
 	"finish": "Play on",
 }
-## The steps in their order: `done` is a condition of `_done`, `mark` the control that gets the frame
-## (`_target`), "" for none. A step whose condition holds from the start waits for "Go on".
+## The steps in their order: `done` is a condition of `_done` ("": read and go on), `mark` the part of the
+## screen that gets the frame and the arrow (`_target`), "" for none, `task` what the player does now. A step
+## whose condition holds from the start waits for "Go on".
 const STEPS := [
-	{"id": "map", "done": "unit", "mark": "", "title": "Your valley",
-		"text": "This is the land you look after. Drag the map, zoom with the wheel, then click a place. The list on the left shows what you know about it. Much is still locked."},
-	{"id": "season", "done": "season", "mark": "next", "title": "Time passes in seasons",
-		"text": "Press Next season. Rain falls, rivers rise, people drink. You see the result at once."},
-	{"id": "report", "done": "report", "mark": "", "title": "The season report",
-		"text": "The top story matters most. Read the report on the right, then close the note with Dismiss or Read the season report."},
-	{"id": "why", "done": "why", "mark": "", "title": "Ask why",
-		"text": "Press Why? under a story in the report. Then follow one of the lines. The map shows the place of every cause."},
-	{"id": "research", "done": "research", "mark": "research", "title": "Knowledge comes first",
-		"text": "Open Research and start Rain gauges or Stream gauges. Without stations the game tells you what it does not know."},
-	{"id": "wells", "done": "wells", "mark": "build", "title": "Build wells",
-		"text": "Open Build, choose Wells and click a town on the map. The panel below names the price."},
-	{"id": "preview", "done": "preview", "mark": "preview", "title": "Look before you pay",
-		"text": "Press Preview effect. Grey is the future without the wells, blue with them."},
-	{"id": "order", "done": "order", "mark": "order", "title": "Give the order",
-		"text": "Press Order. Construction starts when the season ends. The tab Projects shows the queue."},
-	{"id": "law", "done": "law", "mark": "law", "title": "Laws change what people do",
-		"text": "Open Law and look at one of them. A law costs political capital and works only after some seasons. Close the window when you have seen enough."},
-	{"id": "wait", "done": "season", "mark": "next", "title": "Let it happen",
-		"text": "Press Next season again. Your orders and your research begin."},
-	{"id": "station", "done": "station", "mark": "build", "title": "Put up a station",
-		"text": "When the research is done, choose Station under Build and order one near a town. From then on you know its river or its rain. Not ready yet? Play a season or skip this."},
-	{"id": "balance", "done": "balance", "mark": "more", "title": "Where the water goes",
-		"text": "Open More, then Water balance. Every stream is as wide as its water. Click a place on the map to see only its catchment."},
-	{"id": "end", "done": "", "mark": "", "title": "It is your country now",
-		"text": "Keep the taps running and the water clean. Ask Why? whenever something goes wrong, and ask your advisors when you want to hear five opinions."},
+	{"id": "welcome", "part": "The screen", "done": "", "mark": "", "title": "Your job",
+		"text": "You run the water of this country. Everybody needs enough clean water, in dry years too. Rivers and groundwater must stay healthy, and the money must last."},
+	{"id": "figures", "part": "The screen", "done": "", "mark": "figures", "title": "Keep an eye on these four",
+		"text": "Reserve is your money. Approval below 50 can cost you the next election. Influence pays for laws. Stations measure: what nobody measures stays unknown. Click a figure to see what stands behind it."},
+	{"id": "tools", "part": "The screen", "done": "", "mark": "tools", "title": "What you can do",
+		"text": "Find shows where the problems are. Build puts up wells, plants and dams. Research and Law change what is possible. Everything with an outline can be clicked; the mouse shows what it does."},
+	{"id": "map", "part": "The screen", "done": "unit", "mark": "", "title": "Your land",
+		"text": "Drag moves the map, the wheel zooms.", "task": "Click a place on the map."},
+	{"id": "place", "part": "The screen", "done": "", "mark": "right", "title": "What you know about a place",
+		"text": "The Inspector tells what is known about the place you clicked. The tab Season keeps the report of the season, the tab Projects shows what is being built."},
+	{"id": "views", "part": "The screen", "done": "", "mark": "left", "title": "Look at the land in another way",
+		"text": "Each map view shows one thing: rivers, groundwater, water use. The small squares show how well you know it. Research and stations open the locked views."},
+	{"id": "season", "part": "A season", "done": "season", "mark": "next", "title": "Time passes in seasons",
+		"text": "One turn is one season. Rain falls, rivers rise, people drink.", "task": "Press Next season."},
+	{"id": "report", "part": "A season", "done": "report", "mark": "right", "title": "The season report",
+		"text": "The top story matters most. The report on the right has the rest.", "task": "Close the note with Dismiss or Read the season report."},
+	{"id": "why", "part": "A season", "done": "why", "mark": "", "title": "Ask why",
+		"text": "Every problem has causes, and every cause has a place on the map.", "task": "Press Why? under a story in the report. Then follow one of the lines."},
+	{"id": "find", "part": "Find and fix", "done": "find", "mark": "find", "title": "Find the trouble",
+		"text": "You do not have to click on every region. Find counts the regions with each problem.", "task": "Press Find, then one of the problems in the list."},
+	{"id": "limit", "part": "Find and fix", "done": "limit", "mark": "left", "title": "Set your own limit",
+		"text": "Coloured regions are beyond the limit, the darker the worse. Hatched ones are not known. You can add more measures and combine them.", "task": "Move the slider and watch the map."},
+	{"id": "pick", "part": "Find and fix", "done": "pick", "mark": "left", "title": "Go there",
+		"text": "The list puts the worst region first.", "task": "Click a region in the list. Is it empty? Move the slider until regions appear."},
+	{"id": "wells", "part": "Find and fix", "done": "wells", "mark": "build", "title": "Build wells",
+		"text": "Wells are the quickest help for a dry town. The panel below names the price.", "task": "Open Build, choose Wells and click a town on the map."},
+	{"id": "preview", "part": "Find and fix", "done": "preview", "mark": "preview", "title": "Look before you pay",
+		"text": "Grey is the future without the wells, blue with them.", "task": "Press Preview effect."},
+	{"id": "order", "part": "Find and fix", "done": "order", "mark": "order", "title": "Give the order",
+		"text": "Construction starts when the season ends. The tab Projects shows the queue.", "task": "Press Order."},
+	{"id": "research", "part": "Knowledge and laws", "done": "research", "mark": "research", "title": "Knowledge comes first",
+		"text": "Without stations the game tells you what it does not know.", "task": "Open Research and start Rain gauges or Stream gauges."},
+	{"id": "law", "part": "Knowledge and laws", "done": "law", "mark": "law", "title": "Laws change what people do",
+		"text": "A law costs influence and works only after some seasons, but it works everywhere.", "task": "Open Law, look at one of them, then close the window."},
+	{"id": "wait", "part": "Knowledge and laws", "done": "season", "mark": "next", "title": "Let it happen",
+		"text": "Your orders and your research begin when the season ends.", "task": "Press Next season again."},
+	{"id": "station", "part": "Knowledge and laws", "done": "station", "mark": "build", "title": "Put up a station",
+		"text": "From then on you know its river or its rain.", "task": "When the research is done, choose Station under Build and order one near a town. Not ready yet? Play a season or skip this."},
+	{"id": "balance", "part": "Knowledge and laws", "done": "balance", "mark": "world", "title": "Where the water goes",
+		"text": "Every stream of the diagram is as wide as its water. Click a place on the map to see only its catchment.", "task": "Open World, then Water balance."},
+	{"id": "watch", "part": "On your own", "done": "", "mark": "", "title": "What to look out for",
+		"text": "Dry summers: stores must be full before. Untreated tap water makes people ill. Debt grows by itself. Before an election the approval counts. The season report and Find tell you first."},
+	{"id": "end", "part": "On your own", "done": "", "mark": "goals", "title": "It is your country now",
+		"text": "Your first goals stand at the lower left, each with a button Show me. Ask Why? whenever something goes wrong."},
 ]
+
+## Marks in the top bar: the card leaves room for the arrow.
+const TOP_MARKS := ["next", "figures", "tools", "find", "build", "research", "law", "world"]
 
 ## The start screen asked for the tour (start_screen.gd); main.gd starts it once the map is there.
 static var requested := false
@@ -66,6 +89,7 @@ var main  # main.gd
 var step := -1  # index in STEPS, -1 without a tour
 
 var _panel: PanelContainer
+var _room: Control  # space for the arrow between the card and the top bar
 var _box: VBoxContainer
 var _frame: PenFrame
 var _from := {}  # state when the step began
@@ -119,6 +143,12 @@ func setup(p_main) -> void:
 	_panel.visible = false
 	main.layout.top_slot.add_child(_panel)
 	main.layout.top_slot.move_child(_panel, 0)
+	_room = Control.new()
+	_room.custom_minimum_size = Vector2(0, 26)
+	_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_room.visible = false
+	main.layout.top_slot.add_child(_room)
+	main.layout.top_slot.move_child(_room, 0)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", Style.SPACE_1)
 	_panel.add_child(_box)
@@ -149,6 +179,7 @@ func running() -> bool:
 func stop() -> void:
 	step = -1
 	_panel.visible = false
+	_room.visible = false
 	_frame.target = null
 	set_process(false)
 	finished.emit()
@@ -177,8 +208,16 @@ func _go(index: int) -> void:
 	_from = _state()
 	_summary_seen = main.hud.summary_visible()
 	_met = _done(STEPS[step]["done"])
+	_frame.source = _panel
+	if STEPS[step]["id"] == "place":
+		main.layout.show_page("Inspector")
+	elif STEPS[step]["id"] == "views":
+		main.layout.show_page("Map views")
+	elif STEPS[step]["id"] == "end":
+		main.goals.show_again()
 	_fill()
 	_panel.visible = true
+	_room.visible = STEPS[step]["mark"] in TOP_MARKS
 	set_process(true)
 
 
@@ -187,21 +226,34 @@ func _fill() -> void:
 		_box.remove_child(child)
 		child.queue_free()
 	var s: Dictionary = STEPS[step]
-	Style.text(_box, TEXTS["kicker"] % [step + 1, STEPS.size()], "kicker")
+	Style.text(_box, TEXTS["kicker"] % [s["part"], step + 1, STEPS.size()], "kicker")
 	Style.text(_box, s["title"], "title", true)
 	Style.text(_box, s["text"], "body", true)
+	if s.has("task"):
+		# What to do now stands apart from what there is to know.
+		var task := PanelContainer.new()
+		task.add_theme_stylebox_override("panel", Style.story_box(Style.Level.NOTE))
+		_box.add_child(task)
+		var line := Style.text(task, s["task"], "data", true)
+		line.add_theme_font_size_override("font_size", 14)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Style.SPACE_3)
 	_box.add_child(row)
 	var last := step + 1 == STEPS.size()
+	var read: bool = _met or s["done"] == ""
+	if last:
+		_button(row, TEXTS["finish"], stop, "PrimaryButton")
+	else:
+		_button(row, TEXTS["next"] if read else TEXTS["skip"], skip_step, "PrimaryButton" if read else "LinkLikeButton")
+	if step > 0:
+		_button(row, TEXTS["back"], func(): _go(step - 1))
 	if not last:
-		_button(row, TEXTS["next"] if _met else TEXTS["skip"], skip_step)
-	_button(row, TEXTS["finish"] if last else TEXTS["end"], stop)
+		_button(row, TEXTS["end"], stop)
 
 
-func _button(parent: Control, text: String, callback: Callable) -> void:
+func _button(parent: Control, text: String, callback: Callable, variation := "LinkLikeButton") -> void:
 	var b := Button.new()
-	b.theme_type_variation = "LinkLikeButton"
+	b.theme_type_variation = variation
 	b.text = text
 	b.pressed.connect(func(): callback.call_deferred())
 	parent.add_child(b)
@@ -236,6 +288,8 @@ func _state() -> Dictionary:
 		"orders": orders,
 		"stations": stations + int(main.actions.api.treasury().get("stations", 0)),
 		"law": main.action_panels._open_window == "law",
+		"chosen": main.analysis.chosen,
+		"search": str(main.analysis.save_state()["conditions"]),
 	}
 
 
@@ -261,6 +315,12 @@ func _done(condition: String) -> bool:
 			return now["causes"] >= _from["causes"] + 2
 		"research":
 			return now["research"] > _from["research"]
+		"find":
+			return main.analysis.active()
+		"limit":
+			return main.analysis.active() and now["search"] != _from["search"]
+		"pick":
+			return now["chosen"] > _from["chosen"]
 		"wells":
 			return main.actions.tool == "wells" and main.actions.picked["unit"] >= 0
 		"preview":
@@ -286,22 +346,35 @@ func _target(mark: String) -> Control:
 		"next":
 			return main.hud._next_button
 		"build":
-			return panels._build_toggle if main.actions.tool == "" else null
+			return main.layout.tray_button("build") if main.actions.tool == "" else null
 		"preview", "order":
 			for c in panels._tool_header.get_children():
 				if c is Button and c.text.begins_with("Preview" if mark == "preview" else "Order"):
 					return c
-		"more":
-			return panels._more_toggle
+		"world":
+			return main.layout.tray_button("world")
+		"figures":
+			return main.layout.top_figures
+		"tools":
+			return main.layout.top_tools
+		"left":
+			return main.layout._left_dock
+		"right":
+			return main.layout._right_dock
+		"find":
+			return main.layout._left_dock if main.analysis.is_open() else main.analysis._tool
+		"goals":
+			return main.goals._panel if main.goals.on else null
 		"research", "law":
 			return panels._window_buttons[mark] if panels._open_window == "" else null
 	return null
 
 
-## A pen frame around a control; it takes no clicks.
+## A pen frame around a control, and an arrow to it from the card; it takes no clicks.
 class PenFrame:
 	extends Control
 
+	var source: Control  # the card
 	var target: Control = null:
 		set(value):
 			target = value
@@ -317,8 +390,41 @@ class PenFrame:
 		if visible:
 			queue_redraw()
 
+	## The part of the zone of the top bar that holds something (the zone of the figures is wider).
+	static func filled(c: Control) -> Rect2:
+		var r := c.get_global_rect()
+		if c is HBoxContainer and c.get_child_count() > 0:
+			var last := c.get_child(c.get_child_count() - 1) as Control
+			if last != null:
+				r = r.merge(last.get_global_rect())
+				r.size.x = last.get_global_rect().end.x - r.position.x
+		return r
+
 	func _draw() -> void:
 		if target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
 			return
-		var r := target.get_global_rect().grow(5.0)
-		draw_style_box(Style.ink_box(Color(Style.FOCUS, 0.25), Style.INK, 2.2, Style.InkBox.Edge.ALL, 0), r)
+		var r := filled(target).grow(4.0)
+		draw_style_box(Style.ink_box(Color.TRANSPARENT, Style.ALERT, 2.6, Style.InkBox.Edge.ALL, 0), r)
+		if source == null or not source.is_visible_in_tree():
+			return
+		var card := source.get_global_rect()
+		if card.intersects(r):
+			return
+		# From the middle of the side of the card that faces the target to the nearest point of the frame.
+		var to := card.get_center().clamp(r.position, r.end)
+		var from := to.clamp(card.position, card.end)
+		if to.y < card.position.y:
+			from = Vector2(clampf(to.x, card.position.x + 20.0, card.end.x - 20.0), card.position.y)
+		if from.distance_to(to) < 12.0:
+			return
+		var dir := (to - from).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		var tip := to - dir * 3.0
+		var bend := (from + tip) / 2.0 + side * minf(14.0, from.distance_to(to) * 0.12)
+		var line := PackedVector2Array()
+		for i in 17:
+			var t := i / 16.0
+			line.append(from.lerp(bend, t).lerp(bend.lerp(tip, t), t))
+		draw_polyline(line, Style.ALERT, 2.6, true)
+		for s in [1.0, -1.0]:
+			draw_line(tip, tip - dir * 12.0 + side * 6.0 * s, Style.ALERT, 2.6, true)

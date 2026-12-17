@@ -34,6 +34,7 @@ const KIND_COLORS := {
 }
 ## Short state after the figures of the top line, by role (politics.gd).
 const ROLE_TEXT := {"coalition": "In coalition", "minority": "No majority", "junior": "Junior partner", "opposition": "In opposition"}
+const CAPITAL_TEXT := "Political capital: laws and treaties cost it, approval brings it back. Click: politics and government."
 const JUNIOR_TEXT := "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
 
 var controller
@@ -42,10 +43,9 @@ var build_mode
 var layout  # layout.gd
 
 var _bar_buttons := {}
-var _build_toggle: Button  # folds the build tools of the top bar
-var _tools_row: PanelContainer  # tray of the unfolded build tools (layout.add_top_tray)
 var _window_buttons := {}
-var _readout: Label
+var _figures := {}  # figures of the top bar: money, approval, capital, stations
+var world: HFlowContainer  # tray "World" of the top bar
 var _tool_panel: PanelContainer
 var _tool_box: VBoxContainer
 var _quote_label: Label
@@ -141,60 +141,55 @@ func _clear(node: Node) -> void:
 
 
 func _build_bar() -> void:
-	# Top bar groups: resources, build tools, windows (the climate window follows from
-	# climate_panel.gd).
-	var resources: HBoxContainer = layout.add_top_group()
-	_readout = _label(resources, "", 13)
-	_readout.tooltip_text = "Debt (or reserve), political capital, approval and number of stations."
-	_readout.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Progressive disclosure: the build tools fold behind one "Build" button, so the bar is calm
-	# until the player wants to build; it opens by itself while a tool is active.
-	var tools: HBoxContainer = layout.add_top_group(4)
-	_build_toggle = Button.new()
-	_build_toggle.theme_type_variation = "QuietButton"
-	_build_toggle.focus_mode = Control.FOCUS_NONE
-	_build_toggle.tooltip_text = "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
-	_build_toggle.pressed.connect(func(): _set_tools_open(not _tools_row.visible))
-	tools.add_child(_build_toggle)
-	# The unfolded tools lie in a tray under the top bar (layout.gd), so the bar keeps one row.
-	var tray: Array = layout.add_top_tray()
-	_tools_row = tray[0]
-	_tool_flow = tray[1]
+	# Figures of the country: each opens what stands behind it.
+	_figures["money"] = layout.add_figure("Reserve", "Money of the water administration. Below zero it is debt. Click: the budget.", func(): _toggle_window("budget"))
+	_figures["approval"] = layout.add_figure("Approval", "How content the people are, 0 to 100. Below 50 an election can be lost. Click: the approval over time.", _open_approval)
+	_figures["capital"] = layout.add_figure("Influence", CAPITAL_TEXT, func(): _toggle_window("politics"))
+	_figures["stations"] = layout.add_figure("Stations", "Stations that measure rain, rivers and groundwater. What nobody measures stays unknown. Click: build a station.", _open_stations)
+	# Tools. Progressive disclosure: the build tools fold behind one "Build" button, so the screen is calm
+	# until the player wants to build; the tray opens by itself while a tool is active.
+	_tool_flow = layout.add_tray("build", "Build", "build", "Build: reservoirs, wells, pipelines, plants, stations, land and floodplains.")
 	_fill_tray()
-	_set_tools_open(false)
 	controller.tool_changed.connect(func():
 		if controller.tool != "":
 			var cat := _category_of(controller.tool)
 			if cat != _tool_category:
 				_tool_category = cat
 				_fill_tray()
-			_set_tools_open(true))
-	var windows: HBoxContainer = layout.add_top_group(4)
-	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"]]:
+			layout.open_tray("build"))
+	for entry in [
+			["research", "Research", "Buy knowledge: it unlocks stations, map views and tools."],
+			["law", "Law", "Laws on water, buildings, health, fields, energy and food. They cost influence."],
+			["supply", "Supply", "Who received water last season, and why others did not."],
+			["budget", "Budget", "Income, costs, debt and the maintenance of your works."]]:
 		var id: String = entry[0]
-		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
-	# The windows of the wider world (energy, food, health) fold behind "More" (calm by default;
-	# docs/ui-design.md, section 9); they unfold by themselves when one of them is opened.
-	_more_toggle = Button.new()
-	_more_toggle.theme_type_variation = "QuietButton"
-	_more_toggle.focus_mode = Control.FOCUS_NONE
-	_more_toggle.tooltip_text = "More windows: energy and hydropower, food and trade, public health, diplomacy, politics."
-	_more_toggle.pressed.connect(func(): _set_more_open(not _more_tray.visible))
-	windows.add_child(_more_toggle)
-	# They lie in a tray of their own, so the bar keeps one row.
-	var more: Array = layout.add_top_tray()
-	_more_tray = more[0]
-	_more_box = more[1]
+		_window_buttons[id] = layout.add_tool(entry[1], id, entry[2], func(): _toggle_window(id), true)
+	# The windows of the wider world fold behind "World" (calm by default; docs/ui-design.md, section 9).
+	world = layout.add_tray("world", "World", "world", "Climate, energy, food, health, neighbours and politics.")
 	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"], ["politics", "Politics"]]:
 		var id: String = entry[0]
-		_window_buttons[id] = _button(_more_box, entry[1], func(): _toggle_window(id), true)
-	_set_more_open(false)
+		_window_buttons[id] = _button(world, entry[1], func(): _toggle_window(id), true)
 
 
-## Adds a button for a window of another script behind "More" (main.gd: the water balance).
-func add_more_button(text: String, callback: Callable) -> Button:
-	return _button(_more_box, text, func():
+## The approval over the seasons played; before there are two, the window that explains it.
+func _open_approval() -> void:
+	if hud != null and hud.history.size() >= 2:
+		hud.open_figure("approval")
+	else:
+		_toggle_window("budget")
+
+
+func _open_stations() -> void:
+	_close_window()
+	if controller.tool != "station":
+		controller.select_tool("station")
+
+
+## Adds a button for a window of another script to the tray "World" (main.gd: the water balance).
+func add_world_button(text: String, callback: Callable) -> Button:
+	return _button(world, text, func():
 		_close_window()
+		layout.open_tray("")
 		callback.call())
 
 
@@ -264,26 +259,6 @@ func _fill_tray() -> void:
 			b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 			_bar_buttons[id] = b
 	_sync_bar()
-
-
-var _more_toggle: Button
-var _more_tray: PanelContainer
-var _more_box: HFlowContainer
-
-
-## The two trays take the same place: opening one folds the other.
-func _set_more_open(open: bool) -> void:
-	if open and _tools_row.visible:
-		_set_tools_open(false)
-	_more_tray.visible = open
-	_more_toggle.text = "More ▾" if open else "More ▸"
-
-
-func _set_tools_open(open: bool) -> void:
-	if open and _more_tray != null and _more_tray.visible:
-		_set_more_open(false)
-	_tools_row.visible = open
-	_build_toggle.text = "Build ▾" if open else "Build ▸"
 
 
 func _build_tool_panel() -> void:
@@ -361,15 +336,16 @@ func _build_window() -> void:
 func refresh() -> void:
 	var t: Dictionary = api.treasury()
 	if not t.is_empty():
-		var money := "Debt %s" % controller.meur(t["debt_meur"])
-		if t["debt_meur"] < -0.005:
-			money = "Reserve %s" % controller.meur(-t["debt_meur"])
-		elif t["debt_meur"] < 0.005:
-			money = "No debt"
-		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d" % [
-			money, t["political_capital"], t["approval"], t["stations"]]
-		if t["in_opposition"] or ROLE_TEXT.has(t["role"]):
-			_readout.text += "  |  " + ROLE_TEXT.get(t["role"], ROLE_TEXT["opposition"])
+		var debt: float = t["debt_meur"]
+		layout.set_figure(_figures["money"], controller.meur(absf(debt)), Style.Level.CAUTION if debt > 0.005 else Style.Level.NOTICE, "Debt" if debt > 0.005 else "Reserve")
+		var approval: float = t["approval"]
+		layout.set_figure(_figures["approval"], "%.0f" % approval, Style.Level.CRITICAL if approval < 30.0 else (Style.Level.CAUTION if approval < 45.0 else Style.Level.NOTICE))
+		# A government without a majority of its own names its role in place of the word: laws are then motions.
+		var role := str(ROLE_TEXT.get(t["role"], ROLE_TEXT["opposition"] if t["in_opposition"] else ""))
+		var weak: bool = t["in_opposition"] or t["role"] in ["minority", "opposition"]
+		layout.set_figure(_figures["capital"], "%.0f" % t["political_capital"], Style.Level.CAUTION if weak else Style.Level.NOTICE, role if weak and role != "" else "Influence")
+		_figures["capital"].tooltip_text = CAPITAL_TEXT if role == "" else "%s\n%s." % [CAPITAL_TEXT, role]
+		layout.set_figure(_figures["stations"], "%d" % t["stations"], Style.Level.CAUTION if int(t["stations"]) == 0 else Style.Level.NOTICE)
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":
@@ -632,8 +608,7 @@ func _toggle_window(id: String) -> void:
 	if controller.tool != "":
 		controller.select_tool(controller.tool)
 	_open_window = id
-	if id in ["energy", "food", "health", "diplomacy", "politics"] and _more_tray != null and not _more_tray.visible:
-		_set_more_open(true)
+	layout.open_tray("")
 	if hud != null:
 		hud.hide_summary()
 	_window.visible = true

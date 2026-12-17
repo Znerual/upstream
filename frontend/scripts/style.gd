@@ -379,6 +379,12 @@ static func units(t: String) -> String:
 	return out
 
 
+## A drawn icon of `assets/icons` (our own drawings); null when it is missing.
+static func icon(name: String) -> Texture2D:
+	var path := "res://assets/icons/%s.svg" % name
+	return load(path) if ResourceLoader.exists(path) else null
+
+
 static func text(parent: Node, content: String, role := "body", wrap := false, color := Color(0, 0, 0, 0)) -> Label:
 	var label := Label.new()
 	var spec: Array = TYPE.get(role, TYPE["body"])
@@ -533,11 +539,11 @@ static func build_theme() -> Theme:
 	t.set_constant("line_spacing", "Label", 1)
 
 	# Buttons: a pale wash in a pen outline; hover deepens the wash, pressed and toggled are a
-	# marker wash in ink, disabled is a faint outline on bare paper.
-	var normal := _ink_button(PAPER_SUNK, Color(0, 0, 0, 0), 0.0, 8, 3, true)
-	var hover := _ink_button(PAPER_DEEP, INK_3, 0.9, 8, 3, true)
-	var pressed := _ink_button(FOCUS_WASH, INK, 1.3, 8, 3, true)
-	var disabled := _ink_button(Color(0, 0, 0, 0), Color(INK_3, 0.5), 0.8)
+	# marker wash in ink. Disabled has neither wash nor outline: what has an outline can be clicked.
+	var normal := _ink_button(PAPER_SUNK, INK_3, 0.9, 8, 3, true)
+	var hover := _ink_button(PAPER_DEEP, INK, 1.4, 8, 3, true)
+	var pressed := _ink_button(FOCUS_WASH, INK, 1.4, 8, 3, true)
+	var disabled := _ink_button(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0.0, 8, 3)
 	var focus := StyleBoxEmpty.new()
 	for type in ["Button", "OptionButton", "MenuButton", "CheckBox", "CheckButton"]:
 		t.set_stylebox("normal", type, normal if type in ["Button", "OptionButton", "MenuButton"] else StyleBoxEmpty.new())
@@ -575,6 +581,24 @@ static func build_theme() -> Theme:
 	t.set_stylebox("hover_pressed", "QuietButton", _ink_button(FOCUS_WASH, Color(0, 0, 0, 0), 0.0, 6, 3, true))
 	t.set_stylebox("disabled", "QuietButton", _ink_button(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0.0, 6, 3))
 	t.set_font("font", "QuietButton", font("sans"))
+
+	# Tool of the top bar: an icon over a word in a pen outline, so it reads as a button before the mouse
+	# is on it; open or active it is marked.
+	t.set_type_variation("ToolbarButton", "Button")
+	t.set_stylebox("normal", "ToolbarButton", _ink_button(PAPER_SUNK, INK_2, 1.1, 7, 4, true))
+	t.set_stylebox("hover", "ToolbarButton", _ink_button(PAPER_DEEP, INK, 1.7, 7, 4, true))
+	t.set_stylebox("pressed", "ToolbarButton", _ink_button(FOCUS_WASH, INK, 1.7, 7, 4, true))
+	t.set_stylebox("hover_pressed", "ToolbarButton", _ink_button(FOCUS_WASH, INK, 1.7, 7, 4, true))
+	t.set_font("font", "ToolbarButton", font("sans_semibold"))
+	t.set_font_size("font_size", "ToolbarButton", 12)
+	t.set_constant("h_separation", "ToolbarButton", 2)
+	t.set_constant("icon_max_width", "ToolbarButton", 22)
+
+	# Figure of the top bar that opens its window: a lighter outline on bare paper (its labels lie inside).
+	t.set_type_variation("FigureButton", "Button")
+	t.set_stylebox("normal", "FigureButton", _ink_button(Color(0, 0, 0, 0), RULE, 1.0, 8, 3))
+	t.set_stylebox("hover", "FigureButton", _ink_button(PAPER_DEEP, INK, 1.7, 8, 3, true))
+	t.set_stylebox("pressed", "FigureButton", _ink_button(FOCUS_WASH, INK, 1.7, 8, 3, true))
 
 	# Link: underlined on hover (story "Show on the map", "Full report").
 	t.set_type_variation("LinkLikeButton", "Button")
@@ -649,6 +673,10 @@ static func build_theme() -> Theme:
 	# Text fields and menus.
 	t.set_stylebox("normal", "LineEdit", ink_box(PAPER, INK_3, 0.9, InkBox.Edge.ALL, 6))
 	t.set_stylebox("focus", "LineEdit", ink_box(PAPER, INK, 1.2, InkBox.Edge.ALL, 6))
+	t.set_color("font_placeholder_color", "LineEdit", INK_3)
+	t.set_color("caret_color", "LineEdit", INK)
+	t.set_color("clear_button_color", "LineEdit", INK_2)
+	t.set_color("font_disabled_color", "PopupMenu", INK_3)
 	t.set_stylebox("panel", "PopupMenu", ink_box(PAPER, INK, 1.1, InkBox.Edge.ALL, 6))
 	t.set_color("font_color", "PopupMenu", INK)
 	t.set_color("font_hover_color", "PopupMenu", INK)

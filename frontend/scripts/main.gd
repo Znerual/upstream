@@ -92,6 +92,8 @@ const Saves := preload("res://scripts/saves.gd")
 const StartScreen := preload("res://scripts/start_screen.gd")
 const Explain := preload("res://scripts/explain.gd")
 const WaterBalance := preload("res://scripts/water_balance.gd")
+const Analysis := preload("res://scripts/analysis.gd")
+const Goals := preload("res://scripts/goals.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")
 
 ## Largest distance of the border field, display cells: more than the halo of a border at the
@@ -123,6 +125,8 @@ var run_panel  # mode, objectives and debrief (run_panel.gd) or null without pla
 var explain  # chain of causes (explain.gd) or null without player actions
 var balance  # water-balance window (water_balance.gd) or null without player actions
 var tutorial  # guided tour (tutorial.gd) or null without player actions
+var analysis  # search for regions (analysis.gd) or null without player actions
+var goals  # first goals (goals.gd) or null without player actions
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -263,6 +267,7 @@ func _ready() -> void:
 	hud.sites = sites
 	hud.focus_requested.connect(func(units: PackedInt32Array, kicker: String, line: String): views.set_focus(units, kicker, line))
 	climate_panel = ClimatePanel.new()
+	climate_panel.world = action_panels.world if action_panels != null else null
 	add_child(climate_panel)
 	climate_panel.setup(sim, actions, layout)
 	if actions != null:
@@ -280,6 +285,7 @@ func _ready() -> void:
 		add_child(saves)
 		saves.setup(actions.api, sim, layout, dir, hud.catchment, interface_state)
 		saves.load_requested.connect(load_save)
+		_build_menu()
 		_restore_interface()
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
@@ -298,10 +304,14 @@ func _ready() -> void:
 	hud.intro_requested.connect(intro.open)
 	if tutorial != null:
 		hud.tour_requested.connect(tutorial.start)
+		intro.tour_requested.connect(tutorial.start)
+		intro.closed.connect(goals.begin)
 	if tutorial != null and Tutorial.wanted() and save_path == "":
 		tutorial.start()
 	elif Intro.wanted() and save_path == "":
 		intro.open()
+	elif goals != null and OS.get_environment(Goals.ENV_VAR) == "1":
+		goals.begin()
 	Audio.attach(self, sim)
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
@@ -346,7 +356,8 @@ func _restart_scene() -> void:
 ## player has seen). Only plain data; given back by `_restore_interface`.
 func interface_state() -> Dictionary:
 	return {"hud": hud.save_state(), "views": views.save_state(), "news": news.save_state(),
-		"explain": explain.save_state(), "balance": balance.save_state(), "tutorial": tutorial.save_state()}
+		"explain": explain.save_state(), "balance": balance.save_state(), "tutorial": tutorial.save_state(),
+		"analysis": analysis.save_state(), "goals": goals.save_state()}
 
 
 func _restore_interface() -> void:
@@ -360,6 +371,9 @@ func _restore_interface() -> void:
 		news.restore_state(state.get("news", {}))
 		explain.restore_state(state.get("explain", {}))
 		balance.restore_state(state.get("balance", {}))
+		analysis.refresh()
+		analysis.restore_state(state.get("analysis", {}))
+		goals.restore_state(state.get("goals", {}))
 		tutorial.restore_state(state.get("tutorial", {}))
 	climate_panel.refresh()
 	action_panels.refresh()
@@ -500,6 +514,8 @@ func _refresh_all() -> void:
 	if explain != null:
 		explain.refresh()
 		balance.refresh()
+		analysis.refresh()
+		goals.refresh()
 
 
 ## What helps the player understand the country (docs/modules/explain.md): the chain of causes, the
@@ -518,13 +534,44 @@ func _build_explanations() -> void:
 	explain.views = views
 	explain.balance = balance
 	action_panels.explain = explain
-	action_panels.add_more_button(WaterBalance.TEXTS["title"], func():
+	action_panels.add_world_button(WaterBalance.TEXTS["title"], func():
 		hud.hide_summary()
 		balance.toggle())
 	hud.attach_explain(explain)
+	analysis = Analysis.new()
+	add_child(analysis)
+	analysis.explain = explain
+	analysis.setup(actions.api, layout, views, sites)
+	analysis.region_chosen.connect(func(unit: int):
+		hud.hide_summary()
+		views.select_unit(unit)
+		fly_to(views.focus_point(PackedInt32Array([unit]))))
+	goals = Goals.new()
+	add_child(goals)
+	goals.setup(self)
 	tutorial = Tutorial.new()
 	add_child(tutorial)
 	tutorial.setup(self)
+	tutorial.finished.connect(goals.begin)
+
+
+## The tray "Menu" at the end of the top bar: what belongs to the game and not to the country.
+func _build_menu() -> void:
+	var menu: HFlowContainer = layout.add_tray("menu", "Menu", "menu", "Save and load, guided tour, introduction, language and sound.")
+	for entry in [
+			["Save and load", "Save the campaign or load another one (F5 quick save, F9 quick load)", saves.toggle],
+			["Guided tour", "A walk through the screen and your first decisions", func(): tutorial.start()],
+			["First goals", "Show the list of first goals again", func(): goals.show_again()],
+			["Introduction", "Who you are, and what the game is about", func(): intro.open()],
+			["Settings and about", "Language, sound, map detail, and technical details of the map", hud.toggle_about]]:
+		var b := Button.new()
+		b.text = entry[0]
+		b.tooltip_text = entry[1]
+		var callback: Callable = entry[2]
+		b.pressed.connect(func():
+			layout.open_tray("")
+			callback.call())
+		menu.add_child(b)
 
 
 ## Build mode, action bar and panels of the player actions.
@@ -591,6 +638,8 @@ func _build_map() -> void:
 	terrain_material.set_shader_parameter("border_halo", Style.PAPER)
 	terrain_material.set_shader_parameter("foreign_border_color", Style.INK_3)
 	terrain_material.set_shader_parameter("unknown_color", Style.UNKNOWN)
+	for i in 3:
+		terrain_material.set_shader_parameter(["find_low", "find_mid", "find_high"][i], Analysis.RAMP[i])
 	var terrain_node := MeshInstance3D.new()
 	terrain_node.name = "Terrain"
 	terrain_node.mesh = terrain.terrain_mesh()
@@ -713,7 +762,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT:
 				if event.pressed:
 					_dragging = true
+					_flight = Vector3.INF
 					_dragged = Vector2.ZERO
+					# A click on the map ends the typing in a field (analysis.gd).
+					get_viewport().gui_release_focus()
 					_glide = Vector2.ZERO
 	elif event is InputEventMagnifyGesture:
 		_zoom(1.0 / maxf(event.factor, 0.1), event.position)
@@ -754,6 +806,8 @@ const ZOOM_EASE := 0.075
 const GLIDE_EASE := 0.16
 const KEY_EASE := 0.07
 const KEY_PX_S := 750.0
+var _flight := Vector3.INF  # point of the ground the view is on its way to
+const FLIGHT_EASE := 0.16
 
 
 ## Factor of one step of the wheel; larger once the continent is in view.
@@ -761,11 +815,27 @@ func _wheel_step() -> float:
 	return 0.86 if camera.size < 1.5 * basin_size else 0.78
 
 
+## Moves the view to a point of the ground, near enough to see its region; a drag or the wheel takes over.
+func fly_to(point: Vector3) -> void:
+	if not point.is_finite():
+		return
+	_flight = point
+	_glide = Vector2.ZERO
+	_zoom_anchor = Vector2.INF
+	_zoom_target = clampf(minf(camera.size, basin_size * 0.4), 15.0, max_size)
+	if OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+		_set_view_size(_zoom_target)
+		_zoom_target = 0.0
+		camera.position = point + camera.transform.basis.z * _camera_back
+		_flight = Vector3.INF
+
+
 ## Starts to change the height of the view by `factor`; the ground under the point `at` of the screen stays there.
 func _zoom(factor: float, at: Vector2) -> void:
 	_zoom_target = clampf((_zoom_target if _zoom_target > 0.0 else camera.size) * factor, 15.0, max_size)
 	_zoom_anchor = at
 	_glide = Vector2.ZERO
+	_flight = Vector3.INF
 
 
 ## Sets the height of the view. A wide view needs the camera farther back, or the near ground lies behind it.
@@ -800,6 +870,13 @@ func _move_map(delta: float) -> void:
 		_glide *= exp(-delta / GLIDE_EASE)
 		if _glide.length() < 8.0:
 			_glide = Vector2.ZERO
+	if _flight.is_finite():
+		var way := _flight + camera.transform.basis.z * _camera_back - camera.position
+		camera.position += way * (1.0 - exp(-delta / FLIGHT_EASE))
+		if way.length() < 0.05:
+			_flight = Vector3.INF
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return  # the arrow keys move the cursor of the field
 	var step := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
 	_key_speed = _key_speed.lerp(step * KEY_PX_S, 1.0 - exp(-delta / KEY_EASE))
 	if step == Vector2.ZERO and _key_speed.length() < 8.0:

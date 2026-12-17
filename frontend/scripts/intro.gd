@@ -15,6 +15,10 @@ const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 const ACCENT := Style.INK_2
 
+## The player wants the guided tour (tutorial.gd), or goes on without it.
+signal tour_requested
+signal closed
+
 var layout  # layout.gd
 var _window: PanelContainer
 var _body: VBoxContainer
@@ -30,7 +34,7 @@ static func wanted() -> bool:
 
 func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	layout = p_layout
-	_window = layout.add_window(Vector2(640, 520 if has_actions else 380), Style.PAPER)
+	_window = layout.add_window(Vector2(640, 400 if has_actions else 380), Style.PAPER)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	_window.add_child(outer)
@@ -59,11 +63,20 @@ func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	skip.flat = true
 	skip.pressed.connect(close)
 	buttons.add_child(skip)
+	if has_actions:
+		skip.text = "Start playing"
+		skip.flat = false
+		skip.custom_minimum_size = Vector2(150, 34)
 	var start := Button.new()
-	start.text = "Start playing"
+	start.text = "Show me around" if has_actions else "Start playing"
 	start.theme_type_variation = "PrimaryButton"
 	start.custom_minimum_size = Vector2(150, 34)
-	start.pressed.connect(close)
+	start.pressed.connect(func():
+		_window.visible = false
+		if has_actions:
+			tour_requested.emit()
+		else:
+			closed.emit())
 	buttons.add_child(start)
 
 
@@ -76,11 +89,10 @@ func _parts(catchment: String, has_actions: bool) -> Array:
 			["What you can see", "Map views (left) show the land and what can be seen from the ground: snow cover, glaciers and rivers. Locked views say what they would need. Click the map to inspect a unit; drag to pan and use the wheel to zoom."],
 		]
 	return [
-		["Your role", "You run the water administration of a country whose rivers, lakes and aquifers are those of the %s. Season by season you decide what to build, what to research and which laws to pass." % catchment],
+		["Your role", "You run the water administration of a country. Its land, rivers and groundwater are real: %s. Season by season you decide what to build, what to research and which laws to pass." % catchment],
 		["Your goal", "Keep every person supplied with safe drinking water through droughts, floods and epidemics, without running out of money or the approval of the people."],
-		["One turn, one season", "Plan your orders, then press Next season (top left). The simulation plays the season, your projects and laws take effect, and a summary shows what happened: supply, money, approval and the events. The Season tab on the right keeps the full report."],
-		["You see only what you measure", "Map views (left) show what your research and your monitoring stations allow; locked views say what they need. Click the map to inspect a unit or a town."],
-		["Where things are", "Build (top bar): reservoirs, wells, pipelines, treatment plants, stations and land use. Research buys knowledge and unlocks stations and views. Law, Supply, Budget, Health and Climate open their windows. Projects (right) lists what is being built."],
+		["How a season goes", "First look: Find (top bar) counts the regions that lack water, drink untreated water or have sick rivers. Then act: Build, Research and Law. Then press Next season (top left) and read what happened."],
+		["You see only what you measure", "Much of the country is unknown at the start. Research and stations open more map views and more measures."],
 	]
 
 
@@ -110,6 +122,7 @@ func open() -> void:
 
 func close() -> void:
 	_window.visible = false
+	closed.emit()
 
 
 func is_open() -> bool:

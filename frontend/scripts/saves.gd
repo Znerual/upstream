@@ -53,12 +53,6 @@ func setup(p_api, p_sim, p_layout, p_dir: String, p_catchment: String, p_collect
 	_autosave = MapDetail.interactive() or OS.get_environment(AUTOSAVE_ENV) == "1"
 	_build_window()
 	_build_notice()
-	var group: HBoxContainer = layout.add_top_group(6)
-	var button := Button.new()
-	button.text = "Saves"
-	button.tooltip_text = "Save the campaign or load another one (F5 quick save, F9 quick load)"
-	button.pressed.connect(toggle)
-	group.add_child(button)
 
 
 func _build_window() -> void:

@@ -2,9 +2,12 @@ extends Node
 ## Layout shell of the interface. It owns the regions of the screen and nothing else; the
 ## other scripts fill them:
 ##
-##   top bar     one wrapping row: season and Next season, resources, era badge, build tools,
-##               windows (hud.gd, action_panels.gd, climate_panel.gd add their groups)
-##   left dock   collapsible, scrollable: the map views (views.gd)
+##   top bar     one row in three zones: the season and Next season (`top_time`), the figures of the
+##               country as tiles that open their window (`top_figures`, `add_figure`), the tools as
+##               outlined buttons with an icon (`top_tools`, `add_tool`). A tool with ▾ unfolds a tray
+##               under the bar (`add_tray`); one tray is open at a time
+##   left dock   collapsible, scrollable: tabs for the map views (views.gd) and the search for regions
+##               (analysis.gd); below it the first goals (`left_foot`, goals.gd)
 ##   right dock  tabs Season, Projects, Inspector (hud.gd, action_panels.gd, views.gd)
 ##   centre      free map area; the legend or the build panel at its bottom, event messages
 ##               at its top (added by their scripts)
@@ -23,8 +26,13 @@ const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 const MARGIN := Style.SPACE_2
 
-var top_bar: HFlowContainer  # groups of the top bar
-var left_body: VBoxContainer  # content of the left dock
+var top_bar: HFlowContainer  # the three zones of the top bar
+var top_time: HBoxContainer
+var top_figures: HBoxContainer
+var top_tools: HBoxContainer
+var left_body: VBoxContainer  # the map views, first tab of the left dock
+var left_tabs: TabContainer
+var left_foot: VBoxContainer  # below the left dock
 var right_tabs: TabContainer
 var region: Control  # free map area between the docks
 var top_slot: VBoxContainer  # top centre of the region
@@ -40,7 +48,8 @@ var _overlay_layer: CanvasLayer
 var _top_panel: PanelContainer
 var _left_dock: PanelContainer
 var _left_toggle: Button
-var _left_scroll: ScrollContainer
+var _left_column: VBoxContainer
+var _trays := {}  # id -> [panel, button, word on the button]
 var _right_dock: PanelContainer
 var _right_toggle: Button
 var _status_panel: PanelContainer
@@ -104,9 +113,15 @@ func build() -> void:
 	_top_panel.add_theme_stylebox_override("panel", masthead)
 	top_margin.add_child(_top_panel)
 	top_bar = HFlowContainer.new()
-	top_bar.add_theme_constant_override("h_separation", 14)
+	top_bar.add_theme_constant_override("h_separation", 10)
 	top_bar.add_theme_constant_override("v_separation", 6)
 	_top_panel.add_child(top_bar)
+	top_time = _zone(12)
+	top_figures = _zone(5)
+	# The figures take the free width, so the tools stand at the right edge.
+	top_figures.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_tools = _zone(5)
+	get_tree().node_added.connect(_on_node_added)
 
 	# Middle row: left dock, free region, right dock.
 	var middle := HBoxContainer.new()
@@ -120,7 +135,15 @@ func build() -> void:
 	root.add_child(mid_margin)
 	mid_margin.add_child(middle)
 
-	_left_dock = _make_dock(middle, true)
+	_left_column = VBoxContainer.new()
+	_left_column.add_theme_constant_override("separation", MARGIN)
+	_ignore(_left_column)
+	middle.add_child(_left_column)
+	_left_dock = _make_dock(_left_column, true)
+	left_foot = VBoxContainer.new()
+	_ignore(left_foot)
+	left_foot.minimum_size_changed.connect(func(): _fit.call_deferred())
+	_left_column.add_child(left_foot)
 	region = Control.new()
 	region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	region.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -223,29 +246,31 @@ func _make_dock(parent: Control, left: bool) -> PanelContainer:
 	if left:
 		_left_dock = dock
 		_left_toggle = toggle
-		_left_scroll = _fit_scroll(box, 56.0)
-		left_body = VBoxContainer.new()
-		left_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		left_body.add_theme_constant_override("separation", 3)
-		_left_scroll.hold(left_body)
-		toggle.pressed.connect(func(): set_collapsed(true, _left_scroll.visible))
+		left_tabs = _make_tabs(box)
+		left_body = _tab_page(left_tabs, "Map views", 3)
+		toggle.pressed.connect(func(): set_collapsed(true, left_tabs.visible))
 	else:
 		_right_dock = dock
 		_right_toggle = toggle
-		right_tabs = TabContainer.new()
-		right_tabs.add_theme_font_size_override("font_size", 13)
-		right_tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		box.add_child(right_tabs)
+		right_tabs = _make_tabs(box)
 		toggle.pressed.connect(func(): set_collapsed(false, right_tabs.visible))
 	set_collapsed(left, false)
 	return dock
 
 
+func _make_tabs(parent: Control) -> TabContainer:
+	var tabs := TabContainer.new()
+	tabs.add_theme_font_size_override("font_size", 13)
+	tabs.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	parent.add_child(tabs)
+	return tabs
+
+
 ## Collapses or expands a dock (the left one holds the map views, the right one the report).
 func set_collapsed(left: bool, collapsed: bool) -> void:
 	if left:
-		_left_scroll.visible = not collapsed
-		_left_toggle.text = "▸ Map views" if collapsed else "▾ Map views"
+		left_tabs.visible = not collapsed
+		_left_toggle.text = "▸ Map" if collapsed else "▾ Map views, find regions"
 		_left_dock.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	else:
 		right_tabs.visible = not collapsed
@@ -271,11 +296,22 @@ func move_page(title: String, index: int) -> void:
 
 ## A page (tab) of the right dock; the content scrolls. Returns the VBox to fill.
 func add_page(title: String) -> VBoxContainer:
-	var scroll := _fit_scroll(right_tabs, 96.0)
+	return _tab_page(right_tabs, title, 6)
+
+
+## A page of the left dock, beside the map views.
+func add_left_page(title: String) -> VBoxContainer:
+	return _tab_page(left_tabs, title, 6)
+
+
+func _tab_page(tabs: TabContainer, title: String, separation: int) -> VBoxContainer:
+	var scroll := _fit_scroll(tabs, 96.0)
 	scroll.name = title
+	if tabs == left_tabs:
+		scroll.set_meta("left", true)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", separation)
 	scroll.hold(box)
 	_tab_pages[title] = scroll
 	return box
@@ -289,17 +325,109 @@ func set_page_title(title: String, text: String) -> void:
 
 func show_page(title: String) -> void:
 	var scroll: Control = _tab_pages.get(title)
-	if scroll != null:
-		right_tabs.current_tab = right_tabs.get_tab_idx_from_control(scroll)
+	if scroll == null:
+		return
+	var left := scroll.get_parent() == left_tabs
+	var tabs := left_tabs if left else right_tabs
+	if left and not tabs.visible:
+		set_collapsed(true, false)
+	tabs.current_tab = tabs.get_tab_idx_from_control(scroll)
 
 
-## A top-bar group (a row of controls that wraps as a unit).
-func add_top_group(spacing := 6) -> HBoxContainer:
+func shown_page(left: bool) -> String:
+	var tabs := left_tabs if left else right_tabs
+	return str(tabs.get_current_tab_control().name) if tabs.visible and tabs.get_current_tab_control() != null else ""
+
+
+func _zone(spacing: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", spacing)
 	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_bar.add_child(row)
 	return row
+
+
+## Everything that takes a click shows the hand of the mouse.
+func _on_node_added(node: Node) -> void:
+	if node is BaseButton and (node as BaseButton).mouse_default_cursor_shape == Control.CURSOR_ARROW:
+		(node as BaseButton).mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+## A tool of the top bar: an outlined button with the icon `icon` (assets/icons) over its word.
+func add_tool(text: String, icon: String, tooltip: String, callback: Callable, toggle := false) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = "ToolbarButton"
+	b.text = text
+	b.icon = Style.icon(icon)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.focus_mode = Control.FOCUS_NONE
+	b.toggle_mode = toggle
+	b.tooltip_text = tooltip
+	b.custom_minimum_size = Vector2(60, 0)
+	b.pressed.connect(callback)
+	top_tools.add_child(b)
+	return b
+
+
+## A figure of the top bar: its name in small capitals over the value, as a button that opens what stands
+## behind it. Returns the button; `set_figure` changes the value.
+func add_figure(name: String, tooltip: String, callback: Callable) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = "FigureButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = tooltip
+	b.pressed.connect(callback)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", -2)
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 8
+	box.offset_right = -8
+	box.offset_top = 3
+	_ignore(box)
+	b.add_child(box)
+	var kicker := Style.text(box, name, "kicker")
+	var value := Style.text(box, "", "data")
+	value.add_theme_font_size_override("font_size", 17)
+	for l in [kicker, value]:
+		_ignore(l)
+	b.set_meta("labels", [kicker, value])
+	box.minimum_size_changed.connect(func(): b.custom_minimum_size = box.get_combined_minimum_size() + Vector2(16, 7))
+	top_figures.add_child(b)
+	return b
+
+
+## Value of a figure, coloured by an alert level (Style.Level).
+func set_figure(b: Button, value: String, level := Style.Level.NOTICE, name := "") -> void:
+	var labels: Array = b.get_meta("labels")
+	labels[1].text = Style.units(value)
+	labels[1].add_theme_color_override("font_color", Style.level_color(level))
+	if name != "":
+		labels[0].text = name.to_upper()
+
+
+## A tool of the top bar that unfolds a tray under it. Returns the HFlowContainer to fill.
+func add_tray(id: String, text: String, icon: String, tooltip: String) -> HFlowContainer:
+	var b := add_tool(text + " ▾", icon, tooltip, func(): open_tray("" if tray_open(id) else id), true)
+	var made := add_top_tray()
+	made[0].visible = false
+	_trays[id] = [made[0], b]
+	return made[1]
+
+
+## Opens one tray and folds the others; "" folds all.
+func open_tray(id: String) -> void:
+	for key in _trays:
+		_trays[key][0].visible = key == id
+		_trays[key][1].set_pressed_no_signal(key == id)
+
+
+func tray_open(id: String) -> bool:
+	return _trays[id][0].visible
+
+
+func tray_button(id: String) -> Button:
+	return _trays[id][1]
 
 
 ## A tray at the top of the free region, under the top bar (the build tools when they are
@@ -393,11 +521,12 @@ func _fit() -> void:
 	if not _built or not is_inside_tree():
 		return
 	var vp := get_viewport().get_visible_rect().size
-	_left_dock.custom_minimum_size.x = clampf(vp.x * 0.17, 210.0, 300.0) if _left_scroll.visible else 0.0
+	_left_column.custom_minimum_size.x = clampf(vp.x * 0.19, 250.0, 330.0) if left_tabs.visible else 0.0
 	_right_dock.custom_minimum_size.x = clampf(vp.x * 0.25, 310.0, 460.0) if right_tabs.visible else 0.0
 	var region_height := maxf(vp.y - _top_panel.size.y - 70.0, 200.0)
 	for s in _fit_scrolls:
-		s.max_height = maxf(region_height * float(s.get_meta("share")) - float(s.get_meta("reserve")), 80.0)
+		var foot := left_foot.get_combined_minimum_size().y if s.has_meta("left") else 0.0
+		s.max_height = maxf(region_height * float(s.get_meta("share")) - float(s.get_meta("reserve")) - foot, 80.0)
 	var top := _top_panel.get_global_rect().end.y + MARGIN
 	overlay.offset_top = top
 	var bottom := _status_panel.size.y + 2.0 * MARGIN
