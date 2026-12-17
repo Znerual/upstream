@@ -45,7 +45,7 @@ impl Campaign {
     }
 
     /// The status of every reach with its elements, the limiting one first.
-    fn reach_facts(&self, game: &Game) -> Vec<crate::game::ReachFact> {
+    pub(super) fn reach_facts(&self, game: &Game) -> Vec<crate::game::ReachFact> {
         let Some(eco) = self.ecology.as_ref() else {
             return Vec::new();
         };

@@ -4081,6 +4081,8 @@ pub mod recharge;
 mod recharge_tests;
 pub mod removal;
 pub mod restoration;
+#[cfg(test)]
+mod restoration_tests;
 pub mod run;
 #[cfg(test)]
 mod run_tests;
