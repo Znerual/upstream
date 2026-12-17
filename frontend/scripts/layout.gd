@@ -270,7 +270,7 @@ func _make_tabs(parent: Control) -> TabContainer:
 func set_collapsed(left: bool, collapsed: bool) -> void:
 	if left:
 		left_tabs.visible = not collapsed
-		_left_toggle.text = "▸ Map" if collapsed else "▾ Map views, find regions"
+		_left_toggle.text = "▸ Map" if collapsed else ("▾ Map views, find regions" if left_tabs.get_tab_count() > 1 else "▾ Map views")
 		_left_dock.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	else:
 		right_tabs.visible = not collapsed
@@ -301,7 +301,9 @@ func add_page(title: String) -> VBoxContainer:
 
 ## A page of the left dock, beside the map views.
 func add_left_page(title: String) -> VBoxContainer:
-	return _tab_page(left_tabs, title, 6)
+	var box := _tab_page(left_tabs, title, 6)
+	set_collapsed(true, not left_tabs.visible)  # the head names the second tab
+	return box
 
 
 func _tab_page(tabs: TabContainer, title: String, separation: int) -> VBoxContainer:

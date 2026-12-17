@@ -3428,6 +3428,10 @@ msgid "▾ Map views, find regions"
 msgstr "▾ Ansichten, Gebiete finden"
 
 #: frontend/scripts/layout.gd
+msgid "▾ Map views"
+msgstr "▾ Ansichten"
+
+#: frontend/scripts/layout.gd
 msgid "◂ Report"
 msgstr "◂ Bericht"
 
