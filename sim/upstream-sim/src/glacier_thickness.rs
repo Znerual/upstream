@@ -11,6 +11,9 @@
 //!   terminus). Mapped ice is thin below the headwalls and thickest in the lower half, so a tongue
 //!   outlasts the first decades of a retreat (`docs/modules/snow-glacier.md`, "Geometry that keeps its
 //!   tongues").
+//!
+//! [`profile_accumulation`] uses the same kind of profile for the snow: the accumulation of a band over the mean of its
+//! glacier, from measured winter balances.
 
 use crate::glacier::{BAHR_C_KM, BAHR_GAMMA};
 
@@ -85,6 +88,17 @@ impl Profile {
             }
         }
     }
+
+    /// The profile at the bands `(elevation m, area km2)` of one outline, by their place in its elevation range.
+    fn over(&self, bands: &[(f64, f64)]) -> Vec<f64> {
+        let low = bands.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
+        let high = bands.iter().map(|b| b.0).fold(f64::NEG_INFINITY, f64::max);
+        let range = (high - low).max(1.0);
+        bands
+            .iter()
+            .map(|b| self.at((high - b.0) / range))
+            .collect()
+    }
 }
 
 /// Mean ice thickness (m) of the bands `(elevation m, area km2)` of one outline of the whole area
@@ -100,15 +114,22 @@ pub fn profile_thickness(
         return vec![0.0; bands.len()];
     }
     let mean_m = scaling.volume_km3(outline_area_km2) / outline_area_km2 * 1000.0;
-    let low = bands.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
-    let high = bands.iter().map(|b| b.0).fold(f64::NEG_INFINITY, f64::max);
-    let range = (high - low).max(1.0);
-    let shape: Vec<f64> = bands
-        .iter()
-        .map(|b| profile.at((high - b.0) / range))
-        .collect();
+    let shape = profile.over(bands);
     let mean_shape = shape.iter().zip(bands).map(|(s, b)| s * b.1).sum::<f64>() / area;
     shape.iter().map(|s| mean_m * s / mean_shape).collect()
+}
+
+/// Relative accumulation of the bands `(elevation m, area km2)` of one outline by `profile`, with an
+/// area-weighted mean of 1: wind and avalanches move snow within the glacier, they do not add any.
+pub fn profile_accumulation(bands: &[(f64, f64)], profile: &Profile) -> Vec<f64> {
+    let area: f64 = bands.iter().map(|b| b.1).sum();
+    let shape = profile.over(bands);
+    let mean = shape.iter().zip(bands).map(|(s, b)| s * b.1).sum::<f64>() / area;
+    if mean > 0.0 {
+        shape.iter().map(|s| s / mean).collect()
+    } else {
+        vec![1.0; bands.len()]
+    }
 }
 
 #[cfg(test)]
@@ -144,5 +165,21 @@ mod tests {
         assert!((volume - s.volume_km3(area)).abs() < 1e-12);
         assert!(h[3] > h[0] && h[0] > h[9]);
         assert!(Profile::parse("position,relative_thickness\n0.5,1\n0.2,1\n").is_err());
+    }
+
+    #[test]
+    fn the_accumulation_profile_moves_snow_within_the_glacier_and_adds_none() {
+        let p = Profile::parse("relative_elevation,factor\n0.0,0.8\n0.5,1.1\n1.0,0.7\n").unwrap();
+        let bands: Vec<(f64, f64)> = (0..9)
+            .map(|k| (2600.0 + 100.0 * f64::from(k), 0.3 + 0.1 * f64::from(k)))
+            .collect();
+        let f = profile_accumulation(&bands, &p);
+        let area: f64 = bands.iter().map(|b| b.1).sum();
+        let mean = f.iter().zip(&bands).map(|(f, b)| f * b.1).sum::<f64>() / area;
+        assert!((mean - 1.0).abs() < 1e-12);
+        // Top to middle and terminus to middle as in the profile, whatever the area of the bands.
+        assert!((f[8] / f[4] - 0.8 / 1.1).abs() < 1e-12);
+        assert!((f[0] / f[4] - 0.7 / 1.1).abs() < 1e-12);
+        assert_eq!(profile_accumulation(&[(3000.0, 0.04)], &p), vec![1.0]);
     }
 }

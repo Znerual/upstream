@@ -1,0 +1,16 @@
+# Relative accumulation by relative elevation (0 at the top of a glacier, 1 at its terminus): measured winter balance
+# per band over the modelled snow of the day, both over their glacier means; pipeline/glacier_accumulation.py.
+# Mean over the outlines 2125,2133,5030 (5030: 20 years, 2125: 11 years, 2133: 47 years).
+# Data: WGMS (2026): Fluctuations of Glaciers Database, doi:10.5904/wgms-fog-2026-02-10, open access with citation.
+relative_elevation,factor
+0.0,0.831
+0.1,0.866
+0.2,0.880
+0.3,0.967
+0.4,1.057
+0.5,1.094
+0.6,1.004
+0.7,0.974
+0.8,0.988
+0.9,0.904
+1.0,0.781

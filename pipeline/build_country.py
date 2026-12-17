@@ -359,7 +359,8 @@ class Country:
     def glacier_balance(self):
         """Precipitation factor of every glacier from the area of a later inventory (`upstream-cli country glaciers
         --fit-date`, docs/modules/snow-glacier.md, "Precipitation factor per glacier"): one factor per outline of at
-        least `balance_min_area_km2`, one per mountain group for the smaller ones."""
+        least `balance_min_area_km2`, one per mountain group for the smaller ones; `accumulation_profile` spreads the
+        precipitation over the bands."""
         g = self.config.get("glaciers", {})
         fitted = self.fitted_glacier_bands()
         if fitted is None or (fitted.exists() and not self.force):
@@ -382,14 +383,17 @@ class Country:
         year = g["balance_inventory"]
         raw = ROOT / "data/raw/austrian-glacier-inventory"
         day = self.region["glaciers"].get("hydrological_year_start", "10-01")
+        profile = g.get("accumulation_profile")
         br.run(CLI, "country", "glaciers", self.units(), *self.common_args(),
                "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
                "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
                "--glaciers", start, "--glacier-donor", g["donor"], "--fit-date", f"{year}-{day}",
                "--survey-grid", self.inventory_grid(g["start_inventory"], raw),
-               "--later-grid", self.inventory_grid(year, raw), "--groups", groups, "--fit-out", fitted.parent)
+               "--later-grid", self.inventory_grid(year, raw), "--groups", groups, "--fit-out", fitted.parent,
+               *(["--accumulation-profile", ROOT / profile] if profile else []))
         meta = json.loads((start.parent / "glaciers.json").read_text())
-        (fitted.parent / "glaciers.json").write_text(json.dumps({**meta, "balance_inventory": year}, indent=1))
+        (fitted.parent / "glaciers.json").write_text(json.dumps({
+            **meta, "balance_inventory": year, **({"accumulation_profile": profile} if profile else {})}, indent=1))
 
     def grid_cell(self, x: float, y: float, epsg: int) -> tuple[int, int]:
         from pyproj import Transformer

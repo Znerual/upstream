@@ -524,6 +524,8 @@ hold_until_survey = true
 # inventories 2006, 2015 and 2021-2023 stay for validation); smaller outlines share the factor of their mountain group.
 balance_inventory = 1998
 balance_min_area_km2 = 1.0
+# Optional and not set: accumulation_profile = "regions/austria/glacier_accumulation.csv" spreads the snow of a glacier by
+# relative elevation (tested and not adopted; docs/modules/snow-glacier.md, "Accumulation by elevation").
 # The thousands of an outline number of these inventories are its mountain group (2125: group 2, Oetztal Alps).
 balance_group_divisor = 1000
 donor = "oetztaler-ache-tumpen"

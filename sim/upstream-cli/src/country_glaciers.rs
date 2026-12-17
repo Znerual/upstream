@@ -18,6 +18,9 @@
 //!   With `--geodetic CSV` (`outline,area_km2,balance_mm`, `pipeline/glacier_geodetic.py`) and
 //!   `--geodetic-years FIRST-LAST` (hydrological years, default 2000-2019) the factor meets the measured mean
 //!   balance of the group in these years instead; groups without a measurement keep the area as target.
+//!   `--accumulation-profile CSV` (`relative_elevation,factor`, 0 at the top and 1 at the terminus) spreads the
+//!   precipitation of every glacier over its bands before the fit
+//!   ([`upstream_sim::glacier_thickness::profile_accumulation`]).
 //! - `--variants FILE --variants-out DIR`: many parameter sets in one process
 //!   (`country_glacier_variants.rs`).
 //! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run), always by the
@@ -33,6 +36,7 @@ use upstream_sim::glacier_balance_fit;
 use upstream_sim::glacier_hourly_batch;
 use upstream_sim::glacier_layer::{self, BandRow, GlacierLayer, GlacierYearEnd};
 use upstream_sim::glacier_start::{self, ForefieldCell, Part};
+use upstream_sim::glacier_thickness::{Profile, profile_accumulation};
 use upstream_sim::land::Forcing;
 
 use crate::country_model::{Inputs, load_inputs, load_network};
@@ -56,15 +60,17 @@ fn history(
     days: usize,
     engine: Option<&GpuGlacierHourly>,
 ) -> Result<Vec<(String, GlacierYearEnd)>, String> {
-    history_with(layer, inputs, days, engine, |_, _| {})
+    history_with(layer, inputs, days, engine, None, |_, _| {})
 }
 
-/// [`history`] that shows `at_end` the date and the layer after every year end.
+/// [`history`] that shows `at_end` the date and the layer after every year end and, before its step, on the day
+/// `MM-DD` of `also`.
 pub(crate) fn history_with(
     layer: &mut GlacierLayer,
     inputs: &Inputs,
     days: usize,
     engine: Option<&GpuGlacierHourly>,
+    also: Option<&str>,
     mut at_end: impl FnMut(&str, &GlacierLayer),
 ) -> Result<Vec<(String, GlacierYearEnd)>, String> {
     let units: Vec<usize> = (0..layer.glaciers.len())
@@ -85,6 +91,9 @@ pub(crate) fn history_with(
             let (_, end) = layer.end_of_year();
             at_end(date, layer);
             ends.push((date.clone(), end));
+        }
+        if also.is_some_and(|day| date.ends_with(day)) {
+            at_end(date, layer);
         }
         if let (Some(engine), Some(w), true) =
             (engine, &inputs.glacier_weather, layer.prepared.is_empty())
@@ -471,6 +480,25 @@ fn match_start(
     Ok(out)
 }
 
+/// Relative accumulation of every row within its outline (over all units the outline lies in).
+fn accumulation_shape(rows: &[BandRow], profile: &Profile) -> Vec<f64> {
+    let mut of: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (k, r) in rows.iter().enumerate() {
+        of.entry(&r.glacier).or_default().push(k);
+    }
+    let mut shape = vec![1.0; rows.len()];
+    for idx in of.values() {
+        let bands: Vec<(f64, f64)> = idx
+            .iter()
+            .map(|&k| (rows[k].elevation_m, rows[k].area_km2))
+            .collect();
+        for (&k, s) in idx.iter().zip(profile_accumulation(&bands, profile)) {
+            shape[k] = s;
+        }
+    }
+    shape
+}
+
 /// Band rows of `--glaciers` with the precipitation factor of their group for which the modelled area
 /// of the group at `date` meets the later inventory.
 pub(crate) fn fit_balance(
@@ -596,10 +624,18 @@ pub(crate) fn fit_balance(
         .zip(&target)
         .map(|(m, t)| m.unwrap_or(*t))
         .collect();
+    let shape = match options.0.get("accumulation-profile") {
+        None => vec![1.0; rows.len()],
+        Some(path) => {
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            accumulation_shape(&rows, &Profile::parse(&text)?)
+        }
+    };
     let with_factors = |x: &[f64]| -> Vec<BandRow> {
         rows.iter()
-            .map(|r| BandRow {
-                precipitation_factor: x[group(&r.glacier)],
+            .zip(&shape)
+            .map(|(r, s)| BandRow {
+                precipitation_factor: s * x[group(&r.glacier)],
                 ..r.clone()
             })
             .collect()
