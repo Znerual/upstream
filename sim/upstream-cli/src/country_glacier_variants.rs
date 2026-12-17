@@ -24,7 +24,9 @@
 //! ends of these years join the output.
 //!
 //! Output per set: `DIR/<name>.csv` (balance and area per outline and year end, as `--history-out`),
-//! `DIR/<name>.bands.csv` (bands with ice at the year ends of `--band-years`, comma separated) and, with a fit,
+//! `DIR/<name>.bands.csv` (bands with ice at the year ends of `--band-years`, comma separated, with the balance of the year
+//! that ended), with `--snow-day MM-DD` `DIR/<name>.snow.csv` (snow of every band on that day of the record, the winter
+//! balance when it is the end of the winter) and, with a fit,
 //! `DIR/<name>/` with the table and the factors. `pipeline/glacier_response.py` compares them with the records.
 
 use std::collections::BTreeMap;
@@ -187,6 +189,7 @@ pub fn run(inputs: &Inputs, options: &Options, layer: &GlacierLayer) -> Result<(
         Some(f) => read_future(f)?,
         None => Vec::new(),
     };
+    let snow_day = options.0.get("snow-day").map(String::as_str);
     let text = fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
     let lines: Vec<(String, BTreeMap<String, String>)> = text
         .lines()
@@ -224,31 +227,59 @@ pub fn run(inputs: &Inputs, options: &Options, layer: &GlacierLayer) -> Result<(
             rows
         };
         l.replace_glaciers(&rows)?;
-        let mut bands = String::from("date,outline,elevation_m,area_km2,thickness_m\n");
+        let mut bands = String::from("date,outline,elevation_m,area_km2,thickness_m,balance_mm\n");
+        let mut snow = String::from("date,outline,elevation_m,area_km2,snow_mm\n");
         let mut keep = |date: &str, l: &GlacierLayer| {
-            if years.iter().any(|y| date.starts_with(y.as_str())) {
+            if snow_day.is_some_and(|day| date.ends_with(day)) {
                 for b in l.glaciers.iter().flatten().flat_map(|g| &g.bands) {
                     if b.area_km2 > 0.0 {
-                        bands.push_str(&format!(
-                            "{date},{},{:.1},{:.5},{:.2}\n",
+                        snow.push_str(&format!(
+                            "{date},{},{:.1},{:.5},{:.0}\n",
                             l.outline_ids
                                 .get(b.outline as usize)
                                 .map_or("", String::as_str),
                             b.elevation_m,
                             b.area_km2,
-                            b.ice_thickness_m
+                            b.snow.water()
+                        ));
+                    }
+                }
+                return;
+            }
+            if years.iter().any(|y| date.starts_with(y.as_str())) {
+                for b in l.glaciers.iter().flatten().flat_map(|g| &g.bands) {
+                    if b.area_km2 > 0.0 {
+                        bands.push_str(&format!(
+                            "{date},{},{:.1},{:.5},{:.2},{:.0}\n",
+                            l.outline_ids
+                                .get(b.outline as usize)
+                                .map_or("", String::as_str),
+                            b.elevation_m,
+                            b.area_km2,
+                            b.ice_thickness_m,
+                            b.balance_history_mm[upstream_sim::glacier::FIRN_YEARS - 1]
                         ));
                     }
                 }
             }
         };
-        let mut ends = history_with(&mut l, inputs, inputs.dates.len(), None, &mut keep)?;
+        let mut ends = history_with(
+            &mut l,
+            inputs,
+            inputs.dates.len(),
+            None,
+            snow_day,
+            &mut keep,
+        )?;
         run_future(&mut l, inputs, &future, &mut ends, &mut keep)?;
         fs::write(
             format!("{dir}/{name}.csv"),
             crate::country_glaciers::history_csv(&ends),
         )
         .map_err(|e| e.to_string())?;
+        if snow_day.is_some() {
+            fs::write(format!("{dir}/{name}.snow.csv"), snow).map_err(|e| e.to_string())?;
+        }
         fs::write(format!("{dir}/{name}.bands.csv"), bands).map_err(|e| e.to_string())
     };
     rayon::ThreadPoolBuilder::new()

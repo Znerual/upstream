@@ -56,15 +56,17 @@ fn history(
     days: usize,
     engine: Option<&GpuGlacierHourly>,
 ) -> Result<Vec<(String, GlacierYearEnd)>, String> {
-    history_with(layer, inputs, days, engine, |_, _| {})
+    history_with(layer, inputs, days, engine, None, |_, _| {})
 }
 
-/// [`history`] that shows `at_end` the date and the layer after every year end.
+/// [`history`] that shows `at_end` the date and the layer after every year end and, before its step, on the day
+/// `MM-DD` of `also`.
 pub(crate) fn history_with(
     layer: &mut GlacierLayer,
     inputs: &Inputs,
     days: usize,
     engine: Option<&GpuGlacierHourly>,
+    also: Option<&str>,
     mut at_end: impl FnMut(&str, &GlacierLayer),
 ) -> Result<Vec<(String, GlacierYearEnd)>, String> {
     let units: Vec<usize> = (0..layer.glaciers.len())
@@ -85,6 +87,9 @@ pub(crate) fn history_with(
             let (_, end) = layer.end_of_year();
             at_end(date, layer);
             ends.push((date.clone(), end));
+        }
+        if also.is_some_and(|day| date.ends_with(day)) {
+            at_end(date, layer);
         }
         if let (Some(engine), Some(w), true) =
             (engine, &inputs.glacier_weather, layer.prepared.is_empty())
