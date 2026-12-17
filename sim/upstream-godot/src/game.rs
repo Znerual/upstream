@@ -248,10 +248,16 @@ pub struct ReachFact {
     /// Barriers and fish passes of the reach.
     pub barriers: usize,
     pub fish_passes: usize,
-    /// Hydromorphological survey of the reach (none without one: the barriers are then the
+    /// Hydromorphological survey of the reach as the last season was scored, with the player's laws
+    /// and works in it (none without one: the barriers are then the
     /// plants' weirs and dams) and the weighted density of open barriers up to which continuity
     /// is good (per km of fish river).
     pub survey: Option<upstream_sim::ecology::Survey>,
+    /// River restored by the player, river that can be restored in all, and the length whose
+    /// animals have followed, km.
+    pub restored_km: f64,
+    pub restorable_km: f64,
+    pub followed_km: f64,
     pub density_good: f64,
     /// Share of the river length the regional morphology survey must cover to set the element.
     pub morph_min_share: f64,

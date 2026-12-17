@@ -176,6 +176,9 @@ pub enum Action {
     /// Fish passes at every barrier of `unit` without one (`barriers`, set by [`Campaign::plan`]
     /// and [`Campaign::quote`]; ecology model, `actions/ecology.rs`).
     FishPass { unit: usize, barriers: f64 },
+    /// Banks and bed of `km` of river in `unit` set free (`actions/restoration.rs`); 0 km: all that
+    /// can be restored. `units` as for land use.
+    RiverRestoration { unit: usize, km: f64, units: f64 },
     /// Torrent and avalanche control works in `unit` (`actions/hazards.rs`): debris flows and
     /// avalanches damage its supply works less often.
     HazardProtection { unit: usize },
@@ -215,6 +218,7 @@ impl Action {
             Self::Hydropower { .. } => "hydropower",
             Self::PumpedStorage { .. } => "pumped_storage",
             Self::FishPass { .. } => "fish_pass",
+            Self::RiverRestoration { .. } => "river_restoration",
             Self::HazardProtection { .. } => "hazard_protection",
             Self::Recharge { kind, .. } => kind.id(),
             Self::Desalination { .. } => "desalination",
@@ -312,6 +316,9 @@ impl Action {
             Self::FishPass { unit, barriers } => {
                 format!("Fish passes at {barriers:.0} barriers of unit {unit}")
             }
+            Self::RiverRestoration { unit, km, .. } => {
+                format!("{km:.1} km of river restored in unit {unit}")
+            }
             Self::HazardProtection { unit } => {
                 format!("Torrent and avalanche protection at unit {unit}")
             }
@@ -351,6 +358,7 @@ impl Action {
             | Self::Hydropower { unit, .. }
             | Self::PumpedStorage { unit, .. }
             | Self::FishPass { unit, .. }
+            | Self::RiverRestoration { unit, .. }
             | Self::HazardProtection { unit }
             | Self::Recharge { unit, .. }
             | Self::Desalination { unit, .. } => Some(*unit),
@@ -406,7 +414,8 @@ impl Action {
             | Self::Wastewater { units, .. }
             | Self::StormWater { units, .. }
             | Self::SoilCare { units, .. }
-            | Self::BufferStrip { units, .. } => {
+            | Self::BufferStrip { units, .. }
+            | Self::RiverRestoration { units, .. } => {
                 return Ok(BuildOrder {
                     project: def.id.clone(),
                     units: *units,
@@ -1307,6 +1316,7 @@ impl Campaign {
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
                 | Action::FishPass { .. }
+                | Action::RiverRestoration { .. }
                 | Action::HazardProtection { .. } => {}
             }
         }
@@ -1609,15 +1619,26 @@ impl Campaign {
                     );
                 }
                 priced_units = Some(open as f64);
+                let outlook = self.outlook_text(game, action);
                 let pass = self
                     .ecology
                     .as_ref()
                     .map_or(0.0, |e| e.thresholds.fish_pass_passability);
                 format!(
-                    "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass",
+                    "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass{}",
                     if open == 1 { "" } else { "s" },
-                    100.0 * pass
+                    100.0 * pass,
+                    if outlook.is_empty() {
+                        outlook
+                    } else {
+                        format!(".{outlook}")
+                    }
                 )
+            }
+            Action::RiverRestoration { unit, km, .. } => {
+                let order = self.quote_restoration(game, *unit, *km, &committed)?;
+                priced_units = Some(order.units);
+                order.effect
             }
             Action::PumpedStorage { unit, capacity_mw } => {
                 let h = &self.params.hydropower;
@@ -1860,6 +1881,10 @@ impl Campaign {
             }
             Action::FishPass { unit, barriers } => {
                 *barriers = self.open_barriers(game, *unit) as f64;
+            }
+            Action::RiverRestoration { unit, km, units } => {
+                let order = self.quote_restoration(game, *unit, *km, &self.committed())?;
+                (*km, *units) = (order.km, order.units);
             }
             Action::StormWater { units, .. }
             | Action::SoilCare { units, .. }
@@ -2993,6 +3018,7 @@ impl Campaign {
                 let mut v = self.scape.wetland_shocks(game);
                 v.extend(self.flood_land_shocks(game));
                 v.extend(self.hydropower_shocks());
+                v.extend(self.restoration_shocks());
                 v.extend(self.ecology_shocks());
                 v
             },
@@ -3308,6 +3334,7 @@ impl Campaign {
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
                 | Action::FishPass { .. }
+                | Action::RiverRestoration { .. }
                 | Action::HazardProtection { .. } => {}
             }
         }
@@ -4053,6 +4080,7 @@ pub mod recharge;
 #[cfg(test)]
 mod recharge_tests;
 pub mod removal;
+pub mod restoration;
 pub mod run;
 #[cfg(test)]
 mod run_tests;

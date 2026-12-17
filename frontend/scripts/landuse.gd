@@ -61,7 +61,7 @@ func extra_params(tool: String) -> Dictionary:
 			return {"train": train}
 		"wetland":
 			return wetland.extra_params()
-		"floodplain", "storm_water", "soil_care", "buffer_strip":
+		"floodplain", "storm_water", "soil_care", "buffer_strip", "river_restoration":
 			return flood.extra_params(tool)
 	return {}
 
@@ -102,7 +102,7 @@ func build_controls(box: VBoxContainer, tool: String) -> void:
 			_build_trains(box)
 		"wetland":
 			wetland.build_controls(box)
-		"floodplain", "storm_water", "soil_care", "buffer_strip":
+		"floodplain", "storm_water", "soil_care", "buffer_strip", "river_restoration":
 			flood.build_controls(box, tool)
 
 
@@ -235,7 +235,7 @@ func on_unit(tool: String, unit: int) -> void:
 		follow_unit(unit)
 	elif tool == "wetland":
 		wetland.follow_unit(unit)
-	elif tool in ["floodplain", "storm_water", "soil_care", "buffer_strip"]:
+	elif tool in ["floodplain", "storm_water", "soil_care", "buffer_strip", "river_restoration"]:
 		flood.follow_unit(unit)
 	elif tool == "wastewater" and is_instance_valid(_ww_options) and unit >= 0 and unit != _unit:
 		_unit = unit

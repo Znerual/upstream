@@ -438,7 +438,15 @@ impl Campaign {
                         hectares * 1.0e4 * rules.floodplain.depth_m / 1.0e6
                     )
                 };
-                Ok((effect + &self.flood_land_approval_text(game, action), None))
+                let outlook = if *polder {
+                    String::new()
+                } else {
+                    self.outlook_text(game, action)
+                };
+                Ok((
+                    effect + &outlook + &self.flood_land_approval_text(game, action),
+                    None,
+                ))
             }
             Action::StormWater {
                 unit,
@@ -590,7 +598,9 @@ impl Campaign {
                     p.shade_cooling_k
                 );
                 Ok((
-                    effect + &self.flood_land_approval_text(game, action),
+                    effect
+                        + &self.outlook_text(game, action)
+                        + &self.flood_land_approval_text(game, action),
                     Some(ha),
                 ))
             }

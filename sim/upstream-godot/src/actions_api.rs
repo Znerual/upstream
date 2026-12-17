@@ -219,6 +219,11 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             barriers: 0.0,
         },
+        "river_restoration" => Action::RiverRestoration {
+            unit: unit_arg(d, "unit", units)?,
+            km: f(d, "km", 0.0),
+            units: 0.0,
+        },
         "hazard_protection" => Action::HazardProtection {
             unit: unit_arg(d, "unit", units)?,
         },
@@ -1013,6 +1018,9 @@ impl UpstreamActions {
         d.set("soil_care", w.soil_care);
         d.set("buffer_strip", w.buffer);
         d.set("strip_ha", c.strip_ha(game, u));
+        let (restored, restorable) = c.restoration_km(u);
+        d.set("restored_km", restored);
+        d.set("restorable_km", restorable);
         let levers = c.levers_of(u).copied().unwrap_or_default();
         d.set("drained_share", levers.drained);
         d.set("peat_t_co2e", levers.peat_t_co2e);

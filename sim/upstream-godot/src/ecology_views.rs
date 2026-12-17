@@ -136,7 +136,7 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
         "The status of the rivers is scored once a season has passed.".into()
     } else {
         format!(
-            "{:.0} % of your river length is in good or better ecological status, {:.0} % moderate, {:.0} % poor or bad. The worst pressure sets the class of a reach: water taken or held back, warm or polluted water, silt, weirs without fish passes, diked banks. A model estimate, not a survey of the fish; the inspector names what limits each reach.",
+            "{:.0} % of your river length is in good or better ecological status, {:.0} % moderate, {:.0} % poor or bad. The worst pressure sets the class of a reach: water taken or held back, warm or polluted water, silt, weirs without fish passes, straightened or built rivers, diked banks. A model estimate, not a survey of the fish; the inspector names what limits each reach.",
             100.0 * (length[0] + length[1]) / total,
             100.0 * length[2] / total,
             100.0 * (length[3] + length[4]) / total
@@ -297,9 +297,12 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             if share < 0.005 {
                 "the banks are diked; no floodplain reconnected".into()
             } else if share > 0.995 {
-                "all floodplains reconnected".into()
+                "all floodplains reconnected and grown in".into()
             } else {
-                format!("{:.0} % of the diked floodplain reconnected", 100.0 * share)
+                format!(
+                    "{:.0} % of the diked floodplain reconnected and grown in",
+                    100.0 * share
+                )
             }
         }
         "residual flow" => match survey.filter(|s| s.residual_km.iter().sum::<f64>() > 0.0) {
@@ -314,6 +317,21 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             ),
         },
         _ => format!("the flow keeps {:.0} % of its natural rhythm", 100.0 * v),
+    }
+}
+
+/// How much of the river is restored and how far the animals have followed.
+fn restoration_text(f: &ReachFact) -> String {
+    if f.restored_km < 0.05 {
+        format!(
+            "{:.1} km of straightened or built river could be restored",
+            f.restorable_km
+        )
+    } else {
+        format!(
+            "{:.1} of {:.1} km of straightened or built river restored; the animals have followed on {:.1} km",
+            f.restored_km, f.restorable_km, f.followed_km
+        )
     }
 }
 
@@ -371,6 +389,9 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
     }
     if let Some(p) = &f.probabilities {
         rows.push(("How sure".into(), certainty_text(p)));
+    }
+    if f.restorable_km >= 0.05 {
+        rows.push(("Restoration".into(), restoration_text(f)));
     }
     for (name, v, c) in f.elements.iter().skip(1) {
         let label = element_label(name);
@@ -478,6 +499,16 @@ mod tests {
         assert!(
             element_value("water temperature", 21.0, &surveyed)
                 .contains("do well up to 20 degrees")
+        );
+        let works = ReachFact {
+            restored_km: 3.0,
+            restorable_km: 7.5,
+            followed_km: 1.5,
+            ..f.clone()
+        };
+        assert_eq!(
+            restoration_text(&works),
+            "3.0 of 7.5 km of straightened or built river restored; the animals have followed on 1.5 km"
         );
         assert_eq!(class_name(1), "high");
         assert_eq!(class_name(5), "bad");

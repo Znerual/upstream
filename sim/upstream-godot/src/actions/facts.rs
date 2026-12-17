@@ -50,6 +50,11 @@ impl Campaign {
             return Vec::new();
         };
         let barriers = self.barriers(game);
+        let weirs = self.player_weirs(game);
+        let fields = self.field_pressure(game);
+        let river = self.river_works(None);
+        let rules = &self.scape.rules.restoration;
+        let response = rules.params(rules.response_share);
         (0..self.units)
             .map(|u| {
                 let s = &eco.status[u];
@@ -67,7 +72,10 @@ impl Campaign {
                     })
                     .collect();
                 elements.sort_by_key(|e| std::cmp::Reverse(e.2));
-                let survey = self.survey_of(u);
+                // As the last season was scored: with the laws, the player's weirs and the works.
+                let season = self.season_survey(u, weirs[u], fields[u], &river[u], &response);
+                let survey = season.as_ref();
+                let (restored_km, restorable_km) = self.restoration_km(u);
                 let (region, limit) = eco.thresholds.reach_region(
                     survey.map(|s| s.fish_region).filter(|c| *c > 0),
                     game.package().geometry[u].mean_elevation_m,
@@ -82,7 +90,9 @@ impl Campaign {
                     fish_region: (region.to_string(), limit),
                     barriers: barriers[u],
                     fish_passes: eco.fish_passes[u].min(barriers[u]),
-                    survey: survey.cloned(),
+                    restored_km,
+                    restorable_km,
+                    followed_km: river[u].restored_km,
                     density_good: eco.thresholds.survey_density[0],
                     morph_min_share: eco.thresholds.morph_survey_min_share,
                     pressures: survey.map_or_else(Vec::new, |s| {
@@ -94,6 +104,7 @@ impl Campaign {
                         .as_ref()
                         .zip(survey)
                         .and_then(|(c, s)| c.probabilities(s, eco.fish_passes[u], &eco.thresholds)),
+                    survey: season,
                 }
             })
             .collect()

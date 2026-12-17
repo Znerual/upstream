@@ -35,7 +35,9 @@
 use crate::waterbodies::Defaults;
 
 pub mod combined;
+pub mod restoration;
 pub use combined::CombinedPressures;
+pub use restoration::RestorationParams;
 
 /// Ecological status class after the WFD.
 #[derive(
