@@ -18,3 +18,8 @@ high ice right today, and if not, which process is wrong?
   from several observations with a prior instead of one outline; (3) accumulation by relative elevation, only if the
   winter balances ask for it.
 - *Rule:* a change is adopted when it improves the deciding data and does not make the held-out data worse.
+
+Error model of candidate 2, fixed before its first run: outline area 5 % of the surveyed area plus one cell (0.04 km2); geodetic balance
+2000 to 2014 (the three five-year periods of Hugonnet et al.) with its published uncertainty and 200 mm w.e. per year for the model, added in
+quadrature; prior of the logarithm of the factor with a standard deviation of 0.18, the scatter between glaciers of the measured winter
+snow over the gridded winter precipitation, around the median of the fits without a prior.

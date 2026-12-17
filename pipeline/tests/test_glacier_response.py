@@ -16,11 +16,18 @@ import glacier_response
 
 class GlacierRecords(unittest.TestCase):
     def test_parts_of_a_split_glacier_are_weighted_by_their_area(self):
-        result = glacier_geodetic.balances([("7", 3.0, -20.0), ("7", 1.0, 0.0), ("8", 2.0, 10.0)], 20.0)
+        result = glacier_geodetic.balances([("7", 3.0, -20.0, 1.0), ("7", 1.0, 0.0, 5.0), ("8", 2.0, 10.0, 2.0)], 20.0)
         # -15 m in 20 years are -0.75 m of ice a year, times 850 kg m-3.
         self.assertAlmostEqual(result["7"][1], -0.75 * 850)
         self.assertEqual(result["7"][0], 4.0)
         self.assertAlmostEqual(result["8"][1], 425.0)
+        self.assertAlmostEqual(result["7"][2], 2.0 / 20 * 850)
+
+    def test_consecutive_periods_are_weighted_by_their_length_with_independent_errors(self):
+        result = glacier_geodetic.combine([(5.0, {"7": (4.0, -600.0, 300.0), "8": (1.0, 0.0, 1.0)}), (10.0, {"7": (4.0, -900.0, 200.0)})])
+        self.assertEqual(set(result), {"7"})
+        self.assertAlmostEqual(result["7"][1], -800.0)
+        self.assertAlmostEqual(result["7"][2], (1500.0**2 + 2000.0**2) ** 0.5 / 15)
 
     def test_a_point_beside_the_ice_takes_the_nearest_outline_within_reach(self):
         grid = np.zeros((9, 9), "<u4")

@@ -9,7 +9,7 @@
 //! Every line of FILE is `name key=value ...` (`#` starts a comment). Keys, all optional, else the value of the
 //! glacier donor:
 //!
-//! - `ice`, `snow`: degree-day factors, mm K-1 day-1; `melt`: melt threshold, degrees C; `gradient`:
+//! - `ice`, `snow`: degree-day factors, mm K-1 day-1; `melt`: melt threshold, degrees C; `snowmelt`: that of the snow alone; `gradient`:
 //!   precipitation gradient, per m; `lapse`: temperature lapse rate, K per m; `firn`: 0 or 1; `exponent`
 //!   ([`upstream_sim::glacier::GlacierParams::band_area_exponent`]) and `even`
 //!   ([`upstream_sim::glacier::GlacierParams::even_thinning`]);
@@ -17,6 +17,8 @@
 //! - `phase`: shift of the temperatures between which snow turns to rain, K;
 //! - `bands`: band table instead of `--glaciers`;
 //! - `fit`: 1 fits the precipitation factors (options of `--fit-date`), 0 (default) takes those of the table;
+//! - `factor-season`, `factor-range`, `fit-melt`, `accumulation-profile`,
+//!   `prior-spread`, `also-date`, `also-grid`, `geodetic`, `geodetic-years`: as the options of `--fit-date`, for this set;
 //! - `hold`: year until which the geometry is held.
 //!
 //! `--future CSV` continues every set after the record: one line per year, `year,source_year,dt_01..dt_12,p_01..p_12`, a
@@ -60,7 +62,7 @@ fn apply(layer: &GlacierLayer, keys: &BTreeMap<String, String>) -> Result<Glacie
     let ice = number("ice")?.unwrap_or(l.index_params.ice.temp_factor);
     l.index_params.snow.melt = MeltModel::DegreeDay {
         factor: snow,
-        t_melt,
+        t_melt: number("snowmelt")?.unwrap_or(t_melt),
     };
     l.index_params.ice.temp_factor = ice;
     l.index_params.ice.t_threshold = t_melt;
@@ -213,6 +215,21 @@ pub fn run(inputs: &Inputs, options: &Options, layer: &GlacierLayer) -> Result<(
         let mut own = options.0.clone();
         if let Some(bands) = keys.get("bands") {
             own.insert("glaciers".into(), bands.clone());
+        }
+        for k in [
+            "factor-season",
+            "factor-range",
+            "fit-melt",
+            "accumulation-profile",
+            "prior-spread",
+            "also-date",
+            "also-grid",
+            "geodetic",
+            "geodetic-years",
+        ] {
+            if let Some(v) = keys.get(k) {
+                own.insert(k.into(), v.clone());
+            }
         }
         let rows = if keys.get("fit").is_some_and(|v| v != "0") {
             own.insert("fit-out".into(), format!("{dir}/{name}"));

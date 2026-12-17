@@ -85,6 +85,17 @@ impl Profile {
             }
         }
     }
+
+    /// The profile at the bands `(elevation m, area km2)` of one outline, by their place in its elevation range.
+    fn over(&self, bands: &[(f64, f64)]) -> Vec<f64> {
+        let low = bands.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
+        let high = bands.iter().map(|b| b.0).fold(f64::NEG_INFINITY, f64::max);
+        let range = (high - low).max(1.0);
+        bands
+            .iter()
+            .map(|b| self.at((high - b.0) / range))
+            .collect()
+    }
 }
 
 /// Mean ice thickness (m) of the bands `(elevation m, area km2)` of one outline of the whole area
@@ -100,15 +111,22 @@ pub fn profile_thickness(
         return vec![0.0; bands.len()];
     }
     let mean_m = scaling.volume_km3(outline_area_km2) / outline_area_km2 * 1000.0;
-    let low = bands.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
-    let high = bands.iter().map(|b| b.0).fold(f64::NEG_INFINITY, f64::max);
-    let range = (high - low).max(1.0);
-    let shape: Vec<f64> = bands
-        .iter()
-        .map(|b| profile.at((high - b.0) / range))
-        .collect();
+    let shape = profile.over(bands);
     let mean_shape = shape.iter().zip(bands).map(|(s, b)| s * b.1).sum::<f64>() / area;
     shape.iter().map(|s| mean_m * s / mean_shape).collect()
+}
+
+/// Relative accumulation of the bands `(elevation m, area km2)` of one outline by `profile`, with an
+/// area-weighted mean of 1: wind and avalanches move snow within the glacier, they do not add any.
+pub fn profile_accumulation(bands: &[(f64, f64)], profile: &Profile) -> Vec<f64> {
+    let area: f64 = bands.iter().map(|b| b.1).sum();
+    let shape = profile.over(bands);
+    let mean = shape.iter().zip(bands).map(|(s, b)| s * b.1).sum::<f64>() / area;
+    if mean > 0.0 {
+        shape.iter().map(|s| s / mean).collect()
+    } else {
+        vec![1.0; bands.len()]
+    }
 }
 
 #[cfg(test)]

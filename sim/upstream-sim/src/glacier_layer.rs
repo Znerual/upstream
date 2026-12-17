@@ -542,6 +542,12 @@ pub struct BandRow {
     /// Precipitation correction of the band (optional column `precipitation_factor`, else 1,
     /// [`GlacierBand::precipitation_factor`]).
     pub precipitation_factor: f64,
+    /// Days of the year on which the factor applies (optional columns `factor_first_day` and
+    /// `factor_last_day`, [`GlacierBand::factor_season`]).
+    pub factor_season: Option<(u32, u32)>,
+    /// Factor on the degree-day factors of the band (optional column `melt_factor`, else 1,
+    /// [`GlacierBand::melt_factor`]).
+    pub melt_factor: f64,
 }
 
 /// Daily weather of a unit from the six values of one forcing-package day (precipitation mm,
@@ -709,6 +715,8 @@ pub fn glaciers_from_rows_with(
             let mut band = GlacierBand::new(r.elevation_m, r.area_km2, h)
                 .with_outline(outline, r.outline_area_km2);
             band.precipitation_factor = r.precipitation_factor;
+            band.factor_season = r.factor_season;
+            band.melt_factor = r.melt_factor;
             if terrain {
                 let monthly = r.radiation.ok_or(
                     "the terrain factor of the radiation needs the radiation_01 to radiation_12 \
@@ -883,7 +891,8 @@ pub fn aggregate_cells_terrain(
 }
 
 /// Parses a band table with the header
-/// `unit,glacier,elevation_m,area_km2,outline_area_km2[,thickness_m][,slope_deg][,radiation_01..radiation_12]`.
+/// `unit,glacier,elevation_m,area_km2,outline_area_km2[,thickness_m][,slope_deg][,radiation_01..radiation_12]
+/// [,precipitation_factor][,factor_first_day,factor_last_day][,melt_factor]`.
 pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<&str> = lines
@@ -903,6 +912,8 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
     let ct = col("thickness_m");
     let cs = col("slope_deg");
     let cp = col("precipitation_factor");
+    let cm = col("melt_factor");
+    let season = (col("factor_first_day"), col("factor_last_day"));
     let cr: Vec<Option<usize>> = (1..=12)
         .map(|m| col(&format!("radiation_{m:02}")))
         .collect();
@@ -941,6 +952,10 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
                 },
                 slope_deg: optional(cs)?,
                 precipitation_factor: optional(cp)?.unwrap_or(1.0),
+                melt_factor: optional(cm)?.unwrap_or(1.0),
+                factor_season: optional(season.0)?
+                    .zip(optional(season.1)?)
+                    .map(|(first, last)| (first as u32, last as u32)),
                 radiation: {
                     let v = cr
                         .iter()
@@ -989,7 +1004,16 @@ pub fn write_band_rows(rows: &[BandRow]) -> String {
     for m in 1..=12 {
         text.push_str(&format!(",radiation_{m:02}"));
     }
-    text.push_str(",precipitation_factor\n");
+    text.push_str(",precipitation_factor");
+    let seasonal = rows.iter().any(|r| r.factor_season.is_some());
+    if seasonal {
+        text.push_str(",factor_first_day,factor_last_day");
+    }
+    let melts = rows.iter().any(|r| r.melt_factor != 1.0);
+    if melts {
+        text.push_str(",melt_factor");
+    }
+    text.push('\n');
     for r in rows {
         let optional =
             |v: Option<f64>, digits: usize| v.map_or(String::new(), |v| format!("{v:.digits$}"));
@@ -1007,7 +1031,17 @@ pub fn write_band_rows(rows: &[BandRow]) -> String {
             text.push(',');
             text.push_str(&optional(r.radiation.map(|f| f[m]), 4));
         }
-        text.push_str(&format!(",{:.4}\n", r.precipitation_factor));
+        text.push_str(&format!(",{:.4}", r.precipitation_factor));
+        if seasonal {
+            match r.factor_season {
+                Some((first, last)) => text.push_str(&format!(",{first},{last}")),
+                None => text.push_str(",,"),
+            }
+        }
+        if melts {
+            text.push_str(&format!(",{:.4}", r.melt_factor));
+        }
+        text.push('\n');
     }
     text
 }

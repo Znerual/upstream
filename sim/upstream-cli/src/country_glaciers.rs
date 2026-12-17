@@ -18,6 +18,14 @@
 //!   With `--geodetic CSV` (`outline,area_km2,balance_mm`, `pipeline/glacier_geodetic.py`) and
 //!   `--geodetic-years FIRST-LAST` (hydrological years, default 2000-2019) the factor meets the measured mean
 //!   balance of the group in these years instead; groups without a measurement keep the area as target.
+//!   `--factor-season FIRST-LAST` (days of the year) limits the factor to a season
+//!   ([`upstream_sim::glacier::GlacierBand::factor_season`]), `--factor-range LOW-HIGH` changes its bounds.
+//!   `--accumulation-profile CSV` (`relative_elevation,factor`, 0 at the top and 1 at the terminus) spreads the
+//!   precipitation of a glacier over its bands ([`upstream_sim::glacier_thickness::profile_accumulation`]).
+//!   `--prior-spread S` with `--also-date`, `--also-grid` (a second later inventory) and `--geodetic` (with the column
+//!   `uncertainty_mm`) fits all of them at once with a prior ([`glacier_balance_fit::fit_several`]).
+//!   `--fit-melt FACTOR` gives every glacier this precipitation factor and fits the factor on its melt
+//!   ([`upstream_sim::glacier::GlacierBand::melt_factor`]) instead, between the inverse bounds.
 //! - `--variants FILE --variants-out DIR`: many parameter sets in one process
 //!   (`country_glacier_variants.rs`).
 //! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run), always by the
@@ -29,10 +37,11 @@ use std::fs;
 
 use upstream_gpu::glacier_hourly::GpuGlacierHourly;
 use upstream_sim::climate::DailyWeather;
-use upstream_sim::glacier_balance_fit;
+use upstream_sim::glacier_balance_fit::{self, Observation};
 use upstream_sim::glacier_hourly_batch;
 use upstream_sim::glacier_layer::{self, BandRow, GlacierLayer, GlacierYearEnd};
 use upstream_sim::glacier_start::{self, ForefieldCell, Part};
+use upstream_sim::glacier_thickness::{Profile, profile_accumulation};
 use upstream_sim::land::Forcing;
 
 use crate::country_model::{Inputs, load_inputs, load_network};
@@ -476,6 +485,14 @@ fn match_start(
     Ok(out)
 }
 
+/// Errors of the observations of `--prior-spread` that are not published with them: the outline area as a share of the
+/// surveyed area (a cell is added), and the part of the model in the mean balance of some years, mm w.e. per year.
+const AREA_ERROR: f64 = 0.05;
+const BALANCE_ERROR_MM: f64 = 200.0;
+
+/// Balance of a group that has melted away before the measured years, mm w.e. per year: a loss beyond any target.
+const MELTED_MM: f64 = -1e4;
+
 /// Band rows of `--glaciers` with the precipitation factor of their group for which the modelled area
 /// of the group at `date` meets the later inventory.
 pub(crate) fn fit_balance(
@@ -542,6 +559,17 @@ pub(crate) fn fit_balance(
             id_of.insert(i as u32, id.to_string());
         }
     }
+    // `--prior-spread S` with `--also-date` and `--also-grid`: several observations at once (`fit_several`).
+    let spread: Option<f64> = options
+        .0
+        .get("prior-spread")
+        .map(|v| v.parse().map_err(|_| format!("bad --prior-spread {v}")))
+        .transpose()?;
+    let also = match (options.0.get("also-date"), options.0.get("also-grid")) {
+        (Some(d), Some(g)) if spread.is_some() => Some((d.clone(), read_index(g)?.1)),
+        _ => None,
+    };
+    let mut also_target = vec![0.0; names.len()];
     let (mut before, mut target) = (vec![0.0; names.len()], vec![0.0; names.len()]);
     for (k, s) in surveyed.iter().enumerate().filter(|(_, s)| **s != 0) {
         if inputs.net.labels[k] >= inputs.net.reaches.len() {
@@ -552,13 +580,17 @@ pub(crate) fn fit_balance(
             if later[k] != 0 {
                 target[group(id)] += cell_km2;
             }
+            if also.as_ref().is_some_and(|(_, grid)| grid[k] != 0) {
+                also_target[group(id)] += cell_km2;
+            }
         }
     }
     // Measured balance of the group, the target where there is one (area-weighted over its outlines).
+    let mut uncertainty = vec![0.0; names.len()];
     let measured: Vec<Option<f64>> = match options.0.get("geodetic") {
         None => vec![None; names.len()],
         Some(path) => {
-            let mut sum = vec![(0.0, 0.0); names.len()];
+            let mut sum = vec![(0.0, 0.0, 0.0); names.len()];
             for row in crate::read_csv(path)? {
                 let id = row
                     .get("outline")
@@ -569,9 +601,15 @@ pub(crate) fn fit_balance(
                     let area = crate::field(&row, "area_km2")?;
                     s.0 += area;
                     s.1 += area * crate::field(&row, "balance_mm")?;
+                    if spread.is_some() {
+                        s.2 += area * crate::field(&row, "uncertainty_mm")?;
+                    }
                 }
             }
-            sum.iter().map(|(a, b)| (*a > 0.0).then(|| b / a)).collect()
+            uncertainty = sum.iter().map(|s| s.2 / s.0.max(1e-9)).collect();
+            sum.iter()
+                .map(|(a, b, _)| (*a > 0.0).then(|| b / a))
+                .collect()
         }
     };
     let (first, last) = options
@@ -596,30 +634,93 @@ pub(crate) fn fit_balance(
     } else {
         days
     };
+    let days = match &also {
+        Some((d, _)) => days.max(
+            inputs
+                .dates
+                .iter()
+                .position(|x| x == d)
+                .ok_or(format!("--also-date {d} is not a day of the package"))?
+                + 1,
+        ),
+        None => days,
+    };
+    let area_target = target.clone();
     let target: Vec<f64> = measured
         .iter()
         .zip(&target)
-        .map(|(m, t)| m.unwrap_or(*t))
+        .map(|(m, t)| m.filter(|_| spread.is_none()).unwrap_or(*t))
         .collect();
+    // `FIRST-LAST`, days of the year on which the factor applies; without it the whole year.
+    let factor_season: Option<(u32, u32)> = options
+        .0
+        .get("factor-season")
+        .map(|v| {
+            v.split_once('-')
+                .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+                .ok_or("--factor-season FIRST-LAST, days of the year")
+        })
+        .transpose()?;
+    let range = match options.0.get("factor-range") {
+        None => glacier_balance_fit::FACTOR_RANGE,
+        Some(v) => v
+            .split_once('-')
+            .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+            .ok_or("--factor-range LOW-HIGH")?,
+    };
+    // `--fit-melt FACTOR`: every glacier gets this precipitation factor, and the factor on its melt is fitted; the
+    // fit looks for the inverse, which the ice grows with.
+    let given: Option<f64> = options
+        .0
+        .get("fit-melt")
+        .map(|v| v.parse().map_err(|_| format!("bad --fit-melt {v}")))
+        .transpose()?;
+    // `--accumulation-profile CSV`: relative accumulation by relative elevation, multiplied into the factor.
+    let mut shape = vec![1.0; rows.len()];
+    if let Some(path) = options.0.get("accumulation-profile") {
+        let profile =
+            Profile::parse(&fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
+        let mut of: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (k, r) in rows.iter().enumerate() {
+            of.entry(&r.glacier).or_default().push(k);
+        }
+        for idx in of.values() {
+            let bands: Vec<(f64, f64)> = idx
+                .iter()
+                .map(|&k| (rows[k].elevation_m, rows[k].area_km2))
+                .collect();
+            for (&k, s) in idx.iter().zip(profile_accumulation(&bands, &profile)) {
+                shape[k] = s;
+            }
+        }
+    }
     let with_factors = |x: &[f64]| -> Vec<BandRow> {
         rows.iter()
-            .map(|r| BandRow {
-                precipitation_factor: x[group(&r.glacier)],
+            .zip(&shape)
+            .map(|(r, s)| BandRow {
+                precipitation_factor: s * given.unwrap_or(x[group(&r.glacier)]),
+                melt_factor: given.map_or(1.0, |_| 1.0 / x[group(&r.glacier)]),
+                factor_season,
                 ..r.clone()
             })
             .collect()
     };
-    let run = |x: &[f64]| -> Result<Vec<f64>, String> {
+    // Areas at the two dates and the mean balance of every group.
+    let simulate = |x: &[f64]| -> Result<Vec<Vec<f64>>, String> {
         let mut l = layer.clone();
         l.replace_glaciers(&with_factors(x))?;
         let ends = history(&mut l, inputs, days, engine)?;
         let mut area = vec![0.0; names.len()];
+        let mut area_also = vec![0.0; names.len()];
         let mut balance = vec![(0.0, 0.0); names.len()];
         for (day, e) in &ends {
             let year = crate::year_of(day);
             for o in &e.by_outline {
                 if day == date {
                     area[group(&o.id)] += o.area_after_km2;
+                }
+                if also.as_ref().is_some_and(|(d, _)| d == day) {
+                    area_also[group(&o.id)] += o.area_after_km2;
                 }
                 if (first..=last).contains(&year) {
                     let b = &mut balance[group(&o.id)];
@@ -628,32 +729,69 @@ pub(crate) fn fit_balance(
                 }
             }
         }
-        // A group that has melted away before the measured years has lost more than any target.
-        Ok((0..names.len())
-            .map(|g| match (measured[g], balance[g]) {
-                (Some(_), (a, b)) if a > 0.0 => b / a,
-                (Some(_), _) => f64::NEG_INFINITY,
-                (None, _) => area[g],
-            })
-            .collect())
+        let balance = balance
+            .iter()
+            .map(|(a, b)| if *a > 0.0 { b / a } else { MELTED_MM })
+            .collect();
+        Ok(vec![area, area_also, balance])
     };
-    let fitted = glacier_balance_fit::fit(
-        &target,
-        glacier_balance_fit::FACTOR_RANGE,
-        options.get("fit-steps", 10)?,
-        run,
-    )?;
-    let mut csv =
-        String::from("group,quantity,surveyed_km2,target,modelled,precipitation_factor\n");
+    let steps: usize = options.get("fit-steps", 10)?;
+    let fitted = match spread {
+        Some(spread) => {
+            let of_area = |target: &[f64]| -> Vec<Option<Observation>> {
+                let error = |surveyed: f64| AREA_ERROR * surveyed + cell_km2;
+                target
+                    .iter()
+                    .zip(&before)
+                    .map(|(&value, &b)| {
+                        Some(Observation {
+                            value,
+                            error: error(b),
+                        })
+                    })
+                    .collect()
+            };
+            let second = also
+                .as_ref()
+                .map_or(vec![None; names.len()], |_| of_area(&also_target));
+            let of_balance = measured
+                .iter()
+                .zip(&uncertainty)
+                .map(|(m, u)| {
+                    m.map(|value| Observation {
+                        value,
+                        error: u.hypot(BALANCE_ERROR_MM),
+                    })
+                })
+                .collect();
+            let observed = [of_area(&area_target), second, of_balance];
+            glacier_balance_fit::fit_several(&observed, range, steps + 3, spread, simulate)?
+        }
+        None => glacier_balance_fit::fit(&target, range, steps, |x| {
+            let m = simulate(x)?;
+            Ok((0..names.len())
+                .map(|g| m[if measured[g].is_some() { 2 } else { 0 }][g])
+                .collect())
+        })?,
+    };
+    let mut csv = String::from("group,quantity,surveyed_km2,target,modelled,");
+    csv.push_str(if given.is_some() {
+        "melt_factor\n"
+    } else {
+        "precipitation_factor\n"
+    });
     for (g, name) in names.iter().enumerate() {
-        let quantity = if measured[g].is_some() {
+        let quantity = if measured[g].is_some() && spread.is_none() {
             "balance_mm"
         } else {
             "area_km2"
         };
         csv.push_str(&format!(
             "{name},{quantity},{:.2},{:.2},{:.2},{:.4}\n",
-            before[g], target[g], fitted.modelled[g], fitted.factor[g]
+            before[g],
+            target[g],
+            fitted.modelled[g],
+            given.map_or(fitted.factor[g], |_| 1.0 / fitted.factor[g])
         ));
     }
     let out = with_factors(&fitted.factor);

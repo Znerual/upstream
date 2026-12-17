@@ -506,7 +506,7 @@ impl Glacier {
             let dz = band.elevation_m - reference_elevation_m;
             let precip = precipitation_mm
                 * (1.0 + params.precipitation_gradient * dz).max(0.0)
-                * band.precipitation_factor;
+                * band.precipitation_factor_on(Some(day_of_year));
             let radiation = band.radiation_factor.as_ref().map_or(1.0, |r| {
                 f64::from(r[(day_of_year.clamp(1, 365) - 1) as usize])
             });
