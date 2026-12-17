@@ -1118,10 +1118,12 @@ impl UpstreamActions {
             return d;
         };
         let dir = direction.normalized();
-        let mut prev = 0.0f32;
+        // A wide view has its camera far back: start above the highest ground.
+        let start = ((origin.y - 80.0) / (-dir.y).max(0.01)).max(0.0);
+        let mut prev = start;
         let mut hit = None;
-        let mut s = 0.0f32;
-        while s < 900.0 {
+        let mut s = start;
+        while s < start + 900.0 {
             let p = origin + dir * s;
             let inside = p.x >= 0.0 && p.z >= 0.0 && p.x < t.width as f32 && p.z < t.height as f32;
             if inside && p.y <= t.height_at(p.x, p.z) {

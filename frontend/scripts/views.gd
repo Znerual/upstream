@@ -1168,9 +1168,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _ground_point(screen: Vector2) -> Vector3:
 	var origin := camera.project_ray_origin(screen)
 	var direction := camera.project_ray_normal(screen)
-	var t := 0.0
+	# A wide view has its camera far back: start above the highest ground.
+	var t := maxf(0.0, (origin.y - 80.0) / maxf(-direction.y, 0.01))
 	var step := 0.4
-	while t < 700.0:
+	var end := t + 700.0
+	while t < end:
 		var p := origin + direction * t
 		if p.y <= terrain_height(p.x, p.z):
 			return p

@@ -64,6 +64,8 @@ const LABEL_SCALE := 0.55
 ## (camera size over the default size): zooming in names smaller towns.
 const NAME_FROM := 300.0
 const NAME_FROM_WATER := 40.0
+## Beyond this zoom ratio the names and markers of the basin give way to those of the continent.
+const FAR_ZOOM := 2.6
 ## Hamlets are labelled only below this zoom ratio, industry outside its views below this one.
 const HAMLET_ZOOM := 0.6
 const WORKS_ZOOM := 0.45
@@ -81,6 +83,7 @@ const HISTORY_DIM := Style.INK_2
 var sim
 var terrain
 var camera: Camera3D
+var continent  # the sheet around the map (continent.gd) or null
 var views
 var data  # UpstreamSites
 
@@ -172,6 +175,22 @@ func add_map_label(label: Label3D, priority: float) -> void:
 	label.render_priority = 20
 	label.outline_render_priority = 19
 	_extra.append({"label": label, "tag": _tag(label.text, priority, INF)})
+
+
+## The names of the continent around the map (continent.gd) join the placement, below every name of the basin.
+func attach_continent(p_continent) -> void:
+	continent = p_continent
+	for entry in continent.names:
+		add_map_label(entry["label"], continent.NAME_WEIGHT[entry["kind"]][entry["rank"]])
+		entry["label"].font_size = continent.NAME_SIZE[entry["kind"]][entry["rank"]]
+		_extra[-1]["continent"] = entry
+
+
+## Largest zoom ratio of a name of the continent, 0 while it waits (continent.gd `names`).
+func _continent_zoom(entry: Dictionary, ratio: float) -> float:
+	if entry["waits"] and ratio < continent.WAIT_ZOOM[entry["kind"]]:
+		return 0.0
+	return continent.NAME_VIEW_KM[entry["kind"]][entry["rank"]] / maxf(_reference_size * terrain.cell_m() / 1000.0, 1e-6)
 
 
 ## Takes a label of another script off the placement, before that script frees it.
@@ -828,13 +847,19 @@ func _place_labels() -> void:
 		label.pixel_size = per_px * LABEL_SCALE
 		var tag: Dictionary = entry["tag"]
 		var node = entry.get("node")
+		if entry.has("continent"):
+			tag["zoom_max"] = _continent_zoom(entry["continent"], ratio)
+		elif ratio > FAR_ZOOM:
+			# From afar the basin is a spot on the continent: its own names would cover it.
+			label.visible = false
+			continue
 		if tag["zoom_max"] < ratio or tag["text"] == "" or (node != null and not node.visible):
 			label.visible = false
 			continue
 		candidates.append(entry)
 	# Markers keep a size of about 9 px radius on the screen.
 	for entry in _works:
-		entry["marker"].scale = Vector3.ONE * (9.0 * per_px / 1.25)
+		entry["marker"].scale = Vector3.ONE * (9.0 * per_px / 1.25) * (1.0 if ratio <= FAR_ZOOM else 0.001)
 	candidates.sort_custom(func(a, b): return a["tag"]["priority"] > b["tag"]["priority"])
 	var layout = views.layout if views != null else null
 	var free: Rect2 = layout.free_rect() if layout != null else get_viewport().get_visible_rect()

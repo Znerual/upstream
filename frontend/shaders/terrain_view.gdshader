@@ -102,8 +102,15 @@ uniform vec3 foreign_border_color : source_color = vec3(0.24, 0.24, 0.30);
 // Half widths in pixels: core and halo of the national border, core and halo between neighbours.
 uniform vec4 border_px = vec4(1.6, 3.6, 0.9, 2.2);
 
+// The sheet around the map (continent.gd): `margin_fade` has one texel per cell corner, 0 at the catchment and 1 along
+// the edge of the display grid. The land outside sinks to `sheet_level` and fades into the paper at that rate.
+uniform sampler2D margin_fade : filter_nearest, repeat_disable;
+uniform bool has_sheet = false;
+uniform float sheet_level = 0.0;
+
 varying vec2 v_cell;
 varying float v_unit;
+varying float v_margin;
 
 // Unit of a display cell from `unit_cells` (-1 outside or without the texture).
 int unit_of(ivec2 cell) {
@@ -162,6 +169,11 @@ float unit_edge(int me, vec2 pos) {
 void vertex() {
 	v_cell = VERTEX.xz;
 	v_unit = UV2.x;
+	v_margin = 0.0;
+	if (has_sheet) {
+		v_margin = texelFetch(margin_fade, ivec2(VERTEX.xz + vec2(0.5)), 0).r;
+		VERTEX.y = mix(VERTEX.y, sheet_level, v_margin);
+	}
 }
 
 void fragment() {
@@ -285,7 +297,17 @@ void fragment() {
 		col = mix(col, border_halo, 0.8 * halo_n);
 		col = mix(col, border_color, core_n);
 	}
-	ALBEDO = col;
+	// Towards the edge of the grid the lit land gives way to the unlit paper of the sheet; borders stay. The compatibility
+	// renderer turns ALBEDO and EMISSION into linear light after this function, so the two shares are weighted by their roots.
+	float blank = smoothstep(0.1, 1.0, v_margin);
+	if (has_borders && blank > 0.0) {
+		vec2 gap = texture(border_field, v_cell / border_grid).rg;
+		float cells_px = max(max(length(dFdx(v_cell)), length(dFdy(v_cell))), 1e-5);
+		vec2 off = gap / cells_px + step(vec2(border_cap * 0.98), gap) * 1e4;
+		blank *= smoothstep(border_px.x - 0.5, border_px.y, off.x) * smoothstep(border_px.z - 0.5, border_px.w, off.y);
+	}
+	EMISSION = paper_color * pow(blank, 1.0 / 2.2);
+	ALBEDO = col * pow(1.0 - blank, 1.0 / 2.2);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

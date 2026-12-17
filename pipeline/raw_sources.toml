@@ -280,9 +280,17 @@ licence = "CC0"
 folder = "naturalearth"
 how = "fetch"
 group = "game"
-licence = "public domain (Natural Earth admin-0 countries 1:10m)"
-notes = "Also fetched by country_mask.py (build_country.py --steps terrain); the catchment display step (border_lines.py) needs it before any country build."
-files = [{ url = "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip", name = "ne_10m_admin_0_countries.zip", unpack = "zip", into = "ne_10m_admin_0_countries" }]
+licence = "public domain (Natural Earth 1:10m)"
+notes = "Also fetched by country_mask.py (build_country.py --steps terrain); the catchment display step (border_lines.py) needs it before any country build. The layers after the first are read by continent_map.py only, whose output regions/common/continents/ is committed."
+files = [
+  { url = "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip", name = "ne_10m_admin_0_countries.zip", unpack = "zip", into = "ne_10m_admin_0_countries" },
+  { url = "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries_deu.zip", name = "ne_10m_admin_0_countries_deu.zip", unpack = "zip", into = "ne_10m_admin_0_countries_deu" },
+  { url = "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_populated_places.zip", name = "ne_10m_populated_places.zip", unpack = "zip", into = "ne_10m_populated_places" },
+  { url = "https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_lake_centerlines.zip", name = "ne_10m_rivers_lake_centerlines.zip", unpack = "zip", into = "ne_10m_rivers_lake_centerlines" },
+  { url = "https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_europe.zip", name = "ne_10m_rivers_europe.zip", unpack = "zip", into = "ne_10m_rivers_europe" },
+  { url = "https://naciscdn.org/naturalearth/10m/physical/ne_10m_lakes.zip", name = "ne_10m_lakes.zip", unpack = "zip", into = "ne_10m_lakes" },
+  { url = "https://naciscdn.org/naturalearth/10m/physical/ne_10m_geography_marine_polys.zip", name = "ne_10m_geography_marine_polys.zip", unpack = "zip", into = "ne_10m_geography_marine_polys" },
+]
 
 [[source]]
 folder = "geosphere"

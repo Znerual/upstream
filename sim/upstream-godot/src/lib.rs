@@ -796,6 +796,47 @@ impl UpstreamTerrain {
         d
     }
 
+    /// Where the grid lies on the ground: `crs` ("EPSG:3035", "" when unknown), `x` and `y` of its upper-left corner
+    /// in km and `level`, the lowest height of the map in world units.
+    #[func]
+    fn georeference(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        if let Some(t) = &self.terrain {
+            d.set("crs", &GString::from(&t.crs));
+            d.set("x", t.origin[0] / 1000.0);
+            d.set("y", t.origin[1] / 1000.0);
+            d.set("level", t.lowest());
+        }
+        d
+    }
+
+    /// Height of the land in world units at a grid position (cells), as the mesh draws it.
+    #[func]
+    fn height_at(&self, x: f64, z: f64) -> f64 {
+        self.terrain
+            .as_ref()
+            .map_or(0.0, |t| f64::from(t.height_at(x as f32, z as f32)))
+    }
+
+    /// The player's country (ISO 3166 alpha-3) of `borders.json`, "" when the package names none.
+    #[func]
+    fn border_player(&self) -> GString {
+        self.terrain
+            .as_ref()
+            .map_or_else(GString::new, |t| GString::from(&t.borders.player))
+    }
+
+    /// Share to which the land outside the catchment has dissolved into the sheet around the map, one float per
+    /// cell corner ((width + 1) x (height + 1), from the north row; `Terrain::margin_fade`).
+    #[func]
+    fn margin_fade(&self) -> PackedFloat32Array {
+        self.terrain
+            .as_ref()
+            .map_or_else(PackedFloat32Array::new, |t| {
+                t.margin_fade().into_iter().collect()
+            })
+    }
+
     /// Grid size in cells.
     #[func]
     fn grid_size(&self) -> Vector2i {

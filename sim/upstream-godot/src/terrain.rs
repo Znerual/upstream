@@ -39,6 +39,13 @@ struct Header {
     width: usize,
     height: usize,
     cell_m: f32,
+    /// Reference system and upper-left corner of the grid, m (absent in hand-made test packages).
+    #[serde(default)]
+    crs: String,
+    #[serde(default)]
+    origin_x: f64,
+    #[serde(default)]
+    origin_y: f64,
     elevation_min_m: f32,
     elevation_max_m: f32,
     outlet_cell: [f32; 2],
@@ -52,6 +59,10 @@ pub struct Terrain {
     pub height: usize,
     /// Cell edge length, m.
     pub cell_m: f32,
+    /// Reference system of the grid ("EPSG:3035"), empty when the package names none.
+    pub crs: String,
+    /// Upper-left corner of the grid in that system, m (easting, northing).
+    pub origin: [f64; 2],
     pub elevation_min_m: f32,
     pub elevation_max_m: f32,
     /// Outlet position in grid cells (x east, y south).
@@ -180,6 +191,8 @@ impl Terrain {
             width: header.width,
             height: header.height,
             cell_m: header.cell_m,
+            crs: header.crs,
+            origin: [header.origin_x, header.origin_y],
             elevation_min_m: header.elevation_min_m,
             elevation_max_m: header.elevation_max_m,
             outlet_cell: header.outlet_cell,
@@ -244,6 +257,79 @@ impl Terrain {
         top * (1.0 - fz) + bottom * fz
     }
 
+    /// Lowest corner of the map, world units: the level of the sheet around it (`continent.gd`).
+    pub fn lowest(&self) -> f32 {
+        self.corner_height
+            .iter()
+            .copied()
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    /// How far the land has dissolved into the sheet around the map at every cell corner, row by row: 0 in the
+    /// catchment and at its edge, 1 along the edge of the grid, between them the share of the way,
+    /// `c / (c + e)` with the distances `c` to the catchment and `e` to the grid edge (in cells, chamfer distance).
+    pub fn margin_fade(&self) -> Vec<f32> {
+        const DIAGONAL: f32 = std::f32::consts::SQRT_2;
+        let (w, h) = (self.width + 1, self.height + 1);
+        let mut d = vec![f32::INFINITY; w * h];
+        for (cell, band) in self.band.iter().enumerate() {
+            if *band != OUTSIDE {
+                let (i, j) = (cell % self.width, cell / self.width);
+                for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    d[(j + dj) * w + i + di] = 0.0;
+                }
+            }
+        }
+        // Two passes of a chamfer transform: from the north-west, then from the south-east.
+        for j in 0..h {
+            for i in 0..w {
+                let mut best = d[j * w + i];
+                if i > 0 {
+                    best = best.min(d[j * w + i - 1] + 1.0);
+                }
+                if j > 0 {
+                    best = best.min(d[(j - 1) * w + i] + 1.0);
+                    if i > 0 {
+                        best = best.min(d[(j - 1) * w + i - 1] + DIAGONAL);
+                    }
+                    if i + 1 < w {
+                        best = best.min(d[(j - 1) * w + i + 1] + DIAGONAL);
+                    }
+                }
+                d[j * w + i] = best;
+            }
+        }
+        for j in (0..h).rev() {
+            for i in (0..w).rev() {
+                let mut best = d[j * w + i];
+                if i + 1 < w {
+                    best = best.min(d[j * w + i + 1] + 1.0);
+                }
+                if j + 1 < h {
+                    best = best.min(d[(j + 1) * w + i] + 1.0);
+                    if i + 1 < w {
+                        best = best.min(d[(j + 1) * w + i + 1] + DIAGONAL);
+                    }
+                    if i > 0 {
+                        best = best.min(d[(j + 1) * w + i - 1] + DIAGONAL);
+                    }
+                }
+                d[j * w + i] = best;
+            }
+        }
+        (0..w * h)
+            .map(|k| {
+                let (i, j) = (k % w, k / w);
+                let edge = i.min(w - 1 - i).min(j).min(h - 1 - j) as f32;
+                match d[k] {
+                    0.0 => 0.0,
+                    c if c.is_infinite() => 1.0,
+                    c => c / (c + edge),
+                }
+            })
+            .collect()
+    }
+
     /// A flat terrain of `width` x `height` cells for tests.
     #[cfg(test)]
     pub fn flat_for_tests(width: usize, height: usize) -> Self {
@@ -251,6 +337,8 @@ impl Terrain {
             width,
             height,
             cell_m: 250.0,
+            crs: String::new(),
+            origin: [0.0; 2],
             elevation_min_m: 500.0,
             elevation_max_m: 500.0,
             outlet_cell: [0.0, 0.0],
@@ -521,6 +609,9 @@ mod tests {
             width: 4,
             height: 3,
             cell_m: 100.0,
+            crs: String::new(),
+            origin_x: 0.0,
+            origin_y: 0.0,
             elevation_min_m: 0.0,
             elevation_max_m: 300.0,
             outlet_cell: [1.5, 1.5],
@@ -550,6 +641,30 @@ mod tests {
         assert!(t.height_at(0.0, 1.0).abs() < 1e-5);
         // Bilinear midpoint between corner (1,1) = 50 m -> 1.0 and (2,1) = 3.0.
         assert!((t.height_at(1.5, 1.0) - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn margin_dissolves_from_the_catchment_to_the_grid_edge() {
+        let t = small();
+        let fade = t.margin_fade();
+        assert_eq!(fade.len(), 5 * 4);
+        // The catchment covers the corners (1..3, 1..2); every other corner lies on the grid edge.
+        for j in 0..4 {
+            for i in 0..5 {
+                let inside = (1..=3).contains(&i) && (1..=2).contains(&j);
+                let expected = if inside { 0.0 } else { 1.0 };
+                assert_eq!(fade[j * 5 + i], expected, "corner {i}, {j}");
+            }
+        }
+        // A wider margin passes through every share, and never leaves 0..1.
+        let mut wide = Terrain::flat_for_tests(21, 21);
+        wide.band = vec![OUTSIDE; 21 * 21];
+        wide.band[10 * 21 + 10] = 0;
+        let fade = wide.margin_fade();
+        let row: Vec<f32> = (0..=10).map(|i| fade[10 * 22 + i]).collect();
+        assert_eq!((row[0], row[10]), (1.0, 0.0));
+        assert!(row.windows(2).all(|p| p[0] > p[1]), "{row:?}");
+        assert!(fade.iter().all(|f| (0.0..=1.0).contains(f)));
     }
 
     #[test]
@@ -625,6 +740,9 @@ mod tests {
             width: 2,
             height: 2,
             cell_m: 1.0,
+            crs: String::new(),
+            origin_x: 0.0,
+            origin_y: 0.0,
             elevation_min_m: 0.0,
             elevation_max_m: 1.0,
             outlet_cell: [0.0, 0.0],

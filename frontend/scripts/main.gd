@@ -75,6 +75,7 @@ const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
+const Continent := preload("res://scripts/continent.gd")
 const ModeScreen := preload("res://scripts/mode_screen.gd")
 const RunPanel := preload("res://scripts/run_panel.gd")
 const Native := preload("res://scripts/native.gd")
@@ -96,7 +97,9 @@ const Tutorial := preload("res://scripts/tutorial.gd")
 ## widest zoom of a country map (about 1.1 cells per pixel there).
 const BORDER_CAP_CELLS := 8.0
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
-var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
+var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package) and the continent around them
+var basin_size := MAX_SIZE  # size at which the basin fits the free area
+var continent  # the sheet around the map (continent.gd) or null
 
 var sim
 var terrain
@@ -217,6 +220,11 @@ func _ready() -> void:
 	_build_environment()
 	_build_map()
 	_build_camera()
+	continent = Continent.new()
+	add_child(continent)
+	if not continent.setup(terrain, terrain_material, DataPaths.catchment_title(dir)):
+		continent.queue_free()
+		continent = null
 	layout = Layout.new()
 	add_child(layout)
 	layout.build()
@@ -240,6 +248,8 @@ func _ready() -> void:
 		views.attach_sites(sites)
 		# The gauge label gives way to the town labels like any map label.
 		sites.add_map_label($GaugeLabel, 1500.0)
+		if continent != null:
+			sites.attach_continent(continent)
 	else:
 		sites.queue_free()
 		sites = null
@@ -274,7 +284,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_fit_camera(dir)
 	if sites != null:
-		sites.set_reference_zoom(camera.size)
+		sites.set_reference_zoom(basin_size)
 	_dev_camera()
 	print("upstream: package loaded in %.1f s, map built in %.1f s" % [loaded_ms / 1000.0, loading.map_ms() / 1000.0])
 	loading.close()
@@ -368,13 +378,13 @@ func _dev_camera() -> void:
 	var focus := OS.get_environment("UPSTREAM_FOCUS")
 	var zoom := OS.get_environment("UPSTREAM_ZOOM")
 	if zoom != "":
-		camera.size = clampf(camera.size * float(zoom), 15.0, max_size)
+		_zoom(float(zoom))
 	if focus != "" and "," in focus:
 		var parts := focus.split(",")
 		var x := float(parts[0])
 		var z := float(parts[1])
 		var target := Vector3(x, terrain_height_at(x, z), z)
-		camera.position = target + camera.transform.basis.z * 220.0
+		camera.position = target + camera.transform.basis.z * _camera_back
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0
 
@@ -681,13 +691,44 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				camera.size = clampf(camera.size * 0.9, 15.0, max_size)
+				_zoom(0.9 if camera.size < 1.5 * basin_size else 0.8)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				camera.size = clampf(camera.size / 0.9, 15.0, max_size)
+				_zoom(1.0 / (0.9 if camera.size < 1.5 * basin_size else 0.8))
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT:
 				_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		_pan(-event.relative)
+
+
+## Distance of the camera from the ground point it looks at, world units.
+var _camera_back := 220.0
+
+
+## Multiplies the height of the view. A wide view needs the camera farther back, or the near ground lies behind it.
+func _zoom(factor: float) -> void:
+	camera.size = clampf(camera.size * factor, 15.0, max_size)
+	var back := maxf(220.0, camera.size)
+	camera.position += camera.transform.basis.z * (back - _camera_back)
+	_camera_back = back
+	camera.far = maxf(600.0, back * 2.5)
+	_keep_on_sheet()
+
+
+## The view stays on the continent: its free area does not reach past the edge of the drawing, or it shows the whole
+## drawing in its middle.
+func _keep_on_sheet() -> void:
+	if continent == null:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var free: Vector2 = layout.free_rect().size if layout != null else vp
+	var half := Vector2(free.x, free.y / sin(deg_to_rad(52.0))) * camera.size / vp.y / 2.0
+	var at := camera.position - camera.transform.basis.z * _camera_back
+	var kept := Vector2(at.x, at.z)
+	for axis in 2:
+		var low: float = continent.box.position[axis] + half[axis]
+		var high: float = continent.box.end[axis] - half[axis]
+		kept[axis] = clampf(kept[axis], low, high) if low < high else (low + high) / 2.0
+	camera.position += Vector3(kept.x - at.x, 0.0, kept.y - at.z)
 
 
 ## Pans the camera over the ground plane by a screen-space delta in pixels.
@@ -696,6 +737,7 @@ func _pan(delta_px: Vector2) -> void:
 	var right := camera.global_transform.basis.x
 	var forward := Vector3(camera.global_transform.basis.z.x, 0.0, camera.global_transform.basis.z.z).normalized()
 	camera.position += (right * delta_px.x + forward * delta_px.y / sin(deg_to_rad(52.0))) * units_per_px
+	_keep_on_sheet()
 
 
 func _process(delta: float) -> void:
@@ -727,11 +769,16 @@ func _fit_camera(dir: String) -> void:
 	var wanted := maxf(rect.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 1.06
 	# A map larger than a catchment (the country) may zoom out until it fits, with some room.
 	max_size = maxf(MAX_SIZE, wanted * 1.25)
-	camera.far = maxf(600.0, max_size * 2.5)
+	if continent != null:
+		# Until the whole continent fits.
+		max_size = maxf(max_size, continent.box.size.y * sin(tilt) * vp.y / free.size.y)
 	camera.size = clampf(wanted, 15.0, max_size)
+	basin_size = camera.size
+	_camera_back = maxf(220.0, camera.size)
+	camera.far = maxf(600.0, _camera_back * 2.5)
 	# The projected middle of the catchment: the ground at mid height of its cells.
 	var centre := Vector3(rect.get_center().x, (fit["top"] + fit["bottom"]) / 2.0, rect.get_center().y)
-	camera.position = centre + camera.transform.basis.z * 220.0
+	camera.position = centre + camera.transform.basis.z * _camera_back
 
 
 ## Extent of the catchment on the display grid: `rect` (cells, x east and z south, from the first
