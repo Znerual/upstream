@@ -291,12 +291,19 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
         };
         // Catchment brought into a unit by the transfer tunnels of the region (`--diversions`): the
         // unit's outflow carries it, so a published scheme catchment is a share of the unit's
-        // outlet area plus that.
+        // outlet area plus that. The outlet area already holds a source upstream of the unit.
+        let above = |from: usize, to: usize| {
+            std::iter::successors(Some(from), |&u| downstream[u])
+                .take(units.len())
+                .any(|u| u == to)
+        };
         let mut diverted_km2 = vec![0.0; units.len()];
         if let Some(path) = options.0.get("diversions") {
             let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
             for d in upstream_sim::diversion::Diversion::parse_table(&text, units.len())? {
-                diverted_km2[d.to] += d.share * outlet_km2[d.from];
+                if !above(d.from, d.to) {
+                    diverted_km2[d.to] += d.share * outlet_km2[d.from];
+                }
             }
         }
         let area_km2: Vec<f64> = outlet_km2
