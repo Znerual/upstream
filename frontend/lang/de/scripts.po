@@ -3328,6 +3328,10 @@ msgid "Silence between two pieces"
 msgstr "Stille zwischen zwei Stücken"
 
 #: frontend/scripts/music.gd
+msgid "All pieces and their credits"
+msgstr "Alle Stücke und ihre Nachweise"
+
+#: frontend/scripts/music.gd
 msgid "The recordings were cut, faded at the ends and brought to one loudness for the game. Their sources are in CREDITS.md."
 msgstr "Die Aufnahmen wurden für das Spiel geschnitten, an den Enden ein- und ausgeblendet und auf eine Lautheit gebracht. Ihre Quellen stehen in CREDITS.md."
 

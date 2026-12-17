@@ -20,8 +20,9 @@ Needs ffmpeg with libvorbis. Downloads go to data/logs/music-src/<id>/ (git-igno
 deleted afterwards); a file whose checksum differs from the table is refused.
 
 Music: cut, faded at both ends, brought to -20 LUFS, true peak limited to -3 dBTP before encoding, Ogg Vorbis
-44.1 kHz stereo at about 100 kbit/s (never below 96: the encoder alone would give a piano about 80). `level=true` first narrows the loudness range of a piece with very soft
-passages (compressor 1.8 to 1 with slow times), so that they do not vanish at a low volume.
+44.1 kHz stereo at about 100 kbit/s (never below 96: the encoder alone would give a piano about 80).
+`level=true` first narrows the loudness range of a piece with very soft passages (compressor 1.8 to 1 with slow
+times), so that they do not vanish at a low volume.
 Loops: the end of the part is crossfaded into its start (equal power), so the last sample is followed by the
 first without a jump. No file is synthesised here; the stamp and the warning come from make_sounds.py.
 """

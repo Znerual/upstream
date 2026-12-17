@@ -185,8 +185,11 @@ func playing_into(parent: Control) -> void:
 		var piece: Dictionary = pieces.get(id, {})
 		title.text = piece.get("title", "Silence between two pieces")
 		var texts := [piece.get("composer", ""), piece.get("performer", ""), piece.get("licence", "")]
+		if piece.get("performer", "").begins_with(texts[0]):
+			texts[0] = ""  # plays an own piece: the name once
 		for i in 3:
 			parts[i].text = texts[i]
+			parts[i].visible = texts[i] != ""
 	show.call(playing)
 	piece_changed.connect(show)
 	row.tree_exiting.connect(func():
@@ -194,8 +197,18 @@ func playing_into(parent: Control) -> void:
 			piece_changed.disconnect(show))
 
 
-## The credits of all pieces: what plays, who plays it, under which licence.
-func credits_into(parent: Control) -> void:
+## The credits of all pieces, folded: what plays, who plays it, under which licence.
+func credits_into(outer: Control) -> void:
+	var head := Button.new()
+	head.text = "All pieces and their credits"
+	head.toggle_mode = true
+	head.theme_type_variation = "QuietButton"
+	head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	outer.add_child(head)
+	var parent := VBoxContainer.new()
+	parent.visible = false
+	outer.add_child(parent)
+	head.toggled.connect(func(open: bool): parent.visible = open)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", Style.SPACE_3)

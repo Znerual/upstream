@@ -15,11 +15,11 @@ a society model (budget, interest groups, laws, diplomacy, neighbours), the whol
 moisture recycling, floodplains and storm water, hydropower, erosion and sediment, river ecology, an hourly step for small
 catchments, virtual water and food trade, managed aquifer recharge, land levers and river ice with Alpine hazards. The front end
 plays a season per turn from 1950 on the ink-on-paper map: views, the weather of each season on the map, build, research, law,
-supply and budget windows, a newspaper of historic world events, a climate window and now a procedural soundscape. Game
+supply and budget windows, a newspaper of historic world events, a climate window and now background music with a recorded soundscape. Game
 packages exist for the Ybbs at Opponitz and at Greimpersdorf, the Oetztaler Ache and the whole of Austria (10 km and 5 km
 units). `scripts/release.sh` builds a self-contained Linux x86_64 (and, untested, Windows x86_64) release folder and archive. Not done: saving and loading a
 game, campaign goals, scenarios and a debrief (in progress on separate branches), a test of the Windows build (it is cross-compiled and
-exported, never run), a listening test of the sound, and the choice of a licence (an owner decision; `CREDITS.md` lists the attributions and the data that restrict a public
+exported, never run), a listening test of the music and the sounds, and the choice of a licence (an owner decision; `CREDITS.md` lists the attributions and the data that restrict a public
 release). The open points are in `docs/design.md` section 10.
 
 ## Layout
@@ -35,7 +35,7 @@ release). The open points are in `docs/design.md` section 10.
 | `frontend/` | Godot 4 project: low-poly map, season loop UI, sound (see `frontend/README.md`) |
 | `regions/` | Region tables and configuration (`common/`, `austria/`); shipped with a release |
 | `pipeline/` | Offline data pipeline (Python through `uv`) that builds the game packages |
-| `scripts/` | Setup, play, release (`release.sh`) and sound generation (`make_sounds.py`) |
+| `scripts/` | Setup, play, release (`release.sh`) and sound (`fetch_audio.py` fetches and prepares the recordings, `make_sounds.py`) |
 | `CREDITS.md` | Data sources, fonts, pictures and software licences of what a release ships, with attribution texts and flags |
 
 ## Build and test

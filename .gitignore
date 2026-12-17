@@ -7,6 +7,8 @@
 __pycache__/
 /.tools/
 /data/export
+# Logs and the downloads of scripts/fetch_audio.py.
+/data/logs/
 /frontend/.godot/
 /frontend/bin/
 /frontend/*.png
