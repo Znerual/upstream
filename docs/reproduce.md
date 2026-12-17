@@ -114,11 +114,12 @@ and names the files (with `--quick` it prints a warning and goes on). Sets:
 |---|---|---|
 | Game catchments `catchments/<name>/params-basin-karst.txt` | with `soil/layered-s1..s3/params.txt` | best calibration objective of three DDS seeds of the layered soil (`params-source.txt`) |
 | Country donors `donor-calibration/<catchment>/params.txt` (12) | with `seed-*/params.txt` | best of calibration objective and calibration-period KGE of the served gauges (`params-source.txt`) |
-| Country zones `zone-calibration/<zone>/params.txt` (2) | with `seed-*/params.txt` | as the donors |
+| Country zones `zone-calibration/<zone>/params.txt` (5) | with `seed-*/params.txt` | as the donors |
+| Regional tables `regional/sets-<map>.csv`, `regional/precipitation-<map>.csv` | parameter set and precipitation factor of every unit | by the gauges in 1963-1992 (`docs/modules/country.md`, 1.3; step `sets`, read in place) |
 
 `--recalibrate` reruns them instead: the catchments with `build_region.py <config> --steps calibrate --variant-root soil
 --variant layered --seeds 1,2,3 --batch 4` (the DDS batch fixes the result independently of the thread count,
-`docs/modules/calibration.md`), the country with `build_country.py --steps zones,seeds` after `regionalise`; the seed
+`docs/modules/calibration.md`), the country with `build_country.py --steps zones,seeds,sets` after `regionalise`; the seed
 choice then follows the rules quoted in each `params-source.txt`. Everything else (zones and units, forcing, the trained
 weather generator, the climate patterns, the cascade table `regions/austria/rain_cascade.toml`) is either committed under
 `regions/` or regenerated deterministically by the steps.

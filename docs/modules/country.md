@@ -238,6 +238,29 @@ takes a rain correction at its lower bound (0.61) and a thick, slow aquifer (200
 the steady start of the spin-up stops at 400 steps with a storage error of 35 mm instead of 0.2 mm, and the
 transient cycles settle it (3 cycles, last change 2.3 mm).
 
+**Sets and precipitation chosen by the gauges (2026-12-17).** Similarity of climate and elevation is a guess about a unit;
+the gauges around it are evidence. The step `sets` of `build_country.py` uses them in two fits, both on 1963-1992 alone, and
+writes one committed table per map (`regions/austria/params/regional/`), which `regionalise` (`--assigned`), `country run` and
+the game package (`--precipitation-factors`) read.
+
+1. *The set of every unit* (`pipeline/parameter_sets.py`). Every set and every further seed of it (53 in all, `<set>@<seed>`)
+   runs once on all units of the country. Each gauge scores each run by timing and variability, by the KGE of the logarithms and,
+   with double weight, by the height of the annual maxima of the daily flow. A unit takes the set with the best mean over the
+   gauges, weighted by distance (40 km), elevation (600 m), karst share (0.25) and catchment area; a gauge on a small river counts
+   for its whole catchment. Without the maxima the choice damps the rivers: the medians of KGE rise as much, but the annual
+   maxima of 150 to 1,000 km2 fall from 0.91 to 0.78 of the observed. A unit far from every gauge keeps its set by similarity.
+2. *A factor on the precipitation of every unit* (`pipeline/precipitation_factors.py`). Over decades the runoff is the
+   precipitation less the evapotranspiration, so the mean flow of a gauge shows what the grids miss and what a transferred
+   correction adds. The logarithm of the factor is a Gaussian process over the units (a part shared by the units of a set, a part
+   that fades with distance), conditioned on the gauges through the marginal runoff of Fu's curve; its four numbers are chosen by
+   leaving out one gauge at a time. The factor multiplies the rain and the snow correction of the land column; the glaciers
+   keep their own factor. A second round changes nothing.
+
+Gauges whose water passes beside them (storage schemes, canals, rivers that lose water to gravel) are left out by a list with
+reasons in `country.toml`. The sets lose their meaning as regions: a unit in the Alps may run with a set calibrated in the
+lowland when the rivers around it behave that way. The 5 km map takes the scores from the runs of the 10 km map and fits the choice and
+the factors on its own units. What the fits are worth where no gauge is: river systems left out of both fits, below.
+
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
 attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,

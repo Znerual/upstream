@@ -17,10 +17,14 @@ daily flow. Without `P` the choice damps the rivers: a smooth flow scores well a
 uncertain, and the annual maxima fall to three quarters of the observed (docs/modules/country.md, 1.3). Weight of gauge `g`
 for unit `u`:
 
-    w = exp(-d / L) exp(-|dz| / H) exp(-|dk| / K) / sqrt(A / 100 km2) * (bonus if u drains to g)
+    v = exp(-d / L) exp(-|dz| / H) exp(-|dk| / K),    v = OWN max(v, exp(-A / A0))  if u drains to g
+    w = v / sqrt(A / 100 km2)
 
 with the distance `d` of the unit from the centre of the gauge's catchment, the differences of mean elevation `z` and karst
-share `k`, and the catchment's area `A`. The set by similarity keeps a small advantage (`PRIOR`).
+share `k`, and the catchment's area `A`. A gauge on a small river speaks for the whole of its catchment; a gauge on a large one
+only for the land near its centre (with the full weight on all units above them, the large gauges decide the sets of unmeasured
+valleys, and those get worse than by similarity). `L` and `A0` were chosen by sets from 1963-1977 scored in 1978-1992, at the
+gauges themselves and at gauges left out. The set by similarity keeps a small advantage (`PRIOR`).
 
 Usage: python -I parameter_sets.py UNITS_DIR --runs DIR --gauges gauges.csv --similar unit_donors.csv --out CSV
        [--places validation.csv] [--exclude ID,...] [--hold-out ID,...]
@@ -36,8 +40,8 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from precipitation_factors import Network, read
 
-LENGTH_KM, ELEVATION_M, KARST = 20.0, 600.0, 0.25
-BONUS = 4.0
+LENGTH_KM, ELEVATION_M, KARST = 40.0, 600.0, 0.25
+OWN, OWN_AREA_KM2 = 4.0, 500.0
 PRIOR = 0.02
 
 
@@ -90,9 +94,9 @@ def main() -> None:
         mean = lambda v: np.average(v[up], axis=0, weights=area)
         d = np.sqrt(((net.xy - mean(net.xy)) ** 2).sum(axis=1))
         w = (np.exp(-d / LENGTH_KM) * np.exp(-np.abs(attribute["elevation_m"] - mean(attribute["elevation_m"])) / ELEVATION_M)
-             * np.exp(-np.abs(attribute["karst_share"] - mean(attribute["karst_share"])) / KARST)
-             / np.sqrt(max(area.sum(), 100.0) / 100.0))
-        w[up] *= BONUS
+             * np.exp(-np.abs(attribute["karst_share"] - mean(attribute["karst_share"])) / KARST))
+        w[up] = OWN * np.maximum(w[up], np.exp(-area.sum() / OWN_AREA_KM2))
+        w /= np.sqrt(max(area.sum(), 100.0) / 100.0)
         s = np.array([score(runs[k][hzb], args.period) for k in names])
         total += w[:, None] * (s - s.mean())[None, :]
         gauges += 1
