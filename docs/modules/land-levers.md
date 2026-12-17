@@ -81,7 +81,8 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 - Inspector rows: nitrate and water-quality views (strips with their nitrogen retention, field drains, peat nitrate),
   sediment view (strips with their soil retention), river-temperature view (shade), wetlands view (peat soils drained and
   rewetted, their emissions and nitrate, with the chart "Peat soils" of the emissions per season, t CO2e per year).
-- The ecology view lists the riparian zone among the elements of a reach.
+- The ecology view lists the riparian zone among the elements of a reach. The width of the strips also counts as corridor that is no
+  longer farmed (`river-restoration.md`).
 
 ## 5. Tests
 

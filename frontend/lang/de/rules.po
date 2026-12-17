@@ -2280,6 +2280,10 @@ msgid "Pumped-storage plant"
 msgstr "Pumpspeicherkraftwerk"
 
 #: regions/common/projects.toml
+msgid "km of river at the price of an upland stream"
+msgstr "km Fluss zum Preis eines Bachs im Bergland"
+
+#: regions/common/projects.toml
 msgid "barrier"
 msgstr "Querbauwerk"
 

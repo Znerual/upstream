@@ -130,7 +130,7 @@ fn the_river_follows_over_the_years_and_falls_back_after_the_removal() {
     let (_, saved) = save::decode(&bytes).unwrap();
     let (mut c2, mut g2) = river_campaign(&f);
     saved.restore(&mut c2, &mut g2).unwrap();
-    assert_eq!(c2.river_works(None), c.river_works(None));
+    assert_eq!(c2.river_works(), c.river_works());
 
     let uid = c
         .state

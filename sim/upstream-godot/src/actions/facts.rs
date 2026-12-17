@@ -52,7 +52,7 @@ impl Campaign {
         let barriers = self.barriers(game);
         let weirs = self.player_weirs(game);
         let fields = self.field_pressure(game);
-        let river = self.river_works(None);
+        let river = self.river_works();
         let rules = &self.scape.rules.restoration;
         let response = rules.params(rules.response_share);
         (0..self.units)

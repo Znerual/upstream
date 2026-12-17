@@ -43,37 +43,36 @@ struct Outlook {
 }
 
 impl Campaign {
-    /// Works on the rivers of every unit as the animals and plants have followed them, plus
-    /// `extra` as if it had been finished long ago.
-    pub(super) fn river_works(&self, extra: Option<&Action>) -> Vec<RiverWorks> {
+    /// Works on the rivers of every unit as the animals and plants have followed them.
+    pub(super) fn river_works(&self) -> Vec<RiverWorks> {
         let rules = &self.scape.rules.restoration;
         let params = rules.params(rules.response_share);
         let mut out = vec![RiverWorks::default(); self.units];
         for p in &self.state.projects {
             if let (Some(m), ProjectPhase::Operating) = (self.meta.get(&p.uid), &p.phase) {
                 let weight = p.condition * params.grown(p.age_seasons);
-                self.add_river_work(&mut out, &m.action, weight);
+                if let Some(w) = m.action.site_unit().and_then(|u| out.get_mut(u)) {
+                    self.add_river_work(w, &m.action, weight);
+                }
             }
-        }
-        if let Some(a) = extra {
-            self.add_river_work(&mut out, a, 1.0);
         }
         out
     }
 
-    fn add_river_work(&self, out: &mut [RiverWorks], action: &Action, weight: f64) {
+    /// Adds `action` to the works of its unit.
+    fn add_river_work(&self, out: &mut RiverWorks, action: &Action, weight: f64) {
         match action {
             Action::RiverRestoration { unit, km, .. } => {
-                out[*unit].restored_km += weight * km;
-                out[*unit].land_ha += weight * self.restoration_land_ha(*unit, *km);
+                out.restored_km += weight * km;
+                out.land_ha += weight * self.restoration_land_ha(*unit, *km);
             }
             Action::Floodplain {
-                unit,
                 hectares,
                 polder: false,
-            } => out[*unit].floodplain_ha += weight * hectares,
-            Action::BufferStrip { unit, .. } => {
-                out[*unit].strips = (out[*unit].strips + weight).min(1.0);
+                ..
+            } => out.floodplain_ha += weight * hectares,
+            Action::BufferStrip { .. } => {
+                out.strips = (out.strips + weight).min(1.0);
             }
             _ => {}
         }
@@ -165,21 +164,19 @@ impl Campaign {
             .project(&rules.project)
             .ok_or("river_restoration missing in projects.toml")?;
         let effect = format!(
-            "Restores {km:.1} km of river in unit {unit}: {:.1} km in open country get a wider bed without bank protection, with gravel bars and side arms, on {:.0} ha of land; {:.1} km in towns get groynes, dead wood and stones inside the old walls. Weirs and the still water above them stay, and so do pipes. The fish take about {:.0} years to follow, and in a third of such projects they did not.{}{}",
+            "Restores {km:.1} km of river in unit {unit}: {:.1} km in open country get a wider bed without bank protection, with gravel bars and side arms, on {:.0} ha of land; {:.1} km in towns get groynes, dead wood and stones inside the old walls. Weirs and the still water above them stay, and so do pipes. The fish take about {:.0} years to follow, and in a third of such projects they did not.",
             km * (1.0 - town),
             self.restoration_land_ha(unit, km),
             km * town,
-            rules.response_years,
-            self.outlook_text(
-                game,
-                &Action::RiverRestoration {
-                    unit,
-                    km,
-                    units: 0.0
-                }
-            ),
-            self.restoration_approval_text(unit, km)
+            rules.response_years
         );
+        let order = Action::RiverRestoration {
+            unit,
+            km,
+            units: 0.0,
+        };
+        let effect =
+            effect + &self.outlook_text(game, &order) + &self.restoration_approval_text(unit, km);
         Ok(RestorationOrder {
             km,
             units: cost / def.capex_meur_per_unit,
@@ -315,15 +312,18 @@ impl Campaign {
         eco.classes.get(unit).copied().flatten()?;
         let barriers = self.barriers(game)[unit];
         let mut passes = eco.fish_passes[unit].min(barriers);
-        let mut works = vec![RiverWorks::default(); self.units];
-        for a in self.committed().iter().chain(extra) {
-            if matches!(a, Action::FishPass { unit: u, .. } if *u == unit) {
+        let mut works = RiverWorks::default();
+        let projects = self.state.projects.iter();
+        let built = projects.filter_map(|p| self.meta.get(&p.uid).map(|m| &m.action));
+        let here = built.chain(&self.plan_builds).chain(extra);
+        for a in here.filter(|a| a.site_unit() == Some(unit)) {
+            if matches!(a, Action::FishPass { .. }) {
                 passes = barriers;
             }
             self.add_river_work(&mut works, a, 1.0);
         }
         let fields = self.field_pressure(game)[unit];
-        self.outlook(game, unit, &works[unit], passes, fields, response)
+        self.outlook(game, unit, &works, passes, fields, response)
     }
 
     /// Class of the reach of `unit` (1 high to 5 bad) to expect once all that is built or ordered has

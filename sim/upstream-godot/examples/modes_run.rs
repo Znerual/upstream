@@ -14,7 +14,9 @@
 //! `UPSTREAM_RUNS_SIMPLE=1` plays without camps, programmes and coalitions.
 //! `UPSTREAM_DEV_KEEP_OFFICE=1` takes them out and plays on after a loss.
 //! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
-//! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
+//! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets. Other numbers of the strategy (fn `tuning`):
+//! `UPSTREAM_RUNS_FLOODPLAIN`, `_MAINTENANCE`, `_APPROVAL`, `_CARBON`, `_STEP`, `_CAUTION`;
+//! `UPSTREAM_RUNS_WITHOUT=fish_pass,river_restoration,floodplain_restoration` leaves river works out.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions
 //! and the summits, `UPSTREAM_RUNS_REACHES=1` what sets the class of every reach at the end.
 
@@ -168,6 +170,7 @@ impl Strategy {
             if !c.ownership().is_own(u) || f.class.is_none_or(|k| k <= 1) {
                 continue;
             }
+            let (restored, restorable) = c.restoration_km(u);
             let mut works = vec![
                 Action::FishPass {
                     unit: u,
@@ -175,7 +178,7 @@ impl Strategy {
                 },
                 Action::RiverRestoration {
                     unit: u,
-                    km: 0.0,
+                    km: (restorable - restored).max(0.0),
                     units: 0.0,
                 },
             ];
@@ -187,22 +190,18 @@ impl Strategy {
                     polder: false,
                 });
             }
+            let without = std::env::var("UPSTREAM_RUNS_WITHOUT").unwrap_or_default();
+            works.retain(|a| !without.split(',').any(|w| w == a.project_id()));
+            // Most reaches gain nothing even from all of them: no need to price them.
+            if c.class_outlook(g, u, &works)
+                .is_none_or(|(now, then)| then >= now)
+            {
+                continue;
+            }
             let priced: Vec<(f64, Action)> = works
                 .into_iter()
                 .filter_map(|a| {
                     let q = c.quote(g, &a).ok().filter(|q| q.capex_meur > 0.0)?;
-                    // Zero stands for all that is left; the outlook needs the length.
-                    let a = match a {
-                        Action::RiverRestoration { unit, .. } => {
-                            let (done, all) = c.restoration_km(unit);
-                            Action::RiverRestoration {
-                                unit,
-                                km: all - done,
-                                units: 0.0,
-                            }
-                        }
-                        a => a,
-                    };
                     (!busy.contains(&a.label())).then_some((q.capex_meur, a))
                 })
                 .collect();

@@ -1326,10 +1326,12 @@ impl Campaign {
     /// Infrastructure including projects under construction and queued orders (placement
     /// limits count them).
     fn committed(&self) -> Vec<Action> {
+        let standing: std::collections::HashSet<u32> =
+            self.state.projects.iter().map(|p| p.uid).collect();
         let mut v: Vec<Action> = self
             .meta
             .iter()
-            .filter(|(uid, _)| self.state.projects.iter().any(|p| p.uid == **uid))
+            .filter(|(uid, _)| standing.contains(uid))
             .map(|(_, m)| m.action.clone())
             .collect();
         v.extend(self.plan_builds.iter().cloned());
@@ -1619,21 +1621,21 @@ impl Campaign {
                     );
                 }
                 priced_units = Some(open as f64);
-                let outlook = self.outlook_text(game, action);
                 let pass = self
                     .ecology
                     .as_ref()
                     .map_or(0.0, |e| e.thresholds.fish_pass_passability);
-                format!(
-                    "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass{}",
+                let mut effect = format!(
+                    "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass",
                     if open == 1 { "" } else { "s" },
-                    100.0 * pass,
-                    if outlook.is_empty() {
-                        outlook
-                    } else {
-                        format!(".{outlook}")
-                    }
-                )
+                    100.0 * pass
+                );
+                let outlook = self.outlook_text(game, action);
+                if !outlook.is_empty() {
+                    effect.push('.');
+                    effect.push_str(&outlook);
+                }
+                effect
             }
             Action::RiverRestoration { unit, km, .. } => {
                 let order = self.quote_restoration(game, *unit, *km, &committed)?;

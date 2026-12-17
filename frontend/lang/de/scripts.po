@@ -280,6 +280,10 @@ msgid "Click a unit in the mountains. Check dams, retention basins and snow brid
 msgstr "Ein Teilgebiet in den Bergen anklicken. Sperren, Rückhaltebecken und Schneebrücken schützen Fassungen, Quellen und Leitungen: Muren und Lawinen beschädigen sie seltener."
 
 #: frontend/scripts/action_panels.gd
+msgid "Click a unit with a straightened or built river. Widen the bed, take out bank protection and let the river shift; the animals follow over years."
+msgstr "Ein Teilgebiet mit begradigtem oder verbautem Fluss anklicken. Das Bett wird breiter, die Ufersicherung kommt heraus, der Fluss darf sich verlagern; die Tiere folgen über Jahre."
+
+#: frontend/scripts/action_panels.gd
 msgid "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status."
 msgstr "Ein Teilgebiet mit Talsperre oder Wehr anklicken. Fischaufstiegshilfen lassen Fische an jedem Querbauwerk des Teilgebiets vorbei, das noch keine hat: Das zählt für die Durchgängigkeit im ökologischen Zustand."
 
@@ -950,6 +954,10 @@ msgstr "Ausbau"
 #: frontend/scripts/actions.gd
 msgid "Pumped storage"
 msgstr "Pumpspeicher"
+
+#: frontend/scripts/actions.gd
+msgid "River restoration"
+msgstr "Renaturierung"
 
 #: frontend/scripts/actions.gd
 msgid "Fish pass"
@@ -1672,10 +1680,6 @@ msgid "nothing at once"
 msgstr "sofort nichts"
 
 #: frontend/scripts/energy.gd
-msgid "%s %.0f MW"
-msgstr "{1} {2} MW"
-
-#: frontend/scripts/energy.gd
 msgid "Power plants emitted %.2f Mt CO2"
 msgstr "Kraftwerke stießen {1} Mio. t CO2 aus"
 
@@ -2030,6 +2034,18 @@ msgstr "Teilgebiet {1}: {2} ha versiegelt (Dächer, Straßen, Höfe); davon {3} 
 #: frontend/scripts/flood_tool.gd
 msgid "Adds %.0f %% of the sealed area"
 msgstr "Weitere {1} % der versiegelten Fläche"
+
+#: frontend/scripts/flood_tool.gd
+msgid "Unit %d: %.1f km of straightened or built river with room to restore; %.1f km restored."
+msgstr "Teilgebiet {1}: {2} km begradigter oder verbauter Fluss mit Platz für eine Renaturierung; {3} km renaturiert."
+
+#: frontend/scripts/flood_tool.gd
+msgid "Length: %.1f km"
+msgstr "Länge: {1} km"
+
+#: frontend/scripts/flood_tool.gd
+msgid "The price includes the land. Weirs, the still water above them and pipes stay as they are; a town keeps its walls and gets a better bed."
+msgstr "Der Preis enthält den Grund. Wehre, ihr Stau und verrohrte Strecken bleiben, wie sie sind; ein Ort behält seine Mauern und bekommt ein besseres Flussbett."
 
 #: frontend/scripts/flood_tool.gd
 msgid "Unit %d: %.0f ha of strip along the streams beside its fields%s."
