@@ -29,13 +29,14 @@ entry of 2026-12-16 (mean absolute annual error plus the mean absolute errors of
 to the summer temperature, lower is better); calibration glaciers as there, held out the seven others with at least 15 years. Baseline and
 futures of that entry are reproduced (J 408; 16.8, 9.1 and 5.1 %).
 
-**Finding 1: the high ice gains too much, on every glacier.** Annual balance per band, model minus measured, 1970 to 2023, mean over the glaciers:
+**Finding 1: the high ice gains too much, on 9 of 11 glaciers.** Annual balance per band, model minus measured, 1970 to 2023, mean over the glaciers:
 
 | mm w.e. per year | Top 30 % of the elevation range | from 2004 on | Below | rms per band and year |
 |---|---|---|---|---|
 | Calibration (3 glaciers with bands) | +493 | +395 | +195 | 869 |
 | Held out (8) | +382 | +299 | +46 | 905 |
 
+The exceptions are the Hallstaetter Gletscher (-535 at the top) and the Goldbergkees (-63).
 The Hintereisferner above 3,400 m lost 295 mm w.e. a year from 2016 to 2023, the model gained 757. The glacier mean hides it, because the model is too
 negative in the middle. The glacier of 2100 consists of the top alone.
 
@@ -48,11 +49,10 @@ negative in the middle. The glacier of 2100 consists of the top alone.
 | Summer, measured | -1389 | -1536 | -1967 | -2535 | -3337 | -4284 |
 | Summer, model | -845 | -1184 | -1774 | -2458 | -3127 | -3587 |
 
-The turnover is too small: too little snow in winter, too little loss in summer, most of all at the top. The measured winter snow of the upper 60 % of
-a glacier is 1.8 to 2.9 times the gridded precipitation of October to April (Hintereisferner 2.7, Vernagtferner 2.0, Goldbergkees 1.8), while the
-totalisers of the Rofental near 2,900 m have 0.8 to 1.4 times the grid in winter and 1.0 to 1.4 times in summer. The snow that the grid lacks is snow that drifts
-and slides onto the glaciers (and that gauges miss) in winter. The temperature is right (Vernagtbach 2,640 m -0.6 K, Hintereis 3,026 m
--0.2 K in June to September), and its variation within the day (1.7 K) adds little melt.
+The turnover is too small: too little snow in winter, too little loss in summer, most of all at the top. The measured winter snow of a glacier is 1.8 to 2.9 times the gridded precipitation of October to April (Hintereisferner 2.7, Vernagtferner 2.0, Goldbergkees 1.8), while the
+totalisers of the Rofental near 2,900 m have about 1.0 to 1.1 times the grid in both seasons (single gauges 0.84 to 1.38). A likely reason is snow that drifts
+and slides onto the glaciers and that gauges miss in winter; it was not tested apart. The temperature is right (model minus station in June to September: Vernagtbach, 2,640 m, -0.4 to -0.8 K; Hintereis, 3,026 m,
+-0.5 to +0.1 K), and its variation within the day (1.7 K) adds little melt.
 
 **Candidates.**
 
@@ -66,7 +66,7 @@ and slides onto the glaciers (and that gauges miss) in winter. The temperature i
 | 1. Both, 0 degrees C, snow factor 2.5 / 3.2 / 4 / 5 | 529 / 475 / 472 / 476 | 702 / 702 / 728 / 774 | |
 | 1. Winter snow as measured (factor 1.55 / 1.68 / 1.9), melt factor per glacier fitted | 551 / 559 / 610 | 764 / 801 / 868 | 335 / 282 to 333 / 280 |
 | 2. Factor from outlines 1998 and 2006, balance 2000 to 2014, prior | 426 | 640 | 341 / 287 |
-| **3. Accumulation by relative elevation (adopted)** | 430 | 623 | 337 / 283 |
+| 3. Accumulation by relative elevation | 430 | 623 | 337 / 283 |
 | 2 and 3 | 447 | 621 | 341 / 287 |
 | 3 and the winter factor | 429 | 680 | 339 / 288 |
 | 3 and even thinning 0.2 | 456 | 582 | 334 / 278 |
@@ -74,34 +74,45 @@ and slides onto the glaciers (and that gauges miss) in winter. The temperature i
 Thresholds of -3 degrees C are worse still. The winter-only factor and the melt factor per glacier were not in the plan; they follow from finding 2.
 
 - *Melt and season.* Everything that melts more snow on cold days brings the top closer to the measurements and costs response to warming: the
-  sensitivity of the held-out glaciers falls from -419 to between -393 and -303 (measured -446). The winter-only factor improves the seasonal balances of the
-  held-out glaciers (rms of winter 376 to 332, of summer 531 to 502) and not the annual series. The melt factor per glacier (0.64 to 2.0) makes both worse.
+  sensitivity of the held-out glaciers falls from -419 to between -393 and -302 (measured -446). The winter-only factor improves the seasonal balances of the
+  held-out glaciers (rms of winter 376 to 332, of summer 531 to 502) and not the annual series. The melt factor per glacier makes both scores worse.
 - *Several observations.* The published uncertainty of the geodetic balance of a glacier is large (median 431 mm w.e. per year over 15 years), so it
   moves little. Over the glaciers of at least 1 km2 the error of the held-out area of 2015 grows (rms 0.252 to 0.269 km2) and that of the held-out
   balance of 2015 to 2019 falls (528 to 512). The share of the ice on glaciers with a balance above -300 mm w.e. per year in 2004 to 2023 stays at
   7 %: **too high a factor from a single outline is not why they persist.** Not adopted.
 
-**Adopted: accumulation by relative elevation.** The profile is measured over modelled winter snow of the three calibration glaciers with
+**Accumulation by relative elevation: not adopted.** The profile is measured over modelled winter snow of the three calibration glaciers with
 winter balances per band, without a fitted value: 0.83 at the top, 1.09 in the middle, 0.78 at the terminus. The nine other glaciers give 0.91,
 1.00 and 0.83, with a wide spread between single glaciers (0.48 to 1.21 at the top).
 
-| | Before | Adopted |
+| Deciding and held-out data of the plan | Calibration: before | Profile | Held out: before | Profile |
+|---|---|---|---|---|
+| Winter balance per band, rms (3 and 9 glaciers) | 409 | **418** | 403 | **428** |
+| Summer balance per band, rms | 924 | 904 | 635 | 610 |
+| Annual balance per band, rms, years with a winter balance | 860 | 806 | 690 | 665 |
+| Score J of the annual balances | 408 | **430** | 648 | 623 |
+| Top 30 %, winter, mean absolute bias | 272 | 258 | 302 | **397** |
+| Top 30 %, summer, mean absolute bias | 791 | 777 | 419 | 318 |
+| Top 30 %, annual, mean absolute bias | 519 | 518 | 417 | 249 |
+
+| Other measures | Before | Profile |
 |---|---|---|
-| Top 30 %, bias, calibration / held out | +493 / +382 | +223 / +146 |
-| The same from 2004 on | +395 / +299 | +132 / +70 |
-| rms per band and year, calibration / held out | 869 / 905 | 807 / 869 |
+| Top 30 %, mean bias, all years, calibration / held out | +493 / +382 | +223 / +146 |
+| Below the top, mean bias, calibration / held out | +195 / +46 | +176 / +77 |
 | Annual error, calibration / held out | 326 / 346 | 328 / 340 |
-| Change after 1998, held out (measured -506) | -398 | -411 |
 | Sensitivity, calibration (measured -511) / held out (-446) | -513 / -419 | -523 / -426 |
 | Bias from 2016, calibration / held out | +57 / +301 | +11 / +267 |
 | of it 2022 / the other years, held out | +994 / +202 | +959 / +168 |
 | All glaciers 2015 to 2019 (measured -898) | -1076 | -1086 |
 | Hintereisferner 1963 to 1992 (measured -380) / 1993 to 2023 (-1137) | -239 / -906 | -242 / -895 |
 
-The deciding data do not agree: the band balances of the calibration glaciers improve clearly, their J rises by 22, most of it from the
-sensitivity, which was within 2 of the measured one by the earlier choice of the geometry and is now within 16 (3 %). The profile was adopted because it has no fitted
-value, the band balances are what it describes, and all held-out scores improve. The error at the top falls on 9 of 11 glaciers; it rises on the Goldbergkees and the
-Hallstaetter Gletscher, the latter with the most snow at its top. Even thinning on top of it would again help only the held-out glaciers and stays off.
+The rule of the plan is not met. Of the deciding data the winter balances per band and J get worse (bold), and so do the held-out winter balances. The mean bias at the top
+looks far better than it is: on the Goldbergkees it goes from -63 to -467 and on the Hallstaetter Gletscher from -535 to -815, and this cancels
+the surplus of the others; the mean absolute bias of the calibration glaciers does not change. The gain in the annual balance is an error that
+compensates another: the top has too little winter snow already, the profile takes more of it away, and the missing loss in summer is hidden.
+The profile was first wired into the pipeline on the annual balances alone (commit `b5b4a71`) and taken back when the seasonal balances
+of the plan were scored. The differences of J are small: choosing the variant on ten of the eleven glaciers and scoring the eleventh gains
+nothing (562.6 against 547.2 for the present model, better on 5 of 11).
 
 **Futures**, a comparison that decided nothing (method of 2026-12-16). Oetztal and Stubai Alps, share of the ice of 2017 left in 2050 / 2100:
 
@@ -109,25 +120,25 @@ Hallstaetter Gletscher, the latter with the most snow at its top. Even thinning 
 |---|---|---|---|
 | Hartl et al. 2025 | 20.7 / 2.7 % | 14.9 / 0.4 % | 11.2 / below 1 % |
 | Before | 43.7 / 16.8 % | 40.0 / 9.1 % | 40.1 / 5.1 % |
-| Adopted | 42.0 / 13.7 % | 38.3 / 7.0 % | 38.3 / 3.8 % |
-| Factor from several observations, for comparison | 44.2 / 17.0 % | 40.5 / 9.2 % | 40.5 / 5.2 % |
-| All glaciers of the country in 2100, before / adopted | 28.7 / 25.3 % | 19.0 / 16.4 % | 13.5 / 11.5 % |
+| Accumulation profile | 42.0 / 13.7 % | 38.3 / 7.0 % | 38.3 / 3.8 % |
+| Factor from several observations | 44.2 / 17.0 % | 40.5 / 9.2 % | 40.5 / 5.2 % |
+| All glaciers of the country in 2100, before / profile | 28.7 / 25.3 % | 19.0 / 16.4 % | 13.5 / 11.5 % |
 
-In 2100 0.87, 0.44 and 0.24 km3 are left (before 1.07, 0.58 and 0.33). The gap to Hartl et al. shrinks by about a fifth to a quarter in 2100 and hardly in 2050: the
-model still keeps 5 times as much ice at 1.5 K. Hartl et al. have lost four fifths of the ice by 2050 at 1.5 K, the model three fifths; a better
-top of the glaciers does not touch that difference.
+None of the variants comes near Hartl et al.: with the profile the model still keeps 5 times as much ice at 1.5 K. The difference is there by 2050 already (four fifths
+of the ice lost at 1.5 K, the model below three fifths), and a better top of the glaciers hardly changes it. That the profile moves the future towards the
+study is no argument for it.
 
-**What remains.** In summer the top still loses too little and the tongues too, and a temperature index cannot have both the measured loss on cold days and
-the measured response. Radiation on fresh snow at the top, sublimation and drifting summer snow are the open processes. The Hintereisferner
-of the country model is too positive before 1993, unlike that of the Oetztal package (-596), which has its own table without a factor per glacier and is
-not changed here. The bias of 2022 stays. Outlines below 1 km2 keep 88 of 63 km2 in 2015; they share one factor per mountain group.
+**Result: no change of the model.** The futures of the entry of 2026-12-16 stand (16.8, 9.1 and 5.1 %), and so do the three known errors.
 
-@@DISCHARGE@@
+**What remains.** In summer the top loses too little and so do the tongues, and no variant of the temperature index gave the measured loss at the top
+together with the measured response to warming. Radiation on fresh snow at the top, sublimation and drifting summer snow are candidates; none was tested here. The bias of 2022 is
+not explained. The Hintereisferner of the country model is too positive before 1993 (-239 against -380); the -596 of the earlier entries belongs to the
+Oetztal package, which was not changed. Outlines below 1 km2 keep 88 of 63 km2 in 2015; they share one factor per mountain group.
 
-Not changed: the Oetztal package, melt parameters, geometry, scores, grades and scenario targets. The scenario "The last of the ice" will show less ice;
-it was not run again.
+Discharge, checked with the profile on both maps (`country run`, 1963 to 1992 and 1993 to 2023): the median KGE does not change (10 km 0.677 and
+0.652, 5 km 0.685 and 0.665), and Tumpen, Huben, Brunau, Magerbach, Innsbruck and Mittersill move by at most 0.001. Discharge cannot
+decide about the snow distribution on the glaciers.
 
-Reproduce: the rejected variants run at commit `e04a56e` (`factor-season`, `fit-melt`, `prior-spread` of `country glaciers --variants`,
-`glacier_geodetic.py --periods`); the adopted one with `--accumulation-profile`. Package: delete or `--force` the tables
-`glaciers/inventory-1969-surface-balance-1998/units-*/glacier-bands.csv`, then `build_country.py regions/austria/country.toml --steps
-glacier_balance,validate,display` and the same with `country-5km.toml`.
+Reproduce: the variants run at commit `e04a56e` (`factor-season`, `fit-melt`, `prior-spread` of `country glaciers --variants`,
+`glacier_geodetic.py --periods`); `snowmelt` and `accumulation-profile` stay as keys of `--variants`. Country model with the profile: set `[glaciers]
+accumulation_profile`, then `build_country.py --steps glacier_balance,validate,display --force`.

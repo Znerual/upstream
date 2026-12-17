@@ -331,8 +331,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    map from GHS-POP, CORINE and HydroWASTE (`docs/modules/sites.md`).
 5. Land surface (done, with options off by default): energy-balance and temperature-index snow, glaciers
    (per-outline delta-h, firn, WGMS-calibrated; country glaciers held until the 1969 survey and with a
-   precipitation factor per glacier from the 1998 inventory, spread over the bands by measured winter balances, ice
-   thickness of the Alps and bands that narrow as they melt; hourly energy balance on the CPU and the GPU, off by
+   precipitation factor per glacier from the 1998 inventory, ice thickness of the Alps and bands that narrow as they
+   melt; hourly energy balance on the CPU and the GPU, off by
    default because it does not improve held-out balances; satellite albedo in progress), vegetation classes,
    interception, CO2 stomatal effect, moisture recycling (`docs/modules/landcover.md`,
    `docs/modules/snow-glacier.md`); frozen ground (CFGI, validated against DWD and ERA5-Land, off by
