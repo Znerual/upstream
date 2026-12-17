@@ -89,6 +89,7 @@ func _run() -> void:
 		main._advance()
 	await _walk(main, "after two seasons")
 	_check_inspector_leads(main)
+	await _walk_weather(main)
 	# Every map view with its legend and inspector (the views that are open after two seasons).
 	var start_view: String = main.views.current
 	for id in main.views._ids:
@@ -223,6 +224,26 @@ func _walk_saves(main: Node) -> void:
 		DirAccess.remove_absolute(dir.path_join(file))
 	DirAccess.remove_absolute(dir)
 	OS.set_environment(Store.FOLDER_ENV, "")
+
+
+## The weather of the season with a hazard of every kind on the map: such events are rare in a short game.
+func _walk_weather(main: Node) -> void:
+	var weather = main.weather
+	if not weather.start(false):
+		failures.append("weather: the season has no playback")
+		return
+	var unit := 0
+	var at: Vector3 = main.views.focus_point(PackedInt32Array([unit]))
+	var events := []
+	for kind in weather.EVENT_NAMES:
+		events.append({"kind": kind, "unit": unit, "day": 0, "hour": -1, "x": at.x, "z": at.z})
+	weather._data["events"] = events
+	weather._elapsed = weather._event_second(events[0]) + 0.3
+	weather._apply(1.0)
+	if weather._marks.items.size() != events.size():
+		failures.append("weather: %d marks for %d events" % [weather._marks.items.size(), events.size()])
+	await _walk(main, "weather with events")
+	weather.stop()
 
 
 func _finish(problem: String) -> void:

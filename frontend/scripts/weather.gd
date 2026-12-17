@@ -593,7 +593,7 @@ func _update_marks(at: float) -> void:
 		if alpha <= 0.01:
 			continue
 		var unit: int = e["unit"]
-		var place: String = views._place_title(unit) if views != null else "Unit %d" % unit
+		var place: String = views.place_title(unit) if views != null else "Unit %d" % unit
 		items.append({"x": e["x"], "z": e["z"], "alpha": alpha,
 			"label": Style.units("%s · %s" % [EVENT_NAMES.get(e["kind"], e["kind"]), place]).to_upper()})
 	_marks.items = items
