@@ -533,6 +533,34 @@ min_area_km2 = 100
 area_tolerance = 0.2
 periods = "1963-1992,1993-2023"
 
+# Gauges below a cut whose river continues beyond the grid: their area on the grid is the published area less the part of
+# the cut's catchment outside the box. With the published area they land on a unit further down, which drains more land
+# than the gauge (until 2026-12-17 the March at Hohenau and Angern with 3,200 and 1,800 km2 too much, the Rhine at Lustenau
+# with the Bregenzer Ach and the Dornbirner Ach, which reach the lake on their own).
+#   Rhine at Bangs: 4,654 km2 published, 3,378 km2 on the grid (1,276 km2 less).
+#   March above the Thaya: 11,515 km2 (Hohenau less the Thaya at Bernhardsthal), 7,782 km2 on the grid (3,733 km2 less).
+# `cell` (row, column of the 200 m grid) replaces the gauge's position where the terrain leads the river through another part
+# of its floodplain, more than the 2 km within which a gauge is snapped.
+[[validation.area]]
+hzb = 200196              # Rhine at Lustenau, published 6,301 km2
+area_km2 = 5025
+[[validation.area]]
+hzb = 207308              # March at Hohenau, published 24,138 km2
+area_km2 = 20405
+cell = [764, 2841]
+[[validation.area]]
+hzb = 207324              # March at Angern, published 25,624 km2
+area_km2 = 21891
+cell = [888, 2813]
+
+# Gauges that are not compared.
+[[validation.skip]]
+hzb = 200014              # Rhine at Bangs: it is the inflow of the cut, and its unit also receives the Ill below the gauge
+[[validation.skip]]
+hzb = 211326              # Mur at Graz without the mill canal; the sum gauge 211573 measures the whole river
+[[validation.skip]]
+hzb = 200352              # Leiblach without the works canal; the sum gauge is 200394
+
 # Validation gauges on the foreign rivers of the domain (Bavarian GKD). `area_km2` is the upstream area on the terrain
 # grid at the gauge: the box holds the Danube only from 9.3 E, about 4,200 km2 less than the published areas. Gauges
 # where the 200 m terrain misroutes the rivers in the flat Lechfeld (Lech at Augsburg) or where the gauge position lies

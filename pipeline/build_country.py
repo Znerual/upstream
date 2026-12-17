@@ -422,7 +422,11 @@ class Country:
         """Validation gauges: every eHYD discharge gauge with a daily series and at least `min_area_km2`."""
         if self.region["sources"]["gauges"] != "ehyd":
             raise SystemExit("only eHYD gauges are implemented")
-        min_area = self.config.get("validation", {}).get("min_area_km2", 100)
+        settings = self.config.get("validation", {})
+        min_area = settings.get("min_area_km2", 100)
+        # Gauges left out (with the reason in the table) and areas on the grid that replace the published ones.
+        skipped = {str(g["hzb"]) for g in settings.get("skip", [])}
+        placed = {str(g["hzb"]): g for g in settings.get("area", [])}
         bundle = br.ehyd_bundle("owf")
         have = {p.stem.rsplit("-", 1)[1] for p in (bundle / "Q-Tagesmittel").glob("*.csv")}
         rows = csv.DictReader((bundle / "messstellen_owf.csv").read_text(encoding="latin-1").splitlines(), delimiter=";")
@@ -432,9 +436,12 @@ class Country:
         for r in rows:
             hzb = r["hzbnr01"].strip()
             area = num(r["egarea05"])
-            if hzb not in have or not area >= min_area:
+            if hzb not in have or hzb in skipped or not area >= min_area:
                 continue
             row, col = self.grid_cell(num(r["xrkko08"]), num(r["yhkko09"]), 31287)
+            if hzb in placed:
+                area = placed[hzb]["area_km2"]
+                row, col = placed[hzb].get("cell", (row, col))
             series = self.gauge_series(int(hzb))
             # The Rust CSV reader takes no quoting: no commas in names.
             def clean(v):
@@ -443,7 +450,7 @@ class Country:
                              "col": col, "area_km2": area, "series": br.repo_path(series)})
         # Gauges of other services (the foreign rivers of the domain), listed with their area in the region table
         # (`raw`: the folder of the record when it is not the shared GKD folder).
-        for g in self.config.get("validation", {}).get("gauge", []):
+        for g in settings.get("gauge", []):
             raw = ROOT / g["raw"] if "raw" in g else GKD_RAW
             meta = self.gkd_station(g["gkd"], raw)
             row, col = self.grid_cell(meta["x"], meta["y"], meta["epsg"])

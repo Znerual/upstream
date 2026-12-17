@@ -144,3 +144,109 @@ year = 1927                 # [TA] operation from 1927
 to = { lat = 47.393, lon = 11.789 }   # the Inn at Jenbach (powerhouse, national plant table)
 intakes = [{ lat = 47.52, lon = 11.70, catchment_km2 = 218.0 }]   # the Achensee and its transfers [TA]
 capacity_m3s = 25.0
+
+# Schemes whose intakes and tunnels are not published one by one (2026-12-17). The long gauge records show them: the model
+# follows the gauge until the year the scheme starts and carries several times its water afterwards. `share` is the part of
+# the river's water at the point (the gauge) that the scheme takes,
+#     share = 1 - (observed / simulated after the start) * (simulated / observed before it),
+# from the years up to 1992 only; the same ratio in 1993-2023 gives the number in brackets, which the fit has not seen. The
+# simulation has no diversion here. `catchment_km2` is then the river's catchment at the point, not the intakes'. Water is returned where the powerhouse stands.
+#   [ZZ]  de.wikipedia, "Kraftwerksgruppe Zemm-Ziller" (secondary; design flows Rosshag 52, Haeusling 65, Mayrhofen 92 m3/s);
+#         layout: BML, Kundmachung of 20.08.2020 ("Druckstollen Stillup - Mitterboden"), power.verbund.com/en/Mayrhofen.
+#   [WG]  G. Innerhofer, Die Wasserkraftanlage Walgauwerk, Oesterr. Wasserwirtschaft 35 (1983), 113-119: "Ausbauwassermenge
+#         68 m3/s", return at Ill-km 14.5; water taken in an average year: below Rodund I and II 466.0 km2 and 672 Mio. m3,
+#         the Ill at Rodund 208.4 km2 and 226 Mio. m3, the Meng 68.2 km2 and 107 Mio. m3.
+#   [KO]  de.wikipedia, "Stausee Kops" (secondary): streams of the Trisanna and Rosanna are led into the Kopssee, 170 km2 and
+#         233 Mio. m3 a year with them; impounded 1967, Kopswerk I 1969.
+#   [MA]  de.wikipedia, "Maltakraftwerke" (secondary): main stage 80 m3/s; the lower stage returns the water to the Drau
+#         above the mouth of the Moell.
+#   [FR]  KELAG, Fragant group, built 1962 to 1986 (news.at, "Wurtendamm-Erweiterung"); Zirknitz is one of its plants
+#         (regions/austria/hydropower.csv). It takes streams of the upper Moell valley; capacities are not published.
+#   [SS]  Catchment taken from the Melach 60 km2 (de.wikipedia, "Melach", secondary); intakes on the Melach side 8.4 m3/s in
+#         all (Wirksamkeit alpiner Speicher [TS], table 4.1.1: Luesener Baeche 0.8, Schoentalbach 0.5, Moarler- and
+#         Schefalmbach 0.8, Gleirschbach 3.5, Kraspesbach 1.0, Zirmbach 1.0, Klammbach 0.8); full operation from October 1981.
+#   [LE]  Amt der NOe Landesregierung, "Leitha Endbericht, Referenzzustand und Zielzustand WRRL", table 4.5: Kehrbach 7.50,
+#         Katzelsdorfer Zuleitung 3.50, Trautmannsdorfer Kanal 10.6 m3/s, all without a residual flow; "dass, sofern keine
+#         Restwassermengen vorgeschrieben sind, die Werkskanaele bis zur maximal zulaessigen Ausleitungswassermenge dotiert
+#         werden". Older than the package (1900 stands for "before the record").
+# Not modelled: the mill channels of the Traisen at Herzogenburg and the canals of the Piesting (no flows published), the
+# collectors of Sellrain-Silz in the Stubai and Oetztal valleys and of the Malta scheme on the upper Lieser (no catchments),
+# the Rosanna streams of the Kopssee, the transfer of the Isar at Kruen to the Walchensee (returns above Munich).
+[[diversion]]
+id = "zemm-mayrhofen"
+name = "Zemm intakes (Schlegeis and Rosshag) to Mayrhofen"
+year = 1970                 # [ZZ] first partial filling July 1970; the gauge falls from 11 to 1 m3/s between 1969 and 1971
+to = { lat = 47.165, lon = 11.862 }            # powerhouse Mayrhofen, on the Ziller
+intakes = [{ lat = 47.123, lon = 11.809, catchment_km2 = 225.0, share = 0.875 }]     # Zemmbach at the gauge Sausteinaste, 1951-1968 and 1971-1992 (0.869)
+capacity_m3s = 52.0         # [ZZ] Rosshag
+
+[[diversion]]
+id = "ziller-mayrhofen"
+name = "Ziller intakes (Haeusling and Stillupp) to Mayrhofen"
+year = 1977                 # the gauge falls from 7.5 (1975) to 0.8 m3/s (1978)
+to = { lat = 47.165, lon = 11.862 }
+intakes = [{ lat = 47.157, lon = 11.942, catchment_km2 = 135.3, share = 0.838 }]     # Ziller at the gauge Klaushof, 1951-1975 and 1978-1992 (0.859)
+capacity_m3s = 65.0         # [ZZ] Haeusling
+
+[[diversion]]
+id = "malta-drau"
+name = "Malta main and lower stage to the Drau"
+year = 1977                 # Koelnbrein impounded 1977 [MK]
+to = { lat = 46.835, lon = 13.375 }            # the Drau at Moellbruecke [MA]
+intakes = [{ lat = 46.992, lon = 13.458, catchment_km2 = 130.5, share = 0.894 }]     # Malta at the gauge Pflueglhof, 1951-1975 and 1978-1992 (0.904)
+capacity_m3s = 80.0         # [MA]
+
+[[diversion]]
+id = "trisanna-kops"
+name = "Trisanna streams to the Kopssee"
+year = 1967                 # [KO]
+to = { lat = 46.952, lon = 10.072 }            # the Ill at Partenen (Kopswerk)
+intakes = [{ lat = 47.089, lon = 10.472, catchment_km2 = 385.4, share = 0.253 }]     # Trisanna at the gauge See, 1951-1965 and 1971-1992 (0.176)
+
+[[diversion]]
+id = "ill-walgau"
+name = "Ill from Rodund through the Walgauwerk"
+year = 1984
+to = { lat = 47.205, lon = 9.660 }             # the Ill below the return at Beschling [WG]
+# The Ill at Loruens: 898 Mio. m3 a year are taken [WG] (28.5 m3/s), and 5.7 m3/s pass the gauge (1985-1992 and later).
+intakes = [{ lat = 47.133, lon = 9.848, catchment_km2 = 534.6, share = 0.833 }]
+capacity_m3s = 68.0         # [WG]
+
+[[diversion]]
+id = "moell-fragant"
+name = "Upper Moell streams to the Fragant plants"
+year = 1969                 # [FR] within 1962-1986; the gauge at Winklern falls between 1967 and 1971
+to = { lat = 46.908, lon = 13.068 }            # the Moell at Ausserfragant
+intakes = [{ lat = 46.883, lon = 12.887, catchment_km2 = 412.7, share = 0.318 }]     # Moell at the gauge Winklern, 1951-1968 and 1971-1992 (0.358)
+
+[[diversion]]
+id = "melach-silz"
+name = "Melach streams to Sellrain-Silz"
+year = 1981                 # [SS]
+to = { lat = 47.272, lon = 10.930 }            # the Inn at Silz
+intakes = [{ lat = 47.225, lon = 11.233, catchment_km2 = 204.7, share = 0.293 }]     # 60 of the 204.7 km2 at the gauge In der Au [SS]
+capacity_m3s = 8.4          # [SS]
+
+[[diversion]]
+id = "kehrbach"
+name = "Kehrbach"
+year = 1900
+to = { lat = 47.916, lon = 16.370 }            # through the Warme Fischa to the Leitha at km 91 [LE]
+intakes = [{ lat = 47.720, lon = 16.122, catchment_km2 = 716.6, share = 1.0 }]     # weir at Peisching, at the gauge Loipersbach, on the Schwarza
+capacity_m3s = 7.5          # [LE]
+
+[[diversion]]
+id = "katzelsdorf"
+name = "Katzelsdorfer Zuleitung"
+year = 1900
+to = { lat = 47.916, lon = 16.370 }
+intakes = [{ lat = 47.851, lon = 16.305, catchment_km2 = 982, share = 1.0 }]     # weir at Katzelsdorf on the Leitha, km 116
+capacity_m3s = 3.5          # [LE]
+
+[[diversion]]
+id = "trautmannsdorf"
+name = "Trautmannsdorfer Kanal"
+year = 1900
+to = { lat = 48.124, lon = 16.666 }            # back to the Leitha at km 56 [LE]; the terrain leads it into the Danube here
+intakes = [{ lat = 48.104, lon = 16.609, catchment_km2 = 1952, share = 1.0 }]     # Leitha below Goetzendorf (1,952 km2 on the grid), between the intake (km 79) and the return
+capacity_m3s = 10.6         # [LE]
