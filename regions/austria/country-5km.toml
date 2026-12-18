@@ -5,6 +5,12 @@
 base = "country.toml"
 name = "austria-5km"
 
+# Every reach routes by Muskingum-Cunge (from 1 km2 of upstream area) and the runoff of each unit first passes the unit's
+# own linear reservoir with the set's velocity (`local_store`; docs/modules/country.md, 1.3, "Routing"). Until 2026-12-18:
+# Muskingum-Cunge from 2500 km2, linear reservoirs below; the flood waves of the medium rivers spread too much.
+channel_routing_km2 = 1
+local_store = true
+
 [grid]
 unit_blocks = 25
 # The 200 m grid, the rasters on it and the domain-indexed forcing exports of the 10 km model are read from its folder

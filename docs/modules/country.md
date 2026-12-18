@@ -306,6 +306,17 @@ the regionalisation and shows in the water balance of the validation gauges.
   Italian and Swiss units) use the reanalysis for the whole period, with the monthly linear scaling of the nearest unit
   that has gridded coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the best local
   estimate). The nearest gridded unit can lie far away (the Svratka); the scaling there is a known weakness.
+- Precipitation day (2026-12-18, `[climate] rain_day_start = 7` in region.toml, `upstream-cli forcing --rain-day-start`).
+  SPARTACUS sums the precipitation from 07:00 CET to 07:00 CET of the next day and dates the sum with the first day
+  (`cell_methods`: "time: sum (7:00 CET to 7:00 CET day+1)"); HYRAS-DE does the same (06 to 06 UTC). The gauges' daily
+  means run from midnight to midnight, so the evening and night rain of a day entered the model a day early. The forcing
+  now moves the share of each gridded day that fell after midnight CET to the next day; the share comes from the hourly
+  ERA5-Land precipitation of the unit's nodes (`climate::split_rain_days`; an even split by the hours when ERA5-Land has
+  less than 0.1 mm), 24 % of the precipitation on the 10 km map, 21 to 27 % in the donor catchments. Temperature and the
+  reanalysis days are unchanged. With the parameter sets of the time and no recalibration, the median KGE went from
+  0.776 / 0.742 to 0.775 / 0.752 (1963-1992 / 1993-2023, 10 km map), and the simulated daily changes of the rivers below
+  1000 km2 had correlated better with the observed ones of the next day (0.36, 0.28 and 0.25 for below 150, 150-400 and
+  400-1000 km2) than they do now (0.11, 0.07, 0.08); same day 0.45 to 0.54, 0.49 to 0.55, 0.53 to 0.55.
 - The country grid is too large for the full SPARTACUS cube in memory (191,000 cells x 23,000 days x 3
   variables = 53 GB). The forcing is aggregated per year in Rust (unit means per day, streamed year by
   year), then merged with the reanalysis as for the catchments.
