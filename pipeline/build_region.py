@@ -72,6 +72,22 @@ def python(script: str, *args) -> str:
     return run("uv", "run", "-q", "--project", "pipeline", "python", "-I", f"pipeline/{script}", *args)
 
 
+def rain_day_start(config: dict, region: dict) -> int:
+    """`[climate] rain_day_start` of the catchment or country config, else of the region (region.toml), else 0."""
+    return int(config.get("climate", {}).get("rain_day_start", region.get("climate", {}).get("rain_day_start", 0)))
+
+
+def rain_day_stale(forcing_json: pathlib.Path, start: int) -> bool:
+    """True for a forcing package whose precipitation day differs from `start` (forcing.json
+    `rain_day_start_cet`; packages without it start at 0)."""
+    if not forcing_json.exists():
+        return False
+    stale = json.loads(forcing_json.read_text()).get("rain_day_start_cet", 0) != start
+    if stale:
+        print(f"{forcing_json} has another precipitation day than rain_day_start = {start}: rebuilding")
+    return stale
+
+
 @dataclasses.dataclass
 class ThreadPlan:
     """How calibration runs share a thread budget: `concurrent` runs at a time, `threads[i]` threads for run i, and
@@ -884,11 +900,13 @@ class Catchment:
         # Coverage guard: `upstream-cli forcing` fails if a unit is covered by valid gridded cells
         # below this share and writes the coverage per unit to forcing.json (forcing.rs).
         min_coverage = c.get("min_gridded_coverage", DEFAULT_MIN_COVERAGE)
+        rain_day = rain_day_start(self.config, self.country)
         for f in self.config["grid"]["unit_blocks"]:
-            if self.missing(f"units-{f}/forcing/forcing.json") or self.forcing_stale(f"units-{f}/forcing/forcing.json"):
+            path = f"units-{f}/forcing/forcing.json"
+            if self.missing(path) or self.forcing_stale(path) or rain_day_stale(self.dir / path, rain_day):
                 run(CLI, "forcing", self.dir / f"units-{f}", "--gridded", self.dir / "spartacus-raw",
                     "--reanalysis", self.dir / "era5land-raw", "--out", self.dir / f"units-{f}/forcing",
-                    "--overlap", f"{o0}-{o1}", "--min-coverage", min_coverage)
+                    "--overlap", f"{o0}-{o1}", "--min-coverage", min_coverage, "--rain-day-start", rain_day)
             # Also for packages kept from an earlier build: warn if they carry no coverage record.
             check_forcing_package(self.dir / f"units-{f}/forcing", min_coverage)
         # `[climate] homogenise_reference = <GeoSphere station id>`: relative homogenisation of the forcing
@@ -1012,6 +1030,12 @@ class Catchment:
         # River velocity growing with the upstream area above this reference, km2 (docs/modules/country.md, 1.3).
         if "velocity_reference_km2" in k:
             args += ["--velocity-reference-km2", k["velocity_reference_km2"]]
+        # Reaches from this upstream area (km2) route by Muskingum-Cunge, and with `local_store` the runoff of a
+        # routed reach's own catchment first passes its linear reservoir (docs/modules/river.md, "Channel routing").
+        if "channel_routing_km2" in k:
+            args += ["--channel-routing-km2", k["channel_routing_km2"]]
+        if k.get("local_store"):
+            args += ["--local-store", "1"]
         # CO2 stomatal effect on the reference evapotranspiration during calibration (observed series,
         # `pet_co2 = "regions/common/co2_observed.csv"`; docs/modules/climate-game.md).
         if k.get("pet_co2"):

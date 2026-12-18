@@ -104,7 +104,27 @@ pub struct RiverNetwork {
     pub diversions: Vec<crate::diversion::Diversion>,
     /// Diverted water in transit to every reach, delivered on the next day, m3 (empty: none).
     pub diverted_pending_m3: Vec<f64>,
+    /// Water in the local store of every reach, m3 (empty: none; see
+    /// [`RiverNetwork::set_local_store`]).
+    #[serde(default)]
+    pub local_store_m3: Vec<f64>,
+    /// Reference discharge of the channel taken from the run itself
+    /// ([`RiverNetwork::set_reference_after`]); `None` once taken or without.
+    #[serde(default)]
+    pub auto_reference: Option<AutoReference>,
     order: Vec<usize>,
+}
+
+/// The mean outflow of the first days of a run as the reference discharge of the channel, for
+/// runs without a spin-up (a catchment calibration, whose first year is its warm-up).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AutoReference {
+    /// Days to average.
+    pub days: u32,
+    /// Days averaged so far.
+    pub seen: u32,
+    /// Sum of the daily mean outflow of every reach so far, m3/s.
+    pub sum_m3s: Vec<f64>,
 }
 
 /// Exchanges of one reach on one day besides its local runoff.
@@ -194,6 +214,8 @@ impl RiverNetwork {
             waterbody_share: Vec::new(),
             diversions: Vec::new(),
             diverted_pending_m3: Vec::new(),
+            local_store_m3: Vec::new(),
+            auto_reference: None,
             reaches,
             order,
         }
@@ -223,6 +245,12 @@ impl RiverNetwork {
             + bodies
             + plains
             + self.diverted_pending_m3.iter().sum::<f64>()
+            + self.local_store_m3.iter().sum::<f64>()
+    }
+
+    /// Water in the local store of reach `i`, m3 (0 without one).
+    pub fn local_store(&self, i: usize) -> f64 {
+        self.local_store_m3.get(i).copied().unwrap_or(0.0)
     }
 
     /// Puts a transfer tunnel in service (from the next step on).
@@ -394,13 +422,32 @@ impl RiverNetwork {
         };
         let arrive = |i: usize| arriving.get(i).copied().unwrap_or(0.0);
         let sub_s = DAY_S / SUBSTEPS as f64;
+        let local_store = self.channel.as_ref().is_some_and(|c| c.local_store);
+        if local_store && self.local_store_m3.len() != n {
+            self.local_store_m3 = vec![0.0; n];
+        }
         for &i in &self.order {
             let reach = &self.reaches[i];
             let input = &inputs[i];
             // mm over km2 to m3: 1 mm * 1 km2 = 1000 m3.
-            let local = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0
-                + input.return_m3.max(0.0)
-                + input.boundary_m3.max(0.0);
+            let mut runoff = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0;
+            let reach_velocity_ms = self
+                .reach_velocity_ms
+                .as_ref()
+                .map_or(velocity_ms, |v| v[i]);
+            if local_store && routed(&self.channel, i) {
+                // The runoff of the reach's own catchment passes its local store, a linear
+                // reservoir with the calibrated velocity (hillslope and small channels), before
+                // it joins the channel; the channel carries the water from upstream.
+                let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
+                let decay = (-DAY_S / k).exp();
+                let s0 = self.local_store_m3[i];
+                let s1 = s0 * decay + runoff / DAY_S * k * (1.0 - decay);
+                let out = (s0 + runoff - s1).max(0.0);
+                self.local_store_m3[i] = s0 + runoff - out;
+                runoff = out;
+            }
+            let local = runoff + input.return_m3.max(0.0) + input.boundary_m3.max(0.0);
             let routed_in: f64 = if any_routed {
                 hydrograph[i * SUBSTEPS..(i + 1) * SUBSTEPS]
                     .iter()
@@ -440,11 +487,7 @@ impl RiverNetwork {
                 }
                 None => {
                     let inflow_rate = inflow_volume / DAY_S;
-                    let velocity_ms = self
-                        .reach_velocity_ms
-                        .as_ref()
-                        .map_or(velocity_ms, |v| v[i]);
-                    let k = (reach.length_km * 1000.0 / velocity_ms.max(1e-6)).max(1.0);
+                    let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
                     let decay = (-DAY_S / k).exp();
                     let s0 = self.storage[i];
                     let s1 = s0 * decay + inflow_rate * k * (1.0 - decay);
@@ -521,6 +564,18 @@ impl RiverNetwork {
                 }
             }
         }
+        if let Some(a) = self.auto_reference.as_mut() {
+            a.sum_m3s.resize(n, 0.0);
+            for (s, q) in a.sum_m3s.iter_mut().zip(&day.outflow) {
+                *s += q;
+            }
+            a.seen += 1;
+            if a.seen >= a.days {
+                let mean: Vec<f64> = a.sum_m3s.iter().map(|s| s / f64::from(a.seen)).collect();
+                self.auto_reference = None;
+                self.set_channel_reference(&mean);
+            }
+        }
         day
     }
 
@@ -535,6 +590,29 @@ impl RiverNetwork {
     ) {
         self.channel =
             min_upstream_km2.map(|a| ChannelRouting::new(&self.reaches, outlet_elevation_m, a));
+    }
+
+    /// Sets the reference discharge of the channel ([`RiverNetwork::set_channel_reference`]) to
+    /// the mean outflow of the next `days` days; until then the routed reaches are linear
+    /// reservoirs. For runs without a spin-up.
+    pub fn set_reference_after(&mut self, days: u32) {
+        self.auto_reference = Some(AutoReference {
+            days: days.max(1),
+            seen: 0,
+            sum_m3s: Vec::new(),
+        });
+    }
+
+    /// With `on`, the runoff of the own catchment of every Muskingum-Cunge reach first passes a
+    /// linear reservoir with the reach's calibrated velocity (its local store), and the channel
+    /// routes only what arrives at it: the calibrated velocity then stands for the hillslope and
+    /// the small channels of one unit, not for the travel of a flood through the units below.
+    /// Nothing without [`RiverNetwork::set_channel_routing`]; with a threshold of 0 every reach
+    /// is routed so.
+    pub fn set_local_store(&mut self, on: bool) {
+        if let Some(c) = self.channel.as_mut() {
+            c.local_store = on;
+        }
     }
 
     /// Sets the Muskingum-Cunge parameters of the large reaches from their reference (mean)
@@ -716,6 +794,41 @@ mod tests {
         assert!(centroid(&routed) < centroid(&slow) - 2.0);
         let peak = |h: &[f64]| h.iter().copied().fold(0.0, f64::max);
         assert!(peak(&routed) > peak(&slow));
+    }
+
+    /// The local store: the headwater's own runoff passes its linear reservoir before the
+    /// Muskingum-Cunge channel, so the flood arrives later and lower than without it but earlier
+    /// than through the linear-reservoir chain; the store is part of the balance.
+    #[test]
+    fn local_store_delays_a_routed_reach_and_conserves_water() {
+        let (direct, _) = storm(&mut large_river(Some(1.0), true), 0.3);
+        let mut net = large_river(Some(1.0), true);
+        net.set_local_store(true);
+        let (stored, error) = storm(&mut net, 0.3);
+        assert!(error.abs() < 1e-6 * 3.0e7, "balance error {error} m3");
+        assert!(net.local_store(0) > 0.0);
+        let peak = |h: &[f64]| h.iter().copied().fold(0.0, f64::max);
+        assert!(peak(&stored) < peak(&direct));
+        let (slow, _) = storm(&mut large_river(None, false), 0.3);
+        let argmax = |h: &[f64]| (0..h.len()).max_by(|&a, &b| h[a].total_cmp(&h[b])).unwrap();
+        assert!(argmax(&stored) <= argmax(&slow));
+        // Without channel routing the switch changes nothing.
+        let mut plain = large_river(None, false);
+        plain.set_local_store(true);
+        assert_eq!(storm(&mut plain, 0.3).0, slow);
+    }
+
+    /// The reference discharge of the routed reaches is set from the mean outflow of the first
+    /// days when asked for.
+    #[test]
+    fn the_channel_reference_follows_the_first_days() {
+        let mut net = large_river(Some(1000.0), false);
+        net.set_reference_after(5);
+        let before = storm(&mut large_river(Some(1000.0), false), 0.3).0;
+        let after = storm(&mut net, 0.3).0;
+        // Until day 5 the reaches are linear reservoirs, then Muskingum-Cunge with the mean.
+        assert_eq!(before[..5], after[..5]);
+        assert_ne!(before[25..], after[25..]);
     }
 
     /// A floodplain on the headwater reach lowers the flood peak at the outlet, gives the water

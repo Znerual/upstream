@@ -215,3 +215,10 @@ morphology = [
   { path = "data/raw/hymo-ooe/EUWRR_HMSG_GW_STRECKEN/EUWRR_HMSG_GW_STRECKEN.shp", class = 1 },
 ]
 corridor = "data/raw/corine-at/x2018/CLC18_AT_clip.shp"
+
+[climate]
+# Start of the precipitation day, hour CET (0 = the gridded day as it is). SPARTACUS and HYRAS-DE sum the precipitation
+# from 07:00 to 07:00 of the next day and date it with the first day; the gauges' daily means run from midnight. With 7
+# the share of a day's sum that fell after midnight (from the hourly ERA5-Land precipitation of the unit's nodes) moves
+# to the next day (`upstream-cli forcing --rain-day-start`; docs/modules/climate.md, "Precipitation day").
+rain_day_start = 7

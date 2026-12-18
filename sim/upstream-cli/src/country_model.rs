@@ -767,6 +767,9 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
             basin_text.push('\n');
         }
         basin_text.push_str(&format!("channel_routing_km2 = {channel}\n"));
+        if options.get::<u8>("local-store", DEFAULT_LOCAL_STORE)? != 0 {
+            basin_text.push_str("local_store = 1\n");
+        }
     }
     fs::write(format!("{units_dir}/params-basin-karst.txt"), basin_text)
         .map_err(|e| e.to_string())?;
@@ -933,6 +936,9 @@ impl ParamSet {
 /// set's calibrated velocity, km2 (`docs/modules/country.md`, 1.3).
 pub(crate) const DEFAULT_CHANNEL_ROUTING_KM2: f64 = 2500.0;
 
+/// Default of `--local-store` (0: every reach routes its own runoff with the water from upstream).
+pub(crate) const DEFAULT_LOCAL_STORE: u8 = 0;
+
 /// The inputs of the country model, loaded once: the network, the forcing, the parameter sets of
 /// the donors and zones with every unit's set, karst shares, the aquifer pattern, the glacier
 /// layer and the boundary inflows. [`Inputs::basin`] assembles a model from them, for the whole
@@ -963,6 +969,9 @@ pub(crate) struct Inputs {
     /// Upstream area from which reaches route by Muskingum-Cunge, km2 (`--channel-routing-km2`,
     /// 0 for none; `upstream_sim::channel`).
     channel_routing_km2: Option<f64>,
+    /// The own runoff of every routed reach passes its local store first (`--local-store 1`,
+    /// `river::RiverNetwork::set_local_store`).
+    local_store: bool,
     /// The basin-wide glacier layer and the land parameters of its donor.
     glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
     /// Weather of the units with ice when the glacier donor selects the radiation model.
@@ -1194,6 +1203,7 @@ pub(crate) fn load_inputs(
             options.get::<f64>("channel-routing-km2", DEFAULT_CHANNEL_ROUTING_KM2)?,
         )
         .filter(|&a| a > 0.0),
+        local_store: options.get::<u8>("local-store", DEFAULT_LOCAL_STORE)? != 0,
         glaciers,
         glacier_weather,
         boundaries,
@@ -1368,6 +1378,7 @@ impl Inputs {
                 .map(|&u| net.geometry[u].outlet_elevation_m)
                 .collect();
             model.river.set_channel_routing(Some(a), &outlet);
+            model.river.set_local_store(self.local_store);
         }
         crate::attach_hourly(&mut model, self.hourly.as_ref());
         Ok(model)

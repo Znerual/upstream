@@ -27,14 +27,22 @@ jam_min_cm = 15.0
 jam_flow_ratio = 1.5
 
 [debris]
-# Debris flows: a day with at least 50 mm of rain from May to October on a unit whose reach gradient is at least 8 %
-# (torrents). Estimates: hourly intensity-duration thresholds of Alpine torrents (Gadria, South Tyrol: I = 8 D^-0.96,
-# EGU2019-7188, search summary) are exceeded by most heavy convective days, which daily totals cannot resolve; 50 mm a day
-# marks the heavy-rain days of summer, the main trigger in Austrian torrents (68 % of 25 events, Mostbauer et al. 2018,
-# HESS 22, 3493, search summary).
-rain_mm = 50.0
-min_channel_slope = 0.08
-months = [5, 6, 7, 8, 9, 10]
+# Debris flows: rain over one, two or three days with a mean intensity I (mm/h over D hours) of at least
+# a D^-b, from April to November, on units of at least 700 m mean elevation; a = intensity_mm_h for a unit of
+# reference_km2 and falls with its area as (A / reference_km2)^-area_exponent (a larger unit holds more torrents).
+# Fitted on 1961-1992 to the 2,034 debris flows with a real date in 1961-2023 of the torrent and avalanche event
+# cadastre (BFW / WLV "Ereignisse", INSPIRE GeoPackage, read 2026-12-18; used for the fit only, not distributed): the
+# exponent b by the events caught, a so that the 10 km map triggers as often as debris flows are recorded on its
+# units, the area exponent from the same count on the 5 km map. Checked on 1993-2023 (docs/validation/, entry of
+# 2026-12-18). Until then: a day of 50 mm from May to October on units whose reach gradient is at least 8 %, which
+# held 1.6 % of the units with recorded debris flows. Hourly windows (1 to 12 hours of the rain cascade) caught fewer
+# events than the daily sums: the cascade draws the hours at random for the day's total.
+intensity_mm_h = 20.7
+duration_exponent = 0.5
+reference_km2 = 107.6
+area_exponent = 0.155
+min_elevation_m = 700.0
+months = [4, 5, 6, 7, 8, 9, 10, 11]
 
 [avalanche]
 # Avalanches: three days with at least 50 mm of snowfall (water equivalent; about 50 cm of new snow) on units of at

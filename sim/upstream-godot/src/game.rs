@@ -633,6 +633,7 @@ impl Game {
                 .map(|g| g.outlet_elevation_m)
                 .collect();
             model.river.set_channel_routing(Some(a), &outlet);
+            model.river.set_local_store(package.local_store);
         }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
         // routine is off: the index is then computed beside the hydrology, which it does not change.
@@ -1095,8 +1096,7 @@ impl Game {
     }
 
     /// Starts the hazard triggers (`upstream_sim::hazards`): river ice from the water temperature
-    /// of the quality chain (else the air), debris flows on the torrents (the reach gradient of
-    /// the sediment layer; none without it) and avalanches on the high units.
+    /// of the quality chain (else the air), debris flows and avalanches on the high units.
     pub fn attach_hazards(
         &mut self,
         params: upstream_sim::hazards::HazardParams,
@@ -1105,12 +1105,7 @@ impl Game {
         let units = self.package.units();
         let terrain = (0..units)
             .map(|u| upstream_sim::hazards::UnitTerrain {
-                channel_slope: self
-                    .model
-                    .sediment
-                    .as_ref()
-                    .and_then(|s| s.units.get(u))
-                    .map(|f| f.channel_slope),
+                area_km2: self.package.reaches[u].area_km2,
                 mean_elevation_m: self.package.geometry[u].mean_elevation_m,
                 mean_flow_m3s: mean_flow_m3s.get(u).copied().unwrap_or(0.0),
             })
@@ -1635,6 +1630,7 @@ mod tests {
             saline: Vec::new(),
             velocity_reference_km2: None,
             channel_routing_km2: None,
+            local_store: false,
             aquifer_pattern: None,
             pet_co2_rise: None,
             start: None,
@@ -1774,6 +1770,7 @@ mod tests {
             karst: base.karst.clone(),
             velocity_reference_km2: None,
             channel_routing_km2: None,
+            local_store: false,
         };
         let zoned = |other: crate::package::Parameters| {
             let mut p = package_with_karst(6, 4.0, true, true);

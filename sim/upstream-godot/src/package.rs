@@ -441,6 +441,9 @@ pub struct Parameters {
     /// Upstream area from which reaches route by Muskingum-Cunge (`channel_routing_km2`,
     /// `upstream_sim::channel`); `None`: every reach is a linear reservoir.
     pub channel_routing_km2: Option<f64>,
+    /// With channel routing, the own runoff of every routed reach passes its local store first
+    /// (`local_store = 1`, `upstream_sim::river::RiverNetwork::set_local_store`).
+    pub local_store: bool,
 }
 
 /// Parses `name = value` lines into the model parameters. Land parameters follow
@@ -475,6 +478,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
         name == "velocity_ms"
             || name == "velocity_reference_km2"
             || name == "channel_routing_km2"
+            || name == "local_store"
             || name == "soil_frost"
             || name == "soil_frost_band_lo"
             || name == "soil_frost_band_hi"
@@ -570,6 +574,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             .get("channel_routing_km2")
             .copied()
             .filter(|&a| a > 0.0),
+        local_store: given.get("local_store").is_some_and(|&v| v > 0.5),
     })
 }
 
@@ -649,6 +654,8 @@ pub struct Package {
     pub velocity_reference_km2: Option<f64>,
     /// Muskingum-Cunge threshold of `params.txt` (see [`Parameters::channel_routing_km2`]).
     pub channel_routing_km2: Option<f64>,
+    /// Local stores of `params.txt` (see [`Parameters::local_store`]).
+    pub local_store: bool,
     /// Parameter zones (a country model, see the module documentation); `None`: every unit uses
     /// `params`, `aquifer` and `karst`.
     pub zones: Option<Zones>,
@@ -809,6 +816,7 @@ impl Package {
             karst: parameters.karst,
             velocity_reference_km2: parameters.velocity_reference_km2,
             channel_routing_km2: parameters.channel_routing_km2,
+            local_store: parameters.local_store,
             zones,
             owners,
             saline,
@@ -1050,6 +1058,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             karst: _,
             velocity_reference_km2: _,
             channel_routing_km2: _,
+            local_store: _,
             zones: _,
             owners: _,
             saline: _,
@@ -1303,6 +1312,7 @@ mod tests {
             saline: Vec::new(),
             velocity_reference_km2: None,
             channel_routing_km2: None,
+            local_store: false,
             aquifer_pattern: None,
             pet_co2_rise: None,
             start: None,

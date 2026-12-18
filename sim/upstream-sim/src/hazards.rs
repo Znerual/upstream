@@ -13,8 +13,11 @@
 //!   thawing degree day. It breaks up as a **jam** when the cover is at least `jam_min_cm` thick
 //!   and the discharge rises to `jam_flow_ratio` times its value at freeze-up while it thaws (a
 //!   dynamic break-up, Beltaos 2008); otherwise it melts in place.
-//! - **Debris flows**: a day with at least `rain_mm` of rain in the months `months` on a unit
-//!   whose channel gradient is at least `min_channel_slope` (torrents).
+//! - **Debris flows**: rain over one, two or three days above an intensity-duration threshold
+//!   `I = a D^-b` (mm/h over `D` hours; Caine 1980, Guzzetti et al. 2008) in the months `months` on
+//!   a unit of at least `min_elevation_m` mean elevation. `a` falls with the unit's area as
+//!   `(A / reference_km2)^-area_exponent`: a larger unit holds more torrents. Fitted to the dated
+//!   debris flows of the torrent event cadastre (`docs/modules/hazards.md`).
 //! - **Avalanches**: three days with at least `snow_3d_mm` of snowfall (water equivalent) on a unit
 //!   of at least `min_elevation_m` mean elevation.
 //!
@@ -41,8 +44,14 @@ pub struct HazardParams {
     pub jam_flow_ratio: f64,
     /// Air temperature below which precipitation falls as snow, degrees C.
     pub snow_below_c: f64,
-    pub debris_rain_mm: f64,
-    pub debris_min_channel_slope: f64,
+    /// Threshold `a` of `I = a D^-b`, mm/h, for a unit of `debris_reference_km2`.
+    pub debris_intensity_mm_h: f64,
+    /// Exponent `b` of the duration.
+    pub debris_duration_exponent: f64,
+    pub debris_reference_km2: f64,
+    /// Exponent of the unit area in `a`.
+    pub debris_area_exponent: f64,
+    pub debris_min_elevation_m: f64,
     /// Months (1 to 12) of the debris-flow season.
     pub debris_months: Vec<u32>,
     pub avalanche_snow_3d_mm: f64,
@@ -69,8 +78,11 @@ impl HazardParams {
             jam_min_cm: d.number("ice.jam_min_cm")?,
             jam_flow_ratio: d.number("ice.jam_flow_ratio")?,
             snow_below_c: d.number("avalanche.snow_below_c")?,
-            debris_rain_mm: d.number("debris.rain_mm")?,
-            debris_min_channel_slope: d.number("debris.min_channel_slope")?,
+            debris_intensity_mm_h: d.number("debris.intensity_mm_h")?,
+            debris_duration_exponent: d.number("debris.duration_exponent")?,
+            debris_reference_km2: d.number("debris.reference_km2")?,
+            debris_area_exponent: d.number("debris.area_exponent")?,
+            debris_min_elevation_m: d.number("debris.min_elevation_m")?,
             debris_months: months,
             avalanche_snow_3d_mm: d.number("avalanche.snow_3d_mm")?,
             avalanche_min_elevation_m: d.number("avalanche.min_elevation_m")?,
@@ -110,7 +122,8 @@ impl HazardKind {
 pub struct HazardEvent {
     pub unit: usize,
     pub kind: HazardKind,
-    /// Ice thickness at break-up (cm), rain of the day (mm) or the three-day snowfall (mm).
+    /// Ice thickness at break-up (cm), the rain of the days that crossed the debris-flow threshold
+    /// (mm) or the three-day snowfall (mm).
     pub magnitude: f64,
 }
 
@@ -168,8 +181,8 @@ impl Ice {
 /// Static properties of a unit for the mass movements.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitTerrain {
-    /// Channel gradient of the reach (m/m), none where unknown.
-    pub channel_slope: Option<f64>,
+    /// Area of the unit's own catchment, km2.
+    pub area_km2: f64,
     pub mean_elevation_m: f64,
     /// Long-run mean flow of the reach, m3/s.
     pub mean_flow_m3s: f64,
@@ -183,6 +196,8 @@ pub struct Hazards {
     pub ice: Vec<Ice>,
     /// Snowfall of the last three days and the last seven air temperatures of every unit.
     snow: Vec<[f64; 3]>,
+    /// Rain of the last three days of every unit, mm (the oldest first).
+    rain: Vec<[f64; 3]>,
     air: Vec<[f64; 7]>,
     days: usize,
     /// A unit whose daily water and air temperature and flow are logged (validation).
@@ -199,6 +214,7 @@ impl Hazards {
             terrain,
             ice: vec![Ice::default(); n],
             snow: vec![[0.0; 3]; n],
+            rain: vec![[0.0; 3]; n],
             air: vec![[f64::NAN; 7]; n],
             days: 0,
             probe: None,
@@ -221,6 +237,8 @@ impl Hazards {
         let mut out = Vec::new();
         let slot = self.days % 7;
         self.days += 1;
+        // A save from before the rain record starts it empty.
+        self.rain.resize(self.terrain.len(), [0.0; 3]);
         for u in 0..self.terrain.len() {
             let air = air_c.get(u).copied().unwrap_or(0.0);
             self.air[u][slot] = air;
@@ -267,16 +285,19 @@ impl Hazards {
                 // One avalanche cycle per snowfall: the sum starts again.
                 *s = [0.0; 3];
             }
+            let r = &mut self.rain[u];
+            r.rotate_left(1);
+            r[2] = if snow == 0.0 { rain } else { 0.0 };
             if snow == 0.0
-                && rain >= p.debris_rain_mm
+                && rain > 0.0
                 && p.debris_months.contains(&month)
-                && t.channel_slope
-                    .is_some_and(|c| c >= p.debris_min_channel_slope)
+                && t.mean_elevation_m >= p.debris_min_elevation_m
+                && let Some(mm) = debris_rain(r, t.area_km2, p)
             {
                 out.push(HazardEvent {
                     unit: u,
                     kind: HazardKind::DebrisFlow,
-                    magnitude: rain,
+                    magnitude: mm,
                 });
             }
         }
@@ -284,10 +305,28 @@ impl Hazards {
     }
 }
 
+/// The rain of the last one, two or three days (`days`, the oldest first) that crosses the
+/// debris-flow threshold of a unit of `area_km2`, mm; `None` below it.
+pub fn debris_rain(days: &[f64; 3], area_km2: f64, p: &HazardParams) -> Option<f64> {
+    let a = p.debris_intensity_mm_h
+        * (area_km2.max(1.0) / p.debris_reference_km2).powf(-p.debris_area_exponent);
+    let mut sum = 0.0;
+    let mut hit = None;
+    for (k, mm) in days.iter().rev().enumerate() {
+        sum += mm;
+        let hours = 24.0 * (k + 1) as f64;
+        if sum / hours >= a * hours.powf(-p.debris_duration_exponent) {
+            hit = Some(sum);
+        }
+    }
+    hit
+}
+
 crate::snapshot! { Hazards {
     saved {
         ice: Vec<Ice>,
         snow: Vec<[f64; 3]>,
+        #[serde(default)] rain: Vec<[f64; 3]>,
         air: Vec<[f64; 7]>,
         days: usize,
     }
@@ -351,17 +390,18 @@ mod tests {
     fn mass_movements_need_their_terrain_and_season() {
         let p = params();
         let steep = UnitTerrain {
-            channel_slope: Some(p.debris_min_channel_slope + 0.05),
+            area_km2: p.debris_reference_km2,
             mean_elevation_m: p.avalanche_min_elevation_m + 300.0,
             mean_flow_m3s: 5.0,
         };
         let flat = UnitTerrain {
-            channel_slope: Some(0.001),
+            area_km2: p.debris_reference_km2,
             mean_elevation_m: 300.0,
             mean_flow_m3s: 500.0,
         };
         let mut h = Hazards::new(p.clone(), vec![steep, flat]);
-        let rain = p.debris_rain_mm + 10.0;
+        // One day above the threshold: a 24^(1 - b) mm.
+        let rain = p.debris_intensity_mm_h * 24f64.powf(1.0 - p.debris_duration_exponent) + 1.0;
         let e = h.step(2000, 7, &[], &[15.0, 15.0], &[rain, rain], &[1.0, 1.0]);
         assert_eq!(e.len(), 1);
         assert_eq!((e[0].unit, e[0].kind), (0, HazardKind::DebrisFlow));
@@ -370,6 +410,23 @@ mod tests {
             h.step(2000, 1, &[], &[15.0, 15.0], &[rain, rain], &[1.0, 1.0])
                 .is_empty()
         );
+        // Three days of steady rain trigger where none of them alone would.
+        let three =
+            p.debris_intensity_mm_h * 72f64.powf(1.0 - p.debris_duration_exponent) / 3.0 + 1.0;
+        let mut h = Hazards::new(p.clone(), vec![steep, flat]);
+        let count: usize = (0..3)
+            .map(|_| {
+                h.step(2000, 8, &[], &[15.0, 15.0], &[three, three], &[1.0, 1.0])
+                    .len()
+            })
+            .sum();
+        assert!(three < rain && count == 1);
+        // A smaller unit holds fewer torrents: the same rain stays below its threshold.
+        let small = UnitTerrain {
+            area_km2: p.debris_reference_km2 / 100.0,
+            ..steep
+        };
+        assert!(debris_rain(&[0.0, 0.0, rain], small.area_km2, &p).is_none());
         // Three days of heavy snow: an avalanche on the high unit only.
         let snow = p.avalanche_snow_3d_mm / 3.0 + 1.0;
         let mut kinds = Vec::new();

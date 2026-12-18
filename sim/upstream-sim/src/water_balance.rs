@@ -249,6 +249,7 @@ impl Basin {
                     soil: (c.soil + c.subsoil + c.upper) * land,
                     groundwater: c.lower * land + aquifer + karst + waiting,
                     rivers: self.river.storage[i]
+                        + self.river.local_store(i)
                         + plains
                         + at(&self.river.diverted_pending_m3, i)
                         + storm,

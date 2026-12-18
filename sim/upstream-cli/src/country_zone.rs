@@ -15,7 +15,7 @@
 //! name=lo:hi,...` overrides bounds. Each evaluation spins the part up like `country run`
 //! (`--spinup-years`, default 1: steady-state aquifer start, `docs/modules/groundwater.md`) and runs
 //! it to the end of the calibration years. The objective is the mean over the gauges of the
-//! catchment objective (`--objective kge|kge-logkge|kge-logkge-mam7`, as `upstream-cli basin`) on
+//! catchment objective (`--objective kge|kge-logkge|kge-logkge-mam7|kge-logkge-mam7-peak`, as `upstream-cli basin`) on
 //! the days with observations; `--scale-observed 1` scales their flow by the area of the unit outlet
 //! over that of the gauge (small zones, whose gauges lie off the outlets). DDS (`--calibrate N`, `--seed S`; `--threads N` runs up to `--batch B`
 //! candidates at once, `docs/modules/calibration.md`). Outputs in `--out DIR`:
@@ -30,7 +30,10 @@ use upstream_sim::{calibrate, karst, land, metrics, soil};
 use crate::country_model::{
     Gauge, Inputs, ParamSet, load_inputs, load_network, place_gauges, read_donors, zone_units,
 };
-use crate::{AQUIFER_BOUNDS, Options, decode, decode_karst, mam7, period_of, year_of};
+use crate::{
+    AQUIFER_BOUNDS, Options, annual_maxima, decode, decode_karst, mam7, peak_term, period_of,
+    year_of,
+};
 
 /// Snow water equivalent on 30 September above which a zone unit counts as snow-covered, mm.
 const PERENNIAL_SNOW_MM: f64 = 1.0;
@@ -93,6 +96,13 @@ fn objective_of(
         "kge-logkge-mam7" => {
             let (ms, mo) = mam7(dates, sim, obs, range);
             (kge + metrics::kge(&log(&s), &log(&o)).kge + 1.0 - (ms / mo - 1.0).abs()) / 3.0
+        }
+        "kge-logkge-mam7-peak" => {
+            let (ms, mo) = mam7(dates, sim, obs, range.clone());
+            let (fs, fo) = annual_maxima(dates, sim, obs, range);
+            (kge + metrics::kge(&log(&s), &log(&o)).kge + 1.0 - (ms / mo - 1.0).abs()
+                + peak_term(fs, fo))
+                / 4.0
         }
         _ => kge,
     }

@@ -19,7 +19,7 @@
 //!   distributed model on unit catchments from `network --out`, forced by SPARTACUS
 //!   averaged per unit (Hargreaves PET); scores daily discharge at the network outlet
 //!   in m3/s. `--groundwater 1` replaces the lower zone by the aquifer model. With
-//!   `--objective kge|kge-logkge|kge-logkge-mam7`, each optionally with the suffix `-balance` (glacier
+//!   `--objective kge|kge-logkge|kge-logkge-mam7|kge-logkge-mam7-peak`, each optionally with the suffix `-balance` (glacier
 //!   mass balance term, see glacier_cmd.rs), selects the calibration objective.
 //!   With `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
 //!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
@@ -770,6 +770,13 @@ struct BasinData {
     /// or `velocity_reference_km2` in the parameter file): larger reaches take the downstream
     /// hydraulic geometry (`river::downstream_velocity`). `None`: one velocity for every reach.
     velocity_reference_km2: Option<f64>,
+    /// Muskingum-Cunge routing of the reaches with at least this upstream area, km2
+    /// (`--channel-routing-km2` or `channel_routing_km2` in the parameter file); the reference
+    /// discharge is the mean outflow of the first year, the warm-up. `None`: linear reservoirs.
+    channel_routing_km2: Option<f64>,
+    /// With channel routing, the own runoff of every routed reach passes its local store first
+    /// (`--local-store 1` or `local_store = 1`, `river::RiverNetwork::set_local_store`).
+    local_store: bool,
     /// The hourly step on every unit (`--hourly CASCADE_TOML`, `docs/modules/subdaily.md`): the
     /// day's rain disaggregated by the cascade, the hourly infiltration excess of the layered soil,
     /// as the game's GPU path runs it. `None`: the daily step.
@@ -1052,6 +1059,8 @@ fn load_basin_with(
         frost_params: land::FrostParams::default(),
         soil_layers: None,
         velocity_reference_km2: None,
+        channel_routing_km2: None,
+        local_store: false,
         hourly: None,
     })
 }
@@ -1252,6 +1261,12 @@ fn build_basin_driven(
             params.velocity_ms,
             r,
         ));
+    }
+    if let Some(a) = data.channel_routing_km2 {
+        let outlet: Vec<f64> = data.geometry.iter().map(|g| g.outlet_elevation_m).collect();
+        model.river.set_channel_routing(Some(a), &outlet);
+        model.river.set_local_store(data.local_store);
+        model.river.set_reference_after(365);
     }
     if let Some(a) = aquifer {
         model = model.with_aquifer(make_aquifer(data, &a));
@@ -1657,9 +1672,19 @@ fn mam7(dates: &[String], sim: &[f64], obs: &[f64], range: std::ops::Range<usize
     )
 }
 
+/// Flood term of the objectives with `-peak`: `1 - |ln(sim / obs)|` of the mean annual maxima,
+/// at least -1.
+pub(crate) fn peak_term(sim: f64, obs: f64) -> f64 {
+    if sim > 0.0 && obs > 0.0 {
+        (1.0 - (sim / obs).ln().abs()).max(-1.0)
+    } else {
+        -1.0
+    }
+}
+
 /// Mean annual maximum daily flow of simulated and observed series over `range`; years with
 /// a missing observation are skipped (flood-peak bias is `sim / obs - 1`).
-fn annual_maxima(
+pub(crate) fn annual_maxima(
     dates: &[String],
     sim: &[f64],
     obs: &[f64],
@@ -2029,6 +2054,17 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         ),
         None => given.get("velocity_reference_km2").copied(),
     };
+    // Channel routing (`--channel-routing-km2 A`, or `channel_routing_km2` in the file) and the
+    // local stores (`--local-store 1`, or `local_store = 1`).
+    data.channel_routing_km2 = Some(options.get(
+        "channel-routing-km2",
+        given.get("channel_routing_km2").copied().unwrap_or(0.0),
+    )?)
+    .filter(|&a| a > 0.0);
+    data.local_store = options.get::<u8>(
+        "local-store",
+        u8::from(given.get("local_store").is_some_and(|&v| v > 0.5)),
+    )? != 0;
     if let Some(text) = options.0.get("frost-thresholds") {
         let (lo, hi) = text
             .split_once(',')
@@ -2148,7 +2184,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let balance_end = period_of(&data.dates, bal0, bal1).end.max(cal.end);
     if !matches!(
         objective_base.as_str(),
-        "kge" | "kge-logkge" | "kge-logkge-mam7" | "balance"
+        "kge" | "kge-logkge" | "kge-logkge-mam7" | "kge-logkge-mam7-peak" | "balance"
     ) {
         return Err(format!("unknown --objective {objective_name:?}"));
     }
@@ -2196,6 +2232,20 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                         - (ms / mo - 1.0).abs())
                         / 3.0
                 }
+                // Adds the floods: 1 - |ln(mean annual maximum sim / obs)|, so that a smooth
+                // flow cannot win while the timing of the rain is uncertain.
+                "kge-logkge-mam7-peak" => {
+                    let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
+                    let (ms, mo) = mam7(&data.dates, &sim, &data.observed_m3s, cal.clone());
+                    let (fs_, fo) =
+                        annual_maxima(&data.dates, &sim, &data.observed_m3s, cal.clone());
+                    (metrics::kge(sim_c, obs_c).kge
+                        + metrics::kge(&log(sim_c), &log(obs_c)).kge
+                        + 1.0
+                        - (ms / mo - 1.0).abs()
+                        + peak_term(fs_, fo))
+                        / 4.0
+                }
                 _ => metrics::kge(sim_c, obs_c).kge,
             };
             // Optional glacier balance term, averaged in like one more objective term.
@@ -2237,6 +2287,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 data.velocity_reference_km2
                     .map(|r| format!("velocity_reference_km2 = {r}\n")),
             )
+            .chain(
+                data.channel_routing_km2
+                    .map(|a| format!("channel_routing_km2 = {a}\n")),
+            )
+            .chain(data.local_store.then(|| "local_store = 1\n".to_string()))
             .chain(
                 (data.soil_frost && data.frost_params != land::FrostParams::default()).then(|| {
                     format!(
@@ -2655,6 +2710,8 @@ mod tests {
             soil_layers: None,
             velocity_reference_km2: None,
             hourly: None,
+            channel_routing_km2: None,
+            local_store: false,
         }
     }
 

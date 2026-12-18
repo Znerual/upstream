@@ -494,9 +494,12 @@ class Country:
         coverage = c.get("min_gridded_coverage", 0.5)
         second = self.second_gridded()
         forcing = self.units() / "forcing"
-        if self.missing(f"{self.units().name}/forcing/forcing.json"):
+        rain_day = br.rain_day_start(self.config, self.region)
+        if self.missing(f"{self.units().name}/forcing/forcing.json") or br.rain_day_stale(forcing / "forcing.json",
+                                                                                          rain_day):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
+                   "--rain-day-start", rain_day,
                    "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []),
                    *(["--gridded-2-match-km", c["second_gridded_match_km"]]
                      if second and "second_gridded_match_km" in c else []),
@@ -646,7 +649,17 @@ class Country:
         return ["--forcing", self.units() / "forcing", "--latitude-raster", self.dir / "grid/dem_lat.bin",
                 "--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"],
                 "--donors", self.donors(), *self.percolation_args(),
-                "--river-leakage", ROOT / "regions/common/groundwater.toml", *self.hourly_args()]
+                "--river-leakage", ROOT / "regions/common/groundwater.toml", *self.hourly_args(), *self.routing_args()]
+
+    def routing_args(self) -> list:
+        """`channel_routing_km2` and `local_store` of the country table (docs/modules/river.md, "Channel routing"): the
+        Muskingum-Cunge threshold and the local store of the routed reaches; the model's defaults without them."""
+        args = []
+        if "channel_routing_km2" in self.config:
+            args += ["--channel-routing-km2", self.config["channel_routing_km2"]]
+        if self.config.get("local_store"):
+            args += ["--local-store", 1]
+        return args
 
     def hourly_args(self) -> list:
         """`--hourly` with the region's cascade table when the country table sets `hourly` (the hourly step on every

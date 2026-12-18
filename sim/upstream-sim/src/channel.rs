@@ -222,6 +222,10 @@ pub struct ChannelRouting {
     /// The routing of every large reach once a reference discharge is set; `None`: the reach
     /// routes as a linear reservoir.
     pub reaches: Vec<Option<CungeReach>>,
+    /// Whether the runoff of a routed reach's own catchment first passes the reach's linear
+    /// reservoir ([`crate::river::RiverNetwork::set_local_store`]).
+    #[serde(default)]
+    pub local_store: bool,
     /// Reference discharge of every reach last set, m3/s (empty before).
     pub reference_m3s: Vec<f64>,
 }
@@ -241,6 +245,7 @@ impl ChannelRouting {
             large: upstream.iter().map(|&a| a >= min_upstream_km2).collect(),
             reaches: vec![None; reaches.len()],
             reference_m3s: Vec::new(),
+            local_store: false,
         }
     }
 

@@ -11,6 +11,14 @@
 //! - `upstream-cli rain coherence --dir DIR --stations ID:LAT:LON,... [--min-mm 10]` compares the
 //!   hours of heavy days between stations (correlation of the hourly shares by distance): how far
 //!   neighbouring units share a storm (`storm_km2` of the cascade table).
+//! - `upstream-cli rain intensity-table UNITS_DIR FORCING_DIR --params TOML --out CSV [--first Y
+//!   --last Y] [--seed N]` draws the hours of every unit's daily precipitation as the game does
+//!   (shared storms, one random stream per day) and writes, per unit and day of April to November
+//!   with at least 10 mm in the last three days, the largest mean intensity over 1, 2, 3, 6, 12,
+//!   24, 48 and 72 hours ending on that day (mm/h), the precipitation of the day and of the two
+//!   days before, the mean air
+//!   temperature: the table for fitting rainfall thresholds of debris flows
+//!   (`docs/modules/hazards.md`).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,6 +32,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (sub, rest) = args
         .split_first()
         .ok_or("rain needs a step: cascade-fit, cascade-check or coherence")?;
+    if sub == "intensity-table" {
+        return intensity_table(rest);
+    }
     let options = Options::parse(rest)?;
     match sub.as_str() {
         "cascade-fit" => fit(&options),
@@ -290,5 +301,130 @@ fn coherence(options: &Options) -> Result<(), String> {
             }
         }
     }
+    Ok(())
+}
+
+/// Durations of the intensity table, hours.
+pub const DURATIONS_H: [usize; 8] = [1, 2, 3, 6, 12, 24, 48, 72];
+
+/// Largest mean intensity (mm/h) over each of [`DURATIONS_H`] of the windows that end in the last
+/// 24 hours of `hours` (the oldest hour first; at least 96 hours).
+pub fn window_intensities(hours: &[f64]) -> [f64; 8] {
+    let n = hours.len();
+    let mut prefix = vec![0.0; n + 1];
+    for (k, h) in hours.iter().enumerate() {
+        prefix[k + 1] = prefix[k] + h;
+    }
+    let mut out = [0.0; 8];
+    for (o, &d) in out.iter_mut().zip(&DURATIONS_H) {
+        for end in (n - 24 + 1)..=n {
+            if end >= d {
+                *o = f64::max(*o, (prefix[end] - prefix[end - d]) / d as f64);
+            }
+        }
+    }
+    out
+}
+
+fn intensity_table(rest: &[String]) -> Result<(), String> {
+    let (units_dir, rest) = rest
+        .split_first()
+        .ok_or("intensity-table needs UNITS_DIR")?;
+    let (forcing_dir, rest) = rest
+        .split_first()
+        .ok_or("intensity-table needs FORCING_DIR")?;
+    let options = Options::parse(rest)?;
+    let params_path = options
+        .0
+        .get("params")
+        .ok_or("intensity-table needs --params")?;
+    let out = options.0.get("out").ok_or("intensity-table needs --out")?;
+    let first: i32 = options.get("first", 1961)?;
+    let last: i32 = options.get("last", 2023)?;
+    let seed: u64 = options.get("seed", crate::HOURLY_SEED)?;
+    let cascade = CascadeParams::from_toml(
+        &fs::read_to_string(params_path).map_err(|e| format!("{params_path}: {e}"))?,
+    )?;
+    let rows = crate::read_csv(&format!("{units_dir}/units.csv"))?;
+    let reaches: Vec<upstream_sim::river::Reach> = rows
+        .iter()
+        .map(|r| {
+            let down: i64 = crate::field(r, "downstream")? as i64;
+            Ok(upstream_sim::river::Reach {
+                downstream: (down >= 0).then_some(down as usize),
+                area_km2: crate::field(r, "area_km2")?,
+                length_km: crate::field(r, "reach_length_km")?,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    let n = reaches.len();
+    let streams = upstream_sim::subdaily::network_streams(&cascade, &reaches);
+    let stream = |u: usize| streams.get(u).copied().unwrap_or(u);
+    let dates: Vec<String> = fs::read_to_string(format!("{forcing_dir}/dates.txt"))
+        .map_err(|e| format!("{forcing_dir}/dates.txt: {e}"))?
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let values = crate::read_f32(&format!("{forcing_dir}/forcing.bin"))?;
+    let vars = crate::forcing_cmd::VARIABLES.len();
+    if values.len() != dates.len() * n * vars {
+        return Err(format!(
+            "forcing.bin holds {} values, expected {} days x {n} units x {vars}",
+            values.len(),
+            dates.len()
+        ));
+    }
+    let mut history: Vec<Vec<f64>> = vec![vec![0.0; 96]; n];
+    let mut prev: Vec<[f64; 24]> = vec![[0.0; 24]; n];
+    let mut days_p: Vec<[f64; 3]> = vec![[0.0; 3]; n];
+    let mut text = String::from("unit,date,p_mm,p_before_mm,p_before2_mm,t_c");
+    for d in DURATIONS_H {
+        text.push_str(&format!(",i{d}"));
+    }
+    text.push('\n');
+    let mut written = 0usize;
+    for (k, date) in dates.iter().enumerate() {
+        let year: i32 = date[..4].parse().map_err(|_| format!("bad date {date}"))?;
+        let month: u32 = date[5..7].parse().map_err(|_| format!("bad date {date}"))?;
+        let day = upstream_sim::weather::calendar::parse_date(date)?;
+        let (y0, _, _) = upstream_sim::weather::calendar::civil_from_days(day);
+        let doy = (day - upstream_sim::weather::calendar::days_from_civil(y0, 1, 1) + 1) as u32;
+        for u in 0..n {
+            let at = (k * n + u) * vars;
+            let p = f64::from(values[at]).max(0.0);
+            let t = 0.5 * (f64::from(values[at + 1]) + f64::from(values[at + 2]));
+            let mut rng = Rng::new(
+                seed ^ (k as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    ^ (stream(u) as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
+            );
+            let hours = cascade.disaggregate(p, doy, &prev[u], false, &mut rng);
+            prev[u] = hours;
+            let dp = &mut days_p[u];
+            dp.rotate_left(1);
+            dp[2] = p;
+            let h = &mut history[u];
+            h.drain(..24);
+            h.extend_from_slice(&hours);
+            if !(first..=last).contains(&year) || !(4..=11).contains(&month) {
+                continue;
+            }
+            let three: f64 = h[24..].iter().sum();
+            if three < 10.0 {
+                continue;
+            }
+            let i = window_intensities(h);
+            text.push_str(&format!(
+                "{u},{date},{p:.2},{:.2},{:.2},{t:.1}",
+                dp[1], dp[0]
+            ));
+            for v in i {
+                text.push_str(&format!(",{v:.3}"));
+            }
+            text.push('\n');
+            written += 1;
+        }
+    }
+    fs::write(out, text).map_err(|e| format!("{out}: {e}"))?;
+    println!("{written} unit days written to {out}");
     Ok(())
 }

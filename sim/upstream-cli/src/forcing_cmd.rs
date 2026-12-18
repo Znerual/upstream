@@ -126,6 +126,16 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let (c0, c1) = options.years("check", (1991, 2020))?;
     let min_coverage: f64 = options.get("min-coverage", 0.5)?;
     let reanalysis_below: f64 = options.get("reanalysis-below", 0.0)?;
+    // Hour (CET) at which a day of the gridded sources starts (`--rain-day-start`, 0: the
+    // calendar day). SPARTACUS and HYRAS-DE sum the precipitation from 07:00 CET (06 UTC) to
+    // 07:00 CET of the next day and give it the date of the start; the part after midnight is
+    // moved to the next calendar day with the hours of the reanalysis.
+    let rain_day_start: usize = options.get("rain-day-start", 0)?;
+    if rain_day_start >= 24 {
+        return Err(format!(
+            "--rain-day-start {rain_day_start}: an hour 0 to 23"
+        ));
+    }
 
     let units_rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let units = units_rows.len();
@@ -408,9 +418,18 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .as_array()
         .ok_or("era5land.json: nodes")?
         .len();
+    // Per node and day: the daily weather of the UTC day and, for `--rain-day-start`, the
+    // reanalysis precipitation of the gridded day (from its start hour, CET = UTC + 1) and of its
+    // part after midnight CET.
+    let mut node_split: Vec<Vec<(f32, f32)>> = Vec::with_capacity(nodes);
     let node_days: Vec<Vec<DailyWeather>> = (0..nodes)
         .map(|i| {
-            read_f32(&format!("{reanalysis}/node_{i}.bin")).map(|h| climate::daily_from_hourly(&h))
+            read_f32(&format!("{reanalysis}/node_{i}.bin")).map(|h| {
+                if rain_day_start > 0 {
+                    node_split.push(climate::split_rain_days(&h, rain_day_start - 1, 23));
+                }
+                climate::daily_from_hourly(&h)
+            })
         })
         .collect::<Result<_, _>>()?;
     let r_index = read_u32_index(&format!("{reanalysis}/index.bin"))?;
@@ -480,6 +499,9 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .sum();
     let (mut check_s, mut check_r) = (Vec::new(), Vec::new());
     let mut tmax_diff = (0.0, 0usize);
+    // Precipitation of the gridded day before that falls on this calendar day, mm per unit.
+    let mut carry = vec![0.0; units];
+    let mut moved = (0.0, 0.0);
     for (k, &day) in days.iter().enumerate() {
         let s = station.get(&day);
         if g_dates.binary_search(&day).is_ok() && first_station_day.is_none() {
@@ -497,6 +519,34 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 (scaled.precipitation_mm, scaled.t_min_c, scaled.t_max_c),
                 |v| (v[0], v[1], v[2]),
             );
+            let p = if rain_day_start > 0 {
+                // Share of the gridded day after midnight by the reanalysis hours; on a day the
+                // reanalysis keeps dry, the share of the hours.
+                let tail = match v {
+                    Some(_) => {
+                        let (mut whole, mut late) = (0.0, 0.0);
+                        for &(n, share) in &r_weights[u] {
+                            let (a, b) = node_split[n].get(k).copied().unwrap_or((0.0, 0.0));
+                            whole += share * f64::from(a);
+                            late += share * f64::from(b);
+                        }
+                        let f = if whole > 0.1 {
+                            (late / whole).clamp(0.0, 1.0)
+                        } else {
+                            (24 - rain_day_start) as f64 / 24.0
+                        };
+                        f * p
+                    }
+                    None => 0.0,
+                };
+                moved.0 += tail * area[u];
+                moved.1 += p * area[u];
+                let out = p - tail + carry[u];
+                carry[u] = tail;
+                out
+            } else {
+                p
+            };
             // Humidity and radiation of the gridded source where it has them, else the reanalysis.
             let ea = v
                 .filter(|v| v[3].is_finite())
@@ -554,6 +604,8 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "check_precipitation_bias_pct": bias,
         "check_precipitation_daily_r": r,
         "check_precipitation_30day_r": r_month,
+        "rain_day_start_cet": rain_day_start,
+        "rain_day_moved_share": if moved.1 > 0.0 { moved.0 / moved.1 } else { 0.0 },
         "min_coverage": min_coverage,
         "gridded_coverage": g_coverage,
         "reanalysis_coverage": r_coverage,
@@ -571,6 +623,8 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                     "humidity_radiation": "the second gridded source where it has them, else the reanalysis",
                     "wind": "reanalysis"},
     });
+    // The unadjusted copy of an earlier package would make `homogenise` start from old data.
+    let _ = fs::remove_file(format!("{out}/forcing-raw.bin"));
     fs::write(
         format!("{out}/forcing.json"),
         serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?,

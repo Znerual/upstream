@@ -109,6 +109,7 @@ pub(super) fn package(years: i32) -> Package {
         saline: Vec::new(),
         velocity_reference_km2: None,
         channel_routing_km2: None,
+        local_store: false,
         aquifer_pattern: None,
         pet_co2_rise: None,
         start: None,

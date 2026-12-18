@@ -27,6 +27,29 @@ pub struct DailyWeather {
     pub pressure_kpa: f64,
 }
 
+/// Precipitation of days that start at hour `start` (UTC) of every UTC day of `hourly`
+/// (`hours x HOURLY_VARIABLES`, first hour at 00 UTC), mm, and the part of it from hour `cut`
+/// (UTC) on, the hours that belong to the next calendar day of the day's own time zone: for a day of
+/// 07:00 to 07:00 CET, `start` 6 and `cut` 23. Days whose hours run past the record are dry.
+pub fn split_rain_days(hourly: &[f32], start: usize, cut: usize) -> Vec<(f32, f32)> {
+    let hours = hourly.len() / HOURLY_VARIABLES;
+    let p = |h: usize| {
+        if h < hours {
+            f64::from(hourly[h * HOURLY_VARIABLES + 2]).max(0.0) * 1000.0
+        } else {
+            0.0
+        }
+    };
+    (0..hours / 24)
+        .map(|d| {
+            let (a, b) = (d * 24 + start, d * 24 + 24 + start);
+            let whole: f64 = (a..b).map(p).sum();
+            let late: f64 = (d * 24 + cut.max(start)..b).map(p).sum();
+            (whole as f32, late as f32)
+        })
+        .collect()
+}
+
 /// Aggregates hourly values (`hours x HOURLY_VARIABLES`, first hour at 00 UTC) to days.
 /// A trailing incomplete day is dropped.
 pub fn daily_from_hourly(hourly: &[f32]) -> Vec<DailyWeather> {
@@ -183,6 +206,33 @@ pub fn border_scaling(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A day of 07:00 to 07:00 CET (06 to 06 UTC) and the part after midnight CET (from 23 UTC).
+    #[test]
+    fn rain_days_split_at_the_hour_of_the_day_start() {
+        let mut hourly = vec![0f32; 72 * HOURLY_VARIABLES];
+        // 1 mm (0.001 m) in each hour 10 to 33 UTC: 14 mm on day 0 before 06 UTC of day 1 ...
+        for h in 10..34 {
+            hourly[h * HOURLY_VARIABLES + 2] = 0.001;
+        }
+        let days = split_rain_days(&hourly, 6, 23);
+        assert_eq!(days.len(), 3);
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        // Day 0: hours 6..30 -> 10..30 wet = 20 mm, of which hours 23..30 = 7 mm after midnight CET.
+        assert!(
+            close(days[0].0, 20.0) && close(days[0].1, 7.0),
+            "{:?}",
+            days[0]
+        );
+        // Day 1: hours 30..54 -> 30..34 wet = 4 mm, none after 47 UTC.
+        assert!(
+            close(days[1].0, 4.0) && close(days[1].1, 0.0),
+            "{:?}",
+            days[1]
+        );
+        // Day 2 runs past the record: its missing hours are dry.
+        assert!(close(days[2].0, 0.0));
+    }
 
     /// The second dataset 25 % wetter and 0.5 C warmer than the first along the border: the
     /// scaling brings it back; a target out of range takes its nearest border unit.

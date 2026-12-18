@@ -368,6 +368,8 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         frost_params: upstream_sim::land::FrostParams::default(),
         soil_layers: None,
         velocity_reference_km2: None,
+        channel_routing_km2: None,
+        local_store: false,
         hourly: None,
     };
     let first = year_of(&data.dates[0]);
