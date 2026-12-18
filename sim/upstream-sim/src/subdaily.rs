@@ -132,9 +132,10 @@ pub fn storm_streams(
 }
 
 /// [`storm_streams`] of a river network with the cascade's `storm_km2`, empty (one stream per
-/// unit) when it is 0 or the cascade has the storm field.
+/// unit) when it is 0. With the storm field in the cascade the streams are the fallback for a
+/// layer whose units have no positions ([`SubdailyLayer::stream`]).
 pub fn network_streams(cascade: &CascadeParams, reaches: &[Reach]) -> Vec<usize> {
-    if cascade.storm_km2 <= 0.0 || cascade.storm.is_some() {
+    if cascade.storm_km2 <= 0.0 {
         return Vec::new();
     }
     let down: Vec<Option<usize>> = reaches.iter().map(|r| r.downstream).collect();
@@ -164,8 +165,17 @@ impl SubdailyLayer {
 
     /// Places the units in the storm field (centroids in km, x towards the east). With the field
     /// in the cascade and a position for every unit the cascade draws from the field
-    /// ([`CascadeParams::disaggregate_field`]); otherwise every unit draws from its own stream.
+    /// ([`CascadeParams::disaggregate_field`]); otherwise from the shared-storm streams
+    /// (`streams`, [`network_streams`]), with a warning when the cascade has the field.
     pub fn set_positions(&mut self, positions_km: Vec<(f64, f64)>) {
+        if self.cascade.storm.is_some() && positions_km.len() != self.nested.len() {
+            eprintln!(
+                "rain cascade: {} unit positions for {} units, the storm field stays off \
+                 (shared storms of storm_km2 instead)",
+                positions_km.len(),
+                self.nested.len()
+            );
+        }
         self.positions_km = positions_km;
         self.field = match &self.cascade.storm {
             Some(f) if self.positions_km.len() == self.nested.len() => Some(FieldDraws {
@@ -206,7 +216,7 @@ impl SubdailyLayer {
             let total = p.max(0.0);
             let hours = match (&self.field, &self.cascade.storm) {
                 (Some(fd), Some(f)) => {
-                    let (point, day0) = (fd.points[u], 24 * self.day);
+                    let (point, day) = (fd.points[u], self.day);
                     self.cascade.disaggregate_field(
                         total,
                         day_of_year,
@@ -214,14 +224,7 @@ impl SubdailyLayer {
                         false,
                         &fd.tables,
                         |level, hour| {
-                            f.uniform(
-                                self.seed,
-                                point,
-                                u as u64,
-                                season,
-                                level,
-                                day0 + hour as u64,
-                            )
+                            f.uniform(self.seed, point, u as u64, season, level, day, hour as u64)
                         },
                     )
                 }
@@ -609,6 +612,54 @@ mod tests {
         old.begin_day(&[15.0, 18.0, 15.0], 200);
         assert!(plain.field().is_none());
         assert_eq!(plain.prev_hours(2), old.prev_hours(2));
+    }
+
+    /// A cascade with the storm field whose units get no positions (or the wrong number) keeps
+    /// the shared storms of `storm_km2`: the streams of the network are there, the field is off.
+    #[test]
+    fn without_positions_the_storm_field_falls_back_to_shared_storms() {
+        let mut cascade =
+            CascadeParams::from_toml(include_str!("../../../regions/austria/rain_cascade.toml"))
+                .unwrap();
+        assert!(cascade.storm.is_some());
+        cascade.storm_km2 = 500.0;
+        // 0 and 1 drain into 2, 2 and 3 into 4.
+        let reaches: Vec<Reach> = [
+            (Some(2), 100.0),
+            (Some(2), 120.0),
+            (Some(4), 80.0),
+            (Some(4), 200.0),
+            (None, 120.0),
+        ]
+        .into_iter()
+        .map(|(downstream, area_km2)| Reach {
+            downstream,
+            area_km2,
+            length_km: 10.0,
+        })
+        .collect();
+        let streams = network_streams(&cascade, &reaches);
+        assert_eq!(streams, vec![2, 2, 2, 3, 4]);
+        let shared = |positions: Vec<(f64, f64)>| {
+            let mut l = SubdailyLayer::new(cascade.clone(), vec![true; 5], vec![1.0; 5], 3);
+            l.streams = streams.clone();
+            l.set_positions(positions);
+            assert!(l.field().is_none());
+            assert_eq!(l.stream(1), 2);
+            l.begin_day(&[10.0; 5], 200);
+            assert_eq!(l.shape(0), l.shape(1));
+            assert_ne!(l.shape(0), l.shape(3));
+            l.shape(0)
+        };
+        let none = shared(Vec::new());
+        let wrong = shared(vec![(4600.0, 2800.0); 3]);
+        assert_eq!(none, wrong);
+        // With a position for every unit the field is on and every unit draws its own numbers.
+        let mut l = SubdailyLayer::new(cascade.clone(), vec![true; 5], vec![1.0; 5], 3);
+        l.streams = streams.clone();
+        l.set_positions((0..5).map(|u| (4600.0 + 30.0 * u as f64, 2800.0)).collect());
+        assert!(l.field().is_some());
+        assert_eq!(l.stream(1), 1);
     }
 
     #[test]

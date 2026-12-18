@@ -31,44 +31,59 @@ splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same 
 
 Moving storms (`[storm_field]` of the cascade table, `upstream_sim::storm_field`, since 2026-12-18). Every branching
 draw of the cascade takes one uniform number `U = Phi(Z)` (a Gaussian copula) with `Z = sqrt(1 - n) G(x - v t, y) +
-sqrt(n) E`: `G` a smooth standard Gaussian field, frozen and moving east with the speed `v` (Taylor's hypothesis: the field
-a unit sees for a box centred at hour `t` is the field at `x - v t`), `E` a normal number of the unit alone (the nugget, share
-`n` of the variance), `(x, y)` the unit's centroid in the projected coordinates of the region. `G` is white noise on a square
-lattice of spacing `L` smoothed with the quadratic B-spline (nine nodes) and divided by the root of the sum of the squared
-weights; its correlation along an axis is 0.90 at `L / 3`, 0.39 at `L`, 0.015 at `2 L` and none beyond `3 L` (the
-autocorrelation of the quintic B-spline; test `storm_field::tests::correlation_falls_with_distance`). Each level of the
-cascade has its own field, so the draws of one unit at different levels stay independent as in the fit. The number gives
-the branch and the Beta share together through the quantile function of the box's branching distribution: all to the
-second child below `P(0/1)`, a Beta split up to `P(0/1) + P(x/(1-x))`, all to the first child above (`SplitTables`, the Beta
-quantiles tabulated at 257 points per class from the regularised incomplete beta function, DLMF 8.17.22). For a uniform
-`U` this is the fitted distribution of every split, so the hourly statistics of a single unit stay those of the fit (test
+sqrt(n) E`: `G` a smooth standard Gaussian field of the day, frozen and moving east with the speed `v` during the day
+(Taylor's hypothesis: the field a unit sees for a box centred at hour `t` of the day is the field at `x - v t`), `E` a
+normal number of the unit alone (the nugget, share `n` of the variance), `(x, y)` the unit's centroid in the projected
+coordinates of the region. `G` is white noise on a square lattice of spacing `L` smoothed with the quadratic B-spline (nine
+nodes) and divided by the root of the sum of the squared weights; its correlation along an axis is 0.90 at `L / 3`, 0.39
+at `L`, 0.015 at `2 L` and none beyond `3 L` (the autocorrelation of the quintic B-spline; test
+`storm_field::tests::correlation_falls_with_distance`). Every day and every level of the cascade has its own field, so the
+draws of one unit at different levels stay independent as in the fit, and a slow or standing field (any speed down to 0
+is valid) does not put a unit's bursts into the same hours day after day (test `a_standing_field_changes_from_day_to_day`).
+The number gives the branch and the Beta share together through the quantile function of the box's branching
+distribution: all to the second child below `P(0/1)`, a Beta split up to `P(0/1) + P(x/(1-x))`, all to the first child
+above (`SplitTables`, the Beta quantiles tabulated at 257 points per class from the regularised incomplete beta function,
+DLMF 8.17.22). For independent uniform numbers this is the fitted distribution of every split (test
 `the_field_mode_keeps_the_cascade_statistics`: share of the wettest hour, wet hours and 99th percentile within 2 to 5 % of
 the sequential draws); two units with close numbers split their boxes alike. The draws are counter-based: the field's
-nodes and the nugget are hashes (SplitMix64 output function) of the seed, season, level, node or unit and hour, so a unit's
-hours do not depend on the other units or on the order of evaluation, and the GPU draws the same numbers.
+nodes and the nugget are hashes (SplitMix64 output function) of the seed, season, level, day, node or unit and hour, so a
+unit's hours do not depend on the other units or on the order of evaluation, and the GPU draws the same numbers.
+
+The boxes of one level within a day are not independent for a unit: each sees the field where it has moved to, so two
+boxes `dt` hours apart draw with the correlation of the field at `v dt` (times `1 - n`). In summer (`v / L` = 0.61 cells
+an hour) two consecutive two-hour boxes of the finest level draw with a correlation of about 0.2, four-hour boxes with
+almost none; in winter (1.2 cells an hour) the boxes are about independent. The fit assumes independent splits. With the
+real field draws (test `the_field_draws_keep_the_statistics_of_a_unit`, one unit, 12 seeds of 30,000 days, field /
+sequential) the share of dry hours on wet days is 0.6374 / 0.6375 in summer and 0.4853 / 0.4850 in winter, the mean share
+of the wettest hour 0.4645 / 0.4655 and 0.3210 / 0.3208, the lag-1 autocorrelation of the hourly shares 0.1926 / 0.1964
+and 0.3585 / 0.3583. The summer autocorrelation is 0.004 lower, less than the sampling error of that statistic over the 16
+summers of one station (about 0.005), so the design keeps the motion.
 
 Fit (`upstream-cli rain coherence --params TOML --fit 1`) on the twelve stations above, 2008-2023, days with at least
 10 mm at both stations of a pair, six realisations of the cascade from the observed daily totals: grid search of `L` and
 `n` per season on the mean correlation of the hours in five distance classes, `v` from the lag of the peak of the
 cross-correlation of the hours within the day between 31 west-east pairs 40 to 112 km apart (0.0149 h/km in summer,
-0.0076 h/km in winter). Values: `L` = 110 km (summer) and 135 km (winter), `n` = 0.10 and 0.15, `v` = 67 and 132 km/h.
+0.0076 h/km in winter; the fit refuses a speed the field cannot take, a slope of zero or below gives a standing field and
+one hour over more than 200 km 200 km/h, each with a note). Values: `L` = 110 km, `n` = 0.10 in both seasons, `v` = 67
+(summer) and 132 km/h (winter). The misfit is flat around the optimum: a fit with the field of before the daily keys gave
+135 km and 0.15 for the winter.
 
 | Distance (pairs) | Summer, stations | Summer, cascade | Winter, stations | Winter, cascade |
 |---|---:|---:|---:|---:|
-| 18 km (5) | 0.64 | 0.63 | 0.72 | 0.68 |
-| 26 km (11) | 0.57 | 0.59 | 0.70 | 0.67 |
-| 34 km (10) | 0.49 | 0.52 | 0.58 | 0.63 |
+| 18 km (5) | 0.64 | 0.63 | 0.72 | 0.72 |
+| 26 km (11) | 0.57 | 0.59 | 0.70 | 0.70 |
+| 34 km (10) | 0.49 | 0.53 | 0.58 | 0.64 |
 | 50 km (20) | 0.40 | 0.44 | 0.55 | 0.57 |
-| 78 km (17) | 0.31 | 0.28 | 0.46 | 0.46 |
+| 78 km (17) | 0.31 | 0.30 | 0.46 | 0.42 |
 
 Independent draws give 0.04 (summer) and 0.12 (winter) at every distance. The lag is not reproduced: the boxes of the
 cascade are fixed in the day and its finest split takes two hours, so a unit 67 km east of another does not draw its burst
-an hour later; the simulated lag stays below 0.003 h/km for any speed from 0 to 150 km/h. The speed therefore only decides
-which part of the field the units of a level see in the boxes that follow each other (at 67 km/h two boxes of two hours lie
-134 km apart in the field, more than `L`).
+an hour later; the simulated lag stays below 0.003 h/km for any speed from 0 to 150 km/h. The speed changes only the
+correlation of a unit's consecutive boxes (above) and that of a unit with a unit `v dt` east of it `dt` hours later.
 
-Shared storms (`storm_km2`, the mode before the field, used when a table has no `[storm_field]`; tables and saves of
-before load unchanged). All units of a headwater catchment up to this size draw from one random stream
+Shared storms (`storm_km2`, the mode before the field, used when a table has no `[storm_field]`, and as the fallback
+when the units of a layer have no positions, for example a package without `origin_x` and `origin_y` in `terrain.json`,
+with a warning on stderr; tables and saves of before load unchanged). All units of a headwater catchment up to this size draw from one random stream
 (`subdaily::storm_streams`), so a burst falls on them in the same hours; other units draw independently. That gives a
 correlation near 1 inside a catchment of 500 km2 (mean distance between two points about 11 km) and about 0 between
 neighbouring catchments, against the stations' 0.64 at 18 km and 0.31 at 78 km.

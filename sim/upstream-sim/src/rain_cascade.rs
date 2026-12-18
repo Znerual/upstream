@@ -1012,6 +1012,117 @@ mod tests {
         assert_eq!(wet(&x), wet(&y));
     }
 
+    /// Statistics of one unit's hours on wet days: share of dry hours, mean share of the
+    /// wettest hour in the day's total, lag-1 autocorrelation of the hours within the day.
+    fn unit_stats(days: &[[f64; 24]]) -> [f64; 3] {
+        let wet: Vec<&[f64; 24]> = days
+            .iter()
+            .filter(|h| h.iter().sum::<f64>() > 0.0)
+            .collect();
+        let n = wet.len() as f64;
+        let dry = wet
+            .iter()
+            .map(|h| h.iter().filter(|x| **x <= 0.0).count() as f64)
+            .sum::<f64>()
+            / (24.0 * n);
+        let max_share = wet
+            .iter()
+            .map(|h| h.iter().cloned().fold(0.0, f64::max) / h.iter().sum::<f64>())
+            .sum::<f64>()
+            / n;
+        // Shares of the day's total, so that wet and dry days of every size weigh alike.
+        let shares: Vec<[f64; 24]> = wet
+            .iter()
+            .map(|h| {
+                let t: f64 = h.iter().sum();
+                h.map(|x| x / t)
+            })
+            .collect();
+        let mean = 1.0 / 24.0;
+        let (mut ab, mut aa) = (0.0, 0.0);
+        for h in &shares {
+            for k in 0..24 {
+                aa += (h[k] - mean).powi(2);
+                if k + 1 < 24 {
+                    ab += (h[k] - mean) * (h[k + 1] - mean);
+                }
+            }
+        }
+        [dry, max_share, ab / aa * 24.0 / 23.0]
+    }
+
+    fn mix_u32(d: u32) -> u64 {
+        crate::storm_field::mix(u64::from(d) ^ 0x1234_5678)
+    }
+
+    /// The real field draws of one unit (the fitted Austrian field) against the sequential
+    /// cascade. The boxes of one level within the day see the field where it has moved to, so in
+    /// summer two consecutive two-hour boxes draw with a correlation of about 0.2 (1.2 lattice
+    /// cells apart) where the fit assumes none. Measured with 12 seeds of 30,000 days: share of
+    /// dry hours 0.6375 / 0.6374 (summer), 0.4850 / 0.4853 (winter); mean share of the wettest
+    /// hour 0.4655 / 0.4645, 0.3208 / 0.3210; lag-1 autocorrelation of the hourly shares 0.1964 /
+    /// 0.1926, 0.3583 / 0.3585. The summer autocorrelation is 0.004 lower, less than the sampling
+    /// error of one station's 16 summers (about 0.005).
+    #[test]
+    fn the_field_draws_keep_the_statistics_of_a_unit() {
+        let p =
+            CascadeParams::from_toml(include_str!("../../../regions/austria/rain_cascade.toml"))
+                .unwrap();
+        let f = p.storm.expect("the Austrian table has the storm field");
+        let t = SplitTables::new(&p);
+        let point = f.point(4600.0, 2800.0);
+        let days = 30_000u32;
+        let total = |d: u32| match mix_u32(d) % 10 {
+            0..=3 => 0.0,
+            k => 0.5 + (mix_u32(d ^ 0xABCD) % 40) as f64 * (k as f64) / 6.0,
+        };
+        let run = |summer: bool, seed: u64, field: bool| -> [f64; 3] {
+            let mut rng = Rng::new(seed);
+            let mut prev = [0.0; 24];
+            let mut out = Vec::new();
+            for d in 0..days {
+                let doy = if summer {
+                    120 + d % 120
+                } else {
+                    (300 + d % 150) % 365 + 1
+                };
+                let s = season_of(doy);
+                let h = if field {
+                    p.disaggregate_field(total(d), doy, &prev, false, &t, |l, hour| {
+                        f.uniform(seed, point, 0, s, l, u64::from(d), hour as u64)
+                    })
+                } else {
+                    p.disaggregate(total(d), doy, &prev, false, &mut rng)
+                };
+                prev = h;
+                out.push(h);
+            }
+            unit_stats(&out)
+        };
+        for summer in [true, false] {
+            let mean = |field: bool| {
+                let v: Vec<[f64; 3]> = (1..=4).map(|k| run(summer, k, field)).collect();
+                [0, 1, 2].map(|i| v.iter().map(|x| x[i]).sum::<f64>() / v.len() as f64)
+            };
+            let (seq, fld) = (mean(false), mean(true));
+            assert!((seq[0] - fld[0]).abs() < 0.005, "{seq:?} {fld:?}");
+            assert!((seq[1] - fld[1]).abs() < 0.005, "{seq:?} {fld:?}");
+            assert!((seq[2] - fld[2]).abs() < 0.01, "{seq:?} {fld:?}");
+        }
+        // The correlation of consecutive two-hour boxes of the finest level in summer.
+        let (a, b): (Vec<f64>, Vec<f64>) = (0..20_000u64)
+            .map(|d| {
+                (
+                    f.normal(3, point, 0, 1, 4, d, 9),
+                    f.normal(3, point, 0, 1, 4, d, 11),
+                )
+            })
+            .unzip();
+        let n = a.len() as f64;
+        let r = a.iter().zip(&b).map(|(x, y)| x * y).sum::<f64>() / n;
+        assert!(r > 0.1 && r < 0.35, "{r}");
+    }
+
     #[test]
     fn the_storm_field_round_trips() {
         let mut p = CascadeParams {

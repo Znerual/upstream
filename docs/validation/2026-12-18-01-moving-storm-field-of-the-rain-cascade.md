@@ -3,9 +3,9 @@
 Branch `sim/storms-1` (from `sim/peaks-3`). The shared storms of the hourly rain cascade (`storm_km2`: one random stream
 for all units of a headwater catchment up to 500 km2, independent draws otherwise) are replaced by a moving storm field
 (`upstream_sim::storm_field`, `docs/modules/subdaily.md`, section 1): every branching draw of every unit is `Phi(Z)` of a
-smooth Gaussian field at the unit's centroid, frozen and moving east, plus a nugget of the unit; the number gives branch and
-Beta share together through the tabulated quantile function of the box's branching distribution. Each level has its own
-field. The tables without `[storm_field]` keep the shared storms; the country run with the old table and the new binary
+smooth Gaussian field at the unit's centroid, frozen and moving east during the day, plus a nugget of the unit; the number
+gives branch and Beta share together through the tabulated quantile function of the box's branching distribution. Each
+level and (since the review, section 6) each day has its own field. The tables without `[storm_field]` keep the shared storms; the country run with the old table and the new binary
 gives the same peaks and validation files byte for byte.
 
 ### 1. Fit on the rain stations
@@ -24,7 +24,8 @@ correlation of the hours in five distance classes; the speed `v` from the observ
 | 50 km (20) | 0.40 | 0.44 | 0.55 | 0.57 |
 | 78 km (17) | 0.31 | 0.28 | 0.46 | 0.46 |
 
-Fitted: `L` = 110 km (summer), 135 km (winter); `n` = 0.10 and 0.15. Independent draws give 0.04 (summer) and 0.12
+Fitted (first version, one field per level for all days): `L` = 110 km (summer), 135 km (winter); `n` = 0.10 and 0.15.
+The refit with a field per day (section 6) gives 110 km and 0.10 in both seasons. Independent draws give 0.04 (summer) and 0.12
 (winter) in every class; the shared storms give about 1 inside a headwater catchment of up to 500 km2 and the independent
 values between catchments.
 
@@ -35,27 +36,31 @@ overlap only; parabola through the peak) grows with the distance. Slope through 
 independent draws then gave the observed slope as well (0.0147 against 0.0154 h/km), because the shift moves the daily
 totals of the neighbouring days into the window. Within the day independent draws give -0.002 (summer) and -0.004 h/km (winter).
 
-The cascade does not reproduce the lag. Its boxes are fixed in the day and its finest split takes two hours; a unit 67 km
-east of another sees the field of an earlier box only at the level of the two-hour boxes, and there the boxes before and
-after lie 134 km apart in the field, more than `L`. A grid over `v` from 0 to 150 km/h left the simulated slope below
-0.003 h/km (fit with `L` = 100 km), with the fitted values it is -0.0006 (summer) and -0.0001 h/km (winter).
+The cascade does not reproduce the lag. Its boxes are fixed in the day and its finest split takes two hours, so a unit
+67 km east of another cannot draw its burst one hour later; the field only correlates its two-hour box with the western
+unit's box two hours before (at 134 km of motion, 1.2 cells of the summer field: about 0.2). A grid over `v` from 0 to
+150 km/h left the simulated slope below 0.003 h/km (fit with `L` = 100 km), with the fitted values it is -0.0006 (summer)
+and -0.0001 h/km (winter).
 
 ### 2. CPU and GPU
 
 `cargo test --release -p upstream-gpu --test land`, NVIDIA RTX PRO 2000 Blackwell and Intel Arc (Vulkan). The field's keys
 and the lattice coordinate `x - v t` are 64-bit integers on both (fixed point, 1/65536 of a cell), the normal numbers a table
-of 1,025 quantiles, weights, sum and `Phi` f32 on the GPU.
+of 1,025 quantiles, weights, sum and `Phi` f32 on the GPU. With the field per day the one (NVIDIA) and two (Intel) unit-days
+outside the tolerance have the same wet hours and branches; their Beta shares differ by 1.1e-4 and 1.6e-4 of the day's total
+(the f32 `Phi` on a steep part of the Beta quantile function).
 
 | Test | NVIDIA | Intel |
 |---|---|---|
-| Storm field, four years, 12 units 5 to 7 km apart: same hours as the CPU | 7,957 of 7,957 wet unit-days | 7,957 of 7,957 |
-| Correlation of the hours of two units 7 km apart (every wet day, CPU / GPU) | 0.4890 / 0.4890 | 0.4890 / 0.4890 |
+| Storm field, four years, 12 units 5 to 7 km apart: same hours as the CPU (within 1e-4 of the day's total) | 7,957 of 7,957 wet unit-days; with the field per day (section 6) 7,956 | 7,957 of 7,957; per day 7,955 |
+| Correlation of the hours of two units 7 km apart (every wet day, CPU / GPU) | 0.4890 / 0.4890; per day 0.5372 / 0.5372 | the same |
 | Batched preview ensemble with the field, hours drawn on the GPU: largest member difference | 2.4e-7 of the target's scale | 2.3e-7 |
 | Shared-storm cascade (unchanged) | 7,954 of 7,957 | 7,954 of 7,957 |
 
 ### 3. Flood peaks and daily flow (10 km country map)
 
-`data/logs/storms/run.sh` (country run with the hourly step and `--peaks-out`), the parameter sets of `sim/peaks-3`. The
+First version of the field (one field per level for all days, winter 135 km and 0.15); the reduced check of the final
+version is in section 6. `data/logs/storms/run.sh` (country run with the hourly step and `--peaks-out`), the parameter sets of `sim/peaks-3`. The
 random hours alone move the ratio of the small class by 0.3 from one seed to the next, so each variant ran with three
 seeds of the hourly rain (`--hourly-seed`, new option of `country run`): shared storms (base), the fitted field (storms) and
 the field without motion (`v` = 0, static). Per gauge the mean annual maxima are averaged over the three runs; medians over
@@ -92,7 +97,8 @@ stay within the spread of the seeds of either mode; base and storms match the ob
 1,000 km2 the ratio rises by 0.02 to 0.03 towards the observed in both periods, as expected from rain that is now correlated
 between neighbouring headwaters. Below 150 km2 the medians of 15 and 23 gauges move by up to 0.4 between seeds; the field
 is worse in one period and better in the other, which says nothing. Without motion the field gives the same values within the
-seeds: the eastward speed has no effect on the peaks, consistent with section 1. The median KGE is unchanged (within 0.001
+seeds: the eastward speed has no effect on the peaks, consistent with section 1 (in this first version the standing field
+was the same every day, section 6). The median KGE is unchanged (within 0.001
 in the mean over the seeds).
 
 The field stays in the table because it reproduces the measured coherence of the hours over all distances (the shared
@@ -111,11 +117,75 @@ back) a block takes 0.128 s with and without the field on the NVIDIA card and 1.
 `storm_field`: the normal distribution function against Abramowitz and Stegun, Table 26.1; normal numbers from hashes with mean
 0, variance 1 and the 2.5 % tail; uniform draws and determinism; correlation by distance (0.90 at `L/3`, 0.39 at `L`, 0.02 at
 `2 L`, none beyond `3 L`, times `1 - n`); the field moves east (a unit 100 km east draws two hours later at 50 km/h what the
-other drew). `rain_cascade`: the incomplete beta function against its closed forms and the inversion; the split tables give
+other drew); a standing field changes from day to day (section 6). `rain_cascade`: the incomplete beta function against its closed forms and the inversion; the split tables give
 the branching probabilities and the Beta moments; the field mode keeps the hourly statistics of the sequential draws (within 2
 to 5 %) and the day's volume; the `[storm_field]` table round-trips and refuses a nugget out of 0..1. `subdaily`: neighbouring
 units correlate (above 0.6 at 6 km), distant ones not; a unit draws the same hours whether its neighbours are drawn or not;
-without positions the layer draws as before. GPU: section 2.
+without positions the layer draws as before, and with the field in the table it keeps the shared storms (section 6). The
+real field draws keep the statistics of a unit (section 6). GPU: section 2.
+
+### 6. Review fixes
+
+An independent review of the first commit found four risks; all are fixed.
+
+Field per day. With one field per level for all days, a standing or slow field gave a unit the same number for a level and
+box hour on every day, so its bursts fell into the same hours day after day (day-to-day correlation above 0 below about
+`L / 8` km/h). The key of the field now holds the day count (`storm_field::field_key`), the motion acts within the day only
+(`t` the centre hour of the box, 0 to 24), and any finite speed down to 0 is valid (test
+`a_standing_field_changes_from_day_to_day`: correlation of a unit's draws on consecutive days below 0.05, of two units 5 km
+apart above 0.95). The same keys on the GPU (`cascade.wgsl`).
+
+Draws of a unit within the day. The boxes of one level within a day see the field where it has moved to, so a unit's
+consecutive two-hour boxes of the finest level draw with a correlation of about 0.2 in summer (`v / L` = 0.61 cells an hour,
+test bound 0.1 to 0.35), where the fit assumes independent splits; four-hour boxes and the winter field (1.2 cells an hour)
+are about independent. Test `the_field_draws_keep_the_statistics_of_a_unit` (the real field draws of one unit with the
+Austrian table, 30,000 days per seed; numbers of 12 seeds, field / sequential):
+
+| Statistic of the wet days | Summer | Winter |
+|---|---|---|
+| Share of dry hours | 0.6374 / 0.6375 (sd of one seed 0.0010) | 0.4853 / 0.4850 (0.0017) |
+| Mean share of the wettest hour | 0.4645 / 0.4655 (0.0009) | 0.3210 / 0.3208 (0.0012) |
+| Lag-1 autocorrelation of the hourly shares | 0.1926 / 0.1964 (0.0016) | 0.3585 / 0.3583 (0.0020) |
+
+The summer autocorrelation is 0.004 (2 %) lower; that is detectable with 360,000 days but less than the sampling error of
+the statistic over the 16 summers of one station (about 0.005, from the spread of the seeds scaled to 1,750 wet days). The
+design keeps the motion; the docs no longer claim that the boxes of a level are independent.
+
+Fallback. With `[storm_field]` in the table `subdaily::network_streams` returned no shared-storm streams, so a layer whose
+units got no positions (a package without `origin_x` and `origin_y` in `terrain.json`) drew every unit on its own. The
+streams of `storm_km2` are now always built; the layer uses them unless the field is on, and `set_positions` warns on stderr
+when the table has the field and the number of positions does not match (test
+`without_positions_the_storm_field_falls_back_to_shared_storms`).
+
+Fitted speed. `rain coherence --fit 1` validates the speed before the grid search: a slope of zero, below zero or undefined
+gives a standing field, one hour over more than 200 km gives 200 km/h, each with a printed note; a speed the lattice cannot
+take is an error (test `the_speed_of_the_field_from_the_observed_lag`).
+
+Refit and coherence with the field per day (`data/logs/storms/fit3.log`, six realisations): summer `L` = 110 km, `n` = 0.10,
+unchanged; winter 110 km and 0.10 (before 135 km and 0.15, misfit 0.0055; the misfit is flat around the optimum). Observed /
+cascade at 18, 26, 34, 50, 78 km: summer 0.64 / 0.63, 0.57 / 0.59, 0.49 / 0.53, 0.40 / 0.44, 0.31 / 0.30; winter 0.72 /
+0.72, 0.70 / 0.70, 0.58 / 0.64, 0.55 / 0.57, 0.46 / 0.42.
+
+Reduced peak check, one seed per variant: base and storms with the default seed of `country run`, static (the field with
+`v` = 0) with the seed 1508834328 of the first static run of section 3; the first versions from section 3. Ratio of the mean annual hourly peak to the mean annual daily
+maximum:
+
+| Period, upstream area | Observed | Base | Storms, first | Storms, per day | Static, first | Static, per day |
+|---|---:|---:|---:|---:|---:|---:|
+| 1976-1992, below 150 km2 | 1.52 | 1.72 | 2.08 | 1.68 | 1.53 | 1.81 |
+| 1976-1992, 150-400 km2 | 1.57 | 1.51 | 1.64 | 1.59 | 1.45 | 1.58 |
+| 1976-1992, 400-1,000 km2 | 1.41 | 1.48 | 1.46 | 1.45 | 1.37 | 1.44 |
+| 1976-1992, 1,000-10,000 km2 | 1.28 | 1.23 | 1.23 | 1.23 | 1.21 | 1.23 |
+| 2006-2019, below 150 km2 | 1.73 | 2.10 | 1.69 | 1.72 | 1.56 | 1.80 |
+| 2006-2019, 150-400 km2 | 1.61 | 1.60 | 1.59 | 1.66 | 1.57 | 1.72 |
+| 2006-2019, 400-1,000 km2 | 1.51 | 1.50 | 1.52 | 1.58 | 1.41 | 1.59 |
+| 2006-2019, 1,000-10,000 km2 | 1.29 | 1.24 | 1.27 | 1.27 | 1.22 | 1.29 |
+
+Median KGE 1963-1992 / 1993-2023: storms per day 0.776 / 0.742, static per day 0.776 / 0.744 (base 0.776 / 0.742). The
+event-day peaks and volumes of `ev.py` are unchanged to 0.02. The changes from the first version lie within the spread of
+the seeds of section 3 (up to 0.1 in the classes of 150 to 1,000 km2) except 2006-2019, 400-1,000 km2 (1.58 against 1.50 to
+1.53 over the seeds of the first version), a single seed; the reading of section 3 stands. The first static variant was the
+flawed one: its standing field repeated the hours every day.
 
 ### Open points
 

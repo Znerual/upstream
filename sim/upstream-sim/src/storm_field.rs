@@ -8,16 +8,18 @@
 //! `Z = sqrt(1 - n) G(x - v t, y) + sqrt(n) E`,
 //!
 //! where `G` is a smooth standard Gaussian random field, frozen and advected eastwards with the
-//! speed `v` (Taylor's hypothesis: the field a unit sees at time `t` is the field at `x - v t`),
-//! `E` a standard normal number of the unit alone (the nugget, share `n` of the variance), `t` the
-//! centre hour of the cascade box and `(x, y)` the unit's centroid. Each cascade level has a field
-//! of its own, so the draws of different levels stay independent as in the fitted cascade.
+//! speed `v` during the day (Taylor's hypothesis: the field a unit sees at hour `t` of the day is
+//! the field at `x - v t`), `E` a standard normal number of the unit alone (the nugget, share `n`
+//! of the variance), `t` the centre hour of the cascade box (0 to 24) and `(x, y)` the unit's
+//! centroid. Every day and every cascade level has a field of its own, so the draws of different
+//! levels stay independent as in the fitted cascade, and a slow or standing field does not put a
+//! unit's bursts into the same hours day after day.
 //!
 //! `G` is white noise on a square lattice of spacing `L` smoothed with the quadratic B-spline
 //! (nine nodes around a point) and divided by the root of the sum of the squared weights, so its
 //! variance is 1 everywhere. Its correlation along an axis is that of the quintic B-spline:
 //! about 0.90 at `L / 3`, 0.39 at `L`, 0.015 at `2 L` and 0 beyond `3 L`. The node values come
-//! from a hash of the seed, the season, the level and the node, so every draw is independent of
+//! from a hash of the seed, the season, the level, the day and the node, so every draw is independent of
 //! the order of evaluation (counter-based) and the GPU draws the same numbers
 //! (`sim/upstream-gpu/shaders/cascade.wgsl`): lattice coordinates are fixed-point integers (1/65536
 //! of a cell), the hashes 64-bit integer arithmetic, the normal numbers a table lookup.
@@ -64,10 +66,12 @@ const K_Y: u64 = 0x8CB9_2BA7_2F3D_8DD7;
 const K_UNIT: u64 = 0xA076_1D64_78BD_642F;
 const K_HOUR: u64 = 0xE703_7ED1_A0B4_28DB;
 const K_FIELD: u64 = 0x5707_2F1E_1D5E_ED00;
+const K_DAY: u64 = 0xC2B2_AE3D_27D4_EB4F;
 
-/// Key of the field of one season and cascade level.
-pub fn field_key(seed: u64, season: usize, level: usize) -> u64 {
-    mix(seed ^ K_FIELD ^ ((season * 8 + level + 1) as u64).wrapping_mul(K_LEVEL))
+/// Key of the field of one season, cascade level and day (the day count of the layer).
+pub fn field_key(seed: u64, season: usize, level: usize, day: u64) -> u64 {
+    let level_key = mix(seed ^ K_FIELD ^ ((season * 8 + level + 1) as u64).wrapping_mul(K_LEVEL));
+    mix(level_key ^ day.wrapping_mul(K_DAY))
 }
 
 /// Hash of the lattice node `(i, j)` of the field `key`.
@@ -158,8 +162,9 @@ fn axis(c: i64) -> (i64, [f64; 3]) {
 }
 
 impl StormField {
-    /// Checks the parameters: a lattice of at least 1 km, a nugget within 0..1 and a speed of
-    /// less than 256 cells an hour (the GPU holds the shift in an f32).
+    /// Checks the parameters: a lattice of at least 1 km, a nugget within 0..1 and a finite speed
+    /// of less than 256 cells an hour (the GPU holds the shift in an f32). Any speed down to 0 is
+    /// valid: every day has a field of its own, so a standing field still varies from day to day.
     pub fn validate(&self) -> Result<(), String> {
         for s in 0..2 {
             if !(self.length_km[s] >= 1.0 && self.length_km[s] <= 10_000.0) {
@@ -226,8 +231,9 @@ impl StormField {
         sum / (norm(&wx) * norm(&wy)).sqrt()
     }
 
-    /// The normal number `Z` of the box of `level` centred at `hour` (hours since the start of the
+    /// The normal number `Z` of the box of `level` centred at `hour` (0 to 24) of day `day` (the
     /// day count) for the unit `unit` at `p` in `season`.
+    #[allow(clippy::too_many_arguments)]
     pub fn normal(
         &self,
         seed: u64,
@@ -235,9 +241,10 @@ impl StormField {
         unit: u64,
         season: usize,
         level: usize,
+        day: u64,
         hour: u64,
     ) -> f64 {
-        let key = field_key(seed, season, level);
+        let key = field_key(seed, season, level, day);
         let xi = i64::from(p.x[season]).wrapping_sub(self.shift(season).wrapping_mul(hour as i64));
         let g = Self::smooth(key, xi, i64::from(p.y[season]));
         let (wf, wn) = self.weights(season);
@@ -245,6 +252,7 @@ impl StormField {
     }
 
     /// The uniform number `Phi(Z)` of [`StormField::normal`], in (0, 1).
+    #[allow(clippy::too_many_arguments)]
     pub fn uniform(
         &self,
         seed: u64,
@@ -252,9 +260,10 @@ impl StormField {
         unit: u64,
         season: usize,
         level: usize,
+        day: u64,
         hour: u64,
     ) -> f64 {
-        normal_cdf(self.normal(seed, p, unit, season, level, hour)).clamp(1e-12, 1.0 - 1e-12)
+        normal_cdf(self.normal(seed, p, unit, season, level, day, hour)).clamp(1e-12, 1.0 - 1e-12)
     }
 }
 
@@ -305,16 +314,17 @@ mod tests {
     #[test]
     fn draws_are_deterministic_and_uniform() {
         let p = FIELD.point(4600.0, 2800.0);
-        let a = FIELD.uniform(7, p, 3, 1, 2, 1234);
-        let _ = FIELD.uniform(7, p, 4, 1, 2, 1234);
-        assert_eq!(a, FIELD.uniform(7, p, 3, 1, 2, 1234));
-        assert_ne!(a, FIELD.uniform(8, p, 3, 1, 2, 1234));
-        assert_ne!(a, FIELD.uniform(7, p, 3, 1, 3, 1234));
+        let a = FIELD.uniform(7, p, 3, 1, 2, 51, 12);
+        let _ = FIELD.uniform(7, p, 4, 1, 2, 51, 12);
+        assert_eq!(a, FIELD.uniform(7, p, 3, 1, 2, 51, 12));
+        assert_ne!(a, FIELD.uniform(8, p, 3, 1, 2, 51, 12));
+        assert_ne!(a, FIELD.uniform(7, p, 3, 1, 3, 51, 12));
+        assert_ne!(a, FIELD.uniform(7, p, 3, 1, 2, 52, 12));
         let mut bins = [0usize; 10];
         let n = 50_000;
         for k in 0..n {
             let q = FIELD.point(4600.0 + 0.37 * k as f64, 2800.0 + 0.11 * k as f64);
-            let u = FIELD.uniform(1, q, k, k as usize % 2, 0, 24 * k + 12);
+            let u = FIELD.uniform(1, q, k, k as usize % 2, 0, k, 12);
             bins[(u * 10.0) as usize] += 1;
         }
         for b in bins {
@@ -328,18 +338,17 @@ mod tests {
     fn correlation_falls_with_distance() {
         let field = FIELD;
         let s = 1;
-        // Two units at a fixed offset, every sample on another day: the field has moved on by
-        // 1,200 km, so the samples are independent.
+        // Two units at a fixed offset, every sample on another day (a field of its own), so the
+        // samples are independent.
         let draws = |dx: f64, dy: f64| -> (Vec<f64>, Vec<f64>) {
             (0..40_000u64)
                 .map(|k| {
                     let x = 4600.0 + (k % 97) as f64 * 3.1;
                     let y = 2800.0 + (k % 89) as f64 * 2.3;
                     let (pa, pb) = (field.point(x, y), field.point(x + dx, y + dy));
-                    let h = 24 * k + 13;
                     (
-                        field.normal(5, pa, 0, s, 1, h),
-                        field.normal(5, pb, 1, s, 1, h),
+                        field.normal(5, pa, 0, s, 1, k, 13),
+                        field.normal(5, pb, 1, s, 1, k, 13),
                     )
                 })
                 .unzip()
@@ -374,20 +383,51 @@ mod tests {
         };
         let p = field.point(4500.0, 2700.0);
         let east = field.point(4600.0, 2700.0);
-        for h in [10u64, 1000, 87_000] {
-            let here = field.normal(3, p, 0, 0, 4, h);
-            let later = field.normal(3, east, 1, 0, 4, h + 2);
+        for (day, h) in [(0u64, 1u64), (40, 10), (3625, 21)] {
+            let here = field.normal(3, p, 0, 0, 4, day, h);
+            let later = field.normal(3, east, 1, 0, 4, day, h + 2);
             assert!((here - later).abs() < 1e-9, "{here} {later}");
         }
         let (a, b): (Vec<f64>, Vec<f64>) = (0..5000u64)
             .map(|k| {
-                let h = 24 * k + 7;
                 (
-                    field.normal(3, p, 0, 0, 4, h),
-                    field.normal(3, east, 1, 0, 4, h),
+                    field.normal(3, p, 0, 0, 4, k, 7),
+                    field.normal(3, east, 1, 0, 4, k, 7),
                 )
             })
             .unzip();
         assert!(corr(&a, &b).abs() < 0.05);
+    }
+
+    /// Every day has a field of its own: a standing field (speed 0) does not give a unit the same
+    /// draw at the same hour day after day, and the field is the same for all units of a day.
+    #[test]
+    fn a_standing_field_changes_from_day_to_day() {
+        let field = StormField {
+            nugget: [0.0; 2],
+            length_km: [100.0; 2],
+            speed_kmh: [0.0; 2],
+        };
+        assert!(field.validate().is_ok());
+        let p = field.point(4500.0, 2700.0);
+        let near = field.point(4505.0, 2700.0);
+        let (mut today, mut next, mut neighbour) = (Vec::new(), Vec::new(), Vec::new());
+        for k in 0..5000u64 {
+            today.push(field.normal(2, p, 0, 1, 3, 2 * k, 10));
+            next.push(field.normal(2, p, 0, 1, 3, 2 * k + 1, 10));
+            neighbour.push(field.normal(2, near, 1, 1, 3, 2 * k, 10));
+        }
+        assert!(corr(&today, &next).abs() < 0.05, "{}", corr(&today, &next));
+        assert!(corr(&today, &neighbour) > 0.95);
+        let bad = StormField {
+            speed_kmh: [f64::NAN, 10.0],
+            ..field
+        };
+        assert!(bad.validate().is_err());
+        let fast = StormField {
+            speed_kmh: [f64::INFINITY, 10.0],
+            ..field
+        };
+        assert!(fast.validate().is_err());
     }
 }

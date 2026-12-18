@@ -12,7 +12,7 @@
 // Beta splits (C_SPLIT_TABLE, `rain_cascade::SplitTables`).
 //
 // Storm field: one uniform number per box, Phi(sqrt(1 - n) G(x - v t, y) + sqrt(n) E), with the
-// smooth field G of the level from nine hashed lattice nodes and the unit's own number E, the
+// smooth field G of the level and day from nine hashed lattice nodes and the unit's own number E, the
 // keys and lattice coordinates as 64-bit integers exactly as on the CPU (`storm_field.rs`); the
 // number selects the branch and the Beta share through the split tables. The weights, the sum and
 // Phi are f32, so a number within about 1e-6 of a branching boundary may take the other branch.
@@ -81,6 +81,7 @@ const K_Y = vec2<u32>(0x2F3D8DD7u, 0x8CB92BA7u);
 const K_UNIT = vec2<u32>(0x78BD642Fu, 0xA0761D64u);
 const K_HOUR = vec2<u32>(0xA0B428DBu, 0xE7037ED1u);
 const K_FIELD = vec2<u32>(0x1D5EED00u, 0x57072F1Eu);
+const K_DAY = vec2<u32>(0x27D4EB4Fu, 0xC2B2AE3Du);
 
 // Standard normal number from the top 24 bits of a hash (`storm_field::normal_of`).
 fn normal_of(h: vec2<u32>) -> f32 {
@@ -111,10 +112,12 @@ fn axis_weights(c: vec2<u32>) -> vec3<f32> {
 }
 
 // The storm field's uniform number of lane `l` (unit `unit`) for the box of `level` centred at
-// `hour` in `season` (`storm_field::StormField::uniform`).
-fn field_uniform(l: u32, unit: u32, season: u32, level: u32, hour: vec2<u32>) -> f32 {
+// hour `centre` of day `day` (the day count) in `season` (`storm_field::StormField::uniform`).
+fn field_uniform(l: u32, unit: u32, season: u32, level: u32, day: vec2<u32>, centre: u32) -> f32 {
     let seed = vec2<u32>(gl.hours_seed_lo, gl.hours_seed_hi);
-    let key = mix64(seed ^ K_FIELD ^ mul64(vec2<u32>(season * 8u + level + 1u, 0u), K_LEVEL));
+    let level_key = mix64(seed ^ K_FIELD ^ mul64(vec2<u32>(season * 8u + level + 1u, 0u), K_LEVEL));
+    let key = mix64(level_key ^ mul64(day, K_DAY));
+    let hour = vec2<u32>(centre, 0u);
     let pb = L_STORM + season * 4u;
     let px = (u32(i32(lp(l, pb))) << 16u) | u32(lp(l, pb + 1u));
     let py = (u32(i32(lp(l, pb + 2u))) << 16u) | u32(lp(l, pb + 3u));
@@ -239,7 +242,6 @@ fn draw_hours(l: u32, p_in: f32) -> bool {
         s = 1u;
     }
     let field = lp(l, L_STORM_ON) > 0.5 && cascade_p[C_FIELD] > 0.5;
-    let hour0 = mul64(dayc, vec2<u32>(24u, 0u));
     var stage: array<f32, 24>;
     var lens: array<u32, 24>;
     var next: array<f32, 24>;
@@ -311,8 +313,7 @@ fn draw_hours(l: u32, p_in: f32) -> bool {
             let pxx = cascade_p[br + 2u];
             var x = 0.0;
             if (field) {
-                let hour = add64(hour0, vec2<u32>(centre, 0u));
-                x = field_split(cls, br, field_uniform(l, unit, s, lv, hour));
+                x = field_split(cls, br, field_uniform(l, unit, s, lv, dayc, centre));
             } else {
                 let u = uniform01() * max(p10 + p01 + pxx, 1e-12);
                 if (u < p10) {

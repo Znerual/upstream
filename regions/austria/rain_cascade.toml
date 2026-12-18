@@ -10,20 +10,22 @@
 storm_km2 = 500
 
 # Moving storm field (upstream_sim::storm_field, docs/modules/subdaily.md, section 1): the cascade draws of every unit
-# come from a smooth Gaussian field at its centroid, frozen and moving east. Values [winter, summer].
+# come from a smooth Gaussian field at its centroid, a new field every day, frozen and moving east during the day.
+# Values [winter, summer].
 # length_km: lattice spacing of the field (its correlation 0.39 at this distance, none beyond three times it);
 # nugget: share of the variance that is the unit's own. Both fitted with `upstream-cli rain coherence --fit 1` on the
 # 12 GeoSphere hourly stations of the source above (7110, 7002, 5625, 5012, 9919, 5609, 101, 5316, 7221, 5412, 5116,
 # 5413; 2008 to 2023, days with at least 10 mm at both stations of a pair, 6 realisations), grid search on the mean
 # correlation of the hours in five distance classes. Observed / cascade at 18, 26, 34, 50, 78 km: summer 0.64 / 0.63,
-# 0.57 / 0.59, 0.49 / 0.52, 0.40 / 0.44, 0.31 / 0.28; winter 0.72 / 0.68, 0.70 / 0.67, 0.58 / 0.63, 0.55 / 0.57,
-# 0.46 / 0.46 (independent draws: about 0.04 and 0.12).
+# 0.57 / 0.59, 0.49 / 0.53, 0.40 / 0.44, 0.31 / 0.30; winter 0.72 / 0.72, 0.70 / 0.70, 0.58 / 0.64, 0.55 / 0.57,
+# 0.46 / 0.42 (independent draws: about 0.04 and 0.12). The misfit is flat around the optimum: winter 135 km and 0.15
+# fit about as well.
 # speed_kmh: eastward speed, from the lag of the peak of the cross-correlation of the hours within the day between
 # 31 west-east station pairs 40 to 112 km apart (0.0076 h/km in winter, 0.0149 h/km in summer). The cascade cannot
 # reproduce that lag (its boxes are fixed in the day, the finest split is two hours): its lag stays below 0.003 h/km.
 [storm_field]
-length_km = [135, 110]
-nugget = [0.15, 0.1]
+length_km = [110, 110]
+nugget = [0.1, 0.1]
 speed_kmh = [132, 67]
 
 [bounds_mm]

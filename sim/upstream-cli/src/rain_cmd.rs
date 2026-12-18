@@ -292,6 +292,35 @@ const LAG_MIN_KM: f64 = 40.0;
 /// Lags of the cross-correlation, hours either way.
 const MAX_LAG: usize = 6;
 
+/// Largest speed of the storm field the fit takes from the observed lag, km/h: a bound on a lag
+/// too small to measure (one hour over 200 km; the fit of 2026-12-18 measured 67 and 132 km/h).
+const MAX_SPEED_KMH: f64 = 200.0;
+
+/// Eastward speed of the storm field from the observed slope of the lag on the west-east
+/// distance (h/km), and a note when the slope gives none: no eastward lag (zero, negative or
+/// undefined slope) leaves a standing field, a slope of less than one hour per `MAX_SPEED_KMH`
+/// km the largest speed.
+fn speed_from_lag(slope_h_km: f64) -> (f64, Option<String>) {
+    if slope_h_km.is_nan() || slope_h_km <= 0.0 {
+        return (
+            0.0,
+            Some(format!(
+                "no eastward lag observed (slope {slope_h_km} h/km): standing field, speed 0"
+            )),
+        );
+    }
+    let v = (1.0 / slope_h_km).round();
+    if v > MAX_SPEED_KMH {
+        return (
+            MAX_SPEED_KMH,
+            Some(format!(
+                "observed lag {slope_h_km} h/km gives {v} km/h: limited to {MAX_SPEED_KMH} km/h"
+            )),
+        );
+    }
+    (v, None)
+}
+
 /// What the coherence check measures for one season: per distance class the pairs, their mean
 /// distance, the days and the mean over the pairs of the mean correlation of the hours on days
 /// with at least `min_mm` at both stations; per west-east pair the distance and the lag of the
@@ -448,7 +477,7 @@ fn simulate(
                 let hours = match (cascade.storm, point) {
                     (Some(f), Some(p)) => {
                         cascade.disaggregate_field(total, d.1, &prev, false, tables, |l, hour| {
-                            f.uniform(seed, p, u as u64, s, l, 24 * count + hour as u64)
+                            f.uniform(seed, p, u as u64, s, l, count, hour as u64)
                         })
                     }
                     _ => {
@@ -503,10 +532,10 @@ fn misfit(obs: &Coherence, sim: &Coherence) -> f64 {
 }
 
 fn speed(slope_h_km: f64) -> String {
-    if slope_h_km > 1e-6 {
-        format!("{:.0} km/h", 1.0 / slope_h_km)
-    } else {
-        "none".into()
+    match speed_from_lag(slope_h_km) {
+        (v, None) => format!("{v:.0} km/h"),
+        (v, Some(_)) if v > 0.0 => format!("above {v:.0} km/h"),
+        _ => "none".into(),
     }
 }
 
@@ -573,8 +602,18 @@ fn coherence(options: &Options) -> Result<(), String> {
         ];
         let nuggets = [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
         for (s, o) in obs.iter().enumerate() {
-            if o.slope_h_km > 1e-6 {
-                fitted.speed_kmh[s] = (1.0 / o.slope_h_km).round();
+            let (speed, note) = speed_from_lag(o.slope_h_km);
+            if let Some(note) = note {
+                println!("fit, season {s}: {note}");
+            }
+            fitted.speed_kmh[s] = speed;
+            for &l in &lengths {
+                StormField {
+                    length_km: [l; 2],
+                    nugget: [0.0; 2],
+                    speed_kmh: [speed; 2],
+                }
+                .validate()?;
             }
             let mut best = (f64::INFINITY, fitted);
             for &l in &lengths {
@@ -780,4 +819,22 @@ fn intensity_table(rest: &[String]) -> Result<(), String> {
     fs::write(out, text).map_err(|e| format!("{out}: {e}"))?;
     println!("{written} unit days written to {out}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_speed_of_the_field_from_the_observed_lag() {
+        assert_eq!(speed_from_lag(0.0149), (67.0, None));
+        for slope in [0.0, -0.002, f64::NAN] {
+            let (v, note) = speed_from_lag(slope);
+            assert_eq!(v, 0.0);
+            assert!(note.is_some());
+        }
+        let (v, note) = speed_from_lag(1e-7);
+        assert_eq!(v, MAX_SPEED_KMH);
+        assert!(note.is_some());
+    }
 }

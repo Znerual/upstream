@@ -172,8 +172,9 @@ impl FlashRecord {
 /// subdaily.toml`): the units with at most `nest_upstream_km2` of upstream area are nested; the
 /// lag of each from Giandotti's time of concentration over a flow path after Hack's law;
 /// `positions_km` the units' centroids in the projected coordinates of the package (km, x towards
-/// the east), their places in the moving storm field of the cascade (empty: every unit draws its
-/// own hours).
+/// the east), their places in the moving storm field of the cascade (empty, for a package without
+/// `origin_x` and `origin_y` in `terrain.json`: the shared storms of `storm_km2`, with a warning
+/// on stderr).
 pub fn attach(
     game: &mut Game,
     regions_dir: &Path,
