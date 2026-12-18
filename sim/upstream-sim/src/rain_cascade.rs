@@ -13,7 +13,18 @@
 //! ([`CascadeParams::fit`], `upstream-cli rain cascade-fit`) and stored in
 //! `regions/<country>/rain_cascade.toml`.
 //!
+//! Random numbers: [`CascadeParams::disaggregate`] draws from one sequential stream per unit and
+//! day ([`Rng`]). In the field mode ([`CascadeParams::storm`], [`crate::storm_field`]) every box
+//! takes one uniform number from a moving, distance-correlated field instead
+//! ([`CascadeParams::disaggregate_field`]); the number selects the branch and the Beta share
+//! together through the quantile function of the box's branching distribution ([`SplitTables`]),
+//! so that a higher number always gives more rain to the first child. Neighbouring units with
+//! correlated numbers then split their boxes alike, and the marginal distribution of every split
+//! is the fitted one.
+//!
 //! Units: mm per box, hours.
+
+use crate::storm_field::StormField;
 
 /// Splits of the cascade: (hours of the parent box, hours of its first child).
 pub const LEVELS: [(usize, usize); 5] = [(24, 8), (16, 8), (8, 4), (4, 2), (2, 1)];
@@ -62,8 +73,12 @@ pub struct CascadeParams {
     pub bounds_mm: Vec<[[f64; VOLUMES - 1]; 2]>,
     /// Upstream area up to which the units of a headwater catchment share the random stream of
     /// their cascades, so that a burst falls in the same hours in all of them
-    /// ([`crate::subdaily::storm_streams`]), km2; 0: every unit draws on its own.
+    /// ([`crate::subdaily::storm_streams`]), km2; 0: every unit draws on its own. The mode of
+    /// the tables before the storm field; ignored when [`CascadeParams::storm`] is set.
     pub storm_km2: f64,
+    /// The moving storm field (`[storm_field]` of the table): the draws of every unit come from
+    /// [`crate::storm_field`] by the unit's position. `None`: [`CascadeParams::storm_km2`].
+    pub storm: Option<StormField>,
 }
 
 impl Default for CascadeParams {
@@ -73,6 +88,7 @@ impl Default for CascadeParams {
             branch: vec![[[[Branch::default(); VOLUMES]; 4]; 2]; LEVELS.len()],
             bounds_mm: vec![[[1.0; VOLUMES - 1]; 2]; LEVELS.len()],
             storm_km2: 0.0,
+            storm: None,
         }
     }
 }
@@ -150,6 +166,176 @@ impl Rng {
         let x = self.gamma(a.max(0.05));
         let y = self.gamma(b.max(0.05));
         if x + y > 0.0 { x / (x + y) } else { 0.5 }
+    }
+}
+
+/// Number of branching classes, `levels x seasons x positions x volumes`.
+pub const CLASSES: usize = 5 * 2 * 4 * VOLUMES;
+
+/// Index of the class `[level][season][position][volume]` in [`SplitTables`].
+pub fn class_index(level: usize, season: usize, position: usize, volume: usize) -> usize {
+    ((level * 2 + season) * 4 + position) * VOLUMES + volume
+}
+
+/// Intervals of the tabulated Beta quantile function of every class ([`SplitTables`]).
+pub const SPLIT_STEPS: usize = 256;
+
+/// Natural logarithm of the gamma function: Stirling's series (Abramowitz and Stegun 1964,
+/// 6.1.41) at `x + 8` or above, brought down by the recurrence `Gamma(x + 1) = x Gamma(x)`.
+fn ln_gamma(x: f64) -> f64 {
+    let mut shift = 0.0;
+    let mut z = x;
+    while z < 8.0 {
+        shift += z.ln();
+        z += 1.0;
+    }
+    let r = 1.0 / (z * z);
+    let series = (1.0 / 12.0 - r * (1.0 / 360.0 - r * (1.0 / 1260.0 - r / 1680.0))) / z;
+    (z - 0.5) * z.ln() - z + 0.5 * std::f64::consts::TAU.ln() + series - shift
+}
+
+/// Regularised incomplete beta function `I_x(a, b)` by its continued fraction (DLMF 8.17.22),
+/// evaluated with the modified Lentz method (Thompson and Barnett 1986), on the side of `x` where
+/// it converges (DLMF 8.17.4 for the other).
+pub fn incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    if x >= 1.0 {
+        return 1.0;
+    }
+    if x > (a + 1.0) / (a + b + 2.0) {
+        return 1.0 - incomplete_beta(1.0 - x, b, a);
+    }
+    let ln_front = a * x.ln() + b * (1.0 - x).ln() - (ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b));
+    const TINY: f64 = 1e-300;
+    // 1 / (1 + d1 / (1 + d2 / (1 + ...))) with d_{2m+1} = -(a+m)(a+b+m)x / ((a+2m)(a+2m+1)),
+    // d_{2m} = m(b-m)x / ((a+2m-1)(a+2m)).
+    let mut f = 1.0;
+    let mut c = 1.0;
+    let mut d = 0.0;
+    for k in 1..=400 {
+        let m = (k / 2) as f64;
+        let num = if k % 2 == 1 {
+            -(a + m) * (a + b + m) * x / ((a + 2.0 * m) * (a + 2.0 * m + 1.0))
+        } else {
+            m * (b - m) * x / ((a + 2.0 * m - 1.0) * (a + 2.0 * m))
+        };
+        d = 1.0 + num * d;
+        if d.abs() < TINY {
+            d = TINY;
+        }
+        c = 1.0 + num / c;
+        if c.abs() < TINY {
+            c = TINY;
+        }
+        d = 1.0 / d;
+        let delta = c * d;
+        f *= delta;
+        if (delta - 1.0).abs() < 1e-15 {
+            break;
+        }
+    }
+    // f is the value of 1 + d1 / (1 + ...); the fraction is 1 / f.
+    (ln_front.exp() / (a * f)).clamp(0.0, 1.0)
+}
+
+/// Quantile of the Beta(a, b) distribution: Newton's method on the logit of `x`, kept inside a
+/// shrinking bracket (bisection where a step leaves it).
+pub fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
+    if p <= 0.0 {
+        return 0.0;
+    }
+    if p >= 1.0 {
+        return 1.0;
+    }
+    let ln_b = ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b);
+    let sigmoid = |t: f64| 1.0 / (1.0 + (-t).exp());
+    let (mut lo, mut hi) = (-700.0f64, 700.0f64);
+    let mean = a / (a + b);
+    let mut t = (mean / (1.0 - mean)).ln();
+    for _ in 0..300 {
+        let x = sigmoid(t);
+        let err = incomplete_beta(x, a, b) - p;
+        if err < 0.0 {
+            lo = t;
+        } else {
+            hi = t;
+        }
+        if err.abs() < 1e-13 || hi - lo < 1e-12 {
+            break;
+        }
+        // dF/dt = f(x) x (1 - x) = x^a (1 - x)^b / B(a, b).
+        let slope = (a * x.ln() + b * (1.0 - x).ln() - ln_b).exp();
+        let step = t - err / slope;
+        t = if slope > 0.0 && step > lo && step < hi {
+            step
+        } else {
+            0.5 * (lo + hi)
+        };
+    }
+    sigmoid(t)
+}
+
+/// The quantile functions of the Beta splits of every class, tabulated at `k / SPLIT_STEPS`:
+/// with them one uniform number gives the share of the first child of a box
+/// ([`SplitTables::split`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SplitTables {
+    /// `CLASSES x (SPLIT_STEPS + 1)` quantiles.
+    pub quantiles: Vec<f64>,
+}
+
+impl SplitTables {
+    pub fn new(p: &CascadeParams) -> Self {
+        let mut quantiles = Vec::with_capacity(CLASSES * (SPLIT_STEPS + 1));
+        let mut done: Vec<((u64, u64), usize)> = Vec::new();
+        for (l, lv) in p.branch.iter().enumerate().take(LEVELS.len()) {
+            for (s, ss) in lv.iter().enumerate() {
+                for (po, ps) in ss.iter().enumerate() {
+                    for (v, br) in ps.iter().enumerate() {
+                        let (a, b) = (br.a.max(0.05), br.b.max(0.05));
+                        let key = (a.to_bits(), b.to_bits());
+                        let at = class_index(l, s, po, v) * (SPLIT_STEPS + 1);
+                        debug_assert_eq!(at, quantiles.len());
+                        if let Some(&(_, from)) = done.iter().find(|d| d.0 == key) {
+                            quantiles.extend_from_within(from..from + SPLIT_STEPS + 1);
+                            continue;
+                        }
+                        done.push((key, at));
+                        quantiles.extend(
+                            (0..=SPLIT_STEPS)
+                                .map(|k| beta_quantile(k as f64 / SPLIT_STEPS as f64, a, b)),
+                        );
+                    }
+                }
+            }
+        }
+        Self { quantiles }
+    }
+
+    /// Beta quantile of class `class` at `w` (0..1), linear between the tabulated values.
+    pub fn quantile(&self, class: usize, w: f64) -> f64 {
+        let pos = w.clamp(0.0, 1.0) * SPLIT_STEPS as f64;
+        let k = (pos as usize).min(SPLIT_STEPS - 1);
+        let f = pos - k as f64;
+        let q = &self.quantiles[class * (SPLIT_STEPS + 1)..];
+        q[k] + f * (q[k + 1] - q[k])
+    }
+
+    /// Share of the first child of a box of class `class` with the branching `br` for the uniform
+    /// number `u`: all to the second child below `P(0/1)`, a Beta split above it up to
+    /// `P(0/1) + P(x/(1-x))`, all to the first child above that. The share grows with `u`, and for
+    /// a uniform `u` it has the distribution of [`CascadeParams::disaggregate`].
+    pub fn split(&self, class: usize, br: &Branch, u: f64) -> f64 {
+        let w = u * (br.p10 + br.p01 + br.pxx).max(1e-12);
+        if w < br.p01 {
+            0.0
+        } else if w < br.p01 + br.pxx {
+            self.quantile(class, (w - br.p01) / br.pxx)
+        } else {
+            1.0
+        }
     }
 }
 
@@ -358,6 +544,7 @@ impl CascadeParams {
             branch,
             bounds_mm,
             storm_km2: 0.0,
+            storm: None,
         }
     }
 
@@ -371,6 +558,50 @@ impl CascadeParams {
         after_wet: bool,
         rng: &mut Rng,
     ) -> [f64; 24] {
+        self.cascade(total, day_of_year, before, after_wet, |_, _, br, _| {
+            let u = rng.uniform() * (br.p10 + br.p01 + br.pxx).max(1e-12);
+            if u < br.p10 {
+                1.0
+            } else if u < br.p10 + br.p01 {
+                0.0
+            } else {
+                rng.beta(br.a, br.b)
+            }
+        })
+    }
+
+    /// [`CascadeParams::disaggregate`] with one uniform number per box from `draw(level, hour)`
+    /// (`hour` the centre hour of the box within the day, 1 to 23), turned into the share of the
+    /// first child by [`SplitTables::split`]: the field mode of [`crate::storm_field`].
+    pub fn disaggregate_field(
+        &self,
+        total: f64,
+        day_of_year: u32,
+        before: &[f64; 24],
+        after_wet: bool,
+        tables: &SplitTables,
+        mut draw: impl FnMut(usize, usize) -> f64,
+    ) -> [f64; 24] {
+        self.cascade(
+            total,
+            day_of_year,
+            before,
+            after_wet,
+            |l, class, br, hour| tables.split(class, br, draw(l, hour)),
+        )
+    }
+
+    /// The cascade of one day; `split(level, class, branch, centre hour)` gives the share of the
+    /// first child of every wet box, the boxes in the order of time within each level. `class`
+    /// indexes `[level][season][position][volume]` ([`class_index`]).
+    fn cascade(
+        &self,
+        total: f64,
+        day_of_year: u32,
+        before: &[f64; 24],
+        after_wet: bool,
+        mut split: impl FnMut(usize, usize, &Branch, usize) -> f64,
+    ) -> [f64; 24] {
         let mut out = [0.0; 24];
         if total <= 0.0 {
             return out;
@@ -379,10 +610,13 @@ impl CascadeParams {
         let lens = level_lengths();
         let after = if after_wet { [1.0; 24] } else { [0.0; 24] };
         let mut stage = vec![total];
-        for (l, &(parent, first)) in LEVELS.iter().enumerate() {
+        for (l, &(parent, _)) in LEVELS.iter().enumerate() {
             let mut next = Vec::with_capacity(stage.len() + 1);
+            let mut start = 0;
             for (k, &v) in stage.iter().enumerate() {
                 let len = lens[l][k];
+                let centre = start + len / 2;
+                start += len;
                 if len != parent {
                     next.push(v);
                     continue;
@@ -396,15 +630,7 @@ impl CascadeParams {
                 let p = position(bw, aw);
                 let vol = volume_class(&self.bounds_mm[l][s], v);
                 let br = self.branch[l][s][p][vol];
-                let u = rng.uniform() * (br.p10 + br.p01 + br.pxx).max(1e-12);
-                let x = if u < br.p10 {
-                    1.0
-                } else if u < br.p10 + br.p01 {
-                    0.0
-                } else {
-                    rng.beta(br.a, br.b)
-                };
-                let _ = first;
+                let x = split(l, class_index(l, s, p, vol), &br, centre);
                 next.push(v * x);
                 next.push(v * (1.0 - x));
             }
@@ -421,6 +647,15 @@ impl CascadeParams {
         let mut s = String::from(header);
         if self.storm_km2 > 0.0 {
             s.push_str(&format!("\nstorm_km2 = {:.1}\n", self.storm_km2));
+        }
+        if let Some(f) = &self.storm {
+            let pair = |v: [f64; 2]| format!("[{}, {}]", v[0], v[1]);
+            s.push_str(&format!(
+                "\n[storm_field]\nlength_km = {}\nnugget = {}\nspeed_kmh = {}\n",
+                pair(f.length_km),
+                pair(f.nugget),
+                pair(f.speed_kmh)
+            ));
         }
         s.push_str("\n[bounds_mm]\n");
         for (l, m) in self.bounds_mm.iter().enumerate() {
@@ -462,6 +697,29 @@ impl CascadeParams {
         };
         if let Some(v) = root.get("storm_km2") {
             p.storm_km2 = num(v)?;
+        }
+        if let Some(t) = root.get("storm_field") {
+            let t = t
+                .as_table()
+                .ok_or("rain cascade: storm_field must be a table")?;
+            // Two values [winter, summer], or one for both seasons.
+            let pair = |k: &str| -> Result<[f64; 2], String> {
+                let v = t
+                    .get(k)
+                    .ok_or(format!("rain cascade: storm_field.{k} missing"))?;
+                match v.as_array() {
+                    Some(a) if a.len() == 2 => Ok([num(&a[0])?, num(&a[1])?]),
+                    Some(_) => Err(format!("rain cascade: storm_field.{k} needs two values")),
+                    None => num(v).map(|x| [x, x]),
+                }
+            };
+            let f = StormField {
+                length_km: pair("length_km")?,
+                nugget: pair("nugget")?,
+                speed_kmh: pair("speed_kmh")?,
+            };
+            f.validate()?;
+            p.storm = Some(f);
         }
         if let Some(m) = root.get("bounds_mm").and_then(toml::Value::as_table) {
             for (l, slot) in p.bounds_mm.iter_mut().enumerate() {
@@ -628,6 +886,163 @@ mod tests {
         assert!(h.iter().all(|x| *x > 0.1 && *x < 1.5), "{h:?}");
         let s = hourly_stats(&[(2000, h)]);
         assert!(s.max_share < 0.15);
+    }
+
+    #[test]
+    fn the_incomplete_beta_function_and_its_quantiles() {
+        // Closed forms: I_x(1, 1) = x, I_x(a, 1) = x^a, I_x(1, b) = 1 - (1 - x)^b, I_1/2(a, a) = 1/2.
+        for x in [0.01, 0.3, 0.5, 0.77, 0.999] {
+            // The Stirling series of ln Gamma holds to about 1e-12.
+            assert!((incomplete_beta(x, 1.0, 1.0) - x).abs() < 1e-10);
+            assert!((incomplete_beta(x, 2.5, 1.0) - x.powf(2.5)).abs() < 1e-10);
+            assert!((incomplete_beta(x, 1.0, 0.3) - (1.0 - (1.0 - x).powf(0.3))).abs() < 1e-10);
+        }
+        for a in [0.05, 0.4, 3.0, 40.0] {
+            assert!((incomplete_beta(0.5, a, a) - 0.5).abs() < 1e-10, "{a}");
+        }
+        // I_0.3(2, 3) = 0.3483 (the binomial sum 1 - sum_{j<2} C(4, j) 0.3^j 0.7^(4-j)).
+        assert!((incomplete_beta(0.3, 2.0, 3.0) - 0.3483).abs() < 1e-10);
+        for (a, b) in [(0.05, 0.05), (0.3, 2.0), (2.5, 2.4), (8.0, 0.6)] {
+            for p in [1e-6, 0.01, 0.25, 0.5, 0.9, 0.999_999] {
+                let x = beta_quantile(p, a, b);
+                // Within 1e-12 of 0 or 1 (Beta(0.05, 0.05)) the f64 resolution of x limits it.
+                let edge = x.min(1.0 - x) < 1e-12;
+                assert!(
+                    edge || (incomplete_beta(x, a, b) - p).abs() < 1e-9,
+                    "{a} {b} {p}: {x}"
+                );
+            }
+        }
+    }
+
+    /// One uniform number per box through the split tables gives the branching distribution of
+    /// the sequential draws: the same probabilities of the cases and the moments of the Beta.
+    #[test]
+    fn split_tables_give_the_fitted_branching() {
+        let mut p = CascadeParams::default();
+        let br = Branch {
+            p10: 0.25,
+            p01: 0.35,
+            pxx: 0.4,
+            a: 2.5,
+            b: 1.2,
+            n: 100,
+        };
+        p.branch[2][1][0][3] = br;
+        let t = SplitTables::new(&p);
+        let class = class_index(2, 1, 0, 3);
+        let n = 200_000;
+        let (mut ones, mut zeros, mut sx, mut sxx, mut m) = (0, 0, 0.0, 0.0, 0.0);
+        let mut last = 0.0;
+        for k in 0..n {
+            let u = (k as f64 + 0.5) / n as f64;
+            let x = t.split(class, &br, u);
+            assert!(x >= last, "the share grows with u");
+            last = x;
+            if x == 1.0 {
+                ones += 1;
+            } else if x == 0.0 {
+                zeros += 1;
+            } else {
+                sx += x;
+                sxx += x * x;
+                m += 1.0;
+            }
+        }
+        assert!((ones as f64 / n as f64 - 0.25).abs() < 1e-3);
+        assert!((zeros as f64 / n as f64 - 0.35).abs() < 1e-3);
+        // Beta(2.5, 1.2): mean a / (a + b), variance ab / ((a + b)^2 (a + b + 1)).
+        let mean = sx / m;
+        let var = sxx / m - mean * mean;
+        assert!((mean - 2.5 / 3.7).abs() < 1e-3, "{mean}");
+        assert!((var - 3.0 / (3.7 * 3.7 * 4.7)).abs() < 5e-4, "{var}");
+        // The same moments from the gamma draws of the sequential mode.
+        let mut rng = Rng::new(1);
+        let draws: Vec<f64> = (0..100_000).map(|_| rng.beta(2.5, 1.2)).collect();
+        let dm = draws.iter().sum::<f64>() / draws.len() as f64;
+        assert!((dm - mean).abs() < 5e-3);
+    }
+
+    /// The field mode with independent uniform numbers has the hourly statistics of the
+    /// sequential mode, keeps the day's volume, and equal numbers give equal hours.
+    #[test]
+    fn the_field_mode_keeps_the_cascade_statistics() {
+        let p =
+            CascadeParams::from_toml(include_str!("../../../regions/austria/rain_cascade.toml"))
+                .unwrap();
+        let t = SplitTables::new(&p);
+        let mut rng = Rng::new(9);
+        let mut uni = Rng::new(10);
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        let (mut prev_a, mut prev_b) = ([0.0; 24], [0.0; 24]);
+        for d in 0..20_000u32 {
+            let total = if d % 3 == 0 {
+                0.0
+            } else {
+                0.5 + (d % 37) as f64
+            };
+            let doy = d % 365 + 1;
+            let h = p.disaggregate(total, doy, &prev_a, false, &mut rng);
+            let g = p.disaggregate_field(total, doy, &prev_b, false, &t, |_, _| uni.uniform());
+            assert!((g.iter().sum::<f64>() - total).abs() < 1e-9 * total.max(1.0));
+            assert!(g.iter().all(|x| *x >= 0.0));
+            prev_a = h;
+            prev_b = g;
+            a.push((2000 + (d / 365) as i32, h));
+            b.push((2000 + (d / 365) as i32, g));
+        }
+        let (sa, sb) = (hourly_stats(&a), hourly_stats(&b));
+        assert!(
+            (sa.max_share / sb.max_share - 1.0).abs() < 0.02,
+            "{sa:?} {sb:?}"
+        );
+        assert!(
+            (sa.wet_hours / sb.wet_hours - 1.0).abs() < 0.02,
+            "{sa:?} {sb:?}"
+        );
+        assert!((sa.p99_mm / sb.p99_mm - 1.0).abs() < 0.05, "{sa:?} {sb:?}");
+        // The same numbers for two units with different volumes: the same wet hours.
+        let x = p.disaggregate_field(20.0, 200, &[0.0; 24], false, &t, |l, h| {
+            ((l * 24 + h) as f64 * 0.618).fract()
+        });
+        let y = p.disaggregate_field(26.0, 200, &[0.0; 24], false, &t, |l, h| {
+            ((l * 24 + h) as f64 * 0.618).fract()
+        });
+        let wet = |v: &[f64; 24]| v.map(|h| h > 0.0);
+        assert_eq!(wet(&x), wet(&y));
+    }
+
+    #[test]
+    fn the_storm_field_round_trips() {
+        let mut p = CascadeParams {
+            storm_km2: 500.0,
+            ..CascadeParams::default()
+        };
+        p.storm = Some(StormField {
+            length_km: [90.0, 60.0],
+            nugget: [0.1, 0.25],
+            speed_kmh: [70.0, 50.0],
+        });
+        let q = CascadeParams::from_toml(&p.to_toml("# test\n")).unwrap();
+        assert_eq!(q.storm, p.storm);
+        assert_eq!(q.storm_km2, 500.0);
+        // One value for both seasons; a bad nugget is refused.
+        let one = CascadeParams::from_toml(
+            "[storm_field]\nlength_km = 50\nnugget = 0.2\nspeed_kmh = [40, 60]\n",
+        )
+        .unwrap();
+        assert_eq!(one.storm.unwrap().length_km, [50.0, 50.0]);
+        assert!(
+            CascadeParams::from_toml("[storm_field]\nlength_km = 50\nnugget = 2\nspeed_kmh = 4\n")
+                .is_err()
+        );
+        // Tables without the field load as before.
+        assert!(
+            CascadeParams::from_toml("storm_km2 = 500\n")
+                .unwrap()
+                .storm
+                .is_none()
+        );
     }
 
     #[test]

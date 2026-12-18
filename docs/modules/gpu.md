@@ -87,7 +87,14 @@ synchronises its tiles to them (`LandCover::sync_to_column`).
 - **`cascade.wgsl`**: the microcanonical cascade of `rain_cascade.rs` with the same branching classes and the same
   SplitMix64 stream per seed, day and unit (64-bit integers as two u32 words), uniforms from the top 24 bits, the
   same Marsaglia-Tsang gamma draws for the Beta splits. Measured: 7,957 of 7,957 wet unit-days of a four-year test
-  drew the same hours as the CPU, on NVIDIA and Intel.
+  drew the same hours as the CPU, on NVIDIA and Intel. With the moving storm field (`storm_field.rs`,
+  `docs/modules/subdaily.md`, section 1) every box takes its number from the field instead: the lattice coordinate
+  `x - v t` and the node and unit keys in 64-bit integer arithmetic exactly as on the CPU, the normal numbers from the
+  same table (1,025 quantiles), the B-spline weights, the sum and `Phi` (Abramowitz and Stegun 26.2.17) in f32, the
+  branch and share through the same tabulated Beta quantiles. The cascade buffer holds the field's parameters and both
+  tables after the branches (`upstream_gpu::cascade`, offsets `C_FIELD`, `C_NORMAL_TABLE`, `C_SPLIT_TABLE`); the units'
+  lattice positions are lane parameters (`lane::STORM`, four i32 as 16-bit halves, exact in f32, and the flag
+  `lane::STORM_ON`). Measured: 7,957 of 7,957 wet unit-days the same hours as the CPU, on NVIDIA and Intel.
 - **`glacier.wgsl`**: one thread per glacier lane (unit with ice), looping over its bands: band temperature and
   precipitation, `Snowpack::step` on the degree-day path (albedo scheme or Brock albedo, retention, refreezing), the
   ice melt of bare bands with the band's factor (firn and observed ice albedo resolved on the host), limited by the
@@ -205,7 +212,7 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
 |---|---|
 | CPU path against the base commit | bit-identical (Ybbs packages and country: daily outflow of every unit, preview bands; since the merge of the campaign modes also the country state, the score, the facts of the map and, on the Ybbs, the whole saved state) |
 | GPU land phase, five synthetic configurations, four years, NVIDIA and Intel | daily outflow within 6e-7 of the peak, water balance error 9e-5 mm after four years |
-| Rain cascade on the GPU | the same hours as the CPU on every wet unit-day |
+| Rain cascade on the GPU | the same hours as the CPU on every wet unit-day; with the storm field too (7,957 of 7,957, NVIDIA and Intel, 2026-12-18) |
 | Glaciers on the GPU, four years with year ends | outflow within 3.5e-6 of the peak, melt within 1.5e-8, ice volume within 3.4e-8 |
 | Hourly glacier energy balance, three years with year ends, NVIDIA, Intel and llvmpipe | sums of every flux within 2.2e-6 of the runoff, daily runoff within 5.4e-4 of its peak, ice volume within 1.9e-7 |
 | Batched preview ensembles | every member within 4e-6 of the target's scale |

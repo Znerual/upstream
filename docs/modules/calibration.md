@@ -127,8 +127,10 @@ constants"):
 - `saturation_runoff_share` is 0.15 in the country donors, a fixed value and not part of the search: daily discharge
   does not identify it. One value for the country, chosen among 0, 0.1, 0.15, 0.25 and 0.5 by the peak-to-daily ratio of
   the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages keep 0.
-- `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
-  are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
+- `quick_paths`, `storm_km2` and the storm field (`docs/modules/subdaily.md`) need no calibration: the paths leave the
+  daily flows as they are, the shared storms and the storm field change the random hours only (KGE of the Ybbs packages
+  lower by at most 0.001 with the shared storms; country median with the storm field within 0.001 of the shared storms
+  over three seeds each, 2026-12-18).
 
 The Oetztal (glacier recipe) keeps its daily-step calibration; its infiltration capacity is converted to the hourly
 reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the cascade), in the country

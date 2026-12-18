@@ -27,6 +27,7 @@
 //! - [`land_levers`]: riparian buffer strips, field drainage, peatland rewetting (roadmap item 21).
 //! - [`subdaily`]: hourly step nested in the daily model (storms, flash floods, storm basins).
 //! - [`rain_cascade`]: disaggregation of daily rain into hours (multiplicative cascade).
+//! - [`storm_field`]: moving, distance-correlated random field of the cascade's draws.
 //! - [`managed_recharge`]: infiltration basins, injection wells and bank filtration with clogging
 //!   (roadmap item 20).
 //! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
@@ -114,6 +115,7 @@ pub mod sediment;
 pub mod snapshot;
 pub mod snow;
 pub mod soil;
+pub mod storm_field;
 pub mod stormwater;
 pub mod subdaily;
 pub mod terrain;

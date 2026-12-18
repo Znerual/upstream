@@ -1,7 +1,7 @@
 # Sub-daily hydrology: hourly rain, flash floods, storm-water throttles
 
 Roadmap item 18 (`docs/design.md`, section 9). Code: `sim/upstream-sim/src/rain_cascade.rs` (daily-to-hourly rain
-cascade, its fit and statistics), `subdaily.rs` (the nested layer), `soil.rs` (`SoilLayers::rain_hours`,
+cascade, its fit and statistics), `storm_field.rs` (the moving storm field of its draws), `subdaily.rs` (the nested layer), `soil.rs` (`SoilLayers::rain_hours`,
 `hourly_infiltration_excess`), `stormwater.rs` (`DetentionBasin::step_hours`), the nesting in `basin.rs`
 (`Basin::subdaily`, `BasinDay::subdaily`), `quickflow.rs` (quick flow by its paths, section 2.1); CLI `sim/upstream-cli/src/rain_cmd.rs`; game
 `sim/upstream-godot/src/subdaily_game.rs` (attach, season peaks, messages, inspector rows), `views.gd flash_chart`.
@@ -18,7 +18,7 @@ A microcanonical multiplicative random cascade (Olsson 1998, HESS 2, 19-30; clas
 season (April to September or October to March), the position of the box (isolated, starting, enclosed, ending, from
 its wet or dry neighbours) and its volume (quartile class of the wet boxes of the level); classes with fewer than 10
 boxes take the pooled statistics of the neighbouring volume classes, the level, or the season. The day's volume is kept
-exactly; draws are deterministic per seed, unit and day.
+exactly; draws are deterministic per seed, unit and day (in the field mode below per seed, unit and hour of the box).
 
 Fit (`upstream-cli rain cascade-fit`) on six GeoSphere Austria hourly stations (Stationsdaten-v2 1 h, CC BY 4.0,
 https://doi.org/10.60669/9bdm-yq93; 2008-2023): Lunz am See, Weyer, Lilienfeld-Tarschberg, Kremsmuenster,
@@ -29,13 +29,49 @@ wet day 9.7 % high (validation entries). The Beta splits draw their gamma variat
 2026-11-25 the acceptance test had `- d ln v` instead of `+ d ln v` (gamma draws at about 0.6 times their mean, Beta
 splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same check.
 
-**Shared storms** (`storm_km2`, a key of the cascade table; 0 or absent: every unit draws its own hours). With a value
-above 0 all units of a headwater catchment up to this size draw from one random stream (`subdaily::storm_streams`), so
-a burst falls on them in the same hours (each still has its own daily rain). Measured with `upstream-cli rain
-coherence` on the twelve stations above (2008-2023, days with at least 10 mm at both stations): mean correlation of the
-hours between two stations 0.64 at 18 km, 0.57 at 26 km, 0.49 at 34 km, 0.40 at 50 km and 0.31 at 77 km in summer; 0.72,
-0.70, 0.58, 0.55 and 0.46 in winter. Independent draws give about 0. The mean distance between two points of a
-catchment of 500 km2 is about 11 km, inside the first class.
+Moving storms (`[storm_field]` of the cascade table, `upstream_sim::storm_field`, since 2026-12-18). Every branching
+draw of the cascade takes one uniform number `U = Phi(Z)` (a Gaussian copula) with `Z = sqrt(1 - n) G(x - v t, y) +
+sqrt(n) E`: `G` a smooth standard Gaussian field, frozen and moving east with the speed `v` (Taylor's hypothesis: the field
+a unit sees for a box centred at hour `t` is the field at `x - v t`), `E` a normal number of the unit alone (the nugget, share
+`n` of the variance), `(x, y)` the unit's centroid in the projected coordinates of the region. `G` is white noise on a square
+lattice of spacing `L` smoothed with the quadratic B-spline (nine nodes) and divided by the root of the sum of the squared
+weights; its correlation along an axis is 0.90 at `L / 3`, 0.39 at `L`, 0.015 at `2 L` and none beyond `3 L` (the
+autocorrelation of the quintic B-spline; test `storm_field::tests::correlation_falls_with_distance`). Each level of the
+cascade has its own field, so the draws of one unit at different levels stay independent as in the fit. The number gives
+the branch and the Beta share together through the quantile function of the box's branching distribution: all to the
+second child below `P(0/1)`, a Beta split up to `P(0/1) + P(x/(1-x))`, all to the first child above (`SplitTables`, the Beta
+quantiles tabulated at 257 points per class from the regularised incomplete beta function, DLMF 8.17.22). For a uniform
+`U` this is the fitted distribution of every split, so the hourly statistics of a single unit stay those of the fit (test
+`the_field_mode_keeps_the_cascade_statistics`: share of the wettest hour, wet hours and 99th percentile within 2 to 5 % of
+the sequential draws); two units with close numbers split their boxes alike. The draws are counter-based: the field's
+nodes and the nugget are hashes (SplitMix64 output function) of the seed, season, level, node or unit and hour, so a unit's
+hours do not depend on the other units or on the order of evaluation, and the GPU draws the same numbers.
+
+Fit (`upstream-cli rain coherence --params TOML --fit 1`) on the twelve stations above, 2008-2023, days with at least
+10 mm at both stations of a pair, six realisations of the cascade from the observed daily totals: grid search of `L` and
+`n` per season on the mean correlation of the hours in five distance classes, `v` from the lag of the peak of the
+cross-correlation of the hours within the day between 31 west-east pairs 40 to 112 km apart (0.0149 h/km in summer,
+0.0076 h/km in winter). Values: `L` = 110 km (summer) and 135 km (winter), `n` = 0.10 and 0.15, `v` = 67 and 132 km/h.
+
+| Distance (pairs) | Summer, stations | Summer, cascade | Winter, stations | Winter, cascade |
+|---|---:|---:|---:|---:|
+| 18 km (5) | 0.64 | 0.63 | 0.72 | 0.68 |
+| 26 km (11) | 0.57 | 0.59 | 0.70 | 0.67 |
+| 34 km (10) | 0.49 | 0.52 | 0.58 | 0.63 |
+| 50 km (20) | 0.40 | 0.44 | 0.55 | 0.57 |
+| 78 km (17) | 0.31 | 0.28 | 0.46 | 0.46 |
+
+Independent draws give 0.04 (summer) and 0.12 (winter) at every distance. The lag is not reproduced: the boxes of the
+cascade are fixed in the day and its finest split takes two hours, so a unit 67 km east of another does not draw its burst
+an hour later; the simulated lag stays below 0.003 h/km for any speed from 0 to 150 km/h. The speed therefore only decides
+which part of the field the units of a level see in the boxes that follow each other (at 67 km/h two boxes of two hours lie
+134 km apart in the field, more than `L`).
+
+Shared storms (`storm_km2`, the mode before the field, used when a table has no `[storm_field]`; tables and saves of
+before load unchanged). All units of a headwater catchment up to this size draw from one random stream
+(`subdaily::storm_streams`), so a burst falls on them in the same hours; other units draw independently. That gives a
+correlation near 1 inside a catchment of 500 km2 (mean distance between two points about 11 km) and about 0 between
+neighbouring catchments, against the stations' 0.64 at 18 km and 0.31 at 78 km.
 
 ## 2. Nesting
 
@@ -144,12 +180,18 @@ package gives 1.31 at Lunz and 1.25 at Ybbsitz in 2001-2019, observed 1.47 and 2
 observed 1.69). With the areal reduction and the lag of Giandotti (2026-12-17) the ratios are 2.02, 1.54 and, above 1,000 km2, 1.19
 (observed 1.69, 1.56 and 1.26); the annual daily maxima above 150 km2 stay 10 to 20 % low, and the peaks with them. Tables by
 period and size: validation entry of 2026-12-16 "Groundwater divides, ..." and "Flood peaks: surface runoff and upper-zone quick flow with
-their own time constants".
+their own time constants". The moving storm field (2026-12-18) leaves the daily model and the median KGE unchanged and the
+ratios within the spread of the random seeds below 1,000 km2 (validation entry "Moving storm field of the rain cascade").
 
 ## 5. Limits
 
-- The rain of the units is disaggregated independently, or identically within `storm_km2`: no storm cell moves across
-  units, and the areal reduction (section 2.1) is that of the single unit, not of the catchment above a gauge.
+- The storm field correlates the units' hours by distance, but its pattern moves only between the boxes of the cascade,
+  which are fixed in the day: a storm does not reach the eastern units later within the day (observed about an hour per
+  67 km in summer, section 1). The areal reduction (section 2.1) is that of the single unit, not of the catchment above a
+  gauge.
+- On the flood peaks the field changes little against the shared storms (validation entry "Moving storm field of the rain
+  cascade"): the ratio of the peak to the daily maximum of catchments above 1,000 km2 rises by 0.02 to 0.03 towards the
+  observed, between 150 and 1,000 km2 the change stays within the spread of the random seeds.
 - With `quick_paths` off the instantaneous peak adds only the local quick flow: peaks arriving from units upstream
   within the same day are not routed by the hour.
 - With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, karst units are damped by the conduit

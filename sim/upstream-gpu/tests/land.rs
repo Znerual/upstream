@@ -18,6 +18,7 @@ use upstream_sim::quickflow::QuickPaths;
 use upstream_sim::rain_cascade::CascadeParams;
 use upstream_sim::river::{Reach, upstream_areas};
 use upstream_sim::soil::SoilLayers;
+use upstream_sim::storm_field::StormField;
 use upstream_sim::subdaily::{SubdailyLayer, storm_streams};
 
 const COMMON: &str = include_str!("../../../regions/common/landcover.toml");
@@ -223,9 +224,44 @@ fn compare(case: Case, cpu: &Run, gpu: &Run) -> (f64, f64) {
     (q, s)
 }
 
-fn with_engine(mut b: Basin, dev: &Arc<GpuDevice>, engine_hours: bool) -> Basin {
+/// The cascade of the region with a moving storm field (the fitted values of 2026-12-18).
+fn field_cascade() -> CascadeParams {
+    let mut c = CascadeParams::from_toml(CASCADE).unwrap();
+    c.storm = Some(StormField {
+        length_km: [100.0, 100.0],
+        nugget: [0.1, 0.1],
+        speed_kmh: [130.0, 65.0],
+    });
+    c
+}
+
+/// The basin's hourly rain from the storm field, the units 7 km apart on a row from west to east
+/// and 5 km apart between the rows, in the projected coordinates of a region.
+fn with_field(mut b: Basin) -> Basin {
+    if let Some(sd) = b.subdaily.as_mut() {
+        sd.cascade = field_cascade();
+        sd.set_positions(
+            (0..UNITS)
+                .map(|u| (4600.0 + 7.0 * (u % 4) as f64, 2800.0 - 5.0 * (u / 4) as f64))
+                .collect(),
+        );
+        assert!(sd.field().is_some());
+    }
+    b
+}
+
+fn with_engine(b: Basin, dev: &Arc<GpuDevice>, engine_hours: bool) -> Basin {
     let cascade = CascadeParams::from_toml(CASCADE).unwrap();
-    let engine = GpuLand::new(Arc::clone(dev), engine_hours.then_some(&cascade)).unwrap();
+    with_engine_cascade(b, dev, engine_hours, &cascade)
+}
+
+fn with_engine_cascade(
+    mut b: Basin,
+    dev: &Arc<GpuDevice>,
+    engine_hours: bool,
+    cascade: &CascadeParams,
+) -> Basin {
+    let engine = GpuLand::new(Arc::clone(dev), engine_hours.then_some(cascade)).unwrap();
     let mut h = LandHandle::new(Arc::new(engine));
     h.engine_hours = engine_hours;
     b.land_engine = Some(h);
@@ -374,6 +410,103 @@ fn cascade_on_the_gpu_draws_the_cpu_hours() {
     }
 }
 
+/// The storm field on the GPU draws the same hours as on the CPU (the same hashed lattice nodes
+/// and keys in 64-bit integers, the weights, the sum and Phi in f32): almost every wet unit-day
+/// agrees; a number within about 1e-6 of a branching boundary may take the other branch. The
+/// neighbouring units' hours are correlated on both.
+#[test]
+fn storm_field_on_the_gpu_draws_the_cpu_hours() {
+    let devs = devices();
+    if devs.is_empty() {
+        println!("no GPU adapter: nothing to compare");
+        return;
+    }
+    let case = Case {
+        cover: true,
+        layers: true,
+        frost: false,
+        aquifer: true,
+        hours: true,
+    };
+    let hours = |mut b: Basin| -> Vec<Vec<Option<[f64; 24]>>> {
+        if let Some(sd) = b.subdaily.as_mut() {
+            sd.nested = vec![true; UNITS];
+        }
+        (0..DAYS)
+            .map(|d| {
+                let day = b.step(&forcing(d));
+                day.subdaily
+                    .iter()
+                    .map(|h| h.as_ref().map(|h| h.rain_mm))
+                    .collect()
+            })
+            .collect()
+    };
+    let neighbours = |run: &Vec<Vec<Option<[f64; 24]>>>| {
+        // Mean correlation of the hours of units 0 and 1 (7 km apart) on days both are wet.
+        let (mut sum, mut n) = (0.0, 0usize);
+        for day in run {
+            let (a, b) = (day[0].unwrap(), day[1].unwrap());
+            let mean = |v: &[f64; 24]| v.iter().sum::<f64>() / 24.0;
+            let (ma, mb) = (mean(&a), mean(&b));
+            let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
+            for (x, y) in a.iter().zip(&b) {
+                ab += (x - ma) * (y - mb);
+                aa += (x - ma).powi(2);
+                bb += (y - mb).powi(2);
+            }
+            if aa > 0.0 && bb > 0.0 {
+                sum += ab / (aa * bb).sqrt();
+                n += 1;
+            }
+        }
+        sum / n as f64
+    };
+    let cpu = hours(with_field(basin(case)));
+    let near_cpu = neighbours(&cpu);
+    let old = neighbours(&hours(basin(case)));
+    println!(
+        "units 7 km apart: correlation of the hours {near_cpu:.3} (shared storms of the old mode {old:.3})"
+    );
+    // On every wet day, whatever the two totals: lower than the stations' 0.64 on heavy days.
+    assert!(near_cpu > 0.35 && near_cpu > old + 0.3, "{near_cpu}");
+    for dev in &devs {
+        let gpu = hours(with_engine_cascade(
+            with_field(basin(case)),
+            dev,
+            true,
+            &field_cascade(),
+        ));
+        let (mut wet, mut same) = (0usize, 0usize);
+        for (c, g) in cpu.iter().zip(&gpu) {
+            for (c, g) in c.iter().zip(g) {
+                let (c, g) = (c.unwrap(), g.unwrap());
+                let total: f64 = c.iter().sum();
+                assert!((total - g.iter().sum::<f64>()).abs() < 1e-4 * total.max(1.0));
+                if total <= 0.0 {
+                    continue;
+                }
+                wet += 1;
+                let diff = c
+                    .iter()
+                    .zip(&g)
+                    .fold(0.0f64, |a, (x, y)| a.max((x - y).abs()));
+                if diff < 1e-4 * total {
+                    same += 1;
+                }
+            }
+        }
+        let share = same as f64 / wet as f64;
+        let near_gpu = neighbours(&gpu);
+        println!(
+            "{}: {same} of {wet} wet unit-days drew the same hours ({share:.4}); correlation of the neighbours CPU {near_cpu:.4}, GPU {near_gpu:.4}",
+            dev.describe()
+        );
+        assert!(share > 0.99, "{share}");
+        assert!((near_cpu - near_gpu).abs() < 0.01);
+    }
+}
+
 /// Preview ensembles with the members' land phase batched on the GPU
 /// (`observe::ensemble::run_batched`) against the CPU ensemble (`ensemble::run`): every member's
 /// season values within the f32 tolerance, with the hours from the CPU and drawn on the GPU.
@@ -397,7 +530,7 @@ fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
     ];
     let mut cfg = EnsembleConfig::new(16, 4, 91, 7);
     cfg.threads = 4;
-    for aquifer in [true, false] {
+    for (aquifer, field) in [(true, false), (false, false), (true, true)] {
         let case = Case {
             cover: true,
             layers: true,
@@ -406,6 +539,9 @@ fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
             hours: true,
         };
         let mut start = basin(case);
+        if field {
+            start = with_field(start);
+        }
         for d in 0..200 {
             start.step(&forcing(d));
         }
@@ -416,7 +552,11 @@ fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
             .collect();
         let cpu = ensemble::run(&start, &history, &targets, &cfg).unwrap();
         for dev in &devs {
-            let cascade = CascadeParams::from_toml(CASCADE).unwrap();
+            let cascade = if field {
+                field_cascade()
+            } else {
+                CascadeParams::from_toml(CASCADE).unwrap()
+            };
             for engine_hours in [false, true] {
                 let engine =
                     GpuLand::new(Arc::clone(dev), engine_hours.then_some(&cascade)).unwrap();
@@ -435,7 +575,7 @@ fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
                     }
                 }
                 println!(
-                    "{}: aquifer {aquifer}, hours on the GPU {engine_hours}: largest member difference {worst:.2e} of the target's scale",
+                    "{}: aquifer {aquifer}, storm field {field}, hours on the GPU {engine_hours}: largest member difference {worst:.2e} of the target's scale",
                     dev.describe()
                 );
                 let again =

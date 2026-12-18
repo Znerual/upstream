@@ -5,11 +5,26 @@
 # 1 summer (Apr-Sep); position 0 isolated, 1 starting, 2 enclosed, 3 ending; volume 0 to 3: quartile
 # class among the wet boxes of the level (bounds_mm).
 
-# Units of one headwater catchment of at most this area, km2, share the hours of a storm (docs/modules/subdaily.md,
-# section 1); 0: every unit draws its own. `upstream-cli rain coherence`, 12 stations of the source above, 2008 to 2023,
-# days with at least 10 mm at both: mean correlation of the hours 0.64 (summer) and 0.72 (winter) at 18 km, 0.57 and
-# 0.70 at 26 km, 0.40 and 0.55 at 50 km; the mean distance inside a catchment of 500 km2 is about 11 km.
+# Shared storms (the mode before the storm field, used only without [storm_field]): units of one headwater catchment
+# of at most this area, km2, share the hours of a storm (docs/modules/subdaily.md, section 1); 0: every unit draws its own.
 storm_km2 = 500
+
+# Moving storm field (upstream_sim::storm_field, docs/modules/subdaily.md, section 1): the cascade draws of every unit
+# come from a smooth Gaussian field at its centroid, frozen and moving east. Values [winter, summer].
+# length_km: lattice spacing of the field (its correlation 0.39 at this distance, none beyond three times it);
+# nugget: share of the variance that is the unit's own. Both fitted with `upstream-cli rain coherence --fit 1` on the
+# 12 GeoSphere hourly stations of the source above (7110, 7002, 5625, 5012, 9919, 5609, 101, 5316, 7221, 5412, 5116,
+# 5413; 2008 to 2023, days with at least 10 mm at both stations of a pair, 6 realisations), grid search on the mean
+# correlation of the hours in five distance classes. Observed / cascade at 18, 26, 34, 50, 78 km: summer 0.64 / 0.63,
+# 0.57 / 0.59, 0.49 / 0.52, 0.40 / 0.44, 0.31 / 0.28; winter 0.72 / 0.68, 0.70 / 0.67, 0.58 / 0.63, 0.55 / 0.57,
+# 0.46 / 0.46 (independent draws: about 0.04 and 0.12).
+# speed_kmh: eastward speed, from the lag of the peak of the cross-correlation of the hours within the day between
+# 31 west-east station pairs 40 to 112 km apart (0.0076 h/km in winter, 0.0149 h/km in summer). The cascade cannot
+# reproduce that lag (its boxes are fixed in the day, the finest split is two hours): its lag stays below 0.003 h/km.
+[storm_field]
+length_km = [135, 110]
+nugget = [0.15, 0.1]
+speed_kmh = [132, 67]
 
 [bounds_mm]
 level0 = [[0.8000, 2.5000, 6.8000], [1.2000, 4.2000, 10.7000]]

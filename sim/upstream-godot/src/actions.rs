@@ -1026,6 +1026,7 @@ impl Campaign {
             params.preview.seasons,
         )?;
         let preview_members = budget.cpu_members;
+        let positions_km = read_positions_km(package_dir, units).unwrap_or_default();
         let centroids = read_centroids(package_dir, units).unwrap_or_else(|| {
             (0..units)
                 .map(|u| (5.0 * (u % 6) as f64, 5.0 * (u / 6) as f64))
@@ -1055,7 +1056,7 @@ impl Campaign {
             &|game| {
                 game.flood_record_tables =
                     crate::flood_cache::tables_fingerprint(regions_dir, region);
-                crate::subdaily_game::attach(game, regions_dir, region)?;
+                crate::subdaily_game::attach(game, regions_dir, region, &positions_km)?;
                 // One flood record per package, whatever the start year: a later start reads the
                 // record of the standard campaign, and has it computed when neither the package
                 // nor the user cache holds it.
@@ -4035,6 +4036,20 @@ fn climatological_outflow(package: &crate::package::Package) -> Vec<f64> {
     let up = package.upstream_km2();
     let outlet_area = up[package.outlet].max(1e-9);
     up.iter().map(|a| mean * a / outlet_area).collect()
+}
+
+/// Centroids of the units in the projected coordinates of the package (km, x towards the east, y
+/// towards the north; `origin_x` and `origin_y` of `terrain.json` are the upper left corner): the
+/// places of the units in the storm field of the rain cascade (`upstream_sim::storm_field`).
+fn read_positions_km(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
+    let header: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("terrain.json")).ok()?).ok()?;
+    let (x0, y0) = (
+        header["origin_x"].as_f64()? / 1000.0,
+        header["origin_y"].as_f64()? / 1000.0,
+    );
+    let centroids = read_centroids(dir, units)?;
+    Some(centroids.iter().map(|(x, y)| (x0 + x, y0 - y)).collect())
 }
 
 fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {

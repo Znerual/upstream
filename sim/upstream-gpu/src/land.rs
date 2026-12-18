@@ -106,6 +106,8 @@ pub fn layout_constants() -> String {
         ("L_FIRST_TILE", lane::FIRST_TILE),
         ("L_TILES", lane::TILES),
         ("L_UNIT", lane::UNIT),
+        ("L_STORM", lane::STORM),
+        ("L_STORM_ON", lane::STORM_ON),
         ("L_HOURS_SLOT", lane::HOURS_SLOT),
         ("L_SATURATION_SHARE", lane::SATURATION_SHARE),
         ("T_SHARE", tile::SHARE),
@@ -207,8 +209,9 @@ pub fn glacier_constants() -> String {
 /// The land shader with its constants and the rain cascade.
 fn land_source() -> String {
     format!(
-        "{}\n{}\n{}",
+        "{}{}\n{}\n{}",
         layout_constants(),
+        crate::cascade::constants(),
         include_str!("../shaders/land.wgsl"),
         include_str!("../shaders/cascade.wgsl")
     )

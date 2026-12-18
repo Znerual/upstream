@@ -43,6 +43,8 @@ pub(crate) struct Network {
     pub(crate) cell_m: f64,
     pub(crate) outlet_cell: Vec<(usize, usize)>,
     pub(crate) upstream_km2: Vec<f64>,
+    /// Centroid of every unit in the projected coordinates of the label grid, km.
+    pub(crate) positions_km: Vec<(f64, f64)>,
 }
 
 pub(crate) fn load_network(units_dir: &str) -> Result<Network, String> {
@@ -57,6 +59,7 @@ pub(crate) fn load_network(units_dir: &str) -> Result<Network, String> {
         cell_m: 0.0,
         outlet_cell: Vec::new(),
         upstream_km2: Vec::new(),
+        positions_km: Vec::new(),
     };
     for row in &rows {
         let down = field(row, "downstream")?;
@@ -91,6 +94,7 @@ pub(crate) fn load_network(units_dir: &str) -> Result<Network, String> {
         .into_iter()
         .map(|l| l.unwrap_or(usize::MAX))
         .collect();
+    net.positions_km = grid.unit_positions_km(&net.labels, net.reaches.len());
     Ok(net)
 }
 
@@ -946,6 +950,8 @@ pub(crate) const DEFAULT_LOCAL_STORE: u8 = 0;
 pub(crate) struct Inputs {
     /// The hourly step on every unit (`--hourly CASCADE_TOML`, the game's model).
     hourly: Option<upstream_sim::rain_cascade::CascadeParams>,
+    /// Seed of its hourly rain (`--hourly-seed N`, default the game's).
+    hourly_seed: u64,
     pub(crate) net: Network,
     pub(crate) dates: Vec<String>,
     pub(crate) forcing: Vec<Vec<Forcing>>,
@@ -1181,6 +1187,7 @@ pub(crate) fn load_inputs(
     };
     Ok(Inputs {
         hourly,
+        hourly_seed: options.get("hourly-seed", crate::HOURLY_SEED)?,
         net,
         dates,
         forcing,
@@ -1380,7 +1387,11 @@ impl Inputs {
             model.river.set_channel_routing(Some(a), &outlet);
             model.river.set_local_store(self.local_store);
         }
-        crate::attach_hourly(&mut model, self.hourly.as_ref());
+        let positions: Vec<(f64, f64)> = units.iter().map(|&u| net.positions_km[u]).collect();
+        crate::attach_hourly(&mut model, self.hourly.as_ref(), &positions);
+        if let Some(sd) = model.subdaily.as_mut() {
+            sd.seed = self.hourly_seed;
+        }
         Ok(model)
     }
 }

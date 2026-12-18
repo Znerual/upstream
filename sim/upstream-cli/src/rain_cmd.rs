@@ -8,12 +8,18 @@
 //!   disaggregates the observed daily totals of the stations and compares the hourly statistics
 //!   (share of the wettest hour, wet hours, annual maximum hour, 99th percentile of wet hours) with
 //!   the observed ones.
-//! - `upstream-cli rain coherence --dir DIR --stations ID:LAT:LON,... [--min-mm 10]` compares the
-//!   hours of heavy days between stations (correlation of the hourly shares by distance): how far
-//!   neighbouring units share a storm (`storm_km2` of the cascade table).
+//! - `upstream-cli rain coherence --dir DIR --stations ID:LAT:LON,... [--min-mm 10] [--params TOML
+//!   [--realisations 4] [--fit 1]]` compares the hours of heavy days between stations: the mean
+//!   correlation of the hours by distance class, and the lag of the peak of the cross-correlation
+//!   between west and east stations against their distance (the speed at which the storms travel
+//!   east). With `--params` the cascade draws the hours of the stations from their observed daily
+//!   totals (with the storm field of the table at the stations' places,
+//!   `upstream_sim::storm_field`) and the same numbers are printed beside the observed ones; with
+//!   `--fit 1` the field is fitted per season first: the speed from the observed lag, length and
+//!   nugget by a grid search on the class means.
 //! - `upstream-cli rain intensity-table UNITS_DIR FORCING_DIR --params TOML --out CSV [--first Y
 //!   --last Y] [--seed N]` draws the hours of every unit's daily precipitation as the game does
-//!   (shared storms, one random stream per day) and writes, per unit and day of April to November
+//!   (the table's storm field at the units' centroids, or its shared storms) and writes, per unit and day of April to November
 //!   with at least 10 mm in the last three days, the largest mean intensity over 1, 2, 3, 6, 12,
 //!   24, 48 and 72 hours ending on that day (mm/h), the precipitation of the day and of the two
 //!   days before, the mean air
@@ -24,7 +30,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use upstream_sim::rain_cascade::{CascadeParams, HourlyStats, Rng, hourly_stats};
+use upstream_sim::rain_cascade::{CascadeParams, HourlyStats, Rng, SplitTables, hourly_stats};
+use upstream_sim::storm_field::StormField;
 
 use crate::Options;
 
@@ -227,6 +234,23 @@ fn check(options: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// Correlation of two slices of equal length (0 when one is constant).
+fn slice_correlation(a: &[f64], b: &[f64]) -> f64 {
+    let n = a.len().min(b.len()) as f64;
+    let (ma, mb) = (a.iter().sum::<f64>() / n, b.iter().sum::<f64>() / n);
+    let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
+    for (x, y) in a.iter().zip(b) {
+        ab += (x - ma) * (y - mb);
+        aa += (x - ma).powi(2);
+        bb += (y - mb).powi(2);
+    }
+    if aa > 0.0 && bb > 0.0 {
+        ab / (aa * bb).sqrt()
+    } else {
+        0.0
+    }
+}
+
 /// Correlation of two series of equal length.
 fn correlation(a: &[f64; 24], b: &[f64; 24]) -> f64 {
     let mean = |v: &[f64; 24]| v.iter().sum::<f64>() / 24.0;
@@ -244,62 +268,377 @@ fn correlation(a: &[f64; 24], b: &[f64; 24]) -> f64 {
     }
 }
 
+/// A station of the coherence check: its place (km, x towards the east) and its complete days.
+struct Site {
+    x_km: f64,
+    y_km: f64,
+    days: BTreeMap<(i32, u32), [f64; 24]>,
+}
+
+/// The day after `(year, day of year)`.
+fn day_after(d: (i32, u32)) -> (i32, u32) {
+    let leap = d.0 % 4 == 0 && (d.0 % 100 != 0 || d.0 % 400 == 0);
+    if d.1 < if leap { 366 } else { 365 } {
+        (d.0, d.1 + 1)
+    } else {
+        (d.0 + 1, 1)
+    }
+}
+
+/// Distance classes of the coherence check, km.
+const CLASSES_KM: [f64; 6] = [10.0, 20.0, 30.0, 40.0, 60.0, 100.0];
+/// Pairs at least this far apart from west to east enter the lag of the cross-correlation, km.
+const LAG_MIN_KM: f64 = 40.0;
+/// Lags of the cross-correlation, hours either way.
+const MAX_LAG: usize = 6;
+
+/// What the coherence check measures for one season: per distance class the pairs, their mean
+/// distance, the days and the mean over the pairs of the mean correlation of the hours on days
+/// with at least `min_mm` at both stations; per west-east pair the distance and the lag of the
+/// peak of the mean cross-correlation (hours, positive when the eastern station is later); the
+/// slope of the lag over the distance (h/km, through the origin).
+#[derive(Clone, Debug, Default)]
+struct Coherence {
+    pairs: Vec<usize>,
+    km: Vec<f64>,
+    days: Vec<usize>,
+    r: Vec<f64>,
+    lags: Vec<(f64, f64)>,
+    slope_h_km: f64,
+}
+
+impl Coherence {
+    fn class_r(&self, c: usize) -> Option<f64> {
+        (self.pairs[c] > 0).then(|| self.r[c] / self.pairs[c] as f64)
+    }
+}
+
+/// [`Coherence`] of the hours `hours(site, day)` on the days on which the observed totals of both
+/// stations of a pair reach `min_mm`, in `season`.
+fn measure(
+    sites: &[Site],
+    hours: &dyn Fn(usize, (i32, u32)) -> Option<[f64; 24]>,
+    min_mm: f64,
+    season: usize,
+) -> Coherence {
+    let n = CLASSES_KM.len();
+    let mut c = Coherence {
+        pairs: vec![0; n],
+        km: vec![0.0; n],
+        days: vec![0; n],
+        r: vec![0.0; n],
+        ..Coherence::default()
+    };
+    let heavy = |i: usize, d: &(i32, u32)| {
+        sites[i]
+            .days
+            .get(d)
+            .is_some_and(|h| h.iter().sum::<f64>() >= min_mm)
+    };
+    for i in 0..sites.len() {
+        for j in i + 1..sites.len() {
+            let (a, b) = (&sites[i], &sites[j]);
+            let (dx, dy) = (b.x_km - a.x_km, b.y_km - a.y_km);
+            let km = dx.hypot(dy);
+            let common: Vec<(i32, u32)> = a
+                .days
+                .keys()
+                .filter(|d| upstream_sim::rain_cascade::season_of(d.1) == season)
+                .filter(|d| heavy(i, d) && heavy(j, d))
+                .copied()
+                .collect();
+            if let Some(class) = CLASSES_KM.iter().position(|x| km <= *x) {
+                let r: Vec<f64> = common
+                    .iter()
+                    .filter_map(|d| Some(correlation(&hours(i, *d)?, &hours(j, *d)?)))
+                    .collect();
+                if r.len() >= 15 {
+                    c.pairs[class] += 1;
+                    c.days[class] += r.len();
+                    c.r[class] += r.iter().sum::<f64>() / r.len() as f64;
+                    c.km[class] += km;
+                }
+            }
+            if dx.abs() < LAG_MIN_KM {
+                continue;
+            }
+            // West and east station: the hours of the day, the eastern ones shifted by the lag
+            // (the overlap of the two days only, so that the totals of the neighbouring days,
+            // which the cascade takes as given, do not enter).
+            let (w, e) = if dx > 0.0 { (i, j) } else { (j, i) };
+            let mut cc = [0.0; 2 * MAX_LAG + 1];
+            let mut count = 0usize;
+            for d in &common {
+                let (Some(hw), Some(he)) = (hours(w, *d), hours(e, *d)) else {
+                    continue;
+                };
+                for (k, slot) in cc.iter_mut().enumerate() {
+                    let lag = k as isize - MAX_LAG as isize;
+                    let (a, b) = if lag >= 0 {
+                        (&hw[..24 - lag as usize], &he[lag as usize..])
+                    } else {
+                        (&hw[(-lag) as usize..], &he[..(24 + lag) as usize])
+                    };
+                    *slot += slice_correlation(a, b);
+                }
+                count += 1;
+            }
+            if count < 15 {
+                continue;
+            }
+            let k = (0..cc.len())
+                .max_by(|x, y| cc[*x].total_cmp(&cc[*y]))
+                .unwrap_or(MAX_LAG);
+            // Parabola through the peak and its neighbours.
+            let off = if k > 0 && k + 1 < cc.len() {
+                let den = cc[k - 1] - 2.0 * cc[k] + cc[k + 1];
+                if den < 0.0 {
+                    0.5 * (cc[k - 1] - cc[k + 1]) / den
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+            c.lags.push((dx.abs(), k as f64 - MAX_LAG as f64 + off));
+        }
+    }
+    let sxx: f64 = c.lags.iter().map(|(x, _)| x * x).sum();
+    let sxy: f64 = c.lags.iter().map(|(x, l)| x * l).sum();
+    c.slope_h_km = if sxx > 0.0 { sxy / sxx } else { 0.0 };
+    c
+}
+
+/// Hours of every station's complete days drawn by the cascade from their observed totals, with
+/// the field of `cascade` at the stations' places (or the units' own streams without it),
+/// realisation `r`. The stations are units `0..`; the day count runs from the first day of the
+/// record, the same for all stations.
+fn simulate(
+    sites: &[Site],
+    cascade: &CascadeParams,
+    tables: &SplitTables,
+    r: u64,
+) -> Vec<BTreeMap<(i32, u32), [f64; 24]>> {
+    let first = sites
+        .iter()
+        .filter_map(|s| s.days.keys().next().copied())
+        .min()
+        .unwrap_or((2000, 1));
+    let seed = 0x5707_0000_0000_0000 ^ r.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    sites
+        .iter()
+        .enumerate()
+        .map(|(u, site)| {
+            let point = cascade.storm.map(|f| f.point(site.x_km, site.y_km));
+            let mut out = BTreeMap::new();
+            let mut prev = [0.0; 24];
+            let mut last: Option<(i32, u32)> = None;
+            let mut day = first;
+            let mut count = 1u64;
+            for (d, h) in &site.days {
+                while day < *d {
+                    day = day_after(day);
+                    count += 1;
+                }
+                if last.map(day_after) != Some(*d) {
+                    prev = [0.0; 24];
+                }
+                let total: f64 = h.iter().sum();
+                let s = upstream_sim::rain_cascade::season_of(d.1);
+                let hours = match (cascade.storm, point) {
+                    (Some(f), Some(p)) => {
+                        cascade.disaggregate_field(total, d.1, &prev, false, tables, |l, hour| {
+                            f.uniform(seed, p, u as u64, s, l, 24 * count + hour as u64)
+                        })
+                    }
+                    _ => {
+                        let mut rng = Rng::new(
+                            seed ^ count.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                                ^ (u as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
+                        );
+                        cascade.disaggregate(total, d.1, &prev, false, &mut rng)
+                    }
+                };
+                out.insert(*d, hours);
+                prev = hours;
+                last = Some(*d);
+            }
+            out
+        })
+        .collect()
+}
+
+/// [`measure`] of `realisations` simulations, averaged.
+fn simulated(
+    sites: &[Site],
+    cascade: &CascadeParams,
+    min_mm: f64,
+    season: usize,
+    realisations: u64,
+) -> Coherence {
+    let tables = SplitTables::new(cascade);
+    let runs: Vec<Coherence> = (0..realisations)
+        .map(|r| {
+            let sim = simulate(sites, cascade, &tables, r);
+            measure(sites, &|i, d| sim[i].get(&d).copied(), min_mm, season)
+        })
+        .collect();
+    let mut c = runs[0].clone();
+    let n = runs.len() as f64;
+    for k in 0..CLASSES_KM.len() {
+        c.r[k] = runs.iter().map(|x| x.r[k]).sum::<f64>() / n;
+    }
+    c.slope_h_km = runs.iter().map(|x| x.slope_h_km).sum::<f64>() / n;
+    for (k, l) in c.lags.iter_mut().enumerate() {
+        l.1 = runs.iter().map(|x| x.lags[k].1).sum::<f64>() / n;
+    }
+    c
+}
+
+/// Squared misfit of the class means of `sim` against `obs`.
+fn misfit(obs: &Coherence, sim: &Coherence) -> f64 {
+    (0..CLASSES_KM.len())
+        .filter_map(|c| Some((obs.class_r(c)? - sim.class_r(c)?).powi(2)))
+        .sum()
+}
+
+fn speed(slope_h_km: f64) -> String {
+    if slope_h_km > 1e-6 {
+        format!("{:.0} km/h", 1.0 / slope_h_km)
+    } else {
+        "none".into()
+    }
+}
+
 fn coherence(options: &Options) -> Result<(), String> {
     let dir: String = options.get("dir", String::new())?;
     let min_mm: f64 = options.get("min-mm", 10.0)?;
     let (first, last): (i32, i32) = (options.get("first", 2008)?, options.get("last", 2023)?);
+    let realisations: u64 = options.get("realisations", 4)?;
     let mut sites = Vec::new();
+    let mut coords = Vec::new();
     for item in stations(options)? {
         let parts: Vec<&str> = item.split(':').collect();
         let number = |k: usize| parts.get(k).and_then(|v| v.parse::<f64>().ok());
         let (Some(lat), Some(lon)) = (number(1), number(2)) else {
             return Err(format!("--stations ID:LAT:LON expected, got {item}"));
         };
+        coords.push((lat, lon));
         let days: BTreeMap<(i32, u32), [f64; 24]> =
             read_station(Path::new(&dir), parts[0], first, last)?
                 .into_iter()
                 .filter_map(|(y, doy, h)| Some(((y, doy), h?)))
-                .filter(|(_, h)| h.iter().sum::<f64>() >= min_mm)
                 .collect();
-        sites.push((lat, lon, days));
+        sites.push(Site {
+            x_km: 0.0,
+            y_km: 0.0,
+            days,
+        });
     }
-    // Distance classes, km: pairs, common days, sum of the pair means of the correlation.
-    let classes = [10.0, 20.0, 30.0, 40.0, 60.0, 100.0];
-    for (season, name) in [(1, "April to September"), (0, "October to March")] {
-        let mut acc = vec![(0usize, 0usize, 0.0f64, 0.0f64); classes.len()];
-        for (i, a) in sites.iter().enumerate() {
-            for b in &sites[i + 1..] {
-                let km_per_degree = 111.2;
-                let dy = (a.0 - b.0) * km_per_degree;
-                let dx = (a.1 - b.1) * km_per_degree * (0.5 * (a.0 + b.0)).to_radians().cos();
-                let km = dx.hypot(dy);
-                let Some(class) = classes.iter().position(|c| km <= *c) else {
-                    continue;
-                };
-                let r: Vec<f64> =
-                    a.2.iter()
-                        .filter(|(day, _)| upstream_sim::rain_cascade::season_of(day.1) == season)
-                        .filter_map(|(day, h)| Some(correlation(h, b.2.get(day)?)))
-                        .collect();
-                if r.len() >= 15 {
-                    let slot = &mut acc[class];
-                    slot.0 += 1;
-                    slot.1 += r.len();
-                    slot.2 += r.iter().sum::<f64>() / r.len() as f64;
-                    slot.3 += km;
+    // Plane coordinates around the mean latitude (km, x towards the east).
+    let lat0 = coords.iter().map(|c| c.0).sum::<f64>() / coords.len().max(1) as f64;
+    let km_per_degree = 111.2;
+    for (s, (lat, lon)) in sites.iter_mut().zip(&coords) {
+        s.x_km = lon * km_per_degree * lat0.to_radians().cos();
+        s.y_km = lat * km_per_degree;
+    }
+    let params = options.0.get("params");
+    let mut cascade = match params {
+        Some(path) => CascadeParams::from_toml(
+            &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+        )?,
+        None => CascadeParams::default(),
+    };
+    let fit_field = options.get("fit", 0)? == 1;
+    if fit_field && params.is_none() {
+        return Err("--fit 1 needs --params with the cascade table".into());
+    }
+    let mut fitted = cascade.storm.unwrap_or(StormField {
+        length_km: [60.0; 2],
+        nugget: [0.2; 2],
+        speed_kmh: [0.0; 2],
+    });
+    let obs: Vec<Coherence> = [0, 1]
+        .iter()
+        .map(|&s| measure(&sites, &|i, d| sites[i].days.get(&d).copied(), min_mm, s))
+        .collect();
+    if fit_field {
+        // The field of one season at a time, with common random numbers: the speed from the
+        // observed lag, then length and nugget on the class means. (The speed cannot be fitted on
+        // the simulated lag: the boxes of the cascade are fixed in the day, the finest branching
+        // splits two hours, so a unit downstream of the storm does not draw its burst an hour
+        // later; a grid of 0 to 150 km/h left the simulated lag below 0.003 h/km, observed 0.015.)
+        let lengths = [
+            40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 135.0, 150.0, 175.0, 200.0,
+        ];
+        let nuggets = [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
+        for (s, o) in obs.iter().enumerate() {
+            if o.slope_h_km > 1e-6 {
+                fitted.speed_kmh[s] = (1.0 / o.slope_h_km).round();
+            }
+            let mut best = (f64::INFINITY, fitted);
+            for &l in &lengths {
+                for &n in &nuggets {
+                    let mut f = fitted;
+                    f.length_km[s] = l;
+                    f.nugget[s] = n;
+                    let mut c = cascade.clone();
+                    c.storm = Some(f);
+                    let e = misfit(o, &simulated(&sites, &c, min_mm, s, realisations));
+                    if e < best.0 {
+                        best = (e, f);
+                    }
                 }
             }
+            fitted = best.1;
+            println!(
+                "fit, season {s}: speed {} km/h, length {} km, nugget {}, misfit {:.4}",
+                fitted.speed_kmh[s], fitted.length_km[s], fitted.nugget[s], best.0
+            );
         }
+        cascade.storm = Some(fitted);
+        println!(
+            "fitted storm field: length_km = [{}, {}], nugget = [{}, {}], speed_kmh = [{}, {}]",
+            fitted.length_km[0],
+            fitted.length_km[1],
+            fitted.nugget[0],
+            fitted.nugget[1],
+            fitted.speed_kmh[0],
+            fitted.speed_kmh[1]
+        );
+    }
+    for (season, name) in [(1, "April to September"), (0, "October to March")] {
+        let o = &obs[season];
+        let sim = params.map(|_| simulated(&sites, &cascade, min_mm, season, realisations));
         println!("{name}, days with at least {min_mm} mm at both stations:");
-        for (c, (pairs, days, r, km)) in classes.iter().zip(acc) {
-            if pairs > 0 {
-                println!(
-                    "  up to {c:>3.0} km: {pairs} pairs (mean {:.0} km, {days} days), mean correlation of the hours {:.2}",
-                    km / pairs as f64,
-                    r / pairs as f64
-                );
-            }
+        for (c, limit) in CLASSES_KM.iter().enumerate() {
+            let Some(r) = o.class_r(c) else {
+                continue;
+            };
+            let simulated = sim
+                .as_ref()
+                .and_then(|x| x.class_r(c))
+                .map_or(String::new(), |x| format!(", cascade {x:.2}"));
+            println!(
+                "  up to {limit:>3.0} km: {} pairs (mean {:.0} km, {} days), mean correlation of the hours {r:.2}{simulated}",
+                o.pairs[c],
+                o.km[c] / o.pairs[c] as f64,
+                o.days[c],
+            );
         }
+        let sim_lag = sim.as_ref().map_or(String::new(), |x| {
+            format!(
+                "; cascade {:.4} h/km ({})",
+                x.slope_h_km,
+                speed(x.slope_h_km)
+            )
+        });
+        println!(
+            "  lag of the cross-correlation, {} west-east pairs at least {LAG_MIN_KM} km apart: {:.4} h/km ({}){sim_lag}",
+            o.lags.len(),
+            o.slope_h_km,
+            speed(o.slope_h_km)
+        );
     }
     Ok(())
 }
@@ -358,8 +697,24 @@ fn intensity_table(rest: &[String]) -> Result<(), String> {
         })
         .collect::<Result<_, String>>()?;
     let n = reaches.len();
-    let streams = upstream_sim::subdaily::network_streams(&cascade, &reaches);
-    let stream = |u: usize| streams.get(u).copied().unwrap_or(u);
+    // The hours as the game draws them: the shared storms of the table or its storm field at the
+    // units' centroids.
+    let mut layer = upstream_sim::subdaily::SubdailyLayer::new(
+        cascade.clone(),
+        vec![true; n],
+        vec![1.0; n],
+        seed,
+    );
+    layer.streams = upstream_sim::subdaily::network_streams(&cascade, &reaches);
+    if cascade.storm.is_some() {
+        let grid = crate::RawGrid::read(&format!("{units_dir}/labels"))?;
+        let labels: Vec<usize> =
+            crate::forcing_cmd::read_u32_index(&format!("{units_dir}/labels.bin"))?
+                .into_iter()
+                .map(|l| l.unwrap_or(usize::MAX))
+                .collect();
+        layer.set_positions(grid.unit_positions_km(&labels, n));
+    }
     let dates: Vec<String> = fs::read_to_string(format!("{forcing_dir}/dates.txt"))
         .map_err(|e| format!("{forcing_dir}/dates.txt: {e}"))?
         .lines()
@@ -375,7 +730,6 @@ fn intensity_table(rest: &[String]) -> Result<(), String> {
         ));
     }
     let mut history: Vec<Vec<f64>> = vec![vec![0.0; 96]; n];
-    let mut prev: Vec<[f64; 24]> = vec![[0.0; 24]; n];
     let mut days_p: Vec<[f64; 3]> = vec![[0.0; 3]; n];
     let mut text = String::from("unit,date,p_mm,p_before_mm,p_before2_mm,t_c");
     for d in DURATIONS_H {
@@ -389,16 +743,15 @@ fn intensity_table(rest: &[String]) -> Result<(), String> {
         let day = upstream_sim::weather::calendar::parse_date(date)?;
         let (y0, _, _) = upstream_sim::weather::calendar::civil_from_days(day);
         let doy = (day - upstream_sim::weather::calendar::days_from_civil(y0, 1, 1) + 1) as u32;
+        let day_p: Vec<f64> = (0..n)
+            .map(|u| f64::from(values[(k * n + u) * vars]).max(0.0))
+            .collect();
+        layer.begin_day(&day_p, doy);
         for u in 0..n {
             let at = (k * n + u) * vars;
-            let p = f64::from(values[at]).max(0.0);
+            let p = day_p[u];
             let t = 0.5 * (f64::from(values[at + 1]) + f64::from(values[at + 2]));
-            let mut rng = Rng::new(
-                seed ^ (k as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                    ^ (stream(u) as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
-            );
-            let hours = cascade.disaggregate(p, doy, &prev[u], false, &mut rng);
-            prev[u] = hours;
+            let hours = layer.prev_hours(u);
             let dp = &mut days_p[u];
             dp.rotate_left(1);
             dp[2] = p;
