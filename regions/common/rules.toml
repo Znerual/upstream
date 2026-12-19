@@ -276,6 +276,10 @@ value_eur_per_person = 60000.0
 fund_share = 0.15
 regional_share = 0.2
 design_return_years = 100.0
+# Flood maps (sim/upstream-game/src/flood_maps.rs, docs/modules/flood-maps.md): below the first mapped return period the
+# footprint falls linearly in the log of the years to nothing at this return period (bankfull flow, as the floodplain
+# threshold of docs/modules/floodplains.md: Leopold, Wolman and Miller 1964; Williams 1978).
+map_onset_years = 1.5
 # Messages name return periods up to this value and call rarer floods "more than 300 years": the flood statistics rest on
 # a record of about 74 years (regional L-moment fit, actions.toml [flood]); estimates beyond about four times the record
 # length are not supported by it (Hosking and Wallis 1997, Regional Frequency Analysis, ch. 7).

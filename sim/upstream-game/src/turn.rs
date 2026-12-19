@@ -623,7 +623,7 @@ pub fn resolve_turn(
     // the season's connections, payouts of earlier ones) and the repair of flood damage.
     let grants = mandatory::step_grants(cfg, &mut st, summary);
     sp.grants_meur = grants.payout_meur;
-    let floods = mandatory::floods(cfg, summary);
+    let floods = mandatory::floods(cfg, summary, st.gdp_meur_year);
     let flood_damage: f64 = floods.iter().map(|f| f.damage_meur).sum();
     sp.flood_repair_meur = floods.iter().map(|f| f.fund_meur).sum();
     for f in &floods {
@@ -1026,6 +1026,7 @@ mod tests {
             annual_max: g,
             protection_m3s: g.quantile(30.0),
             people: 1.5e6,
+            ..FloodSite::default()
         }];
         let calm_run = run(&cfg, &st, &calm(), &Decisions::default());
         let r = run(&cfg, &st, &s, &Decisions::default());

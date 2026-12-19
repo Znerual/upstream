@@ -29,6 +29,21 @@ capital_city = "Vienna"
 status = "estimated"
 source = "Population: Statistik Austria census 1951 about 6.9 million (the WKOe long-term table citing Statistik Austria gives a 1951 mean resident population of 6,935.5 thousand; verified to the stated rounding). GDP: 46,613 million EUR at 2020 prices in 1950 = regions/austria/gdp.csv (AMECO AUT.1.1.0.0.OVGD 1960 level of 83,326 million, taken back to 1950 with the growth of the Maddison Project Database 2023; pipeline/gdp_series.py; verified to the sources; about 6,750 EUR per head). Tariff: estimate scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection). Area 83,879 km2 (Statistik Austria, recalled). Flood protection of 1950: no national figure; most river regulation then protected against frequent floods only, so HQ30 is an estimate (the present design basis is HQ100, Rechnungshof 2025/35). The running cost of the network is no longer a flat value: regions/common/rules.toml [network]. Disaster fund: flood and natural-hazard damage in Austria is compensated by the Katastrophenfonds, not by the water management fund (Umweltfoerderung, formerly Wasserwirtschaftsfonds); the Katastrophenfonds is financed by its own share of the income and corporate tax (1.07 %, search summary of the BMF Katastrophenfondsberichte; 596 MEUR in 2022), and its spending of 2025 was 233.7 MEUR prevention, 91.7 municipalities, 81.1 private households, 80.6 hail insurance, 78.3 fire brigades, 26.3 Laender (BMF, Katastrophenfonds, read); the Rechnungshof report Bund 2020/46 (read) lists the water management funding (Siedlungswasserwirtschaft, Schutzwasserwirtschaft under the WBFG 1985) without flood repair. The first Katastrophenfondsgesetz dates from 1966, after the floods of 1965 and 1966 (recalled, not read); the current law is the Katastrophenfondsgesetz 1996."
 
+# Asset values of the flood maps (sim/upstream-game/src/flood_maps.rs, docs/modules/flood-maps.md): the land-use based
+# maximum damage (structure and content) per m2 of each damage class of the package table flood/exposure.csv, at 2020
+# prices; the asset stock is that of the reference year, scaled with real GDP.
+[flood_assets]
+class = [
+  { id = "residential", max_damage_eur_m2 = 196.2 },
+  { id = "commercial", max_damage_eur_m2 = 406.7 },
+  { id = "industrial", max_damage_eur_m2 = 328.5 },
+  { id = "roads", max_damage_eur_m2 = 33.0 },
+  { id = "agriculture", max_damage_eur_m2 = 0.161 },
+]
+reference_gdp_meur = 353482.0
+status = "derived"
+source = "JRC global flood depth-damage functions database (Huizinga, de Moel and Szewczyk 2017, EUR 28552 EN, doi:10.2760/16510; spreadsheet copy_of_global_flood_depth-damage_functions__30102017.xlsx, read), Austria, land-use based total maximum damage at 2010 prices: residential 163.21, commercial 338.30, industrial 273.24 EUR/m2; roads (infrastructure) the European mean 25.47 EUR/m2 times the Austrian over the European GDP per head (46,444 / 43,097 USD of 2010, the rule of the spreadsheet) = 27.45 EUR/m2; agriculture the value added 1,342.84 EUR/ha. Converted to 2020 prices with the Austrian GDP deflator (AMECO AUT.3.1.0.0.PVGD, 2020 = 100: 83.19 in 2010, factor 1.2021). The values describe the wealth of 2010, so the reference GDP is the real GDP of 2010 (regions/austria/gdp.csv, AMECO, 353,482 million EUR at 2020 prices). No value was fitted to recorded losses."
+
 # Statutory grant rate: share of the eligible municipal investment in water mains and sewers that
 # the water fund pays (a step function; 0 before the first point). The player changes it with
 # the law municipal_grants.

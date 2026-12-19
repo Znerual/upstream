@@ -1,0 +1,26 @@
+# CORINE Land Cover level-3 codes to the damage classes of the flood maps (upstream-cli flood exposure,
+# docs/modules/flood-maps.md): the share of a code's land that counts with the land-use based maximum damage of a
+# class (regions/<region>/society.toml [flood_assets]). Codes without a row have no assets (forest, natural land,
+# water, green urban areas, mines, dumps and construction sites). The land-use based values of Huizinga et al. 2017
+# already hold the share of built-up land in a residential, commercial or industrial area, so urban fabric counts
+# whole. CORINE 121 mixes industry and commerce and is split evenly (an estimate); port areas count as industry,
+# airports and the road and rail networks as roads. All agricultural codes count as agriculture (the value added per
+# hectare of the Austrian agricultural area). Status: estimated (class assignment).
+code,residential,commercial,industrial,roads,agriculture
+111,1,0,0,0,0
+112,1,0,0,0,0
+121,0,0.5,0.5,0,0
+122,0,0,0,1,0
+123,0,0,1,0,0
+124,0,0,0,1,0
+211,0,0,0,0,1
+212,0,0,0,0,1
+213,0,0,0,0,1
+221,0,0,0,0,1
+222,0,0,0,0,1
+223,0,0,0,0,1
+231,0,0,0,0,1
+241,0,0,0,0,1
+242,0,0,0,0,1
+243,0,0,0,0,1
+244,0,0,0,0,1

@@ -718,6 +718,8 @@ pub struct Campaign {
     covers_country: bool,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::FloodFrequency>>,
+    /// Flood maps of the package (`actions/flood_maps.rs`; `None`: the power law).
+    flood_maps: Option<std::sync::Arc<upstream_game::flood_maps::FloodMaps>>,
     /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
     flood_land: flood_land::FloodLand,
     /// Drained share of the farmland of every unit (follows the path and the drainage ban).
@@ -937,6 +939,7 @@ impl Campaign {
             owners,
             covers_country,
             flood_stats,
+            flood_maps: None,
             flood_land: flood_land::FloodLand::default(),
             drained: Vec::new(),
             levers_now: Vec::new(),
@@ -1109,6 +1112,7 @@ impl Campaign {
         if campaign.ecology.is_some() {
             game.attach_natural_reference();
         }
+        campaign.set_flood_maps(flood_maps::load(package_dir, campaign.units)?);
         if let Some((params, h)) = hazards::HazardGame::load(regions_dir, campaign.units)? {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
@@ -4086,6 +4090,7 @@ mod ecology;
 pub mod enforcement;
 mod facts;
 pub mod flood_land;
+pub mod flood_maps;
 
 #[cfg(test)]
 mod flood_land_tests;
@@ -4192,6 +4197,6 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] run: run::Run,
         #[serde(default)] explain: crate::explain::Explain,
     }
-    fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country }
+    fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
     runtime { history, preview_base, weather_normals }
 } }

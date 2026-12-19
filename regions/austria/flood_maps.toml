@@ -1,0 +1,21 @@
+# Flood maps of the Austrian packages (pipeline step flood of build_region.py and build_country.py;
+# docs/modules/flood-maps.md). The hazard maps are cut to the terrain grid at their own resolution
+# (pipeline/flood_hazard_maps.py) and overlaid on the units, the land use and the population in Rust
+# (upstream-cli flood exposure); the table goes into the package as flood/exposure.csv.
+
+[hazard]
+# JRC river flood hazard maps for Europe and the Mediterranean Basin (Dottori et al. 2022, ESSD 14, 1549-1569), 100 m,
+# undefended water depth, rivers with an upstream area of more than about 150 km2; CC BY 4.0 (copyright.txt of the
+# download folder). data/raw/jrc-flood-hazard (pipeline/raw_sources.toml).
+dataset = "jrc-efas"
+folder = "data/raw/jrc-flood-hazard"
+return_years = [10, 20, 50, 100, 200, 500]
+
+[exposure]
+# Land use: the last CORINE survey of the land-cover step (corine-at, CC BY 4.0) on the terrain grid; units abroad
+# have no CORINE of Austria and count no assets (the game charges no foreign unit). People: the GHS-POP epoch of the
+# population step (JRC, CC BY 4.0).
+landuse = "corine-at-2018"
+classes = "regions/common/flood_damage_corine.csv"
+curves = "regions/common/flood_damage.toml"
+population_epoch = 2020

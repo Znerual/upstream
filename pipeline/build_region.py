@@ -46,8 +46,8 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology", "boundaries", "calibrate", "emissions", "wetlands", "sediment", "display",
-         "wells", "modflow"]
+         "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology", "boundaries", "calibrate", "emissions", "wetlands", "sediment",
+         "flood", "display", "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
@@ -337,6 +337,71 @@ def record_display(out: pathlib.Path, config: pathlib.Path, inputs: list[pathlib
         "outputs": {p.relative_to(out).as_posix(): sha256(p) for p in outputs if p.is_file()},
     }
     file.write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+# --- flood maps (docs/modules/flood-maps.md) --------------------------------------------------------
+
+FLOOD_MAPS_FILE = "flood/exposure.csv"
+FLOOD_MAPS_CODE = ["pipeline/flood_hazard_maps.py", "sim/upstream-cli/src/flood_cmd.rs"]
+
+
+def flood_maps_config(country: str) -> dict | None:
+    """`regions/<country>/flood_maps.toml`, or None (the packages keep the power law of the flood damage)."""
+    path = ROOT / "regions" / country / "flood_maps.toml"
+    return tomllib.loads(path.read_text()) if path.exists() else None
+
+
+def flood_exposure(folder: pathlib.Path, units: pathlib.Path, country: str, force: bool) -> pathlib.Path | None:
+    """Flood maps per unit of the catchment or country folder `folder` and the unit folder `units`: the hazard maps cut
+    to the terrain grid (`flood/<dataset>/`, pipeline/flood_hazard_maps.py), overlaid in Rust (`upstream-cli flood
+    exposure`) on the units, the land use and the population. Writes `flood/<units>/exposure.csv`; returns it (None
+    without a flood_maps.toml of the country)."""
+    cfg = flood_maps_config(country)
+    if cfg is None:
+        print(f"flood: regions/{country}/flood_maps.toml is missing, the packages keep the power law")
+        return None
+    hazard, exposure = cfg["hazard"], cfg["exposure"]
+    cut = folder / "flood" / hazard["dataset"]
+    years = ",".join(str(y) for y in hazard["return_years"])
+    if force or not (cut / "hazard.json").exists():
+        python("flood_hazard_maps.py", hazard["dataset"], ROOT / hazard["folder"], folder / "grid/dem", cut, "--years", years)
+    table = folder / "flood" / units.name / "exposure.csv"
+    population = folder / f"population/ghsl-{exposure['population_epoch']}.bin"
+    landuse = folder / "landcover" / exposure["landuse"]
+    for need in (population, landuse.with_suffix(".bin"), units / "labels.bin"):
+        if not need.exists():
+            raise SystemExit(f"flood: {need} is missing (steps population, landcover, network)")
+    run(CLI, "flood", "exposure", "--grid", folder / "grid/dem", "--units", units, "--hazard", cut, "--landuse", landuse,
+        "--classes", ROOT / exposure["classes"], "--curves", ROOT / exposure["curves"], "--population", population,
+        "--out", table)
+    return table
+
+
+def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> None:
+    """Copies the flood maps into the package as `flood/exposure.csv` and records the section `flood_maps` of the
+    manifest (package_manifest.rs): the code, the processed table and the tables it was made with."""
+    cfg = flood_maps_config(country) or {}
+    target = out / FLOOD_MAPS_FILE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(table, target)
+    inputs = [table, ROOT / "regions" / country / "flood_maps.toml"]
+    inputs += [ROOT / cfg["exposure"][k] for k in ("classes", "curves") if k in cfg.get("exposure", {})]
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest.setdefault("exporters", {})["flood_maps"] = {
+        "code": {c: sha256(ROOT / c) for c in FLOOD_MAPS_CODE},
+        "inputs": {repo_path(p): sha256(p) for p in inputs},
+        "outputs": {FLOOD_MAPS_FILE: sha256(target)},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"flood: {target} ({target.stat().st_size // 1024} KB)")
+
+
+def ship_flood_record(out: pathlib.Path, country: str) -> None:
+    """The flood record of the package, written last: its key covers every package file (flood_cache.rs)."""
+    if (out / "demand").exists():
+        run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_flood_cache", "--",
+            "--out", out, "--regions", ROOT / "regions", "--region", country)
 
 
 # --- SPARTACUS download window --------------------------------------------------------------
@@ -1187,12 +1252,26 @@ class Catchment:
         self.display_landscape(units, out)
         self.display_sites(out)
         record_display(out, self.config_path, display_inputs, terrain_outputs)
+        table = self.dir / "flood" / f"units-{units}" / "exposure.csv"
+        if table.exists():
+            install_flood_maps(out, table, self.config["country"])
         # The flood record ships with the package, written last: its key covers the size and
         # modification time of every package file (sim/upstream-godot/src/flood_cache.rs). The game
         # only reads it; with another library build it keeps its own record in the user cache.
         if (out / "demand").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_flood_cache", "--",
                 "--out", out, "--regions", ROOT / "regions", "--region", self.config["country"])
+
+    def flood(self):
+        """Flood maps per unit for the flood damage of the game (docs/modules/flood-maps.md, `flood_exposure`). The
+        display step puts the table into the package; when the package exists already, this step puts it there and
+        ships the flood record again (its key covers every package file)."""
+        units = self.config["calibration"]["units"]
+        table = flood_exposure(self.dir, self.dir / f"units-{units}", self.config["country"], self.force)
+        out = self.out or ROOT / "data/export" / self.name
+        if table is not None and (out / MANIFEST).exists():
+            install_flood_maps(out, table, self.config["country"])
+            ship_flood_record(out, self.config["country"])
 
     def wetlands(self):
         """Wetland extent per unit for the wetland layer of the game (docs/modules/wetlands.md).

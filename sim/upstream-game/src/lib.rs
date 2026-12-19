@@ -11,6 +11,7 @@ pub mod diplomacy;
 pub mod economy;
 pub mod energy;
 pub mod epidemic;
+pub mod flood_maps;
 pub mod food;
 pub mod gdp;
 pub mod groups;

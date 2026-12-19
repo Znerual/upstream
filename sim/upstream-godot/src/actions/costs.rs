@@ -22,7 +22,7 @@
 //! flood-zone people that working flood-protection projects cover (condition included).
 
 use upstream_game::mandatory;
-use upstream_game::summary::{CostDrivers, FloodFrequency, FloodSite};
+use upstream_game::summary::{CostDrivers, FloodFrequency};
 use upstream_sim::observe::stations::Location;
 use upstream_sim::quality::supply::NodeSeason;
 
@@ -251,10 +251,11 @@ impl Campaign {
     }
 
     /// People of a unit (catchment scale) in the flood zone of the design return period: what a
-    /// flood-protection project of the unit protects.
+    /// flood-protection project of the unit protects (the flood maps of the package, else the
+    /// national exposure table).
     pub fn flood_zone_people(&self, rows: &[DemandRow], unit: usize) -> f64 {
         let design = self.cfg.rules.flood.design_return_years;
-        rows.get(unit).map_or(0.0, |r| r.population) * mandatory::exposure_share(&self.cfg, design)
+        rows.get(unit).map_or(0.0, |r| r.population) * self.flood_zone_share(unit, design)
     }
 
     /// Share (0 to 1) of the flood-zone people of every unit that working flood-protection
@@ -379,21 +380,7 @@ impl Campaign {
                 *p = p.max(*q);
             }
         }
-        let protection = self.protection_m3s(rows);
-        let fk = mandatory::flood_scale(&self.cfg, k);
-        let floods = (0..self.units)
-            .filter(|&u| self.owners.is_own(u))
-            .filter_map(|u| {
-                let g = self.flood_statistics(u)?;
-                Some(FloodSite {
-                    unit: u,
-                    peak_m3s: peaks[u],
-                    annual_max: g,
-                    protection_m3s: protection[u],
-                    people: rows[u].population * fk,
-                })
-            })
-            .collect();
+        let floods = self.flood_sites(rows, &peaks, k);
         let own_works = |v: &[f64]| -> f64 {
             v.iter()
                 .enumerate()

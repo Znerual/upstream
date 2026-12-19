@@ -653,6 +653,9 @@ pub struct FloodRules {
     pub regional_share: f64,
     /// Return period of a finished flood-protection project, years.
     pub design_return_years: f64,
+    /// Return period below which the flood maps flood nothing (bankfull), years; between it and
+    /// the first map the footprint grows linearly in the log of the years (`flood_maps.rs`).
+    pub map_onset_years: f64,
     /// Largest return period a message names; rarer floods are "beyond the record" (the record
     /// of the flood statistics supports estimates up to a few times its length).
     pub max_shown_return_years: f64,
@@ -856,6 +859,10 @@ pub struct CountryData {
     /// Years in which the largest camps govern together (`politics`).
     #[serde(default)]
     pub grand_coalition: Option<crate::politics::tables::GrandCoalition>,
+    /// Asset values of the flood maps (`flood_maps.rs`); `None`: a package's flood maps count
+    /// no damage.
+    #[serde(default)]
+    pub flood_assets: Option<crate::flood_maps::FloodAssets>,
 }
 
 #[derive(Deserialize)]
@@ -1143,6 +1150,18 @@ impl Config {
         }
         if f.exposure.first().is_some_and(|p| p[0] < 1.0) {
             errs.push("flood.exposure: return periods start at 1 year".into());
+        }
+        if f.map_onset_years < 1.0 {
+            errs.push("flood.map_onset_years: at least 1 year".into());
+        }
+        if let Some(a) = &c.flood_assets {
+            need(&mut errs, "country", "flood_assets", &a.source);
+            if a.class.is_empty()
+                || a.reference_gdp_meur <= 0.0
+                || a.class.iter().any(|k| k.max_damage_eur_m2 < 0.0)
+            {
+                errs.push("flood_assets: needs classes, values >= 0 and a reference GDP".into());
+            }
         }
         if r.grants.payout_years < 0.25 || r.grants.pace_min > r.grants.pace_max {
             errs.push("grants: bad payout or pace range".into());
