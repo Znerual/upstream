@@ -372,6 +372,10 @@ pub struct Game {
         Vec<f64>,
         Vec<u32>,
     ),
+    /// Heat response of the household demand that the campaign orders for the coming season,
+    /// applied once its weather is known (`weather_links.rs`), and what it gave.
+    pub household_heat: Option<crate::weather_links::HeatOrder>,
+    pub last_heat: Option<crate::weather_links::HeatApplied>,
 }
 
 /// Weather of a day for the game's basin, with the land-use effects the landscape added to it.
@@ -811,6 +815,8 @@ impl Game {
             weather: crate::weather_map::SeasonWeather::default(),
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
+            household_heat: None,
+            last_heat: None,
         };
         game.model.water = water;
         if simulate
@@ -1278,6 +1284,15 @@ impl Game {
                 );
             }
         }
+        // The heat response of the household demand, now that the season's weather is known.
+        self.last_heat = self.household_heat.take().map(|order| {
+            let to = self.cursor
+                + self.package.dates[self.cursor..]
+                    .iter()
+                    .take_while(|d| **d < end_exclusive)
+                    .count();
+            order.apply(&self.package, self.cursor, to, self.model.water.as_mut())
+        });
         let units = self.package.units();
         let outlet = self.package.outlet;
         let other_outlets: Vec<usize> = (0..units)
@@ -1516,7 +1531,7 @@ upstream_sim::snapshot! { Game {
         weather: crate::weather_map::SeasonWeather,
         hazards: Option<upstream_sim::hazards::Hazards>,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, household_heat, last_heat }
 } }
 
 #[cfg(test)]

@@ -659,10 +659,20 @@ pub fn resolve_turn(
         events.push(Event::ProjectRetired { project: c });
     }
 
-    // 4. Economy and demand response.
+    // 4. Economy and demand response. Floods and chronic shortages leave lasting losses of
+    // potential output, shortages bring use restrictions (`links.rs`).
+    crate::links::step_capital(
+        cfg,
+        &mut st,
+        flood_damage,
+        economy::output_gap(cfg, summary),
+    );
+    crate::links::step_restrictions(cfg, &mut st, summary);
+    let (_, potential_factor) = economy::potential_parts(cfg, &st);
     let econ = economy::step_economy(cfg, &st, summary, flood_gap);
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
+    st.links.potential_factor = potential_factor;
     let strict = policy::effective_by_kind(cfg, &st, crate::data::PolicyKind::BuildingCode);
     let target = policy::target_demand_multiplier(cfg, policy::tariff_ratio(cfg, &st), strict);
     let k = cfg.rules.elasticity.adjustment;
@@ -1679,6 +1689,35 @@ mod tests {
         let hh = r.sim_inputs.demand_multiplier[Sector::Household as usize];
         assert!(hh < 0.85 && hh > 0.7, "{hh}");
         assert!(r.budget.tariff_revenue > 1.8 * first_rev);
+    }
+
+    /// A drought season cuts the household demand of the next season by the use restrictions
+    /// (`links.rs`); the other sectors keep their multiplier.
+    #[test]
+    fn a_drought_brings_use_restrictions_for_the_next_season() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let mut s = calm();
+        let h = Sector::Household as usize;
+        let lost = 0.2 * s.requested_m3[h];
+        s.delivered_m3[h] -= lost;
+        s.reasons.push(crate::summary::ReasonVolume {
+            sector: Sector::Household,
+            kind: crate::summary::ReasonKind::SourceDry,
+            shortage_m3: lost,
+        });
+        let calm_run = run(&cfg, &st, &calm(), &Decisions::default());
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        let cut = cfg.rules.water_restrictions.as_ref().expect("rules").cut;
+        let m = r.sim_inputs.demand_multiplier;
+        let m0 = calm_run.sim_inputs.demand_multiplier;
+        assert!(
+            (m[h] / m0[h] - (1.0 - cut)).abs() < 1e-9,
+            "{} {}",
+            m[h],
+            m0[h]
+        );
+        assert_eq!(m[Sector::Industry as usize], m0[Sector::Industry as usize]);
     }
 
     #[test]

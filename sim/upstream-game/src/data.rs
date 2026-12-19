@@ -715,6 +715,13 @@ pub struct Rules {
     pub outbreak_response: OutbreakRules,
     pub flood: FloodRules,
     pub drought_response: DroughtRules,
+    /// Links to the simulation (`links.rs`); a missing section switches its link off.
+    #[serde(default)]
+    pub water_weather: Option<crate::links::WaterWeatherRules>,
+    #[serde(default)]
+    pub water_restrictions: Option<crate::links::WaterRestrictionRules>,
+    #[serde(default)]
+    pub capital_loss: Option<crate::links::CapitalLossRules>,
 }
 
 // ---- society.toml ----
@@ -1098,6 +1105,18 @@ impl Config {
             ("drought_response", &r.drought_response.source),
         ] {
             need(&mut errs, "rules", n, s);
+        }
+        for (n, s) in [
+            ("water_weather", r.water_weather.as_ref().map(|x| &x.source)),
+            (
+                "water_restrictions",
+                r.water_restrictions.as_ref().map(|x| &x.source),
+            ),
+            ("capital_loss", r.capital_loss.as_ref().map(|x| &x.source)),
+        ] {
+            if let Some(s) = s {
+                need(&mut errs, "rules", n, s);
+            }
         }
         let c = &self.country;
         need(&mut errs, "country", &c.country.name, &c.country.source);

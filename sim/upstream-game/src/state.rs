@@ -241,6 +241,10 @@ pub struct CountryState {
     pub energy: crate::energy::EnergyState,
     /// Food system: the harvest years played and the price carry (`food.rs`).
     pub food: crate::food::FoodState,
+    /// Links to the simulation: savings of use restrictions, capital lost to floods, scars of
+    /// chronic shortages (`links.rs`).
+    #[serde(default)]
+    pub links: crate::links::LinksState,
 }
 
 impl CountryState {
@@ -342,6 +346,7 @@ impl CountryState {
             grants: GrantState::default(),
             energy: crate::energy::EnergyState::default(),
             food: crate::food::FoodState::default(),
+            links: crate::links::LinksState::default(),
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;

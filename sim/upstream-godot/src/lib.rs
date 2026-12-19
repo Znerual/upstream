@@ -71,6 +71,7 @@ pub mod views;
 mod views_godot;
 pub mod water;
 mod weather_api;
+pub mod weather_links;
 pub mod weather_map;
 mod wetland_api;
 pub mod wetland_views;

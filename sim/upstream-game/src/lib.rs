@@ -14,6 +14,7 @@ pub mod epidemic;
 pub mod food;
 pub mod gdp;
 pub mod groups;
+pub mod links;
 pub mod mandatory;
 pub mod modes;
 pub mod opposition;

@@ -471,16 +471,18 @@ fn print_reaches(c: &Campaign, g: &Game) {
 }
 
 /// Columns of `UPSTREAM_RUNS_SERIES`.
-const SERIES_HEADER: &str = "year,season,gdp_meur_year,potential_meur_year,household_requested_m3,household_delivered_m3,household_multiplier,electricity_demand_gwh,food_year,food_price_index,consumer_food_index,farm_income_index";
+const SERIES_HEADER: &str = "year,season,gdp_meur_year,potential_meur_year,household_requested_m3,household_delivered_m3,household_multiplier,electricity_demand_gwh,food_year,food_price_index,consumer_food_index,farm_income_index,temp_anomaly_k,heat_factor,restriction_saving,potential_factor,lost_capital_meur,shortage_scar,hdd_anomaly,cdd_anomaly,yield_anomaly,domestic_price_change";
 
 /// One season of `UPSTREAM_RUNS_SERIES`.
-fn series_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
+fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
     use upstream_sim::water_use::allocate::Sector;
     let h = Sector::Household as usize;
     let st = &o.turn.state;
     let food = st.food.last();
+    let heat = g.last_heat.unwrap_or_default();
+    let l = &st.links;
     format!(
-        "{},{},{:.3},{:.3},{:.0},{:.0},{:.6},{:.3},{},{:.6},{:.6},{:.6}",
+        "{},{},{:.3},{:.3},{:.0},{:.0},{:.6},{:.3},{},{:.6},{:.6},{:.6},{:.4},{:.6},{:.6},{:.6},{:.3},{:.6},{:.3},{:.3},{:.6},{:.6}",
         o.year,
         o.season.index(),
         o.turn.economy.gdp_meur_year,
@@ -493,6 +495,16 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
         food.map_or(f64::NAN, |y| y.price_index),
         food.map_or(f64::NAN, |y| y.consumer_index),
         food.map_or(f64::NAN, |y| y.farm_income_index),
+        heat.anomaly_k,
+        heat.factor,
+        upstream_game::links::conservation(st),
+        l.potential_factor,
+        l.lost_capital_meur,
+        l.shortage_scar,
+        o.summary.energy.hdd_anomaly,
+        o.summary.energy.cdd_anomaly,
+        food.map_or(f64::NAN, |y| y.yield_anomaly),
+        food.map_or(f64::NAN, |y| y.domestic_price_change),
     )
 }
 
@@ -548,7 +560,7 @@ fn main() {
             let o = c.last().expect("played");
             spent += o.turn.budget.construction;
             if let Some((_, out)) = series.as_mut() {
-                out.push_str(&series_line(o));
+                out.push_str(&series_line(o, &g));
                 out.push('\n');
             }
             if every > 0 && n % every == 0 {

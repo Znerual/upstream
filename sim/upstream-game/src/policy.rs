@@ -456,7 +456,8 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
     SimInputs {
         law: law_from_state(cfg, st),
         permit_scale: strict_mult(cfg, st, PolicyKind::PumpingQuota),
-        demand_multiplier: st.demand_mult,
+        // Use restrictions after shortages cut the household demand on top (`links.rs`).
+        demand_multiplier: crate::links::with_conservation(st.demand_mult, st),
         fertiliser_surplus_multiplier: strict_mult(cfg, st, PolicyKind::FertiliserLimit),
         road_salt_multiplier: strict_mult(cfg, st, PolicyKind::RoadSaltLimit),
         energy_emissions: crate::energy::emissions(cfg, st),

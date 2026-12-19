@@ -1,7 +1,8 @@
 //! Economy proxy and the season budget.
 //!
 //! Output. Potential GDP follows the region's historic real GDP series (`gdp.rs`) or, without one,
-//! grows at the trend rate. The output gap is
+//! grows at the trend rate; capital lost to floods and the scars of chronic shortages lower it for
+//! some years (`links.rs`). The output gap is
 //! `sum_s gdp_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
 //! less) plus the GDP hit of sanctions and the output effects of historic world events
 //! (`world_events.rs`, a boom makes it negative down to -0.1); actual output closes `gap_smoothing` of the distance to
@@ -41,17 +42,25 @@ fn season_time(st: &CountryState) -> f64 {
     f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / f64::from(SEASONS_PER_YEAR)
 }
 
-/// Potential output of the season: the region's historic series when it has one
-/// (`gdp.rs`), else the previous potential grown by the trend of `rules.toml`.
+/// Potential output of the season without the lasting losses of `links.rs`: the region's
+/// historic series when it has one (`gdp.rs`), else the previous potential (before those losses)
+/// grown by the trend of `rules.toml`.
 pub fn potential_at_season(cfg: &Config, st: &CountryState) -> f64 {
     match &cfg.gdp {
         Some(g) => g.at(season_time(st)),
         None => {
-            st.potential_gdp_meur_year
+            st.potential_gdp_meur_year / st.links.potential_factor.max(1e-9)
                 * (1.0 + cfg.rules.economy.trend_growth_annual)
                     .powf(1.0 / f64::from(SEASONS_PER_YEAR))
         }
     }
+}
+
+/// Potential output of the season before the lasting losses and the factor of those losses
+/// (capital lost to floods, scars of chronic shortages; `links.rs`).
+pub fn potential_parts(cfg: &Config, st: &CountryState) -> (f64, f64) {
+    let base = potential_at_season(cfg, st);
+    (base, crate::links::potential_factor(cfg, st, base))
 }
 
 /// Growth of potential output that counts as normal in the season, per year: the series' own
@@ -86,7 +95,8 @@ pub fn step_economy(
     extra_gap: f64,
 ) -> EconomyStep {
     let e = &cfg.rules.economy;
-    let potential = potential_at_season(cfg, st);
+    let (base, factor) = potential_parts(cfg, st);
+    let potential = base * factor;
     let gap = output_gap(cfg, s);
     let hit: f64 = st
         .sanctions

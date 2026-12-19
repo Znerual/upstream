@@ -743,6 +743,9 @@ pub struct Campaign {
     run: run::Run,
     /// What the explanations, the water balance and the advisors keep (`crate::explain`).
     pub explain: crate::explain::Explain,
+    /// Weather normals of the record for the links to the society layer (`actions/weather.rs`),
+    /// built at the first season.
+    weather_normals: Option<Arc<crate::weather_links::WeatherNormals>>,
 }
 
 impl Campaign {
@@ -948,6 +951,7 @@ impl Campaign {
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
+            weather_normals: None,
         };
         let mut campaign = campaign;
         campaign.init_flood_land(&mut game);
@@ -2385,6 +2389,8 @@ impl Campaign {
         if let Some(water) = basin.water.as_mut() {
             self.set_season(&self.model, water, &rows, season, &self.inputs);
         }
+        // The heat response of the household demand, applied when the season's weather is known.
+        self.order_heat(game);
     }
 
     /// Sets the demands, permits and law of the coming season ([`WaterModel::set_season`]); the
@@ -2668,7 +2674,10 @@ impl Campaign {
                 hydro_loss_share: hs.loss_share,
                 pumped_mw: self.inputs.capacity.pumped_storage_mw,
                 peak_shift_gwh: hs.peak_shift_gwh,
+                ..Default::default()
             };
+            // Degree days of the season against the weather the electricity record belongs to.
+            self.degree_days(game, &report, &mut summary.energy);
             // Without the ecology model the diversion reaches count in the flow-based index like
             // the unit reaches.
             let unit_days = report.daily_unit_outflow_m3s.len()
@@ -4100,6 +4109,7 @@ mod subdaily_tests;
 mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+mod weather;
 
 /// What a station measures, in the player's words.
 fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
@@ -4167,5 +4177,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country }
-    runtime { history, preview_base }
+    runtime { history, preview_base, weather_normals }
 } }
