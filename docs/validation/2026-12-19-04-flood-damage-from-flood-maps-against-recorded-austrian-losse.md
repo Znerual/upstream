@@ -55,3 +55,27 @@ better protected than 30 years. A single higher value does not fix the events ei
 while 2002 stays at a third. The power law (whose value per person was fitted to the mean in the 2026-11-24 entry) stays
 closer to the events. Open: a protection level per unit (FLOPROS per state, or HORA/BWV protection data where the
 licence allows), the unmapped small streams.
+
+### Reference campaigns and scenarios (seeds 1 to 3, before and after)
+
+Runs of main's `data/logs/meas/r9.sh` (campaigns to 2100, passive and steady; the scenarios of `scenarios.toml` passive
+and scripted), before with the binary of e66ef53 and the packages without the table, after with the branch and the
+three packages rebuilt with step `flood`; `scenarios.toml` and `modes.toml` unchanged. Means of the three seeds; flood
+damage is the sum of the seasons' "floods" lines, per year over 1950-2023.
+
+| Run | Flood damage, MEUR a year 1950-2023 | Points (to 2100 or end) | Other change |
+|---|---|---|---|
+| Austria campaign, passive | 244 -> 1,672 | 47.1 -> 46.0 | approval 60.0 -> 58.5 |
+| Austria campaign, steady | 218 -> 1,553 | 59.0 -> 57.8 | standing 57.6 -> 53.8, elections lost 9.7 -> 11 |
+| Greimpersdorf campaign, passive / steady | 24 / 21 -> 427 / 421 | 64.2 / 78.3 unchanged | none |
+| Opponitz campaign, passive / steady | 21 / 18 -> 54 / 50 | 69.7 / 79.6 unchanged | none |
+| Austria floods, laws and floods | damage 5,135 -> 67,320 (target 5,300) | 56.1 unchanged | damage target missed in all seeds |
+| Greimpersdorf floods, laws and floods | damage 23 -> 2,937 (target 600) | 66.6 unchanged | damage target missed in all seeds |
+| Austria recovery, scripted | 269 -> 508 | 38.3 -> 37.9 | debt 0.0014 -> 0.0026 of GDP (target 0.0032 missed in seeds 1 and 3) |
+| Austria recovery, passive | 269 -> 507 | 37.1 -> 35.9 | debt 0.0061 -> 0.0099 of GDP |
+
+The other scenarios keep their points and targets (the Ybbs dry and clean-river scenarios have no flood). The flood
+damage of the game rises seven times on Austria and seventeen times on Greimpersdorf (its catchment flood stands for a
+fifth of the country, `flood_scale`), and the scripted levee programme of the floods scenarios no longer reaches the
+damage targets: the levees protect only the share of the mapped 100-year zone they cover up to 100 years, while the
+whole undefended footprint floods above the 30-year base protection in the units without levees.
