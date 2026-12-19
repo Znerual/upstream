@@ -3711,6 +3711,18 @@ msgstr "Hochwasserkarten, Zeile {1}: Jährlichkeit über 1 Jahr und Werte nicht 
 msgid "flood maps: a return period twice for one unit"
 msgstr "Hochwasserkarten: eine Jährlichkeit zweimal für ein Teilgebiet"
 
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood protection row {}: unit,from_year,years,source"
+msgstr "Hochwasserschutz, Zeile {1}: unit,from_year,years,source"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood protection row {}: {e}"
+msgstr "Hochwasserschutz, Zeile {1}: {2}"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood protection row {}: unit {u} of {units}, years at least 1"
+msgstr "Hochwasserschutz, Zeile {1}: Teilgebiet {2} von {3}, Jährlichkeit mindestens 1"
+
 #: sim/upstream-game/src/modes.rs
 msgid "a reserve of {:.2} % of GDP"
 msgstr "eine Rücklage von {1} % des BIP"

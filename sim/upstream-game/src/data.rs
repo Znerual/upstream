@@ -656,6 +656,10 @@ pub struct FloodRules {
     /// Return period below which the flood maps flood nothing (bankfull), years; between it and
     /// the first map the footprint grows linearly in the log of the years (`flood_maps.rs`).
     pub map_onset_years: f64,
+    /// Whether the flood maps value the damage of the units they cover (`true`) or only give the
+    /// flood-zone people and areas of the levee quote, the analysis and the views, the damage
+    /// staying with the power law (`false`; `docs/modules/flood-maps.md`, decision rule).
+    pub map_damage: bool,
     /// Largest return period a message names; rarer floods are "beyond the record" (the record
     /// of the flood statistics supports estimates up to a few times its length).
     pub max_shown_return_years: f64,

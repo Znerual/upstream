@@ -435,19 +435,19 @@ people times `1 + (k - 1) * 0.2` (a catchment flood stands for a flood in a fift
 percent of annual GDP of damage (cap 12) and costs `0.3 * damage / GDP` of the season's output.
 Reconnected floodplains, polders and storm-water basins (roadmap item 14) act as a lower `Q`: they lower the simulated
 peak of their reach and the reaches below, without changing the damage function.
-**Flood maps.** A package with `flood/exposure.csv` (the Austrian packages from 2026-12-19) values the flood of a unit on
-the JRC river flood hazard maps instead of the power law above: footprint (area, depth, people, damage-equivalent area
-per land-use class) at the return period of `Q`, flooded where `T` exceeds the protection of each share of the unit,
-damage from the JRC maximum damage per land-use class scaled with real GDP (`docs/modules/flood-maps.md`). The power
-law stays as the fallback of a package without the table. With the game's 30-year protection the maps overestimate the
-recorded losses (mean 1,099 against 240 to 285 MEUR a year). A unit off the maps (no rows) keeps the power law; see the validation there.
+**Flood maps.** A package with `flood/exposure.csv` (the Austrian packages from 2026-12-19) has the JRC river flood
+hazard maps per unit: footprint (area, depth, people, damage-equivalent area per land-use class) by return period and a
+protection standard per unit (`docs/modules/flood-maps.md`). They give the flood-zone people of the levee quote and the
+levee cover and the analysis measure; the damage stays with the power law above (`[flood] map_damage = false`) because
+the maps did not meet the decision rule of 2026-12-19 (2013 at 0.08 times the recorded loss; `docs/validation.md`
+2026-12-19-04). With `map_damage = true` the mapped units are valued on the maps.
 
 **How prevention lowers the costs (through the simulation, not by discounts).**
 
 | Cost | Lever | Test |
 |---|---|---|
 | Flood repair | levees raise `Q_p` to the HQ100 of the unit (same hydrology, lower damage) | `actions::costs::tests::flood_protection_lowers_flood_repair_with_the_same_hydrology`, `mandatory::tests::protection_and_lower_peaks_reduce_flood_damage` |
-| Flood repair (flood maps) | levees protect their share of the mapped 100-year zone up to the design flood; lower peaks shrink the footprint | `actions::flood_maps_tests::levees_keep_the_mapped_zone_dry_up_to_the_design_flood`, `mandatory::tests::levees_and_lower_peaks_reduce_the_mapped_damage` |
+| Flood repair (flood maps, `map_damage = true`) | levees protect their share of the mapped 100-year zone up to the design flood; lower peaks shrink the footprint | `actions::flood_maps_tests::levees_keep_the_mapped_zone_dry_up_to_the_design_flood`, `mandatory::tests::levees_and_lower_peaks_reduce_the_mapped_damage` |
 | Flood repair | a reservoir lowers the simulated peak of its reach | `actions::costs::tests::reservoir_lowers_peaks_and_flood_repair` |
 | Flood repair | a reconnected floodplain and a polder lower the peaks of their unit; Greimpersdorf 1954-2023: repair -42 % (all floodplain reconnected), -91 % (polders), `docs/validation.md` | `actions::flood_land_tests::floodplain_and_polder_lower_peaks_and_flood_repair` |
 | Flood repair | none below the protection, rising above | `mandatory::tests::no_damage_below_the_protection_and_rising_above_it`, `turn::tests::flood_damage_enters_budget_events_approval_and_output` |

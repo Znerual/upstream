@@ -9,10 +9,13 @@ use upstream_game::summary::FloodFrequency;
 const TABLE: &str = "unit,return_years,area_km2,depth_m,people_share,damage_m2_residential,damage_m2_agriculture\n\
     3,10,0.2,0.5,0.02,20000,100000\n3,100,0.8,1.2,0.10,150000,400000\n3,500,1.2,1.8,0.15,250000,600000\n";
 
-/// Campaign with the flood statistics of the outlet placed below its first-season peak (as in
-/// `costs.rs`) and the table above as the package's flood maps.
+/// Campaign with the maps valuing the damage (`map_damage`), the flood statistics of the outlet
+/// placed below its first-season peak (as in `costs.rs`) and the table above as the package's
+/// flood maps.
 fn maps_campaign() -> (Campaign, Game, FloodFrequency) {
     let (mut c, mut g) = campaign_with(1.0, true);
+    // The maps value the damage here (the switch itself: `the_units_own_protection_and_the_damage_switch`).
+    c.cfg.rules.flood.map_damage = true;
     let first = c.advance(&mut g).unwrap().clone();
     let peak = first
         .report
@@ -65,7 +68,7 @@ fn levees_keep_the_mapped_zone_dry_up_to_the_design_flood() {
     let damage = |c: &Campaign, years: f64| -> f64 {
         let mut peaks = vec![0.0; units];
         peaks[3] = gev.quantile(years);
-        c.flood_sites(&rows, &peaks, k)
+        c.flood_sites(&rows, &peaks, k, 2000)
             .iter()
             .map(|s| upstream_game::mandatory::flood_damage(&cfg, s, 300_000.0).damage_meur)
             .sum()
@@ -117,7 +120,7 @@ fn units_off_the_maps_keep_the_power_law() {
     let k = c.scale(&rows);
     let mut peaks = vec![0.0; c.units];
     peaks[3] = gev.quantile(60.0);
-    let sites = c.flood_sites(&rows, &peaks, k);
+    let sites = c.flood_sites(&rows, &peaks, k, 2000);
     let outlet = sites.iter().find(|s| s.unit == 3).unwrap();
     assert!(outlet.mapped.is_some());
     assert!(
@@ -132,4 +135,48 @@ fn units_off_the_maps_keep_the_power_law() {
         upstream_game::mandatory::exposure_share(c.config(), design)
     );
     assert!((c.flood_zone_share(3, design) - 0.10).abs() < 1e-9);
+}
+
+/// The unit's own standard replaces the country's base on the maps and follows its years; with
+/// `map_damage = false` the maps give only the flood-zone people and the power law values the
+/// damage.
+#[test]
+fn the_units_own_protection_and_the_damage_switch() {
+    let (mut c, g, gev) = maps_campaign();
+    let rows = c.demand_now(&g);
+    let k = c.scale(&rows);
+    let cfg = c.config().clone();
+    let mut maps = c.flood_maps().unwrap().clone();
+    maps.read_protection("unit,from_year,years,source\n3,0,300,state\n3,2012,1000,dam\n")
+        .unwrap();
+    c.set_flood_maps(Some(maps));
+    let damage = |c: &Campaign, years: f64, year: i32| -> f64 {
+        let mut peaks = vec![0.0; c.units];
+        peaks[3] = gev.quantile(years);
+        c.flood_sites(&rows, &peaks, k, year)
+            .iter()
+            .map(|s| upstream_game::mandatory::flood_damage(&cfg, s, 300_000.0).damage_meur)
+            .sum()
+    };
+    assert_eq!(damage(&c, 200.0, 2000), 0.0, "below the unit's 300 years");
+    assert!(damage(&c, 500.0, 2000) > 0.0, "above them");
+    assert_eq!(
+        damage(&c, 500.0, 2013),
+        0.0,
+        "the dam of 2012 holds 1000 years"
+    );
+    let mut off = c.config().clone();
+    off.rules.flood.map_damage = false;
+    c.cfg = off;
+    let mut peaks = vec![0.0; c.units];
+    peaks[3] = gev.quantile(500.0);
+    let sites = c.flood_sites(&rows, &peaks, k, 2000);
+    assert!(
+        sites.iter().all(|s| s.mapped.is_none()),
+        "the power law values the damage"
+    );
+    assert!(
+        (c.flood_zone_share(3, 100.0) - 0.10).abs() < 1e-9,
+        "the maps still give the zone"
+    );
 }

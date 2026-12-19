@@ -398,11 +398,11 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     unit) and on the combined-sewer overflows of the quality chain. On Greimpersdorf 1954-2023, reconnecting all restorable
     floodplain lowers the mean annual outlet maximum by about 14 percent and the flood repair by about 40 percent; urban
     measures do not change the daily river peaks of the Ybbs (`docs/validation.md`).
-    Flood damage from flood maps (2026-12-19, in review): per unit and return period the inundated area, depth, people
-    and damage-equivalent area by land use from the JRC river flood hazard maps, valued with the JRC depth-damage
-    functions and Austrian maximum damages; the power law stays as fallback (`docs/modules/flood-maps.md`). Open: the
-    existing protection per unit (with the game's 30 years the maps overestimate the recorded losses about four times),
-    the unmapped small streams.
+    Flood maps (2026-12-19, in review): per unit and return period the inundated area, depth, people and
+    damage-equivalent area by land use from the JRC river flood hazard maps, with a protection standard per unit
+    (FLOPROS, dated places); they give the flood-zone people of the levee quote and the analysis measure. The damage
+    stays with the power law: the maps missed the 2013 loss by a factor of twelve under the decision rule
+    (`docs/modules/flood-maps.md`). Open: dated protection along the Danube and the unmapped small streams.
 
 Added 2026-11-24 (user decision; not yet ordered among each other, suggested order for Austria: 15, 16, 17, 18,
 then 19-22):

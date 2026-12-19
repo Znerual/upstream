@@ -73,6 +73,9 @@ pub struct FloodMaps {
     /// Damage classes, the order of [`MapPoint::damage_m2`].
     pub classes: Vec<String>,
     pub units: Vec<Vec<MapPoint>>,
+    /// Protection standard per unit as `(from_year, years)` in increasing years
+    /// (`flood/protection.csv`, [`FloodMaps::read_protection`]); empty: the country's base.
+    pub protection: Vec<Vec<(i32, f64)>>,
 }
 
 /// Unprotected footprint of an event (catchment scale, damage-equivalent areas per class).
@@ -124,6 +127,7 @@ impl FloodMaps {
         let mut maps = FloodMaps {
             classes,
             units: vec![Vec::new(); units],
+            protection: Vec::new(),
         };
         for (i, line) in lines.enumerate() {
             let v = line
@@ -217,6 +221,61 @@ impl FloodMaps {
     /// Share of the people of `unit` living in the flood zone of the return period `years`.
     pub fn people_share(&self, unit: usize, years: f64, onset_years: f64) -> f64 {
         self.footprint(unit, years, onset_years).people_share
+    }
+
+    /// Reads the protection table `unit,from_year,years,source` (one row per unit and year from
+    /// which a standard holds; `upstream-cli flood protection`).
+    pub fn read_protection(&mut self, text: &str) -> Result<(), String> {
+        let units = self.units.len();
+        let mut out: Vec<Vec<(i32, f64)>> = vec![Vec::new(); units];
+        for (i, line) in text.lines().enumerate().skip(1) {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut f = line.splitn(4, ',');
+            let (Some(u), Some(from), Some(years)) = (f.next(), f.next(), f.next()) else {
+                return Err(format!(
+                    "flood protection row {}: unit,from_year,years,source",
+                    i + 1
+                ));
+            };
+            let u: usize = u
+                .trim()
+                .parse()
+                .map_err(|e| format!("flood protection row {}: {e}", i + 1))?;
+            let from: i32 = from
+                .trim()
+                .parse()
+                .map_err(|e| format!("flood protection row {}: {e}", i + 1))?;
+            let years: f64 = years
+                .trim()
+                .parse()
+                .map_err(|e| format!("flood protection row {}: {e}", i + 1))?;
+            if u >= units || years.is_nan() || years < 1.0 {
+                return Err(format!(
+                    "flood protection row {}: unit {u} of {units}, years at least 1",
+                    i + 1
+                ));
+            }
+            out[u].push((from, years));
+        }
+        for p in &mut out {
+            p.sort_by_key(|(from, _)| *from);
+        }
+        self.protection = out;
+        Ok(())
+    }
+
+    /// Protection standard of `unit` in `year` (the last row from that year or before; `None`
+    /// without rows: the country's base).
+    pub fn protection_years(&self, unit: usize, year: i32) -> Option<f64> {
+        self.protection
+            .get(unit)?
+            .iter()
+            .take_while(|(from, _)| *from <= year)
+            .last()
+            .map(|(_, y)| *y)
     }
 
     /// Whether the maps cover `unit`: it has rows in the table (some water at some mapped return
@@ -350,5 +409,27 @@ mod tests {
             assert!(f.area_km2 >= last.area_km2 && f.people_share >= last.people_share);
             last = f;
         }
+    }
+
+    #[test]
+    fn protection_follows_the_years_of_its_rows() {
+        let mut m = maps();
+        assert_eq!(m.protection_years(1, 2000), None);
+        m.read_protection(
+            "unit,from_year,years,source\n1,2012,100,dam\n1,0,1.5,none\n2,0,300,state\n",
+        )
+        .unwrap();
+        assert_eq!(m.protection_years(1, 1954), Some(1.5));
+        assert_eq!(m.protection_years(1, 2012), Some(100.0));
+        assert_eq!(m.protection_years(2, 2013), Some(300.0));
+        assert_eq!(m.protection_years(0, 2013), None);
+        assert!(
+            m.read_protection("unit,from_year,years,source\n3,0,100,x\n")
+                .is_err()
+        );
+        assert!(
+            m.read_protection("unit,from_year,years,source\n1,0,0.5,x\n")
+                .is_err()
+        );
     }
 }

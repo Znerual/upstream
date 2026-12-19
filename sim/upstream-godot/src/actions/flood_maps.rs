@@ -15,14 +15,26 @@ use crate::water::DemandRow;
 
 /// The table in the package.
 pub const FILE: &str = "flood/exposure.csv";
+/// The protection standards per unit (optional; without it the country's base return period).
+pub const PROTECTION_FILE: &str = "flood/protection.csv";
 
 /// Reads the flood maps of the package in `dir` (`None` without the file).
 pub fn load(dir: &Path, units: usize) -> Result<Option<FloodMaps>, String> {
     let path = dir.join(FILE);
     match std::fs::read_to_string(&path) {
-        Ok(text) => FloodMaps::parse(&text, units)
-            .map(Some)
-            .map_err(|e| format!("{}: {e}", path.display())),
+        Ok(text) => {
+            let mut maps =
+                FloodMaps::parse(&text, units).map_err(|e| format!("{}: {e}", path.display()))?;
+            let file = dir.join(PROTECTION_FILE);
+            match std::fs::read_to_string(&file) {
+                Ok(t) => maps
+                    .read_protection(&t)
+                    .map_err(|e| format!("{}: {e}", file.display()))?,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("{}: {e}", file.display())),
+            }
+            Ok(Some(maps))
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
@@ -50,7 +62,7 @@ impl Campaign {
     /// The unprotected footprint of a peak with return period `years` at `unit` on the maps.
     pub(super) fn mapped_flood(&self, unit: usize, years: f64) -> Option<MappedFlood> {
         self.flood_maps()
-            .filter(|m| m.covers(unit))
+            .filter(|m| self.cfg.rules.flood.map_damage && m.covers(unit))
             .map(|m| m.event(&self.cfg, unit, years))
     }
 
@@ -75,10 +87,16 @@ impl Campaign {
     /// The flood sites of the player's units with flood statistics for the peaks `peaks`
     /// (highest daily outflow per unit, m3/s), the demand rows `rows` and the country scale `k`
     /// (the cost drivers of a season; the record replay of `examples/flood_record_damage.rs`).
-    pub fn flood_sites(&self, rows: &[DemandRow], peaks: &[f64], k: f64) -> Vec<FloodSite> {
+    pub fn flood_sites(
+        &self,
+        rows: &[DemandRow],
+        peaks: &[f64],
+        k: f64,
+        year: i32,
+    ) -> Vec<FloodSite> {
         let protection = self.protection_m3s(rows);
         let cover = self.flood_protection_cover(rows);
-        let base_years = self.cfg.country.country.flood_protection_years;
+        let country_base = self.cfg.country.country.flood_protection_years;
         let design_years = self.cfg.rules.flood.design_return_years;
         let fk = mandatory::flood_scale(&self.cfg, k);
         (0..self.units)
@@ -87,6 +105,12 @@ impl Campaign {
                 let g = self.flood_statistics(u)?;
                 let peak = peaks.get(u).copied().unwrap_or(0.0);
                 let mapped = self.mapped_flood(u, g.return_period(peak));
+                // The unit's own standard on the maps (`flood/protection.csv`), else the country's.
+                let base_years = self
+                    .flood_maps()
+                    .and_then(|m| m.protection_years(u, year))
+                    .filter(|_| mapped.is_some())
+                    .unwrap_or(country_base);
                 // On the maps the unit floods above its lowest protection: the base return
                 // period unless levees cover all of it.
                 let protection_m3s = match mapped {

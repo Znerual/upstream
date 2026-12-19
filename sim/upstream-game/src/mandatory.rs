@@ -364,7 +364,7 @@ pub fn flood_damage(cfg: &Config, site: &FloodSite, gdp_meur_year: f64) -> Flood
             1.0 - cover
         } else {
             0.0
-        } + if years > site.design_years {
+        } + if years > site.design_years.max(site.base_years) {
             cover
         } else {
             0.0

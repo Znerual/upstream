@@ -342,7 +342,8 @@ def record_display(out: pathlib.Path, config: pathlib.Path, inputs: list[pathlib
 # --- flood maps (docs/modules/flood-maps.md) --------------------------------------------------------
 
 FLOOD_MAPS_FILE = "flood/exposure.csv"
-FLOOD_MAPS_CODE = ["pipeline/flood_hazard_maps.py", "sim/upstream-cli/src/flood_cmd.rs"]
+FLOOD_PROTECTION_FILE = "flood/protection.csv"
+FLOOD_MAPS_CODE = ["pipeline/flood_hazard_maps.py", "pipeline/flood_protection_maps.py", "sim/upstream-cli/src/flood_cmd.rs"]
 
 
 def flood_maps_config(country: str) -> dict | None:
@@ -374,7 +375,29 @@ def flood_exposure(folder: pathlib.Path, units: pathlib.Path, country: str, forc
     run(CLI, "flood", "exposure", "--grid", folder / "grid/dem", "--units", units, "--hazard", cut, "--landuse", landuse,
         "--classes", ROOT / exposure["classes"], "--curves", ROOT / exposure["curves"], "--population", population,
         "--out", table)
+    flood_protection(folder, units, table, cfg)
     return table
+
+
+def flood_protection(folder: pathlib.Path, units: pathlib.Path, table: pathlib.Path, cfg: dict) -> None:
+    """Protection standard per mapped unit (`[protection]` of flood_maps.toml): the polygons and the dated places
+    converted to the terrain grid (pipeline/flood_protection_maps.py), the value per unit chosen in Rust
+    (`upstream-cli flood protection`). Writes `protection.csv` beside the exposure table; removes it without
+    `[protection]`."""
+    out = table.with_name("protection.csv")
+    prot = cfg.get("protection")
+    if prot is None:
+        out.unlink(missing_ok=True)
+        return
+    work = folder / "flood" / "protection"
+    work.mkdir(parents=True, exist_ok=True)
+    points = work / "places.json"
+    points.write_text(json.dumps(prot.get("place", []), indent=1) + "\n")
+    population = folder / f"population/ghsl-{cfg['exposure']['population_epoch']}.bin"
+    python("flood_protection_maps.py", ROOT / prot["shapefile"], prot["field"], folder / "grid/dem", points, work)
+    run(CLI, "flood", "protection", "--grid", folder / "grid/dem", "--units", units, "--exposure", table,
+        "--population", population, "--standard", work / "standard.bin", "--points", work / "points.csv",
+        "--source", prot["source_id"], "--out", out)
 
 
 def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> None:
@@ -386,12 +409,20 @@ def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> 
     shutil.copyfile(table, target)
     inputs = [table, ROOT / "regions" / country / "flood_maps.toml"]
     inputs += [ROOT / cfg["exposure"][k] for k in ("classes", "curves") if k in cfg.get("exposure", {})]
+    outputs = [FLOOD_MAPS_FILE]
+    protection = table.with_name("protection.csv")
+    if protection.exists():
+        shutil.copyfile(protection, out / FLOOD_PROTECTION_FILE)
+        inputs.append(protection)
+        outputs.append(FLOOD_PROTECTION_FILE)
+    else:
+        (out / FLOOD_PROTECTION_FILE).unlink(missing_ok=True)
     file = out / MANIFEST
     manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
     manifest.setdefault("exporters", {})["flood_maps"] = {
         "code": {c: sha256(ROOT / c) for c in FLOOD_MAPS_CODE},
         "inputs": {repo_path(p): sha256(p) for p in inputs},
-        "outputs": {FLOOD_MAPS_FILE: sha256(target)},
+        "outputs": {o: sha256(out / o) for o in outputs},
     }
     file.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"flood: {target} ({target.stat().st_size // 1024} KB)")

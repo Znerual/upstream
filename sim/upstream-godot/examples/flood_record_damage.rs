@@ -42,7 +42,7 @@ fn main() {
             .gdp
             .as_ref()
             .map_or(cfg.country.country.gdp_meur_year, |s| s.year_value(year));
-        let sites = c.flood_sites(&rows, &peaks, k);
+        let sites = c.flood_sites(&rows, &peaks, k, year);
         let law_sites = c.power_law_sites(&sites, &rows);
         let value = |sites: &[upstream_game::summary::FloodSite]| {
             let d: Vec<_> = sites

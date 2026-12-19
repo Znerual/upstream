@@ -1,11 +1,16 @@
 # Flood maps and flood damage by land use
 
+Status (2026-12-19): the maps give the flood-zone people of the levee quote and of the analysis measure and the mapped
+area of a unit; the flood damage stays with the power law of `docs/modules/society.md` (`[flood] map_damage = false`),
+because the maps with the protection per unit miss the 2013 loss by a factor of twelve (section 5, decision rule).
+
 Code: `sim/upstream-game/src/flood_maps.rs` (the table and the damage), `mandatory::flood_damage` (the damage of a flood
 site), `sim/upstream-godot/src/actions/flood_maps.rs` (loading, flood sites of a season, flood-zone people),
 `sim/upstream-cli/src/flood_cmd.rs` (overlay), `pipeline/flood_hazard_maps.py` (cut of the maps), step `flood` of
 `pipeline/build_region.py` and `pipeline/build_country.py`. Tables: `regions/austria/flood_maps.toml`,
 `regions/common/flood_damage.toml`, `regions/common/flood_damage_corine.csv`, `[flood_assets]` of
-`regions/austria/society.toml`, `[flood] map_onset_years` of `regions/common/rules.toml`. Validation:
+`regions/austria/society.toml`, `[flood] map_onset_years` and `map_damage` of `regions/common/rules.toml`, `[protection]`
+of `regions/austria/flood_maps.toml` (`pipeline/flood_protection_maps.py`, `upstream-cli flood protection`). Validation:
 `sim/upstream-godot/examples/flood_record_damage.rs`, `docs/validation.md` (2026-12-19). Units: km2, m, m2, million EUR
 at 2020 prices.
 
@@ -60,15 +65,31 @@ For a unit with a peak `Q` of return period `T` (the unit's GEV, `docs/modules/s
 1. **Footprint** at `T`: linear in `ln T` between the mapped return periods, falling linearly in `ln T` to zero at the
    bankfull onset `T_0 = 1.5` years (`map_onset_years`; the mean annual flood of a GEV is near 2.3 years, the bankfull
    flow near 1.5 years, Leopold, Wolman and Miller 1964) below the first map, the 500-year map above it.
-2. **Protection**: the share `1 - cover` of the unit is protected to `T_base = flood_protection_years` (Austria: 30,
-   estimated), the share `cover` (levee projects of the player, condition-weighted, of the people of the mapped 100-year
-   zone) to the design `T_d = 100` years. Flooded share `f = (1 - cover) [T > T_base] + cover [T > T_d]`: a protection
+2. **Protection**: the share `1 - cover` of the unit is protected to the unit's own standard `T_base` in the game year
+   (`flood/protection.csv`, below; without it the country's `flood_protection_years`, Austria 30, estimated), the share
+   `cover` (levee projects of the player, condition-weighted, of the people of the mapped 100-year
+   zone) to the design `T_d = 100` years or `T_base` if higher. Flooded share
+   `f = (1 - cover) [T > T_base] + cover [T > max(T_d, T_base)]`: a protection
    that is overtopped floods its whole undefended footprint (the maps are undefended).
 3. **Damage** `= f * sum_c A_c(T) * v_c * s * GDP_t / GDP_2010` with `A_c` the damage-equivalent area, `v_c` the
    maximum damage, `s` the catchment scale of the flood (`1 + (k - 1) * 0.2`, 1 for a country package) and the real GDP
    of the game year over that of 2010 (353,482 MEUR at 2020 prices) for the growth of the asset stock. People flooded
    `= f * P * people_share(T)`. Fund share, insurance and Katastrophenfonds shares, approval and output effects are
    those of the power law.
+
+**Protection per unit** (`[protection]` of `regions/austria/flood_maps.toml`): the FLOPROS merged layer (Scussolini et
+al. 2016, river standard `MerL_Riv` of the first sub-national unit; Austrian states) that holds most of the unit's people,
+for all years: 100 years in Vorarlberg, Tirol, Salzburg, Kaernten, Steiermark and Burgenland, 1,000 years in Ober- and
+Niederoesterreich and Wien (the design-layer maximum of the Danube with its hydropower dams and of Vienna). Dated places
+replace it in the unit under them: Machland Nord (Mauthausen to Grein, units 419, 420 and 466 of the country package)
+the bankfull flow until 2011 and 100 years from 2012 (dam built 2009 to 2012, Land Oberoesterreich); the Danube in
+Vienna (units 389 and 432) 10,000 years from 1988 (Neue Donau relief channel 1972 to 1988 for 14,000 m3/s, Stadt Wien;
+FLOPROS design layer). Country package: 375 units at 100 years, 108 at 1,000; the Ybbs units lie in Niederoesterreich
+(1,000 years). No value was fitted to recorded losses.
+
+**Switch** `[flood] map_damage`: `true` values the damage of the mapped units on the maps; `false` (the default since
+the decision rule below) keeps the power law for the damage and uses the maps only for the flood-zone people of the
+levee quote and the levee cover, the analysis measure `flood_zone` and the mapped area (`flood_zone_km2`).
 
 Reservoirs, polders and reconnected floodplains lower `Q` and therefore `T` and the footprint; levees raise the
 protection of their share; land use enters through the classes (fewer houses in the zone, less damage). Without
@@ -90,26 +111,38 @@ WIFO; EUSF aid of 134 MEUR consistent), 2005 about 0.78 bn (EUSF aid 14.8 MEUR a
 | flood maps, `T_base` 30 | 20,392 (+407 %) | 1,077 (+39 %) | 21,983 (+2,132 %) | 1,099 |
 | flood maps, `T_base` 80 (sensitivity) | 1,556 (-61 %) | 502 (-35 %) | 12,516 (+1,171 %) | 393 |
 | flood maps, `T_base` 100 (sensitivity) | 1,466 (-64 %) | 499 (-36 %) | 1 (-100 %) | 177 |
+| flood maps, protection per unit (FLOPROS and dated places) | 3,544 (x 0.88) | 754 (x 0.97) | 80 (x 0.08) | 367 (x 1.3 to 1.5) |
 
 The flood-map rows value the units off the maps (no rows in the table) with the power law, as the game does.
 With the game's protection of 30 years the maps overestimate the mean four times and the large events five to twenty
 times: the overtopped units flood their whole undefended footprint, and the Danube units (an HQ100 footprint of 2 to 4
-bn EUR each) dominate. The result depends mostly on the protection, which no Austrian data set gives per unit.
-FLOPROS (Scussolini et al. 2016) gives 100 years for the Austrian design and urban policy layers, 30 years for rural
-policy and 48 to 146 years (area mean 80) in the model layer; the two sensitivity rows use those values and are not
-fitted. No parameter was changed after the comparison.
+bn EUR each) dominate. FLOPROS (Scussolini et al. 2016) gives 100 years for the Austrian design and urban policy
+layers, 30 years for rural policy and 48 to 146 years (area mean 80) in the model layer; the two uniform sensitivity
+rows use those values and are not fitted.
+
+**Decision rule** (fixed by the user on 2026-12-19 before the per-unit run): the maps become the damage default only if
+each of 2002, 2005 and 2013 lies within a factor of about 2 of the recorded loss and the 1950-2023 mean within a factor
+of 2. With the protection per unit 2002 and 2005 agree (0.88 and 0.97 times the record) and the mean is 1.3 to 1.5
+times the Rechnungshof range, but 2013 is 0.08 times the record: the 1,000 years of the merged layer for Upper and
+Lower Austria keep the Danube units dry, while the 2013 flood did great damage in places without such protection (the
+Eferding basin upstream of Linz, Land Oberoesterreich 2023). The rule is not met; the power law stays the damage default (`map_damage =
+false`). No value was changed after the comparison.
 
 ## 6. Tests
 
 `flood_maps::tests` (parse, interpolation in `ln T`, monotonic footprint), `mandatory::tests::mapped_damage_follows_the_footprint_and_the_asset_values`,
 `mandatory::tests::levees_and_lower_peaks_reduce_the_mapped_damage`, `actions::flood_maps_tests` (the season loop values
 its floods on the maps; levees keep the mapped zone dry up to the design flood and are overtopped above it; a package
-without the table keeps the power law), `flood_cmd::tests` (overlay and tally).
+without the table keeps the power law; the unit's own protection follows its years; `map_damage = false` keeps the
+power law for the damage and the maps for the zone), `flood_maps::tests::protection_follows_the_years_of_its_rows`,
+`flood_cmd::tests` (overlay and tally; the standard of most people and the dated places).
 
 ## 7. Limits
 
 - Undefended maps with a single protection level per share of a unit: a real dike breach or a partial overtopping is not
-  resolved, and existing protection along the Danube (100 to 1,000 years and more) is not represented.
+  resolved. The protection per unit is the state-wide FLOPROS value of about 2015 except at the dated places; the
+  protection built after 2002 and 2013 elsewhere (Wachau, Eferding basin, Linz) and the lower standards before it are
+  not dated in the table.
 - Streams below about 150 km2 and torrents are not mapped: a unit without rows in the table keeps the power law
   (`FloodMaps::covers`); a unit with a small mapped tributary but an unmapped main stream is undervalued.
 - One return period per unit: a tributary of the unit floods with the return period of the outlet peak.
@@ -124,6 +157,9 @@ without the table keeps the power law), `flood_cmd::tests` (overlay and tally).
 - Scussolini, P. et al. (2016): FLOPROS: an evolving global database of flood protection standards. NHESS 16,
   1049-1061, doi:10.5194/nhess-16-1049-2016.
 - European Commission, EU Solidarity Fund case study Austria 2013; EUSF annual reports 2002-2005.
+- Land Oberoesterreich (2023): Jahrhundertprojekt Machlanddamm, 10 Jahre wirksamer Schutz,
+  https://www.land-oberoesterreich.gv.at/285965.htm.
+- Stadt Wien: Hochwasserschutz an der Donau, https://www.wien.gv.at/umwelt/gewaesser/hochwasserschutz/donau/.
 - Rechnungshof (2025): Hochwasserschutz, Reihe Bund 2025/35 (mean damage, 957,000 people in the HQ100 zone; the maps
   give 913,000).
 - Leopold, L. B., Wolman, M. G., Miller, J. P. (1964): Fluvial Processes in Geomorphology.

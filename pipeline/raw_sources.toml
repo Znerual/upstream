@@ -657,7 +657,7 @@ files = [
 [[source]]
 folder = "flopros"
 how = "fetch"
-group = "exp"
+group = "game"
 licence = "CC BY 3.0 (supplement of Scussolini et al. 2016, NHESS 16, 1049-1061)"
-notes = "FLOPROS flood protection standards (design, policy, model layers per Austrian state); only the sensitivity of the flood-map validation (docs/modules/flood-maps.md). No script reads the folder."
+notes = "FLOPROS flood protection standards; the merged river layer per Austrian state gives the protection per unit of the flood maps (flood_protection_maps.py in step flood of build_region.py and build_country.py; docs/modules/flood-maps.md)."
 files = [{ url = "https://nhess.copernicus.org/articles/16/1049/2016/nhess-16-1049-2016-supplement.zip", name = "nhess-16-1049-2016-supplement.zip", unpack = "zip" }]

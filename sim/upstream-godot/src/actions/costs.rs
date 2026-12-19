@@ -382,7 +382,7 @@ impl Campaign {
                 *p = p.max(*q);
             }
         }
-        let floods = self.flood_sites(rows, &peaks, k);
+        let floods = self.flood_sites(rows, &peaks, k, self.game_year(game));
         let own_works = |v: &[f64]| -> f64 {
             v.iter()
                 .enumerate()

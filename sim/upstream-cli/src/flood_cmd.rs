@@ -30,7 +30,17 @@
 //! Output, one row per unit and map where the unit floods: `unit,return_years,area_km2,depth_m,
 //! people_share,damage_m2_<class>...` (`depth_m` the mean over the flooded area, `people_share`
 //! the people on it over the people of the unit).
+//!
+//! `upstream-cli flood protection --grid PREFIX --units DIR --exposure CSV --population FILE
+//!  --standard FILE --points CSV --out CSV`: the protection standard of every unit on the flood
+//! maps (the units with rows in `--exposure`). `--standard` holds a standard (return period, years;
+//! NaN none) per grid cell, `--points` the dated standards of single places (`x,y,from_year,years,
+//! source` in the grid CRS); both from `pipeline/flood_protection_maps.py`. A unit takes the
+//! standard that holds most of its people (most of its cells without people; the lower one on a
+//! tie) from year 0; a dated place adds a row from its year to the unit under it. Output
+//! `unit,from_year,years,source`, read by `upstream_game::flood_maps::FloodMaps::protection`.
 
+use std::collections::BTreeMap;
 use std::fs;
 
 use crate::Options;
@@ -344,6 +354,186 @@ pub fn rows(years: f64, tallies: &[Tally], people: &[f64]) -> Vec<String> {
         .collect()
 }
 
+/// The standard of every unit (see the module text): the value of `standard` that holds most of
+/// the unit's people, most of its cells without people; `None` without any value.
+pub fn unit_standards(
+    labels: &[usize],
+    population: &[f32],
+    standard: &[f32],
+    units: usize,
+) -> Vec<Option<f64>> {
+    // Per unit: standard (as bits of a positive f32, ordered like the value) -> (people, cells).
+    let mut weight: Vec<BTreeMap<u32, (f64, f64)>> = vec![BTreeMap::new(); units];
+    for ((&u, &p), &v) in labels.iter().zip(population).zip(standard) {
+        if u >= units || !v.is_finite() || v <= 0.0 {
+            continue;
+        }
+        let e = weight[u].entry(v.to_bits()).or_insert((0.0, 0.0));
+        if p.is_finite() && p > 0.0 {
+            e.0 += f64::from(p);
+        }
+        e.1 += 1.0;
+    }
+    weight
+        .iter()
+        .map(|w| {
+            let people = w.values().any(|(p, _)| *p > 0.0);
+            // Ascending values: a later one replaces the best only with strictly more weight.
+            let mut best: Option<(u32, f64)> = None;
+            for (&bits, &(p, n)) in w {
+                let x = if people { p } else { n };
+                if best.is_none_or(|(_, b)| x > b) {
+                    best = Some((bits, x));
+                }
+            }
+            best.map(|(bits, _)| f64::from(f32::from_bits(bits)))
+        })
+        .collect()
+}
+
+/// A dated standard of a place: from `from_year` on, the unit under (`x`, `y`) is protected to
+/// `years`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub x: f64,
+    pub y: f64,
+    pub from_year: i32,
+    pub years: f64,
+    pub source: String,
+}
+
+pub fn parse_places(text: &str) -> Result<Vec<Place>, String> {
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate().skip(1) {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let f: Vec<&str> = line.splitn(5, ',').collect();
+        let [x, y, from, years, source] = f[..] else {
+            return Err(format!("points row {}: x,y,from_year,years,source", i + 1));
+        };
+        let num = |v: &str| {
+            v.trim()
+                .parse::<f64>()
+                .map_err(|e| format!("points row {}: {e}", i + 1))
+        };
+        let place = Place {
+            x: num(x)?,
+            y: num(y)?,
+            from_year: from
+                .trim()
+                .parse()
+                .map_err(|e| format!("points row {}: {e}", i + 1))?,
+            years: num(years)?,
+            source: source.trim().to_string(),
+        };
+        if place.years < 1.0 {
+            return Err(format!("points row {}: years below 1", i + 1));
+        }
+        out.push(place);
+    }
+    Ok(out)
+}
+
+/// Rows `unit,from_year,years,source` of the units in `mapped`: the standard of the unit from year
+/// 0 and the dated places from their years (places outside the mapped units are left out).
+pub fn protection_rows(
+    grid: &Grid,
+    labels: &[usize],
+    mapped: &[bool],
+    standards: &[Option<f64>],
+    places: &[Place],
+    source: &str,
+) -> Vec<String> {
+    let mut rows: BTreeMap<(usize, i32), String> = BTreeMap::new();
+    for (u, s) in standards.iter().enumerate() {
+        if let (true, Some(v)) = (mapped.get(u).copied().unwrap_or(false), s) {
+            rows.insert((u, 0), format!("{u},0,{v},{source}"));
+        }
+    }
+    for p in places {
+        let Some(cell) = grid.index(p.x, p.y) else {
+            continue;
+        };
+        let u = labels[cell];
+        if mapped.get(u).copied().unwrap_or(false) {
+            rows.insert(
+                (u, p.from_year),
+                format!("{u},{},{},{}", p.from_year, p.years, p.source),
+            );
+        }
+    }
+    rows.into_values().collect()
+}
+
+fn protection(o: &Options) -> Result<(), String> {
+    let grid = Grid::from_json(
+        &json(&format!("{}.json", need(o, "grid")?))?,
+        "terrain grid",
+    )?;
+    let units_dir = need(o, "units")?;
+    let labels = crate::landcover_cmd::read_labels(&units_dir)?;
+    let units = fs::read_to_string(format!("{units_dir}/units.csv"))
+        .map_err(|e| format!("{units_dir}/units.csv: {e}"))?
+        .lines()
+        .skip(1)
+        .filter(|l| !l.trim().is_empty())
+        .count();
+    let population = crate::read_f32(&need(o, "population")?)?;
+    let standard = crate::read_f32(&need(o, "standard")?)?;
+    let cells = grid.rows * grid.cols;
+    for (what, n) in [
+        ("labels", labels.len()),
+        ("population", population.len()),
+        ("standard", standard.len()),
+    ] {
+        if n != cells {
+            return Err(format!("{what}: {n} cells, the grid {cells}"));
+        }
+    }
+    let exposure = need(o, "exposure")?;
+    let mut mapped = vec![false; units];
+    for line in fs::read_to_string(&exposure)
+        .map_err(|e| format!("{exposure}: {e}"))?
+        .lines()
+        .skip(1)
+    {
+        if let Some(u) = line.split(',').next().and_then(|v| v.parse::<usize>().ok())
+            && u < units
+        {
+            mapped[u] = true;
+        }
+    }
+    let places_file = need(o, "points")?;
+    let places = parse_places(
+        &fs::read_to_string(&places_file).map_err(|e| format!("{places_file}: {e}"))?,
+    )?;
+    let standards = unit_standards(&labels, &population, &standard, units);
+    let source =
+        o.0.get("source")
+            .cloned()
+            .unwrap_or_else(|| "standard".into());
+    let rows = protection_rows(&grid, &labels, &mapped, &standards, &places, &source);
+    let out = need(o, "out")?;
+    let mut text = String::from("unit,from_year,years,source\n");
+    for r in &rows {
+        text.push_str(r);
+        text.push('\n');
+    }
+    fs::write(&out, text).map_err(|e| format!("{out}: {e}"))?;
+    let missing = mapped
+        .iter()
+        .zip(&standards)
+        .filter(|(m, s)| **m && s.is_none())
+        .count();
+    println!(
+        "wrote {out}: {} rows ({} mapped units, {missing} without a standard)",
+        rows.len(),
+        mapped.iter().filter(|m| **m).count()
+    );
+    Ok(())
+}
+
 fn json(path: &str) -> Result<serde_json::Value, String> {
     serde_json::from_str(&fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)
         .map_err(|e| format!("{path}: {e}"))
@@ -358,12 +548,14 @@ fn need(o: &Options, k: &str) -> Result<String, String> {
 /// `upstream-cli flood exposure ...`.
 pub fn run(args: &[String]) -> Result<(), String> {
     let [verb, rest @ ..] = args else {
-        return Err("usage: flood exposure --grid PREFIX --units DIR --hazard DIR --landuse PREFIX --classes CSV --curves TOML --population FILE --out CSV".into());
+        return Err("usage: flood exposure|protection --grid PREFIX --units DIR --hazard DIR --landuse PREFIX --classes CSV --curves TOML --population FILE --out CSV".into());
     };
-    if verb != "exposure" {
-        return Err(format!("unknown flood command {verb:?}"));
-    }
     let o = Options::parse(rest)?;
+    match verb.as_str() {
+        "exposure" => {}
+        "protection" => return protection(&o),
+        _ => return Err(format!("unknown flood command {verb:?}")),
+    }
     let grid = Grid::from_json(
         &json(&format!("{}.json", need(&o, "grid")?))?,
         "terrain grid",
@@ -529,5 +721,35 @@ mod tests {
         assert_eq!(people, vec![80.0, 80.0]);
         let r = rows(100.0, &t, &people);
         assert_eq!(r, vec!["0,100,0.020000,1.000,1.000000,8000,0".to_string()]);
+    }
+
+    #[test]
+    fn units_take_the_standard_of_most_people_and_dated_places_add_rows() {
+        let (grid, labels, _, _, _) = fixture();
+        // Unit 0: the left column 100 years with 1 person a cell, the second column 30 years with
+        // 5; unit 1: 1000 years, nobody.
+        let standard: Vec<f32> = (0..16)
+            .map(|i| match i % 4 {
+                0 => 100.0,
+                1 => 30.0,
+                _ => 1000.0,
+            })
+            .collect();
+        let population: Vec<f32> = (0..16)
+            .map(|i| match i % 4 {
+                0 => 1.0,
+                1 => 5.0,
+                _ => 0.0,
+            })
+            .collect();
+        let s = unit_standards(&labels, &population, &standard, 3);
+        assert_eq!(s, vec![Some(30.0), Some(1000.0), None]);
+        let places = parse_places(
+            "x,y,from_year,years,source\n10,190,2012,100,dam built\n150,10,1988,10000,relief channel\n",
+        )
+        .unwrap();
+        let rows = protection_rows(&grid, &labels, &[true, false, true], &s, &places, "flopros");
+        assert_eq!(rows, vec!["0,0,30,flopros", "0,2012,100,dam built"]);
+        assert!(parse_places("x,y,from_year,years,source\n1,2,2000,0.5,x\n").is_err());
     }
 }
