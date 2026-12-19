@@ -193,3 +193,25 @@ flawed one: its standing field repeated the hours every day.
   a unit shifted by its distance east over `v`, with the daily totals of the shifted day); not attempted.
 - The flood records shipped in the game packages were computed with the shared storms; the fingerprint of the region's tables
   now differs, so a package recomputes its record at the first load until the record is generated again.
+
+## On the parameter sets of the flood-peak round (2026-12-19)
+
+The same comparison on the branch merged with `sim/peaks-3` (channel routing with local stores, 07:00 rain day, donors and
+zones calibrated with the peak objective), 10 km map, rain seeds 1 to 3 with the field; the shared storms with the game's seed
+(the shared storms take no `--hourly-seed`). Median KGE unchanged: 0.794 / 0.759 with the shared storms, 0.794 to 0.795 /
+0.758 to 0.759 with the field. Mean annual hourly maximum over eHYD by catchment size, shared storms / field (in brackets the
+simulated ratio of the hourly to the daily maximum, observed after the slash):
+
+| Size class | 1976-1992 | 1993-2023 |
+|---|---|---|
+| 0-150 km2 | 0.95 / 0.94 (1.86 / 2.16; 1.52) | 0.89 / 0.92 (1.77 / 1.94; 1.71) |
+| 150-400 km2 | 0.89 / 0.91 (1.55 / 1.59; 1.57) | 0.94 / 0.89 (1.60 / 1.70; 1.62) |
+| 400-1,000 km2 | 0.84 / 0.88 (1.36 / 1.35; 1.41) | 0.83 / 0.85 (1.38 / 1.44; 1.48) |
+| 1,000-10,000 km2 | 0.87 / 0.89 (1.19 / 1.22; 1.28) | 0.88 / 0.92 (1.22 / 1.27; 1.29) |
+| above 10,000 km2 | 1.01 / 1.01 (1.04 / 1.04; 1.08) | 0.96 / 0.97 (1.04 / 1.04; 1.08) |
+
+Judged on 1976-1992, as decided before the round: the peaks of 150 to 10,000 km2 come closer to the observed (0.89, 0.84,
+0.87 to 0.91, 0.88, 0.89), the largest rivers are unchanged, and the small catchments (15 gauges) keep their peak level
+while their hourly-to-daily ratio rises further above the observed (1.86 to 2.16 against 1.52; per-seed medians 1.66 to
+2.15). The field is adopted. Open: the overshoot of the small catchments within the day, and in 1993-2023 the ratio of
+150 to 400 km2 (1.70 against 1.62).

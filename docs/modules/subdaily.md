@@ -197,6 +197,9 @@ observed 1.69). With the areal reduction and the lag of Giandotti (2026-12-17) t
 period and size: validation entry of 2026-12-16 "Groundwater divides, ..." and "Flood peaks: surface runoff and upper-zone quick flow with
 their own time constants". The moving storm field (2026-12-18) leaves the daily model and the median KGE unchanged and the
 ratios within the spread of the random seeds below 1,000 km2 (validation entry "Moving storm field of the rain cascade").
+On the parameter sets of the flood-peak round (2026-12-19) the field raises the mean annual hourly maxima of 150 to 10,000 km2
+in 1976-1992 from 0.89, 0.84 and 0.87 of the observed to 0.91, 0.88 and 0.89, and is adopted; below 150 km2 the
+hourly-to-daily ratio overshoots more (2.16 against an observed 1.52, 1.86 with the shared storms).
 
 ## 5. Limits
 
@@ -205,8 +208,8 @@ ratios within the spread of the random seeds below 1,000 km2 (validation entry "
   67 km in summer, section 1). The areal reduction (section 2.1) is that of the single unit, not of the catchment above a
   gauge.
 - On the flood peaks the field changes little against the shared storms (validation entry "Moving storm field of the rain
-  cascade"): the ratio of the peak to the daily maximum of catchments above 1,000 km2 rises by 0.02 to 0.03 towards the
-  observed, between 150 and 1,000 km2 the change stays within the spread of the random seeds.
+  cascade"): on the sets of the flood-peak round the peaks of 150 to 10,000 km2 rise by 0.02 to 0.04 of the observed towards
+  it, while the hourly-to-daily ratio of catchments below 150 km2 overshoots more (2.16 against 1.52 in 1976-1992).
 - With `quick_paths` off the instantaneous peak adds only the local quick flow: peaks arriving from units upstream
   within the same day are not routed by the hour.
 - With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, karst units are damped by the conduit

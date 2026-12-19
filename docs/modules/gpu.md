@@ -86,8 +86,9 @@ synchronises its tiles to them (`LandCover::sync_to_column`).
   shares for every day of a block (hour slots).
 - **`cascade.wgsl`**: the microcanonical cascade of `rain_cascade.rs` with the same branching classes and the same
   SplitMix64 stream per seed, day and unit (64-bit integers as two u32 words), uniforms from the top 24 bits, the
-  same Marsaglia-Tsang gamma draws for the Beta splits. Measured: 7,957 of 7,957 wet unit-days of a four-year test
-  drew the same hours as the CPU, on NVIDIA and Intel. With the moving storm field (`storm_field.rs`,
+  same Marsaglia-Tsang gamma draws for the Beta splits. Measured (2026-12-19): 7,954 of 7,957 wet unit-days of a four-year
+  test drew the same hours as the CPU, on NVIDIA and Intel; the other three lie within about 1e-7 of a branching
+  boundary and take the other branch in f32. With the moving storm field (`storm_field.rs`,
   `docs/modules/subdaily.md`, section 1) every box takes its number from the field instead: the lattice coordinate
   `x - v t` and the node and unit keys in 64-bit integer arithmetic exactly as on the CPU, the normal numbers from the
   same table (1,025 quantiles), the B-spline weights, the sum and `Phi` (Abramowitz and Stegun 26.2.17) in f32, the
@@ -214,7 +215,7 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
 |---|---|
 | CPU path against the base commit | bit-identical (Ybbs packages and country: daily outflow of every unit, preview bands; since the merge of the campaign modes also the country state, the score, the facts of the map and, on the Ybbs, the whole saved state) |
 | GPU land phase, five synthetic configurations, four years, NVIDIA and Intel | daily outflow within 6e-7 of the peak, water balance error 9e-5 mm after four years |
-| Rain cascade on the GPU | the same hours as the CPU on every wet unit-day; with the storm field 7,956 and 7,955 of 7,957 (NVIDIA, Intel; the rest the same branches, shares within 1.6e-4 of the total; 2026-12-18) |
+| Rain cascade on the GPU | the same hours as the CPU on 7,954 of 7,957 wet unit-days; with the storm field 7,956 and 7,955 of 7,957 (NVIDIA, Intel; the rest the same branches, shares within 1.6e-4 of the total; 2026-12-18) |
 | Glaciers on the GPU, four years with year ends | outflow within 3.5e-6 of the peak, melt within 1.5e-8, ice volume within 3.4e-8 |
 | Hourly glacier energy balance, three years with year ends, NVIDIA, Intel and llvmpipe | sums of every flux within 2.2e-6 of the runoff, daily runoff within 5.4e-4 of its peak, ice volume within 1.9e-7 |
 | Batched preview ensembles | every member within 4e-6 of the target's scale |
