@@ -415,6 +415,9 @@ pub struct Assimilator {
     ref_mf: Vec<f64>,
     ref_fast: Vec<f64>,
     factor: Vec<f64>,
+    /// Calls of [`Assimilator::update`] per year (1 for yearly runs, 4 for seasonal ones): the
+    /// references follow with a window of `reference_years` whatever the period.
+    updates_per_year: f64,
 }
 
 impl Assimilator {
@@ -428,12 +431,19 @@ impl Assimilator {
             ref_mf: mf_head.to_vec(),
             ref_fast: fast_head.to_vec(),
             factor: vec![1.0; n],
+            updates_per_year: 1.0,
         }
     }
 
-    /// Correction after a year: `mf_head` the valley model's unit heads at the end of the year,
-    /// `mf_discharge_m3` its yearly discharge to rivers and drains per unit, `fast_head` the
-    /// fast aquifer's heads, `fast_drain_m3` its yearly drain outflow per unit.
+    /// Sets how often per year [`Assimilator::update`] is called (default 1).
+    pub fn with_updates_per_year(mut self, n: f64) -> Self {
+        self.updates_per_year = n.max(1.0);
+        self
+    }
+
+    /// Correction after a run: `mf_head` the valley model's unit heads at the end of the run,
+    /// `mf_discharge_m3` its discharge to rivers and drains over the run per unit, `fast_head` the
+    /// fast aquifer's heads, `fast_drain_m3` its drain outflow over the same days per unit.
     pub fn update(
         &mut self,
         mf_head: &[f64],
@@ -445,7 +455,7 @@ impl Assimilator {
         let n = self.share.len();
         let mut head_delta = vec![0.0; n];
         let mut factor = vec![1.0; n];
-        let alpha = (1.0 / s.reference_years).min(1.0);
+        let alpha = (1.0 / (s.reference_years * self.updates_per_year)).min(1.0);
         for u in 0..n {
             let w = self.share[u];
             if w < s.coupling_min_valley_share || !mf_head[u].is_finite() {
