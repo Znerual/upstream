@@ -216,11 +216,16 @@ per simulated year.
 | Tier | When | What | Language |
 |---|---|---|---|
 | Season (instant) | Every turn and every preview | Daily land column per cell (snow, soil layers, Penman-Monteith ET with vegetation class and CO2 effect), river routing on the HydroSHEDS graph, lakes and reservoirs with GLOBathy/HydroLAKES volumes, groundwater cells, water quality, demand and allocation | Rust |
-| Year (background) | While the player plays four seasons | Ensembles of the season model for preview bands; MODFLOW 6 groundwater model of the player's aquifers as a subprocess; optional SpeedyWeather.jl or ACE2 sidecar for SST/CO2 response in future years | Rust host, MODFLOW 6 (Fortran, public domain), sidecars |
+| Year (background) | While the player plays four seasons | Ensembles of the season model for preview bands; optional SpeedyWeather.jl or ACE2 sidecar for SST/CO2 response in future years | Rust host, sidecars |
 | Offline (before release) | Data pipeline | CTSM/CLM5 runs to calibrate the Rust land column; nudged paired runs for land-use kernels; WAM2layers matrices; DynQual comparisons; ERA5 and other data preprocessing | Python (uv), Fortran models on a cluster |
 
 Sizing: a country such as Austria at 5 km is about 3,400 cells; the Danube basin is about
 32,000 cells. A daily step over a season is cheap in Rust at that size (to be benchmarked).
+
+MODFLOW 6 was planned for the year tier, as a subprocess whose valley model corrects the fast aquifer. Measured on
+2026-12-19 it is not in the game: the correction did not improve heads or low flows on held-out years, added water
+without a physical flux, and a year of MODFLOW takes 1.5 s against 0.12 s for the four seasons it would correct
+(`docs/modules/modflow.md`). It stays an offline reference tool.
 
 ### 5.3 Why JULES and CLM5 are not in the game loop
 
@@ -304,8 +309,8 @@ Unchanged from draft 2 (see `research/data.md`, section 11), plus:
 
 ## 8. Open research gaps
 
-- Benchmarks: Rust land column speed, MODFLOW 6 regional run time, SpeedyWeather.jl and ACE2
-  on consumer GPUs.
+- Benchmarks: Rust land column speed, SpeedyWeather.jl and ACE2 on consumer GPUs (MODFLOW 6: 1.5 s per year for a
+  valley model of 7,660 cells, `docs/modules/modflow.md`).
 - Licences: JULES redistribution, DynQual, mHM, ACE2 weights, GLOBathy, HydroLAKES, GPCC,
   GRanD/GDW, arsenic and fluoride maps.
 - Numbers: WHO guideline values, treatment costs per m3, per-capita pollutant loads,
@@ -319,7 +324,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 1. Grid and river network (done): terrain analysis in Rust (depression filling, D8, accumulation,
    delineation, upscaling), model grid, linear-reservoir routing.
 2. Groundwater and springs (done, except subsidence): aquifer stores, two-store karst, springs, wells.
-   MODFLOW 6 runs as an offline tool only; coupling worsened heads (`docs/modules/modflow.md`).
+   MODFLOW 6 runs as an offline reference tool only; its correction of the fast aquifer, measured on the game's schedule
+   (2026-12-19), did not improve held-out heads or low flows (`docs/modules/modflow.md`).
    Land subsidence: not built (low relevance for Austria).
 3. Lakes, reservoirs, wetlands (done): storage with bathymetry, operating rules, evaporation,
    sedimentation; wetland store after SWAT with the present extent in every game package, restoration

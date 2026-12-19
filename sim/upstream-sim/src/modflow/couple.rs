@@ -1,16 +1,16 @@
-//! Coupling of the yearly MODFLOW 6 run with the game's fast aquifer.
+//! Coupling of MODFLOW 6 runs with the basin model's fast aquifer (offline: `upstream-cli
+//! modflow`; the game does not run it, see `docs/modules/modflow.md` for the measurement).
 //!
 //! The season model (daily basin run, [`crate::basin`]) gives, per unit catchment, recharge
-//! (mm/day), river discharge (m3/s) and pumping (m3/s). While the player plays four seasons,
-//! the background slot runs the valley model for the same year: [`Coupler::run`] aggregates
+//! (mm/day), river discharge (m3/s) and pumping (m3/s). [`Coupler::run`] aggregates
 //! the forcing into stress periods (months), maps the unit values onto the valley cells
 //! (recharge by area, river stage from discharge by hydraulic geometry, pumping spread over the
 //! unit's cells), runs MODFLOW 6 and returns heads and flows per period and unit. The heads at
 //! the end of the run are the starting heads of the next year, so consecutive years form one
 //! continuous simulation (checked in the tests against a single long run).
 //!
-//! [`Assimilator`] feeds the result back to the fast aquifer so the game stays fast and its
-//! groundwater follows the heavier model:
+//! [`Assimilator`] feeds the result back to the fast aquifer (the scheme once planned for the
+//! game's background slot; it did not improve held-out heads or low flows):
 //!
 //! - head correction: the fast head of a unit moves by `relax x valley share x (MODFLOW anomaly -
 //!   fast anomaly)`, anomalies measured against slow references (the valley model and the fast
