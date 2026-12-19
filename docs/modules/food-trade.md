@@ -45,7 +45,10 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   0.5), farm income with the domestic harvest and half the price change.
 - **Domestic price and the harvest** (since 2026-12-19, `domestic_flexibility` of `food.toml`). The national yield
   anomaly `A` (the group anomalies weighted by trend production and export unit value) moves the farm-gate price of the
-  domestic produce by `d = 0.2 (1 - A)`, clamped to -0.2..0.3. The consumer index becomes
+  domestic produce by `d = 0.2 (1 - A / E)`, clamped to -0.2..0.3, with `E` the mean anomaly of the last five harvests
+  (`domestic_expectation_years`; none before the first harvest, then `d = 0`): the price answers the surprise of a harvest,
+  and a lasting change of the yields is met by trade. Against the normal (`E = 1`) the small packages, whose anomaly runs
+  10 to 13 % above 1 in every decade, had a food price 1 % lower in every year. The consumer index becomes
   `1 + 0.5 ((p - 1) m_v + d (1 - m_v))` (reserve lever as before), the farm income `sum P u (1 + 0.5 (p - 1) + d) / sum T u`:
   a poor harvest raises the food price for the households a little and is partly made good to the farmers by the price
   (natural hedge). The import price record is not touched, so the record years replay the world prices; the domestic term

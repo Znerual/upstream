@@ -289,7 +289,7 @@ shortages and floods instead of following only tables. Each link has its own sec
 | Household water and heat | `[water_weather]`, `rules.toml` | household claims of the season times `1 + b_s (T - T_n,s)`, clamped to 8 % | applies: the demand table holds no weather |
 | Use restrictions after shortages | `[water_restrictions]`, `rules.toml` | next season's household multiplier times `1 - S`, `S >= cut min(1, x / x_full)` | applies |
 | Electricity demand and degree days | `[weather]`, `energy.toml` | `D (h dHDD / HDD_n + c dCDD / CDD_n)` on the season's consumption | zero: reference is the observed weather of the same days |
-| Domestic food price and harvest | `domestic_flexibility`, `food.toml` | farm-gate price change `d = k (1 - A)` | applies; the import price record is untouched |
+| Domestic food price and harvest | `domestic_flexibility`, `domestic_expectation_years`, `food.toml` | farm-gate price change `d = k (1 - A / E)`, `E` mean of the last five harvests | applies; the import price record is untouched |
 | Lasting output losses | `[capital_loss]`, `rules.toml` | potential times `1 - L / (K_Y Y) - scar` | zero: both start after the observed GDP years |
 
 **Household water and heat.** `T` is the mean air temperature of the season's days (mean of the daily minimum and
@@ -320,8 +320,8 @@ or the collapse of the Atlantic circulation move it there. After the record the 
 warming of the game's climate lowers the heating and raises the cooling consumption. Heating share 0.08 and cooling share
 0.001 of the annual consumption are derived from Toeglhofer et al. 2012 (EL.ADAPT, Austria).
 
-**Food price and harvest.** `food.rs` and `docs/modules/food-trade.md`: the simulated national yield anomaly moves the
-farm-gate price of the domestic produce by `0.2 (1 - A)`; the consumer price takes it with the domestic share of the
+**Food price and harvest.** `food.rs` and `docs/modules/food-trade.md`: the simulated national yield anomaly against
+the mean of the last five harvests moves the farm-gate price of the domestic produce by `0.2 (1 - A / E)`; the consumer price takes it with the domestic share of the
 supply, the farm income with all of the production (a partial natural hedge). The chance and size of world price spikes
 after the record are not linked: no source ties a European harvest to world price spikes.
 
