@@ -17,6 +17,12 @@ hourly = "regions/austria/rain_cascade.toml"
 # Owners of foreign units: the Natural Earth country code (ADM0_A3) of every neighbour on the terrain grid and its
 # neighbour id in regions/austria/society.toml. Units mostly abroad are simulated but not governed: they belong to
 # that neighbour (docs/modules/country.md, 1.5). The network step stops when a unit belongs to a country not listed.
+# Every reach routes by Muskingum-Cunge (from 1 km2 of upstream area) and the runoff of each unit first passes the unit's
+# own linear reservoir with the set's velocity (`local_store`; docs/modules/country.md, 1.3, "Routing"). Until 2026-12-18:
+# Muskingum-Cunge from 2500 km2, linear reservoirs below; the flood waves of the medium rivers spread too much.
+channel_routing_km2 = 1
+local_store = true
+
 [owners]
 DEU = "germany"
 CZE = "czechia"
@@ -410,7 +416,7 @@ gauges = ["gkd:10039802", "gkd:10053009", "gkd:10062000", "gkd:10088003", "gkd:1
 start = "grosse-rodl-rottenegg"
 seeds = [1, 2, 3]
 evaluations = 1200        # one evaluation takes 5 s (226 units); 3000 until 2026-12-16
-objective = "kge-logkge-mam7"
+objective = "kge-logkge-mam7-peak"
 bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
 
 # A zone for the Bavarian Alpine rim (German units above Hofkirchen at 800 m and higher, 24 units) was calibrated on the
@@ -437,7 +443,7 @@ scale_observed = true
 start = "grosse-rodl-rottenegg"
 seeds = [1, 2, 3]
 evaluations = 3000
-objective = "kge-logkge-mam7"
+objective = "kge-logkge-mam7-peak"
 bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
 
 # North-east: the Czech and Slovak units of the Thaya (Dyje), Svratka, Jihlava and the March down to Angern (113 units).
@@ -458,7 +464,7 @@ gauges = ["208629", "209601", "209171", "207308"]
 start = "goellersbach-obermallebarn"
 seeds = [1, 2, 3]
 evaluations = 3000
-objective = "kge-logkge-mam7"
+objective = "kge-logkge-mam7-peak"
 bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
 
 # Upper Mur: the units above Zeltweg (Lungau and upper Styrian Mur valley). With the sets of the Gurk, Kainach and
@@ -482,7 +488,7 @@ gauges = ["203752", "203794", "211086", "211102", "211128"]
 start = "gurk-gnesau"
 seeds = [1, 2, 3]
 evaluations = 3000
-objective = "kge-logkge-mam7"
+objective = "kge-logkge-mam7-peak"
 bounds = { log10_conductivity_ms = [-7.0, -4.0] }
 
 # Upper Enns: the units above Admont, the northern side of the same belt. Gauges 0.60 to 0.75 of the observed water per area
@@ -502,7 +508,7 @@ scale_observed = true
 start = "liesing-kammern"
 seeds = [1, 2, 3]
 evaluations = 3000
-objective = "kge-logkge-mam7"
+objective = "kge-logkge-mam7-peak"
 bounds = { log10_conductivity_ms = [-7.0, -4.0] }
 
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the

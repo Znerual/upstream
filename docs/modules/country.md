@@ -208,6 +208,26 @@ The alpha excess of the Inn, the Drau, the Salzach and the Austrian Danube (1.2 
 30-day means, not in the flood peaks (annual maxima 0.94 of the observed at Hainburg before this change); it points to
 seasonal storage the country model leaves out, the Alpine storage reservoirs and the lakes.
 
+**Routing at channel speed with local stores (flood-peak round, 2026-12-18 and 2026-12-19).** With the threshold of
+2500 km2 the medium rivers (150 to 1,000 km2) passed their flood waves through a chain of linear reservoirs with the
+donors' effective velocities, which spread the waves: their mean annual hourly maxima reached 0.77 to 0.83 of the eHYD
+values in 1993-2023. Since this round every reach routes by Muskingum-Cunge (`channel_routing_km2 = 1` in
+`regions/austria/country.toml` and `country-5km.toml`), and with `local_store = true` the runoff of each unit's own
+catchment first passes a linear reservoir with the set's velocity (`RiverNetwork::set_local_store`): the calibrated
+velocity then stands for the hillslope and the small channels of one unit, the channel carries the water from upstream
+at its own celerity. The store is part of the water balance. Runs without a spin-up (catchment calibrations) take the
+channel's reference discharge from the mean outflow of their first days (`set_reference_after`). Together with the
+07:00 rain day (section 1.4) all twelve donors and the five zones were calibrated again with the peak objective
+(`docs/modules/calibration.md`, "Flood-peak round"), and the seeds, sets and precipitation factors of section 1.3 fitted
+again on 1963-1992. Country validation on the 10 km map, hourly step, same gauges, before and after: median KGE
+1963-1992 0.776 to 0.794 and 1993-2023 0.742 to 0.759; mean annual hourly maximum against eHYD in 1993-2023 by
+catchment size 0.89 (0-150 km2, before 1.02), 0.94 (150-400, before 0.77), 0.83 (400-1,000, before 0.83), 0.88
+(1,000-10,000, before 0.79) and 0.96 (larger, before 0.99); daily maxima 0.87 to 0.91 below 1,000 km2 (before 0.83
+and 0.84). The ratio of hourly to daily maximum is now too low on 400-1,000 km2 (1.38 against an observed 1.48),
+too high before on the small catchments (2.11 against 1.71, now 1.77). On the 5 km map (sets and precipitation factors fitted again from the 10 km runs) the
+median KGE of the same gauges rose from 0.765 / 0.737 to 0.796 / 0.760. Validation entry of 2026-12-19, "Flood peaks:
+channel routing with local stores, 07:00 rain day and the peak objective".
+
 **Lakes and reservoirs in the country runs (round 5, 2026-11-24).** The country runs place the region table of the
 `waterbodies` step (HydroLAKES, GDW, GLOBathy and the national volumes of `regions/austria/reservoirs.csv`; parameters in
 `docs/modules/lakes.md`) as the game does: the bodies that exist in the first forcing year before the spin-up, the later
@@ -306,6 +326,17 @@ the regionalisation and shows in the water balance of the validation gauges.
   Italian and Swiss units) use the reanalysis for the whole period, with the monthly linear scaling of the nearest unit
   that has gridded coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the best local
   estimate). The nearest gridded unit can lie far away (the Svratka); the scaling there is a known weakness.
+- Precipitation day (2026-12-18, `[climate] rain_day_start = 7` in region.toml, `upstream-cli forcing --rain-day-start`).
+  SPARTACUS sums the precipitation from 07:00 CET to 07:00 CET of the next day and dates the sum with the first day
+  (`cell_methods`: "time: sum (7:00 CET to 7:00 CET day+1)"); HYRAS-DE does the same (06 to 06 UTC). The gauges' daily
+  means run from midnight to midnight, so the evening and night rain of a day entered the model a day early. The forcing
+  now moves the share of each gridded day that fell after midnight CET to the next day; the share comes from the hourly
+  ERA5-Land precipitation of the unit's nodes (`climate::split_rain_days`; an even split by the hours when ERA5-Land has
+  less than 0.1 mm), 24 % of the precipitation on the 10 km map, 21 to 27 % in the donor catchments. Temperature and the
+  reanalysis days are unchanged. With the parameter sets of the time and no recalibration, the median KGE went from
+  0.776 / 0.742 to 0.775 / 0.752 (1963-1992 / 1993-2023, 10 km map), and the simulated daily changes of the rivers below
+  1000 km2 had correlated better with the observed ones of the next day (0.36, 0.28 and 0.25 for below 150, 150-400 and
+  400-1000 km2) than they do now (0.11, 0.07, 0.08); same day 0.45 to 0.54, 0.49 to 0.55, 0.53 to 0.55.
 - The country grid is too large for the full SPARTACUS cube in memory (191,000 cells x 23,000 days x 3
   variables = 53 GB). The forcing is aggregated per year in Rust (unit means per day, streamed year by
   year), then merged with the reanalysis as for the catchments.

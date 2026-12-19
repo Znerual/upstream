@@ -23,10 +23,39 @@ A degree-day model per reach:
 
 ## 2. Debris flows and avalanches
 
-Simple daily triggers (daily data cannot resolve the hourly intensity-duration thresholds of torrents):
+Daily triggers:
 
-- **Debris flow**: at least 50 mm of rain in a day from May to October on a unit whose reach gradient (sediment layer) is
-  at least 8 %.
+- **Debris flow** (since 2026-12-18): rain over one, two or three days whose mean intensity `I` (mm/h over `D` = 24, 48
+  or 72 hours) reaches `a D^-0.5`, from April to November, on a unit of at least 700 m mean elevation. The threshold `a`
+  is 20.7 mm/h for a unit of 107.6 km2 (the mean unit of the 10 km map) and falls with the unit's area as
+  `(A / 107.6)^-0.155`, because a larger unit holds more torrents; on the 5 km map (27.4 km2) it is 25.6 mm/h. A day of
+  snow does not count. The form follows the rainfall intensity-duration thresholds of the literature (Caine 1980;
+  Guzzetti et al. 2008, Landslides 5, 3-17, global `I = 2.20 D^-0.44`), on daily sums.
+
+  Fit (validation entry "Debris flows: multi-day rain threshold fitted to the torrent event cadastre"): the dated debris
+  flows of the BFW/WLV event cadastre of torrents and avalanches (INSPIRE GeoPackage `WLV_Ereignisse_INSPIRE_GPKG`,
+  read on 2026-12-18; used for the fit and the check only, nothing of it is distributed). 2,034 debris flows of
+  1961-2023 have a real date (not 1 January), on 888 days. A trigger on day t counts for an event on t or t+1. The
+  exponent was chosen by the events caught in 1961-1992 among 0.3 to 0.7; `a` so that the 10 km map triggers as often
+  as debris flows are recorded on its units (1,039 unit days in 1961-1992); the area exponent from the same count on the
+  5 km map. 1993-2023 was held out.
+
+  | Rule (10 km map) | Triggers per year 1961-1992 / 1993-2023 | Events caught 1961-1992 / 1993-2023 | Correlation of the yearly counts 1961-1992 / 1993-2023 |
+  |---|---|---|---|
+  | 50 mm a day, May-October, reach gradient at least 8 % (until 2026-12-18) | about 43 | 0 of 856 / - | - |
+  | 1 to 3 days, `a D^-0.5` with the area of each unit, 700 m (adopted) | 29.6 / 38.3 | 3.8 % / 4.4 % | 0.56 / 0.34 |
+  | One day of 86 mm, 700 m | - / - | - / 3.6 % | - / 0.38 |
+  | Hourly windows of the cascade, 1 to 72 h, `b` 0.8 | - / - | - / 2.6 % | - / 0.34 |
+
+  The old filter kept 1.6 % of the units with recorded debris flows: the reach gradient of a 10 km unit is that of its
+  main river, not of its torrents; the units with events have a median mean elevation of 1,560 m, and 96 % of the events
+  lie on units of at least 700 m. The hit rate stays low because a 10 km unit holds many torrents and the cadastre
+  records only damaging events: the trigger gives the right number of events, the right season, region and years
+  (yearly counts correlate at 0.34 to 0.56), not the single torrent. Hourly windows of the cascade (1 to 12 hours)
+  caught fewer events than the daily sums: the cascade draws the hours at random for the day's total, so the short
+  windows add noise, not information. On the 5 km map the adopted rule triggers 33 times a year in 1961-1992 and 52
+  times in 1993-2023 and catches 1.8 % and 2.8 % of the events (yearly counts: r 0.61 and 0.40). The triggers per year
+  are those of the rain of the observed record; the climate of the campaign changes them.
 - **Avalanche**: at least 50 mm of snowfall (water equivalent, about 50 cm of new snow) in three days on a unit of at
   least 1200 m mean elevation; one avalanche cycle per snowfall.
 
@@ -43,7 +72,8 @@ Simple daily triggers (daily data cannot resolve the hourly intensity-duration t
 ## 4. Tests
 
 `hazards.rs`: Stefan growth, a jam on a rising thaw, melt in place without one, warm water never freezes; debris flows
-need the season and the torrent, avalanches the elevation and the three-day snowfall. `actions/hazards.rs`: the table
+need the season and the elevation, three days of steady rain trigger where none of them alone would, and a smaller unit
+needs more rain; avalanches need the elevation and the three-day snowfall. `actions/hazards.rs`: the table
 loads, the draw is uniform. Real-package test (ignored): `real_country_hazard_hindcast`.
 
 ## 5. Open points

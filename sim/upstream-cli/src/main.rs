@@ -1699,6 +1699,19 @@ fn mam7(dates: &[String], sim: &[f64], obs: &[f64], range: std::ops::Range<usize
     )
 }
 
+/// Number of discharge terms an objective averages; the glacier balance term of the `-balance`
+/// suffixes joins them with the same weight (`kge-logkge-mam7-peak` and `-balance-var`: one
+/// fifth). `balance` alone has none.
+pub(crate) fn objective_terms(base: &str) -> f64 {
+    match base {
+        "kge-logkge" => 2.0,
+        "kge-logkge-mam7" => 3.0,
+        "kge-logkge-mam7-peak" => 4.0,
+        "balance" => 0.0,
+        _ => 1.0,
+    }
+}
+
 /// Flood term of the objectives with `-peak`: `1 - |ln(sim / obs)|` of the mean annual maxima,
 /// at least -1.
 pub(crate) fn peak_term(sim: f64, obs: f64) -> f64 {
@@ -2278,12 +2291,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             // Optional glacier balance term, averaged in like one more objective term.
             let k = match &balance_target {
                 Some(t) if with_balance && data.glaciers.is_some() => {
-                    let terms = match objective_base.as_str() {
-                        "kge-logkge" => 2.0,
-                        "kge-logkge-mam7" => 3.0,
-                        "balance" => 0.0,
-                        _ => 1.0,
-                    };
+                    let terms = objective_terms(&objective_base);
                     (k * terms + t.score(&balance, bal0, bal1)) / (terms + 1.0)
                 }
                 _ => k,
@@ -2685,6 +2693,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_balance_term_weighs_like_one_discharge_term() {
+        assert_eq!(objective_terms("kge"), 1.0);
+        assert_eq!(objective_terms("kge-logkge"), 2.0);
+        assert_eq!(objective_terms("kge-logkge-mam7"), 3.0);
+        assert_eq!(objective_terms("kge-logkge-mam7-peak"), 4.0);
+        assert_eq!(objective_terms("balance"), 0.0);
+    }
 
     /// One unit, three years of synthetic weather.
     fn tiny_basin() -> BasinData {

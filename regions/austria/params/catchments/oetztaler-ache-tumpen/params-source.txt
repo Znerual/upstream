@@ -1,2 +1,6 @@
+Since 2026-12-19 (flood-peak round): the same parameter values with the routing of the round, channel_routing_km2 = 1,
+local_store = 1, saturation_runoff_share = 0.15, velocity_reference_km2 = 25 (data/logs/peaks-scripts/oldeval.sh). Not adopted: the recalibration
+with the peak objective (hourly/peak-s*, peak2-s*), whose held-out KGE is lower in every seed.
+
 params-basin-karst-glacier.txt = glacier-acc/surface-s3/params.txt (best objective 0.9479 of ['surface-s1' 0.9272, 'surface-s2' 0.9366, 'surface-s3' 0.9479], DDS 1,500, batch 4, on the 1969 glacier bands raised to the surface of 1969 (glacier_start_surface) and the forcing homogenised against Obergurgl; before: soil/layered-hom-s2/params.txt, 0.9349 on the bands of the terrain model's surface)
 infiltration_capacity_mm converted on 2026-12-15 from the daily formula it was calibrated with (F = f D) to the hourly reading of the game (24 f), times 24/7, D = 7 hours with rain per wet day (before: 457.4834). Catchment KGE 1963-1992 / 1993-2023 on the hourly step 0.948 / 0.933 before, 0.953 / 0.929 after (0.953 / 0.929 with the daily formula it was calibrated with); mean annual maximum of the calibration years +10.1 % before, +3.6 % after (daily formula +3.5 %)

@@ -1,2 +1,6 @@
+Since 2026-12-19 (flood-peak round): the same parameter values with the routing of the round, channel_routing_km2 = 1,
+local_store = 1, saturation_runoff_share = 0.15, velocity_reference_km2 = 25 (data/logs/peaks-scripts/oldeval.sh). Not adopted: the recalibration
+with the peak objective (hourly/peak-s*), whose held-out KGE is lower in every seed.
+
 params-basin-karst.txt = hourly/package-s3/params.txt (best objective of the hourly-step calibration, 2026-11-25: package-s1 0.8984,package-s2 0.9027,package-s3 0.9037; batch 4, recipe pipeline/reproduce.py CALIBRATION). Before: soil/layered-s* (daily step).
 Not adopted: hourly/bound1800-s* (2026-12-15, infiltration_capacity_mm up to 1800): objective bound1800-s1 0.9058, bound1800-s2 0.8978, bound1800-s3 0.8903; bound1800-s1 is 0.002 above package-s3 (seed noise) with a lower calibration KGE (0.833 against 0.843) and 11 % lower annual floods.
