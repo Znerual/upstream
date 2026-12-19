@@ -1,4 +1,5 @@
-//! MODFLOW 6 valley-aquifer model for the background compute slot (`docs/modules/modflow.md`).
+//! MODFLOW 6 valley-aquifer model, an offline reference tool for the fast aquifer
+//! (`docs/modules/modflow.md`; not coupled to the game).
 pub mod couple;
 pub mod grid;
 pub mod input;

@@ -1,16 +1,16 @@
-//! Coupling of the yearly MODFLOW 6 run with the game's fast aquifer.
+//! Coupling of MODFLOW 6 runs with the basin model's fast aquifer (offline: `upstream-cli
+//! modflow`; the game does not run it, see `docs/modules/modflow.md` for the measurement).
 //!
 //! The season model (daily basin run, [`crate::basin`]) gives, per unit catchment, recharge
-//! (mm/day), river discharge (m3/s) and pumping (m3/s). While the player plays four seasons,
-//! the background slot runs the valley model for the same year: [`Coupler::run`] aggregates
+//! (mm/day), river discharge (m3/s) and pumping (m3/s). [`Coupler::run`] aggregates
 //! the forcing into stress periods (months), maps the unit values onto the valley cells
 //! (recharge by area, river stage from discharge by hydraulic geometry, pumping spread over the
 //! unit's cells), runs MODFLOW 6 and returns heads and flows per period and unit. The heads at
 //! the end of the run are the starting heads of the next year, so consecutive years form one
 //! continuous simulation (checked in the tests against a single long run).
 //!
-//! [`Assimilator`] feeds the result back to the fast aquifer so the game stays fast and its
-//! groundwater follows the heavier model:
+//! [`Assimilator`] feeds the result back to the fast aquifer (the scheme once planned for the
+//! game's background slot; it did not improve held-out heads or low flows):
 //!
 //! - head correction: the fast head of a unit moves by `relax x valley share x (MODFLOW anomaly -
 //!   fast anomaly)`, anomalies measured against slow references (the valley model and the fast
@@ -415,6 +415,9 @@ pub struct Assimilator {
     ref_mf: Vec<f64>,
     ref_fast: Vec<f64>,
     factor: Vec<f64>,
+    /// Calls of [`Assimilator::update`] per year (1 for yearly runs, 4 for seasonal ones): the
+    /// references follow with a window of `reference_years` whatever the period.
+    updates_per_year: f64,
 }
 
 impl Assimilator {
@@ -428,12 +431,19 @@ impl Assimilator {
             ref_mf: mf_head.to_vec(),
             ref_fast: fast_head.to_vec(),
             factor: vec![1.0; n],
+            updates_per_year: 1.0,
         }
     }
 
-    /// Correction after a year: `mf_head` the valley model's unit heads at the end of the year,
-    /// `mf_discharge_m3` its yearly discharge to rivers and drains per unit, `fast_head` the
-    /// fast aquifer's heads, `fast_drain_m3` its yearly drain outflow per unit.
+    /// Sets how often per year [`Assimilator::update`] is called (default 1).
+    pub fn with_updates_per_year(mut self, n: f64) -> Self {
+        self.updates_per_year = n.max(1.0);
+        self
+    }
+
+    /// Correction after a run: `mf_head` the valley model's unit heads at the end of the run,
+    /// `mf_discharge_m3` its discharge to rivers and drains over the run per unit, `fast_head` the
+    /// fast aquifer's heads, `fast_drain_m3` its drain outflow over the same days per unit.
     pub fn update(
         &mut self,
         mf_head: &[f64],
@@ -445,7 +455,7 @@ impl Assimilator {
         let n = self.share.len();
         let mut head_delta = vec![0.0; n];
         let mut factor = vec![1.0; n];
-        let alpha = (1.0 / s.reference_years).min(1.0);
+        let alpha = (1.0 / (s.reference_years * self.updates_per_year)).min(1.0);
         for u in 0..n {
             let w = self.share[u];
             if w < s.coupling_min_valley_share || !mf_head[u].is_finite() {

@@ -375,6 +375,22 @@ def warn_spartacus_window(header: pathlib.Path, raw: pathlib.Path) -> None:
 # --- steps ---------------------------------------------------------------------------------
 
 
+def mf6_binary() -> pathlib.Path:
+    """Downloads the official MODFLOW 6 Linux build into .tools/modflow6/ (no system install)."""
+    target = ROOT / ".tools/modflow6"
+    binary = target / "mf6"
+    if not binary.exists():
+        target.mkdir(parents=True, exist_ok=True)
+        archive = target / f"mf6.{MF6_VERSION}_linux.zip"
+        run("curl", "-sSL", "-m", "1800", "-o", archive, MF6_URL.format(v=MF6_VERSION))
+        with zipfile.ZipFile(archive) as zf:
+            data = zf.read(f"mf6.{MF6_VERSION}_linux/bin/mf6")
+        binary.write_bytes(data)
+        binary.chmod(0o755)
+        archive.unlink()
+    return binary
+
+
 class Catchment:
     def __init__(self, config_path: pathlib.Path, force: bool):
         self.config_path = config_path
@@ -1510,23 +1526,6 @@ class Catchment:
         if not (self.missing("weather/generator.bin") and self.missing("weather/params.txt")):
             return
         run(CLI, "weather", "fit", self.dir / f"units-{units}/forcing", "--out", self.dir / "weather")
-
-
-def mf6_binary() -> pathlib.Path:
-    """Downloads the official MODFLOW 6 Linux build into .tools/modflow6/ (no system install)."""
-    target = ROOT / ".tools/modflow6"
-    binary = target / "mf6"
-    if not binary.exists():
-        target.mkdir(parents=True, exist_ok=True)
-        archive = target / f"mf6.{MF6_VERSION}_linux.zip"
-        run("curl", "-sSL", "-m", "1800", "-o", archive, MF6_URL.format(v=MF6_VERSION))
-        with zipfile.ZipFile(archive) as zf:
-            data = zf.read(f"mf6.{MF6_VERSION}_linux/bin/mf6")
-        binary.write_bytes(data)
-        binary.chmod(0o755)
-        archive.unlink()
-    return binary
-
 
     def wells(self):
         """Groundwater monitoring wells next to the catchment (monthly heads), for the valley aquifer."""
