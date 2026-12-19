@@ -80,6 +80,11 @@ relation_premium = 0.10
 # linked to the national harvest: no source ties European harvests to world price spikes (the 2010 spike followed the
 # Russian drought and export ban).
 domestic_flexibility = 0.2
+# The anomaly counts against the mean of the last five harvests, d = k (1 - A / E): the price answers the surprise of a
+# harvest, not a lasting level, which trade in the single market meets. Five years as the centred five-year mean of the
+# production trend above (estimate). 0 counts it against the normal 1991-2020. Without it the small packages, whose
+# fields run 10 to 13 % above the national normal, had a food price 1 % lower in every year.
+domestic_expectation_years = 5
 
 [levers]
 # Crop choice (law `crop_choice`): up to 30 % of the maize area sown with oil and protein crops (soybean, sunflower),
