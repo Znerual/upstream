@@ -30,13 +30,15 @@ Recorded losses, converted to 2020 prices with the AMECO GDP deflator of Austria
 | Model | 2002 | 2005 | 2013 | Mean 1950-2023 |
 |---|---|---|---|---|
 | before: power law, protection 30 years | 2,472 (-39 %) | 139 (-82 %) | 1,259 (+28 %) | 175 |
-| after: flood maps, protection 30 years (the game's value) | 19,058 (+374 %) | 1,028 (+32 %) | 21,903 (+2,124 %) | 1,027 |
-| flood maps, protection 80 years (FLOPROS model layer, area mean of the states) | 699 (-83 %) | 498 (-36 %) | 12,510 (+1,170 %) | 365 |
-| flood maps, protection 100 years (FLOPROS design layer and urban policy) | 699 (-83 %) | 497 (-36 %) | 0 (-100 %) | 154 |
+| after: flood maps, protection 30 years (the game's value) | 20,392 (+407 %) | 1,077 (+39 %) | 21,983 (+2,132 %) | 1,099 |
+| flood maps, protection 80 years (FLOPROS model layer, area mean of the states) | 1,556 (-61 %) | 502 (-35 %) | 12,516 (+1,171 %) | 393 |
+| flood maps, protection 100 years (FLOPROS design layer and urban policy) | 1,466 (-64 %) | 499 (-36 %) | 1 (-100 %) | 177 |
 
+The flood-map rows value the units off the maps (no rows in the table, streams below about 150 km2) with the power
+law, as the game does. Before that fallback the maps alone gave 19,058, 1,028 and 21,903 MEUR and a mean of 1,027.
 The power-law mean of 175 MEUR differs from the 248 MEUR of the 2026-11-24 entry because that entry counted every
-season of a campaign and this replay counts one flood per unit and year. People flooded in 2002: maps 290,000, power law
-236,000; 2013: 335,000 and 228,000 (protection 30 years).
+season of a campaign and this replay counts one flood per unit and year. People flooded in 2002: maps 355,000, power law
+236,000; 2013: 350,000 and 228,000 (protection 30 years).
 
 Largest units of the maps (protection 30 years): 2002 and 2013 the Danube units 432, 417 and 343 (2 to 3.6 bn EUR each,
 mapped HQ100 depths of 2.3 to 3.3 m over 37 to 116 km2), 2006 the March unit 392 (3.9 bn; the March flood of 2006 broke
@@ -50,6 +52,6 @@ whole undefended footprint, and the mean is four times, the large events five to
 timing is right (the large mapped years are the known flood years) and the exposure agrees with the Rechnungshof, so
 the error lies in the protection: the Danube (100 to 1,000 years and more, FLOPROS), Vienna and the larger towns are far
 better protected than 30 years. A single higher value does not fix the events either: 2013 drops to zero at 100 years
-while 2002 stays at a sixth. The power law (whose value per person was fitted to the mean in the 2026-11-24 entry) stays
+while 2002 stays at a third. The power law (whose value per person was fitted to the mean in the 2026-11-24 entry) stays
 closer to the events. Open: a protection level per unit (FLOPROS per state, or HORA/BWV protection data where the
 licence allows), the unmapped small streams.

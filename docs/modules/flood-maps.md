@@ -73,7 +73,9 @@ For a unit with a peak `Q` of return period `T` (the unit's GEV, `docs/modules/s
 Reservoirs, polders and reconnected floodplains lower `Q` and therefore `T` and the footprint; levees raise the
 protection of their share; land use enters through the classes (fewer houses in the zone, less damage). Without
 `flood/exposure.csv` a package keeps the power law unchanged. The flood-zone people of the levee quote and of the
-analysis measure `flood_zone` come from the maps' 100-year zone when the package has them.
+analysis measure `flood_zone` come from the maps' 100-year zone when the package has them. A unit without rows in the
+table (streams below the mapped size) keeps the power law and the national flood-zone shares (`FloodMaps::covers`);
+Austria: 499 of the 909 units are on the maps, the Ybbs at Greimpersdorf 7 of 38, at Opponitz 2 of 23.
 
 ## 5. Validation (`docs/validation.md`, 2026-12-19)
 
@@ -85,10 +87,11 @@ WIFO; EUSF aid of 134 MEUR consistent), 2005 about 0.78 bn (EUSF aid 14.8 MEUR a
 | Model | 2002 | 2005 | 2013 | Mean 1950-2023 |
 |---|---|---|---|---|
 | power law (`T_base` 30) | 2,472 (-39 %) | 139 (-82 %) | 1,259 (+28 %) | 175 |
-| flood maps, `T_base` 30 | 19,058 (+374 %) | 1,028 (+32 %) | 21,903 (+2,124 %) | 1,027 |
-| flood maps, `T_base` 80 (sensitivity) | 699 (-83 %) | 498 (-36 %) | 12,510 (+1,170 %) | 365 |
-| flood maps, `T_base` 100 (sensitivity) | 699 (-83 %) | 497 (-36 %) | 0 (-100 %) | 154 |
+| flood maps, `T_base` 30 | 20,392 (+407 %) | 1,077 (+39 %) | 21,983 (+2,132 %) | 1,099 |
+| flood maps, `T_base` 80 (sensitivity) | 1,556 (-61 %) | 502 (-35 %) | 12,516 (+1,171 %) | 393 |
+| flood maps, `T_base` 100 (sensitivity) | 1,466 (-64 %) | 499 (-36 %) | 1 (-100 %) | 177 |
 
+The flood-map rows value the units off the maps (no rows in the table) with the power law, as the game does.
 With the game's protection of 30 years the maps overestimate the mean four times and the large events five to twenty
 times: the overtopped units flood their whole undefended footprint, and the Danube units (an HQ100 footprint of 2 to 4
 bn EUR each) dominate. The result depends mostly on the protection, which no Austrian data set gives per unit.
@@ -107,8 +110,8 @@ without the table keeps the power law), `flood_cmd::tests` (overlay and tally).
 
 - Undefended maps with a single protection level per share of a unit: a real dike breach or a partial overtopping is not
   resolved, and existing protection along the Danube (100 to 1,000 years and more) is not represented.
-- Streams below about 150 km2 and torrents are not mapped: the Ybbs packages and the alpine side valleys get almost no
-  mapped damage.
+- Streams below about 150 km2 and torrents are not mapped: a unit without rows in the table keeps the power law
+  (`FloodMaps::covers`); a unit with a small mapped tributary but an unmapped main stream is undervalued.
 - One return period per unit: a tributary of the unit floods with the return period of the outlet peak.
 - Asset values are land-use averages; deep alpine valley floors (depths of 10 to 35 m in the maps) saturate the curves.
 

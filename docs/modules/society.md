@@ -440,7 +440,7 @@ the JRC river flood hazard maps instead of the power law above: footprint (area,
 per land-use class) at the return period of `Q`, flooded where `T` exceeds the protection of each share of the unit,
 damage from the JRC maximum damage per land-use class scaled with real GDP (`docs/modules/flood-maps.md`). The power
 law stays as the fallback of a package without the table. With the game's 30-year protection the maps overestimate the
-recorded losses (mean 1,027 against 240 to 285 MEUR a year); see the validation there.
+recorded losses (mean 1,099 against 240 to 285 MEUR a year). A unit off the maps (no rows) keeps the power law; see the validation there.
 
 **How prevention lowers the costs (through the simulation, not by discounts).**
 
