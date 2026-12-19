@@ -19,6 +19,9 @@
 //! `UPSTREAM_RUNS_WITHOUT=fish_pass,river_restoration,floodplain_restoration` leaves river works out.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions
 //! and the summits, `UPSTREAM_RUNS_REACHES=1` what sets the class of every reach at the end.
+//! `UPSTREAM_RUNS_SERIES=PATH` writes one CSV line per season to `PATH-SEED.csv`: output, potential output,
+//! household water requested and delivered, the household demand multiplier, the electricity consumption and
+//! the food price indices of the last harvest year (the record-period comparison of the society links).
 
 use std::path::Path;
 
@@ -467,6 +470,32 @@ fn print_reaches(c: &Campaign, g: &Game) {
     }
 }
 
+/// Columns of `UPSTREAM_RUNS_SERIES`.
+const SERIES_HEADER: &str = "year,season,gdp_meur_year,potential_meur_year,household_requested_m3,household_delivered_m3,household_multiplier,electricity_demand_gwh,food_year,food_price_index,consumer_food_index,farm_income_index";
+
+/// One season of `UPSTREAM_RUNS_SERIES`.
+fn series_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
+    use upstream_sim::water_use::allocate::Sector;
+    let h = Sector::Household as usize;
+    let st = &o.turn.state;
+    let food = st.food.last();
+    format!(
+        "{},{},{:.3},{:.3},{:.0},{:.0},{:.6},{:.3},{},{:.6},{:.6},{:.6}",
+        o.year,
+        o.season.index(),
+        o.turn.economy.gdp_meur_year,
+        o.turn.economy.potential_meur_year,
+        o.summary.requested_m3[h],
+        o.summary.delivered_m3[h],
+        o.turn.sim_inputs.demand_multiplier[h],
+        st.energy.last().map_or(f64::NAN, |m| m.demand_gwh),
+        food.map_or(0, |y| y.year),
+        food.map_or(f64::NAN, |y| y.price_index),
+        food.map_or(f64::NAN, |y| y.consumer_index),
+        food.map_or(f64::NAN, |y| y.farm_income_index),
+    )
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let dir = Path::new(&args[1]);
@@ -505,6 +534,11 @@ fn main() {
         let load = t.elapsed().as_secs_f64();
         let mut n = 0;
         let mut spent = 0.0;
+        let mut series = std::env::var("UPSTREAM_RUNS_SERIES").ok().map(|p| {
+            let mut out = String::from(SERIES_HEADER);
+            out.push('\n');
+            (format!("{p}-{seed}.csv"), out)
+        });
         loop {
             strategy.play(&mut c, &mut g);
             if c.advance(&mut g).is_err() {
@@ -513,6 +547,10 @@ fn main() {
             n += 1;
             let o = c.last().expect("played");
             spent += o.turn.budget.construction;
+            if let Some((_, out)) = series.as_mut() {
+                out.push_str(&series_line(o));
+                out.push('\n');
+            }
             if every > 0 && n % every == 0 {
                 let s = c.run().state.samples.last().expect("recorded");
                 println!(
@@ -535,6 +573,9 @@ fn main() {
                     println!("    {:?}", c.last().expect("played").turn.budget);
                 }
             }
+        }
+        if let Some((path, out)) = &series {
+            std::fs::write(path, out).expect("writes the series");
         }
         if std::env::var_os("UPSTREAM_RUNS_REACHES").is_some() {
             print_reaches(&c, &g);
