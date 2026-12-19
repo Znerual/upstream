@@ -47,7 +47,7 @@ COUNTRY_5KM = ROOT / "regions" / REGION / "country-5km.toml"
 CATCHMENT_STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover",
                    "moisture", "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology",
                    "boundaries", "emissions", "wetlands", "sediment", "quality", "climate_patterns", "weather",
-                   "display"]
+                   "flood", "display"]
 # Recorded calibration of the game packages (docs/modules/calibration.md, "Hourly step"): three DDS seeds of the layered
 # soil with the hourly step on every unit (`hourly` of the catchment table), batch 4, the best calibration objective
 # kept (params-source.txt of regions/austria/params/catchments/<name>). The Oetztal keeps its daily glacier recipe.
@@ -57,7 +57,8 @@ CALIBRATION = ["--steps", "calibrate", "--variant-root", "hourly", "--variant", 
 # committed tables of the regional adjustment exist).
 COUNTRY_STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
                  "regionalise", "glacier_balance", "sets", "validate", "population", "landcover", "moisture", "hydropower", "loads",
-                 "irrigation", "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
+                 "irrigation", "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood",
+                 "display"]
 
 
 @dataclasses.dataclass
