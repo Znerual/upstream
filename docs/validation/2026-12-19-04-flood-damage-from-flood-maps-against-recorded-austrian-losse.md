@@ -79,3 +79,39 @@ damage of the game rises seven times on Austria and seventeen times on Greimpers
 fifth of the country, `flood_scale`), and the scripted levee programme of the floods scenarios no longer reaches the
 damage targets: the levees protect only the share of the mapped 100-year zone they cover up to 100 years, while the
 whole undefended footprint floods above the 30-year base protection in the units without levees.
+
+### Protection per unit and the decision rule (user decision of 2026-12-19)
+
+Every unit on the maps takes the FLOPROS merged river layer of the Austrian state that holds most of its people (100
+years in six states, 1,000 years in Ober- and Niederoesterreich and Wien), with dated places: Machland Nord (units 419,
+420, 466: bankfull until 2011, 100 years from the dam of 2012, Land Oberoesterreich) and the Danube in Vienna (units 389,
+432: 10,000 years from the relief channel of 1988, Stadt Wien and the FLOPROS design layer). Sources of every value in
+`regions/austria/flood_maps.toml` `[protection]`; no value was fitted. Rule fixed before the run: the maps become the
+damage default only if each of 2002, 2005 and 2013 lies within a factor of about 2 of the record and the mean within a
+factor of 2.
+
+| Model | 2002 | 2005 | 2013 | Mean 1950-2023 |
+|---|---|---|---|---|
+| power law (the game) | 2,472 (x 0.61) | 139 (x 0.18) | 1,259 (x 1.28) | 175 (x 0.61 to 0.73) |
+| flood maps, protection per unit | 3,544 (x 0.88) | 754 (x 0.97) | 80 (x 0.08) | 367 (x 1.29 to 1.53) |
+
+Largest mapped units: 2002 Machland (419: 1,228 MEUR; 466: 396), 2005 the Ill in Vorarlberg (792: 411), 2013 none above
+30 MEUR (Machland protected since 2012, the other Danube units at 1,000 years). The 2013 damage of the Eferding basin
+and along the Danube outside Machland is missing because the merged layer gives the whole of Upper and Lower Austria
+1,000 years. 2013 is outside the factor of 2: the rule is not met. The power law stays the damage default
+(`[flood] map_damage = false`); the maps give the flood-zone people of the levee quote and the levee cover, the analysis
+measure and the mapped area.
+
+### Reference campaigns and scenarios with the chosen default (seeds 1 to 3)
+
+`data/logs/meas/run.sh` as above, with `map_damage = false` and the packages rebuilt with the protection table. Against
+the runs before the branch every campaign and scenario is identical except the two scripted floods scenarios, whose
+levee programme now sizes its projects on the people of the mapped 100-year zone:
+
+| Run | Before | After |
+|---|---|---|
+| Austria floods, laws and floods: damage (target 5,300 MEUR) | 5,135 (met in 3 seeds) | 5,337 (met in seed 2 only: 5,363, 5,285, 5,363) |
+| Greimpersdorf floods, laws and floods: damage (target 600 MEUR) | 22.7 | 31.3 (met) |
+
+Points, approval, debt and the other targets of all runs are unchanged (debt of the two floods runs within 0.0004 of
+GDP). `scenarios.toml` is unchanged; the Austria floods target now lies 1 % below the scripted result in two seeds.
