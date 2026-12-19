@@ -22,6 +22,8 @@
 //! `UPSTREAM_RUNS_SERIES=PATH` writes one CSV line per season to `PATH-SEED.csv`: output, potential output,
 //! household water requested and delivered, the household demand multiplier, the electricity consumption and
 //! the food price indices of the last harvest year (the record-period comparison of the society links).
+//! `UPSTREAM_RUNS_REGIONS=DIR` reads the region tables from `DIR` instead of the repository's `regions/`
+//! (a frozen copy, so that a long measurement does not see later edits).
 
 use std::path::Path;
 
@@ -539,7 +541,8 @@ fn main() {
     let seeds = args.get(4).cloned().unwrap_or_else(|| "1".into());
     for seed in seeds.split(',').map(|s| s.parse::<u64>().expect("seed")) {
         let t = std::time::Instant::now();
-        let regions = root.join("regions");
+        let regions = std::env::var_os("UPSTREAM_RUNS_REGIONS")
+            .map_or_else(|| root.join("regions"), std::path::PathBuf::from);
         let (mut c, mut g) =
             Campaign::load_run(dir, &regions, "austria", seed, &setup, &Progress::none())
                 .expect("loads");

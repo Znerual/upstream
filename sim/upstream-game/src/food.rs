@@ -629,9 +629,10 @@ pub fn food_year(
     } else {
         0.0
     };
+    // Written so that without the domestic term the index is bit for bit the one before the link.
     out.consumer_index = 1.0
-        + p.prices.pass_through
-            * ((price_with_premium - 1.0) * import_share + domestic * (1.0 - import_share))
+        + (p.prices.pass_through * (price_with_premium - 1.0) * import_share
+            + p.prices.pass_through * domestic * (1.0 - import_share))
             * (1.0 - p.levers.reserve_buffer * lv.reserve);
     out.farm_income_index = if income_ref > 0.0 {
         income / income_ref
