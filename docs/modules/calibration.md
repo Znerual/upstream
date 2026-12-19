@@ -126,7 +126,8 @@ constants"):
   step reads the value as 24 times the capacity per hour, the old bound was meant for the daily formula.
 - `saturation_runoff_share` is 0.15 in the country donors, a fixed value and not part of the search: daily discharge
   does not identify it. One value for the country, chosen among 0, 0.1, 0.15, 0.25 and 0.5 by the peak-to-daily ratio of
-  the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages keep 0.
+  the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages kept 0
+  until the flood-peak round (below), since then 0.15 as well.
 - `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
   are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
 
@@ -140,6 +141,26 @@ calibration with the hourly step". Adopted: the hourly sets of 2026-11-25 in the
 packages and the two foreign zones, the sets of 2026-12-15 in nine country donors. A recalibration of the Ybbs packages with
 the new bound gained nothing and is stored only (`params/catchments/*/hourly/bound1800-s*`). The foreign zones still have the
 old bound (486 and 498 mm/day) and no saturation share.
+
+## Flood-peak round (2026-12-18 and 2026-12-19)
+
+- Objective `kge-logkge-mam7-peak`: the mean of KGE, log-flow KGE, the MAM7 term and the flood term
+  `1 - |ln(sim / obs)|` of the mean annual daily maxima of the calibration years (at least -1; `peak_term` in
+  `upstream-cli`). The Oetztal donor uses `kge-logkge-mam7-peak-balance-var`; its glacier balance term weighs one fifth
+  next to the four others (until commit 140bf30 it weighed one half by mistake).
+- All runs with the routing of the round: Muskingum-Cunge on every reach with a local store per unit, saturation-excess
+  share 0.15, velocity reference 25 km2 (`docs/modules/country.md`, 1.3, "Routing at channel speed with local stores"),
+  and the 07:00 rain day of the gridded forcing (section 1.4 there).
+- Twelve donors and five zones, three seeds each, 3000 evaluations (1,200 for the Bavarian zone). Every new donor seed
+  scores higher under the new objective than the old set does, and the flood term of the calibration years comes out at
+  0.0 % for most of them: the term fits those years' maxima exactly, a sign of tuning to them. The held-out KGE of the
+  catchment fits is often lower than with the old sets (Ybbs at Opponitz 0.858 against 0.61 to 0.76, at Greimpersdorf
+  0.858 against 0.79 to 0.83, Oetztal 0.954 against 0.83 to 0.93). On the country map the round still gains: median KGE
+  0.776 / 0.742 to 0.794 / 0.759 (1963-1992 / 1993-2023) with better peaks in most size classes; the weight of the peak
+  term was therefore kept.
+- Game catchments: the three packages keep their stored parameter values with the new routing settings
+  (`regions/austria/params/catchments/*/params-source.txt`), because their held-out KGE is higher than that of every new
+  seed. Their annual maxima stay low (Opponitz -19.5 % in 1993-2023, Greimpersdorf -11.4 % in 2001-2023, Oetztal +1.5 %).
 
 ## Glacier donor
 
