@@ -12,9 +12,11 @@ use crate::weather_links::{HeatOrder, WeatherNormals};
 const NORMAL_YEARS: (i32, i32) = (1991, 2020);
 
 impl Campaign {
-    /// The normals of the package's record, built once: the days up to the end of the record,
-    /// the units weighted by their household demand at the start.
-    fn weather_normals(&mut self, game: &Game) -> Arc<WeatherNormals> {
+    /// The normals of the package's record, built once when the campaign is made, before a loaded
+    /// save writes the sandbox offsets into the record days (so a loaded game goes on as the one
+    /// that was saved): the days up to the end of the record, the units weighted by their
+    /// household demand at the start.
+    pub(super) fn weather_normals(&mut self, game: &Game) -> Arc<WeatherNormals> {
         if let Some(n) = &self.weather_normals {
             return n.clone();
         }

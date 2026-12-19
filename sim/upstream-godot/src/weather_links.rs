@@ -15,9 +15,9 @@
 //! The degree days of a record day are kept as read at the start: while a season lies in the
 //! record the reference is the observed weather of the same days, so the electricity record of
 //! those years stays as it is, and only a change of the weather (the sandbox warming, the collapse
-//! of the Atlantic circulation) moves it. After the record the reference is the normal.
-//! A loaded save reads the record days with the offsets of the sandbox already in them, so they
-//! count as observed there.
+//! of the Atlantic circulation) moves it. After the record the reference is the normal. The
+//! campaign builds the normals when it is made, before a loaded save writes the sandbox offsets
+//! back into the record days, so a loaded game goes on exactly as the one that was saved.
 
 use crate::package::{Package, VARIABLES};
 

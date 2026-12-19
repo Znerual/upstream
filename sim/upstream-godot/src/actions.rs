@@ -954,6 +954,8 @@ impl Campaign {
             weather_normals: None,
         };
         let mut campaign = campaign;
+        // Before a save can put offsets into the record days (`ClimateGame::restore_offsets`).
+        campaign.weather_normals(&game);
         campaign.init_flood_land(&mut game);
         campaign.init_land_levers(&mut game);
         campaign.publish_facts(&mut game);
