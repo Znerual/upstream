@@ -4090,10 +4090,11 @@ mod ecology;
 pub mod enforcement;
 mod facts;
 pub mod flood_land;
-pub mod flood_maps;
-
 #[cfg(test)]
 mod flood_land_tests;
+pub mod flood_maps;
+#[cfg(test)]
+mod flood_maps_tests;
 pub mod hazards;
 mod health;
 pub mod land_levers;

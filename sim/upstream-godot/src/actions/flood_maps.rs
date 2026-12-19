@@ -49,13 +49,15 @@ impl Campaign {
 
     /// The unprotected footprint of a peak with return period `years` at `unit` on the maps.
     pub(super) fn mapped_flood(&self, unit: usize, years: f64) -> Option<MappedFlood> {
-        self.flood_maps().map(|m| m.event(&self.cfg, unit, years))
+        self.flood_maps()
+            .filter(|m| m.covers(unit))
+            .map(|m| m.event(&self.cfg, unit, years))
     }
 
     /// Share of the people of `unit` in the flood zone of the return period `years`: the flood
-    /// maps, else the national exposure table of the power law.
+    /// maps where they cover the unit, else the national exposure table of the power law.
     pub fn flood_zone_share(&self, unit: usize, years: f64) -> f64 {
-        match self.flood_maps() {
+        match self.flood_maps().filter(|m| m.covers(unit)) {
             Some(m) => m.people_share(unit, years, self.cfg.rules.flood.map_onset_years),
             None => upstream_game::mandatory::exposure_share(&self.cfg, years),
         }
@@ -64,7 +66,7 @@ impl Campaign {
     /// Inundated area of `unit` at the return period `years` on the flood maps, km2 (`None`
     /// without maps).
     pub fn flood_zone_km2(&self, unit: usize, years: f64) -> Option<f64> {
-        self.flood_maps().map(|m| {
+        self.flood_maps().filter(|m| m.covers(unit)).map(|m| {
             m.footprint(unit, years, self.cfg.rules.flood.map_onset_years)
                 .area_km2
         })

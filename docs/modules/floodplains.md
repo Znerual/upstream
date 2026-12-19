@@ -13,7 +13,8 @@ Most Austrian rivers were straightened and diked in the 19th and 20th centuries;
 the river room again (removing or setting back levees, opening side arms) stores part of a flood wave on the floodplain,
 lowers the peak downstream, lets the flooded land recharge the groundwater and brings back floodplain habitat. A controlled
 polder does the first two only for large floods. Both act on the flood repair of the water fund (`docs/modules/society.md`,
-Mandatory costs) through the simulated peaks, with no discount anywhere.
+Mandatory costs) through the simulated peaks, with no discount anywhere. With flood maps in the package the lower peak has a lower return period and a smaller
+mapped footprint (`docs/modules/flood-maps.md`).
 
 ## 2. Formulation
 

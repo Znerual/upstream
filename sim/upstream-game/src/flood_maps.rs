@@ -219,6 +219,13 @@ impl FloodMaps {
         self.footprint(unit, years, onset_years).people_share
     }
 
+    /// Whether the maps cover `unit`: it has rows in the table (some water at some mapped return
+    /// period). A unit without rows lies on streams below the mapped size; the game values its
+    /// floods with the power law (`mandatory::flood_damage`).
+    pub fn covers(&self, unit: usize) -> bool {
+        self.units.get(unit).is_some_and(|p| !p.is_empty())
+    }
+
     /// The event of [`crate::summary::FloodSite::mapped`]: the footprint at `years` with its
     /// damage at the reference asset stock, million EUR at 2020 prices (catchment scale).
     pub fn event(&self, cfg: &Config, unit: usize, years: f64) -> MappedFlood {
