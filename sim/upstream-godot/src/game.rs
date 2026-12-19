@@ -313,8 +313,9 @@ pub struct BuildingCodeFacts {
     pub target_cut: f64,
     /// Coming change: sentence of the new level and the seasons until it is in force.
     pub pending: Option<(String, u32)>,
-    /// Household demand multiplier of the coming season (tariff and code together; it
-    /// closes `adjustment` of the gap to its target every season).
+    /// Household demand multiplier of the coming season (tariff, code and the water-use
+    /// restrictions after droughts together; the part of tariff and code closes `adjustment` of
+    /// the gap to its target every season).
     pub household_multiplier: f64,
     /// Share of the gap closed per season.
     pub adjustment: f64,

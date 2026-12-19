@@ -602,7 +602,7 @@ pub fn building_code_row(game: &Game, unit: usize) -> Vec<(String, String)> {
     }
     let below = if table > 0.0 { 1.0 - now / table } else { 0.0 };
     let demand = format!(
-        "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season).",
+        "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff, code and water-use restrictions after droughts together; the part of tariff and code closes {:.0} % of the gap to its target each season).",
         100.0 * below.abs(),
         if below >= 0.0 { "below" } else { "above" },
         100.0 * code.adjustment

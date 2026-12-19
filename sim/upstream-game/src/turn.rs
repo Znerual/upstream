@@ -120,6 +120,17 @@ pub enum Event {
         price_index: f64,
         dependence: f64,
     },
+    /// A drought brought new or tighter water-use restrictions: the household demand of the next
+    /// season is lower by `saving` (share; `links.rs`).
+    UseRestrictions {
+        saving: f64,
+    },
+    /// Uninsured flood damage destroyed capital (million EUR) that produces `output_share` of the
+    /// potential output until it is rebuilt (`links.rs`).
+    CapitalLost {
+        meur: f64,
+        output_share: f64,
+    },
     Rejected {
         action: String,
         reason: String,
@@ -661,14 +672,22 @@ pub fn resolve_turn(
 
     // 4. Economy and demand response. Floods and chronic shortages leave lasting losses of
     // potential output, shortages bring use restrictions (`links.rs`).
-    crate::links::step_capital(
+    let lost = crate::links::step_capital(
         cfg,
         &mut st,
         flood_damage,
         economy::output_gap(cfg, summary),
     );
-    crate::links::step_restrictions(cfg, &mut st, summary);
-    let (_, potential_factor) = economy::potential_parts(cfg, &st);
+    if let Some(saving) = crate::links::step_restrictions(cfg, &mut st, summary) {
+        events.push(Event::UseRestrictions { saving });
+    }
+    let (potential_base, potential_factor) = economy::potential_parts(cfg, &st);
+    if lost > 0.0 {
+        events.push(Event::CapitalLost {
+            meur: lost,
+            output_share: crate::links::output_share_of_capital(cfg, lost, potential_base),
+        });
+    }
     let econ = economy::step_economy(cfg, &st, summary, flood_gap);
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
@@ -1718,6 +1737,15 @@ mod tests {
             m0[h]
         );
         assert_eq!(m[Sector::Industry as usize], m0[Sector::Industry as usize]);
+        assert!(r.events.iter().any(
+            |e| matches!(e, Event::UseRestrictions { saving } if (saving - cut).abs() < 1e-9)
+        ));
+        assert!(
+            !calm_run
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::UseRestrictions { .. }))
+        );
     }
 
     #[test]

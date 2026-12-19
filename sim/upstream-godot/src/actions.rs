@@ -3812,6 +3812,20 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
                 100.0 * dependence
             ),
         ),
+        Event::UseRestrictions { saving } => (
+            "economy",
+            format!(
+                "Water-use restrictions after the drought: towns ban lawn watering and the filling of pools, and household water demand falls by {:.0} %. Part of the saving will last after the restrictions end.",
+                100.0 * saving
+            ),
+        ),
+        Event::CapitalLost { meur, output_share } => (
+            "flood",
+            format!(
+                "The floods destroyed {meur:.0} million EUR of uninsured homes, firms and roads; until they are rebuilt the country produces {:.2} % less.",
+                100.0 * output_share
+            ),
+        ),
         Event::ProjectRetired { project } => (
             "finished",
             format!(

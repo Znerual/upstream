@@ -1372,6 +1372,14 @@ msgid "World food prices of {year} are {:.0} % above their trend (droughts or cr
 msgstr "Die Weltmarktpreise für Lebensmittel liegen {1} um {2} % über ihrem Trend (Dürren oder Krisen in den Exportländern); {3} % des Wassers in den Lebensmitteln des Landes kommen aus dem Ausland."
 
 #: sim/upstream-godot/src/actions.rs
+msgid "Water-use restrictions after the drought: towns ban lawn watering and the filling of pools, and household water demand falls by {:.0} %. Part of the saving will last after the restrictions end."
+msgstr "Wassersparauflagen nach der Dürre: Die Orte verbieten das Rasensprengen und das Füllen von Pools, der Wasserbedarf der Haushalte sinkt um {1} %. Ein Teil der Einsparung bleibt nach dem Ende der Auflagen."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "The floods destroyed {meur:.0} million EUR of uninsured homes, firms and roads; until they are rebuilt the country produces {:.2} % less."
+msgstr "Das Hochwasser hat nicht versicherte Häuser, Betriebe und Straßen im Wert von {1} Mio. Euro zerstört; bis sie wieder aufgebaut sind, erwirtschaftet das Land {2} % weniger."
+
+#: sim/upstream-godot/src/actions.rs
 msgid "A {} reached the end of its life and was retired."
 msgstr "Am Ende der Lebensdauer stillgelegt: {1}."
 
@@ -2852,8 +2860,8 @@ msgid "Your laws do not apply abroad: the households here use the demand of the 
 msgstr "Die eigenen Gesetze gelten im Ausland nicht: Die Haushalte hier verbrauchen den Tabellenwert, {1} m³ pro Tag."
 
 #: sim/upstream-godot/src/landscape_views.rs
-msgid "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season)."
-msgstr "Die Haushalte des Teilgebiets verbrauchen {1} m³ pro Tag, {2} % {3|below=unter|above=über} dem Tabellenwert (Gebühr und Bauvorschrift zusammen; der Bedarf nähert sich dem Zielwert jede Jahreszeit um {4} % des Abstands)."
+msgid "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff, code and water-use restrictions after droughts together; the part of tariff and code closes {:.0} % of the gap to its target each season)."
+msgstr "Die Haushalte des Teilgebiets verbrauchen {1} m³ pro Tag, {2} % {3|below=unter|above=über} dem Tabellenwert (Gebühr, Bauvorschrift und Wassersparauflagen nach Dürren zusammen; der Anteil von Gebühr und Bauvorschrift nähert sich dem Zielwert jede Jahreszeit um {4} % des Abstands)."
 
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "In force: {}. Compliance {:.0} %: household use falls by {:.1} % once the buildings follow. {demand}"

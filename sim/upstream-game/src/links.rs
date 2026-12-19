@@ -177,10 +177,11 @@ pub fn drought_household_share(s: &SeasonSummary) -> f64 {
     (lost / requested).clamp(0.0, 1.0)
 }
 
-/// Advances the savings of the use restrictions by the season `s` just played.
-pub fn step_restrictions(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) {
+/// Advances the savings of the use restrictions by the season `s` just played. Returns the
+/// saving of the next season when the season brought new or tighter restrictions.
+pub fn step_restrictions(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<f64> {
     let Some(r) = &cfg.rules.water_restrictions else {
-        return;
+        return None;
     };
     let l = &mut st.links;
     l.saving_temporary *= season_decay(r.rebound_years);
@@ -196,7 +197,9 @@ pub fn step_restrictions(cfg: &Config, st: &mut CountryState, s: &SeasonSummary)
         let p = r.persistent_share.clamp(0.0, 1.0);
         l.saving_persistent = l.saving_persistent.max(p * target);
         l.saving_temporary = target - l.saving_persistent;
+        return Some(target);
     }
+    None
 }
 
 /// Saving of the household demand by restrictions now in force and their after-effect, share.
@@ -216,24 +219,40 @@ pub fn with_conservation(
 
 /// Advances the capital lost to floods and the output lost to chronic shortages by one season:
 /// `flood_damage_meur` is the season's direct flood damage, `shortage_gap` the output gap of its
-/// shortages (`economy::output_gap`).
+/// shortages (`economy::output_gap`). Returns the capital the season's floods destroyed, million
+/// EUR (uninsured, outside the observed years).
 pub fn step_capital(
     cfg: &Config,
     st: &mut CountryState,
     flood_damage_meur: f64,
     shortage_gap: f64,
-) {
+) -> f64 {
     let Some(r) = &cfg.rules.capital_loss else {
-        return;
+        return 0.0;
     };
     let observed = cfg.gdp.as_ref().is_some_and(|g| g.is_observed(st.year()));
     let l = &mut st.links;
     l.lost_capital_meur *= season_decay(r.reconstruction_years);
-    if !observed {
-        l.lost_capital_meur += r.uninsured_share.clamp(0.0, 1.0) * flood_damage_meur.max(0.0);
-    }
+    let added = if observed {
+        0.0
+    } else {
+        r.uninsured_share.clamp(0.0, 1.0) * flood_damage_meur.max(0.0)
+    };
+    l.lost_capital_meur += added;
     l.shortage_scar = l.shortage_scar * season_decay(r.shortage_recovery_years)
         + r.shortage_scar_share.max(0.0) * (shortage_gap - r.shortage_threshold).max(0.0);
+    added
+}
+
+/// Share of the potential output `base_meur_year` that the capital `meur` produces (the output
+/// lost while it is missing), 0 without the rules.
+pub fn output_share_of_capital(cfg: &Config, meur: f64, base_meur_year: f64) -> f64 {
+    match &cfg.rules.capital_loss {
+        Some(r) if r.capital_output_ratio > 0.0 && base_meur_year > 0.0 => {
+            meur / r.capital_output_ratio / base_meur_year
+        }
+        _ => 0.0,
+    }
 }
 
 /// Factor on the potential output `base_meur_year` from the capital still missing and the scar of
