@@ -290,7 +290,7 @@ shortages and floods instead of following only tables. Each link has its own sec
 | Use restrictions after shortages | `[water_restrictions]`, `rules.toml` | next season's household multiplier times `1 - S`, `S >= cut min(1, x / x_full)` | applies |
 | Electricity demand and degree days | `[weather]`, `energy.toml` | `D (h dHDD / HDD_n + c dCDD / CDD_n)` on the season's consumption | zero: reference is the observed weather of the same days |
 | Domestic food price and harvest | `domestic_flexibility`, `food.toml` | farm-gate price change `d = k (1 - A)` | applies; the import price record is untouched |
-| Lasting output losses | `[capital_loss]`, `rules.toml` | potential times `1 - L / (K_Y Y) - scar` | floods only after the observed GDP years; shortages always |
+| Lasting output losses | `[capital_loss]`, `rules.toml` | potential times `1 - L / (K_Y Y) - scar` | zero: both start after the observed GDP years |
 
 **Household water and heat.** `T` is the mean air temperature of the season's days (mean of the daily minimum and
 maximum of the package), weighted by the household demand of the units at the start; `T_n,s` is the mean of the same
@@ -331,8 +331,10 @@ uninsured part `L` (`LinksState::lost_capital_meur`) produces nothing until it i
 average productivity of capital, Hallegatte and Vogt-Schilb 2019; Penn World Table 10.01 for Austria). While the GDP
 series observes the year the floods are in the record and add nothing, as for world events. A season's shortage output
 gap above 0.1 % of GDP adds a tenth of its excess to a scar of the potential output that fades to 5 % in two years
-(Zaveri et al. 2023 for the persistence of drought effects; the size is an estimate); a shortage is no part of the
-record, so the scar counts in every year. Repeated floods or droughts within the recovery time add up. The factor on the
+(Zaveri et al. 2023 for the persistence of drought effects; the size is an estimate). The scar, too, starts only after
+the observed GDP years: the passive replay of the record already has shortage gaps of 1 to 3 % in some seasons (the
+model's own stress), and counted in the record they lowered the replayed GDP by 0.6 % on average (Austria, seed 1,
+first measurement); the season's output gap of a shortage still acts there. Repeated floods or droughts within the recovery time add up. The factor on the
 potential is kept as `LinksState::potential_factor`; without a GDP series the trend grows from the potential before the
 losses, so a loss does not shift the trend for ever. Floods that destroy uninsured capital give the message "The floods
 destroyed ... million EUR of uninsured homes, firms and roads ...". The short output gap of a flood

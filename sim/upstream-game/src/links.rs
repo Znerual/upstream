@@ -36,9 +36,11 @@
 //! Vogt-Schilb 2019). While the historic GDP series observes the year the floods are already in it
 //! and add nothing (as for world events, `world_events::output_loss`). A shortage output gap above
 //! `shortage_threshold` leaves `shortage_scar_share` of its excess per season as a loss of
-//! potential output that fades over `shortage_recovery_years` (time to 95 %), in every year: the
-//! record has no national water shortage, so a simulated one is a departure from it.
-//! ([`step_capital`], [`potential_factor`]).
+//! potential output that fades over `shortage_recovery_years` (time to 95 %). It also starts only
+//! after the observed years: the series holds the real losses, and the shortages the game
+//! simulates in the record (also without a player, from the model's own stress) would otherwise
+//! lower the replayed GDP of every record year; the season's output gap of a shortage still acts
+//! there ([`step_capital`], [`potential_factor`]).
 
 use serde::Deserialize;
 
@@ -239,8 +241,11 @@ pub fn step_capital(
         r.uninsured_share.clamp(0.0, 1.0) * flood_damage_meur.max(0.0)
     };
     l.lost_capital_meur += added;
-    l.shortage_scar = l.shortage_scar * season_decay(r.shortage_recovery_years)
-        + r.shortage_scar_share.max(0.0) * (shortage_gap - r.shortage_threshold).max(0.0);
+    l.shortage_scar *= season_decay(r.shortage_recovery_years);
+    if !observed {
+        l.shortage_scar +=
+            r.shortage_scar_share.max(0.0) * (shortage_gap - r.shortage_threshold).max(0.0);
+    }
     added
 }
 
@@ -387,12 +392,21 @@ mod tests {
     }
 
     /// A shortage gap above the threshold leaves a scar on the potential output that fades; a
-    /// small gap leaves none.
+    /// small gap or a year the GDP series observes leaves none.
     #[test]
     fn chronic_shortage_scars_potential_output() {
         let cfg = test_config();
         let r = cfg.rules.capital_loss.clone().expect("rules");
+        let g = cfg.gdp.as_ref().expect("series");
         let mut st = CountryState::new(&cfg, 1);
+        // While the series observes the year it holds the real losses: no scar.
+        assert!(g.is_observed(st.year()));
+        step_capital(&cfg, &mut st, 0.0, 0.5);
+        assert_eq!(st.links.shortage_scar, 0.0);
+        let year = (g.first_year()..=g.last_year())
+            .find(|y| !g.is_observed(*y))
+            .expect("projection years");
+        st.season = ((year - st.start_year) as u32) * SEASONS_PER_YEAR;
         step_capital(&cfg, &mut st, 0.0, 0.5 * r.shortage_threshold);
         assert_eq!(st.links.shortage_scar, 0.0);
         for _ in 0..8 {

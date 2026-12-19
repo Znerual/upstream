@@ -328,7 +328,7 @@ source = "cut and persistent_share: Nemati, Tran and Schwabe 2023, Residential w
 # Uninsured flood damage (after the years the GDP series observes) is capital that produces nothing until it is
 # rebuilt: potential output lower by L / capital_output_ratio, L rebuilt exponentially, 95 % in reconstruction_years.
 # A shortage output gap g above shortage_threshold adds shortage_scar_share * (g - threshold) per season to a loss of
-# potential output that fades, 95 % in shortage_recovery_years.
+# potential output that fades, 95 % in shortage_recovery_years. Neither loss starts in a year the GDP series observes.
 uninsured_share = 0.95
 capital_output_ratio = 5.5
 reconstruction_years = 3.0

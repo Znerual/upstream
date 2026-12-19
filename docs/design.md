@@ -357,8 +357,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     administration and gauges, research staff, flood repair, drought emergency supply; 2026-11-24). Links to the
     simulation (2026-12-19, section "Links to the simulation" of the module page): household water answers the season's
     temperature and the use restrictions after droughts, electricity demand the degree days after the weather record,
-    the domestic food price the simulated national harvest, and potential output the uninsured flood damage after the
-    observed GDP years and chronic shortages, each for some years; every link can be switched off in its table. Open:
+    the domestic food price the simulated national harvest, and potential output the uninsured flood damage and chronic
+    shortages after the observed GDP years, each for some years; every link can be switched off in its table. Open:
     industry and energy water demand, the spike chance of world food prices and the growth of heat pumps and air
     conditioning still follow tables.
 11. Whole-country model (done, merged 2026-11-24; land cover, lakes, quality loads, irrigation, moisture links and the
