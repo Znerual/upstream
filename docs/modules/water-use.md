@@ -230,6 +230,25 @@ Run: `upstream-cli irrigation units <units_dir> <forcing_dir> <discharge.csv> <l
    (for example the year of the right) and use `Model::Seniority`; the reach graph comes from the
    unit network.
 
+## Household demand in the game: heat and use restrictions
+
+The demand table (`upstream-cli demand`) gives the household demand per unit and year with a fixed summer peak
+(`household_peak`). The game moves it with three factors (`docs/modules/society.md`, "Policies and laws" and "Links to the
+simulation"):
+
+| Factor | Where | Equation | Source |
+|---|---|---|---|
+| Tariff and building code | `policy::target_demand_multiplier`, closes 25 % of the gap per season | `r^e (1 - 0.15 q)` | Dalhuisen et al. 2003 (elasticity), code: game design |
+| Use restrictions after a drought | `links::step_restrictions`, `with_conservation`, from the next season | `1 - S`, `S >= 0.23 min(1, x / 0.1)`; 65 % of it fades over ten years, the rest within one | Nemati, Tran and Schwabe 2023 (cut, persistence); thresholds and times estimated |
+| Heat | `weather_links::HeatOrder`, applied in `Game::advance_season` to the season it belongs to | `1 + b_s (T - T_n,s)`, `b` = 0 / 1 / 2 / 1 % per K (winter to autumn), clamped to 8 % | estimate bounded by Neunteufel et al. 2024 (outdoor use 10 to 20 L per person and day in houses; annual means at most 3 L apart) |
+
+`x` is the share of the player's household demand unserved because the water was not there (dry source, low-flow rule,
+source shared out); `T` the household-weighted mean air temperature of the season, `T_n,s` its 1991-2020 mean. The heat
+factor applies to every unit (it is weather, not a law), the other two to the player's units only. No published
+temperature elasticity of European household water use was found; Schleich and Hillenbrand 2009 (600 German supply areas)
+report, in a search summary only, no temperature effect, and the Austrian study finds the daily use rising with the daily
+mean temperature but no year-to-year correlation with climate indices, which keeps the response small.
+
 ## Typical values and verification status
 
 Nothing below is a game constant; the game takes values from region data.
@@ -266,8 +285,9 @@ and that every shortage has a reason.
    flow (basin coupling), so on a falling hydrograph the environmental minimum can be breached
    by the day-to-day recession; losses and travel time along the river are not modelled.
 2. Daily versus seasonal granularity of permits (m3/day cap or season volume with carry-over).
-3. Water markets and tariffs (demand response to price) belong to the society module; the
-   per-capita demand is currently exogenous.
+3. Water markets and tariffs (demand response to price) belong to the society module. The per-capita household
+   demand of the game answers tariff and building code, the season's temperature and the use restrictions after
+   shortages (next section); the industry, energy and livestock demands still follow their tables.
 4. Desalination and reuse are plain sources; their cost, energy and stranded-asset risk are not modelled.
 5. Reservoir operating rules (module 3) decide `available_m3d` and `reserved_m3d` of reservoirs.
 6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice

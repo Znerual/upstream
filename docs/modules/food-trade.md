@@ -43,6 +43,20 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   2022 show); later years draw spikes with the record's frequency and size, half carried into the next year; bad relations
   with the neighbours add up to 10 %. Consumer food prices follow with the import share of the supply by value (pass-through
   0.5), farm income with the domestic harvest and half the price change.
+- **Domestic price and the harvest** (since 2026-12-19, `domestic_flexibility` of `food.toml`). The national yield
+  anomaly `A` (the group anomalies weighted by trend production and export unit value) moves the farm-gate price of the
+  domestic produce by `d = 0.2 (1 - A)`, clamped to -0.2..0.3. The consumer index becomes
+  `1 + 0.5 ((p - 1) m_v + d (1 - m_v))` (reserve lever as before), the farm income `sum P u (1 + 0.5 (p - 1) + d) / sum T u`:
+  a poor harvest raises the food price for the households a little and is partly made good to the farmers by the price
+  (natural hedge). The import price record is not touched, so the record years replay the world prices; the domestic term
+  follows the simulated harvest in every year. Estimate: Austria sells in the EU single market, whose wheat price follows
+  the EU-wide yield, mainly France and Germany, so a region with other weather gains little natural hedge (Feng, Patton,
+  Binfield and Davis 2014, EuroChoices 13(3), 19-25, abstract read); in the drought of 2018 EU wheat production fell by
+  9 % and the Matif price rose by 17 % (press summaries of the Commission's short-term outlook, not read), a price
+  flexibility of about 1.9. No published share of an Austrian anomaly shared EU-wide was found; 0.2, about a tenth of that
+  flexibility, keeps the link small. The spike draw after the record is not linked to the harvest: no source ties
+  European harvests to world price spikes (the 2010 spike followed the Russian drought and its export ban).
+  `FoodYear::yield_anomaly` and `domestic_price_change` keep both values.
 
 ## 3. In the game
 
@@ -61,7 +75,9 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
 
 `food.rs`: the record parses and the price spikes of 1974, 2008 and 2011 are found; a normal year gives the trend, a drought
 lowers the production and the farm income and raises imports, virtual water and dependence; each lever acts in its
-direction; drawn prices are deterministic and spike with the record's frequency. `irrigation.rs`: the lever areas.
+direction; drawn prices are deterministic and spike with the record's frequency; a poor harvest raises the domestic price,
+the consumer price and (against the link switched off) the farm income, a good one lowers it, and the record's import price
+stays (`a_poor_harvest_raises_the_domestic_price`). `irrigation.rs`: the lever areas.
 Real-package test (ignored): `real_country_food_hindcast` (the validation).
 
 ## 5. Open points
