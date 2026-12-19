@@ -20,6 +20,8 @@
 //! outflow of the unit's reach (after reservoirs). The protection flow is that of the country's
 //! base return period, raised towards the design return period by the share of the unit's
 //! flood-zone people that working flood-protection projects cover (condition included).
+//! With flood maps in the package (`flood_maps.rs`) the flood sites carry the unit's mapped
+//! footprint at the peak's return period and the protection years of both shares.
 
 use upstream_game::mandatory;
 use upstream_game::summary::{CostDrivers, FloodFrequency};

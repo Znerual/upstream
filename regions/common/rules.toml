@@ -267,7 +267,9 @@ source = "No published utility or authority cost per case was found. Walkerton 2
 # Flood damage of a unit: no damage below the protection flow; above it the depth over the
 # protection is depth_scale_m * ((peak / protection)^depth_exponent - 1), the damage factor
 # comes from depth_damage, and the people flooded are those of the flood zone of the peak's
-# return period (exposure). The water fund repairs fund_share of the damage.
+# return period (exposure). The water fund repairs fund_share of the damage. This power law is the
+# fallback: a package with flood maps (flood/exposure.csv, docs/modules/flood-maps.md) values the
+# units on the maps from their footprint and land use; the units off the maps keep it.
 depth_scale_m = 2.0
 depth_exponent = 0.6
 depth_damage = [[0.5, 0.22], [1.0, 0.38], [1.5, 0.53], [2.0, 0.64], [3.0, 0.82], [4.0, 0.90], [5.0, 0.96], [6.0, 1.0]]
