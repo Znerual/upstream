@@ -3683,6 +3683,34 @@ msgstr "ein Abkommen dieser Art gibt es schon"
 msgid "no such treaty"
 msgstr "kein solches Abkommen"
 
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps: empty table"
+msgstr "Hochwasserkarten: leere Tabelle"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps: the header must start with {}"
+msgstr "Hochwasserkarten: Die Kopfzeile muss mit {1} beginnen"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: {e}"
+msgstr "Hochwasserkarten, Zeile {1}: {2}"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: {} values"
+msgstr "Hochwasserkarten, Zeile {1}: {2} Werte"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: unit {} of {units}"
+msgstr "Hochwasserkarten, Zeile {1}: Teilgebiet {2} von {3}"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: return period above 1 year and non-negative values needed"
+msgstr "Hochwasserkarten, Zeile {1}: Jährlichkeit über 1 Jahr und Werte nicht negativ erforderlich"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps: a return period twice for one unit"
+msgstr "Hochwasserkarten: eine Jährlichkeit zweimal für ein Teilgebiet"
+
 #: sim/upstream-game/src/modes.rs
 msgid "a reserve of {:.2} % of GDP"
 msgstr "eine Rücklage von {1} % des BIP"

@@ -71,6 +71,7 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | low flow, mean annual low flow | Niederwasser, mittleres Jahresniederwasser (MJNQt) | |
 | flood, flash flood | Hochwasser, Sturzflut | |
 | n-year flood | n-jährliches Hochwasser | |
+| flood map, return period | Hochwasserkarte, Jährlichkeit | "Jährlichkeit" for the return period in years |
 | minimum flow, environmental flow | Mindestabfluss, ökologischer Mindestabfluss | |
 | residual flow | Restwasser | below a diversion |
 | diversion (hydropower) | Ausleitung | |
