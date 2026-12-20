@@ -42,20 +42,25 @@ score but no grade. Packages without a reference use `[default_reference]`.
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 62.1 | 71.9 |
-| | 2050 | 65.1 | 77.5 |
-| | 2100 | 64.2 | 78.5 |
-| Ybbs at Opponitz | 2000 | 66.3 | 73.8 |
-| | 2050 | 69.9 | 78.5 |
-| | 2100 | 69.7 | 79.6 |
-| Austria | 2000 | 42.8 | 47.8 |
-| | 2050 | 46.1 | 55.8 |
-| | 2100 | 47.2 | 58.7 |
+| Ybbs at Greimpersdorf | 2000 | 61.9 | 70.3 |
+| | 2050 | 64.4 | 73.4 |
+| | 2100 | 63.0 | 73.6 |
+| Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
+| | 2050 | 69.4 | 78.5 |
+| | 2100 | 68.7 | 78.3 |
+| Austria | 2000 | 46.3 | 51.0 |
+| | 2050 | 48.9 | 58.5 |
+| | 2100 | 49.3 | 60.6 |
 
-Measured on 2026-12-17 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.0 point
-on the Ybbs. On Austria they spread by up to 2.3 (passive) and 1.1 points (scripted), because the lost elections fall in different years.
+Measured on 2026-12-20 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.1 points
+on the Ybbs. On Austria they spread by up to 2.2 (passive) and 0.7 points (scripted), because the lost elections fall in different years.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
-safe water; the Ybbs did not change.
+safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
+zoning laws; validation entries 2026-12-19-02 to 2026-12-20-02) raised Austria by a further 2 to 4 points (passive) and 2 to 3 (scripted),
+mostly through safe water (0.912 against 0.904 in 1951). The scripted Ybbs at Greimpersdorf fell by 1.6 points to 2000 and by 4 to 5 points
+to 2050 and 2100: with the channel routing the campaign spends 232 instead of 92 seasons in a minority government and passes 21 instead of 31
+laws, so the ecology of the reaches stays lower (0.66 against 0.73); without any decision its ecology is unchanged (0.617). Removing only the
+channel routing from the package restores the old score (77.9 points to 2100, seed 1).
 With the script before, the two runs on the Ybbs at Opponitz lay only 0.5 to 1.4 points apart.
 
 **A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
@@ -154,29 +159,31 @@ conditions and the packages it is balanced for. An objective takes a quantity (`
 first year that count, and a direction. The threshold is set per package. The scenario is won when every
 objective is met at the end. The format names no place, so another region writes its own file.
 
-The scenarios of Austria and what the two headless runs reached (seed 1; thresholds lie between them, except the safe water of the recovery, where the debt decides):
+The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-20; thresholds lie between them, except the safe water of the recovery, where the debt decides, and the
+ecology of the dry years in Austria, which the passive run now meets while its summers fail). The scripted floods in Austria stay
+15 to 66 million EUR below the target over seeds 1 to 3:
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 92.7 % | 92.9 % |
-| | | ecology index | 0.534 | 0.534 | 0.540 |
-| | | debt, share of the GDP, at most | 0.32 % | 0.59 % | 0.14 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 93.8 % | 93.9 % |
+| | | ecology index | 0.534 | 0.538 | 0.543 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.56 % | 0.24 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
-| | | ecology index | 0.680 | 0.617 | 0.736 |
+| | | ecology index | 0.680 | 0.617 | 0.725 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.535 | 0.576 |
-| | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.761 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.535 | 0.585 |
+| | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.733 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,821 | 5,156 |
-| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 23 |
-| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.4 % | 90.1 % |
-| | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.9 % |
-| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.4 % | 95.6 % |
-| | | ecology index | 0.538 | 0.530 | 0.543 |
-| | Greimpersdorf | demand delivered, mean summer | 85 % | 79.8 % | 88.1 % |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,669 | 5,281 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,349 | 11 |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.7 % | 90.4 % |
+| | Greimpersdorf | demand delivered, worst summer | 75 % | 70.4 % | 78.6 % |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.5 % | 95.7 % |
+| | | ecology index | 0.538 | 0.539 | 0.553 |
+| | Greimpersdorf | demand delivered, mean summer | 85 % | 80.1 % | 88.2 % |
 | | | ecology index | 0.680 | 0.617 | 0.742 |
-| The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.6 % |
-| | | standing abroad, mean | 45 | 37.9 | 49.3 |
+| The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.8 % | 98.7 % |
+| | | standing abroad, mean | 45 | 37.9 | 49.2 |
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is the one of "The reference script" with a debt limit of
 0.1 % of the GDP (`UPSTREAM_RUNS_DEBT=0.001`) and without climate policy (`laws,rivers,health,supply`). The floods take levees and the laws
