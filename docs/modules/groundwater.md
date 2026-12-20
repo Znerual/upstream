@@ -91,6 +91,14 @@ the hills stay as on main (19.9), the error of half 0 is 0.48 against main's 0.4
 maps run main's sets with the clamp (nitrate error 0.49 / 0.50 against 0.46 / 0.50). The held-out KGE of the stored
 game sets does not change with the ranges.
 
+### 1.3 Mixing volume of the quality (2026-12-21)
+
+The nitrate and dissolved solids of a cell no longer mix in this storage. Each unit's cell has a mixing volume of its own
+(area outside karst times mixing depth times effective porosity, by rock type, from the region's `quality.toml`;
+`docs/modules/quality.md`, section 9), and only the fluxes (recharge, drain, pumping, lateral flow) come from the
+hydrology. The storage and the clamp of section 1.2 therefore no longer set the groundwater nitrate, and the discharge
+is unchanged (test `basin::mixing_volume_leaves_the_hydrology_unchanged`; validation entry 2026-12-21-01).
+
 ## 2. Why a steady state (country model, 2026-11-24)
 
 The country model joins units of 10 km whose drain levels lie hundreds of metres apart, and several donor sets carry thick

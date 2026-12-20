@@ -120,8 +120,9 @@ mean outflow for the settling rate; the surface area at the current volume enter
 
 ### Aquifers (`groundwater.rs`, `karst.rs`)
 
-Per cell and day: `AquiferWater { volume = (head - bottom) * area * specific_yield, outflow =
-drained + pumping + lateral outflow }` from `StepBalance` (with `link_flow`, the Darcy flow of
+Per cell and day: `AquiferWater { volume, outflow = drained + pumping + lateral outflow }` from `StepBalance`
+(volume: the cell's mixing volume where the quality table gives one, section 9, else the saturated volume
+`(head - bottom) * area * specific_yield`) (with `link_flow`, the Darcy flow of
 every link over the day) and the head vector (karst units: conduit plus matrix
 store as volume, spring flow as outflow). Recharge (mm) from `land::step` percolation drives the
 leaching: leaching g N = surplus x leaching fraction x area / 365, passed through
@@ -186,6 +187,12 @@ Non-negative states are asserted in the long runs.
   surplus at the national inputs of 129 kg N/ha and surplus of 40 kg N/ha (Eurostat aei_pr_gnb,
   2015-2019); it was 0.30 until 2026-12-17.
   `actions::tap_water_tests::measure_tap_water_nitrate_on_the_packages` (ignored) measures it.
+- Groundwater nitrate with the mixing volume of section 9 (validation entry 2026-12-21-01): error of the GZUEV
+  comparison 0.465 / 0.459 (halves 0 / 1, mean absolute log ratio) against 0.488 / 0.502 with the hydrology's volume.
+  The south-eastern hills stay high (Huegelland zwischen Mur und Raab 19.9 against 7.7 mg NO3/L, Huegelland Raab West
+  16.7 against 4.8), and the Ybbs Molasse units rise to 35.6 mg NO3/L against the NOe Alpenvorland mean of 27.0 (the
+  reduced share of 0.05 was tuned on the thick volume of the hydrology): the ignored tap-water test fails there; it
+  already failed before on the Flysch units (10.0 against 8.1 within a fifth).
 - A nearly dry aquifer cell (saturated volume below `DRY_CELL_M3`, 1e4 m3) keeps at most the
   concentration of the water entering it; the rest is held in the unsaturated zone above it and
   returns when the cell fills (`GroundwaterQuality::held_n_g`; test
@@ -613,6 +620,35 @@ modelled, so the river FC comes from the plants only.
   the stores with the steady state for mean flows and the lateral flows of the spin-up heads, cells
   taken by falling head so that every feeding cell comes first (a store without outflow is capped
   at 200 years of residence).
+- **Mixing volume of the aquifer cells** (`GroundwaterQuality::mixing_m3`, 2026-12-21). The nitrate and dissolved
+  solids of an aquifer cell mix in a volume of their own, `area outside karst x mixing depth x effective porosity`
+  (`coupling::mixing_volume_m3`; `SupplyQuality::mixing_volumes_m3` in `supply_quality/mixing.rs`), by the dominant rock
+  type of the unit, from `[groundwater.mixing_depth_m_<type>]` and `[groundwater.mixing_porosity_<type>]` of the region's
+  `quality.toml`. Recharge, drain, pumping and lateral flow stay those of the hydrology; only the volume of the box
+  changes. Before, the box was the saturated volume of the hydrology, which the discharge calibration does not identify
+  (`docs/modules/groundwater.md`, section 1.2): with the steady state `C = L / (Q + k V)` the free storage of a set moved the
+  denitrification and the tap water. A region without the entries (or a depth of 0) keeps the hydrology's volume; a
+  cell with a mixing volume never counts as dry (`cell_has_water`). Austria:
+
+  | Type | Depth m | Porosity | Water m | Years at median recharge (10 km) | Status |
+  |---|---|---|---|---|---|
+  | Quaternary gravel | 7.5 | 0.20 | 1.5 | 8.5 (176 mm) | estimated |
+  | Molasse (Tertiary, Neogene) | 16 | 0.05 | 0.8 | 5.0 (160 mm) | calibrated |
+  | Flysch | 30 | 0.02 | 0.6 | 3.3 (181 mm) | estimated |
+  | Carbonate outside karst | 30 | 0.02 | 0.6 | 3.4 (177 mm) | estimated |
+  | Other (crystalline) | 50 | 0.02 | 1.0 | 4.7 (215 mm) | estimated |
+
+  Sources: saturated thickness of the Quaternary bodies 4.5 to 10 m (BML, Grundwasseralter 2019-2021, sections 10.1 to
+  10.4), specific yield of gravel and sand (Johnson 1967, USGS Water-Supply Paper 1662-D), fractured-rock porosities
+  (Cook 2003, CSIRO, section 5), the weathered and fissured layer of hard rock, about 30 to 50 m with a porosity of 1 to 3 %
+  (Lachassagne, Dewandel and Wyns 2021, Hydrogeology Journal 29, 2561-2594, after Dewandel et al. 2006), mean residence
+  times of shallow Austrian groundwater (Brielmann et al. 2022, Grundwasseralter in Oesterreich). The Molasse depth is
+  fitted on the GZUEV bodies of half 0 (validation entry 2026-12-21-01) within 16 to 80 m, the range that gives the median
+  Molasse cell 5 to 25 years; the other types are not identified by the data (one Flysch body in half 0; for oxic rock the
+  steady state `L / Q` does not depend on the volume) and keep the literature values. Tests:
+  `coupling::mixing_volume_sets_the_nitrate_whatever_the_storage`,
+  `coupling::mixing_volume_responds_with_its_residence_time` (Chapra 1997, section 3.1),
+  `basin::mixing_volume_leaves_the_hydrology_unchanged`.
 - **Mass balance.** Tests close the budgets: lake (all constituents, run budget of TDS,
   N, P through the basin), groundwater N (leaching in = river + denitrified + storage change,
   and drain plus spring mass = local load seen by the river).
