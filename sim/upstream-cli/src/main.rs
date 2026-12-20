@@ -1107,8 +1107,8 @@ fn period_of(dates: &[String], first: i32, last: i32) -> std::ops::Range<usize> 
 /// Aquifer parameter names and calibration bounds; conductivity is searched as log10.
 ///
 /// The aquifer is the shallow groundwater that drains to the rivers. Discharge does not identify
-/// its storage (the drain recession depends on the drain time alone), so specific yield and
-/// the specific yield is held to physical ranges (2026-12-20, `docs/modules/groundwater.md`, 1.2):
+/// its storage (the drain recession depends on the drain time alone), so the specific yield is
+/// held to physical ranges (2026-12-20, `docs/modules/groundwater.md`, 1.2):
 /// within the published range of the lithology where the map covers the catchment
 /// ([`set_bounds`] from `regions/<country>/lithology_aquifer.csv`), else 0.01 to 0.3. The
 /// thickness below the unit outlet ranges from 5 to 200 m: a bound of 5 to 40 m (the saturated
