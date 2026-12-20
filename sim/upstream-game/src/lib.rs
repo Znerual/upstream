@@ -28,6 +28,7 @@ pub mod state;
 pub mod summary;
 pub mod turn;
 pub mod world_events;
+pub mod zoning;
 
 pub use data::Config;
 pub use state::CountryState;

@@ -549,7 +549,8 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
         "nitrate" => {
             let [crop_n, grass_n] = u.n_surplus_kg_ha(p);
             let kg = crop_n * u.cropland_ha + grass_n * u.grassland_ha;
-            vec![(
+            let zones = protection_row(game, unit, neighbour.is_some());
+            let mut rows = vec![(
                 "Fertiliser limit".into(),
                 format!(
                     "nitrogen surplus of the fields {:.0} t N a year ({:.0} ha cropland at {:.0} kg/ha, {:.0} ha grassland at {:.0} kg/ha), {}; {:.0} % leaches to the groundwater and arrives there over years",
@@ -561,7 +562,9 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
                     cut(fert),
                     100.0 * p.n_leaching
                 ),
-            )]
+            )];
+            rows.extend(zones);
+            rows
         }
         _ => {
             // Salt of one salting day: dose g/m2 times width times length.
@@ -577,6 +580,28 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
             )]
         }
     }
+}
+
+/// Inspector row of the nitrate view on the groundwater protection zones (`actions/zoning.rs`):
+/// the share of the unit in the recharge area of its public intakes and the cut of the nitrogen
+/// surplus of the unit's fields; empty without the law.
+fn protection_row(game: &Game, unit: usize, abroad: bool) -> Vec<(String, String)> {
+    let z = &game.facts.zoning;
+    let Some(share) = z.protection_share.get(unit).copied() else {
+        return Vec::new();
+    };
+    let text = if abroad {
+        "not under your laws (unit abroad)".to_string()
+    } else if share <= 0.0 {
+        "no public wells or springs here, so no protection zone".to_string()
+    } else {
+        format!(
+            "{:.0} % of the unit is recharge area of public wells and springs; its fields there spread less nitrogen, the unit's surplus falls by {:.0} %",
+            100.0 * share,
+            100.0 * z.protection_cut * share
+        )
+    };
+    vec![("Protection zones".into(), text)]
 }
 
 /// Inspector row of the water use view on the water-saving building code: the law in force with

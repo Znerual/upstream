@@ -231,6 +231,28 @@ pub struct CampaignFacts {
     pub recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
     /// Strictness of the drainage ban in force (0 none).
     pub drainage_ban: f64,
+    /// The zoning laws (`actions/zoning.rs`); empty without them.
+    pub zoning: ZoningFacts,
+}
+
+/// What the zoning laws do per unit, for the inspector of the Floodplains and nitrate views.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ZoningFacts {
+    /// Return period of the banned flood zone (0 without a ban) and the compliance with the ban.
+    pub ban_years: f64,
+    pub ban_compliance: f64,
+    /// People of every unit kept out of the banned zone since the ban, people that moved to the
+    /// neighbouring units and people that came from there.
+    pub kept: Vec<f64>,
+    pub left: Vec<f64>,
+    pub received: Vec<f64>,
+    /// People in the banned zone now and without the ban.
+    pub zone_now: Vec<f64>,
+    pub zone_record: Vec<f64>,
+    /// Share (0 to 1) of every unit's area in the protection zones of the law (the recharge
+    /// area of its public intakes) and the cut of the nitrogen surplus there (0 without the law).
+    pub protection_share: Vec<f64>,
+    pub protection_cut: f64,
 }
 
 /// The ecological status of a reach as the map shows it.

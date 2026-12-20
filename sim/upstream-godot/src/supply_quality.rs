@@ -251,6 +251,9 @@ pub struct SupplyQuality {
     /// Factor on the farm nitrogen surplus of every unit abroad (empty: 1), from the pollution
     /// limits its country keeps.
     foreign_surplus: Vec<f64>,
+    /// Factor on the farm nitrogen surplus of every governed unit from the groundwater protection
+    /// zones around its intakes (empty: 1; `actions/zoning.rs`, `docs/modules/zoning.md`).
+    protection: Vec<f64>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -625,6 +628,7 @@ impl SupplyQuality {
             road_salt_multiplier: 1.0,
             governed: Vec::new(),
             foreign_surplus: Vec::new(),
+            protection: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -680,6 +684,20 @@ impl SupplyQuality {
             self.foreign_surplus = factors.to_vec();
             self.dirty = true;
         }
+    }
+
+    /// Factor per governed unit on the farm nitrogen surplus from the groundwater protection
+    /// zones (empty: 1 everywhere).
+    pub fn set_protection_multipliers(&mut self, factors: &[f64]) {
+        if self.protection != factors {
+            self.protection = factors.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    /// The factors of [`Self::set_protection_multipliers`] (empty: none).
+    pub fn protection_multipliers(&self) -> &[f64] {
+        &self.protection
     }
 
     fn is_governed(&self, u: usize) -> bool {
@@ -797,7 +815,12 @@ impl SupplyQuality {
             let reference = self.pop_ref.get(u).copied().unwrap_or(0.0);
             // The player's laws act on the governed units only.
             let (fertiliser, road_salt, sewer) = if self.is_governed(u) {
-                (self.fertiliser_multiplier, self.road_salt_multiplier, rate)
+                let zones = self.protection.get(u).copied().unwrap_or(1.0);
+                (
+                    self.fertiliser_multiplier * zones,
+                    self.road_salt_multiplier,
+                    rate,
+                )
             } else {
                 let abroad = self.foreign_surplus.get(u).copied().unwrap_or(1.0);
                 (abroad, 1.0, calendar_rate)
@@ -1370,6 +1393,7 @@ upstream_sim::snapshot! { SupplyQuality {
         road_salt_multiplier: f64,
         governed: Vec<bool>,
         #[serde(default)] foreign_surplus: Vec<f64>,
+        #[serde(default)] protection: Vec<f64>,
         #[serde(default)] interflow: Vec<f64>,
         supply: bool,
         year: i32,

@@ -72,6 +72,11 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | flood, flash flood | Hochwasser, Sturzflut | |
 | n-year flood | n-jährliches Hochwasser | |
 | flood map, return period | Hochwasserkarte, Jährlichkeit | "Jährlichkeit" for the return period in years |
+| flood zone, HQ30 zone, HQ100 zone | Hochwasserzone, HQ30-Zone, HQ100-Zone | the area a flood of that return period floods (Hochwasserabflussbereich) |
+| building ban in flood zones | Bauverbot in Hochwasserzonen | Widmungs- und Bauverbot of the spatial planning laws of the Länder |
+| groundwater protection zone | Grundwasserschutzgebiet | Wasserschutzgebiet (WRG § 34); "Schongebiet" for the wider zone |
+| recharge area (of an intake) | Einzugsgebiet (eines Brunnens oder einer Quelle) | not "Neubildungsgebiet" |
+| nitrogen surplus | Stickstoffüberschuss | |
 | minimum flow, environmental flow | Mindestabfluss, ökologischer Mindestabfluss | |
 | residual flow | Restwasser | below a diversion |
 | diversion (hydropower) | Ausleitung | |

@@ -1,0 +1,20 @@
+# Parameters of the zoning laws (docs/modules/zoning.md): the building ban in flood zones and the groundwater
+# protection zones (laws flood_zone_ban and groundwater_protection of policies.toml). Region-independent; read by
+# sim/upstream-game/src/zoning.rs, applied by sim/upstream-godot/src/actions/zoning.rs.
+
+[flood_ban]
+# A unit with at most this share of its people in the banned zone builds all of the kept-out growth elsewhere in the
+# unit; above it the share (s - room_share) / (1 - room_share) of that growth moves to its neighbours on the river
+# network (units in narrow valleys whose settlements lie mostly in the zone).
+room_share = 0.5
+status = "estimated"
+source = "Game design. No Austrian figure on how much growth a ban pushes out of a municipality was found; the share of new buildings in river flood zones fell from 10.6 to 8.1 % in Austria over 1919-2012 while the national stock grew (Fuchs, Keiler and Zischg 2015, NHESS 15, 2127-2142), so most growth finds room outside the zones."
+
+[protection]
+# Recharge area of an intake = its abstraction / (recharge_share x precipitation surplus of its unit), the annual
+# inflow area (Jahreszustrombereich) that zone III covers for important intakes after OeVGW W72.
+recharge_share = 0.5
+min_recharge_mm = 50.0
+abstraction_seasons = 4.0
+status = "estimated"
+source = "Recharge share: about 27 km3 of the 1,190 mm of precipitation become groundwater recharge in Austria (Wasserschatz Oesterreichs, BMLRT 2021), about half of the precipitation surplus of about 55 km3 (derived, the surplus not read in the source). Zone III covers at least the 60-day inflow area and for important intakes the annual inflow area (Land Oberoesterreich, Leitlinie Trinkwasser-Schutzgebiete 2021, after OeVGW W72). Lowest recharge: northern Burgenland 76 mm, Marchfeld 133 to 175 mm a year (OEPUL evaluation 2017); 50 mm is an estimate below them. Averaging period: estimate."

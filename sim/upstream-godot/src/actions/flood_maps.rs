@@ -67,12 +67,10 @@ impl Campaign {
     }
 
     /// Share of the people of `unit` in the flood zone of the return period `years`: the flood
-    /// maps where they cover the unit, else the national exposure table of the power law.
+    /// maps where they cover the unit, else the national exposure table of the power law, after
+    /// the building bans (`actions/zoning.rs`; the record share without one).
     pub fn flood_zone_share(&self, unit: usize, years: f64) -> f64 {
-        match self.flood_maps().filter(|m| m.covers(unit)) {
-            Some(m) => m.people_share(unit, years, self.cfg.rules.flood.map_onset_years),
-            None => upstream_game::mandatory::exposure_share(&self.cfg, years),
-        }
+        self.record_zone_share(unit, years) * self.zone_people_factor(unit, years)
     }
 
     /// Inundated area of `unit` at the return period `years` on the flood maps, km2 (`None`
@@ -104,7 +102,16 @@ impl Campaign {
             .filter_map(|u| {
                 let g = self.flood_statistics(u)?;
                 let peak = peaks.get(u).copied().unwrap_or(0.0);
-                let mapped = self.mapped_flood(u, g.return_period(peak));
+                let years = g.return_period(peak);
+                // Building bans: fewer people and assets of the record in the zone of the peak.
+                let (people_f, assets_f) = (
+                    self.zone_people_factor(u, years),
+                    self.zone_factor(u, years),
+                );
+                let mapped = self.mapped_flood(u, years).map(|mut m| {
+                    m.assets_meur *= assets_f;
+                    m
+                });
                 // The unit's own standard on the maps (`flood/protection.csv`), else the country's.
                 let base_years = self
                     .flood_maps()
@@ -123,7 +130,7 @@ impl Campaign {
                     peak_m3s: peak,
                     annual_max: g,
                     protection_m3s,
-                    people: rows[u].population * fk,
+                    people: rows[u].population * fk * people_f,
                     base_years,
                     design_years,
                     cover: cover[u],

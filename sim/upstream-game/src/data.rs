@@ -143,6 +143,13 @@ pub enum PolicyKind {
     FoodSourcing,
     /// Strategic food reserve: level 0 to 1 of the buffer of consumer price spikes (`food.rs`).
     FoodReserve,
+    /// Building ban in flood zones: the level is the return period of the zone, years (0 = no
+    /// ban); new building of the growth stays out of that zone (`zoning.rs`, the game's
+    /// `actions/zoning.rs`).
+    FloodZoneBan,
+    /// Groundwater protection zones around the public intakes: strictness `q` caps the
+    /// nitrogen surplus of the farmland that recharges them (`zoning.rs`).
+    GroundwaterProtection,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -177,6 +184,9 @@ pub enum LevelFormat {
     /// The level as a share of GDP in percent; `{money}` is the levy in million EUR per year
     /// at the current GDP.
     GdpShare,
+    /// The level as a return period in years, a bare number (the text names the unit: "the
+    /// {value}-year flood").
+    ReturnYears,
 }
 
 /// A named step of a policy level: the name applies from `from` up to the next step.
@@ -907,6 +917,9 @@ pub struct Config {
     pub food: Option<crate::food::FoodConfig>,
     /// Camps, governments and coalitions (`politics.toml`; `None` without the file: simple elections).
     pub politics: Option<crate::politics::PoliticsTables>,
+    /// Parameters of the zoning laws (`zoning.toml`; `None` without the file: the laws act on
+    /// nothing).
+    pub zoning: Option<crate::zoning::ZoningConfig>,
 }
 
 impl Config {
@@ -940,6 +953,7 @@ impl Config {
             energy: None,
             food: None,
             politics: None,
+            zoning: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -994,6 +1008,12 @@ impl Config {
         Ok(self)
     }
 
+    /// Adds the parameters of the zoning laws (text of the common `zoning.toml`; empty = none).
+    pub fn with_zoning(mut self, common: &str) -> Result<Config, String> {
+        self.zoning = crate::zoning::ZoningConfig::parse(common)?;
+        Ok(self)
+    }
+
     /// Adds the camps, governments and coalitions (text of `politics.toml`; empty text = none).
     pub fn with_politics(mut self, text: &str) -> Result<Config, String> {
         if text.trim().is_empty() {
@@ -1040,7 +1060,8 @@ impl Config {
             &optional(region.join("food.toml"))?,
             &optional(region.join("food_history.csv"))?,
         )?
-        .with_politics(&optional(common.join("politics.toml"))?)
+        .with_politics(&optional(common.join("politics.toml"))?)?
+        .with_zoning(&optional(common.join("zoning.toml"))?)
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {

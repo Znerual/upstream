@@ -1267,10 +1267,13 @@ impl UpstreamActions {
                 d.set("by_motion", c.law_by_motion(&p.id));
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
                 // Rules for buildings (section "Towns and buildings"): the water-saving
-                // building code.
-                d.set("buildings", matches!(p.kind, PolicyKind::BuildingCode));
+                // building code and the building ban in flood zones.
+                d.set(
+                    "buildings",
+                    matches!(p.kind, PolicyKind::BuildingCode | PolicyKind::FloodZoneBan),
+                );
                 // Rules for fields and roads (section "Land, fields and roads"): soil protection,
-                // the fertiliser limit and the road-salt limit.
+                // the fertiliser limit, the road-salt limit and the groundwater protection zones.
                 d.set(
                     "land",
                     matches!(
@@ -1279,6 +1282,7 @@ impl UpstreamActions {
                             | PolicyKind::DrainageBan
                             | PolicyKind::FertiliserLimit
                             | PolicyKind::RoadSaltLimit
+                            | PolicyKind::GroundwaterProtection
                     ),
                 );
                 d.set(

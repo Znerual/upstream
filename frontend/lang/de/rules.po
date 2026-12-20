@@ -2159,6 +2159,50 @@ msgstr "Mittel"
 msgid "Large"
 msgstr "Groß"
 
+#: regions/common/policies.toml
+msgid "Building ban in flood zones"
+msgstr "Bauverbot in Hochwasserzonen"
+
+#: regions/common/policies.toml
+msgid "Municipalities may no longer zone or permit new houses and works in the flood zone of the chosen flood: the zone of the 30-year flood (about the red zones of the hazard maps) or that of the 100-year flood (the red and yellow zones). Towns grow elsewhere, so fewer people and less property stand in the water when the river floods; existing buildings stay. Land owners and rural municipalities lose building land and oppose it."
+msgstr "Gemeinden dürfen in der Zone des gewählten Hochwassers kein Bauland mehr widmen und keine neuen Häuser und Betriebe bewilligen: in der Zone des 30-jährlichen Hochwassers (etwa die roten Zonen der Gefahrenzonenpläne) oder in der des 100-jährlichen (rote und gelbe Zonen). Die Orte wachsen anderswo, sodass bei Hochwasser weniger Menschen und Sachwerte im Wasser stehen; bestehende Gebäude bleiben. Grundbesitzer und Landgemeinden verlieren Bauland und sind dagegen."
+
+#: regions/common/policies.toml
+msgid "No new building in the zone of the {value}-year flood"
+msgstr "Kein Neubau in der Zone des {1}-jährlichen Hochwassers"
+
+#: regions/common/policies.toml
+msgid "Building in flood zones as far as the Laender allow it"
+msgstr "Bauen in Hochwasserzonen, soweit die Länder es erlauben"
+
+#: regions/common/policies.toml
+msgid "Frequent floods"
+msgstr "Häufige Hochwasser"
+
+#: regions/common/policies.toml
+msgid "HQ30 zone"
+msgstr "HQ30-Zone"
+
+#: regions/common/policies.toml
+msgid "HQ100 zone"
+msgstr "HQ100-Zone"
+
+#: regions/common/policies.toml
+msgid "Groundwater protection zones"
+msgstr "Grundwasserschutzgebiete"
+
+#: regions/common/policies.toml
+msgid "Protection zones around the wells and springs of the public supply, over the land whose seepage water feeds them. On their farmland fertiliser is capped, grazing and new building are limited, and the farmers are compensated. The nitrate of that groundwater falls over years as the seepage water reaches it. Farmers oppose it; the water utilities support it."
+msgstr "Schutzgebiete um die Brunnen und Quellen der öffentlichen Versorgung, über dem Land, dessen Sickerwasser sie speist. Auf ihren Feldern wird die Düngung begrenzt, Weide und Neubau werden eingeschränkt, und die Landwirte werden entschädigt. Das Nitrat dieses Grundwassers sinkt über Jahre, wenn das Sickerwasser es erreicht. Landwirte sind dagegen; die Wasserversorger sind dafür."
+
+#: regions/common/policies.toml
+msgid "Nitrogen surplus in the protection zones cut by {value}"
+msgstr "Stickstoffüberschuss in den Schutzgebieten um {1} gesenkt"
+
+#: regions/common/policies.toml
+msgid "Protection zones only where the authorities set them in the record"
+msgstr "Schutzgebiete nur, wo die Behörden sie in den Aufzeichnungen festgelegt haben"
+
 #: regions/common/projects.toml
 msgid "Storage reservoir"
 msgstr "Speicher"

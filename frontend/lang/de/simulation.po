@@ -2264,6 +2264,34 @@ msgid "Inside a unit the floodplain is drawn on the valley floor for illustratio
 msgstr "Innerhalb eines Teilgebiets sind die Auen zur Anschauung auf den Talboden gezeichnet."
 
 #: sim/upstream-godot/src/floodplain_views.rs
+msgid "Building ban"
+msgstr "Bauverbot"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "not under your laws (unit abroad)"
+msgstr "nicht unter den eigenen Gesetzen (Teilgebiet im Ausland)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "in force for the {:.0}-year flood zone, kept by {:.0} % of the builders"
+msgstr "in Kraft für die Zone des {1}-jährlichen Hochwassers, von {2} % der Bauwerber eingehalten"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "repealed; the buildings it kept out stay out"
+msgstr "aufgehoben; die Gebäude, die es ferngehalten hat, bleiben draußen"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; {:.0} people live in the zone, {:.0} without the ban"
+msgstr "; {1} Menschen leben in der Zone, ohne das Verbot wären es {2}"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; {left:.0} people built in the neighbouring units for lack of room"
+msgstr "; {1} Menschen haben mangels Platz in benachbarten Teilgebieten gebaut"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; {received:.0} people came from neighbouring units without room"
+msgstr "; {1} Menschen kamen aus benachbarten Teilgebieten ohne Platz"
+
+#: sim/upstream-godot/src/floodplain_views.rs
 msgid "Reconnected"
 msgstr "Angebunden"
 
@@ -2828,10 +2856,6 @@ msgid "retention basins {basin_m3:.0} m3; {:.0} % of the sealed area drains to s
 msgstr "Rückhaltebecken {1} m³; {2} % der versiegelten Fläche entwässern in Sickerschächte"
 
 #: sim/upstream-godot/src/landscape_views.rs
-msgid "not under your laws (unit abroad)"
-msgstr "nicht unter den eigenen Gesetzen (Teilgebiet im Ausland)"
-
-#: sim/upstream-godot/src/landscape_views.rs
 msgid "cut by {:.0} % by the law in force (compliance included)"
 msgstr "um {1} % gesenkt durch das geltende Gesetz (Einhaltung eingerechnet)"
 
@@ -2850,6 +2874,18 @@ msgstr "Streusalzbegrenzung"
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "{:.0} km of roads salted on frost days, {:.1} t of salt a day ({}); the chloride raises the dissolved solids of the river in winter"
 msgstr "{1} km Straßen mit Streusalz an Frosttagen, {2} t Salz pro Tag ({3}); das Chlorid erhöht im Winter die gelösten Stoffe im Fluss"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "no public wells or springs here, so no protection zone"
+msgstr "hier keine öffentlichen Brunnen oder Quellen, daher kein Schutzgebiet"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.0} % of the unit is recharge area of public wells and springs; its fields there spread less nitrogen, the unit's surplus falls by {:.0} %"
+msgstr "{1} % des Teilgebiets sind Einzugsgebiet öffentlicher Brunnen und Quellen; die Felder dort erhalten weniger Stickstoff, der Überschuss des Teilgebiets sinkt um {2} %"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Protection zones"
+msgstr "Schutzgebiete"
 
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "Building code"
@@ -3918,6 +3954,14 @@ msgstr "Neue Forschung möglich: {1}"
 #: sim/upstream-game/src/world_events.rs
 msgid "Risk of imported cholera {} ({})"
 msgstr "Risiko eingeschleppter Cholera {1} ({2})"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "flood_ban.room_share must lie in [0, 1)"
+msgstr "flood_ban.room_share muss in [0, 1) liegen"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "protection.recharge_share must lie in (0, 1]"
+msgstr "protection.recharge_share muss in (0, 1] liegen"
 
 #: sim/upstream-sim/src/observe/knowledge.rs
 msgid "Tier {tier}"

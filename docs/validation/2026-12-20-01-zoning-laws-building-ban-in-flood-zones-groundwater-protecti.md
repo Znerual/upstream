@@ -1,0 +1,110 @@
+# 2026-12-20: Zoning laws: building ban in flood zones, groundwater protection zones, new building land
+
+Task: four zoning laws the player can pass (`docs/modules/zoning.md`). This entry covers:
+
+- phase A: the building ban in flood zones and the groundwater protection zones;
+- phase B: new building land, settlement boundaries, the land-take cap and retention areas (section B).
+
+Branch `game/zoning-1` off main a30ae73. Packages: `data/export/austria`, `ybbs-greimpersdorf` and `ybbs-opponitz` of
+main, with the flood step rerun on the base binaries (the flood exposure table, which main's packages lack).
+
+### A1. Flood-zone people without a ban against the Rechnungshof
+
+Austria package, passive campaign, seed 1, no law (`zoning_run data/export/austria none 0 1950 2030`). People of the
+Austrian units in the flood zones:
+
+- source of the shares: the flood maps, or the national shares where a unit has no map;
+- the shares are those of 2020 in every year.
+
+| | Game 2023 | Rechnungshof 2025/35, table 3 |
+|---|---|---|
+| HQ30 zone | 819,000 | 270,996 |
+| HQ100 zone | 1,191,000 | 957,258 |
+| HQ300 zone | 1,433,000 | 1,419,473 |
+| people | 9,346,000 | |
+
+- **HQ100.** The game's zone is 24 % above the Court of Audit's count. Part of the gap is the game's population of
+  2023, 9.35 million against 9.10 million (the demand tables). The rest is the national share of 10.6 % on units
+  without a map.
+- **HQ30.** The JRC maps are undefended, so their 30-year zone (interpolated between 20 and 50 years) is three times the
+  Austrian HQ30 zone, which counts the protection works. The HQ30 zone of the game therefore overstates the people that
+  a ban on the 30-year zone affects.
+- **HQ300.** It matches within 1 %.
+
+**Growth without a ban.** The model keeps each unit's zone shares constant, so the zone grows with the people of its
+unit. Over the country, the zone grows faster than the people, because the units with large zones (the Danube towns)
+grew faster:
+
+| Period | People | HQ100 zone |
+|---|---|---|
+| 1951-2023 | +32.5 % | +43.7 % |
+| 2011-2023 | +8.7 % | +10.4 % |
+| 2020-2023 | +2.0 % | +2.4 % |
+
+The Court of Audit counted 3.7 % more properties with buildings in the flood zones of the torrent service from
+December 2020 to July 2024 (table 16). Over those 3.5 years the population grew by about 2.6 %. Fuchs, Keiler and
+Zischg (2015) found that the buildings exposed to river floods grew by 650 % from 1919 to 2012, and all buildings by
+643 %. Both records show the zones growing at least as fast as the country. The model has the same direction, with
+the HQ100 zone 1.2 times as fast as the people (the record: 1.0 to 1.4).
+
+### A2. Building ban in flood zones
+
+Scripted check: `zoning_run PACKAGE flood_zone_ban 100 1960 2023 1`. The law is ordered in 1960 and is in force from
+1963 (delay eight seasons). The compliance comes from the enforcement the passive player pays.
+
+Austria, 2023 (people of the Austrian units; expected annual damage of the power law from the flood statistics of every
+unit; flood damage summed over the seasons 1959-2023):
+
+| | Without | With the ban | Change |
+|---|---|---|---|
+| HQ30 zone | 819,000 | 674,000 | -17.7 % |
+| HQ100 zone | 1,191,000 | 980,000 | -17.7 % |
+| HQ300 zone | 1,433,000 | 1,234,000 | -13.9 % |
+| expected annual damage | 226 MEUR | 196 MEUR | -13.3 % |
+| people flooded, 1959-2023 | 2,030,000 | 1,898,000 | -6.5 % |
+| flood damage, 1959-2023 | 18.0 bn EUR | 17.1 bn EUR | -5.2 % |
+
+- **Zone size.** The HQ100 zone grows by 13 % instead of 37 % from 1959 (867,000) to 2023. The ban keeps out the
+  compliance share of the zone's part of the growth, and the growth before 1963 stays in the zone.
+- **Damage.** The realised damage falls by less than the zone. The ban acts on the growth, and most of the people of
+  2023 lived in the zone before the ban.
+- **Approval** (2023, without, then with):
+  - rural communities 45.7, then 30.7;
+  - farmers 14.7, then 11.7;
+  - industry 35.1, then 29.1;
+  - environmental groups 28.9, then 38.9;
+  - households 70.0, then 75.0.
+
+Ybbs at Greimpersdorf (a catchment package, people scaled to the country), 2023:
+
+| | Without | With the ban | Change |
+|---|---|---|---|
+| HQ100 zone | 1,192,000 | 1,076,000 | -9.7 % |
+| expected annual damage | 39.3 MEUR | 35.8 MEUR | -8.8 % |
+
+With the law `none`, every column of both runs is equal in every year: Austria 1950-2030 and Ybbs 1950-2040.
+
+### A3. Groundwater protection zones
+
+Scripted check: `zoning_run PACKAGE groundwater_protection 1 1990 2060 1`, strict zones from 1990.
+
+| Ybbs at Greimpersdorf | 1999 | 2029 | 2060 |
+|---|---|---|---|
+| nitrogen leaching, t N a year (without, with) | 1,161, 1,144 (-1.5 %) | 824, 812 (-1.4 %) | 898, 885 (-1.5 %) |
+| nitrate at the taps, mg/L (without, with) | 16.16, 16.14 | 17.20, 17.02 | 15.62, 15.38 (-1.5 %) |
+
+The recharge area of the public intakes is small: Austria-wide, about 3.6 % of the area. The law therefore cuts the
+leaching of a unit by `0.4 q z`, about 1 to 2 %. Because one groundwater box mixes the unit, the tap nitrate falls by
+the same small share. A real well field draws mainly from its own zone; there the Lower Saxony cooperations lowered
+the nitrate by about 18 %.
+
+This is a negative result of the lumped model: the law costs the farmers' approval (-12 at full strictness) and 20
+million EUR a year, for a tap effect of about 1.5 %. Open: a per-intake mixing share in the supply chain (the zone's
+water at the intake), so that the law acts on the water that the intake draws.
+
+Austria: see below (the run was still going when phase A was committed).
+
+### A4. Tests
+
+`zoning_tests.rs`: twelve tests of the bookkeeping, the recharge areas, the season loop, and no change without a law.
+`zoning.rs` (upstream-game): two tests of the inputs. The scripted runs are above.

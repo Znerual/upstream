@@ -3,7 +3,7 @@
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
 #       road_salt_limit | tax | carbon_price | residual_flow | peaking_limit | renewables |
 #       public_health | grants | soil_protection | drainage_ban | crop_choice | irrigation_programme |
-#       food_sourcing | food_reserve
+#       food_sourcing | food_reserve | flood_zone_ban | groundwater_protection
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -24,7 +24,8 @@
 #   format    number of a level: percent (100 level %), effect_percent (100 effect_scale level %,
 #             the cut at full compliance), tariff_eur (level times the country's
 #             tariff_ref_eur_m3), gdp_share (100 level % of GDP; {money} is the levy per year),
-#             eur_per_tonne (the level as EUR per tonne of CO2)
+#             eur_per_tonne (the level as EUR per tonne of CO2), return_years (the level as a
+#             return period in years, a bare number: "the {value}-year flood")
 #   decimals  decimals of that number
 #   text      sentence of a level; {value} is the number with its unit
 #   off       sentence at the default level (the law not in force), optional
@@ -565,3 +566,60 @@ decimals = 0
 text = "Food reserve at {value} of its full size"
 off = "No food reserve"
 steps = [{ from = 0.0, name = "Small" }, { from = 0.34, name = "Medium" }, { from = 0.67, name = "Large" }]
+
+# Zoning laws (docs/modules/zoning.md; the game applies them in sim/upstream-godot/src/actions/zoning.rs with the
+# parameters of regions/common/zoning.toml).
+
+[[policy]]
+id = "flood_zone_ban"
+name = "Building ban in flood zones"
+kind = "flood_zone_ban"
+unit = "return period of the flood zone kept free of new building, years (0 = no ban); the compliance is the share of the zone's new building that goes elsewhere"
+min = 0.0
+max = 100.0
+default = 0.0
+capital_cost = 14.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 0.4
+delay_seasons = 8
+compliance_floor = 0.3
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 10.0 }, { group = "households", weight = 5.0 }]
+opponents = [{ group = "rural", weight = 15.0 }, { group = "farmers", weight = 10.0 }, { group = "industry", weight = 6.0 }]
+status = "estimated"
+source = "Legal basis: WRG 1959 section 38(3) (the area of the 30-year flood is Hochwasserabflussgebiet; building there needs a water-law permit) and section 42a with the WRG-GZPV, BGBl. II 145/2014 (red and yellow zones of the 100-year design flood, red-yellow hatched retention areas); bans of new Bauland in the Raumordnungsgesetze of the Laender: Oberoesterreich ROG 1994 section 21(1a) from 1 Nov 2005 (no Bauland in the 30-year flood zone, in the 100-year zone only with compensated retention), Steiermark LGBl. 117/2005 from 1 Jan 2006 (HQ100 runoff areas and red zones), Niederoesterreich ROG 2014 section 15(3) from 1 Feb 2015 (no Bauland in the 100-year zone); RIS texts, read through the Rechnungshof report Reihe Bund 2025/35. Compliance floor: exceptions are common, the properties with buildings in the red and yellow zones of the torrent service rose by 3.7 % from 31 Dec 2020 to 21 Jul 2024 (Rechnungshof 2025/35, table 16) and the share of new buildings in river flood zones fell only from 10.6 to 8.1 % over 1919-2012 (Fuchs, Keiler and Zischg 2015, NHESS 15, 2127); 0.3 is an estimate. Delay (revision of the zoning plans), costs and stances are estimates; municipalities object to planning limits (Gemeindebund survey 2024: 98 % want planning to stay with the municipalities)."
+
+[policy.display]
+explain = "Municipalities may no longer zone or permit new houses and works in the flood zone of the chosen flood: the zone of the 30-year flood (about the red zones of the hazard maps) or that of the 100-year flood (the red and yellow zones). Towns grow elsewhere, so fewer people and less property stand in the water when the river floods; existing buildings stay. Land owners and rural municipalities lose building land and oppose it."
+format = "return_years"
+decimals = 0
+text = "No new building in the zone of the {value}-year flood"
+off = "Building in flood zones as far as the Laender allow it"
+steps = [{ from = 0.0, name = "Frequent floods" }, { from = 30.0, name = "HQ30 zone" }, { from = 100.0, name = "HQ100 zone" }]
+
+[[policy]]
+id = "groundwater_protection"
+name = "Groundwater protection zones"
+kind = "groundwater_protection"
+unit = "strictness, 0 = only the zones of the record, 1 = protection zones over the recharge area of every public well and spring with the nitrogen surplus of their farmland cut by effect_scale"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 12.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 5.0
+delay_seasons = 8
+compliance_floor = 0.5
+effect_scale = 0.4
+supporters = [{ group = "utilities", weight = 25.0 }, { group = "environmentalists", weight = 15.0 }, { group = "households", weight = 5.0 }]
+opponents = [{ group = "farmers", weight = 12.0 }, { group = "rural", weight = 4.0 }]
+status = "estimated"
+source = "Legal basis: WRG 1959 section 34(1) (Wasserschutzgebiete by decision: limits on fertiliser, grazing and building around an intake), 34(2) (Schongebiete by ordinance of the Landeshauptmann), 34(4) (compensation of the land owners by the holder of the water right) and 35 (future supply); zones I to III after OeVGW W72 (Land Oberoesterreich, Leitlinie Trinkwasser-Schutzgebiete 2021: zone II no manure or grazing, zone III no nitrogen fertiliser in winter). Effect: the OEPUL measure Vorbeugender Grundwasserschutz lowers the nitrogen leaching of the Marchfeld fields by 18 to 23 % (OEPUL evaluation 2017, simulated); the cooperation model of Lower Saxony cut the nitrogen surplus by about 11 kg N/ha and the shallow groundwater nitrate from 55 to 45 mg/L (NLWKN 2026); a cut of 40 % of the surplus at full strictness is an estimate above the voluntary measures (zone rules are binding). Cost: compensation of about 165 EUR per ha and year (Baden-Wuerttemberg SchALVO; OEPUL pays 54 EUR/ha, 540 EUR/ha on fields at risk of leaching) on about 120,000 ha of farmland in the recharge areas of the public supply (753 Mm3 a year, Wasserschatz Oesterreichs 2021, over a recharge of about 250 mm) gives about 20 MEUR a year, 5 MEUR a season at full enforcement (estimate). Stances: the zones bind about 5 % of the farmland (120,000 of 2.6 million ha) against all of it under the fertiliser limit (farmers 40), and the farmers are compensated, so farmers 12 and rural communities 4; the water utilities gain most (25). Delay (hydrogeological studies, ordinances), capital and stances are estimates."
+
+[policy.display]
+explain = "Protection zones around the wells and springs of the public supply, over the land whose seepage water feeds them. On their farmland fertiliser is capped, grazing and new building are limited, and the farmers are compensated. The nitrate of that groundwater falls over years as the seepage water reaches it. Farmers oppose it; the water utilities support it."
+format = "effect_percent"
+decimals = 0
+text = "Nitrogen surplus in the protection zones cut by {value}"
+off = "Protection zones only where the authorities set them in the record"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]

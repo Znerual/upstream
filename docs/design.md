@@ -112,10 +112,15 @@ spring/summer/autumn/winter; Nile flood and dry phases; monsoon pre/main/post.
 - **Land:** zoning brush (forest, wetland, crop type, city), buffer strips, drainage bans,
   peatland rewetting.
 - **Laws:** allocation model and priorities, environmental flows, tariffs, pumping quotas
-  and fees, fertiliser rules, road salt rules, building codes.
+  and fees, fertiliser rules, road salt rules, building codes; zoning laws (building ban in
+  flood zones, groundwater protection zones; `modules/zoning.md`).
 - **Energy and emissions:** generation mix, carbon price.
 - **Knowledge:** research tree (section 4).
 - **Diplomacy:** section 3.7.
+- Status (2026-12-20): zoning laws, phase A (`modules/zoning.md`). The building ban in flood zones keeps the
+  growth out of the 30- or 100-year zone: a ban from 1960 leaves Austria with 18 % fewer people in the HQ100 zone
+  in 2023 and a 13 % lower expected flood damage. The groundwater protection zones cut the nitrogen surplus over the
+  recharge areas of the public intakes, and their tap effect is small in the lumped groundwater box.
 
 ### 3.6 Politics
 
@@ -478,6 +483,16 @@ then 19-22):
     siting warning as levers. The Danube freezes in 11 of the winters 1951-2016 (record: about ten), with 1963, 1985 and
     2012 (`docs/validation.md`). Open: hourly rain for torrents, hazard zone plans, river ice and ice jams beyond the
     supply works.
+23. Zoning laws (phase A done 2026-12-20, `docs/modules/zoning.md`):
+    - **Building ban in flood zones** (HQ30 or HQ100; WRG section 38, WRG-GZPV, the spatial planning laws of the
+      Laender). The compliance share of each unit's growth stays out of the zone; units without room send it to
+      their neighbours. Flood-zone people, levee quote, analysis measure and flood damage follow.
+    - **Groundwater protection zones** (WRG sections 34 and 35). The nitrogen surplus over the recharge area of the
+      public wells and springs is capped.
+    - **Validation.** Without a ban the HQ100 zone of 2023 holds 1.19 million people (Rechnungshof: 0.96 million)
+      and grows 1.2 times as fast as the people. A ban from 1960 lowers it by 18 % and the expected damage by 13 %.
+      Protection zones lower the tap nitrate by about 1.5 % (lumped box; `docs/validation.md`).
+    - **Open:** relocation as a project, a per-intake mixing share, the record's protection zones (UBA, CC BY 4.0).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

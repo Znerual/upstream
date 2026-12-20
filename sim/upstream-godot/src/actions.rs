@@ -748,6 +748,9 @@ pub struct Campaign {
     /// Weather normals of the record for the links to the society layer (`actions/weather.rs`),
     /// built at the first season.
     weather_normals: Option<Arc<crate::weather_links::WeatherNormals>>,
+    /// What the zoning laws have done: growth kept out of the flood zones, people moved, the
+    /// abstraction of the intakes (`actions/zoning.rs`).
+    zoning: zoning::ZoningState,
 }
 
 impl Campaign {
@@ -955,6 +958,7 @@ impl Campaign {
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
             weather_normals: None,
+            zoning: zoning::ZoningState::default(),
         };
         let mut campaign = campaign;
         // Before a save can put offsets into the record days (`ClimateGame::restore_offsets`).
@@ -1208,6 +1212,8 @@ impl Campaign {
     pub fn demand_now(&self, game: &Game) -> Vec<DemandRow> {
         let year = f64::from(self.game_year(game));
         let mut rows = self.demand.at(year);
+        // People that a building ban moved to the neighbouring units (`actions/zoning.rs`).
+        self.zoning.adjust_rows(&mut rows);
         // Grants to municipalities move the connection programme ahead of (or behind) the
         // historic series (`upstream_game::mandatory::step_grants`).
         // The programme is the player's: units abroad keep the connection of the calendar year.
@@ -2321,6 +2327,9 @@ impl Campaign {
     }
 
     fn prepare(&mut self, game: &mut Game) {
+        // The building ban of the season acts on the growth of the record people before the
+        // season's demand rows are taken.
+        self.step_zoning(game);
         self.sync_shared_data(game);
         self.sync_hydro();
         self.sync_fish_passes(game);
@@ -2541,10 +2550,13 @@ impl Campaign {
             TreatmentLevel::of(cap, rows[u].public_withdrawal(), &self.params.treatment)
                 != TreatmentLevel::None
         });
+        // Groundwater protection zones: the nitrogen surplus around the public intakes.
+        let protection = self.protection_multipliers(game);
         let Some(mut ls) = game.landscape.take() else {
             return;
         };
         if let Some(q) = ls.quality.as_mut() {
+            q.set_protection_multipliers(&protection);
             let pop: Vec<f64> = rows.iter().map(|r| r.population).collect();
             let conn: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
             q.set_population(&pop, &conn);
@@ -2625,6 +2637,9 @@ impl Campaign {
         let report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
+        // The abstraction of the public wells and springs (the recharge areas of the protection
+        // zones, `actions/zoning.rs`).
+        self.step_intakes(game, &report.allocations);
         // Hydropower of the season on the simulated flows, with the laws in force.
         if let Some(w) = game.take_season_water() {
             self.explain
@@ -4132,6 +4147,9 @@ mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 mod weather;
+pub mod zoning;
+#[cfg(test)]
+mod zoning_tests;
 
 /// What a station measures, in the player's words.
 fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
@@ -4189,6 +4207,7 @@ upstream_sim::snapshot! { Campaign {
         recharge_totals: Vec<[f64; 3]>,
         recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
         energy_history: Vec<upstream_game::energy::SeasonMix>,
+        #[serde(default)] zoning: zoning::ZoningState,
     }
     nested {
         scape: LandscapeActions,
