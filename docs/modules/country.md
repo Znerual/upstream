@@ -228,6 +228,16 @@ too high before on the small catchments (2.11 against 1.71, now 1.77). On the 5 
 median KGE of the same gauges rose from 0.765 / 0.737 to 0.796 / 0.760. Validation entry of 2026-12-19, "Flood peaks:
 channel routing with local stores, 07:00 rain day and the peak objective".
 
+**Bounded aquifer storage (2026-12-20).** The donors and zones of the round were calibrated again with the specific
+yield held within the range of each unit's lithology and the thickness within 5 to 40 m (`docs/modules/groundwater.md`,
+1.2), and seeds, sets and precipitation factors fitted again on both maps (the tables now in `regions/austria/params/`).
+Same gauges, median KGE 1963-1992 / 1993-2023: 10 km 0.771 / 0.730 (flood-peak sets 0.794 / 0.759, before the round
+0.776 / 0.742), 5 km 0.780 / 0.739 (0.796 / 0.760, before 0.765 / 0.737). The variability is higher (median alpha 1.06 /
+1.02 on the 10 km hourly runs), r and log-flow KGE are unchanged. Mean annual hourly maximum over eHYD in 1993-2023 by
+catchment size 0.99, 0.99, 0.88, 0.90 and 1.00; hourly over daily maximum 2.30 and 1.80 below 400 km2 (observed 1.71
+and 1.62). Groundwater nitrate of the GZUEV bodies as on main (mean absolute log ratio 0.48 / 0.42 on the two halves,
+main 0.46 / 0.50), the passive Austria campaign safe 0.884 in 1951 (main 0.904). Validation entry 2026-12-20-01.
+
 **Lakes and reservoirs in the country runs (round 5, 2026-11-24).** The country runs place the region table of the
 `waterbodies` step (HydroLAKES, GDW, GLOBathy and the national volumes of `regions/austria/reservoirs.csv`; parameters in
 `docs/modules/lakes.md`) as the game does: the bodies that exist in the first forcing year before the spin-up, the later

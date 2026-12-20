@@ -57,3 +57,7 @@ routing settings, because their held-out KGE is higher than that of every new se
 
 Open: the hourly-to-daily ratio of 400 to 10,000 km2; the low Ybbs peaks; moving storms (branch `sim/storms-1`) to be judged
 on the new sets.
+
+Follow-up (2026-12-20): these sets carry aquifer storages that discharge does not identify, and the groundwater nitrate
+and the safe-water share of the passive campaign moved with them. Entry 2026-12-20-01 bounds the storage and calibrates
+again: groundwater back at the measurements, peaks higher, median KGE back at the level before this round.

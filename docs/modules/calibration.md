@@ -164,6 +164,20 @@ old bound (486 and 498 mm/day) and no saturation share.
   seed: 0.857, 0.855 and 0.949 without a saturation-excess share. Their annual maxima stay low (Opponitz -19.5 % in
   1993-2023, Greimpersdorf -11.4 % in 2001-2023, Oetztal -1.9 %).
 
+### Bounded aquifer storage (2026-12-20)
+
+The free storage of the flood-peak sets (specific yield and thickness are not identified by discharge) was bounded:
+the specific yield within the published range of the lithology (the catchment's or zone's mean range for the level,
+each unit within its own range), the thickness within 5 to 40 m (`docs/modules/groundwater.md`, 1.2; `AQUIFER_BOUNDS`
+and `set_bounds` in `upstream-cli`, `bounds` of the zones abroad in `regions/austria/country.toml`). The twelve donors
+and five zones were calibrated again with the same objectives, seeds and budgets (variant `store`,
+`data/logs/peaks-scripts/donors-store.sh` and `country-store.sh`). The calibration objectives hardly moved (-0.012 to
++0.009 for the best donor seed, zones within 0.02), the groundwater nitrate came back to the measurements and the peaks
+rose further, but the country median KGE fell to 0.771 / 0.730 on the 10 km map (flood-peak sets 0.794 / 0.759, before
+the round 0.776 / 0.742) and 0.780 / 0.739 on the 5 km map, through a higher flow variability (validation entry
+2026-12-20-01). The bounds were not loosened; which sets the maps keep is open. The flood-peak sets are kept in
+`data/processed/austria/{donor,zone}-calibration-peaks3/` and in the history of `regions/austria/params/`.
+
 ## Glacier donor
 
 The country's glaciers carry one precipitation factor each, fitted to the inventory of 1998 (`docs/modules/snow-glacier.md`,
