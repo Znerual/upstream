@@ -3155,6 +3155,14 @@ msgstr "im Mittel {1} von 100"
 msgid "unit {u} belongs to {name}: foreign units are simulated, not governed"
 msgstr "Teilgebiet {1} gehört zu {2|Slovakia=der Slowakei|Switzerland=der Schweiz}: Ausländische Teilgebiete werden simuliert, nicht regiert"
 
+#: sim/upstream-godot/src/population_path.rs
+msgid "{UNIT_ZONES} row {}: bad {what}"
+msgstr "{1} Zeile {2}: ungültige Angabe {3}"
+
+#: sim/upstream-godot/src/population_path.rs
+msgid "{}: unit outside the network"
+msgstr "{1}: Einheit außerhalb des Netzes"
+
 #: sim/upstream-godot/src/recharge_view.rs
 msgid "{:.0} m3/day when clean; {}; {:.0} thousand m3 of river surplus recharged so far"
 msgstr "{1} m³ pro Tag in sauberem Zustand; {2}; bisher {3} Tsd. m³ Flusswasser angereichert"
@@ -3576,6 +3584,10 @@ msgid "no game loaded"
 msgstr "kein Spiel geladen"
 
 #: sim/upstream-godot/src/water.rs
+msgid "population path: one factor per unit"
+msgstr "Bevölkerungspfad: ein Faktor je Einheit"
+
+#: sim/upstream-godot/src/water.rs
 msgid "spring of unit {u}"
 msgstr "Quelle von Teilgebiet {1}"
 
@@ -3906,6 +3918,14 @@ msgstr "die Regierung hat abgelehnt, dieses Vorhaben aufzugeben"
 #: sim/upstream-game/src/politics/coalition.rs
 msgid "no offer of this camp"
 msgstr "von diesem Lager gibt es kein Angebot"
+
+#: sim/upstream-game/src/population_path.rs
+msgid "wrong number of fields"
+msgstr "falsche Anzahl von Feldern"
+
+#: sim/upstream-game/src/population_path.rs
+msgid "population must be positive"
+msgstr "die Bevölkerung muss positiv sein"
 
 #: sim/upstream-game/src/projects.rs
 msgid "length required"
