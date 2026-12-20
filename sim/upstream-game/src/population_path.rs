@@ -198,7 +198,7 @@ impl PopulationPath {
         let mut weighted = vec![0.0; units];
         let mut total = vec![0.0; units];
         for z in zones {
-            if z.unit >= units || !(z.persons > 0.0) {
+            if z.unit >= units || z.persons.is_nan() || z.persons <= 0.0 {
                 continue;
             }
             let index = if z.home {
