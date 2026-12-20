@@ -259,3 +259,50 @@ n_mg_l = 2.07
 p_mg_l = 0.0
 status = "estimated"
 source = "Nitrate: BML Nitratbericht 2024, Zusatzband, table 1 (GZUEV, mean 2015-2019), March at Devin (9.16 mg/L nitrate), which holds the Thaya too. Phosphorus: no source, counted as zero."
+
+# Mixing volume of the aquifer cells (2026-12-21, docs/modules/quality.md, "Mixing volume of the aquifer cells"): the nitrate
+# and dissolved solids of a unit's aquifer cell mix in the unit's area outside karst times mixing_depth_m times
+# mixing_porosity of its rock type (types as for the denitrification), not in the storage of the hydrology. Values from the
+# literature, then fitted on GZUEV half 0 (validation entry 2026-12-21-01). Residence times: Brielmann, Formanek, Humer and
+# Wemhoener (Umweltbundesamt), "Grundwasseralter in Oesterreich - Mittlere Verweilzeiten in ausgewaehlten
+# Grundwasserkoerpern", BMLRT 2022 (tritium/helium-3, classes below 5, 5 to 10, 11 to 25, 26 to 50 and above 50 years).
+[groundwater.mixing_depth_m_quaternary]
+value = 7.5
+status = "estimated"
+source = "Saturated thickness of Austrian Quaternary groundwater bodies, 4.5 to 10 m on average (BML, Grundwasseralter 2019-2021, sections 10.1 to 10.4, as in docs/modules/groundwater.md 1.2). With the porosity 1.5 m of water, 5 to 6 years at 250 to 300 mm of recharge: Welser Heide 16 of 22 sites below 5 years, Linzer Becken 13 of 14 (recharge about 255 mm a year), Machland 11 of 19, Leibnitzer Feld 5 below 5 and 7 at 5 to 10 years, Traun-Enns-Platte mostly 11 to 25 years (Brielmann et al. 2022, pp. 56-63, 74)."
+[groundwater.mixing_porosity_quaternary]
+value = 0.20
+status = "estimated"
+source = "Specific yield of sand and gravel, 0.2 to 0.25 (Johnson 1967, USGS Water-Supply Paper 1662-D); the class value of lithology_aquifer.csv."
+[groundwater.mixing_depth_m_molasse]
+value = 40.0
+status = "estimated"
+source = "Tertiary and Neogene basin fills: no Austrian thickness of the mixing zone found. 40 m with the porosity give 2 m of water, about 15 years at 130 mm of recharge: the Neogene Huegelland zwischen Mur und Raab has 3 of 13 sites below 5 years, 3 at 11 to 25 and 4 above 50 years, the Lafnitztal 8 of 17 below 5 and 6 above 10 years (Brielmann et al. 2022, pp. 71-73)."
+[groundwater.mixing_porosity_molasse]
+value = 0.05
+status = "estimated"
+source = "Specific yield of Tertiary sand, silt and marl (class value of lithology_aquifer.csv; range 0.02 to 0.15 after Johnson 1967)."
+[groundwater.mixing_depth_m_flysch]
+value = 30.0
+status = "estimated"
+source = "Weathered and fissured sandstone-marl of the Flysch: 30 m with the porosity give 0.6 m of water, one to two years at 300 to 500 mm of recharge; Flysch of Lower Austria and Vienna 8 of 10 sites below 5 years, Upper Austria 8 of 8 (Brielmann et al. 2022, pp. 41-42, 54)."
+[groundwater.mixing_porosity_flysch]
+value = 0.02
+status = "estimated"
+source = "Field specific yield of interbedded shale, siltstone and sandstone, 0.005 to 0.01 in the fractured zone and more in the overburden (Cook 2003, CSIRO, section 5); class value 0.02 of lithology_aquifer.csv."
+[groundwater.mixing_depth_m_carbonate]
+value = 30.0
+status = "estimated"
+source = "Fissured limestone and dolomite outside the karst conduits: 0.6 m of water, about a year at Alpine recharge; 40 of 46 sites of a carbonate groundwater body below 5 years (Brielmann et al. 2022, p. 83). The karst share of a unit mixes in the karst store of the hydrology."
+[groundwater.mixing_porosity_carbonate]
+value = 0.02
+status = "estimated"
+source = "Fissured limestone about 0.002 in the field, up to 0.05 with the weathered zone (Cook 2003, section 5); class value 0.02 of lithology_aquifer.csv."
+[groundwater.mixing_depth_m_other]
+value = 50.0
+status = "estimated"
+source = "Weathered crystalline profile: saprolite of 10 to 30 m over a fissured layer about twice as thick, which drains from 1.5 to 0.2 % over 30 to 40 m; stored water 100 to 1,500 mm, residence 10 to 15 years at the base of 15 to 20 m of saprolite (Lachassagne, Dewandel and Wyns 2021, Hydrogeology Journal 29, 2561-2594, after Dewandel et al. 2006, Journal of Hydrology 330, 260-284). Bohemian Massif of the Waldviertel: 4 of 10 sites below 5 years, 4 at 11 to 25 (Brielmann et al. 2022, p. 40). 50 m with the porosity give 1 m of water."
+[groundwater.mixing_porosity_other]
+value = 0.02
+status = "estimated"
+source = "Mean drainage porosity of the weathered profile: saprolite 0.05 to 0.30 in coarse granite, fissured layer 0.005 to 0.02 (Lachassagne et al. 2021)."

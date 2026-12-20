@@ -51,6 +51,8 @@ use upstream_sim::{
 
 use crate::package::{Package, Table};
 
+mod mixing;
+
 /// Merged common and region tables with the `value` / `status` / `source` layout of
 /// `regions/common/quality.toml`.
 #[derive(Clone, Debug)]
@@ -288,6 +290,15 @@ pub enum RedoxType {
 }
 
 impl RedoxType {
+    /// Every type.
+    pub const ALL: [Self; 5] = [
+        Self::Molasse,
+        Self::Quaternary,
+        Self::Flysch,
+        Self::Carbonate,
+        Self::Other,
+    ];
+
     /// Type of a geology class by its name and karst share.
     pub fn of_class(name: &str, karst_share: f64) -> Self {
         let n = name.to_lowercase();
@@ -936,6 +947,11 @@ impl SupplyQuality {
             let k = self.denitrification_per_day();
             if k.len() == n {
                 g.k_denit_cell = k;
+            }
+            let area: Vec<f64> = package.reaches.iter().map(|r| r.area_km2).collect();
+            let mixing = self.mixing_volumes_m3(&area, &package.karst_share);
+            if mixing.len() == n {
+                g.mixing_m3 = mixing;
             }
         }
         layer

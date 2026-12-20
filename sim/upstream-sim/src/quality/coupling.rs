@@ -338,6 +338,20 @@ pub struct GroundwaterQuality {
     /// without recharge).
     pub carrier_cell_mg_l: Vec<f64>,
     pub carrier_karst_mg_l: Vec<f64>,
+    /// Mixing volume of every unit's aquifer cell for nitrate and dissolved solids, m3
+    /// ([`mixing_volume_m3`]); empty or 0 for a unit: the saturated volume of the hydrology of
+    /// the day. The quality box holds its mass in this volume while recharge, drain, pumping
+    /// and lateral flow come from the hydrology (`docs/modules/quality.md`, mixing volume).
+    #[serde(default)]
+    pub mixing_m3: Vec<f64>,
+}
+
+/// Mixing volume of an aquifer cell, m3: the part of the unit outside karst (`area_m2` times
+/// `1 - karst_share`) times the water depth that mixes, `mixing_water_m` (effective mixing depth
+/// times effective porosity, m). At steady state it gives a mean residence time of the volume
+/// over the outflow; it does not depend on the storage of the hydrology.
+pub fn mixing_volume_m3(area_m2: f64, karst_share: f64, mixing_water_m: f64) -> f64 {
+    area_m2.max(0.0) * (1.0 - karst_share.clamp(0.0, 1.0)) * mixing_water_m.max(0.0)
 }
 
 /// Saturated volume below which an aquifer cell counts as dry, m3 (about 1 cm of saturated
@@ -386,7 +400,23 @@ impl GroundwaterQuality {
             carrier_cell_mg_l: vec![f64::INFINITY; n],
             carrier_karst_mg_l: vec![f64::INFINITY; n],
             held_tds_g: vec![0.0; n],
+            mixing_m3: Vec::new(),
         }
+    }
+
+    /// Volume of the quality box of the aquifer cell of `u`, m3: its mixing volume, or the
+    /// saturated volume of the hydrology (`saturated_m3`) without one.
+    pub fn cell_box_volume(&self, u: usize, saturated_m3: f64) -> f64 {
+        match self.mixing_m3.get(u) {
+            Some(&v) if v > 0.0 => v,
+            _ => saturated_m3,
+        }
+    }
+
+    /// Whether the aquifer cell of `u` holds water for its quality box (`saturated_m3`: the
+    /// saturated volume of the hydrology): a cell with a mixing volume always does.
+    pub fn cell_has_water(&self, u: usize, saturated_m3: f64) -> bool {
+        self.cell_box_volume(u, saturated_m3) >= DRY_CELL_M3
     }
 
     /// Denitrification rate of the aquifer cell of `u`, 1/day.
@@ -453,7 +483,10 @@ impl GroundwaterQuality {
             };
             let lateral_in: f64 = into[u]
                 .iter()
-                .map(|&(a, q)| q * self.cell[a].nitrate_n_g / units[a].cell_volume.max(1.0))
+                .map(|&(a, q)| {
+                    q * self.cell[a].nitrate_n_g
+                        / self.cell_box_volume(a, units[a].cell_volume).max(1.0)
+                })
                 .sum();
             // The seepage water's mean concentration carries the leaching down (see above).
             let carrier = |n: f64, water: f64| {
@@ -467,10 +500,11 @@ impl GroundwaterQuality {
             self.carrier_karst_mg_l[u] = carrier(leach * share, w.karst_input);
             // Steady state with the outflow of the recharge the store gets (an aquifer that was
             // still filling in the spin-up year drained less than it received).
+            let cell_box = self.cell_box_volume(u, w.cell_volume);
             self.cell[u].nitrate_n_g = steady(
                 leach * (1.0 - share) + lateral_in + w.cell_leak_n_g.max(0.0),
                 (cell_flow_m3_day[u] + out[u]).max(w.cell_recharge.max(0.0) + w.cell_leak.max(0.0)),
-                w.cell_volume.max(1.0),
+                cell_box.max(1.0),
                 k_cell,
             );
             self.karst[u].nitrate_n_g = steady(
@@ -479,14 +513,15 @@ impl GroundwaterQuality {
                 w.karst_volume.max(1.0),
                 k,
             );
-            self.cell[u].tds_g = self.recharge_tds_mg_l[u] * w.cell_volume;
+            self.cell[u].tds_g = self.recharge_tds_mg_l[u] * cell_box;
             self.karst[u].tds_g = self.recharge_tds_mg_l[u] * w.karst_volume;
         }
     }
 
     /// Concentrations of the unit's aquifer cell (`volume` in m3): nitrate-N mg/L, TDS mg/L.
+    /// With a mixing volume the concentrations are those of the mixing volume, whatever `volume`.
     pub fn cell_concentration(&self, u: usize, volume: f64) -> (f64, f64) {
-        let v = volume.max(1.0);
+        let v = self.cell_box_volume(u, volume).max(1.0);
         (self.cell[u].nitrate_n_g / v, self.cell[u].tds_g / v)
     }
 
@@ -546,7 +581,8 @@ impl GroundwaterQuality {
         let injected_tds = self.injected_tds_g.get_mut(u).map_or(0.0, std::mem::take);
         let mut n_in = to_water_table + injected_n;
         let mut tds_in = w.cell_recharge.max(0.0) * tds + injected_tds;
-        let dry = w.cell_volume < DRY_CELL_M3;
+        let cell_box = self.cell_box_volume(u, w.cell_volume);
+        let dry = cell_box < DRY_CELL_M3;
         if !dry {
             // A cell that has water again takes back what was held above it.
             n_in += self.held_n_g.get_mut(u).map_or(0.0, std::mem::take);
@@ -555,7 +591,7 @@ impl GroundwaterQuality {
         let k_cell = self.k_cell(u);
         let cell = self.cell[u].step(
             &AquiferWater {
-                volume: w.cell_volume.max(1.0),
+                volume: cell_box.max(1.0),
                 outflow: cell_out,
             },
             n_in,
@@ -571,7 +607,7 @@ impl GroundwaterQuality {
             } else {
                 (0.0, 0.0)
             };
-            let v = w.cell_volume.max(0.0);
+            let v = cell_box.max(0.0);
             let c = &mut self.cell[u];
             let excess_n = (c.nitrate_n_g - c_n * v).max(0.0);
             let excess_tds = (c.tds_g - c_tds * v).max(0.0);
@@ -935,6 +971,118 @@ mod tests {
         assert!((steady(0.0) - leach / 2.0e3).abs() < 1e-9);
         let c = steady(k);
         assert!((c - leach / (2.0e3 + k * 1.0e7)).abs() < 1e-9, "{c}");
+    }
+
+    /// With a mixing volume the cell's nitrate no longer follows the saturated volume of the
+    /// hydrology: two runs whose storage differs by a factor of 50 (and one that falls nearly
+    /// dry every summer) give the same concentrations, the steady state takes the mixing volume
+    /// in the denitrification term, and the budget closes.
+    #[test]
+    fn mixing_volume_sets_the_nitrate_whatever_the_storage() {
+        let (leach, q, mixing) = (2.0e4, 4.0e3, 6.0e6);
+        let k = 0.05 * std::f64::consts::LN_2 / (2.5 * 365.25);
+        let run = |volume: &dyn Fn(usize) -> f64| {
+            let mut g = GroundwaterQuality::new(
+                GroundwaterParams::default(),
+                vec![leach],
+                &[0.5],
+                vec![200.0],
+            );
+            g.k_denit_cell = vec![k];
+            g.mixing_m3 = vec![mixing];
+            let w = |day: usize| UnitGroundwater {
+                cell_volume: volume(day),
+                cell_recharge: q,
+                cell_drain: q,
+                ..UnitGroundwater::default()
+            };
+            g.spin_up(&[w(0)], &[q], &[0.0], &[], &[]);
+            let steady = g.cell_concentration(0, w(0).cell_volume).0;
+            let start = g.cell[0].nitrate_n_g + g.vadose[0].total() + g.waiting_cell_n_g[0];
+            let (mut out, mut denit, mut c) = (0.0, 0.0, Vec::new());
+            for day in 0..3000 {
+                let d = g.step_unit(0, &w(day));
+                out += d.cell.nitrate_out;
+                denit += d.cell.nitrate_denitrified;
+                c.push(g.cell_concentration(0, w(day).cell_volume).0);
+            }
+            let end = g.cell[0].nitrate_n_g + g.vadose[0].total() + g.waiting_cell_n_g[0];
+            let err = start + 3000.0 * leach - out - denit - end;
+            assert!(err.abs() < 1e-9 * 3000.0 * leach, "{err}");
+            (steady, c)
+        };
+        let (s_large, c_large) = run(&|_| 5.0e7);
+        let (s_small, c_small) = run(&|_| 1.0e6);
+        let (s_dry, c_dry) = run(&|day| {
+            if (day % 365) > 200 && (day % 365) < 300 {
+                5.0e3
+            } else {
+                1.0e6
+            }
+        });
+        let expected = leach / (q + k * mixing);
+        for s in [s_large, s_small, s_dry] {
+            assert!((s - expected).abs() < 1e-9 * expected, "{s} {expected}");
+        }
+        assert_eq!(c_large, c_small);
+        assert_eq!(c_large, c_dry);
+        // A store without a mixing volume follows its storage.
+        let mut g =
+            GroundwaterQuality::new(GroundwaterParams::default(), vec![leach], &[0.5], vec![0.0]);
+        g.k_denit_cell = vec![k];
+        let w = UnitGroundwater {
+            cell_volume: 1.0e6,
+            cell_recharge: q,
+            cell_drain: q,
+            ..UnitGroundwater::default()
+        };
+        g.spin_up(&[w], &[q], &[0.0], &[], &[]);
+        let own = g.cell_concentration(0, w.cell_volume).0;
+        assert!((own - leach / (q + k * 1.0e6)).abs() < 1e-9 * own);
+        assert!(g.cell_has_water(0, w.cell_volume) && !g.cell_has_water(0, 10.0));
+    }
+
+    /// Reference value: a completely mixed box answers a step of its input with the time
+    /// constant V / Q, its mean residence time (Chapra 1997, Surface Water-Quality Modeling,
+    /// section 3.1). A mixing water depth of 1.5 m under a recharge of 300 mm a year renews in
+    /// 5 years: one residence time after the leaching doubles, the concentration has gone
+    /// 1 - 1/e of the way to its new steady state.
+    #[test]
+    fn mixing_volume_responds_with_its_residence_time() {
+        let area = 1.0e7;
+        let mixing = mixing_volume_m3(area, 0.0, 1.5);
+        assert!((mixing - 1.5e7).abs() < 1e-6);
+        assert!((mixing_volume_m3(area, 0.4, 1.5) - 0.6 * 1.5e7).abs() < 1e-6);
+        let q = 0.3 * area / 365.25;
+        let leach = 10.0 * q; // 10 mg N/L in the seepage water
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams {
+                vadose_tanks: 1,
+                ..GroundwaterParams::default()
+            },
+            vec![leach],
+            &[1e-3],
+            vec![0.0],
+        );
+        g.mixing_m3 = vec![mixing];
+        let w = UnitGroundwater {
+            cell_volume: 2.0e5,
+            cell_recharge: q,
+            cell_drain: q,
+            ..UnitGroundwater::default()
+        };
+        g.spin_up(&[w], &[q], &[0.0], &[], &[]);
+        let c0 = g.cell_concentration(0, w.cell_volume).0;
+        assert!((c0 - 10.0).abs() < 1e-9, "{c0}");
+        g.leaching_n_g_day[0] = 2.0 * leach;
+        g.carrier_cell_mg_l[0] = 20.0;
+        let days = (5.0 * 365.25) as usize;
+        for _ in 0..days {
+            g.step_unit(0, &w);
+        }
+        let share = (g.cell_concentration(0, w.cell_volume).0 - 10.0) / 10.0;
+        let expected = 1.0 - (-1.0f64).exp();
+        assert!((share - expected).abs() < 0.01, "{share} {expected}");
     }
 
     /// Two aquifer cells: an upland cell with fields and a well but no drain gives its recharge

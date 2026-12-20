@@ -11,17 +11,18 @@
 //! - `temp_max_c` highest daily water temperature of the year, averaged over the years
 //! - `cropland_ha`, `grassland_ha`, `plant_people` sources of the unit; `downstream` its outlet unit
 //! - `gw_n_mg_l` nitrate-nitrogen of the groundwater at the end of the seasons: the karst store in karst
-//!   units, the aquifer cell elsewhere (empty: the cell is dry); input of `pipeline/quality_groundwater_at.py`
+//!   units, the aquifer cell elsewhere (empty: the cell is dry and has no mixing volume); input of `pipeline/quality_groundwater_at.py`
 //! - `leaching_kg_ha` nitrogen leached to the groundwater per hectare of the unit and year, `area_km2`,
 //!   `karst_share`; `interflow_share` share of the leached nitrogen that leaves with the interflow,
 //!   `crop_surplus`, `grass_surplus` nitrogen surplus of the fields, kg per hectare, `surplus_mm` precipitation surplus, mm a year
+//! - `recharge_mm` recharge of the aquifer cell in the spin-up, mm a year over the unit (empty without leaching),
+//!   `mixing_years` the volume of the cell's quality box over that recharge, years
 
 use std::fmt::Write as _;
 use std::path::Path;
 
 use upstream_game::modes::RunSetup;
 use upstream_godot::{actions::Campaign, load_progress::Progress};
-use upstream_sim::quality::coupling::DRY_CELL_M3;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -46,6 +47,13 @@ fn main() {
     )
     .expect("the package loads");
     let units = c.units();
+    // Leaching of the spin-up, with which the seepage concentration (`carrier_cell_mg_l`) was set.
+    let spin_up_leaching: Vec<f64> = g
+        .basin()
+        .quality
+        .as_ref()
+        .and_then(|q| q.groundwater.as_ref())
+        .map_or_else(Vec::new, |s| s.leaching_n_g_day.clone());
     // Sums over the seasons: flow, nitrogen, nitrogen on the last day, phosphorus.
     let mut sums = vec![[0.0f64; 4]; units];
     // Groundwater: concentration and seasons with water, leaching.
@@ -81,7 +89,7 @@ fn main() {
             let w = &layer.gw_water[u];
             let c = if w.karst_share > 0.5 {
                 Some(stores.karst_concentration(u, w.karst_volume).0)
-            } else if w.cell_volume >= DRY_CELL_M3 {
+            } else if stores.cell_has_water(u, w.cell_volume) {
                 Some(stores.cell_concentration(u, w.cell_volume).0)
             } else {
                 None
@@ -106,9 +114,11 @@ fn main() {
         }
     }
     let mut text = String::from(
-        "unit,downstream,upstream_km2,flow_m3s,n_mg_l,n_end_mg_l,p_mg_l,temp_max_c,cropland_ha,grassland_ha,plant_people,gw_n_mg_l,leaching_kg_ha,area_km2,karst_share,interflow_share,crop_surplus,grass_surplus,surplus_mm\n",
+        "unit,downstream,upstream_km2,flow_m3s,n_mg_l,n_end_mg_l,p_mg_l,temp_max_c,cropland_ha,grassland_ha,plant_people,gw_n_mg_l,leaching_kg_ha,area_km2,karst_share,interflow_share,crop_surplus,grass_surplus,surplus_mm,recharge_mm,mixing_years\n",
     );
     let n = seasons.max(1) as f64;
+    let layer = g.basin().quality.as_ref().expect("the quality layer");
+    let stores = layer.groundwater.as_ref().expect("the groundwater stores");
     for (u, s) in sums.iter().enumerate() {
         let source = quality.unit_sources(u).cloned().unwrap_or_default();
         let [crop_n, grass_n] = source.n_surplus_kg_ha(quality.source_params());
@@ -125,9 +135,24 @@ fn main() {
         };
         let area = river.reaches[u].area_km2;
         let leached = leached / n * 365.0 / 1000.0 / (area * 100.0);
+        // Recharge of the aquifer cell in the spin-up (its leaching over the seepage concentration)
+        // and the residence time of the cell's quality box at that recharge.
+        let share = g.package().karst_share[u];
+        let carrier = stores.carrier_cell_mg_l.get(u).copied().unwrap_or(f64::NAN);
+        let recharge_m3 =
+            spin_up_leaching.get(u).copied().unwrap_or(0.0) * (1.0 - share) / carrier * 365.0;
+        let (recharge, years) = if recharge_m3.is_finite() && recharge_m3 > 0.0 {
+            let volume = stores.cell_box_volume(u, layer.gw_water[u].cell_volume);
+            (
+                format!("{:.0}", recharge_m3 / (area * 1000.0)),
+                format!("{:.2}", volume / recharge_m3),
+            )
+        } else {
+            (String::new(), String::new())
+        };
         writeln!(
             text,
-            "{u},{down},{:.1},{:.4},{:.3},{:.3},{:.4},{temp:.2},{:.0},{:.0},{:.0},{gw},{leached:.2},{area:.2},{:.3},{:.3},{crop_n:.1},{grass_n:.1},{:.0}",
+            "{u},{down},{:.1},{:.4},{:.3},{:.3},{:.4},{temp:.2},{:.0},{:.0},{:.0},{gw},{leached:.2},{area:.2},{:.3},{:.3},{crop_n:.1},{grass_n:.1},{:.0},{recharge},{years}",
             upstream[u],
             s[0] / n,
             s[1] / n,

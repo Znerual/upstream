@@ -65,7 +65,7 @@ fn nitrate_run(dir: &std::path::Path, from_year: i32, to_year: i32) -> NitrateRu
             // Karst units: the karst store; others: the aquifer cell unless it is dry.
             let c = if w.karst_share > 0.5 {
                 gq.karst_concentration(u, w.karst_volume).0
-            } else if w.cell_volume >= upstream_sim::quality::coupling::DRY_CELL_M3 {
+            } else if gq.cell_has_water(u, w.cell_volume) {
                 gq.cell_concentration(u, w.cell_volume).0
             } else {
                 continue;

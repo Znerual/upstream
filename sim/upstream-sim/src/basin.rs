@@ -4678,6 +4678,89 @@ mod tests {
         assert!(to_river > 0.7 * leached, "{to_river} {leached}");
     }
 
+    /// The mixing volume of the groundwater quality changes the nitrate, never the water: the
+    /// discharge, the groundwater flows and the storages of a basin with and without mixing
+    /// volumes are identical day by day.
+    #[test]
+    fn mixing_volume_leaves_the_hydrology_unchanged() {
+        use crate::quality::coupling::{GroundwaterParams, mixing_volume_m3};
+        use crate::quality::river::RiverParams;
+        let build = |mixing: bool| {
+            let (aquifer, _) = quality_test_aquifer();
+            let basin = Basin::new(
+                reaches(),
+                BasinParams {
+                    land: Params::default(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            )
+            .with_aquifer(aquifer)
+            .with_karst(Karst::new(
+                crate::karst::KarstParams::default(),
+                vec![0.6, 0.3, 0.0],
+            ));
+            let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+            let mut layer = QualityLayer::new(
+                RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+                vec![Loads::default(); 3],
+                vec![8.0; 3],
+            );
+            let mut g = GroundwaterQuality::new(
+                GroundwaterParams {
+                    k_denit_per_day: 2e-5,
+                    vadose_tanks: 3,
+                },
+                vec![3.0e4, 2.0e4, 1.0e4],
+                &[4.0, 6.0, 8.0],
+                vec![120.0; 3],
+            );
+            g.k_denit_cell = vec![1e-4; 3];
+            if mixing {
+                g.mixing_m3 = reaches()
+                    .iter()
+                    .zip([0.6, 0.3, 0.0])
+                    .map(|(r, k)| mixing_volume_m3(r.area_km2 * 1e6, k, 1.5))
+                    .collect();
+            }
+            layer.groundwater = Some(g);
+            basin.with_quality(layer)
+        };
+        let (mut a, mut b) = (build(false), build(true));
+        let mut mean = vec![UnitGroundwater::default(); 3];
+        for day in 0..365 {
+            let d = a.step(&quality_test_forcing(day));
+            b.step(&quality_test_forcing(day));
+            for (m, w) in mean.iter_mut().zip(&d.gw_water) {
+                m.karst_share = w.karst_share;
+                m.cell_volume += w.cell_volume / 365.0;
+                m.cell_drain += w.cell_drain / 365.0;
+                m.cell_recharge += w.cell_recharge / 365.0;
+                m.karst_volume += w.karst_volume / 365.0;
+                m.karst_spring += w.karst_spring / 365.0;
+                m.karst_input += w.karst_input / 365.0;
+            }
+        }
+        a.spin_up_groundwater_quality(&mean);
+        b.spin_up_groundwater_quality(&mean);
+        let mut nitrate_differs = false;
+        for day in 365..1500 {
+            let (da, db) = (
+                a.step(&quality_test_forcing(day)),
+                b.step(&quality_test_forcing(day)),
+            );
+            assert_eq!(da.outflow, db.outflow, "day {day}");
+            assert_eq!(da.runoff, db.runoff, "day {day}");
+            assert_eq!(da.gw_water, db.gw_water, "day {day}");
+            let n = |d: &BasinDay| d.groundwater.iter().map(|g| g.to_river.n_g).sum::<f64>();
+            nitrate_differs |= (n(&da) - n(&db)).abs() > 1e-6 * n(&da).max(1.0);
+        }
+        assert!(nitrate_differs);
+    }
+
     #[test]
     fn lake_quality_on_a_reach_conserves_mass_and_damps_loads() {
         use crate::lakes::{Bathymetry, Lake, LakeParams as WaterLakeParams, Waterbody};
