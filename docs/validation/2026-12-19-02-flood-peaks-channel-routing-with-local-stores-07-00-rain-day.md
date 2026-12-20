@@ -59,5 +59,6 @@ Open: the hourly-to-daily ratio of 400 to 10,000 km2; the low Ybbs peaks; moving
 on the new sets.
 
 Follow-up (2026-12-20): these sets carry aquifer storages that discharge does not identify, and the groundwater nitrate
-and the safe-water share of the passive campaign moved with them. Entry 2026-12-20-01 bounds the storage and calibrates
-again: groundwater back at the measurements, peaks higher, median KGE back at the level before this round.
+and the safe-water share of the passive campaign moved with them. Entry 2026-12-20-01 bounds the storage, calibrates two
+variants again and applies a decision rule fixed beforehand: none of the set families qualified, so the maps run main's
+donor, zone and regional sets with this round's routing, local stores and rain day (10 km median KGE 0.773 / 0.751).

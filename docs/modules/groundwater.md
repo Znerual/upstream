@@ -75,12 +75,14 @@ Traun-Enns-Platte mostly 11 to 15 years, Welser Heide and Machland mostly below 
 agree with storages of a few metres at recharges of a few hundred millimetres a year. The game catchments keep their
 stored sets (thickness included); their specific yield is held within the ranges once their packages carry them.
 
-Result of the recalibration (validation entry 2026-12-20-01): the chosen donor sets store 0.15 to 2 m below the drain at
-their level; the groundwater nitrate of the Alpine foreland and the Bohemian Massif is back near the GZUEV means
-(Boehmische Masse [MAR] 35.5 against 29.7 mg NO3/L, flood-peak sets 123.8; NOe Alpenvorland 28.0 against 27.0), the
-south-eastern hills are too high (Huegelland zwischen Mur und Raab 32.3 against 7.7); the country discharge loses the
-median KGE gained by the flood-peak round (higher variability). The held-out KGE of the stored game sets does not change
-with the ranges.
+Results (validation entry 2026-12-20-01): with the 5 to 40 m bound the donor sets store 0.15 to 2 m below the drain at
+their level and the groundwater nitrate of the foreland and the Bohemian Massif is back near the GZUEV means (Boehmische
+Masse [MAR] 35.5 against 29.7 mg NO3/L, flood-peak sets 123.8), but the south-eastern hills rise (Huegelland zwischen
+Mur und Raab 32.3 against 7.7) and the country discharge loses the gain of the flood-peak round. With the clamp alone
+(thickness 5 to 200 m) the foreland stays near the means (Boehmische Masse [MAR] 31.5, Welser Heide 26.1 against 26.9),
+the hills stay as on main (19.9), the error of half 0 is 0.48 against main's 0.46. Neither met the decision rule; the
+maps run main's sets with the clamp (nitrate error 0.49 / 0.50 against 0.46 / 0.50). The held-out KGE of the stored
+game sets does not change with the ranges.
 
 ## 2. Why a steady state (country model, 2026-11-24)
 

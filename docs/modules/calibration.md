@@ -164,19 +164,27 @@ old bound (486 and 498 mm/day) and no saturation share.
   seed: 0.857, 0.855 and 0.949 without a saturation-excess share. Their annual maxima stay low (Opponitz -19.5 % in
   1993-2023, Greimpersdorf -11.4 % in 2001-2023, Oetztal -1.9 %).
 
-### Bounded aquifer storage (2026-12-20)
+### Bounded aquifer storage and the choice of sets (2026-12-20)
 
 The free storage of the flood-peak sets (specific yield and thickness are not identified by discharge) was bounded:
-the specific yield within the published range of the lithology (the catchment's or zone's mean range for the level,
-each unit within its own range), the thickness within 5 to 40 m (`docs/modules/groundwater.md`, 1.2; `AQUIFER_BOUNDS`
-and `set_bounds` in `upstream-cli`, `bounds` of the zones abroad in `regions/austria/country.toml`). The twelve donors
-and five zones were calibrated again with the same objectives, seeds and budgets (variant `store`,
-`data/logs/peaks-scripts/donors-store.sh` and `country-store.sh`). The calibration objectives hardly moved (-0.012 to
-+0.009 for the best donor seed, zones within 0.02), the groundwater nitrate came back to the measurements and the peaks
-rose further, but the country median KGE fell to 0.771 / 0.730 on the 10 km map (flood-peak sets 0.794 / 0.759, before
-the round 0.776 / 0.742) and 0.780 / 0.739 on the 5 km map, through a higher flow variability (validation entry
-2026-12-20-01). The bounds were not loosened; which sets the maps keep is open. The flood-peak sets are kept in
-`data/processed/austria/{donor,zone}-calibration-peaks3/` and in the history of `regions/austria/params/`.
+each unit's specific yield within the published range of its lithology, the calibrated level within the catchment's or
+zone's mean range (`docs/modules/groundwater.md`, 1.2; `set_bounds` in `upstream-cli`, `bounds` of the zones abroad in
+`regions/austria/country.toml`), and the thickness within 5 to 40 m (`AQUIFER_BOUNDS`). Two variants were calibrated
+with the same objectives, seeds and budgets as the flood-peak round: "bounded" (5 to 40 m, variant `store`,
+`data/logs/peaks-scripts/donors-store.sh`, `country-store.sh`) and "clamp-200" (the same specific-yield clamp, thickness
+5 to 200 m, variant `clamp200`, `donors-clamp200.sh`, `country-clamp200.sh`). The calibration objectives of both stay
+within 0.03 of the flood-peak round.
+
+The choice followed a rule fixed before the clamp-200 results: among the flood-peak, bounded and clamp-200 sets, the
+highest 10 km median KGE 1993-2023 among those whose groundwater nitrate error (mean absolute log ratio over the GZUEV
+bodies) is not above main's in both halves (0.46 / 0.50) and whose passive Austria campaign keeps at least 0.904 safe
+water in 1960; if none qualifies, main's donor, zone and regional sets with the new code. None qualified (half 0: 0.51,
+0.48 and 0.48; safe water in 1960: 0.869, 0.890 and 0.906), so `regions/austria/params/` holds main's donor, zone and
+regional sets again, run with the channel routing, local stores, 07:00 rain day and specific-yield clamp of this branch.
+The thickness bound of future calibrations stays at 5 to 40 m. All variants and their numbers: validation entry
+2026-12-20-01. The flood-peak, bounded and clamp-200 sets are kept in
+`data/processed/austria/{donor,zone}-calibration-{peaks3,bounded,clamp200}/` and `regional-{peaks3,bounded,clamp200}/`
+(the flood-peak and bounded ones also in the history of `regions/austria/params/`).
 
 ## Glacier donor
 
