@@ -393,6 +393,11 @@ pet = "pm"
 # gauges, without the aquifer links across the part's edge, so the zone's conductivity is bounded at 1e-4 m/s: with 200 m
 # of aquifer a 10 km edge at a head gradient of 1 % then carries at most about 0.002 m3/s, against a unit's recharge of
 # about 1 m3/s (a first Bavarian calibration up to 1e-2 m/s passed groundwater into the Inn foreland in the whole model).
+# The aquifer thickness lies within 5 to 40 m like the donors'; the specific yield of a zone the lithology map covers lies
+# within the mean range of its units' lithology (both since 2026-12-20, docs/modules/groundwater.md, 1.2). The map ends at
+# the border, so the zones abroad take the range of their rock from `regions/austria/lithology_aquifer.csv` in `bounds`:
+# the Bavarian and Inn molasse that of the Tertiary molasse (0.02 to 0.15), the north-east, crystalline of the Bohemian
+# Massif with the Neogene and flysch of the March basin, that of the default row (0.005 to 0.05).
 #
 # Bavarian molasse: the German units of the Danube above Hofkirchen (below the Isar) below 800 m mean elevation (180
 # units), the part the zone is calibrated on; the Alpine rim above keeps its donors (Bregenzerach, Traun, Gurk), and so
@@ -417,7 +422,7 @@ start = "grosse-rodl-rottenegg"
 seeds = [1, 2, 3]
 evaluations = 1200        # one evaluation takes 5 s (226 units); 3000 until 2026-12-16
 objective = "kge-logkge-mam7-peak"
-bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0], specific_yield = [0.02, 0.15] }
 
 # A zone for the Bavarian Alpine rim (German units above Hofkirchen at 800 m and higher, 24 units) was calibrated on the
 # Isar at Munich on 2026-11-24 and not adopted: both precipitation corrections ended at their lower bound of 0.6 and the
@@ -444,7 +449,7 @@ start = "grosse-rodl-rottenegg"
 seeds = [1, 2, 3]
 evaluations = 3000
 objective = "kge-logkge-mam7-peak"
-bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0], specific_yield = [0.02, 0.15] }
 
 # North-east: the Czech and Slovak units of the Thaya (Dyje), Svratka, Jihlava and the March down to Angern (113 units).
 # Before: the Goellersbach and Kamp sets; the Thaya at Raabs and Hardegg too dry, the March at Hohenau too wet. The
@@ -465,7 +470,7 @@ start = "goellersbach-obermallebarn"
 seeds = [1, 2, 3]
 evaluations = 3000
 objective = "kge-logkge-mam7-peak"
-bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0], specific_yield = [0.005, 0.05] }
 
 # Upper Mur: the units above Zeltweg (Lungau and upper Styrian Mur valley). With the sets of the Gurk, Kainach and
 # Liesing every gauge carried 0.61 to 0.82 of the observed water per area in 1963-1992 on both networks. The grid's

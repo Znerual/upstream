@@ -446,6 +446,13 @@ impl QualityLayer {
 pub struct AquiferPattern {
     pub log10_conductivity_ms: Vec<f64>,
     pub porosity: Vec<f64>,
+    /// Published range (lowest, highest) of the specific yield of every unit's lithology: the
+    /// area means of the class ranges of the region's table (`specific_yield_min`,
+    /// `specific_yield_max`), NaN where the map does not cover the unit. A unit's specific yield
+    /// is held within its range whatever parameter set it takes, so that the storage of its
+    /// aquifer stays plausible for its own rock (`docs/modules/groundwater.md`, 1.2). `None`: no
+    /// range (rasters, tables without the columns, older packages).
+    pub specific_yield_range: Option<Vec<(f64, f64)>>,
 }
 
 /// The level of the map pattern at which a parameter set's calibrated aquifer values hold: the
@@ -486,20 +493,50 @@ impl AquiferPattern {
 
     /// Conductivity (m/s) and specific yield of unit `i` for the calibrated values of `p` at the
     /// pattern level `level`: conductivity scales geometrically (log10 offset), specific yield in
-    /// proportion to porosity. A unit outside the map, or without a level, takes `p` unchanged.
+    /// proportion to porosity and within the range of the unit's lithology
+    /// ([`Self::specific_yield_range`]). A unit outside the map, or without a level, takes `p`
+    /// unchanged.
     fn unit_values(&self, i: usize, p: &AquiferParams, level: Option<PatternLevel>) -> (f64, f64) {
         let (lk, por) = (self.log10_conductivity_ms[i], self.porosity[i]);
         match level {
             Some(l) if lk.is_finite() && por.is_finite() => {
                 let within = |v: f64, r: Option<(f64, f64)>| r.map_or(v, |(a, b)| v.clamp(a, b));
                 let (lk, por) = (within(lk, l.log10_range), within(por, l.porosity_range));
+                let sy = (p.specific_yield * por / l.porosity.max(1e-6)).clamp(0.001, 0.5);
                 (
                     p.conductivity_ms * 10f64.powf(lk - l.log10_conductivity_ms),
-                    (p.specific_yield * por / l.porosity.max(1e-6)).clamp(0.001, 0.5),
+                    self.unit_range(i).map_or(sy, |(a, b)| sy.clamp(a, b)),
                 )
             }
             _ => (p.conductivity_ms, p.specific_yield),
         }
+    }
+
+    /// The specific-yield range of unit `i`, when the pattern has ranges and covers the unit.
+    fn unit_range(&self, i: usize) -> Option<(f64, f64)> {
+        self.specific_yield_range
+            .as_ref()
+            .and_then(|r| r.get(i).copied())
+            .filter(|(a, b)| a.is_finite() && b.is_finite() && a <= b)
+    }
+
+    /// Area-weighted mean of the specific-yield ranges of the units with `take(unit)` that the map
+    /// covers: the bounds of the calibrated specific yield of a set whose level is the mean over
+    /// those units (a catchment calibration, a parameter zone). `None` without ranges or units.
+    pub fn mean_specific_yield_range(
+        &self,
+        area_km2: &[f64],
+        take: impl Fn(usize) -> bool,
+    ) -> Option<(f64, f64)> {
+        let (mut a, mut lo, mut hi) = (0.0, 0.0, 0.0);
+        for (i, &w) in area_km2.iter().enumerate() {
+            if let Some((l, h)) = self.unit_range(i).filter(|_| take(i)) {
+                a += w;
+                lo += l * w;
+                hi += h * w;
+            }
+        }
+        (a > 0.0).then(|| (lo / a, hi / a))
     }
 }
 
@@ -3107,6 +3144,7 @@ mod tests {
         let pattern = AquiferPattern {
             log10_conductivity_ms: vec![-4.0, -5.5, -6.0],
             porosity: vec![0.2, 0.05, 0.1],
+            specific_yield_range: None,
         };
         let a = build_aquifer_spatial(&r, &geometry, Vec::new(), &p, &pattern);
         let b = build_aquifer_zoned(
@@ -3158,6 +3196,7 @@ mod tests {
         let pattern = AquiferPattern {
             log10_conductivity_ms: vec![-4.0, -5.5, -6.0],
             porosity: vec![0.2, 0.05, 0.1],
+            specific_yield_range: None,
         };
         let level = PatternLevel {
             log10_conductivity_ms: -5.0,
@@ -3201,6 +3240,7 @@ mod tests {
         let pattern = AquiferPattern {
             log10_conductivity_ms: vec![-3.0, -7.5],
             porosity: vec![0.25, 0.02],
+            specific_yield_range: None,
         };
         let level = PatternLevel {
             log10_conductivity_ms: -7.7,
@@ -3213,6 +3253,74 @@ mod tests {
         assert!((y - 0.1 * 0.03 / 0.015).abs() < 1e-12);
         let (k, _) = pattern.unit_values(1, &p, Some(level));
         assert!((k - 1e-4 * 10f64.powf(0.2)).abs() < 1e-12);
+    }
+
+    /// Whatever set a unit takes, its specific yield stays within the published range of its own
+    /// lithology: a set calibrated on crystalline rock with a high level does not give a gravel
+    /// unit or a granite unit more (or less) than their rocks hold, while values within the range
+    /// are unchanged; the mean range over a catchment bounds the calibrated level.
+    #[test]
+    fn specific_yield_stays_within_the_range_of_the_units_lithology() {
+        let r = reaches();
+        let geometry: Vec<UnitGeometry> = (0..3)
+            .map(|i| UnitGeometry {
+                mean_elevation_m: 700.0 - 50.0 * i as f64,
+                outlet_elevation_m: 500.0 - 40.0 * i as f64,
+            })
+            .collect();
+        // Units: gravel (0.20, range 0.10 to 0.30), granite (0.01, 0.005 to 0.05), uncovered.
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-3.0, -8.0, f64::NAN],
+            porosity: vec![0.2, 0.01, f64::NAN],
+            specific_yield_range: Some(vec![(0.1, 0.3), (0.005, 0.05), (f64::NAN, f64::NAN)]),
+        };
+        let set = |sy: f64| AquiferParams {
+            conductivity_ms: 1e-5,
+            specific_yield: sy,
+            thickness_m: 30.0,
+            drain_time_days: 60.0,
+        };
+        // Level of a granite catchment (0.01): a calibrated 0.15 would give the gravel unit 3.0 and
+        // the granite unit 0.15; both are held at the top of their ranges.
+        let granite = PatternLevel {
+            log10_conductivity_ms: -8.0,
+            porosity: 0.01,
+            log10_range: None,
+            porosity_range: None,
+        };
+        let build = |sy: f64| {
+            build_aquifer_zoned(
+                &r,
+                &geometry,
+                Vec::new(),
+                &[set(sy)],
+                &[0, 0, 0],
+                Some(&pattern),
+                &[Some(granite)],
+            )
+        };
+        let high = build(0.15);
+        assert!((high.cells[0].specific_yield - 0.3).abs() < 1e-12);
+        assert!((high.cells[1].specific_yield - 0.05).abs() < 1e-12);
+        // The uncovered unit takes the set's value.
+        assert!((high.cells[2].specific_yield - 0.15).abs() < 1e-12);
+        // Within the ranges nothing changes: 0.012 at the granite level gives 0.24 and 0.012.
+        let mid = build(0.012);
+        assert!((mid.cells[0].specific_yield - 0.24).abs() < 1e-12);
+        assert!((mid.cells[1].specific_yield - 0.012).abs() < 1e-12);
+        // The drain conductance follows the held value (the recession time stays the set's).
+        let c = &high.cells[1];
+        assert!(
+            (c.drain_conductance_m2s - c.specific_yield * c.area_m2 / (60.0 * 86_400.0)).abs()
+                < 1e-12
+        );
+        // The bounds of a level over the covered units: area means of their ranges.
+        let area: Vec<f64> = r.iter().map(|x| x.area_km2).collect();
+        let (lo, hi) = pattern.mean_specific_yield_range(&area, |_| true).unwrap();
+        let w = area[0] + area[1];
+        assert!((lo - (0.1 * area[0] + 0.005 * area[1]) / w).abs() < 1e-12);
+        assert!((hi - (0.3 * area[0] + 0.05 * area[1]) / w).abs() < 1e-12);
+        assert_eq!(pattern.mean_specific_yield_range(&area, |i| i == 2), None);
     }
 
     /// A unit the map does not cover (abroad) takes the calibrated values of its set, and the
@@ -3235,6 +3343,7 @@ mod tests {
         let pattern = AquiferPattern {
             log10_conductivity_ms: vec![-4.0, -6.0, f64::NAN],
             porosity: vec![0.2, 0.1, f64::NAN],
+            specific_yield_range: None,
         };
         let a = build_aquifer_spatial(&r, &geometry, Vec::new(), &p, &pattern);
         assert_eq!(a.cells[2].conductivity_ms, 2e-5);
@@ -4215,6 +4324,7 @@ mod tests {
         let pattern = AquiferPattern {
             log10_conductivity_ms: vec![-3.0, -5.0, -4.0],
             porosity: vec![0.3, 0.1, 0.2],
+            specific_yield_range: None,
         };
         let aq = build_aquifer_spatial(&reaches(), &geometry, vec![], &p, &pattern);
         let area: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();

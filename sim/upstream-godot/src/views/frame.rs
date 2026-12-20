@@ -940,12 +940,15 @@ mod tests {
             karst_share: karst,
             log10_conductivity_ms: Some(-5.0),
             specific_yield: Some(0.02),
+            specific_yield_range: None,
         };
         let unit_geo = |c| UnitGeology {
             dominant_class: c,
             dominant_fraction: 0.9,
             log10_conductivity_ms: -5.0,
             specific_yield: 0.02,
+            specific_yield_min: f64::NAN,
+            specific_yield_max: f64::NAN,
         };
         let geology = Geology {
             classes: vec![

@@ -762,16 +762,22 @@ pub fn split_csv_line(line: &str) -> Vec<String> {
 
 /// Aquifer properties per lithology class, read from a region's table (CSV with the columns
 /// `class,log10_conductivity_ms,specific_yield`, further columns ignored; `#` comments). A
-/// row named `default` applies to classes not listed.
+/// row named `default` applies to classes not listed. Optional columns `specific_yield_min` and
+/// `specific_yield_max` (found by the header) give the published range of the class's specific
+/// yield: a unit's calibrated value is held within the range of its own lithology
+/// ([`crate::basin::AquiferPattern::specific_yield_range`], `docs/modules/groundwater.md`, 1.2).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AquiferClassTable {
     rows: std::collections::BTreeMap<String, (f64, f64)>,
+    ranges: std::collections::BTreeMap<String, (f64, f64)>,
 }
 
 impl AquiferClassTable {
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut rows = std::collections::BTreeMap::new();
+        let mut ranges = std::collections::BTreeMap::new();
         let mut header_seen = false;
+        let mut range_columns: Option<(usize, usize)> = None;
         for (n, line) in text.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -781,6 +787,16 @@ impl AquiferClassTable {
             if !header_seen {
                 header_seen = true;
                 if f.first().is_some_and(|c| c == "class") {
+                    let at = |name: &str| f.iter().position(|c| c == name);
+                    range_columns = match (at("specific_yield_min"), at("specific_yield_max")) {
+                        (Some(a), Some(b)) => Some((a, b)),
+                        (None, None) => None,
+                        _ => {
+                            return Err(
+                                "specific_yield_min and specific_yield_max go together".into()
+                            );
+                        }
+                    };
                     continue;
                 }
             }
@@ -798,9 +814,20 @@ impl AquiferClassTable {
                     n + 1
                 ));
             }
+            if let Some((a, b)) = range_columns {
+                let cell = |i: usize| f.get(i).map_or("", String::as_str);
+                let (lo, hi) = (num(cell(a))?, num(cell(b))?);
+                if !(0.0 < lo && lo <= sy && sy <= hi && hi <= 0.6) {
+                    return Err(format!(
+                        "line {}: specific yield range {lo} to {hi} must hold {sy} within 0..0.6",
+                        n + 1
+                    ));
+                }
+                ranges.insert(f[0].clone(), (lo, hi));
+            }
             rows.insert(f[0].clone(), (log_k, sy));
         }
-        Ok(Self { rows })
+        Ok(Self { rows, ranges })
     }
 
     /// (log10 conductivity in m/s, specific yield) of a class, or of `default`.
@@ -808,6 +835,15 @@ impl AquiferClassTable {
         self.rows
             .get(class.trim())
             .or_else(|| self.rows.get("default"))
+            .copied()
+    }
+
+    /// Published range (lowest, highest) of the specific yield of a class, or of `default`;
+    /// `None` when the table has no range columns.
+    pub fn specific_yield_range(&self, class: &str) -> Option<(f64, f64)> {
+        self.ranges
+            .get(class.trim())
+            .or_else(|| self.ranges.get("default"))
             .copied()
     }
 }
@@ -1156,6 +1192,31 @@ mod tests {
             Some((-3.0, 0.2))
         );
         assert_eq!(table.get("unknown"), Some((-6.0, 0.03)));
+        assert_eq!(table.specific_yield_range("unknown"), None);
         assert!(AquiferClassTable::parse("x,-3,0.9\n").is_err());
+    }
+
+    /// The range columns are found by the header, in any position, and must hold the class value.
+    #[test]
+    fn aquifer_class_table_reads_the_specific_yield_range() {
+        let table = AquiferClassTable::parse(
+            "class,log10_conductivity_ms,specific_yield,specific_yield_min,specific_yield_max,source\ndefault,-6,0.03,0.005,0.05,x\ngravel,-3,0.2,0.1,0.3,\"a, b\"\n",
+        )
+        .unwrap();
+        assert_eq!(table.specific_yield_range("gravel"), Some((0.1, 0.3)));
+        assert_eq!(table.specific_yield_range("granite"), Some((0.005, 0.05)));
+        assert!(
+            AquiferClassTable::parse(
+                "class,log10_conductivity_ms,specific_yield,specific_yield_min,specific_yield_max\ngravel,-3,0.2,0.25,0.3\n"
+            )
+            .is_err(),
+            "the range must hold the class value"
+        );
+        assert!(
+            AquiferClassTable::parse(
+                "class,log10_conductivity_ms,specific_yield,specific_yield_min\ngravel,-3,0.2,0.1\n"
+            )
+            .is_err()
+        );
     }
 }

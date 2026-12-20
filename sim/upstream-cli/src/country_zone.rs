@@ -270,6 +270,16 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
     };
 
     let mut bounds = vector_bounds();
+    // The zone's specific yield within the mean published range of its units' lithology (its
+    // level is the mean over its units; each unit is held within its own range,
+    // docs/modules/groundwater.md, 1.2); zones the map does not cover keep the table's bounds.
+    if let Some(range) = inputs.specific_yield_range(&in_zone) {
+        crate::set_bounds(&mut bounds, "specific_yield", range);
+        log.push_str(&format!(
+            "specific yield within {:.4} to {:.4} (mean range of the zone's lithology)\n",
+            range.0, range.1
+        ));
+    }
     if let Some(text) = options.0.get("bounds") {
         for item in text.split(',') {
             let (key, range) = item

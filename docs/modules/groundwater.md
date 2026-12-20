@@ -38,6 +38,43 @@ was chosen on 1963-1992; 5 to 50 m give the same scores (`docs/validation/`, ent
 Limits: karst, where groundwater does cross surface divides, is treated alike; catchment packages keep all links, since they
 are calibrated with them.
 
+### 1.2 Bounded storage (2026-12-20)
+
+The drain empties a cell with the time constant `tau` alone (`C_d = Sy A / tau`, so the head falls by `(h - z_d) / tau`
+per day whatever the specific yield), and the water below the drain level leaves only by lateral flow and pumping.
+Discharge therefore hardly identifies the specific yield and the thickness, and the calibrations moved them freely:
+before the flood-peak round the crystalline donors carried 0.19 to 0.25 of specific yield (Grosse Rodl 194 m thick,
+37 m of water below the drain level), after it the Goellersbach 39 m at 0.024 (0.9 m), and the set step moved some forty
+foreland units from the one to the other. The nitrate of the groundwater is a mixed box over that volume
+(`docs/modules/quality.md`), so its denitrification and its response follow the free storage: on the branch of the
+flood-peak round the foreland groundwater rose to 54 to 90 mg NO3/L.
+
+Rule since 2026-12-20:
+
+- **Specific yield per lithology.** `regions/austria/lithology_aquifer.csv` gives every class the published range of its
+  field specific yield (`specific_yield_min`, `specific_yield_max`; Johnson 1967, USGS Water-Supply Paper 1662-D; Morris
+  and Johnson 1967, Water-Supply Paper 1839-D; Cook 2003, CSIRO guide to fractured rock aquifers, section 5; de Graaf et
+  al. 2015, HESS 19, table 1): Quaternary 0.05 to 0.30, Tertiary molasse 0.02 to 0.15, consolidated molasse 0.01 to 0.10,
+  Flysch 0.005 to 0.04, carbonate and marble 0.002 to 0.05, granitoid and paragneiss 0.002 to 0.03, other rock 0.005 to
+  0.05. Every unit carries the area mean of its cells' ranges (`AquiferPattern::specific_yield_range`; in packages the
+  columns `specific_yield_min` and `specific_yield_max` of `unit_geology.csv`), and its specific yield, the set's level
+  moved by the map pattern, is held within that range whatever set the unit takes (`AquiferPattern::unit_values`). A
+  catchment calibration (`upstream-cli basin`) searches the level within the mean range of the catchment, a zone
+  (`country calibrate`) within that of its units; zones abroad, which the map does not cover, take the range of their
+  rock in the region table's `bounds`. Units abroad take the set's value.
+- **Thickness 5 to 40 m** below the unit outlet in every calibration (`AQUIFER_BOUNDS` of `upstream-cli`; before 5 to
+  200 m): the saturated thickness of Austrian Quaternary groundwater bodies averages 4.5 to 10 m with ranges up to 22 m
+  and channels up to 30 m (BML, Grundwasseralter 2019-2021, 2021, sections 10.1 to 10.4: Aichfeld-Murboden, Heideboden,
+  Linzer Becken, Pinkatal; channels of 20 to 30 m in Upper Austria, Vohryzka 1973), and the weathered and fissured layers
+  of hard rock reach about 35 m (Dewandel et al. 2006, Journal of Hydrology 330, 260-284). The thickness stays one value
+  per set; the range holds for every rock.
+
+With both, a unit stores at most 12 m of water below its drain in gravel, 6 m in molasse, 1.6 m in Flysch and 1.2 m in
+crystalline rock. Mean residence times of shallow Austrian groundwater (BMNT, Grundwasseralter in Oesterreich 2010-2017:
+Traun-Enns-Platte mostly 11 to 15 years, Welser Heide and Machland mostly below 5 years, Flysch below 5 to 10 years)
+agree with storages of a few metres at recharges of a few hundred millimetres a year. The game catchments keep their
+stored sets (thickness included); their specific yield is held within the ranges once their packages carry them.
+
 ## 2. Why a steady state (country model, 2026-11-24)
 
 The country model joins units of 10 km whose drain levels lie hundreds of metres apart, and several donor sets carry thick

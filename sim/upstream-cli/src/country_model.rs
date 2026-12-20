@@ -385,7 +385,7 @@ pub(crate) fn donor_levels(
     lithology: &str,
     table: &str,
 ) -> Result<Vec<Option<basin::PatternLevel>>, String> {
-    let (class, log_k, sy) = crate::aquifer_class_values(lithology, table)?;
+    let (class, log_k, sy, _) = crate::aquifer_class_values(lithology, table)?;
     if class.len() != net.labels.len() {
         return Err("lithology raster does not match the unit label grid".into());
     }
@@ -977,6 +977,17 @@ pub(crate) struct Inputs {
     /// Weather of the units with ice when the glacier donor selects the radiation model.
     pub(crate) glacier_weather: Option<GlacierWeather>,
     boundaries: Vec<BoundaryInflow>,
+}
+
+impl Inputs {
+    /// Area mean of the specific-yield ranges of the units with `take[unit]` that the lithology map
+    /// covers (`basin::AquiferPattern::mean_specific_yield_range`); `None` without ranges or units.
+    pub(crate) fn specific_yield_range(&self, take: &[bool]) -> Option<(f64, f64)> {
+        let area: Vec<f64> = self.net.reaches.iter().map(|r| r.area_km2).collect();
+        self.pattern
+            .as_ref()?
+            .mean_specific_yield_range(&area, |i| take.get(i).copied().unwrap_or(false))
+    }
 }
 
 /// Loads the country model's inputs. `zone`: the units of a zone being calibrated and whether its

@@ -1078,12 +1078,32 @@ fn period_of(dates: &[String], first: i32, last: i32) -> std::ops::Range<usize> 
 }
 
 /// Aquifer parameter names and calibration bounds; conductivity is searched as log10.
+///
+/// The aquifer is the shallow groundwater that drains to the rivers. Discharge does not identify
+/// its storage (the drain recession depends on the drain time alone), so specific yield and
+/// thickness are held to physical ranges (2026-12-20, `docs/modules/groundwater.md`, 1.2): the
+/// thickness below the unit outlet from 5 to 40 m (saturated thickness of Austrian Quaternary
+/// groundwater bodies, means 4.5 to 10 m and ranges up to 22 m, channels up to 30 m: BML,
+/// Grundwasseralter 2019-2021, 2021, sections 10.1 to 10.4; weathered and fissured layers of hard
+/// rock about 35 m: Dewandel et al. 2006, Journal of Hydrology 330, 260-284); the specific yield
+/// within the published range of the lithology where the map covers the catchment
+/// ([`set_bounds`] from `regions/<country>/lithology_aquifer.csv`), else 0.01 to 0.3 (until
+/// 2026-12-19 the thickness ranged from 5 to 200 m and the specific yield from 0.01 to 0.3
+/// everywhere).
 const AQUIFER_BOUNDS: [(&str, f64, f64); 4] = [
     ("log10_conductivity_ms", -7.0, -2.0),
     ("specific_yield", 0.01, 0.3),
-    ("thickness_m", 5.0, 200.0),
+    ("thickness_m", 5.0, 40.0),
     ("drain_time_days", 5.0, 1000.0),
 ];
+
+/// Sets the bounds of parameter `name` in a list of (name, lower, upper); no change when the
+/// list does not have it.
+pub(crate) fn set_bounds(names: &mut [(&str, f64, f64)], name: &str, (lo, hi): (f64, f64)) {
+    if let Some(b) = names.iter_mut().find(|b| b.0 == name) {
+        (b.1, b.2) = (lo, hi);
+    }
+}
 
 /// Decodes the karst parameters at the end of a parameter vector.
 fn decode_karst(x: &[f64]) -> karst::KarstParams {
@@ -1826,7 +1846,7 @@ fn aquifer_pattern_per_unit(
     prefix: &str,
     table_path: &str,
 ) -> Result<basin::AquiferPattern, String> {
-    let (class, log_k, sy) = aquifer_class_values(prefix, table_path)?;
+    let (class, log_k, sy, ranges) = aquifer_class_values(prefix, table_path)?;
     if class.len() != labels.len() {
         return Err("lithology raster does not match the unit label grid".into());
     }
@@ -1843,19 +1863,66 @@ fn aquifer_pattern_per_unit(
             .map(|(x, &m)| if m { x } else { f64::NAN })
             .collect()
     };
+    let ranges = ranges.map(|r| {
+        let (lo, hi) = (
+            unmapped(forcing::unit_class_mean(labels, &class, &r.0, units)),
+            unmapped(forcing::unit_class_mean(labels, &class, &r.1, units)),
+        );
+        lo.into_iter().zip(hi).collect()
+    });
     Ok(basin::AquiferPattern {
         log10_conductivity_ms: unmapped(forcing::unit_class_mean(labels, &class, &log_k, units)),
         porosity: unmapped(forcing::unit_class_mean(labels, &class, &sy, units)),
+        specific_yield_range: ranges,
     })
 }
 
-/// The lithology raster (class per fine cell, 255 unmapped) and the log10 conductivity (m/s) and
-/// specific yield of every class.
-type ClassValues = (Vec<u8>, Vec<f64>, Vec<f64>);
+/// The lithology raster (class per fine cell, 255 unmapped), the log10 conductivity (m/s) and
+/// specific yield of every class, and the lowest and highest specific yield of every class (`None`
+/// when the table has no range columns).
+type ClassValues = (Vec<u8>, Vec<f64>, Vec<f64>, Option<ClassRanges>);
 
-/// The lithology raster (`prefix`, class per fine cell, 255 unmapped) and the log10 conductivity
-/// (m/s) and specific yield of every class from the region's aquifer table (the `default` row for
-/// classes it does not list).
+/// Lowest and highest specific yield of every class index.
+pub(crate) type ClassRanges = (Vec<f64>, Vec<f64>);
+
+/// The specific-yield range of every class index of a lithology header's `classes` from the
+/// region's aquifer table (the `default` row for classes it does not list); `None` when the table
+/// has no range columns.
+pub(crate) fn class_specific_yield_ranges(
+    table: &groundwater::AquiferClassTable,
+    classes: &serde_json::Map<String, serde_json::Value>,
+) -> Result<Option<ClassRanges>, String> {
+    let Some(default) = table.specific_yield_range("default") else {
+        return Ok(None);
+    };
+    let (mut lo, mut hi) = (vec![default.0; 255], vec![default.1; 255]);
+    for (k, name) in classes {
+        let i: usize = k.parse().map_err(|_| "bad class index")?;
+        let (a, b) = table
+            .specific_yield_range(name.as_str().unwrap_or(""))
+            .unwrap_or(default);
+        lo[i] = a;
+        hi[i] = b;
+    }
+    Ok(Some((lo, hi)))
+}
+
+/// Per unit, the mean of the class ranges over its cells (`forcing::unit_class_mean`).
+pub(crate) fn unit_specific_yield_ranges(
+    labels: &[usize],
+    class: &[u8],
+    ranges: &ClassRanges,
+    units: usize,
+) -> Vec<(f64, f64)> {
+    forcing::unit_class_mean(labels, class, &ranges.0, units)
+        .into_iter()
+        .zip(forcing::unit_class_mean(labels, class, &ranges.1, units))
+        .collect()
+}
+
+/// The lithology raster (`prefix`, class per fine cell, 255 unmapped), the log10 conductivity
+/// (m/s), specific yield and specific-yield range of every class from the region's aquifer table
+/// (the `default` row for classes it does not list).
 fn aquifer_class_values(prefix: &str, table_path: &str) -> Result<ClassValues, String> {
     let raw = RawGrid::read(prefix)?;
     let table = groundwater::AquiferClassTable::parse(
@@ -1874,7 +1941,8 @@ fn aquifer_class_values(prefix: &str, table_path: &str) -> Result<ClassValues, S
         log_k[i] = lk;
         sy[i] = y;
     }
-    Ok((raw.bytes, log_k, sy))
+    let ranges = class_specific_yield_ranges(&table, classes)?;
+    Ok((raw.bytes, log_k, sy, ranges))
 }
 
 /// Spatial inputs of the distributed model from the options: the karst share per unit
@@ -1935,6 +2003,7 @@ fn spatial_inputs(
         let mut pattern = basin::AquiferPattern {
             log10_conductivity_ms: forcing::unit_mean(&data.labels, &log_k, n),
             porosity: forcing::unit_mean(&data.labels, &porosity, n),
+            specific_yield_range: None,
         };
         // Units without coverage take the basin mean.
         for v in [&mut pattern.log10_conductivity_ms, &mut pattern.porosity] {
@@ -2144,6 +2213,19 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             names.push((name, lo, hi));
             defaults.push(start);
         }
+    }
+    // The calibrated specific yield is the level at the catchment's mean of the map pattern;
+    // it is searched within the mean of the published ranges of the catchment's lithology, and
+    // every unit is held within the range of its own (docs/modules/groundwater.md, 1.2).
+    if let Some(range) = data.aquifer_pattern.as_ref().and_then(|p| {
+        let area: Vec<f64> = data.reaches.iter().map(|r| r.area_km2).collect();
+        p.mean_specific_yield_range(&area, |_| true)
+    }) {
+        set_bounds(&mut names, "specific_yield", range);
+        println!(
+            "specific yield within {:.4} to {:.4} (mean range of the lithology)",
+            range.0, range.1
+        );
     }
     let mut x: Vec<f64> = names
         .iter()

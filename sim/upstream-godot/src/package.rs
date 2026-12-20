@@ -204,6 +204,17 @@ pub fn parse_aquifer_pattern(
     let mut pattern = upstream_sim::basin::AquiferPattern {
         log10_conductivity_ms: vec![f64::NAN; units],
         porosity: vec![f64::NAN; units],
+        specific_yield_range: None,
+    };
+    // The specific-yield range of the units' lithology (columns written since 2026-12-20, `nan`
+    // when the aquifer table has no ranges).
+    let with_ranges = table.column("specific_yield_min").is_ok();
+    let mut ranges = vec![(f64::NAN, f64::NAN); units];
+    let optional = |k: usize, name: &str| -> Result<f64, String> {
+        match table.cell(k, table.column(name)?) {
+            "nan" => Ok(f64::NAN),
+            _ => table.number(k, name),
+        }
     };
     for k in 0..units {
         let unit = table.number(k, "unit")? as usize;
@@ -215,6 +226,15 @@ pub fn parse_aquifer_pattern(
         }
         pattern.log10_conductivity_ms[unit] = table.number(k, "log10_conductivity_ms")?;
         pattern.porosity[unit] = table.number(k, "specific_yield")?;
+        if with_ranges {
+            ranges[unit] = (
+                optional(k, "specific_yield_min")?,
+                optional(k, "specific_yield_max")?,
+            );
+        }
+    }
+    if ranges.iter().any(|(a, b)| a.is_finite() && b.is_finite()) {
+        pattern.specific_yield_range = Some(ranges);
     }
     let any = pattern
         .log10_conductivity_ms
@@ -1213,6 +1233,14 @@ mod tests {
         let none = "unit,dominant_class,dominant_fraction,log10_conductivity_ms,specific_yield\n\
                     0,255,0.0,0.0,0.0\n1,255,0.0,0.0,0.0\n";
         assert!(parse_aquifer_pattern(none, 2).unwrap().is_none());
+        assert!(p.specific_yield_range.is_none());
+        // With the range columns every mapped unit carries its lithology's range.
+        let ranged = "unit,dominant_class,dominant_fraction,log10_conductivity_ms,specific_yield,specific_yield_min,specific_yield_max\n\
+                      0,4,0.8,-4.2,0.12,0.06,0.25\n1,255,0.0,0.0,0.0,nan,nan\n";
+        let r = parse_aquifer_pattern(ranged, 2).unwrap().unwrap();
+        let ranges = r.specific_yield_range.unwrap();
+        assert_eq!(ranges[0], (0.06, 0.25));
+        assert!(ranges[1].0.is_nan());
     }
 
     #[test]

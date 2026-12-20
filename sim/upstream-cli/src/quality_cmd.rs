@@ -301,9 +301,12 @@ fn lithology_inputs(data: &mut BasinData, options: &Options) -> Result<Option<Ve
             sy[i] = y;
         }
         let n = data.reaches.len();
+        let ranges = crate::class_specific_yield_ranges(&table, &classes)?
+            .map(|r| crate::unit_specific_yield_ranges(&data.labels, &raw.bytes, &r, n));
         data.aquifer_pattern = Some(basin::AquiferPattern {
             log10_conductivity_ms: forcing::unit_class_mean(&data.labels, &raw.bytes, &log_k, n),
             porosity: forcing::unit_class_mean(&data.labels, &raw.bytes, &sy, n),
+            specific_yield_range: ranges,
         });
     }
     Ok(Some(share))

@@ -6,13 +6,26 @@
 # Status "estimated": midpoints of textbook ranges, to be replaced by GLHYMPS 2.0 values:
 #   [FC79] Freeze and Cherry 1979, Groundwater, table 2.2 (conductivity) and table 2.4 (porosity);
 #   [J67]  Johnson 1967, USGS Water-Supply Paper 1662-D (specific yield).
-class,log10_conductivity_ms,specific_yield,status,source
-default,-6.0,0.03,estimated,"generic fractured or low-permeability rock [FC79]"
-"Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)",-3.0,0.20,estimated,"sand and gravel 1e-5 to 1e-1 m/s [FC79]; specific yield of sand and gravel about 0.2 to 0.25 [J67]"
-"Tertiary Basins: Molasse-Zone; late Eocene - Miocene; intramontane basins; Neogene",-6.0,0.05,estimated,"sandstone, silt and marl 1e-9 to 1e-5 m/s [FC79]"
-"Tertiary Basins: allochthonous and parautochthonous molasse; late Eocene - Miocene",-6.5,0.04,estimated,"consolidated molasse sandstone and marl [FC79]"
-"Penninic Units: Rhenodanubian Flysch; Lower Cretaceous - Eocene",-7.0,0.02,estimated,"sandstone-marl alternation, low permeability [FC79]"
-carbonatic rock,-5.0,0.02,estimated,"fissured matrix of karstified limestone (karst conduits handled separately) [FC79]"
-marble,-5.0,0.02,estimated,"as carbonate rock [FC79]"
-paragneiss,-8.0,0.01,estimated,"fractured metamorphic rock 1e-9 to 1e-6 m/s [FC79]"
-granitoid,-8.0,0.01,estimated,"fractured igneous rock [FC79]"
+# specific_yield_min and specific_yield_max (2026-12-20): the published range of the field specific yield
+# of the class. A unit's specific yield is held within the area mean of the ranges of its cells, whatever
+# parameter set it takes, and a calibration searches its level within the mean range of its catchment
+# (docs/modules/groundwater.md, 1.2). Sources:
+#   [J67]  Johnson 1967, abstract table: clay 0 to 0.05 (mean 0.02), silt 0.03 to 0.19 (0.08), sandy clay
+#          0.03 to 0.12 (0.07), fine to coarse sand 0.10 to 0.35 (0.21 to 0.27), gravel 0.12 to 0.35 (0.22 to 0.25);
+#   [MJ67] Morris and Johnson 1967, USGS Water-Supply Paper 1839-D, tables 3 to 11 (laboratory values of the
+#          rock matrix; sandstone, siltstone and limestone matrices hold far more than the fissured rock yields);
+#   [C03]  Cook 2003, A guide to regional groundwater flow in fractured rock aquifers, CSIRO, section 5: field
+#          estimates 2e-3 to 1e-2 (interbedded shale, siltstone and sandstone 5e-3 in the fractured zone and
+#          1e-2 in the overburden, Gburek et al. 1999; shale and limestone about 2e-3, Moore 1992);
+#   [dG15] de Graaf et al. 2015, Hydrology and Earth System Sciences 19, 823-837, table 1: crystalline 0.01,
+#          fine siliciclastic 0.01, volcanic 0.05.
+class,log10_conductivity_ms,specific_yield,specific_yield_min,specific_yield_max,status,source
+default,-6.0,0.03,0.005,0.05,estimated,"generic fractured or low-permeability rock [FC79]; range: fractured rock 0.002 to 0.01 in the field [C03], volcanic 0.05 [dG15], weathered schist and slope debris above the fissured rock"
+"Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)",-3.0,0.20,0.05,0.30,estimated,"sand and gravel 1e-5 to 1e-1 m/s [FC79]; specific yield of sand and gravel about 0.2 to 0.25 [J67]; range: sand and gravel 0.10 to 0.35, means up to 0.27 [J67], down to silt (mean 0.08) for moraines and silty fills"
+"Tertiary Basins: Molasse-Zone; late Eocene - Miocene; intramontane basins; Neogene",-6.0,0.05,0.02,0.15,estimated,"sandstone, silt and marl 1e-9 to 1e-5 m/s [FC79]; range: clay (mean 0.02) to silt and sandy clay (0.03 to 0.19) [J67]"
+"Tertiary Basins: allochthonous and parautochthonous molasse; late Eocene - Miocene",-6.5,0.04,0.01,0.10,estimated,"consolidated molasse sandstone and marl [FC79]; range: fissured sandstone and marl, between the field values of fractured rock [C03] and silt [J67]"
+"Penninic Units: Rhenodanubian Flysch; Lower Cretaceous - Eocene",-7.0,0.02,0.005,0.04,estimated,"sandstone-marl alternation, low permeability [FC79]; range: interbedded shale, siltstone and sandstone 0.005 to 0.01 [C03], fine siliciclastic 0.01 [dG15], slope debris above"
+carbonatic rock,-5.0,0.02,0.002,0.05,estimated,"fissured matrix of karstified limestone (karst conduits handled separately) [FC79]; range: fissured limestone about 0.002 in the field [C03] (matrix up to 0.36 in the laboratory [MJ67])"
+marble,-5.0,0.02,0.002,0.05,estimated,"as carbonate rock [FC79]"
+paragneiss,-8.0,0.01,0.002,0.03,estimated,"fractured metamorphic rock 1e-9 to 1e-6 m/s [FC79]; range: fractured rock 0.002 to 0.01 [C03], crystalline 0.01 [dG15], weathered zone (saprolite) a few times the fissured layer"
+granitoid,-8.0,0.01,0.002,0.03,estimated,"fractured igneous rock [FC79]; range as paragneiss"

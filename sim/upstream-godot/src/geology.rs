@@ -41,6 +41,9 @@ pub struct ClassInfo {
     /// when the table is missing).
     pub log10_conductivity_ms: Option<f64>,
     pub specific_yield: Option<f64>,
+    /// Published range of the specific yield (region's aquifer table, optional columns).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specific_yield_range: Option<(f64, f64)>,
 }
 
 /// Classes of the raster header (`{"0": "name", ...}`) with the region's tables applied.
@@ -68,6 +71,7 @@ pub fn class_table(
             karst_share: karst.map_or(0.0, |t| t.share(&name)),
             log10_conductivity_ms: props.map(|p| p.0),
             specific_yield: props.map(|p| p.1),
+            specific_yield_range: aquifer.and_then(|t| t.specific_yield_range(&name)),
             name,
         });
     }
@@ -240,6 +244,10 @@ pub struct UnitGeology {
     pub log10_conductivity_ms: f64,
     /// Area-weighted mean specific yield; `NaN` without aquifer table.
     pub specific_yield: f64,
+    /// Area-weighted means of the lowest and highest specific yield of the classes; `NaN`
+    /// without ranges in the aquifer table (`upstream_sim::basin::AquiferPattern`).
+    pub specific_yield_min: f64,
+    pub specific_yield_max: f64,
 }
 
 /// Rows of `unit_geology.csv` for all units.
@@ -252,12 +260,20 @@ pub fn unit_geology(
     let dominant = unit_dominant(labels, class, units);
     let mut log_k = vec![f64::NAN; 255];
     let mut sy = vec![f64::NAN; 255];
+    let (mut lo, mut hi) = (vec![f64::NAN; 255], vec![f64::NAN; 255]);
     for c in classes {
         if let (Some(k), Some(y)) = (c.log10_conductivity_ms, c.specific_yield) {
             log_k[usize::from(c.index)] = k;
             sy[usize::from(c.index)] = y;
         }
+        if let Some((a, b)) = c.specific_yield_range {
+            lo[usize::from(c.index)] = a;
+            hi[usize::from(c.index)] = b;
+        }
     }
+    // The ranges only when every class has one (the table's default row covers the rest).
+    let have_ranges =
+        !classes.is_empty() && classes.iter().all(|c| c.specific_yield_range.is_some());
     // Cells of classes without values would poison the mean with NaN, so replace them by
     // the table mean of classes that have values (only for the mean, not the class).
     let fill = |v: &mut [f64]| {
@@ -281,12 +297,22 @@ pub fn unit_geology(
     } else {
         (vec![f64::NAN; units], vec![f64::NAN; units])
     };
+    let (mean_lo, mean_hi) = if have_ranges {
+        (
+            unit_means(labels, class, &lo, units),
+            unit_means(labels, class, &hi, units),
+        )
+    } else {
+        (vec![f64::NAN; units], vec![f64::NAN; units])
+    };
     (0..units)
         .map(|u| UnitGeology {
             dominant_class: dominant[u].0,
             dominant_fraction: dominant[u].1,
             log10_conductivity_ms: mean_k[u],
             specific_yield: mean_y[u],
+            specific_yield_min: mean_lo[u],
+            specific_yield_max: mean_hi[u],
         })
         .collect()
 }
@@ -294,15 +320,17 @@ pub fn unit_geology(
 /// Text of `unit_geology.csv`.
 pub fn unit_geology_csv(rows: &[UnitGeology]) -> String {
     let mut text = String::from(
-        "unit,dominant_class,dominant_fraction,log10_conductivity_ms,specific_yield\n",
+        "unit,dominant_class,dominant_fraction,log10_conductivity_ms,specific_yield,specific_yield_min,specific_yield_max\n",
     );
     for (u, r) in rows.iter().enumerate() {
         text.push_str(&format!(
-            "{u},{},{:.4},{},{}\n",
+            "{u},{},{:.4},{},{},{},{}\n",
             r.dominant_class,
             r.dominant_fraction,
             number(r.log10_conductivity_ms),
-            number(r.specific_yield)
+            number(r.specific_yield),
+            number(r.specific_yield_min),
+            number(r.specific_yield_max)
         ));
     }
     text
@@ -356,6 +384,14 @@ impl Geology {
                 table.number(row, name)
             }
         };
+        // Columns written since 2026-12-20; older packages have none.
+        let optional = |row: usize, name: &str| -> Result<f64, String> {
+            if table.column(name).is_ok() {
+                parse(row, name)
+            } else {
+                Ok(f64::NAN)
+            }
+        };
         let units = (0..units)
             .map(|u| {
                 Ok(UnitGeology {
@@ -363,6 +399,8 @@ impl Geology {
                     dominant_fraction: parse(u, "dominant_fraction")?,
                     log10_conductivity_ms: parse(u, "log10_conductivity_ms")?,
                     specific_yield: parse(u, "specific_yield")?,
+                    specific_yield_min: optional(u, "specific_yield_min")?,
+                    specific_yield_max: optional(u, "specific_yield_max")?,
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -476,6 +514,7 @@ mod tests {
                 karst_share: 0.0,
                 log10_conductivity_ms: Some(-4.0),
                 specific_yield: Some(0.1),
+                specific_yield_range: Some((0.05, 0.2)),
             },
             ClassInfo {
                 index: 1,
@@ -483,16 +522,21 @@ mod tests {
                 karst_share: 0.0,
                 log10_conductivity_ms: Some(-8.0),
                 specific_yield: Some(0.02),
+                specific_yield_range: Some((0.01, 0.04)),
             },
         ];
         let rows = unit_geology(&[0, 0, 0, 0], &[0, 0, 0, 1], &classes, 1);
         assert_eq!(rows[0].dominant_class, 0);
         assert!((rows[0].log10_conductivity_ms - -5.0).abs() < 1e-12);
         assert!((rows[0].specific_yield - 0.08).abs() < 1e-12);
+        assert!((rows[0].specific_yield_min - 0.04).abs() < 1e-12);
+        assert!((rows[0].specific_yield_max - 0.16).abs() < 1e-12);
         let csv = unit_geology_csv(&rows);
         assert!(csv.starts_with("unit,dominant_class"));
+        assert!(csv.contains(",0.0400,0.1600"));
         let blank = unit_geology(&[0], &[0], &[], 1);
         assert!(blank[0].log10_conductivity_ms.is_nan());
+        assert!(blank[0].specific_yield_min.is_nan());
         assert!(unit_geology_csv(&blank).contains(",nan,nan"));
     }
 
