@@ -230,6 +230,14 @@ Run: `upstream-cli irrigation units <units_dir> <forcing_dir> <discharge.csv> <l
    (for example the year of the right) and use `Model::Seniority`; the reach graph comes from the
    unit network.
 
+## Demand tables after the record
+
+The demand tables of the packages end in 2023. After that year the people of every unit follow the population projection
+of its municipalities (`docs/modules/population-path.md`): the table of 2023 with the people, the connected people and the
+demands derived from them (households, services, public industry and farms, network loss) times the unit's factor;
+self-supplied industry and livestock stay. Per-capita use, connection rates and losses stay those of 2023. With the
+scenario `none` or a package without `demand/unit-zones-2023.csv` the table of 2023 holds, as before.
+
 ## Household demand in the game: heat and use restrictions
 
 The demand table (`upstream-cli demand`) gives the household demand per unit and year with a fixed summer peak
