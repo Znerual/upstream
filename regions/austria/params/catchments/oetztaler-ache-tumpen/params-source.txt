@@ -1,5 +1,6 @@
 Since 2026-12-19 (flood-peak round): the same parameter values with the routing of the round, channel_routing_km2 = 1,
-local_store = 1, saturation_runoff_share = 0.15, velocity_reference_km2 = 25 (data/logs/peaks-scripts/oldeval.sh). Not adopted: the recalibration
+local_store = 1, velocity_reference_km2 = 25, no saturation-excess share (data/logs/peaks-scripts/oldeval0.sh; with a share of 0.15
+the held-out KGE is the same, but recharge falls and the foreland groundwater nitrate rose above the guideline). Not adopted: the recalibration
 with the peak objective (hourly/peak-s*, peak2-s*), whose held-out KGE is lower in every seed.
 
 params-basin-karst-glacier.txt = glacier-acc/surface-s3/params.txt (best objective 0.9479 of ['surface-s1' 0.9272, 'surface-s2' 0.9366, 'surface-s3' 0.9479], DDS 1,500, batch 4, on the 1969 glacier bands raised to the surface of 1969 (glacier_start_surface) and the forcing homogenised against Obergurgl; before: soil/layered-hom-s2/params.txt, 0.9349 on the bands of the terrain model's surface)

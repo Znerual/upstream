@@ -27,7 +27,6 @@ topsoil_share = 0.2988
 infiltration_capacity_mm = 1568.5145
 uptake_critical = 0.9675
 soil_layers = 1
-saturation_runoff_share = 0.15
 velocity_reference_km2 = 25
 channel_routing_km2 = 1
 local_store = 1

@@ -126,8 +126,9 @@ constants"):
   step reads the value as 24 times the capacity per hour, the old bound was meant for the daily formula.
 - `saturation_runoff_share` is 0.15 in the country donors, a fixed value and not part of the search: daily discharge
   does not identify it. One value for the country, chosen among 0, 0.1, 0.15, 0.25 and 0.5 by the peak-to-daily ratio of
-  the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages kept 0
-  until the flood-peak round (below), since then 0.15 as well.
+  the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages keep 0:
+  their stored set was calibrated without it, and adding it took recharge away and raised the foreland groundwater nitrate
+  above the guideline (2026-12-20).
 - `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
   are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
 
@@ -160,7 +161,8 @@ old bound (486 and 498 mm/day) and no saturation share.
   term was therefore kept.
 - Game catchments: the three packages keep their stored parameter values with the new routing settings
   (`regions/austria/params/catchments/*/params-source.txt`), because their held-out KGE is higher than that of every new
-  seed. Their annual maxima stay low (Opponitz -19.5 % in 1993-2023, Greimpersdorf -11.4 % in 2001-2023, Oetztal +1.5 %).
+  seed: 0.857, 0.855 and 0.949 without a saturation-excess share. Their annual maxima stay low (Opponitz -19.5 % in
+  1993-2023, Greimpersdorf -11.4 % in 2001-2023, Oetztal -1.9 %).
 
 ## Glacier donor
 

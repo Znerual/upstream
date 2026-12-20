@@ -33,3 +33,4 @@ channel_routing_km2 = 1
 local_store = 1
 glacier_firn = 1
 glacier_radiation = 0
+glacier_band_area_exponent = 0.5

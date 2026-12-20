@@ -25,12 +25,12 @@ homogenise_reference = 66
 homogenise_last_break_year = 1990
 
 [calibration]
-# Routing and runoff of the flood-peak round (2026-12-19; docs/modules/country.md, 1.3): every reach by Muskingum-Cunge from
-# 1 km2, the unit runoff through a local store, the fixed saturation-excess share and the velocity reference of the country
-# donors. The stored set keeps its values (params-source.txt).
+# Routing of the flood-peak round (2026-12-19; docs/modules/country.md, 1.3): every reach by Muskingum-Cunge from 1 km2, the
+# unit runoff through a local store, and the velocity reference of the country donors. The stored set keeps its values
+# (params-source.txt); no saturation-excess share, since the set was calibrated without one (it takes recharge away and
+# raised the foreland groundwater nitrate above the guideline, 2026-12-20).
 channel_routing_km2 = 1
 local_store = true
-saturation_runoff_share = 0.15
 velocity_reference_km2 = 25
 # The hourly step on every unit, as the game runs it (docs/modules/subdaily.md). The stored set was calibrated with the
 # daily step and its infiltration capacity converted (docs/modules/calibration.md, "Hourly step").
