@@ -215,3 +215,22 @@ Judged on 1976-1992, as decided before the round: the peaks of 150 to 10,000 km2
 while their hourly-to-daily ratio rises further above the observed (1.86 to 2.16 against 1.52; per-seed medians 1.66 to
 2.15). The field is adopted. Open: the overshoot of the small catchments within the day, and in 1993-2023 the ratio of
 150 to 400 km2 (1.70 against 1.62).
+
+## On the adopted sets (2026-12-20)
+
+The flood-peak sets were not adopted (validation entry 2026-12-20-01): the maps keep main's donor, zone and regional sets with
+the new routing, local stores, 07:00 rain day and the specific-yield clamp. The same comparison on those sets, rain seeds 1 to 3
+for both modes: median KGE 0.775 / 0.749 (shared storms) and 0.774 / 0.752 (field). Mean annual hourly maximum over eHYD,
+shared storms / field (ratio of hourly to daily maximum in brackets, observed after the semicolon):
+
+| Size class | 1976-1992 | 1993-2023 |
+|---|---|---|
+| 0-150 km2 | 0.90 / 0.93 (1.86 / 1.65; 1.52) | 0.80 / 0.81 (1.70 / 1.67; 1.71) |
+| 150-400 km2 | 0.81 / 0.80 (1.44 / 1.47; 1.57) | 0.75 / 0.76 (1.56 / 1.57; 1.62) |
+| 400-1,000 km2 | 0.84 / 0.90 (1.39 / 1.38; 1.41) | 0.85 / 0.89 (1.44 / 1.50; 1.48) |
+| 1,000-10,000 km2 | 0.87 / 0.90 (1.15 / 1.18; 1.28) | 0.84 / 0.87 (1.20 / 1.21; 1.29) |
+| above 10,000 km2 | 1.14 / 1.14 (1.07 / 1.07; 1.08) | 1.06 / 1.06 (1.06 / 1.06; 1.08) |
+
+The field stays adopted: on 1976-1992 it raises the peaks of 400 to 10,000 km2 towards the observed and brings the hourly-to-
+daily ratio of the small catchments closer (1.65 against 1.86). The peaks of 150 to 400 km2 stay at 0.75 to 0.81 of the
+observed with these sets.
