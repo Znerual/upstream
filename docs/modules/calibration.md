@@ -129,8 +129,10 @@ constants"):
   the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages keep 0:
   their stored set was calibrated without it, and adding it took recharge away and raised the foreland groundwater nitrate
   above the guideline (2026-12-20).
-- `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
-  are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
+- `quick_paths`, `storm_km2` and the storm field (`docs/modules/subdaily.md`) need no calibration: the paths leave the
+  daily flows as they are, the shared storms and the storm field change the random hours only (KGE of the Ybbs packages
+  lower by at most 0.001 with the shared storms; country median with the storm field within 0.001 of the shared storms
+  over three seeds each, 2026-12-18).
 
 The Oetztal (glacier recipe) keeps its daily-step calibration; its infiltration capacity is converted to the hourly
 reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the cascade), in the country

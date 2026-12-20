@@ -591,6 +591,24 @@ impl RawGrid {
         self.header["transform"][1].as_f64().unwrap_or(1.0).abs()
     }
 
+    /// Centroids of the units of the label grid `labels` (this grid's shape) in its projected
+    /// coordinates, km (x towards the east, y towards the north): the places of the units in the
+    /// storm field of the rain cascade (`upstream_sim::storm_field`). Without a transform the
+    /// grid counts from 0 in cells of 1 m.
+    fn unit_positions_km(&self, labels: &[usize], units: usize) -> Vec<(f64, f64)> {
+        let t = |k: usize, d: f64| self.header["transform"][k].as_f64().unwrap_or(d);
+        let (x0, dx, y0, dy) = (t(0, 0.0), t(1, 1.0), t(3, 0.0), t(5, -1.0));
+        terrain::unit_centroids(labels, self.cols, units)
+            .into_iter()
+            .map(|(r, c)| {
+                (
+                    (x0 + (c + 0.5) * dx) / 1000.0,
+                    (y0 + (r + 0.5) * dy) / 1000.0,
+                )
+            })
+            .collect()
+    }
+
     fn f32_grid(&self) -> Result<terrain::Grid<f64>, String> {
         if self.bytes.len() != self.rows * self.cols * 4 {
             return Err("grid is not float32 of the stated size".into());
@@ -740,6 +758,9 @@ struct BasinData {
     labels: Vec<usize>,
     /// Columns of the label grid.
     grid_cols: usize,
+    /// Centroid of every unit in the projected coordinates of the label grid, km (the storm field
+    /// of the hourly rain).
+    positions_km: Vec<(f64, f64)>,
     geometry: Vec<basin::UnitGeometry>,
     links: Vec<groundwater::Link>,
     outlet: usize,
@@ -880,7 +901,9 @@ fn load_basin_with(
             l => l as usize,
         })
         .collect();
-    let grid_cols = RawGrid::read(&format!("{units_dir}/labels"))?.cols;
+    let label_grid = RawGrid::read(&format!("{units_dir}/labels"))?;
+    let grid_cols = label_grid.cols;
+    let positions_km = label_grid.unit_positions_km(&labels, reaches.len());
     let unit_latitude: Vec<f64> = match latitude_raster {
         Some(path) => {
             let values = read_f32(path)?;
@@ -1043,6 +1066,7 @@ fn load_basin_with(
         reaches,
         labels,
         grid_cols,
+        positions_km,
         geometry,
         links,
         outlet,
@@ -1325,7 +1349,7 @@ fn build_basin_driven(
         model = g.attach(model, data, v, glacier_snow.as_ref());
     }
     let mut out = data.extras.attach(model);
-    attach_hourly(&mut out.0, data.hourly.as_ref());
+    attach_hourly(&mut out.0, data.hourly.as_ref(), &data.positions_km);
     out
 }
 
@@ -1333,10 +1357,12 @@ fn build_basin_driven(
 pub(crate) const HOURLY_SEED: u64 = 0x5EED_0018;
 
 /// The hourly step on every unit of `model` with `cascade` (the game's GPU path), without the
-/// hours of the peaks (only the water balance of the day counts in a calibration).
+/// hours of the peaks (only the water balance of the day counts in a calibration);
+/// `positions_km` the units' centroids for the storm field of the cascade.
 pub(crate) fn attach_hourly(
     model: &mut basin::Basin,
     cascade: Option<&upstream_sim::rain_cascade::CascadeParams>,
+    positions_km: &[(f64, f64)],
 ) {
     if let Some(c) = cascade {
         let n = model.river.reaches.len();
@@ -1347,6 +1373,7 @@ pub(crate) fn attach_hourly(
             HOURLY_SEED,
         );
         layer.streams = upstream_sim::subdaily::network_streams(c, &model.river.reaches);
+        layer.set_positions(positions_km.to_vec());
         layer.record_hours = false;
         model.subdaily = Some(layer);
     }
@@ -2789,6 +2816,7 @@ mod tests {
             }],
             labels: Vec::new(),
             grid_cols: 0,
+            positions_km: Vec::new(),
             geometry: vec![basin::UnitGeometry {
                 mean_elevation_m: 1200.0,
                 outlet_elevation_m: 800.0,

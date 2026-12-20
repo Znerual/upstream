@@ -170,8 +170,17 @@ impl FlashRecord {
 /// Attaches the hourly step to the game when the region has a cascade table
 /// (`regions/<region>/rain_cascade.toml`) and the nesting settings (`regions/common/
 /// subdaily.toml`): the units with at most `nest_upstream_km2` of upstream area are nested; the
-/// lag of each from Giandotti's time of concentration over a flow path after Hack's law.
-pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), String> {
+/// lag of each from Giandotti's time of concentration over a flow path after Hack's law;
+/// `positions_km` the units' centroids in the projected coordinates of the package (km, x towards
+/// the east), their places in the moving storm field of the cascade (empty, for a package without
+/// `origin_x` and `origin_y` in `terrain.json`: the shared storms of `storm_km2`, with a warning
+/// on stderr).
+pub fn attach(
+    game: &mut Game,
+    regions_dir: &Path,
+    region: &str,
+    positions_km: &[(f64, f64)],
+) -> Result<(), String> {
     let (Ok(cascade), Ok(settings)) = (
         std::fs::read_to_string(regions_dir.join(region).join("rain_cascade.toml")),
         std::fs::read_to_string(regions_dir.join("common").join("subdaily.toml")),
@@ -214,6 +223,7 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
         .collect();
     let mut layer = SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018);
     layer.streams = network_streams(&layer.cascade, &basin.river.reaches);
+    layer.set_positions(positions_km.to_vec());
     if settings.quick_paths {
         // Inside the unit: overland flow and the streams of its own area. The rivers of the
         // units upstream are routed reach by reach.

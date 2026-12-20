@@ -352,6 +352,7 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         }],
         labels: Vec::new(),
         grid_cols: 0,
+        positions_km: Vec::new(),
         geometry: Vec::new(),
         links: Vec::new(),
         outlet: 0,

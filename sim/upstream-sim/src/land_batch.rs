@@ -99,7 +99,13 @@ pub mod lane {
     pub const HOURS_SLOT: usize = 30;
     /// Share of the rain on the contributing area that runs off over the surface.
     pub const SATURATION_SHARE: usize = 31;
-    pub const COUNT: usize = 32;
+    /// Position of the unit in the storm field of the cascade
+    /// (`upstream_sim::storm_field::FieldPoint`): x and y of the winter lattice, then of the
+    /// summer lattice, each an i32 as its upper (signed) and lower 16 bits, f32-exact.
+    pub const STORM: usize = 32;
+    /// 1 when the unit draws its hours from the storm field, else 0.
+    pub const STORM_ON: usize = 40;
+    pub const COUNT: usize = 41;
 }
 
 /// Tile parameters (index into a tile's row of [`LandPack::tile`]).
@@ -322,6 +328,16 @@ fn push_unit(pack: &mut LandPack, basin: &Basin, u: usize) {
         row[lane::REPELLENCY_WETNESS] = l.repellency_wetness;
     }
     row[lane::UNIT] = basin.subdaily.as_ref().map_or(u, |s| s.stream(u)) as f64;
+    if let Some(p) = (basin.subdaily.as_ref())
+        .and_then(|s| s.field())
+        .and_then(|f| f.points.get(u))
+    {
+        for (k, v) in [p.x[0], p.y[0], p.x[1], p.y[1]].into_iter().enumerate() {
+            row[lane::STORM + 2 * k] = f64::from(v >> 16);
+            row[lane::STORM + 2 * k + 1] = f64::from(v & 0xFFFF);
+        }
+        row[lane::STORM_ON] = 1.0;
+    }
     row[lane::HOURS_SLOT] = -1.0;
     let first = pack.tiles;
     // Tile rows: the tile's land parameters (as `LandCover::tile_params` derives them) give the
@@ -632,6 +648,7 @@ struct PackKey {
     compaction_reference: f64,
     aquifer: bool,
     streams: Vec<usize>,
+    positions: Vec<(f64, f64)>,
     cover: Option<CoverKey>,
 }
 
@@ -653,6 +670,11 @@ fn streams(b: &Basin) -> &[usize] {
     b.subdaily.as_ref().map_or(&[], |s| &s.streams)
 }
 
+/// The units' positions in the storm field (empty without the sub-daily layer).
+fn positions(b: &Basin) -> &[(f64, f64)] {
+    b.subdaily.as_ref().map_or(&[], |s| s.positions_km())
+}
+
 impl PackKey {
     fn matches(&self, b: &Basin, glacier: &Option<GlacierPack>) -> bool {
         self.glacier == *glacier
@@ -662,6 +684,7 @@ impl PackKey {
             && self.compaction_reference == b.compaction_reference
             && self.aquifer == b.aquifer.is_some()
             && self.streams == streams(b)
+            && self.positions == positions(b)
             && match (&self.cover, &b.landcover) {
                 (None, None) => true,
                 (Some(k), Some(c)) => {
@@ -688,6 +711,7 @@ impl PackKey {
             compaction_reference: b.compaction_reference,
             aquifer: b.aquifer.is_some(),
             streams: streams(b).to_vec(),
+            positions: positions(b).to_vec(),
             cover: b.landcover.as_ref().map(|c| CoverKey {
                 shares: c.shares.clone(),
                 disconnected: c.disconnected.clone(),
