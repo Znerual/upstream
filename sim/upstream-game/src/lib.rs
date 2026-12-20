@@ -15,6 +15,7 @@ pub mod flood_maps;
 pub mod food;
 pub mod gdp;
 pub mod groups;
+pub mod land_take;
 pub mod links;
 pub mod mandatory;
 pub mod modes;

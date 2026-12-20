@@ -582,6 +582,42 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
     }
 }
 
+/// Inspector row of the land-cover view on new building land (`actions/zoning.rs`): the built-up
+/// area the land take after the record and the laws on building land added to the unit (or
+/// kept off it), and the country's land take; empty without either.
+fn building_land_row(
+    game: &Game,
+    ls: &crate::landscape::Landscape,
+    unit: usize,
+) -> Vec<(String, String)> {
+    let Some(share) = ls.built_offsets().get(unit).copied() else {
+        return Vec::new();
+    };
+    let area = game.package().reaches.get(unit).map_or(0.0, |r| r.area_km2);
+    let ha = share * area * 100.0;
+    let (take, capped) = game.facts.zoning.land_take_ha_day;
+    let mut text = if ha.abs() < 0.05 {
+        "no change against the land-cover record".to_string()
+    } else if ha > 0.0 {
+        format!("{ha:.1} ha more built-up land than in the land-cover record")
+    } else {
+        format!(
+            "{:.1} ha less built-up land than in the land-cover record",
+            -ha
+        )
+    };
+    if take > 0.0 {
+        if capped < take - 1e-6 {
+            text.push_str(&format!(
+                "; the country takes {capped:.1} ha a day under the cap instead of {take:.1} ha"
+            ));
+        } else {
+            text.push_str(&format!("; the country takes {take:.1} ha a day"));
+        }
+    }
+    vec![("New building land".into(), text)]
+}
+
 /// Inspector row of the nitrate view on the groundwater protection zones (`actions/zoning.rs`):
 /// the share of the unit in the recharge area of its public intakes and the cut of the nitrogen
 /// surplus of the unit's fields; empty without the law.
@@ -704,6 +740,7 @@ pub fn extra_rows(
             if ls.player_changed(unit) {
                 rows.push(("Land use".into(), "changed by your orders".into()));
             }
+            rows.extend(building_land_row(game, ls, unit));
             // Weather effects of the player's land use in the last season (roadmap item 13).
             let w = ls.last_land_weather();
             if w.days > 0 {

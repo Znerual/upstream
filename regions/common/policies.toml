@@ -3,7 +3,8 @@
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
 #       road_salt_limit | tax | carbon_price | residual_flow | peaking_limit | renewables |
 #       public_health | grants | soil_protection | drainage_ban | crop_choice | irrigation_programme |
-#       food_sourcing | food_reserve | flood_zone_ban | groundwater_protection
+#       food_sourcing | food_reserve | flood_zone_ban | groundwater_protection |
+#       settlement_boundaries | land_take_cap
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -25,7 +26,8 @@
 #             the cut at full compliance), tariff_eur (level times the country's
 #             tariff_ref_eur_m3), gdp_share (100 level % of GDP; {money} is the levy per year),
 #             eur_per_tonne (the level as EUR per tonne of CO2), return_years (the level as a
-#             return period in years, a bare number: "the {value}-year flood")
+#             return period in years, a bare number: "the {value}-year flood"), ha_per_day_cap
+#             (a cap that falls with the level: effect_scale (1 - level) ha a day)
 #   decimals  decimals of that number
 #   text      sentence of a level; {value} is the number with its unit
 #   off       sentence at the default level (the law not in force), optional
@@ -623,3 +625,57 @@ decimals = 0
 text = "Nitrogen surplus in the protection zones cut by {value}"
 off = "Protection zones only where the authorities set them in the record"
 steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+
+[[policy]]
+id = "settlement_boundaries"
+name = "Settlement boundaries"
+kind = "settlement_boundaries"
+unit = "strictness, 0 = municipalities zone where they choose, 1 = all new building land within the settlement boundaries"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 12.0
+money_cost_meur = 0.3
+enforcement_cost_meur = 0.6
+delay_seasons = 8
+compliance_floor = 0.3
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 12.0 }, { group = "farmers", weight = 6.0 }, { group = "households", weight = 3.0 }]
+opponents = [{ group = "rural", weight = 12.0 }, { group = "industry", weight = 5.0 }]
+status = "estimated"
+source = "Legal basis: settlement boundaries (Siedlungsgrenzen) of the regional spatial programmes of the Laender (Lower Austria: regionale Raumordnungsprogramme after NOe ROG 2014 section 11; Salzburg: Landesentwicklungsprogramm 2022; Tyrol: Raumordnungsplaene), Innenentwicklung vor Aussenentwicklung (OeREK 2030, OeROK-Empfehlung Nr. 56, 2017). The rule of new building land in the game is fitted on the CORINE growth 1990-2006 (zoning.toml [land_take]); the law moves the share q of it to the strict rule (settlement weight, no flood or protection zones). Cost: regional planning and supervision by the Laender, about 2.4 million EUR a year at full enforcement (estimate). Stances: rural municipalities defend their zoning power (Gemeindebund), industry its cheap land at the town edges, farmers keep their fields; weights, delay and capital are estimates."
+
+[policy.display]
+explain = "The Laender draw settlement boundaries: new building land goes into and next to the towns, not into open land, flood zones or the protection zones of the wells and springs. Towns grow inwards; fewer fields are sealed and fewer houses stand in the floods. Rural municipalities lose their free hand in zoning and oppose it."
+format = "effect_percent"
+decimals = 0
+text = "{value} of new building land kept within the settlement boundaries"
+off = "Municipalities zone new building land where they choose"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+
+[[policy]]
+id = "land_take_cap"
+name = "Land-take cap and retention areas"
+kind = "land_take_cap"
+unit = "strictness q, the land take capped at effect_scale (1 - q) ha a day (UBA definition); 0 = no cap"
+min = 0.0
+max = 0.95
+default = 0.0
+capital_cost = 18.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 1.0
+delay_seasons = 8
+compliance_floor = 0.2
+effect_scale = 30.0
+supporters = [{ group = "environmentalists", weight = 20.0 }, { group = "farmers", weight = 8.0 }]
+opponents = [{ group = "rural", weight = 12.0 }, { group = "industry", weight = 10.0 }, { group = "households", weight = 6.0 }]
+status = "estimated"
+source = "Target: 2.5 ha a day by 2030 (Regierungsprogramm 2020-2024, Bodenschutzstrategie 2024 of the OeROK, not law); land take 11.3 ha a day as the 3-year mean of 2021 (Umweltbundesamt), 6.5 ha a day 2022-2025 by the new method. Retention areas kept free: WRG-GZPV section 10, NOe ROG 2014 section 15(7), OeROK-Empfehlung Nr. 57 (2018). The cap scales down the new built-up area of the year where the land take (CORINE growth over zoning.toml corine_per_uba) is above it; floodplain works cost retention.cost_cut less. The level 0 means 30 ha a day, above every year of the record (2009: over 27). Stances: 70 % of the mayors reject a binding cap (Gemeindebund survey 2024), the construction industry rejects it (WKO Bau), households pay higher prices for scarcer land (no Austrian elasticity found; Hilber and Vermeulen 2016 for England), farmers keep their land (Landwirtschaftskammer); weights, delay and capital are estimates."
+
+[policy.display]
+explain = "A binding cap on the land that new houses, works and roads may take each year, and the retention areas along the rivers kept free of building. Less land is sealed, so less rain runs off and the towns heat less; floodplains are cheaper to give back to the river. Building land becomes scarcer and dearer: municipalities and the construction industry oppose it."
+format = "ha_per_day_cap"
+decimals = 1
+text = "Land take capped at {value} a day; retention areas kept free"
+off = "No cap on land take"
+steps = [{ from = 0.0, name = "Loose" }, { from = 0.5, name = "Moderate" }, { from = 0.9, name = "Federal target" }]

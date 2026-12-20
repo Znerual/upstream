@@ -1,7 +1,8 @@
 //! Plays a campaign twice, without and with a zoning law, and prints what the law changes once a
 //! year: the people in the flood zones of 30, 100 and 300 years, the expected annual flood damage
 //! (flood maps and power law), the nitrogen leaching and the nitrate at the taps, and the
-//! approval of the camps the law touches. The scripted check of `docs/modules/zoning.md`.
+//! approval of the camps the law touches, the built-up area and the land take. The scripted check
+//! of `docs/modules/zoning.md`.
 //!
 //! Usage: `zoning_run PACKAGE LAW LEVEL FROM_YEAR TO_YEAR [SEED]`
 //!
@@ -97,6 +98,20 @@ fn nitrate(c: &Campaign, g: &Game) -> (f64, f64) {
     (leach, if w > 0.0 { sum / w } else { f64::NAN })
 }
 
+/// Built-up area of the player's units, km2 (land cover of the running year).
+fn built_km2(c: &Campaign, g: &Game) -> f64 {
+    let (Some(lc), Some(ls)) = (g.basin().landcover.as_ref(), g.landscape.as_ref()) else {
+        return f64::NAN;
+    };
+    let Some(b) = ls.class_names.iter().position(|n| n == "built") else {
+        return f64::NAN;
+    };
+    (0..c.units())
+        .filter(|u| c.ownership().is_own(*u))
+        .map(|u| lc.shares(u)[b] * lc.unit_area_km2(u))
+        .sum()
+}
+
 fn approval(c: &Campaign, id: &str) -> f64 {
     c.state()
         .groups
@@ -136,7 +151,8 @@ fn main() {
     println!(
         "year,people,zone30_free,zone30_law,zone100_free,zone100_law,zone300_free,zone300_law,\
 ead_maps_free,ead_maps_law,ead_power_free,ead_power_law,flooded_free,flooded_law,damage_free,damage_law,\
-leach_t_free,leach_t_law,tap_no3_free,tap_no3_law,level_law,{}",
+leach_t_free,leach_t_law,tap_no3_free,tap_no3_law,level_law,built_km2_free,built_km2_law,\
+take_ha_day_free,take_ha_day_law,{}",
         [
             "farmers",
             "rural",
@@ -184,7 +200,7 @@ leach_t_free,leach_t_law,tap_no3_free,tap_no3_law,level_law,{}",
                 .sum();
             let level_law = b.c.state().policy(&law).map_or(f64::NAN, |p| p.level);
             let mut line = format!(
-                "{year},{people:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.2},{:.2},{:.2},{:.2},{:.0},{:.0},{:.1},{:.1},{:.1},{:.1},{:.2},{:.2},{level_law:.2}",
+                "{year},{people:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.2},{:.2},{:.2},{:.2},{:.0},{:.0},{:.1},{:.1},{:.1},{:.1},{:.2},{:.2},{level_law:.2},{:.1},{:.1},{:.2},{:.2}",
                 zone_people(&a.c, &a.g, 30.0),
                 zone_people(&b.c, &b.g, 30.0),
                 zone_people(&a.c, &a.g, 100.0),
@@ -203,6 +219,10 @@ leach_t_free,leach_t_law,tap_no3_free,tap_no3_law,level_law,{}",
                 nb.0,
                 na.1,
                 nb.1,
+                built_km2(&a.c, &a.g),
+                built_km2(&b.c, &b.g),
+                a.c.zoning_state().land_take_ha_day.1,
+                b.c.zoning_state().land_take_ha_day.1,
             );
             for g in [
                 "farmers",

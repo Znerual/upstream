@@ -35,6 +35,7 @@ use upstream_sim::water_use::allocate::{Allocation, Node, SourceKind};
 
 use super::Campaign;
 use crate::water::DemandRow;
+use upstream_game::land_take::{self, UnitLand};
 
 /// Growth kept out of the flood zone of `years` by a ban, record people.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -59,6 +60,17 @@ pub struct ZoningState {
     pub received: Vec<f64>,
     /// Running mean of the public abstraction from the wells and springs of every unit, m3/day.
     pub intake_m3d: Vec<f64>,
+    /// Last year whose new building land was allocated (0 before the first season).
+    #[serde(default)]
+    pub land_year: i32,
+    /// Built-up area of every unit beyond the record, km2 (negative: less): what the land take
+    /// after the record and the laws on new building land have changed; empty without either.
+    #[serde(default)]
+    pub built_offset_km2: Vec<f64>,
+    /// The country's land take of the last year allocated, ha a day (UBA definition), before and
+    /// after the cap.
+    #[serde(default)]
+    pub land_take_ha_day: (f64, f64),
 }
 
 impl ZoningState {
@@ -421,6 +433,205 @@ impl Campaign {
             .collect()
     }
 
+    /// Retention areas kept free of building (land-take cap): factor on the price of floodplain
+    /// reconnection and polders (1 without the law).
+    pub fn retention_cost_factor(&self) -> f64 {
+        let Some(rules) = self.zoning_rules() else {
+            return 1.0;
+        };
+        1.0 - rules.retention.cost_cut * self.inputs.zoning.retention_level
+    }
+
+    /// Priced project units of an order: floodplain reconnection and polders cost less while the
+    /// retention areas are kept free of building (`retention_cost_factor`).
+    pub(super) fn retention_priced(&self, action: &super::Action, units: f64) -> f64 {
+        match action {
+            super::Action::Floodplain { .. } => {
+                let f = self.retention_cost_factor();
+                if f < 1.0 { units * f } else { units }
+            }
+            _ => units,
+        }
+    }
+
+    /// New building land of the years since the last call (`docs/modules/zoning.md`, section
+    /// 6): the record's growth of the built-up area, moved by the settlement boundaries and cut by
+    /// the land-take cap, and after the record the land take of the new households allocated by
+    /// the fitted rule. Hands the built-up offsets to the land cover, which applies them at the
+    /// start of the year.
+    pub(super) fn step_land_take(&mut self, game: &mut crate::game::Game) {
+        let Some(rules) = self.cfg.zoning.as_ref().map(|z| z.land_take.clone()) else {
+            return;
+        };
+        let year = self.game_year(game);
+        if self.zoning.land_year == 0 || year < self.zoning.land_year {
+            self.zoning.land_year = year;
+            return;
+        }
+        let Some(ls) = game.landscape.as_ref() else {
+            return;
+        };
+        let Some(last) = ls.record_last_year() else {
+            return;
+        };
+        let z = self.inputs.zoning;
+        let laws = z.settlement_level > 0.0 || z.land_take_cap_ha_day > 0.0;
+        while self.zoning.land_year < year {
+            let y = self.zoning.land_year + 1;
+            self.zoning.land_year = y;
+            let modelled = rules.after_record && y > last;
+            if !laws && !modelled {
+                continue;
+            }
+            self.land_take_year(game, &rules, y, last);
+        }
+        if self.zoning.built_offset_km2.is_empty() {
+            return;
+        }
+        let reaches = &game.package().reaches;
+        let shares: Vec<f64> = self
+            .zoning
+            .built_offset_km2
+            .iter()
+            .enumerate()
+            .map(|(u, km2)| km2 / reaches.get(u).map_or(1.0, |r| r.area_km2.max(1e-9)))
+            .collect();
+        if let Some(ls) = game.landscape.as_mut() {
+            ls.set_built_offsets(&shares);
+        }
+    }
+
+    /// The new building land of year `y` (module docs, section 6).
+    pub(super) fn land_take_year(
+        &mut self,
+        game: &crate::game::Game,
+        rules: &upstream_game::zoning::LandTakeRules,
+        y: i32,
+        last: i32,
+    ) {
+        let Some(ls) = game.landscape.as_ref() else {
+            return;
+        };
+        let (Some(now), Some(before)) = (ls.record_built_shares(y), ls.record_built_shares(y - 1))
+        else {
+            return;
+        };
+        let n = self.units;
+        let reaches = &game.package().reaches;
+        let area = |u: usize| reaches.get(u).map_or(0.0, |r| r.area_km2);
+        let own: Vec<bool> = (0..n).map(|u| self.owners.is_own(u)).collect();
+        // The record's growth of the year, km2 (none after the record).
+        let record: Vec<f64> = (0..n)
+            .map(|u| {
+                if own[u] && y <= last {
+                    (now[u] - before[u]) * area(u)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let rec_growth: f64 = record.iter().map(|g| g.max(0.0)).sum();
+        // After the record: the new households of the year (people of the table, sizes of the
+        // rules), CORINE built-up area per household.
+        let rows = self.demand.at(f64::from(y));
+        let rows_before = self.demand.at(f64::from(y - 1));
+        let sizes = rules.sizes();
+        let people =
+            |r: &[DemandRow]| -> f64 { (0..n).filter(|u| own[*u]).map(|u| r[u].population).sum() };
+        let modelled_km2 = if rules.after_record && y > last {
+            let h1 = land_take::households(people(&rows), f64::from(y), &sizes);
+            let h0 = land_take::households(people(&rows_before), f64::from(y - 1), &sizes);
+            (h1 - h0).max(0.0) * rules.built_per_household_m2 / 1.0e6
+        } else {
+            0.0
+        };
+        if rec_growth <= 0.0 && modelled_km2 <= 0.0 {
+            self.zoning.land_take_ha_day = (0.0, 0.0);
+            return;
+        }
+        // The units as they are now.
+        let built_now: Vec<f64> = match (
+            game.basin().landcover.as_ref(),
+            ls.class_names.iter().position(|c| c == "built"),
+        ) {
+            (Some(lc), Some(b)) => (0..n)
+                .map(|u| lc.shares(u).get(b).copied().unwrap_or(0.0))
+                .collect(),
+            _ => now.clone(),
+        };
+        let geometry = &game.package().geometry;
+        let units: Vec<UnitLand> = (0..n)
+            .map(|u| {
+                let a = area(u);
+                let relief = geometry.get(u).map_or(0.0, |g| {
+                    (g.mean_elevation_m - g.outlet_elevation_m).max(0.0)
+                        / 1000.0
+                        / a.max(1e-9).sqrt()
+                });
+                UnitLand {
+                    area_km2: a,
+                    built_km2: built_now[u] * a,
+                    people: rows[u].population,
+                    relief,
+                    flood_share: self.record_zone_share(u, 100.0),
+                }
+            })
+            .collect();
+        let fitted = land_take::shares(&units, &rules.rule, &own);
+        let q = self.inputs.zoning.settlement_level;
+        let strict = if q > 0.0 {
+            let mut beta = rules.rule;
+            beta[0] += rules.settlement_weight;
+            let protection = self.protection_zone_shares(game);
+            let mut w = land_take::shares(&units, &beta, &own);
+            for (u, x) in w.iter_mut().enumerate() {
+                let zone = protection.get(u).copied().unwrap_or(0.0);
+                *x *= (1.0 - units[u].flood_share) * (1.0 - zone);
+            }
+            let sum: f64 = w.iter().sum();
+            if sum > 0.0 {
+                w.iter_mut().for_each(|x| *x /= sum);
+                w
+            } else {
+                fitted.clone()
+            }
+        } else {
+            fitted.clone()
+        };
+        let mut new: Vec<f64> = (0..n)
+            .map(|u| {
+                if !own[u] {
+                    return 0.0;
+                }
+                let rec = (1.0 - q) * record[u].max(0.0) + q * rec_growth * strict[u];
+                let model = modelled_km2 * ((1.0 - q) * fitted[u] + q * strict[u]);
+                rec + model
+            })
+            .collect();
+        // The cap, in the UBA definition for the whole country.
+        let total: f64 = new.iter().sum();
+        let k = self.scale(&rows);
+        let uba = total * k * 100.0 / 365.25 / rules.corine_per_uba;
+        let cap = self.inputs.zoning.land_take_cap_ha_day;
+        let f = if cap > 0.0 && uba > cap {
+            cap / uba
+        } else {
+            1.0
+        };
+        if f < 1.0 {
+            new.iter_mut().for_each(|x| *x *= f);
+        }
+        self.zoning.land_take_ha_day = (uba, uba * f);
+        if self.zoning.built_offset_km2.len() != n {
+            self.zoning.built_offset_km2 = vec![0.0; n];
+        }
+        for u in 0..n {
+            if own[u] {
+                self.zoning.built_offset_km2[u] += new[u] - record[u].max(0.0);
+            }
+        }
+    }
+
     /// The zoning state of the campaign (tests, views).
     pub fn zoning_state(&self) -> &ZoningState {
         &self.zoning
@@ -430,8 +641,13 @@ impl Campaign {
     pub(super) fn zoning_facts(&self, game: &crate::game::Game) -> crate::game::ZoningFacts {
         let z = self.inputs.zoning;
         let banned = z.flood_ban_years > 0.0;
+        let land = self.zoning.land_take_ha_day;
         if self.cfg.zoning.is_none()
-            || (!banned && !self.zoning.active() && z.protection_level <= 0.0)
+            || (!banned
+                && !self.zoning.active()
+                && z.protection_level <= 0.0
+                && land.0 <= 0.0
+                && z.retention_level <= 0.0)
         {
             return crate::game::ZoningFacts::default();
         }
@@ -475,6 +691,8 @@ impl Campaign {
                 Vec::new()
             },
             protection_cut: z.protection_level * z.protection_cut,
+            land_take_ha_day: land,
+            retention_cost_factor: self.retention_cost_factor(),
         }
     }
 }

@@ -2203,6 +2203,42 @@ msgstr "Stickstoffüberschuss in den Schutzgebieten um {1} gesenkt"
 msgid "Protection zones only where the authorities set them in the record"
 msgstr "Schutzgebiete nur, wo die Behörden sie in den Aufzeichnungen festgelegt haben"
 
+#: regions/common/policies.toml
+msgid "Settlement boundaries"
+msgstr "Siedlungsgrenzen"
+
+#: regions/common/policies.toml
+msgid "The Laender draw settlement boundaries: new building land goes into and next to the towns, not into open land, flood zones or the protection zones of the wells and springs. Towns grow inwards; fewer fields are sealed and fewer houses stand in the floods. Rural municipalities lose their free hand in zoning and oppose it."
+msgstr "Die Länder ziehen Siedlungsgrenzen: Neues Bauland entsteht in und neben den Orten, nicht im offenen Land, in Hochwasserzonen oder in den Schutzgebieten der Brunnen und Quellen. Die Orte wachsen nach innen; weniger Felder werden versiegelt und weniger Häuser stehen im Hochwasser. Landgemeinden verlieren ihre freie Hand bei der Widmung und sind dagegen."
+
+#: regions/common/policies.toml
+msgid "{value} of new building land kept within the settlement boundaries"
+msgstr "{1} des neuen Baulands innerhalb der Siedlungsgrenzen"
+
+#: regions/common/policies.toml
+msgid "Municipalities zone new building land where they choose"
+msgstr "Gemeinden widmen neues Bauland, wo sie wollen"
+
+#: regions/common/policies.toml
+msgid "Land-take cap and retention areas"
+msgstr "Obergrenze für den Bodenverbrauch und Retentionsflächen"
+
+#: regions/common/policies.toml
+msgid "A binding cap on the land that new houses, works and roads may take each year, and the retention areas along the rivers kept free of building. Less land is sealed, so less rain runs off and the towns heat less; floodplains are cheaper to give back to the river. Building land becomes scarcer and dearer: municipalities and the construction industry oppose it."
+msgstr "Eine verbindliche Obergrenze für die Fläche, die neue Häuser, Betriebe und Straßen jedes Jahr verbrauchen dürfen, und Retentionsflächen an den Flüssen, die von Bebauung freigehalten werden. Weniger Boden wird versiegelt, also fließt weniger Regen ab und die Orte heizen sich weniger auf; Auen lassen sich billiger an den Fluss zurückgeben. Bauland wird knapper und teurer: Gemeinden und Bauwirtschaft sind dagegen."
+
+#: regions/common/policies.toml
+msgid "Land take capped at {value} a day; retention areas kept free"
+msgstr "Bodenverbrauch auf {1} am Tag begrenzt; Retentionsflächen freigehalten"
+
+#: regions/common/policies.toml
+msgid "No cap on land take"
+msgstr "Keine Obergrenze für den Bodenverbrauch"
+
+#: regions/common/policies.toml
+msgid "Federal target"
+msgstr "Bundesziel"
+
 #: regions/common/projects.toml
 msgid "Storage reservoir"
 msgstr "Speicher"

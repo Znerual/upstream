@@ -1,15 +1,23 @@
 # Zoning laws: flood zones, groundwater protection zones, new building land
 
-Status (2026-12-20): phase A built. The building ban in flood zones keeps the growth of the towns out of the flood zone
-of 30 or 100 years and lowers the flood-zone people of the levee quote, the analysis measure and the flood damage;
-groundwater protection zones cap the nitrogen surplus over the recharge area of the public wells and springs. Phase B
-(allocation of new building land, land-take cap and retention areas) follows in section 6.
+Status (2026-12-20): four laws built.
+
+- The building ban in flood zones keeps the growth of the towns out of the flood zone of 30 or 100 years. It lowers
+  the flood-zone people of the levee quote, the analysis measure and the flood damage.
+- Groundwater protection zones cap the nitrogen surplus over the recharge area of the public wells and springs.
+- After the record, the new households take new building land, allocated to the units by a rule fitted on CORINE
+  (section 6). Settlement boundaries steer it to the towns and out of the flood and protection zones.
+- A land-take cap limits it and keeps the retention areas free, which makes floodplain works cheaper.
 
 Code: `sim/upstream-game/src/zoning.rs` (the laws' inputs and the parameters), `sim/upstream-godot/src/actions/zoning.rs`
 (the bookkeeping of the ban, the recharge areas, the hooks), `SupplyQuality::set_protection_multipliers`
 (`sim/upstream-godot/src/supply_quality.rs`), inspector rows in `floodplain_views::flood_ban_rows` and
-`landscape_views::protection_row`. Tables: `regions/common/zoning.toml`, the policies `flood_zone_ban` and
-`groundwater_protection` of `regions/common/policies.toml`. Tests: `sim/upstream-godot/src/actions/zoning_tests.rs`,
+`landscape_views::protection_row`, `landscape_views::building_land_row` and the Retention areas row of the
+Floodplains view; the allocation rule in `sim/upstream-game/src/land_take.rs`, its fit in
+`sim/upstream-godot/examples/land_take_fit.rs`, the built-up offsets in `Landscape::set_built_offsets`
+(`sim/upstream-godot/src/landscape.rs`); the analysis measure Built-up land. Tables: `regions/common/zoning.toml`, the
+policies `flood_zone_ban`, `groundwater_protection`, `settlement_boundaries` and `land_take_cap` of
+`regions/common/policies.toml`. Tests: `sim/upstream-godot/src/actions/zoning_tests.rs`,
 `sim/upstream-game/src/zoning.rs`. Scripted check: `sim/upstream-godot/examples/zoning_run.rs`. Validation:
 `docs/validation.md` (2026-12-20).
 
@@ -47,6 +55,21 @@ Section 35 reserves zones for the future supply. The zones follow the OeVGW guid
 zone II has no manure and no grazing, and zone III bans winter nitrogen (Land Oberoesterreich, Leitlinie
 Trinkwasser-Schutzgebiete 2021). The game's law sets zones over the whole recharge area of every public well and
 spring, with a cap on the nitrogen surplus of their farmland.
+
+**New building land.** Zoning is law of the Laender and decision of the municipalities (Flaechenwidmungsplan).
+
+- Settlement boundaries (Siedlungsgrenzen) are drawn in the regional spatial programmes: Lower Austria after NOe ROG
+  2014 section 11, Salzburg in the Landesentwicklungsprogramm 2022, Tyrol in its Raumordnungsplaene.
+- The Austrian spatial development concept puts inner development before outer development (OeREK 2030; OeROK
+  recommendation no. 56, 2017).
+- The target of 2.5 ha of land take a day by 2030 is in the government programme 2020-2024 and in the soil protection
+  strategy of the OeROK (2024). It is not law.
+- Umweltbundesamt counted 11.3 ha a day as the three-year mean of 2021 and 6.5 ha a day for 2022-2025 by its new
+  method. Its yearly figures were above 20 ha a day in the 2000s.
+- Retention areas are kept free by WRG-GZPV section 10, NOe ROG 2014 section 15(7) and OeROK recommendation no. 57
+  (2018).
+
+The game's laws are national rules for all the player's units.
 
 ## 2. Building ban in flood zones
 
@@ -154,7 +177,12 @@ Without a zoning law, every factor is 1:
 
 - the zoning state stays empty;
 - the protection vector of the quality chain stays empty;
-- the demand rows are those of the table.
+- the demand rows are those of the table;
+- the land cover of the record years is the record's.
+
+After the record, new households take new building land without a law (section 6). From 2024 a campaign therefore
+differs from the code before this change, whatever the player does. `[land_take] after_record = false` restores the
+old behaviour, with the land cover of the record's last year held.
 
 The test `without_a_zoning_law_the_seasons_are_unchanged` plays six seasons with and without the zoning table and
 compares the outflows, the season summaries and the demand rows. The scripted check with the law `none` compares the
@@ -178,31 +206,119 @@ change is in the validation entry.
   maps);
 - protection zones lower the leaching of the units with public intakes by their factor, and the nitrate view names
   them;
-- nothing changes without a law.
+- nothing changes without a law;
+- after the record the new households take land: the built-up share of each unit grows by its offset, the country's
+  land take matches the households, and a cap at half of it halves it;
+- settlement boundaries move new land out of the 100-year flood zones, and the total stays;
+- kept-free retention areas lower the quote, the commitment and the projects view of a floodplain order by
+  `cost_cut`, and the Floodplains view names them.
+
+`land_take.rs` (upstream-game) tests the fit on a synthetic rule, the shares and the check. `zoning.rs` tests the cap
+in ha a day.
 
 **Scripted check** (`zoning_run PACKAGE LAW LEVEL FROM TO`). It plays the campaign without and with the law and prints
 one line a year: zone people at 30, 100 and 300 years, the expected annual damage, the flooded people and damage of
-the seasons, the leaching and the tap nitrate, and the approval of the camps. The results are in the validation
+the seasons, the leaching and the tap nitrate, the built-up area and the land take, and the approval of the camps. The results are in the validation
 entry of 2026-12-20.
 
-## 6. Phase B: new building land (to come)
+## 6. New building land, settlement boundaries, land-take cap and retention areas
 
-Phase B adds the yearly land take after the record, its allocation to the units, the land-take cap and the retention
-areas.
+**Record years.** The land cover of the record (CORINE 1990-2018 on the WorldCover base, HILDA+ before 1990,
+`docs/modules/landcover.md`) gives the built-up share of every unit and year, and the census gives the people. Without
+a law on building land the record years replay both unchanged: the code does not run at all (`step_land_take` skips a
+year with no law and no growth after the record).
+
+**After the record.** The land cover of the record ends in 2023 (CORINE is held from 2018), and the people of the demand
+tables are constant from 2023. New building land then comes from the new households:
+
+- the households are the people of the player's units over the mean household size of the year;
+- the size falls from 2.21 people in 2024 to 2.04 in 2050 (Statistik Austria) and is held after 2050, so the land take
+  ends in 2050;
+- each new household adds `built_per_household_m2 = 340` m2 of built-up land (CORINE definition). This is the CORINE
+  growth of the Austrian units 2006-2018 (144 km2) over the new households of those years (about 426,000).
+
+The same ratio for 1990-2006 is about 1,300 m2: the land take has slowed, and the CORINE revisions of 2000 and 2006 add
+changes. For Austria this gives about 4.6 km2 of CORINE built-up land a year, about 7.5 ha a day in the UBA
+definition. UBA counted 6.5 ha a day for 2022-2025 by its new method.
+
+`[land_take] after_record = false` keeps the land cover of the record's last year, as before this change.
+
+**Allocation rule.** Unit `u` of area `A` receives the share `A exp(beta . x) / sum` of the new built-up land
+(`upstream_game::land_take`). The features `x` are:
+
+- the log built-up share;
+- the log people per km2;
+- the relief (mean height above the outlet over the square root of the area, km per km);
+- the share of the people in the 100-year flood zone.
+
+`beta` is fitted by maximum likelihood on the CORINE growth 1990-2006 of the 789 Austrian units and checked on
+2006-2018 (`examples/land_take_fit.rs`). Both are with the features of the first year of the period.
+
+| Rule | R2 of the unit shares, 2006-2018 | Correlation | Growth in the top tenth of units |
+|---|---|---|---|
+| fitted 1990-2006 (the game's rule) | 0.35 | 0.62 | 43.0 % |
+| fitted 2006-2018 (in sample) | 0.38 | 0.62 | 44.6 % |
+| by area | 0.25 | 0.55 | 37.7 % |
+| by built-up area | 0.25 | 0.57 | 42.1 % |
+
+On 1990-2006 the rule fitted on 2006-2018 reaches R2 0.51, against 0.34 by area and 0.01 by built-up area. The rule
+beats both benchmarks out of sample, but it explains only about a third of where the land was built. The flood-zone
+weight changes sign between the periods (+1.17 and -0.49), so the record says little about a preference for or
+against the valley floors.
+
+**Settlement boundaries** (law `settlement_boundaries`, strictness `q`). The share `q` of the new building land
+follows a strict rule, and the total does not change. The strict rule:
+
+- raises the weight of the existing settlement by `settlement_weight = 1`;
+- multiplies each unit's share by `(1 - s100)(1 - z)`, with `s100` the share of its people in the 100-year zone and
+  `z` its protection-zone share.
+
+In the record years the law moves the share `q` of each year's built-up growth by the same rule. The land use follows
+through the land-cover path: impervious share, runoff, local temperature and moisture feedback.
+
+**Land-take cap** (law `land_take_cap`). The effective strictness `q` (strictness times compliance) caps the land
+take at `30 (1 - q)` ha a day, UBA definition; `q = 0.917` is the federal target of 2.5 ha a day. The compliance of
+the law (about 0.9 at full enforcement, less with corruption) leaves the cap a little above the target.
+
+- The country's land take of a year is its new built-up land (CORINE) times the national scale, over
+  `corine_per_uba = 0.17`. That is the CORINE growth 2006-2018 of 3.3 ha a day against about 19 ha a day of UBA land
+  take in those years.
+- Above the cap, all new land of the year is scaled down.
+- In the record years a cap removes the part of the record's growth above it.
+- The withheld land stays cropland and grassland (the built-up offsets of `Landscape::set_built_offsets`, taken from
+  or given back to crop and grass).
+
+The same law keeps the retention areas free of building: floodplain reconnection and polders cost
+`1 - 0.3 q_eff` of their price. The 30 % is an estimate of the share of land purchase and compensation.
+
+| Law | Stances | Notes |
+|---|---|---|
+| Settlement boundaries | environmental groups +12, farmers +6, households +3; rural communities -12, industry -5 | |
+| Land-take cap | environmental groups +20, farmers +8; rural communities -12, industry -10, households -6 | 70 % of the mayors reject a binding cap; the construction industry rejects it; housing prices |
+
+All weights are estimates.
 
 ## 7. Limits
 
 - **Flood zones.**
   - Only the growth after the law is moved. Relocation of existing buildings (Absiedlung, e.g. Eferding: 47
     buildings for about 24.7 million EUR) is not a project yet.
-  - After 2023 the people of the demand tables stay constant, so a ban passed then has no growth to move until phase
-    B.
+  - After 2023 the people of the demand tables stay constant, so a ban passed then has no growth to move. The new
+    building land of section 6 comes from smaller households, not from more people, and does not change the
+    flood-zone people.
   - The maps' shares are those of 2020 in every year.
 - **Protection zones.**
   - One groundwater box per unit (section 3).
   - The zones of the record (UBA Wasserschutz- and Schongebiete, CC BY 4.0) are not read. The law starts from no
     zones, and the record's zones are part of the calibrated surplus.
-- **Politics.** Governments of the computer do not introduce either law, and floods do not raise their call
+- **New building land.**
+  - The fitted rule explains about a third of where the land was built (R2 0.35 out of sample).
+  - The CORINE growth per new household differs by a factor of four between 1990-2006 and 2006-2018; the game uses the
+    later one.
+  - Settlement boundaries move land, not people: the flood-zone people stay as they are. The built-up land in the
+    flood zones is not tracked.
+  - The cap costs housing only through the approval of the camps. Prices and the population do not respond.
+- **Politics.** Governments of the computer do not introduce any of the four laws, and floods do not raise their call
   (`politics.toml` unchanged, so the record years replay).
 
 ## Sources
@@ -217,3 +333,7 @@ areas.
 - BMLRT (2021). Wasserschatz Oesterreichs.
 - BMLRT (2017). Evaluierung OEPUL, Vorbeugender Grundwasserschutz.
 - NLWKN. Kooperationsmodell Trinkwasserschutz Niedersachsen.
+- OeROK (2021). Oesterreichisches Raumentwicklungskonzept OeREK 2030; OeROK-Empfehlungen Nr. 56 (2017) and 57 (2018);
+  Bodenschutzstrategie fuer Oesterreich (2024).
+- Umweltbundesamt. Flaecheninanspruchnahme in Oesterreich (yearly series).
+- Statistik Austria. Haushaltsprognose (mean household size 2024-2050); census households 1951-2021.

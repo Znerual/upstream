@@ -253,6 +253,12 @@ pub struct ZoningFacts {
     /// area of its public intakes) and the cut of the nitrogen surplus there (0 without the law).
     pub protection_share: Vec<f64>,
     pub protection_cut: f64,
+    /// The country's land take of the last year, ha a day (UBA definition), before and after the
+    /// cap (0 when none was allocated).
+    pub land_take_ha_day: (f64, f64),
+    /// Factor on the price of floodplain works while the retention areas are kept free (1
+    /// without the law).
+    pub retention_cost_factor: f64,
 }
 
 /// The ecological status of a reach as the map shows it.

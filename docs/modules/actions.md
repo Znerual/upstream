@@ -71,7 +71,11 @@ reach (with and without), because a wetland acts on floods and low flows more th
   people and assets kept out of the zones (`Campaign::zone_people_factor`, `zone_factor`); `advance` keeps a running
   mean of the public abstraction from the wells and springs of every unit (`step_intakes`), and `prepare_landscape`
   hands the protection-zone factors to the quality chain (`SupplyQuality::set_protection_multipliers`). Without a
-  zoning law every factor is 1 and the vectors stay empty.
+  zoning law every factor is 1 and the vectors stay empty. `prepare` also steps the land take once a year
+  (`step_land_take`): after the record the new households take new building land, allocated by the fitted rule,
+  moved by the settlement boundaries and capped by the land-take cap; the result goes to the land cover as built-up
+  offsets (`Landscape::set_built_offsets`). `quote`, `plan` and the projects view price floodplain orders with
+  `retention_priced` while the retention areas are kept free.
 - Knowledge views: owned nodes and stations are `Game::knowledge` (`knowledge_state.rs`); the
   campaign only calls `grant_node`, `add_station` and reads `tree` and `network`.
 

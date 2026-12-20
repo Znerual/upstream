@@ -1756,6 +1756,18 @@ msgid "Distance from the surface to the water table. Deep groundwater is costly 
 msgstr "Abstand von der Oberfläche zum Grundwasserspiegel. Tiefes Grundwasser ist teuer zu pumpen."
 
 #: sim/upstream-godot/src/analysis_api.rs
+msgid "Built-up land"
+msgstr "Bebaute Fläche"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "% of the unit"
+msgstr "% des Teilgebiets"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Houses, works and roads. Sealed land sends the rain off at once and warms the towns. The zoning laws (Law window, Towns and buildings) steer where it grows."
+msgstr "Häuser, Betriebe und Straßen. Versiegelter Boden lässt den Regen sofort abfließen und wärmt die Orte. Die Raumordnungsgesetze (Gesetze, Orte und Gebäude) lenken, wo sie wächst."
+
+#: sim/upstream-godot/src/analysis_api.rs
 msgid "People in the flood zone without levees"
 msgstr "Menschen im Hochwassergebiet ohne Dämme"
 
@@ -2290,6 +2302,14 @@ msgstr "; {1} Menschen haben mangels Platz in benachbarten Teilgebieten gebaut"
 #: sim/upstream-godot/src/floodplain_views.rs
 msgid "; {received:.0} people came from neighbouring units without room"
 msgstr "; {1} Menschen kamen aus benachbarten Teilgebieten ohne Platz"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Retention areas"
+msgstr "Retentionsflächen"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "kept free of building by the land-take law: reconnecting floodplain and building polders cost {:.0} % less"
+msgstr "durch das Gesetz zum Bodenverbrauch von Bebauung freigehalten: Auen anzubinden und Polder zu bauen kostet {1} % weniger"
 
 #: sim/upstream-godot/src/floodplain_views.rs
 msgid "Reconnected"
@@ -2874,6 +2894,30 @@ msgstr "Streusalzbegrenzung"
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "{:.0} km of roads salted on frost days, {:.1} t of salt a day ({}); the chloride raises the dissolved solids of the river in winter"
 msgstr "{1} km Straßen mit Streusalz an Frosttagen, {2} t Salz pro Tag ({3}); das Chlorid erhöht im Winter die gelösten Stoffe im Fluss"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "no change against the land-cover record"
+msgstr "keine Änderung gegenüber den Aufzeichnungen der Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{ha:.1} ha more built-up land than in the land-cover record"
+msgstr "{1} ha mehr bebaute Fläche als in den Aufzeichnungen der Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.1} ha less built-up land than in the land-cover record"
+msgstr "{1} ha weniger bebaute Fläche als in den Aufzeichnungen der Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "; the country takes {capped:.1} ha a day under the cap instead of {take:.1} ha"
+msgstr "; das Land verbraucht unter der Obergrenze {1} ha am Tag statt {2} ha"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "; the country takes {take:.1} ha a day"
+msgstr "; das Land verbraucht {1} ha am Tag"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "New building land"
+msgstr "Neues Bauland"
 
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "no public wells or springs here, so no protection zone"
@@ -3819,6 +3863,10 @@ msgstr "{1} EUR"
 msgid "{} EUR per tonne of CO2"
 msgstr "{1} EUR pro Tonne CO2"
 
+#: sim/upstream-game/src/policy_text.rs
+msgid "{} ha"
+msgstr "{1} ha"
+
 #: sim/upstream-game/src/politics/agenda.rs
 msgid "no such bill in the programme"
 msgstr "dieses Vorhaben steht nicht im Programm"
@@ -3962,6 +4010,22 @@ msgstr "flood_ban.room_share muss in [0, 1) liegen"
 #: sim/upstream-game/src/zoning.rs
 msgid "protection.recharge_share must lie in (0, 1]"
 msgstr "protection.recharge_share muss in (0, 1] liegen"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "land_take.corine_per_uba must lie in (0, 1]"
+msgstr "land_take.corine_per_uba muss in (0, 1] liegen"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "land_take.built_per_household_m2 must not be negative"
+msgstr "land_take.built_per_household_m2 darf nicht negativ sein"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "land_take.household_size needs rising years and sizes above 0"
+msgstr "land_take.household_size braucht steigende Jahre und Größen über 0"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "retention.cost_cut must lie in [0, 1)"
+msgstr "retention.cost_cut muss in [0, 1) liegen"
 
 #: sim/upstream-sim/src/observe/knowledge.rs
 msgid "Tier {tier}"

@@ -150,6 +150,12 @@ pub enum PolicyKind {
     /// Groundwater protection zones around the public intakes: strictness `q` caps the
     /// nitrogen surplus of the farmland that recharges them (`zoning.rs`).
     GroundwaterProtection,
+    /// Settlement boundaries: strictness `q` steers the share `q` of the new building land to
+    /// the units with settlement, outside flood and protection zones (`land_take.rs`).
+    SettlementBoundaries,
+    /// Cap on the land take with retention areas kept free: strictness `q` caps the land take
+    /// at `effect_scale (1 - q)` ha a day and cheapens floodplain works (`land_take.rs`).
+    LandTakeCap,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -187,6 +193,8 @@ pub enum LevelFormat {
     /// The level as a return period in years, a bare number (the text names the unit: "the
     /// {value}-year flood").
     ReturnYears,
+    /// A cap in hectares a day that falls with the level: `effect_scale (1 - level)` ha.
+    HaPerDayCap,
 }
 
 /// A named step of a policy level: the name applies from `from` up to the next step.

@@ -344,6 +344,16 @@ pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(St
         return rows;
     }
     rows.extend(flood_ban_rows(game, unit));
+    let f = game.facts.zoning.retention_cost_factor;
+    if f > 0.0 && f < 1.0 && game.facts.governed.get(unit).copied().unwrap_or(true) {
+        rows.push((
+            "Retention areas".into(),
+            format!(
+                "kept free of building by the land-take law: reconnecting floodplain and building polders cost {:.0} % less",
+                100.0 * (1.0 - f)
+            ),
+        ));
+    }
     let Some(f) = unit_floodplain(game, unit) else {
         return rows;
     };

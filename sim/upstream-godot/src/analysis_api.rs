@@ -53,7 +53,7 @@ const CHANCES: &str = "What could be improved";
 
 /// The measures in the order of the menu.
 #[rustfmt::skip]
-const MEASURES: [Measure; 19] = [
+const MEASURES: [Measure; 20] = [
     Measure { id: "delivered", group: SUPPLY, name: "Water delivered", unit: "% of the demand", note: "Share of the water demand that was delivered in the last season.",
         low_is_bad: true, log: false, range: [0.0, 100.0], start: 95.0, from: From::Books },
     Measure { id: "missing", group: SUPPLY, name: "Missing water", unit: "m3/day", note: "Water that was asked for and not delivered, mean of the last season.",
@@ -84,6 +84,8 @@ const MEASURES: [Measure; 19] = [
         low_is_bad: true, log: false, range: [0.0, 100.0], start: 40.0, from: From::View("soil", 100.0) },
     Measure { id: "groundwater", group: GROUND, name: "Depth of the groundwater", unit: "m", note: "Distance from the surface to the water table. Deep groundwater is costly to pump.",
         low_is_bad: false, log: false, range: [0.0, 600.0], start: 100.0, from: From::View("groundwater", 1.0) },
+    Measure { id: "built", group: GROUND, name: "Built-up land", unit: "% of the unit", note: "Houses, works and roads. Sealed land sends the rain off at once and warms the towns. The zoning laws (Law window, Towns and buildings) steer where it grows.",
+        low_is_bad: false, log: false, range: [0.0, 60.0], start: 15.0, from: From::Books },
     Measure { id: "flood_zone", group: FLOODS, name: "People in the flood zone without levees", unit: "people", note: "People whom a rare flood would reach. Levees (Build, Floods and rivers) protect them.",
         low_is_bad: false, log: true, range: [1.0, 100_000.0], start: 500.0, from: From::Books },
     Measure { id: "hazards", group: FLOODS, name: "Damage by avalanches and debris", unit: "times in 10 years", note: "Avalanches, debris flows and ice jams that hit the waterworks.",
@@ -170,6 +172,17 @@ fn books(id: &str, c: &Campaign, game: &Game) -> Values {
                 n[x.unit] += 1.0;
             }
             all(&|u| n[u])
+        }
+        "built" => {
+            let (Some(lc), Some(b)) = (
+                game.basin().landcover.as_ref(),
+                game.landscape
+                    .as_ref()
+                    .and_then(|l| l.class_names.iter().position(|n| n == "built")),
+            ) else {
+                return Vec::new();
+            };
+            all(&|u| 100.0 * lc.shares(u).get(b).copied().unwrap_or(0.0))
         }
         "floodplain" => {
             let works = c.works(None);

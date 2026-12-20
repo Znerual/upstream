@@ -449,3 +449,210 @@ fn protection_zones_cut_the_leaching_over_the_intakes() {
     assert!(points("Farmers").is_some_and(|p| p < 0.0), "{approval:?}");
     assert!(enforcement > 0.0);
 }
+
+/// A landscape campaign (land cover and quality; record 1995-2010, people constant) and its
+/// land-take rules.
+fn land_campaign(name: &str) -> (Campaign, Game, upstream_game::zoning::LandTakeRules) {
+    use super::landscape_tests::{Fixture, campaign_with_package};
+    let f = Fixture::new(name, &["quality", "landcover"]);
+    let (mut c, mut g) = campaign_with_package(&f, 1.0, super::tests::package(8));
+    c.advance(&mut g).unwrap();
+    let rules = c.cfg.zoning.as_ref().unwrap().land_take.clone();
+    (c, g, rules)
+}
+
+/// In the record years and without a law, the land take changes nothing: the land cover is the
+/// record's, and a campaign with the zoning tables plays as one without them.
+#[test]
+fn without_a_law_the_record_years_keep_their_land_cover() {
+    use super::landscape_tests::{Fixture, campaign_with_package};
+    let f = Fixture::new("zoning-record-land", &["quality", "landcover"]);
+    let (mut a, mut ga) = campaign_with_package(&f, 1.0, super::tests::package(8));
+    let (mut b, mut gb) = campaign_with_package(&f, 1.0, super::tests::package(8));
+    b.cfg.zoning = None;
+    let start = ga.current_date().unwrap().year;
+    let last = ga.landscape.as_ref().unwrap().record_last_year().unwrap();
+    assert!(
+        start + 2 <= last,
+        "the fixture must stay in the record: {start} {last}"
+    );
+    let built = |g: &Game| {
+        let ls = g.landscape.as_ref().unwrap();
+        let k = ls.class_names.iter().position(|x| x == "built").unwrap();
+        let lc = g.basin().landcover.as_ref().unwrap();
+        (0..g.package().reaches.len())
+            .map(|u| lc.shares(u)[k])
+            .collect::<Vec<_>>()
+    };
+    while ga.current_date().unwrap().year < start + 2 {
+        let x = a.advance(&mut ga).unwrap().clone();
+        let y = b.advance(&mut gb).unwrap().clone();
+        assert_eq!(
+            x.report.daily_unit_outflow_m3s,
+            y.report.daily_unit_outflow_m3s
+        );
+        assert_eq!(x.summary, y.summary);
+        assert_eq!(built(&ga), built(&gb));
+    }
+    assert!(a.zoning_state().built_offset_km2.iter().all(|x| *x == 0.0));
+    assert_eq!(
+        ga.landscape
+            .as_ref()
+            .unwrap()
+            .built_offsets()
+            .iter()
+            .sum::<f64>(),
+        0.0
+    );
+}
+
+/// After the record the new households take land: their number times the built-up area per
+/// household, allocated by the fitted rule, and the land cover follows at the next year.
+#[test]
+fn after_the_record_the_new_households_take_land() {
+    let (mut c, mut g, rules) = land_campaign("zoning-land-take");
+    let n = c.units;
+    // Year 2030 as if the record ended in 2029: the household size falls, the people stay.
+    c.land_take_year(&g, &rules, 2030, 2029);
+    let people: f64 = (0..n).map(|u| c.demand.at(2030.0)[u].population).sum();
+    let sizes = rules.sizes();
+    let households = upstream_game::land_take::households(people, 2030.0, &sizes)
+        - upstream_game::land_take::households(people, 2029.0, &sizes);
+    let expected = households * rules.built_per_household_m2 / 1.0e6;
+    let added: f64 = c.zoning_state().built_offset_km2.iter().sum();
+    assert!(
+        expected > 0.0 && (added - expected).abs() < 1e-12,
+        "{added} vs {expected}"
+    );
+    // The unit with most people takes most (the fitted rule weighs the density).
+    let offset = c.zoning_state().built_offset_km2.clone();
+    assert!((0..n).all(|u| offset[2] >= offset[u]), "{offset:?}");
+    // The cap halves it when it is half the land take.
+    let (uba, _) = c.zoning_state().land_take_ha_day;
+    c.inputs.zoning.land_take_cap_ha_day = 0.5 * uba;
+    c.land_take_year(&g, &rules, 2031, 2029);
+    let second: f64 = c.zoning_state().built_offset_km2.iter().sum::<f64>() - added;
+    let (take, capped) = c.zoning_state().land_take_ha_day;
+    assert!(
+        (capped - 0.5 * uba).abs() < 1e-9 * uba,
+        "{uba} {take} {capped}"
+    );
+    assert!(
+        second > 0.0 && second < 0.51 * expected,
+        "{second} vs {expected}"
+    );
+    // The land cover takes the offsets at the start of the next year from crop and grass.
+    let shares: Vec<f64> = c
+        .zoning_state()
+        .built_offset_km2
+        .iter()
+        .enumerate()
+        .map(|(u, km2)| km2 / g.package().reaches[u].area_km2)
+        .collect();
+    g.landscape.as_mut().unwrap().set_built_offsets(&shares);
+    let built = |g: &Game, u: usize| {
+        let ls = g.landscape.as_ref().unwrap();
+        let b = ls.class_names.iter().position(|x| x == "built").unwrap();
+        g.basin().landcover.as_ref().unwrap().shares(u)[b]
+    };
+    let before: Vec<f64> = (0..n).map(|u| built(&g, u)).collect();
+    let year = g.current_date().unwrap().year;
+    while g.current_date().unwrap().year == year {
+        c.advance(&mut g).unwrap();
+    }
+    for u in 0..n {
+        let record = g
+            .landscape
+            .as_ref()
+            .unwrap()
+            .record_built_shares(year + 1)
+            .unwrap()[u];
+        let now = built(&g, u);
+        // The layer's shares are of the land (without water and ice): the built-up share grows
+        // by the offset over the record's built-up share, as its area does.
+        let want = before[u] * (record + shares[u]) / record;
+        assert!((now - want).abs() < 1e-9, "unit {u}: {now} vs {want}");
+        assert!(now > before[u]);
+    }
+}
+
+/// The settlement boundaries steer the new land away from the flood zone of 100 years without
+/// changing its total.
+#[test]
+fn settlement_boundaries_steer_new_land_out_of_the_floods() {
+    let (mut c, g, rules) = land_campaign("zoning-settlement");
+    c.set_flood_maps(Some(FloodMaps::parse(TABLE, c.units).unwrap()));
+    let (mut s, _, _) = land_campaign("zoning-settlement-law");
+    s.set_flood_maps(Some(FloodMaps::parse(TABLE, s.units).unwrap()));
+    s.inputs.zoning.settlement_level = 1.0;
+    c.land_take_year(&g, &rules, 2030, 2029);
+    s.land_take_year(&g, &rules, 2030, 2029);
+    let (free, law) = (
+        c.zoning_state().built_offset_km2.clone(),
+        s.zoning_state().built_offset_km2.clone(),
+    );
+    let total = |v: &[f64]| v.iter().sum::<f64>();
+    assert!(
+        (total(&free) - total(&law)).abs() < 1e-12,
+        "the law moves, it does not cap"
+    );
+    // Flood land: the new land times the unit's share of people in the 100-year zone.
+    let flood = |c: &Campaign, v: &[f64]| -> f64 {
+        v.iter()
+            .enumerate()
+            .map(|(u, x)| x * c.record_zone_share(u, 100.0))
+            .sum()
+    };
+    assert!(flood(&s, &law) < flood(&c, &free), "{law:?} vs {free:?}");
+}
+
+/// Floodplain works cost less while the retention areas are kept free (the synthetic package
+/// with flood statistics and a widened floodplain strip, as in `flood_land_tests.rs`).
+#[test]
+fn retention_areas_cheapen_floodplain_works() {
+    use super::landscape_tests::{Fixture, campaign_with_package};
+    let f = Fixture::new("zoning-retention", &["landcover", "quality"]);
+    let (mut c, mut g) = campaign_with_package(&f, 1.0, super::tests::package(8));
+    c.scape.rules.floodplain.width_per_sqrt_flow = 200.0;
+    let first = c.advance(&mut g).unwrap().clone();
+    for u in 0..4 {
+        let peak = first
+            .report
+            .daily_unit_outflow_m3s
+            .iter()
+            .map(|d| d[u])
+            .fold(0.0, f64::max);
+        c.flood_stats[u] = Some(upstream_game::summary::FloodFrequency {
+            loc: 0.3 * peak,
+            scale: 0.1 * peak,
+            shape: 0.0,
+        });
+    }
+    let potential = c.floodplain_potential_ha(&g, 3).unwrap();
+    let order = Action::Floodplain {
+        unit: 3,
+        hectares: 0.5 * potential,
+        polder: false,
+    };
+    let before = c.quote(&g, &order).unwrap();
+    c.inputs.zoning.retention_level = 1.0;
+    let after = c.quote(&g, &order).unwrap();
+    let cut = c.config().zoning.as_ref().unwrap().retention.cost_cut;
+    assert!(before.capex_meur > 0.0);
+    assert!(
+        (after.capex_meur - before.capex_meur * (1.0 - cut)).abs() < 1e-9 * before.capex_meur,
+        "{} vs {}",
+        after.capex_meur,
+        before.capex_meur
+    );
+    // The order is committed at the lower price, and the Floodplains view names the law.
+    c.plan(&g, order).unwrap();
+    let view = c.projects();
+    assert!(
+        (view[0].capex_meur - after.capex_meur).abs() < 1e-9 * after.capex_meur,
+        "{view:?}"
+    );
+    c.publish_facts(&mut g);
+    let rows = crate::floodplain_views::extra_rows(&g, crate::floodplain_views::VIEW_ID, 1, 3);
+    assert!(rows.iter().any(|r| r.0 == "Retention areas"), "{rows:?}");
+}

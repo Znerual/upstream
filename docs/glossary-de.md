@@ -77,6 +77,11 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | groundwater protection zone | Grundwasserschutzgebiet | Wasserschutzgebiet (WRG § 34); "Schongebiet" for the wider zone |
 | recharge area (of an intake) | Einzugsgebiet (eines Brunnens oder einer Quelle) | not "Neubildungsgebiet" |
 | nitrogen surplus | Stickstoffüberschuss | |
+| building land, new building land | Bauland, neues Bauland | Widmung im Flächenwidmungsplan |
+| settlement boundary | Siedlungsgrenze | regionale Raumordnungsprogramme der Länder |
+| land take | Bodenverbrauch | Flächeninanspruchnahme in the UBA statistics; "Versiegelung" only for sealing |
+| retention area | Retentionsfläche | rot-gelb schraffierte Funktionsbereiche (WRG-GZPV § 10) |
+| built-up land | bebaute Fläche | |
 | minimum flow, environmental flow | Mindestabfluss, ökologischer Mindestabfluss | |
 | residual flow | Restwasser | below a diversion |
 | diversion (hydropower) | Ausleitung | |

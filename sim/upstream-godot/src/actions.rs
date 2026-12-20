@@ -1756,6 +1756,7 @@ impl Campaign {
         if let Some(units) = priced_units {
             order.units = units;
         }
+        order.units = self.retention_priced(action, order.units);
         let def = self.cfg.project(&order.project).ok_or("project missing")?;
         let capex = projects::capex_meur(def, order.units, order.length_km);
         if let (Some(last), true) = (self.last.as_ref(), capex > 0.0) {
@@ -1953,7 +1954,10 @@ impl Campaign {
                 .and_then(|d| {
                     a.build_order(&self.cfg, &self.params, 0.0)
                         .ok()
-                        .map(|o| (d, o))
+                        .map(|mut o| {
+                            o.units = self.retention_priced(a, o.units);
+                            (d, o)
+                        })
                 })
                 .map_or(0.0, |(d, o)| {
                     let len = match a {
@@ -2330,6 +2334,8 @@ impl Campaign {
         // The building ban of the season acts on the growth of the record people before the
         // season's demand rows are taken.
         self.step_zoning(game);
+        // New building land of a new year: the land take and the laws on where it may go.
+        self.step_land_take(game);
         self.sync_shared_data(game);
         self.sync_hydro();
         self.sync_fish_passes(game);
@@ -3069,7 +3075,8 @@ impl Campaign {
                 Action::Pipeline { from, to, .. } => self.pipeline_length_km(*from, *to),
                 _ => 0.0,
             };
-            let order = a.build_order(&self.cfg, &self.params, length)?;
+            let mut order = a.build_order(&self.cfg, &self.params, length)?;
+            order.units = self.retention_priced(&a, order.units);
             if projects::start(&self.cfg, &mut scratch, &order).is_ok() {
                 d.builds.push(order);
                 accepted.push(a);

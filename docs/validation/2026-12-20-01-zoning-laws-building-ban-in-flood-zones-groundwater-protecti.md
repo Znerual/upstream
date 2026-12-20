@@ -102,7 +102,17 @@ This is a negative result of the lumped model: the law costs the farmers' approv
 million EUR a year, for a tap effect of about 1.5 %. Open: a per-intake mixing share in the supply chain (the zone's
 water at the intake), so that the law acts on the water that the intake draws.
 
-Austria: see below (the run was still going when phase A was committed).
+Austria package, strict zones from 1990 (in force 1993):
+
+| Austria | 2000 | 2030 | 2060 |
+|---|---|---|---|
+| nitrogen leaching, t N a year (without, with) | 139,700, 138,700 (-0.7 %) | 104,900, 104,100 (-0.8 %) | 100,300, 99,500 (-0.8 %) |
+| nitrate at the taps, mg/L (without, with) | 32.37, 32.32 | 28.26, 28.15 | 26.39, 26.18 (-0.8 %) |
+| approval of the farmers (without, with) | 29.8, 19.4 | 27.9, 18.0 | 23.6, 17.2 |
+| approval of the utilities (without, with) | 53.1, 78.1 | 53.0, 78.0 | 52.8, 77.8 |
+
+Over the country the effect is half that on the Ybbs, because most units draw their public water from few intakes.
+The flood columns are equal in every year.
 
 ### A4. Tests
 

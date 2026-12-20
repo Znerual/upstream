@@ -156,7 +156,8 @@ modelled: a second partner in the player's coalition, votes of single camps on s
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
 road_salt_limit, tax, carbon_price, residual_flow, peaking_limit, renewables, public_health, grants, soil_protection,
-flood_zone_ban, groundwater_protection (the zoning laws, `docs/modules/zoning.md`). Each has a level range with default (= not in force) or choices
+flood_zone_ban, groundwater_protection, settlement_boundaries, land_take_cap (the zoning laws,
+`docs/modules/zoning.md`). Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -164,11 +165,12 @@ maximum level, scaled by position between default and bound).
 Player-facing texts (`[policy.display]` of `policies.toml`, `policy_text.rs`): the `unit` of a
 policy stays the developer description of the level in model terms; the Law window, the Climate
 and Health windows show instead an explanation of the law and a sentence for every level. The
-number of a level has one of five formats: `percent` (env_flow: share of the mean flow),
+number of a level has one of six formats: `percent` (env_flow: share of the mean flow),
 `effect_percent` (strictness laws: the cut at full compliance, `100 effect_scale q` %),
 `tariff_eur` (the price ratio times the country's `tariff_ref_eur_m3`) and `gdp_share` (percent of
 GDP with the levy in million EUR per year at the current GDP) and `return_years` (flood_zone_ban: the return
-period of the banned zone as a bare number, "the {value}-year flood"). A sentence for the default level
+period of the banned zone as a bare number, "the {value}-year flood") and `ha_per_day_cap` (land_take_cap: the
+cap `effect_scale (1 - level)` in ha a day). A sentence for the default level
 (`off`) and named ranges of the level (`steps`, e.g. Light, Moderate, Strict) are optional;
 allocation choices carry an `explain` sentence each. `Config::validate` rejects a policy without
 these texts.
@@ -176,7 +178,8 @@ these texts.
 Sections of the Law window (`frontend/scripts/action_panels.gd`; flags of `UpstreamActions.policies`): the
 water laws (allocation, environmental flow, pumping quota, tariff, municipal grants), "Energy and hydropower" (carbon
 price, residual flow, peaking limit, wind and solar programme; `docs/modules/hydropower.md`),
-"Towns and buildings" (the water-saving building code, the building ban in flood zones), "Public health" (public-health
+"Towns and buildings" (the water-saving building code, the building ban in flood zones, the settlement boundaries,
+the land-take cap), "Public health" (public-health
 law) and "Land, fields and roads" (soil protection, fertiliser and road-salt limits, groundwater protection zones). Every law row has the explanation and level
 sentence of `[policy.display]`, the setting in force and a coming change, the slider with the quote (political
 capital, delay, one-off cost, enforcement per year at full enforcement, change of every group's target
@@ -209,6 +212,8 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | residual_flow q, peaking_limit q | `SimInputs::residual_flow_level`, `peaking_limit_level`; the game maps them to the plants' operation (`hydro.rs`) |
 | soil_protection q | `compaction_multiplier = 1 - 0.4 q_eff` on the target compaction of the fields of the player's units (`docs/modules/soil.md`, Game levers) |
 | flood_zone_ban T | `ZoningInputs::flood_ban_years = T` and `flood_ban_share` = compliance once in force; the adapter keeps that share of the flood-zone part of each unit's growth out of the zone of T (`actions/zoning.rs`, `docs/modules/zoning.md`) |
+| settlement_boundaries q | `ZoningInputs::settlement_level = q_eff`; that share of each year's new built-up land follows the strict rule (more weight on the settlement, none in the 100-year zone and the protection zones), the total unchanged (`docs/modules/zoning.md` section 6) |
+| land_take_cap q | `ZoningInputs::land_take_cap_ha_day = 30 (1 - q_eff)` for q_eff > 0 and `retention_level = q_eff`; the new built-up land of a year above the cap is scaled down, and floodplain works cost `1 - 0.3 q_eff` of their price |
 | groundwater_protection q | `ZoningInputs::protection_level = q_eff`, `protection_cut = 0.4`; the nitrogen surplus of a unit's farmland times `1 - 0.4 q_eff z`, z the share of the unit in the recharge area of its public wells and springs (`docs/modules/zoning.md`) |
 | grants (municipal_grants) level g | grant rate = statutory rate of the year + g_eff; pace of the connection programme `1 + 4 (rate - statutory)` (0.5 to 2); the adapter shifts the connected share of the demand rows and the sewer share of the quality chain by the lead (`mandatory.rs`, Mandatory costs) |
 
