@@ -1146,6 +1146,20 @@ impl Landscape {
         Some(d.shares_in(year).iter().map(|row| row[b]).collect())
     }
 
+    /// Cropland and grassland share of every unit in the land-cover record of `year`: the land
+    /// that new building land can take (`with_built_offset`). `None` without a land-cover layer.
+    pub fn record_open_shares(&self, year: i32) -> Option<Vec<f64>> {
+        let d = self.landcover.as_ref()?;
+        let col = |n: &str| self.class_names.iter().position(|c| c == n);
+        let (c, g) = (col("crop")?, col("grass")?);
+        Some(
+            d.shares_in(year)
+                .iter()
+                .map(|row| row[c] + row[g])
+                .collect(),
+        )
+    }
+
     /// Last year of the land-cover record, `None` without one.
     pub fn record_last_year(&self) -> Option<i32> {
         Some(self.landcover.as_ref()?.history.last_year())

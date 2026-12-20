@@ -118,3 +118,88 @@ The flood columns are equal in every year.
 
 `zoning_tests.rs`: twelve tests of the bookkeeping, the recharge areas, the season loop, and no change without a law.
 `zoning.rs` (upstream-game): two tests of the inputs. The scripted runs are above.
+
+### B1. Allocation rule of new building land
+
+`land_take_fit data/export/austria`: the CORINE growth of the built-up area of the 789 Austrian units, fit on one
+period and check on the other. The features are those of the first year of each period (section 6 of
+`docs/modules/zoning.md`).
+
+| Period | Growth | Per day | New households | Per new household |
+|---|---|---|---|---|
+| 1990-2006 | 662.6 km2 | 11.3 ha | about 510,000 | about 1,300 m2 |
+| 2006-2018 | 144.2 km2 | 3.3 ha | about 426,000 | 340 m2 |
+
+| Rule | Checked on | R2 of the unit shares | Correlation | Growth in the top tenth |
+|---|---|---|---|---|
+| fitted 1990-2006 (the game's rule) | 2006-2018 | 0.35 | 0.62 | 43.0 % |
+| by area | 2006-2018 | 0.25 | 0.55 | 37.7 % |
+| by built-up area | 2006-2018 | 0.25 | 0.57 | 42.1 % |
+| fitted 2006-2018 | 1990-2006 | 0.51 | | |
+| by area | 1990-2006 | 0.34 | | |
+| by built-up area | 1990-2006 | 0.01 | | |
+
+The fitted rule beats both benchmarks out of sample in both directions, but explains only a third to a half of the
+pattern. The two fits agree on the signs of the density (+0.87 and +1.11) and the relief (-14.0 and -3.5), and
+disagree on the flood-zone share (+1.17 and -0.49). The game uses the rule of 1990-2006 and the land per household
+of 2006-2018.
+
+The two periods give per-household areas a factor of four apart. Three causes overlap: the land take slowed (UBA:
+above 20 ha a day in the 2000s, 11.3 ha a day in 2021); CORINE 1990 and 2000 map changes in larger units than
+CORINE 2006 to 2018; and part of the early growth is reclassification. The game's 340 m2 gives 3.5 ha a day in 2024 and
+7.1 ha a day in 2030 in the UBA definition for Austria (UBA 2022-2025: 6.5 ha a day by the new method).
+
+### B2. Laws of new building land, scripted
+
+`zoning_run data/export/austria LAW LEVEL 1990 2030 1`. The laws are ordered in 1990 and in force from 1993. The
+passive player's enforcement gives a compliance of about 0.55, so the target strictness 0.917 caps the land take at
+14.8 ha a day.
+
+| Austria, 2023 | Without | Cap at the target | Settlement boundaries (1) |
+|---|---|---|---|
+| built-up area (1990: 1,706 km2) | 2,516 km2 | 1,959 km2 | 2,528 km2 |
+| flood damage, summed since 1950 | 18,008 MEUR | 17,921 MEUR (-0.5 %) | 18,036 MEUR (+0.2 %) |
+| approval: rural communities | 45.7 | 34.2 | 33.7 |
+| approval: industry | 35.1 | 25.5 | 30.1 |
+| approval: households | 70.0 | 64.2 | 73.0 |
+| approval: environmental groups | 28.9 | 48.2 | 40.9 |
+| approval: farmers | 14.7 | 17.0 | 16.5 |
+
+- **Cap.** The cap keeps 69 % of the record's built-up growth from 1990 to 2023 off the land (254 instead of 811 km2).
+  The record's growth, in the UBA definition, is above 14.8 ha a day in every year from 1993 to 2012. From 2013
+  to 2018 it is 6.6 to 6.8 ha a day, below the cap. CORINE holds 2018 to 2023, so those years have no growth. The lower
+  sealing lowers the flood damage by 0.5 %. After 2023 the land take of the new households is 3.5 ha a day in 2024
+  and 7.1 ha a day in 2030, below this cap, so the cap does not bind then. At full enforcement the cap is about
+  4.7 ha a day.
+- **Settlement boundaries.** The law moves the land between the units. The built-up total grows by 0.45 %,
+  because the offsets are shares of the unit area and the land cover holds shares of the land without water and
+  ice. The flood damage rises by 0.2 %: the land moves to the dense units, where more sealing meets more people.
+  The flood-zone people do not change, because the land moves, not the people. Settlement boundaries are therefore
+  a land-use law in the game, with no flood benefit; the flood benefit comes from the building ban (A2).
+- **Ybbs at Greimpersdorf** (1990-2060): the cap lowers the built-up area of 2023 from 26.2 to 19.9 km2 and the
+  flood damage by 0.7 %; settlement boundaries keep the total at 26.2 km2. With the law `none`, all columns of both
+  runs are equal in every year, 1950-2060.
+
+### Measurement: reference campaigns and scenarios
+
+The measurement of main (`data/logs/meas/r9.sh`): the reference campaigns to 2100 and the scenarios of the three
+packages, seeds 1 to 3, 96 runs. `scenarios.toml` and the references of `modes.toml` are unchanged. "Before" is the
+measurement of main a30ae73 (the flood-damage merge); the runs of this branch use the same packages.
+
+- **Land take after the record off** (`[land_take] after_record = false`, no law): all 96 logs are equal to those of
+  main, except the timings. The zoning code changes nothing while no law is passed.
+- **Land take after the record on** (the default, no law): the record years are unchanged in every run. The first
+  differing season is 2029 or later. Only the runs on the Austria package that reach beyond 2023 move:
+
+| Run (mean of 3 seeds) | Flood damage to the end, before | After | Other measures |
+|---|---|---|---|
+| campaign austria passive | 35,930 MEUR | 36,140 MEUR (+0.6 %) | unchanged |
+| campaign austria steady | 33,270 MEUR | 33,470 MEUR (+0.6 %) | debt/GDP 0.00097 to 0.00098 |
+| scenario austria last-ice passive | 29,900 MEUR | 30,110 MEUR (+0.7 %) | unchanged |
+| scenario austria last-ice with laws and climate | 27,170 MEUR | 27,380 MEUR (+0.8 %) | points 58.10 to 58.13 |
+
+The new built-up land seals soil, so a little more rain runs off and the floods cost a little more. After the room
+limit of new land (`fill_within_room`), the Austria runs past 2023 were measured again; they are equal to those
+above. The Ybbs
+campaigns have no flood damage after 2023 in these runs, so their measures do not move. The other scenarios end
+before 2024.

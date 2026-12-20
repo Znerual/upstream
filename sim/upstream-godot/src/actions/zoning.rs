@@ -625,6 +625,18 @@ impl Campaign {
         if self.zoning.built_offset_km2.len() != n {
             self.zoning.built_offset_km2 = vec![0.0; n];
         }
+        // New land beyond the record can only take a unit's cropland and grassland: what a unit
+        // has no room for goes to the other units in proportion to their new land, so that the
+        // total stays.
+        if let Some(open) = ls.record_open_shares(y) {
+            let room: Vec<f64> = (0..n)
+                .map(|u| {
+                    let prior = self.zoning.built_offset_km2[u];
+                    (open[u] * area(u) - prior + record[u].max(0.0)).max(0.0)
+                })
+                .collect();
+            fill_within_room(&mut new, &room);
+        }
         for u in 0..n {
             if own[u] {
                 self.zoning.built_offset_km2[u] += new[u] - record[u].max(0.0);
@@ -693,6 +705,34 @@ impl Campaign {
             protection_cut: z.protection_level * z.protection_cut,
             land_take_ha_day: land,
             retention_cost_factor: self.retention_cost_factor(),
+        }
+    }
+}
+
+/// Limits every entry of `new` to its `room` and hands the excess to the entries with room left,
+/// in proportion to their value, until the excess is placed or no room is left.
+pub(super) fn fill_within_room(new: &mut [f64], room: &[f64]) {
+    for _ in 0..50 {
+        let mut excess = 0.0;
+        for (x, r) in new.iter_mut().zip(room) {
+            if *x > *r {
+                excess += *x - *r;
+                *x = *r;
+            }
+        }
+        let weight: f64 = new
+            .iter()
+            .zip(room)
+            .filter(|(x, r)| **x < **r)
+            .map(|(x, _)| *x)
+            .sum();
+        if excess <= 1e-12 || weight <= 0.0 {
+            return;
+        }
+        for (x, r) in new.iter_mut().zip(room) {
+            if *x < *r {
+                *x += excess * *x / weight;
+            }
         }
     }
 }

@@ -210,6 +210,9 @@ change is in the validation entry.
 - after the record the new households take land: the built-up share of each unit grows by its offset, the country's
   land take matches the households, and a cap at half of it halves it;
 - settlement boundaries move new land out of the 100-year flood zones, and the total stays;
+- land beyond a unit's cropland and grassland goes to the units with room;
+- in the record years without a law, the land cover is the record's and the seasons equal those of a campaign
+  without the zoning tables;
 - kept-free retention areas lower the quote, the commitment and the projects view of a floodplain order by
   `cost_cut`, and the Floodplains view names them.
 
@@ -238,8 +241,8 @@ tables are constant from 2023. New building land then comes from the new househo
   growth of the Austrian units 2006-2018 (144 km2) over the new households of those years (about 426,000).
 
 The same ratio for 1990-2006 is about 1,300 m2: the land take has slowed, and the CORINE revisions of 2000 and 2006 add
-changes. For Austria this gives about 4.6 km2 of CORINE built-up land a year, about 7.5 ha a day in the UBA
-definition. UBA counted 6.5 ha a day for 2022-2025 by its new method.
+changes. For Austria the game's land take in the UBA definition is 3.5 ha a day in 2024 (the household size falls
+little that year) and 7.1 ha a day in 2030. UBA counted 6.5 ha a day for 2022-2025 by its new method.
 
 `[land_take] after_record = false` keeps the land cover of the record's last year, as before this change.
 
@@ -266,6 +269,9 @@ beats both benchmarks out of sample, but it explains only about a third of where
 weight changes sign between the periods (+1.17 and -0.49), so the record says little about a preference for or
 against the valley floors.
 
+New land beyond the record takes a unit's cropland and grassland. A unit without enough of them passes the rest
+to the other units, in proportion to their new land, so the total stays (`fill_within_room`).
+
 **Settlement boundaries** (law `settlement_boundaries`, strictness `q`). The share `q` of the new building land
 follows a strict rule, and the total does not change. The strict rule:
 
@@ -277,8 +283,12 @@ In the record years the law moves the share `q` of each year's built-up growth b
 through the land-cover path: impervious share, runoff, local temperature and moisture feedback.
 
 **Land-take cap** (law `land_take_cap`). The effective strictness `q` (strictness times compliance) caps the land
-take at `30 (1 - q)` ha a day, UBA definition; `q = 0.917` is the federal target of 2.5 ha a day. The compliance of
-the law (about 0.9 at full enforcement, less with corruption) leaves the cap a little above the target.
+take at `30 (1 - q)` ha a day, UBA definition; `q = 0.917` is the federal target of 2.5 ha a day. The compliance
+counts the municipalities that zone more than the cap allows, so the cap binds only in part:
+
+- at full enforcement the compliance is about 0.92 (corruption), so the strictness of the target gives about 4.7 ha a
+  day;
+- at the enforcement of the passive player (floor 0.2) it is about 0.55, so the target gives about 14.8 ha a day.
 
 - The country's land take of a year is its new built-up land (CORINE) times the national scale, over
   `corine_per_uba = 0.17`. That is the CORINE growth 2006-2018 of 3.3 ha a day against about 19 ha a day of UBA land

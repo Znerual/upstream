@@ -656,3 +656,23 @@ fn retention_areas_cheapen_floodplain_works() {
     let rows = crate::floodplain_views::extra_rows(&g, crate::floodplain_views::VIEW_ID, 1, 3);
     assert!(rows.iter().any(|r| r.0 == "Retention areas"), "{rows:?}");
 }
+
+/// New land beyond a unit's cropland and grassland goes to the units with room, in proportion
+/// to their new land, and the total stays.
+#[test]
+fn new_land_beyond_the_open_land_goes_to_the_units_with_room() {
+    let mut new = vec![4.0, 1.0, 3.0, 0.0];
+    let room = vec![1.0, 10.0, 10.0, 10.0];
+    super::zoning::fill_within_room(&mut new, &room);
+    assert!((new.iter().sum::<f64>() - 8.0).abs() < 1e-12, "{new:?}");
+    assert_eq!(new[0], 1.0);
+    assert!(
+        (new[1] - 1.75).abs() < 1e-12 && (new[2] - 5.25).abs() < 1e-12,
+        "{new:?}"
+    );
+    assert_eq!(new[3], 0.0);
+    // Without room anywhere the excess is dropped.
+    let mut full = vec![2.0, 2.0];
+    super::zoning::fill_within_room(&mut full, &[1.0, 1.0]);
+    assert_eq!(full, vec![1.0, 1.0]);
+}
