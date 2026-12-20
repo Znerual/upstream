@@ -1,1 +1,1 @@
-params.txt = seed-3/params.txt (best of 0.5 * (calibration objective + median 1963-1992 KGE of the served country gauges): seed-1 0.9484 / 0.581 (1 gauges) -> 0.7648, seed-2 0.9547 / 0.594 (1 gauges) -> 0.7742, seed-3 0.9544 / 0.612 (1 gauges) -> 0.7833)
+params.txt = seed-3/params.txt (best of 0.5 * (calibration objective + median 1963-1992 KGE of the served country gauges): seed-1 0.9394 / - (0 gauges) -> 0.9394, seed-2 0.9526 / - (0 gauges) -> 0.9526, seed-3 0.9553 / - (0 gauges) -> 0.9553)
