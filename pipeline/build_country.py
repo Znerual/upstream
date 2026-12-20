@@ -51,7 +51,7 @@ STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homoge
          "glacier_balance", "zones",
          "seeds", "sets", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
-         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
+         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "display"]
 
 
 def merged(base: dict, over: dict) -> dict:
@@ -1122,6 +1122,9 @@ class Country:
                   ROOT / "regions" / self.config["country"] / "region.toml", self.dir / "dem.tif",
                   units / "labels.bin", units / "units.csv", *border_inputs]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)
+        table = self.dir / "flood" / units.name / "exposure.csv"
+        if table.exists():
+            br.install_flood_maps(out, table, self.config["country"])
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
@@ -1145,6 +1148,15 @@ class Country:
         adapter.window = lambda folder, name: None
         adapter.bbox = self.bbox
         return adapter
+
+    def flood(self):
+        """Flood maps per unit (build_region.py flood): the table of the country's units; put into an existing package,
+        whose flood record is shipped again."""
+        table = br.flood_exposure(self.dir, self.units(), self.config["country"], self.force)
+        out = self.out or ROOT / "data/export" / self.name
+        if table is not None and (out / br.MANIFEST).exists():
+            br.install_flood_maps(out, table, self.config["country"])
+            br.ship_flood_record(out, self.config["country"])
 
     def landcover(self):
         """Land-cover rasters on the country grid and the class shares per unit and year (build_region.py landcover).

@@ -143,6 +143,19 @@ pub enum PolicyKind {
     FoodSourcing,
     /// Strategic food reserve: level 0 to 1 of the buffer of consumer price spikes (`food.rs`).
     FoodReserve,
+    /// Building ban in flood zones: the level is the return period of the zone, years (0 = no
+    /// ban); new building of the growth stays out of that zone (`zoning.rs`, the game's
+    /// `actions/zoning.rs`).
+    FloodZoneBan,
+    /// Groundwater protection zones around the public intakes: strictness `q` caps the
+    /// nitrogen surplus of the farmland that recharges them (`zoning.rs`).
+    GroundwaterProtection,
+    /// Settlement boundaries: strictness `q` steers the share `q` of the new building land to
+    /// the units with settlement, outside flood and protection zones (`land_take.rs`).
+    SettlementBoundaries,
+    /// Cap on the land take with retention areas kept free: strictness `q` caps the land take
+    /// at `effect_scale (1 - q)` ha a day and cheapens floodplain works (`land_take.rs`).
+    LandTakeCap,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -177,6 +190,11 @@ pub enum LevelFormat {
     /// The level as a share of GDP in percent; `{money}` is the levy in million EUR per year
     /// at the current GDP.
     GdpShare,
+    /// The level as a return period in years, a bare number (the text names the unit: "the
+    /// {value}-year flood").
+    ReturnYears,
+    /// A cap in hectares a day that falls with the level: `effect_scale (1 - level)` ha.
+    HaPerDayCap,
 }
 
 /// A named step of a policy level: the name applies from `from` up to the next step.
@@ -653,6 +671,13 @@ pub struct FloodRules {
     pub regional_share: f64,
     /// Return period of a finished flood-protection project, years.
     pub design_return_years: f64,
+    /// Return period below which the flood maps flood nothing (bankfull), years; between it and
+    /// the first map the footprint grows linearly in the log of the years (`flood_maps.rs`).
+    pub map_onset_years: f64,
+    /// Whether the flood maps value the damage of the units they cover (`true`) or only give the
+    /// flood-zone people and areas of the levee quote, the analysis and the views, the damage
+    /// staying with the power law (`false`; `docs/modules/flood-maps.md`, decision rule).
+    pub map_damage: bool,
     /// Largest return period a message names; rarer floods are "beyond the record" (the record
     /// of the flood statistics supports estimates up to a few times its length).
     pub max_shown_return_years: f64,
@@ -715,6 +740,13 @@ pub struct Rules {
     pub outbreak_response: OutbreakRules,
     pub flood: FloodRules,
     pub drought_response: DroughtRules,
+    /// Links to the simulation (`links.rs`); a missing section switches its link off.
+    #[serde(default)]
+    pub water_weather: Option<crate::links::WaterWeatherRules>,
+    #[serde(default)]
+    pub water_restrictions: Option<crate::links::WaterRestrictionRules>,
+    #[serde(default)]
+    pub capital_loss: Option<crate::links::CapitalLossRules>,
 }
 
 // ---- society.toml ----
@@ -849,6 +881,10 @@ pub struct CountryData {
     /// Years in which the largest camps govern together (`politics`).
     #[serde(default)]
     pub grand_coalition: Option<crate::politics::tables::GrandCoalition>,
+    /// Asset values of the flood maps (`flood_maps.rs`); `None`: a package's flood maps count
+    /// no damage.
+    #[serde(default)]
+    pub flood_assets: Option<crate::flood_maps::FloodAssets>,
 }
 
 #[derive(Deserialize)]
@@ -889,6 +925,9 @@ pub struct Config {
     pub food: Option<crate::food::FoodConfig>,
     /// Camps, governments and coalitions (`politics.toml`; `None` without the file: simple elections).
     pub politics: Option<crate::politics::PoliticsTables>,
+    /// Parameters of the zoning laws (`zoning.toml`; `None` without the file: the laws act on
+    /// nothing).
+    pub zoning: Option<crate::zoning::ZoningConfig>,
 }
 
 impl Config {
@@ -922,6 +961,7 @@ impl Config {
             energy: None,
             food: None,
             politics: None,
+            zoning: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -976,6 +1016,12 @@ impl Config {
         Ok(self)
     }
 
+    /// Adds the parameters of the zoning laws (text of the common `zoning.toml`; empty = none).
+    pub fn with_zoning(mut self, common: &str) -> Result<Config, String> {
+        self.zoning = crate::zoning::ZoningConfig::parse(common)?;
+        Ok(self)
+    }
+
     /// Adds the camps, governments and coalitions (text of `politics.toml`; empty text = none).
     pub fn with_politics(mut self, text: &str) -> Result<Config, String> {
         if text.trim().is_empty() {
@@ -1022,7 +1068,8 @@ impl Config {
             &optional(region.join("food.toml"))?,
             &optional(region.join("food_history.csv"))?,
         )?
-        .with_politics(&optional(common.join("politics.toml"))?)
+        .with_politics(&optional(common.join("politics.toml"))?)?
+        .with_zoning(&optional(common.join("zoning.toml"))?)
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {
@@ -1099,6 +1146,18 @@ impl Config {
         ] {
             need(&mut errs, "rules", n, s);
         }
+        for (n, s) in [
+            ("water_weather", r.water_weather.as_ref().map(|x| &x.source)),
+            (
+                "water_restrictions",
+                r.water_restrictions.as_ref().map(|x| &x.source),
+            ),
+            ("capital_loss", r.capital_loss.as_ref().map(|x| &x.source)),
+        ] {
+            if let Some(s) = s {
+                need(&mut errs, "rules", n, s);
+            }
+        }
         let c = &self.country;
         need(&mut errs, "country", &c.country.name, &c.country.source);
         for e in &c.election {
@@ -1124,6 +1183,18 @@ impl Config {
         }
         if f.exposure.first().is_some_and(|p| p[0] < 1.0) {
             errs.push("flood.exposure: return periods start at 1 year".into());
+        }
+        if f.map_onset_years < 1.0 {
+            errs.push("flood.map_onset_years: at least 1 year".into());
+        }
+        if let Some(a) = &c.flood_assets {
+            need(&mut errs, "country", "flood_assets", &a.source);
+            if a.class.is_empty()
+                || a.reference_gdp_meur <= 0.0
+                || a.class.iter().any(|k| k.max_damage_eur_m2 < 0.0)
+            {
+                errs.push("flood_assets: needs classes, values >= 0 and a reference GDP".into());
+            }
         }
         if r.grants.payout_years < 0.25 || r.grants.pace_min > r.grants.pace_max {
             errs.push("grants: bad payout or pace range".into());

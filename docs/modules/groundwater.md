@@ -18,6 +18,11 @@ every cell to its drain level. `StepBalance::link_flow` reports the flow of ever
 carries nitrate and solids with it, `docs/modules/quality.md`). Managed recharge (`docs/modules/managed-recharge.md`)
 adds the water of basins, injection wells and bank filtration to the recharge of the cell the day after it was taken.
 
+The aquifer is the game's only groundwater model. The MODFLOW 6 valley model (`docs/modules/modflow.md`) is an offline
+reference tool and does not correct it: a yearly correction from MODFLOW, measured on the game's schedule (2026-12-19), left
+the held-out heads at the eHYD wells (anomaly correlation 0.22 alone, 0.20 to 0.23 corrected) and the low flows (Q95, MAM7)
+of Greimpersdorf unchanged or worse, while adding water without a physical flux.
+
 ### 1.1 Groundwater divides (country model, 2026-12-16)
 
 One head per unit hides the ridge between two valleys: the water table rises under it, and the groundwater divides where

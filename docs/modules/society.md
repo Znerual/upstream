@@ -23,6 +23,7 @@ sourced facts are listed under "Sources and status".
 | `opposition.rs` | after a lost election: motions, their chance and compromise, political capital |
 | `projects.rs` | build, operate, maintain, decay, retire; capacity totals |
 | `economy.rs` | output gap from shortages, GDP, budget closure |
+| `links.rs` | links to the simulation: heat response and use restrictions of the household demand, lasting output losses of floods and chronic shortages (section "Links to the simulation") |
 | `mandatory.rs` | mandatory recurring costs of the water fund: network, grants to municipalities, outbreak response, administration and hydrographic service, research staff, flood repair, drought emergency supply |
 | `diplomacy.rs` | neighbours, treaties, compliance with observation rules, proposals, complaints, sanctions, AI, summits |
 | `turn.rs` | `resolve_turn`, `Decisions`, `Event`, `TurnResult` |
@@ -154,7 +155,9 @@ modelled: a second partner in the player's coalition, votes of single camps on s
 ## Policies and laws
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
-road_salt_limit, tax, carbon_price, residual_flow, peaking_limit, renewables, public_health, grants, soil_protection. Each has a level range with default (= not in force) or choices
+road_salt_limit, tax, carbon_price, residual_flow, peaking_limit, renewables, public_health, grants, soil_protection,
+flood_zone_ban, groundwater_protection, settlement_boundaries, land_take_cap (the zoning laws,
+`docs/modules/zoning.md`). Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -162,10 +165,12 @@ maximum level, scaled by position between default and bound).
 Player-facing texts (`[policy.display]` of `policies.toml`, `policy_text.rs`): the `unit` of a
 policy stays the developer description of the level in model terms; the Law window, the Climate
 and Health windows show instead an explanation of the law and a sentence for every level. The
-number of a level has one of four formats: `percent` (env_flow: share of the mean flow),
+number of a level has one of six formats: `percent` (env_flow: share of the mean flow),
 `effect_percent` (strictness laws: the cut at full compliance, `100 effect_scale q` %),
 `tariff_eur` (the price ratio times the country's `tariff_ref_eur_m3`) and `gdp_share` (percent of
-GDP with the levy in million EUR per year at the current GDP). A sentence for the default level
+GDP with the levy in million EUR per year at the current GDP) and `return_years` (flood_zone_ban: the return
+period of the banned zone as a bare number, "the {value}-year flood") and `ha_per_day_cap` (land_take_cap: the
+cap `effect_scale (1 - level)` in ha a day). A sentence for the default level
 (`off`) and named ranges of the level (`steps`, e.g. Light, Moderate, Strict) are optional;
 allocation choices carry an `explain` sentence each. `Config::validate` rejects a policy without
 these texts.
@@ -173,8 +178,9 @@ these texts.
 Sections of the Law window (`frontend/scripts/action_panels.gd`; flags of `UpstreamActions.policies`): the
 water laws (allocation, environmental flow, pumping quota, tariff, municipal grants), "Energy and hydropower" (carbon
 price, residual flow, peaking limit, wind and solar programme; `docs/modules/hydropower.md`),
-"Towns and buildings" (the water-saving building code), "Public health" (public-health law) and "Land, fields
-and roads" (soil protection, fertiliser and road-salt limits). Every law row has the explanation and level
+"Towns and buildings" (the water-saving building code, the building ban in flood zones, the settlement boundaries,
+the land-take cap), "Public health" (public-health
+law) and "Land, fields and roads" (soil protection, fertiliser and road-salt limits, groundwater protection zones). Every law row has the explanation and level
 sentence of `[policy.display]`, the setting in force and a coming change, the slider with the quote (political
 capital, delay, one-off cost, enforcement per year at full enforcement, change of every group's target
 approval; `Campaign::policy_effects`), preview, enact, cancel and repeal. The inspector of the water use view
@@ -205,6 +211,10 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | carbon_price c, renewables q | the energy mix of `energy.rs` (`docs/modules/hydropower.md`): fuel switch, imports, the rest of the economy, the programme; `SimInputs::energy_emissions` for the climate layer |
 | residual_flow q, peaking_limit q | `SimInputs::residual_flow_level`, `peaking_limit_level`; the game maps them to the plants' operation (`hydro.rs`) |
 | soil_protection q | `compaction_multiplier = 1 - 0.4 q_eff` on the target compaction of the fields of the player's units (`docs/modules/soil.md`, Game levers) |
+| flood_zone_ban T | `ZoningInputs::flood_ban_years = T` and `flood_ban_share` = compliance once in force; the adapter keeps that share of the flood-zone part of each unit's growth out of the zone of T (`actions/zoning.rs`, `docs/modules/zoning.md`) |
+| settlement_boundaries q | `ZoningInputs::settlement_level = q_eff`; that share of each year's new built-up land follows the strict rule (more weight on the settlement, none in the 100-year zone and the protection zones), the total unchanged (`docs/modules/zoning.md` section 6) |
+| land_take_cap q | `ZoningInputs::land_take_cap_ha_day = 30 (1 - q_eff)` for q_eff > 0 and `retention_level = q_eff`; the new built-up land of a year above the cap is scaled down, and floodplain works cost `1 - 0.3 q_eff` of their price |
+| groundwater_protection q | `ZoningInputs::protection_level = q_eff`, `protection_cut = 0.4`; the nitrogen surplus of a unit's farmland times `1 - 0.4 q_eff z`, z the share of the unit in the recharge area of its public wells and springs (`docs/modules/zoning.md`) |
 | grants (municipal_grants) level g | grant rate = statutory rate of the year + g_eff; pace of the connection programme `1 + 4 (rate - statutory)` (0.5 to 2); the adapter shifts the connected share of the demand rows and the sewer share of the quality chain by the lead (`mandatory.rs`, Mandatory costs) |
 
 ## Projects
@@ -224,7 +234,8 @@ capacities after condition and the sites of operating border stations.
 ## Economy and budget
 
 Potential GDP follows the region's historic real GDP series (`regions/<region>/gdp.csv`, below) or,
-without a table, grows at the trend of `rules.toml`; the output gap is `sum_s gdp_share * sensitivity * unserved
+without a table, grows at the trend of `rules.toml`, lowered for some years by capital lost to floods and by chronic
+shortages (section "Links to the simulation"); the output gap is `sum_s gdp_share * sensitivity * unserved
 share` plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
 season, so output recovers after a drought. Budget per season: revenue = water levy + tariff
 receipts (`ratio * reference tariff * delivered household and industry volume * (1 -
@@ -274,6 +285,74 @@ The tariff stays at the 1950 price: no long historic real water-price series was
 water supply starts in 1996, ÖVGW tariff statistics were not located), so there is nothing to apply from 1950.
 Population is not a game table of its own: the simulation takes it from the region's population
 grids scaled to Statistik Austria censuses (`region.toml`), so no population series was added.
+
+## Links to the simulation (`links.rs`, `weather_links.rs`, `actions/weather.rs`)
+
+Since 2026-12-19 (branch `game/links-1`) four quantities of the society layer answer the simulated weather, harvest,
+shortages and floods instead of following only tables. Each link has its own section in the configuration; removing it
+(or setting its coefficient to zero) switches the link off, and with all four off the results are those of before
+(the before-and-after measurement ran the same binary with both sets of tables, validation entry of 2026-12-19).
+
+| Link | Section | Equation | Record years |
+|---|---|---|---|
+| Household water and heat | `[water_weather]`, `rules.toml` | household claims of the season times `1 + b_s (T - T_n,s)`, clamped to 8 % | applies: the demand table holds no weather |
+| Use restrictions after shortages | `[water_restrictions]`, `rules.toml` | next season's household multiplier times `1 - S`, `S >= cut min(1, x / x_full)` | applies |
+| Electricity demand and degree days | `[weather]`, `energy.toml` | `D (h dHDD / HDD_n + c dCDD / CDD_n)` on the season's consumption | zero: reference is the observed weather of the same days |
+| Domestic food price and harvest | `domestic_flexibility`, `domestic_expectation_years`, `food.toml` | farm-gate price change `d = k (1 - A / E)`, `E` mean of the last five harvests | applies; the import price record is untouched |
+| Lasting output losses | `[capital_loss]`, `rules.toml` | potential times `1 - L / (K_Y Y) - scar` | zero: both start after the observed GDP years |
+
+**Household water and heat.** `T` is the mean air temperature of the season's days (mean of the daily minimum and
+maximum of the package), weighted by the household demand of the units at the start; `T_n,s` is the mean of the same
+season over the normal period 1991-2020 (the part the package's record covers). The response per kelvin `b_s` is 0 in
+winter, 1 % in spring and autumn and 2 % in summer (garden watering, pools, showers). The game applies the factor in
+`Game::advance_season` after the weather of the season exists (record days or the days of the weather generator) and
+before the first day, on the household claims of every node, so a hot summer raises the demand of that summer and its
+shortage; `Game::last_heat` keeps the anomaly and the factor. Previews do not apply it. No published coefficient was
+found (see the sources); the values are estimates bounded by the Austrian end-use study: outdoor use about 10 to 20 L
+per person and day in houses with gardens and annual means that differ by at most 3 L per person and day between years
+(Neunteufel et al. 2024).
+
+**Use restrictions.** `x` is the share of the player's household demand that went unserved because the water was not
+there (dry source, low-flow rule, source shared out: `mandatory::is_drought`; a missing intake or pipe does not count).
+The next season's saving is at least `S = 0.23 min(1, x / 0.1)`; of a new saving 65 % persists (habits, replaced
+appliances) and fades to 5 % in ten years, the rest returns within a year. The saving multiplies the household demand
+multiplier of `SimInputs` (`links::with_conservation`) outside the smoothing of tariff and code, so restrictions act at
+once. A new or tighter restriction is the message "Water-use restrictions after the drought ...". Cut and persistence:
+Nemati, Tran and Schwabe 2023 (California mandate of 2015-16: -23 % during it, 65 % of the cut still present in the
+three years after); the threshold of full restrictions and both time constants are estimates.
+
+**Electricity and degree days.** `energy.rs` and `docs/modules/hydropower.md` section 4. The adapter computes the
+Eurostat degree days per unit and day and weights them like the temperature. While a season lies in the weather record
+its reference is the observed degree days of the same days, kept as read at the start, so the electricity record of the
+years 1970 to the last record year (and the GDP-scaled years before) stays exactly the record; only the sandbox warming
+or the collapse of the Atlantic circulation move it there. After the record the reference is the normal 1991-2020: the
+warming of the game's climate lowers the heating and raises the cooling consumption. Heating share 0.08 and cooling share
+0.001 of the annual consumption are derived from Toeglhofer et al. 2012 (EL.ADAPT, Austria).
+
+**Food price and harvest.** `food.rs` and `docs/modules/food-trade.md`: the simulated national yield anomaly against
+the mean of the last five harvests moves the farm-gate price of the domestic produce by `0.2 (1 - A / E)`; the consumer price takes it with the domestic share of the
+supply, the farm income with all of the production (a partial natural hedge). The chance and size of world price spikes
+after the record are not linked: no source ties a European harvest to world price spikes.
+
+**Lasting output losses.** Flood damage destroys capital; 95 % of it is uninsured in Austria (Rechnungshof 2025). The
+uninsured part `L` (`LinksState::lost_capital_meur`) produces nothing until it is rebuilt, 95 % within three years
+(exponential): potential output is lower by `L / K_Y` with the capital-output ratio `K_Y = 5.5` (the lost capital has the
+average productivity of capital, Hallegatte and Vogt-Schilb 2019; Penn World Table 10.01 for Austria). While the GDP
+series observes the year the floods are in the record and add nothing, as for world events. A season's shortage output
+gap above 0.1 % of GDP adds a tenth of its excess to a scar of the potential output that fades to 5 % in two years
+(Zaveri et al. 2023 for the persistence of drought effects; the size is an estimate). The scar, too, starts only after
+the observed GDP years: the passive replay of the record already has shortage gaps of 1 to 3 % in some seasons (the
+model's own stress), and counted in the record they lowered the replayed GDP by 0.6 % on average (Austria, seed 1,
+first measurement); the season's output gap of a shortage still acts there. Repeated floods or droughts within the recovery time add up. The factor on the
+potential is kept as `LinksState::potential_factor`; without a GDP series the trend grows from the potential before the
+losses, so a loss does not shift the trend for ever. Floods that destroy uninsured capital give the message "The floods
+destroyed ... million EUR of uninsured homes, firms and roads ...". The short output gap of a flood
+(`output_loss_per_damage`, disruption of the season) stays as before and is not the same loss: one is the season's
+disruption, the other the missing capital until it is rebuilt.
+
+State: `CountryState::links` (`LinksState`: savings, lost capital, scar, potential factor; saves without it start at
+zero). Adapter: `weather_links::WeatherNormals` (normals and observed degree days of the record, built at the first
+season), `weather_links::HeatOrder` (ordered in `Campaign::prepare`, applied once in `Game::advance_season`).
 
 ## Mandatory costs (`mandatory.rs`)
 
@@ -365,12 +444,19 @@ people times `1 + (k - 1) * 0.2` (a catchment flood stands for a flood in a fift
 percent of annual GDP of damage (cap 12) and costs `0.3 * damage / GDP` of the season's output.
 Reconnected floodplains, polders and storm-water basins (roadmap item 14) act as a lower `Q`: they lower the simulated
 peak of their reach and the reaches below, without changing the damage function.
+**Flood maps.** A package with `flood/exposure.csv` (the Austrian packages from 2026-12-19) has the JRC river flood
+hazard maps per unit: footprint (area, depth, people, damage-equivalent area per land-use class) by return period and a
+protection standard per unit (`docs/modules/flood-maps.md`). They give the flood-zone people of the levee quote and the
+levee cover and the analysis measure; the damage stays with the power law above (`[flood] map_damage = false`) because
+the maps did not meet the decision rule of 2026-12-19 (2013 at 0.08 times the recorded loss; `docs/validation.md`
+2026-12-19-04). With `map_damage = true` the mapped units are valued on the maps.
 
 **How prevention lowers the costs (through the simulation, not by discounts).**
 
 | Cost | Lever | Test |
 |---|---|---|
 | Flood repair | levees raise `Q_p` to the HQ100 of the unit (same hydrology, lower damage) | `actions::costs::tests::flood_protection_lowers_flood_repair_with_the_same_hydrology`, `mandatory::tests::protection_and_lower_peaks_reduce_flood_damage` |
+| Flood repair (flood maps, `map_damage = true`) | levees protect their share of the mapped 100-year zone up to the design flood; lower peaks shrink the footprint | `actions::flood_maps_tests::levees_keep_the_mapped_zone_dry_up_to_the_design_flood`, `mandatory::tests::levees_and_lower_peaks_reduce_the_mapped_damage` |
 | Flood repair | a reservoir lowers the simulated peak of its reach | `actions::costs::tests::reservoir_lowers_peaks_and_flood_repair` |
 | Flood repair | a reconnected floodplain and a polder lower the peaks of their unit; Greimpersdorf 1954-2023: repair -42 % (all floodplain reconnected), -91 % (polders), `docs/validation.md` | `actions::flood_land_tests::floodplain_and_polder_lower_peaks_and_flood_repair` |
 | Flood repair | none below the protection, rising above | `mandatory::tests::no_damage_below_the_protection_and_rising_above_it`, `turn::tests::flood_damage_enters_budget_events_approval_and_output` |
@@ -588,6 +674,12 @@ shown as health messages). The public-health law is in the Law window (section P
 | Neighbour dependency (upstream, downstream, shared) | river geography from general knowledge | estimated; numbers (relation, trust, trade share) are game design |
 | Tennant fractions (10 % minimum, 30 % good) used as the env_flow range | Tennant 1975/1976 via docs/modules/water-use.md | verified there |
 | All group weights, stances, thresholds, probabilities | game design | estimated |
+| Household water use 138 L per person and day, outdoor use about 10 (row houses) to 20 L (detached houses), annual means at most 3 L apart, no correlation with climate indices | Neunteufel, Dafanek, Grunert, Stelzl and Fuchs-Hanusch 2024, Wasserverbrauch in österreichischen Haushalten, BMLRW and ÖVGW (read, sections 3.3.2, 4.1.1) | verified; bounds the heat response, whose values 0 / 1 / 2 / 1 % per K are estimates |
+| Restriction cut 23 % (0.261 log points) and 65 % of it persisting over three years | Nemati, Tran and Schwabe 2023, Water Resources Research 59(4), e2022WR032169 (read, Table 1 column 4) | verified for one Californian utility; full-restriction threshold and time constants estimated |
+| Heating share 0.08 and cooling share 0.001 of the electricity consumption | derived from Töglhofer et al. 2012, EL.ADAPT, 12. Symposium Energieinnovation, TU Graz (read: -7 to -14 % heating and +37 to +144 % cooling electricity, net -0.5 to -1.2 % for +1.4 to +2.5 K); degree days after Eurostat nrg_chdd | derived |
+| Domestic price flexibility 0.2 | Feng et al. 2014, EuroChoices 13(3) (abstract: EU wheat price follows French and German yields); EU wheat -9 % and Matif +17 % in 2018 (press summaries, not read) | estimated |
+| Uninsured share of flood damage 95 %, capital-output ratio 5.5, output loss = asset loss times Y/K, only uninsured losses cost output | Rechnungshof press release 10 October 2025 (read); Penn World Table 10.01 (computed); Hallegatte and Vogt-Schilb 2019 (read as WPS 7885, eq. 5); von Peter, von Dahlen and Saxena 2012, BIS WP 394 (read) | verified / derived; reconstruction in three years estimated |
+| Persistence of drought output losses about two years | Zaveri, Damania and Engle 2023, World Bank working paper Droughts and Deficits (read) | verified for the time; the size of the scar is estimated |
 
 Before release these need primary sources: BML/BMLUK cost data for Austrian plants, a dam cost
 database (for example ICOLD or national data), Statistik Austria series for GDP, population and
@@ -602,7 +694,8 @@ sector shares, and the elasticity papers.
    `permit_scale`; scale the nitrogen surplus and road-salt loads by the two multipliers; scale
    the flow entering from each neighbour by `border_flow_factor`; set reservoir, well, treatment,
    wastewater, pipeline and desalination capacities from `capacity` (condition included).
-3. Simulate the season. For each day pass `BasinDay::allocation` to
+3. Before the first day of the season, once its weather exists, the game multiplies the household claims by the heat
+   factor the campaign ordered (`weather_links::HeatOrder`). Simulate the season. For each day pass `BasinDay::allocation` to
    `SummaryBuilder::add_allocation(&alloc, &roles, 1.0)`, and the health `Outcome` of each exposure
    group to `add_health`. Finish with `finish(served_share, capital_reserve_m3, ecology_index,
    emissions_index, borders)`. The adapter derives `ecology_index` (share of reach-days with flow

@@ -1,0 +1,36 @@
+# Depth-damage functions of the flood maps (upstream-cli flood exposure, sim/upstream-cli/src/flood_cmd.rs;
+# docs/modules/flood-maps.md): the damage factor (0 to 1 of the maximum damage) of each damage class at a water depth
+# in m, linear between the points, 0 without water and the last factor beyond the last depth. The classes are the
+# columns of the land-use class table (flood_damage_corine.csv) and the [flood_assets] values of the country's
+# society.toml.
+#
+# Source: JRC global flood depth-damage functions database, continent EUROPE (Huizinga, de Moel and Szewczyk 2017,
+# Global flood depth-damage functions: methodology and the database with guidelines, EUR 28552 EN,
+# doi:10.2760/16510; spreadsheet copy_of_global_flood_depth-damage_functions__30102017.xlsx, tab "Damage functions",
+# European functions of October 2017, read). The report prints the European residential curve only as a figure; the
+# spreadsheet tabulates it. Infrastructure is the class "Infrastructure - roads". Status: verified (transcribed).
+
+[[curve]]
+class = "residential"
+depth_m = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]
+factor = [0.25, 0.40, 0.50, 0.60, 0.75, 0.85, 0.95, 1.00]
+
+[[curve]]
+class = "commercial"
+depth_m = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]
+factor = [0.15, 0.30, 0.45, 0.55, 0.75, 0.90, 1.00, 1.00]
+
+[[curve]]
+class = "industrial"
+depth_m = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]
+factor = [0.15, 0.27, 0.40, 0.52, 0.70, 0.85, 1.00, 1.00]
+
+[[curve]]
+class = "roads"
+depth_m = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]
+factor = [0.25, 0.42, 0.55, 0.65, 0.80, 0.90, 1.00, 1.00]
+
+[[curve]]
+class = "agriculture"
+depth_m = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]
+factor = [0.30, 0.55, 0.65, 0.75, 0.85, 0.95, 1.00, 1.00]

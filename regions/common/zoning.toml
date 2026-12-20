@@ -1,0 +1,57 @@
+# Parameters of the zoning laws (docs/modules/zoning.md): the building ban in flood zones, the groundwater
+# protection zones, new building land and the retention areas (laws flood_zone_ban, groundwater_protection,
+# settlement_boundaries and land_take_cap of policies.toml). Region-independent; read by
+# sim/upstream-game/src/zoning.rs, applied by sim/upstream-godot/src/actions/zoning.rs.
+
+[flood_ban]
+# A unit with at most this share of its people in the banned zone builds all of the kept-out growth elsewhere in the
+# unit; above it the share (s - room_share) / (1 - room_share) of that growth moves to its neighbours on the river
+# network (units in narrow valleys whose settlements lie mostly in the zone).
+room_share = 0.5
+status = "estimated"
+source = "Game design. No Austrian figure on how much growth a ban pushes out of a municipality was found; the share of new buildings in river flood zones fell from 10.6 to 8.1 % in Austria over 1919-2012 while the national stock grew (Fuchs, Keiler and Zischg 2015, NHESS 15, 2127-2142), so most growth finds room outside the zones."
+
+[protection]
+# Recharge area of an intake = its abstraction / (recharge_share x precipitation surplus of its unit), the annual
+# inflow area (Jahreszustrombereich) that zone III covers for important intakes after OeVGW W72.
+recharge_share = 0.5
+min_recharge_mm = 50.0
+abstraction_seasons = 4.0
+status = "estimated"
+source = "Recharge share: about 27 km3 of the 1,190 mm of precipitation become groundwater recharge in Austria (Wasserschatz Oesterreichs, BMLRT 2021), about half of the precipitation surplus of about 55 km3 (derived, the surplus not read in the source). Zone III covers at least the 60-day inflow area and for important intakes the annual inflow area (Land Oberoesterreich, Leitlinie Trinkwasser-Schutzgebiete 2021, after OeVGW W72). Lowest recharge: northern Burgenland 76 mm, Marchfeld 133 to 175 mm a year (OEPUL evaluation 2017); 50 mm is an estimate below them. Averaging period: estimate."
+
+[land_take]
+# New building land after the last year of the land-cover record (2023; CORINE is held from 2018): the households of
+# the year (people of the demand tables over the mean household size) times the CORINE built-up area per new household,
+# allocated to the units by `rule`. The record years replay the record unless a law moves or caps their growth.
+after_record = true
+# CORINE built-up growth of the Austrian units 2006-2018 (144 km2 in growing units, the package's land-cover history)
+# over the new private households of those years (about 3,490,000 to 3,916,000, interpolated between the censuses
+# 1991, 2011 and 2021): about 340 m2 per household. The same ratio for 1990-2006 is about 1,300 m2 (663 km2 over about
+# 480,000 households): the land take has slowed (UBA: over 27 ha a day in 2009, 11.3 ha a day as the 3-year mean of
+# 2021), and the CORINE 2000 and 2006 revisions add changes. The recent ratio is used.
+built_per_household_m2 = 340.0
+# CORINE growth 2006-2018 of 3.3 ha a day against the UBA land take of those years of about 19 ha a day (UBA
+# Flaecheninanspruchnahme series: about 24 ha a day 2006-2008, over 27 in 2009, about 22 2010-2012, 17 to 20
+# 2013-2015, about 13 2016-2018; read from the UBA reports, estimate): CORINE's 25 ha mapping unit misses most single
+# houses and roads.
+corine_per_uba = 0.17
+# Private households: census 1951 2,205,000 (3.11 people), 1971 2,571,000 (2.88), 1991 3,013,000 (2.54), 2011
+# 3,649,000 (2.30), 2021 4,030,000 (2.22); 2024 4,144,500 (2.21); projection 2050 about 4.5 million at 2.04
+# (Statistik Austria, Haushaltsprognose).
+household_size = [[1951.0, 3.11], [1971.0, 2.88], [1991.0, 2.54], [2011.0, 2.30], [2021.0, 2.22], [2024.0, 2.21], [2050.0, 2.04]]
+# Allocation rule (upstream_game::land_take): ln built-up share, ln people per km2, relief (km per km), share of the
+# people in the 100-year flood zone; fitted on the CORINE growth 1990-2006 of the Austrian units
+# (examples/land_take_fit.rs), checked on 2006-2018 (docs/modules/zoning.md, section 6).
+rule = [-0.538, 0.870, -14.049, 1.168]
+# Settlement boundaries at full strictness: weight added on the existing settlement (towns grow inwards), and no new
+# building land in the flood zone of 100 years and in the protection zones of the intakes.
+settlement_weight = 1.0
+status = "derived"
+source = "Built-up history of the package (CORINE 1990-2018 on the WorldCover base, docs/modules/landcover.md); households of the censuses (Statistik Austria); UBA land take series (Umweltbundesamt, Flaecheninanspruchnahme); settlement weight: estimate."
+
+[retention]
+# Floodplain reconnection and polders on land kept free of building: no building land to buy out or compensate.
+cost_cut = 0.3
+status = "estimated"
+source = "Estimate: land purchase and compensation are a large part of the cost of floodplain reconnection and polders in Austria (Machland Sued: 5.5 and 5 million EUR for the relocation of about 65 to 100 people; Eferding: 24.7 million EUR for 47 relocated buildings, about 537,000 EUR each). Kept-free retention areas after WRG-GZPV section 10 and NOe ROG 2014 section 15(7) avoid that part; 30 % of the price is an estimate."

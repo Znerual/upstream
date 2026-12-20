@@ -71,3 +71,13 @@ import_shift_eur_t = 100.0
 nonpower_cut_max = 0.5
 nonpower_cut_eur_t = 150.0
 pass_through = 1.0
+
+# Degree-day response of the consumption (sim/upstream-game/src/energy.rs, docs/modules/hydropower.md section 4): the
+# season's consumption changes by D (heating_share dHDD / HDD_n + cooling_share dCDD / CDD_n), with the degree days of
+# the season against the observed weather of the same days in the record and against the normal after it, and the normal
+# annual sums. Removing the section switches the response off.
+[weather]
+heating_share = 0.08
+cooling_share = 0.001
+status = "derived"
+source = "Toeglhofer, Habsburg-Lothringen, Prettenthaler, Rogler and Themessl 2012, EL.ADAPT: Impacts of Climate Change on Electricity Demand, 12. Symposium Energieinnovation, TU Graz (read, abstract and section 3.1): daily ENTSO-E load of Austria in a smooth-transition regression; for 2011-2050 against 1961-1990 (+1.4 to +2.5 K) the temperature-driven heating electricity falls by 7 to 14 %, the cooling electricity rises by 37 to 144 %, the net change is -270 to -670 GWh a year (-0.5 to -1.2 % of the consumption) and the fall of heating is 4 to 20 times the rise of cooling. Derived by us: the heating part is about 0.97 % of the consumption at the middle of the ranges (net 0.85 %, ratio 8), so the heating-sensitive share is 0.97 / 10.5 = 0.09 of the consumption; times the response of heating electricity to the heating degree days (-7 to -14 % against about -9 to -16 % of the degree days for that warming, about 230 heating days a year of 3,400 K d, Eurostat nrg_chdd) of about 0.85 this gives 0.08. Cooling: 0.12 % of the consumption over a change of about 90 %, times about 0.6 for the larger relative change of the cooling degree days, gives 0.001. The small net response agrees with Wenz, Levermann and Auffhammer 2017, PNAS 114(38), E7910-E7918 (read: Austria near neutral under warming). Degree days: Eurostat, metadata of Cooling and heating degree days by country (nrg_chdd), read 2026-12-19: HDD = 18 C - T on days with a mean temperature T at most 15 C, CDD = T - 21 C on days of at least 24 C."

@@ -230,6 +230,13 @@ pub struct Landscape {
     irrigation: Option<Irrigation>,
     /// Units whose land use the player has changed.
     player_changed: Vec<bool>,
+    /// Built-up share added to every unit by the zoning laws and the land take after the record
+    /// (`actions/zoning.rs`), share of the unit area; empty without them. Taken from cropland
+    /// and grassland.
+    built_offset: Vec<f64>,
+    /// The offset already in the land use of a unit the player changed (its shares follow only
+    /// the change of the offset).
+    applied_offset: Vec<f64>,
     /// Moisture-recycling feedback of land-use change (`landscape/moisture/`), roadmap item 13.
     moisture: Option<Feedback>,
     /// Local temperature offsets of the land-cover classes (`[local_climate]` of the class table).
@@ -364,6 +371,8 @@ impl Landscape {
             prev_nodes: Vec::new(),
             irrigation: None,
             player_changed: vec![false; units],
+            built_offset: Vec::new(),
+            applied_offset: Vec::new(),
             moisture: None,
             local_climate: None,
             reference_shares: Vec::new(),
@@ -1055,6 +1064,7 @@ impl Landscape {
             } else {
                 row.clone()
             };
+            let target = self.with_built_offset(u, target);
             // With a wetland layer the wetland store owns the wetland area; the history's
             // wetland group is not run as land tiles as well.
             let target = self.without_wetland_group(basin, target);
@@ -1069,6 +1079,90 @@ impl Landscape {
         if let (Some(q), Some(lc)) = (self.quality.as_mut(), basin.landcover.as_ref()) {
             q.set_land_shares(land_shares(lc, self.units));
         }
+    }
+
+    /// `target` with the built-up offset of unit `u` (`built_offset`): built-up land added from
+    /// cropland and grassland in proportion (or given back to them), as far as they reach. A
+    /// unit the player changed takes only the change since the last year.
+    fn with_built_offset(&mut self, u: usize, mut target: Vec<f64>) -> Vec<f64> {
+        let Some(&offset) = self.built_offset.get(u) else {
+            return target;
+        };
+        if self.applied_offset.len() != self.units {
+            self.applied_offset = vec![0.0; self.units];
+        }
+        let delta = if self.player_changed[u] {
+            offset - self.applied_offset[u]
+        } else {
+            offset
+        };
+        self.applied_offset[u] = offset;
+        if delta == 0.0 {
+            return target;
+        }
+        let col = |n: &str| self.class_names.iter().position(|c| c == n);
+        let (Some(b), Some(c), Some(g)) = (col("built"), col("crop"), col("grass")) else {
+            return target;
+        };
+        let open = target[c] + target[g];
+        let d = if delta > 0.0 {
+            delta.min(open)
+        } else {
+            delta.max(-target[b])
+        };
+        if d == 0.0 {
+            return target;
+        }
+        target[b] += d;
+        if open > 0.0 {
+            let (fc, fg) = (target[c] / open, target[g] / open);
+            target[c] = (target[c] - d * fc).max(0.0);
+            target[g] = (target[g] - d * fg).max(0.0);
+        } else {
+            target[g] -= d;
+        }
+        target
+    }
+
+    /// Sets the built-up offsets of the units (share of each unit's area; empty: none). They
+    /// enter the land use at the start of the next year.
+    pub fn set_built_offsets(&mut self, offsets: &[f64]) {
+        if offsets.is_empty() && self.built_offset.is_empty() {
+            return;
+        }
+        self.built_offset = offsets.to_vec();
+    }
+
+    /// The built-up offsets in force (share of each unit's area).
+    pub fn built_offsets(&self) -> &[f64] {
+        &self.built_offset
+    }
+
+    /// Built-up share of every unit in the land-cover record of `year` (the record's last year
+    /// after it), `None` without a land-cover layer.
+    pub fn record_built_shares(&self, year: i32) -> Option<Vec<f64>> {
+        let d = self.landcover.as_ref()?;
+        let b = self.class_names.iter().position(|c| c == "built")?;
+        Some(d.shares_in(year).iter().map(|row| row[b]).collect())
+    }
+
+    /// Cropland and grassland share of every unit in the land-cover record of `year`: the land
+    /// that new building land can take (`with_built_offset`). `None` without a land-cover layer.
+    pub fn record_open_shares(&self, year: i32) -> Option<Vec<f64>> {
+        let d = self.landcover.as_ref()?;
+        let col = |n: &str| self.class_names.iter().position(|c| c == n);
+        let (c, g) = (col("crop")?, col("grass")?);
+        Some(
+            d.shares_in(year)
+                .iter()
+                .map(|row| row[c] + row[g])
+                .collect(),
+        )
+    }
+
+    /// Last year of the land-cover record, `None` without one.
+    pub fn record_last_year(&self) -> Option<i32> {
+        Some(self.landcover.as_ref()?.history.last_year())
     }
 
     /// `target` with the shares of the wetland layer's land-cover group set to zero (the other
@@ -1430,6 +1524,8 @@ upstream_sim::snapshot! { Landscape {
         last_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
         prev_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
         player_changed: Vec<bool>,
+        #[serde(default)] built_offset: Vec<f64>,
+        #[serde(default)] applied_offset: Vec<f64>,
         reference_shares: Vec<Vec<f64>>,
         land_weather: LandWeather,
         last_land_weather: LandWeather,

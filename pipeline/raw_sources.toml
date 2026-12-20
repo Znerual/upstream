@@ -626,3 +626,38 @@ group = "exp"
 licence = "CC BY 4.0 (Land Kaernten, data.gv.at e45affc5-90ca-43ef-aad7-74ffba0f6e30)"
 notes = "Biology and chemistry surveys 2016-2024; only ecology_biology_obs.py (validation of the ecological status)."
 files = [{ url = "https://gis.ktn.gv.at/OGD/Umwelt/Zustandsbewertung_Fliessgewaesser.zip", name = "Zustandsbewertung_Fliessgewaesser.zip", unpack = "zip", into = "x" }]
+
+[[source]]
+folder = "jrc-flood-hazard"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 ((c) European Union, Commission Decision 2011/833/EU; copyright.txt of the JRC open-data folder)"
+notes = "JRC European river flood hazard maps (Dottori et al. 2022, ESSD 14, 1549-1569), water depth for return periods 10 to 500 years at 100 m (EPSG:3035), undefended. Read in the zips by flood_hazard_maps.py (build_region.py and build_country.py --steps flood)."
+files = [
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/copyright.txt", name = "copyright.txt" },
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/floodMap_RP010.zip", name = "floodMap_RP010.zip" },
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/floodMap_RP020.zip", name = "floodMap_RP020.zip" },
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/floodMap_RP050.zip", name = "floodMap_RP050.zip" },
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/floodMap_RP100.zip", name = "floodMap_RP100.zip" },
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/floodMap_RP200.zip", name = "floodMap_RP200.zip" },
+  { url = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FLOODS/EuropeanMaps/floodMap_RP500.zip", name = "floodMap_RP500.zip" },
+]
+
+[[source]]
+folder = "jrc-depth-damage"
+how = "fetch"
+group = "exp"
+licence = "(c) European Union 2017, reuse authorised with acknowledgement (Commission Decision 2011/833/EU; JRC publication JRC105688)"
+notes = "Huizinga, de Moel and Szewczyk 2017, Global flood depth-damage functions (JRC105688): read by hand into regions/common/flood_damage.toml (European curves) and the [flood_assets] values of regions/austria/society.toml; no script reads the folder."
+files = [
+  { url = "https://publications.jrc.ec.europa.eu/repository/bitstream/JRC105688/copy_of_global_flood_depth-damage_functions__30102017.xlsx", name = "copy_of_global_flood_depth-damage_functions__30102017.xlsx" },
+  { url = "https://publications.jrc.ec.europa.eu/repository/bitstream/JRC105688/global_flood_depth-damage_functions__10042017.pdf", name = "global_flood_depth-damage_functions__10042017.pdf" },
+]
+
+[[source]]
+folder = "flopros"
+how = "fetch"
+group = "game"
+licence = "CC BY 3.0 (supplement of Scussolini et al. 2016, NHESS 16, 1049-1061)"
+notes = "FLOPROS flood protection standards; the merged river layer per Austrian state gives the protection per unit of the flood maps (flood_protection_maps.py in step flood of build_region.py and build_country.py; docs/modules/flood-maps.md)."
+files = [{ url = "https://nhess.copernicus.org/articles/16/1049/2016/nhess-16-1049-2016-supplement.zip", name = "nhess-16-1049-2016-supplement.zip", unpack = "zip" }]

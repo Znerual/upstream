@@ -231,6 +231,34 @@ pub struct CampaignFacts {
     pub recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
     /// Strictness of the drainage ban in force (0 none).
     pub drainage_ban: f64,
+    /// The zoning laws (`actions/zoning.rs`); empty without them.
+    pub zoning: ZoningFacts,
+}
+
+/// What the zoning laws do per unit, for the inspector of the Floodplains and nitrate views.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ZoningFacts {
+    /// Return period of the banned flood zone (0 without a ban) and the compliance with the ban.
+    pub ban_years: f64,
+    pub ban_compliance: f64,
+    /// People of every unit kept out of the banned zone since the ban, people that moved to the
+    /// neighbouring units and people that came from there.
+    pub kept: Vec<f64>,
+    pub left: Vec<f64>,
+    pub received: Vec<f64>,
+    /// People in the banned zone now and without the ban.
+    pub zone_now: Vec<f64>,
+    pub zone_record: Vec<f64>,
+    /// Share (0 to 1) of every unit's area in the protection zones of the law (the recharge
+    /// area of its public intakes) and the cut of the nitrogen surplus there (0 without the law).
+    pub protection_share: Vec<f64>,
+    pub protection_cut: f64,
+    /// The country's land take of the last year, ha a day (UBA definition), before and after the
+    /// cap (0 when none was allocated).
+    pub land_take_ha_day: (f64, f64),
+    /// Factor on the price of floodplain works while the retention areas are kept free (1
+    /// without the law).
+    pub retention_cost_factor: f64,
 }
 
 /// The ecological status of a reach as the map shows it.
@@ -313,8 +341,9 @@ pub struct BuildingCodeFacts {
     pub target_cut: f64,
     /// Coming change: sentence of the new level and the seasons until it is in force.
     pub pending: Option<(String, u32)>,
-    /// Household demand multiplier of the coming season (tariff and code together; it
-    /// closes `adjustment` of the gap to its target every season).
+    /// Household demand multiplier of the coming season (tariff, code and the water-use
+    /// restrictions after droughts together; the part of tariff and code closes `adjustment` of
+    /// the gap to its target every season).
     pub household_multiplier: f64,
     /// Share of the gap closed per season.
     pub adjustment: f64,
@@ -372,6 +401,10 @@ pub struct Game {
         Vec<f64>,
         Vec<u32>,
     ),
+    /// Heat response of the household demand that the campaign orders for the coming season,
+    /// applied once its weather is known (`weather_links.rs`), and what it gave.
+    pub household_heat: Option<crate::weather_links::HeatOrder>,
+    pub last_heat: Option<crate::weather_links::HeatApplied>,
 }
 
 /// Weather of a day for the game's basin, with the land-use effects the landscape added to it.
@@ -812,6 +845,8 @@ impl Game {
             weather: crate::weather_map::SeasonWeather::default(),
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
+            household_heat: None,
+            last_heat: None,
         };
         game.model.water = water;
         if simulate
@@ -1273,6 +1308,15 @@ impl Game {
                 );
             }
         }
+        // The heat response of the household demand, now that the season's weather is known.
+        self.last_heat = self.household_heat.take().map(|order| {
+            let to = self.cursor
+                + self.package.dates[self.cursor..]
+                    .iter()
+                    .take_while(|d| **d < end_exclusive)
+                    .count();
+            order.apply(&self.package, self.cursor, to, self.model.water.as_mut())
+        });
         let units = self.package.units();
         let outlet = self.package.outlet;
         let other_outlets: Vec<usize> = (0..units)
@@ -1511,7 +1555,7 @@ upstream_sim::snapshot! { Game {
         weather: crate::weather_map::SeasonWeather,
         hazards: Option<upstream_sim::hazards::Hazards>,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, household_heat, last_heat }
 } }
 
 #[cfg(test)]

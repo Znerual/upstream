@@ -267,7 +267,9 @@ source = "No published utility or authority cost per case was found. Walkerton 2
 # Flood damage of a unit: no damage below the protection flow; above it the depth over the
 # protection is depth_scale_m * ((peak / protection)^depth_exponent - 1), the damage factor
 # comes from depth_damage, and the people flooded are those of the flood zone of the peak's
-# return period (exposure). The water fund repairs fund_share of the damage.
+# return period (exposure). The water fund repairs fund_share of the damage. This power law is the
+# fallback: a package with flood maps (flood/exposure.csv, docs/modules/flood-maps.md) values the
+# units on the maps from their footprint and land use; the units off the maps keep it.
 depth_scale_m = 2.0
 depth_exponent = 0.6
 depth_damage = [[0.5, 0.22], [1.0, 0.38], [1.5, 0.53], [2.0, 0.64], [3.0, 0.82], [4.0, 0.90], [5.0, 0.96], [6.0, 1.0]]
@@ -276,6 +278,17 @@ value_eur_per_person = 60000.0
 fund_share = 0.15
 regional_share = 0.2
 design_return_years = 100.0
+# Flood maps (sim/upstream-game/src/flood_maps.rs, docs/modules/flood-maps.md): below the first mapped return period the
+# footprint falls linearly in the log of the years to nothing at this return period (bankfull flow, as the floodplain
+# threshold of docs/modules/floodplains.md: Leopold, Wolman and Miller 1964; Williams 1978).
+map_onset_years = 1.5
+# Whether the flood maps value the damage of the units they cover (true) or only give the flood-zone people and areas of
+# the levee quote, the analysis measure and the views while the damage keeps the power law above (false). Decision rule
+# of 2026-12-19 (docs/modules/flood-maps.md, docs/validation.md 2026-12-19-04): the maps become the default only if the
+# replay of the record lies within a factor of about 2 of the recorded losses of 2002, 2005 and 2013 and of the mean.
+# Result with the protection per unit (FLOPROS and dated places): 2002 0.88, 2005 0.97, 2013 0.08 times the record, mean
+# 1.3 to 1.5 times; 2013 fails, so the power law stays the default.
+map_damage = false
 # Messages name return periods up to this value and call rarer floods "more than 300 years": the flood statistics rest on
 # a record of about 74 years (regional L-moment fit, actions.toml [flood]); estimates beyond about four times the record
 # length are not supported by it (Hosking and Wallis 1997, Regional Frequency Analysis, ch. 7).
@@ -297,3 +310,43 @@ tanker_eur_m3 = 15.0
 works_eur_m3 = 1.0
 status = "estimated"
 source = "Tanker water in Austria: 24.60 EUR per 4,000 L (about 6 EUR/m3) delivered to a farm in Bad Vigaun, Salzburg (search summary, price to the customer, full cost unclear); the game uses 15 EUR/m3 for emergency delivery to households including organisation (estimate). Tanker share: drinking and cooking water (about 10 to 20 L of a household use of about 130 L per person and day, BMLUK); works cost: estimate."
+
+# ---- Links of the society layer to the simulation (sim/upstream-game/src/links.rs; docs/modules/society.md, "Links to
+# the simulation"). Removing a section switches its link off. -------------------------------------------------------
+
+[water_weather]
+# Household demand of a season times 1 + per_k[season] * (T - T_normal), clamped to 1 +- max_change; T is the
+# household-weighted mean air temperature of the season's days, T_normal the mean of that season over the normal
+# period (the part of it the package's record covers). Seasons: winter, spring, summer, autumn.
+per_k = [0.0, 0.01, 0.02, 0.01]
+max_change = 0.08
+normal_first_year = 1991
+normal_last_year = 2020
+status = "estimated"
+source = "No published response of household water use to the season's temperature was found for Austria or a comparable European country (Schleich and Hillenbrand 2009, Ecological Economics 68(6), 1756-1769, 600 German supply areas, report a price elasticity of about -0.24 and, in a search summary only, no temperature effect). The values are estimates bounded by the Austrian end-use study Neunteufel, Dafanek, Grunert, Stelzl and Fuchs-Hanusch 2024, Wasserverbrauch in oesterreichischen Haushalten (BMLRW and OeVGW, read): 138 L per person and day; outdoor use of at least about 10 L per person and day in row houses and about 20 L in detached houses, none in apartment blocks (section 3.3.2); daily use rises with the daily mean temperature (section 3.3.2.3, no coefficient); the annual means of the years show no correlation with any climate index and differ by at most 3 L per person and day. With 2 % per K in summer and 1 % in spring and autumn, a summer 2 K above normal raises the summer household demand by 4 % (about 5.5 L per person and day) and the annual mean by about 1 %, inside the spread of 3 L; the cap of 8 % keeps a summer like 2003 below the outdoor use of a detached house. Normal period: the WMO standard normal 1991-2020 (WMO-No. 1203, 2017)."
+
+[water_restrictions]
+# After a season with the share x of the household demand unserved because the water was not there, restrictions cut
+# the next season's household demand by at least cut * min(1, x / full_shortage). persistent_share of the saving stays
+# and fades over persistent_years, the rest comes back within rebound_years (both: time to 95 %).
+cut = 0.23
+full_shortage = 0.1
+persistent_share = 0.65
+rebound_years = 1.0
+persistent_years = 10.0
+status = "estimated"
+source = "cut and persistent_share: Nemati, Tran and Schwabe 2023, Residential water conservation and the rebound effect: a temporal decomposition and investigation, Water Resources Research 59(4), e2022WR032169 (read, Table 1 column 4): about 19,500 single-family accounts of a Northern California utility, daily data 2013-2019 with household fixed effects and weather controls; during the state mandate (June 2015 to May 2016) use was 0.261 log points (about 23 %) below the two years before, in the three years after it 0.171 log points below, so about 65 % of the cut persisted (0.171 / 0.261); the rebound was gradual and larger in the warm season. Melbourne kept its per-capita use near the drought low for at least five years after the Millennium Drought (Low, Grant, Hamilton et al. 2015, WIREs Water 2(4), doi:10.1002/wat2.1087, read). full_shortage (a national shortage of 10 % of the household demand brings restrictions everywhere), rebound_years and persistent_years are estimates: no published time constant of the rebound was found; ten years is about the service life of household appliances (estimate)."
+
+[capital_loss]
+# Uninsured flood damage (after the years the GDP series observes) is capital that produces nothing until it is
+# rebuilt: potential output lower by L / capital_output_ratio, L rebuilt exponentially, 95 % in reconstruction_years.
+# A shortage output gap g above shortage_threshold adds shortage_scar_share * (g - threshold) per season to a loss of
+# potential output that fades, 95 % in shortage_recovery_years. Neither loss starts in a year the GDP series observes.
+uninsured_share = 0.95
+capital_output_ratio = 5.5
+reconstruction_years = 3.0
+shortage_scar_share = 0.1
+shortage_threshold = 0.001
+shortage_recovery_years = 2.0
+status = "estimated"
+source = "Lost capital has the average productivity of capital Y/K, so the output lost is the asset loss over the capital-output ratio while it is not rebuilt (Hallegatte and Vogt-Schilb 2019, Are losses from natural disasters more than just asset losses?, in Okuyama and Rose (eds.), Advances in Spatial and Economic Modeling of Disaster Impacts, Springer, doi:10.1007/978-3-030-16237-5_2; read in World Bank Policy Research Working Paper 7885, 2016, section 3, eq. 5). Only uninsured losses lower output; insured ones do not (von Peter, von Dahlen and Saxena 2012, Unmitigated disasters? New evidence on the macroeconomic cost of natural catastrophes, BIS Working Paper 394, read: cumulative output loss of 2.3 % or more of GDP for a major uninsured catastrophe, none for insured ones). uninsured_share: about 5 % of the values of private households and businesses in Austria were insured against floods in 2022, usually capped at 10,000 EUR (Rechnungshof Oesterreich, Extremwetterschaeden in Oesterreich, press release of 10 October 2025, read); the compensation of the Katastrophenfonds (on average 31 % of private damage) is a public transfer and is not counted as insurance. capital_output_ratio: net capital stock over real GDP of Austria 2010-2019 in the Penn World Table 10.01 (rnna / rgdpna, 5.2 to 5.6; Feenstra, Inklaar and Timmer 2015, American Economic Review 105(10), 3150-3182; computed from the data file). reconstruction_years: Hallegatte and Vogt-Schilb define the reconstruction duration as the time to repair 95 % of the losses and discuss 1 to 10 years; 3 years for a flood in a high-income country is an estimate. Shortage scar: droughts lower the GDP growth of high-income countries only when extreme (about 0.3 percentage points) and the effect persists for about two years (Zaveri, Damania and Engle 2023, Droughts and Deficits: Summary Evidence of the Global Impact on Economic Growth, World Bank Water Global Practice Working Paper, read); shortage_recovery_years follows that persistence, shortage_scar_share and shortage_threshold are estimates kept small (a shortage gap of 1 % of GDP held for years leaves about 0.3 % of potential output, gone two years after it ends)."

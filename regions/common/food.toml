@@ -69,6 +69,22 @@ pass_through = 0.5
 farm_transmission = 0.5
 # Import price premium at the worst mean relation with the neighbours (-100): trade frictions (estimate).
 relation_premium = 0.10
+# Domestic farm-gate price change per unit shortfall of the simulated national yield, d = k (1 - A), clamped to -0.2..0.3;
+# it enters the farm income and, with the domestic share of the supply, the consumer food price (food.rs). 0 switches it
+# off. Estimate: Austria sells in the EU single market, whose wheat price follows the EU-wide yield, mainly that of France
+# and Germany; regions with other weather gain little natural hedge from it (Feng, Patton, Binfield and Davis 2014,
+# EuroChoices 13(3), 19-25, abstract read). In the European drought of 2018 EU wheat production fell by 9 % and the Matif
+# wheat price rose by 17 % (European Commission short-term outlook of October 2018 in press summaries, not read), a price
+# flexibility of about 1.9. No published share of an Austrian yield anomaly that is shared EU-wide was found; k = 0.2,
+# about a tenth of that flexibility, keeps the effect small. The chance of a world price spike after the record is not
+# linked to the national harvest: no source ties European harvests to world price spikes (the 2010 spike followed the
+# Russian drought and export ban).
+domestic_flexibility = 0.2
+# The anomaly counts against the mean of the last five harvests, d = k (1 - A / E): the price answers the surprise of a
+# harvest, not a lasting level, which trade in the single market meets. Five years as the centred five-year mean of the
+# production trend above (estimate). 0 counts it against the normal 1991-2020. Without it the small packages, whose
+# fields run 10 to 13 % above the national normal, had a food price 1 % lower in every year.
+domestic_expectation_years = 5
 
 [levers]
 # Crop choice (law `crop_choice`): up to 30 % of the maize area sown with oil and protein crops (soybean, sunflower),

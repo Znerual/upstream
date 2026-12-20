@@ -294,11 +294,65 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
     Some(frame)
 }
 
+/// Inspector row of the building ban in flood zones (`actions/zoning.rs`): the people in the
+/// banned zone now and without the ban, and the people that moved; empty without a ban.
+pub fn flood_ban_rows(game: &Game, unit: usize) -> Vec<(String, String)> {
+    let z = &game.facts.zoning;
+    let (Some(now), Some(record)) = (z.zone_now.get(unit), z.zone_record.get(unit)) else {
+        return Vec::new();
+    };
+    if !game.facts.governed.get(unit).copied().unwrap_or(true) {
+        return vec![(
+            "Building ban".into(),
+            "not under your laws (unit abroad)".into(),
+        )];
+    }
+    let mut text = if z.ban_years > 0.0 {
+        format!(
+            "in force for the {:.0}-year flood zone, kept by {:.0} % of the builders",
+            z.ban_years,
+            100.0 * z.ban_compliance
+        )
+    } else {
+        "repealed; the buildings it kept out stay out".to_string()
+    };
+    text.push_str(&format!(
+        "; {:.0} people live in the zone, {:.0} without the ban",
+        now, record
+    ));
+    let (left, received) = (
+        z.left.get(unit).copied().unwrap_or(0.0),
+        z.received.get(unit).copied().unwrap_or(0.0),
+    );
+    if left >= 0.5 {
+        text.push_str(&format!(
+            "; {left:.0} people built in the neighbouring units for lack of room"
+        ));
+    }
+    if received >= 0.5 {
+        text.push_str(&format!(
+            "; {received:.0} people came from neighbouring units without room"
+        ));
+    }
+    vec![("Building ban".into(), text)]
+}
+
 /// Inspector rows of a unit in the Floodplains view (label, text).
 pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(String, String)> {
     let mut rows = Vec::new();
     if !builds(view_id) {
         return rows;
+    }
+    rows.extend(flood_ban_rows(game, unit));
+    let f = game.facts.zoning.retention_cost_factor;
+    if f > 0.0 && f < 1.0 && game.facts.governed.get(unit).copied().unwrap_or(true) {
+        rows.push((
+            "Retention areas".into(),
+            format!(
+                "kept free of building by the land-take law: reconnecting floodplain and building polders cost {:.0} % less",
+                100.0 * (1.0 - f)
+            ),
+        ));
     }
     let Some(f) = unit_floodplain(game, unit) else {
         return rows;

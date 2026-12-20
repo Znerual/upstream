@@ -1,0 +1,129 @@
+# Flood maps of the Austrian packages (pipeline step flood of build_region.py and build_country.py;
+# docs/modules/flood-maps.md). The hazard maps are cut to the terrain grid at their own resolution
+# (pipeline/flood_hazard_maps.py) and overlaid on the units, the land use and the population in Rust
+# (upstream-cli flood exposure); the table goes into the package as flood/exposure.csv.
+
+[hazard]
+# JRC river flood hazard maps for Europe and the Mediterranean Basin (Dottori et al. 2022, ESSD 14, 1549-1569), 100 m,
+# undefended water depth, rivers with an upstream area of more than about 150 km2; CC BY 4.0 (copyright.txt of the
+# download folder). data/raw/jrc-flood-hazard (pipeline/raw_sources.toml).
+dataset = "jrc-efas"
+folder = "data/raw/jrc-flood-hazard"
+return_years = [10, 20, 50, 100, 200, 500]
+
+[exposure]
+# Land use: the last CORINE survey of the land-cover step (corine-at, CC BY 4.0) on the terrain grid; units abroad
+# have no CORINE of Austria and count no assets (the game charges no foreign unit). People: the GHS-POP epoch of the
+# population step (JRC, CC BY 4.0).
+landuse = "corine-at-2018"
+classes = "regions/common/flood_damage_corine.csv"
+curves = "regions/common/flood_damage.toml"
+population_epoch = 2020
+
+[protection]
+# Protection standard of every unit on the maps (pipeline/flood_protection_maps.py, upstream-cli flood protection;
+# docs/modules/flood-maps.md, "Protection"): the FLOPROS merged layer of the first sub-national unit (Austrian state)
+# that holds most of the unit's people, from the beginning of the game. FLOPROS: Scussolini et al. 2016, NHESS 16,
+# 1049-1061, supplement FLOPROS_shp_V1, field MerL_Riv (river), CC BY 3.0 (data/raw/flopros, raw_sources.toml). Values
+# for Austria: Vorarlberg, Burgenland, Steiermark, Kaernten, Salzburg, Tirol 100 years (design layer 100); Ober- and
+# Niederoesterreich and Wien 1000 years (design layer maximum: the Danube with its hydropower dams, "Ceframe", and
+# Vienna, Galloway et al. 2006). The merged layer describes the state of about 2015 and is used for all years unless a
+# dated place below says otherwise. No value was fitted to recorded losses.
+shapefile = "data/raw/flopros/Scussolini_etal_Suppl_info/FLOPROS_shp_V1/FLOPROS_shp_V1.shp"
+field = "MerL_Riv"
+source_id = "FLOPROS merged layer"
+
+# Dated standards of single places (the unit under the point, from the year): Machland Nord, the Danube dam of the seven
+# municipalities Mauthausen, Naarn, Mitterkirchen, Baumgartenberg, Saxen, Grein and St. Nikola, built 2008/2009 to
+# August 2012 for the 100-year flood (Land Oberoesterreich, "Jahrhundertprojekt Machlanddamm - 10 Jahre wirksamer
+# Schutz", https://www.land-oberoesterreich.gv.at/285965.htm, read 2026-12-19); before it the Machland had no continuous
+# dam (it flooded in 1954 and 2002): the bankfull flow (map_onset_years) until 2011.
+[[protection.place]]
+lon = 14.52
+lat = 48.240
+from_year = 0
+years = 1.5
+source = "Machland before the Machland Nord dam (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.52
+lat = 48.240
+from_year = 2012
+years = 100.0
+source = "Machland Nord dam 2012 (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.61
+lat = 48.225
+from_year = 0
+years = 1.5
+source = "Machland before the Machland Nord dam (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.61
+lat = 48.225
+from_year = 2012
+years = 100.0
+source = "Machland Nord dam 2012 (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.70
+lat = 48.180
+from_year = 0
+years = 1.5
+source = "Machland before the Machland Nord dam (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.70
+lat = 48.180
+from_year = 2012
+years = 100.0
+source = "Machland Nord dam 2012 (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.80
+lat = 48.205
+from_year = 0
+years = 1.5
+source = "Machland before the Machland Nord dam (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.80
+lat = 48.205
+from_year = 2012
+years = 100.0
+source = "Machland Nord dam 2012 (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.855
+lat = 48.227
+from_year = 0
+years = 1.5
+source = "Machland before the Machland Nord dam (Land Oberoesterreich 2023)"
+[[protection.place]]
+lon = 14.855
+lat = 48.227
+from_year = 2012
+years = 100.0
+source = "Machland Nord dam 2012 (Land Oberoesterreich 2023)"
+
+# Vienna: the second Danube regulation (Neue Donau relief channel and Donauinsel, built 1972 to 1988) for a design flow
+# of 14,000 m3/s, "a flood that statistically occurs once in several thousand years" (Stadt Wien, Hochwasserschutz an
+# der Donau, https://www.wien.gv.at/umwelt/gewaesser/hochwasserschutz/donau/, read 2026-12-19); FLOPROS design layer
+# Vienna 10,000 years (Galloway et al. 2006). From 1988 the Danube units of Vienna take 10,000 years.
+[[protection.place]]
+lon = 16.39
+lat = 48.250
+from_year = 1988
+years = 10000.0
+source = "Vienna Danube flood relief 1988 (Stadt Wien; FLOPROS design layer)"
+[[protection.place]]
+lon = 16.405
+lat = 48.245
+from_year = 1988
+years = 10000.0
+source = "Vienna Danube flood relief 1988 (Stadt Wien; FLOPROS design layer)"
+[[protection.place]]
+lon = 16.43
+lat = 48.215
+from_year = 1988
+years = 10000.0
+source = "Vienna Danube flood relief 1988 (Stadt Wien; FLOPROS design layer)"
+[[protection.place]]
+lon = 16.43
+lat = 48.200
+from_year = 1988
+years = 10000.0
+source = "Vienna Danube flood relief 1988 (Stadt Wien; FLOPROS design layer)"

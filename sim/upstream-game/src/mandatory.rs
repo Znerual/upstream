@@ -26,9 +26,11 @@
 //! - **Water administration and hydrographic service** ([`administration`]): per inhabitant,
 //!   per law in force, and per station of the monitoring network by type.
 //! - **Research staff** ([`research_staff_meur`]): running cost of every owned knowledge node.
-//! - **Flood repair** ([`flood_damage`]): per unit, from the season's peak flow against the
-//!   protection flow, through a depth-damage curve and the people in the flood zone of the
-//!   event's return period; the fund repairs `fund_share` of the damage.
+//! - **Flood repair** ([`flood_damage`]): per unit, from the return period of the season's peak
+//!   on the unit's flood maps (`flood_maps.rs`: inundated area, depth, people and asset damage
+//!   by land use), protection removing the events below its return period; in a package without
+//!   flood maps from the peak against the protection flow, through a depth-damage curve and the
+//!   people in the flood zone of the event's return period. The fund repairs `fund_share`.
 //! - **Drought response** ([`drought_response_meur`]): tankers for a share of the household
 //!   water lost to a drought (dry sources, the low-flow rule, a source run out among its users)
 //!   and emergency works per m3 of public supply lost to it. Shortages from missing capacity
@@ -332,12 +334,22 @@ pub fn protection_m3s(
     base + covered.clamp(0.0, 1.0) * (design - base)
 }
 
-/// Damage of the season's peak at one unit. Below the protection flow there is none; above it
-/// the depth over the protection is `depth_scale_m * ((peak / protection)^depth_exponent - 1)`
+/// Damage of the season's peak at one unit in a year of real GDP `gdp_meur_year` (million EUR a
+/// year at 2020 prices).
+///
+/// With flood maps ([`FloodSite::mapped`], the unprotected footprint at the peak's return period
+/// `T`): the share `1 - cover` of the unit is protected to `base_years`, the share `cover` to
+/// `design_years`; a part floods when `T` exceeds its protection, with the whole footprint of
+/// `T` (the maps are undefended; an overtopped levee protects nothing). Damage = asset damage of
+/// the footprint * flooded share * `scale` * [`crate::flood_maps::wealth_factor`], people = the
+/// unit's people * people share of the footprint * flooded share.
+///
+/// Without maps (the power law): below the protection flow there is no damage; above it the
+/// depth over the protection is `depth_scale_m * ((peak / protection)^depth_exponent - 1)`
 /// (normal depth in a wide channel, Manning: depth ~ Q^0.6), the damage factor comes from the
 /// depth-damage curve, and the people flooded are those of the flood zone of the peak's return
 /// period.
-pub fn flood_damage(cfg: &Config, site: &FloodSite) -> FloodDamage {
+pub fn flood_damage(cfg: &Config, site: &FloodSite, gdp_meur_year: f64) -> FloodDamage {
     let f = &cfg.rules.flood;
     let years = site.annual_max.return_period(site.peak_m3s);
     let mut out = FloodDamage {
@@ -346,6 +358,30 @@ pub fn flood_damage(cfg: &Config, site: &FloodSite) -> FloodDamage {
         return_years: years,
         ..FloodDamage::default()
     };
+    if let Some(m) = &site.mapped {
+        let cover = site.cover.clamp(0.0, 1.0);
+        let flooded = if years > site.base_years {
+            1.0 - cover
+        } else {
+            0.0
+        } + if years > site.design_years.max(site.base_years) {
+            cover
+        } else {
+            0.0
+        };
+        if flooded <= 0.0 {
+            return out;
+        }
+        let damage = m.assets_meur.max(0.0)
+            * flooded
+            * site.scale.max(0.0)
+            * crate::flood_maps::wealth_factor(cfg, gdp_meur_year);
+        out.depth_m = m.depth_m;
+        out.people = site.people.max(0.0) * m.people_share.clamp(0.0, 1.0) * flooded;
+        out.damage_meur = damage;
+        out.fund_meur = damage * f.fund_share;
+        return out;
+    }
     if site.protection_m3s <= 0.0 || site.peak_m3s <= site.protection_m3s {
         return out;
     }
@@ -360,12 +396,13 @@ pub fn flood_damage(cfg: &Config, site: &FloodSite) -> FloodDamage {
     out
 }
 
-/// Damages of all units with a flood in the season (units without damage left out).
-pub fn floods(cfg: &Config, s: &SeasonSummary) -> Vec<FloodDamage> {
+/// Damages of all units with a flood in the season (units without damage left out), in a year
+/// of real GDP `gdp_meur_year`.
+pub fn floods(cfg: &Config, s: &SeasonSummary, gdp_meur_year: f64) -> Vec<FloodDamage> {
     s.costs
         .floods
         .iter()
-        .map(|site| flood_damage(cfg, site))
+        .map(|site| flood_damage(cfg, site, gdp_meur_year))
         .filter(|d| d.damage_meur > 0.0)
         .collect()
 }
@@ -658,7 +695,76 @@ mod tests {
             annual_max: g,
             protection_m3s: g.quantile(protection_years),
             people: 1.0e6,
+            ..FloodSite::default()
         }
+    }
+
+    /// GDP of a test season, million EUR a year.
+    const GDP: f64 = 300_000.0;
+
+    /// A site on flood maps: 100,000 people of the unit, protection 30 years, levees to 100
+    /// years over `cover`.
+    fn mapped_site(cfg: &Config, years: f64, cover: f64) -> FloodSite {
+        let maps = crate::flood_maps::FloodMaps::parse(
+            "unit,return_years,area_km2,depth_m,people_share,damage_m2_residential,damage_m2_agriculture\n\
+             0,10,1,0.5,0.01,10000,1e6\n0,100,4,1.0,0.05,80000,4e6\n0,500,6,1.5,0.08,150000,6e6\n",
+            1,
+        )
+        .unwrap();
+        let g = site(0.0, 30.0).annual_max;
+        FloodSite {
+            unit: 0,
+            peak_m3s: g.quantile(years),
+            annual_max: g,
+            protection_m3s: g.quantile(30.0),
+            people: 1.0e5,
+            base_years: 30.0,
+            design_years: 100.0,
+            cover,
+            scale: 1.0,
+            mapped: Some(maps.event(cfg, 0, years)),
+        }
+    }
+
+    #[test]
+    fn mapped_damage_follows_the_footprint_and_the_asset_values() {
+        let cfg = test_config();
+        assert_eq!(
+            flood_damage(&cfg, &mapped_site(&cfg, 20.0, 0.0), GDP).damage_meur,
+            0.0,
+            "below the protection"
+        );
+        let d = flood_damage(&cfg, &mapped_site(&cfg, 100.0, 0.0), GDP);
+        let values = |c: &str| crate::flood_maps::max_damage_eur_m2(&cfg, c).unwrap();
+        let reference = (80_000.0 * values("residential") + 4.0e6 * values("agriculture")) / 1e6;
+        let wealth = crate::flood_maps::wealth_factor(&cfg, GDP);
+        assert!((d.damage_meur - reference * wealth).abs() < 1e-9 * reference);
+        assert!((d.people - 5_000.0).abs() < 1e-6);
+        assert!((d.fund_meur - d.damage_meur * cfg.rules.flood.fund_share).abs() < 1e-12);
+        assert_eq!(d.depth_m, 1.0);
+        // Twice the GDP, twice the assets.
+        let rich = flood_damage(&cfg, &mapped_site(&cfg, 100.0, 0.0), 2.0 * GDP);
+        assert!((rich.damage_meur - 2.0 * d.damage_meur).abs() < 1e-9 * d.damage_meur);
+        // A larger flood floods more.
+        let big = flood_damage(&cfg, &mapped_site(&cfg, 300.0, 0.0), GDP);
+        assert!(big.damage_meur > d.damage_meur && big.people > d.people);
+    }
+
+    /// Levees to the design return period keep their share of the unit dry below it and protect
+    /// nothing above it; a lower peak (a polder, a reservoir, a reconnected floodplain upstream)
+    /// floods a smaller footprint.
+    #[test]
+    fn levees_and_lower_peaks_reduce_the_mapped_damage() {
+        let cfg = test_config();
+        let open = flood_damage(&cfg, &mapped_site(&cfg, 80.0, 0.0), GDP).damage_meur;
+        let half = flood_damage(&cfg, &mapped_site(&cfg, 80.0, 0.5), GDP).damage_meur;
+        let full = flood_damage(&cfg, &mapped_site(&cfg, 80.0, 1.0), GDP).damage_meur;
+        assert!(open > 0.0 && (half - 0.5 * open).abs() < 1e-9 * open && full == 0.0);
+        let over = flood_damage(&cfg, &mapped_site(&cfg, 150.0, 1.0), GDP).damage_meur;
+        let over_open = flood_damage(&cfg, &mapped_site(&cfg, 150.0, 0.0), GDP).damage_meur;
+        assert!(over > 0.0 && (over - over_open).abs() < 1e-9 * over);
+        let lower = flood_damage(&cfg, &mapped_site(&cfg, 50.0, 0.0), GDP).damage_meur;
+        assert!(lower < open && lower > 0.0);
     }
 
     #[test]
@@ -666,12 +772,12 @@ mod tests {
         let cfg = test_config();
         let g = site(0.0, 30.0).annual_max;
         assert_eq!(
-            flood_damage(&cfg, &site(g.quantile(20.0), 30.0)).damage_meur,
+            flood_damage(&cfg, &site(g.quantile(20.0), 30.0), GDP).damage_meur,
             0.0
         );
         let mut last = 0.0;
         for t in [40.0, 100.0, 300.0, 1000.0] {
-            let d = flood_damage(&cfg, &site(g.quantile(t), 30.0));
+            let d = flood_damage(&cfg, &site(g.quantile(t), 30.0), GDP);
             assert!(d.damage_meur > last, "{t}: {d:?}");
             assert!((d.fund_meur - d.damage_meur * cfg.rules.flood.fund_share).abs() < 1e-9);
             assert!((d.return_years - t).abs() / t < 1e-6);
@@ -686,9 +792,9 @@ mod tests {
         let cfg = test_config();
         let g = site(0.0, 30.0).annual_max;
         let peak = g.quantile(150.0);
-        let open = flood_damage(&cfg, &site(peak, 30.0));
-        let protected = flood_damage(&cfg, &site(peak, cfg.rules.flood.design_return_years));
-        let attenuated = flood_damage(&cfg, &site(0.8 * peak, 30.0));
+        let open = flood_damage(&cfg, &site(peak, 30.0), GDP);
+        let protected = flood_damage(&cfg, &site(peak, cfg.rules.flood.design_return_years), GDP);
+        let attenuated = flood_damage(&cfg, &site(0.8 * peak, 30.0), GDP);
         assert!(open.damage_meur > 0.0);
         assert!(protected.damage_meur < open.damage_meur);
         assert!(attenuated.damage_meur < open.damage_meur);
@@ -697,7 +803,7 @@ mod tests {
             protection_m3s: protection_m3s(&g, 30.0, cfg.rules.flood.design_return_years, 0.5),
             ..site(peak, 30.0)
         };
-        let h = flood_damage(&cfg, &half).damage_meur;
+        let h = flood_damage(&cfg, &half, GDP).damage_meur;
         assert!(h < open.damage_meur && h > protected.damage_meur);
     }
 

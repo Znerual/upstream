@@ -28,6 +28,15 @@
 //! - emissions `P = T sum_f share_f EF_f` (direct emission factors of the fuels), `P_b` likewise
 //!   for the baseline without levers; the price index `p = 1 + pass EF_th c / p_ref`.
 //!
+//! The season's consumption is `d_s D + D (h dHDD / HDD_n + c dCDD / CDD_n)` (degree-day method):
+//! the heating share `h` of the annual consumption follows the heating degree days, the cooling
+//! share `c` the cooling degree days (Eurostat definition: `18 - T` on days with a mean
+//! temperature `T` at most 15 C, `T - 21` on days of at least 24 C), with `dHDD`, `dCDD` the
+//! degree days of the season against the weather the consumption belongs to (the observed weather
+//! of the same days while the season lies in the weather record, so the record stays the record;
+//! the normal of the record after it) and `HDD_n`, `CDD_n` the normal annual sums (`[weather]` of
+//! `energy.toml`; the adapter measures the degree days).
+//!
 //! Years after the record continue from the last record year: consumption grows by
 //! `projection.demand_growth`, wind and solar by `projection.wind_solar_gwh_per_year`, the fuel
 //! shares and `theta` stay. Years before the record start from the first record year: consumption
@@ -157,6 +166,21 @@ pub struct EnergyParams {
     /// round-trip efficiency (pumping energy comes from imports and base load).
     pub pumped_full_load_hours: f64,
     pub pumped_round_trip: f64,
+    /// Response of the consumption to the degree days of the season (`[weather]`; none without).
+    #[serde(default)]
+    pub weather: Option<WeatherParams>,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Degree-day response of the consumption (`[weather]` of `energy.toml`, module documentation).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WeatherParams {
+    /// Share of the annual consumption that follows the heating degree days, and the one that
+    /// follows the cooling degree days.
+    pub heating_share: f64,
+    pub cooling_share: f64,
     pub status: Status,
     pub source: String,
 }
@@ -325,6 +349,36 @@ pub struct EnergySummary {
     /// Energy of the storage plants that the peaking limit moved out of the peak hours, GWh
     /// (peak gas plants take its place, the off-peak energy replaces imports).
     pub peak_shift_gwh: f64,
+    /// Heating and cooling degree days of the season against the weather the consumption of the
+    /// record belongs to (the observed weather of the same days in the record, the normal after
+    /// it), K d; and the normal annual sums, K d (`degree_days`, module documentation).
+    #[serde(default)]
+    pub hdd_anomaly: f64,
+    #[serde(default)]
+    pub cdd_anomaly: f64,
+    #[serde(default)]
+    pub hdd_normal_year: f64,
+    #[serde(default)]
+    pub cdd_normal_year: f64,
+}
+
+/// Change of the season's consumption by its degree days, GWh: `D (h dHDD / HDD_n + c dCDD /
+/// CDD_n)` with the annual consumption `D` of the record year (module documentation); zero
+/// without `[weather]` or without a normal.
+pub fn weather_demand_gwh(p: &EnergyParams, annual_gwh: f64, s: &EnergySummary) -> f64 {
+    let Some(w) = &p.weather else {
+        return 0.0;
+    };
+    let term = |share: f64, anomaly: f64, normal: f64| {
+        if normal >= 1.0 {
+            share * anomaly / normal
+        } else {
+            0.0
+        }
+    };
+    annual_gwh
+        * (term(w.heating_share, s.hdd_anomaly, s.hdd_normal_year)
+            + term(w.cooling_share, s.cdd_anomaly, s.cdd_normal_year))
 }
 
 /// The mix of one season.
@@ -432,7 +486,8 @@ pub fn season_mix(
     let p = &e.params;
     let k = s.season_in_year.min(3);
     let h = e.year(year, cfg);
-    let demand = h.demand_gwh * p.demand_season_share[k];
+    let demand =
+        (h.demand_gwh * p.demand_season_share[k] + weather_demand_gwh(p, h.demand_gwh, s)).max(0.0);
     let wind_base = h.wind_solar_gwh * p.wind_solar_season_share[k];
     let wind_add = programme_gwh_year * p.wind_solar_season_share[k];
     let biomass = h.biomass_gwh / Q;
@@ -619,6 +674,51 @@ mod tests {
             hydro_ref_gwh: reference,
             ..EnergySummary::default()
         }
+    }
+
+    /// A winter colder than the weather of the record raises the consumption by the heating share
+    /// of the annual consumption times the relative excess of the degree days; the record's weather
+    /// (anomaly zero) leaves the record; a hot summer adds a little through the cooling share.
+    #[test]
+    fn degree_days_move_the_consumption_and_the_record_stays() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().expect("energy tables of Austria");
+        let w = e.params.weather.as_ref().expect("[weather]");
+        let h = e.year(2010, &cfg);
+        let base = summary(0, 0.0, 0.0);
+        let record = season_mix(&cfg, e, 2010, &base, 0.0, 0.0);
+        assert!((record.demand_gwh - h.demand_gwh * e.params.demand_season_share[0]).abs() < 1e-9);
+        let cold = EnergySummary {
+            hdd_anomaly: 340.0,
+            hdd_normal_year: 3400.0,
+            cdd_normal_year: 20.0,
+            ..base.clone()
+        };
+        let m = season_mix(&cfg, e, 2010, &cold, 0.0, 0.0);
+        let want = h.demand_gwh * w.heating_share * 0.1;
+        assert!((m.demand_gwh - record.demand_gwh - want).abs() < 1e-9);
+        // About 0.8 % of the annual consumption for a tenth more heating degree days.
+        assert!(want / h.demand_gwh > 0.005 && want / h.demand_gwh < 0.012);
+        // More consumption with the same hydropower: more thermal generation or imports.
+        assert!(m.thermal_gwh + m.net_imports_gwh > record.thermal_gwh + record.net_imports_gwh);
+        let hot = EnergySummary {
+            season_in_year: 2,
+            cdd_anomaly: 20.0,
+            cdd_normal_year: 20.0,
+            hdd_normal_year: 3400.0,
+            ..base.clone()
+        };
+        let summer = season_mix(&cfg, e, 2010, &summary(2, 0.0, 0.0), 0.0, 0.0);
+        let m = season_mix(&cfg, e, 2010, &hot, 0.0, 0.0);
+        let rise = m.demand_gwh - summer.demand_gwh;
+        assert!(rise > 0.0 && rise < 0.002 * h.demand_gwh, "{rise}");
+        // Without a normal (a package too cold for cooling days) the term is off.
+        let none = EnergySummary {
+            cdd_anomaly: 5.0,
+            cdd_normal_year: 0.0,
+            ..base
+        };
+        assert_eq!(weather_demand_gwh(&e.params, h.demand_gwh, &none), 0.0);
     }
 
     #[test]

@@ -115,7 +115,25 @@ consumption, wind and solar, biomass and waste, the fossil generation by fuel an
   (`1 - exp(-c/150)`); all game design;
 - emissions with direct factors (IPCC AR5 WG3 Annex III: coal 0.76, gas combined cycle 0.37 t/MWh; IPCC 2006 fuel factors
   at 36 %: lignite 1.01, oil 0.77); imports count abroad;
-- price index `1 + EF c / 60 EUR/MWh`.
+- price index `1 + EF c / 60 EUR/MWh`;
+- weather (`[weather]` of `energy.toml`, since 2026-12-19): the season's consumption changes by
+  `D (h dHDD / HDD_n + c dCDD / CDD_n)` (degree-day method) with the heating share `h = 0.08` and the cooling share
+  `c = 0.001` of the annual consumption `D`. Degree days after Eurostat (`nrg_chdd`): `18 - T` on days with a mean
+  temperature `T` at most 15 °C, `T - 21` on days of at least 24 °C, per unit and day, weighted by the household demand of
+  the units (`sim/upstream-godot/src/weather_links.rs`). `dHDD`, `dCDD` are the season's degree days against the weather the
+  consumption belongs to: the observed degree days of the same days while the season lies in the weather record (so the
+  record years keep the recorded consumption; only the sandbox warming or the collapse of the Atlantic circulation move
+  them), the normal 1991-2020 after it; `HDD_n`, `CDD_n` are the normal annual sums. The shares are derived from Töglhofer,
+  Habsburg-Lothringen, Prettenthaler, Rogler and Themessl 2012 (EL.ADAPT, 12. Symposium Energieinnovation, TU Graz, read):
+  for 2011-2050 against 1961-1990 (+1.4 to +2.5 K) the temperature-driven heating electricity of Austria falls by 7 to
+  14 %, the cooling electricity rises by 37 to 144 %, the net change is -0.5 to -1.2 % of the consumption and the fall of
+  heating is 4 to 20 times the rise of cooling. At the middle of the ranges the heating part is about 0.97 % of the
+  consumption over a change of 10.5 %, a heating-sensitive share of 0.09, times about 0.85 for the response of heating
+  electricity to the degree days (their change for that warming is about 9 to 16 %): 0.08. Cooling: 0.12 % of the
+  consumption over a change of about 90 %, times about 0.6: 0.001. A winter with a tenth more heating degree days than
+  normal raises the year's consumption by 0.8 %; Wenz, Levermann and Auffhammer 2017 (PNAS 114(38), read) also find
+  Austria close to neutral under warming. Not modelled: the growth of heat pumps and air conditioning, which would raise
+  both shares after the record.
 
 Climate: the country's path `bau` (PRIMAP-hist) holds the baseline power sector, so the emissions the climate layer gets
 are `bau + (P - P_b) - e(c) (bau - P_b)` over the last four seasons (`EnergyEmissions::multiplier`). This replaces the

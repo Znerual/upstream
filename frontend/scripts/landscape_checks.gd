@@ -456,7 +456,7 @@ func _land_laws(dir: String) -> int:
 func _building_code(sim, actions, unit: int) -> int:
 	var code := {}
 	for p in actions.policies():
-		if p.get("buildings", false):
+		if p.get("buildings", false) and p.get("id", "") == "building_code":
 			code = p
 	if code.get("id", "") != "building_code":
 		return _fail("the building code is not in the Towns and buildings section")

@@ -549,7 +549,8 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
         "nitrate" => {
             let [crop_n, grass_n] = u.n_surplus_kg_ha(p);
             let kg = crop_n * u.cropland_ha + grass_n * u.grassland_ha;
-            vec![(
+            let zones = protection_row(game, unit, neighbour.is_some());
+            let mut rows = vec![(
                 "Fertiliser limit".into(),
                 format!(
                     "nitrogen surplus of the fields {:.0} t N a year ({:.0} ha cropland at {:.0} kg/ha, {:.0} ha grassland at {:.0} kg/ha), {}; {:.0} % leaches to the groundwater and arrives there over years",
@@ -561,7 +562,9 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
                     cut(fert),
                     100.0 * p.n_leaching
                 ),
-            )]
+            )];
+            rows.extend(zones);
+            rows
         }
         _ => {
             // Salt of one salting day: dose g/m2 times width times length.
@@ -577,6 +580,64 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
             )]
         }
     }
+}
+
+/// Inspector row of the land-cover view on new building land (`actions/zoning.rs`): the built-up
+/// area the land take after the record and the laws on building land added to the unit (or
+/// kept off it), and the country's land take; empty without either.
+fn building_land_row(
+    game: &Game,
+    ls: &crate::landscape::Landscape,
+    unit: usize,
+) -> Vec<(String, String)> {
+    let Some(share) = ls.built_offsets().get(unit).copied() else {
+        return Vec::new();
+    };
+    let area = game.package().reaches.get(unit).map_or(0.0, |r| r.area_km2);
+    let ha = share * area * 100.0;
+    let (take, capped) = game.facts.zoning.land_take_ha_day;
+    let mut text = if ha.abs() < 0.05 {
+        "no change against the land-cover record".to_string()
+    } else if ha > 0.0 {
+        format!("{ha:.1} ha more built-up land than in the land-cover record")
+    } else {
+        format!(
+            "{:.1} ha less built-up land than in the land-cover record",
+            -ha
+        )
+    };
+    if take > 0.0 {
+        if capped < take - 1e-6 {
+            text.push_str(&format!(
+                "; the country takes {capped:.1} ha a day under the cap instead of {take:.1} ha"
+            ));
+        } else {
+            text.push_str(&format!("; the country takes {take:.1} ha a day"));
+        }
+    }
+    vec![("New building land".into(), text)]
+}
+
+/// Inspector row of the nitrate view on the groundwater protection zones (`actions/zoning.rs`):
+/// the share of the unit in the recharge area of its public intakes and the cut of the nitrogen
+/// surplus of the unit's fields; empty without the law.
+fn protection_row(game: &Game, unit: usize, abroad: bool) -> Vec<(String, String)> {
+    let z = &game.facts.zoning;
+    let Some(share) = z.protection_share.get(unit).copied() else {
+        return Vec::new();
+    };
+    let text = if abroad {
+        "not under your laws (unit abroad)".to_string()
+    } else if share <= 0.0 {
+        "no public wells or springs here, so no protection zone".to_string()
+    } else {
+        format!(
+            "{:.0} % of the unit is recharge area of public wells and springs; its fields there spread less nitrogen, the unit's surplus falls by {:.0} %",
+            100.0 * share,
+            100.0 * z.protection_cut * share
+        )
+    };
+    vec![("Protection zones".into(), text)]
 }
 
 /// Inspector row of the water use view on the water-saving building code: the law in force with
@@ -602,7 +663,7 @@ pub fn building_code_row(game: &Game, unit: usize) -> Vec<(String, String)> {
     }
     let below = if table > 0.0 { 1.0 - now / table } else { 0.0 };
     let demand = format!(
-        "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season).",
+        "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff, code and water-use restrictions after droughts together; the part of tariff and code closes {:.0} % of the gap to its target each season).",
         100.0 * below.abs(),
         if below >= 0.0 { "below" } else { "above" },
         100.0 * code.adjustment
@@ -679,6 +740,7 @@ pub fn extra_rows(
             if ls.player_changed(unit) {
                 rows.push(("Land use".into(), "changed by your orders".into()));
             }
+            rows.extend(building_land_row(game, ls, unit));
             // Weather effects of the player's land use in the last season (roadmap item 13).
             let w = ls.last_land_weather();
             if w.days > 0 {

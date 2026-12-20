@@ -45,11 +45,22 @@
 //! its centred five-year mean (it shows the world price spikes of 1973-74, 2008, 2011, 2022).
 //! After the record a year is a spike with the record's frequency of years above
 //! `1 + spike_threshold` and its mean size (droughts in the exporting regions), half of it the
-//! year after; bad relations with the neighbours add up to `relation_premium`. The consumer food
-//! price index is `1 + pass_through (p - 1) m_v (1 - b r)` with the import share of the supply
-//! by value `m_v` and the reserve lever `r` (buffer `b`); the farm income index is
-//! `sum P u (1 + tau (p - 1)) / sum T u` with the export unit values `u`. They drive the
-//! households and the farmers (`groups.toml`, drivers `food_price` and `farm_income`).
+//! year after; bad relations with the neighbours add up to `relation_premium`.
+//!
+//! The domestic price answers the simulated harvest: with the national yield anomaly `A` (the
+//! group anomalies weighted by trend production and export unit value) the farm-gate price of the
+//! domestic produce changes by `d = k (1 - A / E)` (`domestic_flexibility`, clamped to
+//! -0.2..0.3), as the price of a single market follows its harvest and a national shortfall is
+//! part of a regional one. `E` is the mean anomaly of the last `domestic_expectation_years`
+//! harvests (none before the first harvest: `d = 0`): the price answers the surprise of a
+//! harvest, not a lasting level. A lasting change of the yields is met by trade in the single
+//! market, and a lasting offset of the simulated anomaly (the small packages, whose fields have
+//! other crops than the national normal, run 10 to 13 % above it) would otherwise shift the price
+//! of every year. The import price of the record is not touched, so the record years replay it.
+//! The consumer food price index is `1 + pass_through ((p - 1) m_v + d (1 - m_v)) (1 - b r)` with
+//! the import share of the supply by value `m_v` and the reserve lever `r` (buffer `b`); the farm
+//! income index is `sum P u (1 + tau (p - 1) + d) / sum T u` with the export unit values `u`. They
+//! drive the households and the farmers (`groups.toml`, drivers `food_price` and `farm_income`).
 
 use std::collections::BTreeMap;
 
@@ -92,6 +103,14 @@ pub struct PriceParams {
     pub farm_transmission: f64,
     /// Import price premium at the worst mean relation with the neighbours (-100).
     pub relation_premium: f64,
+    /// Change of the domestic farm-gate price per unit shortfall of the national yield (`k` of
+    /// the module documentation); 0 switches the link off.
+    #[serde(default)]
+    pub domestic_flexibility: f64,
+    /// Harvests whose mean national anomaly is the expected one `E` of the domestic price
+    /// (`d = k (1 - A / E)`); 0: against the normal (`E = 1`).
+    #[serde(default)]
+    pub domestic_expectation_years: usize,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -361,6 +380,12 @@ pub struct FoodYear {
     pub farm_income_index: f64,
     /// Whether the year is a price spike (record or drawn).
     pub spike: bool,
+    /// National yield anomaly `A` of the groups with crops, weighted by trend production and
+    /// export unit value (1 = normal), and the domestic price change `k (1 - A)` it brings.
+    #[serde(default)]
+    pub yield_anomaly: f64,
+    #[serde(default)]
+    pub domestic_price_change: f64,
     /// Cost of the food levers, million EUR per year.
     pub programme_meur_year: f64,
     /// Irrigation water of the fields, m3, and the irrigated area, ha (simulated).
@@ -440,6 +465,43 @@ pub fn food_year(
     price: (f64, bool),
     relation: f64,
 ) -> FoodYear {
+    food_year_expecting(f, year, harvest, lv, price, relation, None)
+}
+
+/// The expected national yield anomaly of the next harvest: the mean of the last
+/// `domestic_expectation_years` harvests of the state, `None` without the setting (the normal,
+/// 1) or before the first harvest (then the domestic price does not move).
+pub fn expected_anomaly(f: &FoodConfig, st: &FoodState) -> Option<f64> {
+    let n = f.params.prices.domestic_expectation_years;
+    if n == 0 {
+        return None;
+    }
+    let last: Vec<f64> = st
+        .years
+        .iter()
+        .rev()
+        .map(|y| y.yield_anomaly)
+        .filter(|a| *a > 0.0)
+        .take(n)
+        .collect();
+    Some(if last.is_empty() {
+        f64::NAN
+    } else {
+        last.iter().sum::<f64>() / last.len() as f64
+    })
+}
+
+/// [`food_year`] with the expected national anomaly `E` of the domestic price (`None`: 1; NaN:
+/// none known yet, the domestic price does not move).
+pub fn food_year_expecting(
+    f: &FoodConfig,
+    year: i32,
+    harvest: &[CropHarvest],
+    lv: Levers,
+    price: (f64, bool),
+    relation: f64,
+    expected: Option<f64>,
+) -> FoodYear {
     let p = &f.params;
     let rows = f.rows(year);
     let crop = |name: &str| harvest.iter().find(|h| h.crop == name);
@@ -484,7 +546,30 @@ pub fn food_year(
     let (mut temperate_p, mut temperate_c) = (0.0, 0.0);
     let price_with_premium =
         price.0 * (1.0 + p.prices.relation_premium * (-relation / 100.0).clamp(0.0, 1.0));
-    let farm_price = 1.0 + p.prices.farm_transmission * (price_with_premium - 1.0);
+    // National yield anomaly of the groups with crops, weighted by trend production and export
+    // unit value, and the domestic price change it brings.
+    let (mut a_num, mut a_den) = (0.0, 0.0);
+    for (r, field) in rows.iter().zip(&fields) {
+        if let Some(x) = field {
+            let u = if r.export_t > 0.0 {
+                r.export_kusd / r.export_t
+            } else if r.import_t > 0.0 {
+                r.import_kusd / r.import_t
+            } else {
+                1.0
+            };
+            a_num += r.trend_t * u * x.anomaly;
+            a_den += r.trend_t * u;
+        }
+    }
+    let national = if a_den > 0.0 { a_num / a_den } else { 1.0 };
+    let surprise = match expected {
+        None => national,
+        Some(e) if e > 0.0 => national / e,
+        Some(_) => 1.0,
+    };
+    let domestic = (p.prices.domestic_flexibility * (1.0 - surprise)).clamp(-0.2, 0.3);
+    let farm_price = 1.0 + p.prices.farm_transmission * (price_with_premium - 1.0) + domestic;
     let mut moved_ha = 0.0;
     let mut kept_t = 0.0;
     for (g, (def, r)) in p.groups.iter().zip(rows).enumerate() {
@@ -588,15 +673,17 @@ pub fn food_year(
     out.dependence = if wf + vi > 0.0 { vi / (wf + vi) } else { 0.0 };
     out.price_index = price_with_premium;
     out.spike = price.1;
+    out.yield_anomaly = national;
+    out.domestic_price_change = domestic;
     let import_share = if value_import + value_domestic > 0.0 {
         value_import / (value_import + value_domestic)
     } else {
         0.0
     };
+    // Written so that without the domestic term the index is bit for bit the one before the link.
     out.consumer_index = 1.0
-        + p.prices.pass_through
-            * (price_with_premium - 1.0)
-            * import_share
+        + (p.prices.pass_through * (price_with_premium - 1.0) * import_share
+            + p.prices.pass_through * domestic * (1.0 - import_share))
             * (1.0 - p.levers.reserve_buffer * lv.reserve);
     out.farm_income_index = if income_ref > 0.0 {
         income / income_ref
@@ -631,7 +718,16 @@ pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<Fo
     } else {
         st.neighbours.iter().map(|n| n.relation).sum::<f64>() / st.neighbours.len() as f64
     };
-    let mut y = food_year(f, *year, harvest, levers(cfg, st), (p, spike), relation);
+    let expected = expected_anomaly(f, &st.food);
+    let mut y = food_year_expecting(
+        f,
+        *year,
+        harvest,
+        levers(cfg, st),
+        (p, spike),
+        relation,
+        expected,
+    );
     if let Some(k) = s.food.cropland_factor {
         scale_cropland(f, &mut y, k);
     }
@@ -767,6 +863,115 @@ mod tests {
         let wf_c =
             normal.wf_production_total() + normal.vw_import_total() - normal.vw_export_total();
         assert!(wf_c > 0.0 && normal.dependence > 0.0 && normal.dependence < 1.0);
+    }
+
+    /// A poor national harvest raises the domestic price, and with it the consumer food price
+    /// and part of the farm income, even when the world price is at its trend; a normal harvest
+    /// and the record's import price leave both as before.
+    #[test]
+    fn a_poor_harvest_raises_the_domestic_price() {
+        let f = config();
+        let k = f.params.prices.domestic_flexibility;
+        assert!(k > 0.0 && k < 0.5);
+        let normal = food_year(
+            &f,
+            2019,
+            &normal_harvest(&f, 1.0),
+            Levers::default(),
+            (1.0, false),
+            0.0,
+        );
+        assert!((normal.yield_anomaly - 1.0).abs() < 1e-12);
+        assert_eq!(normal.domestic_price_change, 0.0);
+        assert!((normal.consumer_index - 1.0).abs() < 1e-12);
+        let dry = food_year(
+            &f,
+            2019,
+            &normal_harvest(&f, 0.8),
+            Levers::default(),
+            (1.0, false),
+            0.0,
+        );
+        assert!((dry.yield_anomaly - 0.8).abs() < 1e-9);
+        assert!((dry.domestic_price_change - k * 0.2).abs() < 1e-9);
+        let rise = dry.consumer_index - 1.0;
+        assert!(rise > 0.0 && rise < f.params.prices.pass_through * k * 0.2 + 1e-12);
+        // Without the link the drought leaves the consumer price at 1 and cuts the farm income
+        // by more.
+        let mut off = f.clone();
+        off.params.prices.domestic_flexibility = 0.0;
+        let dry_off = food_year(
+            &off,
+            2019,
+            &normal_harvest(&off, 0.8),
+            Levers::default(),
+            (1.0, false),
+            0.0,
+        );
+        assert!((dry_off.consumer_index - 1.0).abs() < 1e-12);
+        assert!(dry.farm_income_index > dry_off.farm_income_index);
+        // A good harvest lowers it; the import price index stays the record's.
+        let good = food_year(
+            &f,
+            2008,
+            &normal_harvest(&f, 1.1),
+            Levers::default(),
+            (f.price_record[&2008], true),
+            0.0,
+        );
+        assert!(good.domestic_price_change < 0.0);
+        assert_eq!(good.price_index, f.price_record[&2008]);
+        // Against the expectation of the last harvests: a lasting offset of the anomaly moves
+        // nothing, a harvest below the recent ones raises the price; no harvest yet, no change.
+        let mut fx = f.clone();
+        fx.params.prices.domestic_expectation_years = 5;
+        let mut st = FoodState::default();
+        assert!(expected_anomaly(&fx, &st).is_some_and(f64::is_nan));
+        let first = food_year_expecting(
+            &fx,
+            2019,
+            &normal_harvest(&fx, 0.8),
+            Levers::default(),
+            (1.0, false),
+            0.0,
+            expected_anomaly(&fx, &st),
+        );
+        assert_eq!(first.domestic_price_change, 0.0);
+        for _ in 0..5 {
+            st.years.push(food_year_expecting(
+                &fx,
+                2019,
+                &normal_harvest(&fx, 1.1),
+                Levers::default(),
+                (1.0, false),
+                0.0,
+                expected_anomaly(&fx, &st),
+            ));
+        }
+        let e = expected_anomaly(&fx, &st).expect("set");
+        assert!((e - 1.1).abs() < 1e-9);
+        let level = food_year_expecting(
+            &fx,
+            2019,
+            &normal_harvest(&fx, 1.1),
+            Levers::default(),
+            (1.0, false),
+            0.0,
+            Some(e),
+        );
+        assert!(level.domestic_price_change.abs() < 1e-9);
+        let poor = food_year_expecting(
+            &fx,
+            2019,
+            &normal_harvest(&fx, 0.88),
+            Levers::default(),
+            (1.0, false),
+            0.0,
+            Some(e),
+        );
+        assert!(
+            (poor.domestic_price_change - fx.params.prices.domestic_flexibility * 0.2).abs() < 1e-9
+        );
     }
 
     #[test]

@@ -7,25 +7,31 @@
 //! - `calibrate`: DDS over the valley model's free parameters against the wells (anomaly
 //!   correlation and amplitude of the monthly heads) over `--cal`, writes
 //!   `<out>/params-modflow.txt`;
-//! - `validate`: runs the basin model for the whole record, the valley model year by year
-//!   (as the background slot would) and a second, coupled pass in which the yearly MODFLOW
-//!   result corrects the fast aquifer; scores both against the wells and the gauge, and
-//!   reports run times per simulated year.
+//! - `validate`: runs the basin model for the whole record, the valley model in blocks of
+//!   `--block` months (12: a game year, 3: a season) from the previous block's heads, and a
+//!   second, coupled pass in which every block's MODFLOW result corrects the fast aquifer
+//!   `--latency` months after the block (0: at once; 3: one season later, as when the player's
+//!   next season starts before MODFLOW has finished); books the head correction as an
+//!   assimilation increment and checks the basin's water balance with it; scores the heads
+//!   against the wells and the gauge discharge and its low flows (KGE, KGE of log flows, Q95,
+//!   MAM7) in the calibration and validation periods, and reports run times per block and year.
 //!
 //! Options: `--units N` (default 200), `--params FILE` (basin parameters, default
 //! `<units>/params-basin-karst.txt`), `--karst-table`, `--aquifer-table`, `--valley-class NAME`
 //! (lithology class whose table row describes the valley fill), `--settings A.toml,B.toml`
 //! (common defaults then catchment overrides), `--mf-params FILE`, `--cal Y0-Y1`, `--val Y0-Y1`,
 //! `--calibrate N`, `--seed N`, `--spinup-years N` (default 3), `--well-radius-m M` (default
-//! 300), `--out DIR`, `--work DIR`, `--no-coupled 1`.
+//! 300), `--out DIR`, `--work DIR`, `--no-coupled 1`, `--block 12|3` (default 12), `--latency M`
+//! (default 0).
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
 use upstream_sim::modflow::couple::{
-    Assimilator, Coupler, PeriodForcing, RunResult, aggregate_periods,
+    Assimilator, Correction, Coupler, PeriodForcing, RunResult, aggregate_periods,
 };
+use upstream_sim::modflow::input::DAY_S;
 use upstream_sim::modflow::{grid, run as mf_run, settings::Settings};
 use upstream_sim::{basin, calibrate, forcing, groundwater, karst, land, metrics};
 
@@ -665,29 +671,91 @@ fn calibrate_mode(inp: &mut Inputs, options: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// Schedule of the background slot that a pass emulates.
+#[derive(Clone, Copy, Debug)]
+struct Schedule {
+    coupled: bool,
+    /// Months per MODFLOW run: 12 for one game year, 3 for one season.
+    block_months: usize,
+    /// Months from the end of a run's period to the month whose first day receives its
+    /// correction: 0 applies it at once, 3 one season later (the player's next season started
+    /// before MODFLOW had finished).
+    latency_months: usize,
+}
+
 struct Pass {
-    /// Simulated monthly heads per well and month index of `inp.months` (from `first_month`).
+    /// Simulated monthly heads per well, indexed like `inp.months` (NaN outside the pass).
     valley: Vec<Vec<f64>>,
     fast: Vec<Vec<f64>>,
+    /// Gauge discharge per forcing day (NaN outside the pass), m3/s.
     outlet_m3s: Vec<f64>,
+    /// Wall time of every MODFLOW run (write, run, read) and of MODFLOW alone, s.
     run_seconds: Vec<f64>,
     mf6_seconds: Vec<f64>,
     budget_error_percent: f64,
+    /// Volume the head corrections added to the fast aquifer (assimilation increment), m3 and mm
+    /// over the basin.
     storage_booked_m3: f64,
+    booked_mm: f64,
+    /// Water balance residual of the basin over the pass, mm: storage change minus
+    /// (precipitation - evapotranspiration - outflow of the terminal reaches + booked increment).
+    balance_residual_mm: f64,
+    /// The same residual without the booked increment.
+    unbooked_residual_mm: f64,
+    corrections: usize,
 }
 
-/// Year-by-year pass over `first_year..=last_year`: the basin steps through the year, the
-/// valley model runs for the same year from the previous year's heads and, with `coupled`, its
-/// result corrects the fast aquifer before the next year.
-fn yearly_pass(
+/// Mean forcing over the periods (weighted by their days), as one period of one day.
+fn mean_forcing(f: &[PeriodForcing], units: usize) -> PeriodForcing {
+    let days: f64 = f.iter().map(|p| p.days).sum();
+    let m = |sel: &dyn Fn(&PeriodForcing) -> &Vec<f64>| -> Vec<f64> {
+        (0..units)
+            .map(|u| f.iter().map(|p| sel(p)[u] * p.days).sum::<f64>() / days)
+            .collect()
+    };
+    PeriodForcing {
+        days: 1.0,
+        recharge_mm_d: m(&|p| &p.recharge_mm_d),
+        river_q_m3s: m(&|p| &p.river_q_m3s),
+        pumping_m3s: m(&|p| &p.pumping_m3s),
+    }
+}
+
+/// Mean valley head of every unit (NaN for units without valley cells), m.
+fn valley_unit_heads(c: &Coupler, units: usize) -> Vec<f64> {
+    let mut sum = vec![0.0; units];
+    let mut n = vec![0usize; units];
+    for i in c.valley.active_cells() {
+        let u = c.valley.unit[i];
+        if u < units {
+            sum[u] += c.head[i];
+            n[u] += 1;
+        }
+    }
+    sum.iter()
+        .zip(&n)
+        .map(|(s, &k)| if k == 0 { f64::NAN } else { s / k as f64 })
+        .collect()
+}
+
+/// Pass over the months `first_month..end_month`: the basin steps through every block of
+/// `block_months`, the valley model runs for the same block from the heads of the previous run
+/// and, when coupled, its correction reaches the fast aquifer `latency_months` after the block,
+/// as the game's background slot would apply it. The valley model starts from a steady state of
+/// the mean forcing of the first twelve months.
+fn run_pass(
     inp: &Inputs,
-    spin_from_year: i32,
-    first_year: i32,
-    last_year: i32,
-    coupled: bool,
+    first_month: usize,
+    end_month: usize,
+    sched: Schedule,
     reference: &Series,
 ) -> Result<Pass, String> {
-    let tag = if coupled { "coupled" } else { "plain" };
+    let tag = format!(
+        "{}-{}-{}",
+        if sched.coupled { "coupled" } else { "plain" },
+        sched.block_months,
+        sched.latency_months
+    );
     let mut model = build_basin(&inp.data, &inp.x, true, inp.karst_share.as_deref(), None);
     let n_units = inp.data.reaches.len();
     let original: Vec<f64> = model
@@ -696,160 +764,130 @@ fn yearly_pass(
         .map(|a| a.cells.iter().map(|c| c.drain_conductance_m2s).collect())
         .unwrap_or_default();
     let area: Vec<f64> = inp.data.reaches.iter().map(|r| r.area_km2 * 1e6).collect();
-    let mut coupler = new_coupler(inp, &inp.settings, reference, tag);
-    // The basin runs from the first day of the record; the valley model starts at `spin_from_year`.
-    let warm_up = inp.month_start[month_of_year(inp, spin_from_year)?];
-    for d in 0..warm_up {
+    let m3_per_mm = area.iter().sum::<f64>() / 1000.0;
+    let terminal: Vec<usize> = (0..n_units)
+        .filter(|&u| inp.data.reaches[u].downstream.is_none())
+        .collect();
+    let mut coupler = new_coupler(inp, &inp.settings, reference, &tag);
+    for d in 0..inp.month_start[first_month] {
         model.step(&inp.data.forcing[d]);
     }
-    let mut series = Series::new();
-    let mut spun = false;
-    let mut assimilator: Option<Assimilator> = None;
+    let year = &inp.months[first_month..(first_month + 12).min(inp.months.len())];
+    coupler.spin_up(&mean_forcing(
+        &forcing_for(reference, year, inp.month_start[first_month]),
+        n_units,
+    ))?;
+    let mut assimilator = match (sched.coupled, model.aquifer.as_ref()) {
+        (true, Some(a)) => Some(
+            Assimilator::new(
+                inp.settings.clone(),
+                coupler.valley_share(&area),
+                &valley_unit_heads(&coupler, n_units),
+                &a.head,
+            )
+            .with_updates_per_year(12.0 / sched.block_months as f64),
+        ),
+        (true, None) => return Err("the basin has no aquifer to correct".into()),
+        _ => None,
+    };
+    let nan_months = vec![f64::NAN; inp.months.len()];
     let mut pass = Pass {
-        valley: vec![Vec::new(); inp.wells.len()],
-        fast: vec![Vec::new(); inp.wells.len()],
-        outlet_m3s: Vec::new(),
+        valley: vec![nan_months.clone(); inp.wells.len()],
+        fast: vec![nan_months; inp.wells.len()],
+        outlet_m3s: vec![f64::NAN; inp.data.dates.len()],
         run_seconds: Vec::new(),
         mf6_seconds: Vec::new(),
         budget_error_percent: 0.0,
         storage_booked_m3: 0.0,
+        booked_mm: 0.0,
+        balance_residual_mm: 0.0,
+        unbooked_residual_mm: 0.0,
+        corrections: 0,
     };
-    for year in spin_from_year..=last_year {
-        let y0 = month_of_year(inp, year)?;
-        let y_months = &inp.months[y0..y0 + 12];
-        let day0 = inp.month_start[y0];
-        let day_end = day0 + y_months.iter().map(|m| m.2).sum::<usize>();
-        for d in day0..day_end {
-            let day = model.step(&inp.data.forcing[d]);
-            let head = model
-                .aquifer
-                .as_ref()
-                .map_or(Vec::new(), |a| a.head.clone());
-            series.push(&day, &head, inp.data.outlet);
-        }
-        let offset = series.recharge_mm.len() - (day_end - day0);
-        let lens: Vec<usize> = y_months.iter().map(|m| m.2).collect();
-        let f = aggregate_periods(
-            &lens,
-            &series.recharge_mm[offset..],
-            &series.river_q_m3s[offset..],
-            &series.pumping_m3s[offset..],
-        );
-        if !spun {
-            let mut mean = f[0].clone();
-            mean.days = 1.0;
-            let m = |sel: &dyn Fn(&PeriodForcing) -> &Vec<f64>| -> Vec<f64> {
-                (0..n_units)
-                    .map(|u| f.iter().map(|p| sel(p)[u] * p.days).sum::<f64>() / 365.0)
-                    .collect()
-            };
-            mean.recharge_mm_d = m(&|p| &p.recharge_mm_d);
-            mean.river_q_m3s = m(&|p| &p.river_q_m3s);
-            mean.pumping_m3s = m(&|p| &p.pumping_m3s);
-            coupler.spin_up(&mean)?;
-            spun = true;
-            if coupled {
-                let share = coupler.valley_share(&area);
-                let unit_head: Vec<f64> = (0..n_units)
-                    .map(|u| {
-                        let cells: Vec<usize> = coupler
-                            .valley
-                            .active_cells()
-                            .into_iter()
-                            .filter(|&i| coupler.valley.unit[i] == u)
-                            .collect();
-                        if cells.is_empty() {
-                            f64::NAN
-                        } else {
-                            cells.iter().map(|&i| coupler.head[i]).sum::<f64>() / cells.len() as f64
-                        }
-                    })
-                    .collect();
-                let fast_head = model.aquifer.as_ref().unwrap().head.clone();
-                assimilator = Some(Assimilator::new(
-                    inp.settings.clone(),
-                    share,
-                    &unit_head,
-                    &fast_head,
-                ));
+    let storage_start = model.storage_mm();
+    let (mut p, mut et, mut q) = (0.0, 0.0, 0.0);
+    let mut pending: Vec<(usize, Correction)> = Vec::new();
+    let mut m = first_month;
+    while m < end_month {
+        let block_end = (m + sched.block_months).min(end_month);
+        let mut series = Series::new();
+        for k in m..block_end {
+            let (due, rest): (Vec<_>, Vec<_>) = pending.into_iter().partition(|(at, _)| *at <= k);
+            pending = rest;
+            for (_, c) in due {
+                if let Some(a) = model.aquifer.as_mut() {
+                    pass.storage_booked_m3 += c.apply(a, &original);
+                    pass.corrections += 1;
+                }
+            }
+            let start = inp.month_start[k];
+            for d in start..start + inp.months[k].2 {
+                let day = model.step(&inp.data.forcing[d]);
+                p += day.precipitation;
+                et += day.evapotranspiration;
+                q += terminal.iter().map(|&u| day.outflow[u]).sum::<f64>() * DAY_S / m3_per_mm;
+                pass.outlet_m3s[d] = day.outflow[inp.data.outlet];
+                let head = model
+                    .aquifer
+                    .as_ref()
+                    .map_or(Vec::new(), |a| a.head.clone());
+                series.push(&day, &head, inp.data.outlet);
             }
         }
+        let lens: Vec<usize> = inp.months[m..block_end].iter().map(|x| x.2).collect();
+        let f = aggregate_periods(
+            &lens,
+            &series.recharge_mm,
+            &series.river_q_m3s,
+            &series.pumping_m3s,
+        );
         let result = coupler.run(&f)?;
         pass.run_seconds.push(result.timings.write_and_run);
         pass.mf6_seconds.push(result.timings.mf6);
         pass.budget_error_percent = pass.budget_error_percent.max(result.budget_error_percent);
-        if year >= first_year {
-            let heads = well_heads(inp, &result);
-            for (k, h) in heads.iter().enumerate() {
-                pass.valley[k].extend(h);
+        for (w, well) in inp.wells.iter().enumerate() {
+            let mut at = 0;
+            for (j, k) in (m..block_end).enumerate() {
+                let len = inp.months[k].2;
+                pass.valley[w][k] = well.cell.map_or(f64::NAN, |c| result.head(j, c));
+                pass.fast[w][k] = well.unit.map_or(f64::NAN, |u| {
+                    series.fast_head_m[at..at + len]
+                        .iter()
+                        .map(|h| h[u])
+                        .sum::<f64>()
+                        / len as f64
+                });
+                at += len;
             }
-            let fast = fast_monthly_year(inp, &series, offset, y_months, &inp.wells);
-            for (k, h) in fast.iter().enumerate() {
-                pass.fast[k].extend(h);
-            }
-            pass.outlet_m3s
-                .extend(&series.outlet_m3s[offset..offset + (day_end - day0)]);
         }
-        if let (true, Some(asm)) = (coupled, assimilator.as_mut()) {
-            let units = n_units;
-            let mf_head = result.unit_head_m.last().unwrap().clone();
-            let discharge: Vec<f64> = (0..units)
+        if let (Some(asm), Some(a)) = (assimilator.as_mut(), model.aquifer.as_ref()) {
+            let discharge: Vec<f64> = (0..n_units)
                 .map(|u| {
                     result
                         .river_discharge_m3
                         .iter()
                         .zip(&result.drain_discharge_m3)
-                        .map(|(a, b)| a[u] + b[u])
+                        .map(|(r, d)| r[u] + d[u])
                         .sum()
                 })
                 .collect();
-            let aquifer = model.aquifer.as_mut().unwrap();
-            let fast_drain: Vec<f64> = (0..units)
-                .map(|u| {
-                    series.drain_m3[offset..offset + (day_end - day0)]
-                        .iter()
-                        .map(|d| d[u])
-                        .sum()
-                })
+            let fast_drain: Vec<f64> = (0..n_units)
+                .map(|u| series.drain_m3.iter().map(|d| d[u]).sum())
                 .collect();
-            let c = asm.update(&mf_head, &discharge, &aquifer.head.clone(), &fast_drain);
-            pass.storage_booked_m3 += c.apply(aquifer, &original);
+            let mf_head = result
+                .unit_head_m
+                .last()
+                .ok_or("MODFLOW returned no period")?;
+            let c = asm.update(mf_head, &discharge, &a.head, &fast_drain);
+            pending.push((block_end + sched.latency_months, c));
         }
+        m = block_end;
     }
+    pass.booked_mm = pass.storage_booked_m3 / m3_per_mm;
+    let change = model.storage_mm() - storage_start;
+    pass.unbooked_residual_mm = change - (p - et - q);
+    pass.balance_residual_mm = change - (p - et - q + pass.booked_mm);
     Ok(pass)
-}
-
-fn fast_monthly_year(
-    inp: &Inputs,
-    s: &Series,
-    offset: usize,
-    months: &[(i32, u32, usize)],
-    wells: &[Well],
-) -> Vec<Vec<f64>> {
-    let _ = inp;
-    wells
-        .iter()
-        .map(|w| {
-            let mut at = offset;
-            months
-                .iter()
-                .map(|m| {
-                    let v = match w.unit {
-                        Some(u) => {
-                            s.fast_head_m[at..at + m.2]
-                                .iter()
-                                .map(|h| h[u])
-                                .sum::<f64>()
-                                / m.2 as f64
-                        }
-                        None => f64::NAN,
-                    };
-                    at += m.2;
-                    v
-                })
-                .collect()
-        })
-        .collect()
 }
 
 fn median(v: &mut [f64]) -> f64 {
@@ -861,6 +899,11 @@ fn validate(inp: &Inputs, options: &Options) -> Result<(), String> {
     let (c0, c1) = options.years("cal", (1980, 2000))?;
     let (v0, v1) = options.years("val", (2001, 2023))?;
     let spinup: i32 = options.get("spinup-years", 3)?;
+    let block: usize = options.get("block", 12)?;
+    let latency: usize = options.get("latency", 0)?;
+    if !(1..=12).contains(&block) || 12 % block != 0 {
+        return Err("--block must divide 12 (12: yearly runs, 3: seasonal runs)".into());
+    }
     let first_year = parse_date(&inp.data.dates[0]).0 + 1;
     let last_year = v1.min(parse_date(inp.data.dates.last().unwrap()).0);
     println!("basin run over {} days ...", inp.data.dates.len());
@@ -873,55 +916,59 @@ fn validate(inp: &Inputs, options: &Options) -> Result<(), String> {
     );
 
     let spin_from = (c0 - spinup).max(first_year);
+    let first_month = month_of_year(inp, spin_from)?;
+    let end_month = (month_of_year(inp, last_year)? + 12).min(inp.months.len());
+    let schedule = |coupled| Schedule {
+        coupled,
+        block_months: block,
+        latency_months: latency,
+    };
     let t = std::time::Instant::now();
-    let plain = yearly_pass(
-        inp,
-        spin_from,
-        spin_from + spinup,
-        last_year,
-        false,
-        &reference,
-    )?;
+    let plain = run_pass(inp, first_month, end_month, schedule(false), &reference)?;
     let plain_s = t.elapsed().as_secs_f64();
-    let years = (last_year - spin_from + 1) as usize;
-    let per_year = plain.run_seconds.clone();
+    let mut per_run = plain.run_seconds.clone();
     let mut mf = plain.mf6_seconds.clone();
+    let per_year: Vec<f64> = plain
+        .run_seconds
+        .chunks(12 / block)
+        .map(|c| c.iter().sum())
+        .collect();
     println!(
-        "valley model year by year, {} years: {:.1} s in total; per simulated year (write, MODFLOW, read) median {:.2} s, max {:.2} s; MODFLOW itself median {:.2} s; worst budget error {:.4} %",
-        years,
+        "valley model in runs of {block} months, {} runs: {:.1} s in total; per run (write, MODFLOW, read) median {:.2} s, max {:.2} s; MODFLOW itself median {:.2} s; per simulated year median {:.2} s; worst budget error {:.4} %",
+        per_run.len(),
         plain_s,
-        median(&mut per_year.clone()),
-        per_year.iter().cloned().fold(0.0, f64::max),
+        median(&mut per_run),
+        plain.run_seconds.iter().cloned().fold(0.0, f64::max),
         median(&mut mf),
+        median(&mut per_year.clone()),
         plain.budget_error_percent
+    );
+    println!(
+        "plain pass water balance residual {:.2e} mm",
+        plain.balance_residual_mm
     );
     let coupled = if options.get("no-coupled", 0u8)? == 0 {
         let t = std::time::Instant::now();
-        let p = yearly_pass(
-            inp,
-            spin_from,
-            spin_from + spinup,
-            last_year,
-            true,
-            &reference,
-        )?;
+        let p = run_pass(inp, first_month, end_month, schedule(true), &reference)?;
         println!(
-            "coupled pass: {:.1} s; head corrections booked {:.3e} m3 in total",
+            "coupled pass ({block}-month runs, correction {latency} months after a run): {:.1} s; {} corrections; head corrections booked {:.3e} m3 ({:.1} mm over the basin); water balance residual {:.2e} mm with the booked increment, {:.2} mm without",
             t.elapsed().as_secs_f64(),
-            p.storage_booked_m3
+            p.corrections,
+            p.storage_booked_m3,
+            p.booked_mm,
+            p.balance_residual_mm,
+            p.unbooked_residual_mm
         );
         Some(p)
     } else {
         None
     };
 
-    // Scores. The passes store months from `spin_from + spinup` on.
-    let out_first = month_of_year(inp, spin_from + spinup)?;
-    let months_out = plain.valley[0].len();
+    // Scores of the heads.
     let sim_of = |v: &[f64]| -> Vec<(i32, f64)> {
-        (0..months_out)
+        (first_month..end_month)
             .map(|k| {
-                let (y, m, _) = inp.months[out_first + k];
+                let (y, m, _) = inp.months[k];
                 (month_index(y, m), v[k])
             })
             .collect()
@@ -987,8 +1034,8 @@ fn validate(inp: &Inputs, options: &Options) -> Result<(), String> {
         if w.cell.is_none() {
             continue;
         }
-        for j in 0..months_out {
-            let (y, m, _) = inp.months[out_first + j];
+        for j in first_month..end_month {
+            let (y, m, _) = inp.months[j];
             series_csv.push_str(&format!(
                 "{},{y}-{m:02},{},{:.3},{:.3},{}\n",
                 w.hzb,
@@ -1005,33 +1052,81 @@ fn validate(inp: &Inputs, options: &Options) -> Result<(), String> {
     }
     fs::write(inp.out.join("well-series.csv"), series_csv).map_err(|e| e.to_string())?;
 
-    // Gauge discharge with and without the coupling.
+    // Gauge discharge and low flows with and without the coupling. The valley model alone gives
+    // no gauge discharge (it covers the valleys only), so it has no row here.
+    let mut flows: Vec<(&str, &[f64])> = vec![("fast", &plain.outlet_m3s)];
     if let Some(c) = &coupled {
-        let obs: Vec<f64> = (out_first_day(inp, out_first)
-            ..out_first_day(inp, out_first) + plain.outlet_m3s.len())
-            .map(|d| inp.data.observed_m3s[d])
-            .collect();
-        let kge = |sim: &[f64]| -> f64 {
-            let pairs: Vec<(f64, f64)> = sim
-                .iter()
-                .zip(&obs)
-                .filter(|(_, o)| o.is_finite())
-                .map(|(s, o)| (*s, *o))
-                .collect();
-            let (s, o): (Vec<f64>, Vec<f64>) = pairs.into_iter().unzip();
-            metrics::kge(&s, &o).kge
-        };
-        println!(
-            "gauge discharge KGE {}-{}: without coupling {:.3}, with coupling {:.3}",
-            spin_from + spinup,
-            last_year,
-            kge(&plain.outlet_m3s),
-            kge(&c.outlet_m3s)
-        );
+        flows.push(("fast-coupled", &c.outlet_m3s));
     }
+    let mut low = String::from(
+        "period,source,days,kge,kge_log,q95_sim_m3s,q95_obs_m3s,mam7_sim_m3s,mam7_obs_m3s\n",
+    );
+    println!("\ngauge discharge: KGE, KGE of log flows, Q95 and MAM7 simulated / observed (m3/s)");
+    for (pname, y0, y1) in periods {
+        let range = day_range(inp, y0, y1);
+        for (source, sim) in &flows {
+            let s = low_flow_scores(inp, sim, range.clone());
+            println!(
+                "  {pname:<12} {source:<13} KGE {:.3}  KGE(log) {:.3}  Q95 {:.2} / {:.2}  MAM7 {:.2} / {:.2}",
+                s.kge, s.kge_log, s.q95.0, s.q95.1, s.mam7.0, s.mam7.1
+            );
+            low.push_str(&format!(
+                "{pname},{source},{},{:.4},{:.4},{:.3},{:.3},{:.3},{:.3}\n",
+                s.days, s.kge, s.kge_log, s.q95.0, s.q95.1, s.mam7.0, s.mam7.1
+            ));
+        }
+    }
+    fs::write(inp.out.join("lowflow-scores.csv"), low).map_err(|e| e.to_string())?;
     Ok(())
 }
 
-fn out_first_day(inp: &Inputs, month: usize) -> usize {
-    inp.month_start[month]
+/// Forcing days from 1 January of `y0` to 31 December of `y1` (clipped to the record).
+fn day_range(inp: &Inputs, y0: i32, y1: i32) -> std::ops::Range<usize> {
+    let from = inp
+        .data
+        .dates
+        .iter()
+        .position(|d| parse_date(d).0 >= y0)
+        .unwrap_or(inp.data.dates.len());
+    let to = inp
+        .data
+        .dates
+        .iter()
+        .rposition(|d| parse_date(d).0 <= y1)
+        .map_or(from, |k| k + 1);
+    from..to.max(from)
+}
+
+struct LowFlow {
+    days: usize,
+    kge: f64,
+    kge_log: f64,
+    /// (simulated, observed), m3/s.
+    q95: (f64, f64),
+    mam7: (f64, f64),
+}
+
+/// Daily scores over the days of `range` with an observation and a simulated value: KGE, KGE of
+/// the logarithms (low flows weigh as much as floods), the flow exceeded on 95 % of the days
+/// (Q95) and the mean annual minimum of the 7-day mean flow (MAM7).
+fn low_flow_scores(inp: &Inputs, sim: &[f64], range: std::ops::Range<usize>) -> LowFlow {
+    let obs = &inp.data.observed_m3s;
+    let (s, o): (Vec<f64>, Vec<f64>) = range
+        .clone()
+        .filter(|&d| obs[d].is_finite() && sim[d].is_finite())
+        .map(|d| (sim[d], obs[d]))
+        .unzip();
+    let log = |v: &[f64]| -> Vec<f64> { v.iter().map(|x| x.max(1e-3).ln()).collect() };
+    let q95 = |v: &[f64]| -> f64 {
+        let mut v = v.to_vec();
+        v.sort_by(|a, b| a.total_cmp(b));
+        v.get(v.len() / 20).copied().unwrap_or(f64::NAN)
+    };
+    LowFlow {
+        days: s.len(),
+        kge: metrics::kge(&s, &o).kge,
+        kge_log: metrics::kge(&log(&s), &log(&o)).kge,
+        q95: (q95(&s), q95(&o)),
+        mam7: crate::mam7(&inp.data.dates, sim, obs, range),
+    }
 }

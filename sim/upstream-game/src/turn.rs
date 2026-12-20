@@ -120,6 +120,17 @@ pub enum Event {
         price_index: f64,
         dependence: f64,
     },
+    /// A drought brought new or tighter water-use restrictions: the household demand of the next
+    /// season is lower by `saving` (share; `links.rs`).
+    UseRestrictions {
+        saving: f64,
+    },
+    /// Uninsured flood damage destroyed capital (million EUR) that produces `output_share` of the
+    /// potential output until it is rebuilt (`links.rs`).
+    CapitalLost {
+        meur: f64,
+        output_share: f64,
+    },
     Rejected {
         action: String,
         reason: String,
@@ -612,7 +623,7 @@ pub fn resolve_turn(
     // the season's connections, payouts of earlier ones) and the repair of flood damage.
     let grants = mandatory::step_grants(cfg, &mut st, summary);
     sp.grants_meur = grants.payout_meur;
-    let floods = mandatory::floods(cfg, summary);
+    let floods = mandatory::floods(cfg, summary, st.gdp_meur_year);
     let flood_damage: f64 = floods.iter().map(|f| f.damage_meur).sum();
     sp.flood_repair_meur = floods.iter().map(|f| f.fund_meur).sum();
     for f in &floods {
@@ -659,10 +670,28 @@ pub fn resolve_turn(
         events.push(Event::ProjectRetired { project: c });
     }
 
-    // 4. Economy and demand response.
+    // 4. Economy and demand response. Floods and chronic shortages leave lasting losses of
+    // potential output, shortages bring use restrictions (`links.rs`).
+    let lost = crate::links::step_capital(
+        cfg,
+        &mut st,
+        flood_damage,
+        economy::output_gap(cfg, summary),
+    );
+    if let Some(saving) = crate::links::step_restrictions(cfg, &mut st, summary) {
+        events.push(Event::UseRestrictions { saving });
+    }
+    let (potential_base, potential_factor) = economy::potential_parts(cfg, &st);
+    if lost > 0.0 {
+        events.push(Event::CapitalLost {
+            meur: lost,
+            output_share: crate::links::output_share_of_capital(cfg, lost, potential_base),
+        });
+    }
     let econ = economy::step_economy(cfg, &st, summary, flood_gap);
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
+    st.links.potential_factor = potential_factor;
     let strict = policy::effective_by_kind(cfg, &st, crate::data::PolicyKind::BuildingCode);
     let target = policy::target_demand_multiplier(cfg, policy::tariff_ratio(cfg, &st), strict);
     let k = cfg.rules.elasticity.adjustment;
@@ -997,6 +1026,7 @@ mod tests {
             annual_max: g,
             protection_m3s: g.quantile(30.0),
             people: 1.5e6,
+            ..FloodSite::default()
         }];
         let calm_run = run(&cfg, &st, &calm(), &Decisions::default());
         let r = run(&cfg, &st, &s, &Decisions::default());
@@ -1679,6 +1709,44 @@ mod tests {
         let hh = r.sim_inputs.demand_multiplier[Sector::Household as usize];
         assert!(hh < 0.85 && hh > 0.7, "{hh}");
         assert!(r.budget.tariff_revenue > 1.8 * first_rev);
+    }
+
+    /// A drought season cuts the household demand of the next season by the use restrictions
+    /// (`links.rs`); the other sectors keep their multiplier.
+    #[test]
+    fn a_drought_brings_use_restrictions_for_the_next_season() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let mut s = calm();
+        let h = Sector::Household as usize;
+        let lost = 0.2 * s.requested_m3[h];
+        s.delivered_m3[h] -= lost;
+        s.reasons.push(crate::summary::ReasonVolume {
+            sector: Sector::Household,
+            kind: crate::summary::ReasonKind::SourceDry,
+            shortage_m3: lost,
+        });
+        let calm_run = run(&cfg, &st, &calm(), &Decisions::default());
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        let cut = cfg.rules.water_restrictions.as_ref().expect("rules").cut;
+        let m = r.sim_inputs.demand_multiplier;
+        let m0 = calm_run.sim_inputs.demand_multiplier;
+        assert!(
+            (m[h] / m0[h] - (1.0 - cut)).abs() < 1e-9,
+            "{} {}",
+            m[h],
+            m0[h]
+        );
+        assert_eq!(m[Sector::Industry as usize], m0[Sector::Industry as usize]);
+        assert!(r.events.iter().any(
+            |e| matches!(e, Event::UseRestrictions { saving } if (saving - cut).abs() < 1e-9)
+        ));
+        assert!(
+            !calm_run
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::UseRestrictions { .. }))
+        );
     }
 
     #[test]

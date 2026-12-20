@@ -41,6 +41,8 @@
 //! - `upstream-cli modflow <catchment_dir> domain|calibrate|validate [options]`: MODFLOW 6 valley
 //!   aquifer next to the fast aquifer (see modflow_cmd.rs and docs/modules/modflow.md).
 //! - `upstream-cli climate patterns|gmt|perturb ...`: climate layer tools (see climate_cmd.rs).
+//! - `upstream-cli flood exposure ...`: flood maps per unit for the game's flood damage (see
+//!   flood_cmd.rs and docs/modules/flood-maps.md).
 //! - `upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> [options]`:
 //!   the complete water-quality chain with validation (see quality_cmd.rs).
 //!
@@ -62,6 +64,7 @@ mod country_peaks;
 mod country_zone;
 mod demand_cmd;
 mod directions_cmd;
+mod flood_cmd;
 mod forcing_cmd;
 mod frost_cmd;
 mod glacier_cmd;
@@ -2747,6 +2750,7 @@ fn main() {
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("wetlands"), Some(_)) => wetland_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("landcover"), Some(_)) => landcover_cmd::run(args.get(2..).unwrap_or(&[])),
+        (Some("flood"), Some(_)) => flood_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("modflow"), Some(dir)) => modflow_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),

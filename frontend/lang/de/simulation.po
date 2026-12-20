@@ -1372,6 +1372,14 @@ msgid "World food prices of {year} are {:.0} % above their trend (droughts or cr
 msgstr "Die Weltmarktpreise für Lebensmittel liegen {1} um {2} % über ihrem Trend (Dürren oder Krisen in den Exportländern); {3} % des Wassers in den Lebensmitteln des Landes kommen aus dem Ausland."
 
 #: sim/upstream-godot/src/actions.rs
+msgid "Water-use restrictions after the drought: towns ban lawn watering and the filling of pools, and household water demand falls by {:.0} %. Part of the saving will last after the restrictions end."
+msgstr "Wassersparauflagen nach der Dürre: Die Orte verbieten das Rasensprengen und das Füllen von Pools, der Wasserbedarf der Haushalte sinkt um {1} %. Ein Teil der Einsparung bleibt nach dem Ende der Auflagen."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "The floods destroyed {meur:.0} million EUR of uninsured homes, firms and roads; until they are rebuilt the country produces {:.2} % less."
+msgstr "Das Hochwasser hat nicht versicherte Häuser, Betriebe und Straßen im Wert von {1} Mio. Euro zerstört; bis sie wieder aufgebaut sind, erwirtschaftet das Land {2} % weniger."
+
+#: sim/upstream-godot/src/actions.rs
 msgid "A {} reached the end of its life and was retired."
 msgstr "Am Ende der Lebensdauer stillgelegt: {1}."
 
@@ -1746,6 +1754,18 @@ msgstr "Tiefe des Grundwassers"
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "Distance from the surface to the water table. Deep groundwater is costly to pump."
 msgstr "Abstand von der Oberfläche zum Grundwasserspiegel. Tiefes Grundwasser ist teuer zu pumpen."
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Built-up land"
+msgstr "Bebaute Fläche"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "% of the unit"
+msgstr "% des Teilgebiets"
+
+#: sim/upstream-godot/src/analysis_api.rs
+msgid "Houses, works and roads. Sealed land sends the rain off at once and warms the towns. The zoning laws (Law window, Towns and buildings) steer where it grows."
+msgstr "Häuser, Betriebe und Straßen. Versiegelter Boden lässt den Regen sofort abfließen und wärmt die Orte. Die Raumordnungsgesetze (Gesetze, Orte und Gebäude) lenken, wo sie wächst."
 
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "People in the flood zone without levees"
@@ -2254,6 +2274,42 @@ msgstr "Was die Anbindung für den Fluss bringt, zeigt der Teil Auen in der Ansi
 #: sim/upstream-godot/src/floodplain_views.rs
 msgid "Inside a unit the floodplain is drawn on the valley floor for illustration."
 msgstr "Innerhalb eines Teilgebiets sind die Auen zur Anschauung auf den Talboden gezeichnet."
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Building ban"
+msgstr "Bauverbot"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "not under your laws (unit abroad)"
+msgstr "nicht unter den eigenen Gesetzen (Teilgebiet im Ausland)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "in force for the {:.0}-year flood zone, kept by {:.0} % of the builders"
+msgstr "in Kraft für die Zone des {1}-jährlichen Hochwassers, von {2} % der Bauwerber eingehalten"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "repealed; the buildings it kept out stay out"
+msgstr "aufgehoben; die Gebäude, die es ferngehalten hat, bleiben draußen"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; {:.0} people live in the zone, {:.0} without the ban"
+msgstr "; {1} Menschen leben in der Zone, ohne das Verbot wären es {2}"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; {left:.0} people built in the neighbouring units for lack of room"
+msgstr "; {1} Menschen haben mangels Platz in benachbarten Teilgebieten gebaut"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; {received:.0} people came from neighbouring units without room"
+msgstr "; {1} Menschen kamen aus benachbarten Teilgebieten ohne Platz"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Retention areas"
+msgstr "Retentionsflächen"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "kept free of building by the land-take law: reconnecting floodplain and building polders cost {:.0} % less"
+msgstr "durch das Gesetz zum Bodenverbrauch von Bebauung freigehalten: Auen anzubinden und Polder zu bauen kostet {1} % weniger"
 
 #: sim/upstream-godot/src/floodplain_views.rs
 msgid "Reconnected"
@@ -2820,10 +2876,6 @@ msgid "retention basins {basin_m3:.0} m3; {:.0} % of the sealed area drains to s
 msgstr "Rückhaltebecken {1} m³; {2} % der versiegelten Fläche entwässern in Sickerschächte"
 
 #: sim/upstream-godot/src/landscape_views.rs
-msgid "not under your laws (unit abroad)"
-msgstr "nicht unter den eigenen Gesetzen (Teilgebiet im Ausland)"
-
-#: sim/upstream-godot/src/landscape_views.rs
 msgid "cut by {:.0} % by the law in force (compliance included)"
 msgstr "um {1} % gesenkt durch das geltende Gesetz (Einhaltung eingerechnet)"
 
@@ -2844,6 +2896,42 @@ msgid "{:.0} km of roads salted on frost days, {:.1} t of salt a day ({}); the c
 msgstr "{1} km Straßen mit Streusalz an Frosttagen, {2} t Salz pro Tag ({3}); das Chlorid erhöht im Winter die gelösten Stoffe im Fluss"
 
 #: sim/upstream-godot/src/landscape_views.rs
+msgid "no change against the land-cover record"
+msgstr "keine Änderung gegenüber den Aufzeichnungen der Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{ha:.1} ha more built-up land than in the land-cover record"
+msgstr "{1} ha mehr bebaute Fläche als in den Aufzeichnungen der Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.1} ha less built-up land than in the land-cover record"
+msgstr "{1} ha weniger bebaute Fläche als in den Aufzeichnungen der Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "; the country takes {capped:.1} ha a day under the cap instead of {take:.1} ha"
+msgstr "; das Land verbraucht unter der Obergrenze {1} ha am Tag statt {2} ha"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "; the country takes {take:.1} ha a day"
+msgstr "; das Land verbraucht {1} ha am Tag"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "New building land"
+msgstr "Neues Bauland"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "no public wells or springs here, so no protection zone"
+msgstr "hier keine öffentlichen Brunnen oder Quellen, daher kein Schutzgebiet"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.0} % of the unit is recharge area of public wells and springs; its fields there spread less nitrogen, the unit's surplus falls by {:.0} %"
+msgstr "{1} % des Teilgebiets sind Einzugsgebiet öffentlicher Brunnen und Quellen; die Felder dort erhalten weniger Stickstoff, der Überschuss des Teilgebiets sinkt um {2} %"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Protection zones"
+msgstr "Schutzgebiete"
+
+#: sim/upstream-godot/src/landscape_views.rs
 msgid "Building code"
 msgstr "Bauvorschrift"
 
@@ -2852,8 +2940,8 @@ msgid "Your laws do not apply abroad: the households here use the demand of the 
 msgstr "Die eigenen Gesetze gelten im Ausland nicht: Die Haushalte hier verbrauchen den Tabellenwert, {1} m³ pro Tag."
 
 #: sim/upstream-godot/src/landscape_views.rs
-msgid "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season)."
-msgstr "Die Haushalte des Teilgebiets verbrauchen {1} m³ pro Tag, {2} % {3|below=unter|above=über} dem Tabellenwert (Gebühr und Bauvorschrift zusammen; der Bedarf nähert sich dem Zielwert jede Jahreszeit um {4} % des Abstands)."
+msgid "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff, code and water-use restrictions after droughts together; the part of tariff and code closes {:.0} % of the gap to its target each season)."
+msgstr "Die Haushalte des Teilgebiets verbrauchen {1} m³ pro Tag, {2} % {3|below=unter|above=über} dem Tabellenwert (Gebühr, Bauvorschrift und Wassersparauflagen nach Dürren zusammen; der Anteil von Gebühr und Bauvorschrift nähert sich dem Zielwert jede Jahreszeit um {4} % des Abstands)."
 
 #: sim/upstream-godot/src/landscape_views.rs
 msgid "In force: {}. Compliance {:.0} %: household use falls by {:.1} % once the buildings follow. {demand}"
@@ -3675,6 +3763,46 @@ msgstr "ein Abkommen dieser Art gibt es schon"
 msgid "no such treaty"
 msgstr "kein solches Abkommen"
 
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps: empty table"
+msgstr "Hochwasserkarten: leere Tabelle"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps: the header must start with {}"
+msgstr "Hochwasserkarten: Die Kopfzeile muss mit {1} beginnen"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: {e}"
+msgstr "Hochwasserkarten, Zeile {1}: {2}"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: {} values"
+msgstr "Hochwasserkarten, Zeile {1}: {2} Werte"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: unit {} of {units}"
+msgstr "Hochwasserkarten, Zeile {1}: Teilgebiet {2} von {3}"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps row {}: return period above 1 year and non-negative values needed"
+msgstr "Hochwasserkarten, Zeile {1}: Jährlichkeit über 1 Jahr und Werte nicht negativ erforderlich"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood maps: a return period twice for one unit"
+msgstr "Hochwasserkarten: eine Jährlichkeit zweimal für ein Teilgebiet"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood protection row {}: unit,from_year,years,source"
+msgstr "Hochwasserschutz, Zeile {1}: unit,from_year,years,source"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood protection row {}: {e}"
+msgstr "Hochwasserschutz, Zeile {1}: {2}"
+
+#: sim/upstream-game/src/flood_maps.rs
+msgid "flood protection row {}: unit {u} of {units}, years at least 1"
+msgstr "Hochwasserschutz, Zeile {1}: Teilgebiet {2} von {3}, Jährlichkeit mindestens 1"
+
 #: sim/upstream-game/src/modes.rs
 msgid "a reserve of {:.2} % of GDP"
 msgstr "eine Rücklage von {1} % des BIP"
@@ -3734,6 +3862,10 @@ msgstr "{1} EUR"
 #: sim/upstream-game/src/policy_text.rs
 msgid "{} EUR per tonne of CO2"
 msgstr "{1} EUR pro Tonne CO2"
+
+#: sim/upstream-game/src/policy_text.rs
+msgid "{} ha"
+msgstr "{1} ha"
 
 #: sim/upstream-game/src/politics/agenda.rs
 msgid "no such bill in the programme"
@@ -3870,6 +4002,30 @@ msgstr "Neue Forschung möglich: {1}"
 #: sim/upstream-game/src/world_events.rs
 msgid "Risk of imported cholera {} ({})"
 msgstr "Risiko eingeschleppter Cholera {1} ({2})"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "flood_ban.room_share must lie in [0, 1)"
+msgstr "flood_ban.room_share muss in [0, 1) liegen"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "protection.recharge_share must lie in (0, 1]"
+msgstr "protection.recharge_share muss in (0, 1] liegen"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "land_take.corine_per_uba must lie in (0, 1]"
+msgstr "land_take.corine_per_uba muss in (0, 1] liegen"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "land_take.built_per_household_m2 must not be negative"
+msgstr "land_take.built_per_household_m2 darf nicht negativ sein"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "land_take.household_size needs rising years and sizes above 0"
+msgstr "land_take.household_size braucht steigende Jahre und Größen über 0"
+
+#: sim/upstream-game/src/zoning.rs
+msgid "retention.cost_cut must lie in [0, 1)"
+msgstr "retention.cost_cut muss in [0, 1) liegen"
 
 #: sim/upstream-sim/src/observe/knowledge.rs
 msgid "Tier {tier}"

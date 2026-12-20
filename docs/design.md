@@ -112,10 +112,18 @@ spring/summer/autumn/winter; Nile flood and dry phases; monsoon pre/main/post.
 - **Land:** zoning brush (forest, wetland, crop type, city), buffer strips, drainage bans,
   peatland rewetting.
 - **Laws:** allocation model and priorities, environmental flows, tariffs, pumping quotas
-  and fees, fertiliser rules, road salt rules, building codes.
+  and fees, fertiliser rules, road salt rules, building codes; zoning laws (building ban in
+  flood zones, groundwater protection zones, settlement boundaries, land-take cap with retention
+  areas; `modules/zoning.md`).
 - **Energy and emissions:** generation mix, carbon price.
 - **Knowledge:** research tree (section 4).
 - **Diplomacy:** section 3.7.
+- Status (2026-12-20): zoning laws (`modules/zoning.md`). The building ban in flood zones keeps the
+  growth out of the 30- or 100-year zone: a ban from 1960 leaves Austria with 18 % fewer people in the HQ100 zone
+  in 2023 and a 13 % lower expected flood damage. The groundwater protection zones cut the nitrogen surplus over the
+  recharge areas of the public intakes, and their tap effect is small in the lumped groundwater box. After the
+  record the new households take new building land, allocated by a rule fitted on CORINE 1990-2006 (R2 0.35 on
+  2006-2018); settlement boundaries steer it and a land-take cap limits it and keeps the retention areas free.
 
 ### 3.6 Politics
 
@@ -216,11 +224,16 @@ per simulated year.
 | Tier | When | What | Language |
 |---|---|---|---|
 | Season (instant) | Every turn and every preview | Daily land column per cell (snow, soil layers, Penman-Monteith ET with vegetation class and CO2 effect), river routing on the HydroSHEDS graph, lakes and reservoirs with GLOBathy/HydroLAKES volumes, groundwater cells, water quality, demand and allocation | Rust |
-| Year (background) | While the player plays four seasons | Ensembles of the season model for preview bands; MODFLOW 6 groundwater model of the player's aquifers as a subprocess; optional SpeedyWeather.jl or ACE2 sidecar for SST/CO2 response in future years | Rust host, MODFLOW 6 (Fortran, public domain), sidecars |
+| Year (background) | While the player plays four seasons | Ensembles of the season model for preview bands; optional SpeedyWeather.jl or ACE2 sidecar for SST/CO2 response in future years | Rust host, sidecars |
 | Offline (before release) | Data pipeline | CTSM/CLM5 runs to calibrate the Rust land column; nudged paired runs for land-use kernels; WAM2layers matrices; DynQual comparisons; ERA5 and other data preprocessing | Python (uv), Fortran models on a cluster |
 
 Sizing: a country such as Austria at 5 km is about 3,400 cells; the Danube basin is about
 32,000 cells. A daily step over a season is cheap in Rust at that size (to be benchmarked).
+
+MODFLOW 6 was planned for the year tier, as a subprocess whose valley model corrects the fast aquifer. Measured on
+2026-12-19 it is not in the game: the correction did not improve heads or low flows on held-out years, added water
+without a physical flux, and a year of MODFLOW takes 1.5 s against 0.12 s for the four seasons it would correct
+(`docs/modules/modflow.md`). It stays an offline reference tool.
 
 ### 5.3 Why JULES and CLM5 are not in the game loop
 
@@ -304,8 +317,8 @@ Unchanged from draft 2 (see `research/data.md`, section 11), plus:
 
 ## 8. Open research gaps
 
-- Benchmarks: Rust land column speed, MODFLOW 6 regional run time, SpeedyWeather.jl and ACE2
-  on consumer GPUs.
+- Benchmarks: Rust land column speed, SpeedyWeather.jl and ACE2 on consumer GPUs (MODFLOW 6: 1.5 s per year for a
+  valley model of 7,660 cells, `docs/modules/modflow.md`).
 - Licences: JULES redistribution, DynQual, mHM, ACE2 weights, GLOBathy, HydroLAKES, GPCC,
   GRanD/GDW, arsenic and fluoride maps.
 - Numbers: WHO guideline values, treatment costs per m3, per-capita pollutant loads,
@@ -319,7 +332,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 1. Grid and river network (done): terrain analysis in Rust (depression filling, D8, accumulation,
    delineation, upscaling), model grid, linear-reservoir routing.
 2. Groundwater and springs (done, except subsidence): aquifer stores, two-store karst, springs, wells.
-   MODFLOW 6 runs as an offline tool only; coupling worsened heads (`docs/modules/modflow.md`).
+   MODFLOW 6 runs as an offline reference tool only; its correction of the fast aquifer, measured on the game's schedule
+   (2026-12-19), did not improve held-out heads or low flows (`docs/modules/modflow.md`).
    Land subsidence: not built (low relevance for Austria).
 3. Lakes, reservoirs, wetlands (done): storage with bathymetry, operating rules, evaporation,
    sedimentation; wetland store after SWAT with the present extent in every game package, restoration
@@ -354,7 +368,13 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    (`docs/research/weather-generator.md`).
 10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`);
     mandatory recurring costs of the water fund (network, grants to municipalities, outbreak response,
-    administration and gauges, research staff, flood repair, drought emergency supply; 2026-11-24).
+    administration and gauges, research staff, flood repair, drought emergency supply; 2026-11-24). Links to the
+    simulation (2026-12-19, section "Links to the simulation" of the module page): household water answers the season's
+    temperature and the use restrictions after droughts, electricity demand the degree days after the weather record,
+    the domestic food price the simulated national harvest, and potential output the uninsured flood damage and chronic
+    shortages after the observed GDP years, each for some years; every link can be switched off in its table. Open:
+    industry and energy water demand, the spike chance of world food prices and the growth of heat pumps and air
+    conditioning still follow tables.
 11. Whole-country model (done, merged 2026-11-24; land cover, lakes, quality loads, irrigation, moisture links and the
     supply lines of the record in the country package since 2026-11-24, `docs/modules/country.md` section 6; open: the
     weather generator fit and the climate patterns of the country box): Austria as one connected model on a 200 m
@@ -386,6 +406,11 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     unit) and on the combined-sewer overflows of the quality chain. On Greimpersdorf 1954-2023, reconnecting all restorable
     floodplain lowers the mean annual outlet maximum by about 14 percent and the flood repair by about 40 percent; urban
     measures do not change the daily river peaks of the Ybbs (`docs/validation.md`).
+    Flood maps (2026-12-19, in review): per unit and return period the inundated area, depth, people and
+    damage-equivalent area by land use from the JRC river flood hazard maps, with a protection standard per unit
+    (FLOPROS, dated places); they give the flood-zone people of the levee quote and the analysis measure. The damage
+    stays with the power law: the maps missed the 2013 loss by a factor of twelve under the decision rule
+    (`docs/modules/flood-maps.md`). Open: dated protection along the Danube and the unmapped small streams.
 
 Added 2026-11-24 (user decision; not yet ordered among each other, suggested order for Austria: 15, 16, 17, 18,
 then 19-22):
@@ -461,6 +486,22 @@ then 19-22):
     siting warning as levers. The Danube freezes in 11 of the winters 1951-2016 (record: about ten), with 1963, 1985 and
     2012 (`docs/validation.md`). Open: hourly rain for torrents, hazard zone plans, river ice and ice jams beyond the
     supply works.
+23. Zoning laws (done 2026-12-20, `docs/modules/zoning.md`):
+    - **Building ban in flood zones** (HQ30 or HQ100; WRG section 38, WRG-GZPV, the spatial planning laws of the
+      Laender). The compliance share of each unit's growth stays out of the zone; units without room send it to
+      their neighbours. Flood-zone people, levee quote, analysis measure and flood damage follow.
+    - **Groundwater protection zones** (WRG sections 34 and 35). The nitrogen surplus over the recharge area of the
+      public wells and springs is capped.
+    - **Validation.** Without a ban the HQ100 zone of 2023 holds 1.19 million people (Rechnungshof: 0.96 million)
+      and grows 1.2 times as fast as the people. A ban from 1960 lowers it by 18 % and the expected damage by 13 %.
+      Protection zones lower the tap nitrate by about 1.5 % (lumped box; `docs/validation.md`).
+    - **New building land** after the record: new households (Statistik Austria household sizes to 2050) times
+      340 m2 of CORINE built-up land each, allocated by a rule fitted on the CORINE growth 1990-2006 and checked on
+      2006-2018 (R2 0.35, against 0.25 by area). **Settlement boundaries** move the share q of it to a strict rule
+      (towns, no flood or protection zones); the **land-take cap** (2.5 ha a day at q = 0.917) scales it down, also
+      in the record years, and keeps the retention areas free (floodplain works 30 % cheaper, estimate).
+    - **Open:** relocation as a project, a per-intake mixing share, the record's protection zones (UBA, CC BY 4.0),
+      house prices under the cap, built-up land in the flood zones.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

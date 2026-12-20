@@ -375,6 +375,37 @@ pub struct FloodSite {
     pub protection_m3s: f64,
     /// People of the unit, at country scale (`mandatory::flood_scale`).
     pub people: f64,
+    /// Return period the settlements are protected against without projects, and the design
+    /// return period of the flood-protection projects, years (the flood maps use them; the
+    /// power law of a package without maps uses `protection_m3s`).
+    #[serde(default)]
+    pub base_years: f64,
+    #[serde(default)]
+    pub design_years: f64,
+    /// Condition-weighted share (0..1) of the flood-zone people that flood-protection projects
+    /// cover.
+    #[serde(default)]
+    pub cover: f64,
+    /// Factor from the catchment to the country of a flood (`mandatory::flood_scale`).
+    #[serde(default)]
+    pub scale: f64,
+    /// The unprotected footprint of the flood maps at the return period of the peak
+    /// (`flood_maps.rs`); `None` in a package without flood maps.
+    #[serde(default)]
+    pub mapped: Option<MappedFlood>,
+}
+
+/// The footprint of a peak on the flood maps of its unit, without protection (catchment scale).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct MappedFlood {
+    /// Inundated area, km2.
+    pub area_km2: f64,
+    /// Mean water depth over it, m.
+    pub depth_m: f64,
+    /// Share of the unit's people living on it (0..1).
+    pub people_share: f64,
+    /// Direct damage at the asset stock of the reference year, million EUR at 2020 prices.
+    pub assets_meur: f64,
 }
 
 /// What the recurring costs of the water fund depend on besides the water balance, filled by

@@ -356,6 +356,38 @@ mod coupling {
         let c = tiny.update(&[110.0], &[1.0e9], &[286.0], &[1.0e5]);
         assert_eq!((c.head_delta_m[0], c.drain_factor[0]), (0.0, 1.0));
     }
+
+    #[test]
+    fn seasonal_updates_keep_the_reference_window_in_years() {
+        // A constant anomaly of 2 m: after one year of updates the references have moved by the
+        // same amount whether the slot runs yearly or every season.
+        let years = settings().reference_years;
+        let mut yearly = Assimilator::new(settings(), vec![0.5], &[100.0], &[286.0]);
+        let mut seasonal =
+            Assimilator::new(settings(), vec![0.5], &[100.0], &[286.0]).with_updates_per_year(4.0);
+        let after_year = yearly.update(&[102.0], &[0.0], &[286.0], &[0.0]);
+        let mut after_season = Vec::new();
+        for _ in 0..4 {
+            after_season.push(seasonal.update(&[102.0], &[0.0], &[286.0], &[0.0]));
+        }
+        // First update of both: relax 0.5 x share 0.5 x 2 m.
+        assert!((after_year.head_delta_m[0] - 0.5).abs() < 1e-12);
+        assert!((after_season[0].head_delta_m[0] - 0.5).abs() < 1e-12);
+        // Next year: the yearly reference moved by 2 m / years, the seasonal one by
+        // 2 m x (1 - (1 - 1 / (4 years))^4), which differs from it by less than 5 % for a window
+        // of 10 years (with one update per season and a window of one year it would be 2 m).
+        let next_year = yearly.update(&[102.0], &[0.0], &[286.0], &[0.0]);
+        let next_season = seasonal.update(&[102.0], &[0.0], &[286.0], &[0.0]);
+        let moved_year = 2.0 - next_year.head_delta_m[0] / 0.25;
+        let moved_season = 2.0 - next_season.head_delta_m[0] / 0.25;
+        assert!((moved_year - 2.0 / years).abs() < 1e-12);
+        let expected = 2.0 * (1.0 - (1.0 - 1.0 / (4.0 * years)).powi(4));
+        assert!(
+            (moved_season - expected).abs() < 1e-12,
+            "{moved_season} {expected}"
+        );
+        assert!((moved_season / moved_year - 1.0).abs() < 0.05);
+    }
 }
 
 /// Theis (1935) drawdown s = Q / (4 pi T) W(u), u = r^2 S / (4 T t), for a well pumping at a

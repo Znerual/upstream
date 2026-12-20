@@ -65,6 +65,17 @@ reach (with and without), because a wetland acts on floods and low flows more th
 - Society crate: all money flows through `Decisions` and `TurnResult`. The catchment stands for the
   country: the season summary volumes are multiplied by `country population / catchment population`
   (`Campaign::scale`), so shortage shares are unchanged and revenue and debt keep country scale.
+- Zoning laws (`actions/zoning.rs`, `docs/modules/zoning.md`): `prepare` steps the building ban on the growth of the
+  record people (`ZoningState::step_ban`) before the demand rows are taken; `demand_now` moves the people that a unit
+  without room sends to its neighbours (`ZoningState::adjust_rows`); `flood_zone_share` and `flood_sites` take the
+  people and assets kept out of the zones (`Campaign::zone_people_factor`, `zone_factor`); `advance` keeps a running
+  mean of the public abstraction from the wells and springs of every unit (`step_intakes`), and `prepare_landscape`
+  hands the protection-zone factors to the quality chain (`SupplyQuality::set_protection_multipliers`). Without a
+  zoning law every factor is 1 and the vectors stay empty. `prepare` also steps the land take once a year
+  (`step_land_take`): after the record the new households take new building land, allocated by the fitted rule,
+  moved by the settlement boundaries and capped by the land-take cap; the result goes to the land cover as built-up
+  offsets (`Landscape::set_built_offsets`). `quote`, `plan` and the projects view price floodplain orders with
+  `retention_priced` while the retention areas are kept free.
 - Knowledge views: owned nodes and stations are `Game::knowledge` (`knowledge_state.rs`); the
   campaign only calls `grant_node`, `add_station` and reads `tree` and `network`.
 

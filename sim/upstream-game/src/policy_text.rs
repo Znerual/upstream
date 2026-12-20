@@ -63,6 +63,13 @@ pub fn level_value(def: &PolicyDef, level: f64, ctx: &TextContext) -> String {
         Some(LevelFormat::EurPerTonne) => {
             format!("{} EUR per tonne of CO2", number(level, d.decimals))
         }
+        Some(LevelFormat::ReturnYears) => number(level, d.decimals),
+        Some(LevelFormat::HaPerDayCap) => {
+            format!(
+                "{} ha",
+                number(def.effect_scale * (1.0 - level), d.decimals)
+            )
+        }
         None => number(level, 2),
     }
 }
