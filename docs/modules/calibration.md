@@ -183,7 +183,9 @@ bodies) is not above main's in both halves (0.46 / 0.50) and whose passive Austr
 water in 1960; if none qualifies, main's donor, zone and regional sets with the new code. None qualified (half 0: 0.51,
 0.48 and 0.48; safe water in 1960: 0.869, 0.890 and 0.906), so `regions/austria/params/` holds main's donor, zone and
 regional sets again, run with the channel routing, local stores, 07:00 rain day and specific-yield clamp of this branch.
-The thickness bound of future calibrations stays at 5 to 40 m. All variants and their numbers: validation entry
+The thickness bound of future calibrations is 5 to 200 m again (decided by the user on 2026-12-20): the adopted sets were
+calibrated within it, and the specific-yield clamp alone keeps a unit's storage within the range of its lithology, while
+the 5 to 40 m bound gave the lowest KGE of the variants. All variants and their numbers: validation entry
 2026-12-20-01. The flood-peak, bounded and clamp-200 sets are kept in
 `data/processed/austria/{donor,zone}-calibration-{peaks3,bounded,clamp200}/` and `regional-{peaks3,bounded,clamp200}/`
 (the flood-peak and bounded ones also in the history of `regions/austria/params/`).

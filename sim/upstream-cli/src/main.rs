@@ -1108,19 +1108,16 @@ fn period_of(dates: &[String], first: i32, last: i32) -> std::ops::Range<usize> 
 ///
 /// The aquifer is the shallow groundwater that drains to the rivers. Discharge does not identify
 /// its storage (the drain recession depends on the drain time alone), so specific yield and
-/// thickness are held to physical ranges (2026-12-20, `docs/modules/groundwater.md`, 1.2): the
-/// thickness below the unit outlet from 5 to 40 m (saturated thickness of Austrian Quaternary
-/// groundwater bodies, means 4.5 to 10 m and ranges up to 22 m, channels up to 30 m: BML,
-/// Grundwasseralter 2019-2021, 2021, sections 10.1 to 10.4; weathered and fissured layers of hard
-/// rock about 35 m: Dewandel et al. 2006, Journal of Hydrology 330, 260-284); the specific yield
+/// the specific yield is held to physical ranges (2026-12-20, `docs/modules/groundwater.md`, 1.2):
 /// within the published range of the lithology where the map covers the catchment
-/// ([`set_bounds`] from `regions/<country>/lithology_aquifer.csv`), else 0.01 to 0.3 (until
-/// 2026-12-19 the thickness ranged from 5 to 200 m and the specific yield from 0.01 to 0.3
-/// everywhere).
+/// ([`set_bounds`] from `regions/<country>/lithology_aquifer.csv`), else 0.01 to 0.3. The
+/// thickness below the unit outlet ranges from 5 to 200 m: a bound of 5 to 40 m (the saturated
+/// thickness of Austrian Quaternary groundwater bodies) made the flows too variable and was
+/// dropped again on 2026-12-20.
 const AQUIFER_BOUNDS: [(&str, f64, f64); 4] = [
     ("log10_conductivity_ms", -7.0, -2.0),
     ("specific_yield", 0.01, 0.3),
-    ("thickness_m", 5.0, 40.0),
+    ("thickness_m", 5.0, 200.0),
     ("drain_time_days", 5.0, 1000.0),
 ];
 

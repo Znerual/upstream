@@ -67,12 +67,14 @@ Rule since 2026-12-20:
   catchment calibration (`upstream-cli basin`) searches the level within the mean range of the catchment, a zone
   (`country calibrate`) within that of its units; zones abroad, which the map does not cover, take the range of their
   rock in the region table's `bounds`. Units abroad take the set's value.
-- **Thickness 5 to 40 m** below the unit outlet in every calibration (`AQUIFER_BOUNDS` of `upstream-cli`; before 5 to
-  200 m): the saturated thickness of Austrian Quaternary groundwater bodies averages 4.5 to 10 m with ranges up to 22 m
-  and channels up to 30 m (BML, Grundwasseralter 2019-2021, 2021, sections 10.1 to 10.4: Aichfeld-Murboden, Heideboden,
-  Linzer Becken, Pinkatal; channels of 20 to 30 m in Upper Austria, Vohryzka 1973), and the weathered and fissured layers
-  of hard rock reach about 35 m (Dewandel et al. 2006, Journal of Hydrology 330, 260-284). The thickness stays one value
-  per set; the range holds for every rock.
+- **Thickness 5 to 200 m** below the unit outlet in every calibration (`AQUIFER_BOUNDS` of `upstream-cli`). A bound of 5
+  to 40 m was tested (variant "bounded", 2026-12-20): the saturated thickness of Austrian Quaternary groundwater bodies averages
+  4.5 to 10 m with ranges up to 22 m and channels up to 30 m (BML, Grundwasseralter 2019-2021, 2021, sections 10.1 to 10.4:
+  Aichfeld-Murboden, Heideboden, Linzer Becken, Pinkatal; channels of 20 to 30 m in Upper Austria, Vohryzka 1973), and the
+  weathered and fissured layers of hard rock reach about 35 m (Dewandel et al. 2006, Journal of Hydrology 330, 260-284). With
+  it the flows grew too variable (median alpha 1.06 / 1.02, KGE below main), because the one store of a unit also stands for
+  deeper and slower storage than these bodies. The bound returned to 5 to 200 m (decided by the user on 2026-12-20); the
+  specific-yield clamp alone keeps the storage within the range of each unit's lithology. The thickness stays one value per set.
 
 With both, a unit stores at most 12 m of water below its drain in gravel, 6 m in molasse, 1.6 m in Flysch and 1.2 m in
 crystalline rock. Mean residence times of shallow Austrian groundwater (BMNT, Grundwasseralter in Oesterreich 2010-2017:
