@@ -39,6 +39,7 @@ const EXPORTERS: [(&str, &[&str]); 5] = [
         &[
             "upstream-godot/src/bin/export_demand.rs",
             "upstream-godot/src/water.rs",
+            "upstream-godot/src/population_path.rs",
             "upstream-godot/src/package_manifest.rs",
         ],
     ),

@@ -1024,7 +1024,7 @@ impl Campaign {
         let other_start = package.start;
         let units = package.units();
         progress.within(0.75, || "water demand and region tables".into());
-        let demand = DemandTable::load(&package_dir.join("demand"), units)?;
+        let mut demand = DemandTable::load(&package_dir.join("demand"), units)?;
         let water_use = std::fs::read_to_string(package_dir.join("water_use.toml"))
             .map_err(|e| format!("cannot read water_use.toml in the package: {e}"))?;
         let common = regions_dir.join("common");
@@ -1032,6 +1032,8 @@ impl Campaign {
         if let Some(s) = other_start {
             cfg.country.country.start_year = s.year;
         }
+        // The people after the last demand table follow the region's projection.
+        crate::population_path::attach(&mut demand, package_dir, cfg.population.as_ref())?;
         let params = ActionParams::load(&common.join("actions.toml"))?;
         let budget = crate::compute::Budget::from_actions(
             &common.join("actions.toml"),
@@ -4148,6 +4150,8 @@ mod ownership_tests;
 pub mod politics;
 #[cfg(test)]
 mod politics_tests;
+#[cfg(test)]
+mod population_path_tests;
 #[cfg(test)]
 mod preview_tests;
 pub mod recharge;

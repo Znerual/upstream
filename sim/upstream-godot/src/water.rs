@@ -310,6 +310,22 @@ impl DemandRow {
         Self::from_values(v)
     }
 
+    /// The row with `factor` times the people: the people, the connected people and every demand
+    /// that the demand table derives from them (households, services, public industry and
+    /// farms, network loss); self-supplied industry and livestock stay.
+    pub fn with_people_scaled(&self, factor: f64) -> Self {
+        if factor == 1.0 {
+            return *self;
+        }
+        let mut v = self.values();
+        for (k, x) in v.iter_mut().enumerate() {
+            if !matches!(k, 8 | 9 | 11) {
+                *x *= factor;
+            }
+        }
+        Self::from_values(v)
+    }
+
     /// Public demand plus network loss, m3/day.
     pub fn public_withdrawal(&self) -> f64 {
         self.household_public
@@ -337,6 +353,9 @@ pub struct DemandTable {
     years: Vec<i32>,
     rows: Vec<Vec<DemandRow>>,
     units: usize,
+    /// People factor of every unit after the last year (`crate::population_path`): row `k` is
+    /// the year `last + k`, the first row all ones; `None`: the last year holds.
+    people_path: Option<Vec<Vec<f64>>>,
 }
 
 impl DemandTable {
@@ -354,7 +373,39 @@ impl DemandTable {
             years: years.iter().map(|y| y.0).collect(),
             rows: years.into_iter().map(|y| y.1).collect(),
             units,
+            people_path: None,
         })
+    }
+
+    /// Sets the people factors after the last year (`factors[k][unit]` for the year `last + k`;
+    /// linear in between, the last row held). Rows of the wrong length are refused.
+    pub fn set_people_path(&mut self, factors: Vec<Vec<f64>>) -> Result<(), String> {
+        if factors.iter().any(|r| r.len() != self.units) {
+            return Err("population path: one factor per unit".into());
+        }
+        self.people_path = (!factors.is_empty()).then_some(factors);
+        Ok(())
+    }
+
+    /// The people factors after the last year, if any.
+    pub fn people_path(&self) -> Option<&[Vec<f64>]> {
+        self.people_path.as_deref()
+    }
+
+    /// The last year's rows with the people of the path at `year` (after the last year).
+    fn after_last(&self, year: f64) -> Vec<DemandRow> {
+        let last = self.rows[self.rows.len() - 1].clone();
+        let Some(path) = &self.people_path else {
+            return last;
+        };
+        let k = (year - f64::from(self.years[self.years.len() - 1]))
+            .clamp(0.0, (path.len() - 1) as f64);
+        let (i, w) = (k.floor() as usize, k - k.floor());
+        let next = &path[(i + 1).min(path.len() - 1)];
+        last.iter()
+            .enumerate()
+            .map(|(u, r)| r.with_people_scaled(path[i][u] + w * (next[u] - path[i][u])))
+            .collect()
     }
 
     /// Parses one `demand-<year>.csv` for `units` units; units missing from the file get zero
@@ -420,7 +471,7 @@ impl DemandTable {
             return self.rows[0].clone();
         }
         if year >= f64::from(self.years[n - 1]) {
-            return self.rows[n - 1].clone();
+            return self.after_last(year);
         }
         let k = self
             .years
@@ -498,6 +549,21 @@ pub fn export_demand(
     }
     if years.is_empty() {
         return Err(format!("no demand-<year>.csv in {}", dir.display()));
+    }
+    // The people by municipality of the last year: the weights of the population path.
+    let last = years.iter().max().copied().unwrap_or_default();
+    let zones = dir.join(format!("{}-{last}.csv", crate::population_path::UNIT_ZONES));
+    if zones.exists() {
+        let text = crate::package_manifest::read_to_string(&zones)
+            .map_err(|e| format!("{}: {e}", zones.display()))?;
+        crate::population_path::parse_unit_zones(&text)?;
+        crate::package_manifest::write(
+            target.join(format!("{}-{last}.csv", crate::population_path::UNIT_ZONES)),
+            text,
+        )
+        .map_err(|e| e.to_string())?;
+    } else {
+        crate::package_manifest::note_absent(&zones);
     }
     let text = crate::package_manifest::read_to_string(water_use)
         .map_err(|e| format!("cannot read {}: {e}", water_use.display()))?;
