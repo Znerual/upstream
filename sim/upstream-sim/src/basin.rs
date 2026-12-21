@@ -398,6 +398,12 @@ pub struct QualityLayer {
     /// Nutrients of the boundary inflow of each reach (empty: clean water).
     #[serde(default)]
     pub boundary: Vec<Option<BoundaryWater>>,
+    /// Factor on the nitrate of the groundwater (aquifer and karst) sources of each unit, 0..1
+    /// (empty: 1). The groundwater protection zones cut the leaching of the zone around the
+    /// public intakes; the unit's mixed cell sees the average cut, while an intake drawing the
+    /// zone's water sees the zone concentration (`actions/zoning.rs`, `docs/modules/zoning.md`).
+    #[serde(default)]
+    pub intake_nitrate_factor: Vec<f64>,
 }
 
 /// Vibrio cholerae shed by infected people, carried down the river network.
@@ -435,6 +441,7 @@ impl QualityLayer {
             gw_water: vec![UnitGroundwater::default(); n],
             shade_k: Vec::new(),
             boundary: Vec::new(),
+            intake_nitrate_factor: Vec::new(),
         }
     }
 }
@@ -2525,6 +2532,7 @@ impl Basin {
                 gw_water,
                 shade_k,
                 boundary,
+                intake_nitrate_factor,
             } = q;
             // Groundwater: nitrate and solids carried by the drain and the springs.
             let mut local = loads.clone();
@@ -2729,8 +2737,9 @@ impl Basin {
                         SourceKind::Spring(u) => {
                             groundwater.as_ref().map_or(SourceWater::default(), |g| {
                                 let (n, t) = g.karst_concentration(u, gw_water[u].karst_volume);
+                                let factor = intake_nitrate_factor.get(u).copied().unwrap_or(1.0);
                                 SourceWater {
-                                    nitrate_n_mg_l: n,
+                                    nitrate_n_mg_l: n * factor,
                                     tds_mg_l: t,
                                     turbidity_ntu: spring_turbidity.get(u).copied().unwrap_or(0.0),
                                     ..SourceWater::default()
@@ -2740,8 +2749,10 @@ impl Basin {
                         SourceKind::Aquifer { cell } => {
                             groundwater.as_ref().map_or(SourceWater::default(), |g| {
                                 let (n, t) = g.cell_concentration(cell, gw_water[cell].cell_volume);
+                                let factor =
+                                    intake_nitrate_factor.get(cell).copied().unwrap_or(1.0);
                                 SourceWater {
-                                    nitrate_n_mg_l: n,
+                                    nitrate_n_mg_l: n * factor,
                                     tds_mg_l: t,
                                     ..SourceWater::default()
                                 }

@@ -2559,13 +2559,16 @@ impl Campaign {
             TreatmentLevel::of(cap, rows[u].public_withdrawal(), &self.params.treatment)
                 != TreatmentLevel::None
         });
-        // Groundwater protection zones: the nitrogen surplus around the public intakes.
+        // Groundwater protection zones: the nitrogen surplus around the public intakes and the
+        // zone's water at the intakes (per-intake mixing share).
         let protection = self.protection_multipliers(game);
+        let protection_intake = self.protection_intake_multipliers(game);
         let Some(mut ls) = game.landscape.take() else {
             return;
         };
         if let Some(q) = ls.quality.as_mut() {
             q.set_protection_multipliers(&protection);
+            q.set_protection_intakes(&protection_intake);
             let pop: Vec<f64> = rows.iter().map(|r| r.population).collect();
             let conn: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
             q.set_population(&pop, &conn);

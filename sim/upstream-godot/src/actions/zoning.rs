@@ -23,11 +23,12 @@
 //! **Protection zones.** The recharge area of the public wells and springs of a unit is their
 //! abstraction (a running mean of the seasons' allocations) over the recharge, `recharge_share`
 //! times the unit's precipitation surplus of the spin-up; its share `z` of the unit area, at most
-//! the whole unit, is protected. The law of effective strictness `q` multiplies the nitrogen surplus of the
-//! unit's farmland by `1 - q cut z` (`SupplyQuality::set_protection_multipliers`): the leaching
-//! into the unit's aquifer cell and karst store that feed the intakes falls with it. The unit is
-//! one mixed box, so the cut is spread over the unit's recharge (a lumped limit, see the module
-//! page).
+//! the whole unit, is protected. The law of effective strictness `q` multiplies the nitrogen
+//! surplus of the unit's farmland by `1 - q cut z` (`SupplyQuality::set_protection_multipliers`):
+//! the leaching into the unit's aquifer cell and karst store that feed the intakes falls with it.
+//! The unit is one mixed box, so the cell concentration falls by the unit's average cut; an intake
+//! that draws the protected zone's water sees the zone concentration, `(1 - q cut) / (1 - q cut z)`
+//! of the cell's (`SupplyQuality::set_protection_intakes`; per-intake mixing share).
 
 use serde::{Deserialize, Serialize};
 use upstream_game::zoning::{ZoningConfig, ZoningInputs};
@@ -426,6 +427,30 @@ impl Campaign {
             .map(|(u, s)| {
                 if self.owners.is_own(u) {
                     (1.0 - cut * s).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                }
+            })
+            .collect()
+    }
+
+    /// Factor on the nitrate of the groundwater source of every unit: the protected zone's
+    /// concentration relative to the unit's mixed cell, `(1 - cut) / (1 - cut z)` (empty without
+    /// the law). The law cuts the surplus of the zone's farmland by `cut`; the mixed cell sees
+    /// the average cut `1 - cut z`, the intake drawing the zone's water sees `1 - cut`.
+    pub(super) fn protection_intake_multipliers(&self, game: &crate::game::Game) -> Vec<f64> {
+        let z = self.inputs.zoning;
+        let cut = z.protection_level * z.protection_cut;
+        if cut <= 0.0 {
+            return Vec::new();
+        }
+        self.protection_zone_shares(game)
+            .iter()
+            .enumerate()
+            .map(|(u, s)| {
+                if self.owners.is_own(u) && *s > 0.0 {
+                    let mixed = (1.0 - cut * s).max(1e-9);
+                    ((1.0 - cut) / mixed).clamp(0.0, 1.0)
                 } else {
                     1.0
                 }

@@ -397,6 +397,8 @@ fn protection_zones_cut_the_leaching_over_the_intakes() {
             .clone()
     };
     let (qf, ql) = (q(&gf), q(&gl));
+    let intake_factors = ql.protection_intakes();
+    assert_eq!(intake_factors.len(), shares.len());
     let leach = |g: &Game, u: usize| {
         g.basin()
             .quality
@@ -420,6 +422,19 @@ fn protection_zones_cut_the_leaching_over_the_intakes() {
             (zones - (1.0 - cut * share)).abs() < 0.01,
             "unit {u}: {zones}"
         );
+        let expected_intake = if share > 0.0 {
+            (1.0 - cut) / (1.0 - cut * share)
+        } else {
+            1.0
+        };
+        assert!(
+            (intake_factors[u] - expected_intake).abs() < 0.01,
+            "unit {u}: intake factor {} vs {expected_intake}",
+            intake_factors[u]
+        );
+        if share > 0.0 {
+            assert!(intake_factors[u] < 1.0, "unit {u}");
+        }
         if share > 0.0 && leach(&gf, u) > 0.0 {
             assert!(leach(&gl, u) < leach(&gf, u), "unit {u}");
             cut_units += 1;

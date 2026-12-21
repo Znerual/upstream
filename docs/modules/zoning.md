@@ -148,7 +148,11 @@ The share `z` of the unit in that area is protected (at most the whole unit).
 
 **Effect.** The law of effective strictness `q` multiplies the nitrogen surplus of the unit's farmland by
 `1 - 0.4 q z`. The leaching into the unit's aquifer cell and karst store falls with it, and the nitrate at the
-public taps follows over the travel time of the vadose zone and the aquifer.
+public taps follows over the travel time of the vadose zone and the aquifer. The unit's mixed cell sees the average
+cut `1 - cut z` (`cut = 0.4 q`); a public intake drawing the protected zone's water sees the zone concentration,
+`(1 - cut) / (1 - cut z)` of the cell's (the per-intake mixing share, `SupplyQuality::set_protection_intakes` and
+`QualityLayer::intake_nitrate_factor`). With `z` small this is up to `1 - cut` (a 40 % cut at full strictness), not
+the unit average of 1 to 2 %.
 
 - `effect_scale = 0.4` is an estimate above the voluntary OEPUL measure Vorbeugender Grundwasserschutz, which lowers
   the leaching of the Marchfeld fields by 18 to 23 % (OEPUL evaluation 2017).
@@ -169,8 +173,11 @@ about 20 million EUR a year, or 5 million EUR a season at full enforcement (esti
 | Farmers | -12 | the zones bind about 5 % of the farmland, and the farmers are compensated (the fertiliser limit, on all farmland: -40) |
 | Rural communities | -4 | |
 
-**Lumped limit.** A unit is one mixed groundwater box, so the cut is spread over the unit's whole recharge. A real
-well field draws mainly from its own zone, so its water improves more than the unit's mean.
+**Mixing share.** A unit is still one mixed groundwater box: the cell concentration, the river drainage and the
+other users see the average cut `1 - cut z`. The per-intake factor applies the zone concentration to the unit's
+groundwater source in the drinking-water chain; the source serves all its users (public and private wells), since
+the model has one source per unit and no separate well-field box. The zone's share of the recharge is the same `z`
+as for the leaching cut.
 
 ## 4. Without a law
 
@@ -205,8 +212,8 @@ change is in the validation entry.
 - the running mean of the intakes;
 - in the season loop, a ban lowers the zone people, the levee quote and the damage of the same peak (power law and
   maps);
-- protection zones lower the leaching of the units with public intakes by their factor, and the nitrate view names
-  them;
+- protection zones lower the leaching of the units with public intakes by their factor, the intake factor is
+  `(1 - cut) / (1 - cut z)`, and the nitrate view names them;
 - nothing changes without a law;
 - after the record the new households take land: the built-up share of each unit grows by its offset, the country's
   land take matches the households, and a cap at half of it halves it;
@@ -223,7 +230,8 @@ in ha a day.
 **Scripted check** (`zoning_run PACKAGE LAW LEVEL FROM TO`). It plays the campaign without and with the law and prints
 one line a year: zone people at 30, 100 and 300 years, the expected annual damage, the flooded people and damage of
 the seasons, the leaching and the tap nitrate, the built-up area and the land take, and the approval of the camps. The results are in the validation
-entry of 2026-12-20.
+entries of 2026-12-20 and 2026-12-21-07 (the per-intake mixing share: Austria tap nitrate -5.7 to -5.9 %, Ybbs
+-23 to -25 % at strict zones).
 
 ## 6. New building land, settlement boundaries, land-take cap and retention areas
 

@@ -256,6 +256,11 @@ pub struct SupplyQuality {
     /// Factor on the farm nitrogen surplus of every governed unit from the groundwater protection
     /// zones around its intakes (empty: 1; `actions/zoning.rs`, `docs/modules/zoning.md`).
     protection: Vec<f64>,
+    /// Factor on the nitrate of the groundwater source of every governed unit: the zone's
+    /// concentration relative to the unit's mixed cell (empty: 1). The law cuts the surplus of
+    /// the protected share `z` by `cut`, so the unit's leaching falls by `1 - cut z` while the
+    /// water drawn from the zone falls by `1 - cut`: `(1 - cut) / (1 - cut z)`.
+    protection_intake: Vec<f64>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -640,6 +645,7 @@ impl SupplyQuality {
             governed: Vec::new(),
             foreign_surplus: Vec::new(),
             protection: Vec::new(),
+            protection_intake: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -709,6 +715,20 @@ impl SupplyQuality {
     /// The factors of [`Self::set_protection_multipliers`] (empty: none).
     pub fn protection_multipliers(&self) -> &[f64] {
         &self.protection
+    }
+
+    /// Factor per governed unit on the nitrate of its groundwater source from the groundwater
+    /// protection zones (empty: 1 everywhere).
+    pub fn set_protection_intakes(&mut self, factors: &[f64]) {
+        if self.protection_intake != factors {
+            self.protection_intake = factors.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    /// The factors of [`Self::set_protection_intakes`] (empty: none).
+    pub fn protection_intakes(&self) -> &[f64] {
+        &self.protection_intake
     }
 
     fn is_governed(&self, u: usize) -> bool {
@@ -1293,6 +1313,7 @@ impl SupplyQuality {
         let Some(q) = basin.quality.as_mut() else {
             return;
         };
+        q.intake_nitrate_factor.clone_from(&self.protection_intake);
         for (u, f) in forcing.iter().enumerate().take(self.units) {
             self.air_ema[u] += (f.temperature - self.air_ema[u]) / 30.0;
             q.local_water_temp_c[u] = (self.mean_air_c[u]
@@ -1410,6 +1431,7 @@ upstream_sim::snapshot! { SupplyQuality {
         governed: Vec<bool>,
         #[serde(default)] foreign_surplus: Vec<f64>,
         #[serde(default)] protection: Vec<f64>,
+        #[serde(default)] protection_intake: Vec<f64>,
         #[serde(default)] interflow: Vec<f64>,
         supply: bool,
         year: i32,
