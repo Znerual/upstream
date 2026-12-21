@@ -110,10 +110,28 @@ there the path changes the units' demand and loads, not the national people.
 The demand tables of 1951 to 2023 are unchanged (rebuilt and compared byte for byte), and the factors act only after the
 last table year: `DemandTable::at` returns the same rows for every year up to 2023 with and without a path (test
 `the_path_leaves_the_record_and_scales_the_people_after_it`), and the seasons of a campaign up to the last table year are
-identical (test `the_record_years_replay_with_the_population_path`). The measurement of the reference campaigns compares
-the season lines through 2023 with and without the path (validation entry).
+identical (test `the_record_years_replay_with_the_population_path`). In the reference campaigns and scenarios (seeds 1
+to 3, 96 runs) the season lines through 2023 are identical with and without the path, and the runs without it equal
+main's baseline in every score (validation entry 2026-12-20-03).
 
-## 6. Limits
+## 6. Measured effects
+
+Main scenario, Austria package (validation entry 2026-12-20-03):
+
+| Year | Statistik Austria | Austrian municipalities (model) | Game people (Austrian units) |
+|---|---|---|---|
+| 2023 | 9,130,736 | 9,126,074 | 9,345,888 |
+| 2030 | 9,282,972 | 9,279,000 | 9,496,870 |
+| 2050 | 9,330,849 | 9,327,900 | 9,544,917 |
+| 2080 | 9,037,219 | 9,034,200 | 9,255,771 |
+
+The game's people include 338,000 people of foreign municipalities in border units owned by Austria and lack 118,000
+Austrians in units owned by the neighbours, as in the record. Household water requested rises by 1.6 % in 2030 and 2.1 %
+in 2050 and falls by 1.0 % in 2080. The scores move by at most 0.2 points, except the last-ice scenario (about 1 point
+lower, safe share 0.003 lower). A building ban on the HQ100 zone from 2025 keeps 26,700 people out of it by 2050 and
+31,000 by 2100; the land take without a law is 15.1 ha a day in 2024, 9.5 in 2030, 7.2 in 2040 and 2.3 in 2050.
+
+## 7. Limits
 
 - The map of the settlements (`sites/settlements.csv`) holds the towns of 2023 after the record; only the units' people
   follow the path.
