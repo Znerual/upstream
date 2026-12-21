@@ -739,6 +739,11 @@ impl Game {
                 / area_m2
                 * 1000.0;
             model = model.with_aquifer(aquifer);
+            // Exchanges with the groundwater: glacier runoff recharging the aquifer cell
+            // (regions/common/groundwater.toml, [exchanges]).
+            model.glacier_aquifer_share =
+                upstream_sim::exchanges::ExchangeParams::from_toml(GROUNDWATER_TEXT)?
+                    .glacier_runoff_aquifer_share;
             // Rivers lose water to the cells whose heads lie below them (regions/common/
             // groundwater.toml); the riverbed follows the mean flow of the spin-up.
             if let Some(p) =

@@ -25,3 +25,11 @@ min_mean_flow_m3s = 0.0
 max_head_below_m = 5.0
 status = "estimated; max_head_below_m chosen on a split"
 source = "river package of MODFLOW (Harbaugh 2005, USGS TM 6-A16); riverbed conductivities: Calver 2001, Ground Water 39, 546-553 (abstract read)"
+
+# Exchanges between surface stores and the groundwater (sim/upstream-sim/src/exchanges.rs,
+# docs/modules/groundwater.md, "Exchanges"). The share of glacier runoff that recharges the
+# aquifer cell of its unit instead of entering the reach directly; 0 is the model before the
+# exchange. Tested on the Oetztal calibration/validation split (validation entry 2026-12-21-08):
+# low flows rise, overall KGE falls (0.951/0.949 to 0.947/0.932 at 0.1), so the switch stays off.
+[exchanges]
+glacier_runoff_aquifer_share = 0.0

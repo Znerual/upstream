@@ -805,6 +805,9 @@ struct BasinData {
     /// day's rain disaggregated by the cascade, the hourly infiltration excess of the layered soil,
     /// as the game's GPU path runs it. `None`: the daily step.
     hourly: Option<upstream_sim::rain_cascade::CascadeParams>,
+    /// Share of glacier runoff that recharges the aquifer cell of its unit, 0..1
+    /// (`--glacier-aquifer-share`, `docs/modules/groundwater.md`); 0: all enters the reach.
+    glacier_aquifer_share: f64,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -1089,6 +1092,7 @@ fn load_basin_with(
         channel_routing_km2: None,
         local_store: false,
         hourly: None,
+        glacier_aquifer_share: 0.0,
     })
 }
 
@@ -1315,6 +1319,7 @@ fn build_basin_driven(
     if let Some(a) = aquifer {
         model = model.with_aquifer(make_aquifer(data, &a));
     }
+    model.glacier_aquifer_share = data.glacier_aquifer_share.clamp(0.0, 1.0);
     if let Some(share) = karst_share {
         model = model.with_karst(basin::Karst::new(decode_karst(x), share.to_vec()));
     }
@@ -2074,6 +2079,10 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let latitude: f64 = lat.parse().map_err(|_| format!("bad latitude {lat:?}"))?;
     let options = Options::parse(options)?;
     let groundwater = options.get("groundwater", 0u8)? == 1;
+    let glacier_aquifer_share: f64 = options.get("glacier-aquifer-share", 0.0)?;
+    if !(0.0..=1.0).contains(&glacier_aquifer_share) {
+        return Err("--glacier-aquifer-share must lie in 0..1".into());
+    }
     let started = std::time::Instant::now();
     let snow = snow_model(&options)?;
     let glaciers = glacier_cmd::GlacierSetup::from_options(&options)?;
@@ -2103,6 +2112,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         );
     }
     data.glaciers = glaciers;
+    data.glacier_aquifer_share = glacier_aquifer_share;
     data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     let karst_share = spatial_inputs(&options, &mut data, groundwater)?;
     println!(
@@ -2840,6 +2850,7 @@ mod tests {
             hourly: None,
             channel_routing_km2: None,
             local_store: false,
+            glacier_aquifer_share: 0.0,
         }
     }
 

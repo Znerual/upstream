@@ -70,6 +70,7 @@ pub mod diversion;
 pub mod divides;
 pub mod ecology;
 pub mod emissions_data;
+pub mod exchanges;
 pub mod fair;
 pub mod fair_fit;
 pub mod floodplain;

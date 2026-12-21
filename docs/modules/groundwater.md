@@ -220,7 +220,18 @@ conserved (`river_leakage.rs`); the steady state takes river water where the hea
 recharge plus leakage (`groundwater.rs`); a basin whose outlet cell lies 45 m below its river takes water and nitrate
 through the bed, the water balance with the water in transit closes and the leakage is not a water use (`basin.rs`).
 
-## 6. Tests
+## 6. Exchanges between surface stores and groundwater
+
+`regions/common/groundwater.toml` (`[exchanges]`) and `sim/upstream-sim/src/exchanges.rs` hold the exchanges with
+the aquifer cells. `glacier_runoff_aquifer_share` (0..1, default 0) sends that share of the glacier runoff of a unit
+to its aquifer cell as recharge instead of the reach; the remainder enters the reach as before. The exchange is
+inside the day's balance (the basin water balance closes unchanged) and needs an aquifer: without one the share has
+no effect. It is tested on the Oetztal above Tumpen in validation entry 2026-12-21-08: it raises low flows but lowers
+the overall KGE (calibration 0.951 to 0.947, validation 0.949 to 0.932 at 0.1), so the switch stays 0. The karst-aquifer
+exchange and the wetland-groundwater exchange by head are not modelled: the model carries neither a karst head nor a
+wetland bottom elevation/conductance.
+
+## 7. Tests
 
 `groundwater.rs`: the steady state reproduces the analytical mound between two fixed heads (Bear 1979, Hydraulics of
 Groundwater, section 5.4) to 3 %; thick upland cells above a deep valley, started at their drain levels, still drift after

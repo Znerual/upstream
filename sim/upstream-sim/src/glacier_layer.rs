@@ -1345,6 +1345,50 @@ mod tests {
         }
     }
 
+    /// Glacier runoff sent to the aquifer as recharge instead of the reach closes the water
+    /// balance and raises the aquifer head; without an aquifer the share has no effect.
+    #[test]
+    fn glacier_aquifer_share_moves_runoff_to_recharge_and_closes_balance() {
+        let geometry = vec![
+            crate::basin::UnitGeometry {
+                mean_elevation_m: 2300.0,
+                outlet_elevation_m: 2100.0,
+            },
+            crate::basin::UnitGeometry {
+                mean_elevation_m: 2200.0,
+                outlet_elevation_m: 2000.0,
+            },
+            crate::basin::UnitGeometry {
+                mean_elevation_m: 1500.0,
+                outlet_elevation_m: 1400.0,
+            },
+        ];
+        let aq = crate::basin::AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.1,
+            thickness_m: 30.0,
+            drain_time_days: 60.0,
+        };
+        let run = |share: f64| {
+            let mut b = basin(layer(Retreat::DeltaH(DeltaHClass::Small), 1.0, false)).with_aquifer(
+                crate::basin::build_aquifer(&reaches(), &geometry, Vec::new(), &aq),
+            );
+            b.glacier_aquifer_share = share;
+            let (error, b) = run_balance(b, 2, 0.0, false);
+            assert!(error.abs() < 1e-6, "{error}");
+            (error, b)
+        };
+        let (_, base) = run(0.0);
+        let (_, moved) = run(0.2);
+        let head = |b: &Basin| b.aquifer.as_ref().unwrap().head.iter().sum::<f64>();
+        assert!(
+            head(&moved) > head(&base),
+            "{} vs {}",
+            head(&moved),
+            head(&base)
+        );
+    }
+
     /// The band table survives writing and reading; a precipitation factor adds its water to the basin's
     /// precipitation and to the balance, and the water balance closes.
     #[test]

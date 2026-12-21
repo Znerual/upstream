@@ -372,6 +372,7 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         channel_routing_km2: None,
         local_store: false,
         hourly: None,
+        glacier_aquifer_share: 0.0,
     };
     let first = year_of(&data.dates[0]);
     let last = year_of(data.dates.last().ok_or("empty forcing")?);

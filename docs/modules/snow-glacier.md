@@ -837,7 +837,9 @@ names or coordinates are never in code.
    glacier mass balance (WGMS/Austrian records) or runoff only?
 3. Glacier area advance (positive balance) is not modelled; acceptable for a century-scale warming game?
 4. Delta-h coefficients are for Swiss glaciers (Huss et al. 2010, fig. 3b, verified; samples of 8, 12 and 14 glaciers); keep or refit for Austria from repeated inventories?
-5. Should glacier runoff partly recharge the aquifer instead of going directly to the reach?
+5. Should glacier runoff partly recharge the aquifer instead of going directly to the reach? Tested (share
+   `glacier_runoff_aquifer_share` of `regions/common/groundwater.toml`, validation entry 2026-12-21-08): negative on
+   the Oetztal (low flows rise, overall KGE falls); stays 0.
 6. Debris-covered glaciers and avalanche or wind redistribution are ignored (an option for the latter: "Accumulation by elevation").
 7. In summer the high ice loses less in the model than measured (top of the glaciers 845 against 1,389 mm w.e.), and so do the tongues. No melt
    law driven by temperature closed the gap without losing the response to warming; radiation on cold days, sublimation and the

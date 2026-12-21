@@ -841,6 +841,9 @@ pub struct Basin {
     /// River leakage into the aquifer cells below their rivers ([`crate::river_leakage`]);
     /// `None`: rivers only receive the drains.
     pub river_leakage: Option<RiverLeakage>,
+    /// Share of glacier runoff that recharges the aquifer cell of its unit instead of entering
+    /// the reach directly, 0..1 ([`crate::exchanges`]; 0: the whole runoff enters the reach).
+    pub glacier_aquifer_share: f64,
     /// Hourly step nested in the daily model for some units ([`crate::subdaily`]); `None` (and
     /// units not nested) run the daily model unchanged.
     pub subdaily: Option<SubdailyLayer>,
@@ -902,6 +905,7 @@ impl Basin {
             managed_recharge: None,
             border_diversion: None,
             river_leakage: None,
+            glacier_aquifer_share: 0.0,
             subdaily: None,
             land_engine: None,
             record_units: false,
@@ -2016,6 +2020,11 @@ impl Basin {
                 day.spring_mm.push(spring);
             }
         }
+        let glacier_aquifer_share = if self.aquifer.is_some() {
+            self.glacier_aquifer_share.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         if let Some(layer) = &mut self.glaciers {
             let engine_glaciers = start.glacier;
             for (i, reach) in self.river.reaches.iter().enumerate() {
@@ -2040,7 +2049,10 @@ impl Basin {
                 day.evapotranspiration -= w * gf.vapour;
                 day.rain += w * gf.rain;
                 day.snowfall += w * gf.snowfall;
-                day.runoff += w * gf.runoff;
+                let melt = share * gf.runoff;
+                let to_aquifer = melt * glacier_aquifer_share;
+                day.runoff += w * (gf.runoff - to_aquifer);
+                day.recharge += w * to_aquifer;
                 day.snow += w * mean_snow;
                 day.glacier_melt += w * gf.ice_melt;
                 day.glacier_snow_melt += w * gf.snow_melt;
@@ -2053,11 +2065,13 @@ impl Basin {
                     l.snow_melt += m3 * gf.snow_melt;
                     l.ice_melt += m3 * gf.ice_melt;
                 }
-                // Glacier runoff skips soil, karst and aquifer.
-                runoff[i] += share * gf.runoff;
+                // Glacier runoff skips soil and karst; the configured share recharges the
+                // aquifer cell of the unit, the rest enters the reach.
+                runoff[i] += melt - to_aquifer;
+                recharge[i] += to_aquifer;
                 if let Some(e) = erosion.as_mut() {
                     e.glacier_runoff_m3.resize(n_units, 0.0);
-                    e.glacier_runoff_m3[i] = share * gf.runoff * reach.area_km2 * 1000.0;
+                    e.glacier_runoff_m3[i] = (melt - to_aquifer) * reach.area_km2 * 1000.0;
                 }
             }
             layer.clear_day_weather();
@@ -2961,6 +2975,8 @@ crate::snapshot! { Basin {
         managed_recharge: Option<RechargeLayer>,
         #[serde(default)] border_diversion: Option<BorderDiversion>,
         river_leakage: Option<RiverLeakage>,
+        #[serde(default)]
+        glacier_aquifer_share: f64,
         land_fraction: Vec<f64>,
         total_area_km2: f64,
     }
