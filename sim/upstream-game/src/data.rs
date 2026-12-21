@@ -424,6 +424,11 @@ pub struct EconomyRules {
     pub sensitivity_industry: f64,
     pub sensitivity_energy: f64,
     pub sensitivity_agriculture: f64,
+    /// Population growth the GDP trend embeds; the population link compares the game's people
+    /// against it after the observed and forecast GDP years.
+    pub reference_population_growth_annual: f64,
+    /// Output elasticity of population (labour proxy) on potential GDP.
+    pub population_elasticity: f64,
     pub status: Status,
     pub source: String,
 }
@@ -434,6 +439,20 @@ pub struct BudgetRules {
     pub interest_rate_annual: f64,
     pub debt_limit_years_revenue: f64,
     pub reference_population: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Public water infrastructure as a factor of production (`economy.rs`, `[water_capital]`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterCapitalRules {
+    /// Replacement value of the water supply stock per connected person at the start, EUR.
+    pub initial_eur_per_person: f64,
+    /// Depreciation of the public water capital stock per year, share.
+    pub depreciation_annual: f64,
+    /// Output elasticity of public water capital on potential GDP.
+    pub elasticity: f64,
     pub status: Status,
     pub source: String,
 }
@@ -724,6 +743,7 @@ pub struct Rules {
     pub election: ElectionRules,
     pub opposition: OppositionRules,
     pub economy: EconomyRules,
+    pub water_capital: WaterCapitalRules,
     pub budget: BudgetRules,
     pub health: HealthRules,
     pub cholera: CholeraRules,

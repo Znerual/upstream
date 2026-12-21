@@ -660,6 +660,17 @@ impl UpstreamActions {
         );
         d.set("approval", s.mean_approval(c.config()));
         d.set("gdp_meur_year", s.gdp_meur_year);
+        d.set(
+            "gdp_per_head_eur",
+            if s.population > 0.0 {
+                s.gdp_meur_year * 1.0e6 / s.population
+            } else {
+                0.0
+            },
+        );
+        d.set("population_factor", s.economy.population_factor);
+        d.set("public_capital_factor", s.economy.public_capital_factor);
+        d.set("water_capital_meur", s.economy.water_capital_meur);
         d.set("stations", c.station_count(game) as i64);
         d.set("law", &g(&c.law_text()));
         d.set("stress", c.demand_stress());

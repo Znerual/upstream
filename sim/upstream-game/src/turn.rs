@@ -401,6 +401,13 @@ pub fn resolve_turn(
                 gap: 0.0,
                 sanction_hit: 0.0,
                 growth_annual: 0.0,
+                gdp_per_head_eur: if st.population > 0.0 {
+                    st.gdp_meur_year * 1.0e6 / st.population
+                } else {
+                    0.0
+                },
+                population_factor: st.economy.population_factor,
+                public_capital_factor: st.economy.public_capital_factor,
             },
             sim_inputs,
             compliance: vec![],
@@ -421,6 +428,7 @@ pub fn resolve_turn(
     let year = st.year();
     st.population = summary.population;
     st.served_share = summary.served_share;
+    economy::step_population_link(cfg, &mut st);
     let shares = cfg.group_shares(f64::from(year));
     for g in &mut st.groups {
         if let Some((_, s)) = shares.iter().find(|(id, _)| *id == g.id) {
@@ -663,6 +671,12 @@ pub fn resolve_turn(
     sp.construction_meur = ps.construction_meur;
     sp.project_opex_meur = ps.opex_meur;
     sp.maintenance_meur = ps.maintenance_meur;
+    economy::step_water_capital(
+        cfg,
+        &mut st,
+        summary,
+        sp.construction_meur + grants.eligible_meur,
+    );
     for c in ps.completed {
         events.push(Event::ProjectCompleted { project: c });
     }
@@ -982,6 +996,39 @@ mod tests {
 
     fn run(cfg: &Config, st: &CountryState, s: &SeasonSummary, d: &Decisions) -> TurnResult {
         resolve_turn(cfg, st, s, d)
+    }
+
+    /// In the projection years the turn applies the population/labour and public water-capital
+    /// links: a population jump and water investment raise the factors and GDP per head is set.
+    #[test]
+    fn economic_links_move_output_after_the_gdp_projection() {
+        let cfg = test_config();
+        let g = cfg.gdp.as_ref().expect("series");
+        let start = g.projection_start_year();
+        let mut st = CountryState::new(&cfg, 1);
+        st.next_election_season = u32::MAX;
+        st.season = ((start - st.start_year) as u32) * SEASONS_PER_YEAR;
+        st.economy.last_population_year = start - 1;
+        st.economy.last_population = 9.0e6;
+        st.economy.capital_initialized = true;
+        st.economy.water_capital_meur = 5_000.0;
+        st.economy.capital_reference_meur = 5_000.0;
+        let mut s = calm();
+        s.population = 9.2e6;
+        s.costs.supply_connected = 9.2e6;
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        assert!(r.state.economy.population_factor > 1.0);
+        assert!(r.state.economy.public_capital_factor > 1.0);
+        assert_eq!(
+            r.economy.population_factor,
+            r.state.economy.population_factor
+        );
+        assert_eq!(
+            r.economy.public_capital_factor,
+            r.state.economy.public_capital_factor
+        );
+        assert!(r.economy.gdp_per_head_eur > 0.0);
+        assert!(r.state.economy.water_capital_meur > 5_000.0);
     }
 
     #[test]

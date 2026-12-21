@@ -70,7 +70,9 @@ source = "Game design: an opposition influences laws through motions and public 
 
 [economy]
 # Output gap = sum over sectors of gdp_share * sensitivity * unserved share; actual output =
-# potential * (1 - gap), smoothed.
+# potential * (1 - gap), smoothed. After the observed and forecast years of the GDP series the
+# potential is multiplied by a population/labour factor: each year it is multiplied by
+# ((population / previous population) / (1 + reference_population_growth_annual)) ^ population_elasticity.
 trend_growth_annual = 0.02
 gap_smoothing = 0.5
 sensitivity_household = 0.15
@@ -78,10 +80,26 @@ sensitivity_livestock = 0.3
 sensitivity_industry = 0.5
 sensitivity_energy = 0.6
 sensitivity_agriculture = 0.7
+reference_population_growth_annual = 0.006
+population_elasticity = 0.5
 status = "estimated"
-source = "Game design: shortages cut output of the dependent sector; sensitivities are the output loss per unit unserved share (estimates). Trend growth 2 % is a round number, not a forecast; it applies only to a region without a historic GDP series (regions/<region>/gdp.csv)."
+source = "Game design: shortages cut output of the dependent sector; sensitivities are the output loss per unit unserved share (estimates). Trend growth 2 % is a round number, not a forecast; it applies only to a region without a historic GDP series (regions/<region>/gdp.csv). Population link: reference growth 0.6 % a year is the population growth embedded in the 2004-2024 GDP trend (docs/modules/population-path.md, docs/modules/society.md); the output elasticity of population (a labour proxy) of 0.5 is a standard labour share order of magnitude, estimated, not fitted."
+
+[water_capital]
+# Public water infrastructure as a factor of production, after the observed and forecast years
+# of the GDP series: stock starts at initial_eur_per_person times the connected people, decays
+# by depreciation_annual a year and grows with the season's water investment (project
+# construction plus the municipal eligible investment). Potential output is multiplied by
+# (stock / stock at the start of the projection) ^ elasticity.
+initial_eur_per_person = 1600.0
+depreciation_annual = 0.02
+elasticity = 0.10
+status = "estimated"
+source = "Game design: initial stock 1,600 EUR per connected person (water supply network 1,390 plus production 210 EUR per person, the stock split of [grants]); depreciation 2 % a year (50-year life) and public-capital output elasticity 0.10 (order of magnitude of the public-capital literature) are estimates, not fitted to Austrian data. Investment is the player's project construction plus the municipal eligible investment of [grants] (new connections, renewal and waterworks)."
 
 [budget]
+# The budget is the national water fund's, not the whole state budget (decision 2026-12-21,
+# docs/modules/society.md, "Budget scope"); health care and general taxes stay outside it.
 interest_rate_annual = 0.03
 # Construction stalls when debt exceeds this multiple of annual revenue.
 debt_limit_years_revenue = 6.0

@@ -53,6 +53,7 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | | 2100 | 49.3 | 60.6 |
 
 Measured on 2026-12-20 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.1 points
+(not remeasured after the economic links of 2026-12-21, which change potential GDP from 2028 on; validation entry 2026-12-21-12).
 on the Ybbs. On Austria they spread by up to 2.2 (passive) and 0.7 points (scripted), because the lost elections fall in different years.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and

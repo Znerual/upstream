@@ -371,6 +371,12 @@ impl PopulationPath {
             .collect()
     }
 
+    /// Sum of the national projection of the selected scenario over its states at time `t`
+    /// (baseline series; for the dynamic scenario with a factor use [`dynamic_populations`]).
+    pub fn total_population_at(&self, t: f64) -> f64 {
+        self.states.values().filter_map(|s| interpolate(s, t)).sum()
+    }
+
     /// Last time of any series: the path holds after it.
     pub fn end_time(&self) -> f64 {
         self.states
@@ -384,7 +390,7 @@ impl PopulationPath {
     /// State populations of the dynamic scenario for the years `first_year..=last` (`last` the
     /// first whole year at or after [`PopulationPath::end_time`]); `migration_factors[k]` scales
     /// the net migration of the flow year `first_year + k` (missing entries: 1).
-    fn dynamic_populations(
+    pub fn dynamic_populations(
         &self,
         first_year: i32,
         migration_factors: &[f64],
@@ -756,5 +762,49 @@ nat,migration,migration,1,One,2025,0
         let amstetten = base[27][0];
         let state = p.zone_index(30_501, 2023.5, 2050.5);
         assert!(state > 0.0 && amstetten > 0.0);
+    }
+
+    /// Stress test of the migration response: the factor is monotone in growth and debt and
+    /// bounded; on the real table a deep persistent crisis lowers the 2080 population without
+    /// making it negative or reversing the ranking of the scenarios.
+    #[test]
+    fn migration_response_stress_sweep_is_monotone_and_bounded() {
+        let m = MigrationSettings::default();
+        let growths = [-0.10, -0.05, -0.02, 0.0, 0.02, 0.05];
+        let debts = [0.0, 1.0, 3.0, 6.0];
+        for debt in debts {
+            let mut last = f64::NEG_INFINITY;
+            for growth in growths {
+                let f = m.factor(growth, debt);
+                assert!(f >= last, "growth {growth} debt {debt}: {f} < {last}");
+                assert!((m.min_factor..=m.max_factor).contains(&f));
+                last = f;
+            }
+        }
+        for growth in growths {
+            let mut last = f64::INFINITY;
+            for debt in debts {
+                let f = m.factor(growth, debt);
+                assert!(f <= last, "growth {growth} debt {debt}: {f} > {last}");
+                assert!((m.min_factor..=m.max_factor).contains(&f));
+                last = f;
+            }
+        }
+        // -5 percentage points growth and 3 years of debt: factor 0.6.
+        assert!((m.factor(-0.05, 3.0) - 0.6).abs() < 1e-12);
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions/austria");
+        let settings = std::fs::read_to_string(root.join("population_projection.toml")).unwrap();
+        let table = std::fs::read_to_string(root.join("population_projection.csv")).unwrap();
+        let migration = settings.replace("scenario = \"main\"", "scenario = \"migration\"");
+        let p = PopulationPath::parse(&migration, &table).unwrap().unwrap();
+        let total = |factor: f64| -> f64 {
+            let pops = p.dynamic_populations(2023, &[factor; 60]);
+            pops.values().map(|v| v[57]).sum()
+        };
+        let baseline = total(1.0);
+        let crisis = total(0.6);
+        let boom = total(1.4);
+        assert!(crisis > 0.0 && crisis < baseline && baseline < boom);
+        assert!(crisis > 0.5 * baseline && boom < 1.5 * baseline);
     }
 }

@@ -245,6 +245,10 @@ pub struct CountryState {
     /// chronic shortages (`links.rs`).
     #[serde(default)]
     pub links: crate::links::LinksState,
+    /// Economic links: population/labour and public water-capital factors on potential output
+    /// (`economy.rs`).
+    #[serde(default)]
+    pub economy: crate::economy::EconomyState,
 }
 
 impl CountryState {
@@ -347,6 +351,7 @@ impl CountryState {
             energy: crate::energy::EnergyState::default(),
             food: crate::food::FoodState::default(),
             links: crate::links::LinksState::default(),
+            economy: crate::economy::EconomyState::default(),
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;

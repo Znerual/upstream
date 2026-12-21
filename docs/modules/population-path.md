@@ -14,8 +14,9 @@ Code: `sim/upstream-game/src/population_path.rs` (tables, index of a municipalit
 `regions/austria/population_projection.toml` (scenario and code rules) and `population_projection.csv` (written by
 `pipeline/population_projection.py`). Tests: `population_path.rs` of both crates,
 `sim/upstream-godot/src/actions/population_path_tests.rs`, `demand_cmd.rs` (`unit_zones_sum_the_people_of_every_unit_by_zone`).
-Validation: `docs/validation/2026-12-20-03-population-path-after-the-record-statistik-austria-and-oerok.md` and
-`docs/validation/2026-12-21-11-population-scenario-migration-growth-through-migration-natur.md`.
+Validation: `docs/validation/2026-12-20-03-population-path-after-the-record-statistik-austria-and-oerok.md`,
+`docs/validation/2026-12-21-11-population-scenario-migration-growth-through-migration-natur.md` and
+`docs/validation/2026-12-21-12-economic-model-improvements-population-and-public-capital-in.md`.
 
 ## 1. Sources
 
@@ -106,8 +107,11 @@ households, annual means): 2.177 people in 2030, 2.122 in 2040, 2.087 in 2050, 2
 
 **GDP.** The GDP series (`regions/austria/gdp.csv`, `docs/modules/society.md`) is total real GDP, and after 2027 a trend of
 1.24 % a year, the compound growth of total GDP 2004-2024, years in which the population grew by about 0.6 % a year. The
-series is not changed: no rule of the game divides it by the people, so a GDP per head moves only implicitly (the
-spending scaled by the people, `budget.reference_population`, grows with them against an unchanged GDP).
+series is the base level; from its projection start (2028) the population/labour link of `economy.rs` multiplies potential
+output by `(population growth / 0.6 %) ^ 0.5`, so the people of this path move total GDP and GDP per head, and the public
+water-capital link adds the investment effect (`docs/modules/society.md`). The migration response is stress-tested over
+growth deviations and debt years in `population_path.rs` (`migration_response_stress_sweep_is_monotone_and_bounded`) and
+`examples/economy_stress.rs`.
 
 ## 3. Settings
 

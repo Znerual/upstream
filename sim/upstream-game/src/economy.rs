@@ -1,14 +1,16 @@
 //! Economy proxy and the season budget.
 //!
 //! Output. Potential GDP follows the region's historic real GDP series (`gdp.rs`) or, without one,
-//! grows at the trend rate; capital lost to floods and the scars of chronic shortages lower it for
-//! some years (`links.rs`). The output gap is
+//! grows at the trend rate; after the observed and forecast years a population/labour factor and
+//! a public water-capital factor multiply it, and capital lost to floods and the scars of chronic
+//! shortages lower it for some years (`links.rs`). The output gap is
 //! `sum_s gdp_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
 //! less) plus the GDP hit of sanctions and the output effects of historic world events
 //! (`world_events.rs`, a boom makes it negative down to -0.1); actual output closes `gap_smoothing` of the distance to
 //! `potential * (1 - gap)` each season, so it recovers when the shortage ends.
 //!
-//! Budget (million EUR per season). The running cost of the network and of projects is scaled by
+//! Budget (million EUR per season). The budget is the national water fund's, not the whole state
+//! budget (decision 2026-12-21, `docs/modules/society.md`). The running cost of the network and of projects is scaled by
 //! the price effects of historic world events (oil crises). Revenue: the water fund levy (`tax level * GDP / 4`) plus
 //! tariff receipts (`price ratio * reference tariff * delivered household and industry volume`),
 //! both reduced by corruption through the effective level, plus what the national disaster fund
@@ -26,6 +28,42 @@ use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
 use upstream_sim::water_use::allocate::Sector;
 
+/// State of the economic links kept in the country (`CountryState::economy`), saved with the
+/// campaign.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct EconomyState {
+    /// Factor on potential GDP from the population/labour link (1 = no deviation from the
+    /// population growth the GDP trend embeds).
+    pub population_factor: f64,
+    /// Last calendar year for which the population growth was taken.
+    pub last_population_year: i32,
+    /// Population of that year, persons.
+    pub last_population: f64,
+    /// Public water infrastructure stock, million EUR at 2020 prices.
+    pub water_capital_meur: f64,
+    /// Stock at the start of the active projection link (0 before it), million EUR.
+    pub capital_reference_meur: f64,
+    /// Factor on potential GDP from the public water capital stock (1 = reference stock).
+    pub public_capital_factor: f64,
+    /// Whether the initial stock has been set from the first season.
+    pub capital_initialized: bool,
+}
+
+impl Default for EconomyState {
+    fn default() -> Self {
+        Self {
+            population_factor: 1.0,
+            last_population_year: i32::MIN,
+            last_population: 0.0,
+            water_capital_meur: 0.0,
+            capital_reference_meur: 0.0,
+            public_capital_factor: 1.0,
+            capital_initialized: false,
+        }
+    }
+}
+
 /// Output gap from the shortages of the season (0 to 1).
 pub fn output_gap(cfg: &Config, s: &SeasonSummary) -> f64 {
     let share = cfg.sector_gdp_share();
@@ -42,25 +80,103 @@ fn season_time(st: &CountryState) -> f64 {
     f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / f64::from(SEASONS_PER_YEAR)
 }
 
-/// Potential output of the season without the lasting losses of `links.rs`: the region's
-/// historic series when it has one (`gdp.rs`), else the previous potential (before those losses)
-/// grown by the trend of `rules.toml`.
+/// Potential output of the season before the population, public-capital and lasting-loss
+/// factors: the region's historic series when it has one (`gdp.rs`), else the previous potential
+/// before those factors grown by the trend of `rules.toml`.
 pub fn potential_at_season(cfg: &Config, st: &CountryState) -> f64 {
     match &cfg.gdp {
         Some(g) => g.at(season_time(st)),
         None => {
-            st.potential_gdp_meur_year / st.links.potential_factor.max(1e-9)
+            let factors = (st.links.potential_factor
+                * st.economy.population_factor
+                * st.economy.public_capital_factor)
+                .max(1e-9);
+            st.potential_gdp_meur_year / factors
                 * (1.0 + cfg.rules.economy.trend_growth_annual)
                     .powf(1.0 / f64::from(SEASONS_PER_YEAR))
         }
     }
 }
 
-/// Potential output of the season before the lasting losses and the factor of those losses
-/// (capital lost to floods, scars of chronic shortages; `links.rs`).
+/// Potential output of the season after the population and public-capital links but before the
+/// lasting losses of `links.rs`, and the factor of those losses (capital lost to floods, scars
+/// of chronic shortages; `links.rs`). The population and public-capital links apply after the
+/// observed and forecast years of the GDP series (from the campaign start without a series).
 pub fn potential_parts(cfg: &Config, st: &CountryState) -> (f64, f64) {
     let base = potential_at_season(cfg, st);
-    (base, crate::links::potential_factor(cfg, st, base))
+    let links = st.economy.population_factor * st.economy.public_capital_factor;
+    let with_links = base * links;
+    (
+        with_links,
+        crate::links::potential_factor(cfg, st, with_links),
+    )
+}
+
+/// Advances the population/labour link once per calendar year: the factor is multiplied by
+/// `((population / previous population) / (1 + reference_population_growth_annual)) ^
+/// population_elasticity` from the projection start year of the GDP series (or from the
+/// campaign start without a series). Years the GDP series observes or forecasts do not change
+/// the factor, so the historic and official forecast output stays unchanged.
+pub fn step_population_link(cfg: &Config, st: &mut CountryState) {
+    let year = st.year();
+    if st.economy.last_population_year == year {
+        return;
+    }
+    let active = cfg
+        .gdp
+        .as_ref()
+        .is_none_or(|g| year >= g.projection_start_year());
+    if active && st.economy.last_population > 0.0 && st.population > 0.0 {
+        let e = &cfg.rules.economy;
+        let ratio = st.population / st.economy.last_population;
+        let reference = 1.0 + e.reference_population_growth_annual;
+        let factor = (ratio / reference).powf(e.population_elasticity);
+        st.economy.population_factor = (st.economy.population_factor * factor).clamp(0.25, 4.0);
+    }
+    st.economy.last_population_year = year;
+    st.economy.last_population = st.population;
+}
+
+/// Advances the public water-capital stock by one season: `investment_meur` is the season's
+/// water investment (player project construction plus municipal eligible investment), the stock
+/// decays by `depreciation_annual`. From the projection start year of the GDP series (or from
+/// the campaign start without a series) the potential output is multiplied by
+/// `(stock / stock at the start of the projection) ^ elasticity`.
+pub fn step_water_capital(
+    cfg: &Config,
+    st: &mut CountryState,
+    summary: &SeasonSummary,
+    investment_meur: f64,
+) {
+    let r = &cfg.rules.water_capital;
+    if !st.economy.capital_initialized {
+        let connected = if summary.costs.supply_connected > 0.0 {
+            summary.costs.supply_connected
+        } else {
+            st.population
+        };
+        st.economy.water_capital_meur =
+            (connected.max(0.0) * r.initial_eur_per_person / 1.0e6).max(0.0);
+        st.economy.capital_initialized = true;
+    }
+    let active = cfg
+        .gdp
+        .as_ref()
+        .is_none_or(|g| st.year() >= g.projection_start_year());
+    if active && st.economy.capital_reference_meur <= 0.0 {
+        st.economy.capital_reference_meur = st.economy.water_capital_meur;
+    }
+    let decay = (1.0 - r.depreciation_annual / f64::from(SEASONS_PER_YEAR)).clamp(0.0, 1.0);
+    st.economy.water_capital_meur =
+        (st.economy.water_capital_meur * decay + investment_meur.max(0.0)).max(0.0);
+    if active && st.economy.capital_reference_meur > 0.0 {
+        st.economy.public_capital_factor = (st.economy.water_capital_meur
+            / st.economy.capital_reference_meur)
+            .powf(r.elasticity)
+            .clamp(0.5, 1.5);
+    } else {
+        st.economy.public_capital_factor = 1.0;
+    }
 }
 
 /// Growth of potential output that counts as normal in the season, per year: the series' own
@@ -71,6 +187,10 @@ pub fn reference_growth(cfg: &Config, st: &CountryState) -> f64 {
         .map_or(cfg.rules.economy.trend_growth_annual, |g| {
             g.trend_growth(st.year())
         })
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 /// Result of the GDP step.
@@ -84,6 +204,15 @@ pub struct EconomyStep {
     pub sanction_hit: f64,
     /// Annualised growth of output over the season.
     pub growth_annual: f64,
+    /// Real GDP per head of the country's people, EUR at 2020 prices (0 without people).
+    #[serde(default)]
+    pub gdp_per_head_eur: f64,
+    /// Factor on potential output from the population/labour link.
+    #[serde(default = "one")]
+    pub population_factor: f64,
+    /// Factor on potential output from the public water capital stock.
+    #[serde(default = "one")]
+    pub public_capital_factor: f64,
 }
 
 /// GDP step of the season; `extra_gap` is a further share of output lost in the season (flood
@@ -117,6 +246,13 @@ pub fn step_economy(
         gap,
         sanction_hit: hit,
         growth_annual: (gdp / st.gdp_meur_year).powi(SEASONS_PER_YEAR as i32) - 1.0,
+        gdp_per_head_eur: if st.population > 0.0 {
+            gdp * 1.0e6 / st.population
+        } else {
+            0.0
+        },
+        population_factor: st.economy.population_factor,
+        public_capital_factor: st.economy.public_capital_factor,
     }
 }
 
@@ -430,5 +566,124 @@ mod tests {
         );
         assert_eq!(r.interest, 0.0);
         assert!(debt_in_years_of_revenue(&r).is_finite());
+    }
+
+    fn at_year(st: &mut CountryState, year: i32) {
+        st.season = ((year - st.start_year) as u32) * SEASONS_PER_YEAR;
+    }
+
+    /// The population/labour link moves potential output only after the observed and forecast
+    /// years: faster people growth raises it, slower growth lowers it, and GDP per head follows.
+    #[test]
+    fn population_link_follows_people_after_the_gdp_projection() {
+        let cfg = test_config();
+        let g = cfg.gdp.as_ref().expect("series");
+        let start = g.projection_start_year();
+        // Before the projection the factor stays 1 even when population jumps.
+        let mut early = CountryState::new(&cfg, 1);
+        at_year(&mut early, start - 1);
+        early.economy.last_population_year = start - 2;
+        early.economy.last_population = 100.0;
+        early.population = 110.0;
+        step_population_link(&cfg, &mut early);
+        assert_eq!(early.economy.population_factor, 1.0);
+        // In the projection year a 2 % population growth against the 0.6 % reference raises the
+        // factor by (1.02 / 1.006)^0.5.
+        let mut st = CountryState::new(&cfg, 1);
+        at_year(&mut st, start);
+        st.economy.last_population_year = start - 1;
+        st.economy.last_population = 100.0;
+        st.population = 102.0;
+        step_population_link(&cfg, &mut st);
+        let want = (1.02_f64 / 1.006).powf(cfg.rules.economy.population_elasticity);
+        assert!((st.economy.population_factor - want).abs() < 1e-12);
+        // The same year is not applied twice.
+        st.population = 110.0;
+        step_population_link(&cfg, &mut st);
+        assert!((st.economy.population_factor - want).abs() < 1e-12);
+        // The factor multiplies the potential; a shrinking population lowers it.
+        let (base, factor) = potential_parts(&cfg, &st);
+        let series = g.at(season_time(&st));
+        assert!((base - series * want).abs() < 1e-9);
+        assert_eq!(factor, 1.0);
+        let mut shrink = st.clone();
+        shrink.economy.population_factor = 0.8;
+        let (base_shrink, _) = potential_parts(&cfg, &shrink);
+        assert!(base_shrink < base * 0.81 && base_shrink > base * 0.79);
+        // GDP per head is reported from GDP and the people.
+        let s = SeasonSummary::calm(7e6);
+        st.population = 7e6;
+        let e = step_economy(&cfg, &st, &s, 0.0);
+        assert!((e.gdp_per_head_eur - e.gdp_meur_year * 1.0e6 / 7e6).abs() < 1e-6);
+        assert!((e.population_factor - want).abs() < 1e-12);
+    }
+
+    /// The public water-capital stock starts at the replacement value of the connected network,
+    /// decays, grows with investment, and raises potential output after the projection start.
+    #[test]
+    fn water_capital_investment_raises_potential_after_the_projection() {
+        let cfg = test_config();
+        let g = cfg.gdp.as_ref().expect("series");
+        let start = g.projection_start_year();
+        let mut st = CountryState::new(&cfg, 1);
+        at_year(&mut st, start - 1);
+        let mut s = SeasonSummary::calm(7e6);
+        s.costs.supply_connected = 3.0e6;
+        step_water_capital(&cfg, &mut st, &s, 1000.0);
+        let initial = 3.0e6 * cfg.rules.water_capital.initial_eur_per_person / 1.0e6;
+        assert!((st.economy.water_capital_meur - (initial * 0.995 + 1000.0)).abs() < 1e-9);
+        // Before the projection the factor stays 1.
+        assert_eq!(st.economy.public_capital_factor, 1.0);
+        // First projection year: the reference is the stock before this season's investment.
+        let before = st.economy.water_capital_meur;
+        at_year(&mut st, start);
+        step_water_capital(&cfg, &mut st, &s, 1000.0);
+        assert!((st.economy.capital_reference_meur - before).abs() < 1e-9);
+        let want =
+            (st.economy.water_capital_meur / before).powf(cfg.rules.water_capital.elasticity);
+        assert!((st.economy.public_capital_factor - want).abs() < 1e-12);
+        assert!(want > 1.0);
+        // Without investment the stock decays and the factor falls.
+        let mut idle = st.clone();
+        at_year(&mut idle, start + 1);
+        step_water_capital(&cfg, &mut idle, &s, 0.0);
+        assert!(idle.economy.public_capital_factor < st.economy.public_capital_factor);
+        // The factor multiplies the potential.
+        let (base, _) = potential_parts(&cfg, &st);
+        assert!((base - g.at(season_time(&st)) * want).abs() < 1e-9);
+    }
+
+    /// Stress test of the sector sensitivities: the full-shortage output gap is bounded by the
+    /// weighted sector shares, scales with the sensitivities, and a doubled stress still clamps
+    /// the target gap.
+    #[test]
+    fn sector_sensitivity_stress_sweep_is_bounded() {
+        let cfg = test_config();
+        let mut full = SeasonSummary::calm(7e6);
+        for &s in &Sector::ALL {
+            full.delivered_m3[s as usize] = 0.0;
+        }
+        let base = output_gap(&cfg, &full);
+        assert!((base - 0.325).abs() < 1e-12, "{base}");
+        for scale in [0.5, 1.0, 2.0] {
+            let mut c = cfg.clone();
+            c.rules.economy.sensitivity_household *= scale;
+            c.rules.economy.sensitivity_livestock *= scale;
+            c.rules.economy.sensitivity_industry *= scale;
+            c.rules.economy.sensitivity_energy *= scale;
+            c.rules.economy.sensitivity_agriculture *= scale;
+            let gap = output_gap(&c, &full);
+            assert!((gap - base * scale).abs() < 1e-12, "{scale}: {gap}");
+            assert!(gap > 0.0 && gap <= 1.0);
+        }
+        // Half the shortage gives half the gap; the step with an extra flood gap stays bounded.
+        let mut half = full.clone();
+        for &s in &Sector::ALL {
+            half.delivered_m3[s as usize] = 0.5 * half.requested_m3[s as usize];
+        }
+        assert!((output_gap(&cfg, &half) - 0.5 * base).abs() < 1e-12);
+        let st = CountryState::new(&cfg, 1);
+        let e = step_economy(&cfg, &st, &full, 0.9);
+        assert!(e.gdp_meur_year >= 0.0 && e.potential_meur_year > 0.0);
     }
 }

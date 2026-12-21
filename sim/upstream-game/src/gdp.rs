@@ -99,6 +99,15 @@ impl GdpSeries {
             && self.status[(year - self.first_year) as usize] == GdpStatus::Observed
     }
 
+    /// First year of the trend projection (after the observed and forecast years); the last
+    /// year plus one when the table holds no projection.
+    pub fn projection_start_year(&self) -> i32 {
+        self.status
+            .iter()
+            .position(|s| *s == GdpStatus::Projection)
+            .map_or(self.last_year() + 1, |i| self.first_year + i as i32)
+    }
+
     /// Annual real GDP at the calendar time `t` (years, 2000.5 = middle of 2000), million EUR a
     /// year.
     pub fn at(&self, t: f64) -> f64 {
@@ -139,6 +148,7 @@ mod tests {
         // The last growth continues beyond the table.
         assert!((s.at(1954.5) - 146.41).abs() < 1e-6);
         assert!(s.is_observed(1951) && !s.is_observed(1952) && !s.is_observed(1949));
+        assert_eq!(s.projection_start_year(), 1953);
         assert!((s.trend_growth(1951) - 0.1).abs() < 1e-9);
     }
 

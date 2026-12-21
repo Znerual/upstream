@@ -234,8 +234,9 @@ capacities after condition and the sites of operating border stations.
 ## Economy and budget
 
 Potential GDP follows the region's historic real GDP series (`regions/<region>/gdp.csv`, below) or,
-without a table, grows at the trend of `rules.toml`, lowered for some years by capital lost to floods and by chronic
-shortages (section "Links to the simulation"); the output gap is `sum_s gdp_share * sensitivity * unserved
+without a table, grows at the trend of `rules.toml`; after the observed and forecast years a population/labour
+factor and a public water-capital factor multiply it, and capital lost to floods and chronic shortages lower it for
+some years (section "Links to the simulation"); the output gap is `sum_s gdp_share * sensitivity * unserved
 share` plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
 season, so output recovers after a drought. Budget per season: revenue = water levy + tariff
 receipts (`ratio * reference tariff * delivered household and industry volume * (1 -
@@ -243,6 +244,33 @@ corruption)`) + electricity sales + the disaster fund; costs = the mandatory rec
 construction, enforcement, research, admin of new laws, side payments, interest. `debt_after =
 debt_before - (revenue - costs)` (tested). The budget is the national water fund's: health care is
 paid by another ministry and is not in it.
+
+**Population and labour (`economy.rs`, `[economy]`).** After the observed and forecast years of the GDP series
+(Austria: from 2028; from the campaign start without a series) potential output is multiplied by a population
+factor. Each calendar year it is multiplied by `((population / previous population) / (1 +
+reference_population_growth_annual)) ^ population_elasticity`, with `reference_population_growth_annual = 0.006`
+(the population growth embedded in the 2004-2024 GDP trend) and `population_elasticity = 0.5` (a labour-share order of
+magnitude, estimated). The people are the country's people of the season summary, so the scenario `migration` and the
+other population paths now move total GDP: slower population growth lowers total GDP but not proportionally, so GDP
+per head rises; faster growth raises total GDP. `CountryState::economy` (`EconomyState`) saves the factor and the last
+population; `EconomyStep::gdp_per_head_eur` and the treasury API report GDP per head. Before the projection years the
+factor is 1, so the observed and official forecast GDP stays unchanged.
+
+**Public water capital (`economy.rs`, `[water_capital]`).** From the same projection start, the stock of public water
+infrastructure is a factor of production: it starts at `initial_eur_per_person = 1600` per connected person (the water
+supply stock per person of `[grants]`, network plus production), depreciates by 2 % a year, and grows with the
+season's water investment: the player's project construction plus the municipal eligible investment of
+`mandatory::step_grants` (new connections, renewal and waterworks). Potential output is multiplied by `(stock / stock
+at the start of the projection) ^ elasticity` with `elasticity = 0.10` (order of magnitude of the public-capital
+literature, estimated). Before the projection years the factor is 1 and the stock still accumulates, so the historic
+and forecast series are not changed.
+
+**Budget scope (decision 2026-12-21).** The budget stays the national water fund's, not the whole state budget. The
+player is the water administration; the water fund's levy, tariffs, grants and debt are the decisions the game is
+about, and the score's debt-over-GDP anchor and the approval drivers are calibrated to that fund. A whole-state budget
+would dwarf every water decision and break that calibration without adding a water decision. The open question in
+"Open design questions" is therefore resolved in favour of the water fund; general taxation, transfers and
+counter-cyclical fiscal policy remain outside the model.
 
 **Disaster fund.** The repair of flood and natural-hazard damage that the water fund books (flood repair,
 `fund_share` of the damage; repair of supply works after ice jams, debris flows and avalanches) is paid back by
@@ -267,8 +295,9 @@ trend projection: the compound growth of 2004 to 2024 (1.24 % a year), constant.
 SSP database was not used: its public data service needs a login that the pipeline does not have; the trend
 of the last two decades is the documented replacement (an SSP2 table can be dropped into the same file).
 The series is total GDP, not GDP per head: the trend of 2004 to 2024 includes the population growth of those years
-(about 0.6 % a year). It is not changed by the population path after the record (`docs/modules/population-path.md`); no
-rule divides it by the people. `pipeline/gdp_series.py` downloads both sources into `data/raw/gdp-at/` and writes the table. 1950 is
+(about 0.6 % a year). The series is the base level: after the observed and forecast years the population/labour and
+public water-capital links above multiply potential output, and GDP per head is reported as GDP over the people
+(`EconomyStep::gdp_per_head_eur`). `pipeline/gdp_series.py` downloads both sources into `data/raw/gdp-at/` and writes the table. 1950 is
 46,613 million EUR at 2020 prices (6,750 EUR per head), 1960 83,326, 2000 303,485, 2020 380,318, 2024
 414,261 (before: 45,000 flat in 1950, 2 % a year, 174,000 in 2020).
 
@@ -731,8 +760,10 @@ sector shares, and the elasticity papers.
 1. Season length and calendar: `season_of_year` is 0 to 3; which calendar season is index 0?
 2. Should group sizes also respond to migration and urbanisation inside the game rather than by a
    fixed table by year?
-3. Is the national water fund the right scope for the budget, or should the player manage the whole
-   state budget with water as one item (then Austria's revenue is far larger and debt matters more)?
+3. ~~Is the national water fund the right scope for the budget, or should the player manage the whole
+   state budget with water as one item (then Austria's revenue is far larger and debt matters more)?~~
+   Resolved 2026-12-21: the budget remains the national water fund's (section "Economy and budget", "Budget
+   scope"); a whole-state budget would dwarf the water decisions and break the debt-over-GDP calibration.
 4. Elections stay a draw on the mean approval. Camps and coalitions (2026-12-16) give the result a shape, but the groups
    decide which laws pass only through the camps' support.
 5. Sanctions are modelled as GDP hits only; trade in water-intensive goods (virtual water) is
