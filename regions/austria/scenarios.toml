@@ -5,25 +5,25 @@
 
 # Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
 # strategy `steady`, elections held; mean of seeds 1 to 3, which lie within 1.1 points of each other on the
-# Ybbs and 2.2 on Austria.
+# Ybbs and 2.1 on Austria.
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2000
-passive = 61.9
-played = 70.3
+passive = 56.9
+played = 67.4
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2050
-passive = 64.4
-played = 73.4
+passive = 61.9
+played = 72.0
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2100
-passive = 63.0
-played = 73.6
+passive = 61.3
+played = 72.8
 
 [[reference]]
 package = "ybbs-opponitz"
@@ -40,26 +40,26 @@ played = 78.5
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2100
-passive = 68.7
+passive = 68.8
 played = 78.3
 
 [[reference]]
 package = "austria"
 end_year = 2000
-passive = 46.3
-played = 51.0
+passive = 41.2
+played = 47.8
 
 [[reference]]
 package = "austria"
 end_year = 2050
-passive = 48.9
-played = 58.5
+passive = 44.6
+played = 56.0
 
 [[reference]]
 package = "austria"
 end_year = 2100
-passive = 49.3
-played = 60.6
+passive = 46.7
+played = 59.0
 
 [[scenario]]
 id = "recovery"
@@ -104,7 +104,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { safe = 0.915, rivers = 0.534, debt = 0.0032 }
-measured = "Passive: safe 0.938, ecology 0.538, debt 0.56 % of GDP (the debt decides). Scripted: 0.939, 0.543, debt 0.24 %, approval 44."
+measured = "Passive: safe 0.928, ecology 0.538, debt 0.56 % of GDP (the debt decides). Scripted: 0.931, 0.543, debt 0.24 %, approval 44."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"

@@ -42,18 +42,18 @@ score but no grade. Packages without a reference use `[default_reference]`.
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 61.9 | 70.3 |
-| | 2050 | 64.4 | 73.4 |
-| | 2100 | 63.0 | 73.6 |
+| Ybbs at Greimpersdorf | 2000 | 56.9 | 67.4 |
+| | 2050 | 61.9 | 72.0 |
+| | 2100 | 61.3 | 72.8 |
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
-| | 2100 | 68.7 | 78.3 |
-| Austria | 2000 | 46.3 | 51.0 |
-| | 2050 | 48.9 | 58.5 |
-| | 2100 | 49.3 | 60.6 |
+| | 2100 | 68.8 | 78.3 |
+| Austria | 2000 | 41.2 | 47.8 |
+| | 2050 | 44.6 | 56.0 |
+| | 2100 | 46.7 | 59.0 |
 
-Measured on 2026-12-20 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.1 points
-on the Ybbs. On Austria they spread by up to 2.2 (passive) and 0.7 points (scripted), because the lost elections fall in different years.
+Measured on 2026-12-21 with elections, camps and the script of "The reference script"; means of seeds 1 to 3. The seeds agree within 1.1 points
+on the Ybbs. On Austria they spread by up to 2.1 (passive) and 0.8 points (scripted), because the lost elections fall in different years.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
 zoning laws; validation entries 2026-12-19-02 to 2026-12-20-02) raised Austria by a further 2 to 4 points (passive) and 2 to 3 (scripted),
@@ -62,6 +62,12 @@ to 2050 and 2100: with the channel routing the campaign spends 232 instead of 92
 laws, so the ecology of the reaches stays lower (0.66 against 0.73); without any decision its ecology is unchanged (0.617). Removing only the
 channel routing from the package restores the old score (77.9 points to 2100, seed 1).
 With the script before, the two runs on the Ybbs at Opponitz lay only 0.5 to 1.4 points apart.
+The population path after the record (validation entry 2026-12-20-03) moved the scores by 0.2 points at most. The mixing volume of the
+groundwater nitrate (2026-12-21, validation entry 2026-12-21-01) lowered Austria by 4.3 to 5.0 points to 2000 and 2050 and 2.7 to 2100 without
+any decision, and by 1.4 to 3.2 with the script; the Ybbs at Greimpersdorf by 5.0 (passive) and 2.9 (scripted) to 2000 and 1.0 to 2.6 later.
+Only the safe-water part of the score changes (elections, ecology, debt and standing as before): the Molasse groundwater of the foreland has a
+shorter residence and loses less nitrate to denitrification, so more taps exceed 50 mg/L (mean safe water of the passive Austria
+campaign 0.948 against 0.956; DJF 1960 0.913 against 0.923). The Ybbs at Opponitz (limestone, no Molasse) is unchanged.
 
 **A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
 scenarios.** The combined pressure index of 2026-12-15 raised the ecology index of the Ybbs by 0.05 to 0.08, and four
@@ -159,13 +165,13 @@ conditions and the packages it is balanced for. An objective takes a quantity (`
 first year that count, and a direction. The threshold is set per package. The scenario is won when every
 objective is met at the end. The format names no place, so another region writes its own file.
 
-The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-20; thresholds lie between them, except the safe water of the recovery, where the debt decides, and the
+The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-21; thresholds lie between them, except the safe water of the recovery, where the debt decides, and the
 ecology of the dry years in Austria, which the passive run now meets while its summers fail). The scripted floods in Austria stay
 15 to 66 million EUR below the target over seeds 1 to 3:
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 93.8 % | 93.9 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 92.8 % | 93.1 % |
 | | | ecology index | 0.534 | 0.538 | 0.543 |
 | | | debt, share of the GDP, at most | 0.32 % | 0.56 % | 0.24 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
