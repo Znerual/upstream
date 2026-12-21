@@ -83,7 +83,33 @@ variant: their recharge and leaching, not the volume, set them.
 **Game catchments** (packages rebuilt; tap-water test `measure_tap_water_nitrate_on_the_packages`, ignored): Ybbs at
 Greimpersdorf Molasse units 35.6 mg NO3/L against 27.0 (NOe Alpenvorland; 29.2 without mixing volume), so the test fails
 on the Molasse; without the mixing volume it fails already on the Flysch units (10.0 against 8.1, within a fifth). The
-reduced shares 0.05 and 0.18 were tuned with the hydrology's volume and were not tuned again.
+reduced shares 0.05 and 0.18 were tuned with the hydrology's volume (with the mixing volume the Ybbs Flysch units give
+14.5 mg NO3/L).
+
+**Refit of the reduced shares (negative result, 2026-12-21).** Rule fixed by the user before the runs: the refitted
+shares go forward if the GZUEV error stays at or below 0.465 / 0.459 in both halves and the tap-water test passes, or at
+least each tap comparison on the Ybbs at Greimpersdorf is closer to its GZUEV mean than on main (Molasse 29.2 against
+27.0, Flysch 10.0 against 8.1). Range stated before the fit, for both shares 0.05 to 0.5: the effective half-life of the
+mixing volume is 2.5 a / s, and the classes of the nitrate reduction capacity of Kunkel and Wendland (FZ Juelich,
+"Modellierung der Verweil- und Fliesszeiten sowie des Nitratabbaus im Grundwasser in NRW", GROWA+ NRW 2021, 2019-12-12;
+after Boettcher et al. 1989, Wendland et al. 2014 and others) give 50, 10 and 5 years, s = 0.05, 0.25 and 0.5. For the
+Molasse the low class is supported by Wild, Mayer and Einsiedl (2018, Water Resources Research 54, doi
+10.1029/2018WR023396: Lower Bavarian Molasse, O2 reduction 0.015 per year, denitrification lag about 114 years); no
+Flysch data were found. Grid 6 x 6 (Molasse 0.05 to 0.5, Flysch 0.05 to 0.5) on half 0:
+
+| Molasse \ Flysch | 0.05 | 0.18 | 0.5 |
+|---|---|---|---|
+| 0.05 | 0.469 / 0.461 | 0.465 / 0.459 | 0.459 / 0.456 |
+| 0.15 | 0.490 / 0.463 | 0.486 / 0.463 | 0.480 / 0.461 |
+| 0.25 | 0.506 / 0.477 | 0.502 / 0.476 | 0.496 / 0.475 |
+| 0.5 | 0.543 / 0.505 | 0.540 / 0.504 | 0.533 / 0.503 |
+
+The fit lands on two bounds, Molasse 0.05 and Flysch 0.5 (0.459 / 0.456): the country bodies want less Molasse
+denitrification, the one Flysch body of half 0 (Suedliche Flyschzone [DBJ]) more. On the Ybbs at Greimpersdorf this
+gives Molasse 35.5 and Flysch 12.7 mg NO3/L, both farther from the means than on main; the test fails. The Ybbs Molasse
+would need about 0.35 (28.2), which raises half 0 to 0.51 to 0.52; the Flysch stays at 12.7 even at the upper bound. The
+country bodies and the three Molasse units of the Ybbs disagree, so the round does not go forward: the shares stay
+0.05 and 0.18 (`regions/common/quality.toml`).
 
 **Campaigns and scenarios** (`modes_run`, seeds 1 to 3, every reference campaign and scenario on Austria and both Ybbs
 packages, after merging main 1e0358d with the population path; baseline: the same runs on main,

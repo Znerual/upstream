@@ -192,7 +192,10 @@ Non-negative states are asserted in the long runs.
   The south-eastern hills stay high (Huegelland zwischen Mur und Raab 19.9 against 7.7 mg NO3/L, Huegelland Raab West
   16.7 against 4.8), and the Ybbs Molasse units rise to 35.6 mg NO3/L against the NOe Alpenvorland mean of 27.0 (the
   reduced share of 0.05 was tuned on the thick volume of the hydrology): the ignored tap-water test fails there; it
-  already failed before on the Flysch units (10.0 against 8.1 within a fifth).
+  already failed before on the Flysch units (10.0 against 8.1 within a fifth; 14.5 with the mixing volume). A refit of
+  the reduced shares with the mixing volume (2026-12-21, range 0.05 to 0.5 after the half-life classes of Kunkel and
+  Wendland 2019) was a negative result: GZUEV half 0 wants Molasse 0.05 and Flysch 0.5 (0.459 / 0.456), the Ybbs
+  Molasse about 0.35; neither brings the Ybbs closer than main, so the shares stay 0.05 and 0.18.
 - A nearly dry aquifer cell (saturated volume below `DRY_CELL_M3`, 1e4 m3) keeps at most the
   concentration of the water entering it; the rest is held in the unsaturated zone above it and
   returns when the cell fills (`GroundwaterQuality::held_n_g`; test
