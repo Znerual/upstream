@@ -716,6 +716,10 @@ temperature comparison and the published reference values, and writes `quality-d
 | Eurostat aei_pr_gnb (gross nutrient balance, Austria) | surplus level and trend of N and P per ha of agricultural area | Eurostat reuse policy, CC BY 4.0 | series yes |
 | Eurostat aei_pr_gnb of CZ, DE, SK, HU, SI, IT and CH | balance and manure of the countries of the units abroad | as above | `nitrogen-units.csv` yes |
 | FAO Gridded Livestock of the World 4, reference year 2020 (catalogue record 9d1e149b-d63f-4213-978b-317a8eb42d02) | manure per hectare of farmland around every unit: cattle, pigs, chickens, sheep, goats on about 10 km | CC BY 4.0 (catalogue page, 2026-12-17) | `nitrogen-units.csv` yes, with attribution |
+| Statistik Austria, Rinderbestand am 1. Dezember 2025 nach Gemeinde, Bezirk und Bundesland (ODS) | real cattle distribution, tested against the GLW4 pattern in entry 2026-12-21-02 | reuse with the source "STATISTIK AUSTRIA" and a note of edits (Impressum) | no (validation only) |
+| Statistik Austria, Agrarstrukturerhebung 2020, Duengung (ODS and PDF SB_1-17_AS2020.pdf) | fertilised area with farmyard and mineral fertiliser, manure volumes and transfers between farms | reuse with the source "STATISTIK AUSTRIA" and a note of edits | no (validation only) |
+| Eurostat apro_mt_ls_r (animal populations by NUTS 2, 1977-2025) | real livestock totals by Bundesland for the cattle experiment of entry 2026-12-21-02 | Eurostat reuse policy, CC BY 4.0 | no (validation only) |
+| SoilGrids 2.0 (ISRIC, CC BY 4.0), `data/processed/austria/sediment/soilgrids` | clay, sand, silt, SOC of the farmland units for the soil experiment of entry 2026-12-21-02 | CC BY 4.0 | no (soil erosion uses it) |
 | Umweltbundesamt, groundwater bodies of the plan of 2021 (`gwk-ngp`, data.gv.at 071880b2-9790-4e8f-9659-a9fe1e36110e) | place of the groundwater bodies in `quality_groundwater_at.py` | CC BY 4.0 | no (validation only) |
 | OpenStreetMap via Geofabrik | road length per class and unit | ODbL 1.0 (share-alike) | **offline only**; the per-unit table is not shipped |
 | eHYD (BML): WT-Monatsmittel, spring temperature and conductivity | validation, recharge TDS | CC BY 4.0 (as the other eHYD data used) | no (validation only) |
@@ -726,7 +730,10 @@ temperature comparison and the published reference values, and writes `quality-d
 Not found as open data: station time series of river nitrate or phosphorus for the Ybbs (the EEA
 Waterbase discodata endpoint returned errors on 2026-11-23, the Austrian GZUEV chemistry data are
 published in reports, not as an open download that was located; GEMStat has no Ybbs station
-that was checked).
+that was checked). Also not found on 2026-12-21: municipality or district mineral fertiliser amounts
+(only national Eurostat inputs and the 2020 fertilised areas), farm-level manure transfers, and
+open groundwater chemistry (O2, Fe, Mn) for a redox map; the GZUEV station GPKG has metadata only.
+See validation entry 2026-12-21-02.
 
 ## 13. How to add a region
 
