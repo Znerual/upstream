@@ -105,6 +105,7 @@ how = "step"
 by = "build_region.py --steps loads (loads_surplus_eurostat.py, Eurostat API aei_pr_gnb)"
 group = "game"
 licence = "Eurostat re-use policy (CC BY 4.0)"
+notes = "aei_fm_usefert-nuts2-AT.json (inorganic fertiliser consumption by NUTS 2, Austria 2001-2014) was added for validation entry 2026-12-21-03; nothing in the builds reads it."
 
 [[source]]
 folder = "glw4"

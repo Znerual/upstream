@@ -719,6 +719,7 @@ temperature comparison and the published reference values, and writes `quality-d
 | Statistik Austria, Rinderbestand am 1. Dezember 2025 nach Gemeinde, Bezirk und Bundesland (ODS) | real cattle distribution, tested against the GLW4 pattern in entry 2026-12-21-02 | reuse with the source "STATISTIK AUSTRIA" and a note of edits (Impressum) | no (validation only) |
 | Statistik Austria, Agrarstrukturerhebung 2020, Duengung (ODS and PDF SB_1-17_AS2020.pdf) | fertilised area with farmyard and mineral fertiliser, manure volumes and transfers between farms | reuse with the source "STATISTIK AUSTRIA" and a note of edits | no (validation only) |
 | Eurostat apro_mt_ls_r (animal populations by NUTS 2, 1977-2025) | real livestock totals by Bundesland for the cattle experiment of entry 2026-12-21-02 | Eurostat reuse policy, CC BY 4.0 | no (validation only) |
+| Eurostat aei_fm_usefert (inorganic fertiliser consumption N and P, tonnes, by NUTS 2) | regional mineral fertiliser pattern, tested in entry 2026-12-21-03; Austria 2001-2014 | Eurostat reuse policy, CC BY 4.0 | no (validation only) |
 | SoilGrids 2.0 (ISRIC, CC BY 4.0), `data/processed/austria/sediment/soilgrids` | clay, sand, silt, SOC of the farmland units for the soil experiment of entry 2026-12-21-02 | CC BY 4.0 | no (soil erosion uses it) |
 | Umweltbundesamt, groundwater bodies of the plan of 2021 (`gwk-ngp`, data.gv.at 071880b2-9790-4e8f-9659-a9fe1e36110e) | place of the groundwater bodies in `quality_groundwater_at.py` | CC BY 4.0 | no (validation only) |
 | OpenStreetMap via Geofabrik | road length per class and unit | ODbL 1.0 (share-alike) | **offline only**; the per-unit table is not shipped |
@@ -731,9 +732,9 @@ Not found as open data: station time series of river nitrate or phosphorus for t
 Waterbase discodata endpoint returned errors on 2026-11-23, the Austrian GZUEV chemistry data are
 published in reports, not as an open download that was located; GEMStat has no Ybbs station
 that was checked). Also not found on 2026-12-21: municipality or district mineral fertiliser amounts
-(only national Eurostat inputs and the 2020 fertilised areas), farm-level manure transfers, and
-open groundwater chemistry (O2, Fe, Mn) for a redox map; the GZUEV station GPKG has metadata only.
-See validation entry 2026-12-21-02.
+(only national Eurostat inputs, NUTS 2 consumption in `aei_fm_usefert` and the 2020 fertilised
+areas), farm-level manure transfers, and open groundwater chemistry (O2, Fe, Mn) for a redox map;
+the GZUEV station GPKG has metadata only. See validation entries 2026-12-21-02 and 2026-12-21-03.
 
 ## 13. How to add a region
 
