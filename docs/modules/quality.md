@@ -171,6 +171,10 @@ Non-negative states are asserted in the long runs.
   0.28) and Eferdinger Becken (0.44, 0.57) are too low; their cells mix them with the land around. The arable east
   (Parndorfer Platte 0.3, Marchfeld 0.6, Suedliches Wiener Becken-Ostrand [DUJ] 0.2) is too low: few animals, and probably mineral
   fertiliser above the national mean, which the model does not know.
+- **South-eastern Molasse hills.** Hügelland zwischen Mur und Raab and Hügelland Raab West stay 2.5 to 3.4 times too high
+  (entry 2026-12-21-06). Lowering the interflow slope ramp helps the hills but lowers the median groundwater ratio from
+  0.95 to 0.80 and worsens both halves; adding Molasse percolation (1, 2, 4 mm/day) does not move the hills and worsens
+  the arable east. Both negative, main unchanged.
 - **Dry brooks.** Where the hydrology leaves a small stream almost dry (Bavarian Molasse, Weinviertel), the waste water
   of a plant is hardly diluted; five units have less than 0.02 m3/s below a plant.
 - Groundwater nitrate against the GZUEV groundwater bodies (2015-2019 means, BML Nitratbericht 2024,
