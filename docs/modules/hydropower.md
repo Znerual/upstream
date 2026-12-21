@@ -46,6 +46,7 @@ reservoir gives the plant its own store back (`hydro.rs`).
 | Design values | head and capacity give `Q_d = P / (rho g H eta)`; without either, `Q_d = 1.4 MQ` and `H` from the capacity | design factor: an estimate (Austrian practice of the flow exceeded on 80 to 100 days; no source found) |
 | Own store | `lakes::Reservoir` with the hydropower rule curve of `hydropower.toml`, base release the mean inflow, hedged below the curve | the store's balance closes exactly (test) |
 | Store inflow | `Q = P T / (8760 rho g H eta)` with full-load hours `T` (1,800 h storage, 600 h pumped storage), with the flow pattern of the unit | the powerhouse lies in the valley, the water comes through tunnels: the network does not resolve the catchment |
+| Own store moving water (opt-in) | `[store] move_water = true` turns the own stores of the plants on a unit into one synthetic reservoir of the basin at the unit outlet (`Fleet::take_own_stores`), with the plant stores' capacities and current water, the hydropower rule curve and the sum of the plant inflow shares; the plants then turbine the regulated unit outflow | tested in validation entry 2026-12-21-10: neutral/slightly positive on rivers (half 0 0.34 to 0.33), groundwater unchanged; default off |
 | Peaking | the daily turbine volume runs at `Q_d` in 6 peak hours, the rest as base flow; ratio `(Q_o + Q_p)/(Q_o + Q_b)` below the plant; a limit `r` gives `Q_p = (24 Q_m + (24-h) Q_o (1 - 1/r)) / (h + (24-h)/r)` with the same daily volume | ratio indicator after Meile et al. 2011 and Greimel et al. 2016 (not opened); thresholds 1:3 (good status, QZV section 13 (3), read) and 1:5 (search summary); 6 peak hours an assumption |
 | Pumped storage | energy store with charge and discharge power and efficiencies 0.87 and 0.90 | round trip 0.70 to 0.87 in the literature (search summary) |
 
@@ -174,7 +175,10 @@ price and the residual-flow law move the emissions and the output.
   those driven by published catchments get 0.83 to 0.89 of the published volumes. Missing: design flows, collector
   capacities and catchments of the Verbund schemes, the natural share of Rodund, Limberg III and Kuehtai 2.
 - Storage plants: inflow from published full-load hours, not from resolved catchments; heads of the smaller storage plants
-  are a default; the own store shifts energy, not water (the routed flow is unchanged).
+  are a default; the own store shifts energy, not water by default (the routed flow is unchanged). The opt-in
+  `[store] move_water` (default false, validation entry 2026-12-21-10) moves the own stores into synthetic reservoirs
+  of the basin; it changes the routed flow on 182 units of the Austria package but was not adopted and has not been
+  recalibrated.
 - Plant positions and the snapping of plants without a head; 13 plants without a year.
 - Peak hours, design factor, tailwater coefficient, the carbon-price responses, the programme and all group weights are
   estimates; the 1950s mix rests on a GDP elasticity derived from E-Control (offline only).

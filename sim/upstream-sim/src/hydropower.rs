@@ -57,6 +57,8 @@
 //! `design_factor` times the mean flow at the intake and the head follows from the installed
 //! capacity, `H = P / (rho g Q_d eta)`.
 
+use std::collections::BTreeMap;
+
 use crate::lakes::{Bathymetry, Forcing, Reservoir, ReservoirParams, RuleCurve};
 use crate::waterbodies::{Defaults, csv_rows, num, opt};
 
@@ -450,6 +452,9 @@ pub struct PlantDefaults {
     /// Live storage of a plant's own store as a share of its annual inflow, when the source
     /// gives neither volume nor energy.
     pub store_share_of_annual_inflow: f64,
+    /// Move the plants' own stores into the basin's water bodies (synthetic reservoirs at the
+    /// plant unit) so that they shift the routed flow as well as the energy; default off.
+    pub move_water: bool,
     /// Minimum part load of the turbines, share of the design flow.
     pub min_load: f64,
     /// Tailwater depth `d = c Q^f` (downstream hydraulic geometry), coefficient and exponent.
@@ -488,6 +493,11 @@ impl PlantDefaults {
             full_load_hours_storage: d.number("plant.full_load_hours_storage")?,
             full_load_hours_pumped: d.number("plant.full_load_hours_pumped")?,
             store_share_of_annual_inflow: d.number("store.share_of_annual_inflow")?,
+            move_water: d
+                .value("store.move_water")
+                .ok()
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
             min_load: d.number("plant.min_load")?,
             tailwater_coefficient: d.number("plant.tailwater_coefficient")?,
             depth_exponent: d.number("plant.depth_exponent")?,
@@ -862,6 +872,17 @@ impl SmallHydro {
     }
 }
 
+/// A synthetic reservoir built from the own stores of the plants on one unit: the basin
+/// attaches it as the unit's water body (with `share` of the unit's outflow passing it), so
+/// the storage shifts the routed flow as well as the energy.
+#[derive(Clone, Debug)]
+pub struct SyntheticStore {
+    pub unit: usize,
+    pub reservoir: Reservoir,
+    /// Share of the unit's outflow that passes the store (sum of the plant inflow shares).
+    pub share: f64,
+}
+
 /// Totals of one day of a fleet.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FleetDay {
@@ -926,6 +947,59 @@ impl Fleet {
             .flatten()
             .map(PlantStore::storage_m3)
             .sum()
+    }
+
+    /// Moves the plants' own stores out of the fleet into one synthetic reservoir per unit
+    /// (for a basin to route the water): returns the reservoirs and clears the stores. Empty
+    /// unless `defaults.move_water` is on. The plants then turbine the regulated outflow of
+    /// their unit, like plants linked to a reservoir.
+    pub fn take_own_stores(
+        &mut self,
+        d: &PlantDefaults,
+        keep: impl Fn(usize) -> bool,
+    ) -> Vec<SyntheticStore> {
+        if !d.move_water {
+            return Vec::new();
+        }
+        let mut by_unit: BTreeMap<usize, (f64, f64, f64, f64)> = BTreeMap::new();
+        for (i, p) in self.plants.iter().enumerate() {
+            if !keep(p.plant.unit) {
+                continue;
+            }
+            let Some(store) = self.stores[i].take() else {
+                continue;
+            };
+            let e = by_unit.entry(p.plant.unit).or_insert((0.0, 0.0, 0.0, 0.0));
+            e.0 += store.reservoir.params.capacity_m3;
+            e.1 += store.reservoir.storage_m3;
+            e.2 += p.inflow_share;
+            e.3 = e.3.max(store.reservoir.params.max_release_m3s);
+        }
+        by_unit
+            .into_iter()
+            .map(|(unit, (cap, live, share, max_release))| {
+                let cap = cap.max(1.0);
+                let area_m2 = (cap / 1.0e6).max(1.0);
+                let params = ReservoirParams {
+                    capacity_m3: cap,
+                    dead_storage_m3: 0.0,
+                    bathymetry: Bathymetry::from_volume_area(cap, area_m2, 1.5),
+                    min_release_m3s: 0.0,
+                    max_release_m3s: max_release.max(1e-6),
+                    sedimentation_per_year: 0.0,
+                    policy: crate::lakes::ReleasePolicy::RuleCurve {
+                        curve: RuleCurve::monthly(d.rule_curve),
+                        flood_release_days: d.flood_release_days,
+                        hedging_exponent: d.hedging_exponent,
+                    },
+                };
+                SyntheticStore {
+                    unit,
+                    reservoir: Reservoir::new(params, live.min(cap)),
+                    share: share.clamp(0.0, 1.0),
+                }
+            })
+            .collect()
     }
 
     /// One day: `unit_outflow_m3s` is the daily outflow of every unit, `year` and `day_of_year`
@@ -994,6 +1068,7 @@ mod tests {
             full_load_hours_storage: 1800.0,
             full_load_hours_pumped: 600.0,
             store_share_of_annual_inflow: 0.3,
+            move_water: false,
             min_load: 0.15,
             tailwater_coefficient: 0.27,
             depth_exponent: 0.4,
@@ -1255,6 +1330,42 @@ mod tests {
         // Winter (November to March, 151 days) holds a larger share of the energy than its
         // share of the natural inflow (about 13 %).
         assert!(winter / (winter + summer) > 0.3, "{winter} {summer}");
+    }
+
+    #[test]
+    fn move_water_takes_own_stores_into_synthetic_reservoirs() {
+        let mut d = defaults();
+        let mut pl = plant(PlantKind::Storage);
+        pl.capacity_mw = 100.0;
+        pl.head_m = Some(800.0);
+        pl.storage_m3 = 0.4 * 5.0 * 365.0 * DAY_S;
+        let mut fleet = Fleet::new(&[pl], &[5.0], &[1.0], &d);
+        assert!(fleet.store_m3() > 0.0);
+        assert!(fleet.take_own_stores(&d, |_| true).is_empty());
+        assert!(fleet.store_m3() > 0.0);
+        d.move_water = true;
+        let specs = fleet.take_own_stores(&d, |_| true);
+        assert_eq!(specs.len(), 1);
+        assert_eq!(specs[0].unit, 0);
+        assert!(specs[0].reservoir.storage_m3 > 0.0);
+        assert!(specs[0].reservoir.params.capacity_m3 > 0.0);
+        assert!(specs[0].share > 0.0 && specs[0].share <= 1.0);
+        assert_eq!(fleet.store_m3(), 0.0);
+        // A unit with an existing water body keeps its store.
+        let mut f2 = Fleet::new(
+            &[{
+                let mut p = plant(PlantKind::Storage);
+                p.capacity_mw = 100.0;
+                p.head_m = Some(800.0);
+                p.storage_m3 = 1.0e6;
+                p
+            }],
+            &[5.0],
+            &[1.0],
+            &d,
+        );
+        assert!(f2.take_own_stores(&d, |_| false).is_empty());
+        assert!(f2.store_m3() > 0.0);
     }
 
     #[test]

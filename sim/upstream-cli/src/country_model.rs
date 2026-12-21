@@ -1865,6 +1865,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
     }
     let mut sed_sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); sed_gauges.len()];
     let mut hydro = crate::hydropower_cmd::Recorder::from_options(options, net.reaches.len())?;
+    if let Some(h) = hydro.as_mut() {
+        h.attach_storage(&mut model.basin)?;
+    }
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];

@@ -1110,6 +1110,27 @@ impl Campaign {
             &own,
             campaign.owners.has_foreign(),
         )?;
+        // Hydropower storage round: the own stores of storage plants become synthetic
+        // reservoirs of the basin at the plant unit (opt-in `[store] move_water`), so that
+        // they shift the routed flow as well as the energy.
+        if let Some(h) = campaign.hydro.as_mut() {
+            let free: Vec<bool> = game
+                .basin()
+                .river
+                .waterbodies
+                .iter()
+                .map(|b| b.is_none())
+                .collect();
+            let specs = h.take_own_stores(|u| free.get(u).copied().unwrap_or(false));
+            for s in specs {
+                let basin = game.basin_mut();
+                basin.set_waterbody(
+                    s.unit,
+                    upstream_sim::lakes::Waterbody::Reservoir(s.reservoir),
+                );
+                basin.river.set_waterbody_share(s.unit, s.share);
+            }
+        }
         campaign.ecology = crate::ecology_game::EcologyGame::load(
             package_dir,
             regions_dir,

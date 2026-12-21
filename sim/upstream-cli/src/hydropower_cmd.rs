@@ -658,6 +658,46 @@ impl Recorder {
         }))
     }
 
+    /// Hydropower storage round: attaches the own stores of the plants as synthetic
+    /// reservoirs of the basin (opt-in `[store] move_water`) and marks those plants as
+    /// linked, so that the later fleet step turbines the regulated outflow instead of
+    /// storing the energy only.
+    pub(crate) fn attach_storage(
+        &mut self,
+        basin: &mut upstream_sim::basin::Basin,
+    ) -> Result<(), String> {
+        if !self.defaults.move_water {
+            return Ok(());
+        }
+        let units = basin.river.waterbodies.len();
+        let dummy_mean = vec![1.0e6; units];
+        let dummy_low = vec![0.25e6; units];
+        let mut fleet = Fleet::new(&self.plants, &dummy_mean, &dummy_low, &self.defaults);
+        let free: Vec<bool> = basin
+            .river
+            .waterbodies
+            .iter()
+            .map(|b| b.is_none())
+            .collect();
+        let specs =
+            fleet.take_own_stores(&self.defaults, |u| free.get(u).copied().unwrap_or(false));
+        let used: std::collections::BTreeSet<usize> = specs.iter().map(|s| s.unit).collect();
+        for s in specs {
+            basin.set_waterbody(
+                s.unit,
+                upstream_sim::lakes::Waterbody::Reservoir(s.reservoir),
+            );
+            basin.river.set_waterbody_share(s.unit, s.share);
+        }
+        for p in self.plants.iter_mut() {
+            if p.kind.stores() && !p.waterbody && used.contains(&p.unit) {
+                p.waterbody = true;
+                p.storage_m3 = 0.0;
+            }
+        }
+        Ok(())
+    }
+
     /// Records the day's outflow of every unit (m3/s).
     pub(crate) fn record(&mut self, outflow: &[f64]) {
         for (s, &u) in self.series.iter_mut().zip(&self.units) {

@@ -244,6 +244,18 @@ impl Hydro {
         })
     }
 
+    /// Moves the own stores of the plants into synthetic reservoirs for the basin (hydropower
+    /// storage round): `keep(unit)` true where the unit has no water body yet. Returns the
+    /// reservoirs to attach; clears the stores of both fleets.
+    pub fn take_own_stores(
+        &mut self,
+        keep: impl Fn(usize) -> bool + Copy,
+    ) -> Vec<upstream_sim::hydropower::SyntheticStore> {
+        let out = self.fleet.take_own_stores(&self.defaults, keep);
+        let _ = self.reference.take_own_stores(&self.defaults, keep);
+        out
+    }
+
     /// The plants of the game's fleet (package plants first, then the player's).
     pub fn plants(&self) -> &[upstream_sim::hydropower::ResolvedPlant] {
         &self.fleet.plants

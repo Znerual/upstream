@@ -77,6 +77,10 @@ share_of_annual_inflow = 0.3
 flood_release_days = 10.0
 hedging_exponent = 1.0
 initial_fraction = 0.6
+# Move the own stores into synthetic reservoirs of the basin at the plant unit so that they
+# shift the routed flow as well as the energy (hydropower storage round; default off, tested in
+# validation entry 2026-12-21-10).
+move_water = false
 
 [pumped]
 # Pumping and generating efficiency (round trip 0.70 to 0.87 in the literature, central about 0.80,
