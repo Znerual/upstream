@@ -14,6 +14,15 @@ use crate::water::DemandTable;
 /// File stem of the people by unit and municipality (`<stem>-<year>.csv`).
 pub const UNIT_ZONES: &str = "unit-zones";
 
+/// Saved state of the dynamic population path (`docs/modules/population-path.md`).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PopulationState {
+    /// Economic factor applied to the net migration of each flow year from the base year on:
+    /// `migration_factors[k]` is the factor for the year `base + k`. Missing entries are 1.
+    #[serde(default)]
+    pub migration_factors: Vec<f64>,
+}
+
 /// Parses `unit,zone,country,persons`; an empty `country` is a municipality at home.
 pub fn parse_unit_zones(text: &str) -> Result<Vec<UnitZone>, String> {
     let t = Table::parse(text, UNIT_ZONES)?;
@@ -32,25 +41,25 @@ pub fn parse_unit_zones(text: &str) -> Result<Vec<UnitZone>, String> {
 }
 
 /// Sets the people path of `demand` from the package's `demand/unit-zones-<last year>.csv` and
-/// the region's projection; returns whether a path was set.
+/// the region's projection; returns the zones when a path was set.
 pub fn attach(
     demand: &mut DemandTable,
     package_dir: &Path,
     path: Option<&PopulationPath>,
-) -> Result<bool, String> {
+) -> Result<Option<Vec<UnitZone>>, String> {
     let (Some(path), Some(&last)) = (path, demand.years().last()) else {
-        return Ok(false);
+        return Ok(None);
     };
     let file = package_dir.join(format!("demand/{UNIT_ZONES}-{last}.csv"));
     let Ok(text) = std::fs::read_to_string(&file) else {
-        return Ok(false);
+        return Ok(None);
     };
     let zones = parse_unit_zones(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     if zones.iter().any(|z| z.unit >= demand.units()) {
         return Err(format!("{}: unit outside the network", file.display()));
     }
     demand.set_people_path(path.yearly_factors(&zones, demand.units(), last))?;
-    Ok(true)
+    Ok(Some(zones))
 }
 
 #[cfg(test)]
@@ -127,14 +136,21 @@ mod tests {
         .unwrap()
         .unwrap();
         // Without the file the people hold.
-        assert!(!attach(&mut demand, &dir, Some(&projection)).unwrap());
+        assert!(
+            attach(&mut demand, &dir, Some(&projection))
+                .unwrap()
+                .is_none()
+        );
         std::fs::write(
             dir.join("demand/unit-zones-2023.csv"),
             "unit,zone,country,persons\n0,30501,,90.0\n0,9162000,DEU,10.0\n1,0,none,5.0\n",
         )
         .unwrap();
-        assert!(!attach(&mut demand, &dir, None).unwrap());
-        assert!(attach(&mut demand, &dir, Some(&projection)).unwrap());
+        assert!(attach(&mut demand, &dir, None).unwrap().is_none());
+        let zones = attach(&mut demand, &dir, Some(&projection))
+            .unwrap()
+            .unwrap();
+        assert_eq!(zones.len(), 3);
         let f = demand.people_path().unwrap();
         assert!(f[0].iter().all(|x| *x == 1.0));
         // Amstetten moves, the unit abroad holds.

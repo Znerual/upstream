@@ -1,9 +1,11 @@
 # Population path after the record
 
-Status (2026-12-20): built. After the last demand table (2023) the people of every unit follow the official population
-projection of their municipality's district and Bundesland, so the water demand, the sewer loads, the households of the
-land take and the people in the flood zones keep changing until 2100. Before this change the people of 2023 held to
-2100, and a zoning law passed after the record had no growth to act on (`docs/modules/zoning.md`).
+Status (2026-12-20, migration scenario 2026-12-21): built. After the last demand table (2023) the people of every unit
+follow the official population projection of their municipality's district and Bundesland, so the water demand, the sewer
+loads, the households of the land take and the people in the flood zones keep changing until 2100. Before this change the
+people of 2023 held to 2100, and a zoning law passed after the record had no growth to act on (`docs/modules/zoning.md`).
+The scenario `migration` adds a Bundesland-specific path of natural decline (births below deaths) and net migration,
+with the migration component scaled by the economy of the campaign.
 
 Code: `sim/upstream-game/src/population_path.rs` (tables, index of a municipality, factors of the units),
 `sim/upstream-godot/src/population_path.rs` (loads the weights of the package and hands the factors to the demand table),
@@ -12,20 +14,26 @@ Code: `sim/upstream-game/src/population_path.rs` (tables, index of a municipalit
 `regions/austria/population_projection.toml` (scenario and code rules) and `population_projection.csv` (written by
 `pipeline/population_projection.py`). Tests: `population_path.rs` of both crates,
 `sim/upstream-godot/src/actions/population_path_tests.rs`, `demand_cmd.rs` (`unit_zones_sum_the_people_of_every_unit_by_zone`).
-Validation: `docs/validation/2026-12-20-03-population-path-after-the-record-statistik-austria-and-oerok.md`.
+Validation: `docs/validation/2026-12-20-03-population-path-after-the-record-statistik-austria-and-oerok.md` and
+`docs/validation/2026-12-21-11-population-scenario-migration-growth-through-migration-natur.md`.
 
 ## 1. Sources
 
 | Source | Content | Licence | Use |
 |---|---|---|---|
-| Statistik Austria, Bevoelkerungsprognose 2026 (25 November 2026), open data `OGD_bevstprog_PR_BEVJD_11` | annual mean population by Bundesland, sex and age group, observed from 1952, projected 2026-2080, eleven scenarios | CC BY 4.0 | the Bundeslaender, scenarios main (Hauptszenario), high (Wachstumsszenario) and low (Alterungsszenario) |
+| Statistik Austria, Bevoelkerungsprognose 2026 (25 November 2026), open data `OGD_bevstprog_PR_BEVJD_11` | annual mean population by Bundesland, sex and age group, observed from 1952, projected 2026-2080, eleven scenarios | CC BY 4.0 | the Bundeslaender, scenarios main (Hauptszenario), high (Wachstumsszenario), low (Alterungsszenario) and migration (Oberes Wanderungsszenario, F-S25V4) |
+| Statistik Austria, Bevoelkerungsbewegung 2026 (25 November 2026), open data `OGD_bevbewegung_BEV_BEW_3` | annual births, deaths, international and internal migration by Bundesland, 1961-2080, eleven scenarios | CC BY 4.0 | the natural change (births minus deaths) and net migration of the upper migration scenario, by Bundesland and flow year 2015-2079 |
 | OeROK-Regionalprognosen 2021 (Statistik Austria for the OeROK, 2022), `OeROK_Prognose_2021.ods` | population on 1 January 2021-2051 by political district (Vienna: the 23 municipal districts) and Bundesland, one scenario | statistik.at terms: reuse with the source "STATISTIK AUSTRIA" and a note of edits; OEROK written consent obtained 2026-12-21 (CREDITS.md row 51) | each district's change of share within its Bundesland |
 | Statistik Austria, Haushaltsprognose 2026 (9 December 2026), open data `OGD_f1741_HH_Proj_202302` | private households by Bundesland, annual mean, 2011-2080 | CC BY 4.0 | mean household size of the land take after 2024 |
 
 The main scenario gives Austria 9,130,736 people in 2023 (observed), 9,282,972 in 2030, 9,330,849 in 2050 and 9,037,219 in
-2080; the growth scenario 11.38 million and the ageing scenario 7.45 million in 2080. The OeROK projection is older (base
-2021) than the national one (base 2025); the game takes only its shares of the districts within a Bundesland from it, and
-the level of every Bundesland from the newer national projection. No newer projection by district was found.
+2080; the growth scenario 11.38 million and the ageing scenario 7.45 million in 2080. The migration scenario (the upper
+migration variant) gives 9,420,186 in 2030, 9,933,011 in 2050 and 10,255,704 in 2080, with a natural decline (births
+minus deaths) of 12,155 people in 2023, 18,663 in 2030 and 32,652 in 2050 and published net migration of 66,629, 57,323
+and 47,497 in those years (the model's baseline migration, derived from the population change minus the natural
+change, is 59,342, 55,893 and 46,609). The OeROK projection is older (base 2021) than the national one (base 2025); the game takes only its
+shares of the districts within a Bundesland from it, and the level of every Bundesland from the newer national
+projection. No newer projection by district was found.
 
 ## 2. Method
 
@@ -51,6 +59,28 @@ demand table of the year `y` after 2023 is the table of 2023 with every unit's p
 
 Per-capita use, connection rates and network loss stay those of 2023: their series end in 2023, and the path changes the
 number of people only.
+
+**Scenario `migration` and the economy.** The population of each Bundesland is integrated from the base year (2023)
+with the annual natural change `N(y) = births(y) - deaths(y)` and the annual net migration `M(y)` of the upper migration
+variant:
+
+`P(y + 1) = P(y) + N(y) + f(y) * M(y)`.
+
+The table's `M(y)` is the year-on-year change of the published upper migration population minus `N(y)`, so at `f = 1`
+every Bundesland follows the published upper migration projection exactly; nationwide the natural change is negative
+from 2023 on (the birth deficit; some Bundeslaender still have a small natural surplus in early years), and the net
+migration is positive in every Bundesland and year. The economic factor is
+
+`f = clamp(1 + growth_sensitivity * (growth_annual - reference_growth) - debt_sensitivity * max(0, debt_years - debt_free_years), min_factor, max_factor)`
+
+with `growth_annual` the annualised real GDP growth of the last simulated season (`TurnResult::economy`),
+`reference_growth` the smooth growth of the GDP series (`economy::reference_growth`, 1.24 % a year after 2027), and
+`debt_years` the debt of the last season in years of revenue (`economy::debt_in_years_of_revenue`). The factor of the
+flow year `y` is recorded once, in the first season of the year `y + 1`, from the last simulated season (autumn of `y`);
+later seasons of the year keep it. Before the last demand year and for years before the campaign start it is 1; future
+years of a preview hold the last recorded factor. A growth shortfall or high debt lowers immigration, and the natural
+decline then lowers the population; a boom raises immigration. The factor is national, the natural change and the
+baseline migration remain those of each Bundesland.
 
 **Rules beyond the projections.**
 
@@ -85,9 +115,18 @@ spending scaled by the people, `budget.reference_population`, grows with them ag
 
 | Key | Value | Meaning |
 |---|---|---|
-| `scenario` | `main` | `main`, `high`, `low`, or `none`: the people of 2023 hold, as before the path |
+| `scenario` | `main` | `main`, `high`, `low`, `migration`, or `none`: the people of 2023 hold, as before the path |
 | `national_source`, `regional_source` | `statistik-austria-2026`, `oerok-2021` | rows of the table |
 | `state_of_zone`, `district_of_zone` | 10000, 100 | municipality code over the divisor |
+
+`[path.migration]` (economic response of the scenario `migration`, game design, estimated):
+
+| Key | Value | Meaning |
+|---|---|---|
+| `growth_sensitivity` | 4.0 | factor change per unit of annual GDP growth minus reference growth (1 percentage point = 4 %) |
+| `debt_sensitivity` | 0.1 | factor loss per year of debt above `debt_free_years` (10 % a year) |
+| `debt_free_years` | 1.0 | debt in years of revenue without a loss of immigration |
+| `min_factor`, `max_factor` | 0.0, 1.5 | bounds of the factor |
 
 A region without the two files, a package without `demand/unit-zones-<year>.csv` (exported before this change) or the
 scenario `none` keep the people of the last table.
@@ -101,6 +140,12 @@ Every reader of the demand rows (`Campaign::demand_now`) sees the people of the 
 - the season summary's people, so the society's population, the spending scaled by the people and the deaths per 100,000;
 - the flood-zone people (the shares of the flood maps times the people) and the assets of the maps;
 - the building ban (the growth of the record people of a season) and the new households of the land take.
+
+The dynamic scenario rebuilds the demand table's people path in `Campaign::step_population_path` at the start of each
+season, before the building ban and the demand rows are taken. Its migration factors are saved in
+`Campaign::population` (`population_path::PopulationState`) and the path is rebuilt on load from the package's
+`unit-zones-<year>.csv` (`Campaign::rebuild_population_path`); the zones themselves are static package data and not
+saved.
 
 Catchment packages (Ybbs) scale their national figures to the country's people of `society.toml`, which do not change;
 there the path changes the units' demand and loads, not the national people.
@@ -139,12 +184,18 @@ lower, safe share 0.003 lower). A building ban on the HQ100 zone from 2025 keeps
 - The OeROK shares end in 2051 and rest on the base 2021 (before the immigration of 2022); the newer national projection
   sets the level of each Bundesland.
 - Foreign headwaters hold their people of 2023.
-- The scenario switch changes the national level only; the regional shares are those of the main scenario.
+- The static scenario switch (`main`, `high`, `low`) changes the national level only; the regional shares are those of
+  the main scenario. The scenario `migration` changes the level of every Bundesland through its own natural change and
+  migration, but its economic factor is national (not per Bundesland), and the district shares remain those of OeROK.
+- The natural change and migration of the scenario `migration` come from the upper migration variant, whose age
+  structure differs from the main scenario; they are not the main scenario's births and deaths plus a migration shock.
 
 ## Sources
 
-- Statistik Austria (2026). Bevoelkerungsprognose 2026, Hauptszenario, Wachstums- und Alterungsszenario. Open data
-  `OGD_bevstprog_PR_BEVJD_11`, data.statistik.gv.at, CC BY 4.0.
+- Statistik Austria (2026). Bevoelkerungsprognose 2026, Hauptszenario, Wachstums-, Alterungs- und oberes
+  Wanderungsszenario. Open data `OGD_bevstprog_PR_BEVJD_11`, data.statistik.gv.at, CC BY 4.0.
+- Statistik Austria (2026). Bevoelkerungsbewegung 2026, Geburten, Sterbefaelle, Wanderung nach Bundesland und
+  Szenario. Open data `OGD_bevbewegung_BEV_BEW_3`, data.statistik.gv.at, CC BY 4.0.
 - Statistik Austria (2026). Haushaltsprognose 2026. Open data `OGD_f1741_HH_Proj_202302`, CC BY 4.0.
 - OeROK (2022). OeROK-Regionalprognosen 2021-2050: Bevoelkerung. Bearbeitung Statistik Austria; table
   `OeROK_Prognose_2021.ods`, statistik.at.

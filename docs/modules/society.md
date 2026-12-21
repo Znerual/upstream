@@ -288,7 +288,10 @@ water supply starts in 1996, ÖVGW tariff statistics were not located), so there
 Population is not a game table of its own: the simulation takes it from the region's population
 grids scaled to Statistik Austria censuses (`region.toml`), so no population series was added. After 2023 the people
 follow the Statistik Austria and OeROK projections (`docs/modules/population-path.md`), and the society's population and
-the spending scaled by it (`budget.reference_population`) with them.
+the spending scaled by it (`budget.reference_population`) with them. The scenario `migration` splits the change of every
+Bundesland into natural change (births minus deaths, negative in the projection) and net migration; its migration is
+scaled by the economy of the last simulated season (`growth_annual - reference_growth` and debt in years of revenue), so
+a worse economy lowers immigration and the natural decline then lowers the people.
 
 ## Links to the simulation (`links.rs`, `weather_links.rs`, `actions/weather.rs`)
 

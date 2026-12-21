@@ -3,7 +3,9 @@
 # sim/upstream-game/src/population_path.rs with the table population_projection.csv (pipeline/population_projection.py).
 [path]
 # Scenario of the Statistik Austria projection: main (Hauptszenario, the default), high (Wachstumsszenario), low
-# (Alterungsszenario), or none (the people of 2023 hold to 2100, the behaviour before the path).
+# (Alterungsszenario), migration (Oberes Wanderungsszenario: growth through migration, natural decline through the
+# birth deficit, with the net migration scaled by the economy of the campaign), or none (the people of 2023 hold to
+# 2100, the behaviour before the path).
 scenario = "main"
 # Rows of the national projection by Bundesland (all scenarios) and of the regional projection by district (one).
 national_source = "statistik-austria-2026"
@@ -13,4 +15,17 @@ regional_source = "oerok-2021"
 state_of_zone = 10000
 district_of_zone = 100
 status = "verified"
-source = "Statistik Austria, Bevoelkerungsprognose 2026 (25 November 2026), open data OGD_bevstprog_PR_BEVJD_11, annual mean population by Bundesland 1952-2080, CC BY 4.0 (Datenquelle: Statistik Austria - data.statistik.gv.at); main scenario 9,282,972 people in 2030, 9,330,849 in 2050, 9,037,219 in 2080. OeROK-Regionalprognosen 2021 (Statistik Austria for the OeROK, 2022), population on 1 January 2021-2051 by political district, statistik.at (source STATISTIK AUSTRIA, edited: districts summed from the table's whole-district rows). Rule after the projections: each series holds its last value (Bundeslaender after 2080, the district shares after 2051); municipalities abroad and cells outside every municipality hold their 2023 people."
+source = "Statistik Austria, Bevoelkerungsprognose 2026 (25 November 2026), open data OGD_bevstprog_PR_BEVJD_11, annual mean population by Bundesland 1952-2080, CC BY 4.0 (Datenquelle: Statistik Austria - data.statistik.gv.at); main scenario 9,282,972 people in 2030, 9,330,849 in 2050, 9,037,219 in 2080; migration scenario 9,420,186 in 2030, 9,933,011 in 2050, 10,255,704 in 2080 (upper migration scenario F-S25V4). Bevoelkerungsbewegung 2026 (25 November 2026), open data OGD_bevbewegung_BEV_BEW_3, annual births, deaths and migration by Bundesland 1961-2080, CC BY 4.0, gives the natural change and net migration of scenario migration (natural change births minus deaths; net migration the year-on-year change of the upper migration population minus natural change). OeROK-Regionalprognosen 2021 (Statistik Austria for the OeROK, 2022), population on 1 January 2021-2051 by political district, statistik.at (source STATISTIK AUSTRIA, edited: districts summed from the table's whole-district rows). Rule after the projections: each series holds its last value (Bundeslaender after 2080, the district shares after 2051); municipalities abroad and cells outside every municipality hold their 2023 people."
+
+# Economic response of the net migration of scenario migration (section [path.migration], read by
+# sim/upstream-game/src/population_path.rs): factor = 1 + growth_sensitivity * (annual GDP growth - reference growth)
+# - debt_sensitivity * max(0, debt in years of revenue - debt_free_years), clamped to [min_factor, max_factor]. A worse
+# economy lowers immigration, and the natural decline (births minus deaths) then dominates. Game design, not fitted.
+[path.migration]
+growth_sensitivity = 4.0
+debt_sensitivity = 0.1
+debt_free_years = 1.0
+min_factor = 0.0
+max_factor = 1.5
+status = "estimated"
+source = "Game design: a 1 percentage point growth shortfall lowers net migration by 4 %, a year of debt above one year of revenue by 10 %, clamped to 0..1.5; no observed series of migration and economic growth was fitted."

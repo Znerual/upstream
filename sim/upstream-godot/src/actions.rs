@@ -672,6 +672,8 @@ pub struct Campaign {
     cfg: Config,
     params: ActionParams,
     demand: DemandTable,
+    /// Saved economic migration factors of the dynamic population path.
+    population: crate::population_path::PopulationState,
     model: WaterModel,
     state: CountryState,
     inputs: SimInputs,
@@ -748,6 +750,9 @@ pub struct Campaign {
     /// Weather normals of the record for the links to the society layer (`actions/weather.rs`),
     /// built at the first season.
     weather_normals: Option<Arc<crate::weather_links::WeatherNormals>>,
+    /// People by unit and municipality of the last demand table (static package data, read by
+    /// the dynamic population path; not saved).
+    population_zones: Vec<upstream_game::population_path::UnitZone>,
     /// What the zoning laws have done: growth kept out of the flood zones, people moved, the
     /// abstraction of the intakes (`actions/zoning.rs`).
     zoning: zoning::ZoningState,
@@ -914,6 +919,7 @@ impl Campaign {
             cfg,
             params,
             demand,
+            population: crate::population_path::PopulationState::default(),
             model,
             state,
             inputs,
@@ -958,6 +964,7 @@ impl Campaign {
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
             weather_normals: None,
+            population_zones: Vec::new(),
             zoning: zoning::ZoningState::default(),
         };
         let mut campaign = campaign;
@@ -1033,7 +1040,8 @@ impl Campaign {
             cfg.country.country.start_year = s.year;
         }
         // The people after the last demand table follow the region's projection.
-        crate::population_path::attach(&mut demand, package_dir, cfg.population.as_ref())?;
+        let population_zones =
+            crate::population_path::attach(&mut demand, package_dir, cfg.population.as_ref())?;
         let params = ActionParams::load(&common.join("actions.toml"))?;
         let budget = crate::compute::Budget::from_actions(
             &common.join("actions.toml"),
@@ -1092,6 +1100,7 @@ impl Campaign {
             resume,
             progress,
         )?;
+        campaign.population_zones = population_zones.unwrap_or_default();
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
             let transfers = crate::water::Transfer::parse_table(&text, units)?;
@@ -2354,7 +2363,10 @@ impl Campaign {
         }
     }
 
-    fn prepare(&mut self, game: &mut Game) {
+    fn prepare(&mut self, game: &mut Game) -> Result<(), String> {
+        // The dynamic population path records the migration factor of the last simulated year
+        // before the building ban and the demand rows of the season are taken.
+        self.step_population_path(game)?;
         // The building ban of the season acts on the growth of the record people before the
         // season's demand rows are taken.
         self.step_zoning(game);
@@ -2436,6 +2448,74 @@ impl Campaign {
         }
         // The heat response of the household demand, applied when the season's weather is known.
         self.order_heat(game);
+        Ok(())
+    }
+
+    /// Rebuilds the demand table's people path from the saved migration factors and the zones
+    /// of the package (dynamic scenario; no-op for the static scenarios).
+    pub(crate) fn rebuild_population_path(&mut self) -> Result<(), String> {
+        let Some(path) = self.cfg.population.as_ref().filter(|p| p.is_dynamic()) else {
+            return Ok(());
+        };
+        if self.population_zones.is_empty() {
+            return Ok(());
+        }
+        let Some(&first) = self.demand.years().last() else {
+            return Ok(());
+        };
+        let last = (path.end_time().ceil() as i32).max(first);
+        let n = (last - first) as usize;
+        let mut factors = vec![1.0; n];
+        let applied = self.population.migration_factors.len().min(n);
+        factors[..applied].copy_from_slice(&self.population.migration_factors[..applied]);
+        let held = applied.checked_sub(1).map_or(1.0, |i| factors[i]);
+        for f in factors[applied..].iter_mut() {
+            *f = held;
+        }
+        let rows = path.dynamic_yearly_factors(&self.population_zones, self.units, first, &factors);
+        self.demand.set_people_path(rows)
+    }
+
+    /// Records the economic factor of the last simulated year on the net migration and rebuilds
+    /// the people path. A worse economy (growth below the reference or high debt) lowers the
+    /// factor, a better one raises it.
+    fn step_population_path(&mut self, game: &Game) -> Result<(), String> {
+        let update = {
+            let Some(path) = self.cfg.population.as_ref().filter(|p| p.is_dynamic()) else {
+                return Ok(());
+            };
+            let Some(&first) = self.demand.years().last() else {
+                return Ok(());
+            };
+            let flow_year = self.game_year(game) - 1;
+            let last = (path.end_time().ceil() as i32).max(first);
+            let n = (last - first) as usize;
+            if flow_year >= first && flow_year >= self.state.start_year {
+                let growth = self
+                    .last
+                    .as_ref()
+                    .map_or(0.0, |o| o.turn.economy.growth_annual);
+                let reference = upstream_game::economy::reference_growth(&self.cfg, &self.state);
+                let debt_years = self.last.as_ref().map_or(0.0, |o| {
+                    upstream_game::economy::debt_in_years_of_revenue(&o.turn.budget)
+                });
+                let factor = path
+                    .settings
+                    .migration
+                    .factor(growth - reference, debt_years);
+                let k = (flow_year - first) as usize;
+                (k < n).then_some((k, factor))
+            } else {
+                None
+            }
+        };
+        if let Some((k, factor)) = update
+            && self.population.migration_factors.len() <= k
+        {
+            self.population.migration_factors.resize(k + 1, 1.0);
+            self.population.migration_factors[k] = factor;
+        }
+        self.rebuild_population_path()
     }
 
     /// Sets the demands, permits and law of the coming season ([`WaterModel::set_season`]); the
@@ -2664,7 +2744,7 @@ impl Campaign {
                 c.last_playable_year()
             ));
         }
-        self.prepare(game);
+        self.prepare(game)?;
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
         let report = game
@@ -4257,6 +4337,7 @@ upstream_sim::snapshot! { Campaign {
         recharge_totals: Vec<[f64; 3]>,
         recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
         energy_history: Vec<upstream_game::energy::SeasonMix>,
+        #[serde(default)] population: crate::population_path::PopulationState,
         #[serde(default)] zoning: zoning::ZoningState,
     }
     nested {
@@ -4268,5 +4349,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals }
+    runtime { history, preview_base, weather_normals, population_zones }
 } }

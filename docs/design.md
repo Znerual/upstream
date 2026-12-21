@@ -503,13 +503,17 @@ then 19-22):
     - **Open:** relocation as a project, a per-intake mixing share, the record's protection zones (UBA, CC BY 4.0),
       house prices under the cap, built-up land in the flood zones.
 24. Population path after the record (done 2026-12-21, `docs/modules/population-path.md`): the people of every
-    unit follow the Bevoelkerungsprognose 2026 of Statistik Austria (Bundesland, main scenario; growth and ageing
-    scenarios by a table switch) with the OeROK-Prognose 2021 for the district shares, held after 2080 and for foreign
-    headwaters. The record years replay unchanged. Austria grows to 9.54 million (game) in 2050 and falls to 9.26
-    million in 2080; household water +2 % in 2050; the HQ100 building ban from 2025 keeps 27,000 people out of the
-    zone by 2050; the land take of the game falls from 15 ha a day in 2024 to nothing after 2051 (household sizes of
-    the Haushaltsprognose 2026). GDP stays total GDP, unchanged. Open: the settlement map holds 2023. The OeROK
-    district projection is kept with written consent obtained 2026-12-21 (CREDITS.md row 51).
+    unit follow the Bevoelkerungsprognose 2026 of Statistik Austria (Bundesland, main scenario; growth, ageing and
+    migration scenarios by a table switch) with the OeROK-Prognose 2021 for the district shares, held after 2080 and
+    for foreign headwaters. The record years replay unchanged. Austria grows to 9.54 million (game) in 2050 and falls
+    to 9.26 million in 2080; household water +2 % in 2050; the HQ100 building ban from 2025 keeps 27,000 people out of
+    the zone by 2050; the land take of the game falls from 15 ha a day in 2024 to nothing after 2051 (household sizes
+    of the Haushaltsprognose 2026). The scenario `migration` adds a Bundesland-specific path from the upper migration
+    variant: growth through net migration, natural decline through the birth deficit (births minus deaths from
+    Bevoelkerungsbewegung 2026), 10.26 million in 2080; the net migration is scaled by GDP growth against the trend
+    and debt in years of revenue, so a worse economy lowers immigration (validation entry 2026-12-21-11). GDP stays
+    total GDP, unchanged. Open: the settlement map holds 2023. The OeROK district projection is kept with written
+    consent obtained 2026-12-21 (CREDITS.md row 51).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
