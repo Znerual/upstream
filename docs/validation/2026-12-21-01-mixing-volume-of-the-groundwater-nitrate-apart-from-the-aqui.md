@@ -5,6 +5,16 @@ discharge does not identify (entry 2026-12-20-01): the flood-peak sets raised th
 NO3/L and lowered the safe water. Does a mixing volume of its own per rock type, with the fluxes still from the
 hydrology, make the nitrate independent of the set and admit a set family with a better discharge?
 
+**Outcome: negative result; the mixing volume is an opt-in tool, off for Austria.** The first rule (below) adopted main's
+sets with the mixing volume (GZUEV 0.465 / 0.459, safe water in 1960 0.913). Its Ybbs Molasse taps rose to 35.6 against
+27.0 mg NO3/L, and the refit of the reduced shares that followed did not meet its rule (section "Refit of the reduced
+shares"), so the user kept main's behaviour: switch `[groundwater.mixing_volume]` in `regions/austria/quality.toml`,
+default 0 (the saturated volume of the hydrology, as before); the fitted and literature values stay in the table for the
+tool. With the switch off the passive campaigns (Austria and Ybbs at Greimpersdorf, seed 1) equal main's runs in every
+score, and `scenarios.toml` and `docs/modules/modes.md` keep main's values. The mixing volume does not rescue the
+flood-peak sets: their foreland recharge is too low (unit 130 of the Bohemian Massif 23 against 121 mm a year on main),
+so their nitrate stays high whatever the volume.
+
 Mechanism (`docs/modules/quality.md`, section 9; `docs/modules/groundwater.md`, 1.3): the box of a cell holds its nitrate
 and solids in `area outside karst x mixing depth x effective porosity` of the unit's dominant rock type; recharge,
 drain, pumping and lateral flow are those of the hydrology. At steady state `C = L / (Q + k V)`: with denitrification
@@ -51,7 +61,7 @@ runs with the channel routing). SE hills: Huegelland Raab West (4.8 mg NO3/L) / 
 | Variant | KGE 10 km | KGE 5 km | Peaks | Nitrate h0 / h1 | Within x2 | SE hills | Safe 1951 / 1960 | Rule |
 |---|---|---|---|---|---|---|---|---|
 | main, no mixing | 0.775 / 0.749 | 0.780 / 0.752 | 0.82 0.78 0.87 0.87 1.06 | 0.488 / 0.502 | 0.76 / 0.72 | 16.3 / 19.8 | 0.912 / 0.923 | reference |
-| main, 16 m | same | same | same | 0.465 / 0.459 | 0.76 / 0.81 | 16.7 / 19.9 | 0.893 / 0.913 | adopted |
+| main, 16 m | same | same | same | 0.465 / 0.459 | 0.76 / 0.81 | 16.7 / 19.9 | 0.893 / 0.913 | adopted, then withdrawn |
 | flood-peak, 64 m | 0.791 / 0.758 | 0.797 / 0.760 | 0.90 0.87 0.85 0.90 0.96 | 0.515 / 0.475 | 0.66 / 0.78 | 15.9 / 18.9 | 0.876 / 0.876 | fails both |
 | clamp-200, 14.2 m | 0.782 / 0.745 | 0.785 / 0.747 | 0.96 0.88 0.85 0.91 0.98 | 0.468 / 0.438 | 0.74 / 0.86 | 17.0 / 19.4 | 0.878 / 0.902 | fails safe water |
 
@@ -109,9 +119,9 @@ denitrification, the one Flysch body of half 0 (Suedliche Flyschzone [DBJ]) more
 gives Molasse 35.5 and Flysch 12.7 mg NO3/L, both farther from the means than on main; the test fails. The Ybbs Molasse
 would need about 0.35 (28.2), which raises half 0 to 0.51 to 0.52; the Flysch stays at 12.7 even at the upper bound. The
 country bodies and the three Molasse units of the Ybbs disagree, so the round does not go forward: the shares stay
-0.05 and 0.18 (`regions/common/quality.toml`).
+0.05 and 0.18 (`regions/common/quality.toml`), and the mixing volume is switched off.
 
-**Campaigns and scenarios** (`modes_run`, seeds 1 to 3, every reference campaign and scenario on Austria and both Ybbs
+**Campaigns and scenarios with the tool on** (record of what it would do; not adopted) (`modes_run`, seeds 1 to 3, every reference campaign and scenario on Austria and both Ybbs
 packages, after merging main 1e0358d with the population path; baseline: the same runs on main,
 `data/logs/archive-1221-pop/pop`, within 0.2 points of r11). Points, means of the seeds, baseline / with mixing volume:
 
@@ -128,7 +138,12 @@ scenario keeps its outcome: the scripted runs meet their targets, the passive ru
 recovery in Austria falls from 0.938 to 0.928 (passive) and from 0.939 to 0.931 (scripted), above the target of 0.915;
 the ecology of the dry years from 0.5394 to 0.5389 (target 0.538), all else equal to the fourth digit. On the pre-merge
 code (r11 against the same runs with the mixing volume, `data/logs/mix/r12`) the changes agree within 0.2 points.
-`scenarios.toml` carries the new references and the measured text of the recovery; `docs/modules/modes.md` the tables.
+These references were not adopted: `scenarios.toml` and `docs/modules/modes.md` keep main's values (1e0358d).
+
+**Switch off (the state of the branch).** Packages rebuilt with the switch at 0; passive campaigns seed 1 on Austria and
+the Ybbs at Greimpersdorf equal `archive-1221-pop/pop` in every score, the 150 yearly DJF lines and the summary:
+Austria 48.6 points (means safe 0.9555, eco 0.526, debt/gdp 0.00004, standing 44.3, approval 59.9), Ybbs at
+Greimpersdorf 63.0 points (means safe 0.9766, eco 0.602, debt/gdp -0.00550, standing 44.3, approval 72.2).
 
 **Choice of the bound.** The range of the Molasse depth was first derived from the precipitation surplus (10 to 60 m);
 the model's own recharge of the Molasse cells is larger (160 mm on main), and the residence time of the box is its volume

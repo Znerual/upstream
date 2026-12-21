@@ -1042,6 +1042,46 @@ mod tests {
         assert!(g.cell_has_water(0, w.cell_volume) && !g.cell_has_water(0, 10.0));
     }
 
+    /// Without a mixing volume (the default: `mixing_m3` empty, or 0 for the unit) the cell is the
+    /// box over the saturated volume of the hydrology, as before the tool: the steady state is
+    /// `leach / (q + k V)` with the storage, the concentration of every day is the cell's mass
+    /// over the day's storage, and an empty table and a 0 entry give the same series.
+    #[test]
+    fn without_a_mixing_volume_the_cell_keeps_the_hydrology_volume() {
+        let (leach, q) = (2.0e4, 4.0e3);
+        let k = 0.05 * std::f64::consts::LN_2 / (2.5 * 365.25);
+        let volume = |day: usize| 1.0e6 + 4.0e5 * (day as f64 * 0.0172).sin();
+        let run = |mixing: Vec<f64>| {
+            let mut g = GroundwaterQuality::new(
+                GroundwaterParams::default(),
+                vec![leach],
+                &[0.5],
+                vec![0.0],
+            );
+            g.k_denit_cell = vec![k];
+            g.mixing_m3 = mixing;
+            let w = |day: usize| UnitGroundwater {
+                cell_volume: volume(day),
+                cell_recharge: q,
+                cell_drain: q,
+                ..UnitGroundwater::default()
+            };
+            g.spin_up(&[w(0)], &[q], &[0.0], &[], &[]);
+            let steady = g.cell_concentration(0, w(0).cell_volume).0;
+            assert!((steady - leach / (q + k * volume(0))).abs() < 1e-9 * steady);
+            let mut c = Vec::new();
+            for day in 0..1000 {
+                g.step_unit(0, &w(day));
+                let own = g.cell_concentration(0, w(day).cell_volume).0;
+                assert_eq!(own, g.cell[0].nitrate_n_g / w(day).cell_volume);
+                assert_eq!(g.cell_box_volume(0, w(day).cell_volume), w(day).cell_volume);
+                c.push(own);
+            }
+            c
+        };
+        assert_eq!(run(Vec::new()), run(vec![0.0]));
+    }
+
     /// Reference value: a completely mixed box answers a step of its input with the time
     /// constant V / Q, its mean residence time (Chapra 1997, Surface Water-Quality Modeling,
     /// section 3.1). A mixing water depth of 1.5 m under a recharge of 300 mm a year renews in

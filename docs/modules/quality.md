@@ -121,7 +121,7 @@ mean outflow for the settling rate; the surface area at the current volume enter
 ### Aquifers (`groundwater.rs`, `karst.rs`)
 
 Per cell and day: `AquiferWater { volume, outflow = drained + pumping + lateral outflow }` from `StepBalance`
-(volume: the cell's mixing volume where the quality table gives one, section 9, else the saturated volume
+(volume: the cell's mixing volume where the quality table turns the opt-in tool of section 9 on, else the saturated volume
 `(head - bottom) * area * specific_yield`) (with `link_flow`, the Darcy flow of
 every link over the day) and the head vector (karst units: conduit plus matrix
 store as volume, spring flow as outflow). Recharge (mm) from `land::step` percolation drives the
@@ -187,15 +187,18 @@ Non-negative states are asserted in the long runs.
   surplus at the national inputs of 129 kg N/ha and surplus of 40 kg N/ha (Eurostat aei_pr_gnb,
   2015-2019); it was 0.30 until 2026-12-17.
   `actions::tap_water_tests::measure_tap_water_nitrate_on_the_packages` (ignored) measures it.
-- Groundwater nitrate with the mixing volume of section 9 (validation entry 2026-12-21-01): error of the GZUEV
-  comparison 0.465 / 0.459 (halves 0 / 1, mean absolute log ratio) against 0.488 / 0.502 with the hydrology's volume.
+- The mixing volume of section 9 is a negative result and stays off (validation entry 2026-12-21-01). With it the
+  error of the GZUEV comparison falls to 0.465 / 0.459 (halves 0 / 1, mean absolute log ratio) from 0.488 / 0.502 with
+  the hydrology's volume, and the passive Austria campaign keeps 0.913 safe water in 1960 (0.923 without).
   The south-eastern hills stay high (Huegelland zwischen Mur und Raab 19.9 against 7.7 mg NO3/L, Huegelland Raab West
   16.7 against 4.8), and the Ybbs Molasse units rise to 35.6 mg NO3/L against the NOe Alpenvorland mean of 27.0 (the
   reduced share of 0.05 was tuned on the thick volume of the hydrology): the ignored tap-water test fails there; it
   already failed before on the Flysch units (10.0 against 8.1 within a fifth; 14.5 with the mixing volume). A refit of
   the reduced shares with the mixing volume (2026-12-21, range 0.05 to 0.5 after the half-life classes of Kunkel and
   Wendland 2019) was a negative result: GZUEV half 0 wants Molasse 0.05 and Flysch 0.5 (0.459 / 0.456), the Ybbs
-  Molasse about 0.35; neither brings the Ybbs closer than main, so the shares stay 0.05 and 0.18.
+  Molasse about 0.35; neither brings the Ybbs closer than main, so the shares stay 0.05 and 0.18 and the tool stays
+  off. Nor does it rescue the flood-peak sets (half 0 0.515 with or without it): their foreland nitrate is set by the
+  recharge, a fifth of main's on the Bohemian Massif, not by the storage.
 - A nearly dry aquifer cell (saturated volume below `DRY_CELL_M3`, 1e4 m3) keeps at most the
   concentration of the water entering it; the rest is held in the unsaturated zone above it and
   returns when the cell fills (`GroundwaterQuality::held_n_g`; test
@@ -623,15 +626,17 @@ modelled, so the river FC comes from the plants only.
   the stores with the steady state for mean flows and the lateral flows of the spin-up heads, cells
   taken by falling head so that every feeding cell comes first (a store without outflow is capped
   at 200 years of residence).
-- **Mixing volume of the aquifer cells** (`GroundwaterQuality::mixing_m3`, 2026-12-21). The nitrate and dissolved
-  solids of an aquifer cell mix in a volume of their own, `area outside karst x mixing depth x effective porosity`
+- **Mixing volume of the aquifer cells** (`GroundwaterQuality::mixing_m3`, 2026-12-21; opt-in, off for Austria). With
+  `[groundwater.mixing_volume]` at 1 in the region's `quality.toml` (or `UPSTREAM_MIXING_VOLUME=1`; default 0) the nitrate
+  and dissolved solids of an aquifer cell mix in a volume of their own, `area outside karst x mixing depth x effective porosity`
   (`coupling::mixing_volume_m3`; `SupplyQuality::mixing_volumes_m3` in `supply_quality/mixing.rs`), by the dominant rock
   type of the unit, from `[groundwater.mixing_depth_m_<type>]` and `[groundwater.mixing_porosity_<type>]` of the region's
   `quality.toml`. Recharge, drain, pumping and lateral flow stay those of the hydrology; only the volume of the box
   changes. Before, the box was the saturated volume of the hydrology, which the discharge calibration does not identify
   (`docs/modules/groundwater.md`, section 1.2): with the steady state `C = L / (Q + k V)` the free storage of a set moved the
-  denitrification and the tap water. A region without the entries (or a depth of 0) keeps the hydrology's volume; a
-  cell with a mixing volume never counts as dry (`cell_has_water`). Austria:
+  denitrification and the tap water. Off, without the entries or with a depth of 0, a cell keeps the hydrology's volume
+  exactly as before; a cell with a mixing volume never counts as dry (`cell_has_water`). Austria keeps the tool off: the
+  refit of the reduced shares did not meet its rule (section 6). Values for the tool:
 
   | Type | Depth m | Porosity | Water m | Years at median recharge (10 km) | Status |
   |---|---|---|---|---|---|
@@ -651,7 +656,9 @@ modelled, so the river FC comes from the plants only.
   steady state `L / Q` does not depend on the volume) and keep the literature values. Tests:
   `coupling::mixing_volume_sets_the_nitrate_whatever_the_storage`,
   `coupling::mixing_volume_responds_with_its_residence_time` (Chapra 1997, section 3.1),
-  `basin::mixing_volume_leaves_the_hydrology_unchanged`.
+  `coupling::without_a_mixing_volume_the_cell_keeps_the_hydrology_volume`,
+  `basin::mixing_volume_leaves_the_hydrology_unchanged`,
+  `supply_quality::mixing::tests::the_mixing_volume_is_off_unless_the_table_turns_it_on`.
 - **Mass balance.** Tests close the budgets: lake (all constituents, run budget of TDS,
   N, P through the basin), groundwater N (leaching in = river + denitrified + storage change,
   and drain plus spring mass = local load seen by the river).

@@ -91,13 +91,18 @@ the hills stay as on main (19.9), the error of half 0 is 0.48 against main's 0.4
 maps run main's sets with the clamp (nitrate error 0.49 / 0.50 against 0.46 / 0.50). The held-out KGE of the stored
 game sets does not change with the ranges.
 
-### 1.3 Mixing volume of the quality (2026-12-21)
+### 1.3 Mixing volume of the quality (2026-12-21, opt-in, off)
 
-The nitrate and dissolved solids of a cell no longer mix in this storage. Each unit's cell has a mixing volume of its own
-(area outside karst times mixing depth times effective porosity, by rock type, from the region's `quality.toml`;
-`docs/modules/quality.md`, section 9), and only the fluxes (recharge, drain, pumping, lateral flow) come from the
-hydrology. The storage and the clamp of section 1.2 therefore no longer set the groundwater nitrate, and the discharge
-is unchanged (test `basin::mixing_volume_leaves_the_hydrology_unchanged`; validation entry 2026-12-21-01).
+An opt-in tool lets the nitrate and dissolved solids of a cell mix in a volume of their own instead of this storage
+(area outside karst times mixing depth times effective porosity, by rock type; switch `[groundwater.mixing_volume]` in
+the region's `quality.toml`, default off; `docs/modules/quality.md`, section 9). Only the fluxes (recharge, drain,
+pumping, lateral flow) then come from the hydrology, and the discharge is unchanged either way (test
+`basin::mixing_volume_leaves_the_hydrology_unchanged`). It is a negative result for Austria (validation entry
+2026-12-21-01): with the Molasse depth fitted at 16 m the GZUEV error falls to 0.465 / 0.459 and the 1960 safe water is
+0.913, but the Ybbs Molasse taps rise to 35.6 against 27.0 mg NO3/L, and a refit of the reduced shares could not
+reconcile them with the country bodies. It does not rescue the flood-peak sets either: their foreland recharge is too
+low (a fifth of main's on the Bohemian Massif), so their nitrate stays high whatever the volume. Austria keeps the
+storage of section 1.2 as the mixing volume.
 
 ## 2. Why a steady state (country model, 2026-11-24)
 

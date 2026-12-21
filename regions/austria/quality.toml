@@ -266,6 +266,10 @@ source = "Nitrate: BML Nitratbericht 2024, Zusatzband, table 1 (GZUEV, mean 2015
 # literature; the Molasse depth fitted on GZUEV half 0 (validation entry 2026-12-21-01). Residence times: Brielmann, Formanek, Humer and
 # Wemhoener (Umweltbundesamt), "Grundwasseralter in Oesterreich - Mittlere Verweilzeiten in ausgewaehlten
 # Grundwasserkoerpern", BMLRT 2022 (tritium/helium-3, classes below 5, 5 to 10, 11 to 25, 26 to 50 and above 50 years).
+[groundwater.mixing_volume]
+value = 0
+status = "estimated"
+source = "Switch of the mixing volume (1 on, 0 off; off: every aquifer cell mixes over the saturated volume of the hydrology, as before). Off for Austria: the refit of 2026-12-21 (validation entry 2026-12-21-01) lowered the GZUEV error to 0.465 / 0.459 but did not meet its rule (Ybbs Molasse taps 35.6 against 27.0 mg NO3/L, farther than with the hydrology's volume; the reduced shares could not reconcile the country bodies and the Ybbs). The values below are the fitted and literature values for the tool."
 [groundwater.mixing_depth_m_quaternary]
 value = 7.5
 status = "estimated"
