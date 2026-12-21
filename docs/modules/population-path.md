@@ -19,7 +19,7 @@ Validation: `docs/validation/2026-12-20-03-population-path-after-the-record-stat
 | Source | Content | Licence | Use |
 |---|---|---|---|
 | Statistik Austria, Bevoelkerungsprognose 2026 (25 November 2026), open data `OGD_bevstprog_PR_BEVJD_11` | annual mean population by Bundesland, sex and age group, observed from 1952, projected 2026-2080, eleven scenarios | CC BY 4.0 | the Bundeslaender, scenarios main (Hauptszenario), high (Wachstumsszenario) and low (Alterungsszenario) |
-| OeROK-Regionalprognosen 2021 (Statistik Austria for the OeROK, 2022), `OeROK_Prognose_2021.ods` | population on 1 January 2021-2051 by political district (Vienna: the 23 municipal districts) and Bundesland, one scenario | statistik.at terms: reuse with the source "STATISTIK AUSTRIA" and a note of edits (CREDITS.md row 51, flag 23) | each district's change of share within its Bundesland |
+| OeROK-Regionalprognosen 2021 (Statistik Austria for the OeROK, 2022), `OeROK_Prognose_2021.ods` | population on 1 January 2021-2051 by political district (Vienna: the 23 municipal districts) and Bundesland, one scenario | statistik.at terms: reuse with the source "STATISTIK AUSTRIA" and a note of edits; OEROK written consent obtained 2026-12-21 (CREDITS.md row 51) | each district's change of share within its Bundesland |
 | Statistik Austria, Haushaltsprognose 2026 (9 December 2026), open data `OGD_f1741_HH_Proj_202302` | private households by Bundesland, annual mean, 2011-2080 | CC BY 4.0 | mean household size of the land take after 2024 |
 
 The main scenario gives Austria 9,130,736 people in 2023 (observed), 9,282,972 in 2030, 9,330,849 in 2050 and 9,037,219 in

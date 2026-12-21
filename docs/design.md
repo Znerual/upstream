@@ -508,8 +508,8 @@ then 19-22):
     headwaters. The record years replay unchanged. Austria grows to 9.54 million (game) in 2050 and falls to 9.26
     million in 2080; household water +2 % in 2050; the HQ100 building ban from 2025 keeps 27,000 people out of the
     zone by 2050; the land take of the game falls from 15 ha a day in 2024 to nothing after 2051 (household sizes of
-    the Haushaltsprognose 2026). GDP stays total GDP, unchanged. Open: the settlement map holds 2023, the OeROK's own
-    terms of use.
+    the Haushaltsprognose 2026). GDP stays total GDP, unchanged. Open: the settlement map holds 2023. The OeROK
+    district projection is kept with written consent obtained 2026-12-21 (CREDITS.md row 51).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

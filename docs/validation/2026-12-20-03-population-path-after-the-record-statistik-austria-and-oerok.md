@@ -124,4 +124,4 @@ households of the Haushaltsprognose 2026 stop growing; the built-up area of 2050
 The population path works as intended: the record replays exactly, the totals follow Statistik Austria, and the zoning
 laws act after the record. The effects on the scores are small because the main scenario changes Austria's population
 by +2 % to 2050 and -1 % to 2080. Open: the map of the settlements holds the towns of 2023; foreign headwaters hold their
-people; the OeROK's own terms of use (CREDITS.md flag 23).
+people. OeROK terms: resolved 2026-12-21, written consent obtained (CREDITS.md row 51).
