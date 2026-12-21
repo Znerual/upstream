@@ -10,6 +10,8 @@
 //! force (political capital, motions). Both runs keep office (`UPSTREAM_DEV_KEEP_OFFICE` is set),
 //! so that an election does not end them. `UPSTREAM_RUNS_REGIONS=DIR` reads the region tables
 //! from `DIR`. With `LAW` = `none` both runs are the same: the check that nothing moves.
+//! `UPSTREAM_RUNS_ENFORCEMENT=E` orders the enforcement `E` (0 to 1) of the law every season once
+//! it is in force (default: none ordered, the passive floor).
 
 use std::path::{Path, PathBuf};
 
@@ -147,6 +149,9 @@ fn main() {
             damage_meur: 0.0,
         }
     };
+    let enforcement: Option<f64> = std::env::var("UPSTREAM_RUNS_ENFORCEMENT")
+        .ok()
+        .and_then(|v| v.parse().ok());
     let mut runs = [load(), load()];
     println!(
         "year,people,zone30_free,zone30_law,zone100_free,zone100_law,zone300_free,zone300_law,\
@@ -186,6 +191,12 @@ take_ha_day_free,take_ha_day_law,{}",
             match ordered {
                 Err(e) if year != last_year => eprintln!("{year}: {law} not ordered: {e}"),
                 _ => {}
+            }
+            if let Some(e) = enforcement
+                && r.c.state().policy(&law).is_some_and(|p| p.level > 0.0)
+            {
+                // Not yet in force or already at the level: nothing to order.
+                let _ = r.c.plan_enforcement(&law, e);
             }
         }
         if year != last_year && year >= from - 1 {

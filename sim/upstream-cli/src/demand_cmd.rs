@@ -19,9 +19,12 @@
 //! `supply.connection_rate_by_owner.<owner>`, that series (units abroad keep the connection
 //! rates of their own country, not those of the region).
 //!
-//! Writes `demand-<year>.csv` (one row per unit: population and demand per sector, m3/day)
-//! and `population-zones-<year>.csv` (observed municipal population and the part of it that
-//! the unit network holds, for plausibility checks).
+//! Writes `demand-<year>.csv` (one row per unit: population and demand per sector, m3/day),
+//! `population-zones-<year>.csv` (observed municipal population and the part of it that
+//! the unit network holds, for plausibility checks) and `unit-zones-<year>.csv` (the people of
+//! every unit by municipality: `unit,zone,country,persons`, the weights of the population path
+//! after the record, `upstream_game::population_path`; cells outside every municipality are the
+//! zone 0 of the country `none`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -397,6 +400,15 @@ household_consumptive_fraction\n",
     }
     fs::write(format!("{out_dir}/population-zones-{}.csv", a.year), zcsv)
         .map_err(|e| e.to_string())?;
+    let country: Vec<&str> = zone_rows
+        .iter()
+        .map(|r| r.get("country").map_or("", String::as_str))
+        .collect();
+    fs::write(
+        format!("{out_dir}/unit-zones-{}.csv", a.year),
+        unit_zones_csv(&labels, &zone, &cells, n, &codes, &country),
+    )
+    .map_err(|e| e.to_string())?;
 
     println!(
         "year {} (t = {t:.2}): population {:.0}, connected {:.0}, public withdrawal {:.0} m3/day over {n} units, area {:.1} km2",
@@ -407,6 +419,37 @@ household_consumptive_fraction\n",
         a.year, a.year
     );
     Ok(())
+}
+
+/// The people of every unit by zone (`unit,zone,country,persons`), sorted by unit and zone;
+/// cells outside every zone count as zone 0 of the country `none`. Rows under 0.05 persons are
+/// left out.
+fn unit_zones_csv(
+    labels: &[usize],
+    zone: &[usize],
+    cells: &[f32],
+    units: usize,
+    codes: &[u32],
+    country: &[&str],
+) -> String {
+    let mut sum: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+    for ((&l, &z), &v) in labels.iter().zip(zone).zip(cells) {
+        if l < units && v.is_finite() && v > 0.0 {
+            *sum.entry((l, z.min(codes.len()))).or_default() += f64::from(v);
+        }
+    }
+    let mut out = String::from("unit,zone,country,persons\n");
+    for ((u, z), persons) in sum {
+        if persons < 0.05 {
+            continue;
+        }
+        let (code, land) = match (codes.get(z), country.get(z)) {
+            (Some(c), Some(k)) => (*c, *k),
+            _ => (0, "none"),
+        };
+        out += &format!("{u},{code},{land},{persons:.1}\n");
+    }
+    out
 }
 
 /// Owner of every unit from `<units_dir>/owners.csv` (`unit,owner,...`); empty without the file
@@ -552,6 +595,18 @@ mod tests {
         // Bavaria was far better connected than Austria in 1951.
         let r = connection_rates(&p, &owners, 1951.0).unwrap();
         assert!(r[1] > r[0] + 0.2);
+    }
+
+    #[test]
+    fn unit_zones_sum_the_people_of_every_unit_by_zone() {
+        let labels = [0, 0, 1, 1, usize::MAX];
+        let zone = [0, 1, 1, usize::MAX, 0];
+        let cells = [10.0, 5.0, 2.0, 3.0, 7.0];
+        let text = unit_zones_csv(&labels, &zone, &cells, 2, &[10101, 9162000], &["", "DEU"]);
+        assert_eq!(
+            text,
+            "unit,zone,country,persons\n0,10101,,10.0\n0,9162000,DEU,5.0\n1,9162000,DEU,2.0\n1,0,none,3.0\n"
+        );
     }
 
     #[test]

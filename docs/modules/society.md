@@ -266,7 +266,9 @@ Project Database 2023 (GDP per head times population) chained to the AMECO level
 trend projection: the compound growth of 2004 to 2024 (1.24 % a year), constant. The SSP2 GDP path of the IIASA
 SSP database was not used: its public data service needs a login that the pipeline does not have; the trend
 of the last two decades is the documented replacement (an SSP2 table can be dropped into the same file).
-`pipeline/gdp_series.py` downloads both sources into `data/raw/gdp-at/` and writes the table. 1950 is
+The series is total GDP, not GDP per head: the trend of 2004 to 2024 includes the population growth of those years
+(about 0.6 % a year). It is not changed by the population path after the record (`docs/modules/population-path.md`); no
+rule divides it by the people. `pipeline/gdp_series.py` downloads both sources into `data/raw/gdp-at/` and writes the table. 1950 is
 46,613 million EUR at 2020 prices (6,750 EUR per head), 1960 83,326, 2000 303,485, 2020 380,318, 2024
 414,261 (before: 45,000 flat in 1950, 2 % a year, 174,000 in 2020).
 
@@ -284,7 +286,9 @@ effects (research, running cost, approval, laws, diplomacy) stay, and the newspa
 The tariff stays at the 1950 price: no long historic real water-price series was found (Eurostat HICP
 water supply starts in 1996, ÖVGW tariff statistics were not located), so there is nothing to apply from 1950.
 Population is not a game table of its own: the simulation takes it from the region's population
-grids scaled to Statistik Austria censuses (`region.toml`), so no population series was added.
+grids scaled to Statistik Austria censuses (`region.toml`), so no population series was added. After 2023 the people
+follow the Statistik Austria and OeROK projections (`docs/modules/population-path.md`), and the society's population and
+the spending scaled by it (`budget.reference_population`) with them.
 
 ## Links to the simulation (`links.rs`, `weather_links.rs`, `actions/weather.rs`)
 

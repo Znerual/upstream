@@ -23,6 +23,7 @@ pub mod opposition;
 pub mod policy;
 pub mod policy_text;
 pub mod politics;
+pub mod population_path;
 pub mod projects;
 pub mod rng;
 pub mod state;

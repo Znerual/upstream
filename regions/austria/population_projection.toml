@@ -1,0 +1,16 @@
+# Population path after the record (docs/modules/population-path.md): the people of every unit after the last demand
+# table (2023) follow the projection of their municipality's district and Bundesland. Read by
+# sim/upstream-game/src/population_path.rs with the table population_projection.csv (pipeline/population_projection.py).
+[path]
+# Scenario of the Statistik Austria projection: main (Hauptszenario, the default), high (Wachstumsszenario), low
+# (Alterungsszenario), or none (the people of 2023 hold to 2100, the behaviour before the path).
+scenario = "main"
+# Rows of the national projection by Bundesland (all scenarios) and of the regional projection by district (one).
+national_source = "statistik-austria-2026"
+regional_source = "oerok-2021"
+# Municipality code (Gemeindekennziffer, five digits) over 10,000 is the Bundesland, over 100 the political district
+# (Vienna: the 23 municipal districts 901 to 923, which the OeROK projection lists one by one).
+state_of_zone = 10000
+district_of_zone = 100
+status = "verified"
+source = "Statistik Austria, Bevoelkerungsprognose 2026 (25 November 2026), open data OGD_bevstprog_PR_BEVJD_11, annual mean population by Bundesland 1952-2080, CC BY 4.0 (Datenquelle: Statistik Austria - data.statistik.gv.at); main scenario 9,282,972 people in 2030, 9,330,849 in 2050, 9,037,219 in 2080. OeROK-Regionalprognosen 2021 (Statistik Austria for the OeROK, 2022), population on 1 January 2021-2051 by political district, statistik.at (source STATISTIK AUSTRIA, edited: districts summed from the table's whole-district rows). Rule after the projections: each series holds its last value (Bundeslaender after 2080, the district shares after 2051); municipalities abroad and cells outside every municipality hold their 2023 people."

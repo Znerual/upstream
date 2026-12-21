@@ -37,9 +37,12 @@ built_per_household_m2 = 340.0
 # houses and roads.
 corine_per_uba = 0.17
 # Private households: census 1951 2,205,000 (3.11 people), 1971 2,571,000 (2.88), 1991 3,013,000 (2.54), 2011
-# 3,649,000 (2.30), 2021 4,030,000 (2.22); 2024 4,144,500 (2.21); projection 2050 about 4.5 million at 2.04
-# (Statistik Austria, Haushaltsprognose).
-household_size = [[1951.0, 3.11], [1971.0, 2.88], [1991.0, 2.54], [2011.0, 2.30], [2021.0, 2.22], [2024.0, 2.21], [2050.0, 2.04]]
+# 3,649,000 (2.30), 2021 4,030,000 (2.22); 2024 4,144,500 (2.21). After 2024 the Haushaltsprognose 2026 (Statistik
+# Austria, 9 December 2026, open data OGD_f1741_HH_Proj_202302, CC BY 4.0): annual mean population of the
+# Bevoelkerungsprognose 2026 (main scenario) over the annual mean of the private households, 2030 9,282,972 over
+# 4,263,258, 2050 9,330,849 over 4,470,924, 2080 9,037,219 over 4,403,246 (pipeline/population_projection.py
+# --household-sizes); held after 2080. The edition before gave 2.04 for 2050.
+household_size = [[1951.0, 3.11], [1971.0, 2.88], [1991.0, 2.54], [2011.0, 2.30], [2021.0, 2.22], [2024.0, 2.21], [2030.0, 2.177], [2040.0, 2.122], [2050.0, 2.087], [2060.0, 2.080], [2070.0, 2.066], [2080.0, 2.052]]
 # Allocation rule (upstream_game::land_take): ln built-up share, ln people per km2, relief (km per km), share of the
 # people in the 100-year flood zone; fitted on the CORINE growth 1990-2006 of the Austrian units
 # (examples/land_take_fit.rs), checked on 2006-2018 (docs/modules/zoning.md, section 6).

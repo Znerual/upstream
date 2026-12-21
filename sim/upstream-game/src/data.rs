@@ -928,6 +928,9 @@ pub struct Config {
     /// Parameters of the zoning laws (`zoning.toml`; `None` without the file: the laws act on
     /// nothing).
     pub zoning: Option<crate::zoning::ZoningConfig>,
+    /// Population path after the last demand table (`population_projection.toml` and `.csv` of the
+    /// region; `None` without them or with the scenario `none`: the people hold).
+    pub population: Option<crate::population_path::PopulationPath>,
 }
 
 impl Config {
@@ -962,6 +965,7 @@ impl Config {
             food: None,
             politics: None,
             zoning: None,
+            population: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -1069,7 +1073,18 @@ impl Config {
             &optional(region.join("food_history.csv"))?,
         )?
         .with_politics(&optional(common.join("politics.toml"))?)?
-        .with_zoning(&optional(common.join("zoning.toml"))?)
+        .with_zoning(&optional(common.join("zoning.toml"))?)?
+        .with_population_path(
+            &optional(region.join("population_projection.toml"))?,
+            &optional(region.join("population_projection.csv"))?,
+        )
+    }
+
+    /// Adds the population path after the record (texts of the region's
+    /// `population_projection.toml` and `.csv`; empty settings = none).
+    pub fn with_population_path(mut self, settings: &str, table: &str) -> Result<Config, String> {
+        self.population = crate::population_path::PopulationPath::parse(settings, table)?;
+        Ok(self)
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {

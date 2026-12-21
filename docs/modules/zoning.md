@@ -73,7 +73,8 @@ The game's laws are national rules for all the player's units.
 
 ## 2. Building ban in flood zones
 
-The people of a unit follow the census (the demand tables). In every year the record puts the share `s(T)` of them in
+The people of a unit follow the census (the demand tables) and after 2023 the population projection
+(`docs/modules/population-path.md`). In every year the record puts the share `s(T)` of them in
 the flood zone of return period `T`. The shares come from the package's flood maps (`docs/modules/flood-maps.md`;
 GHS-POP 2020 on the JRC maps) and, where a unit has no map, from the national shares of the power law (3.0 % at 30
 years, 10.6 % at 100 years and 15.8 % at 300 years).
@@ -231,18 +232,22 @@ entry of 2026-12-20.
 a law on building land the record years replay both unchanged: the code does not run at all (`step_land_take` skips a
 year with no law and no growth after the record).
 
-**After the record.** The land cover of the record ends in 2023 (CORINE is held from 2018), and the people of the demand
-tables are constant from 2023. New building land then comes from the new households:
+**After the record.** The land cover of the record ends in 2023 (CORINE is held from 2018), and the people of the units
+follow the population projection from 2023 (`docs/modules/population-path.md`). New building land then comes from the new
+households:
 
 - the households are the people of the player's units over the mean household size of the year;
-- the size falls from 2.21 people in 2024 to 2.04 in 2050 (Statistik Austria) and is held after 2050, so the land take
-  ends in 2050;
+- the size falls from 2.21 people in 2024 to 2.087 in 2050 and 2.052 in 2080 (Statistik Austria, Haushaltsprognose
+  2026) and is held after 2080. With the people of the main scenario the households of Austria grow to about 2050 and
+  then fall a little, so the land take ends about 2051 (the land is not given back when households fall);
 - each new household adds `built_per_household_m2 = 340` m2 of built-up land (CORINE definition). This is the CORINE
   growth of the Austrian units 2006-2018 (144 km2) over the new households of those years (about 426,000).
 
 The same ratio for 1990-2006 is about 1,300 m2: the land take has slowed, and the CORINE revisions of 2000 and 2006 add
-changes. For Austria the game's land take in the UBA definition is 3.5 ha a day in 2024 (the household size falls
-little that year) and 7.1 ha a day in 2030. UBA counted 6.5 ha a day for 2022-2025 by its new method.
+changes. For Austria the game's land take in the UBA definition is 15.1 ha a day in 2024, 9.5 in 2030, 7.2 in 2040 and
+2.3 in 2050, then nothing (campaign without a law, seed 1, validation entry 2026-12-20-03). Before the population path it
+was 3.5 ha a day in 2024 and 7.1 in 2030 from the household size alone. UBA counted 6.5 ha a day for 2022-2025 by its new
+method.
 
 `[land_take] after_record = false` keeps the land cover of the record's last year, as before this change.
 
@@ -313,9 +318,10 @@ All weights are estimates.
 - **Flood zones.**
   - Only the growth after the law is moved. Relocation of existing buildings (Absiedlung, e.g. Eferding: 47
     buildings for about 24.7 million EUR) is not a project yet.
-  - After 2023 the people of the demand tables stay constant, so a ban passed then has no growth to move. The new
-    building land of section 6 comes from smaller households, not from more people, and does not change the
-    flood-zone people.
+  - After 2023 the people follow the population projection (`docs/modules/population-path.md`). The main scenario
+    grows Austria only to about 2050 and shrinks it after, so a ban passed after the record has little growth to move:
+    from 2025 it keeps about 27,000 people out of the HQ100 zone by 2050 and 31,000 by 2100 (validation entry
+    2026-12-20-03). The new building land of section 6 does not change the flood-zone people.
   - The maps' shares are those of 2020 in every year.
 - **Protection zones.**
   - One groundwater box per unit (section 3).
