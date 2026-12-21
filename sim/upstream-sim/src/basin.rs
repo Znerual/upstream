@@ -71,6 +71,10 @@ pub struct BasinParams {
     pub velocity_ms: f64,
 }
 
+fn one() -> f64 {
+    1.0
+}
+
 /// Uniform aquifer properties for a basin; per-cell values from hydrogeological maps
 /// replace them later.
 #[derive(Clone, Debug, PartialEq)]
@@ -844,6 +848,13 @@ pub struct Basin {
     /// Share of glacier runoff that recharges the aquifer cell of its unit instead of entering
     /// the reach directly, 0..1 ([`crate::exchanges`]; 0: the whole runoff enters the reach).
     pub glacier_aquifer_share: f64,
+    /// Share of karst spring discharge that recharges the aquifer cell of its unit instead of
+    /// entering the reach, 0..1 ([`crate::exchanges`]; 0: the whole spring enters the reach).
+    pub karst_spring_aquifer_share: f64,
+    /// Hydraulic conductivity of the wetland bottom, m/s (0: wetland-groundwater exchange off).
+    pub wetland_bottom_conductivity_ms: f64,
+    /// Thickness of the wetland bottom layer, m.
+    pub wetland_bottom_thickness_m: f64,
     /// Hourly step nested in the daily model for some units ([`crate::subdaily`]); `None` (and
     /// units not nested) run the daily model unchanged.
     pub subdaily: Option<SubdailyLayer>,
@@ -906,6 +917,9 @@ impl Basin {
             border_diversion: None,
             river_leakage: None,
             glacier_aquifer_share: 0.0,
+            karst_spring_aquifer_share: 0.0,
+            wetland_bottom_conductivity_ms: 0.0,
+            wetland_bottom_thickness_m: 1.0,
             subdaily: None,
             land_engine: None,
             record_units: false,
@@ -1991,6 +2005,11 @@ impl Basin {
         let n_units = runoff.len();
         let mut gw = vec![UnitGroundwater::default(); n_units];
         let mut lateral_flows: Vec<crate::quality::coupling::LateralFlow> = Vec::new();
+        let karst_spring_aquifer_share = if self.aquifer.is_some() {
+            self.karst_spring_aquifer_share.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         if let Some(k) = &mut self.karst {
             for (i, (r, reach)) in recharge.iter_mut().zip(&self.river.reaches).enumerate() {
                 let share = k.fraction[i].clamp(0.0, 1.0);
@@ -2010,13 +2029,15 @@ impl Basin {
                     0.0
                 };
                 let km2_to_m3 = reach.area_km2 * 1000.0 * share;
+                let diverted = share * spring * karst_spring_aquifer_share;
                 gw[i].karst_share = share;
                 gw[i].karst_input = input * km2_to_m3;
-                gw[i].karst_spring = spring * km2_to_m3;
+                gw[i].karst_spring = spring * km2_to_m3 * (1.0 - karst_spring_aquifer_share);
                 gw[i].karst_volume = k.states[i].total() * km2_to_m3;
-                day.runoff += w * share * (spring - runoff[i]);
-                runoff[i] = (1.0 - share) * runoff[i] + share * spring;
-                *r *= 1.0 - share;
+                day.runoff += w * (share * (spring - runoff[i]) - diverted);
+                runoff[i] = (1.0 - share) * runoff[i] + share * spring - diverted;
+                *r = *r * (1.0 - share) + diverted;
+                day.recharge += w * diverted;
                 day.spring_mm.push(spring);
             }
         }
@@ -2299,19 +2320,63 @@ impl Basin {
                 leak_requested += m3;
             }
         }
+        // Wetland-groundwater exchange by head: the wetland stage is the unit outlet level plus
+        // the stored depth over the wetland area, the aquifer head is the cell head; the flux
+        // follows the same conductance form as the riverbed (K A / M). The wetland share is
+        // small; positive flux leaves the wetland into the cell (recharge), negative flux leaves
+        // the cell into the wetland (a sink on the aquifer, not a water use).
+        let mut wetland_out_m3s = vec![0.0; n];
+        let mut aquifer_pumping = pumping.clone();
+        if self.wetland_bottom_conductivity_ms > 0.0 {
+            let area_km2: Vec<f64> = self.river.reaches.iter().map(|r| r.area_km2).collect();
+            let total_area_km2 = self.total_area_km2;
+            let k_b = self.wetland_bottom_conductivity_ms;
+            let m_b = self.wetland_bottom_thickness_m.max(1e-6);
+            if let (Some(wet), Some(aquifer)) = (self.wetlands.as_mut(), self.aquifer.as_ref()) {
+                for i in 0..n {
+                    let share = wet.share[i];
+                    if share <= 0.0 {
+                        continue;
+                    }
+                    let cell = &aquifer.cells[i];
+                    let wet_area_m2 = share * area_km2[i] * 1e6;
+                    let stage_m = cell.drain_m + wet.stores[i].depth_mm / 1000.0;
+                    let head_m = aquifer.head[i];
+                    let conductance = k_b * wet_area_m2 / m_b;
+                    let q_m3 = conductance * (stage_m - head_m) * 86_400.0;
+                    if q_m3 > 0.0 {
+                        let available = wet.stores[i].depth_mm * wet_area_m2 / 1000.0;
+                        let vol = q_m3.min(available);
+                        let mm_wet = vol / wet_area_m2 * 1000.0;
+                        wet.stores[i].depth_mm -= mm_wet;
+                        let mm_unit = vol / (area_km2[i] * 1000.0);
+                        recharge[i] += mm_unit;
+                        day.recharge += mm_unit * area_km2[i] / total_area_km2;
+                    } else if q_m3 < 0.0 {
+                        let storage_m3 =
+                            cell.specific_yield * cell.area_m2 * (head_m - cell.bottom_m).max(0.0);
+                        let vol = (-q_m3).min(0.5 * storage_m3);
+                        wet.stores[i].depth_mm += vol / wet_area_m2 * 1000.0;
+                        wetland_out_m3s[i] = vol / 86_400.0;
+                        aquifer_pumping[i] += vol / 86_400.0;
+                    }
+                }
+            }
+        }
         if let Some(aquifer) = &mut self.aquifer {
-            let balance = aquifer.step(&recharge, &pumping, 86_400.0);
+            let mut balance = aquifer.step(&recharge, &aquifer_pumping, 86_400.0);
+            let exchange_out: f64 = wetland_out_m3s.iter().sum::<f64>() * 86_400.0;
+            if exchange_out > 0.0 {
+                balance.pumping -= exchange_out;
+                for (p, q) in balance.pumping_per_cell.iter_mut().zip(&wetland_out_m3s) {
+                    *p -= q * 86_400.0;
+                }
+            }
             day.aquifer_recharge_mm = recharge.clone();
             day.aquifer_pumping_m3s = pumping.clone();
             day.aquifer_drain_m3 = balance.drain_per_cell.clone();
             day.withdrawn_m3 += balance.pumping;
             pumped_actual = balance.pumping;
-            let requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
-            let ratio = if requested > 0.0 {
-                (balance.pumping / requested).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
             lateral_flows = aquifer
                 .links
                 .iter()
@@ -2348,7 +2413,7 @@ impl Basin {
                 gw[i].cell_volume =
                     c.specific_yield * c.area_m2 * (aquifer.head[i] - c.bottom_m).max(0.0);
                 gw[i].cell_drain = balance.drain_per_cell[i];
-                gw[i].cell_pumping = pumping[i] * 86_400.0 * ratio;
+                gw[i].cell_pumping = balance.pumping_per_cell[i];
                 // The river water carries its own nitrate (`cell_leak_n_g`), not the leaching.
                 gw[i].cell_recharge =
                     recharge[i] * self.river.reaches[i].area_km2 * 1000.0 - leak_delivered[i];
@@ -2369,6 +2434,7 @@ impl Basin {
                 day.runoff += mm * reach.area_km2 / self.total_area_km2;
             }
         }
+
         // Share of the unit's runoff (groundwater drain included) that passes its wetland, 1
         // without one: the groundwater's nitrate and solids go with that water, the rest stays
         // in the wetland (see the quality step below).
@@ -2977,6 +3043,12 @@ crate::snapshot! { Basin {
         river_leakage: Option<RiverLeakage>,
         #[serde(default)]
         glacier_aquifer_share: f64,
+        #[serde(default)]
+        karst_spring_aquifer_share: f64,
+        #[serde(default)]
+        wetland_bottom_conductivity_ms: f64,
+        #[serde(default = "one")]
+        wetland_bottom_thickness_m: f64,
         land_fraction: Vec<f64>,
         total_area_km2: f64,
     }

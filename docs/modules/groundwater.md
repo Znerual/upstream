@@ -223,13 +223,22 @@ through the bed, the water balance with the water in transit closes and the leak
 ## 6. Exchanges between surface stores and groundwater
 
 `regions/common/groundwater.toml` (`[exchanges]`) and `sim/upstream-sim/src/exchanges.rs` hold the exchanges with
-the aquifer cells. `glacier_runoff_aquifer_share` (0..1, default 0) sends that share of the glacier runoff of a unit
-to its aquifer cell as recharge instead of the reach; the remainder enters the reach as before. The exchange is
-inside the day's balance (the basin water balance closes unchanged) and needs an aquifer: without one the share has
-no effect. It is tested on the Oetztal above Tumpen in validation entry 2026-12-21-08: it raises low flows but lowers
-the overall KGE (calibration 0.951 to 0.947, validation 0.949 to 0.932 at 0.1), so the switch stays 0. The karst-aquifer
-exchange and the wetland-groundwater exchange by head are not modelled: the model carries neither a karst head nor a
-wetland bottom elevation/conductance.
+the aquifer cells. All are opt-in (0 off, the model before the exchange) and tested in validation entries
+2026-12-21-08 and 2026-12-21-09:
+
+- `glacier_runoff_aquifer_share` (0..1): share of glacier runoff that recharges the aquifer cell of its unit instead
+  of the reach; remainder enters the reach. Negative on the Oetztal (low flows rise, overall KGE falls); stays 0.
+- `karst_spring_aquifer_share` (0..1): share of karst spring discharge that recharges the aquifer cell instead of the
+  reach. Negative on the Ybbs at Greimpersdorf (calibration KGE falls); stays 0.
+- `wetland_bottom_conductivity_ms` (m/s, 0 off) and `wetland_bottom_thickness_m` (m): wetland-groundwater exchange by
+  head, `Q = K A / M (h_wet - h_aq)`, with the wetland stage at the unit outlet level plus the stored depth over the
+  wetland area and the aquifer head of the cell. Positive flux leaves the wetland (recharge), negative flux is a sink
+  on the aquifer that is not a water use (it enters the wetland store). Tested on the Ybbs at Greimpersdorf (one
+  wetland unit): marginal (KGE 0.844 to 0.845 calibration, 0.854 to 0.856 validation at 1e-5 m/s); stays 0.
+
+All exchanges stay inside the day's balance (the basin water balance closes) and need an aquifer. The karst exchange
+and the wetland exchange have no nitrate/solids transfer to the wetland store in this first tool: the groundwater
+quality sees the water leaving the cell as pumping; the wetland store is not a quality box.
 
 ## 7. Tests
 

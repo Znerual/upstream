@@ -373,6 +373,9 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         local_store: false,
         hourly: None,
         glacier_aquifer_share: 0.0,
+        karst_spring_aquifer_share: 0.0,
+        wetland_bottom_conductivity_ms: 0.0,
+        wetland_bottom_thickness_m: 1.0,
     };
     let first = year_of(&data.dates[0]);
     let last = year_of(data.dates.last().ok_or("empty forcing")?);

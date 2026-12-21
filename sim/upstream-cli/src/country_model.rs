@@ -1442,8 +1442,11 @@ fn build_model(
     // `[river_leakage]` table of regions/common/groundwater.toml; docs/modules/groundwater.md).
     if let Some(path) = options.0.get("river-leakage") {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-        model.basin.glacier_aquifer_share =
-            upstream_sim::exchanges::ExchangeParams::from_toml(&text)?.glacier_runoff_aquifer_share;
+        let exchanges = upstream_sim::exchanges::ExchangeParams::from_toml(&text)?;
+        model.basin.glacier_aquifer_share = exchanges.glacier_runoff_aquifer_share;
+        model.basin.karst_spring_aquifer_share = exchanges.karst_spring_aquifer_share;
+        model.basin.wetland_bottom_conductivity_ms = exchanges.wetland_bottom_conductivity_ms;
+        model.basin.wetland_bottom_thickness_m = exchanges.wetland_bottom_thickness_m;
         if let Some(p) = upstream_sim::river_leakage::LeakageParams::from_toml_enabled(&text)? {
             if model.basin.aquifer.is_none() {
                 return Err("--river-leakage needs the aquifer".into());

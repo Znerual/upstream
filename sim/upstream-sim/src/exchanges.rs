@@ -14,12 +14,21 @@
 pub struct ExchangeParams {
     /// Share of glacier runoff that recharges the aquifer cell of its unit, 0..1.
     pub glacier_runoff_aquifer_share: f64,
+    /// Share of karst spring discharge that recharges the aquifer cell of its unit, 0..1.
+    pub karst_spring_aquifer_share: f64,
+    /// Hydraulic conductivity of the wetland bottom, m/s (0: wetland-groundwater exchange off).
+    pub wetland_bottom_conductivity_ms: f64,
+    /// Thickness of the wetland bottom layer, m (> 0).
+    pub wetland_bottom_thickness_m: f64,
 }
 
 impl Default for ExchangeParams {
     fn default() -> Self {
         Self {
             glacier_runoff_aquifer_share: 0.0,
+            karst_spring_aquifer_share: 0.0,
+            wetland_bottom_conductivity_ms: 0.0,
+            wetland_bottom_thickness_m: 1.0,
         }
     }
 }
@@ -47,9 +56,27 @@ impl ExchangeParams {
                 "glacier_runoff_aquifer_share",
                 d.glacier_runoff_aquifer_share,
             )?,
+            karst_spring_aquifer_share: num(
+                "karst_spring_aquifer_share",
+                d.karst_spring_aquifer_share,
+            )?,
+            wetland_bottom_conductivity_ms: num(
+                "wetland_bottom_conductivity_ms",
+                d.wetland_bottom_conductivity_ms,
+            )?,
+            wetland_bottom_thickness_m: num(
+                "wetland_bottom_thickness_m",
+                d.wetland_bottom_thickness_m,
+            )?,
         };
         if !(0.0..=1.0).contains(&p.glacier_runoff_aquifer_share) {
             return Err("exchanges.glacier_runoff_aquifer_share must lie in 0..1".into());
+        }
+        if !(0.0..=1.0).contains(&p.karst_spring_aquifer_share) {
+            return Err("exchanges.karst_spring_aquifer_share must lie in 0..1".into());
+        }
+        if p.wetland_bottom_conductivity_ms < 0.0 || p.wetland_bottom_thickness_m <= 0.0 {
+            return Err("exchanges: wetland conductivity must be >= 0 and thickness > 0".into());
         }
         Ok(p)
     }
@@ -73,5 +100,14 @@ mod tests {
         assert!(
             ExchangeParams::from_toml("[exchanges]\nglacier_runoff_aquifer_share = 1.5\n").is_err()
         );
+        let k =
+            ExchangeParams::from_toml("[exchanges]\nkarst_spring_aquifer_share = 0.3\n").unwrap();
+        assert!((k.karst_spring_aquifer_share - 0.3).abs() < 1e-12);
+        let w = ExchangeParams::from_toml(
+            "[exchanges]\nwetland_bottom_conductivity_ms = 1e-5\nwetland_bottom_thickness_m = 2\n",
+        )
+        .unwrap();
+        assert!((w.wetland_bottom_conductivity_ms - 1e-5).abs() < 1e-15);
+        assert!((w.wetland_bottom_thickness_m - 2.0).abs() < 1e-12);
     }
 }

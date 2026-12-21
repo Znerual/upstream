@@ -49,10 +49,13 @@ the history of later years does not bring them back.
   (`normal_depth_mm` 200, `max_depth_mm` 600, `catchment_ratio` 10 are estimates; SWAT has no
   defaults for them).
 
-Not modelled: seepage and groundwater feeding of the wetland, peat accumulation and subsidence,
-a water-table dependent evaporation, snow storage on the wetland (rain and snow are added as
-water equivalent on the day they fall), wetland water quality (nutrient retention), flooding
-from the river (the wetland is fed by local runoff, not by overbank flow of the reach).
+Not modelled: seepage and groundwater feeding of the wetland is an opt-in exchange
+(`[exchanges] wetland_bottom_conductivity_ms` and `wetland_bottom_thickness_m` of
+`regions/common/groundwater.toml`, default off; `docs/modules/groundwater.md`, validation entry
+2026-12-21-09); peat accumulation and subsidence, a water-table dependent evaporation, snow
+storage on the wetland (rain and snow are added as water equivalent on the day they fall), wetland
+water quality (nutrient retention), flooding from the river (the wetland is fed by local runoff,
+not by overbank flow of the reach).
 
 ## API
 

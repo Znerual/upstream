@@ -808,6 +808,13 @@ struct BasinData {
     /// Share of glacier runoff that recharges the aquifer cell of its unit, 0..1
     /// (`--glacier-aquifer-share`, `docs/modules/groundwater.md`); 0: all enters the reach.
     glacier_aquifer_share: f64,
+    /// Share of karst spring discharge that recharges the aquifer cell of its unit, 0..1
+    /// (`--karst-spring-aquifer-share`); 0: all enters the reach.
+    karst_spring_aquifer_share: f64,
+    /// Wetland bottom conductivity, m/s (`--wetland-bottom-conductivity-ms`; 0: exchange off).
+    wetland_bottom_conductivity_ms: f64,
+    /// Wetland bottom thickness, m (`--wetland-bottom-thickness-m`).
+    wetland_bottom_thickness_m: f64,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -1093,6 +1100,9 @@ fn load_basin_with(
         local_store: false,
         hourly: None,
         glacier_aquifer_share: 0.0,
+        karst_spring_aquifer_share: 0.0,
+        wetland_bottom_conductivity_ms: 0.0,
+        wetland_bottom_thickness_m: 1.0,
     })
 }
 
@@ -1320,6 +1330,9 @@ fn build_basin_driven(
         model = model.with_aquifer(make_aquifer(data, &a));
     }
     model.glacier_aquifer_share = data.glacier_aquifer_share.clamp(0.0, 1.0);
+    model.karst_spring_aquifer_share = data.karst_spring_aquifer_share.clamp(0.0, 1.0);
+    model.wetland_bottom_conductivity_ms = data.wetland_bottom_conductivity_ms.max(0.0);
+    model.wetland_bottom_thickness_m = data.wetland_bottom_thickness_m.max(1e-6);
     if let Some(share) = karst_share {
         model = model.with_karst(basin::Karst::new(decode_karst(x), share.to_vec()));
     }
@@ -2083,6 +2096,15 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     if !(0.0..=1.0).contains(&glacier_aquifer_share) {
         return Err("--glacier-aquifer-share must lie in 0..1".into());
     }
+    let karst_spring_aquifer_share: f64 = options.get("karst-spring-aquifer-share", 0.0)?;
+    if !(0.0..=1.0).contains(&karst_spring_aquifer_share) {
+        return Err("--karst-spring-aquifer-share must lie in 0..1".into());
+    }
+    let wetland_bottom_conductivity_ms: f64 = options.get("wetland-bottom-conductivity-ms", 0.0)?;
+    let wetland_bottom_thickness_m: f64 = options.get("wetland-bottom-thickness-m", 1.0)?;
+    if wetland_bottom_conductivity_ms < 0.0 || wetland_bottom_thickness_m <= 0.0 {
+        return Err("wetland bottom conductivity must be >= 0 and thickness > 0".into());
+    }
     let started = std::time::Instant::now();
     let snow = snow_model(&options)?;
     let glaciers = glacier_cmd::GlacierSetup::from_options(&options)?;
@@ -2113,6 +2135,9 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     data.glaciers = glaciers;
     data.glacier_aquifer_share = glacier_aquifer_share;
+    data.karst_spring_aquifer_share = karst_spring_aquifer_share;
+    data.wetland_bottom_conductivity_ms = wetland_bottom_conductivity_ms;
+    data.wetland_bottom_thickness_m = wetland_bottom_thickness_m;
     data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     let karst_share = spatial_inputs(&options, &mut data, groundwater)?;
     println!(
@@ -2851,6 +2876,9 @@ mod tests {
             channel_routing_km2: None,
             local_store: false,
             glacier_aquifer_share: 0.0,
+            karst_spring_aquifer_share: 0.0,
+            wetland_bottom_conductivity_ms: 0.0,
+            wetland_bottom_thickness_m: 1.0,
         }
     }
 

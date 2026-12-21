@@ -32,4 +32,14 @@ source = "river package of MODFLOW (Harbaugh 2005, USGS TM 6-A16); riverbed cond
 # exchange. Tested on the Oetztal calibration/validation split (validation entry 2026-12-21-08):
 # low flows rise, overall KGE falls (0.951/0.949 to 0.947/0.932 at 0.1), so the switch stays off.
 [exchanges]
+# Glacier runoff to the aquifer cell (validation entry 2026-12-21-08): tested on the Oetztal,
+# low flows rise but overall KGE falls; off.
 glacier_runoff_aquifer_share = 0.0
+# Share of karst spring discharge to the aquifer cell (validation entry 2026-12-21-09): tested
+# on the Ybbs at Greimpersdorf, calibration KGE falls; off.
+karst_spring_aquifer_share = 0.0
+# Wetland bottom conductivity and thickness (validation entry 2026-12-21-09): the wetland stage
+# is the unit outlet level plus the stored depth; 0 switches the exchange off. Tested on the
+# Ybbs at Greimpersdorf, marginal; off.
+wetland_bottom_conductivity_ms = 0.0
+wetland_bottom_thickness_m = 1.0
