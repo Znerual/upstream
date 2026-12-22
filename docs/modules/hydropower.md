@@ -147,6 +147,24 @@ stances of the four laws. Budget: the fund keeps half the sales of the plants th
 EUR/MWh), pays half the premium of the programme, and the electricity part of the network running cost (30 % of the
 per-m3 rate) follows the price index.
 
+### Hourly balance (opt-in)
+
+`enabled = true` in `regions/<region>/power_balance.toml` replaces the thermal generation, the exchange, the emissions and the price of the
+season's mix by an hourly balance. It is off in every region. It needs `energy/` in the package (`units-energy.csv`, `capacity.csv`,
+`wind-shape.bin`, `wind-shape.json`); no build step writes it into the package yet.
+
+- **Generation**: wind and solar by hour from the daily weather of every unit (`upstream_sim::power`); run of river and the release of the
+  storage plants by day from the simulated flows, with the plants and laws of the player and without.
+- **Load**: the season's consumption less 2.1 % losses of pumped storage, by hour from season, day type and temperature.
+- **Dispatch** (`upstream_game::power_balance`): reservoirs, pumped storage, thermal plants in merit order, imports at a rising price;
+  unserved load only beyond the import capacity.
+- **Levers** (`power_balance/season.rs`): the season is balanced with the player's levers and without. The renewables programme scales wind
+  and solar, the carbon price counts where it exceeds the market's 12 EUR/t, the peaking limit moves its peak energy into a flat
+  part, the player's pumped storage adds power and energy. The price index is the ratio of the two mean prices.
+- **Years** before the first thermal capacity of the table (2015) keep the seasonal balance; so do seasons whose series are damaged.
+
+Validation, and a fault of the storage inflow that it found: entry 2026-12-22-07.
+
 ## 5. Map and windows
 
 Hydropower view (`hydro_views.rs`, one level, region data): units with a plant washed by the state of the river at the
@@ -183,6 +201,7 @@ price and the residual-flow law move the emissions and the output.
 - Peak hours, design factor, tailwater coefficient, the carbon-price responses, the programme and all group weights are
   estimates; the 1950s mix rests on a GDP elasticity derived from E-Control (offline only).
 - The country package resolves the plants with the flows of the validation run; the game's own mean flows of a country
-  package are area-scaled from the outlet record.
+  package are area-scaled from the outlet record. The storage plants therefore generate about twice their published energy in the
+  campaign (14.4 against 7.3 TWh a year; entry 2026-12-22-07); not fixed yet.
 - The country game package of the 1,216 units has no water bodies yet; its linked plants run with their own stores
   until it is re-exported with them.

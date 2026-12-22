@@ -31,8 +31,10 @@ fn main() {
     .expect("the package loads");
     println!(
         "year,season,demand,hydro,wind_solar,biomass,thermal,net_imports,power_mt,power_base_mt,price_index,\
-         wind,pv,other,pumped,curtailed,unserved,unserved_hours,peak_import_mw,price,seconds"
+         wind,pv,other,pumped,curtailed,unserved,unserved_hours,peak_import_mw,price,seconds,river,storage,small,rest"
     );
+    // Energy of every package plant over the run, MWh (`UPSTREAM_PLANTS=FILE`).
+    let mut plants: Vec<f64> = Vec::new();
     loop {
         let t = std::time::Instant::now();
         let o = c.advance(&mut g).expect("the season plays");
@@ -43,8 +45,24 @@ fn main() {
             continue;
         };
         let h = m.hourly.clone().unwrap_or_default();
+        if let Some(s) = c.hydro.as_ref().and_then(|h| h.last.as_ref()) {
+            plants.resize(s.plants.len().max(plants.len()), 0.0);
+            for (sum, p) in plants.iter_mut().zip(&s.plants) {
+                *sum += p.energy_mwh;
+            }
+        }
+        let gwh = |v: &[f64]| v.iter().sum::<f64>() / 1000.0;
+        let (river, storage, small, rest) = c.hydro.as_ref().map_or((0.0, 0.0, 0.0, 0.0), |x| {
+            let last = x.last.as_ref();
+            (
+                gwh(&x.daily.river_mwh),
+                gwh(&x.daily.storage_mwh),
+                last.map_or(0.0, |s| s.small_gwh),
+                last.map_or(0.0, |s| s.rest_gwh),
+            )
+        });
         println!(
-            "{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.4},{:.4},{:.4},{:.1},{:.1},{:.1},{:.1},{:.2},{:.3},{},{:.0},{:.2},{:.2}",
+            "{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.4},{:.4},{:.4},{:.1},{:.1},{:.1},{:.1},{:.2},{:.3},{},{:.0},{:.2},{:.2},{:.1},{:.1},{:.1},{:.1}",
             m.year,
             m.season_in_year,
             m.demand_gwh,
@@ -65,7 +83,15 @@ fn main() {
             h.unserved_hours,
             h.peak_import_mw,
             h.price_eur_mwh,
-            t.elapsed().as_secs_f64()
+            t.elapsed().as_secs_f64(),
+            river,
+            storage,
+            small,
+            rest
         );
+    }
+    if let Some(file) = std::env::var_os("UPSTREAM_PLANTS") {
+        let lines: Vec<String> = plants.iter().map(|e| format!("{e:.0}")).collect();
+        std::fs::write(file, lines.join("\n")).expect("the plant file");
     }
 }

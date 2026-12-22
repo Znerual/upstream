@@ -177,7 +177,9 @@ impl Power {
             .collect();
         let weather: Vec<UnitWeather> = package.forcing
             [from * units * VARIABLES..to * units * VARIABLES]
-            .chunks_exact(VARIABLES)
+            .as_chunks::<VARIABLES>()
+            .0
+            .iter()
             .map(|v| UnitWeather {
                 wind_2m_ms: f64::from(v[5]),
                 radiation_mj: f64::from(v[4]),
