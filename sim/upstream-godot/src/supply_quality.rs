@@ -43,8 +43,8 @@ use upstream_sim::{
         loads::Loads,
         river::{RiverParams, RiverQuality},
         sources::{
-            LeachingWater, Plant, SourceParams, TreatmentLevel, UnitSources, interflow_share,
-            regional_surplus_factor, running_surplus_mm, unit_day,
+            LeachingWater, Plant, SourceParams, SubsurfaceLoss, TreatmentLevel, UnitSources,
+            interflow_share, regional_surplus_factor, running_surplus_mm, unit_day,
         },
         supply::{NodePeople, SourceClass, SupplyParams, SupplySystem, stage_by_name},
         treatment::TreatmentTrain,
@@ -238,6 +238,9 @@ pub struct SupplyQuality {
     /// Factors of the unit's region on the national nitrogen surplus of cropland and grassland
     /// (`sources::regional_surplus_factor`); empty without `nitrogen-units.csv`: 1.
     regional_surplus: Vec<[f64; 2]>,
+    /// Atmospheric nitrogen deposition on the land outside the farms, kg N per ha and year
+    /// (`deposition-units.csv`; empty without it: `nutrients.deposition_n` everywhere).
+    other_deposition: Vec<f64>,
     /// Mean slope of every unit, percent (`nitrogen-units.csv`; empty without it).
     slope_pct: Vec<f64>,
     /// Share of the leached nitrogen that takes the interflow (`sources::interflow_share`), from
@@ -424,6 +427,40 @@ fn read_boundary_water(
     Ok(out)
 }
 
+/// Atmospheric nitrogen deposition on the land outside the farms of every unit, kg N per ha and year, from the
+/// optional table `deposition-units.csv` (`pipeline/loads_deposition_emep.py`): the forest value on the tree
+/// cover, the open-land value on the rest. Empty without the table.
+fn read_deposition_units(dir: &Path, units: usize) -> Result<Vec<f64>, String> {
+    let Ok(text) = fs::read_to_string(dir.join("deposition-units.csv")) else {
+        return Ok(Vec::new());
+    };
+    let cover = fs::read_to_string(dir.join("landuse-units.csv"))
+        .map_err(|e| format!("landuse-units.csv: {e}"))?;
+    let cover = rows(&cover, "landuse-units.csv")?;
+    let mut tree_share = vec![0.0; units];
+    for k in 0..cover.len() {
+        let u = cover.number(k, "unit")? as usize;
+        let g = |name: &str| cover.number(k, name).unwrap_or(0.0);
+        let open = g("shrub_ha") + g("bare_ha") + g("wetland_ha") + g("built_ha");
+        if u < units && g("tree_ha") + open > 0.0 {
+            tree_share[u] = g("tree_ha") / (g("tree_ha") + open);
+        }
+    }
+    let t = rows(&text, "deposition-units.csv")?;
+    let mut out = vec![f64::NAN; units];
+    for k in 0..t.len() {
+        let u = t.number(k, "unit")? as usize;
+        if u < units {
+            out[u] = tree_share[u] * t.number(k, "forest_kg_ha")?
+                + (1.0 - tree_share[u]) * t.number(k, "open_kg_ha")?;
+        }
+    }
+    if out.iter().any(|x| !x.is_finite()) {
+        return Err("deposition-units.csv does not cover every unit".into());
+    }
+    Ok(out)
+}
+
 /// Regional nitrogen of the units from the optional table `nitrogen-units.csv`
 /// (`pipeline/loads_nitrogen_units.py`): the factors on the national surplus of cropland and of grassland,
 /// with the shares that follow the livestock (`nutrients.crop_livestock_share`,
@@ -477,7 +514,12 @@ impl SupplyQuality {
         else {
             return Vec::new();
         };
-        if self.redox.is_empty() || half_life <= 0.0 {
+        // The subsurface loss law holds the loss in the aquifer already.
+        let in_law = self
+            .table
+            .num("nutrients.subsurface_seepage_share")
+            .is_some();
+        if self.redox.is_empty() || half_life <= 0.0 || in_law {
             return Vec::new();
         }
         let overrides: Vec<(String, f64)> = std::env::var("UPSTREAM_DENIT_SHARES")
@@ -618,6 +660,9 @@ impl SupplyQuality {
             p_background: table.need("nutrients.p_background")?,
             deposition_n: table.num("nutrients.deposition_n").unwrap_or(0.0),
             deposition_leaching: table.need("nutrients.deposition_leaching")?,
+            deposition_on_farmland: table
+                .num("nutrients.deposition_on_farmland")
+                .is_none_or(|x| x != 0.0),
             salt_dose_g_m2: table.need("roads.salt_dose_g_m2")?,
             road_width_m: table.need("roads.width_m")?,
             salt_below_c: table.need("roads.salt_below_c")?,
@@ -663,6 +708,7 @@ impl SupplyQuality {
             water_mm: Vec::new(),
             surplus_mean_mm: Vec::new(),
             regional_surplus,
+            other_deposition: read_deposition_units(dir, units)?,
             slope_pct,
             interflow: Vec::new(),
             air_ema: vec![8.0; units],
@@ -916,6 +962,8 @@ impl SupplyQuality {
                 cropland_ha: crop,
                 grassland_ha: grass,
                 other_land_ha: other,
+                other_deposition_n: self.other_deposition.get(u).copied(),
+                subsurface_loss: self.subsurface_loss(u),
                 salted_road_km: self.roads_km[u] * road_salt,
                 n_surplus_multiplier: fertiliser,
                 overflow_factor: self.overflow_factor.get(u).copied().unwrap_or(1.0),
@@ -930,6 +978,32 @@ impl SupplyQuality {
         }
         self.year = year;
         self.dirty = false;
+    }
+
+    /// Loss law of a unit between the soil and the groundwater (`nutrients.subsurface_seepage_share` switches it
+    /// on), with the coefficients of its rock type and the running precipitation surplus.
+    fn subsurface_loss(&self, u: usize) -> Option<SubsurfaceLoss> {
+        let steep = self.table.num("nutrients.subsurface_seepage_share")?;
+        // Flat land: the groundwater is the seepage; it falls to the share of steep land at the slope given.
+        let seepage_share = match (
+            self.table.num("nutrients.subsurface_seepage_slope_pct"),
+            self.slope_pct.get(u),
+        ) {
+            (Some(full), Some(slope)) if full > 0.0 => {
+                steep + (1.0 - steep) * (1.0 - slope / full).clamp(0.0, 1.0)
+            }
+            _ => steep,
+        };
+        let rock = self.redox.get(u).copied().unwrap_or(RedoxType::Other).key();
+        let of_rock = |name: &str| self.table.num(&format!("subsurface_loss.{name}_{rock}"));
+        Some(SubsurfaceLoss {
+            water_mm: self.surplus_mean_mm.get(u).copied()?,
+            soil_exponent: self.table.num("subsurface_loss.soil_exponent")?,
+            k1: of_rock("k1")?,
+            k2: of_rock("k2")?,
+            b: of_rock("b")?,
+            seepage_share,
+        })
     }
 
     /// Public sewer share of the year (the series of the region, at the programme lead).
@@ -1155,6 +1229,12 @@ impl SupplyQuality {
             .table
             .num("nutrients.interflow_slope_from_pct")
             .zip(self.table.num("nutrients.interflow_slope_full_pct"));
+        // With the subsurface loss law all water leaving the soil carries the same concentration, whatever the slope.
+        let slope_range = self
+            .table
+            .num("nutrients.subsurface_seepage_share")
+            .map(|_| (-1.0, 0.0))
+            .or(slope_range);
         if let (Some((from, full)), true) = (slope_range, self.slope_pct.len() == n) {
             self.interflow = (0..n)
                 .map(|u| {
@@ -1495,7 +1575,7 @@ upstream_sim::snapshot! { SupplyQuality {
         year: i32,
         dirty: bool,
     }
-    fixed { units, base, boundary_water, regional_surplus, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
+    fixed { units, base, boundary_water, regional_surplus, other_deposition, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
     runtime { distances_km }
 } }
 
@@ -1520,6 +1600,24 @@ mod tests {
             follow_intake_factors(&mut now, &[], &[3650.0, 3650.0]);
         }
         assert!(now[0] > want && now[0] < 1.0);
+    }
+
+    #[test]
+    fn the_deposition_table_weighs_forest_and_open_land() {
+        let dir = std::env::temp_dir().join(format!("upstream-deposition-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert!(read_deposition_units(&dir, 2).unwrap().is_empty());
+        let cover = "unit,tree_ha,shrub_ha,grass_ha,crop_ha,built_ha,bare_ha,wetland_ha\n0,30,0,500,500,10,0,0\n1,0,0,10,0,0,0,0\n";
+        fs::write(dir.join("landuse-units.csv"), cover).unwrap();
+        fs::write(
+            dir.join("deposition-units.csv"),
+            "unit,forest_kg_ha,open_kg_ha\n0,20,12\n1,20,12\n",
+        )
+        .unwrap();
+        // Farmland does not count: 30 ha of forest and 10 ha of built-up land.
+        assert_eq!(read_deposition_units(&dir, 2).unwrap(), vec![18.0, 12.0]);
+        assert!(read_deposition_units(&dir, 3).is_err(), "a unit is missing");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

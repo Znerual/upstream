@@ -959,6 +959,8 @@ class Catchment:
                        self.dir / "grid/dem", out / "nitrogen-units.csv", *(["--owners", owners] if owners.exists() else ["--geo", q["eurostat_geo"]]))
             else:
                 print("loads: no land cover on the grid or no country borders, every unit keeps the national nitrogen surplus")
+        if src.get("deposition") == "emep" and self.missing("loads/deposition-units.csv"):
+            python("loads_deposition_emep.py", ROOT / "data/raw/emep", labels, out / "deposition-units.csv")
         if src.get("roads") == "osm-geofabrik" and self.missing("loads/roads-units.csv"):
             pbf = ROOT / "data/raw/osm" / pathlib.Path(q["geofabrik_url"]).name
             if not pbf.exists():

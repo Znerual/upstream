@@ -141,6 +141,7 @@ fn body_mean(r: &NitrateRun, values: &[f64], t: RedoxType) -> (f64, usize) {
 fn measure_tap_water_nitrate_on_the_packages() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut tuned_error = 0.0;
+    let mut off = Vec::new();
     for name in ["ybbs-greimpersdorf", "ybbs-opponitz"] {
         let packages = std::env::var("UPSTREAM_TAP_PACKAGES")
             .map_or_else(|_| root.join("data/export"), std::path::PathBuf::from);
@@ -173,7 +174,9 @@ fn measure_tap_water_nitrate_on_the_packages() {
             if tunes && gw.is_finite() {
                 tuned_error += ((gw - mean) / mean).powi(2);
                 // The tuned bodies hold their GZUEV means within a fifth.
-                assert!((gw - mean).abs() < 0.2 * mean, "{body}: {gw}");
+                if (gw - mean).abs() >= 0.2 * mean {
+                    off.push(format!("{name}, {body}: {gw:.1} against {mean}"));
+                }
             }
         }
         for (u, t) in r.tap.iter().enumerate() {
@@ -188,6 +191,7 @@ fn measure_tap_water_nitrate_on_the_packages() {
         assert!(sorted.last().copied().unwrap_or(0.0) < 2.0 * 35.5);
         assert!(sorted[sorted.len() / 2] < 10.0);
     }
+    assert!(off.is_empty(), "{off:?}");
     println!(
         "tuning objective (sum of squared relative errors of the tuning bodies): {tuned_error:.4}"
     );

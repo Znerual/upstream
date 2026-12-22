@@ -216,3 +216,70 @@ source = "Exponent of the destination population in the commuting gravity law, g
 value = 82.0
 status = "verified"
 source = "Distance scale r of the exponential distance kernel exp(-d/r) of the same fit, 82 +- 2 km (Balcan et al. 2009, table 1). Distances are along the river network between unit midpoints (sim/upstream-sim/src/quality/epidemic.rs, network_distances_km)."
+
+# Loss of nitrogen between the soil and the groundwater (quality::sources::SubsurfaceLoss); a region switches it on with
+# nutrients.subsurface_seepage_share.
+[subsurface_loss.soil_exponent]
+value = 0.85
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), section 4.3: seepage concentration = surplus^0.85 x 100 / water leaving the soil."
+[subsurface_loss.k1_molasse]
+value = 68561.63
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (loose rock, weakly permeable; the assignment of the Tertiary basin fills is ours)."
+[subsurface_loss.k2_molasse]
+value = -1.96
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (loose rock, weakly permeable; the assignment of the Tertiary basin fills is ours)."
+[subsurface_loss.b_molasse]
+value = 0.64
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (loose rock, weakly permeable; the assignment of the Tertiary basin fills is ours)."
+[subsurface_loss.k1_quaternary]
+value = 2752.22
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (loose rock, permeable)."
+[subsurface_loss.k2_quaternary]
+value = -1.54
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (loose rock, permeable)."
+[subsurface_loss.b_quaternary]
+value = 0.64
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (loose rock, permeable)."
+[subsurface_loss.k1_flysch]
+value = 1.8
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, weakly permeable; the assignment is ours)."
+[subsurface_loss.k2_flysch]
+value = 0.08
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, weakly permeable; the assignment is ours)."
+[subsurface_loss.b_flysch]
+value = 0.85
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, weakly permeable; the assignment is ours)."
+[subsurface_loss.k1_carbonate]
+value = 78.0
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, permeable)."
+[subsurface_loss.k2_carbonate]
+value = -0.67
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, permeable)."
+[subsurface_loss.b_carbonate]
+value = 0.85
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, permeable)."
+[subsurface_loss.k1_other]
+value = 1.8
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, weakly permeable (crystalline); the assignment is ours)."
+[subsurface_loss.k2_other]
+value = 0.08
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, weakly permeable (crystalline); the assignment is ours)."
+[subsurface_loss.b_other]
+value = 0.85
+status = "verified"
+source = "STOBIMO Naehrstoffe, final report (BMLFUW 2011), table 16: MONERIS coefficients of the loss in the unsaturated zone and the groundwater, as adapted to Austrian catchments (solid rock, weakly permeable (crystalline); the assignment is ours)."

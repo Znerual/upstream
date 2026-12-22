@@ -100,6 +100,14 @@ licence = "as euro-cordex"
 notes = "All 16 runs, completed 2026-11-25 through the LIU index (esg-dn1.nsc.liu.se); MOHC-HadGEM2-ES with CCLM4-8-17 is broken at the source and skipped by cordex_convert.py, so the fit has 15 runs."
 
 [[source]]
+folder = "emep"
+how = "step"
+by = "build_region.py --steps loads with deposition = \"emep\" (loads_deposition_emep.py, OPeNDAP window of thredds.met.no, EMEP MSC-W rv5.3, reporting 2024)"
+group = "exp"
+licence = "NLOD and CC BY 4.0 (EMEP/MSC-W, Norwegian Meteorological Institute)"
+notes = "No region switches it on (validation entry 2026-12-22-04)."
+
+[[source]]
 folder = "eurostat"
 how = "step"
 by = "build_region.py --steps loads (loads_surplus_eurostat.py, Eurostat API aei_pr_gnb)"

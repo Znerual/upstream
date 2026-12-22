@@ -24,8 +24,10 @@
 //!   nutrient balance) splits into a leaching part, which reaches the aquifer and the springs
 //!   through the vadose zone ([`super::aquifer::Vadose`]), and a surface delivery part that
 //!   enters the river with the runoff ([`super::loads::diffuse_agri_load`], after SPARROW,
-//!   Smith et al. 1997, and Global NEWS, Seitzinger et al. 2005). Atmospheric deposition on
-//!   all land leaches at a class-independent fraction (optional, zero by default).
+//!   Smith et al. 1997, and Global NEWS, Seitzinger et al. 2005). Atmospheric deposition
+//!   leaches at a class-independent fraction (optional, zero by default): on all land, or on the land
+//!   outside the farms when the surplus is a balance that counts the deposition on farmland already
+//!   ([`SourceParams::deposition_on_farmland`]).
 //! - Road salt: on days with air temperature below a threshold, the salted road length times
 //!   its width times a dose per day enters as dissolved solids (chloride and sodium). The dose
 //!   is an input; the order of magnitude follows published Alpine road-salt budgets (about 5
@@ -82,6 +84,43 @@ pub struct Plant {
     pub level: TreatmentLevel,
 }
 
+/// Nitrogen lost between the soil surplus and the groundwater, after MONERIS as adapted to Austria
+/// (STOBIMO Naehrstoffe, final report 2011, sections 4.2.4.3 and 4.3, tables 12 and 16). It takes the place of
+/// the leaching share, the water factor and the first-order loss in the aquifer cell.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SubsurfaceLoss {
+    /// Water leaving the soil, mm per year.
+    pub water_mm: f64,
+    /// Exponent of the surplus after the loss in the soil (0.85).
+    pub soil_exponent: f64,
+    /// Coefficients of the rock: loss factor `1 / (1 + k1 q^k2)` and exponent `b` of the concentration.
+    pub k1: f64,
+    pub k2: f64,
+    pub b: f64,
+    /// Share of the seepage concentration in the groundwater; the rest has the base-flow concentration. The
+    /// report puts measured groundwater between the two.
+    pub seepage_share: f64,
+}
+
+impl SubsurfaceLoss {
+    /// Nitrogen concentrations of the seepage below the soil and of the base flow, mg N/L, for a surplus in
+    /// kg N per ha and year. Neither exceeds the concentration without any loss.
+    pub fn concentrations(&self, surplus_kg_ha: f64) -> [f64; 2] {
+        let (s, q) = (surplus_kg_ha.max(0.0), self.water_mm.max(1.0));
+        let potential = s * 100.0 / q;
+        let seepage = s.powf(self.soil_exponent) * 100.0 / q;
+        let base_flow = potential.powf(self.b) / (1.0 + self.k1 * q.powf(self.k2));
+        [seepage.min(potential), base_flow.min(potential)]
+    }
+
+    /// Nitrogen that the water leaving the soil carries, kg per ha and year.
+    pub fn load_kg_ha(&self, surplus_kg_ha: f64) -> f64 {
+        let [seepage, base_flow] = self.concentrations(surplus_kg_ha);
+        let w = self.seepage_share.clamp(0.0, 1.0);
+        (w * seepage + (1.0 - w) * base_flow) * self.water_mm.max(1.0) / 100.0
+    }
+}
+
 /// Static description of the sources in one unit catchment.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitSources {
@@ -100,6 +139,13 @@ pub struct UnitSources {
     pub grassland_ha: f64,
     /// All other land (forest, shrub, bare, snow, wetland) for deposition and background.
     pub other_land_ha: f64,
+    /// Atmospheric nitrogen deposition on the other land, kg N per ha and year; `None` takes
+    /// [`SourceParams::deposition_n`].
+    #[serde(default)]
+    pub other_deposition_n: Option<f64>,
+    /// Loss between the soil and the groundwater; `None`: the leaching share and the water factor.
+    #[serde(default)]
+    pub subsurface_loss: Option<SubsurfaceLoss>,
     /// Length of salted roads, km.
     pub salted_road_km: f64,
     /// Factor on the overflow share of the plant load on heavy-runoff days (storm-water
@@ -198,6 +244,8 @@ impl Default for UnitSources {
             cropland_ha: 0.0,
             grassland_ha: 0.0,
             other_land_ha: 0.0,
+            other_deposition_n: None,
+            subsurface_loss: None,
             salted_road_km: 0.0,
             overflow_factor: 1.0,
             n_surplus_multiplier: 1.0,
@@ -216,6 +264,17 @@ impl UnitSources {
     /// Land area counted for nutrients, ha.
     pub fn land_ha(&self) -> f64 {
         self.cropland_ha + self.grassland_ha + self.other_land_ha
+    }
+
+    /// Atmospheric nitrogen on the land that the surplus does not hold yet, kg per year.
+    pub fn deposition_kg(&self, p: &SourceParams) -> f64 {
+        let general = p.deposition_n.max(0.0);
+        let farmland = if p.deposition_on_farmland {
+            general * (self.cropland_ha + self.grassland_ha)
+        } else {
+            0.0
+        };
+        farmland + self.other_deposition_n.unwrap_or(general).max(0.0) * self.other_land_ha
     }
 }
 
@@ -243,6 +302,9 @@ pub struct SourceParams {
     /// the share that leaches to groundwater.
     pub deposition_n: f64,
     pub deposition_leaching: f64,
+    /// Whether the deposition also falls on cropland and grassland. False when the surplus is a gross
+    /// nutrient balance, whose inputs include it (Eurostat aei_pr_gnb, item I_OTH_DEP).
+    pub deposition_on_farmland: bool,
     /// Upper bound of the runoff scaling of surface delivery (see `diffuse_agri_load`).
     pub max_runoff_scale: f64,
     /// Road salt (as dissolved solids) per salted day, g per m2 of road surface; the road
@@ -277,6 +339,7 @@ impl Default for SourceParams {
             p_background: 0.05,
             deposition_n: 0.0,
             deposition_leaching: 0.25,
+            deposition_on_farmland: true,
             max_runoff_scale: 8.0,
             salt_dose_g_m2: 10.0,
             road_width_m: 7.0,
@@ -356,7 +419,7 @@ pub fn unit_day(
             p.max_runoff_scale,
         );
     let deposition_surface = diffuse_agri_load(
-        p.deposition_n.max(0.0) * u.land_ha(),
+        u.deposition_kg(p),
         1.0,
         p.n_surface_delivery,
         runoff_mm,
@@ -370,17 +433,31 @@ pub fn unit_day(
     };
     // Leaching of the fields and the peat; field drains carry their share to the river.
     let water = u.leaching_water_factor.clamp(0.0, 1.0);
-    let field_leach_g =
-        (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0) + u.peat_n_kg_year.max(0.0)) * water * 1000.0
-            / 365.0;
+    let (field_leach_g, deposition_leach_g) = match &u.subsurface_loss {
+        Some(loss) if u.land_ha() > 0.0 => {
+            // The law is not linear: it takes the mean surplus of the unit, and the parts share the result.
+            let field = n_surplus_kg + u.peat_n_kg_year.max(0.0);
+            let total = field + u.deposition_kg(p);
+            let kept = if total > 0.0 {
+                loss.load_kg_ha(total / u.land_ha()) * u.land_ha() / total
+            } else {
+                0.0
+            };
+            (
+                field * kept * 1000.0 / 365.0,
+                u.deposition_kg(p) * kept * 1000.0 / 365.0,
+            )
+        }
+        _ => (
+            (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0) + u.peat_n_kg_year.max(0.0))
+                * water
+                * 1000.0
+                / 365.0,
+            u.deposition_kg(p) * p.deposition_leaching.clamp(0.0, 1.0) * water * 1000.0 / 365.0,
+        ),
+    };
     let drained_g = field_leach_g * u.drained_leaching_share.clamp(0.0, 1.0);
-    let seeping_g = field_leach_g - drained_g
-        + p.deposition_n.max(0.0)
-            * u.land_ha()
-            * p.deposition_leaching.clamp(0.0, 1.0)
-            * water
-            * 1000.0
-            / 365.0;
+    let seeping_g = field_leach_g - drained_g + deposition_leach_g;
     // The seeping nitrogen takes the paths of the water: the interflow part follows the day's runoff.
     let interflow = u.interflow_leaching_share.clamp(0.0, 1.0);
     let interflow_g = diffuse_agri_load(
@@ -705,6 +782,63 @@ mod tests {
         let on = unit_day(&u, &p, 2.0, 2.0, 10.0);
         assert!(on.leaching_n_g > off.leaching_n_g);
         assert!(on.to_river.n_g > off.to_river.n_g);
+    }
+
+    /// The Austrian MONERIS law, hand-computed for weakly permeable loose rock (k1 68,561.63, k2 -1.96, b 0.64),
+    /// 25 kg N/ha and 173 mm: potential 14.45 mg N/L, seepage 25^0.85 x 100 / 173 = 8.92, base flow
+    /// 14.45^0.64 / (1 + 2.813) = 1.449.
+    #[test]
+    fn the_subsurface_loss_follows_the_austrian_moneris_law() {
+        let mut loss = SubsurfaceLoss {
+            water_mm: 173.0,
+            soil_exponent: 0.85,
+            k1: 68_561.63,
+            k2: -1.96,
+            b: 0.64,
+            seepage_share: 0.0,
+        };
+        let [seepage, base_flow] = loss.concentrations(25.0);
+        assert!((seepage - 8.92).abs() < 0.01, "{seepage}");
+        assert!((base_flow - 1.449).abs() < 0.01, "{base_flow}");
+        assert!((loss.load_kg_ha(25.0) - base_flow * 1.73).abs() < 1e-9);
+        loss.seepage_share = 1.0;
+        assert!((loss.load_kg_ha(25.0) - seepage * 1.73).abs() < 1e-9);
+        assert_eq!(loss.load_kg_ha(0.0), 0.0);
+        // Never more than the surplus, also where the exponent would raise it.
+        assert!(loss.load_kg_ha(0.5) <= 0.5 + 1e-12);
+        // In a unit the law replaces the leaching share.
+        let u = UnitSources {
+            subsurface_loss: Some(loss),
+            ..unit()
+        };
+        let p = SourceParams::default();
+        let day = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        let surplus = (100.0 * 40.0 + 400.0 * 25.0) / 2000.0;
+        let want = loss.load_kg_ha(surplus) * 2000.0 * 1000.0 / 365.0;
+        assert!((day.leaching_n_g - want).abs() < 1e-6 * want);
+    }
+
+    /// A balance that counts the deposition of the farmland gets none on top; the other land takes its own
+    /// value where one is given (hand-computed: 1,500 ha of other land, 500 ha of farmland).
+    #[test]
+    fn deposition_is_not_counted_twice_on_farmland() {
+        let mut p = SourceParams {
+            deposition_n: 10.0,
+            ..SourceParams::default()
+        };
+        let mut u = unit();
+        assert_eq!(u.deposition_kg(&p), 20_000.0);
+        p.deposition_on_farmland = false;
+        assert_eq!(u.deposition_kg(&p), 15_000.0);
+        u.other_deposition_n = Some(18.0);
+        assert_eq!(u.deposition_kg(&p), 27_000.0);
+        p.deposition_on_farmland = true;
+        assert_eq!(u.deposition_kg(&p), 32_000.0);
+        // Leaching: (surplus x 0.3 + deposition x 0.25) / 365.
+        let day = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        let surplus_kg = 100.0 * 40.0 + 400.0 * 25.0;
+        let want = (surplus_kg * 0.3 + 32_000.0 * 0.25) * 1000.0 / 365.0;
+        assert!((day.leaching_n_g - want).abs() < 1e-6 * want);
     }
 
     #[test]
