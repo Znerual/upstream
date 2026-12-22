@@ -167,14 +167,12 @@ Non-negative states are asserted in the long runs.
 - **River nitrate against measurements** (validation entry 2026-12-17, nitrogen surplus of the regions; mean 2015-2019, 10 km
   map): 93 to 95 % of the resolved rivers are within a factor 2, median ratio 0.95; on 5 km 90 %, ratio 0.89. The Krems at Ansfelden stays at a fifth of
   the measurement: its catchment shares a unit with a larger area and is not resolved on either map.
-- **Groundwater of single gravel bodies.** Leibnitzer Feld (0.34 of the measurement on 10 km, 0.36 on 5 km), Welser Heide (0.46,
-  0.28) and Eferdinger Becken (0.44, 0.57) are too low; their cells mix them with the land around. The arable east
-  (Parndorfer Platte 0.3, Marchfeld 0.6, Suedliches Wiener Becken-Ostrand [DUJ] 0.2) is too low: few animals, and probably mineral
-  fertiliser above the national mean, which the model does not know.
-- **South-eastern Molasse hills.** Hügelland zwischen Mur und Raab and Hügelland Raab West stay 2.5 to 3.4 times too high
-  (entry 2026-12-21-06). Lowering the interflow slope ramp helps the hills but lowers the median groundwater ratio from
-  0.95 to 0.80 and worsens both halves; adding Molasse percolation (1, 2, 4 mm/day) does not move the hills and worsens
-  the arable east. Both negative, main unchanged.
+- **Judge nitrate on campaigns from 1961** (entry 2026-12-22-01). A run that starts in 2013 scores the start state, not the
+  model: its median groundwater ratio was 0.95 where a campaign gave 1.47. With the ramp of 2 to 10 % the campaign gives
+  1.19 and errors of 0.499 / 0.503 (halves 0 / 1); the rivers 0.325 / 0.332 with a median ratio of 1.00.
+- **Arable east too low**: Suedliches Wiener Becken-Ostrand [DUJ] 0.31 of the measurement, Wulkatal 0.33, Parndorfer Platte
+  0.34. The seepage water itself is too dilute there, so the source or the water factor is at fault.
+- **South-eastern Molasse hills too high**: Huegelland Raab West 4.2 times, Huegelland zwischen Mur und Raab 2.8 times.
 - **Dry brooks.** Where the hydrology leaves a small stream almost dry (Bavarian Molasse, Weinviertel), the waste water
   of a plant is hardly diluted; five units have less than 0.02 m3/s below a plant.
 - Groundwater nitrate against the GZUEV groundwater bodies (2015-2019 means, BML Nitratbericht 2024,
@@ -541,7 +539,7 @@ aquifer (`leaching_n_g`).
 | Diffuse N and P | surplus (kg/ha/yr) per cropland and grassland x area x delivery, scaled with runoff / mean runoff, clamped (`diffuse_agri_load`; SPARROW, Smith et al. 1997; Global NEWS, Seitzinger et al. 2005) | land use, surplus per class, scaled by year with the Eurostat national series |
 | N leaching | (surplus x leaching share + deposition x land x deposition leaching) x water factor / 365 to the vadose zone and aquifer or karst. Water factor (`nutrients.leaching_water`, `sources::LeachingWater`): with "surplus" the MITERRA-Europe step table of the unit's annual precipitation surplus (runoff with groundwater drain, less the river water that leaked into the unit's cell when river leakage is on, `docs/modules/groundwater.md`; a running mean over `nutrients.leaching_surplus_days`, 365, started at the spin-up cycle's mean and taken at every change of year, `sources::running_surplus_mm`; until round 2 of the water accuracy the spin-up cycle alone, the dry year 1950; below 50 mm 0.25, 50 to 100 mm 0.5, 100 to 300 mm 0.75, from 300 mm 1; Velthof et al. 2009), with "ipcc" 1 where P > PET and 0 elsewhere (IPCC 2019 Tier 1), "constant" 1 | `nutrients.*`; Austria "surplus" (round 8, chosen on half of the GZUEV groundwater bodies) |
 | Regional N surplus (optional) | national surplus of the land use x (balance of the unit's country / national balance) x (1 - s + s x manure per hectare around the unit / mean of its country); s = `nutrients.crop_livestock_share`, `nutrients.grass_livestock_share` (`sources::regional_surplus_factor`); the farmland-weighted mean of a country keeps its balance | table `loads/nitrogen-units.csv` (`pipeline/loads_nitrogen_units.py`); Austria 0.5 and 1. Without the table or the keys every unit has the national surplus |
-| Interflow share (optional) | share of the leached N that goes to the river with the interflow: (1 - recharge / water leaving the soil) x weight of the mean slope, 0 at `nutrients.interflow_slope_from_pct`, 1 at `nutrients.interflow_slope_full_pct` (`sources::interflow_share`), from the spin-up water, scaled over the days like the diffuse load; the rest leaches | `slope_pct` of the same table; Austria 8 and 30 %. Without it all leached N enters the groundwater |
+| Interflow share (optional) | share of the leached N that goes to the river with the interflow: (1 - recharge / water leaving the soil) x weight of the mean slope, 0 at `nutrients.interflow_slope_from_pct`, 1 at `nutrients.interflow_slope_full_pct` (`sources::interflow_share`), from the spin-up water, scaled over the days like the diffuse load; the rest leaches | `slope_pct` of the same table; Austria 2 and 10 % (entry 2026-12-22-01). Without it all leached N enters the groundwater |
 | Natural P export | `p_background` kg/ha/yr on all land | assumed |
 | Atmospheric deposition (optional) | `deposition_n` kg N/ha/yr on all land, surface and leaching parts; 0 switches it off (`--deposition`) | assumed 12 |
 | Road salt | on days below `salt_below_c`: salted km (class weights x km) x width x dose, as dissolved solids | road length per class from OSM, `roads.*` |

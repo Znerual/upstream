@@ -152,7 +152,10 @@ public taps follows over the travel time of the vadose zone and the aquifer. The
 cut `1 - cut z` (`cut = 0.4 q`); a public intake drawing the protected zone's water sees the zone concentration,
 `(1 - cut) / (1 - cut z)` of the cell's (the per-intake mixing share, `SupplyQuality::set_protection_intakes` and
 `QualityLayer::intake_nitrate_factor`). With `z` small this is up to `1 - cut` (a 40 % cut at full strictness), not
-the unit average of 1 to 2 %.
+the unit average of 1 to 2 %. The factor builds up with the renewal time of the unit's groundwater (travel time of the
+unsaturated zone plus residence time of the cell, `SupplyQuality::intake_lag_days`) and fades as slowly when the law ends.
+On the Ybbs at Greimpersdorf strict zones from 1990 lower the tap nitrate by 3 % in 2000 and 17 % in 2060 (entry
+2026-12-22-01).
 
 - `effect_scale = 0.4` is an estimate above the voluntary OEPUL measure Vorbeugender Grundwasserschutz, which lowers
   the leaching of the Marchfeld fields by 18 to 23 % (OEPUL evaluation 2017).
@@ -231,7 +234,7 @@ in ha a day.
 one line a year: zone people at 30, 100 and 300 years, the expected annual damage, the flooded people and damage of
 the seasons, the leaching and the tap nitrate, the built-up area and the land take, and the approval of the camps. The results are in the validation
 entries of 2026-12-20 and 2026-12-21-07 (the per-intake mixing share: Austria tap nitrate -5.7 to -5.9 %, Ybbs
--23 to -25 % at strict zones).
+-23 to -25 % at strict zones, once the groundwater has renewed) and 2026-12-22-01 (the build-up over that time).
 
 ## 6. New building land, settlement boundaries, land-take cap and retention areas
 

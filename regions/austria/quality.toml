@@ -51,13 +51,13 @@ value = 1.0
 status = "assumed"
 source = "Grassland gets hardly any mineral fertiliser in Austria: its surplus follows the animals alone, so alpine pasture has next to none and the dairy land of the foothills much."
 [nutrients.interflow_slope_from_pct]
-value = 8.0
-status = "assumed"
-source = "Mean slope (blocks of 200 m) from which leached nitrogen starts to leave with the interflow (sources::interflow_share). That sloping ground is needed was found on the groundwater bodies of half 0: without the slope the dry plains lose their nitrate. Set to the usual lower limit of rolling land, not read in a source; thresholds of 8 to 25 % score alike on half 0."
+value = 2.0
+status = "calibrated"
+source = "Mean slope (blocks of 200 m) from which leached nitrogen starts to leave with the interflow (sources::interflow_share). Chosen with interflow_slope_full_pct among the ramps 8-30, 0-20, 3-8, 0-10 and 2-10 % on the GZUEV groundwater bodies of half 0 with campaigns from 1961 (validation entry 2026-12-22-01); half 1 and the rivers improve as well. 8 % until 2026-12-22, judged on runs that started in 2013. Without a slope limit the dry plains lose their nitrate."
 [nutrients.interflow_slope_full_pct]
-value = 30.0
-status = "assumed"
-source = "Mean slope from which the leached nitrogen follows the water paths of the unit fully: the usual lower limit of steep land, not read in a source; a step at 8, 15 or 25 % instead of the ramp scores alike on half 0."
+value = 10.0
+status = "calibrated"
+source = "Mean slope from which the leached nitrogen follows the water paths of the unit fully; see interflow_slope_from_pct. 30 % until 2026-12-22."
 [nutrients.crop_p_surplus]
 value = 3.0
 status = "estimated"

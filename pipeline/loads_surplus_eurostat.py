@@ -5,6 +5,8 @@ Format conversion only. Dataset aei_pr_gnb (Gross nutrient balance), Eurostat, l
 (gross balance, inputs minus outputs, kg per ha UAA) for N and P, and the UAA (1000 ha).
 The balance is a national mean; regional or per-class values are not in this dataset, so the
 split between cropland and grassland is a model assumption (regions/<country>/loads.toml).
+The N series can start before the P series (Austria: N 1985, P 2000). Those years are kept, with P at
+its first published value, which is what the model assumes before the first year of the table.
 
 Writes OUT.csv: year, n_kg_ha, p_kg_ha, uaa_kha. Raw JSON is cached in RAW_DIR.
 
@@ -18,6 +20,15 @@ import pathlib
 import urllib.request
 
 URL = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/aei_pr_gnb?geo={geo}&format=JSON&lang=en"
+
+
+def fill_leading_p(rows: list[tuple]) -> list[tuple]:
+    """Rows (year, n, p, uaa) with P: the years before the first P value take it, later gaps are dropped."""
+    first = next((r[2] for r in rows if r[2] is not None), None)
+    if first is None:
+        return []
+    start = next(i for i, r in enumerate(rows) if r[2] is not None)
+    return [(y, n, first if i < start else p, a) for i, (y, n, p, a) in enumerate(rows) if i < start or p is not None]
 
 
 def main() -> None:
@@ -48,8 +59,9 @@ def main() -> None:
     rows = []
     for year in sorted(idx["time"]):
         n, p, a = value("N", "BAL_UAA", year), value("P", "BAL_UAA", year), value("N", "UAA", year)
-        if n is not None and p is not None:
+        if n is not None:
             rows.append((year, n, p, a if a is not None else ""))
+    rows = fill_leading_p(rows)
     with open(args.out, "w", newline="") as h:
         w = csv.writer(h)
         w.writerow(["year", "n_kg_ha", "p_kg_ha", "uaa_kha"])
