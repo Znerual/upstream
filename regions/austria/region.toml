@@ -50,6 +50,9 @@ roads = "osm-geofabrik"
 nutrient_surplus = "eurostat-gnb"
 # Livestock for the regional nitrogen surplus: Gridded Livestock of the World 4, 2020 (FAO, CC BY 4.0).
 livestock = "glw4"
+# Nitrogen deposition on forest and open land: EMEP MSC-W model, 0.1 degrees, mean 2015-2019 (Norwegian Meteorological
+# Institute, NLOD and CC BY 4.0).
+deposition = "emep"
 # Industrial point sources: direct releases to water of the EEA Industrial Reporting database
 # (IED and E-PRTR, CC BY 4.0), table data/processed/eprtr/<eprtr_iso2>-water.csv made by
 # pipeline/eprtr_convert.py. Skipped (with a note) while the table is missing.

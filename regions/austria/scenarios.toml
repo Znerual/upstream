@@ -10,20 +10,20 @@
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2000
-passive = 61.9
+passive = 62.0
 played = 70.3
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2050
-passive = 64.4
+passive = 64.5
 played = 73.4
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2100
 passive = 63.0
-played = 73.6
+played = 73.8
 
 [[reference]]
 package = "ybbs-opponitz"
@@ -40,26 +40,26 @@ played = 78.5
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2100
-passive = 68.7
+passive = 68.8
 played = 78.3
 
 [[reference]]
 package = "austria"
 end_year = 2000
-passive = 46.3
-played = 51.0
+passive = 42.3
+played = 46.2
 
 [[reference]]
 package = "austria"
 end_year = 2050
-passive = 48.9
-played = 58.5
+passive = 41.1
+played = 48.8
 
 [[reference]]
 package = "austria"
 end_year = 2100
-passive = 49.3
-played = 60.6
+passive = 38.8
+played = 48.1
 
 [[scenario]]
 id = "recovery"
@@ -104,7 +104,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { safe = 0.915, rivers = 0.534, debt = 0.0032 }
-measured = "Passive: safe 0.938, ecology 0.538, debt 0.56 % of GDP (the debt decides). Scripted: 0.939, 0.543, debt 0.24 %, approval 44."
+measured = "Passive: safe 0.928, ecology 0.538, debt 0.56 % of GDP (the debt decides). Scripted: 0.929, 0.543, debt 0.24 %, approval 44."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -209,7 +209,7 @@ measured = "Passive: 5,613 to 5,669 million EUR, reserve 0.40 to 0.47 % of GDP. 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
 target = { damage = 600.0, debt = 0.001 }
-measured = "Passive: 1,349 million EUR, reserve 0.50 % of GDP. Scripted (levees and laws): 11 to 12 million EUR, reserve 0.61 %."
+measured = "Passive: 1,475 million EUR, reserve 0.50 % of GDP. Scripted (levees and laws): 21 to 22 million EUR, reserve 0.61 %."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: flood of August 2002"
@@ -372,7 +372,7 @@ at_least = true
 [[scenario.package]]
 id = "austria"
 target = { summers = 0.93, standing = 45.0 }
-measured = "Passive: 0.868, standing 38. Scripted (climate policy by steps of the carbon price, pledges by the expected cut): 0.987, standing 49, approval 51."
+measured = "Passive: 0.869, standing 38. Scripted (climate policy by steps of the carbon price, pledges by the expected cut): 0.973 to 0.986, standing 48 to 49, approval 51."
 
 [[scenario.source]]
 text = "Fischer et al. 2015, Tracing glacier changes in Austria from the Little Ice Age to the present, The Cryosphere 9, 753"

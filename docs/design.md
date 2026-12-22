@@ -527,8 +527,8 @@ then 19-22):
       factor 0.30 to 1.20 across the growth/debt grid; 2080 population 7.52 to 11.62 million across factor 0 to 1.5.
     - **Budget scope.** Decided 2026-12-21: the budget remains the national water fund's, not the whole state budget;
       the reasons are in `docs/modules/society.md` ("Budget scope").
-    Open: the reference campaign scores and scenario targets of `regions/austria/scenarios.toml` are not remeasured yet
-    for the post-2028 GDP path.
+    The reference campaign scores were measured again on 2026-12-22 (validation entry 2026-12-22-05), the post-2028 GDP
+    path included; the scenario targets still hold.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

@@ -102,6 +102,18 @@ source = "kg P per ha and year exported from all land (natural export)."
 value = 12.0
 status = "estimated"
 source = "Atmospheric N deposition on land, kg N per ha and year; Austrian forest monitoring gives about 12 to over 30 kg N per ha and year (plant-available N; Level II sites up to 21 open field and 29 throughfall; Zoebelboden in the Northern Limestone Alps, which is the Ybbs setting, 25.5 spruce and 19.9 mixed forest; read in search summaries of UBA and Zoebelboden papers, round 2 in docs/verification.md). 12 is the lower end of that range; raise after reading the primary reports. Set 0 to switch deposition off."
+[nutrients.deposition_on_farmland]
+value = 0
+status = "verified"
+source = "0: no deposition on farmland beside the nutrient balance, which counts it as an input already (Eurostat aei_pr_gnb, item I_OTH_DEP; Umweltbundesamt REP-1003, section 10). The other land takes deposition-units.csv (EMEP); validation entry 2026-12-22-04."
+[nutrients.subsurface_seepage_share]
+value = 0.1
+status = "calibrated"
+source = "Switches on the loss law between soil and groundwater (common table, subsurface_loss; STOBIMO Naehrstoffe 2011) and gives the share of the seepage concentration in the groundwater of steep land. The report puts measured groundwater between seepage and base flow; the share was fitted on the GZUEV bodies and rivers of half 0, campaigns from 1961 (validation entry 2026-12-22-04). While it is set, n_leaching, leaching_water, deposition_leaching, the interflow slope ramp and the denitrification of the cell do not act."
+[nutrients.subsurface_seepage_slope_pct]
+value = 5.0
+status = "calibrated"
+source = "Mean slope from which the groundwater has only the share subsurface_seepage_share of the seepage; on flat land it is all seepage, linear between. Fitted with that share; neighbours 5 to 7 % score alike."
 [nutrients.deposition_leaching]
 value = 0.25
 status = "estimated"
