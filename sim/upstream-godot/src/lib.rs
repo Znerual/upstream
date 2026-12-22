@@ -52,6 +52,7 @@ mod package_api;
 pub mod package_manifest;
 mod politics_api;
 pub mod population_path;
+pub mod power;
 pub mod preview_base;
 pub mod preview_weather;
 pub mod recharge_view;

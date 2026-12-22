@@ -1,0 +1,381 @@
+//! Joins the hourly balance with the seasonal energy system (`energy.rs`): the season's consumption,
+//! wind, solar and hydropower by hour, balanced once with the player's levers and once without.
+//! Off unless `regions/<region>/power_balance.toml` says `enabled = true`.
+//!
+//! - Consumption: the season's consumption of `energy.rs` (with its degree-day response) less the
+//!   share that is losses of pumped storage, spread over the hours by day type and temperature.
+//! - Wind and solar: the hourly generation of the adapter. The renewables programme adds plants with
+//!   the same hours: the series grow by the programme over the year's wind and solar generation.
+//! - Hydropower: run of river by day; the release of the storage plants by day is the inflow of the
+//!   store of the balance, which moves it between the hours and ends the season on its start level.
+//!   The peak energy that the peaking limit moves runs flat through the day.
+//! - Must run: biomass and the generation that the record's balance does not name (coke-oven and
+//!   blast-furnace gas), constant over the year.
+//! - Thermal plants: capacity by year and fuel, at the higher of the market's carbon price of the
+//!   record and the player's.
+//!
+//! Years before the first thermal capacity of the country's table keep the seasonal balance.
+
+use serde::{Deserialize, Serialize};
+
+use super::profile::{foreign_price, heat_factor, hourly_load, load_days};
+use super::{
+    BalanceInput, BalanceParams, BalanceResult, CountryPower, PumpedStorage, Reservoirs, balance,
+};
+
+const HOURS: usize = 24;
+
+/// Parameters of the hourly balance of a country.
+#[derive(Clone, Debug)]
+pub struct HourlyConfig {
+    pub params: BalanceParams,
+    pub country: CountryPower,
+}
+
+impl HourlyConfig {
+    /// `None` without a table or while the country's table does not enable the balance.
+    pub fn parse(common: &str, region: &str) -> Result<Option<Self>, String> {
+        if common.trim().is_empty() || region.trim().is_empty() {
+            return Ok(None);
+        }
+        let country = CountryPower::parse(region)?;
+        if !country.enabled {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            params: BalanceParams::parse(common)?,
+            country,
+        }))
+    }
+
+    /// First year with known thermal capacities of every fuel.
+    pub fn first_year(&self) -> f64 {
+        self.country
+            .thermal
+            .values()
+            .map(|t| t.value.points[0].0)
+            .fold(f64::NEG_INFINITY, f64::max)
+    }
+}
+
+/// Weather-driven part of a season, by the adapter. Days from `first_day`, hours in winter time.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SeasonHours {
+    /// Days since 1970-01-01.
+    pub first_day: i64,
+    /// Mean temperature of every day, weighted by the population, degrees C.
+    pub temperatures_c: Vec<f64>,
+    /// Generation of the plants of the year without the programme, MW by hour.
+    pub wind_mw: Vec<f64>,
+    pub pv_mw: Vec<f64>,
+    /// Run of river (with small plants and the rest of the country) and release of the storage
+    /// plants by day, MWh: with the player's levers and without.
+    pub river_mwh: Vec<f64>,
+    pub river_ref_mwh: Vec<f64>,
+    pub storage_mwh: Vec<f64>,
+    pub storage_ref_mwh: Vec<f64>,
+}
+
+impl SeasonHours {
+    /// Checks the lengths and values of the series.
+    pub fn check(&self) -> Result<(), String> {
+        let n = self.temperatures_c.len();
+        let hourly = [&self.wind_mw, &self.pv_mw];
+        let daily = [
+            &self.river_mwh,
+            &self.river_ref_mwh,
+            &self.storage_mwh,
+            &self.storage_ref_mwh,
+        ];
+        let good = |v: &Vec<f64>, len: usize| {
+            v.len() == len && v.iter().all(|x| x.is_finite() && *x >= 0.0)
+        };
+        if n == 0
+            || !self.temperatures_c.iter().all(|t| t.is_finite())
+            || !hourly.iter().all(|v| good(v, n * HOURS))
+            || !daily.iter().all(|v| good(v, n))
+        {
+            return Err("hourly balance: a series of the season is short or not a number".into());
+        }
+        Ok(())
+    }
+}
+
+/// What the seasonal energy system adds to the hours.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SeasonDrivers {
+    pub year: i32,
+    /// Consumption with the losses of pumped storage, GWh.
+    pub demand_gwh: f64,
+    /// Biomass and generation the record does not name, GWh.
+    pub must_run_gwh: f64,
+    /// Programme over the year's wind and solar generation.
+    pub programme_ratio: f64,
+    /// Player's pumped storage, MW, and carbon price, EUR/t.
+    pub pumped_mw: f64,
+    pub carbon_price_eur_t: f64,
+    /// Peak energy of the storage plants that the peaking limit moved, GWh.
+    pub peak_shift_gwh: f64,
+}
+
+impl SeasonDrivers {
+    /// The same season without the player's levers.
+    pub fn baseline(&self) -> Self {
+        Self {
+            programme_ratio: 0.0,
+            pumped_mw: 0.0,
+            carbon_price_eur_t: 0.0,
+            peak_shift_gwh: 0.0,
+            ..*self
+        }
+    }
+}
+
+/// Input of [`balance`] for the season; `levers` selects the hydropower with the player's levers.
+pub fn season_input(
+    cfg: &HourlyConfig,
+    s: &SeasonHours,
+    d: &SeasonDrivers,
+    levers: bool,
+) -> Result<BalanceInput, String> {
+    s.check()?;
+    let (p, c) = (&cfg.params, &cfg.country);
+    let days = s.temperatures_c.len();
+    let n = days * HOURS;
+    let load_mw = hourly_load(
+        &p.load_shape.value,
+        d.demand_gwh.max(0.0) * 1000.0 * (1.0 - c.pumping_loss_share.value),
+        &load_days(s.first_day, &s.temperatures_c, &c.holidays.value),
+    );
+    let grown =
+        |v: &[f64]| -> Vec<f64> { v.iter().map(|x| x * (1.0 + d.programme_ratio)).collect() };
+    let (wind_mw, pv_mw) = (grown(&s.wind_mw), grown(&s.pv_mw));
+    let (river, storage) = if levers {
+        (&s.river_mwh, &s.storage_mwh)
+    } else {
+        (&s.river_ref_mwh, &s.storage_ref_mwh)
+    };
+    // The energy the peaking limit moved runs through the day like run of river.
+    let total: f64 = storage.iter().sum();
+    let flat = if total > 0.0 {
+        (d.peak_shift_gwh.max(0.0) * 1000.0 / total).min(1.0)
+    } else {
+        0.0
+    };
+    let heat = heat_factor(
+        &s.temperatures_c,
+        p.heat_led_base_share.value,
+        c.normal_heating_degree_days.value,
+    );
+    let carbon = c.market_carbon_price_eur_t.value.max(d.carbon_price_eur_t);
+    let pumped_mw = d.pumped_mw.max(0.0);
+    // The player's pumped storage has the hours of storage of the country's.
+    let turbine = c.pumped_turbine_mw.value;
+    let pumped_mwh = c.pumped_energy_mwh.value
+        * if turbine > 0.0 {
+            1.0 + pumped_mw / turbine
+        } else {
+            1.0
+        };
+    let input = BalanceInput {
+        // The neighbours do not follow the player's programme.
+        foreign_price_eur_mwh: foreign_price(
+            &p.foreign_price_shape.value,
+            p.foreign_price_eur_mwh.value,
+            &load_mw,
+            &s.wind_mw,
+            &s.pv_mw,
+        ),
+        load_mw,
+        run_of_river_mw: river
+            .iter()
+            .zip(storage)
+            .flat_map(|(r, q)| [(r + flat * q) / HOURS as f64; HOURS])
+            .collect(),
+        wind_mw,
+        pv_mw,
+        must_run_mw: vec![d.must_run_gwh.max(0.0) * 1000.0 / n as f64; n],
+        storage_inflow_mwh: storage.iter().map(|q| (1.0 - flat) * q).collect(),
+        storage: Reservoirs {
+            power_mw: c.storage_power_mw.value,
+            energy_mwh: c.storage_energy_mwh.value,
+            start_mwh: 0.5 * c.storage_energy_mwh.value,
+            end_mwh: None,
+        },
+        pumped: PumpedStorage {
+            turbine_mw: turbine + pumped_mw,
+            pump_mw: c.pumped_pump_mw.value + pumped_mw,
+            energy_mwh: pumped_mwh,
+            start_mwh: 0.5 * pumped_mwh,
+            end_mwh: None,
+            pump_efficiency: p.pump_efficiency.value,
+            turbine_efficiency: p.turbine_efficiency.value,
+        },
+        thermal: p.plants(&c.fleet(f64::from(d.year)), carbon, &heat)?,
+        import_capacity_mw: c.import_capacity_mw.value,
+        export_capacity_mw: c.export_capacity_mw.value,
+        keep_hours: false,
+    };
+    input.check()?;
+    Ok(input)
+}
+
+/// The season with the player's levers and without them.
+pub fn season_balance(
+    cfg: &HourlyConfig,
+    s: &SeasonHours,
+    d: &SeasonDrivers,
+) -> Result<[BalanceResult; 2], String> {
+    Ok([
+        balance(&cfg.params, &season_input(cfg, s, d, true)?),
+        balance(&cfg.params, &season_input(cfg, s, &d.baseline(), false)?),
+    ])
+}
+
+/// What the hours add to the mix of a season (`energy::SeasonMix`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HourlyMix {
+    pub wind_gwh: f64,
+    pub pv_gwh: f64,
+    /// Generation the record's balance does not name, GWh.
+    pub other_gwh: f64,
+    pub import_gwh: f64,
+    pub export_gwh: f64,
+    pub curtailed_gwh: f64,
+    pub unserved_gwh: f64,
+    pub unserved_hours: usize,
+    pub peak_import_mw: f64,
+    /// Mean price of the season with the player's levers and without, EUR/MWh.
+    pub price_eur_mwh: f64,
+    pub price_base_eur_mwh: f64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const COMMON: &str = include_str!("../../../../regions/common/power_balance.toml");
+    const REGION: &str = include_str!("../../../../regions/austria/power_balance.toml");
+
+    fn config() -> HourlyConfig {
+        HourlyConfig {
+            params: BalanceParams::parse(COMMON).unwrap(),
+            country: CountryPower::parse(REGION).unwrap(),
+        }
+    }
+
+    /// Ninety winter days from 2017-12-01.
+    fn season() -> SeasonHours {
+        let days = 90;
+        let river = vec![60_000.0; days];
+        let storage = vec![25_000.0; days];
+        SeasonHours {
+            first_day: 17_501,
+            temperatures_c: (0..days).map(|d| 2.0 - (d % 9) as f64).collect(),
+            wind_mw: (0..days * 24).map(|h| (h % 131) as f64 * 15.0).collect(),
+            pv_mw: (0..days * 24)
+                .map(|h| {
+                    if (9..16).contains(&(h % 24)) {
+                        400.0
+                    } else {
+                        0.0
+                    }
+                })
+                .collect(),
+            river_mwh: river.clone(),
+            river_ref_mwh: river,
+            storage_mwh: storage.clone(),
+            storage_ref_mwh: storage,
+        }
+    }
+
+    fn drivers() -> SeasonDrivers {
+        SeasonDrivers {
+            year: 2018,
+            demand_gwh: 20_000.0,
+            must_run_gwh: 1_900.0,
+            ..SeasonDrivers::default()
+        }
+    }
+
+    #[test]
+    fn the_shipped_table_leaves_the_balance_off() {
+        assert!(HourlyConfig::parse(COMMON, REGION).unwrap().is_none());
+        assert!(HourlyConfig::parse(COMMON, "").unwrap().is_none());
+        let on = REGION.replacen("enabled = false", "enabled = true", 1);
+        let cfg = HourlyConfig::parse(COMMON, &on).unwrap().unwrap();
+        assert_eq!(cfg.first_year(), 2015.0);
+    }
+
+    #[test]
+    fn a_season_without_levers_equals_its_baseline_and_closes() {
+        let (cfg, s, d) = (config(), season(), drivers());
+        let [a, b] = season_balance(&cfg, &s, &d).unwrap();
+        assert_eq!(a, b);
+        let supply = a.must_run_mwh
+            + a.run_of_river_mwh
+            + a.wind_mwh
+            + a.pv_mwh
+            + a.storage_mwh
+            + a.pumped_out_mwh
+            - a.pumped_in_mwh
+            + a.thermal_total_mwh()
+            + a.net_import_mwh()
+            - a.curtailed_mwh
+            + a.unserved_mwh;
+        assert!(
+            (supply - a.load_mwh).abs() < 1e-6 * a.load_mwh,
+            "{supply} {}",
+            a.load_mwh
+        );
+        assert!((a.load_mwh - 20.0e6 * (1.0 - 0.021)).abs() < 1.0);
+    }
+
+    #[test]
+    fn levers_move_the_balance_the_right_way() {
+        let (cfg, s, d) = (config(), season(), drivers());
+        let run = |d: SeasonDrivers| season_balance(&cfg, &s, &d).unwrap();
+        let [_, base] = run(d);
+        let [wind, still] = run(SeasonDrivers {
+            programme_ratio: 1.0,
+            ..d
+        });
+        assert_eq!(still, base);
+        assert!(wind.emissions_t < base.emissions_t);
+        assert!(wind.net_import_mwh() < base.net_import_mwh());
+        assert!(wind.mean_price_eur_mwh < base.mean_price_eur_mwh);
+        let [carbon, _] = run(SeasonDrivers {
+            carbon_price_eur_t: 100.0,
+            ..d
+        });
+        assert!(carbon.emissions_t < base.emissions_t);
+        assert!(carbon.net_import_mwh() > base.net_import_mwh());
+        assert!(carbon.mean_price_eur_mwh > base.mean_price_eur_mwh);
+        // Below the market's carbon price of the record the law changes nothing.
+        let [low, _] = run(SeasonDrivers {
+            carbon_price_eur_t: 5.0,
+            ..d
+        });
+        assert_eq!(low, base);
+        let [flat, _] = run(SeasonDrivers {
+            peak_shift_gwh: 1_000.0,
+            ..d
+        });
+        assert!(flat.cost_eur > base.cost_eur);
+        let [pumped, _] = run(SeasonDrivers {
+            pumped_mw: 1_000.0,
+            ..d
+        });
+        assert!(pumped.cost_eur < base.cost_eur);
+    }
+
+    #[test]
+    fn a_short_series_is_an_error() {
+        let mut s = season();
+        s.wind_mw.pop();
+        assert!(season_balance(&config(), &s, &drivers()).is_err());
+        let mut s = season();
+        s.river_mwh[3] = f64::NAN;
+        assert!(season_balance(&config(), &s, &drivers()).is_err());
+    }
+}

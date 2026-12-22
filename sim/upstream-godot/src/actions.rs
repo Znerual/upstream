@@ -735,6 +735,8 @@ pub struct Campaign {
     /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
     /// without `regions/common/hydropower.toml`.
     pub hydro: Option<crate::hydro::Hydro>,
+    /// Hourly wind and solar generation (`power.rs`), only with the hourly electricity balance.
+    power: Option<crate::power::Power>,
     /// The energy mix of every season played.
     energy_history: Vec<upstream_game::energy::SeasonMix>,
     /// Ecological status of the rivers (`ecology_game.rs`); `None` without
@@ -955,6 +957,7 @@ impl Campaign {
             recharge_totals: Vec::new(),
             recharge_history: Vec::new(),
             hydro: None,
+            power: None,
             energy_history: Vec::new(),
             ecology: None,
             hazards: None,
@@ -1119,6 +1122,14 @@ impl Campaign {
             &own,
             campaign.owners.has_foreign(),
         )?;
+        if campaign
+            .cfg
+            .energy
+            .as_ref()
+            .is_some_and(|e| e.hourly.is_some())
+        {
+            campaign.power = crate::power::Power::load(package_dir, regions_dir, region, units)?;
+        }
         // Hydropower storage round: the own stores of storage plants become synthetic
         // reservoirs of the basin at the plant unit (opt-in `[store] move_water`), so that
         // they shift the routed flow as well as the energy.
@@ -2812,6 +2823,7 @@ impl Campaign {
             };
             // Degree days of the season against the weather the electricity record belongs to.
             self.degree_days(game, &report, &mut summary.energy);
+            self.power_hours(game, &report, &mut summary.energy);
             // Without the ecology model the diversion reaches count in the flow-based index like
             // the unit reaches.
             let unit_days = report.daily_unit_outflow_m3s.len()
@@ -4349,5 +4361,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones }
+    runtime { history, preview_base, weather_normals, population_zones, power }
 } }

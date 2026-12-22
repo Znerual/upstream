@@ -1024,6 +1024,15 @@ impl Config {
         Ok(self)
     }
 
+    /// Tables of the hourly electricity balance (`power_balance.toml` of common and region), off
+    /// unless the region enables it; needs the energy tables.
+    pub fn with_hourly_power(mut self, common: &str, region: &str) -> Result<Config, String> {
+        if let Some(e) = self.energy.as_mut() {
+            e.hourly = crate::power_balance::season::HourlyConfig::parse(common, region)?;
+        }
+        Ok(self)
+    }
+
     /// Food tables (`food.toml` of common and region, the region's `food_history.csv`); empty
     /// common text or record leaves the food system off.
     pub fn with_food(
@@ -1086,6 +1095,10 @@ impl Config {
         .with_energy(
             &optional(common.join("energy.toml"))?,
             &optional(region.join("energy_history.csv"))?,
+        )?
+        .with_hourly_power(
+            &optional(common.join("power_balance.toml"))?,
+            &optional(region.join("power_balance.toml"))?,
         )?
         .with_food(
             &optional(common.join("food.toml"))?,

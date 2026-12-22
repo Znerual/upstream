@@ -1,6 +1,14 @@
 # Austrian layer of the hourly electricity balance (regions/common/power_balance.toml,
 # sim/upstream-game/src/power_balance/). Each value with status and source.
 
+# The hourly balance in the game (false: the seasonal balance of energy.toml).
+enabled = false
+
+[market_carbon_price_eur_t]
+value = 12.0
+status = "estimated"
+source = "Order of the mean price of EU emission allowances 2015 to 2019 (estimate, not checked against a price series); the fuel costs of regions/common/power_balance.toml hold for the same years."
+
 [import_capacity_mw]
 value = 7400.0
 status = "estimated"

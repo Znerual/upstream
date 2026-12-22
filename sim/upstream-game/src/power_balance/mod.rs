@@ -44,6 +44,7 @@
 
 pub mod params;
 pub mod profile;
+pub mod season;
 mod store;
 
 #[cfg(test)]

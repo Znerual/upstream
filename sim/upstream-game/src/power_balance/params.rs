@@ -222,6 +222,11 @@ pub struct Holidays {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CountryPower {
+    /// Whether the game uses the hourly balance ([`super::season`]).
+    #[serde(default)]
+    pub enabled: bool,
+    /// Carbon price of the emission trading in the years of the fuel costs, EUR/t.
+    pub market_carbon_price_eur_t: Sourced<f64>,
     pub import_capacity_mw: Sourced<f64>,
     pub export_capacity_mw: Sourced<f64>,
     pub storage_power_mw: Sourced<f64>,
@@ -242,6 +247,7 @@ impl CountryPower {
     pub fn parse(text: &str) -> Result<Self, String> {
         let p: Self = toml::from_str(text).map_err(|e| format!("power_balance.toml: {e}"))?;
         for (name, s) in [
+            ("market_carbon_price_eur_t", &p.market_carbon_price_eur_t),
             ("import_capacity_mw", &p.import_capacity_mw),
             ("export_capacity_mw", &p.export_capacity_mw),
             ("storage_power_mw", &p.storage_power_mw),
