@@ -2,6 +2,7 @@
 //! groundwater monitoring (GZUEV) by groundwater body (`docs/modules/quality.md`). Ignored:
 //! needs `data/export/ybbs-*`. The calibration hook `UPSTREAM_DENIT_SHARES` of
 //! `SupplyQuality::denitrification_per_day` lets the same run sweep the reduced shares.
+//! `UPSTREAM_TAP_PACKAGES` names another folder with the Ybbs packages (absolute path), to test a variant.
 
 use super::*;
 use crate::supply_quality::RedoxType;
@@ -141,7 +142,9 @@ fn measure_tap_water_nitrate_on_the_packages() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut tuned_error = 0.0;
     for name in ["ybbs-greimpersdorf", "ybbs-opponitz"] {
-        let dir = root.join("data/export").join(name);
+        let packages = std::env::var("UPSTREAM_TAP_PACKAGES")
+            .map_or_else(|_| root.join("data/export"), std::path::PathBuf::from);
+        let dir = packages.join(name);
         if !dir.exists() {
             continue;
         }

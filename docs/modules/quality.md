@@ -171,7 +171,8 @@ Non-negative states are asserted in the long runs.
   model: its median groundwater ratio was 0.95 where a campaign gave 1.47. With the ramp of 2 to 10 % the campaign gives
   1.19 and errors of 0.499 / 0.503 (halves 0 / 1); the rivers 0.325 / 0.332 with a median ratio of 1.00.
 - **Arable east too low**: Suedliches Wiener Becken-Ostrand [DUJ] 0.31 of the measurement, Wulkatal 0.33, Parndorfer Platte
-  0.34. The seepage water itself is too dilute there, so the source or the water factor is at fault.
+  0.34. The inflow is too dilute and the cells renew in 60 to 110 years. The mixing volume with less deposition helps
+  (entry 2026-12-22-02, not adopted).
 - **South-eastern Molasse hills too high**: Huegelland Raab West 4.2 times, Huegelland zwischen Mur und Raab 2.8 times.
 - **Dry brooks.** Where the hydrology leaves a small stream almost dry (Bavarian Molasse, Weinviertel), the waste water
   of a plant is hardly diluted; five units have less than 0.02 m3/s below a plant.

@@ -53,9 +53,9 @@ the path of the nitrogen, not its amount.
 
 ## What remains
 
-- Arable east too low: Suedliches Wiener Becken-Ostrand [DUJ] 0.31, Wulkatal 0.33, Parndorfer Platte 0.34. Even the
-  seepage water is below the measurement there (4 to 9 against 14 to 21 mg N/L), so storage and denitrification cannot
-  explain it; the source or the water factor must.
+- Arable east too low: Suedliches Wiener Becken-Ostrand [DUJ] 0.31, Wulkatal 0.33, Parndorfer Platte 0.34. The
+  inflow is below the measurement (about 7 to 13 against 14 to 21 mg N/L) and the cells renew in 60 to 110 years, so both
+  the source and the storage matter (corrected in entry 2026-12-22-02).
 - South-eastern hills still too high: Huegelland Raab West 4.2 (5.1 with the old ramp), zwischen Mur und Raab 2.8 (3.4).
 - The median groundwater ratio is 1.19. The reduced shares of Molasse and Flysch were not tuned again.
 - The 5 km map was rebuilt but not scored. The reference campaigns and scenario targets were not measured again.
