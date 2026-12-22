@@ -21,6 +21,7 @@
 //! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
 //! - [`ecology`]: ecological status of river reaches after the WFD (pressure-based elements, one-out-all-out).
 //! - [`hydropower`]: hydropower plants (run of river, storage, pumped storage), residual flow, hydropeaking.
+//! - [`power`]: hourly wind and solar generation from daily weather (wind shapes, analogue days).
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
 //! - [`sediment`]: soil erosion (daily RUSLE), sediment delivery and transport, reservoir sedimentation.
@@ -107,6 +108,7 @@ pub mod pattern_fit;
 pub mod pet;
 pub mod pgw;
 pub mod population;
+pub mod power;
 pub mod quality;
 pub mod quickflow;
 pub mod rain_cascade;

@@ -1,0 +1,82 @@
+# Hourly wind and solar generation (sim/upstream-sim/src/power.rs), read by `upstream-cli power`. A region file may
+# override single keys. Layout: [section.key] value = ..., status = "verified" | "derived" | "estimated", source = "...".
+
+[wind.hub_height_m]
+value = 120.0
+status = "estimated"
+source = "Mean hub height of the fleet; turbines of the 2000s stand at 65 to 100 m, those of the 2010s at 100 to 140 m. The height enters only through the logarithmic profile and trades off against wind.speed_correction, so its error is absorbed there."
+
+[wind.roughness_length_m]
+value = 0.05
+status = "estimated"
+source = "Open farmland with few obstacles, 0.03 to 0.1 m (roughness classes of the European Wind Atlas, Troen and Petersen 1989; not checked against the text). Trades off against wind.speed_correction."
+
+[wind.speed_correction]
+value = 1.65
+status = "derived"
+source = "Fitted on the hourly onshore wind generation of Austria 2015 to 2017 (ENTSO-E in Open Power System Data, time series 60 min) with `upstream-cli power validate`, confirmed on 2018 and 2019: of the values 1.45 to 1.75 the one that gives the recorded spread of the hours (1.45: 1.13 times the record, 1.65: 1.01, 1.75: 0.95) at an almost equal correlation. It stands for the low wind of ERA5-Land (0.1 degrees) over open land and for the choice of windy sites; another reanalysis or country needs its own value in the region file."
+
+[wind.cut_in_ms]
+value = 3.0
+status = "estimated"
+source = "Typical of onshore turbines (3 to 4 m/s, manufacturer statements)."
+
+[wind.rated_ms]
+value = 12.0
+status = "estimated"
+source = "Typical of onshore turbines (11 to 15 m/s, manufacturer statements)."
+
+[wind.cut_out_ms]
+value = 25.0
+status = "estimated"
+source = "Typical of onshore turbines (manufacturer statements)."
+
+[wind.smoothing_ms]
+value = 0.6
+status = "verified"
+source = "Standard deviation of the wind speed within the hour and among the turbines of a farm, 0.6 + 0.2 w m/s: Staffell and Pfenninger 2016 (Energy 114, 1224-1239), eq. 1, read; determined empirically there against European fleets, not fitted here."
+
+[wind.smoothing_share]
+value = 0.2
+status = "verified"
+source = "Standard deviation of the wind speed within the hour and among the turbines of a farm, 0.6 + 0.2 w m/s: Staffell and Pfenninger 2016 (Energy 114, 1224-1239), eq. 1, read; determined empirically there against European fleets, not fitted here."
+
+[wind.mixing_per_kw_m2]
+value = 0.6
+status = "derived"
+source = "Fitted on the hourly onshore wind generation of Austria 2015 to 2017 (ENTSO-E in Open Power System Data, time series 60 min) with `upstream-cli power validate`, confirmed on 2018 and 2019: hourly correlation 0.872 at 0 (speed correction 1.43, smoothing 1.0), 0.914 at 0.4, 0.919 at 0.6, 0.915 at 0.8; the mean absolute error is smallest at 0.6 too. Cause: daytime mixing (see the module documentation)."
+
+[wind.net_factor]
+value = 0.98
+status = "derived"
+source = "Recorded over modelled yearly generation 2015 to 2017 (0.965, 0.978, 0.996) with the mean of the capacities at the ends of the year (Eurostat nrg_inf_epcrw). Not a pure loss factor: it also holds the remaining error of the level of the wind."
+
+[pv.temperature_coefficient_per_k]
+value = 0.004
+status = "estimated"
+source = "Crystalline silicon: 0.35 to 0.45 % per K (data sheets of modules)."
+
+[pv.heating_k_per_kw_m2]
+value = 30.0
+status = "estimated"
+source = "Ross coefficient; a nominal operating cell temperature of 45 C at 800 W/m2 and 20 C air gives 31 K per kW/m2."
+
+[pv.performance_ratio]
+value = 0.85
+status = "estimated"
+source = "Typical 0.75 to 0.85 against the irradiance on the module; here against the horizontal plane, so the gain of the tilt offsets part of the losses. About 1,040 full-load hours a year in Austria. The record of the grid operators gives 0.80 to 0.98 of it by year, too uneven to fit the level. A tilt of 20 to 30 degrees made every score worse (hourly correlation 0.948 to 0.964 against 0.971 for 2015 to 2017), because the record is low in winter; hence the horizontal plane."
+
+[analogue.window_days]
+value = 20.0
+status = "estimated"
+source = "Numerical choice: about 41 days of every record year keep the season. Hourly correlation 2015 to 2017 with shapes of 1950 to 2014: 0.754 at 10 days, 0.761 at 20, 0.760 at 30."
+
+[analogue.neighbour_weight]
+value = 0.5
+status = "estimated"
+source = "Numerical choice: hourly correlation 0.725 without the days before and after, 0.761 with weight 0.5 and with weight 1 (same test)."
+
+[analogue.joint_hours]
+value = 4.0
+status = "estimated"
+source = "Numerical choice: without the joint the 99th percentile of the hourly change is 1.18 times the record, with 3 to 6 hours 0.83 to 0.87; the hourly correlation stays at 0.76 (same test)."
