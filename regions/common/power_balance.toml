@@ -1,0 +1,98 @@
+# Hourly electricity balance (sim/upstream-game/src/power_balance/): prices and shapes.
+# Opt-in; energy.toml holds the seasonal balance that stays the default. The country's capacities are in
+# regions/<region>/power_balance.toml. Prices in EUR/MWh of the order of 2015 to 2019. Each value with status and source.
+
+[lost_load_eur_mwh]
+value = 3000.0
+status = "estimated"
+source = "Price of an hour with a shortage: the harmonised maximum price of the European day-ahead market in the 2010s (3,000 EUR/MWh; from memory, not checked). It only has to lie far above every offer."
+
+[foreign_price_eur_mwh]
+value = 40.0
+status = "derived"
+source = "Mean day-ahead price for delivery in Austria: 40.1 EUR/MWh in 2019, 6.3 more in 2018 (E-Control, Taetigkeitsbericht 2019, section Stromgrosshandelsmarkt, read). The means of 2015 to 2017 were 29 to 35 (record of Open Power System Data, used for testing only)."
+
+[exchange_price_rise]
+value = 0.5
+status = "estimated"
+source = "Rise of the import price, and fall of the export price, at the full exchange capacity relative to the neighbours' price of the hour: linear supply curve of the neighbours, game design."
+
+[exchange_cost_eur_mwh]
+value = 1.0
+status = "estimated"
+source = "Trading and loss cost of a MWh across the border (estimate); it keeps imports and exports out of the same hour."
+
+# Factor of the hour on the neighbours' price: 1 + load (L / mean - 1) + wind (W / mean - 1) + pv (S / mean - 1), means of
+# the season, within [min, max].
+[foreign_price_shape]
+value = { load = 1.541, wind = -0.050, pv = -0.071, min = 0.1, max = 3.0 }
+status = "derived"
+source = "Least squares of the hourly day-ahead price of the common German-Austrian zone against Austrian load, wind and PV, each relative to its season's mean, 2015 to 2017 (Open Power System Data, Time series, from the ENTSO-E Transparency Platform; licence of the ENTSO-E part unclear, the series is not shipped). Bounds: estimate."
+
+[pump_efficiency]
+value = 0.87
+status = "estimated"
+source = "docs/modules/hydropower.md section 1, pumped storage: 0.87 and 0.90; round trip 0.70 to 0.87 in the literature (search summary)."
+
+[turbine_efficiency]
+value = 0.90
+status = "estimated"
+source = "See pump_efficiency; round trip 0.78, as pumped_round_trip of energy.toml."
+
+[heat_led_base_share]
+value = 0.4
+status = "estimated"
+source = "Part of the heat-led generation that is constant over the year (hot water, industrial processes); the rest follows the heating degree days (estimate)."
+
+# Fuel and operating cost of the cheapest plant without a carbon price, and the rise to the dearest one.
+[fuel.gas]
+value = { cost_eur_mwh = 38.0, spread_eur_mwh = 20.0, emission_t_mwh = 0.37 }
+status = "estimated"
+source = "20 EUR/MWh gas (order of 2015 to 2019) at 55 % efficiency plus 2 EUR/MWh operation; the dearest plants are gas turbines at about 36 to 40 %. Emission factor as in energy.toml (IPCC AR5 WG3 Annex III)."
+
+[fuel.hard_coal]
+value = { cost_eur_mwh = 25.0, spread_eur_mwh = 6.0, emission_t_mwh = 0.76 }
+status = "estimated"
+source = "9 EUR/MWh coal at 40 % efficiency plus 2.5 EUR/MWh operation (order of 2015 to 2019). Emission factor as in energy.toml."
+
+[fuel.lignite]
+value = { cost_eur_mwh = 15.0, spread_eur_mwh = 6.0, emission_t_mwh = 1.01 }
+status = "estimated"
+source = "Mine-mouth lignite, order of magnitude. Emission factor as in energy.toml."
+
+[fuel.oil]
+value = { cost_eur_mwh = 90.0, spread_eur_mwh = 30.0, emission_t_mwh = 0.77 }
+status = "estimated"
+source = "About 32 EUR/MWh fuel oil at 36 % efficiency (order of 2015 to 2019). Emission factor as in energy.toml."
+
+# Shape of the load by day type, temperature and clock hour (sim/upstream-game/src/power_balance/profile.rs).
+[load_shape]
+status = "derived"
+source = "Fitted by us (example power_balance_check, mode fit) on the hourly Austrian load 2015 to 2017 (AT_load_actual_entsoe_transparency, Open Power System Data, package Time series 2020-10-06, from the ENTSO-E Transparency Platform) with the population-weighted daily temperature of the game package. Checked on 2018 and 2019. The licence of the ENTSO-E data for reuse is unclear: the series is used for testing only and is not shipped, only these averages derived from it."
+[load_shape.value]
+saturday = 0.8446
+sunday = 0.7635
+heating_per_k = 0.01203
+cooling_per_k = 0.00165
+hours = [
+  [
+    [0.827, 0.794, 0.778, 0.762, 0.778, 0.854, 0.973, 1.089, 1.126, 1.133, 1.137, 1.134, 1.110, 1.100, 1.089, 1.086, 1.106, 1.144, 1.140, 1.080, 1.013, 0.943, 0.930, 0.874],
+    [0.935, 0.897, 0.870, 0.843, 0.847, 0.881, 0.921, 1.009, 1.064, 1.101, 1.106, 1.106, 1.082, 1.058, 1.037, 1.040, 1.066, 1.120, 1.115, 1.056, 1.008, 0.957, 0.964, 0.916],
+    [0.925, 0.880, 0.860, 0.833, 0.831, 0.852, 0.874, 0.950, 1.005, 1.055, 1.090, 1.108, 1.074, 1.046, 1.025, 1.024, 1.068, 1.131, 1.152, 1.117, 1.069, 1.015, 1.035, 0.980],
+  ],
+  [
+    [0.811, 0.773, 0.758, 0.743, 0.764, 0.853, 0.990, 1.106, 1.148, 1.151, 1.159, 1.165, 1.131, 1.117, 1.100, 1.086, 1.073, 1.083, 1.100, 1.074, 1.040, 0.971, 0.937, 0.866],
+    [0.942, 0.892, 0.865, 0.838, 0.845, 0.881, 0.930, 1.019, 1.081, 1.117, 1.127, 1.138, 1.098, 1.066, 1.041, 1.031, 1.031, 1.051, 1.069, 1.047, 1.031, 0.984, 0.973, 0.904],
+    [0.949, 0.895, 0.874, 0.841, 0.841, 0.859, 0.882, 0.958, 1.014, 1.063, 1.100, 1.129, 1.089, 1.046, 1.014, 0.998, 1.001, 1.036, 1.086, 1.096, 1.104, 1.063, 1.065, 0.995],
+  ],
+  [
+    [0.810, 0.765, 0.748, 0.728, 0.744, 0.819, 0.958, 1.082, 1.141, 1.155, 1.170, 1.184, 1.152, 1.143, 1.126, 1.115, 1.103, 1.102, 1.093, 1.054, 1.020, 0.980, 0.941, 0.864],
+    [0.939, 0.883, 0.857, 0.826, 0.822, 0.848, 0.913, 1.006, 1.075, 1.119, 1.140, 1.158, 1.121, 1.091, 1.069, 1.063, 1.061, 1.073, 1.059, 1.019, 1.008, 0.983, 0.970, 0.898],
+    [0.938, 0.887, 0.864, 0.829, 0.820, 0.828, 0.862, 0.941, 1.008, 1.055, 1.093, 1.126, 1.094, 1.067, 1.043, 1.035, 1.042, 1.066, 1.093, 1.082, 1.090, 1.077, 1.072, 0.989],
+  ],
+  [
+    [0.802, 0.765, 0.751, 0.737, 0.758, 0.849, 1.000, 1.112, 1.145, 1.140, 1.144, 1.151, 1.117, 1.107, 1.094, 1.091, 1.103, 1.126, 1.133, 1.100, 1.036, 0.959, 0.924, 0.857],
+    [0.926, 0.875, 0.852, 0.823, 0.826, 0.869, 0.934, 1.018, 1.078, 1.112, 1.125, 1.135, 1.099, 1.070, 1.046, 1.043, 1.058, 1.092, 1.103, 1.074, 1.030, 0.965, 0.955, 0.892],
+    [0.918, 0.879, 0.864, 0.837, 0.834, 0.861, 0.898, 0.964, 1.018, 1.059, 1.091, 1.116, 1.076, 1.039, 1.010, 1.008, 1.041, 1.092, 1.129, 1.123, 1.091, 1.035, 1.040, 0.974],
+  ],
+]
