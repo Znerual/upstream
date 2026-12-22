@@ -2072,8 +2072,10 @@ impl Basin {
                 day.snowfall += w * gf.snowfall;
                 let melt = share * gf.runoff;
                 let to_aquifer = melt * glacier_aquifer_share;
-                day.runoff += w * (gf.runoff - to_aquifer);
-                day.recharge += w * to_aquifer;
+                // `to_aquifer` is a depth over the unit, `gf.runoff` one over the glacier.
+                let diverted = to_aquifer * reach.area_km2 / self.total_area_km2;
+                day.runoff += w * gf.runoff - diverted;
+                day.recharge += diverted;
                 day.snow += w * mean_snow;
                 day.glacier_melt += w * gf.ice_melt;
                 day.glacier_snow_melt += w * gf.snow_melt;

@@ -706,6 +706,7 @@ pub fn resolve_turn(
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
     st.links.potential_factor = potential_factor;
+    st.economy.applied_factor = st.economy.factor();
     let strict = policy::effective_by_kind(cfg, &st, crate::data::PolicyKind::BuildingCode);
     let target = policy::target_demand_multiplier(cfg, policy::tariff_ratio(cfg, &st), strict);
     let k = cfg.rules.elasticity.adjustment;
@@ -1029,6 +1030,32 @@ mod tests {
         );
         assert!(r.economy.gdp_per_head_eur > 0.0);
         assert!(r.state.economy.water_capital_meur > 5_000.0);
+    }
+
+    /// Without a GDP series the potential grows from the last season's value; a change of the
+    /// population factor must reach it once, and only once.
+    #[test]
+    fn the_population_link_moves_output_without_a_gdp_series() {
+        let mut cfg = test_config();
+        cfg.gdp = None;
+        let run_with = |people: f64| {
+            let mut st = CountryState::new(&cfg, 1);
+            st.next_election_season = u32::MAX;
+            st.economy.last_population_year = st.year() - 1;
+            st.economy.last_population = 7.0e6;
+            let mut s = calm();
+            s.population = people;
+            s.costs.supply_connected = 7.0e6;
+            for _ in 0..3 {
+                st = run(&cfg, &st, &s, &Decisions::default()).state;
+            }
+            st
+        };
+        let (base, more) = (run_with(7.0e6), run_with(7.7e6));
+        let want = more.economy.population_factor / base.economy.population_factor;
+        assert!(want > 1.04, "{want}");
+        let got = more.potential_gdp_meur_year / base.potential_gdp_meur_year;
+        assert!((got / want - 1.0).abs() < 2e-3, "{got} vs {want}");
     }
 
     #[test]

@@ -48,6 +48,17 @@ pub struct EconomyState {
     pub public_capital_factor: f64,
     /// Whether the initial stock has been set from the first season.
     pub capital_initialized: bool,
+    /// Product of the two factors contained in `CountryState::potential_gdp_meur_year`, that is
+    /// in the potential of the last season. Without a GDP series the next season removes exactly
+    /// this product before it applies the new factors.
+    pub applied_factor: f64,
+}
+
+impl EconomyState {
+    /// Product of the population and public-capital factors of the season.
+    pub fn factor(&self) -> f64 {
+        self.population_factor * self.public_capital_factor
+    }
 }
 
 impl Default for EconomyState {
@@ -60,6 +71,7 @@ impl Default for EconomyState {
             capital_reference_meur: 0.0,
             public_capital_factor: 1.0,
             capital_initialized: false,
+            applied_factor: 1.0,
         }
     }
 }
@@ -87,10 +99,7 @@ pub fn potential_at_season(cfg: &Config, st: &CountryState) -> f64 {
     match &cfg.gdp {
         Some(g) => g.at(season_time(st)),
         None => {
-            let factors = (st.links.potential_factor
-                * st.economy.population_factor
-                * st.economy.public_capital_factor)
-                .max(1e-9);
+            let factors = (st.links.potential_factor * st.economy.applied_factor).max(1e-9);
             st.potential_gdp_meur_year / factors
                 * (1.0 + cfg.rules.economy.trend_growth_annual)
                     .powf(1.0 / f64::from(SEASONS_PER_YEAR))
@@ -104,8 +113,7 @@ pub fn potential_at_season(cfg: &Config, st: &CountryState) -> f64 {
 /// observed and forecast years of the GDP series (from the campaign start without a series).
 pub fn potential_parts(cfg: &Config, st: &CountryState) -> (f64, f64) {
     let base = potential_at_season(cfg, st);
-    let links = st.economy.population_factor * st.economy.public_capital_factor;
-    let with_links = base * links;
+    let with_links = base * st.economy.factor();
     (
         with_links,
         crate::links::potential_factor(cfg, st, with_links),

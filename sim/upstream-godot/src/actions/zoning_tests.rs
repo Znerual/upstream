@@ -432,8 +432,14 @@ fn protection_zones_cut_the_leaching_over_the_intakes() {
             "unit {u}: intake factor {} vs {expected_intake}",
             intake_factors[u]
         );
+        // The taps follow over the renewal time of the groundwater, not at once.
+        let (today, lag) = (ql.protection_intakes_now()[u], ql.intake_lag_days()[u]);
+        assert!(lag >= 1.0, "unit {u}: {lag}");
         if share > 0.0 {
-            assert!(intake_factors[u] < 1.0, "unit {u}");
+            assert!(
+                intake_factors[u] < today && today < 1.0,
+                "unit {u}: {today}"
+            );
         }
         if share > 0.0 && leach(&gf, u) > 0.0 {
             assert!(leach(&gl, u) < leach(&gf, u), "unit {u}");

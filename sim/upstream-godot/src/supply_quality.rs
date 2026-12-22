@@ -35,7 +35,9 @@ use upstream_sim::{
     quality::{
         aquifer::vadose_travel_time_years,
         boundary::BoundaryWater,
-        coupling::{GroundwaterParams, GroundwaterQuality, LakeReach, UnitGroundwater},
+        coupling::{
+            GroundwaterParams, GroundwaterQuality, LakeReach, MAX_RESIDENCE_DAYS, UnitGroundwater,
+        },
         epidemic::{Mixing, network_distances_km},
         industry,
         loads::Loads,
@@ -259,8 +261,15 @@ pub struct SupplyQuality {
     /// Factor on the nitrate of the groundwater source of every governed unit: the zone's
     /// concentration relative to the unit's mixed cell (empty: 1). The law cuts the surplus of
     /// the protected share `z` by `cut`, so the unit's leaching falls by `1 - cut z` while the
-    /// water drawn from the zone falls by `1 - cut`: `(1 - cut) / (1 - cut z)`.
+    /// water drawn from the zone falls by `1 - cut`: `(1 - cut) / (1 - cut z)`. This is the
+    /// value once the zone's groundwater has renewed; `intake_now` follows it.
     protection_intake: Vec<f64>,
+    /// The factor that the intakes see today (empty: 1). It approaches `protection_intake` with
+    /// the time constant `intake_lag_days`.
+    intake_now: Vec<f64>,
+    /// Time after which the groundwater below the fields of every unit has renewed, days: the
+    /// travel time of the unsaturated zone plus the residence time of the aquifer cell.
+    intake_lag_days: Vec<f64>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -268,6 +277,23 @@ pub struct SupplyQuality {
     distances_km: Vec<Vec<f64>>,
     year: i32,
     dirty: bool,
+}
+
+/// One day of the intake factors: `now` closes `1 - exp(-1 / lag)` of its distance to `target`
+/// (empty: 1 everywhere), the response of a mixed store with the residence time `lag` (days).
+/// Stays empty while no law has acted.
+fn follow_intake_factors(now: &mut Vec<f64>, target: &[f64], lag_days: &[f64]) {
+    if now.is_empty() {
+        if target.is_empty() {
+            return;
+        }
+        now.resize(target.len(), 1.0);
+    }
+    for (u, x) in now.iter_mut().enumerate() {
+        let goal = target.get(u).copied().unwrap_or(1.0);
+        let lag = lag_days.get(u).copied().unwrap_or(0.0).max(1.0);
+        *x += (goal - *x) * (1.0 - (-1.0 / lag).exp());
+    }
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -646,6 +672,8 @@ impl SupplyQuality {
             foreign_surplus: Vec::new(),
             protection: Vec::new(),
             protection_intake: Vec::new(),
+            intake_now: Vec::new(),
+            intake_lag_days: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -726,9 +754,20 @@ impl SupplyQuality {
         }
     }
 
-    /// The factors of [`Self::set_protection_intakes`] (empty: none).
+    /// The factors of [`Self::set_protection_intakes`] (empty: none), reached once the
+    /// groundwater of the zones has renewed.
     pub fn protection_intakes(&self) -> &[f64] {
         &self.protection_intake
+    }
+
+    /// The factors that the intakes see today (empty: 1 everywhere).
+    pub fn protection_intakes_now(&self) -> &[f64] {
+        &self.intake_now
+    }
+
+    /// Renewal time of the groundwater of every unit, days (`intake_lag_days`).
+    pub fn intake_lag_days(&self) -> &[f64] {
+        &self.intake_lag_days
     }
 
     fn is_governed(&self, u: usize) -> bool {
@@ -1158,6 +1197,18 @@ impl SupplyQuality {
                 vadose_travel_time_years(vdepth, vtheta, recharge_m3 * 365.0 / area_m2 * 1000.0)
             })
             .collect();
+        self.intake_lag_days = (0..n)
+            .map(|u| {
+                let g = &mean_gw[u];
+                let water = g.cell_recharge.max(0.0) + g.cell_leak.max(0.0);
+                let residence = if water > 0.0 {
+                    (g.cell_volume / water).min(MAX_RESIDENCE_DAYS)
+                } else {
+                    MAX_RESIDENCE_DAYS
+                };
+                (tau[u] * 365.0).min(MAX_RESIDENCE_DAYS) + residence
+            })
+            .collect();
         self.refresh(year);
         let mut layer = self.make_layer(package, depth, vec![0.0; n], &tau, local_t);
         // Leaching of the first year and the groundwater steady state for the mean flows.
@@ -1313,7 +1364,12 @@ impl SupplyQuality {
         let Some(q) = basin.quality.as_mut() else {
             return;
         };
-        q.intake_nitrate_factor.clone_from(&self.protection_intake);
+        follow_intake_factors(
+            &mut self.intake_now,
+            &self.protection_intake,
+            &self.intake_lag_days,
+        );
+        q.intake_nitrate_factor.clone_from(&self.intake_now);
         for (u, f) in forcing.iter().enumerate().take(self.units) {
             self.air_ema[u] += (f.temperature - self.air_ema[u]) / 30.0;
             q.local_water_temp_c[u] = (self.mean_air_c[u]
@@ -1432,6 +1488,8 @@ upstream_sim::snapshot! { SupplyQuality {
         #[serde(default)] foreign_surplus: Vec<f64>,
         #[serde(default)] protection: Vec<f64>,
         #[serde(default)] protection_intake: Vec<f64>,
+        #[serde(default)] intake_now: Vec<f64>,
+        #[serde(default)] intake_lag_days: Vec<f64>,
         #[serde(default)] interflow: Vec<f64>,
         supply: bool,
         year: i32,
@@ -1444,6 +1502,25 @@ upstream_sim::snapshot! { SupplyQuality {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_intake_factor_follows_the_law_with_the_renewal_time() {
+        let mut now = Vec::new();
+        follow_intake_factors(&mut now, &[], &[3650.0]);
+        assert!(now.is_empty(), "no law: nothing changes");
+        for _ in 0..3650 {
+            follow_intake_factors(&mut now, &[0.6, 1.0], &[3650.0, 3650.0]);
+        }
+        // One residence time: 1 - 1/e of the way (Chapra 1997, section 3.1).
+        let want = 1.0 - 0.4 * (1.0 - (-1.0f64).exp());
+        assert!((now[0] - want).abs() < 1e-9, "{now:?} {want}");
+        assert_eq!(now[1], 1.0);
+        // The law ends: the factor returns as slowly.
+        for _ in 0..3650 {
+            follow_intake_factors(&mut now, &[], &[3650.0, 3650.0]);
+        }
+        assert!(now[0] > want && now[0] < 1.0);
+    }
 
     #[test]
     fn levels_are_ordered() {

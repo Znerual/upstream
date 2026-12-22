@@ -741,7 +741,7 @@ impl PlantStore {
             capacity_m3: cap,
             dead_storage_m3: 0.0,
             // Area does not matter (no evaporation on the store); a nominal shape.
-            bathymetry: Bathymetry::from_volume_area(cap, cap / 20.0, 1.5),
+            bathymetry: Bathymetry::from_volume_area(cap, cap / OWN_STORE_MEAN_DEPTH_M, 1.5),
             min_release_m3s: 0.0,
             max_release_m3s: max_release_m3s.max(mean_inflow_m3s).max(1e-6) * 4.0,
             sedimentation_per_year: 0.0,
@@ -872,6 +872,9 @@ impl SmallHydro {
     }
 }
 
+/// Mean depth of a plant's own store, whose sources give a volume but no area, m (assumed).
+const OWN_STORE_MEAN_DEPTH_M: f64 = 20.0;
+
 /// A synthetic reservoir built from the own stores of the plants on one unit: the basin
 /// attaches it as the unit's water body (with `share` of the unit's outflow passing it), so
 /// the storage shifts the routed flow as well as the energy.
@@ -979,11 +982,14 @@ impl Fleet {
             .into_iter()
             .map(|(unit, (cap, live, share, max_release))| {
                 let cap = cap.max(1.0);
-                let area_m2 = (cap / 1.0e6).max(1.0);
                 let params = ReservoirParams {
                     capacity_m3: cap,
                     dead_storage_m3: 0.0,
-                    bathymetry: Bathymetry::from_volume_area(cap, area_m2, 1.5),
+                    bathymetry: Bathymetry::from_volume_area(
+                        cap,
+                        cap / OWN_STORE_MEAN_DEPTH_M,
+                        1.5,
+                    ),
                     min_release_m3s: 0.0,
                     max_release_m3s: max_release.max(1e-6),
                     sedimentation_per_year: 0.0,
@@ -1348,7 +1354,12 @@ mod tests {
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].unit, 0);
         assert!(specs[0].reservoir.storage_m3 > 0.0);
-        assert!(specs[0].reservoir.params.capacity_m3 > 0.0);
+        let p = &specs[0].reservoir.params;
+        assert!(p.capacity_m3 > 0.0);
+        let Bathymetry::PowerLaw { area_m2, .. } = p.bathymetry else {
+            panic!("power law")
+        };
+        assert!((p.capacity_m3 / area_m2 - OWN_STORE_MEAN_DEPTH_M).abs() < 1e-9);
         assert!(specs[0].share > 0.0 && specs[0].share <= 1.0);
         assert_eq!(fleet.store_m3(), 0.0);
         // A unit with an existing water body keeps its store.

@@ -1378,8 +1378,8 @@ mod tests {
             assert!(error.abs() < 1e-6, "{error}");
             (error, b)
         };
-        let (_, base) = run(0.0);
-        let (_, moved) = run(0.2);
+        let (_, mut base) = run(0.0);
+        let (_, mut moved) = run(0.2);
         let head = |b: &Basin| b.aquifer.as_ref().unwrap().head.iter().sum::<f64>();
         assert!(
             head(&moved) > head(&base),
@@ -1387,6 +1387,20 @@ mod tests {
             head(&moved),
             head(&base)
         );
+        // The day's recharge over the basin rises by the share of the glacier runoff.
+        let mut melt = 0.0;
+        for day in 730..1095 {
+            let (f, _): (Vec<_>, Vec<_>) = (0..3).map(|u| day_inputs(day, u, 0.0)).unzip();
+            let (a, b) = (base.step(&f), moved.step(&f));
+            melt += a.glacier_runoff;
+            let more = b.recharge - a.recharge;
+            assert!(
+                (more - 0.2 * a.glacier_runoff).abs() < 1e-9,
+                "day {day}: {more} vs {}",
+                0.2 * a.glacier_runoff
+            );
+        }
+        assert!(melt > 0.0);
     }
 
     /// The band table survives writing and reading; a precipitation factor adds its water to the basin's
