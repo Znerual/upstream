@@ -552,10 +552,11 @@ Two changes (`sim/upstream-godot/src/water.rs`):
   carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
   to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs) and II. (1910, 217,000 m3/day,
   Hochschwab springs) Wiener Hochquellenleitung and the groundwater works Lobau (1966, 80,000 m3/day, unit
-  432) and Moosbrunn (2006, 62,000 m3/day, unit 521, both `source = "aquifer"`) to the Vienna units 389, 430, 431 and
-  432 (units with at least 20 % of their area within 12 km of the Stephansplatz; unit numbers of the 1,216-unit
-  network); a line is the first link of its town units (the town's main source, before the own wells and the river
-  intake). A spring line names the area of the spring catchments it collects (`catchment_km2`) and draws on every unit
+  432) and Moosbrunn (2006, 62,000 m3/day, unit 521, both `source = "aquifer"`) to the Vienna units 389, 392, 430,
+  431 and 432 (units where at least half of the residents live in Vienna, `to = { zones, min_people_share }`; unit numbers
+  of the 1,216-unit network). Until 2026-12-22 the area within 12 km of the Stephansplatz chose the units and missed 392,
+  the Marchfeld unit with 263,000 Viennese (validation entry 2026-12-22-06); its other residents, 23 %, are served too.
+  A line is the first link of its town units (the town's main source, before the own wells and the river intake). A spring line names the area of the spring catchments it collects (`catchment_km2`) and draws on every unit
   of it: the karst cells of the lithology map nearest to the spring points, until their karst area reaches the
   catchment; each unit carries its part of the capacity (`pipeline/supply_springs.py`, 2026-12-16). Vienna's two lines
   share the 675 km2 of protected spring areas by capacity (340 and 335 km2; Wiener Wasser, "Der Weg des Wiener

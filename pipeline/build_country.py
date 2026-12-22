@@ -1292,10 +1292,13 @@ class Country:
             print("supply: the region has no supply.toml, no supply lines")
             return
         bodies = self.dir / "waterbodies/waterbodies.csv"
+        # Residents per unit and municipality of the latest year (step population).
+        residents = sorted((self.dir / "population" / self.units().name).glob("unit-zones-*.csv"))
         br.python("supply_transfers.py", table, self.units(), self.dir / "supply/transfers.csv",
                   "--lithology", self.dir / "grid/lithology",
                   "--karst-table", ROOT / self.region["lithology_settings"]["karst_table"],
-                  *(["--waterbodies", bodies] if bodies.exists() else []))
+                  *(["--waterbodies", bodies] if bodies.exists() else []),
+                  *(["--unit-zones", residents[-1]] if residents else []))
 
     def climate_patterns_fit(self):
         """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the

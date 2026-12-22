@@ -4,7 +4,8 @@ Reads the region table `regions/<region>/supply.toml` (`[[transfer]]`: source po
 year, capacity) and the unit labels of the network, and writes the table the game package carries,
 `OUT.csv`: id, name, year, source, from_unit, to_units (separated by `;`), capacity_m3d. The source unit is the
 unit under the source point; the town units are the units with at least `min_share` of their cells within the
-radius of the town point. A line whose source lies outside the units is dropped with a note. A spring line with
+radius of the town point. A town with `zones` (code prefixes of its municipalities) takes instead the units where at least
+`min_people_share` of the residents live in those municipalities (`--unit-zones`), whatever the size of the unit. A line whose source lies outside the units is dropped with a note. A spring line with
 `catchment_km2` draws on every unit of its spring catchment instead (supply_springs.py), one row per unit with its part
 of the capacity; this needs `--lithology` and `--karst-table`.
 
@@ -13,7 +14,7 @@ waterbodies table or a river point, capacity in m3/s, year) go to `diversions.cs
 `write_diversions`).
 
 Usage: uv run --project pipeline python -I pipeline/supply_transfers.py SUPPLY_TOML UNITS_DIR OUT.csv
-       [--waterbodies WATERBODIES_CSV] [--lithology PREFIX --karst-table CSV]
+       [--waterbodies WATERBODIES_CSV] [--lithology PREFIX --karst-table CSV] [--unit-zones UNIT_ZONES_CSV]
 """
 
 import argparse
@@ -37,6 +38,18 @@ MATCH_CELLS = 15
 NO_LIMIT_M3S = 999.0  # a tunnel without a published capacity
 
 
+def town_units(table: list[dict], zones: list[str], min_share: float) -> list[int]:
+    """Units where at least `min_share` of the residents live in the municipalities whose codes start with one of
+    `zones`. `table` has the rows of `unit-zones-<year>.csv`; zones of another country carry its code and do not count."""
+    everyone, town = {}, {}
+    for r in table:
+        unit, persons = int(r["unit"]), float(r["persons"])
+        everyone[unit] = everyone.get(unit, 0.0) + persons
+        if not r["country"] and r["zone"].startswith(tuple(zones)):
+            town[unit] = town.get(unit, 0.0) + persons
+    return sorted(u for u, n in town.items() if n > 0.0 and n >= min_share * everyone[u])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("table", type=pathlib.Path)
@@ -46,6 +59,8 @@ def main() -> None:
                         help="region table of the waterbodies step; needed for [[diversion]] entries")
     parser.add_argument("--lithology", type=pathlib.Path, help="lithology raster (prefix), for spring catchments")
     parser.add_argument("--karst-table", type=pathlib.Path, help="karst share per lithology class")
+    parser.add_argument("--unit-zones", type=pathlib.Path,
+                        help="residents per unit and municipality (unit, zone, country, persons), for towns with `zones`")
     args = parser.parse_args()
     lines = tomllib.loads(args.table.read_text()).get("transfer", [])
     header = json.loads((args.units / "labels.json").read_text())
@@ -87,16 +102,22 @@ def main() -> None:
             print(f"{t['id']}: source outside the units, dropped")
             continue
         town = t["to"]
-        tx, ty = to_grid.transform(town["lon"], town["lat"])
-        radius = town["radius_km"] * 1000.0
-        rr, cc = np.ogrid[:nr, :nc]
-        inside = ((x0 + (cc + 0.5) * dx - tx) ** 2 + (y0 + (rr + 0.5) * dy - ty) ** 2) <= radius ** 2
-        hit = labels[inside & (labels != NO_UNIT)].astype(np.int64)
-        counts = np.bincount(hit, minlength=len(cells))
-        share = counts / np.maximum(cells, 1)
-        to = [int(u) for u in np.nonzero(share >= town.get("min_share", 0.3))[0]]
+        if "zones" in town:
+            if args.unit_zones is None:
+                raise SystemExit(f"{t['id']}: a town with zones needs --unit-zones")
+            with open(args.unit_zones, newline="") as handle:
+                to = town_units(list(csv.DictReader(handle)), town["zones"], town.get("min_people_share", 0.5))
+        else:
+            tx, ty = to_grid.transform(town["lon"], town["lat"])
+            radius = town["radius_km"] * 1000.0
+            rr, cc = np.ogrid[:nr, :nc]
+            inside = ((x0 + (cc + 0.5) * dx - tx) ** 2 + (y0 + (rr + 0.5) * dy - ty) ** 2) <= radius ** 2
+            hit = labels[inside & (labels != NO_UNIT)].astype(np.int64)
+            counts = np.bincount(hit, minlength=len(cells))
+            share = counts / np.maximum(cells, 1)
+            to = [int(u) for u in np.nonzero(share >= town.get("min_share", 0.3))[0]]
         if not to:
-            print(f"{t['id']}: no unit in the town circle, dropped")
+            print(f"{t['id']}: no unit in the town, dropped")
             continue
         rows.append({"id": t["id"], "name": t["name"].replace(",", " "), "year": t["year"], "source": t["source"],
                      "from_unit": source, "to_units": ";".join(str(u) for u in to),

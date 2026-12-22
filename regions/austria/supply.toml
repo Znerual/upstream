@@ -12,6 +12,10 @@
 #                 of the capacity (pipeline/supply_springs.py), so the source does not depend on the unit size.
 #   to            lat, lon and radius_km of the town: every unit with at least `min_share` of its area within the
 #                 radius receives a link; the units share the line's capacity
+#                 or zones: code prefixes of the town's municipalities; every unit where at least `min_people_share` of the
+#                 residents live there receives a link. Vienna is 9 (municipality codes of Statistik Austria). Until 2026-12-22
+#                 the area within 12 km chose the units and missed the large unit of the Marchfeld on the 10 km map, where
+#                 263,000 Viennese live (77 % of its residents; validation entry 2026-12-22-06).
 #   capacity_m3d  greatest daily delivery, m3/day
 #
 # Sources:
@@ -39,7 +43,7 @@ source = "spring"
 # of 5 km units), so the 5 km map gave it a third of the water.
 from = [[47.7697, 15.8661], [47.7387, 15.9711], [47.7158, 15.7095]]
 catchment_km2 = 340.0       # [WA], derived
-to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }   # Vienna
+to = { zones = ["9"], min_people_share = 0.5 }   # Vienna
 capacity_m3d = 220000       # [WA] [AF]
 
 [[transfer]]
@@ -49,7 +53,7 @@ year = 1910
 source = "spring"
 from = [47.6567, 14.9558]   # Kläfferquelle, Wildalpen (Hochschwab springs) [WW]
 catchment_km2 = 335.0       # [WA], derived
-to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
+to = { zones = ["9"], min_people_share = 0.5 }
 capacity_m3d = 217000       # [WA] [AF]
 
 # Groundwater works of Vienna [WP] (en.wikipedia.org, "Water supply in Vienna", read 2026-11-25: maximum daily output
@@ -62,7 +66,7 @@ name = "Grundwasserwerk Lobau"
 year = 1966
 source = "aquifer"
 from = [48.178, 16.520]     # horizontal filter wells in the Lobau, Donaustadt [WP]
-to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
+to = { zones = ["9"], min_people_share = 0.5 }
 capacity_m3d = 80000        # [WP]
 
 [[transfer]]
@@ -71,7 +75,7 @@ name = "Grundwasserwerk Moosbrunn"
 year = 2006
 source = "aquifer"
 from = [48.016, 16.448]     # Mitterndorfer Senke at Moosbrunn [WP]
-to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
+to = { zones = ["9"], min_people_share = 0.5 }
 capacity_m3d = 62000        # [WP], the lower of the two figures
 
 # Transfer tunnels of storage hydropower (`[[diversion]]`): collector tunnels that carry water from neighbouring valleys
