@@ -16,7 +16,8 @@ parameter zones take their units), glacier_balance (precipitation factor of ever
 validate after it), seeds (the seed of every donor and zone by calibration-period skill on the country gauges it serves;
 rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
 (population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
-package years), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
+package years), energy (share of every unit in the national wind and PV capacity, its federal state and the capacity
+per year in energy/, only with `[sources] energy` in region.toml; build_region.energy_tables), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
@@ -49,7 +50,7 @@ CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise",
          "glacier_balance", "zones",
-         "seeds", "sets", "validate", "population",
+         "seeds", "sets", "validate", "population", "energy",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
          "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "display"]
 
@@ -933,6 +934,10 @@ class Country:
         if bands is None:
             return []
         return ["--glaciers", bands, "--glacier-donor", self.config["glaciers"]["donor"]]
+    def energy(self):
+        """Wind and PV per unit and the national capacity (build_region.energy_tables, opt-in)."""
+        br.energy_tables(self.dir, self.units(), self.region, self.force, national=True)
+
     def population(self):
         """Population per cell (GHS-POP scaled to the municipal censuses, population.rs) and the demand tables of
         the package years (`upstream-cli demand`), as for a catchment (build_region.py, step population)."""

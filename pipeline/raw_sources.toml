@@ -108,9 +108,25 @@ licence = "NLOD and CC BY 4.0 (EMEP/MSC-W, Norwegian Meteorological Institute)"
 notes = "Austria uses it (validation entry 2026-12-22-04)."
 
 [[source]]
+folder = "energy-osm"
+how = "step"
+by = "build_region.py / build_country.py --steps energy (energy_units.py, Overpass API; opt-in with [sources] energy)"
+group = "exp"
+licence = "ODbL 1.0 ((c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright); share-alike: the sums per unit (energy/units-energy.csv) are a derived database under ODbL and stay a file of their own"
+notes = "wind.json: all nodes with power=generator and generator:source=wind of the country (the other files of the folder are read by no pipeline script)."
+
+[[source]]
+folder = "energy-pv"
+how = "step"
+by = "build_region.py / build_country.py --steps energy (energy_units.py; opt-in with [sources] energy)"
+group = "exp"
+licence = "CC BY 4.0 (Wiesenhofer, Schauppenlehner and Mikovits 2026, Zenodo https://doi.org/10.5281/zenodo.18152782; inputs: BEV orthophotos and surface model, AMA INVEKOS, OpenStreetMap buildings)"
+notes = "PV_panels_AT_2023-21.gpkg, 252 MB, Austria only (orthophotos 2021-2023). The 1.4 GB CSV of modelled output of the record is not used."
+
+[[source]]
 folder = "eurostat"
 how = "step"
-by = "build_region.py --steps loads (loads_surplus_eurostat.py, Eurostat API aei_pr_gnb)"
+by = "build_region.py --steps loads (loads_surplus_eurostat.py, Eurostat API aei_pr_gnb); --steps energy (energy_capacity.py, Eurostat API nrg_inf_epcrw, opt-in)"
 group = "game"
 licence = "Eurostat re-use policy (CC BY 4.0)"
 notes = "aei_fm_usefert-nuts2-AT.json (inorganic fertiliser consumption by NUTS 2, Austria 2001-2014) was added for validation entry 2026-12-21-03; nothing in the builds reads it."
