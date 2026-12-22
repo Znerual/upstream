@@ -264,7 +264,11 @@ pub fn run(spec_path: &str) -> Result<(), String> {
     let started = std::time::Instant::now();
     let sim: Vec<f64> = forcing
         .iter()
-        .map(|f| basin.step(f).outflow[gauge_unit])
+        .zip(&dates)
+        .map(|(f, date)| {
+            crate::glacier_cmd::set_date(&mut basin, date);
+            basin.step(f).outflow[gauge_unit]
+        })
         .collect();
     println!(
         "{} days in {:.2} s",

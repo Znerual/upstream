@@ -959,9 +959,7 @@ impl Landscape {
         if self.applied_year != date.year {
             self.apply_year(basin, date.year);
         }
-        if self.schedule.is_some() || basin.glaciers.is_some() {
-            basin.day_of_year = calendar_day(date);
-        }
+        basin.day_of_year = calendar_day(date);
         if let Some(layer) = basin.glaciers.as_mut() {
             // Observed ice albedo of the year (when fitted with it) and the day's weather of the
             // radiation model, from the package as in the calibration run.

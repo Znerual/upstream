@@ -604,6 +604,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let mut mean_temp = vec![0.0; n];
     let mut count = 0.0;
     for d in run_days.clone() {
+        crate::glacier_cmd::set_date(&mut hydro, &data.dates[d]);
         let day = hydro.step(&data.forcing[d]);
         if d >= eval_days.start {
             count += 1.0;
@@ -852,6 +853,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             model.spin_up_groundwater_quality(&mean_gw);
             spun = true;
         }
+        crate::glacier_cmd::set_date(&mut model, date);
         let out = model.step(&data.forcing[d]);
         prev_unit_runoff = out.unit_runoff_mm.clone();
         for (u, m) in month_temp.iter_mut().enumerate() {

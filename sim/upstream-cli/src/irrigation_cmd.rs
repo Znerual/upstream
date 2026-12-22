@@ -518,7 +518,8 @@ fn call_demo(
     // Baseline without water use: mean flow and the dry-period flow at both intakes.
     let mut base = build_basin(None);
     let mut flows = Vec::new();
-    for f in &forcing {
+    for (f, date) in forcing.iter().zip(&data.dates[first..last]) {
+        crate::glacier_cmd::set_date(&mut base, date);
         flows.push(base.step(f).outflow);
     }
     let w0 = start - first;
@@ -610,7 +611,8 @@ fn call_demo(
             series: Vec::new(),
             undelivered_m3: 0.0,
         };
-        for f in &forcing {
+        for (f, date) in forcing.iter().zip(&data.dates[first..last]) {
+            crate::glacier_cmd::set_date(&mut b, date);
             let d = b.step(f);
             let a = d.allocation.as_ref().ok_or("no allocation")?;
             o.series.push((

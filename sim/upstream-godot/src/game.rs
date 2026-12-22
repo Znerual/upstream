@@ -1040,6 +1040,8 @@ impl Game {
             Some(a) => self.package.forcing_adjusted(day, a),
             None => self.package.forcing(day),
         };
+        // Basins without a landscape follow the calendar too, leap days included.
+        self.model.day_of_year = crate::landscape::calendar_day(self.package.dates[day]);
         if let Some(l) = self.landscape.as_mut() {
             // Dams of the record bring their first water at the turn of a year: the ledger of the
             // units books it where it was added.
@@ -1248,9 +1250,7 @@ impl Game {
                     )
                 });
             }
-            if basin.glaciers.is_some() {
-                basin.day_of_year = crate::landscape::calendar_day(*date);
-            }
+            basin.day_of_year = crate::landscape::calendar_day(*date);
             usual.before_day(*date, &mut basin);
             let d = basin.step(&self.package.forcing(day));
             usual.after_day(&d);

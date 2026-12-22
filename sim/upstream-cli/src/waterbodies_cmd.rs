@@ -395,7 +395,10 @@ impl Extras {
             .collect::<Result<Vec<_>, _>>()?;
         let mut extras = Extras {
             years,
-            day_of_year: doy.clone(),
+            day_of_year: dates
+                .iter()
+                .map(|d| crate::glacier_cmd::calendar_day(d))
+                .collect(),
             ..Default::default()
         };
         extras.wetlands = crate::wetland_cmd::Settings::load(options)?;
@@ -488,7 +491,7 @@ impl Extras {
 }
 
 /// Per-run state: places water bodies in their construction year and keeps the basin's
-/// calendar on the real day of year (so rule curves follow the dates, leap years included).
+/// 365-day calendar on the date (so rule curves follow the dates, leap years included).
 pub struct Driver {
     schedule: Option<WaterbodySchedule>,
     years: Vec<i32>,
@@ -502,7 +505,7 @@ impl Driver {
         let (Some(schedule), Some(&year)) = (&mut self.schedule, self.years.get(d)) else {
             return 0.0;
         };
-        basin.day_of_year = self.day_of_year[d].min(365);
+        basin.day_of_year = self.day_of_year[d];
         schedule.place_due(basin, year, self.first_year)
     }
 }

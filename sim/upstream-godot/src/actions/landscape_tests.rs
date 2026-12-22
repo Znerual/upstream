@@ -1423,6 +1423,22 @@ fn land_use_changes_the_weather_locally_and_downwind() {
     );
 }
 
+/// A basin without glaciers and without dated water bodies follows the calendar as well: its own
+/// clock has 365 days and would run one day ahead after every leap year.
+#[test]
+fn a_basin_without_glaciers_follows_the_calendar_through_a_leap_year() {
+    for layers in [&["landcover"][..], &[]] {
+        let fixture = Fixture::new("leap-year-plain", layers);
+        let (mut c, mut g) = campaign_with_package(&fixture, 1.0, super::tests::package(8));
+        for season in 0..20 {
+            c.advance(&mut g).unwrap();
+            c.state.status = GameStatus::Running;
+            let next = crate::landscape::calendar_day(g.current_date().unwrap());
+            assert_eq!(g.calendar_days().0, next, "{layers:?}, season {season}");
+        }
+    }
+}
+
 /// The natural reference of the ecology takes its calendar from the model after the landscape set
 /// the day from the date: 29 February keeps the number of the day before, which the reference must
 /// follow.

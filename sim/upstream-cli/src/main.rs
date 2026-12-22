@@ -1410,9 +1410,9 @@ fn simulate_basin(
         .map(|d| {
             driver.before_day(&mut model, d);
             landcover_cmd::apply_year(&mut model, data, d);
+            // Rule curves, land cover and glacier years follow the calendar, leap days included.
+            glacier_cmd::set_date(&mut model, &data.dates[d]);
             if model.glaciers.is_some() {
-                // Glacier year-end and radiation follow the calendar, leap days included.
-                glacier_cmd::set_date(&mut model, &data.dates[d]);
                 glacier_cmd::prepare_block(&mut model, data, d, days);
             }
             if !data.weather.is_empty() {
@@ -1440,6 +1440,7 @@ fn write_water_series(
     let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff,frozen\n");
     for (k, date) in data.dates.iter().enumerate() {
         driver.before_day(&mut model, k);
+        glacier_cmd::set_date(&mut model, date);
         landcover_cmd::apply_year(&mut model, data, k);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
         out.push_str(&format!(
@@ -1478,6 +1479,7 @@ fn write_frost_units(
     let mut bytes: Vec<u8> = Vec::with_capacity(data.dates.len() * 4 * units * 4);
     for k in 0..data.dates.len() {
         driver.before_day(&mut model, k);
+        glacier_cmd::set_date(&mut model, &data.dates[k]);
         landcover_cmd::apply_year(&mut model, data, k);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
         let temperature = data.forcing[k].iter().map(|f| f.temperature as f32);
@@ -1531,6 +1533,7 @@ fn spring_series(
     let mut out = vec![Vec::with_capacity(data.forcing.len()); units.len()];
     for (k, day) in data.forcing.iter().enumerate() {
         driver.before_day(&mut model, k);
+        glacier_cmd::set_date(&mut model, &data.dates[k]);
         let d = model.step_weather(day, data.weather.get(k).map(Vec::as_slice));
         for (series, &u) in out.iter_mut().zip(units) {
             series.push(d.spring_mm[u]);
@@ -2584,7 +2587,8 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         model = model.with_water(water);
         let (mut withdrawn, mut deficit, mut shortage, mut demanded) = (0.0, 0.0, 0.0, 0.0);
         let mut with_use = Vec::with_capacity(data.forcing.len());
-        for day in &data.forcing {
+        for (day, date) in data.forcing.iter().zip(&data.dates) {
+            glacier_cmd::set_date(&mut model, date);
             let d = model.step(day);
             withdrawn += d.withdrawn_m3;
             deficit += d.supply_deficit_m3;
@@ -2641,9 +2645,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         for (k, date) in data.dates.iter().enumerate() {
             driver.before_day(&mut model, k);
             landcover_cmd::apply_year(&mut model, &data, k);
-            if model.glaciers.is_some() {
-                glacier_cmd::set_date(&mut model, date);
-            }
+            glacier_cmd::set_date(&mut model, date);
             let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
             rec.day(date, &model, &d);
         }
@@ -2859,7 +2861,16 @@ mod tests {
             }],
             links: Vec::new(),
             outlet: 0,
-            dates: Vec::new(),
+            // Three years without a leap day; every month from its first day of the year.
+            dates: (0..days)
+                .map(|d| {
+                    let doy = d % 365;
+                    let starts = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+                    let m = starts.partition_point(|&s| s <= doy);
+                    let day = doy - starts[m - 1] + 1;
+                    format!("{}-{m:02}-{day:02}", 2001 + d / 365)
+                })
+                .collect(),
             forcing,
             weather,
             unit_latitude: vec![47.8],

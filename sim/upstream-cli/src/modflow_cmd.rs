@@ -384,6 +384,7 @@ fn basin_series(inp: &Inputs, days: std::ops::Range<usize>) -> Series {
     let mut model = build_basin(&inp.data, &inp.x, true, inp.karst_share.as_deref(), None);
     let mut s = Series::new();
     for d in days {
+        crate::glacier_cmd::set_date(&mut model, &inp.data.dates[d]);
         let day = model.step(&inp.data.forcing[d]);
         let head = model
             .aquifer
@@ -770,6 +771,7 @@ fn run_pass(
         .collect();
     let mut coupler = new_coupler(inp, &inp.settings, reference, &tag);
     for d in 0..inp.month_start[first_month] {
+        crate::glacier_cmd::set_date(&mut model, &inp.data.dates[d]);
         model.step(&inp.data.forcing[d]);
     }
     let year = &inp.months[first_month..(first_month + 12).min(inp.months.len())];
@@ -822,6 +824,7 @@ fn run_pass(
             }
             let start = inp.month_start[k];
             for d in start..start + inp.months[k].2 {
+                crate::glacier_cmd::set_date(&mut model, &inp.data.dates[d]);
                 let day = model.step(&inp.data.forcing[d]);
                 p += day.precipitation;
                 et += day.evapotranspiration;
