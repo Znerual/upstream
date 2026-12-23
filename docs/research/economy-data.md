@@ -23,7 +23,7 @@ This is a technical reading, not legal advice.
 | [SEC EDGAR XBRL frames](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | revenue 2019 to 2025 of 6,974 filers, industry code of those above 1 billion USD | public domain; the policy page refuses automated access | ship | downloaded, 6 MB |
 | SEC financial statement and notes sets | share of large customers in revenue | as above | ship | **blocked**: the server asks for a declared contact address |
 | [filings.xbrl.org](https://filings.xbrl.org/) | annual reports of issuers in the EU, UK and others since 2020 (ESEF) | "At present, there are no restrictions on the ways that the data can be used", read; rights in the reports themselves are not addressed | offline | partly downloaded, slow server; Austrian issuers first |
-| [Firmenbuch, high-value data](https://www.data.gv.at/katalog/dataset/e91bd464-be86-453c-b693-2ab818e11df2) | extracts and filed annual accounts of all Austrian companies, web service | CC BY 4.0, read | ship | **blocked**: needs a free key from JustizOnline |
+| [Firmenbuch, high-value data](https://justizonline.gv.at/jop/web/iwg/register) | extracts and filed annual accounts of all Austrian companies, web service | CC BY 4.0, read | ship | **blocked**: needs a free key from JustizOnline |
 | [Statistik Austria, industry of the Firmenbuch numbers](https://data.statistik.gv.at/) | 328,204 register numbers with five-digit industry | CC BY 4.0, read | ship | downloaded |
 | [OeNB annual-account ratios](https://www.oenb.at/jahresabschluss) | quartiles of 38 ratios by section, division and size, 2020 to 2024 | CC BY 4.0 (catalogue entry), read | ship | downloaded, 2 MB |
 | EU R&D Scoreboard | 2,000 largest investors in research | not found | no | **blocked**: EU Login |
@@ -66,7 +66,7 @@ buyers, including water and rail. Contractors with neither a register number nor
 | [Eurostat](https://ec.europa.eu/eurostat/help/copyright-notice) `naio_10_cp1700`, `naio_10_cp15` | symmetric input-output table of Austria, 64 products, 2010 to 2023, domestic, imported, total; supply table | CC BY 4.0 with exceptions (below), read | ship | downloaded |
 | Statistik Austria, input-output volumes | the same tables and published multipliers | reuse with source, read | ship | 2018 used as test |
 | Eurostat FIGARO | trade of Austria with 45 countries by industry | as Eurostat; **non-European countries not for commercial reuse** | ship for Europe, else offline | Austria for 5 years and world output 2022 downloaded; the full matrix exceeds the limit of the interface |
-| [OECD ICIO 2026](https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html) | world table 1995 to 2024 | commercial use allowed with attribution, read in an archived copy | ship | **blocked** for programs; download by hand |
+| [OECD ICIO 2026](https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html) | world table 1995 to 2024 | **not settled**: an archived copy of the terms allows commercial use with attribution; the dissemination guide of the 2026 edition (read 2026-12-23) names no terms and marks every page "Restricted Use" | offline until the current terms are read | downloaded by hand 2026-12-23, 96 economies, 50 activities; `pipeline/economy_icio.py` derives the exports of Austria by partner and the output by country and activity |
 | WIOD | world table to 2014 | site not reachable | no | |
 | EXIOBASE 3 | world table with environment | new versions non-commercial, read on Zenodo | offline | not downloaded |
 | Eurostat regional accounts `nama_10r_*` | value added and employment to NUTS 3, about ten industry groups, 2000 to 2024; income, investment | CC BY 4.0, read | ship | downloaded |
@@ -107,8 +107,9 @@ the OECD tables, not on FIGARO.
 
 ## 7. Actions only the user can take
 
-1. **JustizOnline:** request the free key for the Firmenbuch service. This gives real balance sheets of Austrian companies.
-2. **OECD:** download the ICIO 2026 archives by hand in a browser.
+1. **JustizOnline:** request the free key for the Firmenbuch service at https://justizonline.gv.at/jop/web/iwg/register (login with ID Austria or USP; application for "Unternehmensdaten gemaess Anhang 5 der DV (EU) 2023/138"; the key is then in the profile, tab "Informationsweiterverwendung"). This gives real balance sheets of Austrian companies.
+   The dataset page on data.gv.at returns 404. Known only from descriptions by others and to be checked with the key: product code FBW, SOAP endpoint https://justizonline.gv.at/jop/api/at.gv.justiz.fbw/ws, header `X-API-KEY`.
+2. **OECD:** done, the ICIO 2026 archives are on disk. Open: read the current terms of use of oecd.org, or ask the OECD, whether derived tables may ship.
 3. **SEC:** decide which contact address a program may send. No address was sent.
 4. **EU Login:** open the R&D Scoreboard and read its licence.
 5. **ESEF:** decide whether single revenue figures from annual reports may be shipped as facts. Until then they stay offline.

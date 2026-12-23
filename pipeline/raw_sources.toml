@@ -534,6 +534,13 @@ licence = "Bayerisches Landesamt fuer Statistik, Impressum terms (quoted in its 
 notes = "GENESIS-Online Bayern table 12411-002 (municipal population): open https://www.statistikdaten.bayern.de/genesis/online?operation=table&code=12411-002, choose all years and municipalities, export as flat-file CSV (ISO-8859-1, semicolon) and save it as data/raw/bayern-genesis/12411-002.csv. The site needs a browser session (no stable direct link)."
 
 [[source]]
+folder = "oecd-icio-2026"
+how = "manual"
+group = "exp"
+licence = "Not settled: the dissemination guide names no terms and is marked Restricted Use; offline until the terms of use of oecd.org are read"
+notes = "OECD Inter-Country Input-Output tables, edition 2026, regular version: open https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html in a browser (programs are refused) and save 1995-1999_SML.zip to 2020-2024_SML.zip and ReadMe_ICIO_small.xlsx. Checksums in SHA256SUMS. Read by economy_icio.py."
+
+[[source]]
 folder = "e-control"
 how = "manual"
 group = "exp"
