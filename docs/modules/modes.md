@@ -48,13 +48,13 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
 | | 2100 | 68.8 | 78.3 |
-| Austria | 2000 | 47.7 | 51.7 |
-| | 2050 | 49.5 | 57.3 |
-| | 2100 | 49.0 | 58.6 |
+| Austria | 2000 | 47.8 | 51.7 |
+| | 2050 | 49.5 | 57.4 |
+| | 2100 | 49.1 | 58.5 |
 
-Measured on 2026-12-22 (validation entries 2026-12-22-05, Ybbs, and 2026-12-22-06, Austria) with elections, camps and the script of "The reference script"; means of seeds 1 to 3.
-The seeds agree within 1.1 points on the Ybbs. On Austria they spread by up to 2.1 (passive) and 1.0 points (scripted), because the lost
-elections fall in different years. The nitrate loss law of 2026-12-22 lowered Austria through the safe water alone (`quality.md`), and most of
+Measured on 2026-12-23 (validation entry 2026-12-23-06) with elections, camps and the script of "The reference script"; means of seeds 1 to 3.
+The seeds agree within 1.1 points on the Ybbs. On Austria they spread by up to 2.2 (passive) and 1.4 points (scripted), because the lost
+elections fall in different years. The hydropower sizing of 2026-12-23 moved Austria by 0.1 points at most and the Ybbs not at all. The nitrate loss law of 2026-12-22 lowered Austria through the safe water alone (`quality.md`), and most of
 that came back once the mains of Vienna served the unit of eastern Vienna and the Marchfeld (`country.md`).
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
@@ -168,12 +168,12 @@ ecology of the dry years in Austria, which the passive run now meets while its s
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
 | Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 94.1 % | 94.3 % |
-| | | ecology index | 0.534 | 0.538 | 0.545 |
+| | | ecology index | 0.534 | 0.539 | 0.547 |
 | | | debt, share of the GDP, at most | 0.32 % | 0.56 % | 0.23 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.680 | 0.617 | 0.725 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.535 | 0.569 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.536 | 0.570 |
 | | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.733 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
 | The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,669 | 5,281 |
@@ -181,19 +181,19 @@ ecology of the dry years in Austria, which the passive run now meets while its s
 | The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.7 % | 90.4 % |
 | | Greimpersdorf | demand delivered, worst summer | 75 % | 70.4 % | 78.6 % |
 | The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.5 % | 95.7 % |
-| | | ecology index | 0.538 | 0.539 | 0.553 |
+| | | ecology index | 0.538 | 0.539 | 0.552 |
 | | Greimpersdorf | demand delivered, mean summer | 85 % | 80.1 % | 88.2 % |
 | | | ecology index | 0.680 | 0.617 | 0.742 |
 | The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 87.0 % | 98.7 % |
-| | | standing abroad, mean | 45 | 37.9 | 48.7 |
+| | | standing abroad, mean | 45 | 37.9 | 48.5 |
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is the one of "The reference script" with a debt limit of
 0.1 % of the GDP (`UPSTREAM_RUNS_DEBT=0.001`) and without climate policy (`laws,rivers,health,supply`). The floods take levees and the laws
 (`laws,floods`), the last of the ice adds climate policy. On the Ybbs the river targets need the reconnected floodplain:
 fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 
-Measured on 2026-12-22 (validation entries 2026-12-22-05 and 2026-12-22-06). With each of the seeds 1 to 3 the scripted run meets
-every target and the passive run misses at least one. The seed matters most for "The rivers come back" on Austria: the scripted run reaches 0.548 to 0.569
+Measured on 2026-12-23 (validation entry 2026-12-23-06). With each of the seeds 1 to 3 the scripted run meets
+every target and the passive run misses at least one. The seed matters most for "The rivers come back" on Austria: the scripted run reaches 0.549 to 0.570
 (seed 2 passes the target 0.548 by less than 0.001), because laws and money depend on the elections.
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single

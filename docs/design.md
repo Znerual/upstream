@@ -421,8 +421,10 @@ then 19-22):
     conflict with ecology and fishing, and the player's energy levers of section 3.5 (generation mix and a
     carbon price) replacing the single energy-transition multiplier; hydropower makes about 60 percent of
     Austria's electricity, so it is the main energy-water-ecology trade-off of the country.
-    Extension (opt-in, off): an hourly electricity balance with wind and solar from the weather of every unit and parks the
-    player builds; a grid of nine regions is only a design note (`docs/modules/power.md`).
+    Since 2026-12-23 the plants are sized against the simulated mean flows of their units: a campaign without decisions generates
+    3.2 % less than the record of 2005-2023, before 15 % more (validation entry 2026-12-23-01).
+    Extension (stages 1 to 3 done 2026-12-23, opt-in, off): an hourly electricity balance with wind and solar from the weather of every unit and parks the
+    player builds; a grid of nine regions (stage 4) is only a design note (`docs/modules/power.md`).
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
     the Austrian erosivity, EPIC K from SoilGrids, Desmet-Govers LS, C by land-cover group, P), connectivity-based
     delivery (Borselli IC, Vigiak SDR), reach transport with the SWAT simplified Bagnold capacity, excess-shear channel
@@ -529,7 +531,7 @@ then 19-22):
       factor 0.30 to 1.20 across the growth/debt grid; 2080 population 7.52 to 11.62 million across factor 0 to 1.5.
     - **Budget scope.** Decided 2026-12-21: the budget remains the national water fund's, not the whole state budget;
       the reasons are in `docs/modules/society.md` ("Budget scope").
-    The reference campaign scores were measured again on 2026-12-22 (validation entries 2026-12-22-05 and 2026-12-22-06), the post-2028 GDP
+    The reference campaign scores were measured again on 2026-12-23 (validation entry 2026-12-23-06), the post-2028 GDP
     path included; the scenario targets still hold.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
