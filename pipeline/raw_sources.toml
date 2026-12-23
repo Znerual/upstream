@@ -814,6 +814,14 @@ licence = "CC BY 4.0 (Eurostat copyright notice)"
 notes = "Read by economy_tables.py (industry_water.csv; opt-in step economy). Water use and value added of manufacturing by branch in 15 countries."
 
 [[source]]
+folder = "economy-watercosts"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-watercosts"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice); Statistik Austria: any use with the source named; reports without an open licence, cited only"
+notes = "The two Eurostat tables are read by economy_tables.py (water_prices.csv; opt-in step economy, not shipped). Reports of OeVGW, OeWAV, BMLUK and BMF on the cost of water supply and sewerage: read for single cited figures of regions/common/economy2.toml; nothing of them is redistributed."
+
+[[source]]
 folder = "economy-statistik-austria"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-statistik-austria"

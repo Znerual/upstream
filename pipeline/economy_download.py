@@ -9,6 +9,9 @@ Folders (one per publisher, each with an entry in pipeline/raw_sources.toml and 
 - economy-oenb: ratios of annual accounts by activity and size class (OeNB on data.gv.at, CC BY 4.0).
 - economy-outlook: OECD long-term scenarios and composite leading indicators (OECD terms: any use with
   attribution) and the country tables of the Ageing Reports 2024 and 2027 (European Commission, CC BY 4.0).
+- economy-watercosts: cost of water supply and sewerage: Eurostat price indices (CC BY 4.0), price and cost indices of
+  Statistik Austria (any use with the source named) and reports of the OeVGW, the OeWAV and the ministries. The reports
+  have no open licence: they are read for single figures, which are cited, and nothing of them is redistributed.
 - economy-pwt: Penn World Table 11.0 (CC BY 4.0).
 - economy-gleif: legal entities with a legal or head office address in Austria and the parent relations of all
   entities (GLEIF, CC0).
@@ -136,6 +139,34 @@ WATER_TABLES: dict[str, tuple[str, dict[str, str]]] = {
         },
     ),
 }
+WATER_COST_TABLES: dict[str, tuple[str, dict[str, str]]] = {
+    "prc_hicp_aind-AT": (
+        "prc_hicp_aind",
+        {"geo": "AT", "unit": "INX_A_AVG", "coicop": "CP00,CP0441,CP0443,CP0451"},
+    ),
+    "nama_10_gdp-AT": ("nama_10_gdp", {"geo": "AT", "na_item": "B1GQ,D1"}),
+}
+STATISTIK_PAGES = "https://www.statistik.at/fileadmin/pages"
+OEVGW = "https://www.ovgw.at/uploads/Wasser/Abschlussbericht_OeVGW_Benchmarking"
+BMLUK = "https://www.bmluk.gv.at"
+WATER_COST_FILES = {
+    "oevgw-benchmarking-2003.pdf": f"{OEVGW}_2003-2004.pdf",
+    "oevgw-benchmarking-2006.pdf": f"{OEVGW}-2006.pdf",
+    "oevgw-benchmarking-2016.pdf": f"{OEVGW}-2016.pdf",
+    "oevgw-benchmarking-2025.pdf": f"{OEVGW}_2025.pdf",
+    "oewav-ara-2021.pdf": "https://www.abwasserbenchmarking.at/downloads/public-reports/Oeffentlicher-Bericht-ARA-2021.pdf",
+    "spending-review.pdf": "https://www.bmf.gv.at/dam/jcr:2c9f042b-e34a-4381-845f-12f39441b91c/"
+    "Abschlussbericht_Spending_Review_Siedlungswasserwirtschaft.pdf",
+    "technische-herausforderungen.pdf": "https://www.umweltfoerderung.at/fileadmin/user_upload/umweltfoerderung/betriebe/"
+    "Wasser_Betriebe/Studien_Wasserwirtschaft/Technische_Herausforderungen_in_der_Siedlungswasserwirtschaft.pdf",
+    "ike-2026.pdf": f"{BMLUK}/dam/jcr:6619fbd5-5a37-4f33-b032-10df59b9ca1e/"
+    "Investitionskostenerhebung%20Siedlungswasserwirtschaft%202026.pdf",
+    "anlagenbestand.html": f"{BMLUK}/themen/wasser/wasser-oesterreich/zahlen/anlagenbestand.html",
+    "energiestudie.html": f"{BMLUK}/themen/wasser/nutzung-wasser/wasserversorgung/energiestudie-neunteufel.html",
+    "statistik-impressum.html": "https://www.statistik.at/impressum",
+    **{f"{n}.ods": f"{STATISTIK_PAGES}/196/{n}.ods" for n in ("BPI_Tiefbau_Gesamt", "Entwicklung_BPI_Tiefbau")},
+    **{f"{n}.ods": f"{STATISTIK_PAGES}/197/{n}.ods" for n in ("BKI_SW_Basis2025", "BKI_Verkettungsfaktoren_Siedlungswasserbau")},
+}
 ECB = "https://data-api.ecb.europa.eu/service/data"
 PRICE_FILES = {
     "ecb-negotiated-wages.csv": f"{ECB}/STS/Q..N.INWR.000000.3.ANR?format=csvdata",
@@ -189,6 +220,8 @@ SOURCES = {
     "economy-world": "Eurostat Comext, CC BY 4.0 with the exceptions of the copyright notice; World Bank, World Development Indicators, "
     "CC BY 4.0",
     "economy-water": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
+    "economy-watercosts": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice; STATISTIK AUSTRIA, any use with the source "
+    "named (statistik.at/impressum); reports of OeVGW, OeWAV, BMLUK and BMF without an open licence, cited only",
     "economy-regional": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
     "economy-statistik-austria": "Datenquelle: Statistik Austria - data.statistik.gv.at; CC BY 4.0",
     "economy-oenb": "Oesterreichische Nationalbank, data.gv.at bf1bc58e-5e06-44a0-b053-0c1ce859a5a9; CC BY 4.0",
@@ -643,6 +676,9 @@ def main() -> None:
             fetch_eurostat(out, STATE_TABLES)
         elif folder == "economy-water":
             fetch_eurostat(out, WATER_TABLES)
+        elif folder == "economy-watercosts":
+            fetch_eurostat(out, WATER_COST_TABLES)
+            fetch_plain(out, WATER_COST_FILES)
         elif folder == "economy-statistik-austria":
             fetch_plain(out, {f"{k}.csv": v for k, v in STATISTIK.items()})
         elif folder == "economy-oenb":

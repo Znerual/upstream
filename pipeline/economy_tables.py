@@ -337,6 +337,36 @@ def firm_ratios(file: pathlib.Path) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["section", "ratio", "lower", "median", "upper"])
 
 
+def water_prices(eurostat: pathlib.Path, extra: pathlib.Path, code: str) -> pd.DataFrame:
+    """Prices of water supply, sewerage and what they buy over the price of GDP, 2010 = 1, by year; `gdp` and `gdp_hour` are volumes."""
+    a = pd.read_csv(eurostat / f"nama_10_a64-{code}.csv")
+    hours = pd.read_csv(eurostat / f"nama_10_a64_e-{code}.csv")
+
+    def account(industry: str, item: str, unit: str) -> pd.Series:
+        return a[(a.nace_r2 == industry) & (a.na_item == item) & (a.unit == unit)].set_index("TIME_PERIOD").OBS_VALUE
+
+    def worked(item: str) -> pd.Series:
+        return hours[(hours.nace_r2 == "TOTAL") & (hours.na_item == item) & (hours.unit == "THS_HW")].set_index("TIME_PERIOD").OBS_VALUE
+
+    price = lambda industry: account(industry, "P1", "CP_MEUR") / account(industry, "P1", "CLV20_MEUR")
+    g = pd.read_csv(extra / f"nama_10_gdp-{code}.csv")
+    g = g[g.na_item == "B1GQ"].pivot_table(index="TIME_PERIOD", columns="unit", values="OBS_VALUE")
+    fees = pd.read_csv(extra / f"prc_hicp_aind-{code}.csv").pivot(index="TIME_PERIOD", columns="coicop", values="OBS_VALUE")
+    d = pd.DataFrame({
+        "wage": account("TOTAL", "D1", "CP_MEUR") / worked("SAL_DC"),
+        "construction": price("F"),
+        "materials": price("C"),
+        "electricity": fees.CP0451,
+        "supply": price("E36"),
+        "fee_water": fees.CP0441,
+        "fee_sewage": fees.CP0443,
+    }).div(g.PD20_EUR, axis=0)
+    d["gdp"], d["gdp_hour"] = g.CLV20_MEUR, g.CLV20_MEUR / worked("EMP_DC")
+    d = d / d.loc[2010]
+    d["capital_share"] = account("E36", "P51C", "CP_MEUR") / account("E36", "P1", "CP_MEUR")
+    return d.dropna(how="any").rename_axis("year").reset_index()
+
+
 def outlook(file: pathlib.Path, sheet: str) -> pd.DataFrame:
     """Potential growth and population growth by year, percent (Ageing Report, baseline)."""
     a = pd.read_excel(file, sheet_name=sheet, header=None)
@@ -416,6 +446,7 @@ def main() -> None:
         write(name, table, 3)
     water = raw / "economy-water"
     write("industry_water.csv", industry_water(water / "env_wat_ind.csv", water / "nama_10_a64-water.csv"), 3)
+    write("water_prices.csv", water_prices(eurostat, raw / "economy-watercosts", code), 5)
     write("long_gdp.csv", long_gdp(raw / "economy-maddison/mpd2023_web.xlsx", 1850, 150), 1)
     write("trend.csv", outlook(raw / "economy-outlook/ageing-report-2027-country-fiches.xlsx", settings["outlook_sheet"]))
     write("firm_ratios.csv", firm_ratios(raw / "economy-oenb/jahresabschluss-abschnitte.xlsx"), 3)
