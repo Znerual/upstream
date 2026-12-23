@@ -53,3 +53,16 @@ Best years: 2007 (Kyrill) 27 against 32, 2017 (Herwart) 23 against 22. Worst: 20
 - Floods and heat are not calibrated.
 - The form of the storm index (Klawa and Ulbrich 2003) was taken from citations; the paper was not read.
 
+## In the game
+
+Austrian package, both switches on, from 2015 to autumn 2021 without decisions (`upstream-godot/examples/outage_seasons.rs`). The hourly balance begins in 2015, and so do the outages.
+
+- 27 seasons, 4 of them without an outage; up to 23 weather outages in a season, up to 2.7 GWh and 18 million EUR (spring 2017). One nationwide blackout by an external cause (summer 2021): 53 GWh,
+  348 million EUR, all supplied after about 16 h. The balance itself never gave a collapse by stress in these years.
+- Water: four seasons with a forced collapse each, 2016 to 2017. In the last one the households lose 26,534 m3 for want of electricity, with emergency power in every town 2,542 m3 (ignored test `real_blackout`).
+- Economic model: tested on its small country with a closed share handed in through the season summary; no run of the Austrian economy with outages yet.
+- Time of the outage part of a season with the hourly balance it needs: 4 to 7 ms, with or without events, on a busy machine. The target of 5 ms without an event is **missed at times**; that of 50 ms with one is met. The model alone takes 0.002 to
+  0.07 ms, so the time goes into the balance and the weather of the units.
+
+Saves (`save_check compare`, MessagePack, SHA-256): against a build of main (c61141c) identical files in two cases, 1950 with all switches off and 2015 with the hourly balance on and the outages off. With outages on, a
+campaign continued from a save for five seasons is identical to the uninterrupted one.
