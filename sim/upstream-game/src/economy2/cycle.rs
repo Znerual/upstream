@@ -101,6 +101,8 @@ pub struct Cycle {
     pub crisis: Vec<Shock>,
     /// Chance of a crisis in a quarter without one.
     pub crisis_chance: f64,
+    /// Quarters of the record behind `pool` and `crisis`.
+    pub quarters: (Vec<i32>, Vec<i32>),
 }
 
 /// The process of a game step between two quarters.
@@ -142,11 +144,11 @@ impl Cycle {
                 );
             }
         }
-        let mut pool: Vec<Shock> = residuals
+        let (quarters, mut pool): (Vec<i32>, Vec<Shock>) = residuals
             .iter()
             .filter(|(q, _)| !(on && crisis.contains(q)))
-            .map(|(_, r)| *r)
-            .collect();
+            .copied()
+            .unzip();
         if pool.is_empty() {
             return Err("no residuals of the business cycle".into());
         }
@@ -168,6 +170,7 @@ impl Cycle {
             pool,
             crisis: event,
             crisis_chance: if on { crisis_chance } else { 0.0 },
+            quarters: (quarters, if on { crisis.to_vec() } else { Vec::new() }),
         })
     }
 
@@ -217,24 +220,31 @@ impl Cycle {
         now[GAP] = last[GAP] + now[GDP];
     }
 
-    /// One quarter with drawn shocks.
-    pub fn step(&self, state: &mut CycleState, seed: &mut u64) {
-        let shock = if state.crisis_left > 0 {
+    /// One quarter with drawn shocks and `extra` on top of them. Gives the quarter of the record whose shocks were drawn.
+    pub fn step(&self, state: &mut CycleState, seed: &mut u64, extra: &Shock) -> Option<i32> {
+        let (normal, crisis) = &self.quarters;
+        let (mut shock, quarter) = if state.crisis_left > 0 {
             let k = self.crisis.len().saturating_sub(state.crisis_left as usize);
             state.crisis_left -= 1;
-            self.crisis.get(k).copied().unwrap_or([0.0; SHOCKS])
+            (
+                self.crisis.get(k).copied().unwrap_or([0.0; SHOCKS]),
+                crisis.get(k),
+            )
         } else {
             // Both draws happen in every quarter, so that the switch of the crises changes no other draw.
             let start = rng::next_f64(seed) < self.crisis_chance;
             let row = (rng::next_f64(seed) * self.pool.len() as f64) as usize;
             if start {
                 state.crisis_left = self.crisis.len() as u32 - 1;
-                self.crisis[0]
+                (self.crisis[0], crisis.first())
             } else {
-                self.pool[row.min(self.pool.len() - 1)]
+                let row = row.min(self.pool.len() - 1);
+                (self.pool[row], normal.get(row))
             }
         };
+        shock.iter_mut().zip(extra).for_each(|(s, x)| *s += x);
         state.now = self.advance(&state.now, &shock);
+        quarter.copied()
     }
 
     /// Sets the correction towards the trend: consumption and investment close this share of the output gap in a quarter.

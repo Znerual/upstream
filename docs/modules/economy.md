@@ -34,6 +34,7 @@ A region without the table, or a package without `economy/`, runs without the mo
 | `firm_ratios.csv` | quartiles of balance-sheet ratios by section, OeNB | conversion |
 | `firms.csv` | 378 named firms with cell, share, basis of the size and quality flag | `economy_firms.py` |
 | `world_companies.csv` | 3,445 companies above one billion USD of revenue | `economy_firms.py` |
+| `prices.csv` | labour, imported energy, goods and services per output of every product; weights of the consumer price index; unexplained changes of the import prices by quarter. A package without it runs without the price model | `price_fit.rs` from Eurostat |
 | `unit_states.csv` | persons and workplaces of every unit by state | `economy_tables.py --units` |
 
 **Named firms.** 52 have a published revenue, 2 only employees, and 324 are subsidiaries of foreign groups whose size is the *mean* turnover of a foreign-controlled firm in their
@@ -110,13 +111,43 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   The report names cells and links above 0.01 % of all losses and keeps the sum of the rest. It is in the turn result and in the save.
 - The page Why shows them (`loss`, `loss:cell`, `docs/modules/explain.md`): the season, then an industry in a state, then the supplier that failed, and so on to the flood or shortage. Amounts are in the size of the economy of that year.
 
+## 5a. Prices (`prices.rs`, `price_fit.rs`)
+
+All values are deviations from normal inflation (100 x log). The price side of the input-output table gives the unit cost of product `j`:
+
+`o_j = (sum_(i != j) a_ij dp_i + l_j dw + m_energy de + m_goods dg + m_services ds) / (1 - a_jj)`, `dp_j(t) = sum_k b_k o_j(t - k)`, `k = 0, 1, 2`
+
+| Step | Rule | Estimate on 2002 to 2020 (error) | Held out 2021 to 2023 |
+|---|---|---|---|
+| Producer prices on cost, long run | food / materials / finished goods | 1.51 (0.18) / 1.11 (0.10) / 0.36 (0.11) | level error 7.6 %, mean of the past 16.0 %, autoregression 15.9 %; full pass-through 8.5 % |
+| Food in the consumer prices | on producer and import prices | 0.58 (0.07) | error 0.87 against 1.79 |
+| Energy in the consumer prices | on import prices; on electricity and gas | 0.31; electricity not identified before 2021 | 4.26 against 6.11 |
+| Goods | on import prices | 0.04 (0.08) | 1.06 against 1.18: **not adopted** |
+| Services | on inflation of the past year | 0.28 (0.10) | 0.49 against 0.83 |
+| Wages | on inflation of the past year | 0.73 (0.25) | 0.70 against 0.92 |
+| Interest rate | inflation of the euro area added to the equation | 0.15 (0.10) | 0.58 against 0.75 without it |
+| Confidence of the households | inflation added to the equation | -0.54 (0.18) | 0.88 against 0.62 without it: **not adopted** |
+| Consumption | real wage, inflation, relative energy price | none with the expected sign and distinguishable from zero | **not adopted** |
+
+The electricity effect on consumer prices (0.38 in the long run) is estimated with the years to 2026 and therefore has no test out of sample.
+
+- **Drivers**: the electricity price of the game, and import prices of energy and goods. Their unexplained changes come from the quarter of the record that also gives the shocks of the cycle, so the energy prices of 2022 come together with the demand of 2022.
+  The level of the energy price returns by 7 % a quarter.
+- **Import prices** are those of Germany, because Austria publishes only a few.
+- **Effects** (`couplings.prices`): cost that the prices do not cover reduces the profit of the firms (`squeeze`), and inflation raises the interest rate, which acts on the firms with bank debt. No effect on demand passed the test, so real income is computed
+  and reported (`Report::prices`) but moves nothing; `consumption_on_real_wage` can be set.
+- **Limit**: given the import and electricity prices from 2021 on, the model raises consumer prices by 6.1 % above their trend at the end of 2022; the record has 10.7 %, and 16.0 % at the end of 2025 against 3.6 %. The direction and the timing are right, the size is about half in 2022
+  and the lasting rise of goods, services and wages is missing.
+
+`cargo run --release -p upstream-game --example economy2_prices` repeats every number.
+
 ## 6. Firms (`firms.rs`)
 
 Every state and section with balance-sheet data (C, F, G, H, I, J, L, M, N) has 40 sample firms, plus the named ones. In percent of the balance sheet and per quarter:
 
 `profit = (margin + 100 c T d - B (r0 + dr) - e) / 4`
 
-with contribution margin `c = clamp(1 - material - labour that adjusts)`, turnover `T`, demand deviation `d`, bank debt `B`, interest `dr` against normal and electricity cost rise `e`. The
+with contribution margin `c = clamp(1 - material - labour that adjusts)`, turnover `T`, demand deviation `d`, bank debt `B`, interest `dr` against normal and cost not covered by prices `e` (section 5a; without the price model half of the rise of the electricity cost). The
 margin moves around the quartiles of the section with a persistence of 0.7 a year. Above its target a firm pays out, below it owners and banks restore a share per quarter.
 
 - **Failure**: cash below -10 or equity below -30 percent of the balance sheet, after the model SIMA of the OeNB (Puhr and Schneider 2021).
@@ -125,7 +156,7 @@ margin moves around the quartiles of the section with a persistence of 0.7 a yea
 - **Named firms** cannot fail before the end of the record. The place of a failed firm goes to a successor with a generated name, flagged `fictional`. `firms.names = "generated"` replaces all real names.
   Their balance sheets are not known, so they start at the median of the section or above (`named_sound_start`) and the interface shows no equity of a real firm. This gives about 55 failures of
   named firms per campaign to 2100; with a start from the whole distribution it would be about 260.
-- The interest rate and the price of electricity act only here; an effect on demand was not significant in Austria.
+- The interest rate and prices act only here; an effect on demand was not significant in Austria.
 - Sections without ratios (such as A, B, D, E, K, O to S) or without demography in `economy2.toml` have no failing firms; named firms there follow their cell.
 
 **Employment** follows the output of the cell: elasticity 0.17, 59 % of the way in a quarter (own regression on the quarterly accounts 1995 to 2026).
@@ -146,6 +177,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `firms` | failures and entry move GDP |
 | `industrial_water` | industrial demand x output of the water-using industries x intensity (-1 % a year), weights by product from German data |
 | `electricity` | the hourly electricity balance, when it runs, takes `electricity_gwh`: demand of the energy step x output index of the using cells and consumption; without that balance the figure is only reported |
+| `prices` | cost not covered by prices acts on the firms, inflation on the interest rate |
 | `water_fund` | the levy follows the simulated GDP |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
 
@@ -165,7 +197,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 
 | Value | Status |
 |---|---|
-| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights | measured |
+| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights, pass-through, consumer prices and wages (section 5a) | measured |
 | insolvency thresholds in kind, class of inputs that cannot be stored | published |
 | location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry | estimated |
 | gap correction, crisis interval, trend source, takeover, entrant size, start of named firms, water intensity, import replacement, change of suppliers | game design |
@@ -186,8 +218,7 @@ Open for phase 2:
 
 1. **Crises and cycles.** Fit the distribution of the waiting time to long records (Maddison Project, Penn World Table, AMECO from 1960, OECD; the JST Macrohistory database offline only) and to dated recessions (CEPR/EABCN, NBER).
    Test periodicities of 3 to 5, 7 to 11, 15 to 25 and 40 to 60 years against a red-noise null and out of sample; adopt only what passes and document the rest. The peaks of the prototype were 4.0 years apart against 6.0 in the record.
-2. **Prices.** Energy and input costs through the Leontief price dual with pass-through and lags by industry, then consumer prices, wages (collective bargaining follows past inflation), real income, the interest rate, demand and insolvency.
-   Estimate on producer prices, consumer prices and negotiated wages; 2021 to 2023 is the test out of sample.
+2. **Prices.** Done, section 5a; no effect on demand passed the test.
 3. **States.** Replace as much of the random component of the states as data explain (regional accounts, employment and unemployment by month, tourism, construction, exports); only the measured remainder stays random.
 4. **Attribution of losses.** Done, section 5.
 5. **Electricity and water shortages.** The solver takes them (section 5). Open: the adapter that fills `SeasonSummary::outage`, on branch `energy/blackstart-1`.

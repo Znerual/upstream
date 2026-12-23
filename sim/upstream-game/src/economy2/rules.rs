@@ -55,6 +55,8 @@ pub struct Couplings {
     pub electricity: Sourced<bool>,
     /// The levy of the water fund follows the simulated GDP (needs `gdp`; off: the GDP without this model).
     pub water_fund: Sourced<bool>,
+    /// Prices act on the firms, the interest rate and the confidence of the households.
+    pub prices: Sourced<bool>,
     /// The net migration follows the simulated growth.
     pub migration: Sourced<bool>,
     /// The net migration follows the simulated employment instead of GDP (needs `migration`).
@@ -142,11 +144,16 @@ pub struct ShockRules {
 
 /// Value of the longest key that `product` starts with; 0 without one.
 pub fn by_prefix(table: &BTreeMap<String, f64>, product: &str) -> f64 {
+    by_prefix_ref(table, product).copied().unwrap_or(0.0)
+}
+
+/// As [`by_prefix`] for any value.
+pub fn by_prefix_ref<'a, T>(table: &'a BTreeMap<String, T>, product: &str) -> Option<&'a T> {
     table
         .iter()
         .filter(|(k, _)| product.starts_with(k.as_str()))
         .max_by_key(|(k, _)| k.len())
-        .map_or(0.0, |(_, v)| *v)
+        .map(|(_, v)| v)
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -199,6 +206,38 @@ pub struct JobRules {
     pub adjustment_per_quarter: Sourced<f64>,
 }
 
+/// Prices (`prices.rs`). Lists run over the lags in quarters, the newest first.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PriceRules {
+    /// Producer price on the unit cost, by prefix of the product code.
+    pub pass_through: Sourced<BTreeMap<String, Vec<f64>>>,
+    /// Consumer prices of food on producer and import prices of food, and the share of imports in them.
+    pub food: Sourced<Vec<f64>>,
+    pub food_import_share: Sourced<f64>,
+    /// Consumer prices of energy on the electricity price and on the import prices of energy.
+    pub energy_on_electricity: Sourced<Vec<f64>>,
+    pub energy_on_imports: Sourced<Vec<f64>>,
+    /// Consumer prices of goods on the import prices of goods.
+    pub goods: Sourced<Vec<f64>>,
+    /// Prices of services and wages on the mean inflation of the past year.
+    pub services_on_consumer_prices: Sourced<f64>,
+    pub wage_indexation: Sourced<f64>,
+    /// Import prices of energy: persistence of the change and return of the level; goods: on those of energy, return.
+    pub energy_persistence: Sourced<f64>,
+    pub energy_return: Sourced<f64>,
+    pub goods_on_energy: Sourced<Vec<f64>>,
+    pub goods_return: Sourced<f64>,
+    /// Points of the interest rate a quarter per percent a quarter of inflation.
+    pub interest_on_inflation: Sourced<f64>,
+    /// Tens of points of the confidence of the households per percent a quarter of inflation.
+    pub confidence_on_inflation: Sourced<f64>,
+    /// Percent of the consumption per percent of the real wage.
+    pub consumption_on_real_wage: Sourced<f64>,
+    /// Share of the cost not covered by prices that disappears in a quarter by other savings or prices.
+    pub squeeze_return: Sourced<f64>,
+}
+
 /// `regions/common/economy2.toml`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -209,6 +248,7 @@ pub struct Rules {
     pub split: SplitRules,
     pub states: StateRules,
     pub shocks: ShockRules,
+    pub prices: PriceRules,
     pub firms: FirmRules,
     pub water: WaterRules,
     pub jobs: JobRules,
@@ -366,6 +406,21 @@ fn check(r: &Rules) -> Result<(), String> {
         .any(|d| d.value.values().any(|x| !(0.0..=1.0).contains(x)))
     {
         return bad("shocks.dependence");
+    }
+    let p = &r.prices;
+    if p.pass_through.value.values().any(|w| w.len() > 3)
+        || [&p.food, &p.energy_on_electricity, &p.energy_on_imports, &p.goods, &p.goods_on_energy]
+            .iter()
+            .any(|w| w.value.len() > 6)
+        || [&p.energy_return, &p.goods_return, &p.squeeze_return, &p.food_import_share]
+            .iter()
+            .any(|x| !share(x.value))
+        || !(0.0..1.0).contains(&p.energy_persistence.value)
+        // Wages and services that follow consumer prices more than one to one have no stable inflation.
+        || !(0.0..=1.0).contains(&p.wage_indexation.value)
+        || !(0.0..1.0).contains(&p.services_on_consumer_prices.value)
+    {
+        return bad("prices");
     }
     if s.spare_capacity.value < 0.01 && !s.not_storable.value.is_empty() {
         // Without a margin the rounding of the tables grows in the inputs that cannot be stored (`shock.rs`).

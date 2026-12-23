@@ -326,6 +326,7 @@ fn forecast(
         pool: Vec::new(),
         crisis: Vec::new(),
         crisis_chance: 0.0,
+        quarters: (Vec::new(), Vec::new()),
     };
     let (mut last, mut sum) = (*origin, 0.0);
     shocks

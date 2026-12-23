@@ -58,3 +58,20 @@ def test_units_by_state_share_the_workplaces(tmp_path):
     places.write_text("JAHR;GCD;BESCH_AST\n2020;30101;1\n2021;30101;200\n2021;40101;30\n")
     d = et.unit_states(zones, places).set_index(["unit", "state"])
     assert d.workplaces.to_dict() == {(0, 3): 150.0, (1, 3): 50.0, (1, 4): 30.0}
+
+
+def test_input_costs_keep_imports_and_labour(tmp_path):
+    rows = [("MIO_EUR", "IMP", "CPA_C24", "CPA_B", 2015, 5.0), ("MIO_EUR", "DOM", "CPA_C24", "CPA_B", 2015, 7.0),
+            ("MIO_EUR", "TOTAL", "CPA_C24", "D1", 2015, 3.0), ("MIO_NAC", "IMP", "CPA_C24", "CPA_B", 2015, 9.0),
+            ("MIO_EUR", "IMP", "P3_S14", "CPA_B", 2015, 1.0)]
+    file = tmp_path / "t.csv"
+    pd.DataFrame(rows, columns=["unit", "stk_flow", "prd_use", "prd_ava", "TIME_PERIOD", "OBS_VALUE"]).to_csv(file, index=False)
+    out = et.input_costs(file, [2010, 2020])
+    assert out[["product", "use", "meur"]].values.tolist() == [["B", "C24", 5.0], ["labour", "C24", 3.0]]
+
+
+def test_consumer_weights_of_the_last_year(tmp_path):
+    file = tmp_path / "w.csv"
+    pd.DataFrame([(y, c, v + y) for y in (1, 2) for c, v in (("FOOD", 10), ("NRG", 20), ("IGD_NNRG", 30), ("SERV", 40))],
+                 columns=["TIME_PERIOD", "coicop", "OBS_VALUE"]).to_csv(file, index=False)
+    assert et.consumer_weights(file).values.tolist() == [["food", 12], ["energy", 22], ["goods", 32], ["services", 42]]

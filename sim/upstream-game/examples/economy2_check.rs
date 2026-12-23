@@ -51,6 +51,7 @@ fn main() -> Result<(), Failure> {
     backtest(Path::new(inputs), &model)?;
     shadow(&cfg)?;
     projection(&cfg)?;
+    price_channel(&mut cfg)?;
     trend(&mut cfg)?;
     fan(&model);
     flood(&model);
@@ -250,6 +251,72 @@ fn trend(cfg: &mut Config) -> Result<(), Failure> {
     Ok(())
 }
 
+/// 20 campaigns to 2100 without and with the prices, and with electricity twice as dear in 2040 and 2041: medians.
+fn price_channel(cfg: &mut Config) -> Result<(), Failure> {
+    println!("## Prices, 20 seeds to 2100, median (5 to 95 %)");
+    let start = cfg.gdp.as_ref().map_or(2028, |g| g.projection_start_year());
+    let old = cfg.economy2.clone();
+    for (name, on, factor) in [
+        ("prices off", false, 1.0),
+        ("prices on", true, 1.0),
+        ("on, electricity x 2 in 2040-41", true, 2.0),
+    ] {
+        let e = cfg.economy2.as_mut().ok_or("rules")?;
+        let model = e.model.clone().ok_or("no model")?;
+        let mut rules = model.rules.clone();
+        rules.couplings.prices.value = on;
+        e.model = Some(std::sync::Arc::new(Model::new(
+            &rules,
+            &e.country,
+            model.tables.clone(),
+        )?));
+        let (mut firms, mut inflation, mut rate, mut hit, mut level, mut named) =
+            (vec![], vec![], vec![], vec![], vec![], vec![]);
+        for seed in 0..20 {
+            let mut st = CountryState::new(cfg, seed);
+            st.season = (start - st.start_year) as u32 * 4;
+            let calm = SeasonSummary::calm(st.population);
+            let mut failed = 0.0;
+            while st.year() < 2100 {
+                let dear = if (2040..2042).contains(&st.year()) {
+                    factor
+                } else {
+                    1.0
+                };
+                let r = economy2::step(cfg, &mut st, &calm, &[], dear).ok_or("not running")?;
+                firms.push(100.0 * r.firm_effect);
+                let p = r.prices.ok_or("no prices.csv in the package")?;
+                inflation.push(p.inflation);
+                level.push(p.consumer);
+                rate.push(
+                    r.insolvencies.iter().map(|x| x.1).sum::<f64>() / r.insolvencies.len() as f64,
+                );
+                if (2040..2043).contains(&st.year()) {
+                    hit.push(*rate.last().unwrap_or(&0.0));
+                }
+                failed += r.failed.len() as f64;
+                st.season += 1;
+            }
+            named.push(failed);
+        }
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        let (rate, hit) = (mean(&rate), mean(&hit));
+        let q = |v: Vec<f64>| {
+            let (a, b, c) = quantiles(v);
+            format!("{a:.2} ({b:.2} to {c:.2})")
+        };
+        println!(
+            "{name}: failures and entry in GDP {} %; inflation against normal {} points; price level {} %; insolvencies {rate:.2} % a year, 2040-42 {hit:.2}; named firms failed {}",
+            q(firms),
+            q(inflation),
+            q(level),
+            q(named)
+        );
+    }
+    cfg.economy2 = old;
+    Ok(())
+}
+
 /// 20 campaigns from the start of the projection to 2100 with calm summaries: size of the parts of the GDP factor.
 fn projection(cfg: &Config) -> Result<(), Failure> {
     let (mut gap, mut firms, mut water, mut power, mut named) =
@@ -295,7 +362,7 @@ fn fan(model: &Model) {
             out.push(
                 (0..years * 4)
                     .map(|_| {
-                        model.cycle.step(&mut s, &mut seed);
+                        model.cycle.step(&mut s, &mut seed, &[0.0; 9]);
                         s.now[GAP]
                     })
                     .collect(),

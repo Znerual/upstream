@@ -10,7 +10,7 @@
 //! In a quarter, all in percent of the balance sheet:
 //!
 //! `profit = (margin + 100 c T d - B (r0 + dr) - e) / 4`, taxed when positive, with the contribution margin `c`, turnover `T`,
-//! demand deviation `d`, bank debt `B`, interest `r0 + dr` and energy cost rise `e`; the margin moves around the distribution of the
+//! demand deviation `d`, bank debt `B`, interest `r0 + dr` and cost not covered by prices `e`; the margin moves around the distribution of the
 //! section with a persistence per year. Equity and cash take the profit; above their target a share is paid out, below it owners
 //! and banks restore a share.
 
@@ -87,6 +87,8 @@ pub struct Conditions {
     pub interest: f64,
     /// Price of electricity against the reference, share (0.1: 10 % dearer).
     pub electricity: f64,
+    /// Cost that the prices do not cover yet, percent of the output (`prices.rs`; it contains the electricity).
+    pub squeeze: f64,
     /// Yearly GDP growth against its trend, percentage points.
     pub growth: f64,
 }
@@ -308,7 +310,8 @@ impl Firms {
                 (1.0 - q.material[1] / 100.0 - rules.flexible_labour_share.value).clamp(low, high);
             let margin = at(&q.operating_result, s.margin[f]);
             let energy = rules.energy_cost_kept.value * g.energy_share * turnover * c.electricity;
-            let result = margin + 100.0 * contribution * turnover * c.demand - energy;
+            let result =
+                margin + 100.0 * contribution * turnover * c.demand - energy - c.squeeze * turnover;
             let interest = s.debt[f] * (rules.interest_on_bank_debt.value + c.interest / 100.0);
             let mut profit = (result - interest) / 4.0;
             if profit > 0.0 {

@@ -742,6 +742,22 @@ licence = "CC BY 4.0 (Eurostat copyright notice); data of countries outside the 
 notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Austrian and euro-area tables of docs/research/economy-data.md (input-output, quarterly and regional accounts, surveys, business demography, FIGARO)."
 
 [[source]]
+folder = "economy-prices"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-prices"
+group = "exp"
+licence = "Eurostat: CC BY 4.0 (copyright notice); European Central Bank: free of charge with the source named, but a sold product must tell its buyers that the data are free on the website of the ECB (ecb.europa.eu/services/disclaimer): nothing from the ECB files ships"
+notes = "Read by economy_tables.py (prices.csv; opt-in step economy). Producer, import and consumer prices, labour cost index, energy prices of firms and households; negotiated wages, deposit rate and Brent price of the ECB for checks."
+
+[[source]]
+folder = "economy-maddison"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-maddison"
+group = "exp"
+licence = "CC BY 4.0"
+notes = "Read by economy_tables.py (long_gdp.csv; opt-in step economy). GDP and population of countries back to the 19th century: test of long cycles and waiting times between crises."
+
+[[source]]
 folder = "economy-statistik-austria"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-statistik-austria"

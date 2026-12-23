@@ -9,6 +9,8 @@ states.csv           states with position, household income and investment
 state_sectors.csv    value added and employment by group of sections and state (regional accounts)
 state_persons.csv    employed persons by product and state (structural business statistics; empty = secret)
 quarterly.csv        quarterly accounts, confidence, unemployment, interest rate
+io_costs.csv         labour cost and imports of every buying product by year (Eurostat naio_10_cp1700)
+prices.csv           quarterly prices, wages and consumer prices; import prices are those of a neighbour (Eurostat)
 trend.csv            potential growth and population growth of the Ageing Report
 firm_ratios.csv      quartiles of balance-sheet ratios by section (OeNB)
 firms.csv            named firms with product, state and share (economy_firms.py)
@@ -108,6 +110,52 @@ def input_output(file: pathlib.Path, years: list[int]) -> tuple[pd.DataFrame, pd
             for y in sorted(flows.year.unique()) for p in PRODUCTS]
     return flows.sort_values(["year", "product", "use"]), pd.DataFrame(rows, columns=["year", "product", "output_meur",
                                                                                       "value_added_meur"]).fillna(0.0)
+
+
+def input_costs(file: pathlib.Path, years: list[int]) -> pd.DataFrame:
+    """Compensation of employees (product "labour") and imported inputs of every buying product, million EUR."""
+    d = pd.read_csv(file, usecols=["unit", "stk_flow", "prd_use", "prd_ava", "TIME_PERIOD", "OBS_VALUE"])
+    names = {"CPA_" + p: p for p in PRODUCTS}
+    d = d[(d.unit == "MIO_EUR") & d.TIME_PERIOD.between(*years) & d.prd_use.isin(names) & (d.OBS_VALUE.fillna(0) != 0)]
+    d = d[((d.stk_flow == "IMP") & d.prd_ava.isin(names)) | ((d.stk_flow == "TOTAL") & (d.prd_ava == "D1"))]
+    out = pd.DataFrame({"year": d.TIME_PERIOD, "product": d.prd_ava.map({**names, "D1": "labour"}), "use": d.prd_use.map(names),
+                        "meur": d.OBS_VALUE})
+    return out.sort_values(["year", "use", "product"])
+
+
+def prices(folder: pathlib.Path, country: str, neighbour: str) -> pd.DataFrame:
+    """Quarterly index series in long form: domestic producer prices `price:<product>`, import prices `import:<product>` of
+    `neighbour` (few are published for small countries), consumer prices `hicp:<group>`, those of the euro area `area_hicp` and
+    wages `wage` (labour cost index, wages and salaries, B to S, calendar and seasonally adjusted)."""
+    read = lambda name: pd.read_csv(folder / f"economy-prices/{name}.csv", low_memory=False)
+    code = {"C10-12": "C10-C12", "C13-15": "C13-C15", "C31_32": "C31_C32"}
+    home, away = read(f"sts_inppd_q-{country}"), read("sts_inpi_q-area")
+    home = select(home, unit="I21", s_adj="NSA")
+    away = select(away, unit="I21", s_adj="NSA", geo=neighbour, indic_bt="PRC_IMP")
+    consumer = pd.read_csv(folder / f"economy-eurostat/prc_hicp_midx-{country}.csv", low_memory=False)
+    out = {}
+    for p in PRODUCTS:
+        rows = home[home.nace_r2 == code.get(p, p)]
+        if len(rows):
+            out[f"price:{p}"] = quarterly_series(rows)
+        rows = away[away.cpa2_1 == f"CPA_{p}"]
+        if len(rows):
+            out[f"import:{p}"] = quarterly_series(rows)
+    for name, group in {"all": "CP00", "food": "FOOD", "energy": "NRG", "goods": "IGD_NNRG", "services": "SERV"}.items():
+        out[f"hicp:{name}"] = quarterly_series(consumer, unit="I15", coicop=group)
+    out["area_hicp"] = quarterly_series(read("prc_hicp_midx-EA"), unit="I15", coicop="CP00", geo="EA20")
+    out["wage"] = quarterly_series(read(f"lc_lci_r2_q-{country}"), unit="I20", s_adj="SCA", lcstruct="D11", nace_r2="B-S")
+    out = {name: x.dropna() for name, x in out.items()}
+    rows = [(q, name, v) for name, x in out.items() if len(x) > 40 for q, v in x.items()]  # short series ended long ago
+    return pd.DataFrame(rows, columns=["quarter", "series", "value"])
+
+
+def consumer_weights(file: pathlib.Path) -> pd.DataFrame:
+    """Weights of the groups in the consumer price index of the last year, per mille."""
+    d = pd.read_csv(file)
+    d = d[d.TIME_PERIOD == d.TIME_PERIOD.max()].set_index("coicop").OBS_VALUE
+    names = {"food": "FOOD", "energy": "NRG", "goods": "IGD_NNRG", "services": "SERV"}
+    return pd.DataFrame([(k, d[c]) for k, c in names.items()], columns=["group", "weight"])
 
 
 def states(folder: pathlib.Path, country: str, settings: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -219,6 +267,9 @@ def main() -> None:
     flows, totals = input_output(eurostat / f"naio_10_cp1700-{code}.csv", settings["io_years"])
     write("io.csv", flows, 3)
     write("io_totals.csv", totals, 3)
+    write("io_costs.csv", input_costs(eurostat / f"naio_10_cp1700-{code}.csv", settings["io_years"]), 3)
+    write("prices.csv", prices(raw, code, settings["import_price_country"]), 3)
+    write("consumer_weights.csv", consumer_weights(raw / f"economy-prices/prc_hicp_inw-{code}.csv"), 2)
     for name, table in zip(("states.csv", "state_sectors.csv", "state_persons.csv"), states(eurostat, code, settings)):
         write(name, table)
     write("quarterly.csv", quarterly(eurostat, code, settings["quarter_first"]).rename_axis("quarter").reset_index(), 3)

@@ -17,6 +17,8 @@ pub mod csv;
 pub mod cycle;
 pub mod estimate;
 pub mod firms;
+pub mod price_fit;
+pub mod prices;
 pub mod rules;
 pub mod shock;
 pub mod split;
@@ -35,6 +37,7 @@ use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
 use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
+use prices::{Drivers, PriceState, Prices};
 use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
 use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, ShockState, WEEKS};
 use tables::Tables;
@@ -60,6 +63,8 @@ pub struct Model {
     pub cycle: Cycle,
     pub firms: Firms,
     pub baseline: Baseline,
+    /// `None` for a package without `prices.csv`.
+    pub prices: Option<Prices>,
     names: NameParts,
     /// Value added of every cell embodied in a component of final demand, share of the country's value added.
     embodied: [Vec<f64>; 5],
@@ -93,6 +98,8 @@ pub struct State {
     /// Deviation of the states, logarithm.
     pub states: Vec<f64>,
     shock: Option<ShockState>,
+    #[serde(default)]
+    pub prices: PriceState,
     pub firms: FirmState,
     /// Employment of the cells against its trend, share.
     pub jobs: Vec<f64>,
@@ -143,6 +150,9 @@ pub struct Report {
     pub shock_direct: f64,
     pub shock_loss: f64,
     pub firm_effect: f64,
+    /// Prices against normal inflation, percent; `None` without the price model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prices: Option<PriceReport>,
     /// Causes of the losses, only in seasons with some.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub losses: Option<Losses>,
@@ -167,6 +177,19 @@ pub struct Report {
     pub migration_growth_dev: Option<f64>,
     /// GDP that the levy of the water fund is taken from, million EUR a year (projection years).
     pub fund_gdp: Option<f64>,
+}
+
+/// Prices of a season against a path with normal inflation, percent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PriceReport {
+    /// Consumer price level, and inflation of the last four quarters above normal, percentage points.
+    pub consumer: f64,
+    pub inflation: f64,
+    pub wage: f64,
+    pub real_wage: f64,
+    /// Import price of energy and mean producer price of goods.
+    pub import_energy: f64,
+    pub producer: f64,
 }
 
 /// The losses of a season by cell and cause (`shock.rs`), million EUR in the size of the
@@ -385,6 +408,10 @@ impl Model {
                 &rules.firms,
             ),
             baseline: Baseline::new(&tables, &rules.shocks),
+            prices: tables
+                .prices
+                .clone()
+                .map(|c| Prices::new(&tables.products, &tables.coefficients, c, &rules.prices)),
             embodied,
             weight: c.value_added.iter().map(|v| v / total).collect(),
             water,
@@ -439,6 +466,7 @@ impl Model {
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
             electricity_factor: 1.0,
+            prices: PriceState::default(),
             applied_gdp: 1.0,
             applied_potential: 1.0,
             recent: Vec::new(),
@@ -461,7 +489,10 @@ impl Model {
     }
 
     /// Moves the cycle by one quarter: with the euro area of the record up to its end (nothing is drawn), then with shocks.
-    fn step_cycle(&self, s: &mut State, quarter: i32) {
+    /// The prices follow with the import prices of the same quarter; `electricity` is the price over the reference.
+    fn step_cycle(&self, s: &mut State, quarter: i32, electricity: f64) {
+        let r = &self.rules.prices;
+        let on = self.prices.is_some() && self.rules.couplings.prices.get();
         let end = self.record_end();
         if quarter > end {
             if s.cycle.now == [0.0; cycle::VARIABLES]
@@ -470,11 +501,33 @@ impl Model {
                 // A campaign that starts after the record begins with its last quarter.
                 s.cycle.now = *last;
             }
-            self.cycle.step(&mut s.cycle, &mut s.rng);
+            let mut extra = [0.0; cycle::SHOCKS];
+            if on {
+                extra[cycle::CONSUMERS] = r.confidence_on_inflation.get() * s.prices.inflation(0);
+                extra[cycle::CONSUMPTION] =
+                    -r.consumption_on_real_wage.get() * s.prices.real_wage_loss();
+            }
+            let drawn = self.cycle.step(&mut s.cycle, &mut s.rng, &extra);
+            self.step_prices(s, drawn, electricity);
+            if on {
+                s.cycle.now[cycle::INTEREST] +=
+                    r.interest_on_inflation.get() * s.prices.inflation(0);
+            }
         } else if let Some(r) = self.recorded(quarter) {
             let area = (r[cycle::AREA_GDP], r[cycle::AREA_CONFIDENCE]);
             let none = [0.0; cycle::SHOCKS];
             s.cycle.now = self.cycle.advance_given(&s.cycle.now, &none, Some(area));
+            self.step_prices(s, Some(quarter), electricity);
+        }
+    }
+
+    fn step_prices(&self, s: &mut State, quarter: Option<i32>, electricity: f64) {
+        if let Some(p) = &self.prices {
+            let drivers = Drivers {
+                electricity: 100.0 * electricity.max(0.01).ln(),
+                shocks: p.shocks(quarter),
+            };
+            p.step(&mut s.prices, &drivers, &self.rules.prices);
         }
     }
 
@@ -607,7 +660,7 @@ impl Model {
                 rng::next_u64(&mut rng);
                 (0..quarters)
                     .map(|_| {
-                        self.cycle.step(&mut s, &mut rng);
+                        self.cycle.step(&mut s, &mut rng, &[0.0; cycle::SHOCKS]);
                         s.now[GAP]
                     })
                     .collect()
@@ -782,7 +835,7 @@ pub fn step(
     let quarter = st.year() * SEASONS_PER_YEAR as i32 + st.season_of_year() as i32;
     let known = quarter <= model.record_end();
     let in_crisis = s.cycle.crisis_left > 0;
-    model.step_cycle(&mut s, quarter);
+    model.step_cycle(&mut s, quarter, electricity_price);
     if quarter == model.record_end()
         && let Some(last) = model.recorded(quarter)
     {
@@ -835,6 +888,7 @@ pub fn step(
             .unwrap_or_default()
     };
     let growth_year = 100.0 * (gap / 100.0 - past(&s, SEASONS_PER_YEAR as usize).0);
+    let priced = model.prices.is_some() && r.couplings.prices.get();
     let conditions: Vec<Conditions> = model
         .firms
         .groups
@@ -844,7 +898,16 @@ pub fn step(
             Conditions {
                 demand: g.cells.iter().map(|(c, x)| x * demand[*c]).sum::<f64>() / total - 1.0,
                 interest: now[cycle::INTEREST],
-                electricity: electricity_price - 1.0,
+                electricity: if priced { 0.0 } else { electricity_price - 1.0 },
+                squeeze: if priced {
+                    g.cells
+                        .iter()
+                        .map(|(c, x)| x * s.prices.squeeze.get(c % n).unwrap_or(&0.0))
+                        .sum::<f64>()
+                        / total
+                } else {
+                    0.0
+                },
                 growth: growth_year,
             }
         })
@@ -984,6 +1047,24 @@ pub fn step(
         shock_direct: loss.direct_meur / model.baseline.season_value_added(),
         shock_loss,
         firm_effect,
+        prices: model.prices.as_ref().map(|_| {
+            let p = &s.prices;
+            let goods = |c: &usize| !prices::is_service(&model.tables.products[c % n]);
+            let list: Vec<usize> = (0..model.weight.len()).filter(goods).collect();
+            let all: f64 = list.iter().map(|c| model.weight[*c]).sum();
+            PriceReport {
+                consumer: p.consumer,
+                inflation: 4.0 * p.inflation(0),
+                wage: p.wage,
+                real_wage: p.real_wage(),
+                import_energy: p.import_energy,
+                producer: list
+                    .iter()
+                    .map(|c| model.weight[*c] * p.producer.get(c % n).unwrap_or(&0.0))
+                    .sum::<f64>()
+                    / all.max(1e-12),
+            }
+        }),
         losses: Losses::new(
             &loss,
             st.gdp_meur_year * WEEKS as f64 / 52.0 / model.baseline.season_value_added(),

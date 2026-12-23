@@ -8,6 +8,8 @@ use std::path::Path;
 use super::csv::{Csv, quote};
 use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
 use super::estimate::{self, Record};
+use super::price_fit::{PriceData, PriceRecord, Shares, consumer_weights};
+use super::prices::{self, Costs};
 use super::rules::Rules;
 use super::split::{COMPONENTS, National, Regions, Split, SplitSettings, component, split};
 
@@ -69,6 +71,8 @@ pub struct Tables {
     pub trend: Vec<(i32, f64, f64)>,
     pub ratios: Vec<(char, Ratios)>,
     pub firms: Vec<NamedFirm>,
+    /// Cost structure for the prices, `None` in a package made without it.
+    pub prices: Option<Costs>,
     /// Workplaces of every unit by state: `(unit, state, workplaces)`.
     pub units: Vec<(usize, usize, f64)>,
 }
@@ -218,6 +222,7 @@ pub struct Built {
     pub cells: Split,
     pub persons: Vec<f64>,
     pub record: Record,
+    pub prices: Costs,
 }
 
 /// Reads the inputs in `dir`, splits the table of `year` over the states.
@@ -297,7 +302,18 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
         }
     }
     let record = Record::parse(&read(dir, "quarterly.csv")?, rules.excluded())?;
+    let shares = Shares::new(&national, &read(dir, "io_costs.csv")?, year)?;
+    let series = PriceRecord::parse(&read(dir, "prices.csv")?)?;
+    let data = PriceData {
+        record: &series,
+        shares: &shares,
+    };
+    let prices = shares.costs(
+        consumer_weights(&read(dir, "consumer_weights.csv")?)?,
+        data.shocks(&rules.prices, record.first, record.last()),
+    );
     Ok(Built {
+        prices,
         national,
         states,
         regions,
@@ -431,6 +447,10 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
         writeln!(t, "{},{}", cycle::quarter_name(q), row.join(",")).map_err(fail)?;
     }
     save("record.csv", &t)?;
+    save(
+        "prices.csv",
+        &prices::write(&b.prices, &b.national.products),
+    )?;
     for name in [
         "trend.csv",
         "firm_ratios.csv",
@@ -587,7 +607,6 @@ impl Tables {
             })
             .collect::<Result<Vec<_>, String>>()?;
         Ok(Self {
-            products,
             states,
             coefficients,
             cells: Split {
@@ -605,6 +624,11 @@ impl Tables {
             trend,
             ratios: parse_ratios(&read(dir, "firm_ratios.csv")?)?,
             firms,
+            prices: match read(dir, "prices.csv") {
+                Ok(text) => Some(prices::read(&text, &products)?),
+                Err(_) => None,
+            },
+            products,
             units,
         })
     }

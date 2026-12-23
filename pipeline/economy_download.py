@@ -100,6 +100,25 @@ TABLES: dict[str, tuple[str, dict[str, str]]] = {
     "bd_size-AT": ("bd_size", {"geo": "AT"}),
     "bd_9bd_sz_cl_r2-AT": ("bd_9bd_sz_cl_r2", {"geo": "AT"}),
 }
+# Prices, wages and rates (folder economy-prices). Quarterly tables where Eurostat gives them.
+PRICE_TABLES: dict[str, tuple[str, dict[str, str]]] = {
+    "sts_inppd_q-AT": ("sts_inppd_q", {"geo": "AT"}),
+    "sts_inpp_q-AT": ("sts_inpp_q", {"geo": "AT"}),
+    "sts_inppd_q-area": ("sts_inppd_q", {"geo": "DE,EA20", "s_adj": "NSA"}),
+    "sts_inpi_q-area": ("sts_inpi_q", {"geo": "AT,DE,EA20"}),
+    "sts_sepp_q-AT": ("sts_sepp_q", {"geo": "AT"}),
+    "lc_lci_r2_q-AT": ("lc_lci_r2_q", {"geo": "AT"}),
+    "prc_hicp_midx-EA": ("prc_hicp_midx", {"geo": "EA20,EA", "unit": "I15"}),
+    "prc_hicp_inw-AT": ("prc_hicp_inw", {"geo": "AT"}),
+    "nrg_pc_202-AT": ("nrg_pc_202", {"geo": "AT"}),
+    "nrg_pc_203-AT": ("nrg_pc_203", {"geo": "AT"}),
+}
+ECB = "https://data-api.ecb.europa.eu/service/data"
+PRICE_FILES = {
+    "ecb-negotiated-wages.csv": f"{ECB}/STS/Q..N.INWR.000000.3.ANR?format=csvdata",
+    "ecb-deposit-facility.csv": f"{ECB}/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata",
+    "ecb-brent.csv": f"{ECB}/RTD/M.S0.N.P_OILBR.E?format=csvdata",
+}
 
 STATISTIK = {
     name: f"https://data.statistik.gv.at/data/{name}.csv"
@@ -128,10 +147,13 @@ SEC_YEARS = range(2019, 2026)
 SEC_TAGS = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet")
 SOURCES = {
     "economy-eurostat": "Eurostat, https://ec.europa.eu/eurostat; CC BY 4.0 with the exceptions of the copyright notice",
+    "economy-prices": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice; European Central Bank, ECB Data Portal, "
+    "source to be named, buyers of a product to be told that the data are free (ecb.europa.eu/services/disclaimer)",
     "economy-statistik-austria": "Datenquelle: Statistik Austria - data.statistik.gv.at; CC BY 4.0",
     "economy-oenb": "Oesterreichische Nationalbank, data.gv.at bf1bc58e-5e06-44a0-b053-0c1ce859a5a9; CC BY 4.0",
     "economy-outlook": "OECD (data terms: any use with attribution); European Commission Ageing Reports, CC BY 4.0",
     "economy-pwt": "Feenstra, Inklaar and Timmer (2015), Penn World Table 11.0, doi:10.34894/FABVLR; CC BY 4.0",
+    "economy-maddison": "Bolt and van Zanden (2024), Maddison Project Database 2023, doi:10.34894/INZBF2; CC BY 4.0",
     "economy-gleif": "GLEIF, https://www.gleif.org/en/meta/lei-data-terms-of-use; CC0 1.0",
     "economy-wikidata": "Wikidata, https://www.wikidata.org/wiki/Wikidata:Licensing; CC0 1.0",
     "economy-esef": "XBRL International, https://filings.xbrl.org/docs/about: no restrictions on the use of the data",
@@ -206,8 +228,8 @@ def estat(table: str, filters: dict[str, str]) -> bytes:
     raise TimeoutError(f"{table}: ticket {ticket} not ready after 20 minutes")
 
 
-def fetch_eurostat(out: pathlib.Path) -> None:
-    for name, (table, filters) in TABLES.items():
+def fetch_eurostat(out: pathlib.Path, tables: dict[str, tuple[str, dict[str, str]]]) -> None:
+    for name, (table, filters) in tables.items():
         path = out / f"{name}.csv"
         if path.exists():
             continue
@@ -474,7 +496,10 @@ def main() -> None:
         out.mkdir(parents=True, exist_ok=True)
         print(folder, flush=True)
         if folder == "economy-eurostat":
-            fetch_eurostat(out)
+            fetch_eurostat(out, TABLES)
+        elif folder == "economy-prices":
+            fetch_eurostat(out, PRICE_TABLES)
+            fetch_plain(out, PRICE_FILES)
         elif folder == "economy-statistik-austria":
             fetch_plain(out, {f"{k}.csv": v for k, v in STATISTIK.items()})
         elif folder == "economy-oenb":
@@ -491,6 +516,8 @@ def main() -> None:
                      for f in meta["data"]["latestVersion"]["files"]
                      if re.fullmatch(r"pwt110\.(xlsx|tab)", f["dataFile"]["filename"])}
             fetch_plain(out, files)
+        elif folder == "economy-maddison":
+            fetch_plain(out, {"mpd2023_web.xlsx": "https://dataverse.nl/api/access/datafile/421302"})
         elif folder == "economy-gleif":
             fetch_gleif(out)
         elif folder == "economy-wikidata":

@@ -6,6 +6,8 @@ use std::sync::Arc;
 use super::csv::Csv;
 use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
 use super::firms::Conditions;
+use super::price_fit;
+use super::prices::{self, Costs, Drivers, PriceState, Prices};
 use super::rules::TrendSource;
 use super::shock::{
     Baseline, Disturbance, ELECTRICITY, FLOOD, INPUT, ORDERS, Outage, SHORTAGE, WATER, WEEKS,
@@ -137,6 +139,7 @@ fn tables() -> Tables {
     };
     Tables {
         products: t.products.clone(),
+        prices: None,
         states: ["West", "Mid", "East"]
             .iter()
             .enumerate()
@@ -747,4 +750,141 @@ fn quarters_and_rows_are_read() {
     let t = Csv::parse("t", "a,b\n1,\"x, y\"\n").expect("table");
     assert_eq!(t.text(0, 1), "x, y");
     assert_eq!(cycle::NAMES.len(), VARIABLES);
+}
+
+fn costs() -> Costs {
+    Costs {
+        labour: vec![0.2, 0.2, 0.1, 0.35, 0.4],
+        import_energy: vec![0.02, 0.05, 0.3, 0.03, 0.01],
+        import_goods: vec![0.1, 0.2, 0.05, 0.15, 0.05],
+        import_services: vec![0.0, 0.02, 0.01, 0.01, 0.05],
+        consumer: [150.0, 80.0, 290.0, 480.0],
+        shocks: (0..56)
+            .map(|k| {
+                let q = cycle::quarter_index("2006Q1").expect("quarter") + k;
+                (q, [8.0 * f64::from(k).sin(), f64::from(k).cos()])
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn cost_changes_reach_prices_and_wages() {
+    let cfg = config(|_| ());
+    let mut r = model(&cfg).expect("model").rules.prices.clone();
+    let t = national();
+    let make = |r: &rules::PriceRules| Prices::new(&t.products, &t.coefficients(), costs(), r);
+    let quiet = Drivers::default();
+    // Without drivers nothing moves.
+    let mut s = PriceState::default();
+    make(&r).step(&mut s, &quiet, &r);
+    assert!(s.consumer == 0.0 && s.wage == 0.0 && s.producer.iter().all(|x| *x == 0.0));
+    // Full pass-through in the quarter, no indexation: the price of food solves the price side of the input-output table.
+    r.pass_through.value = [("C".to_string(), vec![1.0]), ("F".to_string(), vec![1.0])].into();
+    r.wage_indexation.value = 0.0;
+    r.services_on_consumer_prices.value = 0.0;
+    r.goods_on_energy.value = vec![0.0];
+    let hit = Drivers {
+        electricity: 10.0,
+        shocks: [20.0, 0.0],
+    };
+    let mut s = PriceState::default();
+    make(&r).step(&mut s, &hit, &r);
+    let (a, c, p) = (t.coefficients(), costs(), &s.producer);
+    let n = t.products.len();
+    for j in [1, 3] {
+        let cost: f64 =
+            (0..n).map(|i| a[i * n + j] * p[i]).sum::<f64>() + 20.0 * c.import_energy[j];
+        assert!((p[j] - cost).abs() < 1e-6, "{} {cost}", p[j]);
+        assert!(s.squeeze[j].abs() < 1e-6);
+    }
+    assert_eq!(p[2], 10.0);
+    // Without pass-through the firms keep the cost; services do not pass it on either.
+    r.pass_through
+        .value
+        .values_mut()
+        .for_each(|w| *w = vec![0.0]);
+    let mut s = PriceState::default();
+    make(&r).step(&mut s, &hit, &r);
+    assert!(s.producer[1] == 0.0 && s.squeeze[1] > 1.0 && s.squeeze[4] > 0.0);
+    // Wages follow consumer prices with a delay; the shock of energy fades and inflation stays bounded.
+    let r = &model(&cfg).expect("model").rules.prices;
+    let prices = make(r);
+    let mut s = PriceState::default();
+    prices.step(&mut s, &hit, r);
+    let (first, wage) = (s.consumer, s.wage);
+    assert!(first > 0.0 && wage == 0.0);
+    let mut top: f64 = 0.0;
+    for _ in 0..200 {
+        prices.step(
+            &mut s,
+            &Drivers {
+                shocks: [0.0; 2],
+                ..hit
+            },
+            r,
+        );
+        top = top.max(s.wage);
+    }
+    assert!(top > 0.1 && s.import_energy.abs() < 0.01);
+    assert!(s.consumer.abs() < 20.0 && s.inflation(0).abs() < 1e-3);
+}
+
+#[test]
+fn the_price_table_survives_its_file() {
+    let products = PRODUCTS.map(String::from).to_vec();
+    let c = costs();
+    let back = prices::read(&prices::write(&c, &products), &products).expect("table");
+    assert_eq!(back.labour, c.labour);
+    assert_eq!(back.consumer, c.consumer);
+    assert_eq!(back.shocks.len(), c.shocks.len());
+    assert!((back.shocks[7].1[0] - c.shocks[7].1[0]).abs() < 1e-4);
+    assert!(prices::read("kind,name\ncost,XX,1,2,3,4\n", &products).is_err());
+}
+
+#[test]
+fn the_fit_finds_the_coefficients_of_a_panel() {
+    let mut seed = 5_u64;
+    let mut draw = || rng::next_f64(&mut seed) - 0.5;
+    let rows: Vec<price_fit::Row> = (0..3)
+        .flat_map(|s| (0..200).map(move |q| (s, q)))
+        .map(|(s, q)| {
+            let x = vec![draw(), draw()];
+            let season = f64::from(q % 4) + s as f64;
+            let y = 0.7 * x[0] - 0.2 * x[1] + season + 0.1 * draw();
+            (s, q, x, y)
+        })
+        .collect();
+    let f = price_fit::Fit::new(&rows).expect("fit");
+    assert!((f.b[0] - 0.7).abs() < 0.02 && (f.b[1] + 0.2).abs() < 0.02);
+    assert!(f.error.iter().all(|e| (0.001..0.02).contains(e)));
+    let (model, mean, n) = f.outside(&rows);
+    assert!(n == 600 && model < 0.05 && mean > 0.15);
+}
+
+#[test]
+fn prices_act_on_the_firms_only_with_the_switch() {
+    let run = |on: bool, with_table: bool| {
+        let mut cfg = config(|r| r.couplings.prices.value = on);
+        let e = cfg.economy2.as_mut().expect("economy2");
+        let mut t = tables();
+        t.prices = with_table.then(costs);
+        e.model = Some(Arc::new(
+            Model::new(&e.rules, &e.country, t).expect("model"),
+        ));
+        play(&cfg, &projection(&cfg, 3), 60)
+    };
+    let (on, off, none) = (run(true, true), run(false, true), run(true, false));
+    let last = |r: &[TurnResult]| r.last().expect("turns").economy2.clone().expect("report");
+    assert!(last(&on).prices.is_some() && last(&none).prices.is_none());
+    // Computed and reported with the switch off, but nothing else changes.
+    let mut quiet = last(&off);
+    assert!(quiet.prices.take().is_some_and(|p| p.consumer != 0.0));
+    assert_eq!(quiet, last(&none));
+    let sheets = |r: &[TurnResult]| {
+        let s = r.last().and_then(|t| t.state.economy2.clone());
+        s.expect("state").firms.equity
+    };
+    assert_eq!(sheets(&off), sheets(&none));
+    assert_ne!(sheets(&on), sheets(&off));
 }
