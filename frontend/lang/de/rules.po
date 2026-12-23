@@ -1600,6 +1600,10 @@ msgid "The shortage of water"
 msgstr "Der Wassermangel"
 
 #: regions/common/explain.toml
+msgid "The power cut"
+msgstr "Der Stromausfall"
+
+#: regions/common/explain.toml
 msgid "Farming"
 msgstr "Landwirtschaft"
 
@@ -1732,10 +1736,6 @@ msgid "Post and couriers"
 msgstr "Post und Kurierdienste"
 
 #: regions/common/explain.toml
-msgid "Hotels and restaurants"
-msgstr "Hotels und Gaststätten"
-
-#: regions/common/explain.toml
 msgid "Publishing"
 msgstr "Verlage"
 
@@ -1762,10 +1762,6 @@ msgstr "Versicherungen"
 #: regions/common/explain.toml
 msgid "Other financial services"
 msgstr "Sonstige Finanzdienste"
-
-#: regions/common/explain.toml
-msgid "Real estate"
-msgstr "Immobilien"
 
 #: regions/common/explain.toml
 msgid "Homes used by their owners"
