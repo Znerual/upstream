@@ -44,6 +44,7 @@ reservoir gives the plant its own store back (`hydro.rs`).
 | Residual flow | `Q_r = min(Q, Q_b + s max(0, Q - Q_b))`, `Q_b = max(f_mean MQ, f_low MJNQ_T)` at diversions only | form of QZV Oekologie OG 2010 section 13 (2) (RIS, read) |
 | Net head | `H = H_d - d_d ((Q/Q_d)^0.4 - 1)` above the design flow, `d_d = 0.27 Q_d^0.4` | at-a-station depth exponent 0.40, Leopold and Maddock 1953; coefficient an estimate |
 | Design values | head and capacity give `Q_d = P / (rho g H eta)`; without either, `Q_d = 1.4 MQ` and `H` from the capacity | design factor: an estimate (Austrian practice of the flow exceeded on 80 to 100 days; no source found) |
+| Mean flow of a unit (sizing) | mean outflow of the unit in the game's own run over the record, seasons of `[normal]` (1961-1990; `explain/normals.rs`, `Normals::mean_outflow_m3s`) | it sizes the plants: design flows and heads derived from a mean flow, residual and low flows, and the share of a unit's outflow that stands for a volume of full-load hours. Until 2026-12-23 the game used the outlet record scaled by area, which made the hydropower of a played campaign 15 % too high (validation entry 2026-12-23) |
 | Own store | `lakes::Reservoir` with the hydropower rule curve of `hydropower.toml`, base release the mean inflow, hedged below the curve | the store's balance closes exactly (test) |
 | Store inflow | `Q = P T / (8760 rho g H eta)` with full-load hours `T` (1,800 h storage, 600 h pumped storage), with the flow pattern of the unit | the powerhouse lies in the valley, the water comes through tunnels: the network does not resolve the catchment |
 | Own store moving water (opt-in) | `[store] move_water = true` turns the own stores of the plants on a unit into one synthetic reservoir of the basin at the unit outlet (`Fleet::take_own_stores`), with the plant stores' capacities and current water, the hydropower rule curve and the sum of the plant inflow shares; the plants then turbine the regulated unit outflow | tested in validation entry 2026-12-21-10: neutral/slightly positive on rivers (half 0 0.34 to 0.33), groundwater unchanged; default off |
@@ -182,7 +183,8 @@ price and the residual-flow law move the emissions and the output.
 - Plant positions and the snapping of plants without a head; 13 plants without a year.
 - Peak hours, design factor, tailwater coefficient, the carbon-price responses, the programme and all group weights are
   estimates; the 1950s mix rests on a GDP elasticity derived from E-Control (offline only).
-- The country package resolves the plants with the flows of the validation run; the game's own mean flows of a country
-  package are area-scaled from the outlet record.
+- The plants are sized against the simulated mean flows of the units; the other uses of a unit's mean flow in the
+  game (reservoir sizing, ecology, hazards) still take the outlet record scaled by area.
+- The pumped-storage plants generate only from their natural inflow; their reported generation includes the pumped part.
 - The country game package of the 1,216 units has no water bodies yet; its linked plants run with their own stores
   until it is re-exported with them.

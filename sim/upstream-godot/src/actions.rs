@@ -1111,11 +1111,20 @@ impl Campaign {
         let own: Vec<bool> = (0..campaign.units)
             .map(|u| campaign.owners.is_own(u))
             .collect();
+        // The plants are sized against the mean flow the game's hydrology gives at their units, not
+        // against the area-scaled outlet record: a share of the simulated outflow that stands for a
+        // volume (full-load hours) is only that volume against the simulated mean. Without the
+        // record (a resumed save without the cache) the saved fleet replaces these values.
+        let hydro_mean = campaign
+            .explain
+            .normals
+            .mean_outflow_m3s(campaign.units)
+            .unwrap_or_else(|| campaign.mean_outflow_m3s.clone());
         campaign.hydro = crate::hydro::Hydro::load(
             package_dir,
             regions_dir,
             region,
-            &campaign.mean_outflow_m3s,
+            &hydro_mean,
             &own,
             campaign.owners.has_foreign(),
         )?;
@@ -1836,7 +1845,7 @@ impl Campaign {
             .hydro
             .as_ref()
             .ok_or("this game has no hydropower tables")?;
-        let mean = self.mean_outflow_m3s.get(unit).copied().unwrap_or(0.0);
+        let mean = hydro.mean_m3s(unit);
         if upgrade {
             let Some(p) = hydro
                 .plants()
@@ -2351,14 +2360,7 @@ impl Campaign {
                 upgrade,
             } = meta.action
             {
-                hydro.add_player_plant(
-                    p.uid,
-                    unit,
-                    capacity_mw,
-                    upgrade,
-                    self.mean_outflow_m3s.get(unit).copied().unwrap_or(0.0),
-                    self.owners.is_own(unit),
-                );
+                hydro.add_player_plant(p.uid, unit, capacity_mw, upgrade, self.owners.is_own(unit));
             }
         }
     }

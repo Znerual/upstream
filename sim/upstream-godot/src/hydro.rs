@@ -133,6 +133,8 @@ pub struct HydroSeason {
 pub struct Hydro {
     pub defaults: PlantDefaults,
     pub rules: HydroRules,
+    /// Mean outflow of every unit that the plants are sized against, m3/s.
+    mean_m3s: Vec<f64>,
     national: Vec<NationalRow>,
     /// The package holds the plants of the whole country (no rest of the country).
     country: bool,
@@ -231,6 +233,7 @@ impl Hydro {
         Ok(Self {
             defaults,
             rules,
+            mean_m3s: mean_m3s.to_vec(),
             national,
             country,
             historic: plants.len(),
@@ -256,6 +259,11 @@ impl Hydro {
         out
     }
 
+    /// Mean outflow of `unit` that the plants are sized against, m3/s.
+    pub fn mean_m3s(&self, unit: usize) -> f64 {
+        self.mean_m3s.get(unit).copied().unwrap_or(0.0)
+    }
+
     /// The plants of the game's fleet (package plants first, then the player's).
     pub fn plants(&self) -> &[upstream_sim::hydropower::ResolvedPlant] {
         &self.fleet.plants
@@ -270,9 +278,9 @@ impl Hydro {
         unit: usize,
         capacity_mw: f64,
         upgrade: bool,
-        mean_m3s: f64,
         own: bool,
     ) {
+        let mean_m3s = self.mean_m3s(unit);
         if upgrade
             && let Some(i) = (0..self.fleet.plants.len())
                 .filter(|&i| self.fleet.plants[i].plant.unit == unit)
@@ -554,6 +562,7 @@ fn parse_national(text: &str) -> Result<Vec<NationalRow>, String> {
 
 upstream_sim::snapshot! { Hydro {
     saved {
+        #[serde(default)] mean_m3s: Vec<f64>,
         fleet: Fleet,
         reference: Fleet,
         player: Vec<(u32, usize)>,
@@ -650,7 +659,7 @@ mod tests {
         let days: Vec<Vec<f64>> = (0..92).map(|_| vec![100.0]).collect();
         let before = h.clone().step_season(2030, 2, start(), &days, 0.0, 0.0);
         assert_eq!(before.national_gwh, 0.0);
-        h.add_player_plant(7, 0, 30.0, false, 100.0, true);
+        h.add_player_plant(7, 0, 30.0, false, true);
         let after = h.step_season(2030, 2, start(), &days, 0.0, 0.0);
         assert!(after.player_gwh > 0.0);
         assert!((after.player_gwh - after.national_gwh).abs() < 1e-9);
