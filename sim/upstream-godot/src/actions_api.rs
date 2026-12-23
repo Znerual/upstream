@@ -804,6 +804,8 @@ impl UpstreamActions {
         let Some(c) = self.campaign.as_ref() else {
             return VarArray::new();
         };
+        let companies =
+            upstream_game::economy2::model(c.config()).zip(c.state().economy2.as_deref());
         c.projects()
             .iter()
             .enumerate()
@@ -819,6 +821,13 @@ impl UpstreamActions {
                 d.set("seasons_left", i64::from(p.seasons_left));
                 d.set("condition", p.condition);
                 d.set("capex_meur", p.capex_meur);
+                // Only a game with the economic model names a company, and only while it builds.
+                if p.building
+                    && !p.planned
+                    && let Some((name, _)) = companies.and_then(|(m, s)| m.builder(s, p.uid))
+                {
+                    d.set("builder", &g(&name));
+                }
                 d.to_variant()
             })
             .collect()

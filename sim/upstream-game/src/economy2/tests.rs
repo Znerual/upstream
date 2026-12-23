@@ -141,6 +141,7 @@ fn tables() -> Tables {
         products: t.products.clone(),
         prices: None,
         state_shocks: Vec::new(),
+        builders: vec![("Alpha Bau AG".into(), 3.0), ("Beta Bau GmbH".into(), 1.0)],
         states: ["West", "Mid", "East"]
             .iter()
             .enumerate()
@@ -912,4 +913,33 @@ fn states_take_the_rests_of_one_year_of_the_record_together() {
     // Two years: 4 points before the slow return.
     assert!((s[0] - s[2] - 0.04).abs() < 0.003, "{s:?}");
     assert!(s[2] > s[1]);
+}
+
+#[test]
+fn works_have_one_builder_for_the_whole_campaign() {
+    let cfg = config(|_| ());
+    let m = model(&cfg).expect("model");
+    let s = m.start(5);
+    let names: Vec<_> = (0..400).map(|uid| m.builder(&s, uid)).collect();
+    assert_eq!(names[7], m.builder(&s, 7));
+    let alpha = names
+        .iter()
+        .filter(|n| n.as_ref().is_some_and(|n| n.0 == "Alpha Bau AG" && !n.1))
+        .count();
+    assert!((250..350).contains(&alpha), "{alpha}");
+    let other = m.start(6);
+    assert!((0..400).any(|uid| m.builder(&other, uid) != names[uid as usize]));
+    // Generated names on request, and none without the table.
+    let mut rules = m.rules.clone();
+    rules.firms.names.value = FirmNames::Generated;
+    let e = cfg.economy2.as_ref().expect("economy2");
+    let g = Model::new(&rules, &e.country, m.tables.clone()).expect("model");
+    assert!(
+        g.builder(&s, 7)
+            .is_some_and(|n| n.1 && n.0 != "Alpha Bau AG")
+    );
+    let mut t = m.tables.clone();
+    t.builders.clear();
+    let none = Model::new(&e.rules, &e.country, t).expect("model");
+    assert_eq!(none.builder(&s, 7), None);
 }

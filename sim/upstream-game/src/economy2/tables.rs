@@ -76,6 +76,8 @@ pub struct Tables {
     pub prices: Option<Costs>,
     /// Growth of the states that their structure does not explain, by year of the record, points; empty in a package made without it.
     pub state_shocks: Vec<(i32, Vec<f64>)>,
+    /// Companies that build the works of the player, with their weight (awards in the public procurement data); may be empty.
+    pub builders: Vec<(String, f64)>,
     /// Workplaces of every unit by state: `(unit, state, workplaces)`.
     pub units: Vec<(usize, usize, f64)>,
 }
@@ -481,6 +483,10 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
     ] {
         save(name, &read(inputs, name)?)?;
     }
+    // A region without open award data has no builders.
+    if inputs.join("builders.csv").exists() {
+        save("builders.csv", &read(inputs, "builders.csv")?)?;
+    }
     Ok(())
 }
 
@@ -648,6 +654,16 @@ impl Tables {
             prices: match read(dir, "prices.csv") {
                 Ok(text) => Some(prices::read(&text, &products)?),
                 Err(_) => None,
+            },
+            builders: match read(dir, "builders.csv") {
+                Ok(text) => {
+                    let t = Csv::parse("builders.csv", &text)?;
+                    let (name, awards) = (t.column("name")?, t.numbers("awards")?);
+                    (0..t.len())
+                        .map(|r| (t.text(r, name).to_string(), awards[r]))
+                        .collect()
+                }
+                Err(_) => Vec::new(),
             },
             state_shocks: match read(dir, "state_shocks.csv") {
                 Ok(text) => state_shocks(&text, &states)?,

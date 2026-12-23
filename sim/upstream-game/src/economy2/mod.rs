@@ -114,6 +114,9 @@ pub struct State {
     /// Place of the campaign in the spread of the water trends (standard normal).
     #[serde(default)]
     water_luck: f64,
+    /// Seed of the choices that only name somebody.
+    #[serde(default)]
+    names_seed: u64,
     /// Electricity demand of the hourly balance in the next season against that of the energy record's trend.
     #[serde(default = "one")]
     pub electricity_factor: f64,
@@ -481,6 +484,7 @@ impl Model {
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
             water_luck: (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos(),
+            names_seed: firm_seed.rotate_left(7),
             electricity_factor: 1.0,
             prices: PriceState::default(),
             applied_gdp: 1.0,
@@ -676,6 +680,26 @@ impl Model {
         let section = &self.tables.products[f.product][..1];
         let seed = (firm as u64) << 16 | u64::from(generation);
         (firms::generated_name(seed, section, &self.names), true)
+    }
+
+    /// Company that builds work `uid` of the player, and whether the name is generated: drawn by the number of public awards, the same for
+    /// the whole campaign. The choice has no effect on cost or time.
+    pub fn builder(&self, s: &State, uid: u32) -> Option<(String, bool)> {
+        let table = &self.tables.builders;
+        let mut seed = s.names_seed ^ u64::from(uid).rotate_left(32) ^ STREAM;
+        rng::next_u64(&mut seed);
+        let mut left = rng::next_f64(&mut seed) * table.iter().map(|b| b.1).sum::<f64>();
+        let k = table
+            .iter()
+            .position(|b| {
+                left -= b.1;
+                left < 0.0
+            })
+            .or(table.len().checked_sub(1))?;
+        if self.rules.firms.names.value == FirmNames::Real {
+            return Some((table[k].0.clone(), false));
+        }
+        Some((firms::generated_name(k as u64, "F", &self.names), true))
     }
 
     /// Paths of the gap of the cycle from `from` on, percent.

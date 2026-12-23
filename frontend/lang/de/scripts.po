@@ -3948,6 +3948,10 @@ msgid "building, %d seasons left"
 msgstr "im Bau, noch {1} Jahreszeiten"
 
 #: frontend/scripts/orders.gd
+msgid "building, %d seasons left, by %s (simulated)"
+msgstr "im Bau, noch {1} Jahreszeiten, durch {2} (simuliert)"
+
+#: frontend/scripts/orders.gd
 msgid "Take the order back and keep the work."
 msgstr "Den Auftrag zurückziehen und die Anlage behalten."
 

@@ -34,6 +34,7 @@ A region without the table, or a package without `economy/`, runs without the mo
 | `firm_ratios.csv` | quartiles of balance-sheet ratios by section, OeNB | conversion |
 | `firms.csv` | 378 named firms with cell, share, basis of the size and quality flag | `economy_firms.py` |
 | `world_companies.csv` | 3,445 companies above one billion USD of revenue | `economy_firms.py` |
+| `builders.csv` (optional) | companies with awards for civil engineering | `pipeline/economy_tables.py` |
 | `state_shocks.csv` | growth of the states that their structure does not explain, by year | `regional.rs` |
 | `prices.csv` | labour, imported energy, goods and services per output of every product; weights of the consumer price index; unexplained changes of the import prices by quarter. A package without it runs without the price model | `price_fit.rs` from Eurostat |
 | `unit_states.csv` | persons and workplaces of every unit by state | `economy_tables.py --units` |
@@ -187,6 +188,10 @@ margin moves around the quartiles of the section with a persistence of 0.7 a yea
 
 **Employment** follows the output of the cell: elasticity 0.17, 59 % of the way in a quarter (own regression on the quarterly accounts 1995 to 2026).
 
+**Builders** (`Model::builder`): the list of works names the company that builds, "(simulated)". It is drawn once for a work from `builders.csv`: companies with at least two awards for civil engineering (procurement codes 4511, 4512, 4522, 4523, 4524) in the sample of open award
+notices, weighted by the number of awards. The table is small (the sample has about 1,770 awards) and not a market share. The choice has no effect on cost, time or the firm. Only names with the legal form of a corporation are used, so that no person is named; the switch to
+generated names applies here too. Other open links between firms are not used.
+
 ## 6a. Industrial water (`water.rs`)
 
 Water per unit of output changes by `trend` percent a year at the start of the projection and fades to `long_run_trend`: `ln w(t) = L t + (T + z S - L)(1 - e^(-k t)) / k`, `k = ln 2 / half_life_years`; `z` is drawn once for a campaign.
@@ -260,8 +265,10 @@ Open for phase 2:
 3. **States.** Done, section 4a. Not used: monthly employment by state, construction and exports by state.
 4. **Attribution of losses.** Done, section 5.
 5. **Electricity and water shortages.** The solver takes them (section 5). Open: the adapter that fills `SeasonSummary::outage`, on branch `energy/blackstart-1`.
-6. **Firmenbuch.** A fetcher that reads its key from an environment variable and is skipped without it.
-7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
+6. **Firmenbuch.** Fetcher done (`pipeline/economy_download.py`, folder `economy-firmenbuch`), not yet run: it needs the key of JustizOnline in the environment variable `UPSTREAM_FIRMENBUCH_KEY` and is skipped without it. Address, header
+   (`X-API-KEY`) and messages follow the interface description 1.3 of the Ministry of Justice (public at JustizOnline, "Informationsweiterverwendung", API documentation). It keeps the figures of the newest annual accounts in XML of the named firms and drops everything
+   about persons. Which figures the accounts name is known only after the first run; the model does not read them yet.
+7. **Links between firms.** Done for the player's projects, section 6.
 8. **Industrial water.** Done, section 6a.
 9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 106 area codes, 50 activities, 1995 to 2024) instead of the euro area as a whole. The terms are not settled: the dissemination guide of the edition is marked "Restricted Use" and names none. Nothing derived from these tables ships; the converted tables stay under `data/processed`.
 10. **Balance.** Measure the reference campaigns with the model on and balance the water fund again before the switch becomes the default.

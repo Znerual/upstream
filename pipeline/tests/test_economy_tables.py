@@ -75,3 +75,32 @@ def test_consumer_weights_of_the_last_year(tmp_path):
     pd.DataFrame([(y, c, v + y) for y in (1, 2) for c, v in (("FOOD", 10), ("NRG", 20), ("IGD_NNRG", 30), ("SERV", 40))],
                  columns=["TIME_PERIOD", "coicop", "OBS_VALUE"]).to_csv(file, index=False)
     assert et.consumer_weights(file).values.tolist() == [["food", 12], ["energy", 22], ["goods", 32], ["services", 42]]
+
+
+def test_builders_are_companies_with_two_awards(tmp_path):
+    file = tmp_path / "awards-x.csv"
+    rows = [("1", "Alpha Bau GmbH", "45230000"), ("2", "ALPHA BAU GmbH, Zentrale", "45221000"), ("2", "ALPHA BAU GmbH, Zentrale", "45221000"),
+            ("3", "Alpha Bau GmbH", "45110000"), ("4", "Erika Muster", "45230000"), ("5", "Erika Muster", "45230000"),
+            ("6", "Beta AG", "45230000"), ("7", "Gamma AG", "45210000"), ("8", "Gamma AG", "45210000")]
+    pd.DataFrame(rows, columns=["notice", "contractor", "cpv"]).to_csv(file, index=False)
+    assert et.builders([file]).values.tolist() == [["Alpha Bau GmbH", 3]]
+
+
+def test_industry_water_needs_both_supplies_and_all_parts(tmp_path):
+    use, accounts = tmp_path / "u.csv", tmp_path / "a.csv"
+    rows = [("DE", 2020, "C19-C21", "PWS", 1.0), ("DE", 2020, "C19-C21", "SOWS", 9.0), ("DE", 2021, "C19-C21", "SOWS", 9.0),
+            ("DE", 2020, "C17", "PWS", 1.0), ("DE", 2020, "C17", "SOWS", 0.0)]
+    pd.DataFrame(rows, columns=["geo", "TIME_PERIOD", "nace_r2", "wat_proc", "OBS_VALUE"]).to_csv(use, index=False)
+    codes = ["C", "C10-C12", "C13-C15", "C17", "C19", "C20", "C21", "C24", "C29_C30"]
+    pd.DataFrame([("DE", y, c, 2.0) for y in (2020, 2021) for c in codes],
+                 columns=["geo", "TIME_PERIOD", "nace_r2", "OBS_VALUE"]).to_csv(accounts, index=False)
+    assert et.industry_water(use, accounts).values.tolist() == [["DE", "C17", 2020, 1.0, 2.0], ["DE", "C19-C21", 2020, 10.0, 6.0]]
+
+
+def test_state_growth_takes_manufacturing_out_of_industry(tmp_path):
+    file = tmp_path / "g.csv"
+    codes = [*(c for c in et.SECTIONS if c != "TOTAL"), "TOTAL", "C"]
+    rows = [(g, 2020, c, u, 5.0 if c == "C" else 8.0) for g in ("AT", "AT11") for c in dict.fromkeys(codes) for u in ("CP_MEUR", "PYP_MEUR")]
+    pd.DataFrame(rows, columns=["geo", "TIME_PERIOD", "nace_r2", "unit", "OBS_VALUE"]).to_csv(file, index=False)
+    d = et.state_growth(file, "AT", {"AT11": 1}).set_index(["state", "sections"]).now
+    assert d[(1, et.SECTIONS["B-E"])] == 3.0 and d[(0, "total")] == 8.0

@@ -84,6 +84,8 @@ func _work(box: VBoxContainer, p: Dictionary) -> void:
 		status = "queued, starts when the season ends (%d seasons to build)" % p["seasons_left"]
 	elif p["building"]:
 		status = "building, %d seasons left" % p["seasons_left"]
+		if p.has("builder"):
+			status = "building, %d seasons left, by %s (simulated)" % [p["seasons_left"], p["builder"]]
 	_text(row, "%s: %s" % [p["label"], status], Style.CAUTION if p["planned"] else (panels.WITH_COLOR if p["building"] else TEXT))
 	var uid: int = p["uid"]
 	if p["planned"]:

@@ -247,10 +247,11 @@ noted in the use column.
 | 66 | Bolt and van Zanden 2024, Maddison Project Database 2023, doi:10.34894/INZBF2 | offline test; one calibrated interval with its source in `regions/common/economy2.toml` `[cycle]` | CC BY 4.0 | "Maddison Project Database, version 2023. Bolt, J. and van Zanden, J. L. (2024)" | none of the data ships | read 2026-12-23 |
 | 67 | Eurostat: value added by federal state and section `nama_10r_3gva`, nights by state `tour_occ_nin2` | `economy/state_shocks.csv` (part of the growth of the states that their structure does not explain); nights only in the test | CC BY 4.0 (Eurostat copyright notice) | "Source: Eurostat; modified" | opt-in packages | read 2026-12-23 |
 | 68 | Eurostat: water use of manufacturing by branch `env_wat_ind`, abstraction `env_wat_abs`, value added `nama_10_a64` | trends of the water per unit of output in `regions/common/economy2.toml` `[water]` | CC BY 4.0 (Eurostat copyright notice) | "Source: Eurostat; modified" | the trends only | read 2026-12-23 |
+| 69 | Core data of Austrian public buyers under the BVergG 2018 (ANKÖ, ASFINAG, BBG, ÖBB, vemap, kerndaten.at), data.gv.at | `economy/builders.csv`: names of companies with two or more awards for civil engineering | CC BY 4.0 | "Datenquelle: data.gv.at, Kerndaten der öffentlichen Auftraggeber; bearbeitet" | opt-in packages; **open: legal check of real company names in a game** (as the named firms) | read 2026-12-23 |
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
 "unverified (stated only)". The number of distinct shipped data sources is 47 (rows 52 to 58 belong to the opt-in hourly electricity balance,
-rows 59 to 68 to the opt-in economic model; they are not counted).
+rows 59 to 69 to the opt-in economic model; they are not counted).
 
 ### Used offline only, not shipped
 

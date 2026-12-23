@@ -9,6 +9,7 @@ states.csv           states with position, household income and investment
 state_sectors.csv    value added and employment by group of sections and state (regional accounts)
 state_growth.csv     value added by group of sections, state and year at current prices and at prices of the year before
 industry_water.csv   water use (million m3) and real value added (million EUR of 2020) of manufacturing by branch, country and year
+builders.csv         companies with awarded civil engineering works, and the number of their awards in the sample
 state_nights.csv     nights in tourist accommodation by state and year
 state_persons.csv    employed persons by product and state (structural business statistics; empty = secret)
 quarterly.csv        quarterly accounts, confidence, unemployment, interest rate
@@ -26,6 +27,7 @@ Usage: uv run --project pipeline --with openpyxl python -I pipeline/economy_tabl
 
 import argparse
 import pathlib
+import re
 import sys
 import tomllib
 
@@ -215,6 +217,31 @@ def states(folder: pathlib.Path, country: str, settings: dict) -> tuple[pd.DataF
     return table, sectors, pd.DataFrame(rows, columns=["product", "division", "state", "persons", "country_persons"])
 
 
+# Civil engineering in the procurement vocabulary: site preparation, bridges, tunnels, pipelines, roads, water works. Buildings
+# (452, 4521, 4526), plants and installations are left out.
+CIVIL_WORKS = ("4511", "4512", "4522", "4523", "4524")
+LEGAL_FORM = re.compile(r"\s*(ges(ellschaft)?\.?\s?m\.?\s?b\.?\s?h\.?|g\.?\s?m\.?\s?b\.?\s?h\.?|ag|se)(\s?&\s?co\.?\s?kg)?\b\.?", re.IGNORECASE)
+
+
+def builders(files: list[pathlib.Path]) -> pd.DataFrame:
+    """Contractors of civil engineering works. Only names with the legal form of a corporation, so that no person is named; the
+    most frequent spelling stands for all. One award of the sample may be a mistake of the code, so two are needed."""
+    d = pd.concat([pd.read_csv(f, dtype=str) for f in files]).drop_duplicates(["notice", "contractor"])
+    d = d[d.cpv.str[:4].isin(CIVIL_WORKS) & d.contractor.notna()]
+    rows = []
+    for name in d.contractor:
+        form = None
+        for form in LEGAL_FORM.finditer(name):
+            pass
+        if form is not None and form.start() > 2:
+            # What follows the legal form is a branch or an address.
+            rows.append((re.sub(r"[^a-z0-9]", "", name[: form.start()].lower()), name[: form.end()].strip()))
+    r = pd.DataFrame(rows, columns=["key", "name"])
+    counts = r.groupby("key").name.agg(awards="size", name=lambda s: s.value_counts().index[0])
+    counts = counts[counts.awards >= 2]
+    return counts.sort_values(["awards", "name"], ascending=[False, True]).reset_index()[["name", "awards"]]
+
+
 WATER_BRANCHES = {
     "C": ["C"],
     "C10_C11": ["C10-C12"],
@@ -336,6 +363,7 @@ def main() -> None:
     codes = {s["nuts2"]: s["code"] for s in settings["state"]}
     write("state_growth.csv", state_growth(eurostat / f"nama_10r_3gva-{code}.csv", code, codes), 2)
     write("state_nights.csv", state_nights(raw / f"economy-regional/tour_occ_nin2-{code}.csv", codes), 0)
+    write("builders.csv", builders(sorted((raw / "economy-links").glob("awards-*.csv"))), 0)
     water = raw / "economy-water"
     write("industry_water.csv", industry_water(water / "env_wat_ind.csv", water / "nama_10_a64-water.csv"), 3)
     write("long_gdp.csv", long_gdp(raw / "economy-maddison/mpd2023_web.xlsx", 1850, 150), 1)

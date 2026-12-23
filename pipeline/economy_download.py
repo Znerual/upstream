@@ -20,6 +20,9 @@ Folders (one per publisher, each with an entry in pipeline/raw_sources.toml and 
   industry codes of the large ones.
 - economy-links: named supplier links: suppliers of 36 corporations (CERTH, CC BY 4.0) and the awards of Austrian
   public buyers (core data under the BVergG 2018, CC BY 4.0), --links-hours bounds the run. Persons are left out.
+- economy-firmenbuch: figures of the filed annual accounts of the named Austrian firms (Firmenbuch, High Value Datasets, CC BY 4.0).
+  Needs the key of JustizOnline in the environment variable UPSTREAM_FIRMENBUCH_KEY and is skipped without it. Address, header and
+  messages follow "FBW-WebServices (HVD) Schnittstellenbeschreibung" 1.3 of the ministry; not yet run, because no key exists.
 
 Files that exist are kept, so the script resumes. Usage:
   uv run --project pipeline python -I pipeline/economy_download.py [--folders economy-eurostat,economy-pwt]
@@ -27,12 +30,15 @@ Files that exist are kept, so the script resumes. Usage:
 """
 
 import argparse
+import base64
 import csv
 import datetime
 import gzip
 import hashlib
 import html
+import io
 import json
+import os
 import pathlib
 import re
 import sys
@@ -162,7 +168,12 @@ OUTLOOK = {
 }
 SEC_YEARS = range(2019, 2026)
 SEC_TAGS = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet")
+FIRMENBUCH = "https://justizonline.gv.at/jop/api/at.gv.justiz.fbw/ws"
+FIRMENBUCH_KEY = "UPSTREAM_FIRMENBUCH_KEY"
+FIRMENBUCH_NS = "ns://firmenbuch.justiz.gv.at/Abfrage/"
 SOURCES = {
+    "economy-firmenbuch": "Bundesministerium fuer Justiz, Firmenbuch (High Value Datasets), JustizOnline; CC BY 4.0; figures of the "
+    "filed annual accounts only, no persons",
     "economy-eurostat": "Eurostat, https://ec.europa.eu/eurostat; CC BY 4.0 with the exceptions of the copyright notice",
     "economy-prices": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice; European Central Bank, ECB Data Portal, "
     "source to be named, buyers of a product to be told that the data are free (ecb.europa.eu/services/disclaimer)",
@@ -504,6 +515,97 @@ def fetch_links(out: pathlib.Path, hours: float) -> None:
         print(f"  {name}: {len(urls)} notices listed", flush=True)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would send the key to another address."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+def soap(operation: str, field: str, value: str) -> bytes:
+    """Request of the service, SOAP 1.2: `SucheUrkunde` with `FNR`, `Urkunde` with `KEY`."""
+    name = f"{operation.upper()}REQUEST"
+    return (
+        '<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" '
+        f'xmlns:r="{FIRMENBUCH_NS}{operation}Request"><soap:Header/><soap:Body><r:{name}>'
+        f"<r:{field}>{html.escape(value)}</r:{field}></r:{name}></soap:Body></soap:Envelope>"
+    ).encode()
+
+
+def local(node: ET.Element) -> str:
+    return node.tag.rsplit("}", 1)[-1]
+
+
+def newest_accounts(answer: bytes) -> str | None:
+    """Key of the newest annual accounts (document type 48) in XML."""
+    found = []
+    for r in (n for n in ET.fromstring(answer).iter() if local(n) == "ERGEBNIS"):
+        v = {local(n): (n.text or "").strip() for n in r.iter()}
+        if v.get("CODE") == "48" and v.get("DATEIENDUNG", "").lower() == "xml":
+            found.append((v.get("STICHTAG", ""), v["KEY"]))
+    return max(found)[1] if found else None
+
+
+# Parts of a document about people (signatures, contacts); their numbers are not kept.
+PERSONAL = re.compile(r"PERS|NAME|UNTERZ|UNTERSCHR|GEB|TEL|FAX|MAIL|PLZ|STRASSE|ADRESSE|ANSCHRIFT|SVNR", re.IGNORECASE)
+
+
+def figures(document: bytes) -> list[tuple[str, str]]:
+    """Path and value of every number of the accounts. Names, dates, texts and the parts about persons are left out."""
+    out = []
+
+    def walk(node: ET.Element, path: str) -> None:
+        path = f"{path}/{local(node)}"
+        if PERSONAL.search(local(node)):
+            return
+        text = (node.text or "").strip()
+        if len(node) == 0 and re.fullmatch(r"-?\d+([.,]\d+)?", text):
+            out.append((path, text))
+        for child in node:
+            walk(child, path)
+
+    walk(ET.fromstring(document), "")
+    return out
+
+
+def fetch_firmenbuch(out: pathlib.Path, key: str) -> None:
+    """Figures of the newest annual accounts of the named firms of the model, one file a firm (resumable, one request at a time)."""
+    inputs = ROOT / "data/processed/austria/economy"
+    with open(inputs / "inputs/firms.csv", newline="") as f:
+        named = {r["id"] for r in csv.DictReader(f)}
+    with open(inputs / "entities_austria.csv", newline="") as f:
+        numbers = {r["lei"]: r["register_number"] for r in csv.DictReader(f) if r["lei"] in named}
+    opener = urllib.request.build_opener(_NoRedirect)
+
+    def call(body: bytes) -> bytes:
+        headers = {"User-Agent": USER_AGENT, "X-API-KEY": key, "Content-Type": "application/soap+xml;charset=UTF-8"}
+        with opener.open(urllib.request.Request(FIRMENBUCH, data=body, headers=headers), timeout=60) as reply:
+            return reply.read()
+
+    for lei, number in sorted(numbers.items()):
+        path = out / f"{lei}.csv"
+        if path.exists() or not re.fullmatch(r"\d{1,6}[a-z]", number):
+            continue
+        try:
+            accounts = newest_accounts(call(soap("SucheUrkunde", "FNR", number)))
+            time.sleep(1)
+            rows = []
+            if accounts:
+                answer = ET.fromstring(call(soap("Urkunde", "KEY", accounts)))
+                content = next((n.text for n in answer.iter() if local(n) == "CONTENT"), None)
+                rows = figures(base64.b64decode(content)) if content else []
+                time.sleep(1)
+        except urllib.error.HTTPError as e:
+            # 401: key refused; 429: load limit of the service. A later run resumes.
+            if e.code in (401, 403, 429):
+                raise SystemExit(f"Firmenbuch: stopped with HTTP status {e.code}") from None
+            print(f"  {lei}: HTTP status {e.code}", flush=True)
+            continue
+        text = io.StringIO()
+        csv.writer(text).writerows([("item", "value"), *rows])
+        write(path, text.getvalue().encode())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--folders", default=",".join(SOURCES))
@@ -512,6 +614,9 @@ def main() -> None:
     args = parser.parse_args()
     for folder in args.folders.split(","):
         out = RAW / folder
+        if folder == "economy-firmenbuch" and not os.environ.get(FIRMENBUCH_KEY):
+            print(f"economy-firmenbuch: skipped, {FIRMENBUCH_KEY} is not set", flush=True)
+            continue
         out.mkdir(parents=True, exist_ok=True)
         print(folder, flush=True)
         if folder == "economy-eurostat":
@@ -519,6 +624,8 @@ def main() -> None:
         elif folder == "economy-prices":
             fetch_eurostat(out, PRICE_TABLES)
             fetch_plain(out, PRICE_FILES)
+        elif folder == "economy-firmenbuch":
+            fetch_firmenbuch(out, os.environ[FIRMENBUCH_KEY])
         elif folder == "economy-regional":
             fetch_eurostat(out, STATE_TABLES)
         elif folder == "economy-water":

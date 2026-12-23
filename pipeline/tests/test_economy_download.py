@@ -73,3 +73,32 @@ def test_notice_urls_and_large_filers():
     assert ed.notice_urls('<item id="1"><url>https://a/b?x=1&amp;y=2</url></item>') == ["https://a/b?x=1&y=2"]
     frames = [{"data": [{"cik": 2, "val": 5}, {"cik": 1, "val": 20}]}, {"data": [{"cik": 2, "val": 30}]}]
     assert ed.large_filers(frames, 10) == [1, 2]
+
+
+def test_firmenbuch_messages_and_answers():
+    body = ed.soap("SucheUrkunde", "FNR", "629a")
+    assert b'xmlns:r="ns://firmenbuch.justiz.gv.at/Abfrage/SucheUrkundeRequest"' in body
+    assert b"<r:SUCHEURKUNDEREQUEST><r:FNR>629a</r:FNR></r:SUCHEURKUNDEREQUEST>" in body
+    entry = (
+        "<n:ERGEBNIS><n:KEY>{0}</n:KEY><n:DOKUMENTART><n:CODE>{1}</n:CODE></n:DOKUMENTART>"
+        "<n:DATEIENDUNG>{2}</n:DATEIENDUNG><n:STICHTAG>{3}</n:STICHTAG></n:ERGEBNIS>"
+    )
+    rows = [("a", 48, "xml", "2023-12-31"), ("b", 48, "xml", "2024-12-31"), ("c", 48, "pdf", "2025-12-31"), ("d", 7, "xml", "2026-01-01")]
+    answer = '<r xmlns:n="ns://x">' + "".join(entry.format(*r) for r in rows) + "</r>"
+    assert ed.newest_accounts(answer.encode()) == "b"
+    assert ed.newest_accounts(b"<r/>") is None
+
+
+def test_firmenbuch_figures_name_no_person():
+    document = b"""<J><FNR>629a</FNR><BILANZ><AKTIVA>1200.50</AKTIVA><VERLUST>-3</VERLUST><TEXT>gut</TEXT></BILANZ>
+      <UNTERZEICHNER><NAME>Erika Muster</NAME><NR>17</NR></UNTERZEICHNER><GEBURTSDATUM>1970</GEBURTSDATUM></J>"""
+    assert ed.figures(document) == [("/J/BILANZ/AKTIVA", "1200.50"), ("/J/BILANZ/VERLUST", "-3")]
+
+
+def test_firmenbuch_is_skipped_without_a_key(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv(ed.FIRMENBUCH_KEY, raising=False)
+    monkeypatch.setattr(ed, "RAW", tmp_path)
+    monkeypatch.setattr("sys.argv", ["x", "--folders", "economy-firmenbuch"])
+    ed.main()
+    assert "skipped" in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())

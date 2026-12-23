@@ -758,6 +758,14 @@ licence = "CC BY 4.0"
 notes = "Read by economy_tables.py (long_gdp.csv; opt-in step economy). GDP and population of countries back to the 19th century: test of long cycles and waiting times between crises."
 
 [[source]]
+folder = "economy-firmenbuch"
+how = "script"
+by = "UPSTREAM_FIRMENBUCH_KEY=... uv run --project pipeline python -I pipeline/economy_download.py --folders economy-firmenbuch"
+group = "exp"
+licence = "CC BY 4.0 (Bundesministerium fuer Justiz, high-value datasets)"
+notes = "Not fetched yet: needs the key of JustizOnline. Read by nothing yet. Figures of the filed annual accounts of named firms, no persons."
+
+[[source]]
 folder = "economy-regional"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"
