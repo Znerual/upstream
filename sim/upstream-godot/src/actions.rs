@@ -83,6 +83,7 @@ use crate::landscape::Setup;
 use crate::landscape_actions::{LandscapeActions, LandscapeRules};
 use crate::load_progress::{Progress, Stage};
 use crate::ownership::{NeighbourShare, Ownership};
+use crate::power_parks::ParkKind;
 use crate::preview_base::{self, PreviewBase};
 use crate::preview_weather::{PreviewWeather, PreviewYears};
 use crate::water::{
@@ -173,6 +174,12 @@ pub enum Action {
     },
     /// Pumped storage of `capacity_mw` in `unit` (an energy store, no change of the river).
     PumpedStorage { unit: usize, capacity_mw: f64 },
+    /// Wind or solar park of `capacity_mw` in `unit` (`actions/parks.rs`).
+    PowerPark {
+        unit: usize,
+        kind: ParkKind,
+        capacity_mw: f64,
+    },
     /// Fish passes at every barrier of `unit` without one (`barriers`, set by [`Campaign::plan`]
     /// and [`Campaign::quote`]; ecology model, `actions/ecology.rs`).
     FishPass { unit: usize, barriers: f64 },
@@ -217,6 +224,7 @@ impl Action {
             Self::Hydropower { upgrade: true, .. } => "hydropower_upgrade",
             Self::Hydropower { .. } => "hydropower",
             Self::PumpedStorage { .. } => "pumped_storage",
+            Self::PowerPark { kind, .. } => kind.id(),
             Self::FishPass { .. } => "fish_pass",
             Self::RiverRestoration { .. } => "river_restoration",
             Self::HazardProtection { .. } => "hazard_protection",
@@ -313,6 +321,14 @@ impl Action {
             Self::PumpedStorage { unit, capacity_mw } => {
                 format!("Pumped storage {capacity_mw:.0} MW at unit {unit}")
             }
+            Self::PowerPark {
+                unit,
+                kind,
+                capacity_mw,
+            } => match kind {
+                ParkKind::Wind => format!("Wind park {capacity_mw:.0} MW at unit {unit}"),
+                ParkKind::Solar => format!("Solar park {capacity_mw:.0} MW at unit {unit}"),
+            },
             Self::FishPass { unit, barriers } => {
                 format!("Fish passes at {barriers:.0} barriers of unit {unit}")
             }
@@ -357,6 +373,7 @@ impl Action {
             | Self::BufferStrip { unit, .. }
             | Self::Hydropower { unit, .. }
             | Self::PumpedStorage { unit, .. }
+            | Self::PowerPark { unit, .. }
             | Self::FishPass { unit, .. }
             | Self::RiverRestoration { unit, .. }
             | Self::HazardProtection { unit }
@@ -384,9 +401,9 @@ impl Action {
             | Self::Recharge { capacity_m3d, .. }
             | Self::Desalination { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
-            Self::Hydropower { capacity_mw, .. } | Self::PumpedStorage { capacity_mw, .. } => {
-                *capacity_mw
-            }
+            Self::Hydropower { capacity_mw, .. }
+            | Self::PumpedStorage { capacity_mw, .. }
+            | Self::PowerPark { capacity_mw, .. } => *capacity_mw,
             Self::FishPass { barriers, .. } => barriers.max(1.0),
             Self::HazardProtection { .. } => 1.0,
             Self::Floodplain {
@@ -735,6 +752,8 @@ pub struct Campaign {
     /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
     /// without `regions/common/hydropower.toml`.
     pub hydro: Option<crate::hydro::Hydro>,
+    /// Hourly wind and solar generation (`power.rs`), only with the hourly electricity balance.
+    power: Option<crate::power::Power>,
     /// The energy mix of every season played.
     energy_history: Vec<upstream_game::energy::SeasonMix>,
     /// Ecological status of the rivers (`ecology_game.rs`); `None` without
@@ -955,6 +974,7 @@ impl Campaign {
             recharge_totals: Vec::new(),
             recharge_history: Vec::new(),
             hydro: None,
+            power: None,
             energy_history: Vec::new(),
             ecology: None,
             hazards: None,
@@ -1128,6 +1148,17 @@ impl Campaign {
             &own,
             campaign.owners.has_foreign(),
         )?;
+        if campaign
+            .cfg
+            .energy
+            .as_ref()
+            .is_some_and(|e| e.hourly.is_some())
+        {
+            campaign.power = crate::power::Power::load(package_dir, regions_dir, region, units)?;
+            if let Some(p) = campaign.power.as_mut() {
+                p.set_yields(game.package())?;
+            }
+        }
         // Hydropower storage round: the own stores of storage plants become synthetic
         // reservoirs of the basin at the plant unit (opt-in `[store] move_water`), so that
         // they shift the routed flow as well as the energy.
@@ -1375,6 +1406,7 @@ impl Campaign {
                 | Action::BufferStrip { .. }
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
+                | Action::PowerPark { .. }
                 | Action::FishPass { .. }
                 | Action::RiverRestoration { .. }
                 | Action::HazardProtection { .. } => {}
@@ -1672,6 +1704,16 @@ impl Campaign {
                 capacity_mw,
                 upgrade,
             } => self.quote_hydropower(*unit, *capacity_mw, *upgrade, &committed, &mut warnings)?,
+            Action::PowerPark {
+                unit,
+                kind,
+                capacity_mw,
+            } => self.quote_park(
+                game,
+                (*unit, *kind, *capacity_mw),
+                &committed,
+                &mut warnings,
+            )?,
             Action::HazardProtection { unit } => self.quote_hazard_protection(*unit)?,
             Action::FishPass { unit, .. } => {
                 let open = self.open_barriers(game, *unit);
@@ -2814,6 +2856,7 @@ impl Campaign {
             };
             // Degree days of the season against the weather the electricity record belongs to.
             self.degree_days(game, &report, &mut summary.energy);
+            self.power_hours(game, &report, &mut summary.energy);
             // Without the ecology model the diversion reaches count in the flow-based index like
             // the unit reaches.
             let unit_days = report.daily_unit_outflow_m3s.len()
@@ -3485,6 +3528,7 @@ impl Campaign {
                 | Action::BufferStrip { .. }
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
+                | Action::PowerPark { .. }
                 | Action::FishPass { .. }
                 | Action::RiverRestoration { .. }
                 | Action::HazardProtection { .. } => {}
@@ -4253,6 +4297,7 @@ pub mod news;
 pub mod orders;
 #[cfg(test)]
 mod ownership_tests;
+mod parks;
 pub mod politics;
 #[cfg(test)]
 mod politics_tests;
@@ -4351,5 +4396,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones }
+    runtime { history, preview_base, weather_normals, population_zones, power }
 } }

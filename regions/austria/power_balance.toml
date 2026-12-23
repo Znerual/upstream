@@ -1,0 +1,96 @@
+# Austrian layer of the hourly electricity balance (regions/common/power_balance.toml,
+# sim/upstream-game/src/power_balance/). Each value with status and source.
+
+# The hourly balance in the game (false: the seasonal balance of energy.toml).
+enabled = false
+# Fuel, carbon and neighbour prices of each year (energy_prices.csv, [market_carbon_price_by_year]) instead of the constants of
+# regions/common/power_balance.toml. Off: with them the yearly thermal generation follows the record less well (correlation 2015 to
+# 2023 0.63 instead of 0.76, mean 9.3 instead of 11.3 TWh, record 11.7), although the price follows the market.
+prices_by_year = false
+
+[utc_offset_h]
+value = 1.0
+status = "verified"
+source = "Central European Time, UTC+1; the hourly series run in standard time all year (summer time only moves the load, [holidays])."
+
+[market_carbon_price_eur_t]
+value = 12.0
+status = "estimated"
+source = "Order of the mean price of EU emission allowances 2015 to 2019 (estimate, not checked against a price series); the fuel costs of regions/common/power_balance.toml hold for the same years. Used only with prices_by_year = false."
+
+# Used with prices_by_year = true, together with energy_prices.csv (fuel and neighbour prices by year); the last value holds after 2024.
+[market_carbon_price_by_year]
+value = [[2015, 7.60], [2016, 5.26], [2017, 5.80], [2018, 14.92], [2019, 24.65], [2020, 24.61], [2021, 52.50], [2022, 80.32], [2023, 83.66], [2024, 65.00]]
+status = "verified"
+source = "Volume-weighted mean price of the German auctions of EU emission allowances by year, EUR/t: Deutsche Emissionshandelsstelle (DEHSt), Auktionierung, Jahresbericht 2015 to 2024 (https://www.dehst.de/SharedDocs/downloads/DE/versteigerung/<year>/<year>_Jahresbericht.pdf, read 2026-12-23). The allowances have one price in the whole EU."
+
+[import_capacity_mw]
+value = 7400.0
+status = "estimated"
+source = "4,900 MW from Germany: long-term capacity of the German-Austrian border since 1 October 2018 (transmission system operators, DE-AT bidding zone border conference, Vienna, 24 November 2017, slides on www.jao.eu, read). The other 2,500 MW (Switzerland, Italy, Slovenia, Hungary, Czech Republic together) are an estimate: no citable sum of the net transfer capacities was found (published per border and day by APG and the ENTSO-E Transparency Platform). Before October 2018 the German-Austrian border had no limit in the market."
+
+[export_capacity_mw]
+value = 7400.0
+status = "estimated"
+source = "Set equal to the import capacity (estimate): the 4,900 MW with Germany hold in both directions as an assumption, no citable sum of the borders was found."
+
+[storage_power_mw]
+value = 2400.0
+status = "derived"
+source = "Storage plants without pumps of regions/austria/hydropower.csv, Austrian share: 2,401 MW. The report 'Lagebild Versorgungssicherheit Elektrizitaet 2025' of the energy ministry (read) gives 2.5 GW of reservoir storage in the APG control area."
+
+[storage_energy_mwh]
+value = 2.5e6
+status = "estimated"
+source = "Energy content of the seasonal reservoirs, order of magnitude (estimate): the volumes and heads that hydropower.csv holds add up to 0.63 TWh, and many reservoirs have no volume there."
+
+[pumped_turbine_mw]
+value = 4000.0
+status = "derived"
+source = "Pumped-storage plants of regions/austria/hydropower.csv, Austrian share: 4,006 MW. The 'Lagebild 2025' gives 3.6 GW in the APG control area alone; plants in Vorarlberg and Tyrol work in the German control block."
+
+[pumped_pump_mw]
+value = 3580.0
+status = "derived"
+source = "Pump capacity of the same plants of regions/austria/hydropower.csv, Austrian share: 3,577 MW."
+
+[pumped_energy_mwh]
+value = 170000.0
+status = "estimated"
+source = "Volume times head of the three pumped-storage plants with both in hydropower.csv (Malta Oberstufe, Reisseck, Koralpe, with Kuehtai): 173 GWh. An upper value for these plants, whose lower basins are smaller; the other plants have no volume there. About 40 hours at full power."
+
+[pumping_loss_share]
+value = 0.021
+status = "derived"
+source = "The consumption of energy_history.csv holds the losses of pumped storage. Pumping less generation from pumped water 2015 to 2019 is 1.1 to 2.2 TWh, mean 1.55 TWh of 73.3 TWh (E-Control, Betriebsstatistik, Jahresreihen, state of July 2024; used offline for this ratio only)."
+
+[normal_heating_degree_days]
+value = 3400.0
+status = "derived"
+source = "Annual heating degree days of Austria, the value of energy.toml [weather] (Eurostat nrg_chdd, definition HDD = 18 - T on days with a mean of at most 15 C)."
+
+[holidays]
+status = "derived"
+source = "Arbeitsruhegesetz section 7 (public holidays of Austria). 24 and 31 December, which are no public holidays, count as Saturdays (estimate). Summer time in Austria since 1980; the end on the last Sunday of October holds since 1996 (before: September), used for all years."
+[holidays.value]
+fixed = [[1, 1], [1, 6], [5, 1], [8, 15], [10, 26], [11, 1], [12, 8], [12, 25], [12, 26]]
+easter = [1, 39, 50, 60]
+half_days = [[12, 24], [12, 31]]
+summer_time_from = 1980
+
+# Capacity by year (linear between the points). heat_led_share: generation for district heat or a process, mean of
+# the year over the capacity.
+[thermal.gas]
+status = "estimated"
+value = { points = [[2015, 4300.0]], heat_led_share = 0.14 }
+source = "4,303 MW: gas plants of Austria in the OPSD list of conventional power plants 2020-10-01 (CC BY 4.0). All non-renewable thermal plants at the end of 2024: 5,428 MW ('Lagebild Versorgungssicherheit Elektrizitaet 2025', read). Heat-led share: gas generation of 2014, the lowest of the record before the test years (5.3 TWh, energy_history.csv), taken as the part that runs for heat whatever the price (estimate)."
+
+[thermal.hard_coal]
+status = "estimated"
+value = { points = [[2015, 650.0], [2019, 650.0], [2020, 246.0], [2021, 0.0]], heat_led_share = 0.14 }
+source = "Mellach district heating plant 246 MW (OPSD list 2020-10-01, CC BY 4.0; closed in 2020) and Duernrohr with about 400 MW until 2019 (from memory, not checked). Heat-led share as for gas (estimate)."
+
+[thermal.oil]
+status = "estimated"
+value = { points = [[2015, 300.0]], heat_led_share = 0.25 }
+source = "Refinery and reserve plants; capacity an estimate. Heat-led share from the steady 0.67 to 1.0 TWh a year of energy_history.csv, whose lowest years are process generation of the refinery (estimate)."

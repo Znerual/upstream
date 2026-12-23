@@ -330,7 +330,8 @@ crate::snapshot! { QuickPaths {
         mean_m3s: Vec<f64>,
         days: u64,
     }
-    fixed { surface_lag_h, rain_spread, upper_k, slope }
+    fixed { surface_lag_h, rain_spread, slope }
+    runtime { upper_k }
 } }
 
 #[cfg(test)]

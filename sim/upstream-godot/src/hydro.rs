@@ -128,6 +128,29 @@ pub struct HydroSeason {
     pub ecology_total: usize,
 }
 
+/// National hydropower of the last season by day, MWh, with the player's levers and of the reference:
+/// run of river (with small plants and the rest of the country) and release of the storage plants.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HydroDaily {
+    pub river_mwh: Vec<f64>,
+    pub river_ref_mwh: Vec<f64>,
+    pub storage_mwh: Vec<f64>,
+    pub storage_ref_mwh: Vec<f64>,
+}
+
+/// Adds `mwh` to the days in proportion to `days`, evenly without any generation there.
+fn spread(days: &mut [f64], mwh: f64) {
+    let total: f64 = days.iter().sum();
+    let n = days.len() as f64;
+    for d in days {
+        *d += if total > 0.0 {
+            mwh * *d / total
+        } else {
+            mwh / n
+        };
+    }
+}
+
 /// Hydropower of a campaign.
 #[derive(Clone, Debug)]
 pub struct Hydro {
@@ -150,6 +173,8 @@ pub struct Hydro {
     /// an upgrade, 0 for the package's plants).
     player_share: Vec<f64>,
     pub last: Option<HydroSeason>,
+    /// Days of the season just played (not saved: the energy step of the same turn reads them).
+    pub daily: HydroDaily,
     /// Every season played (for the charts).
     pub history: Vec<HydroSeason>,
 }
@@ -243,6 +268,7 @@ impl Hydro {
             own,
             player_share,
             last: None,
+            daily: HydroDaily::default(),
             history: Vec::new(),
         })
     }
@@ -408,8 +434,11 @@ impl Hydro {
         let (mut e_hist, mut e_ref, mut peak_game, mut peak_ref) = (0.0, 0.0, 0.0, 0.0);
         let (mut package, mut package_ref, mut player) = (0.0, 0.0, 0.0);
         let (mut poor, mut affected, mut good, mut total) = (0usize, 0usize, 0usize, 0usize);
+        let mut daily = HydroDaily::default();
         let mut date = start;
         for flows in daily_unit_outflow_m3s {
+            // Run of river and storage, with the levers and of the reference, MWh.
+            let mut day = [[0.0f64; 2]; 2];
             let doy = date.day_of_year();
             let game = self.fleet.step(date.year, doy, flows, &op);
             let reference = self.reference.step(date.year, doy, flows, &none);
@@ -431,6 +460,8 @@ impl Hydro {
                     ps.residual_daily.push(d.residual_m3s);
                 }
                 package += d.energy_mwh * share / 1000.0;
+                let store = usize::from(p.plant.kind.stores());
+                day[0][store] += d.energy_mwh * share;
                 let built = self.player_share.get(i).copied().unwrap_or(0.0);
                 player += d.energy_mwh * built * share / 1000.0;
                 let diversion = p.plant.diversion && p.plant.kind == PlantKind::RunOfRiver;
@@ -460,8 +491,13 @@ impl Hydro {
                     peak_game += d.energy_mwh * d.peak_share;
                     peak_ref += r.energy_mwh * r.peak_share;
                     package_ref += r.energy_mwh * share / 1000.0;
+                    day[1][store] += r.energy_mwh * share;
                 }
             }
+            daily.river_mwh.push(day[0][0]);
+            daily.storage_mwh.push(day[0][1]);
+            daily.river_ref_mwh.push(day[1][0]);
+            daily.storage_ref_mwh.push(day[1][1]);
             date = date.next_day();
         }
         for ps in &mut plants {
@@ -485,6 +521,9 @@ impl Hydro {
         };
         let rest = rest_ref * law_cut;
         let small_gwh = small_part * law_cut;
+        spread(&mut daily.river_mwh, (rest + small_gwh) * 1000.0);
+        spread(&mut daily.river_ref_mwh, (rest_ref + small_part) * 1000.0);
+        self.daily = daily;
         let peak_shift = ((peak_ref - peak_game) / 1000.0).max(0.0);
         let loss = if e_ref > 0.0 {
             ((1.0 - e_hist / e_ref) + self.rules.peak_value_weight * peak_shift * 1000.0 / e_ref)
@@ -576,6 +615,7 @@ upstream_sim::snapshot! { Hydro {
         history: Vec<HydroSeason>,
     }
     fixed { defaults, rules, national, country, historic, own }
+    runtime { daily }
 } }
 
 #[cfg(test)]

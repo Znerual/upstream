@@ -5,7 +5,7 @@
 //!   save_check compare <package> <seasons before> <seasons after> [run]
 //!   save_check resume <package> <save file> <seasons after>
 //!
-//! `run` is `campaign:END_YEAR`, `scenario:ID` or `sandbox` (every lever moved); without it the
+//! `run` is `campaign:END_YEAR`, `campaign:START_YEAR-END_YEAR`, `scenario:ID` or `sandbox` (every lever moved); without it the
 //! campaign to 2100 is played. With 0 seasons before the save the run is saved at its start.
 //!
 //! `compare` plays a campaign with orders, laws and research, saves it with an open plan, plays
@@ -24,6 +24,7 @@ use upstream_godot::{
     actions::{Action, Campaign},
     game::Game,
     load_progress::Progress,
+    power_parks::ParkKind,
     save,
 };
 use upstream_sim::amoc::Collapse;
@@ -127,6 +128,19 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
         _ => Action::FloodProtection { unit, persons: 0.0 },
     };
     accepted += usize::from(c.plan(g, action).is_ok());
+    // Parks at the first site from `unit` on that takes one; none without the hourly balance.
+    if k % 8 < 2 && c.parks_available() {
+        let kind = [ParkKind::Solar, ParkKind::Wind][k % 8];
+        let first = own.iter().position(|u| *u == unit).unwrap_or(0);
+        accepted += usize::from((0..own.len()).any(|i| {
+            let park = Action::PowerPark {
+                unit: own[(first + i) % own.len()],
+                kind,
+                capacity_mw: 20.0,
+            };
+            c.plan(g, park).is_ok()
+        }));
+    }
     if let Some((id, _, _, _)) = c
         .buildable_stations(g)
         .into_iter()
@@ -255,10 +269,17 @@ fn run_setup(text: &str) -> Result<RunSetup, String> {
     let (mode, value) = text.split_once(':').unwrap_or((text, ""));
     let base = RunSetup::default();
     Ok(match mode {
-        "campaign" => RunSetup {
-            end_year: value.parse().map_err(|_| "campaign:END_YEAR")?,
-            ..base
-        },
+        "campaign" => {
+            let bad = |_| "campaign:END_YEAR or campaign:START_YEAR-END_YEAR";
+            let (start, end) = value
+                .split_once('-')
+                .map_or((None, value), |(a, b)| (Some(a), b));
+            RunSetup {
+                start_year: start.map(str::parse).transpose().map_err(bad)?,
+                end_year: end.parse().map_err(bad)?,
+                ..base
+            }
+        }
         "scenario" => RunSetup {
             mode: Mode::Scenario,
             scenario: value.into(),
@@ -366,6 +387,8 @@ fn compare(package: &Path, before: usize, after: usize, run: Option<&str>) -> Re
             equal = false;
         }
     }
+    let mw: f64 = c.parks().iter().map(|p| p.mw).sum();
+    println!("wind and solar parks at the end: {mw:.0} MW");
     if let Some(last) = expected.get(after.saturating_sub(1)) {
         println!("last season: {last}");
     }

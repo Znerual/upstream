@@ -197,7 +197,7 @@ pub fn capacity_totals(cfg: &Config, st: &CountryState) -> CapacityTotals {
             ProjectKind::Pipeline => t.pipeline_m3d += cap,
             ProjectKind::Desalination => t.desalination_m3d += cap,
             ProjectKind::FloodProtection => t.protected_persons += cap,
-            ProjectKind::Landscape => {}
+            ProjectKind::Landscape | ProjectKind::PowerPark => {}
             ProjectKind::Hydropower => t.hydropower_mw += cap,
             ProjectKind::PumpedStorage => t.pumped_storage_mw += cap,
             ProjectKind::Monitoring => {
