@@ -134,8 +134,6 @@ pub struct ShockRules {
     pub storable_sections: Sourced<String>,
     /// Products that cannot be stored although their section can.
     pub not_storable: Sourced<Vec<String>>,
-    /// Largest total loss over the direct loss.
-    pub loss_cap: Sourced<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -347,7 +345,7 @@ fn check(r: &Rules) -> Result<(), String> {
     {
         return bad("cycle.excluded_quarters");
     }
-    if s.stock_days.value < 0.0 || s.stock_refill_weeks.value < 1.0 || s.loss_cap.value < 1.0 {
+    if s.stock_days.value < 0.0 || s.stock_refill_weeks.value < 1.0 {
         return bad("shocks");
     }
     if s.spare_capacity.value < 0.01 && !s.not_storable.value.is_empty() {

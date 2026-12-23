@@ -372,6 +372,11 @@ reproduction, adaptation, distribution and exploitation beyond copyright limits;
 (user confirmation, 2026-12-21), so the district shares remain in `regions/austria/population_projection.csv` and no
 fallback removal is needed. Keep the written consent with the release records.
 
+24. Names of real companies with simulated futures (A, only with the economic model switched on; rows 52 to 56). Open: a
+    legal check is needed before a release, because the simulation can let a real company fail. The interface must label
+    the future as simulated and give no invented reason. Fallback: `firms.names = "generated"` in
+    `regions/common/economy2.toml`.
+
 ### Unresolved shipped-or-offline decisions
 
 - OSM road lengths: docs say offline and not shipped, but the exported packages contain `roads-units.csv` (flag 3).

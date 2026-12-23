@@ -135,7 +135,6 @@ pub struct Report {
     pub potential_factor: f64,
     pub shock_direct: f64,
     pub shock_loss: f64,
-    pub shock_capped: bool,
     pub firm_effect: f64,
     /// Output of every cell against its trend, share (`state * products + product`).
     pub cells: Vec<f64>,
@@ -860,7 +859,6 @@ pub fn step(
         potential_factor: s.trend.exp(),
         shock_direct: loss.direct_meur / model.baseline.season_value_added(),
         shock_loss,
-        shock_capped: loss.capped,
         firm_effect,
         cells,
         state_value_added: Vec::new(),

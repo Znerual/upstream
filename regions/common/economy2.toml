@@ -17,14 +17,14 @@ employment = { value = true, status = "game design", source = "As gdp. The migra
 
 # gdp_series: growth of gdp.csv of the region. ageing_report: potential growth of the Ageing Report of the European Commission.
 [trend_source]
-value = "gdp_series"
+value = "ageing_report"
 status = "game design"
-source = "The present path of the game (1.24 % a year for Austria) stays the default until the owner decides; the Ageing Report 2027 expects less."
+source = "Decision of the project owner, 2026-12-23: with the model on, potential output grows as in the Ageing Report 2027 (European Commission), not by the 1.24 % a year of gdp.csv."
 
 [cycle]
-gap_correction = { value = 0.04, status = "game design", source = "Share of the output gap by which consumption and investment grow less in a quarter (about half of it in GDP). The data do not identify it (docs/research/economy-model.md, section 4); without it the level drifts without bound." }
-crises = { value = true, status = "game design", source = "Decision asked from the owner; without crises the model has no deep recession." }
-crisis_interval_years = { value = 15.0, status = "game design", source = "One crisis of this size in the quarterly accounts since 1996 besides the pandemic: two in 30 years." }
+gap_correction = { value = 0.04, status = "game design", source = "Accepted by the project owner, 2026-12-23. Share of the output gap by which consumption and investment grow less in a quarter (about half of it in GDP). The data do not identify it (docs/research/economy-model.md, section 4); without it the level drifts without bound." }
+crises = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23. Without crises the model has no deep recession." }
+crisis_interval_years = { value = 15.0, status = "game design", source = "One crisis of this size in the quarterly accounts since 1996 besides the pandemic: two in 30 years. It sets the chance per quarter only: the waiting time is random without memory (its standard deviation equals its mean), so there is no rhythm. A distribution fitted to longer records is phase 2." }
 crisis_quarters = { value = ["2008Q4", "2009Q1", "2009Q2"], status = "measured", source = "Quarters of the financial crisis with the largest residuals of the equations." }
 excluded_quarters = { value = ["2020Q1", "2021Q4"], status = "measured", source = "Closures by order in the pandemic, not behaviour of the economy; left out of the estimates." }
 structure_return = { value = 0.02, status = "game design", source = "Share of the way back to the level of GDP that consumption, investment, government and exports take in a quarter, so that the structure of the table holds over 75 years." }
@@ -49,7 +49,6 @@ stock_refill_weeks = { value = 4.0, status = "estimated", source = "Pichler et a
 critical_share = { value = 0.001, status = "game design", source = "A good or energy above 0.1 % of the cost stops production when it is missing (between Leontief and linear, Pichler et al. 2022)." }
 storable_sections = { value = "ABCD", status = "game design", source = "Goods can be stored, services cannot (Hallegatte 2014)." }
 not_storable = { value = ["D", "E36"], status = "published", source = "Electricity and water cannot be stored by their users (Hallegatte 2014, class 1)." }
-loss_cap = { value = 3.0, status = "game design", source = "Total loss of a disturbance at most three times the direct loss. Hallegatte 2008 finds 149 / 107 = 1.4 for Katrina." }
 
 [firms]
 names = { value = "real", status = "game design", source = "Decision of the project owner, 2026-12-23: real names with simulated futures. generated: only generated names." }

@@ -165,6 +165,8 @@ fn tables() -> Tables {
 fn config(change: impl Fn(&mut Rules)) -> Config {
     let mut cfg = test_config();
     let e = cfg.economy2.as_mut().expect("economy2.toml");
+    // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
+    e.rules.trend_source.value = TrendSource::GdpSeries;
     change(&mut e.rules);
     e.country.enabled = true;
     let model = Model::new(&e.rules, &e.country, tables()).expect("model");
@@ -256,7 +258,7 @@ fn cycle_shocks_have_no_drift_with_crises() {
 }
 
 #[test]
-fn flood_loss_stays_within_the_cap_and_ends() {
+fn flood_loss_is_bounded_and_ends() {
     let cfg = config(|_| ());
     let model = model(&cfg).expect("model");
     let rules = &model.rules.shocks;
@@ -286,7 +288,8 @@ fn flood_loss_stays_within_the_cap_and_ends() {
         }
     }
     assert!(state.is_none(), "the disturbance ends");
-    assert!(total > 0.3 * direct && total <= rules.loss_cap.get() * direct + 1e-9);
+    // No cap: the loss is limited only by the output that exists.
+    assert!(total > 0.3 * direct && total < 41.0 * model.baseline.season_value_added());
 }
 
 #[test]
@@ -480,6 +483,8 @@ fn trend_of_the_ageing_report_is_a_switch() {
         r.economy2.expect("report").potential_factor
     };
     assert_eq!(level(TrendSource::GdpSeries), 1.0);
+    let default = test_config().economy2.expect("economy2.toml").rules;
+    assert_eq!(default.trend_source.value, TrendSource::AgeingReport);
     // About 0.8 % a year against the 1.24 % of the series, over ten years, less the part of the population.
     let x = level(TrendSource::AgeingReport);
     assert!((0.92..0.99).contains(&x), "{x}");
@@ -516,7 +521,7 @@ fn tables_without_a_source_are_refused() {
         1,
     );
     assert!(rules::parse(&bad, &region).is_err());
-    let start = common.find("value = \"gdp_series\"").expect("trend");
+    let start = common.find("value = \"ageing_report\"").expect("trend");
     let bad = format!(
         "{}{}",
         &common[..start],

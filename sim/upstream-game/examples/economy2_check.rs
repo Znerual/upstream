@@ -12,9 +12,11 @@ use upstream_game::data::Config;
 use upstream_game::economy2::cycle::{self, GAP};
 use upstream_game::economy2::estimate::{self, ForecastError, Record};
 use upstream_game::economy2::firms::Conditions;
+use upstream_game::economy2::rules::TrendSource;
 use upstream_game::economy2::{self, Model, tables};
 use upstream_game::state::CountryState;
 use upstream_game::summary::SeasonSummary;
+use upstream_game::turn::{Decisions, resolve_turn};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -48,8 +50,10 @@ fn main() -> Result<(), Failure> {
     backtest(Path::new(inputs), &model)?;
     shadow(&cfg)?;
     projection(&cfg)?;
+    trend(&mut cfg)?;
     fan(&model);
     flood(&model);
+    extremes(&model);
     insolvencies(&model);
     Ok(())
 }
@@ -179,6 +183,71 @@ fn shadow(cfg: &Config) -> Result<(), Failure> {
     Ok(())
 }
 
+/// GDP and revenue of the water fund to 2099 without the model and with it, by trend source; the people follow the outlook.
+fn trend(cfg: &mut Config) -> Result<(), Failure> {
+    println!(
+        "## GDP (million EUR) and revenue of the water fund (million EUR a year), median of 20 seeds (5 to 95 %)"
+    );
+    let eco = cfg.economy2.clone().ok_or("no economy2.toml")?;
+    let model = eco.model.clone().ok_or("no tables")?;
+    let start = cfg.gdp.as_ref().map_or(2028, |g| g.projection_start_year());
+    let mut runs = vec![("model off", None)];
+    for (name, source) in [
+        ("model on, gdp_series", TrendSource::GdpSeries),
+        ("model on, ageing_report", TrendSource::AgeingReport),
+    ] {
+        let mut rules = eco.rules.clone();
+        rules.trend_source.value = source;
+        let m = Model::new(&rules, &eco.country, model.tables.clone())?;
+        runs.push((name, Some(std::sync::Arc::new(m))));
+    }
+    for (name, m) in runs {
+        cfg.economy2.as_mut().ok_or("rules")?.model = m;
+        let mut out: Vec<(i32, Vec<f64>, Vec<f64>)> =
+            [2050, 2099].map(|y| (y, vec![], vec![])).to_vec();
+        for seed in 0..20 {
+            let mut st = CountryState::new(cfg, seed);
+            st.season = (start - st.start_year) as u32 * 4;
+            st.next_election_season = u32::MAX;
+            let mut people = 9.2e6;
+            for year in start..2100 {
+                let growth = model
+                    .tables
+                    .trend
+                    .iter()
+                    .rfind(|t| t.0 <= year)
+                    .map_or(0.0, |t| t.2);
+                people *= 1.0 + growth / 100.0;
+                let (mut gdp, mut fund) = (0.0, 0.0);
+                for _ in 0..4 {
+                    let r = resolve_turn(
+                        cfg,
+                        &st,
+                        &SeasonSummary::calm(people),
+                        &Decisions::default(),
+                    );
+                    gdp += r.economy.gdp_meur_year / 4.0;
+                    fund += r.budget.tax_revenue + r.budget.tariff_revenue;
+                    st = r.state;
+                }
+                if let Some(o) = out.iter_mut().find(|o| o.0 == year) {
+                    o.1.push(gdp);
+                    o.2.push(fund);
+                }
+            }
+        }
+        for (year, gdp, fund) in out {
+            let (g, f) = (quantiles(gdp), quantiles(fund));
+            println!(
+                "{name}, {year}: GDP {:.0} ({:.0} to {:.0}); fund {:.0} ({:.0} to {:.0})",
+                g.0, g.1, g.2, f.0, f.1, f.2
+            );
+        }
+    }
+    *cfg.economy2.as_mut().ok_or("rules")? = eco;
+    Ok(())
+}
+
 /// 20 campaigns from the start of the projection to 2100 with calm summaries: size of the parts of the GDP factor.
 fn projection(cfg: &Config) -> Result<(), Failure> {
     let (mut gap, mut firms, mut water, mut power, mut named) =
@@ -271,6 +340,35 @@ fn fan(model: &Model) {
     ] {
         let (a, b, c) = quantiles(v);
         println!("{name}: {a:.2} ({b:.2} to {c:.2})");
+    }
+}
+
+/// Without a cap: larger closures of the manufacturing of the largest industrial state.
+fn extremes(model: &Model) {
+    println!("## All or half of the manufacturing of one state closed for 13 weeks, four seasons");
+    let n = model.tables.products.len();
+    for (k, state) in model.tables.states.iter().enumerate() {
+        for share in [0.5, 1.0] {
+            let closed: Vec<f64> = (0..model.weight.len())
+                .map(|c| {
+                    let hit = c / n == k && model.tables.products[c % n].starts_with('C');
+                    if hit { share } else { 0.0 }
+                })
+                .collect();
+            let none = vec![0.0; closed.len()];
+            let (mut s, mut total, mut direct) = (None, 0.0, 0.0);
+            for season in 0..4 {
+                let input = if season == 0 { &closed } else { &none };
+                let l = model.baseline.season(&mut s, input, &model.rules.shocks);
+                total += l.total_meur;
+                direct += l.direct_meur;
+            }
+            println!(
+                "{}, {share}: direct {direct:.0} MEUR, total {:.2} x",
+                state.name,
+                total / direct
+            );
+        }
     }
 }
 

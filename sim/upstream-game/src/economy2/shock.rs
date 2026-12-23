@@ -59,8 +59,6 @@ pub struct Loss {
     pub cells: Vec<f64>,
     pub direct_meur: f64,
     pub total_meur: f64,
-    /// The cap of the total loss took effect.
-    pub capped: bool,
 }
 
 impl Baseline {
@@ -257,14 +255,6 @@ impl Baseline {
                     }
                 }
             }
-        }
-        // The cap holds for the whole disturbance.
-        let room = rules.loss_cap.value * s.direct_meur - s.total_meur;
-        let total: f64 = loss.cells.iter().sum();
-        if total > room {
-            let f = (room / total).max(0.0);
-            loss.cells.iter_mut().for_each(|x| *x *= f);
-            loss.capped = true;
         }
         loss.direct_meur = direct_season;
         loss.total_meur = loss.cells.iter().sum();

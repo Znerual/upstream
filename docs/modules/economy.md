@@ -77,7 +77,7 @@ One step per quarter, deviations from the means of the record, estimated by leas
   from confidence to spending is an association in the data; both may reflect the same news.
 - **Gap correction** `cycle.gap_correction = 0.04`: the estimated coefficients of the gap are replaced by it, because the data do not identify them (investment even has the wrong sign).
 - **Shocks**: the residuals of one drawn quarter, all equations together.
-- **Crises**: with the chance `0.25 / crisis_interval_years` a quarter, the residuals of 2008Q4 to 2009Q2 are replayed in their order. They then leave the pool of normal quarters, whose mean is
+- **Crises**: with the chance `0.25 / crisis_interval_years` a quarter (a constant hazard, so the waiting time is random and has no rhythm), the residuals of 2008Q4 to 2009Q2 are replayed in their order. They then leave the pool of normal quarters, whose mean is
   set so that `(1 - p) mean + p S = 0`: crises add a tail and no drift.
 - **States**: a zero-sum random component of 1.8 points a year. Passing national demand through the table explains the differences between the states only in 2009.
 
@@ -99,7 +99,7 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
 - Goods can be stored (30 days), services cannot; electricity (`D`) and water (`E36`) stop their users in the same week. Users cover a shortage below the spare capacity by saving.
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
-- **Cap**: the total loss of a disturbance is at most three times the direct loss. Without evidence for larger factors the solver could reach 6 to 16 in extreme cases.
+- There is no cap on the total loss (decision of 2026-12-23). With the whole manufacturing of one state closed for 13 weeks the total loss over four seasons is 0.89 to 1.64 times the direct one.
 - The solver replaces the national output gaps of floods and shortages (`mandatory::flood_effects`, `economy::output_gap`); the lasting capital losses of `links.rs` stay.
 - An electricity shortage has no input yet: closing the cells of `D` is the place for it.
 
@@ -144,7 +144,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 
 **Join for the merge with `energy/integration`:** `SeasonDrivers::demand_gwh` of that branch takes `Report::electricity_gwh` when `couplings.electricity` is on. Until then the switch has no effect.
 
-**Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"` takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
+**Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"`, the default when the model is on, takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
 in the population link.
 
 **API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_fan(years)`; all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
@@ -160,7 +160,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 | coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights | measured |
 | insolvency thresholds in kind, class of inputs that cannot be stored | published |
 | location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry | estimated |
-| gap correction, crisis interval, loss cap, takeover, entrant size, start of named firms, water intensity, import replacement, change of suppliers | game design |
+| gap correction, crisis interval, trend source, takeover, entrant size, start of named firms, water intensity, import replacement, change of suppliers | game design |
 
 ## 10. Limits
 
@@ -168,3 +168,23 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
 - Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).
+
+## 11. Decisions of 2026-12-23 and phase 2
+
+Built in phase 1: one seeded path per campaign with a fan of 200 paths; the trend of the Ageing Report as the default of the model; a gap correction of 4 % a quarter; crises with a random waiting time; no cap on
+losses; real names that may fail, labelled as simulated, with the switch to generated names. The measured weak effect of consumer confidence stays as it is.
+
+Open for phase 2:
+
+1. **Crises and cycles.** Fit the distribution of the waiting time to long records (Maddison Project, Penn World Table, AMECO from 1960, OECD; the JST Macrohistory database offline only) and to dated recessions (CEPR/EABCN, NBER).
+   Test periodicities of 3 to 5, 7 to 11, 15 to 25 and 40 to 60 years against a red-noise null and out of sample; adopt only what passes and document the rest. The peaks of the prototype were 4.0 years apart against 6.0 in the record.
+2. **Prices.** Energy and input costs through the Leontief price dual with pass-through and lags by industry, then consumer prices, wages (collective bargaining follows past inflation), real income, the interest rate, demand and insolvency.
+   Estimate on producer prices, consumer prices and negotiated wages; 2021 to 2023 is the test out of sample.
+3. **States.** Replace as much of the random component of the states as data explain (regional accounts, employment and unemployment by month, tourism, construction, exports); only the measured remainder stays random.
+4. **Attribution of losses.** The solver returns for every cell the direct loss, the loss by missing input per supplying cell and the loss by missing demand; the parts must add up to the total. The player reads the chain of causes.
+5. **Electricity and water shortages.** Input of the solver: availability of electricity by state and hour or day (branch `energy/blackstart-1`), not storable, with a sourced dependence by industry (outage costs by sector and state). The same for water.
+6. **Firmenbuch.** A fetcher that reads its key from an environment variable and is skipped without it.
+7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
+8. **Industrial water.** Replace the assumed -1 % a year by an intensity and a trend per industry with their uncertainty (Eurostat, "Wasserschatz Oesterreichs", Destatis, literature), and compare it with `docs/modules/water-use.md` and
+   `regions/austria/industry_history.csv`.
+9. **Balance.** Measure the reference campaigns with the model on and balance the water fund again before the switch becomes the default.

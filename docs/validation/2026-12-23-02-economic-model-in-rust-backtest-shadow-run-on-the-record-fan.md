@@ -45,10 +45,23 @@ equation now uses all quarters it has) and from the euro-area confidence of 2026
 An error found on the way: inputs that cannot be stored had no margin at first, so the rounding of the tables grew through the electricity that power stations use themselves and the factors rose to 1.3 to 1.8.
 Users now save as much as a producer can do more (5 %).
 
+**Without a cap on losses** (the first version limited the total to three times the direct loss): with 50 % of the manufacturing of a state closed for 13 weeks the factor is 0.85 to 0.95, with 100 % it is 0.89 (Burgenland) to 1.64 (Vorarlberg).
+
+**Trend of the Ageing Report against 1.24 % a year.** 20 seeds, calm seasons, no measures of the player, population of the Ageing Report in all rows; median (5 to 95 %):
+
+| Run | GDP 2050, million EUR | GDP 2099 | Water fund 2050, million EUR a year | Water fund 2099 |
+|---|---|---|---|---|
+| Model off | 508,517 | 705,184 | 535 | 613 |
+| Model on, 1.24 % | 509,296 (484,257 to 540,310) | 695,983 (649,183 to 747,423) | 535 (525 to 547) | 610 (591 to 630) |
+| Model on, Ageing Report (default) | 507,056 (482,127 to 537,934) | 706,405 (658,904 to 758,615) | 534 (524 to 546) | 614 (595 to 635) |
+
+The change of the trend moves the medians by less than 2 %, less than the spread between seeds. The reason: the population link of the GDP
+(`economy.rs`) already lowers growth when the population falls, and with the trend of the report this fall is not counted twice. The population model of the game was not part of this run.
+
 **Firms.** Simulated insolvency rates in calm times against the normal ones: C 0.84 (0.8), F 1.79 (2.1), G 0.95 (0.9), H 1.74 (2.1), I 1.79 (1.8), J 0.70 (0.7), L 0.32 (0.3), M 0.47 (0.5), N 1.42 (1.6) % a year. Demand 3 % lower for two years raises them
 by 3 to 29 % (prototype +30 % on average; here measured over five years, so the effect is diluted), one point of interest by 2 to 17 % (real estate +61 %), electricity twice as dear by 1 to 27 %.
 
-**Projection to 2100, 20 seeds:** the cycle moves GDP by -6.7 to +9.1 % (5 to 95 %) against the trend, failures and entry by -0.3 to +0.3 %. Industrial water in 2099 is 1.15 (0.97 to 1.33) times that of 2028. 55 (36 to 83) places of the 378 named firms
+**Projection to 2100, 20 seeds:** the cycle moves GDP by -6.7 to +9.1 % (5 to 95 %) against the trend, failures and entry by -0.3 to +0.3 %. Industrial water in 2099 is 1.17 (0.99 to 1.35) times that of 2028. 55 (36 to 83) places of the 378 named firms
 change hands per campaign; this number rests on the design value `named_sound_start` (about 260 without it).
 
 **Off means unchanged.** `save_check compare` with three threads on the CPU, development lever that keeps the office: Ybbs at Greimpersdorf 590 seasons from 1950 to 2097 and Austria 16 seasons. The saved states (MessagePack) before and after the change are identical byte for byte, and so are
