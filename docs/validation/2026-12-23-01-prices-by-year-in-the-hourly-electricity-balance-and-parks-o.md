@@ -52,4 +52,7 @@ the static data identical. With the balance off (2021 to 2024) identical as well
 agreed: the cached coefficient `upper_k` of the hourly quick flow counted as static data; it is now listed as a cache
 (`quickflow.rs`), which changes no result.
 
-Logs: `data/logs/energy/join/` (`p-*.csv`, `later.csv`, `parks.log`, `save-*.log`).
+With the balance off the game is unchanged: 16 seasons with orders from 1951 give the same outflow, country state, score and saved
+state as commit f67907d, and a passive campaign 2014 to 2026 the same energy mix, both on a package that has `energy/`.
+
+Logs: `data/logs/energy/join/` (`p-*.csv`, `later.csv`, `parks.log`, `save-*.log`, `off-*`).
