@@ -13,8 +13,8 @@
 //!   blast-furnace gas), constant over the year.
 //! - Thermal plants: capacity by year and fuel, at the higher of the market's carbon price of the
 //!   record and the player's.
-//! - Prices: fuel, carbon and the neighbours' electricity by year (`prices.rs`) when the country has
-//!   the table, else the constants of `power_balance.toml`. They count in both runs, so the
+//! - Prices: fuel, carbon and the neighbours' electricity by year (`prices.rs`) with
+//!   `prices_by_year = true`, else the constants of `power_balance.toml`. They count in both runs, so the
 //!   price index shows the player's levers only.
 //!
 //! Years before the first thermal capacity of the country's table keep the seasonal balance.
@@ -45,13 +45,18 @@ impl HourlyConfig {
             return Ok(None);
         }
         let country = CountryPower::parse(region)?;
+        let by_year = country.prices_by_year;
         if !country.enabled {
             return Ok(None);
         }
         Ok(Some(Self {
             params: BalanceParams::parse(common)?,
             country,
-            prices: Prices::parse(prices)?,
+            prices: if by_year {
+                Prices::parse(prices)?
+            } else {
+                None
+            },
         }))
     }
 
@@ -79,6 +84,11 @@ pub struct SeasonHours {
     /// record's last year would give in the same weather; 1 in the record.
     #[serde(default = "one")]
     pub fleet_growth: f64,
+    /// Generation of the player's parks, MW by hour (empty: none).
+    #[serde(default)]
+    pub park_wind_mw: Vec<f64>,
+    #[serde(default)]
+    pub park_pv_mw: Vec<f64>,
     /// Run of river (with small plants and the rest of the country) and release of the storage
     /// plants by day, MWh: with the player's levers and without.
     pub river_mwh: Vec<f64>,
@@ -96,6 +106,7 @@ impl SeasonHours {
     pub fn check(&self) -> Result<(), String> {
         let n = self.temperatures_c.len();
         let hourly = [&self.wind_mw, &self.pv_mw];
+        let parks = [&self.park_wind_mw, &self.park_pv_mw];
         let daily = [
             &self.river_mwh,
             &self.river_ref_mwh,
@@ -109,6 +120,7 @@ impl SeasonHours {
             || !(self.fleet_growth.is_finite() && self.fleet_growth > 0.0)
             || !self.temperatures_c.iter().all(|t| t.is_finite())
             || !hourly.iter().all(|v| good(v, n * HOURS))
+            || !parks.iter().all(|v| v.is_empty() || good(v, n * HOURS))
             || !daily.iter().all(|v| good(v, n))
         {
             return Err("hourly balance: a series of the season is short or not a number".into());
@@ -163,9 +175,18 @@ pub fn season_input(
         d.demand_gwh.max(0.0) * 1000.0 * (1.0 - c.pumping_loss_share.value),
         &load_days(s.first_day, &s.temperatures_c, &c.holidays.value),
     );
-    let grown =
-        |v: &[f64]| -> Vec<f64> { v.iter().map(|x| x * (1.0 + d.programme_ratio)).collect() };
-    let (wind_mw, pv_mw) = (grown(&s.wind_mw), grown(&s.pv_mw));
+    // The programme grows the fleet of the country, the parks stand at their own sites.
+    let grown = |v: &[f64], parks: &[f64]| -> Vec<f64> {
+        let mut out: Vec<f64> = v.iter().map(|x| x * (1.0 + d.programme_ratio)).collect();
+        if levers {
+            out.iter_mut().zip(parks).for_each(|(o, p)| *o += p);
+        }
+        out
+    };
+    let (wind_mw, pv_mw) = (
+        grown(&s.wind_mw, &s.park_wind_mw),
+        grown(&s.pv_mw, &s.park_pv_mw),
+    );
     let (river, storage) = if levers {
         (&s.river_mwh, &s.storage_mwh)
     } else {
@@ -199,7 +220,7 @@ pub fn season_input(
             1.0
         };
     let input = BalanceInput {
-        // The neighbours do not follow the player's programme.
+        // The neighbours do not follow the player's programme and parks.
         foreign_price_eur_mwh: foreign_price(
             &p.foreign_price_shape.value,
             prices.map_or(p.foreign_price_eur_mwh.value, |y| y.foreign),
@@ -235,7 +256,8 @@ pub fn season_input(
         thermal: p.plants(&c.fleet(f64::from(d.year)), prices, carbon, &heat)?,
         import_capacity_mw: c.import_capacity_mw.value,
         export_capacity_mw: c.export_capacity_mw.value,
-        keep_hours: false,
+        // The value of the parks' power needs the price of every hour.
+        keep_hours: levers && (!s.park_wind_mw.is_empty() || !s.park_pv_mw.is_empty()),
     };
     input.check()?;
     Ok(input)
@@ -251,6 +273,26 @@ pub fn season_balance(
         balance(&cfg.params, &season_input(cfg, s, d, true)?),
         balance(&cfg.params, &season_input(cfg, s, &d.baseline(), false)?),
     ])
+}
+
+/// Generation of the player's parks (wind, PV), MWh, and the price their power fetches over the mean
+/// price of the season: the mean of the hourly prices weighted with their generation. 1 without parks.
+pub fn park_generation(s: &SeasonHours, game: &BalanceResult) -> (f64, f64, f64) {
+    let (wind, pv) = (
+        s.park_wind_mw.iter().sum::<f64>(),
+        s.park_pv_mw.iter().sum::<f64>(),
+    );
+    let Some(h) = &game.hours else {
+        return (wind, pv, 1.0);
+    };
+    let value = |mw: &[f64]| -> f64 { mw.iter().zip(&h.price_eur_mwh).map(|(q, p)| q * p).sum() };
+    let even = (wind + pv) * game.mean_price_eur_mwh;
+    let ratio = if even > 0.0 {
+        (value(&s.park_wind_mw) + value(&s.park_pv_mw)) / even
+    } else {
+        1.0
+    };
+    (wind, pv, ratio)
 }
 
 /// What the hours add to the mix of a season (`energy::SeasonMix`).
@@ -269,6 +311,14 @@ pub struct HourlyMix {
     /// Mean price of the season with the player's levers and without, EUR/MWh.
     pub price_eur_mwh: f64,
     pub price_base_eur_mwh: f64,
+    /// Generation of the player's parks within the wind and PV above, GWh, and the price it
+    /// fetched over the mean price.
+    #[serde(default)]
+    pub park_wind_gwh: f64,
+    #[serde(default)]
+    pub park_pv_gwh: f64,
+    #[serde(default)]
+    pub park_price_ratio: f64,
 }
 
 #[cfg(test)]
@@ -307,6 +357,8 @@ mod tests {
                 })
                 .collect(),
             fleet_growth: 1.0,
+            park_wind_mw: Vec::new(),
+            park_pv_mw: Vec::new(),
             river_mwh: river.clone(),
             river_ref_mwh: river,
             storage_mwh: storage.clone(),
@@ -396,6 +448,33 @@ mod tests {
             ..d
         });
         assert!(pumped.cost_eur < base.cost_eur);
+    }
+
+    #[test]
+    fn parks_displace_plants_and_imports_and_count_in_the_run_with_levers_only() {
+        let cfg = config();
+        let mut s = season();
+        let [none, base] = season_balance(&cfg, &s, &drivers()).unwrap();
+        assert_eq!(none, base);
+        s.park_wind_mw = s.wind_mw.iter().map(|x| 0.2 * x).collect();
+        s.park_pv_mw = s.pv_mw.iter().map(|x| 0.5 * x).collect();
+        let [game, again] = season_balance(&cfg, &s, &drivers()).unwrap();
+        assert_eq!(again, base, "the reference has no parks");
+        let (wind, pv, ratio) = park_generation(&s, &game);
+        let more = game.wind_mwh + game.pv_mwh - base.wind_mwh - base.pv_mwh;
+        assert!((wind + pv - more).abs() < 1e-6 * more);
+        assert!(ratio > 0.5 && ratio < 1.5, "{ratio}");
+        assert!(game.thermal_total_mwh() < base.thermal_total_mwh());
+        assert!(game.mean_price_eur_mwh < base.mean_price_eur_mwh);
+        // Energy: what the parks give, the other sources give less.
+        let rest = |r: &BalanceResult| {
+            r.thermal_total_mwh() + r.net_import_mwh() + r.storage_mwh + r.pumped_out_mwh
+                - r.pumped_in_mwh
+                - r.curtailed_mwh
+        };
+        assert!((rest(&base) - rest(&game) - more).abs() < 1e-3 * more);
+        s.park_pv_mw.pop();
+        assert!(season_balance(&cfg, &s, &drivers()).is_err());
     }
 
     #[test]

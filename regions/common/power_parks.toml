@@ -1,0 +1,62 @@
+# Wind and solar parks of the player (sim/upstream-godot/src/power_parks.rs), read only with the hourly electricity balance. Cost,
+# build time and life are in projects.toml (wind_park, solar_park). Layout: [section.key] value = ..., status =
+# "verified" | "derived" | "estimated", source = "...".
+#
+# Greatest capacity of a unit: density * area share * open land (crop and grass of the land cover; the whole unit without
+# that layer), less the share of the unit in the capacity of the country and the parks built or ordered.
+# Protected areas are not in the package and do not count.
+
+[wind.density_mw_km2]
+value = 5.0
+status = "verified"
+source = "ENSPRESO: Ruiz et al. 2019, Energy Strategy Reviews 26, 100379 (doi:10.1016/j.esr.2019.100379), capacity density of onshore wind 5 MW/km2, read."
+
+[wind.area_share]
+value = 0.25
+status = "estimated"
+source = "Share of the open land left after the distance to houses, roads and lines and the zoning of the federal states. Estimate; no map of the zones is in the package. ENSPRESO counts the distances on maps instead."
+
+[wind.min_mw]
+value = 3.0
+status = "estimated"
+source = "One turbine of the 2010s."
+
+[wind.max_mw]
+value = 200.0
+status = "estimated"
+source = "Largest order at once: about the largest wind parks of Austria (order of 100 to 200 MW; estimate)."
+
+[wind.max_elevation_m]
+value = 2000.0
+status = "estimated"
+source = "Mean elevation of the unit: the highest Austrian wind parks stand at about 1,900 m (estimate, not checked). Above it the reanalysis wind says nothing about a site."
+
+[solar.density_mw_km2]
+value = 170.0
+status = "verified"
+source = "ENSPRESO: Ruiz et al. 2019 (as above), capacity density of ground-mounted PV 170 MW/km2, read."
+
+[solar.area_share]
+value = 0.03
+status = "derived"
+source = "ENSPRESO: Ruiz et al. 2019 (as above): 3 % of the available non-artificial land for ground-mounted PV, read; applied here to crop and grass."
+
+[solar.min_mw]
+value = 1.0
+status = "estimated"
+source = "Smallest utility-scale plant of the cost source of projects.toml (above 1 MW)."
+
+[solar.max_mw]
+value = 200.0
+status = "estimated"
+source = "Largest order at once (estimate; the largest Austrian plants have about 100 MW)."
+
+[solar.max_elevation_m]
+value = 2000.0
+status = "estimated"
+source = "As for wind: no roads and no grid above the tree line (estimate)."
+
+[yield.years]
+value = 10
+status = "estimated"
+source = "Years at the end of the wind record over which the expected generation of a site is averaged."

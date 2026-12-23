@@ -57,7 +57,7 @@ use serde::Deserialize;
 
 use crate::data::{Config, PolicyKind, Status};
 use crate::power_balance::season::{
-    HourlyConfig, HourlyMix, SeasonDrivers, SeasonHours, season_balance,
+    HourlyConfig, HourlyMix, SeasonDrivers, SeasonHours, park_generation, season_balance,
 };
 use crate::state::CountryState;
 use crate::summary::SeasonSummary;
@@ -679,8 +679,12 @@ fn hourly_mix(
             0.0
         }
     };
+    let (park_wind, park_pv, park_price_ratio) = park_generation(hours, &game);
+    let parks = gwh(park_wind + park_pv);
+    // The parks sell at the price of their hours, on the terms of the player's hydropower.
+    let park_price = p.reference_price_eur_mwh * price_index * park_price_ratio;
     // Generation of the programme by its share in the grown series.
-    let programme = wind_solar * d.programme_ratio / (1.0 + d.programme_ratio);
+    let programme = (wind_solar - parks) * d.programme_ratio / (1.0 + d.programme_ratio);
     let premium = p.renewables_premium_eur_mwh
         * (1.0 - p.renewables_premium_decline).powf(f64::from(m.year - 2020));
     Ok(SeasonMix {
@@ -696,8 +700,9 @@ fn hourly_mix(
         price_index,
         import_share: per_demand(net).max(0.0),
         renewable_share: per_demand(m.hydro_gwh + wind_solar + m.biomass_gwh).clamp(0.0, 2.0),
-        sales_meur: s.player_plants_gwh
+        sales_meur: (s.player_plants_gwh
             * (p.reference_price_eur_mwh * price_index - p.sales_opex_eur_mwh).max(0.0)
+            + parks * (park_price - p.sales_opex_eur_mwh).max(0.0))
             * p.sales_fund_share
             / 1000.0,
         programme_meur: programme * premium.max(0.0) * p.renewables_fund_share / 1000.0,
@@ -713,6 +718,9 @@ fn hourly_mix(
             peak_import_mw: game.peak_import_mw,
             price_eur_mwh: game.mean_price_eur_mwh,
             price_base_eur_mwh: base.mean_price_eur_mwh,
+            park_wind_gwh: gwh(park_wind),
+            park_pv_gwh: gwh(park_pv),
+            park_price_ratio,
         }),
         ..m
     })

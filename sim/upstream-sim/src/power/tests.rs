@@ -394,3 +394,58 @@ fn days_join_over_midnight() {
     join_over_midnight((&mut a, 0.0), (&mut b, 2.0), 4.0);
     assert_eq!(b, before);
 }
+
+/// A site with the shares of the country gives the generation of the country; the full-load hours of a
+/// place are its generation over the capacity.
+#[test]
+fn sites_generate_as_the_country_does() {
+    let model = PowerModel::new(params());
+    let (units, shapes) = (units(), shapes("2001-06-01", 30));
+    let first = days_from_civil(2001, 6, 1);
+    let days: Vec<SupplyDay> = (0..30)
+        .map(|d| SupplyDay {
+            date: first + d,
+            recorded: true,
+        })
+        .collect();
+    let weather = weather(30, 4.0);
+    let input = SupplyInput {
+        units: &units,
+        shapes: &shapes,
+        wind_capacity_mw: 1000.0,
+        pv_capacity_mw: 500.0,
+        days: &days,
+        weather: &weather,
+    };
+    let sites: Vec<SiteCapacity> = (0..units.unit.len())
+        .map(|row| SiteCapacity {
+            row,
+            wind_mw: 1000.0 * units.wind_share[row],
+            pv_mw: 500.0 * units.pv_share[row],
+        })
+        .collect();
+    let (country, own) = model.supply_with_sites(&input, &sites).unwrap();
+    assert_eq!(country, own);
+    assert_eq!(
+        model.supply(&input).unwrap(),
+        country,
+        "sites change nothing"
+    );
+    let one = [SiteCapacity {
+        row: 0,
+        wind_mw: 10.0,
+        pv_mw: 20.0,
+    }];
+    let own = model.supply_with_sites(&input, &one).unwrap().1;
+    let stride = weather.len() / 30;
+    let dates: Vec<i64> = days.iter().map(|d| d.date).collect();
+    let at = |d: usize, u: usize| weather[d * stride + u];
+    let (wind, pv) = model.full_load_hours(&units, &shapes, &dates, at).unwrap()[0];
+    let year = 365.25 / 30.0;
+    assert!((own.wind_mw.iter().sum::<f64>() * year / 10.0 - wind).abs() < 1e-6 * wind);
+    assert!((own.pv_mw.iter().sum::<f64>() * year / 20.0 - pv).abs() < 1e-6 * pv);
+    let nowhere = SiteCapacity { row: 99, ..one[0] };
+    assert!(model.supply_with_sites(&input, &[nowhere]).is_err());
+    let none = model.full_load_hours(&units, &shapes, &[], at).unwrap();
+    assert!(none.is_empty());
+}

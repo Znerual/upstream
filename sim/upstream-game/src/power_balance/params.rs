@@ -260,6 +260,9 @@ pub struct CountryPower {
     /// Whether the game uses the hourly balance ([`super::season`]).
     #[serde(default)]
     pub enabled: bool,
+    /// Prices of each year instead of the constants ([`super::prices`]).
+    #[serde(default)]
+    pub prices_by_year: bool,
     /// Standard time of the hourly series against UTC, h.
     pub utc_offset_h: Sourced<f64>,
     /// Carbon price of the emission trading in the years of the fuel costs, EUR/t.

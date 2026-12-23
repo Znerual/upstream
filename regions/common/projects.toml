@@ -385,6 +385,44 @@ status = "estimated"
 source = "Order of 1,000 EUR/kW of Alpine pumped storage in existing reservoir systems (Reisseck II 430 MW, Limberg III 480 MW; costs from press reports, search summary, not read). Build time and running costs: estimates."
 
 [[project]]
+id = "wind_park"
+name = "Wind park"
+kind = "power_park"
+capacity_unit = "MW"
+unit_size = 10.0
+capex_central_eur = 1330000.0
+capex_low = 1080000.0
+capex_high = 1580000.0
+capex_meur_per_unit = 13.3
+per_100km = false
+build_seasons = 17
+opex_frac_year = 0.012
+upkeep_frac_year = 0.008
+lifetime_years = 25
+decay_per_season = 0.008
+status = "estimated"
+source = "Capex: Fraunhofer ISE, Levelized Cost of Electricity Renewable Energy Technologies, July 2024, onshore wind 1,300 to 1,900 EUR/kW in 2024 prices, fixed operating cost 32 EUR/kW a year (2 % of capex, split here into opex and upkeep), life 25 years (read). Divided by 1.2 for the price level of 2020 (estimate); its variable cost of 7 EUR/MWh is in the sales (energy.toml sales_opex_eur_mwh). Build time: about 50 months from the start of the permit procedure to operation in Germany (BDEW after Fachagentur Wind, search summary, not read). Decay: estimate."
+
+[[project]]
+id = "solar_park"
+name = "Solar park"
+kind = "power_park"
+capacity_unit = "MW"
+unit_size = 10.0
+capex_central_eur = 670000.0
+capex_low = 580000.0
+capex_high = 750000.0
+capex_meur_per_unit = 6.7
+per_100km = false
+build_seasons = 6
+opex_frac_year = 0.010
+upkeep_frac_year = 0.007
+lifetime_years = 30
+decay_per_season = 0.006
+status = "estimated"
+source = "Capex: Fraunhofer ISE, Levelized Cost of Electricity Renewable Energy Technologies, July 2024, utility-scale PV above 1 MW 700 to 900 EUR/kWp in 2024 prices, operating cost 13.3 EUR/kW a year (1.7 % of capex, split here into opex and upkeep), life 30 years (read). Divided by 1.2 for the price level of 2020 (estimate). Build time of 1.5 years with the permits and decay: estimates."
+
+[[project]]
 id = "river_restoration"
 name = "River restoration"
 kind = "landscape"

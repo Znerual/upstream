@@ -283,6 +283,9 @@ pub enum ProjectKind {
     Hydropower,
     /// Pumped storage (an energy store, no change of the river); capacity in MW.
     PumpedStorage,
+    /// A wind or solar park on a unit; capacity in MW (hourly electricity balance only). Its
+    /// generation follows the weather of the unit, so the adapter adds it up, not a total here.
+    PowerPark,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1434,7 +1437,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 25);
+        assert_eq!(c.projects.len(), 27);
     }
 
     #[test]

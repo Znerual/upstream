@@ -173,6 +173,9 @@ impl Campaign {
             Action::PumpedStorage { capacity_mw, .. } => v.push(format!(
                 "{capacity_mw:.0} MW of storage for wind and solar power are lost."
             )),
+            Action::PowerPark { capacity_mw, .. } => v.push(format!(
+                "{capacity_mw:.0} MW of wind and solar power and their sales are lost."
+            )),
             Action::FishPass { unit, .. } => v.push(format!(
                 "Fish are stopped again at the barriers of unit {unit}."
             )),

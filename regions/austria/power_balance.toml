@@ -3,6 +3,10 @@
 
 # The hourly balance in the game (false: the seasonal balance of energy.toml).
 enabled = false
+# Fuel, carbon and neighbour prices of each year (energy_prices.csv, [market_carbon_price_by_year]) instead of the constants of
+# regions/common/power_balance.toml. Off: with them the yearly thermal generation follows the record less well (correlation 2015 to
+# 2023 0.63 instead of 0.76, mean 9.3 instead of 11.3 TWh, record 11.7), although the price follows the market.
+prices_by_year = false
 
 [utc_offset_h]
 value = 1.0
@@ -12,9 +16,9 @@ source = "Central European Time, UTC+1; the hourly series run in standard time a
 [market_carbon_price_eur_t]
 value = 12.0
 status = "estimated"
-source = "Order of the mean price of EU emission allowances 2015 to 2019 (estimate, not checked against a price series); the fuel costs of regions/common/power_balance.toml hold for the same years. Used only without energy_prices.csv."
+source = "Order of the mean price of EU emission allowances 2015 to 2019 (estimate, not checked against a price series); the fuel costs of regions/common/power_balance.toml hold for the same years. Used only with prices_by_year = false."
 
-# Used together with energy_prices.csv (fuel and neighbour prices by year); the last value holds after 2024.
+# Used with prices_by_year = true, together with energy_prices.csv (fuel and neighbour prices by year); the last value holds after 2024.
 [market_carbon_price_by_year]
 value = [[2015, 7.60], [2016, 5.26], [2017, 5.80], [2018, 14.92], [2019, 24.65], [2020, 24.61], [2021, 52.50], [2022, 80.32], [2023, 83.66], [2024, 65.00]]
 status = "verified"

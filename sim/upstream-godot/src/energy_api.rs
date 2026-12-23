@@ -5,6 +5,7 @@
 use godot::prelude::*;
 
 use crate::actions_api::UpstreamActions;
+use crate::power_parks::ParkKind;
 
 fn packed(v: impl Iterator<Item = f64>) -> PackedFloat64Array {
     PackedFloat64Array::from(v.collect::<Vec<f64>>().as_slice())
@@ -19,7 +20,8 @@ impl UpstreamActions {
     /// (`national`, `reference`, `package`, `small`, `rest`, `player`, GWh, `river_stress`,
     /// `loss_share`, `peak_shift`); `history` of the seasons played as arrays (`t`: year plus
     /// season / 4, GWh per source, `power_mt`, `power_base_mt`, `hydro_ref`); `multiplier` and
-    /// `nonpower_cut` the climate layer applies; `programme_gwh_year` of the renewables programme.
+    /// `nonpower_cut` the climate layer applies; `parks_available` and the capacity (MW) and last
+    /// season's generation (GWh) of the player's parks (`park_wind_mw`, `park_solar_gwh`, ...); `programme_gwh_year` of the renewables programme.
     #[func]
     fn energy_status(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -64,6 +66,21 @@ impl UpstreamActions {
             x.set("loss_share", h.loss_share);
             x.set("peak_shift", h.peak_shift_gwh);
             d.set("hydro", &x);
+        }
+        // Wind and solar parks: whether the game offers them, and what runs.
+        d.set("parks_available", c.parks_available());
+        let mw = |kind| -> f64 {
+            c.parks()
+                .iter()
+                .filter(|p| p.kind == kind)
+                .map(|p| p.mw)
+                .sum()
+        };
+        d.set("park_wind_mw", mw(ParkKind::Wind));
+        d.set("park_solar_mw", mw(ParkKind::Solar));
+        if let Some(h) = st.energy.last().and_then(|m| m.hourly.as_ref()) {
+            d.set("park_wind_gwh", h.park_wind_gwh);
+            d.set("park_solar_gwh", h.park_pv_gwh);
         }
         let hist = c.energy_history();
         let mut h = VarDictionary::new();

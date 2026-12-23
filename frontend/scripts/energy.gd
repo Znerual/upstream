@@ -15,7 +15,7 @@ const WARN := Style.CAUTION
 const SEASONS := ["winter", "spring", "summer", "autumn"]
 ## Symbol colours by the class of `hydro_views::class_of`: ink for a working plant, the caution
 ## colour for a stressed river, the faint ink for a plant not yet running.
-const CLASS_COLORS := [Style.INK, Style.INK, Style.CAUTION, Style.CAUTION, Style.INK_3]
+const CLASS_COLORS := [Style.INK, Style.INK, Style.CAUTION, Style.CAUTION, Style.INK_3, Style.INK, Style.INK]
 
 var sim  # UpstreamSim
 var api  # UpstreamActions or null
@@ -168,7 +168,8 @@ static func matters(e: Dictionary) -> bool:
 	var h: Dictionary = e.get("hydro", {})
 	return absf(m["power"] - m["power_base"]) > 0.005 or m["carbon_price"] > 0.0 \
 		or h.get("player", 0.0) > 0.0 or h.get("loss_share", 0.0) > 0.0 \
-		or e.get("programme_gwh_year", 0.0) > 0.0
+		or e.get("programme_gwh_year", 0.0) > 0.0 \
+		or e.get("park_wind_gwh", 0.0) + e.get("park_solar_gwh", 0.0) > 0.0
 
 
 ## Briefs of the energy section of the season report: [kicker, headline, deck].
@@ -251,13 +252,17 @@ func fill(panels, body: VBoxContainer) -> void:
 		["Consumption", m["demand"], "domestic consumption with the energy sector and the losses"],
 		["Hydropower", m["hydro"], "simulated; %.0f GWh without your hydropower decisions" % m["hydro_ref"]],
 		["Wind and solar", m["wind_solar"], ("with %.0f GWh a year from your programme" % e.get("programme_gwh_year", 0.0)) if e.get("programme_gwh_year", 0.0) >= 0.5 else ""],
+		["of it your wind parks", e.get("park_wind_gwh", 0.0), "%.0f MW" % e.get("park_wind_mw", 0.0)],
+		["of it your solar parks", e.get("park_solar_gwh", 0.0), "%.0f MW" % e.get("park_solar_mw", 0.0)],
 		["Biomass and waste", m["biomass"], ""],
 		["Thermal plants", m["thermal"], "coal and lignite %.0f %%, gas %.0f %% of the fuel" % [100.0 * m["coal_share"], 100.0 * m["gas_share"]]],
 		["Net imports", m["net_imports"], "the country exported" if m["net_imports"] <= -0.5 else ""],
 	]
 	var idle := PackedStringArray()
 	for r in rows:
-		if r[0] != "Consumption" and absf(r[1]) < 0.5:
+		if r[0].begins_with("of it") and absf(r[1]) < 0.05:
+			continue
+		if r[0] != "Consumption" and not r[0].begins_with("of it") and absf(r[1]) < 0.5:
 			idle.append(str(r[0]).to_lower())
 			continue
 		var row := _row(body)

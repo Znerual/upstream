@@ -24,6 +24,7 @@ use upstream_godot::{
     actions::{Action, Campaign},
     game::Game,
     load_progress::Progress,
+    power_parks::ParkKind,
     save,
 };
 use upstream_sim::amoc::Collapse;
@@ -57,7 +58,7 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
     let other = own[(k * 5 + 1) % own.len()];
     let mut accepted = 0;
     // One kind of order per season, in turn.
-    let action = match k % 17 {
+    let action = match k % 19 {
         0 => Action::Wells {
             unit,
             capacity_m3d: 800.0,
@@ -123,6 +124,17 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
             unit,
             km: 0.0,
             units: 0.0,
+        },
+        // Refused without the hourly electricity balance and before its first year.
+        16 => Action::PowerPark {
+            unit,
+            kind: ParkKind::Wind,
+            capacity_mw: 5.0,
+        },
+        17 => Action::PowerPark {
+            unit,
+            kind: ParkKind::Solar,
+            capacity_mw: 5.0,
         },
         _ => Action::FloodProtection { unit, persons: 0.0 },
     };

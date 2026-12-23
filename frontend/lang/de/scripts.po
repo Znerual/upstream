@@ -287,6 +287,24 @@ msgstr "Ein Teilgebiet mit einem Wasserkraftwerk anklicken. Neue Turbinen erhöh
 msgid "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched."
 msgstr "Ein Teilgebiet in den Bergen anklicken. Ein Ober- und ein Unterbecken speichern Nachtstrom für die Spitzenstunden; der Fluss bleibt unberührt."
 
+msgid "Click a unit with open, windy land. The price line shows what the wind of this place gives in an average year; look for many full-load hours."
+msgstr "Ein Teilgebiet mit offenem, windigem Land anklicken. Die Preiszeile zeigt, was der Wind an diesem Ort in einem mittleren Jahr liefert; viele Volllaststunden sind gut."
+
+msgid "Click a unit with open, sunny land. The price line shows what the sun of this place gives in an average year."
+msgstr "Ein Teilgebiet mit offenem, sonnigem Land anklicken. Die Preiszeile zeigt, was die Sonne an diesem Ort in einem mittleren Jahr liefert."
+
+msgid "Wind park"
+msgstr "Windpark"
+
+msgid "Solar park"
+msgstr "Solarpark"
+
+msgid "of it your wind parks"
+msgstr "davon die eigenen Windparks"
+
+msgid "of it your solar parks"
+msgstr "davon die eigenen Solarparks"
+
 #: frontend/scripts/action_panels.gd
 msgid "Click a unit with an aquifer. Basins beside the river let its high water seep into the ground; they silt up and are dried and cleaned every few weeks."
 msgstr "Ein Teilgebiet mit Grundwasserleiter anklicken. Aus Becken neben dem Fluss versickert sein Hochwasser in den Boden; sie verschlammen und werden alle paar Wochen getrocknet und gereinigt."
@@ -2076,6 +2094,9 @@ msgid "the country exported"
 msgstr "das Land hat exportiert"
 
 #: frontend/scripts/energy.gd
+msgid "%.0f MW"
+msgstr "{1} MW"
+
 msgid "%.0f GWh"
 msgstr "{1} GWh"
 

@@ -89,7 +89,7 @@ impl Campaign {
         let p = game.package();
         let from = p.dates.partition_point(|d| *d < report.start);
         let days = (from, from + report.days);
-        match power.season(tables, p, &normals, days, &hydro.daily) {
+        match power.season(tables, p, &normals, days, &hydro.daily, &self.parks()) {
             Ok(hours) => energy.hours = Some(hours),
             Err(e) => eprintln!("energy: {e}; the season keeps the seasonal balance"),
         }

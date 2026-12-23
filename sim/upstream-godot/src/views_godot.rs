@@ -762,7 +762,7 @@ impl UpstreamSim {
     /// Symbols of the Hydropower view: per plant the unit, the position on the map (the lowest
     /// display cell of the unit, where its river leaves it), the capacity in MW, the class of
     /// `hydro_views::class_of` (0 run of river, 1 storage, 2 residual flow low, 3 peaking poor, 4
-    /// not yet running) and the name. Empty outside the view's data.
+    /// not yet running, 5 wind park, 6 solar park) and the name. Empty outside the view's data.
     #[func]
     fn hydro_markers(&self) -> VarArray {
         let mut out = VarArray::new();

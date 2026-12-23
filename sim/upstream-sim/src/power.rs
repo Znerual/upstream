@@ -406,6 +406,15 @@ pub struct SupplyInput<'a> {
     pub weather: &'a [UnitWeather],
 }
 
+/// Capacity of plants of their own at one unit, MW.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SiteCapacity {
+    /// Row of the unit in [`EnergyUnits`].
+    pub row: usize,
+    pub wind_mw: f64,
+    pub pv_mw: f64,
+}
+
 /// Hourly generation of the country, MW; hours in standard time, 24 per day.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HourlySupply {
@@ -416,6 +425,33 @@ pub struct HourlySupply {
 /// Day of the year (1 to 366) of a calendar day.
 pub(crate) fn day_of_year(date: i64) -> u32 {
     (date - days_from_civil(civil_from_days(date).0, 1, 1) + 1) as u32
+}
+
+/// Index of every state of `units` in the wind shapes.
+fn shape_states(units: &EnergyUnits, shapes: &WindShapes) -> Result<Vec<usize>, String> {
+    let states = &shapes.meta().states;
+    units
+        .states
+        .iter()
+        .map(|code| {
+            states
+                .iter()
+                .position(|s| s.code == *code)
+                .ok_or(format!("power: no wind shape for the state {code:?}"))
+        })
+        .collect()
+}
+
+/// Share of the daily radiation in every hour of `day` at the state `s` of the wind shapes.
+fn sun_hours(shapes: &WindShapes, s: usize, day: i64) -> [f64; HOURS] {
+    let (meta, doy) = (shapes.meta(), day_of_year(day));
+    let place = &meta.states[s];
+    radiation_profile(
+        place.latitude_deg,
+        place.longitude_deg,
+        meta.utc_offset_h,
+        doy,
+    )
 }
 
 /// The generation model: parameters and the tabulated power curve.
@@ -439,9 +475,19 @@ impl PowerModel {
 
     /// Hourly wind and solar generation of the days of `input`.
     pub fn supply(&self, input: &SupplyInput) -> Result<HourlySupply, String> {
+        self.supply_with_sites(input, &[]).map(|s| s.0)
+    }
+
+    /// Like [`PowerModel::supply`], with the generation of single plants of their own (`sites`)
+    /// beside that of the country, in the same weather and the same hours of wind.
+    pub fn supply_with_sites(
+        &self,
+        input: &SupplyInput,
+        sites: &[SiteCapacity],
+    ) -> Result<(HourlySupply, HourlySupply), String> {
         let (units, shapes, days) = (input.units, input.shapes, input.days);
         if days.is_empty() {
-            return Ok(HourlySupply::default());
+            return Ok(Default::default());
         }
         if !input.weather.len().is_multiple_of(days.len()) {
             return Err("power: the weather does not match the days".into());
@@ -450,66 +496,110 @@ impl PowerModel {
         if units.unit.iter().any(|u| *u >= stride) {
             return Err(format!("power: a unit has no weather ({stride} units)"));
         }
+        if sites.iter().any(|s| s.row >= units.unit.len()) {
+            return Err("power: a site is not in the table of the units".into());
+        }
         // State of the shape file of every state of the table.
-        let shape_state: Vec<usize> = units
-            .states
-            .iter()
-            .map(|code| {
-                let states = &shapes.meta().states;
-                states
-                    .iter()
-                    .position(|s| s.code == *code)
-                    .ok_or(format!("power: no wind shape for the state {code:?}"))
-            })
-            .collect::<Result<_, _>>()?;
+        let shape_state = shape_states(units, shapes)?;
         let shape = self.wind_shapes(input, stride, &shape_state)?;
 
-        let to_hub = self.params.hub_over_2m();
-        let mut out = HourlySupply {
+        let zero = HourlySupply {
             wind_mw: vec![0.0; days.len() * HOURS],
             pv_mw: vec![0.0; days.len() * HOURS],
         };
+        let mut own = zero.clone();
+        let mut out = zero;
         for (d, day) in days.iter().enumerate() {
             let weather = &input.weather[d * stride..(d + 1) * stride];
             let hours = d * HOURS..(d + 1) * HOURS;
-            let wind = &mut out.wind_mw[hours.clone()];
-            let pv = &mut out.pv_mw[hours];
-            let doy = day_of_year(day.date);
             let sun: Vec<[f64; HOURS]> = shape_state
                 .iter()
-                .map(|&s| {
-                    let place = &shapes.meta().states[s];
-                    radiation_profile(
-                        place.latitude_deg,
-                        place.longitude_deg,
-                        shapes.meta().utc_offset_h,
-                        doy,
-                    )
-                })
+                .map(|&s| sun_hours(shapes, s, day.date))
                 .collect();
-            for (row, &unit) in units.unit.iter().enumerate() {
-                let w = &weather[unit];
-                let (shape, sun) = (&shape[d][units.state[row]], &sun[units.state[row]]);
-                // MJ m-2 in an hour over 3.6 is the mean irradiance in kW m-2.
-                let day_kwh = w.radiation_mj / 3.6;
-                let mw = units.wind_share[row] * input.wind_capacity_mw;
-                if mw > 0.0 {
-                    let mw = mw * self.params.wind_net_factor;
-                    let hub = w.wind_2m_ms * to_hub * density_speed_factor(w.t_mean_c);
-                    for ((out, factor), share) in wind.iter_mut().zip(shape).zip(sun) {
-                        let mixing = self.params.mixing_per_kw_m2 * day_kwh * share;
-                        *out += mw * self.curve.output(hub * factor * (-mixing).exp());
-                    }
-                }
-                let mw = units.pv_share[row] * input.pv_capacity_mw;
-                if mw > 0.0 {
-                    for (out, share) in pv.iter_mut().zip(sun).filter(|(_, s)| **s > 0.0) {
-                        *out += mw * pv_output(&self.params, day_kwh * share, w.t_mean_c);
-                    }
-                }
+            let add = |to: &mut HourlySupply, row: usize, wind_mw: f64, pv_mw: f64| {
+                self.add_day(
+                    &weather[units.unit[row]],
+                    &shape[d][units.state[row]],
+                    &sun[units.state[row]],
+                    (wind_mw, pv_mw),
+                    (&mut to.wind_mw[hours.clone()], &mut to.pv_mw[hours.clone()]),
+                );
+            };
+            for row in 0..units.unit.len() {
+                add(
+                    &mut out,
+                    row,
+                    units.wind_share[row] * input.wind_capacity_mw,
+                    units.pv_share[row] * input.pv_capacity_mw,
+                );
+            }
+            for s in sites {
+                add(&mut own, s.row, s.wind_mw, s.pv_mw);
             }
         }
-        Ok(out)
+        Ok((out, own))
+    }
+
+    /// Adds the generation of `wind_mw` and `pv_mw` of capacity in the weather `w` of one day to the
+    /// hours `out` (wind, PV), MW: `shape` is the hourly wind over the daily mean, `sun` the
+    /// share of the daily radiation in every hour.
+    fn add_day(
+        &self,
+        w: &UnitWeather,
+        shape: &[f64; HOURS],
+        sun: &[f64; HOURS],
+        (wind_mw, pv_mw): (f64, f64),
+        (wind, pv): (&mut [f64], &mut [f64]),
+    ) {
+        let day_kwh = w.radiation_mj / 3.6;
+        if wind_mw > 0.0 {
+            let mw = wind_mw * self.params.wind_net_factor;
+            let hub = w.wind_2m_ms * self.params.hub_over_2m() * density_speed_factor(w.t_mean_c);
+            for ((out, factor), share) in wind.iter_mut().zip(shape).zip(sun) {
+                let mixing = self.params.mixing_per_kw_m2 * day_kwh * share;
+                *out += mw * self.curve.output(hub * factor * (-mixing).exp());
+            }
+        }
+        if pv_mw > 0.0 {
+            for (out, share) in pv.iter_mut().zip(sun).filter(|(_, s)| **s > 0.0) {
+                *out += pv_mw * pv_output(&self.params, day_kwh * share, w.t_mean_c);
+            }
+        }
+    }
+
+    /// Full-load hours a year (wind turbine, solar modules; generation over the rated power, h) of a
+    /// plant at every row of `units`, over the calendar days `days` that the wind shapes cover, with the
+    /// weather `weather(index of the day, unit)`. Empty without such a day.
+    pub fn full_load_hours(
+        &self,
+        units: &EnergyUnits,
+        shapes: &WindShapes,
+        days: &[i64],
+        weather: impl Fn(usize, usize) -> UnitWeather,
+    ) -> Result<Vec<(f64, f64)>, String> {
+        let state = shape_states(units, shapes)?;
+        let mut sum = vec![([0.0; HOURS], [0.0; HOURS]); units.unit.len()];
+        let mut count = 0;
+        for (d, &day) in days.iter().enumerate() {
+            let Some(record) = shapes.day(day) else {
+                continue;
+            };
+            count += 1;
+            let today: Vec<_> = state
+                .iter()
+                .map(|&s| (shapes.shape(record, s), sun_hours(shapes, s, day)))
+                .collect();
+            for (row, (wind, pv)) in sum.iter_mut().enumerate() {
+                let (shape, sun) = &today[units.state[row]];
+                let w = weather(d, units.unit[row]);
+                self.add_day(&w, shape, sun, (1.0, 1.0), (wind, pv));
+            }
+        }
+        if count == 0 {
+            return Ok(Vec::new());
+        }
+        let year = |v: [f64; HOURS]| v.iter().sum::<f64>() * 365.25 / f64::from(count);
+        Ok(sum.into_iter().map(|(w, p)| (year(w), year(p))).collect())
     }
 
     /// Hourly wind speed over the daily mean of every day and state of the table: the hours of the day

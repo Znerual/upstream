@@ -12,13 +12,13 @@ use std::path::Path;
 use upstream_game::energy::EnergyConfig;
 use upstream_game::power_balance::season::SeasonHours;
 use upstream_sim::power::{
-    EnergyUnits, PowerModel, PowerParams, SupplyDay, SupplyInput, UnitWeather, WindShapes,
+    EnergyUnits, PowerModel, PowerParams, SiteCapacity, SupplyDay, SupplyInput, UnitWeather,
+    WindShapes,
 };
-use upstream_sim::weather::calendar::days_from_civil;
 
-use crate::calendar::Date;
 use crate::hydro::HydroDaily;
-use crate::package::{Package, VARIABLES};
+use crate::package::Package;
+use crate::power_parks::{Park, ParkKind, ParkRules, day_number, unit_weather};
 use crate::weather_links::WeatherNormals;
 
 /// Installed capacity at the end of the years, MW.
@@ -89,6 +89,10 @@ pub struct Power {
     units: EnergyUnits,
     shapes: WindShapes,
     capacity: Capacity,
+    /// Rules of the player's parks and the expected full-load hours of every unit.
+    pub parks: ParkRules,
+    /// (wind, solar) h a year by row of `units`.
+    yields: Vec<(f64, f64)>,
 }
 
 impl Power {
@@ -122,10 +126,50 @@ impl Power {
             units: EnergyUnits::parse(&read(&dir.join("units-energy.csv"))?, units)?,
             shapes: WindShapes::from_bytes(meta, &bytes)?,
             capacity: Capacity::parse(&read(&dir.join("capacity.csv"))?)?,
+            parks: ParkRules::parse(&read(&regions_dir.join("common/power_parks.toml"))?)?,
+            yields: Vec::new(),
         }))
     }
 
-    /// The series of the package days `from..to`, with the hydropower of the same days.
+    /// Row of `unit` in the table of the units; `None` outside the country.
+    fn row(&self, unit: usize) -> Option<usize> {
+        self.units.unit.iter().position(|u| *u == unit)
+    }
+
+    /// Capacity of the country's fleet that stands in `unit` at the start of `year`, MW.
+    pub fn fleet_mw(&self, year: f64, unit: usize, kind: ParkKind) -> f64 {
+        let (wind, pv) = self.capacity.at(year);
+        self.row(unit).map_or(0.0, |r| match kind {
+            ParkKind::Wind => wind * self.units.wind_share[r],
+            ParkKind::Solar => pv * self.units.pv_share[r],
+        })
+    }
+
+    /// Computes the full-load hours of every unit over the last years of the wind record. Call it
+    /// when the campaign is made: a loaded save writes offsets into the record days later.
+    pub fn set_yields(&mut self, package: &Package) -> Result<(), String> {
+        let days: Vec<usize> = (0..package.dates.len())
+            .rev()
+            .skip_while(|d| self.shapes.day(day_number(package.dates[*d])).is_none())
+            .take((self.parks.yield_years as f64 * 365.25) as usize)
+            .collect();
+        let dates: Vec<i64> = days.iter().map(|d| day_number(package.dates[*d])).collect();
+        self.yields = self
+            .model
+            .full_load_hours(&self.units, &self.shapes, &dates, |d, u| {
+                unit_weather(package, days[d], u)
+            })?;
+        Ok(())
+    }
+
+    /// Expected full-load hours (wind, solar) of a plant in `unit`, h a year; `None` outside the
+    /// country.
+    pub fn full_load_hours(&self, unit: usize) -> Option<(f64, f64)> {
+        self.yields.get(self.row(unit)?).copied()
+    }
+
+    /// The series of the package days `from..to`, with the hydropower of the same days and the
+    /// player's parks.
     pub fn season(
         &self,
         e: &EnergyConfig,
@@ -133,44 +177,54 @@ impl Power {
         normals: &WeatherNormals,
         (from, to): (usize, usize),
         hydro: &HydroDaily,
+        parks: &[Park],
     ) -> Result<SeasonHours, String> {
         if from >= to || to > package.dates.len() {
             return Err("the weather of the season is not in the package".into());
         }
         let units = package.units();
-        let day =
-            |d: Date| days_from_civil(i64::from(d.year), i64::from(d.month), i64::from(d.day));
         let days: Vec<SupplyDay> = package.dates[from..to]
             .iter()
             .map(|d| SupplyDay {
-                date: day(*d),
-                recorded: self.shapes.day(day(*d)).is_some(),
+                date: day_number(*d),
+                recorded: self.shapes.day(day_number(*d)).is_some(),
             })
             .collect();
-        let weather: Vec<UnitWeather> = package.forcing
-            [from * units * VARIABLES..to * units * VARIABLES]
-            .as_chunks::<VARIABLES>()
-            .0
-            .iter()
-            .map(|v| UnitWeather {
-                wind_2m_ms: f64::from(v[5]),
-                radiation_mj: f64::from(v[4]),
-                t_mean_c: 0.5 * (f64::from(v[1]) + f64::from(v[2])),
-            })
+        let weather: Vec<UnitWeather> = (from..to)
+            .flat_map(|d| (0..units).map(move |u| unit_weather(package, d, u)))
             .collect();
         // Capacity in the middle of the season; after the table that of its last year. What comes
         // on top is the player's: the programme and the parks.
         let start = package.dates[from];
         let t = f64::from(start.year) + (f64::from(start.day_of_year()) + 45.0) / 365.25;
         let (wind_capacity_mw, pv_capacity_mw) = self.capacity.at(t);
-        let supply = self.model.supply(&SupplyInput {
+        let sites: Vec<SiteCapacity> = parks
+            .iter()
+            .filter_map(|p| {
+                let row = self.row(p.unit)?;
+                let (wind_mw, pv_mw) = match p.kind {
+                    ParkKind::Wind => (p.mw, 0.0),
+                    ParkKind::Solar => (0.0, p.mw),
+                };
+                Some(SiteCapacity {
+                    row,
+                    wind_mw,
+                    pv_mw,
+                })
+            })
+            .collect();
+        let input = SupplyInput {
             units: &self.units,
             shapes: &self.shapes,
             wind_capacity_mw,
             pv_capacity_mw,
             days: &days,
             weather: &weather,
-        })?;
+        };
+        let (supply, mut own) = self.model.supply_with_sites(&input, &sites)?;
+        if sites.is_empty() {
+            own = Default::default();
+        }
         let last = e.history.last().map_or(i32::MAX, |h| h.year);
         let fleet_growth = if start.season_year() > last {
             let (wind, pv) = self.capacity.at(f64::from(last) + 0.5);
@@ -194,6 +248,8 @@ impl Power {
             temperatures_c: (from..to).map(|d| normals.temp(package, d)).collect(),
             wind_mw: supply.wind_mw,
             pv_mw: supply.pv_mw,
+            park_wind_mw: own.wind_mw,
+            park_pv_mw: own.pv_mw,
             river_mwh: hydro.river_mwh.clone(),
             river_ref_mwh: hydro.river_ref_mwh.clone(),
             storage_mwh: hydro.storage_mwh.clone(),

@@ -151,7 +151,10 @@ per-m3 rate) follows the price index.
 
 `enabled = true` in `regions/<region>/power_balance.toml` replaces the thermal generation, the exchange, the emissions and the price of the
 season's mix by an hourly balance. It is off in every region. It needs `energy/` in the package (`units-energy.csv`, `capacity.csv`,
-`wind-shape.bin`, `wind-shape.json`); no build step writes it into the package yet.
+`wind-shape.bin`, `wind-shape.json`): `build_country.py CONFIG --steps energy --energy osm-boku-eurostat` makes the tables and puts them
+into the package (`--out DIR` for another one), with their hashes in the manifest, and ships the flood record again, because its
+key covers every package file. A package without `energy/` keeps the seasonal balance and stays byte-identical. Catchments hold only a
+part of the national capacity and have no hourly balance.
 
 - **Generation**: wind and solar by hour from the daily weather of every unit (`upstream_sim::power`); run of river and the release of the
   storage plants by day from the simulated flows, with the plants and laws of the player and without.
@@ -159,9 +162,34 @@ season's mix by an hourly balance. It is off in every region. It needs `energy/`
 - **Dispatch** (`upstream_game::power_balance`): reservoirs, pumped storage, thermal plants in merit order, imports at a rising price;
   unserved load only beyond the import capacity.
 - **Levers** (`power_balance/season.rs`): the season is balanced with the player's levers and without. The renewables programme scales wind
-  and solar, the carbon price counts where it exceeds the market's 12 EUR/t, the peaking limit moves its peak energy into a flat
+  and solar, the carbon price counts where it exceeds that of the market, the peaking limit moves its peak energy into a flat
   part, the player's pumped storage adds power and energy. The price index is the ratio of the two mean prices.
-- **Years** before the first thermal capacity of the table (2015) keep the seasonal balance; so do seasons whose series are damaged.
+- **Demand input**: `SeasonDrivers::demand_gwh`, one figure per season, which `season_input` turns into the hourly load
+  (`power_balance/profile.rs::hourly_load`). A model of the demand by sector replaces this figure in `energy.rs::hourly_mix`.
+- **Prices**: constants of 2015 to 2019. `prices_by_year = true` takes fuel and neighbour prices of the year from
+  `regions/<region>/energy_prices.csv` (`pipeline/energy_prices.py`: World Bank, Eurostat, Ember) and the carbon price from
+  `[market_carbon_price_by_year]`; the plant cost is operation plus fuel price over efficiency. Off, because the yearly thermal
+  generation then follows the record less well (entry 2026-12-23).
+- **Years** before the first thermal capacity of the table (2015) keep the seasonal balance; so do seasons whose series are damaged. After
+  the last year of `capacity.csv` and of the thermal table the capacities stay; consumption still grows by 1.2 % a year
+  (`energy.toml`). The weather is that of the generator, the wind takes the hours of the most similar record day.
+
+### Wind and solar parks of the player
+
+With the hourly balance on, the player builds wind and solar parks (`Action::PowerPark`, `actions/parks.rs`, projects `wind_park` and
+`solar_park`), from the first year of the balance (2015).
+
+- **Site**: a unit of the country below 2,000 m with room on its open land (crop and grass): 5 MW/km2 on 25 % of it for wind, 170 MW/km2 on
+  3 % for solar, less the present fleet of the unit and the parks ordered there (`regions/common/power_parks.toml`). Protected
+  areas are not in the package and do not count.
+- **Expected generation**: the full-load hours of the unit over the last ten years of the wind record, computed when the game loads; the
+  order shows them before the player pays. They come from the 0.1 degree reanalysis: a ridge or a sheltered basin inside a unit does not show.
+- **Generation**: the power curve and the hours of the country's fleet in the weather of the unit (`PowerModel::supply_with_sites`),
+  times the condition of the plant. It enters the balance with the player's levers only, so it lowers the price index, the
+  thermal generation, the imports and the emissions against the reference. The neighbours' price does not react.
+- **Money**: cost, build time and life in `projects.toml` (Fraunhofer ISE 2024). Sales on the terms of hydropower, at the mean price of the hours
+  the parks run (`park_price_ratio`); the fund keeps half.
+- No group reacts to a park yet, and a park changes neither the land cover nor the water.
 
 Validation, and a fault of the storage inflow that it found: entry 2026-12-22-07.
 
@@ -173,7 +201,7 @@ peaking above 1:5 on a fifth of the days, not yet running); ink plant symbols si
 at the lowest cell of the unit, a paper ring for storage plants, the caution colour for a stressed river, the twelve
 largest lettered by hand (`energy.gd`); inspector rows per plant. Energy window: the mix of the last season, emissions,
 price, the hydropower parts and two shared charts (electricity by source in GWh per season, power-plant emissions in Mt
-CO2 per season). The season report names energy only when the player moved it (carbon price, hydropower laws, own
+CO2 per season); the player's parks have rows of their own and classes and symbols in the view. The season report names energy only when the player moved it (carbon price, hydropower laws, own
 plants, the programme).
 
 ## 6. Tests
