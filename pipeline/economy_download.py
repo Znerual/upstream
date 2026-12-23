@@ -70,6 +70,7 @@ TABLES: dict[str, tuple[str, dict[str, str]]] = {
     "une_rt_q_h-area": ("une_rt_q_h", {"geo": AREA, "sex": "T"}),
     "nasq_10_ki-AT": ("nasq_10_ki", {"geo": "AT"}),
     "irt_st_q-area": ("irt_st_q", {}),
+    "ert_bil_eur_a": ("ert_bil_eur_a", {"statinfo": "AVG"}),
     "irt_lt_mcby_q-AT": ("irt_lt_mcby_q", {"geo": "AT"}),
     "prc_hicp_midx-AT": ("prc_hicp_midx", {"geo": "AT"}),
     "sts_inpr_q-AT": ("sts_inpr_q", {"geo": "AT"}),
@@ -243,6 +244,7 @@ WIKIDATA_QUERIES = {
       OPTIONAL { ?type rdfs:label ?label FILTER(LANG(?label) = "en") } }""",
     "links": """SELECT ?c ?relation ?other WHERE { VALUES ?relation { wdt:P355 wdt:P749 wdt:P127 }
       ?c ?relation ?other . { ?c wdt:P2139 [] } UNION { ?c wdt:P17 wd:Q40 } UNION { ?other wdt:P17 wd:Q40 } }""",
+    "cik": """SELECT ?c ?cik WHERE { ?c wdt:P5531 ?cik }""",
     "austria": """SELECT ?c ?label ?registry ?lei ?place ?coord WHERE { ?c wdt:P17 wd:Q40 .
       { ?c wdt:P31/wdt:P279* wd:Q4830453 } UNION { ?c wdt:P9307 [] } UNION { ?c wdt:P2139 [] } UNION { ?c wdt:P1278 [] }
       OPTIONAL { ?c wdt:P1278 ?lei } OPTIONAL { ?c wdt:P9307 ?registry }
@@ -279,6 +281,32 @@ def fetch_sec(out: pathlib.Path) -> None:
             except urllib.error.HTTPError as e:
                 print(f"  {path.name}: {e}", file=sys.stderr, flush=True)
             time.sleep(0.5)
+    fetch_sec_industries(out)
+
+
+def large_filers(frames: list[dict], limit: float) -> list[int]:
+    """CIK numbers of the filers that reached the revenue limit in any of the frames."""
+    return sorted({row["cik"] for frame in frames for row in frame["data"] if row["val"] >= limit})
+
+
+def fetch_sec_industries(out: pathlib.Path, limit: float = 1e9) -> None:
+    """SIC code, state and LEI of the filers above the limit, one small table instead of the full submission files."""
+    path = out / "industries.csv"
+    if path.exists():
+        return
+    lines = ["cik\tname\tsic\tsic_description\tstate\tcountry\tlei\n"]
+    for cik in large_filers([json.loads(p.read_bytes()) for p in sorted(out.glob("*-CY*.json"))], limit):
+        try:
+            d = json.loads(get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json"))
+        except urllib.error.HTTPError as e:
+            print(f"  CIK {cik}: {e}", file=sys.stderr, flush=True)
+            continue
+        business = (d.get("addresses") or {}).get("business") or {}
+        row = [cik, d["name"], d["sic"], d["sicDescription"], d["stateOfIncorporation"],
+               business.get("stateOrCountryDescription"), d.get("lei")]
+        lines.append("\t".join("" if v is None else str(v) for v in row) + "\n")
+        time.sleep(0.25)
+    path.write_text("".join(lines), encoding="utf-8")
 
 
 ESEF = "https://filings.xbrl.org"
