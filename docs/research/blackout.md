@@ -48,7 +48,7 @@ the effect is established [9, abstract], but no factor was found in a text that 
 |---|---|---|
 | Italy, 28 Sept 2003 [10, read] | line flashover in Switzerland, cascade of the import lines | 50 / 70 / 99 % of the load after 6.5 / 10 / 15 h; 177 GWh; last customer after 18 h 12 min |
 | Spain and Portugal, 28 April 2025 [11, read] | overvoltage cascade | Spain 25,638 MW and Portugal 5,900 MW lost; Spain 1,952 MW after 3 h, 9,566 MW after 7.4 h, 14,760 MW after 10 h; transmission grid complete after 15.5 h; Portugal 120 MW after 6 h, 4,237 MW after 12 h |
-| South-East Europe, 21 June 2024 [12, read] | lines tripped one after another at high load [12] | Albania, Bosnia and Herzegovina, Montenegro dark |
+| South-East Europe, 21 June 2024 [12, read] | two 400 kV lines tripped over vegetation, N-1 violation not noticed, voltage collapse | Albania, Bosnia and Herzegovina, Montenegro dark |
 | Splits of 4 Nov 2006 and 8 Jan 2021 | overloaded line, busbar trip | load shedding, no blackout of a whole country (2021 is scale 2 of 3 in [12]); 2006 not opened |
 
 Two observations matter for the game. **Black starts fail**: 3 of the first 10 plants in Spain lost their island within an hour, and in Italy all attempts in Sicily

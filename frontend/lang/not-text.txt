@@ -90,3 +90,4 @@ pumped storage: efficiencies must be in (0, 1]
 {name}: bad value {x}
 hourly balance: a series of the season is short or not a number
 ^Industrial area near |^Wastewater plant | (coal |district heating )*power plant| (coal|iron ore|salt|lead-zinc) mine( and saline| and brine pipeline)?| lead smelter| magnesite (mine and )?works| (aluminium|steel) works| sugar factory
+outage: the balance was run without keep_hours

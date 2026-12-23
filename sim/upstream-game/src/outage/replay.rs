@@ -113,7 +113,7 @@ impl Replay {
                 .iter()
                 .enumerate()
                 .map(|(i, s)| Source {
-                    id: format!("source {i}"),
+                    id: i.to_string(),
                     state: s.node,
                     kind: s.kind,
                     mw: s.mw,
