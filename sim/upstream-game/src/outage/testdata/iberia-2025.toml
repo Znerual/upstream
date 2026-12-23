@@ -1,0 +1,75 @@
+# Spanish peninsula and mainland Portugal, 28 April 2025. Hour 0 is 12:33 CEST. NOT used for any fit.
+# From the ENTSO-E final report (20 March 2026): lost load 25,638 MW and 5,900 MW, voltage from France after 10 minutes and from
+# Morocco (up to 100 MW), 10 black-start hydropower plants in Spain and two plants in Portugal, wind and PV held at 0 at first,
+# load served in MW by hour, transmission grid complete at 04:00.
+# Assumed: the load without the event after hour 0, its split between north-east and south-west Spain, support from France,
+# ties, and the plants that could follow (hydropower and gas turbines of the order of figure 5-45).
+name = "Spain and Portugal 2025"
+
+[[node]]
+name = "Spain, north and east"
+load = [[0, 12819], [4, 12200], [8.5, 14000], [12, 11700], [15, 10700], [19, 13000], [24, 13000]]
+storage_mw = 5000
+storage_mwh = 200000
+thermal_mw = 6000
+border_mw = 2000
+[[node]]
+name = "Spain, centre and south"
+load = [[0, 12819], [4, 12200], [8.5, 14000], [12, 11700], [15, 10700], [19, 13000], [24, 13000]]
+storage_mw = 5000
+storage_mwh = 200000
+thermal_mw = 6000
+border_mw = 100
+[[node]]
+name = "Portugal"
+load = [[0, 5900], [4, 5700], [8.5, 6300], [12, 5200], [15, 4600], [19, 5800], [24, 5800]]
+storage_mw = 3000
+storage_mwh = 100000
+thermal_mw = 3000
+
+[[tie]]
+between = [0, 1]
+mw = 4000
+[[tie]]
+between = [1, 2]
+mw = 2000
+
+[[source]]
+node = 0
+kind = "storage"
+mw = 300
+energy_mwh = 6000
+[[source]]
+node = 0
+kind = "storage"
+mw = 300
+energy_mwh = 6000
+[[source]]
+node = 1
+kind = "storage"
+mw = 300
+energy_mwh = 6000
+[[source]]
+node = 1
+kind = "storage"
+mw = 300
+energy_mwh = 6000
+[[source]]
+node = 2
+kind = "storage"
+mw = 150
+energy_mwh = 3000
+[[source]]
+node = 2
+kind = "gas"
+mw = 300
+energy_mwh = 100000
+
+[[measured]]
+what = "Spain, load served"
+nodes = [0, 1]
+mw = [[2.95, 1952], [4.35, 3303], [5.27, 5565], [5.72, 6809], [6.17, 7470], [6.75, 8612], [6.98, 8827], [7.42, 9566], [10, 14760]]
+[[measured]]
+what = "Portugal, load served"
+nodes = [2]
+mw = [[6.05, 120], [7.47, 376], [7.82, 457], [8.4, 715], [9.03, 1244], [11.82, 4237]]

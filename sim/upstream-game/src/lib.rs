@@ -20,6 +20,7 @@ pub mod links;
 pub mod mandatory;
 pub mod modes;
 pub mod opposition;
+pub mod outage;
 pub mod policy;
 pub mod policy_text;
 pub mod politics;
