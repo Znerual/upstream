@@ -758,3 +758,11 @@ by = "uv run --project pipeline python -I pipeline/economy_download.py --folders
 group = "exp"
 licence = "Public domain (US SEC, XBRL frames API)"
 notes = "Annual revenue of the US filers 2019-2025."
+
+[[source]]
+folder = "economy-links"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-links --links-hours 1"
+group = "exp"
+licence = "CC BY 4.0 (CERTH, doi:10.5281/zenodo.2561880; core data under the BVergG 2018, data.gv.at)"
+notes = "Named supplier links; the procurement notices are a time-limited sample in a fixed pseudo-random order. Contractors without a register number are left out."

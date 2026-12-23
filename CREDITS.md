@@ -261,6 +261,7 @@ These feed fits, calibration, validation or the build and leave only derived num
 | E-Control operating statistics (`e-control`) | "none stated; please reference E-Control; offline validation only" (`econtrol_national.py`: not shipped); `hydropower_national.csv` is model output, not E-Control data |
 | Statistik Austria Energiebilanz folder (`statistik-austria-energiebilanz`) | the raw file is offline; the table `energy_history.csv` is row 33 |
 | German and Czech water supply publications (`de-water-supply`, `cz-water-supply`) | "not stated; do not redistribute": cited figures only, nothing reads the folder |
+| Economic research data of 2026-12-23 (`economy-*`: Eurostat, Statistik Austria, OeNB, OECD, Ageing Report, Penn World Table, GLEIF, Wikidata, SEC, CERTH and procurement awards; `economy-esef`) | offline prototype only, nothing ships yet; licences by source in `docs/research/economy-data.md`. FIGARO values of countries outside the EU, EFTA and the candidates, and the ESEF reports, must stay offline |
 | Eurostat env_wat_pop (`eurostat-env-wat-pop`) | quoted in `water_use.toml`, nothing reads the folder |
 | Ember (`ember-yearly`), powerplantmatching (`ppm`) | group `unused`, cross-check only |
 | Austrian nitrate report (`at-nitrat`), HYDE, LUH2, Wikidata, MODIS | quoted or not used |

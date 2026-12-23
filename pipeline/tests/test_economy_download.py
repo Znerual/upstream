@@ -47,3 +47,27 @@ def test_esef_facts_keep_group_totals_only():
 
     report = {"facts": {"a": fact("10"), "b": fact("4", **{"ifrs-full:SegmentsAxis": "x"}), "c": fact("10")}}
     assert ed.esef_facts(report) == [["ifrs-full:Revenue", "u", "p", "10"]]
+
+
+NOTICE = b"""<KD xmlns="http://www.brz.gv.at/eproc/kd/v1_7_4"><ADDRESS_CONTRACTING_BODY><OFFICIALNAME>Buyer</OFFICIALNAME>
+<NATIONALID>FN 191155k</NATIONALID></ADDRESS_CONTRACTING_BODY><CPV_MAIN><CPV_CODE CODE="72000000" /></CPV_MAIN>
+<AWARDED_CONTRACT><DATE_CONCLUSION_CONTRACT>2024-02-19</DATE_CONCLUSION_CONTRACT>
+<CONTRACTOR><ADDRESS_CONTRACTOR><OFFICIALNAME>Firm</OFFICIALNAME><NATIONALID>162454d</NATIONALID></ADDRESS_CONTRACTOR>
+</CONTRACTOR><CONTRACTOR><ADDRESS_CONTRACTOR><OFFICIALNAME>A person</OFFICIALNAME></ADDRESS_CONTRACTOR></CONTRACTOR>
+<VAL_TOTAL CURRENCY="EUR">54300</VAL_TOTAL></AWARDED_CONTRACT></KD>"""
+
+
+def test_awards_keep_only_registered_contractors():
+    row = ["u", "2024-02-19", "Buyer", "191155k", "Firm", "162454d", "54300", "EUR", "72000000"]
+    assert ed.awards("u", NOTICE) == [row]
+
+
+def test_register_number():
+    assert ed.register_number("FN 012345 a") == "12345a"
+    assert ed.register_number("ATU12345678") == ""
+
+
+def test_notice_urls_and_large_filers():
+    assert ed.notice_urls('<item id="1"><url>https://a/b?x=1&amp;y=2</url></item>') == ["https://a/b?x=1&y=2"]
+    frames = [{"data": [{"cik": 2, "val": 5}, {"cik": 1, "val": 20}]}, {"data": [{"cik": 2, "val": 30}]}]
+    assert ed.large_filers(frames, 10) == [1, 2]

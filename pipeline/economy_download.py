@@ -16,7 +16,10 @@ Folders (one per publisher, each with an entry in pipeline/raw_sources.toml and 
 - economy-esef: annual reports of listed European firms (filings.xbrl.org, "no restrictions" on the use of the data):
   the yearly index files and, for the latest report of every firm, the undimensioned facts of ESEF_CONCEPTS. Austrian
   firms come first; the server is slow (10 to 40 s a report), so --esef-hours bounds the run and a later run resumes.
-- economy-sec: annual revenue of the filers of the US Securities and Exchange Commission (public domain).
+- economy-sec: annual revenue of the filers of the US Securities and Exchange Commission (public domain) and the
+  industry codes of the large ones.
+- economy-links: named supplier links: suppliers of 36 corporations (CERTH, CC BY 4.0) and the awards of Austrian
+  public buyers (core data under the BVergG 2018, CC BY 4.0), --links-hours bounds the run. Persons are left out.
 
 Files that exist are kept, so the script resumes. Usage:
   uv run --project pipeline python -I pipeline/economy_download.py [--folders economy-eurostat,economy-pwt]
@@ -24,8 +27,11 @@ Files that exist are kept, so the script resumes. Usage:
 """
 
 import argparse
+import csv
 import datetime
 import gzip
+import hashlib
+import html
 import json
 import pathlib
 import re
@@ -34,6 +40,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -129,6 +136,8 @@ SOURCES = {
     "economy-wikidata": "Wikidata, https://www.wikidata.org/wiki/Wikidata:Licensing; CC0 1.0",
     "economy-esef": "XBRL International, https://filings.xbrl.org/docs/about: no restrictions on the use of the data",
     "economy-sec": "US Securities and Exchange Commission, XBRL frames API; public domain",
+    "economy-links": "CERTH, doi:10.5281/zenodo.2561880, CC BY 4.0; core data under the BVergG 2018 of the publishers in "
+    "PROCUREMENT, data.gv.at, CC BY 4.0",
 }
 
 
@@ -244,6 +253,7 @@ WIKIDATA_QUERIES = {
       OPTIONAL { ?type rdfs:label ?label FILTER(LANG(?label) = "en") } }""",
     "links": """SELECT ?c ?relation ?other WHERE { VALUES ?relation { wdt:P355 wdt:P749 wdt:P127 }
       ?c ?relation ?other . { ?c wdt:P2139 [] } UNION { ?c wdt:P17 wd:Q40 } UNION { ?other wdt:P17 wd:Q40 } }""",
+    "names": """SELECT ?c ?label WHERE { ?c wdt:P2139 [] . ?c rdfs:label ?label FILTER(LANG(?label) = "mul") }""",
     "cik": """SELECT ?c ?cik WHERE { ?c wdt:P5531 ?cik }""",
     "austria": """SELECT ?c ?label ?registry ?lei ?place ?coord WHERE { ?c wdt:P17 wd:Q40 .
       { ?c wdt:P31/wdt:P279* wd:Q4830453 } UNION { ?c wdt:P9307 [] } UNION { ?c wdt:P2139 [] } UNION { ?c wdt:P1278 [] }
@@ -258,14 +268,15 @@ PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX rdfs: <http://www.w3.org/20
 
 
 def fetch_wikidata(out: pathlib.Path) -> None:
-    """Runs the queries on the QLever mirror of Wikidata, which has no result limit."""
+    """Runs the large queries on the QLever mirror of Wikidata (no result limit), the small one on Wikidata itself."""
     for name, query in WIKIDATA_QUERIES.items():
         path = out / f"{name}.csv"
         if path.exists():
             continue
         data = urllib.parse.urlencode({"query": WIKIDATA_PREFIXES + query}).encode()
         try:
-            write(path, get("https://qlever.dev/api/wikidata", {"Accept": "text/csv"}, data))
+            server = "https://query.wikidata.org/sparql" if name == "cik" else "https://qlever.dev/api/wikidata"
+            write(path, get(server, {"Accept": "text/csv"}, data))
         except urllib.error.HTTPError as e:
             print(f"  {name}: FAILED {e} {e.read()[:400]}", file=sys.stderr, flush=True)
 
@@ -364,9 +375,90 @@ def fetch_esef(out: pathlib.Path, hours: float) -> None:
         path.write_text(json.dumps({"country": a["country"], "period_end": a["period_end"], "facts": rows}))
 
 
+PROCUREMENT = {
+    "ankoe": "http://ogd.ankoe.at/api/v1/notices",
+    "bbg": "https://opendata.bbg.gv.at/kerndaten/bbg_kerndaten_viii-2-1.xml",
+    "vemap": "https://bekanntmachungen.vemap.com/vemap-kdq-01.xml",
+    "kerndaten-at": "https://kdq.kerndaten.at",
+}
+AWARD_COLUMNS = ("notice", "date", "buyer", "buyer_id", "contractor", "contractor_id", "value", "currency", "cpv")
+
+
+def notice_urls(index: str) -> list[str]:
+    return [html.unescape(u.strip()) for u in re.findall(r"<item[^>]*>\s*<url>([^<]+)</url>", index)]
+
+
+def register_number(text: str) -> str:
+    """Austrian company register number in the form 191155k, or an empty string."""
+    m = re.fullmatch(r"(?:FN)?0*(\d{1,6}[a-z])", re.sub(r"[\s.]", "", text), flags=re.IGNORECASE)
+    return m[1].lower() if m else ""
+
+
+def awards(notice: str, data: bytes) -> list[list[str]]:
+    """Rows of a core data notice. Contractors without a register number may be natural persons and are left out."""
+    root = ET.fromstring(data)
+
+    def texts(node: ET.Element, *path: str) -> list[str]:
+        nodes = [node]
+        for tag in path:
+            nodes = [n for parent in nodes for n in parent.iter() if n.tag.rsplit("}", 1)[-1] == tag]
+        return ["".join(n.itertext()).strip() for n in nodes]
+
+    first = lambda values: values[0] if values else ""
+    buyer = first(texts(root, "ADDRESS_CONTRACTING_BODY", "OFFICIALNAME"))
+    buyer_id = register_number(first(texts(root, "ADDRESS_CONTRACTING_BODY", "NATIONALID")))
+    cpv = next((n.get("CODE", "") for n in root.iter() if n.tag.endswith("CPV_CODE")), "")
+    rows = []
+    for award in (n for n in root.iter() if n.tag.rsplit("}", 1)[-1] == "AWARDED_CONTRACT"):
+        value = next((n for n in award.iter() if n.tag.rsplit("}", 1)[-1] == "VAL_TOTAL"), None)
+        amount, currency = ("", "") if value is None else (value.text or "", value.get("CURRENCY", ""))
+        for c in (n for n in award.iter() if n.tag.rsplit("}", 1)[-1] == "ADDRESS_CONTRACTOR"):
+            number = register_number(first(texts(c, "NATIONALID")))
+            if number:
+                date = first(texts(award, "DATE_CONCLUSION_CONTRACT"))
+                rows.append([notice, date, buyer, buyer_id, first(texts(c, "OFFICIALNAME")), number, amount, currency, cpv])
+    return rows
+
+
+def fetch_links(out: pathlib.Path, hours: float) -> None:
+    """Named supplier links: the CERTH table and the awards of Austrian public buyers (resumable, one request at a time)."""
+    fetch_plain(out, {"certh-suppliers.csv": "https://zenodo.org/api/records/2561880/files/Suppliers.csv/content"})
+    end = time.monotonic() + hours * 3600
+    for name, url in PROCUREMENT.items():
+        done_path, rows_path = out / f"awards-{name}-done.txt", out / f"awards-{name}.csv"
+        done = set(done_path.read_text().split("\n")) if done_path.exists() else set()
+        stop = min(end, time.monotonic() + hours * 3600 / len(PROCUREMENT))
+        try:
+            urls = notice_urls(get(url).decode("utf-8", "replace"))
+        except OSError as e:
+            print(f"  {name}: {e}", file=sys.stderr, flush=True)
+            continue
+        # a fixed pseudo-random order, so that an interrupted download is still a fair sample
+        urls.sort(key=lambda u: hashlib.sha256(u.encode()).digest())
+        new = not rows_path.exists()
+        with rows_path.open("a", newline="", encoding="utf-8") as rows, done_path.open("a") as log:
+            table = csv.writer(rows)
+            if new:
+                table.writerow(AWARD_COLUMNS)
+            for u in urls:
+                if u in done or time.monotonic() > stop:
+                    continue
+                try:
+                    table.writerows(awards(u, get(u, timeout=30)))
+                except (OSError, ET.ParseError) as e:
+                    print(f"  {u}: {e}", file=sys.stderr, flush=True)
+                    continue
+                log.write(u + "\n")
+                rows.flush()
+                log.flush()
+                time.sleep(0.2)
+        print(f"  {name}: {len(urls)} notices listed", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--folders", default=",".join(SOURCES))
+    parser.add_argument("--links-hours", type=float, default=1.0, help="time limit of the procurement notices")
     parser.add_argument("--esef-hours", type=float, default=2.0, help="time limit of the report downloads")
     args = parser.parse_args()
     for folder in args.folders.split(","):
@@ -383,6 +475,8 @@ def main() -> None:
                               for name, s in OENB.items()})
         elif folder == "economy-outlook":
             fetch_plain(out, OUTLOOK, {"Accept": "application/vnd.sdmx.data+csv, */*;q=0.5"})
+        elif folder == "economy-links":
+            fetch_links(out, args.links_hours)
         elif folder == "economy-pwt":
             meta = json.loads(get("https://dataverse.nl/api/datasets/:persistentId/?persistentId=doi:10.34894/FABVLR"))
             files = {f["dataFile"]["filename"]: f"https://dataverse.nl/api/access/datafile/{f['dataFile']['id']}"
