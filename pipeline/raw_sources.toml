@@ -116,6 +116,29 @@ licence = "ODbL 1.0 ((c) OpenStreetMap contributors, https://www.openstreetmap.o
 notes = "wind.json: all nodes with power=generator and generator:source=wind of the country (the other files of the folder are read by no pipeline script)."
 
 [[source]]
+folder = "energy-prices"
+how = "script"
+by = "energy_prices.py data/raw/energy-prices DEU regions/austria/energy_prices.csv (uv run --project pipeline --with openpyxl python -I)"
+group = "exp"
+licence = "CC BY 4.0: World Bank Commodity Price Data (The Pink Sheet); Eurostat ert_bil_eur_a; Ember European wholesale electricity prices (Ember takes them from the ENTSO-E Transparency Platform: see flag 24 of CREDITS.md)"
+notes = "Fuel, exchange-rate and neighbour electricity prices by year for the hourly electricity balance (opt-in). The table regions/austria/energy_prices.csv is committed. The World Bank changes the address of its file every year."
+
+[[source]]
+folder = "energy-opsd"
+how = "fetch"
+group = "exp"
+licence = "unclear: Open Power System Data, Time series 2020-10-06, states no licence for the part from the ENTSO-E Transparency Platform (flag 24 of CREDITS.md); testing and fitting only, not shipped"
+notes = "Hourly load, wind, PV and day-ahead price of Austria 2015-2019: validation of the hourly generation (upstream-cli power validate) and balance (example power_balance_check), fit of the load and price shapes in regions/common/power_balance.toml."
+files = [{ url = "https://data.open-power-system-data.org/time_series/2020-10-06/time_series_60min_singleindex.csv", name = "time_series_60min_singleindex.csv", sha256 = "6a7f2bc571314cbf9c321cc03437691cd4be95c3a6f075e60ff99e8035c704c8" }]
+
+[[source]]
+folder = "energy-grid"
+how = "manual"
+group = "unused"
+licence = "derived from OpenStreetMap (ODbL 1.0); the record it was downloaded from is not noted, to be checked before any use"
+notes = "Buses, lines, links and transformers of the European transmission grid in the layout of the PyPSA-Eur network from OpenStreetMap; read only by the prototype data/logs/energy/grid.py. Nothing in the builds or the game reads it."
+
+[[source]]
 folder = "energy-pv"
 how = "step"
 by = "build_region.py / build_country.py --steps energy (energy_units.py; opt-in with [sources] energy)"
