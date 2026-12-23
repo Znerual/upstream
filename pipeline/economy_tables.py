@@ -8,6 +8,7 @@ io_totals.csv        output and value added by product and year
 states.csv           states with position, household income and investment
 state_sectors.csv    value added and employment by group of sections and state (regional accounts)
 state_growth.csv     value added by group of sections, state and year at current prices and at prices of the year before
+industry_water.csv   water use (million m3) and real value added (million EUR of 2020) of manufacturing by branch, country and year
 state_nights.csv     nights in tourist accommodation by state and year
 state_persons.csv    employed persons by product and state (structural business statistics; empty = secret)
 quarterly.csv        quarterly accounts, confidence, unemployment, interest rate
@@ -214,6 +215,33 @@ def states(folder: pathlib.Path, country: str, settings: dict) -> tuple[pd.DataF
     return table, sectors, pd.DataFrame(rows, columns=["product", "division", "state", "persons", "country_persons"])
 
 
+WATER_BRANCHES = {
+    "C": ["C"],
+    "C10_C11": ["C10-C12"],
+    "C13-C15": ["C13-C15"],
+    "C17": ["C17"],
+    "C19-C21": ["C19", "C20", "C21"],
+    "C24": ["C24"],
+    "C29_C30": ["C29_C30"],
+}
+
+
+def industry_water(use: pathlib.Path, accounts: pathlib.Path) -> pd.DataFrame:
+    """Water use (public and own supply) and value added at prices of 2020; the parts of a branch are added up, which is only
+    approximately right for chained volumes. Years without one of the numbers or with a zero are left out."""
+    w = pd.read_csv(use).pivot_table(index=["geo", "TIME_PERIOD", "nace_r2"], columns="wat_proc", values="OBS_VALUE")
+    v = pd.read_csv(accounts).pivot_table(index=["geo", "TIME_PERIOD"], columns="nace_r2", values="OBS_VALUE")
+    rows = []
+    for (geo, year, branch), x in w.dropna().iterrows():
+        if branch not in WATER_BRANCHES or (geo, year) not in v.index:
+            continue
+        value = v.loc[(geo, year), WATER_BRANCHES[branch]].sum(skipna=False)
+        water = x.PWS + x.SOWS
+        if value > 0 and water > 0:
+            rows.append((geo, branch, year, water, value))
+    return pd.DataFrame(rows, columns=["country", "branch", "year", "water", "value"]).sort_values(["country", "branch", "year"])
+
+
 def long_gdp(file: pathlib.Path, first: int, rows: int) -> pd.DataFrame:
     """GDP per head (international dollars of 2011) and population (thousands) of the countries with at least `rows` years since `first`."""
     d = pd.read_excel(file, sheet_name="Full data")
@@ -308,6 +336,8 @@ def main() -> None:
     codes = {s["nuts2"]: s["code"] for s in settings["state"]}
     write("state_growth.csv", state_growth(eurostat / f"nama_10r_3gva-{code}.csv", code, codes), 2)
     write("state_nights.csv", state_nights(raw / f"economy-regional/tour_occ_nin2-{code}.csv", codes), 0)
+    water = raw / "economy-water"
+    write("industry_water.csv", industry_water(water / "env_wat_ind.csv", water / "nama_10_a64-water.csv"), 3)
     write("long_gdp.csv", long_gdp(raw / "economy-maddison/mpd2023_web.xlsx", 1850, 150), 1)
     write("trend.csv", outlook(raw / "economy-outlook/ageing-report-2027-country-fiches.xlsx", settings["outlook_sheet"]))
     write("firm_ratios.csv", firm_ratios(raw / "economy-oenb/jahresabschluss-abschnitte.xlsx"), 3)

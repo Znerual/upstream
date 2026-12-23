@@ -195,7 +195,14 @@ pub struct FirmRules {
 pub struct WaterRules {
     /// Weight of the products in the industrial water demand per unit of output; products not named have none.
     pub product_weights: Sourced<BTreeMap<String, f64>>,
-    pub intensity_change_per_year: Sourced<f64>,
+    /// First trend of the water per unit of output by product, percent a year; products not named have `trend_others`.
+    pub trend: Sourced<BTreeMap<String, f64>>,
+    pub trend_others: Sourced<f64>,
+    /// Standard deviation of the first trend between campaigns, percent a year, the same draw for all products.
+    pub trend_spread: Sourced<f64>,
+    /// Trend that the first one fades to, percent a year, and the years after which half of the difference is gone.
+    pub long_run_trend: Sourced<f64>,
+    pub half_life_years: Sourced<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

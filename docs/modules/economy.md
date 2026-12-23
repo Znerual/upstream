@@ -187,6 +187,19 @@ margin moves around the quartiles of the section with a persistence of 0.7 a yea
 
 **Employment** follows the output of the cell: elasticity 0.17, 59 % of the way in a quarter (own regression on the quarterly accounts 1995 to 2026).
 
+## 6a. Industrial water (`water.rs`)
+
+Water per unit of output changes by `trend` percent a year at the start of the projection and fades to `long_run_trend`: `ln w(t) = L t + (T + z S - L)(1 - e^(-k t)) / k`, `k = ln 2 / half_life_years`; `z` is drawn once for a campaign.
+
+| Parameter | Value | Status |
+|---|---|---|
+| trend, % a year | food -0.8, textiles -3.1, paper -4.1, chemicals, refining and pharmaceuticals -3.3, metals -2.4, others -2.6 | measured: median of 5 to 7 countries, 2000 to 2024 |
+| spread between campaigns `S` | 1.0 points | measured: spread of the countries |
+| long-run trend `L` | -1.0 | published: Water Futures and Solutions, rich countries, scenario SSP2 (range 0.3 to 1.2) |
+| half life | 20 years | game design; the record shows no fading yet |
+
+Result: 0.87 of today's industrial water in 2050 (0.59 to 1.18). "Wasserschatz Oesterreichs" expects an about constant use (1.01). Test and comparison with the Austrian series: validation entry "water per unit of industrial output".
+
 ## 7. Validation
 
 Entry: `docs/validation.md`, 2026-12-23, "Economic model in Rust". The backtest repeats the prototype; the shadow follows the record with the growth of the euro area given, so it is a test of the domestic equations and not a forecast.
@@ -201,7 +214,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `gdp` | GDP = series x population and capital links x trend factor x exp(gap - offset) x (1 - loss) x (1 + firms). The offset is the gap at the start of the projection, which the official forecast already contains; it fades with the correction |
 | `shocks` | the solver replaces the national output gaps |
 | `firms` | failures and entry move GDP |
-| `industrial_water` | industrial demand x output of the water-using industries x intensity (-1 % a year), weights by product from German data |
+| `industrial_water` | industrial demand x output of the water-using industries x their water per unit (section 6a), weights by product from German data |
 | `electricity` | the hourly electricity balance, when it runs, takes `electricity_gwh`: demand of the energy step x output index of the using cells and consumption; without that balance the figure is only reported |
 | `prices` | cost not covered by prices acts on the firms, inflation on the interest rate |
 | `water_fund` | the levy follows the simulated GDP |
@@ -223,10 +236,10 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 
 | Value | Status |
 |---|---|
-| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights, pass-through, consumer prices and wages (section 5a) | measured |
+| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights and trends by product, pass-through, consumer prices and wages (section 5a) | measured |
 | insolvency thresholds in kind, class of inputs that cannot be stored | published |
 | location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry | estimated |
-| gap correction, crisis interval, trend source, takeover, entrant size, start of named firms, water intensity, import replacement, change of suppliers | game design |
+| gap correction, crisis interval, trend source, takeover, entrant size, start of named firms, fading of the water trend, import replacement, change of suppliers | game design |
 
 ## 10. Limits
 
@@ -249,7 +262,6 @@ Open for phase 2:
 5. **Electricity and water shortages.** The solver takes them (section 5). Open: the adapter that fills `SeasonSummary::outage`, on branch `energy/blackstart-1`.
 6. **Firmenbuch.** A fetcher that reads its key from an environment variable and is skipped without it.
 7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
-8. **Industrial water.** Replace the assumed -1 % a year by an intensity and a trend per industry with their uncertainty (Eurostat, "Wasserschatz Oesterreichs", Destatis, literature), and compare it with `docs/modules/water-use.md` and
-   `regions/austria/industry_history.csv`.
+8. **Industrial water.** Done, section 6a.
 9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 106 area codes, 50 activities, 1995 to 2024) instead of the euro area as a whole. The terms are not settled: the dissemination guide of the edition is marked "Restricted Use" and names none. Nothing derived from these tables ships; the converted tables stay under `data/processed`.
 10. **Balance.** Measure the reference campaigns with the model on and balance the water fund again before the switch becomes the default.

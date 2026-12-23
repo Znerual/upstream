@@ -27,6 +27,7 @@ pub mod split;
 pub mod tables;
 #[cfg(test)]
 mod tests;
+pub mod water;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -110,6 +111,9 @@ pub struct State {
     pub jobs: Vec<f64>,
     /// Industrial output with its water intensity against the start of the projection.
     pub water_factor: f64,
+    /// Place of the campaign in the spread of the water trends (standard normal).
+    #[serde(default)]
+    water_luck: f64,
     /// Electricity demand of the hourly balance in the next season against that of the energy record's trend.
     #[serde(default = "one")]
     pub electricity_factor: f64,
@@ -457,6 +461,11 @@ impl Model {
         let mut rng = seed ^ STREAM;
         rng::next_u64(&mut rng);
         let firm_seed = rng::next_u64(&mut rng);
+        let mut luck_seed = firm_seed ^ STREAM.rotate_left(29);
+        let (u, v) = (
+            1.0 - rng::next_f64(&mut luck_seed),
+            rng::next_f64(&mut luck_seed),
+        );
         State {
             rng,
             cycle: CycleState::default(),
@@ -471,6 +480,7 @@ impl Model {
             firms: self.firms.start(firm_seed, &self.rules.firms),
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
+            water_luck: (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos(),
             electricity_factor: 1.0,
             prices: PriceState::default(),
             applied_gdp: 1.0,
@@ -983,10 +993,20 @@ pub fn step(
     };
     if s.active {
         let (level, years) = since_start(&s);
-        let output: f64 = cells.iter().zip(&model.water).map(|(x, w)| x * w).sum();
-        let intensity = (1.0 + r.water.intensity_change_per_year.get()).powf(years);
+        let intensity: Vec<f64> = model
+            .tables
+            .products
+            .iter()
+            .map(|p| water::intensity(&r.water, p, years, s.water_luck))
+            .collect();
+        let use_now: f64 = cells
+            .iter()
+            .zip(&model.water)
+            .enumerate()
+            .map(|(c, (x, w))| x * w * intensity[c % intensity.len()])
+            .sum();
         s.water_factor = if r.couplings.industrial_water.get() {
-            level * output * intensity
+            level * use_now
         } else {
             1.0
         };

@@ -96,7 +96,10 @@ entry_per_margin = { value = 0.05, status = "game design", source = "Points of t
 entrant_size = { value = 0.2, status = "game design", source = "Output of a new firm over the mean of its group." }
 
 [water]
-intensity_change_per_year = { value = -0.01, status = "game design", source = "Water per unit of industrial output. Germany 2010 to 2022: water use of manufacturing -1.2 % a year (Eurostat env_wat_ind) at +1.8 % real value added (nama_10_a64), so -3.0 % a year per unit, much of it less cooling; no Austrian series. A third of it is assumed to last." }
+trend_others = { value = -2.6, status = "measured", source = "All manufacturing: Water use of manufacturing (Eurostat env_wat_ind, public and own supply, with cooling) per real value added (nama_10_a64), 2000 to 2024, median of the countries that were market economies before 1990 (examples/economy2_water.rs): Belgium, Germany, Denmark, Spain, the Netherlands, Sweden. Austria 1995 to 2002: -3.4 (env_wat_abs)." }
+trend_spread = { value = 1.0, status = "measured", source = "Spread of these six countries around the median (1.48 x median distance)." }
+long_run_trend = { value = -1.0, status = "published", source = "Technological change of manufacturing in rich countries, middle scenario SSP2, 1.0 to 1.1 % a year; range of the scenarios 0.3 to 1.2 % (Water Futures and Solutions, Fischer et al. 2015, IIASA IR-15-014, Table 3, after Floerke et al. 2013)." }
+half_life_years = { value = 20.0, status = "game design", source = "The measured trend holds much replacement of once-through cooling, which ends. In the panel the trend is not weaker after 2012 than before, so the record gives no value; 20 years is half the service life of 40 years of large plants in the same report." }
 
 # m3 per 1,000 EUR of output: water use of German manufacturing in 2022 by branch, public and own supply (Eurostat env_wat_ind), over its
 # output (Eurostat nama_10_a64, P1). Austria reports no split. Only the ratios between the products matter. Products without a value count 0.
@@ -123,6 +126,18 @@ C29 = 0.176
 C30 = 0.176
 C31_32 = 0.278
 C33 = 0.278
+
+[water.trend]
+status = "measured"
+source = "Water use of manufacturing (Eurostat env_wat_ind, public and own supply, with cooling) per real value added (nama_10_a64), 2000 to 2024, median of the countries that were market economies before 1990 (examples/economy2_water.rs); 5 to 7 countries. The branches differ less than the countries within a branch (spread 1.0 to 5.1)."
+[water.trend.value]
+"C10-12" = -0.8
+"C13-15" = -3.1
+C17 = -4.1
+C19 = -3.3
+C20 = -3.3
+C21 = -3.3
+C24 = -2.4
 
 [jobs]
 elasticity = { value = 0.17, status = "measured", source = "Employment on GDP, Austria, quarterly accounts 1995 to 2026 without 2020Q1 to 2022Q1 (Eurostat namq_10_gdp, namq_10_pe): 0.101 (error 0.028) in the quarter, own lag 0.408 (0.080), long run 0.171. The unemployment rate reacts alike: -0.175 (Christl, Koeppl-Turyna and Kucsera 2017, table 3)." }

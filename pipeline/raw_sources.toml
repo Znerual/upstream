@@ -766,6 +766,14 @@ licence = "CC BY 4.0 (Eurostat copyright notice)"
 notes = "Read by economy_tables.py (state_nights.csv; opt-in step economy). Nights in tourist accommodation by federal state."
 
 [[source]]
+folder = "economy-water"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-water"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice)"
+notes = "Read by economy_tables.py (industry_water.csv; opt-in step economy). Water use and value added of manufacturing by branch in 15 countries."
+
+[[source]]
 folder = "economy-statistik-austria"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-statistik-austria"

@@ -116,6 +116,20 @@ PRICE_TABLES: dict[str, tuple[str, dict[str, str]]] = {
 STATE_TABLES: dict[str, tuple[str, dict[str, str]]] = {
     "tour_occ_nin2-AT": ("tour_occ_nin2", {"geo": AT_NUTS, "unit": "NR", "nace_r2": "I551-I553"}),
 }
+WATER_AREA = "AT,BE,BG,CZ,DE,DK,ES,FI,HR,NL,NO,PL,RS,SE,SI"
+WATER_TABLES: dict[str, tuple[str, dict[str, str]]] = {
+    "env_wat_ind": ("env_wat_ind", {"geo": WATER_AREA}),
+    "env_wat_abs-AT": ("env_wat_abs", {"geo": "AT", "unit": "MIO_M3"}),
+    "nama_10_a64-water": (
+        "nama_10_a64",
+        {
+            "geo": WATER_AREA,
+            "na_item": "B1G",
+            "unit": "CLV20_MEUR",
+            "nace_r2": "C,C10-C12,C13-C15,C17,C19,C20,C21,C24,C29_C30",
+        },
+    ),
+}
 ECB = "https://data-api.ecb.europa.eu/service/data"
 PRICE_FILES = {
     "ecb-negotiated-wages.csv": f"{ECB}/STS/Q..N.INWR.000000.3.ANR?format=csvdata",
@@ -152,6 +166,7 @@ SOURCES = {
     "economy-eurostat": "Eurostat, https://ec.europa.eu/eurostat; CC BY 4.0 with the exceptions of the copyright notice",
     "economy-prices": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice; European Central Bank, ECB Data Portal, "
     "source to be named, buyers of a product to be told that the data are free (ecb.europa.eu/services/disclaimer)",
+    "economy-water": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
     "economy-regional": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
     "economy-statistik-austria": "Datenquelle: Statistik Austria - data.statistik.gv.at; CC BY 4.0",
     "economy-oenb": "Oesterreichische Nationalbank, data.gv.at bf1bc58e-5e06-44a0-b053-0c1ce859a5a9; CC BY 4.0",
@@ -506,6 +521,8 @@ def main() -> None:
             fetch_plain(out, PRICE_FILES)
         elif folder == "economy-regional":
             fetch_eurostat(out, STATE_TABLES)
+        elif folder == "economy-water":
+            fetch_eurostat(out, WATER_TABLES)
         elif folder == "economy-statistik-austria":
             fetch_plain(out, {f"{k}.csv": v for k, v in STATISTIK.items()})
         elif folder == "economy-oenb":

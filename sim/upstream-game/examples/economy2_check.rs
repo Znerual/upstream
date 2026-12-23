@@ -319,8 +319,8 @@ fn price_channel(cfg: &mut Config) -> Result<(), Failure> {
 
 /// 20 campaigns from the start of the projection to 2100 with calm summaries: size of the parts of the GDP factor.
 fn projection(cfg: &Config) -> Result<(), Failure> {
-    let (mut gap, mut firms, mut water, mut power, mut named) =
-        (vec![], vec![], vec![], vec![], vec![]);
+    let (mut gap, mut firms, mut water, mut power, mut named, mut middle) =
+        (vec![], vec![], vec![], vec![], vec![], vec![]);
     let start = cfg.gdp.as_ref().map_or(2028, |g| g.projection_start_year());
     for seed in 0..20 {
         let mut st = CountryState::new(cfg, seed);
@@ -333,6 +333,9 @@ fn projection(cfg: &Config) -> Result<(), Failure> {
             firms.push(100.0 * r.firm_effect);
             power.push(100.0 * (r.electricity_factor - 1.0));
             failed += r.failed.len() as f64;
+            if st.year() == 2050 && st.season_of_year() == 0 {
+                middle.push(r.water_factor);
+            }
             st.season += 1;
         }
         water.push(st.economy2.as_ref().map_or(1.0, |s| s.water_factor));
@@ -343,6 +346,7 @@ fn projection(cfg: &Config) -> Result<(), Failure> {
         ("cycle in GDP, %", gap),
         ("failures and entry in GDP, %", firms),
         ("electricity against the trend, %", power),
+        ("industrial water in 2050 over the start", middle),
         ("industrial water in 2099 over the start", water),
         ("failures of named firms per campaign", named),
     ] {
