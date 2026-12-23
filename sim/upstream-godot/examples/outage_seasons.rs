@@ -1,5 +1,5 @@
-//! Plays a package without player action and prints the large outages of every season, their pages and the
-//! time the seasons take.
+//! Plays a package without player action and prints the large outages of every season, their pages, what
+//! the economic model makes of them when it runs, and the time the seasons take.
 //!
 //! Usage: `UPSTREAM_DEV_KEEP_OFFICE=1 outage_seasons PACKAGE REGIONS REGION FROM TO [pages]`
 //! The regions directory must enable the outages and the hourly balance; without them the output shows the
@@ -7,9 +7,26 @@
 
 use std::path::Path;
 
+use upstream_game::economy2::shock;
 use upstream_game::modes::RunSetup;
+use upstream_game::turn::TurnResult;
 use upstream_godot::explain::{Ctx, causes::cause};
 use upstream_godot::{actions::Campaign, load_progress::Progress};
+
+/// Direct and total loss of the season in the economic model, million EUR, and the share whose cause is closed by missing electricity.
+fn losses(t: &TurnResult) -> String {
+    let Some(l) = t.economy2.as_ref().and_then(|r| r.losses.as_ref()) else {
+        return ",,".into();
+    };
+    let sum = |k: usize| l.rest[k] + l.cells.iter().map(|c| c.1[k]).sum::<f64>();
+    let all: f64 = (0..shock::CAUSES).map(sum).sum();
+    format!(
+        "{:.2},{:.2},{:.2}",
+        l.direct_meur,
+        l.total_meur,
+        sum(shock::ELECTRICITY) / all
+    )
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -31,7 +48,9 @@ fn main() {
         &Progress::none(),
     )
     .expect("the package loads");
-    println!("year,season,seconds,events,missing_mwh,cost_meur,household_delivered,largest");
+    println!(
+        "year,season,seconds,events,missing_mwh,cost_meur,household_delivered,gdp_direct_meur,gdp_loss_meur,from_electricity,largest"
+    );
     loop {
         let t = std::time::Instant::now();
         let o = c.advance(&mut g).expect("the season plays");
@@ -44,13 +63,14 @@ fn main() {
             .iter()
             .max_by(|a, b| a.unserved_mwh.total_cmp(&b.unserved_mwh));
         println!(
-            "{},{},{seconds:.3},{},{:.0},{:.1},{:.6},{}",
+            "{},{},{seconds:.3},{},{:.0},{:.1},{:.6},{},{}",
             o.year,
             o.season.code(),
             e.len(),
             e.iter().map(|x| x.unserved_mwh).sum::<f64>(),
             e.iter().map(|x| x.cost_meur).sum::<f64>(),
             o.summary.delivered_m3[0] / o.summary.requested_m3[0],
+            losses(&o.turn),
             largest.map_or(String::new(), |x| format!("{:?}", x.trigger)),
         );
         for m in o.messages.iter().filter(|m| m.kind == "blackout") {

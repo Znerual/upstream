@@ -133,7 +133,9 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
 - Goods can be stored (30 days), services cannot; electricity (`D`) and water (`E36`) stop their users in the same week. Users cover a shortage below the spare capacity by saving.
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
-- There is no cap on the total loss (decision of 2026-12-23). With the whole manufacturing of one state closed for 13 weeks the total loss over four seasons is 0.89 to 1.64 times the direct one.
+- Buyers move away from a supplier that delivers less and return to it as far as it delivers again; the share comes from the suppliers above their normal part. The return does not wait for a season without any loss, because outages by weather close a little somewhere in nearly every season
+  (test `a_tiny_loss_does_not_hold_up_the_recovery`).
+- There is no cap on the total loss (decision of 2026-12-23). With the whole manufacturing of one state closed for 13 weeks the total loss over four seasons is 0.90 to 1.65 times the direct one.
 - The solver replaces the national output gaps of floods and shortages (`mandatory::flood_effects`, `economy::output_gap`); the lasting capital losses of `links.rs` stay.
 - **Outages** (`shock::Outage`; in the game from `SeasonSummary::power_closed`, the capacity that every cell loses with ride-through and restart hours by `outage.md`, and `power_served`, the weeks in which it is lost): share of the demand for electricity and for water that is served, by state and week. In a week a cell loses `dependence x missing share` of its capacity.
   The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch

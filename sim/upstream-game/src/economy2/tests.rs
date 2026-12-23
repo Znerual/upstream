@@ -267,6 +267,39 @@ fn cycle_shocks_have_no_drift_with_crises() {
 }
 
 #[test]
+fn a_tiny_loss_does_not_hold_up_the_recovery() {
+    let cfg = config(|_| ());
+    let m = model(&cfg).expect("model");
+    let cells = m.weight.len();
+    let run = |after: f64| {
+        let disturbance = |cell: usize, share: f64| {
+            let mut closed = vec![0.0; cells];
+            closed[cell] = share;
+            Disturbance::flood(closed)
+        };
+        let mut state = None;
+        m.baseline
+            .season(&mut state, &disturbance(6, 0.9), &m.rules.shocks);
+        let last = disturbance(cells - 1, after);
+        (0..6)
+            .map(|_| {
+                m.baseline
+                    .season(&mut state, &last, &m.rules.shocks)
+                    .total_meur
+            })
+            .last()
+            .expect("seasons")
+    };
+    // Weather outages close a little somewhere in nearly every season.
+    let (calm, tiny) = (run(0.0), run(1e-6));
+    let normal = m.baseline.season_value_added();
+    assert!(
+        (calm - tiny).abs() < 1e-4 * normal,
+        "{calm} {tiny} {normal}"
+    );
+}
+
+#[test]
 fn flood_loss_is_bounded_and_ends() {
     let cfg = config(|_| ());
     let model = model(&cfg).expect("model");

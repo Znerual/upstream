@@ -424,23 +424,37 @@ impl Baseline {
             }
             // 5. Suppliers.
             let change = rules.supplier_change_per_week.value;
-            let back = if direct_season > 0.0 {
-                0.0
-            } else {
-                rules.supplier_return_per_week.value
-            };
+            let back = rules.supplier_return_per_week.value;
             for i in 0..n {
                 for st in 0..m {
+                    let at = |r: usize| (i * m + r) * m + st;
                     let mut sum = 0.0;
                     for r in 0..m {
-                        let t = &mut s.trade[(i * m + r) * m + st];
+                        let t = &mut s.trade[at(r)];
                         *t *= 1.0 + change * (fill[r * n + i] - 1.0);
                         sum += *t;
                     }
+                    (0..m).for_each(|r| s.trade[at(r)] /= sum.max(1e-12));
+                    // Buyers return to a supplier as far as it delivers, and leave those above their normal share for it. A loss
+                    // elsewhere does not hold them up.
+                    let short = |r: usize, trade: &[f64]| self.trade[at(r)] - trade[at(r)];
+                    let (mut missing, mut returned) = (0.0, 0.0);
                     for r in 0..m {
-                        let at = (i * m + r) * m + st;
-                        let t = s.trade[at] / sum.max(1e-12);
-                        s.trade[at] = t + back * (self.trade[at] - t);
+                        let d = short(r, &s.trade).max(0.0);
+                        missing += d;
+                        returned += d * fill[r * n + i];
+                    }
+                    if missing <= 0.0 {
+                        continue;
+                    }
+                    for r in 0..m {
+                        let d = short(r, &s.trade);
+                        let part = if d > 0.0 {
+                            fill[r * n + i]
+                        } else {
+                            returned / missing
+                        };
+                        s.trade[at(r)] += back * d * part;
                     }
                 }
             }
