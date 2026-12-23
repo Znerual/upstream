@@ -67,6 +67,8 @@ change hands per campaign; this number rests on the design value `named_sound_st
 **Off means unchanged.** `save_check compare` with three threads on the CPU, development lever that keeps the office: Ybbs at Greimpersdorf 590 seasons from 1950 to 2097 and Austria 16 seasons. The saved states (MessagePack) before and after the change are identical byte for byte, and so are
 outflow, score, state and facts. The printed hash of the country state differs because it covers the debug text of the structure, which has a new empty field.
 
+Repeated after the merge with main (af33f77): the same two campaigns, played by the code of main and by the merged code with the switch off, give identical saved states, and loaded saves with the model on still continue byte for byte.
+
 **Saves with the model on:** the state of the uninterrupted run and of the run loaded from the save are identical byte for byte (Ybbs, saved in 2090, 30 seasons; Austria, 4 seasons in the record). The state grows by 1.0 MB before compression.
 
 **Cost:** 0.16 ms a season on average, 0.6 ms at most (goal: below 50 ms).
