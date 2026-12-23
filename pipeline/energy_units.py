@@ -10,7 +10,8 @@ panel polygon (its centroid) belongs to the unit of the grid cell it lies in.
 State: the first digit of the municipality code that holds most residents of the unit (table unit-zones-<year>.csv of
 `upstream-cli demand`, rows without a `country`). A unit without residents of the country takes the state of the unit with
 such residents whose centre is nearest; it stays empty when it is abroad (with `--mask`: fewer than half of its cells inside
-the country; else: it has residents, all of another country).
+the country; else: it has residents, all of another country) and has no turbine or panel. The two files hold plants of the
+country only, so a border unit with a plant gets a state: the balance leaves units without a state out.
 
 Check of Austria (2026-12-22) against the energy balances of the federal states of Statistik Austria (generation 2023):
 PV panel area by state within 4 percentage points (largest: Upper Austria 28 % against 24 %), wind within 4 points
@@ -102,9 +103,11 @@ def shares(unit: np.ndarray, weight: np.ndarray, units: int) -> np.ndarray:
     return np.bincount(unit[inside], weight[inside], minlength=units) / weight.sum()
 
 
-def states(zones: pd.DataFrame, centres: np.ndarray, inside: np.ndarray | None) -> list[str]:
+def states(zones: pd.DataFrame, centres: np.ndarray, inside: np.ndarray | None,
+           plants: np.ndarray | None = None) -> list[str]:
     """Federal state of every unit; see the module documentation. `zones` has the columns unit, zone, country, persons
-    with text in zone and country; `inside` marks the units in the country (None: unknown)."""
+    with text in zone and country; `inside` marks the units in the country (None: unknown), `plants` those with a turbine
+    or panel."""
     units = len(centres)
     own = zones[zones.country == ""]
     by_state = own.assign(state=own.zone.str[0]).groupby(["unit", "state"]).persons.sum()
@@ -118,7 +121,7 @@ def states(zones: pd.DataFrame, centres: np.ndarray, inside: np.ndarray | None) 
     foreign = set(zones.unit[~zones.country.isin(["", "none"])])
     for u in range(units):
         abroad = not inside[u] if inside is not None else u in foreign
-        if not result[u] and not abroad:
+        if not result[u] and (not abroad or (plants is not None and plants[u])):
             nearest = known[int(np.argmin(((centres[known] - centres[u]) ** 2).sum(axis=1)))]
             result[u] = result[nearest]
     return result
@@ -168,8 +171,9 @@ def main() -> None:
         inside = np.bincount(of_cell, mask[rows, cols], minlength=units) / cells >= 0.5
     zones = pd.read_csv(args.zones, dtype={"zone": str, "country": str}, keep_default_na=False)
 
-    table = pd.DataFrame({"unit": range(units), "wind_share": shares(wind_unit, wind_mw, units),
-                          "pv_share": shares(pv_unit, area, units), "state": states(zones, centres, inside)})
+    wind_share, pv_share = shares(wind_unit, wind_mw, units), shares(pv_unit, area, units)
+    table = pd.DataFrame({"unit": range(units), "wind_share": wind_share, "pv_share": pv_share,
+                          "state": states(zones, centres, inside, wind_share + pv_share > 0)})
     args.out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(args.out, index=False, float_format="%.10g")
     rated = sum(rating_mw(e.get("tags", {}).get("generator:output:electricity")) > 0 for e in turbines)

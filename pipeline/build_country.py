@@ -17,7 +17,8 @@ validate after it), seeds (the seed of every donor and zone by calibration-perio
 rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
 (population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
 package years), energy (share of every unit in the national wind and PV capacity, its federal state and the capacity
-per year in energy/, only with `[sources] energy` in region.toml; build_region.energy_tables), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
+per year and the hourly wind of the states in energy/, copied into the package; only with `[sources] energy` in region.toml
+or `--energy SOURCE`; build_region.energy_tables, install_energy), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
@@ -934,9 +935,19 @@ class Country:
         if bands is None:
             return []
         return ["--glaciers", bands, "--glacier-donor", self.config["glaciers"]["donor"]]
+
     def energy(self):
-        """Wind and PV per unit and the national capacity (build_region.energy_tables, opt-in)."""
-        br.energy_tables(self.dir, self.units(), self.region, self.force, national=True)
+        """Wind and PV per unit, the national capacity and the hourly wind of the states (build_region.energy_tables,
+        opt-in); put into an existing package, whose flood record is shipped again."""
+        country = self.config["country"]
+        br.energy_tables(self.dir, self.units(), self.region, self.force, national=True, region_name=country)
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_energy() and (out / br.MANIFEST).exists() and br.install_energy(out, self.dir):
+            br.ship_flood_record(out, country)
+
+    def with_energy(self) -> bool:
+        """Whether the country opted in to the energy tables (`[sources] energy` in region.toml or `--energy`)."""
+        return "energy" in self.region["sources"]
 
     def population(self):
         """Population per cell (GHS-POP scaled to the municipal censuses, population.rs) and the demand tables of
@@ -1130,6 +1141,8 @@ class Country:
         table = self.dir / "flood" / units.name / "exposure.csv"
         if table.exists():
             br.install_flood_maps(out, table, self.config["country"])
+        if self.with_energy():
+            br.install_energy(out, self.dir)
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
@@ -1364,8 +1377,13 @@ def main() -> None:
     parser.add_argument("--validation-folder",
                         help="step validate: output folder in data/processed/<name>/ (default [validation] folder, "
                              "else validation)")
+    parser.add_argument("--energy", metavar="SOURCE",
+                        help="opt in to the energy tables of the hourly electricity balance (osm-boku-eurostat) without "
+                             "[sources] energy in region.toml: steps energy and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
+    if args.energy:
+        country.region["sources"]["energy"] = args.energy
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     country.threads, country.batch = args.threads, args.batch
     if args.validation_folder:

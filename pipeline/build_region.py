@@ -124,8 +124,10 @@ def run_parallel(commands: list, concurrent: int) -> list:
         return [f.result() for f in futures]
 
 
-def energy_tables(folder: pathlib.Path, units: pathlib.Path, region: dict, force: bool, national: bool) -> None:
-    """Step `energy` of a catchment or (`national`) country folder: `energy/units-energy.csv` and `energy/capacity.csv`.
+def energy_tables(folder: pathlib.Path, units: pathlib.Path, region: dict, force: bool, national: bool,
+                  region_name: str = "") -> None:
+    """Step `energy` of a catchment or (`national`) country folder: `energy/units-energy.csv` and `energy/capacity.csv`,
+    for a country also `wind-shape.bin` and `wind-shape.json` (needs the hourly reanalysis of the step climate).
     Does nothing without `[sources] energy` in region.toml. The unit table needs the step population (its
     unit-zones table of the same units)."""
     source = region["sources"].get("energy")
@@ -147,6 +149,42 @@ def energy_tables(folder: pathlib.Path, units: pathlib.Path, region: dict, force
                *(["--mask", mask] if mask.with_suffix(".bin").exists() else []))
     if force or not (out / "capacity.csv").exists():
         python("energy_capacity.py", ROOT / "data/raw/eurostat", geo, out / "capacity.csv")
+    # The hourly wind of every state (`upstream-cli power shapes`). A catchment holds part of the national capacity only, so
+    # the hourly balance of the country cannot run on its package: no shapes.
+    if national and (force or not (out / "wind-shape.bin").exists()):
+        settings = ROOT / "regions" / region_name / "power_balance.toml"
+        offset = tomllib.loads(settings.read_text())["utc_offset_h"]["value"]
+        run(CLI, "power", "shapes", folder / "era5land-raw", "--units", units, "--energy", out / "units-energy.csv",
+            "--utc-offset", offset, "--out", out)
+
+
+ENERGY_FILES = ["units-energy.csv", "capacity.csv", "wind-shape.bin", "wind-shape.json"]
+ENERGY_CODE = ["pipeline/energy_units.py", "pipeline/energy_capacity.py", "sim/upstream-cli/src/power_cmd.rs",
+               "sim/upstream-sim/src/power/shapes.rs"]
+
+
+def install_energy(out: pathlib.Path, folder: pathlib.Path) -> bool:
+    """Copies the energy tables of the country folder into the package as `energy/` and records the section `energy` of the
+    manifest. Only for a region that opted in: the callers check that, a package without `energy/` stays as it is. The
+    flood record of the package has to be shipped again after it (`ship_flood_record`). Returns whether it copied."""
+    source, target = folder / "energy", out / "energy"
+    missing = [name for name in ENERGY_FILES if not (source / name).exists()]
+    if missing:
+        print(f"energy: {source} lacks {', '.join(missing)}; the package gets no energy tables")
+        return False
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ENERGY_FILES:
+        shutil.copyfile(source / name, target / name)
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest.setdefault("exporters", {})["energy"] = {
+        "code": {c: sha256(ROOT / c) for c in ENERGY_CODE},
+        "inputs": {repo_path(source / name): sha256(source / name) for name in ENERGY_FILES},
+        "outputs": {f"energy/{name}": sha256(target / name) for name in ENERGY_FILES},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"energy: {target} ({sum((target / n).stat().st_size for n in ENERGY_FILES) // 1024} KB)")
+    return True
 
 
 # --- eHYD (Austria) -----------------------------------------------------------------------

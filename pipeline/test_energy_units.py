@@ -43,3 +43,6 @@ def test_state_from_residents_else_the_nearest_unit_unless_abroad():
     assert states(zones, centres, None) == ["1", "9", "9", "", "1"]
     # With the country mask, a unit without residents abroad stays empty as well.
     assert states(zones, centres, np.array([True, True, True, False, False])) == ["1", "9", "9", "", ""]
+    # A plant of the country gives a border unit the nearest state all the same.
+    plants = np.array([False, False, False, True, False])
+    assert states(zones, centres, np.array([True, True, True, False, False]), plants) == ["1", "9", "9", "1", ""]
