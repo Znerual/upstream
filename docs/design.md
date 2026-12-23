@@ -421,6 +421,8 @@ then 19-22):
     conflict with ecology and fishing, and the player's energy levers of section 3.5 (generation mix and a
     carbon price) replacing the single energy-transition multiplier; hydropower makes about 60 percent of
     Austria's electricity, so it is the main energy-water-ecology trade-off of the country.
+    Extension (opt-in, off): an hourly electricity balance with wind and solar from the weather of every unit and parks the
+    player builds; a grid of nine regions is only a design note (`docs/modules/power.md`).
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
     the Austrian erosivity, EPIC K from SoilGrids, Desmet-Govers LS, C by land-cover group, P), connectivity-based
     delivery (Borselli IC, Vigiak SDR), reach transport with the SWAT simplified Bagnold capacity, excess-shear channel
