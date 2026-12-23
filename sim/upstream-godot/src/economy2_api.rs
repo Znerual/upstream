@@ -89,9 +89,9 @@ impl UpstreamActions {
         d
     }
 
-    /// The named firms: `name`, `fictional` (a generated name), `simulated` (from the end of the record on every figure of a firm is
-    /// simulated and says nothing about the real one), `product`, `state`, `share` of its cell, `equity` and `cash` in percent
-    /// of the balance sheet (missing for sections without data), `source` and `flag` of its size; and `failed` of the last season.
+    /// The named firms: `name`, `fictional` (a generated name), `product`, `state`, `share` of its cell, `equity` and `cash` in percent
+    /// of the balance sheet (generated firms only: that of a real firm is not known), `source` and `flag` of its size; and `failed` of the last season. The
+    /// interface has to say that the future of a real name is simulated: `simulated_from`, the first year of it.
     #[func]
     fn economy_firms(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -107,7 +107,6 @@ impl UpstreamActions {
             let mut x = VarDictionary::new();
             x.set("name", &GString::from(name.as_str()));
             x.set("fictional", fictional);
-            x.set("simulated", r.active);
             x.set(
                 "product",
                 &GString::from(m.tables.products[f.product].as_str()),
@@ -117,7 +116,8 @@ impl UpstreamActions {
                 &GString::from(m.tables.states[f.state].name.as_str()),
             );
             x.set("share", m.firms.named_share[i]);
-            if m.firms.named_group[i].is_some() {
+            // The balance sheet of a real firm is not known: only that of a generated one is shown.
+            if fictional && m.firms.named_group[i].is_some() {
                 x.set("equity", s.firms.equity[i]);
                 x.set("cash", s.firms.cash[i]);
             }
@@ -137,6 +137,9 @@ impl UpstreamActions {
             failed.push(&x);
         }
         d.set("failed", &failed);
+        if let Some(g) = c.config().gdp.as_ref() {
+            d.set("simulated_from", i64::from(g.projection_start_year()));
+        }
         d
     }
 

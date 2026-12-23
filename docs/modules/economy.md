@@ -116,7 +116,8 @@ margin moves around the quartiles of the section with a persistence of 0.7 a yea
 - **Entry**: +0.05 points of the birth rate per point of GDP growth (estimate, not significant without 2020) and per point of margin (design).
 - **Feedback**: a failure takes the share of the firm out of its group; competitors take over 70 % at once and 15 % of the rest each quarter. Only failures above the normal rate count, because the normal ones are part of the trend.
 - **Named firms** cannot fail before the end of the record. The place of a failed firm goes to a successor with a generated name, flagged `fictional`. `firms.names = "generated"` replaces all real names.
-  Their owners restore capital faster (`named_refill`), because the quartiles describe mostly small firms. This is a design value: it gives about 60 failures of named firms per campaign to 2100; without it there would be about 260.
+  Their balance sheets are not known, so they start at the median of the section or above (`named_sound_start`) and the interface shows no equity of a real firm. This gives about 55 failures of
+  named firms per campaign to 2100; with a start from the whole distribution it would be about 260.
 - The interest rate and the price of electricity act only here; an effect on demand was not significant in Austria.
 - Sections without ratios (such as A, B, D, E, K, O to S) or without demography in `economy2.toml` have no failing firms; named firms there follow their cell.
 
@@ -159,11 +160,11 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 | coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights | measured |
 | insolvency thresholds in kind, class of inputs that cannot be stored | published |
 | location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry | estimated |
-| gap correction, crisis interval, loss cap, takeover, entrant size, refill of named firms, water intensity, import replacement, change of suppliers | game design |
+| gap correction, crisis interval, loss cap, takeover, entrant size, start of named firms, water intensity, import replacement, change of suppliers | game design |
 
 ## 10. Limits
 
 - Trade between the states, the sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
-- The structure of 2022 holds to 2100: no technical change, no new industries.
+- The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
 - Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).

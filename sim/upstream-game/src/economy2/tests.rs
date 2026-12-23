@@ -313,8 +313,7 @@ fn floods_hit_the_states_of_the_workplaces() {
 
 #[test]
 fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
-    // Without the support of their owners, so that two named firms are enough to see a failure.
-    let cfg = config(|r| r.firms.named_refill.value = 0.0);
+    let cfg = config(|_| ());
     let model = model(&cfg).expect("model");
     let rules = &model.rules.firms;
     let run = |demand: f64, named: bool| {
@@ -339,7 +338,15 @@ fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
     let (calm, slump) = (run(0.0, false), run(-0.1, true));
     assert!(slump.0 > 1.3 * calm.0, "{calm:?} {slump:?}");
     assert_eq!(calm.1, 0);
-    assert!(slump.1 > 0);
+    assert!(run(-0.3, true).1 > 0);
+    let start = |sound: bool| {
+        let cfg = config(|r| r.firms.named_sound_start.value = sound);
+        let m = super::model(&cfg).expect("model").clone();
+        (0..20)
+            .map(|seed| m.firms.start(seed, &m.rules.firms).equity[0])
+            .fold(f64::INFINITY, f64::min)
+    };
+    assert!(start(true) >= 30.0 && start(false) < 30.0);
     // Shares of named firms are capped, and a successor has a generated name.
     assert!(model.firms.named_share.iter().all(|s| *s <= 0.6));
     assert_eq!(model.firm_name(0, 0), ("Alpha Foods".into(), false));

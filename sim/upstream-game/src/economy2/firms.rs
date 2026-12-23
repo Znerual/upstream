@@ -14,7 +14,7 @@
 //! section with a persistence per year. Equity and cash take the profit; above their target a share is paid out, below it owners
 //! and banks restore a share.
 
-use super::rules::{FirmRules, SectionRules};
+use super::rules::{FirmRules, NameParts, SectionRules};
 use super::tables::{NamedFirm, Ratios};
 use crate::rng;
 
@@ -258,6 +258,9 @@ impl Firms {
             }
             let (equity, cash, debt) = self.group_of(f).map_or((0.0, 0.0, 0.0), |g| {
                 let q = &self.groups[g].ratios;
+                if f < self.named_group.len() && rules.named_sound_start.value {
+                    (z[0], z[1]) = (z[0].abs(), z[1].abs());
+                }
                 (
                     at(&q.equity, z[0]).clamp(-25.0, 95.0),
                     at(&q.cash, z[1]).max(0.0),
@@ -318,8 +321,6 @@ impl Firms {
                 *v += profit;
                 let share = if *v > target {
                     rules.payout_share.value
-                } else if f < named {
-                    g.rules.refill.max(rules.named_refill.value)
                 } else {
                     g.rules.refill
                 };
@@ -390,32 +391,14 @@ impl Firms {
     }
 }
 
-/// A generated firm name (fictional), from syllables and a word for the business.
-pub fn generated_name(seed: u64, section: char) -> String {
-    const FIRST: [&str; 16] = [
-        "Al", "Bre", "Dor", "El", "Fal", "Gra", "Hol", "Kar", "Lin", "Mor", "Nor", "Ost", "Ra",
-        "Sel", "Tor", "Wal",
-    ];
-    const SECOND: [&str; 16] = [
-        "bach", "den", "fels", "garn", "heim", "kon", "lau", "mar", "nau", "rath", "sen", "tal",
-        "tner", "vik", "wert", "zen",
-    ];
-    let word = match section {
-        'B' => "Rohstoff",
-        'C' => "Werke",
-        'D' => "Energie",
-        'E' => "Umwelt",
-        'F' => "Bau",
-        'G' => "Handel",
-        'H' => "Transport",
-        'I' => "Gastronomie",
-        'J' => "Daten",
-        'L' => "Immobilien",
-        'M' => "Technik",
-        _ => "Service",
-    };
+/// A generated firm name (fictional), from two syllables, a word for the business and the legal form of the region's table.
+pub fn generated_name(seed: u64, section: &str, parts: &NameParts) -> String {
     let mut s = seed;
-    let a = rng::next_u64(&mut s) as usize % FIRST.len();
-    let b = rng::next_u64(&mut s) as usize % SECOND.len();
-    format!("{}{} {word} GmbH", FIRST[a], SECOND[b])
+    let mut pick = |list: &[String]| -> String {
+        let i = rng::next_u64(&mut s) as usize % list.len().max(1);
+        list.get(i).cloned().unwrap_or_default()
+    };
+    let name = pick(&parts.first) + &pick(&parts.second);
+    let word = parts.words.get(section).unwrap_or(&parts.other_word);
+    [name.as_str(), word, &parts.legal_form].join(" ")
 }

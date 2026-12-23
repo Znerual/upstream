@@ -56,7 +56,7 @@ names = { value = "real", status = "game design", source = "Decision of the proj
 sample_per_group = { value = 40, status = "game design", source = "Synthetic firms per section and state; more reduce the noise of the insolvency rate and cost time." }
 named_share_cap = { value = 0.6, status = "game design", source = "Head offices report sales made in other states and abroad; caps the share of one firm in its cell." }
 named_total_cap = { value = 0.9, status = "game design", source = "The rest of a cell stays with unnamed firms." }
-named_refill = { value = 0.25, status = "game design", source = "The quartiles and insolvency rates describe all firms, most of them small. Named firms are large or belong to groups whose owners restore missing capital faster; no rate of their own is known." }
+named_sound_start = { value = true, status = "game design", source = "No balance sheet of a named firm is known here. A real firm must not start with invented weak figures, so equity and cash start at the median of the section or above. About a quarter of a percent of the named firms then fails in a year." }
 equity_threshold = { value = -30.0, status = "estimated", source = "Percent of the balance sheet, chosen with cash_threshold so that the normal insolvency rate is met. SIMA (Puhr and Schneider 2021, OeNB) uses thresholds of equity and liquidity." }
 cash_threshold = { value = -10.0, status = "estimated", source = "As equity_threshold; an overdraft of a tenth of the balance sheet." }
 quality_loadings = { value = [0.6, 0.5, -0.5, 0.6], status = "estimated", source = "Equity, cash, bank debt and margin on the common quality of a firm; the published quartiles give no correlations." }

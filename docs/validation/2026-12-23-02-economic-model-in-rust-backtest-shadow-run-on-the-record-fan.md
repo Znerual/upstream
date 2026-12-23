@@ -48,8 +48,8 @@ Users now save as much as a producer can do more (5 %).
 **Firms.** Simulated insolvency rates in calm times against the normal ones: C 0.84 (0.8), F 1.79 (2.1), G 0.95 (0.9), H 1.74 (2.1), I 1.79 (1.8), J 0.70 (0.7), L 0.32 (0.3), M 0.47 (0.5), N 1.42 (1.6) % a year. Demand 3 % lower for two years raises them
 by 3 to 29 % (prototype +30 % on average; here measured over five years, so the effect is diluted), one point of interest by 2 to 17 % (real estate +61 %), electricity twice as dear by 1 to 27 %.
 
-**Projection to 2100, 20 seeds:** the cycle moves GDP by -6.7 to +9.1 % (5 to 95 %) against the trend, failures and entry by -0.3 to +0.3 %. Industrial water in 2099 is 1.15 (0.97 to 1.33) times that of 2028. 59 (38 to 94) of the 378 named firms' places
-change hands per campaign; this number rests on the design value `named_refill` (about 260 without it, about 10 with 0.4).
+**Projection to 2100, 20 seeds:** the cycle moves GDP by -6.7 to +9.1 % (5 to 95 %) against the trend, failures and entry by -0.3 to +0.3 %. Industrial water in 2099 is 1.15 (0.97 to 1.33) times that of 2028. 55 (36 to 83) places of the 378 named firms
+change hands per campaign; this number rests on the design value `named_sound_start` (about 260 without it).
 
 **Off means unchanged.** `save_check compare` with three threads on the CPU, development lever that keeps the office: Ybbs at Greimpersdorf 590 seasons from 1950 to 2097 and Austria 16 seasons. The saved states (MessagePack) before and after the change are identical byte for byte, and so are
 outflow, score, state and facts. The printed hash of the country state differs because it covers the debug text of the structure, which has a new empty field.

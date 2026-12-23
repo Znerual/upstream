@@ -27,3 +27,22 @@ J = { insolvency_rate = 0.7, birth_rate = 8.0, refill = 0.17 }
 L = { insolvency_rate = 0.3, birth_rate = 6.0, refill = 0.12 }
 M = { insolvency_rate = 0.5, birth_rate = 7.0, refill = 0.19 }
 N = { insolvency_rate = 1.6, birth_rate = 11.6, refill = 0.02 }
+
+# Parts of generated firm names (fictional; flagged in the interface). A combination may resemble a real name by chance.
+[names]
+first = ["Al", "Bre", "Dor", "El", "Fal", "Gra", "Hol", "Kar", "Lin", "Mor", "Nor", "Ost", "Ra", "Sel", "Tor", "Wal"]
+second = ["bach", "den", "fels", "garn", "heim", "kon", "lau", "mar", "nau", "rath", "sen", "tal", "tner", "vik", "wert", "zen"]
+other_word = "Service"
+legal_form = "GmbH"
+[names.words]
+B = "Rohstoff"
+C = "Werke"
+D = "Energie"
+E = "Umwelt"
+F = "Bau"
+G = "Handel"
+H = "Transport"
+I = "Gastronomie"
+J = "Daten"
+L = "Immobilien"
+M = "Technik"

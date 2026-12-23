@@ -150,8 +150,8 @@ pub struct FirmRules {
     pub cash_threshold: Sourced<f64>,
     /// Loadings of equity, cash, bank debt and margin on the common quality of a firm.
     pub quality_loadings: Sourced<[f64; 4]>,
-    /// Least share of missing equity and cash that the owners of a named firm restore in a quarter.
-    pub named_refill: Sourced<f64>,
+    /// Named firms start with at least the median equity and cash of their section.
+    pub named_sound_start: Sourced<bool>,
     pub margin_persistence_year: Sourced<f64>,
     /// Labour cost that adjusts within the quarter, share of sales, and the bounds of the contribution margin.
     pub flexible_labour_share: Sourced<f64>,
@@ -215,6 +215,18 @@ pub struct SectionRules {
     pub refill: f64,
 }
 
+/// Parts of generated firm names.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NameParts {
+    pub first: Vec<String>,
+    pub second: Vec<String>,
+    /// Word for the business by section letter, and for the sections without one.
+    pub words: BTreeMap<String, String>,
+    pub other_word: String,
+    pub legal_form: String,
+}
+
 /// `regions/<region>/economy2.toml`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -225,6 +237,7 @@ pub struct CountryRules {
     #[serde(default)]
     pub replace: toml::Table,
     pub sections: Sourced<BTreeMap<String, SectionRules>>,
+    pub names: NameParts,
 }
 
 fn merge(base: &mut toml::Table, layer: &toml::Table) {
@@ -300,7 +313,6 @@ fn check(r: &Rules) -> Result<(), String> {
             s.supplier_return_per_week.value,
         ),
         ("firms.named_share_cap", f.named_share_cap.value),
-        ("firms.named_refill", f.named_refill.value),
         ("firms.named_total_cap", f.named_total_cap.value),
         (
             "firms.margin_persistence_year",

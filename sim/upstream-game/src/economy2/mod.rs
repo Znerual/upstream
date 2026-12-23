@@ -35,7 +35,7 @@ use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
 use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
-use rules::{CountryRules, FirmNames, Rules, TrendSource};
+use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
 use shock::{Baseline, ShockState};
 use tables::Tables;
 use upstream_sim::water_use::allocate::Sector;
@@ -60,6 +60,7 @@ pub struct Model {
     pub cycle: Cycle,
     pub firms: Firms,
     pub baseline: Baseline,
+    names: NameParts,
     /// Value added of every cell embodied in a component of final demand, share of the country's value added.
     embodied: [Vec<f64>; 5],
     /// Share of a cell in the value added.
@@ -289,6 +290,7 @@ impl Model {
             electricity,
             electricity_homes: homes / used.max(1e-12),
             cycle: process,
+            names: country.names.clone(),
             rules: rules.clone(),
             tables,
         })
@@ -485,12 +487,9 @@ impl Model {
         if generation == 0 && self.rules.firms.names.value == FirmNames::Real {
             return (f.name.clone(), false);
         }
-        let section = self.tables.products[f.product]
-            .chars()
-            .next()
-            .unwrap_or('N');
+        let section = &self.tables.products[f.product][..1];
         let seed = (firm as u64) << 16 | u64::from(generation);
-        (firms::generated_name(seed, section), true)
+        (firms::generated_name(seed, section, &self.names), true)
     }
 
     /// Paths of the gap of the cycle from `from` on, percent.
