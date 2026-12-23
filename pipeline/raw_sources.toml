@@ -693,7 +693,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-eurostat"
 group = "exp"
 licence = "CC BY 4.0 (Eurostat copyright notice); data of countries outside the EU, EFTA and the candidate countries not for commercial reuse: the non-European cells of the figaro-* files stay offline"
-notes = "Austrian and euro-area tables of docs/research/economy-data.md (input-output, quarterly and regional accounts, surveys, business demography, FIGARO)."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Austrian and euro-area tables of docs/research/economy-data.md (input-output, quarterly and regional accounts, surveys, business demography, FIGARO)."
 
 [[source]]
 folder = "economy-statistik-austria"
@@ -701,7 +701,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-statistik-austria"
 group = "exp"
 licence = "CC BY 4.0 (Statistik Austria open data)"
-notes = "Workplaces by municipality, activity codes of the register numbers, national and regional accounts."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Workplaces by municipality, activity codes of the register numbers, national and regional accounts."
 
 [[source]]
 folder = "economy-oenb"
@@ -709,7 +709,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-oenb"
 group = "exp"
 licence = "CC BY 4.0 (OeNB on data.gv.at)"
-notes = "Quartiles of balance-sheet ratios by activity and size class, 2020-2024."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Quartiles of balance-sheet ratios by activity and size class, 2020-2024."
 
 [[source]]
 folder = "economy-outlook"
@@ -717,7 +717,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-outlook"
 group = "exp"
 licence = "OECD data terms (any use with attribution); European Commission CC BY 4.0"
-notes = "OECD long-term scenarios and leading indicators, Ageing Reports 2024 and 2027."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). OECD long-term scenarios and leading indicators, Ageing Reports 2024 and 2027."
 
 [[source]]
 folder = "economy-pwt"
@@ -733,7 +733,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-gleif"
 group = "exp"
 licence = "CC0 1.0 (GLEIF)"
-notes = "About 540 MB: all legal entities and parent relations of the publication of the day (the content changes daily)."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). About 540 MB: all legal entities and parent relations of the publication of the day (the content changes daily)."
 
 [[source]]
 folder = "economy-wikidata"
@@ -741,7 +741,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-wikidata"
 group = "exp"
 licence = "CC0 1.0 (Wikidata)"
-notes = "Firms with revenue or employees and Austrian firms, from the QLever mirror (600 s of query time an hour)."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Firms with revenue or employees and Austrian firms, from the QLever mirror (600 s of query time an hour)."
 
 [[source]]
 folder = "economy-esef"
@@ -757,7 +757,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-sec"
 group = "exp"
 licence = "Public domain (US SEC, XBRL frames API)"
-notes = "Annual revenue of the US filers 2019-2025."
+notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Annual revenue of the US filers 2019-2025."
 
 [[source]]
 folder = "economy-links"

@@ -27,12 +27,14 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import economy_firms as ef  # noqa: E402 - the folder of this script is not on the path with python -I
+import economy_firms as ef
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PRODUCTS = ("A01 A02 A03 B C10-12 C13-15 C16 C17 C18 C19 C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31_32 C33 D E36 E37-39 F "
-            "G45 G46 G47 H49 H50 H51 H52 H53 I J58 J59_60 J61 J62_63 K64 K65 K66 L68B L68A M69_70 M71 M72 M73 M74_75 N77 N78 N79 "
-            "N80-82 O P Q86 Q87_88 R90-92 R93 S94 S95 S96 T").split()
+PRODUCTS = ["A01", "A02", "A03", "B", "C10-12", "C13-15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23",
+            "C24", "C25", "C26", "C27", "C28", "C29", "C30", "C31_32", "C33", "D", "E36", "E37-39", "F", "G45", "G46",
+            "G47", "H49", "H50", "H51", "H52", "H53", "I", "J58", "J59_60", "J61", "J62_63", "K64", "K65", "K66",
+            "L68B", "L68A", "M69_70", "M71", "M72", "M73", "M74_75", "N77", "N78", "N79", "N80-82", "O", "P", "Q86",
+            "Q87_88", "R90-92", "R93", "S94", "S95", "S96", "T"]
 # Final uses of the table: households, non-profit institutions, government, investment, stocks, valuables, exports.
 FINAL = {"P3_S14": "households", "P3_S15": "npish", "P3_S13": "government", "P51G": "investment", "P52": "stocks",
          "P53": "valuables", "P6": "exports"}
@@ -194,10 +196,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("country", help="folder in regions/ and data/processed/")
     parser.add_argument("--package", type=pathlib.Path, help="package with demand/unit-zones-*.csv (default data/export/<country>)")
+    parser.add_argument("--units", type=pathlib.Path, help="write only the table of the units by state of --package to this file")
     parser.add_argument("--keep-firms", action="store_true", help="keep existing firm tables (the entity register is large)")
     args = parser.parse_args()
     settings = tomllib.loads((ROOT / "regions" / args.country / "economy_tables.toml").read_text())
     raw, code = ROOT / "data/raw", settings["country"]
+    package = args.package or ROOT / "data/export" / args.country
+    if args.units:
+        table = unit_states(max(package.glob("demand/unit-zones-*.csv")),
+                            raw / "economy-statistik-austria/OGDEXT_AEST_GEMTAB_1.csv")
+        args.units.parent.mkdir(parents=True, exist_ok=True)
+        table.to_csv(args.units, index=False)
+        return
     out = ROOT / "data/processed" / args.country / "economy/inputs"
     out.mkdir(parents=True, exist_ok=True)
     eurostat = raw / "economy-eurostat"
@@ -214,9 +224,6 @@ def main() -> None:
     write("quarterly.csv", quarterly(eurostat, code, settings["quarter_first"]).rename_axis("quarter").reset_index(), 3)
     write("trend.csv", outlook(raw / "economy-outlook/ageing-report-2027-country-fiches.xlsx", settings["outlook_sheet"]))
     write("firm_ratios.csv", firm_ratios(raw / "economy-oenb/jahresabschluss-abschnitte.xlsx"), 3)
-    package = args.package or ROOT / "data/export" / args.country
-    write("unit_states.csv", unit_states(sorted(package.glob("demand/unit-zones-*.csv"))[-1],
-                                         raw / "economy-statistik-austria/OGDEXT_AEST_GEMTAB_1.csv"))
     if args.keep_firms and (out / "firms.csv").exists():
         return
     rates = ef.Rates(eurostat / "ert_bil_eur_a.csv")

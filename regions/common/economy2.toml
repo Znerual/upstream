@@ -32,7 +32,7 @@ fan_paths = { value = 200, status = "game design", source = "Number of paths of 
 
 # Used only when the tables of a package are built (upstream-cli economy build).
 [split]
-location_quotient_exponent = { value = 0.3, status = "published", source = "Delta of the Flegg location quotient; 0.3 is the usual value of the literature since Flegg and Webber 2000 (docs/research/economy-model.md, section 5)." }
+location_quotient_exponent = { value = 0.3, status = "estimated", source = "Delta of the Flegg location quotient, a usual value of the literature; the multiplier inside a state is 1.31 with 0.3, 1.38 with 0.2 and 1.25 with 0.4 (docs/research/economy-model.md). No Austrian table by states exists to test it." }
 distance_exponent = { value = 1.0, status = "estimated", source = "Exponent of the distance in the gravity prior of the trade between states; no survey of the trade between the states exists." }
 
 [states]
@@ -56,6 +56,7 @@ names = { value = "real", status = "game design", source = "Decision of the proj
 sample_per_group = { value = 40, status = "game design", source = "Synthetic firms per section and state; more reduce the noise of the insolvency rate and cost time." }
 named_share_cap = { value = 0.6, status = "game design", source = "Head offices report sales made in other states and abroad; caps the share of one firm in its cell." }
 named_total_cap = { value = 0.9, status = "game design", source = "The rest of a cell stays with unnamed firms." }
+named_refill = { value = 0.25, status = "game design", source = "The quartiles and insolvency rates describe all firms, most of them small. Named firms are large or belong to groups whose owners restore missing capital faster; no rate of their own is known." }
 equity_threshold = { value = -30.0, status = "estimated", source = "Percent of the balance sheet, chosen with cash_threshold so that the normal insolvency rate is met. SIMA (Puhr and Schneider 2021, OeNB) uses thresholds of equity and liquidity." }
 cash_threshold = { value = -10.0, status = "estimated", source = "As equity_threshold; an overdraft of a tenth of the balance sheet." }
 quality_loadings = { value = [0.6, 0.5, -0.5, 0.6], status = "estimated", source = "Equity, cash, bank debt and margin on the common quality of a firm; the published quartiles give no correlations." }

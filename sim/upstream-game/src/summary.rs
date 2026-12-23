@@ -622,11 +622,18 @@ pub struct SummaryBuilder {
     safe_people: f64,
     cholera_cases: f64,
     cholera_deaths: f64,
+    /// Water by unit, only after [`SummaryBuilder::keep_units`].
+    units: Option<std::collections::BTreeMap<usize, (PerSector, PerSector)>>,
 }
 
 impl SummaryBuilder {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Also collects the water asked and delivered by unit (`SeasonSummary::unit_supply`).
+    pub fn keep_units(&mut self) {
+        self.units.get_or_insert_default();
     }
 
     /// Add one allocation (a day, or `days` identical days).
@@ -636,6 +643,11 @@ impl SummaryBuilder {
             let del = c.delivered_m3d * days;
             self.requested[c.sector as usize] += req;
             self.delivered[c.sector as usize] += del;
+            if let Some(units) = self.units.as_mut() {
+                let u = units.entry(c.node).or_default();
+                u.0[c.sector as usize] += req;
+                u.1[c.sector as usize] += del;
+            }
             if c.sector == Sector::Household {
                 if roles.rural.contains(&c.node) {
                     self.rural_req += req;
@@ -736,7 +748,16 @@ impl SummaryBuilder {
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
-            unit_supply: Vec::new(),
+            unit_supply: self
+                .units
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(unit, (requested_m3, delivered_m3))| UnitWater {
+                    unit,
+                    requested_m3,
+                    delivered_m3,
+                })
+                .collect(),
         }
     }
 }

@@ -22,6 +22,8 @@ record, parameters, demand, rules, the trained weather generator. The save holds
 
 - the campaign: country state with its random generator, works, laws, research, the open plan, the last season's
   outcome, the histories behind the charts and windows;
+- with the opt-in economic model (`docs/modules/economy.md`) its state in the country state: cycle, stocks, firms and random stream. A
+  save without it starts the model fresh, and a game without the model drops it and takes its factors out of the GDP;
 - the basin with all its layers (soil, rivers, lakes and reservoirs, aquifer, karst, snow, glaciers, quality, land cover,
   wetlands, sediment, recharge works, river leakage, hourly step), and the natural reference of the ecology model;
 - the climate of the game (world emissions, the three FaIR runs, summits, pledges, the collapse of the Atlantic circulation with

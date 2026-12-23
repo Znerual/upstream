@@ -318,6 +318,8 @@ impl Firms {
                 *v += profit;
                 let share = if *v > target {
                     rules.payout_share.value
+                } else if f < named {
+                    g.rules.refill.max(rules.named_refill.value)
                 } else {
                     g.rules.refill
                 };

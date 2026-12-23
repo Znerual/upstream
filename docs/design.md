@@ -530,6 +530,13 @@ then 19-22):
     The reference campaign scores were measured again on 2026-12-22 (validation entries 2026-12-22-05 and 2026-12-22-06), the post-2028 GDP
     path included; the scenario targets still hold.
 
+26. Economic model with products, states and firms (core done 2026-12-23, `docs/modules/economy.md`; opt-in, off): a seeded business cycle driven by the
+    euro area and confidence, demand through 64 products in nine states, a weekly solver for seasons with floods and shortages, firms with balance sheets that fail and
+    are founded, employment, industrial water and electricity. In the record it is a shadow; from 2028 each coupling has its switch.
+    The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
+    choices are values in `regions/common/economy2.toml`. Open: a window for the economy, supplier names from procurement notices, equity of real firms from the company register,
+    the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
+
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads

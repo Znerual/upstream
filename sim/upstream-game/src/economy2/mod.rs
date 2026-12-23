@@ -282,16 +282,7 @@ impl Model {
                 &energy,
                 &rules.firms,
             ),
-            baseline: Baseline::new(
-                &tables.coefficients,
-                &c.output,
-                &tables.home_demand(),
-                &c.demand[split::EXPORTS],
-                &c.value_added,
-                &c.trade,
-                &tables.products,
-                &rules.shocks,
-            ),
+            baseline: Baseline::new(&tables, &rules.shocks),
             embodied,
             weight: c.value_added.iter().map(|v| v / total).collect(),
             water,
@@ -668,7 +659,12 @@ pub fn step(
     floods: &[FloodDamage],
     electricity_price: f64,
 ) -> Option<Report> {
-    let model = model(cfg)?.clone();
+    let Some(model) = model(cfg).cloned() else {
+        // A save of a game with the model goes on without it: its factors leave the GDP once.
+        take_out(st);
+        st.economy2 = None;
+        return None;
+    };
     let mut s = st
         .economy2
         .take()

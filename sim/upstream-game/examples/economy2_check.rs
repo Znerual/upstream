@@ -47,6 +47,7 @@ fn main() -> Result<(), Failure> {
     let model = economy2::model(&cfg).ok_or("no folder economy/")?.clone();
     backtest(Path::new(inputs), &model)?;
     shadow(&cfg)?;
+    projection(&cfg)?;
     fan(&model);
     flood(&model);
     insolvencies(&model);
@@ -145,7 +146,9 @@ fn shadow(cfg: &Config) -> Result<(), Failure> {
     );
     // Four quarters together.
     let year = |v: &[f64]| {
-        v.chunks_exact(4)
+        v.as_chunks::<4>()
+            .0
+            .iter()
             .map(|c| c.iter().sum())
             .collect::<Vec<f64>>()
     };
@@ -176,6 +179,41 @@ fn shadow(cfg: &Config) -> Result<(), Failure> {
     Ok(())
 }
 
+/// 20 campaigns from the start of the projection to 2100 with calm summaries: size of the parts of the GDP factor.
+fn projection(cfg: &Config) -> Result<(), Failure> {
+    let (mut gap, mut firms, mut water, mut power, mut named) =
+        (vec![], vec![], vec![], vec![], vec![]);
+    let start = cfg.gdp.as_ref().map_or(2028, |g| g.projection_start_year());
+    for seed in 0..20 {
+        let mut st = CountryState::new(cfg, seed);
+        st.season = (start - st.start_year) as u32 * 4;
+        let calm = SeasonSummary::calm(st.population);
+        let mut failed = 0.0;
+        while st.year() < 2100 {
+            let r = economy2::step(cfg, &mut st, &calm, &[], 1.0).ok_or("not running")?;
+            gap.push(100.0 * ((r.gap / 100.0).exp() - 1.0));
+            firms.push(100.0 * r.firm_effect);
+            power.push(100.0 * (r.electricity_factor - 1.0));
+            failed += r.failed.len() as f64;
+            st.season += 1;
+        }
+        water.push(st.economy2.as_ref().map_or(1.0, |s| s.water_factor));
+        named.push(failed);
+    }
+    println!("## Projection, 20 seeds to 2100, median (5 to 95 %)");
+    for (name, v) in [
+        ("cycle in GDP, %", gap),
+        ("failures and entry in GDP, %", firms),
+        ("electricity against the trend, %", power),
+        ("industrial water in 2099 over the start", water),
+        ("failures of named firms per campaign", named),
+    ] {
+        let (a, b, c) = quantiles(v);
+        println!("{name}: {a:.2} ({b:.2} to {c:.2})");
+    }
+    Ok(())
+}
+
 fn fan(model: &Model) {
     let years = 80;
     let paths: Vec<Vec<f64>> = {
@@ -199,7 +237,9 @@ fn fan(model: &Model) {
     for p in &paths {
         // Yearly averages of the level, trend growth of the outlook on top.
         let y: Vec<f64> = p
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|c| c.iter().sum::<f64>() / 4.0)
             .collect();
         let g: Vec<f64> = y
@@ -251,16 +291,7 @@ fn flood(model: &Model) {
         if change == 2 {
             rules.spare_capacity.value = 0.0;
         }
-        let base = upstream_game::economy2::shock::Baseline::new(
-            &model.tables.coefficients,
-            &c.output,
-            &model.tables.home_demand(),
-            &c.demand[economy2::split::EXPORTS],
-            &c.value_added,
-            &c.trade,
-            &model.tables.products,
-            &rules,
-        );
+        let base = upstream_game::economy2::shock::Baseline::new(&model.tables, &rules);
         for (k, state) in model.tables.states.iter().enumerate() {
             let closed: Vec<f64> = (0..c.output.len())
                 .map(|cell| {

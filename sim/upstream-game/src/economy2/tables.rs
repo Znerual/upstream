@@ -167,7 +167,9 @@ fn local_persons(
         t.column("persons")?,
         t.column("country_persons")?,
     );
-    let mut by: BTreeMap<(usize, String), (Vec<Option<f64>>, f64)> = BTreeMap::new();
+    // By product and division: the states' numbers and that of the country.
+    type Division = (Vec<Option<f64>>, f64);
+    let mut by: BTreeMap<(usize, String), Division> = BTreeMap::new();
     for r in 0..t.len() {
         let i = index(products, t.text(r, p), "state_persons.csv")?;
         let code = t.number(r, s)? as u32;
@@ -433,7 +435,6 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
         "trend.csv",
         "firm_ratios.csv",
         "firms.csv",
-        "unit_states.csv",
         "world_companies.csv",
     ] {
         save(name, &read(inputs, name)?)?;
@@ -487,10 +488,10 @@ impl Tables {
             t.column("buyer")?,
             t.numbers("coefficient")?,
         );
-        for r in 0..t.len() {
+        for (r, v) in v.iter().enumerate() {
             let i = index(&products, t.text(r, i), "coefficients.csv")?;
             let j = index(&products, t.text(r, j), "coefficients.csv")?;
-            coefficients[i * n + j] = v[r];
+            coefficients[i * n + j] = *v;
         }
         let mut trade = vec![0.0; n * m * m];
         let t = Csv::parse("trade.csv", &read(dir, "trade.csv")?)?;
@@ -500,10 +501,10 @@ impl Tables {
             t.numbers("to")?,
             t.numbers("share")?,
         );
-        for r in 0..t.len() {
+        for (r, v) in v.iter().enumerate() {
             let i = index(&products, t.text(r, i), "trade.csv")?;
             let (a, b) = (state(from[r], "trade.csv")?, state(to[r], "trade.csv")?);
-            trade[(i * m + a) * m + b] = v[r];
+            trade[(i * m + a) * m + b] = *v;
         }
         for i in 0..n {
             for s in 0..m {
@@ -667,8 +668,10 @@ fn parse_cycle(text: &str) -> Result<(Equations, [f64; 4]), String> {
     Ok((out, weights))
 }
 
-/// Rows `quarter,value,...`; the quarter is `None` in the row `mean`.
-fn quarters(text: &str, file: &str) -> Result<Vec<(Option<i32>, Vec<f64>)>, String> {
+/// A row `quarter,value,...`; the quarter is `None` in the row `mean`.
+type QuarterRow = (Option<i32>, Vec<f64>);
+
+fn quarters(text: &str, file: &str) -> Result<Vec<QuarterRow>, String> {
     let t = Csv::parse(file, text)?;
     (0..t.len())
         .map(|r| {
@@ -688,11 +691,7 @@ fn quarters(text: &str, file: &str) -> Result<Vec<(Option<i32>, Vec<f64>)>, Stri
 fn parse_ratios(text: &str) -> Result<Vec<(char, Ratios)>, String> {
     let t = Csv::parse("firm_ratios.csv", text)?;
     let (s, name) = (t.column("section")?, t.column("ratio")?);
-    let q = [
-        t.numbers("lower")?,
-        t.numbers("median")?,
-        t.numbers("upper")?,
-    ];
+    let q = [t.column("lower")?, t.column("median")?, t.column("upper")?];
     let mut by: BTreeMap<char, BTreeMap<String, [f64; 3]>> = BTreeMap::new();
     for r in 0..t.len() {
         let section = t
@@ -700,9 +699,10 @@ fn parse_ratios(text: &str) -> Result<Vec<(char, Ratios)>, String> {
             .chars()
             .next()
             .ok_or("firm_ratios.csv: section")?;
-        by.entry(section)
-            .or_default()
-            .insert(t.text(r, name).into(), [q[0][r], q[1][r], q[2][r]]);
+        by.entry(section).or_default().insert(
+            t.text(r, name).into(),
+            [t.number(r, q[0])?, t.number(r, q[1])?, t.number(r, q[2])?],
+        );
     }
     by.into_iter()
         .map(|(section, v)| {

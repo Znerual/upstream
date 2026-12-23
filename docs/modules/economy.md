@@ -1,0 +1,169 @@
+# Economic model: products, states and firms
+
+Status (2026-12-23): model core built, **off by default** (`enabled = false` in `regions/austria/economy2.toml`). With the switch off no
+output and no saved state of the game changes. There is no window yet; the figures are in the API (section 8).
+
+The model replaces the smooth GDP path after the record by a simulated economy: confidence and demand move with the euro area, demand runs
+through 64 products in nine states, floods and shortages stop deliveries, and firms fail and are founded. Research and prototype:
+`docs/research/economy-model.md`, data: `docs/research/economy-data.md`.
+
+**What it is not.** In the backtest the model does not beat an autoregression of first order, and after 2022 the assumption of no growth beats
+both (section 7). A path of a campaign is one of many plausible ones, drawn from the seed of the campaign. It is not a forecast. What happens to a named firm after
+the record is simulated and says nothing about the real firm.
+
+Code: `sim/upstream-game/src/economy2/` (`mod.rs` season and couplings, `cycle.rs`, `estimate.rs`, `split.rs`, `shock.rs`, `firms.rs`, `rules.rs`,
+`tables.rs`), `upstream-cli economy build`, `sim/upstream-godot/src/economy2_api.rs`, `pipeline/economy_tables.py` and `economy_firms.py`. Tests:
+`economy2/tests.rs`, `pipeline/tests/test_economy_tables.py`. Checks: `examples/economy2_check.rs`.
+
+## 1. Switching it on
+
+1. Raw data: `pipeline/economy_download.py` (folders `economy-*`, `pipeline/raw_sources.toml`).
+2. Tables of the package: `pipeline/build_country.py regions/austria/country.toml --steps economy --economy eurostat-figaro` writes `economy/` into an
+   existing package; `[sources] economy` in `region.toml` does the same in every build. The flood record stays valid, its key leaves `economy/` out.
+3. `enabled = true` in `regions/austria/economy2.toml`.
+
+A region without the table, or a package without `economy/`, runs without the model.
+
+| Table | Content | Made by |
+|---|---|---|
+| `coefficients.csv` | technical coefficients, domestic, 64 x 64 | Eurostat `naio_10_cp1700`, 2022 |
+| `cells.csv` | output, value added, employed persons and final demand (consumption, investment, government, exports, other) of 576 cells | `split.rs` |
+| `trade.csv` | share of every state in the deliveries to every state, by product | `split.rs` |
+| `cycle.csv`, `residuals.csv`, `record.csv` | equations, their residuals and the record as deviations from its means | `estimate.rs` |
+| `trend.csv` | growth of potential output and population, Ageing Report 2027 | conversion |
+| `firm_ratios.csv` | quartiles of balance-sheet ratios by section, OeNB | conversion |
+| `firms.csv` | 378 named firms with cell, share, basis of the size and quality flag | `economy_firms.py` |
+| `world_companies.csv` | 3,445 companies above one billion USD of revenue | `economy_firms.py` |
+| `unit_states.csv` | persons and workplaces of every unit by state | `economy_tables.py --units` |
+
+**Named firms.** 52 have a published revenue, 2 only employees, and 324 are subsidiaries of foreign groups whose size is the *mean* turnover of a foreign-controlled firm in their
+product (`basis = foreign_mean`). Sources are Wikidata, the US SEC and the GLEIF register only; proprietary rankings are not used. Everything in a cell that no
+named firm covers belongs to the synthetic sample (section 6).
+
+**Global companies** follow the output of the euro area (`Report::area_factor`) and nothing else in this phase. The names of
+suppliers from procurement notices are not used.
+
+## 2. Regional table (`split.rs`)
+
+National table: `x_i = sum_j a_ij x_j + sum_k d_ik` with domestic coefficients `a_ij = z_ij / x_j`.
+
+- Output of product `i` in state `s`: national output times local employment; where that is secret, the national remainder is spread by the value added of the section. Every
+  group of sections is then scaled to the value added of the regional accounts.
+- Self-supply: augmented Flegg location quotient, `FLQ = CILQ * lambda`, `lambda = [log2(1 + size_s / size)]^delta`, `delta = 0.3` (Flegg et al.; a usual value, not tested for Austria).
+- Trade between states: gravity prior with the distance to the power of -1, fitted to supply and use by RAS.
+
+There is no survey of the trade between the states, so this part is an estimate without a check. The largest imbalance of the national table is 0.08 million EUR.
+
+## 3. Business cycle (`cycle.rs`, `estimate.rs`)
+
+One step per quarter, deviations from the means of the record, estimated by least squares on 1995Q4 to 2026Q3 without 2020 and 2021:
+
+| Variable | Regressors (lag) and coefficients |
+|---|---|
+| euro-area GDP | itself (1) 0.573, euro-area confidence (1) -0.011 |
+| euro-area industry confidence | itself (1) 0.778, euro-area GDP (0) 0.461 |
+| exports | euro-area GDP (0) 2.977, itself (1) -0.015 |
+| industry confidence | itself (1) 0.807, euro-area GDP (0) 0.471, GDP (1) 0.020 |
+| consumer confidence | itself (1) 0.940, GDP (1) -0.047 |
+| consumption | itself (1) -0.227, consumer confidence (1) 0.198, output gap (1) |
+| investment | itself (1) -0.272, industry confidence (1) 0.290, GDP (1) 0.788, output gap (1) |
+| government | itself (1) -0.436 |
+| interest rate (follows only) | itself (1) 0.984, euro-area confidence (0) 0.328 |
+| unemployment (follows only) | itself (1) 0.923, GDP (0) -0.108 |
+
+`gdp = 0.344 consumption + 0.153 investment + 0.188 government + 0.315 exports + e` (weights: value added embodied in each component, 2022); `gap_t = gap_(t-1) + gdp_t`.
+
+- **Customers and good times**: investment rises with the confidence of industry and with past growth, consumption with the confidence of households. The link
+  from confidence to spending is an association in the data; both may reflect the same news.
+- **Gap correction** `cycle.gap_correction = 0.04`: the estimated coefficients of the gap are replaced by it, because the data do not identify them (investment even has the wrong sign).
+- **Shocks**: the residuals of one drawn quarter, all equations together.
+- **Crises**: with the chance `0.25 / crisis_interval_years` a quarter, the residuals of 2008Q4 to 2009Q2 are replayed in their order. They then leave the pool of normal quarters, whose mean is
+  set so that `(1 - p) mean + p S = 0`: crises add a tail and no drift.
+- **States**: a zero-sum random component of 1.8 points a year. Passing national demand through the table explains the differences between the states only in 2009.
+
+## 4. From demand to the cells
+
+Final demand of each component moves with its level `L_k` (percent against its trend; it returns slowly to the gap so that the structure of the table holds over 75 years). The value added of cell `c` is
+
+`v_c = sum_k exp(L_k / 100) * w_kc`, `w_k = diag(v / x) (I - T A)^-1 d_k`,
+
+with the regional Leontief inverse as a power series, computed once at the start. The sum is scaled to the gap of the cycle. The value added embodied in final demand equals the value added of the table
+(test `propagation_conserves_money`).
+
+## 5. Seasons with losses (`shock.rs`)
+
+Thirteen weekly steps after Hallegatte (2014) and Pichler et al. (2022, arXiv 2102.09608): orders with refill of stocks, output as the least of capacity, demand and critical inputs, equal rationing, imports for a
+part of what is missing, stocks, and a slow change of suppliers. The equations are in the head of the file.
+
+- Input: closed share of every cell. A flood damages a unit; its damage goes to the states of the unit's workplaces, and `rules.flood.output_loss_per_damage` turns it into lost
+  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
+- Goods can be stored (30 days), services cannot; electricity (`D`) and water (`E36`) stop their users in the same week. Users cover a shortage below the spare capacity by saving.
+- Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
+- **Cap**: the total loss of a disturbance is at most three times the direct loss. Without evidence for larger factors the solver could reach 6 to 16 in extreme cases.
+- The solver replaces the national output gaps of floods and shortages (`mandatory::flood_effects`, `economy::output_gap`); the lasting capital losses of `links.rs` stay.
+- An electricity shortage has no input yet: closing the cells of `D` is the place for it.
+
+## 6. Firms (`firms.rs`)
+
+Every state and section with balance-sheet data (C, F, G, H, I, J, L, M, N) has 40 sample firms, plus the named ones. In percent of the balance sheet and per quarter:
+
+`profit = (margin + 100 c T d - B (r0 + dr) - e) / 4`
+
+with contribution margin `c = clamp(1 - material - labour that adjusts)`, turnover `T`, demand deviation `d`, bank debt `B`, interest `dr` against normal and electricity cost rise `e`. The
+margin moves around the quartiles of the section with a persistence of 0.7 a year. Above its target a firm pays out, below it owners and banks restore a share per quarter.
+
+- **Failure**: cash below -10 or equity below -30 percent of the balance sheet, after the model SIMA of the OeNB (Puhr and Schneider 2021).
+- **Entry**: +0.05 points of the birth rate per point of GDP growth (estimate, not significant without 2020) and per point of margin (design).
+- **Feedback**: a failure takes the share of the firm out of its group; competitors take over 70 % at once and 15 % of the rest each quarter. Only failures above the normal rate count, because the normal ones are part of the trend.
+- **Named firms** cannot fail before the end of the record. The place of a failed firm goes to a successor with a generated name, flagged `fictional`. `firms.names = "generated"` replaces all real names.
+  Their owners restore capital faster (`named_refill`), because the quartiles describe mostly small firms. This is a design value: it gives about 60 failures of named firms per campaign to 2100; without it there would be about 260.
+- The interest rate and the price of electricity act only here; an effect on demand was not significant in Austria.
+- Sections without ratios (such as A, B, D, E, K, O to S) or without demography in `economy2.toml` have no failing firms; named firms there follow their cell.
+
+**Employment** follows the output of the cell: elasticity 0.17, 59 % of the way in a quarter (own regression on the quarterly accounts 1995 to 2026).
+
+## 7. Validation
+
+Entry: `docs/validation.md`, 2026-12-23, "Economic model in Rust". The backtest repeats the prototype; the shadow follows the record with the growth of the euro area given, so it is a test of the domestic equations and not a forecast.
+
+## 8. Couplings and record
+
+Until the last recorded quarter (2026Q3) the euro area follows the record and nothing is drawn. In the record and in the official forecast to 2027 the model is a **shadow**: computed, reported and saved, but no result of the
+game changes (test `shadow_changes_nothing_on_the_record`). From the first projection year of `gdp.csv` (2028) these switches of `[couplings]` apply:
+
+| Switch | Effect |
+|---|---|
+| `gdp` | GDP = series x population and capital links x trend factor x exp(gap - offset) x (1 - loss) x (1 + firms). The offset is the gap at the start of the projection, which the official forecast already contains; it fades with the correction |
+| `shocks` | the solver replaces the national output gaps |
+| `firms` | failures and entry move GDP |
+| `industrial_water` | industrial demand x output of the water-using industries x intensity (-1 % a year), weights by product from German data |
+| `electricity` | reported as `electricity_gwh`: demand of the energy step x output index of the using cells and consumption |
+| `water_fund` | the levy follows the simulated GDP |
+| `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
+
+**Join for the merge with `energy/integration`:** `SeasonDrivers::demand_gwh` of that branch takes `Report::electricity_gwh` when `couplings.electricity` is on. Until then the switch has no effect.
+
+**Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"` takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
+in the population link.
+
+**API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_fan(years)`; all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
+
+**Save**: `CountryState::economy2` holds the cycle, levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
+
+## 9. Parameters
+
+Every value is in `regions/common/economy2.toml` with its status (`measured`, `published`, `estimated`, `game design`) and source; `[replace]` in the table of the region changes any of them. The status of the most important ones:
+
+| Value | Status |
+|---|---|
+| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights | measured |
+| insolvency thresholds in kind, class of inputs that cannot be stored | published |
+| location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry | estimated |
+| gap correction, crisis interval, loss cap, takeover, entrant size, refill of named firms, water intensity, import replacement, change of suppliers | game design |
+
+## 10. Limits
+
+- Trade between the states, the sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
+- The structure of 2022 holds to 2100: no technical change, no new industries.
+- A slump like 2020 is not among the shocks.
+- Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).

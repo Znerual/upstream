@@ -313,7 +313,8 @@ fn floods_hit_the_states_of_the_workplaces() {
 
 #[test]
 fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
-    let cfg = config(|_| ());
+    // Without the support of their owners, so that two named firms are enough to see a failure.
+    let cfg = config(|r| r.firms.named_refill.value = 0.0);
     let model = model(&cfg).expect("model");
     let rules = &model.rules.firms;
     let run = |demand: f64, named: bool| {
@@ -450,6 +451,18 @@ fn couplings_switch_one_by_one() {
     let none = last(|r| r.couplings.migration.value = false);
     assert_ne!(migration(&all), migration(&by_gdp));
     assert_ne!(migration(&none), migration(&by_gdp));
+}
+
+#[test]
+fn a_save_goes_on_without_the_model() {
+    let (on, off) = (config(|_| ()), test_config());
+    let last = play(&on, &projection(&on, 23), 20).remove(19);
+    let plain = play(&off, &projection(&off, 23), 22);
+    let next = play(&off, &last.state, 2);
+    for (a, b) in next.iter().zip(&plain[20..]) {
+        assert!(a.state.economy2.is_none() && a.economy2.is_none());
+        assert!((a.economy.gdp_meur_year / b.economy.gdp_meur_year - 1.0).abs() < 0.01);
+    }
 }
 
 #[test]

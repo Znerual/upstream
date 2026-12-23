@@ -62,10 +62,11 @@ NOT_FIRM = ("nonprofit|non-profit|charit|universit|school|college|museum|foundat
             "organization$|trust$|country|public body|cooperative federation|social insurance")
 FIRM = ("business|enterprise|company|corporation|bank|insur|manufactur|retail|airline|conglomerate|holding|group of|brand|"
         "supermarket|producer|operator|konzern|aktien|subsidiary|store|utility|brewery|supplier|provider|publisher|studio|carrier")
-US_STATES = set("Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware Florida Georgia Hawaii Idaho Illinois "
-                "Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri "
-                "Montana Nebraska Nevada Ohio Oklahoma Oregon Pennsylvania Tennessee Texas Utah Vermont Virginia Washington "
-                "Wisconsin Wyoming".split())
+US_STATES = {"Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
+             "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky",
+             "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri",
+             "Montana", "Nebraska", "Nevada", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Tennessee", "Texas",
+             "Utah", "Vermont", "Virginia", "Washington", "Wisconsin", "Wyoming"}
 COUNTRIES = {"China": "CN", "Bermuda": "BM", "Hong Kong": "HK", "Canada": "CA", "Israel": "IL", "Ireland": "IE",
              "United Kingdom": "GB", "Switzerland": "CH", "Luxembourg": "LU", "Netherlands": "NL", "Japan": "JP",
              "Singapore": "SG", "Brazil": "BR", "Mexico": "MX", "Greece": "GR", "Cayman Islands": "KY", "Argentina": "AR",
@@ -211,7 +212,7 @@ def sec(folder: pathlib.Path, rates: Rates) -> pd.DataFrame:
     last["n"] = groups.size().to_numpy()
     info = pd.read_csv(folder / "industries.csv", sep="\t").set_index("cik")
     codes = last.cik.map(pd.to_numeric(info.sic, errors="coerce"))
-    last["product"] = [product_of_sic(x) if x == x else None for x in codes]
+    last["product"] = [None if pd.isna(x) else product_of_sic(x) for x in codes]
     country, last["lei"] = last.cik.map(info.country), last.cik.map(info.lei)
     home = country.isna() | country.astype(str).str.fullmatch("[A-Z]{2}") | country.isin(US_STATES)
     last["iso"] = np.where(home, "US", country.map(COUNTRIES).fillna(country))
@@ -243,7 +244,7 @@ def companies(raw: pathlib.Path, rates: Rates) -> pd.DataFrame:
     marks = [(odd, "revenue per employee"), (jump, "jump"), (old, "old"), (d.employees.isna(), "no employees"),
              (single, "single value")]
     d["flag"] = ["; ".join(name for mask, name in marks if mask[i]) for i in d.index]
-    bad = (jump & (d.source == "wikidata") & (d.replaced != True)) | (odd & (d.source != "sec"))  # noqa: E712 - column with gaps
+    bad = (jump & (d.source == "wikidata") & (d.replaced != True)) | (odd & (d.source != "sec"))
     bad |= single & (usd > 1.5e11) & d.iso.isin(["CN", "JP"])
     revenue = d.dropna(subset=["id"]).drop_duplicates("id").set_index("id").meur
     d = d.assign(ok=~bad, group=~(d.parent.map(revenue) >= d.meur), usd=usd).sort_values("meur", ascending=False)
@@ -296,8 +297,8 @@ def structure(raw: pathlib.Path, country: str, products: list[str], year: int) -
     for p in products:
         codes = [p] if p in s.index else [f"{p[0]}{n:02d}" for n in divisions(p)]
         t, own, section = s.reindex(codes), f[f.index.isin(codes)], f[f.index == p[0]]
-        rows[p] = dict(turnover_meur=t.NETTUR_MEUR.sum(min_count=1), persons=t.EMP_NR.sum(min_count=1),
-                       foreign_mean_meur=mean(own if len(own) else section))
+        rows[p] = {"turnover_meur": t.NETTUR_MEUR.sum(min_count=1), "persons": t.EMP_NR.sum(min_count=1),
+                   "foreign_mean_meur": mean(own if len(own) else section)}
     return pd.DataFrame(rows).T
 
 

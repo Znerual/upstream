@@ -16,6 +16,8 @@
 //! Output is relative to the undisturbed year, so growth does not enter.
 
 use super::rules::ShockRules;
+use super::split::EXPORTS;
+use super::tables::Tables;
 
 /// Weeks of a season.
 pub const WEEKS: usize = 13;
@@ -62,19 +64,9 @@ pub struct Loss {
 }
 
 impl Baseline {
-    /// `coefficients[i * n + j]`, cells by `state * n + product`, `trade[(i * m + r) * m + s]`, flows a year.
-    pub fn new(
-        coefficients: &[f64],
-        output: &[f64],
-        home: &[f64],
-        exports: &[f64],
-        value_added: &[f64],
-        trade: &[f64],
-        products: &[String],
-        rules: &ShockRules,
-    ) -> Self {
-        let n = products.len();
-        let m = output.len() / n;
+    pub fn new(t: &Tables, rules: &ShockRules) -> Self {
+        let (products, coefficients, c) = (&t.products, &t.coefficients, &t.cells);
+        let (n, m) = (products.len(), t.states.len());
         let storable: Vec<bool> = products
             .iter()
             .map(|p| {
@@ -106,11 +98,11 @@ impl Baseline {
             n,
             m,
             inputs,
-            output: week(output),
-            home: week(home),
-            exports: week(exports),
-            value_added: week(value_added),
-            trade: trade.to_vec(),
+            output: week(&c.output),
+            home: week(&t.home_demand()),
+            exports: week(&c.demand[EXPORTS]),
+            value_added: week(&c.value_added),
+            trade: c.trade.clone(),
             storable,
         }
     }

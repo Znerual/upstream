@@ -660,6 +660,10 @@ impl UpstreamActions {
         );
         d.set("approval", s.mean_approval(c.config()));
         d.set("gdp_meur_year", s.gdp_meur_year);
+        // Only a game with the economic model has it (`economy2_api.rs`).
+        if let Some(e) = c.last().and_then(|o| o.turn.economy2.as_ref()) {
+            d.set("economy", &crate::economy2_api::report(c, e));
+        }
         d.set(
             "gdp_per_head_eur",
             if s.population > 0.0 {

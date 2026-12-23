@@ -262,9 +262,9 @@ pub fn split(t: &National, r: &Regions, s: &SplitSettings) -> Result<Split, Stri
         normal(&size),
     ];
     for (k, key) in keys.iter().enumerate() {
-        for i in 0..n {
+        for (i, own) in share.iter().enumerate() {
             for st in 0..m {
-                let by = if k == EXPORTS { share[i][st] } else { key[st] };
+                let by = if k == EXPORTS { own[st] } else { key[st] };
                 out.demand[k][st * n + i] = t.demand[k][i] * by;
             }
         }

@@ -150,6 +150,8 @@ pub struct FirmRules {
     pub cash_threshold: Sourced<f64>,
     /// Loadings of equity, cash, bank debt and margin on the common quality of a firm.
     pub quality_loadings: Sourced<[f64; 4]>,
+    /// Least share of missing equity and cash that the owners of a named firm restore in a quarter.
+    pub named_refill: Sourced<f64>,
     pub margin_persistence_year: Sourced<f64>,
     /// Labour cost that adjusts within the quarter, share of sales, and the bounds of the contribution margin.
     pub flexible_labour_share: Sourced<f64>,
@@ -298,6 +300,7 @@ fn check(r: &Rules) -> Result<(), String> {
             s.supplier_return_per_week.value,
         ),
         ("firms.named_share_cap", f.named_share_cap.value),
+        ("firms.named_refill", f.named_refill.value),
         ("firms.named_total_cap", f.named_total_cap.value),
         (
             "firms.margin_persistence_year",

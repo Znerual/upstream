@@ -19,8 +19,9 @@ rerun regionalise after it), validate (the country model against the gauges, KGE
 package years), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
-fit), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
-their parameter zones, forcing, boundary inflows, landscape components).
+fit), economy (the tables of the economic model in economy/ of the package; only with `[sources] economy` in region.toml or
+`--economy SOURCE`; build_region.install_economy), display (the game package in data/export/<name>/ or --out: 1 km display
+terrain, national borders, units with their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
 (UTrack moisture-recycling links of the units), sediment (soil-erosion factors, lithology supply factors and boundary
@@ -51,7 +52,7 @@ STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homoge
          "glacier_balance", "zones",
          "seeds", "sets", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
-         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "display"]
+         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "display"]
 
 
 def merged(base: dict, over: dict) -> dict:
@@ -1125,11 +1126,23 @@ class Country:
         table = self.dir / "flood" / units.name / "exposure.csv"
         if table.exists():
             br.install_flood_maps(out, table, self.config["country"])
+        if self.with_economy():
+            br.install_economy(out, self.config["country"])
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
             br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_flood_cache", "--",
                    "--out", out, "--regions", ROOT / "regions", "--region", self.config["country"])
+
+    def economy(self):
+        """Tables of the economic model (build_region.install_economy, opt-in), put into an existing package."""
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_economy() and (out / br.MANIFEST).exists():
+            br.install_economy(out, self.config["country"], self.force)
+
+    def with_economy(self) -> bool:
+        """Whether the country opted in to the economic model (`[sources] economy` in region.toml or `--economy`)."""
+        return "economy" in self.region["sources"]
 
     # --- landscape layers of the catchment packages (docs/modules/country.md, section 5) -----------------------
 
@@ -1359,8 +1372,13 @@ def main() -> None:
     parser.add_argument("--validation-folder",
                         help="step validate: output folder in data/processed/<name>/ (default [validation] folder, "
                              "else validation)")
+    parser.add_argument("--economy", metavar="SOURCE",
+                        help="opt in to the tables of the economic model (eurostat-figaro) without [sources] economy in "
+                             "region.toml: steps economy and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
+    if args.economy:
+        country.region["sources"]["economy"] = args.economy
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     country.threads, country.batch = args.threads, args.batch
     if args.validation_folder:
