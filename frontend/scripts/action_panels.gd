@@ -677,16 +677,38 @@ static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 	var works_tip := "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities." % [
 		t.get("works_added_total_m3d", 0.0) / 1.0e6, t.get("works_opex_eur_per_m3d_year", 0.0),
 		t.get("works_eur_per_m3d", 0.0), 100.0 * t.get("grant_rate", 0.0)]
+	var network_tip := "Grows with the people connected (length of the mains) and the water delivered."
+	var office_tip := "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."
+	var research_tip := "Staff and operation of the researched nodes (see the research window)."
+	# Only a game with the economic model has it, after the years of the record.
+	var levels: Dictionary = t.get("economy", {}).get("water_costs", {})
+	if not levels.is_empty():
+		var running := "Costs per km and per m3 against the last year before the forecast, without inflation: %s %%, because wages changed by %s %%, building prices by %s %% and materials by %s %%. Electricity comes on top at its own price. Mains stay when people leave." % [
+			_percent(levels["operation"]), _percent(levels["labour"]), _percent(levels["construction"]), _percent(levels["materials"])]
+		network_tip += "\n" + running
+		works_tip += "\n" + running
+		grants_tip += "\n" + "New grants follow building prices (%s %% without inflation) and the age of the pipes: %.1f %% of the mains and %.1f %% of the sewers are renewed a year." % [
+			_percent(levels["construction"]), levels["renewal_supply"], levels["renewal_sewers"]]
+		var offices := "Costs against the last year before the forecast, without inflation: %s %%, because wages changed by %s %%." % [
+			_percent(levels["offices"]), _percent(levels["labour"])]
+		office_tip += "\n" + offices
+		research_tip += "\n" + offices
 	return [
-		["Running cost of the network", -b.get("network_opex", 0.0), "Grows with the people connected (length of the mains) and the water delivered."],
+		["Running cost of the network", -b.get("network_opex", 0.0), network_tip],
 		["Municipal waterworks", -b.get("works_opex", 0.0), works_tip],
 		["Grants to municipalities", -b.get("grants", 0.0), grants_tip],
-		["Water administration and gauges", -b.get("administration", 0.0), "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."],
-		["Research staff", -b.get("research_staff", 0.0), "Staff and operation of the researched nodes (see the research window)."],
+		["Water administration and gauges", -b.get("administration", 0.0), office_tip],
+		["Research staff", -b.get("research_staff", 0.0), research_tip],
 		["Outbreak response", -b.get("outbreak_response", 0.0), "Sampling, boil-water notices, emergency chlorination and tankers when tap water fails or cholera spreads; health care is paid by the health ministry. Treatment, the public-health law, a laboratory and surveillance lower it."],
 		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs, levees, reconnected floodplains and polders lower it."],
 		["Drought emergency supply", -b.get("drought_response", 0.0), "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."],
 	]
+
+
+## "+12", "-3", "0": a change in percent.
+static func _percent(v: float) -> String:
+	var n := roundi(v)
+	return "%+d" % n if n != 0 else "0"
 
 
 func _budget_rows(rows: Array) -> void:

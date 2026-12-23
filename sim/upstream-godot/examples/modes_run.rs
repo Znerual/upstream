@@ -514,7 +514,7 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
 
 /// Columns of `UPSTREAM_RUNS_ECONOMY`: money in million EUR, energy in GWh, prices in EUR/MWh; the figures from `active` on belong to the
 /// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year.
-const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births";
+const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births";
 
 /// One season of `UPSTREAM_RUNS_ECONOMY`.
 fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
@@ -543,6 +543,18 @@ fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
         m.map_or(f64::NAN, |m| m.thermal_gwh),
         m.map_or(f64::NAN, |m| m.net_imports_gwh),
         h.map_or(f64::NAN, |h| h.unserved_gwh),
+        b.network_opex,
+        b.network_energy,
+        b.works_opex,
+        b.grants,
+        b.outbreak_response,
+        b.administration,
+        b.research_staff,
+        b.flood_repair,
+        b.drought_response,
+        o.summary.costs.supply_connected,
+        o.summary.costs.sewer_connected,
+        o.summary.billed_m3(),
     ];
     if let Some(r) = &o.turn.economy2 {
         let mean = |v: &[(char, f64)]| v.iter().map(|x| x.1).sum::<f64>() / v.len().max(1) as f64;

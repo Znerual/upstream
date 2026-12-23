@@ -13,6 +13,7 @@
 //! The path of a campaign is one of many: it depends on the seed of the campaign, and [`Model::fan`] shows the spread. In the
 //! backtest the model does not beat an autoregression (`docs/modules/economy.md`, section 7), so no single path is a forecast.
 
+pub mod costs;
 pub mod csv;
 pub mod cycle;
 pub mod estimate;
@@ -50,6 +51,9 @@ use upstream_sim::water_use::allocate::Sector;
 /// Mixed into the seed of the campaign, so that the model draws from a stream of its own.
 const STREAM: u64 = 0x45C0_4011_2026_1223;
 
+/// Last year of the table of the renewal; its value holds after it.
+const LAST_YEAR: i32 = 2150;
+
 /// The rules, once read; the tables follow with the package.
 #[derive(Clone, Debug)]
 pub struct Economy2 {
@@ -70,6 +74,8 @@ pub struct Model {
     /// `None` for a package without `prices.csv`.
     pub prices: Option<Prices>,
     names: NameParts,
+    /// Need for renewal of the public networks by year.
+    renewal: costs::Renewal,
     /// Value added of every cell embodied in a component of final demand, share of the country's value added.
     embodied: [Vec<f64>; 5],
     /// Share of a cell in the value added.
@@ -124,6 +130,8 @@ pub struct State {
     /// Electricity demand of the hourly balance in the next season against that of the energy record's trend.
     #[serde(default = "one")]
     pub electricity_factor: f64,
+    #[serde(default)]
+    pub costs: costs::CostState,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -196,6 +204,9 @@ pub struct Report {
     pub migration_growth_dev: Option<f64>,
     /// GDP that the levy of the water fund is taken from, million EUR a year (projection years).
     pub fund_gdp: Option<f64>,
+    /// Cost levels of the water fund (projection years, coupling `water_costs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub water_costs: Option<costs::WaterCosts>,
 }
 
 /// Prices of a season against a path with normal inflation, percent.
@@ -438,6 +449,12 @@ impl Model {
             electricity_homes: homes / used.max(1e-12),
             cycle: process,
             names: country.names.clone(),
+            renewal: country
+                .networks
+                .as_ref()
+                .map_or_else(costs::Renewal::default, |n| {
+                    costs::Renewal::new(&n.value, &rules.water_costs, LAST_YEAR)
+                }),
             rules: rules.clone(),
             tables,
         })
@@ -495,6 +512,7 @@ impl Model {
             names_seed: firm_seed.rotate_left(7),
             electricity_factor: 1.0,
             prices: PriceState::default(),
+            costs: costs::CostState::default(),
             applied_gdp: 1.0,
             applied_potential: 1.0,
             recent: Vec::new(),
@@ -1032,6 +1050,19 @@ pub fn step(
         s.trend += (potential / 100.0 + link) / 4.0 - series_growth;
     }
 
+    // Cost of the public networks.
+    if s.active {
+        let (_, potential, people) = model.trend(st.year());
+        s.costs.step(
+            &r.water_costs,
+            &model.renewal,
+            cfg.rules.grants.renewal_share_year,
+            st.year(),
+            potential - people,
+            priced.then_some((&s.prices, model.tables.products.as_slice())),
+        );
+    }
+
     // Industrial water and electricity.
     let since_start = |s: &State| {
         let start = cfg
@@ -1178,6 +1209,7 @@ pub fn step(
         growth_dev: None,
         migration_growth_dev: None,
         fund_gdp: None,
+        water_costs: None,
     };
     report.state_jobs = (0..m)
         .map(|k| {
@@ -1187,6 +1219,7 @@ pub fn step(
         })
         .collect();
     st.economy2 = Some(s);
+    report.water_costs = costs::water_costs(cfg, st);
     Some(report)
 }
 

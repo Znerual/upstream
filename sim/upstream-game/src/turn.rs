@@ -637,6 +637,8 @@ pub fn resolve_turn(
 
     // Mandatory costs decided by the season itself: grants to municipalities (commitments of
     // the season's connections, payouts of earlier ones) and the repair of flood damage.
+    let building_price =
+        crate::economy2::costs::water_costs(cfg, &st).map_or(1.0, |c| c.construction);
     let grants = mandatory::step_grants(cfg, &mut st, summary);
     sp.grants_meur = grants.payout_meur;
     let floods = mandatory::floods(cfg, summary, st.gdp_meur_year);
@@ -683,7 +685,8 @@ pub fn resolve_turn(
         cfg,
         &mut st,
         summary,
-        sp.construction_meur + grants.eligible_meur,
+        // The capital counts what is built, not what it costs.
+        sp.construction_meur + grants.eligible_meur / building_price,
     );
     for c in ps.completed {
         events.push(Event::ProjectCompleted { project: c });

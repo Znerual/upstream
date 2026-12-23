@@ -12,7 +12,9 @@ use crate::actions_api::UpstreamActions;
 /// The figures of a season for `treasury()`: `active` (false: a shadow of the record), `quarter`, `gap`, `growth` and
 /// `record_growth` in percent, `crisis`, confidence of `industry` and `consumers` (tens of points against the mean), `interest` and
 /// `unemployment` in points against normal, `gdp_factor`, `potential_factor`, losses `shock_direct` and `shock_loss` and
-/// `firm_effect` as shares of output, `water_factor`, `electricity_gwh`, `area_factor`, `jobs` in persons.
+/// `firm_effect` as shares of output, `water_factor`, `electricity_gwh`, `area_factor`, `jobs` in persons. `water_costs` (after the
+/// record): levels of the cost of the water fund against the prices of 2020, in percent above it: `labour`, `construction`, `materials`,
+/// `operation`, `offices`; `renewal_supply` and `renewal_sewers` in percent of the network a year.
 pub(crate) fn report(c: &Campaign, r: &Report) -> VarDictionary {
     let mut d = VarDictionary::new();
     d.set("active", r.active);
@@ -36,6 +38,21 @@ pub(crate) fn report(c: &Campaign, r: &Report) -> VarDictionary {
     d.set("electricity_gwh", r.electricity_gwh);
     d.set("area_factor", r.area_factor);
     d.set("jobs", r.state_jobs.iter().sum::<f64>());
+    if let Some(w) = &r.water_costs {
+        let mut x = VarDictionary::new();
+        for (name, level) in [
+            ("labour", w.labour),
+            ("construction", w.construction),
+            ("materials", w.materials),
+            ("operation", w.operation),
+            ("offices", w.offices),
+        ] {
+            x.set(name, 100.0 * (level - 1.0));
+        }
+        x.set("renewal_supply", 100.0 * w.renewal[0]);
+        x.set("renewal_sewers", 100.0 * w.renewal[1]);
+        d.set("water_costs", &x);
+    }
     d.set("failed_firms", r.failed.len() as i64);
     d.set(
         "crisis_possible",

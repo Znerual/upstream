@@ -393,17 +393,24 @@ pub fn close_budget(
         .energy
         .last()
         .map_or((0.0, 0.0), |m| (m.sales_meur, m.programme_meur));
+    // Cost levels of the economic model; 1 without it.
+    let levels = crate::economy2::costs::water_costs(cfg, st);
+    let (operation, offices) = levels.map_or((1.0, 1.0), |c| (c.operation, c.offices));
+    let network = levels.map_or_else(
+        || mandatory::network_opex_meur(cfg, s),
+        |c| mandatory::network_opex_at(cfg, s, st.grants.supply_connected, &c),
+    );
     let mut r = BudgetReport {
         tax_revenue: tax_level * gdp_meur_year / q,
         tariff_revenue: tariff,
-        network_opex: mandatory::network_opex_meur(cfg, s) * running + network_energy,
-        works_opex: mandatory::works_opex_meur(cfg, s) * running,
+        network_opex: network * running + network_energy,
+        works_opex: mandatory::works_opex_meur(cfg, s) * running * operation,
         grants: spending.grants_meur,
-        outbreak_response: mandatory::outbreak_response_meur(cfg, s),
-        administration: mandatory::administration(cfg, st, s).total(),
-        research_staff: mandatory::research_staff_meur(cfg, s),
+        outbreak_response: mandatory::outbreak_response_meur(cfg, s) * operation,
+        administration: mandatory::administration(cfg, st, s).total() * offices,
+        research_staff: mandatory::research_staff_meur(cfg, s) * offices,
         flood_repair: spending.flood_repair_meur,
-        drought_response: mandatory::drought_response_meur(cfg, s),
+        drought_response: mandatory::drought_response_meur(cfg, s) * operation,
         project_opex: spending.project_opex_meur * running,
         maintenance: spending.maintenance_meur,
         construction: spending.construction_meur,

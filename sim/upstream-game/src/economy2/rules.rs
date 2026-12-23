@@ -55,6 +55,8 @@ pub struct Couplings {
     pub electricity: Sourced<bool>,
     /// The levy of the water fund follows the simulated GDP (needs `gdp`; off: the GDP without this model).
     pub water_fund: Sourced<bool>,
+    /// The recurring costs of the water fund follow wages, prices and the age of the networks (`costs.rs`).
+    pub water_costs: Sourced<bool>,
     /// Prices act on the firms, the interest rate and the confidence of the households.
     pub prices: Sourced<bool>,
     /// The net migration follows the simulated growth.
@@ -245,6 +247,36 @@ pub struct PriceRules {
     pub squeeze_return: Sourced<f64>,
 }
 
+/// Shares of the running cost of water utilities; the rest is electricity.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunningShares {
+    pub staff: f64,
+    pub contractors: f64,
+    pub materials: f64,
+}
+
+/// Cost of the public networks (`costs.rs`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterCostRules {
+    pub running_shares: Sourced<RunningShares>,
+    /// Percent of the real wage per percent of potential output per head.
+    pub wage_on_productivity: Sourced<f64>,
+    /// Percent of the real price of construction per percent of the real wage.
+    pub construction_on_wage: Sourced<f64>,
+    /// Trend of the real price of goods, percent a year.
+    pub materials_trend: Sourced<f64>,
+    /// Fall of the running cost that the prices do not explain, percent a year.
+    pub efficiency: Sourced<f64>,
+    /// Share of staff in the cost of administration, gauges and research; the rest is materials.
+    pub office_staff_share: Sourced<f64>,
+    /// Mean life of water mains and of sewers, years, and its standard deviation as a share of it.
+    pub supply_life_years: Sourced<f64>,
+    pub sewer_life_years: Sourced<f64>,
+    pub life_spread: Sourced<f64>,
+}
+
 /// `regions/common/economy2.toml`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -259,6 +291,7 @@ pub struct Rules {
     pub firms: FirmRules,
     pub water: WaterRules,
     pub jobs: JobRules,
+    pub water_costs: WaterCostRules,
 }
 
 /// Firm demography of a section.
@@ -272,6 +305,10 @@ pub struct SectionRules {
     /// Share of missing equity and cash that owners and banks restore in a quarter.
     pub refill: f64,
 }
+
+/// People on the public water supply and on the sewers in a year, million.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+pub struct NetworkRow(pub i32, pub f64, pub f64);
 
 /// Parts of generated firm names.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -295,6 +332,9 @@ pub struct CountryRules {
     #[serde(default)]
     pub replace: toml::Table,
     pub sections: Sourced<BTreeMap<String, SectionRules>>,
+    /// Growth of the public networks, for their age; without it the renewal keeps its share.
+    #[serde(default)]
+    pub networks: Option<Sourced<Vec<NetworkRow>>>,
     pub names: NameParts,
 }
 
@@ -330,6 +370,14 @@ pub fn parse(common: &str, region: &str) -> Result<Option<(Rules, CountryRules)>
         return Err("economy2.toml: sections without a source".into());
     }
     check(&rules)?;
+    if let Some(n) = &country.networks
+        && (n.source.trim().is_empty()
+            || n.value.is_empty()
+            || n.value.windows(2).any(|w| w[0].0 >= w[1].0)
+            || n.value.iter().any(|r| r.1 < 0.0 || r.2 < 0.0))
+    {
+        return Err("economy2.toml: networks need a source and rows by rising year".into());
+    }
     Ok(Some((rules, country)))
 }
 
@@ -432,6 +480,23 @@ fn check(r: &Rules) -> Result<(), String> {
     if s.spare_capacity.value < 0.01 && !s.not_storable.value.is_empty() {
         // Without a margin the rounding of the tables grows in the inputs that cannot be stored (`shock.rs`).
         return bad("shocks.spare_capacity");
+    }
+    let w = &r.water_costs;
+    let shares = &w.running_shares.value;
+    if [
+        shares.staff,
+        shares.contractors,
+        shares.materials,
+        w.office_staff_share.value,
+        w.life_spread.value,
+    ]
+    .iter()
+    .any(|x| !share(*x))
+        || shares.staff + shares.contractors + shares.materials <= 0.0
+        || w.supply_life_years.value < 5.0
+        || w.sewer_life_years.value < 5.0
+    {
+        return bad("water_costs");
     }
     if f.quality_loadings.value.iter().any(|x| x.abs() > 1.0) || f.sample_per_group.value == 0 {
         return bad("firms");

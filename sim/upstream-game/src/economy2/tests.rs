@@ -1046,3 +1046,105 @@ fn works_have_one_builder_for_the_whole_campaign() {
     let none = Model::new(&e.rules, &e.country, t).expect("model");
     assert_eq!(none.builder(&s, 7), None);
 }
+
+fn play_connected(
+    change: impl Fn(&mut Rules),
+    seasons: u32,
+    people: impl Fn(u32) -> f64,
+) -> Vec<TurnResult> {
+    let cfg = config(change);
+    let mut st = projection(&cfg, 21);
+    let mut out = Vec::new();
+    for k in 0..seasons {
+        let mut s = SeasonSummary::calm(8.0e6);
+        s.costs.supply_connected = people(k);
+        s.costs.sewer_connected = people(k);
+        let r = resolve_turn(&cfg, &st, &s, &Decisions::default());
+        st = r.state.clone();
+        out.push(r);
+    }
+    out
+}
+
+#[test]
+fn water_costs_follow_wages_and_buildings() {
+    let run = |on: bool| play_connected(|r| r.couplings.water_costs.value = on, 160, |_| 8.0e6);
+    let (on, off) = (run(true), run(false));
+    // Without the coupling the unit costs keep the prices of 2020.
+    assert!(
+        off.iter()
+            .all(|r| r.economy2.as_ref().is_some_and(|e| e.water_costs.is_none()))
+    );
+    let first = on[0]
+        .economy2
+        .as_ref()
+        .and_then(|e| e.water_costs)
+        .expect("levels");
+    assert!(
+        (first.labour - 1.0).abs() < 0.01 && (first.operation - 1.0).abs() < 0.01,
+        "{first:?}"
+    );
+    let (a, b) = (&on[159], &off[159]);
+    let c = a
+        .economy2
+        .as_ref()
+        .and_then(|e| e.water_costs)
+        .expect("levels");
+    let r = config(|_| ()).economy2.expect("rules").rules.water_costs;
+    // Without shocks of prices: 40 years of 0.6 to 0.8 % a year per head.
+    assert!(
+        c.labour > c.operation && c.operation > 1.0 && c.operation < 1.4,
+        "{c:?}"
+    );
+    assert!(c.renewal.iter().all(|x| (0.013..0.02).contains(x)), "{c:?}");
+    assert!(r.efficiency.get() > 0.0);
+    let ratio = |f: fn(&TurnResult) -> f64| f(a) / f(b);
+    assert!((ratio(|r| r.budget.administration) / c.offices - 1.0).abs() < 0.01);
+    assert!(
+        ratio(|r| r.budget.network_opex) > 1.0
+            && ratio(|r| r.budget.network_opex) <= c.operation + 1e-9
+    );
+    assert!(ratio(|r| r.grants.eligible_meur) > c.construction * 0.99);
+    assert!(a.budget.mandatory() > b.budget.mandatory());
+}
+
+#[test]
+fn pipes_stay_when_people_leave() {
+    // 8 million people, 6 million, and back.
+    let people = |k: u32| if (4..12).contains(&k) { 6.0e6 } else { 8.0e6 };
+    let run = |on: bool| play_connected(|r| r.couplings.water_costs.value = on, 14, people);
+    let (on, off) = (run(true), run(false));
+    let eligible = |r: &TurnResult| r.grants.eligible_meur;
+    // On: no new connections are paid when the people return. Off: they are, as before.
+    assert!((eligible(&on[12]) / eligible(&on[3]) - 1.0).abs() < 0.05);
+    assert!(eligible(&off[12]) > 5.0 * eligible(&off[3]));
+    // A quarter of the mains costs its rate per km although nobody uses it.
+    let n = config(|_| ()).rules.network;
+    let km = 2.0e6 * n.mains_m_per_person / 1000.0;
+    let more = on[6].budget.network_opex - off[6].budget.network_opex;
+    assert!(
+        (more / (km * n.eur_per_km_year / 4.0e6) - 1.0).abs() < 0.1,
+        "{more}"
+    );
+}
+
+#[test]
+fn renewal_follows_the_age_of_the_network() {
+    use super::{costs::renewal_need, rules::NetworkRow};
+    // All pipes of one year fall due around their life, once and again after another life.
+    let table = [NetworkRow(1900, 1.0, 0.0), NetworkRow(1901, 1.0, 0.0)];
+    let need = renewal_need(&table, 0, 60.0, 0.1, 2100);
+    let at = |y: i32| need.iter().find(|r| r.0 == y).expect("year").1;
+    assert!(at(1930) < 1e-3 && at(1960) > 0.05 && at(1990) < 0.01 && at(2020) > 0.02);
+    let once: f64 = need.iter().filter(|r| r.0 < 1990).map(|r| r.1).sum();
+    assert!((once - 1.0).abs() < 0.03, "{once}");
+    // A network that has stood long enough needs 1 / life a year; without a table nothing is due.
+    let old = renewal_need(&table, 0, 60.0, 0.4, 2600);
+    assert!((old.last().expect("year").1 * 60.0 - 1.0).abs() < 0.05);
+    assert!(renewal_need(&[], 0, 60.0, 0.3, 2100).is_empty());
+    assert!(
+        renewal_need(&table, 1, 60.0, 0.3, 2100)
+            .iter()
+            .all(|r| r.1 == 0.0)
+    );
+}

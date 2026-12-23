@@ -36,11 +36,15 @@
 //!   and emergency works per m3 of public supply lost to it. Shortages from missing capacity
 //!   (intakes, links, plants) are not droughts and cost nothing here.
 //!
+//! With the economic model on, the unit costs follow wages, building prices and the age of the networks after the record
+//! ([`crate::economy2::costs`]); without it they keep the prices of 2020.
+//!
 //! Prevention acts through the simulation: treatment and disinfection lower the failing days,
 //! the public-health law the cases, reservoirs the peaks, flood protection the protection flow,
 //! wells and pipelines the unserved demand. See `docs/modules/society.md`, "Mandatory costs".
 
 use crate::data::{Config, PolicyKind};
+use crate::economy2::costs::{WaterCosts, water_costs};
 use crate::policy;
 use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::{FloodFrequency, FloodSite, ReasonKind, SeasonSummary};
@@ -77,6 +81,19 @@ pub fn mains_km(cfg: &Config, s: &SeasonSummary) -> f64 {
 pub fn network_opex_meur(cfg: &Config, s: &SeasonSummary) -> f64 {
     let n = &cfg.rules.network;
     (mains_km(cfg, s) * n.eur_per_km_year / Q + s.billed_m3().max(0.0) * n.eur_per_m3) / 1.0e6
+}
+
+/// [`network_opex_meur`] with the cost levels `c` of the economic model, for the longest network so far (`people` connected: pipes
+/// stay when people leave). The electricity in the cost per m3 keeps its price here; `energy::network_energy_meur` adds the rest.
+pub fn network_opex_at(cfg: &Config, s: &SeasonSummary, people: f64, c: &WaterCosts) -> f64 {
+    let n = &cfg.rules.network;
+    let energy = cfg
+        .energy
+        .as_ref()
+        .map_or(0.0, |e| e.params.network_energy_share);
+    let km = people.max(s.costs.supply_connected).max(0.0) * n.mains_m_per_person / 1000.0;
+    let per_m3 = n.eur_per_m3 * (energy + (1.0 - energy) * c.operation);
+    (km * n.eur_per_km_year / Q * c.operation + s.billed_m3().max(0.0) * per_m3) / 1.0e6
 }
 
 /// Operation of the municipal waterworks in the season, million EUR (before the price factor of
@@ -135,10 +152,16 @@ pub fn step_grants(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Gr
     } else {
         st.grants.schedule.remove(0)
     };
-    let (sup, sew) = (
+    let (mut sup, mut sew) = (
         s.costs.supply_connected.max(0.0),
         s.costs.sewer_connected.max(0.0),
     );
+    let levels = water_costs(cfg, st);
+    if levels.is_some() {
+        // Pipes stay when people leave, and nobody pays for them again when people return.
+        sup = sup.max(st.grants.supply_connected);
+        sew = sew.max(st.grants.sewer_connected);
+    }
     let first = st.grants.supply_connected <= 0.0 && st.grants.sewer_connected <= 0.0;
     let (new_sup, new_sew) = if first {
         (0.0, 0.0)
@@ -148,12 +171,18 @@ pub fn step_grants(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Gr
             (sew - st.grants.sewer_connected).max(0.0),
         )
     };
-    let value = sup * g.supply_eur_per_person + sew * g.sewer_eur_per_person;
-    let works_eligible = s.costs.works_added_m3d.max(0.0) * g.works_eur_per_m3d / 1.0e6;
-    let eligible = (new_sup * g.supply_eur_per_person
-        + new_sew * g.sewer_eur_per_person
-        + g.renewal_share_year / Q * value)
+    let value = [sup * g.supply_eur_per_person, sew * g.sewer_eur_per_person];
+    let (renewal, price) = match &levels {
+        Some(c) => (
+            c.renewal[0] / Q * value[0] + c.renewal[1] / Q * value[1],
+            c.construction,
+        ),
+        None => (g.renewal_share_year / Q * (value[0] + value[1]), 1.0),
+    };
+    let works_eligible = s.costs.works_added_m3d.max(0.0) * g.works_eur_per_m3d / 1.0e6 * price;
+    let eligible = (new_sup * g.supply_eur_per_person + new_sew * g.sewer_eur_per_person + renewal)
         / 1.0e6
+        * price
         + works_eligible;
     let rate = grant_rate(cfg, st);
     let committed = rate * eligible;
