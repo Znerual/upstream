@@ -12,14 +12,14 @@ enabled = false
 [replace.firms]
 profit_tax = { value = 0.23, status = "published", source = "Corporate income tax of Austria from 2024 (Koerperschaftsteuergesetz 1988, section 22; eco-social tax reform 2022): 23 %. From knowledge, statute not re-read." }
 
-# insolvency_rate: insolvencies in normal times, percent of the firms a year; birth_rate: births, percent of the firms a year;
-# refill: share of missing equity and cash restored in a quarter.
 # Million people on the public water supply and on public sewers by year, for the age of the pipes.
 [networks]
 value = [[1870, 0.2, 0.0], [1900, 1.5, 0.4], [1951, 3.34, 1.04], [1971, 5.53, 3.0], [1991, 6.97, 5.81], [2011, 7.83, 7.48], [2020, 8.4, 8.54], [2025, 8.8, 8.86]]
 status = "estimated"
 source = "People (Statistik Austria) times the connected share: supply 48, 74, 90, 93 and 95 to 96 % in 1951, 1971, 1991, 2011 and 2023 (demand tables of the country package), sewers of quality.toml ([sewer] connection_rate; 1951 to 1991 estimated there). 1870 and 1900 are guesses from the start of the networks of the large towns."
 
+# insolvency_rate: insolvencies in normal times, percent of the firms a year; birth_rate: births, percent of the firms a year;
+# refill: share of missing equity and cash restored in a quarter.
 [sections]
 status = "estimated"
 source = "Insolvency rates: normal rates by section in the documentation of the model SIMA (Puhr and Schneider 2021, OeNB). Birth rates: Eurostat business demography (bd_*), means before 2021. refill: calibrated so that the simulated firms meet the normal insolvency rate (docs/research/economy-model.md, section 5)."
