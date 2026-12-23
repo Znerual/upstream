@@ -419,7 +419,7 @@ statistics in `regions/common/actions.toml [flood]`.
 far (`GrantState::supply_connected`, `sewer_connected`), because pipes stay when people leave. People who return are no new
 connections. The renewal is 1.3 % of the network value a year or the need by the age of the pipes, whichever is larger
 (`economy2::costs::renewal_share`, `[networks]` in `regions/<region>/economy2.toml`; `economy.md` section 5b): the need of the
-mains passes 1.3 % about 2025 and reaches 1.6 % at the end of the century, that of the sewers passes it about 2065. Until
+mains passes 1.3 % in 2020 and reaches 1.6 % at the end of the century, that of the sewers passes it in 2061. Until
 2026-12-23 the mains shrank with the people connected, and returning people were paid for again.
 
 **Unit costs after the record.** The rates of the table are prices of 2020 and stay constant in real terms. Only the economic
