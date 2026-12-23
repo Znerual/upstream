@@ -476,6 +476,10 @@ msgid "The drinking-water plant cannot clean more"
 msgstr "Die Aufbereitung schafft nicht mehr"
 
 #: regions/common/explain.toml
+msgid "No electricity for the pumps and works"
+msgstr "Kein Strom für die Pumpen und Werke"
+
+#: regions/common/explain.toml
 msgid "Source"
 msgstr "Quelle"
 
@@ -922,6 +926,390 @@ msgstr "einfach"
 #: regions/common/explain.toml
 msgid "advanced"
 msgstr "weitgehend"
+
+#: regions/common/explain.toml
+msgid "Power cuts"
+msgstr "Stromausfälle"
+
+#: regions/common/explain.toml
+msgid "Power cuts this season"
+msgstr "Stromausfälle dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Power cuts: {n}. Missing electricity: {energy}. Damage: about {damage} million EUR."
+msgstr "Stromausfälle: {1}. Fehlender Strom: {2}. Schaden: etwa {3} Mio. EUR."
+
+#: regions/common/explain.toml
+msgid "{n} smaller power cuts with {energy}."
+msgstr "{1} kleinere Stromausfälle mit {2}."
+
+#: regions/common/explain.toml
+msgid "{cause}, day {day} of the season"
+msgstr "{1}, Tag {2} der Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Storm in {place}"
+msgstr "Sturm in {1}"
+
+#: regions/common/explain.toml
+msgid "Wet snow in {place}"
+msgstr "Nassschnee in {1}"
+
+#: regions/common/explain.toml
+msgid "Flood in {place}"
+msgstr "Hochwasser in {1}"
+
+#: regions/common/explain.toml
+msgid "Weather in {place}"
+msgstr "Unwetter in {1}"
+
+#: regions/common/explain.toml
+msgid "Blackout in {n} federal states"
+msgstr "Blackout in {1} Bundesländern"
+
+#: regions/common/explain.toml
+msgid "{n} MWh"
+msgstr "{1} MWh"
+
+#: regions/common/explain.toml
+msgid "{n} GWh"
+msgstr "{1} GWh"
+
+#: regions/common/explain.toml
+msgid "{n} hours"
+msgstr "{1} Stunden"
+
+#: regions/common/explain.toml
+msgid "The strongest hour of the wind was up to {n} % above what a place there meets on one day in fifty. Lines broke, and trees fell on them."
+msgstr "Die stärkste Stunde des Windes lag bis zu {1} % über dem, was ein Ort dort an einem von fünfzig Tagen erlebt. Leitungen rissen, und Bäume stürzten darauf."
+
+#: regions/common/explain.toml
+msgid "Up to {n} mm of wet snow fell in two days. It sticks to lines and trees and breaks them."
+msgstr "In zwei Tagen fielen bis zu {1} mm Nassschnee. Er haftet an Leitungen und Bäumen und bricht sie."
+
+#: regions/common/explain.toml
+msgid "Transformer stations stood in the water: {years}."
+msgstr "Trafostationen standen im Wasser: {1}."
+
+#: regions/common/explain.toml
+msgid "The weather broke lines and stations."
+msgstr "Das Wetter beschädigte Leitungen und Stationen."
+
+#: regions/common/explain.toml
+msgid "A disturbance of the European grid reached the country in an hour without any stress of its own. It began in {place}."
+msgstr "Eine Störung im europäischen Netz erreichte das Land in einer Stunde ohne eigene Belastung. Es begann in {1}."
+
+#: regions/common/explain.toml
+msgid "The lines from abroad were at their limit in {n} hours of the season. In such an hour one failure was enough. It began in {place}."
+msgstr "Die Leitungen aus dem Ausland waren in {1} Stunden der Jahreszeit an ihrer Grenze. In einer solchen Stunde genügte ein Fehler. Es begann in {2}."
+
+#: regions/common/explain.toml
+msgid "In {n} hours of the season there was too little electricity for the demand. In such an hour the grid broke down. It began in {place}."
+msgstr "In {1} Stunden der Jahreszeit gab es zu wenig Strom für den Bedarf. In einer solchen Stunde brach das Netz zusammen. Es begann in {2}."
+
+#: regions/common/explain.toml
+msgid "An outage by the weather in {place} grew into a breakdown of the grid."
+msgstr "Ein Ausfall durch das Wetter in {1} wuchs zu einem Zusammenbruch des Netzes an."
+
+#: regions/common/explain.toml
+msgid "The neighbours were dark as well: {names}. Help from there came hours later."
+msgstr "Auch die Nachbarn waren ohne Strom: {1}. Hilfe von dort kam erst Stunden später."
+
+#: regions/common/explain.toml
+msgid "Power cut"
+msgstr "Stromausfall"
+
+#: regions/common/explain.toml
+msgid "Electricity not delivered"
+msgstr "Nicht gelieferter Strom"
+
+#: regions/common/explain.toml
+msgid "Until everybody had electricity"
+msgstr "Bis alle wieder Strom hatten"
+
+#: regions/common/explain.toml
+msgid "Damage to homes and firms"
+msgstr "Schaden für Haushalte und Betriebe"
+
+#: regions/common/explain.toml
+msgid "At the end of the computed time some places were still dark"
+msgstr "Am Ende der berechneten Zeit waren manche Orte noch ohne Strom"
+
+#: regions/common/explain.toml
+msgid "Lines and stations were broken"
+msgstr "Leitungen und Stationen waren beschädigt"
+
+#: regions/common/explain.toml
+msgid "The operators had to see what happened and prepare the start"
+msgstr "Die Netzbetreiber mussten die Lage klären und den Start vorbereiten"
+
+#: regions/common/explain.toml
+msgid "No line or power station had brought voltage yet"
+msgstr "Noch keine Leitung und kein Kraftwerk hatte Spannung gebracht"
+
+#: regions/common/explain.toml
+msgid "Demand can only be switched on step by step"
+msgstr "Der Verbrauch lässt sich nur schrittweise zuschalten"
+
+#: regions/common/explain.toml
+msgid "Small islands bear small steps only"
+msgstr "Kleine Inselnetze vertragen nur kleine Schritte"
+
+#: regions/common/explain.toml
+msgid "Too little generation and too few lines"
+msgstr "Zu wenig Erzeugung und zu wenige Leitungen"
+
+#: regions/common/explain.toml
+msgid "Which states it hit, and how the electricity came back"
+msgstr "Welche Bundesländer es traf und wie der Strom zurückkam"
+
+#: regions/common/explain.toml
+msgid "Who bore the damage"
+msgstr "Wer den Schaden trug"
+
+#: regions/common/explain.toml
+msgid "People without their usual water"
+msgstr "Menschen ohne ihr gewohntes Wasser"
+
+#: regions/common/explain.toml
+msgid "Power stations that start without the grid"
+msgstr "Kraftwerke, die ohne Netz starten"
+
+#: regions/common/explain.toml
+msgid "Where"
+msgstr "Wo"
+
+#: regions/common/explain.toml
+msgid "How the electricity came back"
+msgstr "Wie der Strom zurückkam"
+
+#: regions/common/explain.toml
+msgid "Voltage spreads from power stations that start on their own and from the live neighbours, from state to state."
+msgstr "Die Spannung breitet sich von Kraftwerken aus, die allein starten, und von den Nachbarn mit Strom, von Bundesland zu Bundesland."
+
+#: regions/common/explain.toml
+msgid "{place}: {how}, all supplied after {n} hours"
+msgstr "{1}: {2}, alle versorgt nach {3} Stunden"
+
+#: regions/common/explain.toml
+msgid "{place}: {how}, not all supplied at the end of the computed time"
+msgstr "{1}: {2}, am Ende der berechneten Zeit nicht alle versorgt"
+
+#: regions/common/explain.toml
+msgid "never all dark"
+msgstr "nie ganz ohne Strom"
+
+#: regions/common/explain.toml
+msgid "first voltage after {n} hours from {name}"
+msgstr "erste Spannung nach {1} Stunden aus {2}"
+
+#: regions/common/explain.toml
+msgid "first voltage after {n} hours from abroad ({name})"
+msgstr "erste Spannung nach {1} Stunden aus dem Ausland ({2})"
+
+#: regions/common/explain.toml
+msgid "Damage"
+msgstr "Schaden"
+
+#: regions/common/explain.toml
+msgid "Electricity not delivered, valued by what an hour without it costs each branch."
+msgstr "Nicht gelieferter Strom, bewertet mit dem, was eine Stunde ohne ihn jede Branche kostet."
+
+#: regions/common/explain.toml
+msgid "{name}: out after {n} hours"
+msgstr "{1}: Ausfall nach {2} Stunden"
+
+#: regions/common/explain.toml
+msgid "{n} more branches with {damage} million EUR of damage."
+msgstr "{1} weitere Branchen mit {2} Mio. EUR Schaden."
+
+#: regions/common/explain.toml
+msgid "in {n} states"
+msgstr "in {1} Bundesländern"
+
+#: regions/common/explain.toml
+msgid "Water"
+msgstr "Wasser"
+
+#: regions/common/explain.toml
+msgid "Tanks and pumps without electricity"
+msgstr "Behälter und Pumpen ohne Strom"
+
+#: regions/common/explain.toml
+msgid "Springs above the towns run on. Where water has to be pumped, the tanks last for hours; after that only emergency power helps."
+msgstr "Quellen oberhalb der Orte laufen weiter. Wo Wasser gepumpt werden muss, reichen die Behälter für Stunden; danach hilft nur Notstrom."
+
+#: regions/common/explain.toml
+msgid "{place}, from hour {n} to hour {back}"
+msgstr "{1}, von Stunde {2} bis Stunde {3}"
+
+#: regions/common/explain.toml
+msgid "up to {share} of the people"
+msgstr "bis zu {1} der Menschen"
+
+#: regions/common/explain.toml
+msgid "Few power stations can start in the dark. Each needs its turbine ready and, with a reservoir, enough water in it."
+msgstr "Nur wenige Kraftwerke können ohne Netz starten. Jedes braucht eine bereite Turbine und, wenn es einen Speicher hat, genug Wasser darin."
+
+#: regions/common/explain.toml
+msgid "{name}: running after {n} hours, {tries} failed attempts"
+msgstr "{1}: in Betrieb nach {2} Stunden, {3} Fehlversuche"
+
+#: regions/common/explain.toml
+msgid "{name}: too little water in the reservoir"
+msgstr "{1}: zu wenig Wasser im Speicher"
+
+#: regions/common/explain.toml
+msgid "{name}: no attempt worked"
+msgstr "{1}: kein Versuch gelang"
+
+#: regions/common/explain.toml
+msgid "{n} more stations were not needed or did not get their turn."
+msgstr "{1} weitere Kraftwerke wurden nicht gebraucht oder kamen nicht an die Reihe."
+
+#: regions/common/explain.toml
+msgid "Emergency power for waterworks"
+msgstr "Notstrom für Wasserwerke"
+
+#: regions/common/explain.toml
+msgid "Build elevated tanks"
+msgstr "Hochbehälter bauen"
+
+#: regions/common/explain.toml
+msgid "Agriculture"
+msgstr "Landwirtschaft"
+
+#: regions/common/explain.toml
+msgid "Mining"
+msgstr "Bergbau"
+
+#: regions/common/explain.toml
+msgid "Food industry"
+msgstr "Lebensmittelindustrie"
+
+#: regions/common/explain.toml
+msgid "Textiles"
+msgstr "Textilien"
+
+#: regions/common/explain.toml
+msgid "Wood industry"
+msgstr "Holzindustrie"
+
+#: regions/common/explain.toml
+msgid "Paper and printing"
+msgstr "Papier und Druck"
+
+#: regions/common/explain.toml
+msgid "Chemicals and medicines"
+msgstr "Chemie und Arzneimittel"
+
+#: regions/common/explain.toml
+msgid "Cement, glass and ceramics"
+msgstr "Zement, Glas und Keramik"
+
+#: regions/common/explain.toml
+msgid "Steel and metals"
+msgstr "Stahl und Metalle"
+
+#: regions/common/explain.toml
+msgid "Machinery and electronics"
+msgstr "Maschinen und Elektronik"
+
+#: regions/common/explain.toml
+msgid "Vehicles"
+msgstr "Fahrzeuge"
+
+#: regions/common/explain.toml
+msgid "Other industry"
+msgstr "Übrige Industrie"
+
+#: regions/common/explain.toml
+msgid "Energy industry"
+msgstr "Energiewirtschaft"
+
+#: regions/common/explain.toml
+msgid "Water and waste"
+msgstr "Wasser und Abfall"
+
+#: regions/common/explain.toml
+msgid "Trade"
+msgstr "Handel"
+
+#: regions/common/explain.toml
+msgid "Transport"
+msgstr "Verkehr"
+
+#: regions/common/explain.toml
+msgid "Hotels and restaurants"
+msgstr "Hotels und Gaststätten"
+
+#: regions/common/explain.toml
+msgid "Media and telecommunication"
+msgstr "Medien und Telekommunikation"
+
+#: regions/common/explain.toml
+msgid "Banks and insurance"
+msgstr "Banken und Versicherungen"
+
+#: regions/common/explain.toml
+msgid "Real estate"
+msgstr "Immobilien"
+
+#: regions/common/explain.toml
+msgid "Offices and research"
+msgstr "Büros und Forschung"
+
+#: regions/common/explain.toml
+msgid "Business services"
+msgstr "Dienste für Betriebe"
+
+#: regions/common/explain.toml
+msgid "Public services, schools and health"
+msgstr "Öffentliche Dienste, Schulen und Gesundheit"
+
+#: regions/common/explain.toml
+msgid "Homes"
+msgstr "Haushalte"
+
+#: regions/common/explain.toml
+msgid "Petrol station pumps"
+msgstr "Zapfsäulen"
+
+#: regions/common/explain.toml
+msgid "Shops"
+msgstr "Geschäfte"
+
+#: regions/common/explain.toml
+msgid "The mobile network"
+msgstr "Mobilfunknetz"
+
+#: regions/common/explain.toml
+msgid "Sewage pumping"
+msgstr "Abwasserpumpen"
+
+#: regions/common/explain.toml
+msgid "Dialysis centres"
+msgstr "Dialysezentren"
+
+#: regions/common/explain.toml
+msgid "The fixed telephone network"
+msgstr "Festnetz"
+
+#: regions/common/explain.toml
+msgid "Cooling of medicines"
+msgstr "Kühlung von Arzneimitteln"
+
+#: regions/common/explain.toml
+msgid "Emergency power of farms"
+msgstr "Notstrom der Bauernhöfe"
+
+#: regions/common/explain.toml
+msgid "Emergency power of hospitals"
+msgstr "Notstrom der Krankenhäuser"
+
+#: regions/common/explain.toml
+msgid "Emergency power of food stores"
+msgstr "Notstrom der Lebensmittellager"
 
 #: regions/common/explain.toml
 msgid "Flood"
@@ -2374,6 +2762,18 @@ msgstr "Wildbach- und Lawinenverbauung"
 #: regions/common/projects.toml
 msgid "unit"
 msgstr "Teilgebiet"
+
+#: regions/common/projects.toml
+msgid "people served"
+msgstr "versorgte Menschen"
+
+#: regions/common/projects.toml
+msgid "Elevated storage tanks"
+msgstr "Hochbehälter"
+
+#: regions/common/projects.toml
+msgid "m3 tank"
+msgstr "m3 Behälter"
 
 #: regions/common/projects.toml
 msgid "Infiltration basins (managed recharge)"

@@ -31,7 +31,7 @@ source = "Hours until a neighbour that is dark too can give voltage. Portugal 20
 [weather.storm]
 value = { events_per_state_season = [0.08, 0.02, 0.05, 0.08], repair_h = 6.0, share_min = 0.01, share_max = 0.6, exponent = 2.0 }
 status = "estimated"
-source = "Seasons winter, spring, summer, autumn. Frequency and size set together so that all kinds give the 9 customer minutes a year that exceptional events added in 2005 to 2025 (E-Control). Duration: mean 7.5 h in 2022 and 4.1 h in 2023 (E-Control, report 2024). Exponent of the size distribution: 1.3 to 2.0 in records of several countries (Dobson et al. 2007, table I)."
+source = "Seasons winter, spring, summer, autumn. Frequency and size set together so that all kinds give the order of the 11.5 customer minutes a year that exceptional events added in 2005 to 2025 (E-Control). Duration: mean 7.5 h in 2022 and 4.1 h in 2023 (E-Control, report 2024). Exponent of the size distribution: 1.3 to 2.0 in records of several countries (Dobson et al. 2007, table I)."
 
 [weather.wet_snow]
 value = { events_per_state_season = [0.08, 0.02, 0.0, 0.03], repair_h = 10.0, share_min = 0.01, share_max = 0.6, exponent = 2.0 }
@@ -46,19 +46,19 @@ source = "As storm. Floods named among the exceptional events of summer 2023 and
 # --- Weather of the simulation (sim/upstream-game/src/outage/weather.rs) ---
 
 [storm]
-value = { quantile = 0.98, first_year = 1991, last_year = 2020, exponent = 3.0, share = 0.457 }
+value = { quantile = 0.98, first_year = 1991, last_year = 2020, exponent = 3.0, share = 0.492 }
 status = "derived"
-source = "Form: loss index (v / v98 - 1)^3 of Klawa and Ulbrich 2003 (Natural Hazards and Earth System Sciences 3, 725-732), known from citations, not read; v is the highest hourly wind of the day at a unit. Share: fitted on the customer minutes of exceptional events of the odd years 2005 to 2023 (E-Control), checked on the even years (docs/validation, weather outages)."
+source = "Form: loss index (v / v98 - 1)^3 of Klawa and Ulbrich 2003 (Natural Hazards and Earth System Sciences 3, 725-732), known from citations, not read; v is the highest hourly wind of the day at a unit. Share: fitted on the customer minutes of exceptional events of the odd years 2005 to 2023 (E-Control), checked on the even years: correlation 0.77 there, 10.3 against 10.0 minutes a year (sim/upstream-godot/examples/outage_weather_fit.rs)."
 
 [wet_snow]
-value = { cold_c = -1.0, warm_c = 2.5, threshold_mm = 20.0, exponent = 2.0, share = 0.012 }
+value = { cold_c = -1.0, warm_c = 2.5, threshold_mm = 20.0, exponent = 2.0, share = 0.0113 }
 status = "derived"
 source = "Wet snow sticks to wires close to 0 degrees C; the two temperatures are daily means and estimated, as are threshold and exponent. Share fitted together with that of the storms; the even years do not ask for any wet snow, so it is poorly known."
 
 [flood_depth_m]
 value = 0.5
 status = "estimated"
-source = "Water depth over the protection at which every station in the flooded area is out; less in proportion below it. E-Control names flooded switchgear among the causes of 2025 (report 2026), without a depth."
+source = "Water depth over the protection at which every station in the flooded area is out; less in proportion below it. E-Control names water in transformer stations and cable boxes among the causes of September 2024 (report 2025), without a depth."
 
 [weather_spread]
 value = 0.5
@@ -183,6 +183,11 @@ source = "Course of the limits in time, 1 at 72 h: suppliers without limits 82, 
 value = 4.0
 status = "estimated"
 source = "Hours after the return of electricity until tanks and pressure are back."
+
+[tank_most_h]
+value = 48.0
+status = "estimated"
+source = "Most hours of mean demand that the player can store in new elevated tanks of a unit: drinking water should not stand for many days. Game design."
 
 [report_share]
 value = 0.05

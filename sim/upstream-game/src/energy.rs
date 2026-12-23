@@ -642,7 +642,8 @@ fn drivers(
 }
 
 /// The hourly balance that [`step`] will compute for the season, with its hours, for the outage model
-/// (`crate::outage`); laws that come into force in this very turn are not in it yet. `None` without the hourly balance or before its first year.
+/// (`crate::outage`); laws and the economy of this very turn are not in it yet. `None` without the
+/// hourly balance or before its first year.
 pub fn balance_hours(
     cfg: &Config,
     st: &CountryState,
@@ -659,7 +660,8 @@ pub fn balance_hours(
         return Ok(None);
     }
     let programme = st.energy.programme_gwh_year + programme_step(cfg, e, st);
-    let m = season_mix(cfg, e, year, s, carbon_price(cfg, st), programme);
+    let mut m = season_mix(cfg, e, year, s, carbon_price(cfg, st), programme);
+    m.demand_gwh *= crate::economy2::electricity_factor(cfg, st);
     let d = drivers(cfg, e, hours, s, programme, &m);
     let mut input = season_input(hourly, hours, &d, true)?;
     input.keep_hours = true;

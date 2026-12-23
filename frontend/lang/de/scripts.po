@@ -287,23 +287,13 @@ msgstr "Ein Teilgebiet mit einem Wasserkraftwerk anklicken. Neue Turbinen erhöh
 msgid "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched."
 msgstr "Ein Teilgebiet in den Bergen anklicken. Ein Ober- und ein Unterbecken speichern Nachtstrom für die Spitzenstunden; der Fluss bleibt unberührt."
 
+#: frontend/scripts/action_panels.gd
 msgid "Click a unit with open, windy land. The price line shows what the wind of this place gives in an average year; look for many full-load hours."
 msgstr "Ein Teilgebiet mit offenem, windigem Land anklicken. Die Preiszeile zeigt, was der Wind an diesem Ort in einem mittleren Jahr liefert; viele Volllaststunden sind gut."
 
+#: frontend/scripts/action_panels.gd
 msgid "Click a unit with open, sunny land. The price line shows what the sun of this place gives in an average year."
 msgstr "Ein Teilgebiet mit offenem, sonnigem Land anklicken. Die Preiszeile zeigt, was die Sonne an diesem Ort in einem mittleren Jahr liefert."
-
-msgid "Wind park"
-msgstr "Windpark"
-
-msgid "Solar park"
-msgstr "Solarpark"
-
-msgid "of it your wind parks"
-msgstr "davon die eigenen Windparks"
-
-msgid "of it your solar parks"
-msgstr "davon die eigenen Solarparks"
 
 #: frontend/scripts/action_panels.gd
 msgid "Click a unit with an aquifer. Basins beside the river let its high water seep into the ground; they silt up and are dried and cleaned every few weeks."
@@ -320,6 +310,14 @@ msgstr "Ein Teilgebiet an einem Fluss mit Grundwasserleiter anklicken. Brunnen n
 #: frontend/scripts/action_panels.gd
 msgid "Click a unit in the mountains. Check dams, retention basins and snow bridges protect its intakes, springs and mains: debris flows and avalanches damage them less often."
 msgstr "Ein Teilgebiet in den Bergen anklicken. Sperren, Rückhaltebecken und Schneebrücken schützen Fassungen, Quellen und Leitungen: Muren und Lawinen beschädigen sie seltener."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit. Generating sets and fuel for three days keep its waterworks running when the electricity fails."
+msgstr "Auf ein Teilgebiet klicken. Notstromaggregate und Treibstoff für drei Tage halten seine Wasserwerke in Betrieb, wenn der Strom ausfällt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit. Water from tanks above the towns flows without pumps: some hours more when the electricity fails."
+msgstr "Auf ein Teilgebiet klicken. Wasser aus Behältern oberhalb der Orte fließt ohne Pumpen: einige Stunden mehr, wenn der Strom ausfällt."
 
 #: frontend/scripts/action_panels.gd
 msgid "Click a unit with a straightened or built river. Widen the bed, take out bank protection and let the river shift; the animals follow over years."
@@ -994,6 +992,14 @@ msgid "Pumped storage"
 msgstr "Pumpspeicher"
 
 #: frontend/scripts/actions.gd
+msgid "Wind park"
+msgstr "Windpark"
+
+#: frontend/scripts/actions.gd
+msgid "Solar park"
+msgstr "Solarpark"
+
+#: frontend/scripts/actions.gd
 msgid "River restoration"
 msgstr "Renaturierung"
 
@@ -1004,6 +1010,14 @@ msgstr "Fischaufstieg"
 #: frontend/scripts/actions.gd
 msgid "Protection"
 msgstr "Schutzbau"
+
+#: frontend/scripts/actions.gd
+msgid "Emergency power"
+msgstr "Notstrom"
+
+#: frontend/scripts/actions.gd
+msgid "Elevated tanks"
+msgstr "Hochbehälter"
 
 #: frontend/scripts/actions.gd
 msgid "choose a tool"
@@ -2074,6 +2088,18 @@ msgid "with %.0f GWh a year from your programme"
 msgstr "davon {1} GWh pro Jahr aus dem eigenen Programm"
 
 #: frontend/scripts/energy.gd
+msgid "of it your wind parks"
+msgstr "davon die eigenen Windparks"
+
+#: frontend/scripts/energy.gd
+msgid "%.0f MW"
+msgstr "{1} MW"
+
+#: frontend/scripts/energy.gd
+msgid "of it your solar parks"
+msgstr "davon die eigenen Solarparks"
+
+#: frontend/scripts/energy.gd
 msgid "Biomass and waste"
 msgstr "Biomasse und Abfall"
 
@@ -2094,9 +2120,6 @@ msgid "the country exported"
 msgstr "das Land hat exportiert"
 
 #: frontend/scripts/energy.gd
-msgid "%.0f MW"
-msgstr "{1} MW"
-
 msgid "%.0f GWh"
 msgstr "{1} GWh"
 

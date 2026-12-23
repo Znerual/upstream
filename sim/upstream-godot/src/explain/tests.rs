@@ -123,6 +123,7 @@ fn every_key_of_the_code_is_in_the_table() {
     let keys: BTreeSet<&String> = Words::table().keys().collect();
     let code = [
         include_str!("causes.rs"),
+        include_str!("causes/outage.rs"),
         include_str!("balance.rs"),
         include_str!("fog.rs"),
         include_str!("mod.rs"),
@@ -132,7 +133,8 @@ fn every_key_of_the_code_is_in_the_table() {
     for literal in code.split('"').skip(1).step_by(2) {
         let group = literal.split('.').next().unwrap_or("");
         if ![
-            "need", "act", "figure", "link", "why", "term", "usual", "source", "balance",
+            "need", "act", "figure", "link", "why", "term", "usual", "source", "balance", "outage",
+            "limit", "origin",
         ]
         .contains(&group)
             || literal.split('.').count() != 2

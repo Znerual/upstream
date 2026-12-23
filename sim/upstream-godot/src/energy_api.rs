@@ -69,6 +69,8 @@ impl UpstreamActions {
         }
         // Wind and solar parks: whether the game offers them, and what runs.
         d.set("parks_available", c.parks_available());
+        // Large outages: whether the game has them, and with them the works against their effect on the water.
+        d.set("outages_available", c.outages().is_some());
         let mw = |kind| -> f64 {
             c.parks()
                 .iter()

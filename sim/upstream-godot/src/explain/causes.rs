@@ -20,6 +20,8 @@
 //! difference is named as not explained, with what would measure it. Nothing else is called a cause:
 //! for disease, where the simulation gives no split, the page lists conditions and says so.
 
+mod outage;
+
 use std::collections::BTreeMap;
 
 use upstream_game::{data::Driver, groups};
@@ -96,6 +98,9 @@ pub struct Page {
 
 /// The page `id`, `None` for an unknown id or one without data this season.
 pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
+    if id.starts_with("outage") {
+        return outage::page(ctx, id);
+    }
     let (kind, unit) = match id.split_once(':') {
         Some((k, u)) => (k, Some(u.parse::<usize>().ok()?)),
         None => (id, None),
@@ -145,9 +150,9 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
     Some(page)
 }
 
-/// The pages that start a chain this season: shortage, disease, floods, approval.
+/// The pages that start a chain this season: shortage, large outages, floods, disease, approval.
 pub fn roots(ctx: &Ctx) -> Vec<Page> {
-    ["shortage", "flood", "disease", "approval"]
+    ["shortage", "outage", "flood", "disease", "approval"]
         .iter()
         .filter_map(|id| cause(ctx, id))
         .collect()
@@ -200,6 +205,7 @@ fn why_key(why: Why) -> &'static str {
         Why::Outranked => "why.outranked",
         Why::Pipe => "why.pipe",
         Why::Treatment => "why.treatment",
+        Why::Power => "why.power",
     }
 }
 
@@ -519,6 +525,7 @@ impl Builder<'_, '_> {
                 Some(p) if p.inside() => {
                     (format!("{}:{}", kind_word(p.kind), p.unit), vec![p.unit])
                 }
+                _ if why == Why::Power => ("outage".into(), vec![unit]),
                 _ => (String::new(), vec![unit]),
             };
             let open = match why {
@@ -526,6 +533,7 @@ impl Builder<'_, '_> {
                 Why::NoSupply | Why::Intake => "tool:wells",
                 Why::Pipe => "tool:pipeline",
                 Why::Treatment => "tool:treatment",
+                Why::Power => "tool:emergency_power",
                 Why::Dry | Why::Shared => "",
             };
             page.links.push(Link {

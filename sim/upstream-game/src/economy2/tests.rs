@@ -314,6 +314,39 @@ fn floods_hit_the_states_of_the_workplaces() {
     assert!((loss - national).abs() < 1e-9);
 }
 
+/// What a large outage closes (`outage::EconomyOutage::closed_cells`, written into the summary by the adapter) reaches the
+/// solver, spreads beyond the state it hit, and leaves a game without outages alone.
+#[test]
+fn large_outages_close_cells_and_spread() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let mut s = SeasonSummary::calm(8.0e6);
+    let calm = model.closed_capacity(&cfg, &s, &[], 4.0e5);
+    assert!(calm.iter().all(|c| *c == 0.0));
+    // The electricity and the food industry of the second state.
+    s.power_closed = vec![0.0; 15];
+    s.power_closed[5 + 1] = 0.05;
+    s.power_closed[5 + 2] = 0.1;
+    let closed = model.closed_capacity(&cfg, &s, &[], 4.0e5);
+    for (c, p) in closed.iter().zip(&s.power_closed) {
+        assert!((c - p).abs() < 1e-12);
+    }
+    let mut state = None;
+    let loss = model
+        .baseline
+        .season(&mut state, &closed, &model.rules.shocks);
+    let v = &model.tables.cells.value_added;
+    let direct = (0.05 * v[6] + 0.1 * v[7]) / 52.0 * WEEKS as f64;
+    assert!((loss.direct_meur - direct).abs() < 1e-9);
+    assert!(loss.cells[6] > 0.0 && loss.cells[7] > 0.0);
+    assert!(loss.cells[..5].iter().any(|c| c.abs() > 1e-9));
+
+    let st = projection(&cfg, 1);
+    let hit = resolve_turn(&cfg, &st, &s, &Decisions::default());
+    let quiet = play(&cfg, &st, 1).remove(0);
+    assert!(hit.state.gdp_meur_year < quiet.state.gdp_meur_year);
+}
+
 #[test]
 fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
     let cfg = config(|_| ());

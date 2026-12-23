@@ -1393,6 +1393,7 @@ fn reason_text(model: &WaterModel, allocation: &Allocation, r: &ShortageReason) 
             format!("pipe to the {} at capacity", name(*source))
         }
         ShortageReason::TreatmentCapacity => "treatment plant at capacity".into(),
+        ShortageReason::PowerOutage => "no electricity for the pumps and works".into(),
     }
 }
 

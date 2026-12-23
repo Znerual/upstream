@@ -149,6 +149,8 @@ pub enum Why {
     Outranked,
     Pipe,
     Treatment,
+    /// No electricity in the state.
+    Power,
 }
 
 fn cause_of(r: &ShortageReason, kinds: &[SourceKind]) -> (Why, Option<Place>) {
@@ -163,6 +165,7 @@ fn cause_of(r: &ShortageReason, kinds: &[SourceKind]) -> (Why, Option<Place>) {
         ShortageReason::OutrankedAtSource { source } => (Why::Outranked, at(source)),
         ShortageReason::LinkCapacity { source } => (Why::Pipe, at(source)),
         ShortageReason::TreatmentCapacity => (Why::Treatment, None),
+        ShortageReason::PowerOutage => (Why::Power, None),
     }
 }
 

@@ -30,7 +30,7 @@ pub struct WeatherOutage {
     /// Share of the state's load that loses supply.
     pub share: f64,
     pub repair_h: f64,
-    /// What the weather was: wind in m/s, wet snow in mm, return period of the flood in years; 0 for
+    /// What the weather was: highest hourly wind over the high quantile of the place, wet snow in mm, return period of the flood in years; 0 for
     /// an event drawn from the table.
     pub measure: f64,
 }

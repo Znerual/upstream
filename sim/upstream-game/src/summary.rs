@@ -22,6 +22,7 @@ pub enum ReasonKind {
     OutrankedAtSource,
     LinkCapacity,
     TreatmentCapacity,
+    PowerOutage,
 }
 
 impl ReasonKind {
@@ -36,6 +37,7 @@ impl ReasonKind {
             ShortageReason::OutrankedAtSource { .. } => ReasonKind::OutrankedAtSource,
             ShortageReason::LinkCapacity { .. } => ReasonKind::LinkCapacity,
             ShortageReason::TreatmentCapacity => ReasonKind::TreatmentCapacity,
+            ShortageReason::PowerOutage => ReasonKind::PowerOutage,
         }
     }
 }
@@ -482,6 +484,10 @@ pub struct SeasonSummary {
     /// the save, without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unit_supply: Vec<UnitWater>,
+    /// Share of the season's capacity that large outages close by cell of the economic model (`state * products +
+    /// product`, `outage::EconomyOutage::closed_cells`); empty, and absent from the save, without an outage or the model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power_closed: Vec<f64>,
 }
 
 impl SeasonSummary {
@@ -515,6 +521,7 @@ impl SeasonSummary {
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
             unit_supply: Vec::new(),
+            power_closed: Vec::new(),
         }
     }
 
@@ -748,6 +755,7 @@ impl SummaryBuilder {
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
+            power_closed: Vec::new(),
             unit_supply: self
                 .units
                 .unwrap_or_default()

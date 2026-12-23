@@ -182,6 +182,8 @@ pub struct OutageParams {
     /// `(hours, failure)`: 1 is the failure after 72 h.
     pub water_failure_curve: Sourced<Vec<(f64, f64)>>,
     pub water_refill_h: Sourced<f64>,
+    /// Most hours of its demand that new elevated storage may hold in a unit.
+    pub tank_most_h: Sourced<f64>,
     pub report_share: Sourced<f64>,
 }
 
@@ -232,6 +234,7 @@ impl OutageParams {
             ("external_rate_per_year", &p.external_rate_per_year),
             ("preparation_h", &p.preparation_h),
             ("weather_spread", &p.weather_spread),
+            ("tank_most_h", &p.tank_most_h),
             ("retry_h", &p.retry_h),
             ("min_start_hours", &p.min_start_hours),
             ("unknown_storage_h", &p.unknown_storage_h),

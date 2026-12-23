@@ -30,6 +30,7 @@ const KIND_COLORS := {
 	"health": Style.ALERT,
 	"flood": Style.CAUTION,
 	"flash_flood": Style.CAUTION,
+	"blackout": Style.CAUTION,
 	"diplomacy": Style.INK,
 }
 ## Short state after the figures of the top line, by role (politics.gd).
@@ -206,7 +207,7 @@ func _why_link(parent: Control, id: String) -> void:
 ## Build tools by theme (docs/ui-design.md, section 9): the tray shows one theme at a time, the
 ## water supply first, so a new player meets five tools, not twenty.
 const TOOL_CATEGORIES := [
-	["supply", "Water supply", ["reservoir", "wells", "pipeline", "treatment", "desalination", "station"]],
+	["supply", "Water supply", ["reservoir", "wells", "pipeline", "treatment", "desalination", "emergency_power", "elevated_storage", "station"]],
 	["rivers", "Floods and rivers", ["flood_protection", "floodplain", "storm_water", "wetland", "river_restoration", "fish_pass", "hazard_protection"]],
 	["land", "Land and wastewater", ["landuse", "soil_care", "buffer_strip", "wastewater"]],
 	["recharge", "Groundwater recharge", ["infiltration_basin", "injection_well", "bank_filtration"]],
@@ -419,6 +420,8 @@ func _rebuild_tool() -> void:
 		"injection_well": "Click a unit with a wastewater plant. Wells put its well-treated wastewater into the aquifer; they clog and are redeveloped every spring.",
 		"bank_filtration": "Click a unit on a river with an aquifer. Wells beside the river pump water that seeps through the riverbed: cleaner than the river, gentler on the aquifer.",
 		"hazard_protection": "Click a unit in the mountains. Check dams, retention basins and snow bridges protect its intakes, springs and mains: debris flows and avalanches damage them less often.",
+		"emergency_power": "Click a unit. Generating sets and fuel for three days keep its waterworks running when the electricity fails.",
+		"elevated_storage": "Click a unit. Water from tanks above the towns flows without pumps: some hours more when the electricity fails.",
 		"river_restoration": "Click a unit with a straightened or built river. Widen the bed, take out bank protection and let the river shift; the animals follow over years.",
 		"fish_pass": "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status.",
 	}

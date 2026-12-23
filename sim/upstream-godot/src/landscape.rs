@@ -647,6 +647,11 @@ impl Landscape {
             .and_then(|s| s.records.iter().find(|r| r.unit == unit))
     }
 
+    /// Table records of all water bodies.
+    pub fn water_body_records(&self) -> impl Iterator<Item = &Record> {
+        self.schedule.iter().flat_map(|s| &s.records)
+    }
+
     /// Components present in the package.
     pub fn components(&self) -> &[String] {
         &self.components

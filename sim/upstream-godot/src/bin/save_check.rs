@@ -141,6 +141,18 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
             c.plan(g, park).is_ok()
         }));
     }
+    // Works against large outages; none without them.
+    if k % 4 < 2 && c.outages().is_some() {
+        let work = if k.is_multiple_of(4) {
+            Action::EmergencyPower { unit, persons: 0.0 }
+        } else {
+            Action::ElevatedStorage {
+                unit,
+                capacity_m3: 250.0,
+            }
+        };
+        accepted += usize::from(c.plan(g, work).is_ok());
+    }
     if let Some((id, _, _, _)) = c
         .buildable_stations(g)
         .into_iter()

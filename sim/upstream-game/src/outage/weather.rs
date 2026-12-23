@@ -25,7 +25,8 @@ pub const FLOOD: &str = "flood";
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DayIndex {
     pub index: f64,
-    /// Greatest value in the state that made it: wind in m/s, wet snow in mm.
+    /// Greatest value in the state that made it: highest hourly wind over the high quantile of the place,
+    /// wet snow in mm.
     pub measure: f64,
     /// Hour of the day.
     pub hour: usize,

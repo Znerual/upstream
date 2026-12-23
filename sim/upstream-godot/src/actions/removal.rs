@@ -185,6 +185,12 @@ impl Campaign {
             Action::HazardProtection { unit } => v.push(format!(
                 "Debris flows and avalanches hit the supply works of unit {unit} as often as before."
             )),
+            Action::EmergencyPower { unit, .. } => v.push(format!(
+                "The waterworks of unit {unit} stand still again when the electricity fails."
+            )),
+            Action::ElevatedStorage { unit, capacity_m3 } => v.push(format!(
+                "Unit {unit} loses {capacity_m3:.0} m3 of water that flows without pumps."
+            )),
             Action::Recharge {
                 unit,
                 kind,

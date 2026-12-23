@@ -420,8 +420,9 @@ impl Model {
         s.states.iter_mut().for_each(|x| *x -= mean);
     }
 
-    /// Share of the capacity of every cell that floods and shortages of water close in the season: the output losses of
-    /// `mandatory::flood_effects` and `economy::output_gap`, at the state and the industries they hit.
+    /// Share of the capacity of every cell that floods, shortages of water and large outages close in the season: the output
+    /// losses of `mandatory::flood_effects` and `economy::output_gap` at the state and the industries they hit, and
+    /// `SeasonSummary::power_closed`.
     pub fn closed_capacity(
         &self,
         cfg: &Config,
@@ -478,6 +479,10 @@ impl Model {
                 let c = &mut closed[st * n + i];
                 *c = 1.0 - (1.0 - *c) * (1.0 - sensitivity[sector as usize] * unserved);
             }
+        }
+        // Large outages, computed by state and product (`outage::EconomyOutage`).
+        for (c, power) in closed.iter_mut().zip(&s.power_closed) {
+            *c = 1.0 - (1.0 - *c) * (1.0 - power.clamp(0.0, 1.0));
         }
         closed
     }

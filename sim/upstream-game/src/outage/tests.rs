@@ -13,7 +13,7 @@ use super::restore::{
 use super::trigger::{
     Cause, Collapse, HourStress, WeatherOutage, collapse, collapse_probability, weather_outages,
 };
-use super::{OutageModel, SeasonInput};
+use super::{OutageModel, SeasonInput, weather};
 use crate::power_balance::{BalanceInput, BalanceResult, HourlyBalance};
 
 /// The 64 products of the A*64 classification as the economic model writes them.
@@ -610,8 +610,8 @@ fn stress_raises_the_chance_of_a_collapse() {
 
 #[test]
 fn weather_outages_meet_the_statistics() {
-    // Exceptional events added 9 customer minutes a year in 2005 to 2025 (outage_statistics.csv, years
-    // that were not read count as 0). The table was set to this order.
+    // Exceptional events added 11.5 customer minutes a year in 2005 to 2025 (testdata/outage_statistics.csv).
+    // The table was set to this order.
     let m = model();
     let (mut seed, years) = (1, 4000);
     let mut minutes = 0.0;
@@ -622,7 +622,7 @@ fn weather_outages_meet_the_statistics() {
         }
     }
     let year = minutes / years as f64;
-    assert!((4.5..18.0).contains(&year), "{year}");
+    assert!((5.5..18.0).contains(&year), "{year}");
 }
 
 #[test]
@@ -667,8 +667,8 @@ fn a_dark_state_is_fed_by_its_live_neighbour() {
     assert!(r.states[2].unserved_by_mwh[Limit::NoVoltage as usize] > 0.0);
 }
 
-#[test]
-fn the_balance_gives_the_stress_of_the_hours() {
+/// A day of the hourly balance with imports at the limit in hour 3 and unserved load in hour 4.
+fn balance_day() -> (BalanceInput, HourlyBalance) {
     let n = 24;
     let mut input = BalanceInput {
         load_mw: vec![100.0; n],
@@ -682,6 +682,7 @@ fn the_balance_gives_the_stress_of_the_hours() {
     input.storage.energy_mwh = 200.0;
     let mut hours = HourlyBalance {
         import_mw: vec![10.0; n],
+        thermal_mw: vec![60.0; n],
         unserved_mw: vec![0.0; n],
         storage_level_mwh: vec![50.0; n],
         pumped_level_mwh: vec![0.0; n],
@@ -690,6 +691,12 @@ fn the_balance_gives_the_stress_of_the_hours() {
     hours.import_mw[3] = 50.0;
     hours.import_mw[4] = 50.0;
     hours.unserved_mw[4] = 1.0;
+    (input, hours)
+}
+
+#[test]
+fn the_balance_gives_the_stress_of_the_hours() {
+    let (input, hours) = balance_day();
     let mut result = BalanceResult::default();
     assert!(SeasonInput::from_balance(0, &params(), &input, &result).is_err());
     result.hours = Some(hours);
@@ -699,4 +706,93 @@ fn the_balance_gives_the_stress_of_the_hours() {
         [HourStress::Normal, HourStress::Limit, HourStress::Unserved]
     );
     assert_eq!(s.storage_level[0], 0.25);
+}
+
+#[test]
+fn storm_and_wet_snow_indices() {
+    let p = params();
+    assert_eq!(weather::storm_index(&p, 9.0, 10.0), 0.0);
+    assert!((weather::storm_index(&p, 15.0, 10.0) - 0.125).abs() < 1e-12);
+    assert_eq!(weather::storm_index(&p, 15.0, 0.0), 0.0);
+    let w = p.wet_snow.value;
+    let middle = 0.5 * (w.cold_c + w.warm_c);
+    assert!((weather::wet_snow_mm(&w, 12.0, middle) - 12.0).abs() < 1e-12);
+    assert_eq!(weather::wet_snow_mm(&w, 12.0, w.warm_c), 0.0);
+    assert_eq!(weather::wet_snow_mm(&w, 12.0, -10.0), 0.0);
+    assert_eq!(weather::wet_snow_index(&w, w.threshold_mm), 0.0);
+    assert!((weather::wet_snow_index(&w, 2.0 * w.threshold_mm) - 1.0).abs() < 1e-12);
+    assert_eq!(weather::quantile(&mut [3.0, 1.0, 2.0], 0.5), 2.0);
+}
+
+/// Two states, three days: a storm in state 1 on day 1, wet snow in state 0 on day 2.
+fn weather_season() -> weather::WeatherDays {
+    let mut w = weather::WeatherDays::new(3, 2);
+    let day = |index, measure, hour| weather::DayIndex {
+        index,
+        measure,
+        hour,
+    };
+    w.add(1, 1, 0.5, day(0.4, 25.0, 15), Default::default());
+    w.add(1, 1, 0.5, day(0.2, 20.0, 15), Default::default());
+    w.add(2, 0, 1.0, Default::default(), day(5.0, 60.0, 12));
+    w
+}
+
+#[test]
+fn simulated_weather_makes_the_outages() {
+    let p = params();
+    let w = weather_season();
+    let flood = weather::FloodHit {
+        state: 0,
+        day: 0,
+        share: 0.1,
+        return_years: 200.0,
+    };
+    let run = |seed: u64| weather::simulated_outages(&p, &w, &[flood], &mut { seed });
+    let a = run(5);
+    assert_eq!(a, run(5));
+    assert_eq!(
+        a.iter()
+            .map(|x| (x.kind.as_str(), x.state, x.hour))
+            .collect::<Vec<_>>(),
+        [
+            (weather::FLOOD, 0, 12),
+            (weather::STORM, 1, 39),
+            (weather::WET_SNOW, 0, 60)
+        ]
+    );
+    assert_eq!(a[1].measure, 25.0);
+    // The spread keeps the mean.
+    let mean = (0..4000).map(|s| run(s)[1].share).sum::<f64>() / 4000.0;
+    let expected = w.expected(&p, weather::STORM, 1, 1);
+    assert!((expected - 0.3 * p.storm.value.share).abs() < 1e-12);
+    assert!((mean / expected - 1.0).abs() < 0.05, "{mean} {expected}");
+    let calm = weather::WeatherDays::new(3, 2);
+    assert!(weather::simulated_outages(&p, &calm, &[], &mut 1).is_empty());
+}
+
+#[test]
+fn heat_stops_thermal_power_and_raises_the_stress() {
+    let p = params();
+    let h = p.heat.value;
+    assert_eq!(
+        weather::heat_loss(&p, h.water_c, h.flow_share),
+        h.loss_share
+    );
+    assert_eq!(weather::heat_loss(&p, h.water_c - 0.1, 0.0), 0.0);
+    assert_eq!(weather::heat_loss(&p, 40.0, h.flow_share + 0.1), 0.0);
+
+    let (input, hours) = balance_day();
+    let result = BalanceResult {
+        hours: Some(hours),
+        ..Default::default()
+    };
+    let mut s = SeasonInput::from_balance(2, &p, &input, &result).unwrap();
+    let before = s.clone();
+    s.stop_thermal(&p, &input, &result, &[]);
+    assert_eq!(s, before);
+    let days = s.load_mw.len().div_ceil(24);
+    s.stop_thermal(&p, &input, &result, &vec![1.0; days]);
+    assert!(s.thermal_mw.iter().all(|x| *x == 0.0));
+    assert!(s.stress.iter().all(|x| *x == HourStress::Unserved));
 }
