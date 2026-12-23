@@ -376,11 +376,17 @@ def fetch_esef(out: pathlib.Path, hours: float) -> None:
 
 
 PROCUREMENT = {
-    "ankoe": "http://ogd.ankoe.at/api/v1/notices",
     "bbg": "https://opendata.bbg.gv.at/kerndaten/bbg_kerndaten_viii-2-1.xml",
     "vemap": "https://bekanntmachungen.vemap.com/vemap-kdq-01.xml",
+    "ankoe": "https://ogd.ankoe.at/api/v1/notices",
+    "oebb": "https://www.provia.at/bieterportal/ExternalProViaOpenDataService/KerndatenQuelle/oebb",
+    "asfinag": "https://www.provia.at/bieterportal/ExternalProViaOpenDataService/KerndatenQuelle/asfinag",
     "kerndaten-at": "https://kdq.kerndaten.at",
 }
+LEGAL_FORM = re.compile(
+    r"\b(gmbh|g\.?m\.?b\.?h|ges\.?m\.?b\.?h|ag|aktiengesellschaft|kg|og|se|e\.?gen|gesellschaft|genossenschaft)\b",
+    re.IGNORECASE,
+)
 AWARD_COLUMNS = ("notice", "date", "buyer", "buyer_id", "contractor", "contractor_id", "value", "currency", "cpv")
 
 
@@ -395,7 +401,8 @@ def register_number(text: str) -> str:
 
 
 def awards(notice: str, data: bytes) -> list[list[str]]:
-    """Rows of a core data notice. Contractors without a register number may be natural persons and are left out."""
+    """Rows of a core data notice. Contractors with neither a register number nor a legal form in
+    the name may be natural persons and are left out."""
     root = ET.fromstring(data)
 
     def texts(node: ET.Element, *path: str) -> list[str]:
@@ -414,9 +421,10 @@ def awards(notice: str, data: bytes) -> list[list[str]]:
         amount, currency = ("", "") if value is None else (value.text or "", value.get("CURRENCY", ""))
         for c in (n for n in award.iter() if n.tag.rsplit("}", 1)[-1] == "ADDRESS_CONTRACTOR"):
             number = register_number(first(texts(c, "NATIONALID")))
-            if number:
+            name = first(texts(c, "OFFICIALNAME"))
+            if number or LEGAL_FORM.search(name):
                 date = first(texts(award, "DATE_CONCLUSION_CONTRACT"))
-                rows.append([notice, date, buyer, buyer_id, first(texts(c, "OFFICIALNAME")), number, amount, currency, cpv])
+                rows.append([notice, date, buyer, buyer_id, name, number, amount, currency, cpv])
     return rows
 
 

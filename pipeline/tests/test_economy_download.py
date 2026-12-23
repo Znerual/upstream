@@ -57,9 +57,11 @@ NOTICE = b"""<KD xmlns="http://www.brz.gv.at/eproc/kd/v1_7_4"><ADDRESS_CONTRACTI
 <VAL_TOTAL CURRENCY="EUR">54300</VAL_TOTAL></AWARDED_CONTRACT></KD>"""
 
 
-def test_awards_keep_only_registered_contractors():
+def test_awards_leave_out_possible_persons():
     row = ["u", "2024-02-19", "Buyer", "191155k", "Firm", "162454d", "54300", "EUR", "72000000"]
     assert ed.awards("u", NOTICE) == [row]
+    company = ed.awards("u", NOTICE.replace(b"A person", b"Bau Ges.m.b.H."))
+    assert [r[4:6] for r in company] == [["Firm", "162454d"], ["Bau Ges.m.b.H.", ""]]
 
 
 def test_register_number():

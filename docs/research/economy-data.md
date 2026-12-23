@@ -57,7 +57,7 @@ These registers add mostly small domestic firms. They do not close the gap in As
 | FactSet, S&P Capital IQ; VAT networks of Hungary and Belgium | the real networks | proprietary or restricted | no |
 
 **Conclusion.** No open data describe the private supply network of Austria. The agreed design, 64 products in 9 states with named firms attached, stands. The procurement awards are the best addition: they name who builds and supplies for public
-buyers, including water and rail. Contractors without a register number can be natural persons; the fetcher leaves them out.
+buyers, including water and rail. Contractors with neither a register number nor a legal form in the name can be natural persons; the fetcher leaves them out.
 
 ## 4. Supply chains and regions
 

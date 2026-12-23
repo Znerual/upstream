@@ -214,7 +214,7 @@ The bankruptcy series starts in 2019 and has 17 usable quarters after the pandem
 | Years between peaks | 4.1 | 6.0 | 4.0 (3.5 to 4.6) |
 | Share of years with falling GDP | 0.12 | 0.08 | 0.28 |
 
-Nothing explodes: after 80 years GDP is within 0.91 to 1.11 times the trend (5 to 95 %). With the estimated correction the band is wider (0.90 to 1.25, 20 seeds), because the estimate has the wrong
+The fan uses the same equations estimated on all quarters to 2026-Q3 without 2020 and 2021. Nothing explodes: after 80 years GDP is within 0.91 to 1.11 times the trend (5 to 95 %). With the estimated correction the band is wider (0.90 to 1.25, 20 seeds), because the estimate has the wrong
 sign for investment. Recessions become more frequent than in the record because the trend is only half as high. The pandemic is not among the shocks, so a slump like 2020 is missing.
 
 **Flood closing 20 % of manufacturing in one state for a season**, loss over one year relative to the direct loss:
@@ -300,4 +300,5 @@ with a foreign parent (Germany 222, Italy 148, United States and Switzerland 52 
 - Revised data were used in the backtest. Real forecasters had worse data.
 - Consumption hardly reacts to confidence in the estimates, so a strong mood effect in the game would be design.
 - Bankruptcy responses rest on 17 quarters.
+- The shock solver was tested for a flood in manufacturing only, not for a shortage of electricity or water. Those inputs cannot be stored, so their losses will be larger.
 - Papers marked "abstract" must be read before their equations are used in code.
