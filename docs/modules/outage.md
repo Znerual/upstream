@@ -13,8 +13,9 @@ package has `energy/`. The balance begins in 2015, so there are no outages in ea
 | `consequence.rs` | water, sectors, cost; interfaces `EconomyOutage`, `WaterOutage` |
 | `report.rs` | `EventReport`: what was affected and why |
 | `season.rs` | `OutageModel::season`, `SeasonInput::from_balance` |
+| `recorded.rs`, `testdata/restoration_*.csv` | load curves of 16 recorded blackouts, estimate of pick-up rate and delay |
 | `replay.rs`, `testdata/` | Italy 2003, Spain and Portugal 2025 |
-| `examples/outage_check.rs` | `fit`, `replay`, `portugal`, `frequency`, `cases`, `time` |
+| `examples/outage_check.rs` | `rates`, `replay`, `portugal`, `frequency`, `cases`, `time` |
 | `upstream-godot/examples/outage_weather_fit.rs`, `outage_seasons.rs` | fit of the weather losses; seasons of a game with their outages and pages |
 
 | Table | Rows | Origin |
@@ -26,8 +27,8 @@ package has `energy/`. The balance begins in 2015, so there are no outages in ea
 | `regions/common/outage_sectors.csv` | 25 sectors, all 64 products | Reichl et al.; CEPA for comparison |
 | `regions/common/outage_services.csv` | 10 | TAB report 141 |
 
-Validation only, in `sim/upstream-game/src/outage/testdata/` because `regions/` ships with a release and these two have no licence: `outage_statistics.csv` (21 years, E-Control)
-and `outage_water_plants.csv` (survey of the works). No game code reads them. The commit that added the ties counts 22 rows; 23 is right.
+Validation only, in `sim/upstream-game/src/outage/testdata/` because `regions/` ships with a release and these have no licence: `outage_statistics.csv` (21 years, E-Control),
+`outage_water_plants.csv` (survey of the works), `restoration_cases.csv` (16 blackouts) and `restoration_curves.csv` (278 points read from the reports). No game code reads them. The commit that added the ties counts 22 rows; 23 is right.
 
 Every parameter stands with value, status and source in `regions/common/outage.toml`; section 7 lists them.
 
@@ -66,10 +67,20 @@ Without weather (`SeasonInput::weather = None`) events are drawn from the table 
 
 Hour by hour, for the share `c` of a state's load that is switched on:
 
-1. **Voltage.** After the preparation (1.5 h) black-start plants try to start (hydropower 70 %, gas 50 % per attempt, one attempt an hour). A storage plant needs energy for 4 h at full power, `V H rho g eta / 3.6e9` MWh of
+**Pace.** One draw per blackout, for all states, from two lognormal laws that were estimated on recorded blackouts (`recorded.rs`, `docs/research/blackout.md` section 1):
+
+| | Median | Spread (factor of one standard deviation) | Range |
+|---|---|---:|---|
+| Pick-up rate, share of the load per hour | 0.145 | 3.0 | 0.033 to 2.56 |
+| Hours until 5 % of the lost load is back | `3.22 GW^0.30`, times 0.224 with a live neighbour | 2.0 | 0.22 to 7.3 |
+
+For 9 GW the delay is 1.4 h with and 6.2 h without live neighbours. The preparation is the delay less the switching of the first line and the time of the first 5 %; the imports rise 3.4 times as fast as the load (share of
+their capacity). Weather outages do not use the pace.
+
+1. **Voltage.** After the preparation black-start plants try to start (hydropower 70 %, gas 50 % per attempt, one attempt an hour). A storage plant needs energy for 4 h at full power, `V H rho g eta / 3.6e9` MWh of
    its reservoir at the level of the season. Live borders bring voltage as well; a neighbour that went dark too does so after 6 h. A live state energises the next one after 1 h; islands that have run for 2 h are joined.
-2. **Supply.** Black-start plants, imports (20 % of the capacity more per hour), and plants that needed voltage, with restart time and ramp by class. Storage runs down.
-3. **Load.** `c` may rise by 8 percentage points per hour. In an island without the interconnected system all states together may add at most 20 % per hour of the generation that runs there. Load that returns after `t` hours draws `0.5 min(t / 6, 1)` more, decaying with 2 h.
+2. **Supply.** Black-start plants, imports, and plants that needed voltage, with restart time and ramp by class. Storage runs down.
+3. **Load.** `c` may rise by the pick-up rate. In an island without the interconnected system all states together may add at most 20 % per hour of the generation that runs there. Load that returns after `t` hours draws `0.5 min(t / 6, 1)` more, decaying with 2 h.
 4. **Flow.** A maximum flow over the ties inside each island (70 % of the thermal rating) feeds first the load that is on, then new load in four equal rounds. Without supply, load is shed again.
 
 The unserved load of each hour is split into `Damage`, `Preparation`, `NoVoltage`, `PickUp`, `Island` and `Supply`; the parts add up.
@@ -80,8 +91,21 @@ The unserved load of each hour is split into `Damage`, `Preparation`, `NoVoltage
 levers `e` (share of the works at risk with new emergency power) and `s` (hours of added storage). Water returns 4 h after the electricity.
 The survey assumed 20 % less demand and rests on self-assessment, so the result is optimistic.
 
-**In the game** `WaterOutage::factor(state, day)`, 0 to 1, cuts the water delivered to the households of every unit of the state (`actions/outage.rs`), with the reason "no electricity". It
-runs before anything counts the season, so shortage, approval, health and the explanations see it. The withdrawals and return flows of that day stay as they were.
+**In the game** (`actions/outage.rs`, before anything counts the season) every claim of a unit takes only a share of the water that the season gave it:
+
+| Claim | Share | Missing water |
+|---|---|---|
+| Households, services and farms on the public supply | `WaterOutage::factor(state, day)`, levers included | shortage, "no electricity" |
+| Households with an own well | share of the electricity served on the day | shortage, "no electricity" |
+| Industry with own intakes, and its part of the public supply | 1 less the hours in which it stands still, the same hours as in the closed cells of section 4, branches weighted by their electricity | no shortage: closed firms ask for less |
+| Animals | 1 (generators at the tractors, assumption) | none |
+
+Withdrawals, treatment and network losses, consumption and return flows shrink by the same share (`Allocation::cut_use`). What a well did not pump stays in the groundwater of its cell; river, spring and reservoir water that was
+not taken, less the waste water that did not come, runs down the river on the same day (`Game::book_unused`). The balance of the season and the ledger of the units stay closed.
+
+**Waste water.** The plants keep 34 % of their removal of organic matter, 19 % of nitrogen and 35 % of phosphorus while the electricity is off (`sewage_kept`, Austrian survey, reference year 2022). The rest of what they hold back on a
+normal day goes to the river of the unit: person-days, tonnes and the worst rise of the oxygen demand stand in `EventReport::sewage`; nitrogen and phosphorus raise the means of the season in every river downstream and so reach
+the ecological status. Sewage in cellars and streets where lifting stations stop is not computed.
 
 ## 4. Economy
 
@@ -110,14 +134,22 @@ The reports of a season stand in `TurnResult::outages` and in the save; a season
 
 Numbers and method: validation entry of 2026-12-23. In short:
 
-- **Italy 2003**: 30 / 57 / 95 % of the load after 6.5 / 10 / 15 h against 50 / 70 / 99 %; 247 against 177 GWh. Too slow with the rate of 0.08.
-- **Spain 2025**: 0.51 to 1.10 of the record at nine hours, within 10 % after the first.
-- **Portugal 2025: fails.** 1,644 MW after 6 h, recorded are 120 MW; right only after 12 h. About half of the gap is that both black-start plants stood late after several failed starts, half that other plants stayed off
-  in the islands. No parameter was tuned to it.
-- **Austria**, nationwide: 99 % of the load after 14.2 h with live neighbours and 15.1 h with dark ones, inside the 10 to 24 h that APG states.
-- **Reservoirs**: half full or at 1 % gives the same time; only empty ones count (15.9 h).
+- **Rates.** Between 20 and 80 % of the lost load the 16 cases took 0.033 (Ontario 2003) to 2.56 (Albania 2024) of it per hour. **They do not support one rate**, only a wide spread. Size explains part of it (rate in proportion to
+  `GW^-0.45 +- 0.14`), but the rule fixed in advance rejects it: one case left out at a time the error of the logarithm falls from 1.13 to 0.90, on the held-out half it rises from 0.82 to 0.85. Live neighbours do not help
+  the rate (0.82, 1.16). For the delay both drivers pass (0.97 to 0.56 and 1.13 to 0.80; 10 cases, 4 without live neighbours).
+- **Italy 2003**: 41 / 64 / 84 % of the load after 6.5 / 10 / 15 h as mean of the draws, recorded 50 / 70 / 99 %. The record lies at the 58 and 43 % quantile of the runs, the last point outside all of them (Sicily behind 200 MW).
+  With the rate and delay of Italy itself 26 / 50 / 84 %: too slow. Energy not supplied 257 to 277 GWh, recorded 177.
+- **Spain 2025**: with its own rate and delay within 8 % at the eight hours after the first point; among the draws the record lies between the 34 and 69 % quantile. Italy and Spain are part of the 16 cases, so this tests the steps of the
+  model and not the laws.
+- **Portugal 2025: missed for the first nine hours.** The record lies at the 5 to 8 % quantile until 9 h and at 40 % after 12 h (mean 1,774 MW after 6 h, recorded 120). With the recorded hours of both starts 957 MW; if no other plant
+  runs before the connection to Spain as well, 172 MW. No parameter was tuned to it.
+- **Austria**, nationwide, mean of 200 draws: 25 / 50 / 99 % after 4.0 / 6.6 / 11.9 h with live neighbours, 7.8 / 10.4 / 15.7 h with dark ones. Over all collapses 99 % is back after 10 h (median) and 30 h (90 %); APG states 10 to 24 h.
+- **Reservoirs**: half full or at 1 % gives the same time; only empty ones count (16.2 h).
 - **Weather outages** against the minutes of exceptional events, 2005 to 2023: fitted on the odd years, correlation 0.77 and 10.3 against 10.0 minutes a year on the even years. With the limits and the spread of the model
   8.7 minutes. Minutes by cause are not published. Thunderstorms (August 2022) are not in the daily weather and are underestimated.
+
+**Time**, Austria, 24 seasons 2015 to 2020, CPU, other jobs running: second run of the hourly balance 1.8 to 5.6 ms (it hands out the hours), wind and snow of the units 1.7 to 2.4, floods 1.1 to 1.2, the model 0.03 to 1.8, water
+that was not used 1.1 to 3.8, sewage 0.1. Without the last two the median is 7.0 ms. **The target of 5 ms is missed**, also in three of the four seasons without an event; the one of 50 ms with an event is met.
 
 ## 7. Parameters
 
@@ -128,18 +160,20 @@ Numbers and method: validation entry of 2026-12-23. In short:
 | `spread_probability`, `neighbour_affected_probability` | 0.85, 0.3 | estimated |
 | `weather.*` | table | estimated; in the game only the repair times count |
 | `storm`, `wet_snow` | section 1 | derived (fit on the odd years) |
-| `flood_depth_m`, `weather_spread`, `weather_share`, `heat` | 0.5; 0.5; 0.002 to 0.9; section 1 | estimated |
+| `flood_depth_m`, `weather_spread`, `weather_share`, `heat` | 0.5; 0.5; 0.002 to 0.9; section 1 | estimated; 28 degrees C is the usual limit in German permits, no Austrian one was found |
 | `tank_most_h` | 48 | estimated |
 | `escalation_at_full_loss` | 0.02 | estimated |
-| `preparation_h`, `start_h` | 1.5, 0.25 | verified (Adibi 2004) |
+| `first_load_h` | section 2 | derived (10 recorded blackouts) |
+| `start_h` | 0.25 | verified (Adibi 2004) |
 | `start_success` | 0.7 hydropower, 0.5 gas | derived (Spain 2025), Adibi |
 | `retry_h` | 1 | derived (Spain 2025) |
 | `min_start_hours`, `unknown_storage_h`, `turbine_efficiency` | 4, 6, 0.9 | estimated |
 | `border_delay_h` | 0.25 | verified |
-| `import_ramp_share_per_h` | 0.2 | derived (Italy 2003) |
+| `import_ramp_factor` | 3.4 | derived (Italy 2003, South Australia 2016) |
 | `line_factor`, `tie_h`, `sync_h` | 0.7, 1, 2 | estimated |
-| `follower` | table | estimated |
-| `pickup_share_per_h` | 0.08 | estimated, open to the user's decision: Italy 2003 asks for 0.10 or more, Spain 2025 for 0.07 to 0.08 |
+| `follower` | thermal 2.5 and 11 h, others table | thermal derived (Eastern Denmark and Italy 2003), others estimated |
+| `pickup_share_per_h` | section 2 | derived (16 recorded blackouts) |
+| `sewage_kept` (region) | 0.34, 0.19, 0.35 | derived (BML and Umweltbundesamt, reference year 2022) |
 | `island_pickup_share_per_h` | 0.2 | derived (steps of 5 % of the generation, every 15 min in Portugal) |
 | `neighbour_back_h` | 6 | derived (Spain to Portugal 2025) |
 | `cold_load` | 0.5, 6 h, 2 h | estimated |
@@ -151,8 +185,8 @@ Numbers and method: validation entry of 2026-12-23. In short:
 
 | Project | Acts on | Cost |
 |---|---|---|
-| `emergency_power` | `WaterLevers::emergency_power`: the people of the unit on the public supply, times the condition of the work | 25 EUR a person (estimate, no study found) |
-| `elevated_storage` | `WaterLevers::extra_tank_h`: tank over the mean demand of the unit, at most 48 h | 4,000 EUR/m3 (Linz-Hitzing, 2022, one case) |
+| `emergency_power` | `WaterLevers::emergency_power`: the people of the unit on the public supply, times the condition of the work | 25 EUR a person (estimate; one contract with 1,170 EUR/kVA) |
+| `elevated_storage` | `WaterLevers::extra_tank_h`: tank over the mean demand of the unit, at most 48 h | 1,400 EUR/m3 (median of ten Austrian tanks, 490 to 7,100) |
 
 Both are build tools of the water supply, shown when the game has outages. A state counts by its people, so a work in one unit helps the state by the share of that unit.
 
@@ -164,7 +198,9 @@ Not built: black-start equipment of a storage plant (changes little at country l
 - Load that returns is uniform: no priority for hospitals or waterworks, which real plans have.
 - Collapses take place in at most one event a season; weather outages that overlap a collapse are computed on their own and capped at the total.
 - A course that runs past the end of the season is cut in the daily series.
-- Water that an outage keeps from the households was still taken from its source.
+- Water that nobody pumped returns to the river without delay; lakes and reservoirs pass it on, and hydropower and the daily quality chain of the season, which ran before, do not see it. On the scale of a season it is too little to matter.
+- Untreated nitrogen and phosphorus run downstream without loss, so the rise is an upper bound; oxygen, fish kills and bacteria are not followed beyond the reported rise of the oxygen demand.
+- The pick-up rate of a recorded blackout holds whatever slowed it down (plants, lines, starts). Used as the bound of a state, with plants and lines modelled as well, it makes the model somewhat too slow (Italy).
 - Flooded people stand for flooded stations; no station is placed on the map. The heat rule takes the largest river of a state for all its thermal plants.
 - The outage model sees the balance of the season before the laws passed in the same turn, and the economy of the turn before.
 - Economy and water are counted by season, so an outage of some hours is small there; the report carries the event.

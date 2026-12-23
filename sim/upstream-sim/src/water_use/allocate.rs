@@ -446,12 +446,15 @@ impl Allocation {
         );
         self.consumed_m3d -= used_up;
         self.lost_m3d -= lost;
+        // The return flows stand in the order of the nodes, as `allocate` writes them.
+        let from = self.return_flows.partition_point(|f| f.node < node);
+        let of_node = self.return_flows[from..].partition_point(|f| f.node == node);
+        let flows = &mut self.return_flows[from..from + of_node];
         for r in &out.returns {
             let mut rest = r.m3d;
-            for f in self
-                .return_flows
+            for f in flows
                 .iter_mut()
-                .filter(|f| (f.node, f.kind, f.target) == (r.node, r.kind, r.target))
+                .filter(|f| (f.kind, f.target) == (r.kind, r.target))
             {
                 let part = rest.min(f.m3d);
                 f.m3d -= part;

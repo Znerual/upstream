@@ -1068,8 +1068,8 @@ msgid "Who bore the damage"
 msgstr "Wer den Schaden trug"
 
 #: regions/common/explain.toml
-msgid "People without their usual water"
-msgstr "Menschen ohne ihr gewohntes Wasser"
+msgid "Water supply and sewage"
+msgstr "Wasserversorgung und Abwasser"
 
 #: regions/common/explain.toml
 msgid "Power stations that start without the grid"
@@ -1136,8 +1136,8 @@ msgid "Tanks and pumps without electricity"
 msgstr "Behälter und Pumpen ohne Strom"
 
 #: regions/common/explain.toml
-msgid "Springs above the towns run on. Where water has to be pumped, the tanks last for hours; after that only emergency power helps."
-msgstr "Quellen oberhalb der Orte laufen weiter. Wo Wasser gepumpt werden muss, reichen die Behälter für Stunden; danach hilft nur Notstrom."
+msgid "Springs above the towns run on. Where water has to be pumped, the tanks last for hours; after that only emergency power helps. Most sewage works let the sewage into the river when the electricity fails."
+msgstr "Quellen oberhalb der Orte laufen weiter. Wo Wasser gepumpt werden muss, reichen die Behälter für Stunden; danach hilft nur Notstrom. Die meisten Kläranlagen leiten das Abwasser in den Fluss, wenn der Strom ausfällt."
 
 #: regions/common/explain.toml
 msgid "{place}, from hour {n} to hour {back}"
@@ -1146,6 +1146,22 @@ msgstr "{1}, von Stunde {2} bis Stunde {3}"
 #: regions/common/explain.toml
 msgid "up to {share} of the people"
 msgstr "bis zu {1} der Menschen"
+
+#: regions/common/explain.toml
+msgid "Sewage hardly treated"
+msgstr "Kaum gereinigtes Abwasser"
+
+#: regions/common/explain.toml
+msgid "as much as {n} people make in a day"
+msgstr "so viel, wie {1} Menschen an einem Tag erzeugen"
+
+#: regions/common/explain.toml
+msgid "River hit hardest"
+msgstr "Am stärksten betroffener Fluss"
+
+#: regions/common/explain.toml
+msgid "{n} mg/l more oxygen demand on the worst day"
+msgstr "{1} mg/l mehr Sauerstoffbedarf am schlimmsten Tag"
 
 #: regions/common/explain.toml
 msgid "Few power stations can start in the dark. Each needs its turbine ready and, with a reservoir, enough water in it."

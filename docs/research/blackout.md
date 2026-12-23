@@ -42,6 +42,43 @@ no recorded nationwide restoration**.
 with high, combustion turbines in 5 to 15 min with 50 % chance of success. Load that returns after hours draws more than before (cold-load pick-up);
 the effect is established [9, abstract], but no factor was found in a text that was read.
 
+### Recorded restorations
+
+Load curves from inquiry reports [20 to 31]; points and way of reading in `sim/upstream-game/src/outage/testdata/restoration_*.csv`. Rate: share of the lost load per hour between 20 and 80 % (or the last recorded share). `o` held out.
+
+| Case | Lost, GW | Live neighbours | Hours to 5 / 20 / 50 / 80 % | Rate per h | Read from |
+|---|---:|---|---|---:|---|
+| New York, August 2003 | 23.0 | yes, a part stayed in operation | - / 6.2 / 11.8 / 23.8 | 0.034 | text, 4 points |
+| Ontario, August 2003 `o` | 21.0 | yes | - / 5.7 / 14.8 / 23.9 | 0.033 | text, 2 points |
+| Eastern Denmark, September 2003 | 1.85 | yes | 1.6 / 2.8 / 4.6 / 5.8 | 0.20 | figure |
+| Southern Sweden, September 2003 `o` | 4.7 | yes | - / 0.6 / 1.9 / 3.7 | 0.19 | figure, hourly means |
+| Italy, September 2003 | 23.0 | yes | 2.0 / 3.6 / 6.1 / 12.3 | 0.069 | figure |
+| Oahu, December 2008 `o` | 1.06 | no | 7.3 / 9.4 / 12.4 / 15.4 | 0.10 | figure |
+| Northern India, July 2012 | 36.0 | yes | - / 3.7 / 8.4 / 11.4 | 0.078 | text, 2 points |
+| Turkey, March 2015 `o` | 32.0 | yes | - / 2.4 / 4.9 / 6.6 | 0.14 | text |
+| South Australia, September 2016 | 1.83 | yes, one line | 3.1 / 4.2 / 7.2 / - | 0.10 | text |
+| Tenerife, July 2020 `o` | 0.42 | no | 1.3 / 2.5 / 3.6 / 5.8 | 0.18 | figure |
+| Albania, June 2024 | 1.09 | yes | 0.2 / 0.3 / 0.4 / 0.6 | 2.56 | figure |
+| Bosnia and Herzegovina, June 2024 `o` | 1.53 | yes | 0.8 / 1.3 / 2.0 / 2.7 | 0.41 | figure |
+| Montenegro, June 2024 | 0.32 | yes | 0.9 / 1.1 / 1.3 / 2.2 | 0.57 | figure |
+| Chile, February 2025 `o` | 11.1 | no | 4.4 / 6.1 / 8.1 / 14.0 | 0.076 | figure |
+| Portugal, April 2025 | 5.9 | no, only after 6 h | 7.0 / 9.0 / 10.6 / - | 0.18 | text |
+| Spain, April 2025 `o` | 25.6 | yes | 1.9 / 5.1 / 9.0 / - | 0.077 | text |
+
+**Method, fixed before the estimate.** Logarithms, least squares; cases by date and name, odd ones fit, even ones held out, and one case left out at a time. Four models: a constant, size, live neighbours, both. A driver counts only if it
+lowers the error in both tests. One rule was changed after the first look: the delay uses only the 10 records that begin at 10 % of the load or below.
+
+| Error of the logarithm (held-out half / one left out) | Constant | Size | Live neighbours | Both |
+|---|---|---|---|---|
+| Rate, 16 cases | **0.82 / 1.13** | 0.85 / 0.90 | 0.82 / 1.16 | 0.95 / 0.90 |
+| Hours to 5 %, 10 cases | 0.97 / 1.13 | 1.06 / 1.10 | 0.86 / 0.91 | **0.56 / 0.80** |
+
+**Result.** There is no single rate: the median is 0.145 per hour (standard error a factor of 1.3), and single events differ from it by a factor of 3. That larger systems are slower is likely (exponent -0.45, standard error 0.14) but
+not confirmed by the held-out half. The delay depends on live neighbours (a factor of 4.5) and on size. The share of hydropower could not be tested: 9 of 16 cases have much of it, and it goes together with size and region.
+
+**Not used:** Croatia 2024 (a quarter of the load lost, the return is lost in the normal change of the load), Brazil 2009, Pakistan 2021, San Diego 2011, Argentina 2019 and Sri Lanka (only end points or tables by company), the split of the
+UCTE grid in 2006 and Texas 2021 (load shed under control, no loss of voltage). The curves from figures are good to about 2 % of full scale.
+
 ### Portugal 2025 in detail
 
 From sections 5.1.2, 5.3 and 5.5.2 of the ENTSO-E report [11]. Only two plants had a black-start contract.
@@ -106,6 +143,11 @@ emergency power stop at once, pressure falls in outlying areas after 4 to 8 h, e
 exchanges 2 h (rural) to 48 h (large cities); refrigerated medicines 24 h; emergency sets on farms 24 h; hospitals designed for at least 24 h; food warehouses 34 h on average.
 Hours until a loss of output, by industry, were not found.
 
+**Waste water.** Survey of Austrian plants above 500 population equivalents, reference year 2022 [32, read]: in an unforeseen outage 163 of 312 plants, 6.1 of 11 million population equivalents, let the sewage out before the first stage;
+48 plants work fully, 50 in part. Removal falls from 95 to 31 to 34 % (COD), from 81 to 11 to 19 % (nitrogen) and from 92 to 32 % (phosphorus). Of the operators of sewer pumping stations 15 % have fixed emergency sets, 60 % can connect a mobile
+one and 24 % cannot. What happened in recorded blackouts: New York 2003 about 490 million gallons (1.9 million m3) of raw sewage [secondary, other reports give less], Cleveland 2003 about 60 million gallons [secondary], San Diego 2011
+2.4 million gallons at pumping station 64 [secondary]. In Detroit all five waterworks and the sewage plant stood still in 2003 [secondary].
+
 ## 4. Models
 
 | Model | What it gives | Use here |
@@ -122,14 +164,20 @@ needs for its explanations. It cannot say anything about voltage, frequency stab
 
 - **Measured:** course of Italy 2003 and Iberia 2025, outage statistics, electricity by state and sector, line ratings.
 - **Published:** plant names (partly secondary), costs, water survey, hours to failure of services.
-- **Estimated:** pick-up rate, tie and synchronisation times, cold load, collapse rate, all stress factors, restart hours of industries.
+- **Estimated from records:** pick-up rate, delay to the first load, import ramp, restart of thermal plants.
+- **Estimated:** tie and synchronisation times, cold load, collapse rate, all stress factors, restart hours of industries.
 - **Game design:** spread of a collapse, frequency by kind of weather and season, the levers.
 - **Cost:** measured 0.003 ms for a quiet season and about 0.06 ms with a nationwide blackout.
 
 ## 5. Costs of levers
 
-One figure was found: the elevated tank Linz-Hitzing, 2,000 m3 with an emergency set, cost 8 million EUR in 2022 [19, read], thus 4,000 EUR per m3; one case, in a city.
-No sourced cost was found for emergency power at waterworks, black-start equipment of a storage plant, or flood protection of a substation.
+**Elevated tanks.** Ten new Austrian tanks with published cost and volume, from 490 EUR/m3 (200,000 m3) to 7,100 (350 m3); median 1,400. List with sources in `regions/common/projects.toml` (`elevated_storage`); Linz-Hitzing with 4,000 [19] is
+one of the dear ones. Prices are those of their year.
+
+**Emergency power.** No cost per person served was found. One contract states power and price: a set of 250 kVA for the waterworks of Füssen, 292,900 EUR net, 1,170 EUR/kVA (TED notice 101799-2023) [read]. The 25 EUR a person stay an estimate.
+
+**Flood and heat.** A threshold of about 1.2 m of water for substations is attributed to the manual of HAZUS, which could not be opened [secondary]; the 0.5 m of the model stay an estimate. Permits in Baden-Württemberg end at 28 degrees C as a rule
+[read, state government]; no Austrian permit was found, nor data on the power lost.
 
 ## Sources
 
@@ -152,3 +200,16 @@ No sourced cost was found for emergency power at waterworks, black-start equipme
 17. Petermann et al. 2011, What happens during a blackout, TAB report 141, <https://publikationen.bibliothek.kit.edu/1000103292>.
 18. Dobson, Carreras, Lynch and Newman 2007, Chaos 17, 026103.
 19. Linz AG, press documents, opening of the Hochbehälter Hitzing, 23 May 2022.
+20. DGA Consulting for the AEMC, International comparison of major blackouts and restoration, 2016 (Italy, New York).
+21. NYISO, Final report on the August 14, 2003 blackout; NERC, update of 15 August 2003; US-Canada Power System Outage Task Force, final report 2004.
+22. Elkraft System, Power failure in Eastern Denmark and Southern Sweden on 23 September 2003, final report, <https://ens.dk/media/483/download>.
+23. Svenska Kraftnät, Elavbrottet 23 september 2003.
+24. POWER Engineers for Hawaiian Electric, investigation of the 2008 Oahu island-wide outage.
+25. Central Electricity Regulatory Commission and enquiry committee, grid disturbances of 30 and 31 July 2012.
+26. ENTSO-E, Report on blackout in Turkey on 31st March 2015.
+27. AEMO, Black System South Australia 28 September 2016, final report, 2017.
+28. Red Eléctrica, report on the incident of 15 July 2020 in the system Tenerife - La Gomera.
+29. ENTSO-E, Final report on the grid incident in South-East Europe on 21 June 2024, February 2025.
+30. Coordinador Eléctrico Nacional, EAF 089/2025 (Chile, 25 February 2025).
+31. NEPRA, inquiry report on the total power system collapse of 9 January 2021 (Pakistan; synchronisation of the plants). Addresses of 20 to 31: `pipeline/raw_sources.toml`, `blackout-reports`.
+32. BML and Umweltbundesamt, factsheet Strommangellage in der Abwasserentsorgung, <https://info.bml.gv.at/dam/jcr:084b3160-f23e-4b36-a98e-9a965de62363/Factsheet-AW-Strom.pdf>.
