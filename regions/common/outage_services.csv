@@ -1,0 +1,12 @@
+# Hours of outage after which a service fails for most users, and why (docs/research/blackout.md section 3). Data for the explanation, no effect on results.
+service,fails_after_h,reason,status,source
+fuel_stations,1,pumps without emergency power,verified,"Petermann et al. 2011, TAB report 141, section 2.2: pumps of petrol stations do not work; hour 1 stands for at once"
+retail_checkout,2,tills and lighting without power,derived,"Petermann et al. 2011, TAB report 141, section 2.4: shops stop in the first two hours"
+mobile_network,2,batteries of the base stations empty,verified,"Petermann et al. 2011, TAB report 141: about 2 h, some stations 4 to 8 h"
+wastewater_lifting,4,lifting pumps without emergency power,verified,"Petermann et al. 2011, TAB report 141, table 6: 0 to 4 h"
+dialysis_centres,8,"equipment batteries empty, no emergency power",verified,"Petermann et al. 2011, TAB report 141, section 2.5: 2 to 8 h"
+fixed_network,8,batteries of the exchanges empty,derived,"Petermann et al. 2011, TAB report 141: 2 h rural, 6 h small towns, 8 to 48 h large exchanges"
+pharmacy_cold_chain,24,medicines at 2 to 8 degrees C spoil,verified,"Petermann et al. 2011, TAB report 141, section 2.5: within 24 h"
+farm_emergency_power,24,fuel of the emergency sets used up,verified,"Petermann et al. 2011, TAB report 141, section 2.4: after 24 h"
+hospital_reserve,24,emergency power designed for at least 24 h,verified,"Petermann et al. 2011, TAB report 141, section 2.5"
+food_warehouses,34,fuel of the emergency sets used up,verified,"Petermann et al. 2011, TAB report 141, section 2.4: 34 h on average, from 2 h to permanent"

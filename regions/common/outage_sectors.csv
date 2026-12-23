@@ -1,0 +1,34 @@
+# Sensitivity of the sectors to a loss of electricity (docs/modules/outage.md, section 4).
+# products: prefixes of the 64 products (NACE Rev. 2, A*64) of the sector. load: columns of the state energy balance; weight: share of the sector in them
+# (services: electricity by section of Reichl et al., table 3-6).
+# cost_1h, cost_48h: EUR per kWh not supplied in an outage of 1 h (August, 10:00) and of 48 h (January), Reichl, Schmidthaler, Schneider,
+# The value of supply security (APOSTEL), tables 3-2 and 3-6: loss divided by energy; every branch of manufacturing has the value of section C. status verified.
+# voll_acer: CEPA for ACER 2018, table G (Austria), EUR per kWh, for comparison only.
+# ride_through_h, restart_h: outage without a loss of output, and time to normal output after the return of supply; dependence: share of the output that needs
+# electricity. status estimated: no source with these hours by branch was found.
+sector,products,load,weight,cost_1h,cost_48h,cost_status,voll_acer,ride_through_h,restart_h,dependence,hours_status
+agriculture,A,agriculture,1,10.58,2.6,verified,2.25,2,2,0.5,estimated
+mining,B,mining,1,6.98,0.98,verified,,0,4,1,estimated
+food,C10-12,food,1,12.78,2.44,verified,2.08,0,8,1,estimated
+textiles,C13-15,textiles,1,12.78,2.44,verified,2.18,0,4,1,estimated
+wood,C16,wood,1,12.78,2.44,verified,1.15,0,4,1,estimated
+paper,C17;C18,paper,1,12.78,2.44,verified,0.5,0,12,1,estimated
+chemicals,C20;C21,chemicals,1,12.78,2.44,verified,0.89,0,24,1,estimated
+minerals,C23,minerals,1,12.78,2.44,verified,1.12,0,24,1,estimated
+metals,C24,steel;nonferrous,1,12.78,2.44,verified,0.9,0,24,1,estimated
+machinery,C25;C26;C27;C28,machinery,1,12.78,2.44,verified,5.24,0,4,1,estimated
+vehicles,C29;C30,vehicles,1,12.78,2.44,verified,5.46,0,8,1,estimated
+other_industry,C22;C31_32;C33,other_industry,1,12.78,2.44,verified,,0,4,1,estimated
+energy,C19;D,energy_sector,1,3.79,0.84,verified,,0,12,1,estimated
+water_waste,E,services,0.1378,3.16,0.52,verified,,4,4,0.5,estimated
+construction,F,construction,1,152.08,31.15,verified,22.09,2,1,0.7,estimated
+trade,G,services,0.1567,108.75,28.27,verified,10.43,0,2,0.9,estimated
+transport,H,rail;road;pipelines;shipping;aviation,1,21.84,4.63,verified,3.12,0,4,0.7,estimated
+hospitality,I,services,0.0397,49.84,9.42,verified,10.43,0,2,0.9,estimated
+information,J,services,0.036,65.59,11.85,verified,10.43,2,2,1,estimated
+finance,K,services,0.0953,52.31,7.34,verified,10.43,4,2,1,estimated
+real_estate,L,services,0.038,50.64,7.38,verified,10.43,2,1,0.3,estimated
+professional,M,services,0.0635,54.5,10.39,verified,10.43,2,1,0.9,estimated
+support,N,services,0.0485,53.19,10.64,verified,10.43,2,1,0.7,estimated
+public,O;P;Q;R;S,services,0.3846,26.2,5.19,verified,10.43,4,2,0.6,estimated
+households,T,households,1,1.92,1.69,verified,9.01,0,0,1,estimated

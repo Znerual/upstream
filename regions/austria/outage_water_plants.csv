@@ -1,0 +1,7 @@
+# Works of 273 water suppliers by how they run without the grid (numbers of works). Source: BML and Umweltbundesamt, Strommangellage in der Wasserversorgung, 24 October 2023, table 1. Validation and texts, not a rule.
+works,total,grid_independent,own_emergency_power,connection_for_external_set,none
+springs,1599,1347,64,75,73
+wells,727,140,160,332,95
+storage,1195,427,165,405,198
+treatment,334,0,82,161,91
+booster,797,30,161,507,99
