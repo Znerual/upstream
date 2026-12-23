@@ -27,8 +27,6 @@ pub struct WaterCosts {
     pub operation: f64,
     /// Administration, gauges and research: staff and materials.
     pub offices: f64,
-    /// Share of the supply network and of the sewers that is due for renewal in a year.
-    pub renewal: [f64; 2],
 }
 
 /// What persists between seasons.
@@ -122,6 +120,16 @@ impl Renewal {
     }
 }
 
+/// Shares of the supply network and of the sewers that are renewed in `year`, with and without the economic model: the need by age,
+/// but at least the share of `[grants]`, because the surveys of the planned investment lie above the need by age (old pipes were left
+/// in use).
+pub fn renewal_share(cfg: &Config, year: i32) -> [f64; 2] {
+    let least = cfg.rules.grants.renewal_share_year;
+    cfg.economy2
+        .as_ref()
+        .map_or([least; 2], |e| e.renewal.at(year).map(|x| x.max(least)))
+}
+
 /// Prices of the price model over consumer prices: wages, construction, goods, percent.
 fn deviations(p: &PriceState, products: &[String]) -> [f64; 3] {
     let mean = |keep: &dyn Fn(&str) -> bool| {
@@ -147,14 +155,10 @@ fn deviations(p: &PriceState, products: &[String]) -> [f64; 3] {
 
 impl CostState {
     /// Moves the cost levels by a season. `growth` is the growth of potential output per head, percent a year; `prices` is `None`
-    /// without the price model. The renewal never falls below `renewal_share`, the share of `[grants]`: the surveys of the planned
-    /// investment lie above the need by age, because old pipes were left in use.
+    /// without the price model.
     pub(super) fn step(
         &mut self,
         r: &WaterCostRules,
-        renewal: &Renewal,
-        renewal_share: f64,
-        year: i32,
         growth: f64,
         prices: Option<(&PriceState, &[String])>,
     ) {
@@ -179,7 +183,6 @@ impl CostState {
             materials,
             operation: running * (-r.efficiency.get() / 100.0 * self.years).exp(),
             offices: staff * labour + (1.0 - staff) * materials,
-            renewal: renewal.at(year).map(|x| x.max(renewal_share)),
         });
     }
 }

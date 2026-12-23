@@ -59,6 +59,8 @@ const LAST_YEAR: i32 = 2150;
 pub struct Economy2 {
     pub rules: Rules,
     pub country: CountryRules,
+    /// Need for renewal of the public networks by year, also used without the model.
+    pub renewal: costs::Renewal,
     /// `None` until a package with `economy/` is loaded, and always when the region does not enable the model.
     pub model: Option<Arc<Model>>,
 }
@@ -74,8 +76,6 @@ pub struct Model {
     /// `None` for a package without `prices.csv`.
     pub prices: Option<Prices>,
     names: NameParts,
-    /// Need for renewal of the public networks by year.
-    renewal: costs::Renewal,
     /// Value added of every cell embodied in a component of final demand, share of the country's value added.
     embodied: [Vec<f64>; 5],
     /// Share of a cell in the value added.
@@ -331,10 +331,19 @@ pub type Paths = Vec<Vec<f64>>;
 impl Economy2 {
     /// Reads the rules of the common tables and of the region; `None` without them.
     pub fn parse(common: &str, region: &str) -> Result<Option<Self>, String> {
-        Ok(rules::parse(common, region)?.map(|(rules, country)| Self {
-            rules,
-            country,
-            model: None,
+        Ok(rules::parse(common, region)?.map(|(rules, country)| {
+            let renewal = country
+                .networks
+                .as_ref()
+                .map_or_else(costs::Renewal::default, |n| {
+                    costs::Renewal::new(&n.value, &rules.water_costs, LAST_YEAR)
+                });
+            Self {
+                rules,
+                country,
+                renewal,
+                model: None,
+            }
         }))
     }
 
@@ -449,12 +458,6 @@ impl Model {
             electricity_homes: homes / used.max(1e-12),
             cycle: process,
             names: country.names.clone(),
-            renewal: country
-                .networks
-                .as_ref()
-                .map_or_else(costs::Renewal::default, |n| {
-                    costs::Renewal::new(&n.value, &rules.water_costs, LAST_YEAR)
-                }),
             rules: rules.clone(),
             tables,
         })
@@ -1055,9 +1058,6 @@ pub fn step(
         let (_, potential, people) = model.trend(st.year());
         s.costs.step(
             &r.water_costs,
-            &model.renewal,
-            cfg.rules.grants.renewal_share_year,
-            st.year(),
             potential - people,
             priced.then_some((&s.prices, model.tables.products.as_slice())),
         );

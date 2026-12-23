@@ -192,7 +192,7 @@ All prices are over the price of GDP, because the money of the game is real; the
 | operation (network per km and m3, waterworks, outbreak and drought response) | mean of staff 45, contractors 15 (construction) and materials 25 %, less 0.19 % a year of efficiency |
 | offices (administration, gauges, research) | staff 70 %, materials 30 %, no efficiency |
 
-- **Length of the networks**: the longest so far. Without the coupling the mains shrink with the people connected, and people who return are paid for as new connections; with it, pipes stay.
+- **Length and renewal of the networks** do not depend on the coupling (`society.md`, "Mandatory costs"): pipes stay when people leave.
 - **Renewal**: `max(1.3 %, need by age)` of the value of each network a year. The need comes from the people connected since 1870 (`[networks]` in the table of the region) and lives of 65 years (mains) and 80 years (sewers) with a
   standard deviation of 30 %: mains 1.3 % in 2027, 1.6 % at the end of the century; sewers 0.7 % and 1.3 %. The 1.3 % of `[grants]` is therefore about the need of a grown-up network. It stays the lower bound, because the investment survey of 2026
   plans 6.9 bn EUR of renovation for 2027 to 2033 (about 980 million EUR a year at current prices, about 780 at prices of 2020), more than 1.3 % of the value of the networks of the game (about 670).
