@@ -1,4 +1,4 @@
-# Austrian layer of the outage model (sim/upstream-game/src/outage/, docs/modules/outage.md). Not wired into the turn.
+# Austrian layer of the outage model (sim/upstream-game/src/outage/, docs/modules/outage.md). The game reads it when `enabled` is true here and in power_balance.toml.
 # Tables beside this file: blackstart_plants.csv, grid_ties.csv (ODbL), outage_states.csv, outage_water.csv.
 
 # Large outages in the game.

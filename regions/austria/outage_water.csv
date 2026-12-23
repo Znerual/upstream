@@ -3,9 +3,9 @@
 # Text: 71.5 % (Salzburg), 77.4 % (Upper Austria), 91 % national; the others read from the bar chart (Scherer, slides), +-1 point.
 state,name,people_unrestricted_72h,suppliers_unrestricted_72h,status
 1,Burgenland,0.92,0.67,derived
-2,Kaernten,0.9,0.52,derived
-3,Niederoesterreich,0.92,0.45,derived
-4,Oberoesterreich,0.774,0.59,verified
+2,Kärnten,0.9,0.52,derived
+3,Niederösterreich,0.92,0.45,derived
+4,Oberösterreich,0.774,0.59,verified
 5,Salzburg,0.715,0.57,verified
 6,Steiermark,0.87,0.47,derived
 7,Tirol,0.95,0.55,derived

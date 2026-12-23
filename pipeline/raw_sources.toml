@@ -608,7 +608,7 @@ folder = "e-control"
 how = "manual"
 group = "exp"
 licence = "none stated; please reference E-Control; offline validation only"
-notes = "Balance sheets from e-control.at (BStGes-JR1_Bilanz.xlsx and others, links change); only for econtrol_national.py."
+notes = "Balance sheets from e-control.at (BStGes-JR1_Bilanz.xlsx and others, links change); only for econtrol_national.py. Reports Ausfall- und Stoerungsstatistik fuer Oesterreich 2024, 2025 and 2026 (PDF, publications page of e-control.at): single figures are quoted in sim/upstream-game/src/outage/testdata/outage_statistics.csv, for tests and fits only, in no package and no release."
 
 [[source]]
 folder = "cz-water-supply"
