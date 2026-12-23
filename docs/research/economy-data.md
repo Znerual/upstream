@@ -10,7 +10,7 @@ This is a technical reading, not legal advice.
 
 - The Austrian part is well covered by CC BY 4.0 data: input-output tables with 64 products, quarterly and regional accounts, surveys, firm demography, industry of every registered company, balance-sheet quartiles.
 - Global companies: Wikidata (CC0) and the US SEC (public domain) can be shipped. Coverage is good for the United States and Europe and poor for Asia and private firms.
-- **Open named supplier links exist** (CC BY 4.0): the awards of Austrian public buyers (about 175,000 notices, many with register numbers), 25,938 supplier entries of 36 corporations, and links from the filings of two
+- **Open named supplier links exist** (CC BY 4.0): the awards of Austrian public buyers (about 175,000 notices; half of the sampled awards carry a register number), 25,938 supplier entries of 36 corporations, and links from the filings of two
   electronics manufacturers. None of them covers the trade between private firms in Austria.
 - Five sources need an action by the user (section 7). The most valuable is the free key for the Austrian company register, which gives the filed annual accounts.
 
@@ -49,7 +49,7 @@ These registers add mostly small domestic firms. They do not close the gap in As
 |---|---|---|---|
 | [CERTH, Supply Chains of 36 Corporations](https://zenodo.org/records/2561880) | 25,938 entries "is supplied by", 2015 to 2019, with address; mostly clothing and retail (Disney 6,666, Marks & Spencer 1,799), suppliers mostly in Asia. The company numbers may come from OpenCorporates | CC BY 4.0, read | ship, after a check of names and origin |
 | [Mapping supplier and customer networks from SEC filings](https://zenodo.org/records/24369384) | links of Flex and Jabil from 726 filings, read by a language model, with the sentence as proof | CC BY 4.0, read | ship; only the description was downloaded (archive 236 MB) |
-| **Austrian procurement awards** (core data under the BVergG 2018, [data.gv.at](https://www.data.gv.at/)) | public buyer to contractor, value, date, type of goods, often the company register number of both; at least 174,570 notices, among them ANKÖ 43,042, ÖBB 40,363, VEMAP 38,441, ASFINAG 21,125, BBG 19,911 | CC BY 4.0 for these publishers (catalogue entry), read; some other files are NC or ND | ship; AWARDS_STATUS |
+| **Austrian procurement awards** (core data under the BVergG 2018, [data.gv.at](https://www.data.gv.at/)) | public buyer to contractor, value, date, type of goods, often the company register number of both; at least 174,570 notices, among them ANKÖ 43,042, ÖBB 40,363, VEMAP 38,441, ASFINAG 21,125, BBG 19,911 | CC BY 4.0 for these publishers (catalogue entry), read; some other files are NC or ND | ship; sample of 2,466 notices downloaded: 1,743 awards from 638 buyers to 1,075 contractors, value in 1,720, register number in 910, industry through that number in 885, median value 138,000 EUR; 30 awards have "Wasser" in the name of the buyer. All notices need about a day at a polite rate |
 | [SUPPLY_CHAIN-DATA_SCIENCE](https://github.com/WanYEE-LAB/SUPPLY_CHAIN-DATA_SCIENCE) | about 2,665 links of S&P 500 firms from annual reports | no licence | offline |
 | Open Supply Hub | production sites, not trade links | CC BY-SA 4.0, second hand | offline |
 | [IC-SPLC-v2](https://data.mendeley.com/datasets/txh3rrsh89/2) | chip industry, 2013 to 2025, names removed | not read | no use without names |
