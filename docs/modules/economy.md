@@ -178,6 +178,57 @@ The electricity effect on consumer prices (0.38 in the long run) is estimated wi
 
 `cargo run --release -p upstream-game --example economy2_prices` repeats every number.
 
+## 5b. Costs of the water fund (`costs.rs`)
+
+The recurring costs of the water fund (`society.md`, "Mandatory costs") have unit costs at the prices of 2020. With the coupling `water_costs` they follow what the utilities buy, from the first projection year (2028) on.
+All prices are over the price of GDP, because the money of the game is real; the level is 1 in the last year before the projection.
+
+| Level | Rule |
+|---|---|
+| staff | `exp(p + real wage of the price model)`, `p` = growth of potential output per head since the start (Ageing Report, 0.6 to 1.0 % a year) |
+| construction | `exp(0.95 p + price of construction in the price model)` |
+| materials | -0.28 % a year, and the price of manufactured goods without food and fuels in the price model |
+| electricity | not here: `energy::network_energy_meur` charges it at the price of the energy model, hourly balance included |
+| operation (network per km and m3, waterworks, outbreak and drought response) | mean of staff 45, contractors 15 (construction) and materials 25 %, less 0.19 % a year of efficiency |
+| offices (administration, gauges, research) | staff 70 %, materials 30 %, no efficiency |
+
+- **Length of the networks**: the longest so far. Without the coupling the mains shrink with the people connected, and people who return are paid for as new connections; with it, pipes stay.
+- **Renewal**: `max(1.3 %, need by age)` of the value of each network a year. The need comes from the people connected since 1870 (`[networks]` in the table of the region) and lives of 65 years (mains) and 80 years (sewers) with a
+  standard deviation of 30 %: mains 1.3 % in 2027, 1.6 % at the end of the century; sewers 0.7 % and 1.3 %. The 1.3 % of `[grants]` is therefore about the need of a grown-up network. It stays the lower bound, because the investment survey of 2026
+  plans 6.9 bn EUR of renovation for 2027 to 2033 (about 980 million EUR a year at current prices, about 780 at prices of 2020), more than 1.3 % of the value of the networks of the game (about 670).
+- **Grants** are committed at the price of construction of their season and paid over 25 years, so the budget follows late. The water capital of `links.rs` counts what is built, not its price.
+- Not covered: flood repair (paid back by the disaster fund), and what the player builds and runs (`project_opex`, `maintenance`, `construction`), whose prices stay at 2020.
+
+**Evidence** (`examples/economy2_water_costs.rs`; Eurostat, Austria; estimates 1996 to 2010, test 2011 to 2025). Real growth, percent a year:
+
+| | 1996-2010 | 2010-2025 |
+|---|---|---|
+| GDP per hour | 1.64 | 0.72 |
+| wage per hour | 1.02 | 0.96 |
+| construction (price of output) | 0.81 | 1.15 |
+| manufactured goods | -0.29 | -0.94 |
+| electricity, households | 0.53 | 1.32 |
+| price of the output of water supply (E36) | 0.25 | 0.05 |
+| consumer price of water | 0.40 | 1.20 |
+| consumer price of sewage | 1.64 | -0.21 |
+
+Root mean square error of the level 2011 to 2025, percent, every path set to the record in 2010:
+
+| | constant real price | growth of GDP | drivers | drivers as in the game (only output per hour known) |
+|---|---|---|---|---|
+| price of water supply (E36) | **1.0** | 12.5 | 5.4 | 4.0 |
+| consumer price of water | 11.4 | **3.8** | 8.7 | 8.6 |
+| consumer price of sewage | **2.5** | 14.1 | 7.1 | 5.5 |
+| both consumer prices | 5.6 | 7.1 | 4.4 | **3.2** |
+
+- **Result**: the drivers beat the growth of GDP on three of the four records, and a constant real price on two. On the price of water supply in the national accounts and on sewage alone the constant price is better. The record does not prove that the unit costs rise in real terms;
+  it speaks against costs that grow like GDP; only the consumer price of water after 2010 did.
+- **Efficiency** is the uncertain value. On E36 alone it is 1.01 % a year, and the running cost then falls by about 0.4 % a year; on the consumer prices of water 0.91, of sewage -1.35. The table takes the mean of the three records to 2010 (0.19). This choice was made after
+  the errors of the years 2011 to 2025 with 1.01 had been seen, so the test is not blind for it.
+- The consumer prices also contain capital cost, falling subsidies and the policy of the municipalities; the fund pays only a part of the cost.
+- Sources of the shares and lives: `[water_costs]` in `regions/common/economy2.toml`. The price index of civil engineering of Statistik Austria rose more slowly than the price of GDP (1996 to 2025 by 0.6 % a year), the cost index of water supply and sewerage faster
+  (2015 to 2025 by 0.7 %); the price of construction output rose faster than both (1.0 % a year above the price of GDP).
+
 ## 6. Firms (`firms.rs`)
 
 Every state and section with balance-sheet data (C, F, G, H, I, J, L, M, N) has 40 sample firms, plus the named ones. In percent of the balance sheet and per quarter:
@@ -235,6 +286,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `electricity` | the hourly electricity balance, when it runs, takes `electricity_gwh`: demand of the energy step x output index of the using cells and consumption; without that balance the figure is only reported |
 | `prices` | cost not covered by prices acts on the firms, inflation on the interest rate |
 | `water_fund` | the levy follows the simulated GDP |
+| `water_costs` | the unit costs of the water fund follow wages, prices and the age of the networks (section 5b) |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
 
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
@@ -245,7 +297,7 @@ in the population link.
 
 **API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)`; all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
 
-**Save**: `CountryState::economy2` holds the cycle, levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
+**Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
 
 ## 9. Parameters
 
@@ -253,9 +305,9 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 
 | Value | Status |
 |---|---|
-| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights and trends by product, pass-through, consumer prices and wages (section 5a) | measured |
+| coefficients, GDP weights, residuals, regional accounts, employment elasticity, water weights and trends by product, pass-through, consumer prices and wages (section 5a), prices of construction and materials for the water fund (section 5b) | measured |
 | insolvency thresholds in kind, class of inputs that cannot be stored | published |
-| location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry | estimated |
+| location quotient, refill of capital, thresholds in size, quality loadings, stocks, spare capacity, effect of growth on entry, efficiency of the water utilities | estimated |
 | gap correction, crisis interval, trend source, takeover, entrant size, start of named firms, fading of the water trend, import replacement, change of suppliers | game design |
 
 ## 10. Limits

@@ -415,6 +415,11 @@ statistics in `regions/common/actions.toml [flood]`.
 | Flood repairs | sum over units of `fund_share * damage`, see below | 0 in most years; 8 (2002), 282 (autumn 2007, a 280-year peak), 145 MEUR (2009) in the Ybbs package; the country package pays 37 MEUR/yr on average (damage 248 MEUR/yr) |
 | Drought emergency supply | `(0.1 * household m3 lost to a drought * 15 EUR + public m3 lost to it * 1 EUR) / 1e6`; drought = source dry, low-flow rule, source run out among its users | 0 (Ybbs shortages of the passive player come from full intakes, which are missing capacity, not drought) |
 
+**Unit costs after the record.** The rates of the table are prices of 2020 and stay constant in real terms. Only the economic
+model (opt-in, coupling `water_costs`, `economy.md` section 5b) moves them from 2028 on: operation, offices and grants follow
+wages, building prices and materials, renewal the age of the pipes, and the networks do not shrink. Without the model the
+mains follow the number of people connected, also downwards, and people who return count as new connections.
+
 **Grants and connection.** The statutory rate is a step function of the country (Austria: 5 % from
 1950, Wasserbautenfoerderungsgesetz 1948; 11 % from 1959, Wasserwirtschaftsfonds); the law
 `municipal_grants` changes it by -10 to +30 points. The real federal share was about 20 % (40 % with

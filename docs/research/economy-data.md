@@ -105,6 +105,22 @@ FIGARO. The terms of the OECD tables are unsettled, so they stay offline as well
 | IMF World Economic Outlook | five-year forecast | commercial reuse needs permission, second hand | no | |
 | WIFO medium-term forecast | five years | not found | cite single numbers only | |
 
+## 6a. Cost of water supply and sewerage
+
+Folder `data/raw/economy-watercosts`; the model is in `docs/modules/economy.md`, section 5b.
+
+| Source | Content | Terms | Use |
+|---|---|---|---|
+| Eurostat `nama_10_a64`, `nama_10_a64_e`, `nama_10_gdp`, `prc_hicp_aind` | price of the output of water supply, construction and manufacturing, wage per hour, consumer prices of water and sewage 1996 to 2025 | CC BY 4.0, read | estimates |
+| [Statistik Austria, Baupreisindex](https://www.statistik.at/statistiken/industrie-bau-handel-und-dienstleistungen/konjunktur/baupreisindex) and [Baukostenindex](https://www.statistik.at/statistiken/industrie-bau-handel-und-dienstleistungen/konjunktur/baukostenindex) | civil engineering prices since 1975; cost index of water supply and sewerage (basis 2015 to 2025: +45 %) | any use, also commercial, with the source named and changes marked (statistik.at/impressum), read | comparison |
+| [OeVGW Benchmarking 2003/2004](https://www.ovgw.at/uploads/Wasser/Abschlussbericht_OeVGW_Benchmarking_2003-2004.pdf) and [2025](https://www.ovgw.at/uploads/Wasser/Abschlussbericht_OeVGW_Benchmarking_2025.pdf) | staff 40 to 50 %, contractors 11 to 20 % of the running cost; life of mains 60 to 70 years, age ratio of the networks 55 % (2004) to 71 % | no licence stated | single figures cited |
+| [Benchmarking fuer Klaeranlagen 2021](https://www.abwasserbenchmarking.at/downloads/public-reports/Oeffentlicher-Bericht-ARA-2021.pdf) | staff 37, electricity 17, residues 16, contractors 15, materials 11, others 5 % | no licence stated | single figures cited |
+| [Technische Herausforderungen 2012](https://www.umweltfoerderung.at/fileadmin/user_upload/umweltfoerderung/betriebe/Wasser_Betriebe/Studien_Wasserwirtschaft/Technische_Herausforderungen_in_der_Siedlungswasserwirtschaft.pdf) | need for renewal of mains and sewers by age, life of sewers 80 years | all rights reserved | single figures cited |
+| [Investitionskostenerhebung 2026](https://www.bmluk.gv.at/dam/jcr:6619fbd5-5a37-4f33-b032-10df59b9ca1e/Investitionskostenerhebung%20Siedlungswasserwirtschaft%202026.pdf) | 10.8 bn EUR for 2027 to 2033, of which 6.9 bn EUR renovation | no licence stated | check of the size of the renewal |
+| [Energy study of the drinking water supply](https://www.bmluk.gv.at/themen/wasser/nutzung-wasser/wasserversorgung/energiestudie-neunteufel.html) | 257 GWh in 2022, 25.3 kWh per person | no licence stated | read, not used |
+
+Not found: a cost structure of Austrian water suppliers after 2004 (the later benchmarking reports publish no costs), and the share of electricity in their running cost.
+
 ## 7. Actions only the user can take
 
 1. **JustizOnline:** request the free key for the Firmenbuch service at https://justizonline.gv.at/jop/web/iwg/register (login with ID Austria or USP; application for "Unternehmensdaten gemaess Anhang 5 der DV (EU) 2023/138"; the key is then in the profile, tab "Informationsweiterverwendung"). This gives real balance sheets of Austrian companies.
