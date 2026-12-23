@@ -602,6 +602,15 @@ impl PowerModel {
         Ok(sum.into_iter().map(|(w, p)| (year(w), year(p))).collect())
     }
 
+    /// Hourly wind over the daily mean, `[day][state of the table]`, as [`PowerModel::supply`] uses it.
+    pub fn hourly_wind(&self, input: &SupplyInput) -> Result<Vec<Vec<[f64; HOURS]>>, String> {
+        if input.days.is_empty() || !input.weather.len().is_multiple_of(input.days.len()) {
+            return Err("power: the weather does not match the days".into());
+        }
+        let states = shape_states(input.units, input.shapes)?;
+        self.wind_shapes(input, input.weather.len() / input.days.len(), &states)
+    }
+
     /// Hourly wind speed over the daily mean of every day and state of the table: the hours of the day
     /// itself or of its analogue, joined over midnight ([`join_over_midnight`]) where a day is generated.
     fn wind_shapes(

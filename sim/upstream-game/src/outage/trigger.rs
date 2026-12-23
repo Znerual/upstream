@@ -20,7 +20,7 @@ pub enum HourStress {
 }
 
 /// A weather event that breaks lines or substations.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WeatherOutage {
     /// Kind, a key of [`OutageParams::weather`].
     pub kind: String,
@@ -30,10 +30,13 @@ pub struct WeatherOutage {
     /// Share of the state's load that loses supply.
     pub share: f64,
     pub repair_h: f64,
+    /// What the weather was: wind in m/s, wet snow in mm, return period of the flood in years; 0 for
+    /// an event drawn from the table.
+    pub measure: f64,
 }
 
 /// Why the grid collapsed.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Cause {
     /// A disturbance of the interconnected system in an hour without stress.
     External,
@@ -46,7 +49,7 @@ pub enum Cause {
 }
 
 /// A collapse of the grid in some or all states.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Collapse {
     pub cause: Cause,
     pub hour: usize,
@@ -91,6 +94,7 @@ pub fn weather_outages(
                     hour: (next_f64(seed) * hours as f64) as usize,
                     share: size(w, next_f64(seed)),
                     repair_h: w.repair_h,
+                    measure: 0.0,
                 });
             }
         }

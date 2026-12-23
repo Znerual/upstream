@@ -1,10 +1,11 @@
 //! Large outages of the electricity grid, restoration with black-start capable plants, and what they
 //! do to water supply and the economy (`docs/modules/outage.md`). Opt-in
-//! (`regions/<region>/outage.toml`, off) and not wired into the turn.
+//! (`regions/<region>/outage.toml`, off).
 //!
 //! One season:
 //!
-//! 1. [`trigger`]: weather outages by state and collapses of the grid, drawn with a seed;
+//! 1. [`weather`]: storms, wet snow, floods and heat of the simulated season; [`trigger`]: collapses of
+//!    the grid, and weather outages drawn from a table for a caller without weather;
 //! 2. [`restore`]: hour by hour, islands start at black-start plants and live borders and grow along
 //!    the ties between the states;
 //! 3. [`consequence`]: hours without supply of water, services and industries;
@@ -23,6 +24,7 @@ pub mod report;
 pub mod restore;
 mod season;
 pub mod trigger;
+pub mod weather;
 
 #[cfg(test)]
 mod tests;

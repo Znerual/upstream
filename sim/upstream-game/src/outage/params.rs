@@ -68,6 +68,52 @@ pub struct WeatherKind {
     pub exponent: f64,
 }
 
+/// Storm losses ([`super::weather`]).
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Storm {
+    /// Quantile of the highest hourly wind of the days that a place bears without loss, over the years
+    /// `first_year` to `last_year`.
+    pub quantile: f64,
+    pub first_year: i32,
+    pub last_year: i32,
+    pub exponent: f64,
+    /// Share of the load lost at an index of 1.
+    pub share: f64,
+}
+
+/// Losses by wet snow.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WetSnow {
+    /// Daily means between which snow is wet, degrees C.
+    pub cold_c: f64,
+    pub warm_c: f64,
+    /// Wet snow of two days that lines and trees bear, mm of water.
+    pub threshold_mm: f64,
+    pub exponent: f64,
+    pub share: f64,
+}
+
+/// Bounds of the share of the load that one weather outage takes.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShareLimits {
+    pub least: f64,
+    pub most: f64,
+}
+
+/// Thermal plants in heat with low rivers.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Heat {
+    /// Highest river temperature of the season, degrees C, and flow over the mean flow.
+    pub water_c: f64,
+    pub flow_share: f64,
+    /// Share of the thermal power of the state that stops.
+    pub loss_share: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
@@ -104,6 +150,14 @@ pub struct OutageParams {
     /// Hours until a dark neighbour can give voltage again.
     pub neighbour_back_h: Sourced<f64>,
     pub weather: BTreeMap<String, Sourced<WeatherKind>>,
+    pub storm: Sourced<Storm>,
+    pub wet_snow: Sourced<WetSnow>,
+    /// Water depth at which every station in the flooded area is out, m.
+    pub flood_depth_m: Sourced<f64>,
+    /// Standard deviation of the logarithm of the seeded factor on the expected loss.
+    pub weather_spread: Sourced<f64>,
+    pub weather_share: Sourced<ShareLimits>,
+    pub heat: Sourced<Heat>,
     pub escalation_at_full_loss: Sourced<f64>,
     pub preparation_h: Sourced<f64>,
     pub start_h: Sourced<BTreeMap<PlantKind, f64>>,
@@ -177,6 +231,7 @@ impl OutageParams {
         for (name, s) in [
             ("external_rate_per_year", &p.external_rate_per_year),
             ("preparation_h", &p.preparation_h),
+            ("weather_spread", &p.weather_spread),
             ("retry_h", &p.retry_h),
             ("min_start_hours", &p.min_start_hours),
             ("unknown_storage_h", &p.unknown_storage_h),
@@ -202,6 +257,21 @@ impl OutageParams {
                 && v.exponent > 1.0;
             check(name, w, ok)?;
         }
+        let w = &p.storm.value;
+        let ok =
+            share(w.quantile) && w.first_year <= w.last_year && w.exponent > 0.0 && time(w.share);
+        check("storm", &p.storm, ok)?;
+        let w = &p.wet_snow.value;
+        let ok = w.cold_c < w.warm_c && w.threshold_mm > 0.0 && w.exponent > 0.0 && time(w.share);
+        check("wet_snow", &p.wet_snow, ok)?;
+        let ok = p.flood_depth_m.value > 0.0;
+        check("flood_depth_m", &p.flood_depth_m, ok)?;
+        let w = &p.weather_share.value;
+        let ok = share(w.least) && share(w.most) && w.least < w.most;
+        check("weather_share", &p.weather_share, ok)?;
+        let w = &p.heat.value;
+        let ok = w.water_c.is_finite() && time(w.flow_share) && share(w.loss_share);
+        check("heat", &p.heat, ok)?;
         let every = |m: &BTreeMap<PlantKind, f64>| KINDS.iter().all(|k| m.contains_key(k));
         let ok = every(&p.start_h.value) && p.start_h.value.values().all(|x| time(*x));
         check("start_h", &p.start_h, ok)?;

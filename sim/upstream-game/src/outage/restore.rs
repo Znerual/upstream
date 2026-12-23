@@ -103,7 +103,7 @@ pub struct Situation {
 }
 
 /// Why load was not served.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Limit {
     /// Lines or substations are broken.
     Damage,
@@ -129,7 +129,7 @@ pub const LIMITS: [Limit; 6] = [
 ];
 
 /// Where the voltage of an island comes from.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Origin {
     /// Black-start plant, index into [`Situation::sources`].
     Plant(usize),

@@ -58,7 +58,9 @@ use serde::Deserialize;
 use crate::data::{Config, PolicyKind, Status};
 use crate::power_balance::season::{
     HourlyConfig, HourlyMix, SeasonDrivers, SeasonHours, park_generation, season_balance,
+    season_input,
 };
+use crate::power_balance::{BalanceInput, BalanceResult, balance};
 use crate::state::CountryState;
 use crate::summary::SeasonSummary;
 
@@ -606,6 +608,65 @@ fn other_gwh(e: &EnergyConfig, h: &HistoryYear) -> f64 {
         .max(0.0)
 }
 
+/// What the seasonal mix `m` hands to the hourly balance.
+fn drivers(
+    cfg: &Config,
+    e: &EnergyConfig,
+    hours: &SeasonHours,
+    s: &EnergySummary,
+    programme_gwh_year: f64,
+    m: &SeasonMix,
+) -> SeasonDrivers {
+    let h = e.year(m.year, cfg);
+    // Annual generation of the plants without the programme. After the record the capacity is
+    // known or held (`power.rs` of the adapter); the projection of the seasonal balance does not count.
+    let last = e.history.last().expect("not empty");
+    let fleet_gwh = if m.year > last.year {
+        last.wind_solar_gwh * hours.fleet_growth
+    } else {
+        h.wind_solar_gwh
+    };
+    SeasonDrivers {
+        year: m.year,
+        demand_gwh: m.demand_gwh,
+        must_run_gwh: m.biomass_gwh + other_gwh(e, &h) / Q,
+        programme_ratio: if fleet_gwh > 0.0 {
+            programme_gwh_year / fleet_gwh
+        } else {
+            0.0
+        },
+        pumped_mw: s.pumped_mw,
+        carbon_price_eur_t: m.carbon_price,
+        peak_shift_gwh: s.peak_shift_gwh,
+    }
+}
+
+/// The hourly balance that [`step`] will compute for the season, with its hours, for the outage model
+/// (`crate::outage`); laws that come into force in this very turn are not in it yet. `None` without the hourly balance or before its first year.
+pub fn balance_hours(
+    cfg: &Config,
+    st: &CountryState,
+    s: &EnergySummary,
+) -> Result<Option<(BalanceInput, BalanceResult)>, String> {
+    let Some(e) = cfg.energy.as_ref() else {
+        return Ok(None);
+    };
+    let (Some(hourly), Some(hours)) = (&e.hourly, &s.hours) else {
+        return Ok(None);
+    };
+    let year = if s.year != 0 { s.year } else { st.year() };
+    if f64::from(year) < hourly.first_year() {
+        return Ok(None);
+    }
+    let programme = st.energy.programme_gwh_year + programme_step(cfg, e, st);
+    let m = season_mix(cfg, e, year, s, carbon_price(cfg, st), programme);
+    let d = drivers(cfg, e, hours, s, programme, &m);
+    let mut input = season_input(hourly, hours, &d, true)?;
+    input.keep_hours = true;
+    let result = balance(&hourly.params, &input);
+    Ok(Some((input, result)))
+}
+
 /// Replaces the thermal generation, the exchange, wind and solar, the emissions and the price of
 /// the seasonal mix `m` by those of the hourly balance (`power_balance::season`). The seasonal mix
 /// stays when the balance is off, the season has no hours or lies before the first year of the
@@ -624,29 +685,8 @@ fn hourly_mix(
         return Ok(m);
     }
     let p = &e.params;
-    let h = e.year(m.year, cfg);
-    let other = other_gwh(e, &h) / Q;
-    // Annual generation of the plants without the programme. After the record the capacity is
-    // known or held (`power.rs` of the adapter); the projection of the seasonal balance does not count.
-    let last = e.history.last().expect("not empty");
-    let fleet_gwh = if m.year > last.year {
-        last.wind_solar_gwh * hours.fleet_growth
-    } else {
-        h.wind_solar_gwh
-    };
-    let d = SeasonDrivers {
-        year: m.year,
-        demand_gwh: m.demand_gwh,
-        must_run_gwh: m.biomass_gwh + other,
-        programme_ratio: if fleet_gwh > 0.0 {
-            programme_gwh_year / fleet_gwh
-        } else {
-            0.0
-        },
-        pumped_mw: s.pumped_mw,
-        carbon_price_eur_t: m.carbon_price,
-        peak_shift_gwh: s.peak_shift_gwh,
-    };
+    let d = drivers(cfg, e, hours, s, programme_gwh_year, &m);
+    let other = other_gwh(e, &e.year(m.year, cfg)) / Q;
     let [game, base] = season_balance(hourly, hours, &d)?;
     let fleet = hourly.country.fleet(f64::from(m.year));
     let of = |fuel: &str| -> f64 {
@@ -726,12 +766,17 @@ fn hourly_mix(
     })
 }
 
+/// Annual generation that the renewables programme adds in a season, GWh a year.
+fn programme_step(cfg: &Config, e: &EnergyConfig, st: &CountryState) -> f64 {
+    let level = crate::policy::effective_by_kind(cfg, st, PolicyKind::Renewables).clamp(0.0, 1.0);
+    level * e.params.renewables_gwh_per_year / Q
+}
+
 /// Advances the energy system by one season: the renewables programme grows with the level of
 /// its law, the season's mix is computed and kept. `None` without energy tables.
 pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<SeasonMix> {
     let e = cfg.energy.as_ref()?;
-    let level = crate::policy::effective_by_kind(cfg, st, PolicyKind::Renewables).clamp(0.0, 1.0);
-    st.energy.programme_gwh_year += level * e.params.renewables_gwh_per_year / Q;
+    st.energy.programme_gwh_year += programme_step(cfg, e, st);
     let year = if s.energy.year != 0 {
         s.energy.year
     } else {

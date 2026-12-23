@@ -9,13 +9,13 @@ use super::restore::{LIMITS, Limit, Origin, Restoration, Situation, StepKind};
 use super::trigger::{Collapse, WeatherOutage};
 
 /// What set the event off.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Trigger {
     Weather(WeatherOutage),
     Collapse(Collapse),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum PlantOutcome {
     /// Gave the first voltage or joined a live state, hour of the event.
     Started { hour: usize },
@@ -28,7 +28,7 @@ pub enum PlantOutcome {
 }
 
 /// A black-start plant in the restoration.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlantReport {
     pub id: String,
     pub state: usize,
@@ -39,7 +39,7 @@ pub struct PlantReport {
     pub restored: Vec<usize>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StateReport {
     pub state: usize,
     pub unserved_mwh: f64,
@@ -51,7 +51,7 @@ pub struct StateReport {
     pub restored_h: Option<usize>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SectorReport {
     /// Index into [`Tables::sectors`].
     pub sector: usize,
@@ -60,7 +60,7 @@ pub struct SectorReport {
 }
 
 /// A service that fails in a state.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ServiceReport {
     /// Index into [`Tables::services`] (it holds the reason).
     pub service: usize,
@@ -71,7 +71,7 @@ pub struct ServiceReport {
 }
 
 /// Water supply of a state in which a relevant share lost its normal supply.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WaterReport {
     pub state: usize,
     /// First hour with the reported share of people without normal supply.
@@ -84,7 +84,7 @@ pub struct WaterReport {
     pub without_reserve: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EventReport {
     pub trigger: Trigger,
     /// Hour of the season.

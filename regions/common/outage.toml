@@ -31,7 +31,7 @@ source = "Hours until a neighbour that is dark too can give voltage. Portugal 20
 [weather.storm]
 value = { events_per_state_season = [0.08, 0.02, 0.05, 0.08], repair_h = 6.0, share_min = 0.01, share_max = 0.6, exponent = 2.0 }
 status = "estimated"
-source = "Seasons winter, spring, summer, autumn. Frequency and size set together so that all kinds give the 9 customer minutes a year that exceptional events added in 2005 to 2025 (outage_statistics.csv). Duration: mean 7.5 h in 2022 and 4.1 h in 2023 (E-Control, report 2024). Exponent of the size distribution: 1.3 to 2.0 in records of several countries (Dobson et al. 2007, table I)."
+source = "Seasons winter, spring, summer, autumn. Frequency and size set together so that all kinds give the 9 customer minutes a year that exceptional events added in 2005 to 2025 (E-Control). Duration: mean 7.5 h in 2022 and 4.1 h in 2023 (E-Control, report 2024). Exponent of the size distribution: 1.3 to 2.0 in records of several countries (Dobson et al. 2007, table I)."
 
 [weather.wet_snow]
 value = { events_per_state_season = [0.08, 0.02, 0.0, 0.03], repair_h = 10.0, share_min = 0.01, share_max = 0.6, exponent = 2.0 }
@@ -42,6 +42,38 @@ source = "As storm. Months and states: heavy snow in Carinthia and Styria Januar
 value = { events_per_state_season = [0.0, 0.005, 0.02, 0.01], repair_h = 16.0, share_min = 0.01, share_max = 0.4, exponent = 2.0 }
 status = "estimated"
 source = "As storm. Floods named among the exceptional events of summer 2023 and September 2024 (E-Control). A flooded substation is out for longer (assumption)."
+
+# --- Weather of the simulation (sim/upstream-game/src/outage/weather.rs) ---
+
+[storm]
+value = { quantile = 0.98, first_year = 1991, last_year = 2020, exponent = 3.0, share = 0.457 }
+status = "derived"
+source = "Form: loss index (v / v98 - 1)^3 of Klawa and Ulbrich 2003 (Natural Hazards and Earth System Sciences 3, 725-732), known from citations, not read; v is the highest hourly wind of the day at a unit. Share: fitted on the customer minutes of exceptional events of the odd years 2005 to 2023 (E-Control), checked on the even years (docs/validation, weather outages)."
+
+[wet_snow]
+value = { cold_c = -1.0, warm_c = 2.5, threshold_mm = 20.0, exponent = 2.0, share = 0.012 }
+status = "derived"
+source = "Wet snow sticks to wires close to 0 degrees C; the two temperatures are daily means and estimated, as are threshold and exponent. Share fitted together with that of the storms; the even years do not ask for any wet snow, so it is poorly known."
+
+[flood_depth_m]
+value = 0.5
+status = "estimated"
+source = "Water depth over the protection at which every station in the flooded area is out; less in proportion below it. E-Control names flooded switchgear among the causes of 2025 (report 2026), without a depth."
+
+[weather_spread]
+value = 0.5
+status = "estimated"
+source = "Standard deviation of the logarithm of the seeded factor on the expected loss (mean 1): the same storm does not always meet the same lines."
+
+[weather_share]
+value = { least = 0.002, most = 0.9 }
+status = "estimated"
+source = "Share of the load of a state from which an outage counts as an event (numerical), and its upper bound."
+
+[heat]
+value = { water_c = 28.0, flow_share = 0.3, loss_share = 0.3 }
+status = "estimated"
+source = "River-cooled plants cut their power when the river is warm and low; the limits stand in the permit of each plant and were not collected. Game design until then."
 
 [escalation_at_full_loss]
 value = 0.02

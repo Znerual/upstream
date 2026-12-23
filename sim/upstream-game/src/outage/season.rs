@@ -79,6 +79,39 @@ impl SeasonInput {
             ..Default::default()
         })
     }
+
+    /// Takes the thermal power that stands still in the heat, as a share of the national thermal power by
+    /// day. The power it would have given in the balance comes from abroad while the border has room, so
+    /// the stress of the hours rises.
+    pub fn stop_thermal(
+        &mut self,
+        p: &OutageParams,
+        input: &BalanceInput,
+        result: &BalanceResult,
+        lost: &[f64],
+    ) {
+        let Some(hours) = &result.hours else { return };
+        for h in 0..self.stress.len() {
+            let share = lost.get(h / 24).copied().unwrap_or(0.0);
+            if share <= 0.0 {
+                continue;
+            }
+            if let Some(mw) = self.thermal_mw.get_mut(h) {
+                *mw *= 1.0 - share;
+            }
+            let import = hours.import_mw[h] + share * hours.thermal_mw[h];
+            let stress = if import > input.import_capacity_mw {
+                HourStress::Unserved
+            } else if import >= p.stress.value.import_share * input.import_capacity_mw {
+                HourStress::Limit
+            } else {
+                HourStress::Normal
+            };
+            if stress as u8 > self.stress[h] as u8 {
+                self.stress[h] = stress;
+            }
+        }
+    }
 }
 
 /// One outage with its hourly course.

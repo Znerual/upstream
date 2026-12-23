@@ -636,6 +636,7 @@ fn a_weather_outage_can_grow_into_a_collapse() {
         hour: 5,
         share: 1.0,
         repair_h: 6.0,
+        measure: 0.0,
     };
     let stress = [HourStress::Normal; 24];
     let c = collapse(
