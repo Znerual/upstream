@@ -592,6 +592,29 @@ fn the_economy_gets_cells_and_weeks() {
     assert!((lost - course).abs() < 1e-6, "{lost} {course}");
 }
 
+/// The industry of a state stands still for as many hours in the days as in the closed cells.
+#[test]
+fn the_days_of_the_closed_industry_add_up_to_the_closed_cells() {
+    let m = model();
+    let e = m.event(&country(0), blackout(&m, true), &mut 1);
+    let mut days = super::EconomyOutage::undisturbed(&m.tables, 91);
+    for (s, c) in e.course.states.iter().enumerate() {
+        days.take(&m.tables, s, 30, c);
+    }
+    let n = m.tables.sectors.len();
+    for (s, state) in m.tables.states.iter().enumerate() {
+        let industry = |k: &usize| m.tables.sectors[*k].is_industry();
+        let all: f64 = (0..n).filter(industry).map(|k| state.sector_share[k]).sum();
+        let closed: f64 = (0..n)
+            .filter(industry)
+            .map(|k| state.sector_share[k] / all * days.closed[s * n + k])
+            .sum();
+        let by_day = (0..91).map(|d| days.on_day(s, d).1).sum::<f64>() / 91.0;
+        assert!((closed - by_day).abs() < 1e-9 && closed > 0.0);
+        assert_eq!(days.on_day(s, 0), (1.0, 0.0));
+    }
+}
+
 fn total_blackout(hours: usize) -> Course {
     Course {
         load_mw: vec![100.0; hours],

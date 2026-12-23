@@ -101,6 +101,24 @@ pub struct EventReport {
     pub grid_losses_mwh: f64,
     pub services: Vec<ServiceReport>,
     pub water: Vec<WaterReport>,
+    /// Filled in by the caller that knows the waste water plants; missing without quality model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sewage: Option<SewageReport>,
+}
+
+/// Waste water that reached the rivers with less treatment than usual.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SewageReport {
+    /// Persons connected to plants in the affected states, weighted by the share without electricity:
+    /// person-days.
+    pub person_days: f64,
+    /// More than on normal days, tonnes: biochemical oxygen demand, nitrogen, phosphorus.
+    pub bod_t: f64,
+    pub nitrogen_t: f64,
+    pub phosphorus_t: f64,
+    /// Unit whose river took the largest rise of the oxygen demand, and the rise as mean of the day, mg/l.
+    pub worst_unit: usize,
+    pub worst_bod_mg_l: f64,
 }
 
 pub(super) fn report(
@@ -224,5 +242,6 @@ pub(super) fn report(
         grid_losses_mwh: unserved_mwh - in_sectors,
         services,
         water,
+        sewage: None,
     }
 }

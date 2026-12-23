@@ -352,6 +352,79 @@ pub struct BuildingCodeFacts {
     pub adjustment: f64,
 }
 
+/// Water of a season that was allocated and then not used, m3 per unit.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UnusedWater {
+    /// Reservoirs included.
+    pub from_river: Vec<f64>,
+    pub from_springs: Vec<f64>,
+    pub from_wells: Vec<f64>,
+    /// Return flows that did not come: they count against the water that stays.
+    pub returned_river: Vec<f64>,
+    pub returned_ground: Vec<f64>,
+    /// What the river of every unit gains, by day of the season.
+    pub river: std::collections::BTreeMap<usize, Vec<f64>>,
+}
+
+impl UnusedWater {
+    pub fn new(units: usize) -> Self {
+        let zero = vec![0.0; units];
+        Self {
+            from_river: zero.clone(),
+            from_springs: zero.clone(),
+            from_wells: zero.clone(),
+            returned_river: zero.clone(),
+            returned_ground: zero,
+            river: std::collections::BTreeMap::new(),
+        }
+    }
+
+    pub fn add(&mut self, day: usize, w: &upstream_sim::water_use::allocate::Unused) {
+        use upstream_sim::water_use::allocate::{ReturnTarget, SourceKind};
+        let n = self.from_river.len();
+        let river = self.river.entry(day).or_insert_with(|| vec![0.0; n]);
+        for (kind, m3) in &w.withdrawals {
+            match *kind {
+                SourceKind::River { reach } | SourceKind::Reservoir(reach) => {
+                    self.from_river[reach] += m3;
+                    river[reach] += m3;
+                }
+                SourceKind::Spring(u) => {
+                    self.from_springs[u] += m3;
+                    river[u] += m3;
+                }
+                SourceKind::Aquifer { cell } => self.from_wells[cell] += m3,
+                // Not water of the model.
+                SourceKind::Transfer(_) | SourceKind::Desalination(_) | SourceKind::Reuse(_) => {}
+            }
+        }
+        for r in &w.returns {
+            match r.target {
+                ReturnTarget::River { reach } => {
+                    self.returned_river[reach] += r.m3d;
+                    river[reach] -= r.m3d;
+                }
+                ReturnTarget::Aquifer { cell } => self.returned_ground[cell] += r.m3d,
+            }
+        }
+    }
+
+    /// Withdrawals from the rivers, springs and wells that did not take place, m3.
+    pub fn withdrawn_m3(&self) -> f64 {
+        [&self.from_river, &self.from_springs, &self.from_wells]
+            .iter()
+            .map(|v| v.iter().sum::<f64>())
+            .sum()
+    }
+
+    pub fn returned_m3(&self) -> f64 {
+        self.returned_river
+            .iter()
+            .chain(&self.returned_ground)
+            .sum()
+    }
+}
+
 /// The distributed basin run through the forcing series, one season per call.
 pub struct Game {
     model: Basin,
@@ -1264,6 +1337,49 @@ impl Game {
         }
         close(&mut max, days, &mut out);
         (out, usual.finish())
+    }
+
+    /// Puts water that was not used after all back into the season just played: into the groundwater of its
+    /// cells and, without delay and downstream along the reaches, into the rivers. The balance of the
+    /// season stays closed. Lakes on the way pass it on, and the hydropower of the season does not see it.
+    pub fn book_unused(&mut self, report: &mut SeasonReport, water: &UnusedWater) {
+        let units = self.package.units();
+        let mut gained = vec![0.0; units];
+        for (day, river) in &water.river {
+            let mut m3 = river.clone();
+            for &u in self.model.river.order() {
+                // A river cannot lose more return flow than it carries.
+                let out = &mut report.daily_unit_outflow_m3s[*day][u];
+                *out = (*out + m3[u] / 86_400.0).max(0.0);
+                gained[u] += m3[u];
+                if let Some(d) = self.model.river.reaches[u].downstream {
+                    m3[d] += m3[u];
+                }
+            }
+            let outlet = self.package.outlet;
+            report.daily_discharge_m3s[*day] = report.daily_unit_outflow_m3s[*day][outlet];
+        }
+        if let Some(a) = self.model.aquifer.as_mut() {
+            for (u, (c, head)) in a.cells.iter().zip(&mut a.head).enumerate() {
+                let m3 = water.from_wells[u] - water.returned_ground[u];
+                *head += m3 / (c.specific_yield * c.area_m2);
+            }
+        }
+        let mm = self.package.area_km2() * 1000.0;
+        for (u, m3) in gained.iter().enumerate() {
+            report.unit_outflow_m3s[u] += m3 / 86_400.0 / report.days.max(1) as f64;
+            if u == self.package.outlet {
+                report.discharge_mm += m3 / mm;
+            } else if self.package.reaches[u].downstream.is_none() {
+                report.other_outlets_mm += m3 / mm;
+            }
+        }
+        report.withdrawn_m3 -= water.withdrawn_m3();
+        report.water_use_net_mm -= (water.withdrawn_m3() - water.returned_m3()) / mm;
+        report.storage_end_mm = self.model.storage_mm();
+        if let Some(w) = self.season_water.as_mut() {
+            w.book_unused(water, &gained);
+        }
     }
 
     /// Hands over the water of every unit over the season just played.

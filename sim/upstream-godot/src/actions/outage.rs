@@ -7,17 +7,18 @@ use std::collections::BTreeMap;
 use upstream_game::energy::EnergySummary;
 use upstream_game::mandatory::flood_damage;
 use upstream_game::outage::consequence::WaterLevers;
-use upstream_game::outage::report::{EventReport, Trigger};
+use upstream_game::outage::report::{EventReport, SewageReport, Trigger};
 use upstream_game::outage::weather::{FloodHit, heat_loss, simulated_outages};
 use upstream_game::outage::{SeasonInput, SeasonOutage};
 use upstream_game::state::ProjectPhase;
 use upstream_sim::lakes::Waterbody;
-use upstream_sim::water_use::allocate::{Sector, ShortageReason};
+use upstream_sim::quality::loads::Loads;
+use upstream_sim::water_use::allocate::{Cut, ShortageReason};
 
 use super::{Action, Campaign, Message};
-use crate::game::{Game, SeasonReport};
+use crate::game::{Game, SeasonReport, UnusedWater};
 use crate::outages::Outages;
-use crate::water::DemandRow;
+use crate::water::{CLAIMS_PER_NODE, DemandRow};
 
 /// Return periods beyond this are written as this, years (a flood beyond the record has none).
 const LONGEST_RETURN_YEARS: f64 = 1.0e4;
@@ -35,35 +36,168 @@ impl Campaign {
         self.outages.as_ref()
     }
 
-    /// Outages of the season that `report` describes. Takes their share off the water delivered to the
-    /// households; the works took the water from the rivers all the same (`docs/modules/outage.md`, limits).
+    /// Outages of the season that `report` describes, with what they take from the users of water: the public
+    /// supply and the private wells stand still, closed firms ask for less. What is not withdrawn stays in
+    /// the rivers and in the groundwater, what is not used does not come back as waste water, and the plants
+    /// treat less of what still comes.
     pub(super) fn outage_season(
         &self,
-        game: &Game,
+        game: &mut Game,
         report: &mut SeasonReport,
         energy: &EnergySummary,
         rows: &[DemandRow],
     ) -> Option<SeasonOutage> {
         let o = self.outages.as_ref()?;
-        let out = match self.compute_outages(o, game, report, energy, rows) {
+        let mut out = match self.compute_outages(o, game, report, energy, rows) {
             Ok(out) => out?,
             Err(e) => {
                 eprintln!("outage: {e}; the season has no outages");
                 return None;
             }
         };
+        if out.events.is_empty() {
+            return Some(out);
+        }
+        self.cut_water_use(o, game, report, rows, &out);
+        self.untreated_sewage(o, game, report, &mut out);
+        Some(out)
+    }
+
+    fn cut_water_use(
+        &self,
+        o: &Outages,
+        game: &mut Game,
+        report: &mut SeasonReport,
+        rows: &[DemandRow],
+        out: &SeasonOutage,
+    ) {
+        let Some(water) = &game.basin().water else {
+            return;
+        };
         let state: BTreeMap<usize, usize> = o.states().collect();
+        let mut unused = UnusedWater::new(self.units);
         for (day, a) in report.allocations.iter_mut().enumerate() {
-            for c in &mut a.claims {
-                if c.sector == Sector::Household
-                    && day < out.water.days
-                    && let Some(s) = state.get(&c.node)
-                {
-                    c.cut(out.water.factor(*s, day), ShortageReason::PowerOutage);
+            if day >= out.water.days {
+                break;
+            }
+            for (k, first) in (0..a.claims.len()).step_by(CLAIMS_PER_NODE).enumerate() {
+                let Some(s) = state.get(&k) else { continue };
+                let (power, closed) = out.economy.on_day(*s, day);
+                let public = out.water.factor(*s, day);
+                if power >= 1.0 && public >= 1.0 && closed <= 0.0 {
+                    continue;
+                }
+                let r = &rows[k];
+                let firms = r.industry_public / (r.service + r.industry_public).max(1e-9);
+                // The claims of a node in the order of `WaterModel::demands_of`: (share that is still asked
+                // for, share of it that is delivered).
+                let parts = [
+                    (1.0, public),
+                    (1.0, power),
+                    (1.0 - closed * firms, public),
+                    (1.0, public),
+                    (1.0 - closed, 1.0),
+                    // Farms with animals have generators at their tractors.
+                    (1.0, 1.0),
+                ];
+                for (i, (asked, delivered)) in parts.into_iter().enumerate() {
+                    let short = Cut::Short(ShortageReason::PowerOutage);
+                    for (factor, why) in [(asked, Cut::NoDemand), (delivered, short)] {
+                        if factor < 1.0 {
+                            unused.add(day, &a.cut_use(&water.nodes, first + i, factor, why));
+                        }
+                    }
                 }
             }
         }
-        Some(out)
+        game.book_unused(report, &unused);
+    }
+
+    /// Adds what the waste water plants without electricity let through: to the reports of the events, and to the
+    /// nutrients of the rivers of the season (carried downstream without loss, so an upper bound).
+    fn untreated_sewage(
+        &self,
+        o: &Outages,
+        game: &Game,
+        report: &mut SeasonReport,
+        out: &mut SeasonOutage,
+    ) {
+        let Some(quality) = game.landscape.as_ref().and_then(|l| l.quality.as_ref()) else {
+            return;
+        };
+        let kept = o.model.region.sewage_kept.value;
+        let river = &game.basin().river;
+        let held: Vec<(usize, usize, Loads, f64)> = o
+            .states()
+            .map(|(u, s)| {
+                let (load, people) = quality.held_back(u);
+                (u, s, load, people)
+            })
+            .collect();
+        let mut mass = vec![(0.0, 0.0); self.units];
+        for e in &mut out.events {
+            let first = e.report.hour / 24;
+            let mut sewage = SewageReport::default();
+            // Days without electricity by state, in all and on the worst day.
+            let days: Vec<(f64, f64, usize)> = e
+                .course
+                .states
+                .iter()
+                .map(|c| {
+                    let mut by_day: BTreeMap<usize, f64> = BTreeMap::new();
+                    for h in 0..c.load_mw.len() {
+                        let off = (1.0 - c.share(h)).max(0.0) / 24.0;
+                        *by_day.entry((e.report.hour + h) / 24).or_default() += off;
+                    }
+                    let worst = by_day.iter().max_by(|a, b| a.1.total_cmp(b.1));
+                    let (day, most) = worst.map_or((first, 0.0), |(d, x)| (*d, *x));
+                    (by_day.values().sum(), most, day)
+                })
+                .collect();
+            for (u, s, load, people) in &held {
+                let (all, most, day) = days[*s];
+                if all <= 0.0 || *people <= 0.0 {
+                    continue;
+                }
+                let bod = load.bod_g * (1.0 - kept.organic);
+                let (n, p) = (
+                    load.n_g * (1.0 - kept.nitrogen) * all,
+                    load.p_g * (1.0 - kept.phosphorus) * all,
+                );
+                sewage.person_days += people * all;
+                sewage.bod_t += bod * all / 1e6;
+                sewage.nitrogen_t += n / 1e6;
+                sewage.phosphorus_t += p / 1e6;
+                mass[*u].0 += n;
+                mass[*u].1 += p;
+                let flow = report
+                    .daily_unit_outflow_m3s
+                    .get(day)
+                    .map_or(0.0, |d| d[*u]);
+                let rise = bod * most / (flow * 86_400.0).max(1.0);
+                if rise > sewage.worst_bod_mg_l {
+                    (sewage.worst_unit, sewage.worst_bod_mg_l) = (*u, rise);
+                }
+            }
+            if sewage.person_days > 0.0 {
+                e.report.sewage = Some(sewage);
+            }
+        }
+        if report.unit_phosphorus_mg_l.is_empty() {
+            return;
+        }
+        for &u in river.order() {
+            let (n, p) = mass[u];
+            let water = report.unit_outflow_m3s[u] * 86_400.0 * report.days as f64;
+            if water > 0.0 {
+                report.unit_nitrate_n_mg_l[u] += n / water;
+                report.unit_phosphorus_mg_l[u] += p / water;
+            }
+            if let Some(d) = river.reaches[u].downstream {
+                mass[d].0 += n;
+                mass[d].1 += p;
+            }
+        }
     }
 
     fn compute_outages(
@@ -421,7 +555,7 @@ mod tests {
     /// A country package with `energy/` (`UPSTREAM_DATA`) and a copy of `regions/` with the hourly balance and the
     /// outages enabled (`UPSTREAM_REGIONS`): the grid is made to collapse every season. The households lose
     /// water for want of electricity, the same campaign gives the same outages, and works in every town keep the
-    /// water running.
+    /// public water running.
     /// `cargo test --release -p upstream-godot real_blackout -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs a country package with energy tables"]
@@ -461,6 +595,16 @@ mod tests {
                 let o = c.advance(&mut g).unwrap();
                 assert!(!o.turn.outages.is_empty());
                 assert!(o.messages.iter().any(|m| m.text.starts_with("Blackout")));
+                // The water that nobody pumped is in the balance, and the plants let sewage through.
+                let balance = o.report.balance_error_mm();
+                assert!(balance.abs() < 1e-6, "{balance}");
+                let largest = o.turn.outages.iter().filter_map(|e| e.sewage.as_ref());
+                let bod: f64 = largest.map(|s| s.bod_t).sum();
+                println!(
+                    "withdrawn {:.0} m3, untreated {bod:.0} t BOD",
+                    o.report.withdrawn_m3
+                );
+                assert!(bod > 0.0);
                 short = o
                     .summary
                     .reasons
@@ -476,6 +620,7 @@ mod tests {
         assert_eq!((without, &events), (again.0, &again.1));
         let (with, _) = run(true);
         println!("household water lost: {without:.0} m3, with emergency power {with:.0} m3");
-        assert!(without > 0.0 && with < 0.25 * without);
+        // What is left are the private wells: the sets stand at the waterworks.
+        assert!(without > 0.0 && with < 0.6 * without);
     }
 }

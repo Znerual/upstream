@@ -367,6 +367,16 @@ pub struct RegionOutage {
     pub storage_mw: Sourced<f64>,
     pub storage_mwh: Sourced<f64>,
     pub thermal_mw: Sourced<f64>,
+    pub sewage_kept: Sourced<SewageKept>,
+}
+
+/// Removal of the waste water plants of the country without the grid, over their normal removal.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SewageKept {
+    pub organic: f64,
+    pub nitrogen: f64,
+    pub phosphorus: f64,
 }
 
 impl RegionOutage {
@@ -380,6 +390,11 @@ impl RegionOutage {
         ] {
             check(name, s, s.value.is_finite() && s.value >= 0.0)?;
         }
+        let k = &p.sewage_kept.value;
+        let ok = [k.organic, k.nitrogen, k.phosphorus]
+            .iter()
+            .all(|x| (0.0..=1.0).contains(x));
+        check("sewage_kept", &p.sewage_kept, ok)?;
         Ok(p)
     }
 }
@@ -501,6 +516,13 @@ pub struct Sector {
     pub restart_h: f64,
     /// Share of the output that needs electricity.
     pub dependence: f64,
+}
+
+impl Sector {
+    /// Mining and manufacturing: sections B and C of NACE.
+    pub fn is_industry(&self) -> bool {
+        !self.products.is_empty() && self.products.iter().all(|p| p.starts_with(['B', 'C']))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

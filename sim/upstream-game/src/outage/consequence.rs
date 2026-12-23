@@ -81,6 +81,29 @@ pub fn lost_hours(s: &Sector, course: &Course) -> f64 {
     s.dependence * (sum + s.restart_h * off(course, from))
 }
 
+/// The hours of [`lost_hours`] on their place in time: the restart follows the end of the outage.
+fn lost_by_hour(s: &Sector, course: &Course) -> Vec<f64> {
+    let (from, n) = (s.ride_through_h.ceil() as usize, course.load_mw.len());
+    if from >= n {
+        return Vec::new();
+    }
+    let mut out: Vec<f64> = (0..n)
+        .map(|h| {
+            if h < from {
+                0.0
+            } else {
+                s.dependence * off(course, h)
+            }
+        })
+        .collect();
+    let mut rest = s.restart_h;
+    while rest > 0.0 {
+        out.push(s.dependence * off(course, from) * rest.min(1.0));
+        rest -= 1.0;
+    }
+    out
+}
+
 /// Mean hours without supply of those who lost it.
 pub fn mean_duration_h(course: &Course) -> f64 {
     let n = course.load_mw.len();
@@ -99,7 +122,7 @@ pub fn cost_eur_kwh(s: &Sector, hours: f64) -> f64 {
 
 /// Water supply of a season: factor on the public supply of every state and day.
 ///
-/// Interface for the water simulation: multiply the deliverable public supply of a unit on day `d` by
+/// Interface for the water simulation: the public supply of a unit on day `d` runs with
 /// `factor(state of the unit, d)`; the state of a unit is the column `state` of `units-energy.csv`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WaterOutage {
@@ -128,6 +151,9 @@ pub struct EconomyOutage {
     /// directly, `state * sectors + sector`.
     pub sectors: Vec<String>,
     pub closed: Vec<f64>,
+    /// Share of the mining and manufacturing of a state that stands still, `state * days + day`: the same
+    /// lost hours as in `closed`, put on their days, branches weighted by their electricity.
+    pub industry: Vec<f64>,
 }
 
 impl WaterOutage {
@@ -169,6 +195,7 @@ impl EconomyOutage {
             availability: vec![1.0; t.states.len() * days],
             sectors: t.sectors.iter().map(|s| s.id.clone()).collect(),
             closed: vec![0.0; t.states.len() * t.sectors.len()],
+            industry: vec![0.0; t.states.len() * days],
         }
     }
 
@@ -183,6 +210,34 @@ impl EconomyOutage {
             let c = &mut self.closed[state * n + k];
             *c = (*c + lost_hours(s, course) / (24.0 * self.days as f64)).min(1.0);
         }
+        let share = &t.states[state].sector_share;
+        let weight = |k: usize| {
+            if t.sectors[k].is_industry() {
+                share[k]
+            } else {
+                0.0
+            }
+        };
+        let all: f64 = (0..n).map(weight).sum();
+        let days = &mut self.industry[state * self.days..(state + 1) * self.days];
+        for (k, s) in t
+            .sectors
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| weight(*k) > 0.0)
+        {
+            for (h, lost) in lost_by_hour(s, course).into_iter().enumerate() {
+                if let Some(d) = days.get_mut((hour + h) / 24) {
+                    *d = (*d + lost * weight(k) / all / 24.0).min(1.0);
+                }
+            }
+        }
+    }
+
+    /// Share of the load served, and of the industry that stands still, on a day.
+    pub fn on_day(&self, state: usize, day: usize) -> (f64, f64) {
+        let k = state * self.days + day;
+        (self.availability[k], self.industry[k])
     }
 
     /// Mean availability of every whole or started week.
