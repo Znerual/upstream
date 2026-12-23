@@ -1,0 +1,366 @@
+//! Rules of the economic model: `regions/common/economy2.toml` ([`Rules`]) and the layer of the country
+//! `regions/<region>/economy2.toml` ([`CountryRules`]). Every value has a status and a source; nothing is a constant in the code.
+
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+
+use super::cycle::quarter_index;
+
+/// How a value is known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Status {
+    /// Computed from published statistics.
+    #[serde(rename = "measured")]
+    Measured,
+    /// Taken from a cited publication.
+    #[serde(rename = "published")]
+    Published,
+    /// A regression or calibration of this project.
+    #[serde(rename = "estimated")]
+    Estimated,
+    /// Chosen; no evidence.
+    #[serde(rename = "game design")]
+    GameDesign,
+}
+
+/// A value with its status and source.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sourced<T> {
+    pub value: T,
+    pub status: Status,
+    pub source: String,
+}
+
+impl<T: Copy> Sourced<T> {
+    pub fn get(&self) -> T {
+        self.value
+    }
+}
+
+/// Which results of the model the game uses after the record. Off: the figure is computed and reported only.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Couplings {
+    /// Cycle, trend source, failures of firms and shocks move GDP and potential output.
+    pub gdp: Sourced<bool>,
+    /// The shock solver replaces the output gaps of floods and shortages (needs `gdp`).
+    pub shocks: Sourced<bool>,
+    /// Failures and entry of firms move the output of the cells and GDP (needs `gdp`).
+    pub firms: Sourced<bool>,
+    pub industrial_water: Sourced<bool>,
+    /// The electricity demand of the model replaces that of the energy record's trend. Only reported on this branch.
+    pub electricity: Sourced<bool>,
+    /// The levy of the water fund follows the simulated GDP (needs `gdp`; off: the GDP without this model).
+    pub water_fund: Sourced<bool>,
+    /// The net migration follows the simulated growth.
+    pub migration: Sourced<bool>,
+    /// The net migration follows the simulated employment instead of GDP (needs `migration`).
+    pub employment: Sourced<bool>,
+}
+
+/// Source of the growth of potential output after the record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrendSource {
+    /// `gdp.csv` of the region as it is.
+    GdpSeries,
+    /// Potential growth of `trend.csv` (Ageing Report of the European Commission).
+    AgeingReport,
+}
+
+/// Names of the firms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirmNames {
+    Real,
+    Generated,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CycleRules {
+    pub gap_correction: Sourced<f64>,
+    pub crises: Sourced<bool>,
+    pub crisis_interval_years: Sourced<f64>,
+    /// Quarters of the record that a crisis replays.
+    pub crisis_quarters: Sourced<Vec<String>>,
+    /// First and last quarter left out of the estimates.
+    pub excluded_quarters: Sourced<(String, String)>,
+    /// Share of the way back to the level of GDP that the level of a demand component takes in a quarter.
+    pub structure_return: Sourced<f64>,
+    pub fan_paths: Sourced<usize>,
+}
+
+/// Split of the national table over the states (used when the tables of a package are built).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SplitRules {
+    pub location_quotient_exponent: Sourced<f64>,
+    pub distance_exponent: Sourced<f64>,
+}
+
+impl SplitRules {
+    pub fn settings(&self) -> super::split::SplitSettings {
+        super::split::SplitSettings {
+            delta: self.location_quotient_exponent.get(),
+            beta: self.distance_exponent.get(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateRules {
+    /// Standard deviation of the yearly growth of a state against the country, percentage points.
+    pub growth_deviation: Sourced<f64>,
+    /// Share of the deviation of a state's level that disappears in a year.
+    pub reversion_per_year: Sourced<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShockRules {
+    pub stock_days: Sourced<f64>,
+    pub spare_capacity: Sourced<f64>,
+    pub import_replacement: Sourced<f64>,
+    pub supplier_change_per_week: Sourced<f64>,
+    pub supplier_return_per_week: Sourced<f64>,
+    pub stock_refill_weeks: Sourced<f64>,
+    /// Smallest technical coefficient of a critical input.
+    pub critical_share: Sourced<f64>,
+    /// Section letters of products that can be stored.
+    pub storable_sections: Sourced<String>,
+    /// Products that cannot be stored although their section can.
+    pub not_storable: Sourced<Vec<String>>,
+    /// Largest total loss over the direct loss.
+    pub loss_cap: Sourced<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FirmRules {
+    pub names: Sourced<FirmNames>,
+    pub sample_per_group: Sourced<usize>,
+    /// Largest share of a named firm in the output of its cell, and of all named firms together.
+    pub named_share_cap: Sourced<f64>,
+    pub named_total_cap: Sourced<f64>,
+    pub equity_threshold: Sourced<f64>,
+    pub cash_threshold: Sourced<f64>,
+    /// Loadings of equity, cash, bank debt and margin on the common quality of a firm.
+    pub quality_loadings: Sourced<[f64; 4]>,
+    pub margin_persistence_year: Sourced<f64>,
+    /// Labour cost that adjusts within the quarter, share of sales, and the bounds of the contribution margin.
+    pub flexible_labour_share: Sourced<f64>,
+    pub contribution_margin_bounds: Sourced<(f64, f64)>,
+    pub interest_on_bank_debt: Sourced<f64>,
+    pub profit_tax: Sourced<f64>,
+    pub payout_share: Sourced<f64>,
+    /// Share of a price rise of electricity that a firm cannot pass on.
+    pub energy_cost_kept: Sourced<f64>,
+    /// Share of the output of a failed firm that competitors take over in the same quarter, and the share of the remaining
+    /// gap that closes in every later quarter.
+    pub takeover_share: Sourced<f64>,
+    pub recovery_per_quarter: Sourced<f64>,
+    /// Birth rate: points per point of yearly GDP growth, and per point of the profit margin of the group.
+    pub entry_per_growth: Sourced<f64>,
+    pub entry_per_margin: Sourced<f64>,
+    /// Output of a new firm over the mean of the group.
+    pub entrant_size: Sourced<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterRules {
+    /// Weight of the products in the industrial water demand per unit of output; products not named have none.
+    pub product_weights: Sourced<BTreeMap<String, f64>>,
+    pub intensity_change_per_year: Sourced<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobRules {
+    /// Employment per output in the long run (elasticity), and the share of the way taken in a quarter.
+    pub elasticity: Sourced<f64>,
+    pub adjustment_per_quarter: Sourced<f64>,
+}
+
+/// `regions/common/economy2.toml`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rules {
+    pub couplings: Couplings,
+    pub trend_source: Sourced<TrendSource>,
+    pub cycle: CycleRules,
+    pub split: SplitRules,
+    pub states: StateRules,
+    pub shocks: ShockRules,
+    pub firms: FirmRules,
+    pub water: WaterRules,
+    pub jobs: JobRules,
+}
+
+/// Firm demography of a section.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SectionRules {
+    /// Insolvencies per year in normal times, percent of the firms.
+    pub insolvency_rate: f64,
+    /// Births per year, percent of the firms.
+    pub birth_rate: f64,
+    /// Share of missing equity and cash that owners and banks restore in a quarter.
+    pub refill: f64,
+}
+
+/// `regions/<region>/economy2.toml`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountryRules {
+    /// Switch of the whole model.
+    pub enabled: bool,
+    /// Rules of the common table that the country replaces (same layout, any part of it).
+    #[serde(default)]
+    pub replace: toml::Table,
+    pub sections: Sourced<BTreeMap<String, SectionRules>>,
+}
+
+fn merge(base: &mut toml::Table, layer: &toml::Table) {
+    for (k, v) in layer {
+        match (base.get_mut(k), v) {
+            // A sourced value is replaced as a whole.
+            (Some(toml::Value::Table(b)), toml::Value::Table(l)) if !l.contains_key("value") => {
+                merge(b, l);
+            }
+            _ => {
+                base.insert(k.clone(), v.clone());
+            }
+        }
+    }
+}
+
+/// Reads both tables; `None` when the region has none. The common rules hold the replacements of the country.
+pub fn parse(common: &str, region: &str) -> Result<Option<(Rules, CountryRules)>, String> {
+    if common.trim().is_empty() || region.trim().is_empty() {
+        return Ok(None);
+    }
+    let country: CountryRules =
+        toml::from_str(region).map_err(|e| format!("economy2.toml of the region: {e}"))?;
+    let mut table: toml::Table =
+        toml::from_str(common).map_err(|e| format!("economy2.toml: {e}"))?;
+    merge(&mut table, &country.replace);
+    no_empty_source("", &table)?;
+    let rules: Rules = table
+        .try_into()
+        .map_err(|e| format!("economy2.toml: {e}"))?;
+    if country.sections.source.trim().is_empty() {
+        return Err("economy2.toml: sections without a source".into());
+    }
+    check(&rules)?;
+    Ok(Some((rules, country)))
+}
+
+fn no_empty_source(path: &str, t: &toml::Table) -> Result<(), String> {
+    for (k, v) in t {
+        if let toml::Value::Table(t) = v {
+            if t.contains_key("value")
+                && t.get("source")
+                    .and_then(|s| s.as_str())
+                    .is_none_or(|s| s.trim().is_empty())
+            {
+                return Err(format!("economy2.toml: {path}{k} without a source"));
+            }
+            no_empty_source(&format!("{path}{k}."), t)?;
+        }
+    }
+    Ok(())
+}
+
+fn check(r: &Rules) -> Result<(), String> {
+    let bad = |what: &str| Err(format!("economy2.toml: bad value of {what}"));
+    let share = |x: f64| (0.0..=1.0).contains(&x);
+    let (c, s, f) = (&r.cycle, &r.shocks, &r.firms);
+    for (name, x) in [
+        ("cycle.gap_correction", c.gap_correction.value),
+        ("cycle.structure_return", c.structure_return.value),
+        (
+            "states.reversion_per_year",
+            r.states.reversion_per_year.value,
+        ),
+        ("shocks.spare_capacity", s.spare_capacity.value),
+        ("shocks.import_replacement", s.import_replacement.value),
+        (
+            "shocks.supplier_change_per_week",
+            s.supplier_change_per_week.value,
+        ),
+        (
+            "shocks.supplier_return_per_week",
+            s.supplier_return_per_week.value,
+        ),
+        ("firms.named_share_cap", f.named_share_cap.value),
+        ("firms.named_total_cap", f.named_total_cap.value),
+        (
+            "firms.margin_persistence_year",
+            f.margin_persistence_year.value,
+        ),
+        ("firms.payout_share", f.payout_share.value),
+        ("firms.profit_tax", f.profit_tax.value),
+        ("firms.energy_cost_kept", f.energy_cost_kept.value),
+        ("firms.takeover_share", f.takeover_share.value),
+        ("firms.recovery_per_quarter", f.recovery_per_quarter.value),
+        (
+            "jobs.adjustment_per_quarter",
+            r.jobs.adjustment_per_quarter.value,
+        ),
+    ] {
+        if !share(x) {
+            return bad(name);
+        }
+    }
+    if c.crisis_interval_years.value <= 0.25 {
+        return bad("cycle.crisis_interval_years");
+    }
+    if c.crisis_quarters
+        .value
+        .iter()
+        .any(|q| quarter_index(q).is_none())
+    {
+        return bad("cycle.crisis_quarters");
+    }
+    if quarter_index(&c.excluded_quarters.value.0).is_none()
+        || quarter_index(&c.excluded_quarters.value.1).is_none()
+    {
+        return bad("cycle.excluded_quarters");
+    }
+    if s.stock_days.value < 0.0 || s.stock_refill_weeks.value < 1.0 || s.loss_cap.value < 1.0 {
+        return bad("shocks");
+    }
+    if s.spare_capacity.value < 0.01 && !s.not_storable.value.is_empty() {
+        // Without a margin the rounding of the tables grows in the inputs that cannot be stored (`shock.rs`).
+        return bad("shocks.spare_capacity");
+    }
+    if f.quality_loadings.value.iter().any(|x| x.abs() > 1.0) || f.sample_per_group.value == 0 {
+        return bad("firms");
+    }
+    Ok(())
+}
+
+impl Rules {
+    /// Excluded quarters as indices.
+    pub fn excluded(&self) -> (i32, i32) {
+        let q = &self.cycle.excluded_quarters.value;
+        (
+            quarter_index(&q.0).unwrap_or(0),
+            quarter_index(&q.1).unwrap_or(-1),
+        )
+    }
+
+    /// Chance of a crisis in a quarter; 0 with the crises off.
+    pub fn crisis_chance(&self) -> f64 {
+        if self.cycle.crises.value {
+            0.25 / self.cycle.crisis_interval_years.value
+        } else {
+            0.0
+        }
+    }
+}

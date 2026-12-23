@@ -1,0 +1,1015 @@
+//! Economy of the country and its cycle: 64 products in the federal states, demand driven by confidence and the euro area, supply
+//! shocks, firms with balance sheets (`docs/modules/economy.md`).
+//!
+//! **Opt-in.** The model runs only when `regions/<region>/economy2.toml` enables it and the package has the folder `economy/`.
+//! Without it nothing of the game changes. In the years of the record and of the official forecast it runs as a shadow: it is computed and
+//! reported, the game keeps the GDP series. From the first year of the projection of `gdp.csv` on, the couplings of the rules
+//! table apply, each with its own switch.
+//!
+//! Order of a season ([`step`]): business cycle ([`cycle`]), levels of the demand components, output of the cells, deviations
+//! of the states, losses of closed capacity ([`shock`]), firms ([`firms`]), employment, water and electricity. [`apply`] then
+//! puts the results on the GDP step of `economy.rs`.
+//!
+//! The path of a campaign is one of many: it depends on the seed of the campaign, and [`Model::fan`] shows the spread. In the
+//! backtest the model does not beat an autoregression (`docs/modules/economy.md`, section 7), so no single path is a forecast.
+
+pub mod csv;
+pub mod cycle;
+pub mod estimate;
+pub mod firms;
+pub mod rules;
+pub mod shock;
+pub mod split;
+pub mod tables;
+#[cfg(test)]
+mod tests;
+
+use std::path::Path;
+use std::sync::Arc;
+
+use crate::data::Config;
+use crate::economy::EconomyStep;
+use crate::mandatory::FloodDamage;
+use crate::rng;
+use crate::state::{CountryState, SEASONS_PER_YEAR};
+use crate::summary::SeasonSummary;
+use cycle::{Cycle, CycleState, GAP, GDP};
+use firms::{Conditions, FirmState, Firms};
+use rules::{CountryRules, FirmNames, Rules, TrendSource};
+use shock::{Baseline, ShockState};
+use tables::Tables;
+use upstream_sim::water_use::allocate::Sector;
+
+/// Mixed into the seed of the campaign, so that the model draws from a stream of its own.
+const STREAM: u64 = 0x45C0_4011_2026_1223;
+
+/// The rules, once read; the tables follow with the package.
+#[derive(Clone, Debug)]
+pub struct Economy2 {
+    pub rules: Rules,
+    pub country: CountryRules,
+    /// `None` until a package with `economy/` is loaded, and always when the region does not enable the model.
+    pub model: Option<Arc<Model>>,
+}
+
+/// Rules, tables and everything derived from them once.
+#[derive(Debug)]
+pub struct Model {
+    pub rules: Rules,
+    pub tables: Tables,
+    pub cycle: Cycle,
+    pub firms: Firms,
+    pub baseline: Baseline,
+    /// Value added of every cell embodied in a component of final demand, share of the country's value added.
+    embodied: [Vec<f64>; 5],
+    /// Share of a cell in the value added.
+    pub weight: Vec<f64>,
+    /// Weight of a cell in industrial water and in electricity use; the rest of the electricity follows consumption.
+    water: Vec<f64>,
+    electricity: Vec<f64>,
+    electricity_homes: f64,
+}
+
+/// What persists between seasons (`CountryState::economy2`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct State {
+    rng: u64,
+    pub cycle: CycleState,
+    /// Levels of consumption, investment, government, exports and the rest against their trends, percent.
+    pub levels: [f64; 5],
+    /// Euro-area GDP against its trend, percent.
+    pub area_level: f64,
+    /// The couplings apply (projection years).
+    pub active: bool,
+    /// Part of the gap at the start of the projection that the official forecast already contains, percent.
+    offset: f64,
+    /// Potential output against the GDP series, logarithm.
+    trend: f64,
+    /// Deviation of the states, logarithm.
+    pub states: Vec<f64>,
+    shock: Option<ShockState>,
+    pub firms: FirmState,
+    /// Employment of the cells against its trend, share.
+    pub jobs: Vec<f64>,
+    /// Industrial output with its water intensity against the start of the projection.
+    pub water_factor: f64,
+    /// Factors contained in the GDP and the potential of the last season.
+    applied_gdp: f64,
+    applied_potential: f64,
+    /// Logarithm of the GDP factor and employment deviation of the last five seasons, oldest first.
+    recent: Vec<(f64, f64)>,
+}
+
+/// A firm that failed in the season. The event is simulated, also for a real name.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FailedFirm {
+    pub name: String,
+    /// The name is generated, not that of a real firm.
+    pub fictional: bool,
+    pub product: String,
+    pub state: String,
+    /// Share of the output of its cell.
+    pub share: f64,
+}
+
+/// Results of a season, for the turn result and the views.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Report {
+    pub quarter: String,
+    /// False: shadow of the record, nothing of the game changed.
+    pub active: bool,
+    /// Output gap of the cycle, percent, and GDP growth of the model in the quarter, percent.
+    pub gap: f64,
+    pub growth: f64,
+    /// Growth of the quarter in the national accounts, percent (record years with quarterly accounts).
+    pub record_growth: Option<f64>,
+    pub crisis: bool,
+    pub industry_confidence: f64,
+    pub consumer_confidence: f64,
+    /// Against normal times, percentage points.
+    pub interest: f64,
+    pub unemployment: f64,
+    /// Factors on the GDP of the season: all together; the parts of the losses and of the firms.
+    pub gdp_factor: f64,
+    pub potential_factor: f64,
+    pub shock_direct: f64,
+    pub shock_loss: f64,
+    pub shock_capped: bool,
+    pub firm_effect: f64,
+    /// Output of every cell against its trend, share (`state * products + product`).
+    pub cells: Vec<f64>,
+    /// Value added of every state, million EUR a year.
+    pub state_value_added: Vec<f64>,
+    /// Employed persons by state.
+    pub state_jobs: Vec<f64>,
+    /// Insolvencies and births by section, percent of the firms a year.
+    pub insolvencies: Vec<(char, f64)>,
+    pub births: Vec<(char, f64)>,
+    pub failed: Vec<FailedFirm>,
+    pub water_factor: f64,
+    /// Electricity demand of the season, GWh, and its factor against the energy record's trend.
+    pub electricity_gwh: f64,
+    pub electricity_factor: f64,
+    /// Euro-area output against its trend, factor: the revenue index of the companies abroad.
+    pub area_factor: f64,
+    /// Growth above the reference for the approval and for the net migration (projection years).
+    pub growth_dev: Option<f64>,
+    pub migration_growth_dev: Option<f64>,
+    /// GDP that the levy of the water fund is taken from, million EUR a year (projection years).
+    pub fund_gdp: Option<f64>,
+}
+
+/// One year of the fan: quantiles of GDP over its trend.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FanYear {
+    pub year: i32,
+    pub p05: f64,
+    pub p25: f64,
+    pub p50: f64,
+    pub p75: f64,
+    pub p95: f64,
+}
+
+/// Paths of the cycle for the fan: gap by quarter.
+pub type Paths = Vec<Vec<f64>>;
+
+impl Economy2 {
+    /// Reads the rules of the common tables and of the region; `None` without them.
+    pub fn parse(common: &str, region: &str) -> Result<Option<Self>, String> {
+        Ok(rules::parse(common, region)?.map(|(rules, country)| Self {
+            rules,
+            country,
+            model: None,
+        }))
+    }
+
+    /// Loads the tables of a package when the region enables the model and the package has them.
+    pub fn attach(&mut self, package_dir: &Path) -> Result<(), String> {
+        let dir = package_dir.join("economy");
+        self.model = if self.country.enabled && dir.is_dir() {
+            Some(Arc::new(Model::new(
+                &self.rules,
+                &self.country,
+                Tables::load(&dir).map_err(|e| format!("economy: {e}"))?,
+            )?))
+        } else {
+            None
+        };
+        Ok(())
+    }
+}
+
+/// The model of a game that runs it.
+pub fn model(cfg: &Config) -> Option<&Arc<Model>> {
+    cfg.economy2.as_ref()?.model.as_ref()
+}
+
+fn blend(level: f64, target: f64, share: f64) -> f64 {
+    level + share * (target - level)
+}
+
+impl Model {
+    pub fn new(rules: &Rules, country: &CountryRules, tables: Tables) -> Result<Self, String> {
+        let crisis: Vec<i32> = rules
+            .cycle
+            .crisis_quarters
+            .value
+            .iter()
+            .filter_map(|q| cycle::quarter_index(q))
+            .collect();
+        let mut process = Cycle::prepare(
+            tables.equations.clone(),
+            tables.weights,
+            &tables.residuals,
+            &crisis,
+            rules.crisis_chance(),
+        )?;
+        process.set_gap_correction(rules.cycle.gap_correction.get());
+        let n = tables.products.len();
+        let c = &tables.cells;
+        let total: f64 = c.value_added.iter().sum();
+        let embodied = std::array::from_fn(|k| {
+            let x = tables.required_output(&tables.demand_on_cells(k));
+            x.iter()
+                .enumerate()
+                .map(|(i, x)| {
+                    if c.output[i] > 0.0 {
+                        x * c.value_added[i] / c.output[i] / total
+                    } else {
+                        0.0
+                    }
+                })
+                .collect::<Vec<f64>>()
+        });
+        let power = tables.products.iter().position(|p| p == "D");
+        let electricity_share = |j: usize| power.map_or(0.0, |d| tables.coefficients[d * n + j]);
+        let energy: Vec<f64> = (0..n).map(electricity_share).collect();
+        let homes = power.map_or(0.0, |d| {
+            (0..tables.states.len())
+                .map(|s| c.demand[split::CONSUMPTION][s * n + d])
+                .sum::<f64>()
+        });
+        let mut electricity: Vec<f64> = c
+            .output
+            .iter()
+            .enumerate()
+            .map(|(i, x)| x * energy[i % n])
+            .collect();
+        let used = homes + electricity.iter().sum::<f64>();
+        electricity.iter_mut().for_each(|x| *x /= used.max(1e-12));
+        let mut water: Vec<f64> = c
+            .output
+            .iter()
+            .enumerate()
+            .map(|(i, x)| {
+                let w = rules
+                    .water
+                    .product_weights
+                    .value
+                    .get(&tables.products[i % n]);
+                x * w.copied().unwrap_or(0.0)
+            })
+            .collect();
+        let used_water: f64 = water.iter().sum();
+        water.iter_mut().for_each(|x| *x /= used_water.max(1e-12));
+        Ok(Self {
+            firms: Firms::new(
+                &tables.products,
+                &c.output,
+                &tables.firms,
+                &tables.ratios,
+                &country.sections.value,
+                &energy,
+                &rules.firms,
+            ),
+            baseline: Baseline::new(
+                &tables.coefficients,
+                &c.output,
+                &tables.home_demand(),
+                &c.demand[split::EXPORTS],
+                &c.value_added,
+                &c.trade,
+                &tables.products,
+                &rules.shocks,
+            ),
+            embodied,
+            weight: c.value_added.iter().map(|v| v / total).collect(),
+            water,
+            electricity,
+            electricity_homes: homes / used.max(1e-12),
+            cycle: process,
+            rules: rules.clone(),
+            tables,
+        })
+    }
+
+    fn n(&self) -> usize {
+        self.tables.products.len()
+    }
+
+    fn m(&self) -> usize {
+        self.tables.states.len()
+    }
+
+    /// Value added of the cells for levels of the demand components (percent against trend), as shares of the undisturbed
+    /// value added of the country: demand passes through the regional Leontief inverse, which is linear in it.
+    pub fn propagate(&self, levels: &[f64; 5]) -> Vec<f64> {
+        let factor = levels.map(|l| (l / 100.0).exp());
+        (0..self.weight.len())
+            .map(|c| (0..5).map(|k| factor[k] * self.embodied[k][c]).sum())
+            .collect()
+    }
+
+    /// Share of the output gap that the correction of consumption and investment closes in a quarter.
+    fn gap_return(&self) -> f64 {
+        let w = &self.cycle.weights;
+        self.rules.cycle.gap_correction.get() * (w[0] + w[1])
+    }
+
+    /// State of a new campaign.
+    pub fn start(&self, seed: u64) -> State {
+        let mut rng = seed ^ STREAM;
+        rng::next_u64(&mut rng);
+        let firm_seed = rng::next_u64(&mut rng);
+        State {
+            rng,
+            cycle: CycleState::default(),
+            levels: [0.0; 5],
+            area_level: 0.0,
+            active: false,
+            offset: 0.0,
+            trend: 0.0,
+            states: vec![0.0; self.m()],
+            shock: None,
+            firms: self.firms.start(firm_seed, &self.rules.firms),
+            jobs: vec![0.0; self.weight.len()],
+            water_factor: 1.0,
+            applied_gdp: 1.0,
+            applied_potential: 1.0,
+            recent: Vec::new(),
+        }
+    }
+
+    /// The quarter of the record with this index, as deviations.
+    fn recorded(&self, quarter: i32) -> Option<&cycle::Quarter> {
+        let (first, _) = self.tables.record.first()?;
+        let i = usize::try_from(quarter - first).ok()?;
+        self.tables
+            .record
+            .get(i)
+            .filter(|r| r.0 == quarter)
+            .map(|r| &r.1)
+    }
+
+    fn record_end(&self) -> i32 {
+        self.tables.record.last().map_or(i32::MIN, |r| r.0)
+    }
+
+    /// Moves the cycle by one quarter: with the euro area of the record up to its end (nothing is drawn), then with shocks.
+    fn step_cycle(&self, s: &mut State, quarter: i32) {
+        let end = self.record_end();
+        if quarter > end {
+            if s.cycle.now == [0.0; cycle::VARIABLES]
+                && let Some(last) = self.recorded(end)
+            {
+                // A campaign that starts after the record begins with its last quarter.
+                s.cycle.now = *last;
+            }
+            self.cycle.step(&mut s.cycle, &mut s.rng);
+        } else if let Some(r) = self.recorded(quarter) {
+            let area = (r[cycle::AREA_GDP], r[cycle::AREA_CONFIDENCE]);
+            let none = [0.0; cycle::SHOCKS];
+            s.cycle.now = self.cycle.advance_given(&s.cycle.now, &none, Some(area));
+        }
+    }
+
+    /// Adds the growth of the quarter to the levels of the components. A component returns slowly to the level of GDP, so
+    /// that the structure of the table stays.
+    fn step_levels(&self, s: &mut State) {
+        let x = &s.cycle.now;
+        let back = self.rules.cycle.structure_return.get();
+        let growth = [
+            x[cycle::CONSUMPTION],
+            x[cycle::INVESTMENT],
+            x[cycle::GOVERNMENT],
+            x[cycle::EXPORTS],
+        ];
+        for (l, g) in s.levels.iter_mut().zip(growth) {
+            *l = blend(*l + g, x[GAP], back);
+        }
+        s.levels[split::OTHER] = x[GAP];
+        s.area_level = (s.area_level + x[cycle::AREA_GDP]) * (1.0 - back);
+    }
+
+    /// Zero-sum random growth of the states.
+    fn step_states(&self, s: &mut State) {
+        let r = &self.rules.states;
+        // The deviations of a year add up from four quarters.
+        let sd = r.growth_deviation.get() / 100.0 / f64::from(SEASONS_PER_YEAR).sqrt();
+        let keep = 1.0 - r.reversion_per_year.get() / f64::from(SEASONS_PER_YEAR);
+        let n = self.n();
+        let size: Vec<f64> = (0..self.m())
+            .map(|k| self.weight[k * n..(k + 1) * n].iter().sum())
+            .collect();
+        for x in &mut s.states {
+            let (u, v) = (1.0 - rng::next_f64(&mut s.rng), rng::next_f64(&mut s.rng));
+            let z = (-2.0 * u.ln()).sqrt() * (2.0 * std::f64::consts::PI * v).cos();
+            *x = keep * *x + sd * z;
+        }
+        let mean: f64 = s.states.iter().zip(&size).map(|(x, w)| x * w).sum();
+        s.states.iter_mut().for_each(|x| *x -= mean);
+    }
+
+    /// Share of the capacity of every cell that floods and shortages of water close in the season: the output losses of
+    /// `mandatory::flood_effects` and `economy::output_gap`, at the state and the industries they hit.
+    pub fn closed_capacity(
+        &self,
+        cfg: &Config,
+        s: &SeasonSummary,
+        floods: &[FloodDamage],
+        gdp_meur_year: f64,
+    ) -> Vec<f64> {
+        let (n, m) = (self.n(), self.m());
+        let mut closed = vec![0.0; n * m];
+        // Floods: damage of a unit goes to the states of its workplaces.
+        let mut damage = vec![0.0; m];
+        for f in floods {
+            let rows: Vec<&(usize, usize, f64)> =
+                self.tables.units.iter().filter(|u| u.0 == f.unit).collect();
+            let total: f64 = rows.iter().map(|r| r.2).sum();
+            if total > 0.0 {
+                rows.iter()
+                    .for_each(|r| damage[r.1] += f.damage_meur * r.2 / total);
+            } else {
+                (0..m).for_each(|k| damage[k] += f.damage_meur * self.state_weight(k));
+            }
+        }
+        for (k, d) in damage.iter().enumerate() {
+            let gdp = self.state_weight(k) * gdp_meur_year.max(1.0);
+            let loss = (cfg.rules.flood.output_loss_per_damage * d.max(0.0) / gdp).min(0.95);
+            closed[k * n..(k + 1) * n]
+                .iter_mut()
+                .for_each(|c| *c = loss);
+        }
+        // Shortages: unserved share of the state where the adapter gives it, else of the country.
+        let sensitivity = cfg.sector_sensitivity();
+        let mut volume = vec![[(0.0, 0.0); 5]; m];
+        for u in &s.unit_supply {
+            let rows: Vec<&(usize, usize, f64)> =
+                self.tables.units.iter().filter(|r| r.0 == u.unit).collect();
+            let total: f64 = rows.iter().map(|r| r.2).sum();
+            for r in rows {
+                for (k, v) in volume[r.1].iter_mut().enumerate() {
+                    let w = if total > 0.0 { r.2 / total } else { 0.0 };
+                    v.0 += w * u.requested_m3[k];
+                    v.1 += w * u.delivered_m3[k];
+                }
+            }
+        }
+        for st in 0..m {
+            for i in 0..n {
+                let sector = water_sector(&self.tables.products[i]);
+                let (asked, got) = volume[st][sector as usize];
+                let unserved = if asked > 0.0 {
+                    (1.0 - got / asked).clamp(0.0, 1.0)
+                } else {
+                    s.shortage_frac(sector)
+                };
+                let c = &mut closed[st * n + i];
+                *c = 1.0 - (1.0 - *c) * (1.0 - sensitivity[sector as usize] * unserved);
+            }
+        }
+        closed
+    }
+
+    /// Share of a state in the value added.
+    pub fn state_weight(&self, state: usize) -> f64 {
+        let n = self.n();
+        self.weight[state * n..(state + 1) * n].iter().sum()
+    }
+
+    /// Name of a named firm after `generation` successors, and whether it is generated.
+    pub fn firm_name(&self, firm: usize, generation: u16) -> (String, bool) {
+        let f = &self.tables.firms[firm];
+        if generation == 0 && self.rules.firms.names.value == FirmNames::Real {
+            return (f.name.clone(), false);
+        }
+        let section = self.tables.products[f.product]
+            .chars()
+            .next()
+            .unwrap_or('N');
+        let seed = (firm as u64) << 16 | u64::from(generation);
+        (firms::generated_name(seed, section), true)
+    }
+
+    /// Paths of the gap of the cycle from `from` on, percent.
+    pub fn paths(&self, from: &CycleState, paths: usize, quarters: usize, seed: u64) -> Paths {
+        (0..paths)
+            .map(|p| {
+                let mut s = *from;
+                let mut rng = seed ^ STREAM.rotate_left(17) ^ p as u64;
+                rng::next_u64(&mut rng);
+                (0..quarters)
+                    .map(|_| {
+                        self.cycle.step(&mut s, &mut rng);
+                        s.now[GAP]
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The fan of a campaign: quantiles of the yearly GDP over its trend, from the first full year at or after quarter `next`,
+    /// over the number of paths of the rules. `projection` is the first quarter whose GDP the model sets; before it the factor
+    /// is 1. Losses and firms are not part of it. It draws nothing from the campaign.
+    pub fn fan(&self, s: &State, next: i32, projection: i32, years: usize) -> Vec<FanYear> {
+        let end = self.record_end();
+        // In the years of the record the paths start at its end.
+        let (from, next) = match self.recorded(end) {
+            Some(last) if next <= end => (
+                CycleState {
+                    now: *last,
+                    crisis_left: 0,
+                },
+                end + 1,
+            ),
+            _ => (s.cycle, next),
+        };
+        let per = SEASONS_PER_YEAR as i32;
+        let start = next + (per - next.rem_euclid(per)) % per;
+        let quarters = (start - next) as usize + years * per as usize;
+        let paths = self.paths(&from, self.rules.cycle.fan_paths.get(), quarters, s.rng);
+        let keep = 1.0 - self.gap_return();
+        let factor = |p: &[f64], q: i32| -> f64 {
+            let at = (q - next) as usize;
+            let offset = if s.active {
+                s.offset * keep.powi(at as i32)
+            } else if q < projection {
+                p[at]
+            } else {
+                p[(projection - next).max(0) as usize] * keep.powi(q - projection.max(next))
+            };
+            ((p[at] - offset) / 100.0).exp()
+        };
+        (0..years as i32)
+            .map(|y| {
+                let first = start + y * per;
+                let mut v: Vec<f64> = paths
+                    .iter()
+                    .map(|p| {
+                        (first..first + per).map(|q| factor(p, q)).sum::<f64>() / f64::from(per)
+                    })
+                    .collect();
+                v.sort_by(f64::total_cmp);
+                let q = |p| estimate::quantile(&v, p);
+                FanYear {
+                    year: first / per,
+                    p05: q(0.05),
+                    p25: q(0.25),
+                    p50: q(0.5),
+                    p75: q(0.75),
+                    p95: q(0.95),
+                }
+            })
+            .collect()
+    }
+}
+
+/// Water-use sector whose supply an industry depends on: farms, power stations, manufacturing and mining, and for the services the
+/// public supply of the households.
+fn water_sector(product: &str) -> Sector {
+    match product.chars().next() {
+        Some('A') => Sector::Agriculture,
+        Some('D') => Sector::Energy,
+        Some('B' | 'C' | 'E') => Sector::Industry,
+        _ => Sector::Household,
+    }
+}
+
+impl Tables {
+    /// Final demand of a component on the cells that supply it (buyers of a state buy by its trade shares).
+    pub fn demand_on_cells(&self, k: usize) -> Vec<f64> {
+        let (n, m) = (self.products.len(), self.states.len());
+        let d = &self.cells.demand[k];
+        if k == split::EXPORTS {
+            return d.clone();
+        }
+        let mut out = vec![0.0; n * m];
+        for i in 0..n {
+            for r in 0..m {
+                out[r * n + i] = (0..m)
+                    .map(|s| self.cells.trade[(i * m + r) * m + s] * d[s * n + i])
+                    .sum();
+            }
+        }
+        out
+    }
+
+    /// Final demand of the buyers of every state without exports.
+    pub fn home_demand(&self) -> Vec<f64> {
+        let d = &self.cells.demand;
+        (0..d[0].len())
+            .map(|c| {
+                [
+                    split::CONSUMPTION,
+                    split::INVESTMENT,
+                    split::GOVERNMENT,
+                    split::OTHER,
+                ]
+                .iter()
+                .map(|k| d[*k][c])
+                .sum()
+            })
+            .collect()
+    }
+
+    /// Output of the cells that a demand on the cells needs, through all suppliers: the regional Leontief inverse as a power
+    /// series.
+    pub fn required_output(&self, demand: &[f64]) -> Vec<f64> {
+        let (n, m) = (self.products.len(), self.states.len());
+        let mut x = demand.to_vec();
+        let scale = demand.iter().map(|d| d.abs()).sum::<f64>().max(1e-300);
+        for _ in 0..500 {
+            let mut need = vec![0.0; n * m];
+            for s in 0..m {
+                for i in 0..n {
+                    let row = &self.coefficients[i * n..(i + 1) * n];
+                    need[s * n + i] = row
+                        .iter()
+                        .zip(&x[s * n..(s + 1) * n])
+                        .map(|(a, x)| a * x)
+                        .sum();
+                }
+            }
+            let mut next = demand.to_vec();
+            for i in 0..n {
+                for r in 0..m {
+                    next[r * n + i] += (0..m)
+                        .map(|s| self.cells.trade[(i * m + r) * m + s] * need[s * n + i])
+                        .sum::<f64>();
+                }
+            }
+            let change: f64 = next.iter().zip(&x).map(|(a, b)| (a - b).abs()).sum();
+            x = next;
+            if change < 1e-10 * scale {
+                break;
+            }
+        }
+        x
+    }
+}
+
+/// One season of the model: changes `st.economy2` and gives the report. `None` when the game does not run the model. Before
+/// the GDP step of the season; [`apply`] follows it.
+pub fn step(
+    cfg: &Config,
+    st: &mut CountryState,
+    summary: &SeasonSummary,
+    floods: &[FloodDamage],
+    electricity_price: f64,
+) -> Option<Report> {
+    let model = model(cfg)?.clone();
+    let mut s = st
+        .economy2
+        .take()
+        .unwrap_or_else(|| Box::new(model.start(st.rng)));
+    let r = &model.rules;
+    let (n, m) = (model.n(), model.m());
+    let quarter = st.year() * SEASONS_PER_YEAR as i32 + st.season_of_year() as i32;
+    let known = quarter <= model.record_end();
+    let in_crisis = s.cycle.crisis_left > 0;
+    model.step_cycle(&mut s, quarter);
+    if quarter == model.record_end()
+        && let Some(last) = model.recorded(quarter)
+    {
+        // The years after the record start from what the surveys and accounts say, not from the shadow.
+        s.cycle.now = *last;
+    }
+    let active = cfg
+        .gdp
+        .as_ref()
+        .is_none_or(|g| st.year() >= g.projection_start_year());
+    if active && !s.active {
+        s.active = true;
+        s.offset = s.cycle.now[GAP];
+        s.recent.clear();
+    }
+    model.step_levels(&mut s);
+    if !known {
+        model.step_states(&mut s);
+    }
+    let now = s.cycle.now;
+    let gap = now[GAP] - s.offset;
+    s.offset *= 1.0 - model.gap_return();
+
+    // Output of the cells against the trend: demand, state, losses, failures.
+    let mut value = model.propagate(&s.levels);
+    for (c, v) in value.iter_mut().enumerate() {
+        *v *= s.states[c / n].exp();
+    }
+    let scale = (now[GAP] / 100.0).exp() / value.iter().sum::<f64>();
+    let closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
+    let loss = model.baseline.season(&mut s.shock, &closed, &r.shocks);
+    let demand: Vec<f64> = value
+        .iter()
+        .zip(&model.weight)
+        .zip(&loss.cells)
+        .map(|((v, w), l)| {
+            if *w > 0.0 {
+                v * scale / w * (1.0 - l)
+            } else {
+                1.0
+            }
+        })
+        .collect();
+    let past = |s: &State, k: usize| -> (f64, f64) {
+        s.recent
+            .len()
+            .checked_sub(k)
+            .and_then(|i| s.recent.get(i))
+            .copied()
+            .unwrap_or_default()
+    };
+    let growth_year = 100.0 * (gap / 100.0 - past(&s, SEASONS_PER_YEAR as usize).0);
+    let conditions: Vec<Conditions> = model
+        .firms
+        .groups
+        .iter()
+        .map(|g| {
+            let total: f64 = g.cells.iter().map(|c| c.1).sum();
+            Conditions {
+                demand: g.cells.iter().map(|(c, x)| x * demand[*c]).sum::<f64>() / total - 1.0,
+                interest: now[cycle::INTEREST],
+                electricity: electricity_price - 1.0,
+                growth: growth_year,
+            }
+        })
+        .collect();
+    let q = model
+        .firms
+        .step(&mut s.firms, &conditions, s.active, &r.firms);
+    let mut cells = demand;
+    for (g, c) in model.firms.groups.iter().zip(&s.firms.capacity) {
+        g.cells.iter().for_each(|(cell, _)| cells[*cell] *= 1.0 + c);
+    }
+    let weighted = |v: &[f64]| -> f64 { v.iter().zip(&model.weight).map(|(x, w)| x * w).sum() };
+    let shock_loss = weighted(&loss.cells);
+    let firm_effect: f64 = model
+        .firms
+        .groups
+        .iter()
+        .zip(&s.firms.capacity)
+        .map(|(g, c)| c * g.cells.iter().map(|(i, _)| model.weight[*i]).sum::<f64>())
+        .sum();
+
+    // Employment follows output with a delay.
+    let j = &r.jobs;
+    for (job, x) in s.jobs.iter_mut().zip(&cells) {
+        let target = j.elasticity.get() * (x - 1.0);
+        *job = blend(*job, target, j.adjustment_per_quarter.get());
+    }
+
+    // Trend of potential output.
+    let series_growth = cfg.gdp.as_ref().map_or(0.0, |g| {
+        let t = f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / 4.0;
+        (g.at(t + 0.125) / g.at(t - 0.125)).ln()
+    });
+    if s.active && r.trend_source.value == TrendSource::AgeingReport {
+        let (_, potential, people) = model.trend(st.year());
+        let e = &cfg.rules.economy;
+        // The report contains the fall of the population that the population link of `economy.rs` applies again: the
+        // link's reference growth is replaced by the population growth of the report.
+        let link = e.population_elasticity
+            * (e.reference_population_growth_annual.ln_1p() - (people / 100.0).ln_1p());
+        s.trend += (potential / 100.0 + link) / 4.0 - series_growth;
+    }
+
+    // Industrial water and electricity.
+    let since_start = |s: &State| {
+        let start = cfg
+            .gdp
+            .as_ref()
+            .map_or(st.start_year, |g| g.projection_start_year());
+        let years = f64::from(st.year() - start) + f64::from(st.season_of_year()) / 4.0;
+        let level = cfg.gdp.as_ref().map_or(1.0, |g| {
+            let at = f64::from(start);
+            g.at(at + years) / g.at(at)
+        });
+        (level * s.trend.exp(), years)
+    };
+    if s.active {
+        let (level, years) = since_start(&s);
+        let output: f64 = cells.iter().zip(&model.water).map(|(x, w)| x * w).sum();
+        let intensity = (1.0 + r.water.intensity_change_per_year.get()).powf(years);
+        s.water_factor = if r.couplings.industrial_water.get() {
+            level * output * intensity
+        } else {
+            1.0
+        };
+    }
+    let homes = (s.levels[split::CONSUMPTION] / 100.0).exp() * model.electricity_homes;
+    let electricity_factor = homes
+        + cells
+            .iter()
+            .zip(&model.electricity)
+            .map(|(x, w)| x * w)
+            .sum::<f64>();
+    let demand_gwh = st.energy.last().map_or(0.0, |mix| mix.demand_gwh);
+
+    let failed = q
+        .failures
+        .iter()
+        .map(|f| {
+            let firm = &model.tables.firms[f.named];
+            let (name, fictional) = model.firm_name(f.named, f.generation);
+            FailedFirm {
+                name,
+                fictional,
+                product: model.tables.products[firm.product].clone(),
+                state: model.tables.states[firm.state].name.clone(),
+                share: f.share,
+            }
+        })
+        .collect();
+    let mut by_section: Vec<(char, f64, f64, f64)> = Vec::new();
+    for (k, g) in model.firms.groups.iter().enumerate() {
+        let size: f64 = g.cells.iter().map(|c| c.1).sum();
+        let births = model.firms.birth_rate(k) + r.firms.entry_per_growth.get() * growth_year;
+        match by_section.iter_mut().find(|e| e.0 == g.section) {
+            Some(e) => {
+                e.1 += size;
+                e.2 += size * q.rate[k];
+                e.3 += size * births;
+            }
+            None => by_section.push((g.section, size, size * q.rate[k], size * births)),
+        }
+    }
+    let part = |on: bool, x: f64| if on { x } else { 0.0 };
+    let use_shocks = r.couplings.shocks.get();
+    let mut report = Report {
+        quarter: cycle::quarter_name(quarter),
+        active: s.active,
+        gap,
+        growth: now[GDP] + model.tables.mean_growth,
+        record_growth: model
+            .recorded(quarter)
+            .map(|x| x[GDP] + model.tables.mean_growth),
+        crisis: in_crisis || s.cycle.crisis_left > 0,
+        industry_confidence: now[cycle::INDUSTRY],
+        consumer_confidence: now[cycle::CONSUMERS],
+        interest: now[cycle::INTEREST],
+        unemployment: now[cycle::UNEMPLOYMENT],
+        gdp_factor: (gap / 100.0).exp()
+            * (1.0 - part(use_shocks, shock_loss))
+            * (1.0 + part(r.couplings.firms.get(), firm_effect)),
+        potential_factor: s.trend.exp(),
+        shock_direct: loss.direct_meur / model.baseline.season_value_added(),
+        shock_loss,
+        shock_capped: loss.capped,
+        firm_effect,
+        cells,
+        state_value_added: Vec::new(),
+        state_jobs: Vec::new(),
+        insolvencies: by_section.iter().map(|e| (e.0, e.2 / e.1)).collect(),
+        births: by_section.iter().map(|e| (e.0, e.3 / e.1)).collect(),
+        failed,
+        water_factor: s.water_factor,
+        electricity_gwh: demand_gwh * electricity_factor,
+        electricity_factor,
+        area_factor: (s.area_level / 100.0).exp(),
+        growth_dev: None,
+        migration_growth_dev: None,
+        fund_gdp: None,
+    };
+    report.state_jobs = (0..m)
+        .map(|k| {
+            (k * n..(k + 1) * n)
+                .map(|c| model.tables.persons[c] * (1.0 + s.jobs[c]))
+                .sum()
+        })
+        .collect();
+    st.economy2 = Some(s);
+    Some(report)
+}
+
+impl Model {
+    /// Growth of potential output and of the population in the outlook, percent a year; the last year holds after it.
+    fn trend(&self, year: i32) -> (i32, f64, f64) {
+        let t = &self.tables.trend;
+        let i = t.partition_point(|r| r.0 <= year).max(1) - 1;
+        t.get(i).copied().unwrap_or((year, 0.0, 0.0))
+    }
+}
+
+/// Whether the shock solver replaces the output gaps of floods and shortages in this season.
+pub fn replaces_gaps(cfg: &Config, st: &CountryState) -> bool {
+    st.economy2.as_ref().is_some_and(|s| s.active)
+        && model(cfg).is_some_and(|m| m.rules.couplings.gdp.get() && m.rules.couplings.shocks.get())
+}
+
+/// Takes the factors of the last season out of the GDP and the potential, so that the GDP step sees the economy without this
+/// model. Exact (nothing changes) while the model is off or a shadow.
+pub fn take_out(st: &mut CountryState) {
+    if let Some(s) = st.economy2.as_ref().filter(|s| s.active) {
+        st.gdp_meur_year /= s.applied_gdp * s.applied_potential;
+        st.potential_gdp_meur_year /= s.applied_potential;
+    }
+}
+
+/// Puts the results of the season on the GDP step `plain`, which was made without them. `before` is the GDP of the last season
+/// with everything in it, `reference` the growth that counts as normal, per year.
+pub fn apply(
+    cfg: &Config,
+    st: &mut CountryState,
+    plain: EconomyStep,
+    before: f64,
+    reference: f64,
+    report: &mut Report,
+) -> EconomyStep {
+    let Some(model) = model(cfg).cloned() else {
+        return plain;
+    };
+    let Some(s) = st.economy2.as_mut() else {
+        return plain;
+    };
+    let c = &model.rules.couplings;
+    let mut out = plain;
+    if !c.gdp.get() {
+        (report.gdp_factor, report.potential_factor) = (1.0, 1.0);
+    }
+    if s.active {
+        s.applied_gdp = report.gdp_factor;
+        s.applied_potential = report.potential_factor;
+        out.potential_meur_year = plain.potential_meur_year * report.potential_factor;
+        out.gdp_meur_year = plain.gdp_meur_year * report.potential_factor * report.gdp_factor;
+        out.growth_annual = (out.gdp_meur_year / before).powi(SEASONS_PER_YEAR as i32) - 1.0;
+        out.gdp_per_head_eur *= report.potential_factor * report.gdp_factor;
+        if replaces(c) {
+            out.gap = report.shock_loss.max(0.0);
+        }
+        let jobs: f64 = s
+            .jobs
+            .iter()
+            .zip(&model.tables.persons)
+            .map(|(x, p)| x * p)
+            .sum::<f64>()
+            / model.tables.persons.iter().sum::<f64>();
+        // Growth against the reference over the last four seasons: a single season of the cycle, annualised, says little.
+        let now = (report.gdp_factor.ln(), jobs);
+        let year_ago = s
+            .recent
+            .len()
+            .checked_sub(SEASONS_PER_YEAR as usize)
+            .map_or((0.0, 0.0), |i| s.recent[i]);
+        let base = plain.growth_annual - reference;
+        let by_gdp = base + now.0 - year_ago.0;
+        let by_jobs = base + (now.1 - year_ago.1) / model.rules.jobs.elasticity.get().max(0.05);
+        report.growth_dev = Some(by_gdp);
+        report.migration_growth_dev = Some(match (c.migration.get(), c.employment.get()) {
+            (false, _) => base,
+            (true, false) => by_gdp,
+            (true, true) => by_jobs,
+        });
+        report.fund_gdp = Some(if c.water_fund.get() {
+            out.gdp_meur_year
+        } else {
+            plain.gdp_meur_year
+        });
+        s.recent.push(now);
+        if s.recent.len() > SEASONS_PER_YEAR as usize {
+            s.recent.remove(0);
+        }
+    }
+    let n = model.tables.products.len();
+    let total: f64 = report
+        .cells
+        .iter()
+        .zip(&model.weight)
+        .map(|(x, w)| x * w)
+        .sum();
+    let level = out.gdp_meur_year / total;
+    report.state_value_added = (0..model.tables.states.len())
+        .map(|k| {
+            (k * n..(k + 1) * n)
+                .map(|c| report.cells[c] * model.weight[c])
+                .sum::<f64>()
+                * level
+        })
+        .collect();
+    out
+}
+
+fn replaces(c: &rules::Couplings) -> bool {
+    c.gdp.get() && c.shocks.get()
+}
+
+/// The multipliers of the water demand with the industrial output of the model; unchanged without it.
+pub fn with_output(
+    mut demand: crate::data::PerSector,
+    st: &CountryState,
+) -> crate::data::PerSector {
+    if let Some(s) = st.economy2.as_ref().filter(|s| s.active) {
+        demand[Sector::Industry as usize] *= s.water_factor;
+    }
+    demand
+}

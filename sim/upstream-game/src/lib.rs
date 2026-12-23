@@ -9,6 +9,7 @@
 pub mod data;
 pub mod diplomacy;
 pub mod economy;
+pub mod economy2;
 pub mod energy;
 pub mod epidemic;
 pub mod flood_maps;

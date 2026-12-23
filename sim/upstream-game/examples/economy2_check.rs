@@ -1,0 +1,359 @@
+//! Checks of the economic model against its prototype and the record (`docs/modules/economy.md`, section 7):
+//!
+//! `cargo run --release -p upstream-game --example economy2_check -- <regions/x> <regions/common> <inputs> <package dir>`
+//!
+//! Prints the backtest of the forecasts, the shadow run on the record, the fan of 200 paths over 80 years, the flood case,
+//! the reaction of the insolvencies and the cost of a season. `<package dir>` holds the folder `economy/`.
+
+use std::path::Path;
+use std::time::Instant;
+
+use upstream_game::data::Config;
+use upstream_game::economy2::cycle::{self, GAP};
+use upstream_game::economy2::estimate::{self, ForecastError, Record};
+use upstream_game::economy2::firms::Conditions;
+use upstream_game::economy2::{self, Model, tables};
+use upstream_game::state::CountryState;
+use upstream_game::summary::SeasonSummary;
+
+type Failure = Box<dyn std::error::Error>;
+
+fn rms(v: impl Iterator<Item = f64>) -> f64 {
+    let v: Vec<f64> = v.collect();
+    (v.iter().map(|x| x * x).sum::<f64>() / v.len().max(1) as f64).sqrt()
+}
+
+fn mean_sd(v: &[f64]) -> (f64, f64) {
+    let m = v.iter().sum::<f64>() / v.len() as f64;
+    let s = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() as f64 - 1.0);
+    (m, s.sqrt())
+}
+
+fn quantiles(mut v: Vec<f64>) -> (f64, f64, f64) {
+    v.sort_by(f64::total_cmp);
+    let q = |p| estimate::quantile(&v, p);
+    (q(0.5), q(0.05), q(0.95))
+}
+
+fn main() -> Result<(), Failure> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [region, common, inputs, package] = args.as_slice() else {
+        return Err("economy2_check <region> <common> <inputs> <package dir>".into());
+    };
+    let mut cfg = Config::load(Path::new(common), Path::new(region))?;
+    let eco = cfg.economy2.as_mut().ok_or("no economy2.toml")?;
+    eco.country.enabled = true;
+    eco.attach(Path::new(package))?;
+    let model = economy2::model(&cfg).ok_or("no folder economy/")?.clone();
+    backtest(Path::new(inputs), &model)?;
+    shadow(&cfg)?;
+    fan(&model);
+    flood(&model);
+    insolvencies(&model);
+    Ok(())
+}
+
+fn backtest(inputs: &Path, model: &Model) -> Result<(), Failure> {
+    let read = |n: &str| std::fs::read_to_string(inputs.join(n));
+    let record = Record::parse(&read("quarterly.csv")?, model.rules.excluded())?;
+    let tables = tables::national(&read("io.csv")?, &read("io_totals.csv")?)?;
+    let (first, last) = (
+        *tables.keys().next().ok_or("no tables")?,
+        *tables.keys().last().ok_or("no tables")?,
+    );
+    // The table of a year is published about four years later.
+    let weights = |year: i32| tables[&(year - 4).clamp(first, last)].weights();
+    let quarter = |t: &str| cycle::quarter_index(t).ok_or("quarter");
+    let all = estimate::backtest(
+        &record,
+        (quarter("2006Q1")?, quarter("2024Q3")?),
+        8,
+        60,
+        &weights,
+    )?;
+    println!("## Backtest, RMSE of cumulated GDP growth, points");
+    for (name, a, b) in [
+        ("2006-2017", "2006Q1", "2017Q4"),
+        ("2010-2017", "2010Q1", "2017Q4"),
+        ("2022-2024", "2022Q1", "2024Q3"),
+        ("all", "2006Q1", "2024Q3"),
+    ] {
+        let range = quarter(a)?..=quarter(b)?;
+        for h in [1, 4, 8] {
+            let v: Vec<&ForecastError> = all
+                .iter()
+                .filter(|e| e.horizon == h && range.contains(&e.origin))
+                .collect();
+            let col = |f: fn(&ForecastError) -> f64| v.iter().map(|e| f(e)).collect::<Vec<f64>>();
+            let (m, ar) = (col(|e| e.model), col(|e| e.autoregression));
+            println!(
+                "{name} n={} h={h}: model {:.2} with gap {:.2} AR(1) {:.2} mean {:.2} zero {:.2}; DM {:.2}; in 80 % band {:.0} %",
+                v.len(),
+                rms(m.iter().copied()),
+                rms(col(|e| e.with_gap).into_iter()),
+                rms(ar.iter().copied()),
+                rms(col(|e| e.mean).into_iter()),
+                rms(col(|e| e.zero).into_iter()),
+                estimate::diebold_mariano(&m, &ar, h),
+                100.0 * v.iter().filter(|e| e.inside).count() as f64 / v.len() as f64
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The seasons from 1961 to 2100 with calm summaries: the shadow on the record and the cost of a season.
+fn shadow(cfg: &Config) -> Result<(), Failure> {
+    let mut st = CountryState::new(cfg, 1);
+    let calm = SeasonSummary::calm(st.population);
+    let (mut model, mut record, mut time) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut active, mut rates) = (0, Vec::new());
+    while st.year() < 2100 {
+        let t = Instant::now();
+        let r = economy2::step(cfg, &mut st, &calm, &[], 1.0).ok_or("not running")?;
+        time.push(t.elapsed().as_secs_f64() * 1e3);
+        let pandemic = r.quarter.as_str() >= "2020Q1" && r.quarter.as_str() <= "2021Q4";
+        if let (Some(g), false) = (r.record_growth, pandemic) {
+            model.push(r.growth);
+            record.push(g);
+        }
+        active += usize::from(r.active);
+        if r.active {
+            rates.push(
+                r.insolvencies.iter().map(|x| x.1).sum::<f64>() / r.insolvencies.len() as f64,
+            );
+        }
+        st.season += 1;
+    }
+    let (m, r) = (mean_sd(&model), mean_sd(&record));
+    let cov = model
+        .iter()
+        .zip(&record)
+        .map(|(a, b)| (a - m.0) * (b - r.0))
+        .sum::<f64>()
+        / (model.len() as f64 - 1.0);
+    println!("## Shadow on the record, quarterly growth without 2020-2021");
+    println!(
+        "n={} model mean {:.2} sd {:.2}, record mean {:.2} sd {:.2}, correlation {:.2}, RMSE {:.2}",
+        model.len(),
+        m.0,
+        m.1,
+        r.0,
+        r.1,
+        cov / (m.1 * r.1),
+        rms(model.iter().zip(&record).map(|(a, b)| a - b))
+    );
+    // Four quarters together.
+    let year = |v: &[f64]| {
+        v.chunks_exact(4)
+            .map(|c| c.iter().sum())
+            .collect::<Vec<f64>>()
+    };
+    let (a, b) = (year(&model), year(&record));
+    let (ma, mb) = (mean_sd(&a), mean_sd(&b));
+    let c = a
+        .iter()
+        .zip(&b)
+        .map(|(x, y)| (x - ma.0) * (y - mb.0))
+        .sum::<f64>()
+        / (a.len() as f64 - 1.0);
+    println!(
+        "four quarters: n={} correlation {:.2}, sd {:.2} against {:.2}",
+        a.len(),
+        c / (ma.1 * mb.1),
+        ma.1,
+        mb.1
+    );
+    let (q50, q5, q95) = quantiles(rates);
+    println!(
+        "active seasons {active}; mean insolvency rate {q50:.2} ({q5:.2} to {q95:.2}) % a year"
+    );
+    let worst = time.iter().copied().fold(0.0, f64::max);
+    println!(
+        "## Cost of a season: mean {:.2} ms, largest {worst:.2} ms",
+        time.iter().sum::<f64>() / time.len() as f64
+    );
+    Ok(())
+}
+
+fn fan(model: &Model) {
+    let years = 80;
+    let paths: Vec<Vec<f64>> = {
+        let mut out = Vec::new();
+        for p in 0..200u64 {
+            let mut s = cycle::CycleState::default();
+            let mut seed = p + 1;
+            out.push(
+                (0..years * 4)
+                    .map(|_| {
+                        model.cycle.step(&mut s, &mut seed);
+                        s.now[GAP]
+                    })
+                    .collect(),
+            );
+        }
+        out
+    };
+    let (mut mean, mut sd, mut ac, mut worst, mut falling, mut level) =
+        (vec![], vec![], vec![], vec![], vec![], vec![]);
+    for p in &paths {
+        // Yearly averages of the level, trend growth of the outlook on top.
+        let y: Vec<f64> = p
+            .chunks_exact(4)
+            .map(|c| c.iter().sum::<f64>() / 4.0)
+            .collect();
+        let g: Vec<f64> = y
+            .windows(2)
+            .enumerate()
+            .map(|(i, w)| {
+                w[1] - w[0] + model.tables.trend[(i + 2).min(model.tables.trend.len() - 1)].1
+            })
+            .collect();
+        let (m, s) = mean_sd(&g);
+        mean.push(m);
+        sd.push(s);
+        ac.push(
+            g.windows(2).map(|w| (w[0] - m) * (w[1] - m)).sum::<f64>()
+                / (s * s * (g.len() as f64 - 1.0)),
+        );
+        worst.push(g.iter().copied().fold(f64::INFINITY, f64::min));
+        falling.push(g.iter().filter(|x| **x < 0.0).count() as f64 / g.len() as f64);
+        level.push((y[years - 1] / 100.0).exp());
+    }
+    println!("## Fan of 200 paths over {years} years, median (5 to 95 %)");
+    for (name, v) in [
+        ("mean growth", mean),
+        ("standard deviation", sd),
+        ("autocorrelation", ac),
+        ("worst year", worst),
+        ("share of falling years", falling),
+        ("level over trend at the end", level),
+    ] {
+        let (a, b, c) = quantiles(v);
+        println!("{name}: {a:.2} ({b:.2} to {c:.2})");
+    }
+}
+
+/// 20 % of manufacturing in one state closed for a season, losses over a year, with the variants of the prototype.
+fn flood(model: &Model) {
+    println!("## Flood: 20 % of manufacturing closed for 13 weeks, four seasons");
+    let n = model.tables.products.len();
+    let c = &model.tables.cells;
+    for (name, change) in [
+        ("rules", 0),
+        ("prototype: energy and water storable", 1),
+        ("no spare capacity", 2),
+    ] {
+        let mut rules = model.rules.shocks.clone();
+        if change > 0 {
+            rules.not_storable.value.clear();
+        }
+        if change == 2 {
+            rules.spare_capacity.value = 0.0;
+        }
+        let base = upstream_game::economy2::shock::Baseline::new(
+            &model.tables.coefficients,
+            &c.output,
+            &model.tables.home_demand(),
+            &c.demand[economy2::split::EXPORTS],
+            &c.value_added,
+            &c.trade,
+            &model.tables.products,
+            &rules,
+        );
+        for (k, state) in model.tables.states.iter().enumerate() {
+            let closed: Vec<f64> = (0..c.output.len())
+                .map(|cell| {
+                    let hit = cell / n == k && model.tables.products[cell % n].starts_with('C');
+                    if hit { 0.2 } else { 0.0 }
+                })
+                .collect();
+            let none = vec![0.0; closed.len()];
+            let mut s = None;
+            let mut total = 0.0;
+            let mut direct = 0.0;
+            for season in 0..4 {
+                let l = base.season(&mut s, if season == 0 { &closed } else { &none }, &rules);
+                total += l.total_meur;
+                direct += l.direct_meur;
+            }
+            println!(
+                "{name}, {}: direct {direct:.0} MEUR, total {:.2} x",
+                state.name,
+                total / direct
+            );
+        }
+    }
+}
+
+/// Mean insolvency rate over 10 years against that of calm times, for the same random numbers.
+fn insolvencies(model: &Model) {
+    println!("## Insolvency rates, percent of the firms a year; change against calm times");
+    let run = |c: Conditions, from: usize, to: usize| -> Vec<(char, f64)> {
+        let mut by: Vec<(char, f64, f64)> = Vec::new();
+        for seed in 0..20 {
+            let mut s = model.firms.start(seed, &model.rules.firms);
+            for q in 0..40 {
+                let now = if (from..to).contains(&q) {
+                    c
+                } else {
+                    Conditions::default()
+                };
+                let cond = vec![now; model.firms.groups.len()];
+                let r = model.firms.step(&mut s, &cond, true, &model.rules.firms);
+                if q < 20 {
+                    continue;
+                }
+                for (g, rate) in model.firms.groups.iter().zip(&r.rate) {
+                    match by.iter_mut().find(|e| e.0 == g.section) {
+                        Some(e) => {
+                            e.1 += rate;
+                            e.2 += 1.0;
+                        }
+                        None => by.push((g.section, *rate, 1.0)),
+                    }
+                }
+            }
+        }
+        by.into_iter().map(|e| (e.0, e.1 / e.2)).collect()
+    };
+    let calm = run(Conditions::default(), 0, 0);
+    let rate = run(
+        Conditions {
+            interest: 1.0,
+            ..Conditions::default()
+        },
+        20,
+        40,
+    );
+    let slump = run(
+        Conditions {
+            demand: -0.03,
+            ..Conditions::default()
+        },
+        20,
+        28,
+    );
+    let power = run(
+        Conditions {
+            electricity: 1.0,
+            ..Conditions::default()
+        },
+        20,
+        28,
+    );
+    let normal = |s: char| {
+        (0..model.firms.groups.len())
+            .find(|g| model.firms.groups[*g].section == s)
+            .map_or(0.0, |g| model.firms.normal_insolvency(g))
+    };
+    for (i, (s, x)) in calm.iter().enumerate() {
+        println!(
+            "{s}: normal {:.1}, simulated {x:.2}; interest +1 point {:+.0} %, demand -3 % for two years {:+.0} %, electricity twice as dear for two years {:+.0} %",
+            normal(*s),
+            100.0 * (rate[i].1 / x - 1.0),
+            100.0 * (slump[i].1 / x - 1.0),
+            100.0 * (power[i].1 / x - 1.0)
+        );
+    }
+}

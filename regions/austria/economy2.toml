@@ -1,0 +1,29 @@
+# Economic model with products, states and firms for Austria (docs/modules/economy.md). The rules are in
+# regions/common/economy2.toml; the tables come with a package that has the folder economy/ (pipeline step `economy`).
+
+# Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
+enabled = false
+
+# Replaces rules of the common table, same layout, e.g.
+# [replace.trend_source]
+# value = "ageing_report"
+# status = "game design"
+# source = "..."
+[replace.firms]
+profit_tax = { value = 0.23, status = "published", source = "Corporate income tax of Austria from 2024 (Koerperschaftsteuergesetz 1988, section 22; eco-social tax reform 2022): 23 %. From knowledge, statute not re-read." }
+
+# insolvency_rate: insolvencies in normal times, percent of the firms a year; birth_rate: births, percent of the firms a year;
+# refill: share of missing equity and cash restored in a quarter.
+[sections]
+status = "estimated"
+source = "Insolvency rates: normal rates by section in the documentation of the model SIMA (Puhr and Schneider 2021, OeNB). Birth rates: Eurostat business demography (bd_*), means before 2021. refill: calibrated so that the simulated firms meet the normal insolvency rate (docs/research/economy-model.md, section 5)."
+[sections.value]
+C = { insolvency_rate = 0.8, birth_rate = 4.7, refill = 0.09 }
+F = { insolvency_rate = 2.1, birth_rate = 7.5, refill = 0.0 }
+G = { insolvency_rate = 0.9, birth_rate = 7.3, refill = 0.09 }
+H = { insolvency_rate = 2.1, birth_rate = 9.1, refill = 0.0 }
+I = { insolvency_rate = 1.8, birth_rate = 6.6, refill = 0.07 }
+J = { insolvency_rate = 0.7, birth_rate = 8.0, refill = 0.17 }
+L = { insolvency_rate = 0.3, birth_rate = 6.0, refill = 0.12 }
+M = { insolvency_rate = 0.5, birth_rate = 7.0, refill = 0.19 }
+N = { insolvency_rate = 1.6, birth_rate = 11.6, refill = 0.02 }

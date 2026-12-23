@@ -1,0 +1,106 @@
+# Rules of the economic model with products, states and firms (docs/modules/economy.md), region-independent defaults.
+# A region switches the model on in its own economy2.toml, where [replace] can also change any value of this table.
+# status: measured (computed from published statistics), published (cited publication), estimated (own regression or
+# calibration), game design (chosen, no evidence).
+
+# Which results the game uses after the record. Off: the figure is computed and reported only. In the years of the record and
+# of the official forecast nothing is used.
+[couplings]
+gdp = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23: couple to everything sensible." }
+shocks = { value = true, status = "game design", source = "As gdp. Replaces the national output gaps of floods and shortages by the losses in the supply chains." }
+firms = { value = true, status = "game design", source = "As gdp. Failures and entry of firms change output." }
+industrial_water = { value = true, status = "game design", source = "As gdp." }
+electricity = { value = true, status = "game design", source = "As gdp. The figure is reported in the turn result; the hourly electricity balance that uses it is not on this branch." }
+water_fund = { value = true, status = "game design", source = "As gdp. The levy is a share of GDP." }
+migration = { value = true, status = "game design", source = "As gdp. Strength of the link: population_path.rs." }
+employment = { value = true, status = "game design", source = "As gdp. The migration follows jobs instead of GDP." }
+
+# gdp_series: growth of gdp.csv of the region. ageing_report: potential growth of the Ageing Report of the European Commission.
+[trend_source]
+value = "gdp_series"
+status = "game design"
+source = "The present path of the game (1.24 % a year for Austria) stays the default until the owner decides; the Ageing Report 2027 expects less."
+
+[cycle]
+gap_correction = { value = 0.04, status = "game design", source = "Share of the output gap by which consumption and investment grow less in a quarter (about half of it in GDP). The data do not identify it (docs/research/economy-model.md, section 4); without it the level drifts without bound." }
+crises = { value = true, status = "game design", source = "Decision asked from the owner; without crises the model has no deep recession." }
+crisis_interval_years = { value = 15.0, status = "game design", source = "One crisis of this size in the quarterly accounts since 1996 besides the pandemic: two in 30 years." }
+crisis_quarters = { value = ["2008Q4", "2009Q1", "2009Q2"], status = "measured", source = "Quarters of the financial crisis with the largest residuals of the equations." }
+excluded_quarters = { value = ["2020Q1", "2021Q4"], status = "measured", source = "Closures by order in the pandemic, not behaviour of the economy; left out of the estimates." }
+structure_return = { value = 0.02, status = "game design", source = "Share of the way back to the level of GDP that consumption, investment, government and exports take in a quarter, so that the structure of the table holds over 75 years." }
+fan_paths = { value = 200, status = "game design", source = "Number of paths of the fan; the 5 % quantile then rests on 10 paths." }
+
+# Used only when the tables of a package are built (upstream-cli economy build).
+[split]
+location_quotient_exponent = { value = 0.3, status = "published", source = "Delta of the Flegg location quotient; 0.3 is the usual value of the literature since Flegg and Webber 2000 (docs/research/economy-model.md, section 5)." }
+distance_exponent = { value = 1.0, status = "estimated", source = "Exponent of the distance in the gravity prior of the trade between states; no survey of the trade between the states exists." }
+
+[states]
+growth_deviation = { value = 1.8, status = "measured", source = "Standard deviation of the yearly nominal growth of a federal state against the country, regional accounts of Eurostat (docs/research/economy-model.md, section 4)." }
+reversion_per_year = { value = 0.1, status = "game design", source = "Share of the deviation of a state's level that disappears in a year; without it the states drift apart without bound." }
+
+[shocks]
+stock_days = { value = 30.0, status = "estimated", source = "Order of size of the stocks of manufacturing over its daily use; Pichler et al. 2022 use surveyed stocks by industry (arXiv 2102.09608)." }
+spare_capacity = { value = 0.05, status = "estimated", source = "Output above normal that an undamaged producer can reach. Models of this family (ARIO, Hallegatte 2014) let production rise further over a year; the value for one season is a cautious part of it." }
+import_replacement = { value = 0.25, status = "game design", source = "Share of a missing domestic delivery that imports replace." }
+supplier_change_per_week = { value = 0.1, status = "game design", source = "Speed at which buyers move orders away from a supplier that delivers less." }
+supplier_return_per_week = { value = 0.05, status = "game design", source = "Speed at which they return after the loss of capacity." }
+stock_refill_weeks = { value = 4.0, status = "estimated", source = "Pichler et al. 2022, inventory adjustment (arXiv 2102.09608, eq. 2), order of size." }
+critical_share = { value = 0.001, status = "game design", source = "A good or energy above 0.1 % of the cost stops production when it is missing (between Leontief and linear, Pichler et al. 2022)." }
+storable_sections = { value = "ABCD", status = "game design", source = "Goods can be stored, services cannot (Hallegatte 2014)." }
+not_storable = { value = ["D", "E36"], status = "published", source = "Electricity and water cannot be stored by their users (Hallegatte 2014, class 1)." }
+loss_cap = { value = 3.0, status = "game design", source = "Total loss of a disturbance at most three times the direct loss. Hallegatte 2008 finds 149 / 107 = 1.4 for Katrina." }
+
+[firms]
+names = { value = "real", status = "game design", source = "Decision of the project owner, 2026-12-23: real names with simulated futures. generated: only generated names." }
+sample_per_group = { value = 40, status = "game design", source = "Synthetic firms per section and state; more reduce the noise of the insolvency rate and cost time." }
+named_share_cap = { value = 0.6, status = "game design", source = "Head offices report sales made in other states and abroad; caps the share of one firm in its cell." }
+named_total_cap = { value = 0.9, status = "game design", source = "The rest of a cell stays with unnamed firms." }
+equity_threshold = { value = -30.0, status = "estimated", source = "Percent of the balance sheet, chosen with cash_threshold so that the normal insolvency rate is met. SIMA (Puhr and Schneider 2021, OeNB) uses thresholds of equity and liquidity." }
+cash_threshold = { value = -10.0, status = "estimated", source = "As equity_threshold; an overdraft of a tenth of the balance sheet." }
+quality_loadings = { value = [0.6, 0.5, -0.5, 0.6], status = "estimated", source = "Equity, cash, bank debt and margin on the common quality of a firm; the published quartiles give no correlations." }
+margin_persistence_year = { value = 0.7, status = "estimated", source = "Yearly persistence of the profit rate of a firm, order of size of the literature on the persistence of profits; not re-read." }
+flexible_labour_share = { value = 0.35, status = "game design", source = "Labour and other cost that follows sales within the quarter, share of sales." }
+contribution_margin_bounds = { value = [0.1, 0.5], status = "game design", source = "Bounds of sales minus flexible cost, share of sales." }
+interest_on_bank_debt = { value = 0.03, status = "estimated", source = "Interest rate on bank debt in normal times." }
+profit_tax = { value = 0.25, status = "estimated", source = "Order of size of a corporate income tax; a region can replace it." }
+payout_share = { value = 0.25, status = "game design", source = "Share of equity and cash above their targets that is paid out in a quarter." }
+energy_cost_kept = { value = 0.5, status = "game design", source = "Share of a rise of the electricity price that a firm cannot pass on." }
+takeover_share = { value = 0.7, status = "game design", source = "Share of the output of a failed firm that competitors take over in the same quarter; most insolvent firms are small or are continued." }
+recovery_per_quarter = { value = 0.15, status = "game design", source = "Share of the remaining gap that closes in a quarter." }
+entry_per_growth = { value = 0.05, status = "estimated", source = "Points of the birth rate per point of yearly GDP growth, nine sections 2007 to 2020, standard error 0.02 (docs/research/economy-model.md, section 5); not significant without 2020." }
+entry_per_margin = { value = 0.05, status = "game design", source = "Points of the birth rate per point of the profit margin of the section; direction after Hopenhayn 1992." }
+entrant_size = { value = 0.2, status = "game design", source = "Output of a new firm over the mean of its group." }
+
+[water]
+intensity_change_per_year = { value = -0.01, status = "game design", source = "Water per unit of industrial output. Germany 2010 to 2022: water use of manufacturing -1.2 % a year (Eurostat env_wat_ind) at +1.8 % real value added (nama_10_a64), so -3.0 % a year per unit, much of it less cooling; no Austrian series. A third of it is assumed to last." }
+
+# m3 per 1,000 EUR of output: water use of German manufacturing in 2022 by branch, public and own supply (Eurostat env_wat_ind), over its
+# output (Eurostat nama_10_a64, P1). Austria reports no split. Only the ratios between the products matter. Products without a value count 0.
+[water.product_weights]
+status = "measured"
+source = "Eurostat env_wat_ind and nama_10_a64, Germany 2022, read 2026-12-23."
+[water.product_weights.value]
+"C10-12" = 1.656
+"C13-15" = 0.549
+C16 = 0.278
+C17 = 6.885
+C18 = 0.278
+C19 = 6.245
+C20 = 6.245
+C21 = 6.245
+C22 = 0.278
+C23 = 0.278
+C24 = 3.865
+C25 = 0.278
+C26 = 0.278
+C27 = 0.278
+C28 = 0.278
+C29 = 0.176
+C30 = 0.176
+C31_32 = 0.278
+C33 = 0.278
+
+[jobs]
+elasticity = { value = 0.17, status = "measured", source = "Employment on GDP, Austria, quarterly accounts 1995 to 2026 without 2020Q1 to 2022Q1 (Eurostat namq_10_gdp, namq_10_pe): 0.101 (error 0.028) in the quarter, own lag 0.408 (0.080), long run 0.171. The unemployment rate reacts alike: -0.175 (Christl, Koeppl-Turyna and Kucsera 2017, table 3)." }
+adjustment_per_quarter = { value = 0.59, status = "measured", source = "1 minus the own lag of the same regression." }

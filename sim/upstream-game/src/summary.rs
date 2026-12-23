@@ -445,6 +445,14 @@ pub struct HazardDamage {
     pub repair_meur: f64,
 }
 
+/// Water of a unit in the season by sector, m3.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UnitWater {
+    pub unit: usize,
+    pub requested_m3: PerSector,
+    pub delivered_m3: PerSector,
+}
+
 /// Summary of one simulated season.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeasonSummary {
@@ -470,6 +478,10 @@ pub struct SeasonSummary {
     pub energy: crate::energy::EnergySummary,
     /// The finished harvest year for the food system (`food.rs`), once a year.
     pub food: crate::food::FoodSummary,
+    /// Water asked and delivered by unit, only for a game that runs the economic model (`economy2`); empty, and absent from
+    /// the save, without it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unit_supply: Vec<UnitWater>,
 }
 
 impl SeasonSummary {
@@ -502,6 +514,7 @@ impl SeasonSummary {
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
+            unit_supply: Vec::new(),
         }
     }
 
@@ -723,6 +736,7 @@ impl SummaryBuilder {
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
+            unit_supply: Vec::new(),
         }
     }
 }

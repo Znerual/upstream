@@ -64,6 +64,7 @@ mod country_peaks;
 mod country_zone;
 mod demand_cmd;
 mod directions_cmd;
+mod economy_cmd;
 mod flood_cmd;
 mod forcing_cmd;
 mod frost_cmd;
@@ -2766,6 +2767,7 @@ fn main() {
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("assemble"), Some(spec)) => assemble_cmd::run(spec),
         (Some("country"), Some(step)) => country_cmd::run(step, args.get(3..).unwrap_or(&[])),
+        (Some("economy"), Some(step)) => economy_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("glacier"), Some(sub)) if sub == "albedo" => {

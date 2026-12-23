@@ -1,0 +1,519 @@
+//! Tests of the economic model on a small country of five products and three states, with the rules of the repository.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use super::csv::Csv;
+use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
+use super::firms::Conditions;
+use super::rules::TrendSource;
+use super::shock::{Baseline, WEEKS};
+use super::split::{self, National, Regions, SplitSettings};
+use super::tables::{NamedFirm, Ratios, StateInfo};
+use super::*;
+use crate::data::test_config;
+use crate::turn::{Decisions, TurnResult, resolve_turn};
+
+const PRODUCTS: [&str; 5] = ["A01", "C10-12", "D", "F", "G46"];
+
+fn national() -> National {
+    // Domestic flows from the row to the column, million EUR a year.
+    let flows = vec![
+        5.0, 40.0, 0.0, 0.0, 2.0, //
+        8.0, 30.0, 1.0, 10.0, 12.0, //
+        2.0, 10.0, 15.0, 2.0, 6.0, //
+        1.0, 3.0, 2.0, 20.0, 5.0, //
+        6.0, 20.0, 2.0, 12.0, 15.0,
+    ];
+    let demand = [
+        vec![10.0, 60.0, 25.0, 5.0, 80.0],
+        vec![0.0, 10.0, 0.0, 90.0, 15.0],
+        vec![0.0, 0.0, 0.0, 4.0, 5.0],
+        vec![20.0, 120.0, 10.0, 2.0, 40.0],
+        vec![1.0, -1.0, 0.0, 0.0, 0.0],
+    ];
+    let output: Vec<f64> = (0..5)
+        .map(|i| {
+            flows[i * 5..(i + 1) * 5].iter().sum::<f64>()
+                + demand.iter().map(|d: &Vec<f64>| d[i]).sum::<f64>()
+        })
+        .collect();
+    let value_added = (0..5)
+        .map(|j| 0.8 * (output[j] - (0..5).map(|i| flows[i * 5 + j]).sum::<f64>()))
+        .collect();
+    National {
+        products: PRODUCTS.map(String::from).to_vec(),
+        flows,
+        demand,
+        output,
+        value_added,
+    }
+}
+
+fn tables() -> Tables {
+    let t = national();
+    let regions = Regions {
+        position: vec![(47.0, 11.0), (48.0, 14.0), (48.2, 16.4)],
+        income: vec![20.0, 40.0, 60.0],
+        investment: vec![25.0, 40.0, 50.0],
+        sectors: vec![
+            ("A".into(), vec![3.0, 5.0, 1.0]),
+            ("BDE".into(), vec![4.0, 5.0, 6.0]),
+            ("C".into(), vec![10.0, 40.0, 20.0]),
+            ("F".into(), vec![6.0, 10.0, 12.0]),
+            ("GHI".into(), vec![10.0, 20.0, 40.0]),
+        ],
+        persons: vec![None; 5],
+    };
+    let cells = split::split(
+        &t,
+        &regions,
+        &SplitSettings {
+            delta: 0.3,
+            beta: 1.0,
+        },
+    )
+    .expect("split");
+    // Persistence of 0.5 in every variable but the gap, small shocks, one deep crisis.
+    let equations = cycle::EQUATIONS
+        .iter()
+        .map(|(y, terms)| {
+            let c = terms
+                .iter()
+                .map(|(variable, lag)| Coefficient {
+                    variable: *variable,
+                    lag: *lag,
+                    value: if variable == y { 0.5 } else { 0.1 },
+                })
+                .collect();
+            (*y, c)
+        })
+        .collect();
+    let first = cycle::quarter_index("2006Q1").expect("quarter");
+    let residuals: Vec<(i32, Shock)> = (0..56)
+        .map(|i| {
+            let q = first + i;
+            let deep = (11..14).contains(&i);
+            let x = if deep {
+                -3.0
+            } else {
+                0.8 * (f64::from(i) * 2.3).sin()
+            };
+            (q, std::array::from_fn(|k| x * (1.0 - 0.05 * k as f64)))
+        })
+        .collect();
+    let start = cycle::quarter_index("1996Q1").expect("quarter");
+    let end = cycle::quarter_index("2026Q3").expect("quarter");
+    let record: Vec<(i32, Quarter)> = (start..=end)
+        .map(|q| {
+            (
+                q,
+                std::array::from_fn(|k| (f64::from(q) + k as f64).cos() * 0.3),
+            )
+        })
+        .collect();
+    let ratio = Ratios {
+        equity: [10.0, 30.0, 55.0],
+        cash: [2.0, 8.0, 20.0],
+        operating_result: [0.0, 5.0, 11.0],
+        bank_debt: [0.0, 15.0, 40.0],
+        turnover: [1.0, 1.5, 2.3],
+        material: [30.0, 45.0, 58.0],
+    };
+    let firm = |name: &str, product: usize, state: usize, share: f64| NamedFirm {
+        id: name.into(),
+        name: name.into(),
+        product,
+        state,
+        share,
+        basis: "revenue".into(),
+        flag: String::new(),
+        revenue_meur: Some(1.0),
+        year: Some(2022),
+        parent: String::new(),
+        source: "test".into(),
+    };
+    Tables {
+        products: t.products.clone(),
+        states: ["West", "Mid", "East"]
+            .iter()
+            .enumerate()
+            .map(|(i, n)| StateInfo {
+                code: i as u32 + 1,
+                name: (*n).into(),
+            })
+            .collect(),
+        coefficients: t.coefficients(),
+        persons: cells.value_added.iter().map(|v| 10.0 * v).collect(),
+        cells,
+        equations,
+        weights: t.weights(),
+        residuals,
+        record,
+        mean_growth: 0.4,
+        trend: vec![(2025, 0.8, 0.2), (2050, 0.7, 0.0), (2080, 0.9, -0.1)],
+        ratios: "CFG".chars().map(|c| (c, ratio)).collect(),
+        firms: vec![
+            firm("Alpha Foods", 1, 1, 0.3),
+            firm("Beta Power", 2, 2, 0.5),
+            firm("Gamma Trade", 4, 0, 0.9),
+        ],
+        units: vec![(0, 0, 60.0), (0, 1, 40.0), (1, 2, 100.0)],
+    }
+}
+
+fn config(change: impl Fn(&mut Rules)) -> Config {
+    let mut cfg = test_config();
+    let e = cfg.economy2.as_mut().expect("economy2.toml");
+    change(&mut e.rules);
+    e.country.enabled = true;
+    let model = Model::new(&e.rules, &e.country, tables()).expect("model");
+    e.model = Some(Arc::new(model));
+    cfg
+}
+
+fn projection(cfg: &Config, seed: u64) -> CountryState {
+    let mut st = CountryState::new(cfg, seed);
+    let start = cfg.gdp.as_ref().expect("series").projection_start_year();
+    st.next_election_season = u32::MAX;
+    st.season = (start - st.start_year) as u32 * SEASONS_PER_YEAR;
+    st
+}
+
+fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
+    let mut out: Vec<TurnResult> = Vec::new();
+    for _ in 0..seasons {
+        let now = out.last().map_or(st, |r| &r.state).clone();
+        let s = SeasonSummary::calm(8.0e6);
+        out.push(resolve_turn(cfg, &now, &s, &Decisions::default()));
+    }
+    out
+}
+
+fn assert_same(a: &[TurnResult], b: &[TurnResult]) {
+    assert_eq!(a.len(), b.len());
+    for (a, b) in a.iter().zip(b) {
+        assert_eq!(a.state, b.state);
+        assert_eq!(a.economy2, b.economy2);
+        assert_eq!(a.economy, b.economy);
+    }
+}
+
+#[test]
+fn split_keeps_the_national_table() {
+    let (t, x) = (national(), tables());
+    let (n, m) = (5, 3);
+    assert!(t.imbalance() < 1e-9);
+    for i in 0..n {
+        let by_state = |v: &[f64]| (0..m).map(|s| v[s * n + i]).sum::<f64>();
+        assert!((by_state(&x.cells.output) - t.output[i]).abs() < 1e-6 * t.output[i]);
+        assert!((by_state(&x.cells.value_added) - t.value_added[i]).abs() < 1e-6 * t.output[i]);
+        for k in 0..5 {
+            assert!((by_state(&x.cells.demand[k]) - t.demand[k][i]).abs() < 1e-6 * t.output[i]);
+        }
+        for s in 0..m {
+            let sum: f64 = (0..m).map(|r| x.cells.trade[(i * m + r) * m + s]).sum();
+            assert!((sum - 1.0).abs() < 1e-9);
+        }
+    }
+    assert!(x.cells.trade.iter().all(|t| *t >= 0.0));
+}
+
+#[test]
+fn propagation_conserves_money() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    // Undisturbed demand gives the output of the table: all value added is embodied in final demand.
+    let v = model.propagate(&[0.0; 5]);
+    assert!((v.iter().sum::<f64>() - 1.0).abs() < 1e-3);
+    for (v, w) in v.iter().zip(&model.weight) {
+        assert!((v - w).abs() < 2e-2 * w.max(1e-3), "{v} {w}");
+    }
+    // Deliveries of an industry equal what its buyers use: output = intermediate use + final demand.
+    let t = &model.tables;
+    let demand = t.demand_on_cells(split::CONSUMPTION);
+    let x = t.required_output(&demand);
+    let used: f64 = (0..x.len())
+        .map(|c| x[c] * (0..5).map(|i| t.coefficients[i * 5 + c % 5]).sum::<f64>())
+        .sum();
+    let sum = |v: &[f64]| v.iter().sum::<f64>();
+    assert!((sum(&x) - used - sum(&demand)).abs() < 1e-6 * sum(&x));
+}
+
+#[test]
+fn cycle_shocks_have_no_drift_with_crises() {
+    let cfg = config(|_| ());
+    let c = &model(&cfg).expect("model").cycle;
+    let p = c.crisis_chance;
+    assert!(p > 0.0 && c.crisis.len() == 3);
+    for k in 0..SHOCKS {
+        let mean = c.pool.iter().map(|r| r[k]).sum::<f64>() / c.pool.len() as f64;
+        let event: f64 = c.crisis.iter().map(|r| r[k]).sum();
+        assert!(((1.0 - p) * mean + p * event).abs() < 1e-12);
+    }
+    let calm = config(|r| r.cycle.crises.value = false);
+    assert!(model(&calm).expect("model").cycle.crisis.is_empty());
+}
+
+#[test]
+fn flood_loss_stays_within_the_cap_and_ends() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let rules = &model.rules.shocks;
+    // Nothing closed: exactly nothing happens.
+    let mut state = None;
+    let none = vec![0.0; 15];
+    let l = model.baseline.season(&mut state, &none, rules);
+    assert_eq!((l.total_meur, state.is_none()), (0.0, true));
+    // A closed share so small that only rounding is left gives a loss of its size.
+    let mut tiny = none.clone();
+    tiny[5 + 1] = 1e-6;
+    let l = model.baseline.season(&mut None, &tiny, rules);
+    assert!(l.total_meur.abs() < 1e-3 * model.baseline.season_value_added());
+
+    let mut closed = none.clone();
+    closed[5 + 1] = 0.9;
+    let direct = 0.9 * model.tables.cells.value_added[6] / 52.0 * WEEKS as f64;
+    let mut total = 0.0;
+    let l = model.baseline.season(&mut state, &closed, rules);
+    assert!((l.direct_meur - direct).abs() < 1e-9);
+    total += l.total_meur;
+    assert!(Baseline::least_stock(state.as_ref().expect("disturbed")) >= 0.0);
+    for _ in 0..40 {
+        total += model.baseline.season(&mut state, &none, rules).total_meur;
+        if let Some(s) = &state {
+            assert!(Baseline::least_stock(s) >= 0.0);
+        }
+    }
+    assert!(state.is_none(), "the disturbance ends");
+    assert!(total > 0.3 * direct && total <= rules.loss_cap.get() * direct + 1e-9);
+}
+
+#[test]
+fn floods_hit_the_states_of_the_workplaces() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let flood = FloodDamage {
+        unit: 1,
+        peak_m3s: 0.0,
+        return_years: 100.0,
+        depth_m: 1.0,
+        people: 0.0,
+        damage_meur: 5_000.0,
+        fund_meur: 0.0,
+    };
+    let closed = model.closed_capacity(&cfg, &SeasonSummary::calm(8.0e6), &[flood], 4.0e5);
+    assert!(closed[..10].iter().all(|c| *c == 0.0));
+    assert!(closed[10..].iter().all(|c| *c > 0.0 && *c < 1.0));
+    // In total the direct loss of the national rule.
+    let loss: f64 = closed.iter().zip(&model.weight).map(|(c, w)| c * w).sum();
+    let national = cfg.rules.flood.output_loss_per_damage * 5_000.0 / 4.0e5;
+    assert!((loss - national).abs() < 1e-9);
+}
+
+#[test]
+fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let rules = &model.rules.firms;
+    let run = |demand: f64, named: bool| {
+        let (mut failed, mut real) = (0.0, 0);
+        for seed in 0..5 {
+            let mut s = model.firms.start(seed, rules);
+            for _ in 0..40 {
+                let c = Conditions {
+                    demand,
+                    ..Conditions::default()
+                };
+                let q = model
+                    .firms
+                    .step(&mut s, &vec![c; model.firms.groups.len()], named, rules);
+                failed += q.rate.iter().sum::<f64>();
+                real += q.failures.len();
+                assert!(s.capacity.iter().all(|c| c.abs() <= 0.5));
+            }
+        }
+        (failed, real)
+    };
+    let (calm, slump) = (run(0.0, false), run(-0.1, true));
+    assert!(slump.0 > 1.3 * calm.0, "{calm:?} {slump:?}");
+    assert_eq!(calm.1, 0);
+    assert!(slump.1 > 0);
+    // Shares of named firms are capped, and a successor has a generated name.
+    assert!(model.firms.named_share.iter().all(|s| *s <= 0.6));
+    assert_eq!(model.firm_name(0, 0), ("Alpha Foods".into(), false));
+    assert!(model.firm_name(0, 1).1);
+    let generated = config(|r| r.firms.names.value = rules::FirmNames::Generated);
+    assert!(super::model(&generated).expect("model").firm_name(0, 0).1);
+}
+
+/// Without the model (the default) a turn neither saves nor reports anything of it.
+#[test]
+fn off_by_default() {
+    let cfg = test_config();
+    let e = cfg.economy2.as_ref().expect("economy2.toml");
+    assert!(!e.country.enabled && e.model.is_none());
+    let r = play(&cfg, &projection(&cfg, 3), 1).remove(0);
+    assert!(r.economy2.is_none() && r.state.economy2.is_none());
+}
+
+/// In the years of the record the model changes no result of the game.
+#[test]
+fn shadow_changes_nothing_on_the_record() {
+    let (on, off) = (config(|_| ()), test_config());
+    let st = CountryState::new(&on, 5);
+    for (a, b) in play(&on, &st, 12).iter().zip(&play(&off, &st, 12)) {
+        let report = a.economy2.as_ref().expect("report");
+        assert!(!report.active && report.gdp_factor > 0.0);
+        let mut state = a.state.clone();
+        state.economy2 = None;
+        assert_eq!(state, b.state);
+        assert_eq!((a.economy, a.budget), (b.economy, b.budget));
+        assert_eq!(a.sim_inputs, b.sim_inputs);
+    }
+}
+
+#[test]
+fn a_seed_gives_one_path_and_a_saved_state_continues_it() {
+    let cfg = config(|_| ());
+    let long = play(&cfg, &projection(&cfg, 7), 24);
+    assert_same(&long, &play(&cfg, &projection(&cfg, 7), 24));
+    let other = play(&cfg, &projection(&cfg, 8), 24);
+    assert_ne!(
+        long[23].economy.gdp_meur_year,
+        other[23].economy.gdp_meur_year
+    );
+    // The state after 10 seasons holds everything: stocks, firms and the stream of random numbers.
+    let rest = play(&cfg, &long[9].state, 14);
+    assert_same(&rest, &long[10..]);
+}
+
+#[test]
+fn gdp_is_the_series_times_the_factors() {
+    let (on, off) = (config(|_| ()), test_config());
+    let (a, b) = (
+        play(&on, &projection(&on, 11), 40),
+        play(&off, &projection(&off, 11), 40),
+    );
+    let mut moved: f64 = 0.0;
+    for (a, b) in a.iter().zip(&b) {
+        let r = a.economy2.as_ref().expect("report");
+        assert!(r.active);
+        let ratio = a.economy.gdp_meur_year / b.economy.gdp_meur_year;
+        // The population and the capital of the two games part slowly, so only the size is compared.
+        assert!((ratio / r.gdp_factor - 1.0).abs() < 0.02, "{ratio}");
+        moved = moved.max((ratio - 1.0).abs());
+        let total: f64 = r.state_value_added.iter().sum();
+        assert!((total / a.economy.gdp_meur_year - 1.0).abs() < 1e-9);
+        assert!(r.water_factor > 0.0 && r.electricity_factor > 0.0);
+    }
+    assert!(moved > 0.002);
+    // The official forecast already contains the state of the cycle, so the first season has no jump.
+    let first = a[0].economy2.as_ref().expect("report");
+    assert!(first.gap.abs() < 1e-9);
+}
+
+#[test]
+fn couplings_switch_one_by_one() {
+    let last = |change: fn(&mut Rules)| {
+        let cfg = config(change);
+        play(&cfg, &projection(&cfg, 13), 16).remove(15)
+    };
+    let all = last(|_| ());
+    let plain = {
+        let cfg = test_config();
+        play(&cfg, &projection(&cfg, 13), 16).remove(15)
+    };
+    let no_gdp = last(|r| r.couplings.gdp.value = false);
+    assert_eq!(no_gdp.economy.gdp_meur_year, plain.economy.gdp_meur_year);
+    let industry = Sector::Industry as usize;
+    let no_water = last(|r| r.couplings.industrial_water.value = false);
+    assert_eq!(
+        no_water.sim_inputs.demand_multiplier[industry],
+        plain.sim_inputs.demand_multiplier[industry]
+    );
+    assert_ne!(
+        all.sim_inputs.demand_multiplier[industry],
+        plain.sim_inputs.demand_multiplier[industry]
+    );
+    let no_fund = last(|r| r.couplings.water_fund.value = false);
+    let fund = |r: &TurnResult| r.economy2.as_ref().and_then(|e| e.fund_gdp);
+    assert!((fund(&no_fund).expect("fund") / plain.economy.gdp_meur_year - 1.0).abs() < 1e-3);
+    assert_eq!(fund(&all), Some(all.economy.gdp_meur_year));
+    let migration = |r: &TurnResult| {
+        r.economy2
+            .as_ref()
+            .and_then(|e| e.migration_growth_dev)
+            .expect("active")
+    };
+    let by_gdp = last(|r| r.couplings.employment.value = false);
+    let none = last(|r| r.couplings.migration.value = false);
+    assert_ne!(migration(&all), migration(&by_gdp));
+    assert_ne!(migration(&none), migration(&by_gdp));
+}
+
+#[test]
+fn trend_of_the_ageing_report_is_a_switch() {
+    let level = |source: TrendSource| {
+        let cfg = config(|r| r.trend_source.value = source);
+        let r = play(&cfg, &projection(&cfg, 17), 40).remove(39);
+        r.economy2.expect("report").potential_factor
+    };
+    assert_eq!(level(TrendSource::GdpSeries), 1.0);
+    // About 0.8 % a year against the 1.24 % of the series, over ten years, less the part of the population.
+    let x = level(TrendSource::AgeingReport);
+    assert!((0.92..0.99).contains(&x), "{x}");
+}
+
+#[test]
+fn the_fan_draws_nothing_from_the_campaign() {
+    let cfg = config(|r| r.cycle.fan_paths.value = 40);
+    let model = model(&cfg).expect("model").clone();
+    let r = play(&cfg, &projection(&cfg, 19), 5).remove(4);
+    let s = r.state.economy2.as_deref().expect("state");
+    let next = r.state.year() * 4 + r.state.season_of_year() as i32;
+    let fan = model.fan(s, next, next, 20);
+    assert_eq!(fan, model.fan(s, next, next, 20));
+    assert_eq!((fan.len(), fan[0].year), (20, r.state.year() + 1));
+    for y in &fan {
+        assert!(y.p05 <= y.p25 && y.p25 <= y.p50 && y.p50 <= y.p75 && y.p75 <= y.p95);
+    }
+    assert!(fan[19].p95 - fan[19].p05 > fan[0].p95 - fan[0].p05);
+}
+
+#[test]
+fn tables_without_a_source_are_refused() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    let read = |p: &str| std::fs::read_to_string(dir.join(p)).expect("table");
+    let (common, region) = (read("common/economy2.toml"), read("austria/economy2.toml"));
+    let (rules, _) = rules::parse(&common, &region)
+        .expect("valid")
+        .expect("present");
+    assert_eq!(rules.firms.profit_tax.value, 0.23);
+    let bad = common.replacen(
+        "gap_correction = { value = 0.04",
+        "gap_correction = { value = 1.4",
+        1,
+    );
+    assert!(rules::parse(&bad, &region).is_err());
+    let start = common.find("value = \"gdp_series\"").expect("trend");
+    let bad = format!(
+        "{}{}",
+        &common[..start],
+        common[start..].replacen("source = \"", "source = \"\" # ", 1)
+    );
+    assert!(rules::parse(&bad, &region).is_err());
+    assert_eq!(rules::parse("", "").expect("absent"), None);
+}
+
+#[test]
+fn quarters_and_rows_are_read() {
+    assert_eq!(
+        cycle::quarter_index("2026Q3").map(cycle::quarter_name),
+        Some("2026Q3".into())
+    );
+    assert_eq!(cycle::quarter_index("2026Q5"), None);
+    let t = Csv::parse("t", "a,b\n1,\"x, y\"\n").expect("table");
+    assert_eq!(t.text(0, 1), "x, y");
+    assert_eq!(cycle::NAMES.len(), VARIABLES);
+}

@@ -249,6 +249,9 @@ pub struct CountryState {
     /// (`economy.rs`).
     #[serde(default)]
     pub economy: crate::economy::EconomyState,
+    /// The economic model with products, states and firms (`economy2`); absent, also from the save, when the game does not run it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy2: Option<Box<crate::economy2::State>>,
 }
 
 impl CountryState {
@@ -352,6 +355,7 @@ impl CountryState {
             food: crate::food::FoodState::default(),
             links: crate::links::LinksState::default(),
             economy: crate::economy::EconomyState::default(),
+            economy2: None,
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;

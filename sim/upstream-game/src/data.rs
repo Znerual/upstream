@@ -951,6 +951,8 @@ pub struct Config {
     /// Population path after the last demand table (`population_projection.toml` and `.csv` of the
     /// region; `None` without them or with the scenario `none`: the people hold).
     pub population: Option<crate::population_path::PopulationPath>,
+    /// Economic model with products, states and firms (`economy2.toml` of common and region; its tables come with the package).
+    pub economy2: Option<crate::economy2::Economy2>,
 }
 
 impl Config {
@@ -986,6 +988,7 @@ impl Config {
             politics: None,
             zoning: None,
             population: None,
+            economy2: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -1097,7 +1100,18 @@ impl Config {
         .with_population_path(
             &optional(region.join("population_projection.toml"))?,
             &optional(region.join("population_projection.csv"))?,
+        )?
+        .with_economy2(
+            &optional(common.join("economy2.toml"))?,
+            &optional(region.join("economy2.toml"))?,
         )
+    }
+
+    /// Adds the rules of the economic model (texts of the common and the region's `economy2.toml`; empty = none). It
+    /// runs only with the tables of a package (`Economy2::attach`).
+    pub fn with_economy2(mut self, common: &str, region: &str) -> Result<Config, String> {
+        self.economy2 = crate::economy2::Economy2::parse(common, region)?;
+        Ok(self)
     }
 
     /// Adds the population path after the record (texts of the region's

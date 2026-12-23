@@ -315,6 +315,9 @@ pub struct TurnResult {
     pub why: ApprovalChange,
     pub budget: BudgetReport,
     pub economy: EconomyStep,
+    /// Results of the economic model (`economy2`); absent when the game does not run it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy2: Option<crate::economy2::Report>,
     /// Inputs for the next simulated season.
     pub sim_inputs: SimInputs,
     /// Treaty compliance panel (neighbours' side is `Unknown` without monitoring).
@@ -409,6 +412,7 @@ pub fn resolve_turn(
                 population_factor: st.economy.population_factor,
                 public_capital_factor: st.economy.public_capital_factor,
             },
+            economy2: None,
             sim_inputs,
             compliance: vec![],
             hidden_violations: vec![],
@@ -702,7 +706,20 @@ pub fn resolve_turn(
             output_share: crate::links::output_share_of_capital(cfg, lost, potential_base),
         });
     }
-    let econ = economy::step_economy(cfg, &st, summary, flood_gap);
+    // The economic model (`economy2`), off by default: business cycle, losses in the supply chains, firms.
+    let before = st.gdp_meur_year;
+    let price = energy_mix.as_ref().map_or(1.0, |m| m.price_index);
+    let mut eco2 = crate::economy2::step(cfg, &mut st, summary, &floods, price);
+    crate::economy2::take_out(&mut st);
+    let mut econ = if crate::economy2::replaces_gaps(cfg, &st) {
+        economy::step_economy_with_gap(cfg, &st, 0.0, 0.0)
+    } else {
+        economy::step_economy(cfg, &st, summary, flood_gap)
+    };
+    let reference = economy::reference_growth(cfg, &st);
+    if let Some(r) = eco2.as_mut() {
+        econ = crate::economy2::apply(cfg, &mut st, econ, before, reference, r);
+    }
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
     st.links.potential_factor = potential_factor;
@@ -715,7 +732,11 @@ pub fn resolve_turn(
     }
 
     // 5. Budget.
-    let budget = economy::close_budget(cfg, &st, summary, st.gdp_meur_year, sp, approval_mult);
+    let levy_gdp = eco2
+        .as_ref()
+        .and_then(|r| r.fund_gdp)
+        .unwrap_or(st.gdp_meur_year);
+    let budget = economy::close_budget(cfg, &st, summary, levy_gdp, sp, approval_mult);
     st.debt_meur = budget.debt_after;
     let debt_years = economy::debt_in_years_of_revenue(&budget);
     if debt_years > cfg.rules.budget.debt_limit_years_revenue * 0.8 {
@@ -765,7 +786,10 @@ pub fn resolve_turn(
 
     // 7. Approval.
     let ctx = DriverCtx {
-        growth_dev: econ.growth_annual - economy::reference_growth(cfg, &st),
+        growth_dev: eco2
+            .as_ref()
+            .and_then(|r| r.growth_dev)
+            .unwrap_or(econ.growth_annual - reference),
         debt_burden: (debt_years - 1.0).clamp(0.0, 5.0),
         mean_condition: projects::mean_condition(cfg, &st),
         energy_price: energy_mix.as_ref().map_or(1.0, |m| m.price_index),
@@ -970,6 +994,7 @@ pub fn resolve_turn(
         why,
         budget,
         economy: econ,
+        economy2: eco2,
         sim_inputs,
         compliance: check.reports,
         hidden_violations: check.hidden_neighbour_violations,

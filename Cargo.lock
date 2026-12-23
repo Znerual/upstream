@@ -1063,6 +1063,7 @@ dependencies = [
  "rayon",
  "serde_json",
  "toml",
+ "upstream-game",
  "upstream-godot",
  "upstream-gpu",
  "upstream-sim",
