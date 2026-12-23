@@ -187,5 +187,5 @@ Open for phase 2:
 7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
 8. **Industrial water.** Replace the assumed -1 % a year by an intensity and a trend per industry with their uncertainty (Eurostat, "Wasserschatz Oesterreichs", Destatis, literature), and compare it with `docs/modules/water-use.md` and
    `regions/austria/industry_history.csv`.
-9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 96 economies, 50 activities, 1995 to 2024) instead of the euro area as a whole. The derived tables stay offline until the terms are settled.
+9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 106 area codes, 50 activities, 1995 to 2024) instead of the euro area as a whole. The derived tables stay offline until the terms are settled.
 10. **Balance.** Measure the reference campaigns with the model on and balance the water fund again before the switch becomes the default.
