@@ -270,7 +270,7 @@ Result: 0.87 of today's industrial water in 2050 (0.59 to 1.18). "Wasserschatz O
 
 Entry: `docs/validation.md`, 2026-12-23, "Economic model in Rust". The backtest repeats the prototype; the shadow follows the record with the growth of the euro area given, so it is a test of the domestic equations and not a forecast.
 
-Reference campaigns of Austria with the model on, the hourly balance and outages: entries of 2026-12-23, "reference campaigns with the model on" and "causes of losses and outages of electricity and water".
+Reference campaigns of Austria with the model on, the hourly balance and outages: entries of 2026-12-23, "reference campaigns with the model on", "costs of the water fund follow wages, building prices and the age of the networks" and "causes of losses and outages of electricity and water".
 
 ## 8. Couplings and record
 
@@ -335,4 +335,4 @@ Open for phase 2:
 7. **Links between firms.** Done for the player's projects, section 6.
 8. **Industrial water.** Done, section 6a.
 9. **Foreign demand by partner.** Done, section 3b: groups of partners and companies of the world; no split of the exports by partner. The OECD tables stay offline, for validation only.
-10. **Balance.** Measured (validation entry "reference campaigns with the model on"): the scores hardly change and the surplus of the passive water fund exists with and without the model. Open: the decision on the mandatory costs, and a repetition with the later parts of phase 2 before the switch becomes the default.
+10. **Balance.** Measured twice (validation entries "reference campaigns with the model on" and "costs of the water fund follow wages, building prices and the age of the networks"): the scores hardly change. The mandatory costs now follow their drivers (section 5b); a passive player still gains a surplus. Open: the efficiency of the utilities, and the prices of the player's own works.
