@@ -82,6 +82,16 @@ One step per quarter, deviations from the means of the record, estimated by leas
   set so that `(1 - p) mean + p S = 0`: crises add a tail and no drift.
 - **States**: a zero-sum random component of 1.8 points a year. Passing national demand through the table explains the differences between the states only in 2009.
 
+## 3a. Long cycles and the timing of crises (`longrun.rs`)
+
+Data: GDP per head of Austria and 15 countries, Maddison Project Database 2023, 1870 to 2022, without 1914 to 1921 and 1939 to 1951. Method and results: validation entry "long cycles", `examples/economy2_cycles.rs`.
+
+- **No fixed cycle.** The power of growth at 3 to 5, 7 to 11, 15 to 25, 15 to 20 and 40 to 60 years was compared with autoregressions of the same persistence (red noise). Of 22 comparisons the smallest probability of the null is 0.034, which is expected by chance.
+  A wave of any band makes the forecast of 1971 to 2019 worse at 1, 3 and 5 years. The model therefore has no built-in cycle; its waves come from persistence and shocks.
+- **Crises without memory.** The waits between falls of GDP per head fit a constant hazard (Weibull shape 1 inside the interval, 1870 to 1913 and 1951 to 2019). With the pandemic, which hit all countries in one year, the shape is 1.5 (1.2 to 2.5); a common shock is no evidence of a clock. The drawn event with a constant chance stays.
+- **Interval.** 15 years stays, now as a calibrated value: the model then has a fall of 2 % and more once in 54 years, Austria had one or two in 71 years. The mean of the 16 countries is one in 25 years (1981 to 2019), because small open and southern economies fell more often.
+- **Distance of the peaks.** In 1995 to 2019 the record has only three peaks, 5.4 years apart; the model gives 5.2 years (90 % of the paths between 3.1 and 10.4). The difference seen in the prototype came from the measure of a peak and is not significant: nothing was corrected.
+
 ## 4. From demand to the cells
 
 Final demand of each component moves with its level `L_k` (percent against its trend; it returns slowly to the gap so that the structure of the table holds over 75 years). The value added of cell `c` is
@@ -117,7 +127,9 @@ All values are deviations from normal inflation (100 x log). The price side of t
 
 `o_j = (sum_(i != j) a_ij dp_i + l_j dw + m_energy de + m_goods dg + m_services ds) / (1 - a_jj)`, `dp_j(t) = sum_k b_k o_j(t - k)`, `k = 0, 1, 2`
 
-| Step | Rule | Estimate on 2002 to 2020 (error) | Held out 2021 to 2023 |
+The estimates use 2002 to 2020; those with wages (producer prices, wages) begin in 2010, because the wage index begins in 2009.
+
+| Step | Rule | Estimate to 2020 (error) | Held out 2021 to 2023 |
 |---|---|---|---|
 | Producer prices on cost, long run | food / materials / finished goods | 1.51 (0.18) / 1.11 (0.10) / 0.36 (0.11) | level error 7.6 %, mean of the past 16.0 %, autoregression 15.9 %; full pass-through 8.5 % |
 | Food in the consumer prices | on producer and import prices | 0.58 (0.07) | error 0.87 against 1.79 |
@@ -216,8 +228,7 @@ losses; real names that may fail, labelled as simulated, with the switch to gene
 
 Open for phase 2:
 
-1. **Crises and cycles.** Fit the distribution of the waiting time to long records (Maddison Project, Penn World Table, AMECO from 1960, OECD; the JST Macrohistory database offline only) and to dated recessions (CEPR/EABCN, NBER).
-   Test periodicities of 3 to 5, 7 to 11, 15 to 25 and 40 to 60 years against a red-noise null and out of sample; adopt only what passes and document the rest. The peaks of the prototype were 4.0 years apart against 6.0 in the record.
+1. **Crises and cycles.** Done, section 3a: no fixed cycle, waits without memory.
 2. **Prices.** Done, section 5a; no effect on demand passed the test.
 3. **States.** Replace as much of the random component of the states as data explain (regional accounts, employment and unemployment by month, tourism, construction, exports); only the measured remainder stays random.
 4. **Attribution of losses.** Done, section 5.

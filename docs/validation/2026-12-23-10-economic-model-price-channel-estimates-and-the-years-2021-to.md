@@ -2,7 +2,7 @@
 
 Command: `cargo run --release -p upstream-game --example economy2_prices -- regions/austria regions/common data/processed/austria/economy/inputs`. Data: Eurostat producer, import and consumer prices and the labour cost index, input-output table of 2015. Errors are robust to correlation between products and over four quarters (Driscoll and Kraay 1998); every series has a mean per season.
 
-**Producer prices.** The price change on the change of the unit cost at lags 0 to 2, 2002 to 2020: food 0.99, 0.25, 0.27 (sum 1.51, error 0.18), materials 0.52, 0.50, 0.09 (1.11, 0.10), finished goods 0.28, 0.03, 0.06 (0.36, 0.11). Simulated from the import prices, wages, services and energy prices that really came, the error of the price level (17 products):
+**Producer prices.** The price change on the change of the unit cost at lags 0 to 2, 42 quarters of 2010 to 2020 (the wage index begins in 2009): food 0.99, 0.25, 0.27 (sum 1.51, error 0.18), materials 0.52, 0.50, 0.09 (1.11, 0.10), finished goods 0.28, 0.03, 0.06 (0.36, 0.11). Simulated from the import prices, wages, services and energy prices that really came, the error of the price level (18 products):
 
 | Years held out | Estimated | Full pass-through | Mean of the past | Autoregression |
 |---|---:|---:|---:|---:|
@@ -11,7 +11,7 @@ Command: `cargo run --release -p upstream-game --example economy2_prices -- regi
 
 The test is conditional: it uses the outcomes of the costs. It shows that costs explain about half of the error of a forecast without them, not that prices can be forecast.
 
-**Consumer prices, wages, interest, confidence** (error a quarter in 2021 to 2023, model against the mean of the past): food 0.87 / 1.79; energy 4.26 / 6.11; services 0.49 / 0.83; wages 0.70 / 0.92; goods 1.06 / 1.18. Inflation in the equation of the interest rate improves it (0.58 against 0.75). In the equation of the confidence of the households it is significant before 2021 (-0.54, error 0.18) and makes the forecast worse (0.88 against 0.62).
+**Consumer prices, wages (from 2010), interest, confidence** (error a quarter in 2021 to 2023, model against the mean of the past): food 0.87 / 1.79; energy 4.26 / 6.11; services 0.49 / 0.83; wages 0.70 / 0.92; goods 1.06 / 1.18. Inflation in the equation of the interest rate improves it (0.58 against 0.75). In the equation of the confidence of the households it is significant before 2021 (-0.54, error 0.18) and makes the forecast worse (0.88 against 0.62).
 
 **Not adopted**: goods on import prices; confidence on inflation; consumption on the real wage, inflation or the relative energy price (tried with lags 0 to 2 on 2000 to 2019 and to 2026 in a prototype: no coefficient with the expected sign is distinguishable from zero at 5 %).
 

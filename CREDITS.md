@@ -244,10 +244,11 @@ noted in the use column.
 | 63 | Statistik Austria, workplaces by municipality (`OGDEXT_AEST_GEMTAB_1`) | `economy/unit_states.csv` (persons and workplaces of every unit by state) | CC BY 4.0 (Statistik Austria open data) | proposed: "Source: Statistik Austria, CC BY 4.0; modified" | opt-in, no package yet | verified |
 | 64 | Applied Technology Council 1991, Seismic Vulnerability and Impact of Disruption of Lifelines in the Conterminous United States (ATC-25), published as FEMA 224 | two columns of table 6-2 (importance of electricity and water by sector) in `regions/common/economy2.toml` `[shocks]` | no licence stated; report made for the Federal Emergency Management Agency; single published values with their source | "Applied Technology Council, ATC-25 (FEMA 224), 1991" | all (region table, read only with the economic model on) | values read in the PDF; terms not found |
 | 65 | Eurostat: producer prices `sts_inppd_q`, import prices `sts_inpi_q` (Germany), consumer prices `prc_hicp_midx`, `prc_hicp_inw`, labour cost index `lc_lci_r2_q` | `economy/prices.csv` (cost shares, weights, residuals of import prices) and the estimates in `[prices]` of `regions/common/economy2.toml` | CC BY 4.0 (Eurostat copyright notice) | "Source: Eurostat; modified" | opt-in packages; region table | read 2026-12-23 |
+| 66 | Bolt and van Zanden 2024, Maddison Project Database 2023, doi:10.34894/INZBF2 | offline test; one calibrated interval with its source in `regions/common/economy2.toml` `[cycle]` | CC BY 4.0 | "Maddison Project Database, version 2023. Bolt, J. and van Zanden, J. L. (2024)" | none of the data ships | read 2026-12-23 |
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
 "unverified (stated only)". The number of distinct shipped data sources is 47 (rows 52 to 58 belong to the opt-in hourly electricity balance,
-rows 59 to 65 to the opt-in economic model; they are not counted).
+rows 59 to 66 to the opt-in economic model; they are not counted).
 
 ### Used offline only, not shipped
 

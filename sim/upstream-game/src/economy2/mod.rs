@@ -17,6 +17,7 @@ pub mod csv;
 pub mod cycle;
 pub mod estimate;
 pub mod firms;
+pub mod longrun;
 pub mod price_fit;
 pub mod prices;
 pub mod rules;

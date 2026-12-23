@@ -11,6 +11,7 @@ state_persons.csv    employed persons by product and state (structural business 
 quarterly.csv        quarterly accounts, confidence, unemployment, interest rate
 io_costs.csv         labour cost and imports of every buying product by year (Eurostat naio_10_cp1700)
 prices.csv           quarterly prices, wages and consumer prices; import prices are those of a neighbour (Eurostat)
+long_gdp.csv         GDP and population of countries by year since 1850 (Maddison Project Database 2023)
 trend.csv            potential growth and population growth of the Ageing Report
 firm_ratios.csv      quartiles of balance-sheet ratios by section (OeNB)
 firms.csv            named firms with product, state and share (economy_firms.py)
@@ -190,6 +191,14 @@ def states(folder: pathlib.Path, country: str, settings: dict) -> tuple[pd.DataF
     return table, sectors, pd.DataFrame(rows, columns=["product", "division", "state", "persons", "country_persons"])
 
 
+def long_gdp(file: pathlib.Path, first: int, rows: int) -> pd.DataFrame:
+    """GDP per head (international dollars of 2011) and population (thousands) of the countries with at least `rows` years since `first`."""
+    d = pd.read_excel(file, sheet_name="Full data")
+    d = d[(d.year >= first) & d.gdppc.notna()]
+    d = d[d.groupby("countrycode").year.transform("count") >= rows]
+    return d[["countrycode", "year", "gdppc", "pop"]].rename(columns={"countrycode": "country", "pop": "population"})
+
+
 def firm_ratios(file: pathlib.Path) -> pd.DataFrame:
     """Quartiles of the balance-sheet ratios of all sizes, mean of the last three years, percent."""
     d = pd.read_excel(file, header=8)
@@ -273,6 +282,7 @@ def main() -> None:
     for name, table in zip(("states.csv", "state_sectors.csv", "state_persons.csv"), states(eurostat, code, settings)):
         write(name, table)
     write("quarterly.csv", quarterly(eurostat, code, settings["quarter_first"]).rename_axis("quarter").reset_index(), 3)
+    write("long_gdp.csv", long_gdp(raw / "economy-maddison/mpd2023_web.xlsx", 1850, 150), 1)
     write("trend.csv", outlook(raw / "economy-outlook/ageing-report-2027-country-fiches.xlsx", settings["outlook_sheet"]))
     write("firm_ratios.csv", firm_ratios(raw / "economy-oenb/jahresabschluss-abschnitte.xlsx"), 3)
     if args.keep_firms and (out / "firms.csv").exists():
