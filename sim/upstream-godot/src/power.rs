@@ -131,6 +131,55 @@ impl Power {
         }))
     }
 
+    /// The units of the country with their federal states.
+    pub(crate) fn energy_units(&self) -> &EnergyUnits {
+        &self.units
+    }
+
+    /// Whether the hourly wind of the package day `d` is on record.
+    pub(crate) fn recorded(&self, package: &Package, d: usize) -> bool {
+        self.shapes.day(day_number(package.dates[d])).is_some()
+    }
+
+    /// Hourly wind over the daily mean of the package days `from..to`, `[day][state]` with the states of
+    /// [`Power::energy_units`].
+    pub(crate) fn hourly_wind(
+        &self,
+        package: &Package,
+        (from, to): (usize, usize),
+    ) -> Result<Vec<Vec<[f64; 24]>>, String> {
+        let (days, weather) = self.days(package, (from, to))?;
+        self.model.hourly_wind(&SupplyInput {
+            units: &self.units,
+            shapes: &self.shapes,
+            wind_capacity_mw: 0.0,
+            pv_capacity_mw: 0.0,
+            days: &days,
+            weather: &weather,
+        })
+    }
+
+    /// Dates and weather of all units of the package days `from..to`.
+    fn days(
+        &self,
+        package: &Package,
+        (from, to): (usize, usize),
+    ) -> Result<(Vec<SupplyDay>, Vec<UnitWeather>), String> {
+        if from >= to || to > package.dates.len() {
+            return Err("the weather of the season is not in the package".into());
+        }
+        let days = (from..to)
+            .map(|d| SupplyDay {
+                date: day_number(package.dates[d]),
+                recorded: self.recorded(package, d),
+            })
+            .collect();
+        let weather = (from..to)
+            .flat_map(|d| (0..package.units()).map(move |u| unit_weather(package, d, u)))
+            .collect();
+        Ok((days, weather))
+    }
+
     /// Row of `unit` in the table of the units; `None` outside the country.
     fn row(&self, unit: usize) -> Option<usize> {
         self.units.unit.iter().position(|u| *u == unit)
@@ -179,20 +228,7 @@ impl Power {
         hydro: &HydroDaily,
         parks: &[Park],
     ) -> Result<SeasonHours, String> {
-        if from >= to || to > package.dates.len() {
-            return Err("the weather of the season is not in the package".into());
-        }
-        let units = package.units();
-        let days: Vec<SupplyDay> = package.dates[from..to]
-            .iter()
-            .map(|d| SupplyDay {
-                date: day_number(*d),
-                recorded: self.shapes.day(day_number(*d)).is_some(),
-            })
-            .collect();
-        let weather: Vec<UnitWeather> = (from..to)
-            .flat_map(|d| (0..units).map(move |u| unit_weather(package, d, u)))
-            .collect();
+        let (days, weather) = self.days(package, (from, to))?;
         // Capacity in the middle of the season; after the table that of its last year. What comes
         // on top is the player's: the programme and the parks.
         let start = package.dates[from];

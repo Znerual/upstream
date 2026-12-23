@@ -318,6 +318,9 @@ pub struct TurnResult {
     /// Results of the economic model (`economy2`); absent when the game does not run it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub economy2: Option<crate::economy2::Report>,
+    /// Large outages of the season (`outage`), written by the adapter; absent, also from the save, without any.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outages: Vec<crate::outage::EventReport>,
     /// Inputs for the next simulated season.
     pub sim_inputs: SimInputs,
     /// Treaty compliance panel (neighbours' side is `Unknown` without monitoring).
@@ -413,6 +416,7 @@ pub fn resolve_turn(
                 public_capital_factor: st.economy.public_capital_factor,
             },
             economy2: None,
+            outages: Vec::new(),
             sim_inputs,
             compliance: vec![],
             hidden_violations: vec![],
@@ -995,6 +999,7 @@ pub fn resolve_turn(
         budget,
         economy: econ,
         economy2: eco2,
+        outages: Vec::new(),
         sim_inputs,
         compliance: check.reports,
         hidden_violations: check.hidden_neighbour_violations,

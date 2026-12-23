@@ -42,7 +42,7 @@ use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
 use prices::{Drivers, PriceState, Prices};
 use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
-use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, ShockState, WEEKS};
+use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, Outage, ShockState, WEEKS};
 use tables::Tables;
 use upstream_sim::water_use::allocate::Sector;
 
@@ -599,8 +599,9 @@ impl Model {
         s.states.iter_mut().for_each(|x| *x -= mean);
     }
 
-    /// Share of the capacity of every cell that floods and shortages of water close in the season: the output losses of
-    /// `mandatory::flood_effects` and `economy::output_gap`, at the state and the industries they hit.
+    /// Share of the capacity of every cell that floods, shortages of water and large outages close in the season: the output
+    /// losses of `mandatory::flood_effects` and `economy::output_gap` at the state and the industries they hit, and
+    /// `SeasonSummary::power_closed`.
     pub fn closed_capacity(
         &self,
         cfg: &Config,
@@ -661,7 +662,12 @@ impl Model {
         Disturbance {
             flood,
             shortage,
-            outage: s.outage.clone(),
+            // Large outages, computed by state and product (`outage::EconomyOutage`).
+            outage: (!s.power_closed.is_empty()).then(|| Outage {
+                electricity: s.power_served.clone(),
+                closed: Some(s.power_closed.clone()),
+                ..Outage::default()
+            }),
         }
     }
 

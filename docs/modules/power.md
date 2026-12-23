@@ -20,9 +20,9 @@ full with the fleets a player can reach, the grid adds nothing and should not be
 | Nodes: the nine federal states | decision of the user | `units-energy.csv` has the state of every unit |
 | Wind, solar, parks per state | `PowerModel`, summed by state instead of over the country | small change |
 | Hydropower per state | plants with their unit; small hydropower by the share of the state | the rest of the country needs a key |
-| Load per state | people and industry of the units; the demand by sector of the economy model later | key to be chosen |
+| Load per state | `regions/austria/outage_states.csv`: consumption by state and sector 2025 (Statistik Austria) | exists |
 | Thermal capacity per state | plant list with positions | open: licence and completeness |
-| Lines between states | sum of the thermal ratings times a security factor (0.7 in the prototype) | OpenStreetMap, ODbL: a file of its own; origin of `data/raw/energy-grid` is not recorded |
+| Lines between states | sum of the thermal ratings times a security factor (0.7 in the prototype) | `regions/austria/grid_ties.csv` (`pipeline/outage_tables.py ties`): OpenStreetMap through the PyPSA-Eur network v0.7, ODbL, a file of its own |
 | Exchange with abroad | the import capacity, split by border state | estimate |
 
 A transport model (flows bounded by the capacity of the border between two states, no Kirchhoff law) is enough for a game with nine nodes; parallel

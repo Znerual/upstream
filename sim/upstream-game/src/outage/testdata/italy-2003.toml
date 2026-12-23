@@ -1,0 +1,62 @@
+# Italy without Sardinia, 28 September 2003. Hour 0 is 03:28. Used to bound pickup_share_per_h.
+# From the UCTE final report (April 2004): load 23,957 MW without pumps, scheduled imports 6,400 MW, import ramp, 24 restoration
+# paths from black-start hydropower and gas turbines (13 north, 9 centre and south, 4 Sicily), failed starts in Sicily, at
+# most 200 MW from the mainland to Sicily, load back 50, 70 and 99 % after 6.5, 10 and 15 h, 177 GWh not supplied.
+# Assumed: the course of the load on that Sunday, its split between the four areas, ties, and the plants that could follow.
+name = "Italy 2003"
+
+[[node]]
+name = "North"
+load = [[0, 11980], [2, 11400], [5, 13500], [8, 16500], [10, 16500], [13, 15500], [16, 18000], [24, 14000]]
+storage_mw = 5000
+storage_mwh = 40000
+thermal_mw = 14000
+border_mw = 6400
+[[node]]
+name = "Centre"
+load = [[0, 4790], [2, 4600], [5, 5400], [8, 6600], [10, 6600], [13, 6200], [16, 7200], [24, 5600]]
+storage_mw = 1000
+storage_mwh = 6000
+thermal_mw = 6000
+[[node]]
+name = "South"
+load = [[0, 5270], [2, 5000], [5, 5900], [8, 7300], [10, 7300], [13, 6800], [16, 7900], [24, 6200]]
+storage_mw = 1500
+storage_mwh = 9000
+thermal_mw = 7000
+[[node]]
+name = "Sicily"
+load = [[0, 1920], [2, 1800], [5, 2200], [8, 2600], [10, 2600], [13, 2500], [16, 2900], [24, 2200]]
+thermal_mw = 2500
+
+[[tie]]
+between = [0, 1]
+mw = 3000
+[[tie]]
+between = [1, 2]
+mw = 2500
+[[tie]]
+between = [2, 3]
+mw = 200
+
+[[source]]
+node = 0
+kind = "storage"
+mw = 800
+energy_mwh = 8000
+[[source]]
+node = 1
+kind = "pumped_storage"
+mw = 300
+energy_mwh = 2000
+[[source]]
+node = 2
+kind = "pumped_storage"
+mw = 300
+energy_mwh = 2000
+
+[[measured]]
+what = "share of the expected load"
+nodes = [0, 1, 2, 3]
+share = [[6.5, 0.5], [10, 0.7], [15, 0.99]]
+unserved_gwh = 177

@@ -647,6 +647,42 @@ msgstr "Klimazusage: {1} % weniger Emissionen"
 msgid "Maintenance of the works: {:.0} %"
 msgstr "Instandhaltung der Anlagen: {1} %"
 
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "Blackout in {} federal states, first in {}. All had electricity again after {} hours; {gwh:.1} GWh were missing and the damage is about {:.0} million EUR."
+msgstr "Blackout in {1} Bundesländern, zuerst in {2}. Nach {3} Stunden hatten alle wieder Strom; {4} GWh fehlten, der Schaden beträgt etwa {5} Mio. EUR."
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "The weather cut the electricity: {:.0} % of the demand in {} was without supply in the worst outage."
+msgstr "Das Wetter unterbrach die Stromversorgung: Im schwersten Ausfall waren {1} % des Bedarfs in {2} ohne Strom."
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "this game has no large outages"
+msgstr "dieses Spiel hat keine großen Stromausfälle"
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "the waterworks of this unit have emergency power already"
+msgstr "die Wasserwerke dieses Teilgebiets haben schon Notstrom"
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "nobody in this unit is on the public supply"
+msgstr "niemand in diesem Teilgebiet hängt an der öffentlichen Versorgung"
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "Generating sets and fuel for three days: the water of {persons:.0} people keeps running when the electricity fails"
+msgstr "Notstromaggregate und Treibstoff für drei Tage: Das Wasser für {1} Menschen läuft weiter, wenn der Strom ausfällt"
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "capacity must be above 0"
+msgstr "die Kapazität muss größer als 0 sein"
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "the tanks of this unit would hold more than {most:.0} hours of its demand: water should not stand that long ({:.0} m3 more fit)"
+msgstr "die Behälter dieses Teilgebiets würden mehr als den Bedarf von {1} Stunden fassen: So lange soll Wasser nicht stehen ({2} m3 mehr passen)"
+
+#: sim/upstream-godot/src/actions/outage.rs
+msgid "Tanks above the towns: water for {:.0} hours more flows without pumps when the electricity fails"
+msgstr "Behälter oberhalb der Orte: Wasser für {1} Stunden mehr fließt ohne Pumpen, wenn der Strom ausfällt"
+
 #: sim/upstream-godot/src/actions/parks.rs
 msgid "this game has no hourly electricity balance"
 msgstr "dieses Spiel hat keine stündliche Strombilanz"
@@ -840,6 +876,14 @@ msgid "Debris flows and avalanches hit the supply works of unit {unit} as often 
 msgstr "Muren und Lawinen treffen die Wasserversorgung von Teilgebiet {1} so oft wie früher."
 
 #: sim/upstream-godot/src/actions/removal.rs
+msgid "The waterworks of unit {unit} stand still again when the electricity fails."
+msgstr "Die Wasserwerke von Teilgebiet {1} stehen wieder still, wenn der Strom ausfällt."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Unit {unit} loses {capacity_m3:.0} m3 of water that flows without pumps."
+msgstr "Teilgebiet {1} verliert {2} m3 Wasser, das ohne Pumpen fließt."
+
+#: sim/upstream-godot/src/actions/removal.rs
 msgid "Unit {unit} loses {:.0} m3/day of {}; the groundwater it stored stays and drains away slowly."
 msgstr "Teilgebiet {1} verliert {2} m³ pro Tag aus {3}; das angereicherte Grundwasser bleibt und fließt langsam ab."
 
@@ -1022,6 +1066,14 @@ msgstr "{1} km Fluss in Teilgebiet {2} renaturiert"
 #: sim/upstream-godot/src/actions.rs
 msgid "Torrent and avalanche protection at unit {unit}"
 msgstr "Wildbach- und Lawinenverbauung in Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Emergency power for the waterworks of unit {unit}"
+msgstr "Notstrom für die Wasserwerke von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Elevated tanks {capacity_m3:.0} m3 at unit {unit}"
+msgstr "Hochbehälter {1} m3 in Teilgebiet {2}"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "{} {capacity_m3d:.0} m3/day at unit {unit}"
@@ -2844,10 +2896,6 @@ msgid "Bare rock"
 msgstr "Fels"
 
 #: sim/upstream-godot/src/landscape_views.rs
-msgid "Water"
-msgstr "Wasser"
-
-#: sim/upstream-godot/src/landscape_views.rs
 msgid "Conifer forest"
 msgstr "Nadelwald"
 
@@ -3716,16 +3764,16 @@ msgid "treatment plant at capacity"
 msgstr "Aufbereitung voll ausgelastet"
 
 #: sim/upstream-godot/src/water.rs
+msgid "no electricity for the pumps and works"
+msgstr "kein Strom für die Pumpen und Werke"
+
+#: sim/upstream-godot/src/water.rs
 msgid "Households"
 msgstr "Haushalte"
 
 #: sim/upstream-godot/src/water.rs
 msgid "Livestock"
 msgstr "Viehhaltung"
-
-#: sim/upstream-godot/src/water.rs
-msgid "Agriculture"
-msgstr "Landwirtschaft"
 
 #: sim/upstream-godot/src/wetland_views.rs
 msgid "Restored wetland"

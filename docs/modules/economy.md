@@ -127,7 +127,7 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
 - There is no cap on the total loss (decision of 2026-12-23). With the whole manufacturing of one state closed for 13 weeks the total loss over four seasons is 0.89 to 1.64 times the direct one.
 - The solver replaces the national output gaps of floods and shortages (`mandatory::flood_effects`, `economy::output_gap`); the lasting capital losses of `links.rs` stay.
-- **Outages** (`SeasonSummary::outage`, `shock::Outage`): share of the demand for electricity and for water that is served, by state and week. In a week a cell loses `dependence x missing share` of its capacity.
+- **Outages** (`shock::Outage`; in the game from `SeasonSummary::power_closed`, the capacity that every cell loses with ride-through and restart hours by `outage.md`, and `power_served`, the weeks in which it is lost): share of the demand for electricity and for water that is served, by state and week. In a week a cell loses `dependence x missing share` of its capacity.
   The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch
   `energy/blackstart-1`: `EconomyOutage::closed_cells`, `weekly`); it then replaces the dependence. The missing deliveries of the grid are not counted a second time as a missing input. The cost figure of an outage model must not be
   added to the loss of the solver. No code of the game fills the field yet.
@@ -264,7 +264,7 @@ Open for phase 2:
 2. **Prices.** Done, section 5a; no effect on demand passed the test.
 3. **States.** Done, section 4a. Not used: monthly employment by state, construction and exports by state.
 4. **Attribution of losses.** Done, section 5.
-5. **Electricity and water shortages.** The solver takes them (section 5). Open: the adapter that fills `SeasonSummary::outage`, on branch `energy/blackstart-1`.
+5. **Electricity and water shortages.** The solver takes them (section 5). Large outages of the grid arrive through `SeasonSummary::power_closed` (`outage.md`), with ride-through and restart hours by industry; a failure of the water supply arrives as a shortage of the units.
 6. **Firmenbuch.** Fetcher done (`pipeline/economy_download.py`, folder `economy-firmenbuch`), not yet run: it needs the key of JustizOnline in the environment variable `UPSTREAM_FIRMENBUCH_KEY` and is skipped without it. Address, header
    (`X-API-KEY`) and messages follow the interface description 1.3 of the Ministry of Justice (public at JustizOnline, "Informationsweiterverwendung", API documentation). It keeps the figures of the newest annual accounts in XML of the named firms and drops everything
    about persons. Which figures the accounts name is known only after the first run; the model does not read them yet.

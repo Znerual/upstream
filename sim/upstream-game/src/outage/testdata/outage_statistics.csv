@@ -1,0 +1,27 @@
+# Unplanned interruptions of electricity supply, validation only: read by tests and by sim/upstream-godot/examples/outage_weather_fit.rs, never by the game, not shipped. Source: E-Control, Ausfall- und Stoerungsstatistik Strom,
+# reports 2024, 2025 and 2026 (years 2023 to 2025). No licence stated: single figures quoted with the source. By network operator, not by federal state.
+# saidi_min: customer minutes without exceptional regional events (years to 2022: labels of the chart; 2023 text 32.27).
+# exceptional_min: added by exceptional regional events; 2023 is 78.50 - 49.74, 2024 is 77.97 - 40.75, 2025 is 37.55 - 37.52 (totals with and without them). 2005 to 2022: line minus bar in the pixels of figure 6 of the 2026 report, about +-1 (the readings of 2023 and 2024 agree with the text).
+# *_pct: share of the cause in ALL interruptions of the year (planned ones included), figure 3 of each report.
+year,saidi_min,exceptional_min,exceptional_status,atmospheric_pct,third_party_pct,network_internal_pct,feedback_pct,exceptional_pct,status
+2005,38,5,derived,,,,,,verified
+2006,55,0,derived,,,,,,verified
+2007,56,32,derived,,,,,,verified
+2008,43,33.5,derived,,,,,,verified
+2009,42,2,derived,,,,,,verified
+2010,36,0,derived,,,,,,verified
+2011,28,0.3,derived,,,,,,verified
+2012,33,2,derived,,,,,,verified
+2013,33,6,derived,,,,,,verified
+2014,33,18,derived,,,,,,verified
+2015,27,5,derived,,,,,,verified
+2016,24,3.5,derived,,,,,,verified
+2017,32,21.5,derived,,,,,,verified
+2018,25,6,derived,,,,,,verified
+2019,25,12,derived,,,,,,verified
+2020,27,11.5,derived,,,,,,verified
+2021,23,1,derived,,,,,,verified
+2022,24,15.5,derived,,,,,,verified
+2023,32.27,28.76,verified,17.98,9.65,10.25,1.46,23.85,verified
+2024,23.41,37.22,verified,16.81,9.28,13.03,1.37,10.32,verified
+2025,16.62,0.03,verified,9.73,12.53,15.56,0.99,0.24,verified

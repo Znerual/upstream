@@ -898,11 +898,11 @@ func season_stories() -> Array:
 			order.append(kind)
 		by_kind[kind].append(str(m["text"]))
 	for kind in order:
-		var cause: String = {"flood": "flood", "health": "disease"}.get(kind, "")
+		var cause: String = {"flood": "flood", "health": "disease", "blackout": "outage"}.get(kind, "")
 		var level := Style.Level.NOTE
 		if kind in ["day_zero", "health"]:
 			level = Style.Level.CRITICAL
-		elif kind in ["flood", "flash_flood", "turbidity", "hazard"]:
+		elif kind in ["flood", "flash_flood", "turbidity", "hazard", "blackout"]:
 			level = Style.Level.CAUTION
 		elif kind in ["finished", "research", "law", "politics"]:
 			level = Style.Level.NOTICE

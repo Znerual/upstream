@@ -1,0 +1,27 @@
+# Austrian layer of the outage model (sim/upstream-game/src/outage/, docs/modules/outage.md). The game reads it when `enabled` is true here and in power_balance.toml.
+# Tables beside this file: blackstart_plants.csv, grid_ties.csv (ODbL), outage_states.csv, outage_water.csv.
+
+# Large outages in the game.
+enabled = false
+# Count plants whose black-start capability is only assumed from type and size (basis "rule" of blackstart_plants.csv).
+use_rule_plants = false
+
+[import_capacity_mw]
+value = 7400.0
+status = "estimated"
+source = "As [import_capacity_mw] of power_balance.toml. Split between the borders by the thermal ratings of grid_ties.csv."
+
+[storage_mw]
+value = 6400.0
+status = "derived"
+source = "2,400 MW of reservoir plants and 4,000 MW of pumped-storage turbines (power_balance.toml), black-start plants included."
+
+[thermal_mw]
+value = 4000.0
+status = "estimated"
+source = "Order of the gas, biomass and waste plants that can run in a winter week; the plants of power_balance.toml replace it when the hourly balance runs."
+
+[storage_mwh]
+value = 2670000.0
+status = "derived"
+source = "2,500,000 MWh of reservoirs and 170,000 MWh of pumped storage (power_balance.toml), all full."

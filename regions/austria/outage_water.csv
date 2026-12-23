@@ -1,0 +1,13 @@
+# Public water supply in a blackout by state: share of people whose supplier expects no limits for 72 h with 20 % less demand, and share of suppliers.
+# Source: BML and Umweltbundesamt, Strommangellage in der Wasserversorgung, 24 October 2023 (273 suppliers with 5.26 million people, their own statements; suppliers may overestimate).
+# Text: 71.5 % (Salzburg), 77.4 % (Upper Austria), 91 % national; the others read from the bar chart (Scherer, slides), +-1 point.
+state,name,people_unrestricted_72h,suppliers_unrestricted_72h,status
+1,Burgenland,0.92,0.67,derived
+2,Kärnten,0.9,0.52,derived
+3,Niederösterreich,0.92,0.45,derived
+4,Oberösterreich,0.774,0.59,verified
+5,Salzburg,0.715,0.57,verified
+6,Steiermark,0.87,0.47,derived
+7,Tirol,0.95,0.55,derived
+8,Vorarlberg,0.86,0.67,derived
+9,Wien,1.0,1.0,derived

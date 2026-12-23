@@ -262,6 +262,9 @@ pub enum ShortageReason {
     LinkCapacity { source: usize },
     /// The treatment plant is at capacity.
     TreatmentCapacity,
+    /// Pumps and works stand still without electricity. Not set by the allocation: the game takes the loss
+    /// of an outage off the delivered water ([`ClaimResult::cut`]).
+    PowerOutage,
 }
 
 impl std::fmt::Display for ShortageReason {
@@ -291,6 +294,7 @@ impl std::fmt::Display for ShortageReason {
             }
             Self::LinkCapacity { source } => write!(f, "connection to source {source} at capacity"),
             Self::TreatmentCapacity => write!(f, "treatment plant at capacity"),
+            Self::PowerOutage => write!(f, "no electricity"),
         }
     }
 }
@@ -343,6 +347,16 @@ pub struct ClaimResult {
 }
 
 impl ClaimResult {
+    /// Delivers only the share `factor` of the water, for `reason`; the withdrawals stay.
+    pub fn cut(&mut self, factor: f64, reason: ShortageReason) {
+        let lost = self.delivered_m3d * (1.0 - factor.clamp(0.0, 1.0));
+        if lost > 0.0 {
+            self.delivered_m3d -= lost;
+            self.shortage_m3d += lost;
+            self.reasons.push(reason);
+        }
+    }
+
     /// One-line explanation of the shortage for the game's "why" panel.
     pub fn explain(&self) -> String {
         if self.reasons.is_empty() {

@@ -189,6 +189,11 @@ pub enum Action {
     /// Torrent and avalanche control works in `unit` (`actions/hazards.rs`): debris flows and
     /// avalanches damage its supply works less often.
     HazardProtection { unit: usize },
+    /// Emergency power for the waterworks of `unit` (`actions/outage.rs`): they run through a large outage.
+    /// `persons` on the public supply, set by [`Campaign::plan`] and [`Campaign::quote`].
+    EmergencyPower { unit: usize, persons: f64 },
+    /// Elevated tanks of `capacity_m3` in `unit`: water flows on without pumps for some hours.
+    ElevatedStorage { unit: usize, capacity_m3: f64 },
     /// Managed aquifer recharge in `unit` (`actions/recharge.rs`): infiltration basins, injection
     /// wells or bank filtration of `capacity_m3d`.
     Recharge {
@@ -228,6 +233,8 @@ impl Action {
             Self::FishPass { .. } => "fish_pass",
             Self::RiverRestoration { .. } => "river_restoration",
             Self::HazardProtection { .. } => "hazard_protection",
+            Self::EmergencyPower { .. } => "emergency_power",
+            Self::ElevatedStorage { .. } => "elevated_storage",
             Self::Recharge { kind, .. } => kind.id(),
             Self::Desalination { .. } => "desalination",
         }
@@ -338,6 +345,12 @@ impl Action {
             Self::HazardProtection { unit } => {
                 format!("Torrent and avalanche protection at unit {unit}")
             }
+            Self::EmergencyPower { unit, .. } => {
+                format!("Emergency power for the waterworks of unit {unit}")
+            }
+            Self::ElevatedStorage { unit, capacity_m3 } => {
+                format!("Elevated tanks {capacity_m3:.0} m3 at unit {unit}")
+            }
             Self::Recharge {
                 unit,
                 kind,
@@ -377,6 +390,8 @@ impl Action {
             | Self::FishPass { unit, .. }
             | Self::RiverRestoration { unit, .. }
             | Self::HazardProtection { unit }
+            | Self::EmergencyPower { unit, .. }
+            | Self::ElevatedStorage { unit, .. }
             | Self::Recharge { unit, .. }
             | Self::Desalination { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
@@ -400,7 +415,10 @@ impl Action {
             | Self::Pipeline { capacity_m3d, .. }
             | Self::Recharge { capacity_m3d, .. }
             | Self::Desalination { capacity_m3d, .. } => *capacity_m3d,
-            Self::FloodProtection { persons, .. } => *persons,
+            Self::FloodProtection { persons, .. } | Self::EmergencyPower { persons, .. } => {
+                *persons
+            }
+            Self::ElevatedStorage { capacity_m3, .. } => *capacity_m3,
             Self::Hydropower { capacity_mw, .. }
             | Self::PumpedStorage { capacity_mw, .. }
             | Self::PowerPark { capacity_mw, .. } => *capacity_mw,
@@ -754,6 +772,8 @@ pub struct Campaign {
     pub hydro: Option<crate::hydro::Hydro>,
     /// Hourly wind and solar generation (`power.rs`), only with the hourly electricity balance.
     power: Option<crate::power::Power>,
+    /// Large outages of electricity (`actions/outage.rs`); `None` unless the region enables them.
+    outages: Option<crate::outages::Outages>,
     /// The energy mix of every season played.
     energy_history: Vec<upstream_game::energy::SeasonMix>,
     /// Ecological status of the rivers (`ecology_game.rs`); `None` without
@@ -975,6 +995,7 @@ impl Campaign {
             recharge_history: Vec::new(),
             hydro: None,
             power: None,
+            outages: None,
             energy_history: Vec::new(),
             ecology: None,
             hazards: None,
@@ -1161,6 +1182,10 @@ impl Campaign {
             campaign.power = crate::power::Power::load(package_dir, regions_dir, region, units)?;
             if let Some(p) = campaign.power.as_mut() {
                 p.set_yields(game.package())?;
+            }
+            if let Some(p) = &campaign.power {
+                campaign.outages =
+                    crate::outages::Outages::load(regions_dir, region, p, game.package())?;
             }
         }
         // Hydropower storage round: the own stores of storage plants become synthetic
@@ -1413,7 +1438,9 @@ impl Campaign {
                 | Action::PowerPark { .. }
                 | Action::FishPass { .. }
                 | Action::RiverRestoration { .. }
-                | Action::HazardProtection { .. } => {}
+                | Action::HazardProtection { .. }
+                | Action::EmergencyPower { .. }
+                | Action::ElevatedStorage { .. } => {}
             }
         }
         infra
@@ -1719,6 +1746,20 @@ impl Campaign {
                 &mut warnings,
             )?,
             Action::HazardProtection { unit } => self.quote_hazard_protection(*unit)?,
+            Action::EmergencyPower { unit, .. } => {
+                let (persons, effect) = self.quote_emergency_power(&rows, *unit, &committed)?;
+                priced_units = Some(
+                    persons
+                        / self
+                            .cfg
+                            .project("emergency_power")
+                            .map_or(1.0, |d| d.unit_size),
+                );
+                effect
+            }
+            Action::ElevatedStorage { unit, capacity_m3 } => {
+                self.quote_elevated_storage(&rows, *unit, *capacity_m3, &committed)?
+            }
             Action::FishPass { unit, .. } => {
                 let open = self.open_barriers(game, *unit);
                 if open == 0 {
@@ -1987,6 +2028,12 @@ impl Campaign {
             }
             Action::FloodProtection { unit, persons } => {
                 *persons = self.flood_zone_people(&self.demand_now(game), *unit);
+            }
+            Action::EmergencyPower { unit, persons } => {
+                *persons = self
+                    .demand_now(game)
+                    .get(*unit)
+                    .map_or(0.0, |r| r.connected_population);
             }
             Action::FishPass { unit, barriers } => {
                 *barriers = self.open_barriers(game, *unit) as f64;
@@ -2798,21 +2845,13 @@ impl Campaign {
         self.prepare(game)?;
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
-        let report = game
+        let mut report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
         // The abstraction of the public wells and springs (the recharge areas of the protection
         // zones, `actions/zoning.rs`).
         self.step_intakes(game, &report.allocations);
         // Hydropower of the season on the simulated flows, with the laws in force.
-        if let Some(w) = game.take_season_water() {
-            self.explain
-                .remember(crate::explain::record::SeasonWater::new(
-                    (report.year, report.season),
-                    w,
-                    &report.allocations,
-                ));
-        }
         let hydro_season = self.hydro.as_mut().map(|h| {
             h.step_season(
                 date.season_year(),
@@ -2823,6 +2862,36 @@ impl Campaign {
                 self.inputs.peaking_limit_level,
             )
         });
+        let energy = hydro_season.as_ref().map(|hs| {
+            let mut energy = upstream_game::energy::EnergySummary {
+                season_in_year: date.season().index(),
+                year: date.season_year(),
+                hydro_gwh: hs.national_gwh,
+                hydro_ref_gwh: hs.national_ref_gwh,
+                player_plants_gwh: hs.player_gwh,
+                river_stress: hs.river_stress,
+                hydro_loss_share: hs.loss_share,
+                pumped_mw: self.inputs.capacity.pumped_storage_mw,
+                peak_shift_gwh: hs.peak_shift_gwh,
+                ..Default::default()
+            };
+            // Degree days of the season against the weather the electricity record belongs to.
+            self.degree_days(game, &report, &mut energy);
+            self.power_hours(game, &report, &mut energy);
+            energy
+        });
+        // Large outages take their share off the delivered water before anybody counts it.
+        let outage = energy
+            .as_ref()
+            .and_then(|e| self.outage_season(game, &mut report, e, &rows));
+        if let Some(w) = game.take_season_water() {
+            self.explain
+                .remember(crate::explain::record::SeasonWater::new(
+                    (report.year, report.season),
+                    w,
+                    &report.allocations,
+                ));
+        }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
         let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
         if self.owners.has_foreign() {
@@ -2848,22 +2917,8 @@ impl Campaign {
         if let Some(index) = self.score_ecology(game, &report, hydro_season.as_ref(), date) {
             summary.ecology_index = index;
         }
-        if let Some(hs) = &hydro_season {
-            summary.energy = upstream_game::energy::EnergySummary {
-                season_in_year: date.season().index(),
-                year: date.season_year(),
-                hydro_gwh: hs.national_gwh,
-                hydro_ref_gwh: hs.national_ref_gwh,
-                player_plants_gwh: hs.player_gwh,
-                river_stress: hs.river_stress,
-                hydro_loss_share: hs.loss_share,
-                pumped_mw: self.inputs.capacity.pumped_storage_mw,
-                peak_shift_gwh: hs.peak_shift_gwh,
-                ..Default::default()
-            };
-            // Degree days of the season against the weather the electricity record belongs to.
-            self.degree_days(game, &report, &mut summary.energy);
-            self.power_hours(game, &report, &mut summary.energy);
+        if let (Some(hs), Some(energy)) = (&hydro_season, energy) {
+            summary.energy = energy;
             // Without the ecology model the diversion reaches count in the flow-based index like
             // the unit reaches.
             let unit_days = report.daily_unit_outflow_m3s.len()
@@ -2874,6 +2929,9 @@ impl Campaign {
             }
         }
 
+        if let Some(o) = &outage {
+            (summary.power_closed, summary.power_served) = self.power_closed(o);
+        }
         // River ice jams, debris flows and avalanches that hit the supply works of the season.
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
@@ -2908,6 +2966,9 @@ impl Campaign {
             .collect();
         let next_uid = self.state.next_uid;
         let mut turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
+        turn.outages = outage.map_or(Vec::new(), |o| {
+            o.events.into_iter().map(|e| e.report).collect()
+        });
         self.state = turn.state.clone();
         if let Some(m) = self.state.energy.last()
             && self.energy_history.last() != Some(m)
@@ -2944,6 +3005,7 @@ impl Campaign {
 
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
+        messages.extend(self.outage_messages(&turn.outages));
         messages.extend(removed.iter().map(|(_, action, operating)| Message {
             kind: "finished".into(),
             text: if *operating {
@@ -3543,7 +3605,9 @@ impl Campaign {
                 | Action::PowerPark { .. }
                 | Action::FishPass { .. }
                 | Action::RiverRestoration { .. }
-                | Action::HazardProtection { .. } => {}
+                | Action::HazardProtection { .. }
+                | Action::EmergencyPower { .. }
+                | Action::ElevatedStorage { .. } => {}
             }
         }
         // Floodplain, storm-water and soil orders as if finished; a soil law through `inputs`.
@@ -4307,6 +4371,7 @@ mod landscape_tests;
 mod levers_tests;
 pub mod news;
 pub mod orders;
+mod outage;
 #[cfg(test)]
 mod ownership_tests;
 mod parks;
@@ -4408,5 +4473,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones, power }
+    runtime { history, preview_base, weather_normals, population_zones, power, outages }
 } }

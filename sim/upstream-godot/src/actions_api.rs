@@ -227,6 +227,14 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
         "hazard_protection" => Action::HazardProtection {
             unit: unit_arg(d, "unit", units)?,
         },
+        "emergency_power" => Action::EmergencyPower {
+            unit: unit_arg(d, "unit", units)?,
+            persons: 0.0,
+        },
+        "elevated_storage" => Action::ElevatedStorage {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_m3: f(d, "capacity_m3", 1000.0),
+        },
         "wind_park" | "solar_park" => Action::PowerPark {
             unit: unit_arg(d, "unit", units)?,
             kind: crate::power_parks::ParkKind::parse(kind)

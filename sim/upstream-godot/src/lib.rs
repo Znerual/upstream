@@ -47,6 +47,7 @@ pub mod load_progress;
 mod load_thread;
 mod modes_api;
 mod news_api;
+pub mod outages;
 pub mod ownership;
 pub mod package;
 mod package_api;

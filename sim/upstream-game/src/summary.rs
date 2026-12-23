@@ -22,6 +22,7 @@ pub enum ReasonKind {
     OutrankedAtSource,
     LinkCapacity,
     TreatmentCapacity,
+    PowerOutage,
 }
 
 impl ReasonKind {
@@ -36,6 +37,7 @@ impl ReasonKind {
             ShortageReason::OutrankedAtSource { .. } => ReasonKind::OutrankedAtSource,
             ShortageReason::LinkCapacity { .. } => ReasonKind::LinkCapacity,
             ShortageReason::TreatmentCapacity => ReasonKind::TreatmentCapacity,
+            ShortageReason::PowerOutage => ReasonKind::PowerOutage,
         }
     }
 }
@@ -482,10 +484,14 @@ pub struct SeasonSummary {
     /// the save, without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unit_supply: Vec<UnitWater>,
-    /// Outage of electricity and water in the season for the economic model, in the order of its states (`economy2::Tables::states`)
-    /// and products. The loss that it brings is the model's; costs of an outage model must not be added to it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outage: Option<crate::economy2::shock::Outage>,
+    /// Share of the season's capacity that large outages close by cell of the economic model (`state * products +
+    /// product`, `outage::EconomyOutage::closed_cells`); empty, and absent from the save, without an outage or the model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power_closed: Vec<f64>,
+    /// Share of the electricity demand served in an outage by state and week (`state * 13 + week`, `outage::EconomyOutage::weekly`):
+    /// tells the economic model in which weeks the capacity of `power_closed` is lost; empty: spread over the season.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power_served: Vec<f64>,
 }
 
 impl SeasonSummary {
@@ -519,7 +525,8 @@ impl SeasonSummary {
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
             unit_supply: Vec::new(),
-            outage: None,
+            power_closed: Vec::new(),
+            power_served: Vec::new(),
         }
     }
 
@@ -753,7 +760,8 @@ impl SummaryBuilder {
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
-            outage: None,
+            power_closed: Vec::new(),
+            power_served: Vec::new(),
             unit_supply: self
                 .units
                 .unwrap_or_default()

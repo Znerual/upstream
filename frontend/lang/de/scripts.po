@@ -312,6 +312,14 @@ msgid "Click a unit in the mountains. Check dams, retention basins and snow brid
 msgstr "Ein Teilgebiet in den Bergen anklicken. Sperren, Rückhaltebecken und Schneebrücken schützen Fassungen, Quellen und Leitungen: Muren und Lawinen beschädigen sie seltener."
 
 #: frontend/scripts/action_panels.gd
+msgid "Click a unit. Generating sets and fuel for three days keep its waterworks running when the electricity fails."
+msgstr "Auf ein Teilgebiet klicken. Notstromaggregate und Treibstoff für drei Tage halten seine Wasserwerke in Betrieb, wenn der Strom ausfällt."
+
+#: frontend/scripts/action_panels.gd
+msgid "Click a unit. Water from tanks above the towns flows without pumps: some hours more when the electricity fails."
+msgstr "Auf ein Teilgebiet klicken. Wasser aus Behältern oberhalb der Orte fließt ohne Pumpen: einige Stunden mehr, wenn der Strom ausfällt."
+
+#: frontend/scripts/action_panels.gd
 msgid "Click a unit with a straightened or built river. Widen the bed, take out bank protection and let the river shift; the animals follow over years."
 msgstr "Ein Teilgebiet mit begradigtem oder verbautem Fluss anklicken. Das Bett wird breiter, die Ufersicherung kommt heraus, der Fluss darf sich verlagern; die Tiere folgen über Jahre."
 
@@ -1002,6 +1010,14 @@ msgstr "Fischaufstieg"
 #: frontend/scripts/actions.gd
 msgid "Protection"
 msgstr "Schutzbau"
+
+#: frontend/scripts/actions.gd
+msgid "Emergency power"
+msgstr "Notstrom"
+
+#: frontend/scripts/actions.gd
+msgid "Elevated tanks"
+msgstr "Hochbehälter"
 
 #: frontend/scripts/actions.gd
 msgid "choose a tool"

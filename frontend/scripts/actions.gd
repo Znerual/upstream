@@ -6,7 +6,7 @@ extends RefCounted
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
 ## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care,
 ## hydropower, hydropower_upgrade, pumped_storage, wind_park, solar_park, river_restoration, fish_pass, hazard_protection, infiltration_basin, injection_well,
-## bank_filtration, desalination.
+## bank_filtration, desalination, emergency_power, elevated_storage.
 
 signal tool_changed
 signal selection_changed
@@ -59,6 +59,9 @@ const TOOLS := [
 	{"id": "fish_pass", "name": "Fish pass", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "ecology"},
 	# Torrent and avalanche protection of a unit's supply works (docs/modules/hazards.md).
 	{"id": "hazard_protection", "name": "Protection", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "hazards"},
+	# Water through a large outage of electricity (docs/modules/outage.md); shown when the game has them.
+	{"id": "emergency_power", "name": "Emergency power", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "outages"},
+	{"id": "elevated_storage", "name": "Elevated tanks", "param": "capacity_m3", "min": 250.0, "max": 20000.0, "step": 250.0, "default": 1000.0, "unit": "m3", "needs": "outages"},
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
@@ -171,6 +174,8 @@ func tool_available(id: String) -> bool:
 			return api.energy_status().get("available", false)
 		"parks":
 			return api.energy_status().get("parks_available", false)
+		"outages":
+			return api.energy_status().get("outages_available", false)
 		"ecology":
 			return api.ecology_status().get("available", false)
 		"hazards":
@@ -231,14 +236,14 @@ func params(hover_unit := -1) -> Dictionary:
 	var def := tool_def(tool)
 	var p := {}
 	match tool:
-		"reservoir", "wells", "treatment", "hydropower", "hydropower_upgrade", "pumped_storage", "wind_park", "solar_park", "infiltration_basin", "injection_well", "bank_filtration", "desalination":
+		"reservoir", "wells", "treatment", "hydropower", "hydropower_upgrade", "pumped_storage", "wind_park", "solar_park", "infiltration_basin", "injection_well", "bank_filtration", "desalination", "elevated_storage":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))
 		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip", "river_restoration":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
-		"flood_protection", "fish_pass", "hazard_protection":
+		"flood_protection", "fish_pass", "hazard_protection", "emergency_power":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 		"pipeline":
 			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit
