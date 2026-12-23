@@ -61,7 +61,7 @@ Austrian package, both switches on, from 2015 to autumn 2021 without decisions (
   348 million EUR, all supplied after about 16 h. The balance itself never gave a collapse by stress in these years.
 - Water: four seasons with a forced collapse each, 2016 to 2017. In the last one the households lose 26,534 m3 for want of electricity, with emergency power in every town 2,542 m3 (ignored test `real_blackout`).
 - Economic model: tested on its small country with a closed share handed in through the season summary; no run of the Austrian economy with outages yet.
-- Time of the outage part of a season with the hourly balance it needs: 4 to 7 ms, with or without events, on a busy machine. The target of 5 ms without an event is **missed at times**; that of 50 ms with one is met. The model alone takes 0.002 to
+- Time of the outage part of a season with the hourly balance it needs: 4.5 to 9.9 ms in the four seasons without an event, up to 13 ms with 23 events, on a busy machine. The target of 5 ms without an event is **missed** in three of the four; that of 50 ms with one is met. The model alone takes 0.002 to
   0.07 ms, so the time goes into the balance and the weather of the units.
 
 Saves (`save_check compare`, MessagePack, SHA-256): against a build of main (c61141c) identical files in two cases, 1950 with all switches off and 2015 with the hourly balance on and the outages off. With outages on, a
