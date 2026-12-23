@@ -347,16 +347,6 @@ pub struct ClaimResult {
 }
 
 impl ClaimResult {
-    /// Delivers only the share `factor` of the water, for `reason`; the withdrawals stay.
-    pub fn cut(&mut self, factor: f64, reason: ShortageReason) {
-        let lost = self.delivered_m3d * (1.0 - factor.clamp(0.0, 1.0));
-        if lost > 0.0 {
-            self.delivered_m3d -= lost;
-            self.shortage_m3d += lost;
-            self.reasons.push(reason);
-        }
-    }
-
     /// One-line explanation of the shortage for the game's "why" panel.
     pub fn explain(&self) -> String {
         if self.reasons.is_empty() {
@@ -372,6 +362,22 @@ impl ClaimResult {
             why.join("; ")
         )
     }
+}
+
+/// Water that a claim did not take after all: what stays at its sources, and what does not come back.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Unused {
+    pub withdrawals: Vec<(SourceKind, f64)>,
+    pub returns: Vec<ReturnFlow>,
+}
+
+/// Why a claim takes less than it was given ([`Allocation::cut_use`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cut {
+    /// The users go short, for this reason.
+    Short(ShortageReason),
+    /// The users ask for less.
+    NoDemand,
 }
 
 /// Complete result of one allocation.
@@ -399,6 +405,63 @@ impl Allocation {
             .filter(|c| c.sector == sector)
             .map(|c| c.shortage_m3d)
             .sum()
+    }
+
+    /// Takes only the share `factor` of what claim `claim` was given: withdrawals, losses, consumption
+    /// and return flows shrink with it. `nodes` are those of the allocation. Returns the difference.
+    pub fn cut_use(&mut self, nodes: &[Node], claim: usize, factor: f64, why: Cut) -> Unused {
+        let mut out = Unused::default();
+        let gone = 1.0 - factor.clamp(0.0, 1.0);
+        if gone <= 0.0 || self.claims[claim].delivered_m3d <= 0.0 {
+            return out;
+        }
+        let node = self.claims[claim].node;
+        let first = self.claims.partition_point(|c| c.node < node);
+        let c = &mut self.claims[claim];
+        let demand = &nodes[node].demands[claim - first];
+        let less = gone * c.delivered_m3d;
+        c.delivered_m3d -= less;
+        match why {
+            Cut::Short(reason) => {
+                c.shortage_m3d += less;
+                c.reasons.push(reason);
+            }
+            Cut::NoDemand => c.requested_m3d -= less,
+        }
+        let mut withdrawn = 0.0;
+        for (source, m3) in &mut c.withdrawals {
+            let less = gone * *m3;
+            *m3 -= less;
+            withdrawn += less;
+            self.source_withdrawal_m3d[*source] -= less;
+            out.withdrawals.push((self.source_kind[*source], less));
+        }
+        let (used_up, lost) = split_use(
+            node,
+            &nodes[node],
+            demand,
+            withdrawn,
+            less,
+            &mut out.returns,
+        );
+        self.consumed_m3d -= used_up;
+        self.lost_m3d -= lost;
+        // The return flows stand in the order of the nodes, as `allocate` writes them.
+        let from = self.return_flows.partition_point(|f| f.node < node);
+        let of_node = self.return_flows[from..].partition_point(|f| f.node == node);
+        let flows = &mut self.return_flows[from..from + of_node];
+        for r in &out.returns {
+            let mut rest = r.m3d;
+            for f in flows
+                .iter_mut()
+                .filter(|f| (f.kind, f.target) == (r.kind, r.target))
+            {
+                let part = rest.min(f.m3d);
+                f.m3d -= part;
+                rest -= part;
+            }
+        }
+        out
     }
 
     /// Withdrawal from each river reach, m3/day (to subtract before routing).
@@ -663,39 +726,9 @@ pub(super) fn allocate_inner(
         for &(s, v) in &c.withdrawals {
             source_withdrawal[s] += v;
         }
-        // Split the withdrawal: treatment residual, leakage, delivery.
-        let (residual, leakage) = if c.public {
-            let t = node.treatment_loss_fraction.clamp(0.0, 0.99);
-            let l = node.network_loss_fraction.clamp(0.0, 0.99);
-            (withdrawn * t, withdrawn * (1.0 - t) * l)
-        } else {
-            (0.0, 0.0)
-        };
-        let cons = c.delivered * d.consumptive_fraction.clamp(0.0, 1.0);
-        consumed += cons;
-        let back = c.delivered - cons;
-        let ctx = Route {
-            node: c.node,
-            n: node,
-        };
-        if residual > 0.0 {
-            lost += ctx.emit(&mut returns, ReturnKind::TreatmentResidual, residual, 0.0);
-        }
-        if leakage > 0.0 {
-            let aq = node.leak_aquifer_share.clamp(0.0, 1.0);
-            lost += ctx.emit_leak(&mut returns, leakage, aq);
-        }
-        if back > 0.0 {
-            let (kind, aq) = match c.sector {
-                Sector::Agriculture | Sector::Livestock => (
-                    ReturnKind::Agricultural,
-                    node.agri_aquifer_share.clamp(0.0, 1.0),
-                ),
-                Sector::Energy => (ReturnKind::Cooling, 0.0),
-                _ => (ReturnKind::Wastewater, 0.0),
-            };
-            lost += ctx.emit(&mut returns, kind, back, aq);
-        }
+        let (used_up, missing) = split_use(c.node, node, d, withdrawn, c.delivered, &mut returns);
+        consumed += used_up;
+        lost += missing;
         let reasons = if shortage > EPS {
             explain_claim(
                 &c,
@@ -730,6 +763,51 @@ pub(super) fn allocate_inner(
         lost_m3d: lost,
     };
     (allocation, net)
+}
+
+/// Splits a withdrawal into treatment residual, leakage and delivery and adds the return flows to `out`.
+/// Returns the water consumed and the water lost without a target.
+fn split_use(
+    index: usize,
+    node: &Node,
+    d: &NodeDemand,
+    withdrawn: f64,
+    delivered: f64,
+    out: &mut Vec<ReturnFlow>,
+) -> (f64, f64) {
+    let (residual, leakage) = if d.public {
+        let t = node.treatment_loss_fraction.clamp(0.0, 0.99);
+        let l = node.network_loss_fraction.clamp(0.0, 0.99);
+        (withdrawn * t, withdrawn * (1.0 - t) * l)
+    } else {
+        (0.0, 0.0)
+    };
+    let consumed = delivered * d.consumptive_fraction.clamp(0.0, 1.0);
+    let back = delivered - consumed;
+    let ctx = Route {
+        node: index,
+        n: node,
+    };
+    let mut lost = 0.0;
+    if residual > 0.0 {
+        lost += ctx.emit(out, ReturnKind::TreatmentResidual, residual, 0.0);
+    }
+    if leakage > 0.0 {
+        let aq = node.leak_aquifer_share.clamp(0.0, 1.0);
+        lost += ctx.emit_leak(out, leakage, aq);
+    }
+    if back > 0.0 {
+        let (kind, aq) = match d.sector {
+            Sector::Agriculture | Sector::Livestock => (
+                ReturnKind::Agricultural,
+                node.agri_aquifer_share.clamp(0.0, 1.0),
+            ),
+            Sector::Energy => (ReturnKind::Cooling, 0.0),
+            _ => (ReturnKind::Wastewater, 0.0),
+        };
+        lost += ctx.emit(out, kind, back, aq);
+    }
+    (consumed, lost)
 }
 
 struct Route<'a> {
@@ -1325,6 +1403,63 @@ mod tests {
         close(a.return_to_reaches_m3d(3)[2], 600.0 + w * 0.05);
         close(a.consumed_m3d, 200.0);
         close(a.lost_m3d, w * 0.95 * 0.2 * 0.5);
+    }
+
+    /// Cutting a claim to a share afterwards gives what the allocation of the smaller demand gives, and the
+    /// difference is handed out.
+    #[test]
+    fn unused_water_is_the_difference_to_the_smaller_demand() {
+        let s = [river(10_000.0)];
+        let node = |first: f64| {
+            let mut a = demand(Sector::Household, first);
+            a.public = true;
+            a.consumptive_fraction = 0.25;
+            let b = demand(Sector::Industry, 300.0);
+            let mut n = Node::new(vec![a, b], vec![link(0)]);
+            n.network_loss_fraction = 0.2;
+            n.treatment_loss_fraction = 0.05;
+            n.return_reach = Some(0);
+            n.return_cell = Some(1);
+            n.leak_aquifer_share = 0.5;
+            n
+        };
+        let l = law(Model::Proportional);
+        let nodes = [node(800.0)];
+        let whole = allocate(&s, &nodes, &l);
+        let small = allocate(&s, &[node(200.0)], &l);
+        for why in [Cut::NoDemand, Cut::Short(ShortageReason::PowerOutage)] {
+            let mut cut = whole.clone();
+            let unused = cut.cut_use(&nodes, 0, 0.25, why.clone());
+            close(cut.claims[0].delivered_m3d, 200.0);
+            let short = matches!(why, Cut::Short(_));
+            close(cut.claims[0].shortage_m3d, if short { 600.0 } else { 0.0 });
+            close(cut.source_withdrawal_m3d[0], small.source_withdrawal_m3d[0]);
+            close(cut.consumed_m3d, small.consumed_m3d);
+            close(cut.lost_m3d, small.lost_m3d);
+            close(
+                cut.return_to_reaches_m3d(1)[0],
+                small.return_to_reaches_m3d(1)[0],
+            );
+            close(
+                cut.return_to_cells_m3d(2)[1],
+                small.return_to_cells_m3d(2)[1],
+            );
+            let gone: f64 = unused.withdrawals.iter().map(|w| w.1).sum();
+            close(
+                gone,
+                whole.source_withdrawal_m3d[0] - small.source_withdrawal_m3d[0],
+            );
+            let back: f64 = unused.returns.iter().map(|r| r.m3d).sum();
+            let returned = |a: &Allocation| a.return_flows.iter().map(|r| r.m3d).sum::<f64>();
+            close(back, returned(&whole) - returned(&small));
+        }
+        // Nothing to cut.
+        let mut same = whole.clone();
+        assert_eq!(
+            same.cut_use(&nodes, 1, 1.0, Cut::NoDemand),
+            Unused::default()
+        );
+        assert_eq!(same, whole);
     }
 
     #[test]

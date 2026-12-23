@@ -1,7 +1,7 @@
 //! Checks of the outage model against records, and its cost.
 //!
 //! ```text
-//! cargo run --release -p upstream-game --example outage_check -- <repo> <region> fit
+//! cargo run --release -p upstream-game --example outage_check -- <repo> <region> rates
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> replay
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> portugal
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> frequency
@@ -9,7 +9,8 @@
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> time
 //! ```
 //!
-//! `fit` scans the pick-up rate on Italy 2003, `replay` compares both recorded blackouts, `portugal`
+//! `rates` estimates the pick-up rate from the recorded restorations, `replay` compares two of them hour by
+//! hour, `portugal`
 //! asks what holds the second one back, `frequency`
 //! draws 20,000 years against the outage statistics, `cases` runs nationwide blackouts with different boundary
 //! conditions, and `time` measures the cost per season.
@@ -17,7 +18,8 @@
 use std::path::Path;
 use std::time::Instant;
 
-use upstream_game::outage::params::PlantKind;
+use upstream_game::outage::params::{Law, PlantKind};
+use upstream_game::outage::recorded::{self, DRIVERS, Fit, Recorded, Sample, held_out};
 use upstream_game::outage::replay::{IBERIA_2025, ITALY_2003, Replay};
 use upstream_game::outage::report::Trigger;
 use upstream_game::outage::trigger::{Cause, Collapse, HourStress, collapse_probability};
@@ -68,7 +70,7 @@ fn blackout(m: &OutageModel, neighbours: bool) -> Trigger {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, repo, region, mode] = &args[..] else {
-        panic!("usage: outage_check <repo> <region> fit|replay|portugal|frequency|cases|time");
+        panic!("usage: outage_check <repo> <region> rates|replay|portugal|frequency|cases|time");
     };
     let regions = Path::new(repo).join("regions");
     let read = |f: &str| std::fs::read_to_string(regions.join(f)).expect("table");
@@ -80,39 +82,78 @@ fn main() {
     let iberia = Replay::parse(IBERIA_2025).expect("Iberia");
 
     match mode.as_str() {
-        "fit" => {
-            for k in 5..=20 {
-                let mut p = model.params.clone();
-                p.pickup_share_per_h.value = k as f64 / 100.0;
-                let runs = italy.run(&p, RUNS);
-                let c = italy.measured[0].compare(&runs);
-                let rms =
-                    (c.iter().map(|q| (q.2 - q.1).powi(2)).sum::<f64>() / c.len() as f64).sqrt();
-                println!("{:.2}: {} rms {rms:.3}", k as f64 / 100.0, line(&c));
+        "rates" => {
+            let cases = recorded::parse(recorded::CASES, recorded::CURVES).expect("cases");
+            println!("case: lost GW, live neighbours, hours to 5, 20, 50, 80 %, rate per h");
+            for c in &cases {
+                let t = |x| c.time_to(x).map_or("-".into(), |h| format!("{h:.1}"));
+                println!(
+                    "{}: {:.2} {} {} {} {} {} {:?}",
+                    c.id,
+                    c.lost_mw / 1000.0,
+                    c.live,
+                    t(0.05),
+                    t(0.2),
+                    t(0.5),
+                    t(0.8),
+                    c.rate_per_h().map(|r| (r * 1000.0).round() / 1000.0)
+                );
+            }
+            for (what, value) in [
+                ("rate", Recorded::rate_per_h as fn(&Recorded) -> Option<f64>),
+                (
+                    "rate, records from 20 % or below",
+                    Recorded::close_rate_per_h,
+                ),
+                ("delay", Recorded::delay_h),
+            ] {
+                let samples: Vec<(usize, Sample)> = cases
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(k, c)| Some((k, Sample::new(c, value(c)?))))
+                    .collect();
+                let all: Vec<Sample> = samples.iter().map(|s| s.1).collect();
+                println!("{what}, {} cases", all.len());
+                for d in DRIVERS {
+                    let fit = Fit::new(d, &all).expect("fit");
+                    println!(
+                        "  {d:?}: coefficients {:.3?} +- {:.3?}, spread {:.2}, held out (half, one) {:.2?}",
+                        fit.coefficients,
+                        fit.standard_errors,
+                        fit.spread,
+                        held_out(d, &samples)
+                    );
+                }
             }
         }
         "replay" => {
-            for r in [&italy, &iberia] {
-                let runs = r.run(&model.params, RUNS);
+            // Rate and delay of the event itself, then the drawn ones.
+            let cases = recorded::parse(recorded::CASES, recorded::CURVES).expect("cases");
+            for (r, id) in [(&italy, "italy_2003"), (&iberia, "spain_2025")] {
+                let own = cases.iter().find(|c| c.id == id).expect("case");
+                let (rate, first) = (own.rate_per_h().unwrap(), own.delay_h().unwrap());
                 println!("{}", r.name);
-                for m in &r.measured {
-                    println!(
-                        "  {} (hour: recorded / model): {}",
-                        m.what,
-                        line(&m.compare(&runs))
-                    );
-                    let gwh = runs
-                        .iter()
-                        .map(|x| {
-                            m.nodes
-                                .iter()
-                                .map(|n| x.states[*n].unserved_mwh())
-                                .sum::<f64>()
-                        })
-                        .sum::<f64>()
-                        / runs.len() as f64
-                        / 1e3;
-                    println!("  not supplied {gwh:.0} GWh, recorded {:?}", m.unserved_gwh);
+                for (what, runs) in [
+                    ("own pace", r.run_with(&model.params, rate, first, RUNS)),
+                    ("drawn", r.run(&model.params, RUNS)),
+                ] {
+                    for m in &r.measured {
+                        println!("  {what}, {}", m.what);
+                        println!("    recorded / model: {}", line(&m.compare(&runs)));
+                        let rank = m.rank(&runs);
+                        let rank: Vec<_> = rank.iter().map(|q| format!("{:.2}", q.2)).collect();
+                        println!("    share of the runs below the record: {}", rank.join(" "));
+                        let gwh = runs
+                            .iter()
+                            .flat_map(|x| m.nodes.iter().map(|n| x.states[*n].unserved_mwh()))
+                            .sum::<f64>()
+                            / runs.len() as f64
+                            / 1e3;
+                        println!(
+                            "    not supplied {gwh:.0} GWh, recorded {:?}",
+                            m.unserved_gwh
+                        );
+                    }
                 }
             }
         }
@@ -120,8 +161,11 @@ fn main() {
             // The recorded hours at which the two islands of Portugal stood for good (16:13 and 17:26), as
             // boundary condition: what is left is not a matter of failed starts.
             let mut p = model.params.clone();
-            let wait = |h: f64| h - p.preparation_h.value;
-            let (hydro, gas) = (wait(3.67), wait(4.88));
+            let (hydro, gas) = (3.67, 4.88);
+            // Hours of the starts counted from the collapse.
+            p.first_load_h.value = Law::fixed(1e-3);
+            // Recorded pick-up rate of Portugal (mode `rates`).
+            p.pickup_share_per_h.value = Law::fixed(0.181);
             p.start_h.value.insert(PlantKind::Storage, hydro);
             p.start_h.value.insert(PlantKind::Gas, gas);
             p.start_success.value.values_mut().for_each(|x| *x = 1.0);

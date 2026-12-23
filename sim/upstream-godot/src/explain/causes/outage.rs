@@ -269,7 +269,11 @@ impl Outage<'_, '_> {
         for (key, id, there) in [
             ("outage.where", "outage_where", true),
             ("outage.who", "outage_who", true),
-            ("outage.water", "outage_water", !e.water.is_empty()),
+            (
+                "outage.water",
+                "outage_water",
+                !e.water.is_empty() || e.sewage.is_some(),
+            ),
             ("outage.start", "outage_start", started),
         ] {
             if there {
@@ -360,11 +364,28 @@ impl Outage<'_, '_> {
     }
 
     fn water(&self, e: &EventReport) -> Option<Page> {
-        if e.water.is_empty() {
+        if e.water.is_empty() && e.sewage.is_none() {
             return None;
         }
         let units = self.units(|s| e.water.iter().any(|w| w.state == s));
         let mut page = self.b.page("outage_water", &[], units);
+        if let Some(s) = &e.sewage {
+            let people = format!("{:.0}", s.person_days);
+            let rise = format!("{:.1}", s.worst_bod_mg_l);
+            for (key, value) in [
+                (
+                    "figure.sewage",
+                    self.text("outage.sewage_people", &[("n", &people)]),
+                ),
+                (
+                    "figure.sewage_river",
+                    self.text("outage.sewage_rise", &[("n", &rise)]),
+                ),
+            ] {
+                page.figures
+                    .push(self.b.figure(key, Some(value), Source::Books));
+            }
+        }
         let mut list: Vec<_> = e.water.iter().collect();
         list.sort_by(|a, b| b.worst_share.total_cmp(&a.worst_share));
         for w in list {

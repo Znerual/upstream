@@ -25,3 +25,8 @@ source = "Order of the gas, biomass and waste plants that can run in a winter we
 value = 2670000.0
 status = "derived"
 source = "2,500,000 MWh of reservoirs and 170,000 MWh of pumped storage (power_balance.toml), all full."
+
+[sewage_kept]
+value = { organic = 0.34, nitrogen = 0.19, phosphorus = 0.35 }
+status = "derived"
+source = "Removal of the plants above 500 population equivalents in an unforeseen outage over the normal removal: COD 31 to 34 % of 95 %, N 11 to 19 % of 81 %, P 32 % of 92 % (BML and Umweltbundesamt, factsheet Strommangellage in der Abwasserentsorgung, reference year 2022, table and figure 5). Emergency power of the plants is in it: 163 of 312 plants, 6.1 of 11 million population equivalents, let the sewage out before the first stage."

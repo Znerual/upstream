@@ -139,6 +139,55 @@ pub struct ColdLoad {
     pub decay_h: f64,
 }
 
+/// A quantity of a restoration as recorded blackouts show it: lognormal, with a median that may depend
+/// on the size of the lost load and on neighbours that stayed in operation. Estimated by
+/// [`super::recorded`].
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Law {
+    /// Median for 1 GW of lost load without live neighbours.
+    pub median: f64,
+    /// Power of the lost load in GW.
+    pub size_exponent: f64,
+    /// Factor with live neighbours.
+    pub live_factor: f64,
+    /// Standard deviation of the logarithm between events.
+    pub spread: f64,
+    /// Range of the recorded cases; draws stay inside.
+    pub least: f64,
+    pub most: f64,
+}
+
+impl Law {
+    /// The same value in every event.
+    pub fn fixed(value: f64) -> Self {
+        Self {
+            median: value,
+            size_exponent: 0.0,
+            live_factor: 1.0,
+            spread: 0.0,
+            least: value,
+            most: value,
+        }
+    }
+
+    /// Value of an event that lies `deviation` standard deviations from the median.
+    pub fn at(&self, lost_mw: f64, live: bool, deviation: f64) -> f64 {
+        let size = (lost_mw / 1000.0).max(1e-3).powf(self.size_exponent);
+        let live = if live { self.live_factor } else { 1.0 };
+        (self.median * size * live * (self.spread * deviation).exp()).clamp(self.least, self.most)
+    }
+
+    fn valid(&self) -> bool {
+        self.median > 0.0
+            && self.live_factor > 0.0
+            && self.spread >= 0.0
+            && self.size_exponent.is_finite()
+            && self.least > 0.0
+            && self.least <= self.most
+    }
+}
+
 /// `regions/common/outage.toml`.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,7 +208,8 @@ pub struct OutageParams {
     pub weather_share: Sourced<ShareLimits>,
     pub heat: Sourced<Heat>,
     pub escalation_at_full_loss: Sourced<f64>,
-    pub preparation_h: Sourced<f64>,
+    /// Hours from the collapse until 5 % of the lost load is back.
+    pub first_load_h: Sourced<Law>,
     pub start_h: Sourced<BTreeMap<PlantKind, f64>>,
     pub start_success: Sourced<BTreeMap<PlantKind, f64>>,
     pub retry_h: Sourced<f64>,
@@ -167,13 +217,15 @@ pub struct OutageParams {
     pub unknown_storage_h: Sourced<f64>,
     pub turbine_efficiency: Sourced<f64>,
     pub border_delay_h: Sourced<f64>,
-    pub import_ramp_share_per_h: Sourced<f64>,
+    /// Rise of the imports per hour (share of the border capacity) over the pick-up rate of the event.
+    pub import_ramp_factor: Sourced<f64>,
     /// Usable share of the thermal rating of a line.
     pub line_factor: Sourced<f64>,
     pub tie_h: Sourced<f64>,
     pub sync_h: Sourced<f64>,
     pub follower: Sourced<Followers>,
-    pub pickup_share_per_h: Sourced<f64>,
+    /// Share of the load that can be switched on per hour.
+    pub pickup_share_per_h: Sourced<Law>,
     /// New load per hour of an island without the interconnected system, share of its running plants.
     pub island_pickup_share_per_h: Sourced<f64>,
     pub cold_load: Sourced<ColdLoad>,
@@ -222,8 +274,6 @@ impl OutageParams {
         }
         for (name, s) in [
             ("turbine_efficiency", &p.turbine_efficiency),
-            ("import_ramp_share_per_h", &p.import_ramp_share_per_h),
-            ("pickup_share_per_h", &p.pickup_share_per_h),
             ("island_pickup_share_per_h", &p.island_pickup_share_per_h),
             ("restored_share", &p.restored_share),
             ("line_factor", &p.line_factor),
@@ -232,7 +282,7 @@ impl OutageParams {
         }
         for (name, s) in [
             ("external_rate_per_year", &p.external_rate_per_year),
-            ("preparation_h", &p.preparation_h),
+            ("import_ramp_factor", &p.import_ramp_factor),
             ("weather_spread", &p.weather_spread),
             ("tank_most_h", &p.tank_most_h),
             ("retry_h", &p.retry_h),
@@ -246,6 +296,12 @@ impl OutageParams {
             ("water_refill_h", &p.water_refill_h),
         ] {
             check(name, s, time(s.value))?;
+        }
+        for (name, s) in [
+            ("first_load_h", &p.first_load_h),
+            ("pickup_share_per_h", &p.pickup_share_per_h),
+        ] {
+            check(name, s, s.value.valid())?;
         }
         let s = &p.stress.value;
         let ok = share(s.import_share) && s.factor_at_limit >= 1.0 && s.factor_unserved >= 1.0;
@@ -311,6 +367,16 @@ pub struct RegionOutage {
     pub storage_mw: Sourced<f64>,
     pub storage_mwh: Sourced<f64>,
     pub thermal_mw: Sourced<f64>,
+    pub sewage_kept: Sourced<SewageKept>,
+}
+
+/// Removal of the waste water plants of the country without the grid, over their normal removal.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SewageKept {
+    pub organic: f64,
+    pub nitrogen: f64,
+    pub phosphorus: f64,
 }
 
 impl RegionOutage {
@@ -324,6 +390,11 @@ impl RegionOutage {
         ] {
             check(name, s, s.value.is_finite() && s.value >= 0.0)?;
         }
+        let k = &p.sewage_kept.value;
+        let ok = [k.organic, k.nitrogen, k.phosphorus]
+            .iter()
+            .all(|x| (0.0..=1.0).contains(x));
+        check("sewage_kept", &p.sewage_kept, ok)?;
         Ok(p)
     }
 }
@@ -445,6 +516,13 @@ pub struct Sector {
     pub restart_h: f64,
     /// Share of the output that needs electricity.
     pub dependence: f64,
+}
+
+impl Sector {
+    /// Mining and manufacturing: sections B and C of NACE.
+    pub fn is_industry(&self) -> bool {
+        !self.products.is_empty() && self.products.iter().all(|p| p.starts_with(['B', 'C']))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

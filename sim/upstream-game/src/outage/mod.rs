@@ -19,6 +19,7 @@
 
 pub mod consequence;
 pub mod params;
+pub mod recorded;
 pub mod replay;
 pub mod report;
 pub mod restore;

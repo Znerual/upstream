@@ -81,6 +81,20 @@ impl SeasonRecord {
         }
     }
 
+    /// Books water that was not used after all (`crate::game::UnusedWater`): `river_m3` is what the
+    /// outflow of every unit gains.
+    pub fn book_unused(&mut self, w: &crate::game::UnusedWater, river_m3: &[f64]) {
+        for (u, f) in self.ledger.flows.iter_mut().enumerate() {
+            f.from_river -= w.from_river[u];
+            f.from_springs -= w.from_springs[u];
+            f.from_wells -= w.from_wells[u];
+            f.returned -= w.returned_river[u] + w.returned_ground[u];
+            f.returned_ground -= w.returned_ground[u];
+            f.outflow += river_m3[u];
+            self.ledger.change[u].groundwater += w.from_wells[u] - w.returned_ground[u];
+        }
+    }
+
     pub fn finish(&mut self, basin: &Basin) {
         self.ledger.finish(basin);
         for (u, p) in self.peaks.iter_mut().enumerate() {

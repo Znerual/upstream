@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::params::{OutageParams, PlantKind};
+use super::params::{Law, OutageParams, PlantKind};
 use super::restore::{Border, Node, Profile, Restoration, Situation, Source, restore};
 
 type Points = Vec<(f64, f64)>;
@@ -128,6 +128,20 @@ impl Replay {
         }
     }
 
+    /// Courses with a given pick-up rate and hours to the first load, for the seeds `0..runs`.
+    pub fn run_with(
+        &self,
+        p: &OutageParams,
+        rate: f64,
+        first_h: f64,
+        runs: u64,
+    ) -> Vec<Restoration> {
+        let mut p = p.clone();
+        p.pickup_share_per_h.value = Law::fixed(rate);
+        p.first_load_h.value = Law::fixed(first_h);
+        self.run(&p, runs)
+    }
+
     /// Courses for the seeds `0..runs`.
     pub fn run(&self, p: &OutageParams, runs: u64) -> Vec<Restoration> {
         let sit = self.situation();
@@ -144,33 +158,50 @@ impl Measured {
     /// `(hour, recorded, modelled)`, the model as mean of the runs; both as share or both in MW.
     pub fn compare(&self, runs: &[Restoration]) -> Vec<(f64, f64, f64)> {
         let mean = |x: f64, share: bool| {
-            // The value of hour h stands for its middle.
-            let one = |r: &Restoration, h: usize| {
-                let of = |v: fn(&super::restore::Course) -> &Vec<f64>| {
-                    self.nodes
-                        .iter()
-                        .map(|n| v(&r.states[*n]).get(h).copied())
-                        .sum::<Option<f64>>()
-                };
-                match (of(|c| &c.served_mw), of(|c| &c.load_mw)) {
-                    (Some(s), Some(l)) if share => s / l,
-                    (Some(s), _) => s,
-                    _ if share => 1.0,
-                    _ => f64::NAN,
-                }
-            };
-            let sum: f64 = runs
-                .iter()
-                .map(|r| {
-                    let at = (x - 0.5).max(0.0);
-                    let (h, f) = (at.floor() as usize, at.fract());
-                    one(r, h) * (1.0 - f) + one(r, h + 1) * f
-                })
-                .sum();
-            sum / runs.len() as f64
+            runs.iter().map(|r| self.value(r, x, share)).sum::<f64>() / runs.len() as f64
         };
-        let shares = self.share.iter().map(|q| (q.0, q.1, mean(q.0, true)));
-        let powers = self.mw.iter().map(|q| (q.0, q.1, mean(q.0, false)));
+        self.points(mean)
+    }
+
+    /// `(hour, recorded, share of the runs below the record)`: 0 or 1 when the record lies outside of
+    /// everything that the model gives.
+    pub fn rank(&self, runs: &[Restoration]) -> Vec<(f64, f64, f64)> {
+        let recorded = |x: f64, share: bool| {
+            let points = if share { &self.share } else { &self.mw };
+            points.iter().find(|q| q.0 == x).map_or(0.0, |q| q.1)
+        };
+        self.points(|x, share| {
+            let most = recorded(x, share);
+            let below = runs.iter().filter(|r| self.value(r, x, share) < most);
+            below.count() as f64 / runs.len() as f64
+        })
+    }
+
+    fn points(&self, f: impl Fn(f64, bool) -> f64) -> Vec<(f64, f64, f64)> {
+        let shares = self.share.iter().map(|q| (q.0, q.1, f(q.0, true)));
+        let powers = self.mw.iter().map(|q| (q.0, q.1, f(q.0, false)));
         shares.chain(powers).collect()
+    }
+
+    /// Share or MW of one run at hour `x`.
+    fn value(&self, r: &Restoration, x: f64, share: bool) -> f64 {
+        // The value of hour h stands for its middle.
+        let one = |r: &Restoration, h: usize| {
+            let of = |v: fn(&super::restore::Course) -> &Vec<f64>| {
+                self.nodes
+                    .iter()
+                    .map(|n| v(&r.states[*n]).get(h).copied())
+                    .sum::<Option<f64>>()
+            };
+            match (of(|c| &c.served_mw), of(|c| &c.load_mw)) {
+                (Some(s), Some(l)) if share => s / l,
+                (Some(s), _) => s,
+                _ if share => 1.0,
+                _ => f64::NAN,
+            }
+        };
+        let at = (x - 0.5).max(0.0);
+        let (h, f) = (at.floor() as usize, at.fract());
+        one(r, h) * (1.0 - f) + one(r, h + 1) * f
     }
 }

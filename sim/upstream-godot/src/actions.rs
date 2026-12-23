@@ -2880,7 +2880,7 @@ impl Campaign {
             self.power_hours(game, &report, &mut energy);
             energy
         });
-        // Large outages take their share off the delivered water before anybody counts it.
+        // Large outages take their share off the use of water before anybody counts it.
         let outage = energy
             .as_ref()
             .and_then(|e| self.outage_season(game, &mut report, e, &rows));

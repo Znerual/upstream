@@ -40,7 +40,7 @@ use upstream_sim::{
         },
         epidemic::{Mixing, network_distances_km},
         industry,
-        loads::Loads,
+        loads::{Loads, Removal, domestic_load},
         river::{RiverParams, RiverQuality},
         sources::{
             LeachingWater, Plant, SourceParams, SubsurfaceLoss, TreatmentLevel, UnitSources,
@@ -835,6 +835,22 @@ impl SupplyQuality {
     /// Sources of a unit as last computed (land, roads after the road-salt law, people).
     pub fn unit_sources(&self, unit: usize) -> Option<&UnitSources> {
         self.unit_sources.get(unit)
+    }
+
+    /// Load that the plants of a unit hold back on a normal day, and the persons connected to them.
+    pub fn held_back(&self, unit: usize) -> (Loads, f64) {
+        let mut out = (Loads::default(), 0.0);
+        let Some(u) = self.unit_sources.get(unit) else {
+            return out;
+        };
+        for plant in &u.plants {
+            let people = plant.people * u.plant_scale.max(0.0);
+            let raw = domestic_load(people, &self.params.emission, &Removal::none());
+            let left = domestic_load(people, &self.params.emission, &plant.level.removal());
+            out.0 += raw + left * -1.0;
+            out.1 += people;
+        }
+        out
     }
 
     /// Source coefficients in force (nitrogen surplus after the fertiliser law and the
