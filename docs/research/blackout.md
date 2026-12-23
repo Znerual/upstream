@@ -42,6 +42,22 @@ no recorded nationwide restoration**.
 with high, combustion turbines in 5 to 15 min with 50 % chance of success. Load that returns after hours draws more than before (cold-load pick-up);
 the effect is established [9, abstract], but no factor was found in a text that was read.
 
+### Portugal 2025 in detail
+
+From sections 5.1.2, 5.3 and 5.5.2 of the ENTSO-E report [11]. Only two plants had a black-start contract.
+
+| Time (CEST) | Hours | Event |
+|---|---:|---|
+| 12:33 | 0 | blackout |
+| 16:13 | 3.7 | hydropower plant Centro stands, after a trip by overvoltage, failed restarts and a trip by oil level |
+| 17:26 | 4.9 | gas plant Norte stands, after an interlock held its breaker for hours and one loss by overspeed |
+| 18:36 | 6.05 | 120 MW served; Spain gives voltage, no scheduled energy |
+| 20:01, 20:22 | 7.5, 7.8 | the islands are synchronised, 376 and 457 MW |
+| 00:22 | 11.8 | 4,237 MW |
+
+Portugal has since contracted four black-start plants in place of two. In an island, load comes back in steps of about 5 % of the generation that runs (Zou, Farhat and Simpson-Porco 2025, Toronto; PJM Manual 36, which they
+cite, could not be read). Section 6 of `docs/modules/outage.md` says how much of this the model shows.
+
 ## 2. What sets large outages off, and how often
 
 | Event | Cause | Course |

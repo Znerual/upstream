@@ -65,6 +65,8 @@ A page has an id (`shortage:12`, `flow:12`); the trail of the player is a list o
 | `rain:u`, `snow:u`, `evap:u`, `ground:u`, `warming:u` | one term of that balance | |
 | `disease`, `disease:u` | where people fall sick | |
 | `flood`, `flood:u` | which places were flooded | |
+| `outage`, `outage:n` | what set a large power cut off, and why load stayed without supply (`outage.md`) | missing electricity |
+| `outage_where:n`, `outage_who:n`, `outage_water:n`, `outage_start:n` | how it came back by state, who bore the damage, whose water failed, which plants started | electricity, damage |
 
 The parts of `flow:u` are the differences of all other terms of the closed balance, so they add up to the difference of
 the flow (tested for every catchment). The player sees the known terms; the rest of the measured difference stands as

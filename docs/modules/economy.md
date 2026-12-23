@@ -183,7 +183,7 @@ Open for phase 2:
    Estimate on producer prices, consumer prices and negotiated wages; 2021 to 2023 is the test out of sample.
 3. **States.** Replace as much of the random component of the states as data explain (regional accounts, employment and unemployment by month, tourism, construction, exports); only the measured remainder stays random.
 4. **Attribution of losses.** The solver returns for every cell the direct loss, the loss by missing input per supplying cell and the loss by missing demand; the parts must add up to the total. The player reads the chain of causes.
-5. **Electricity and water shortages.** Input of the solver: availability of electricity by state and hour or day (branch `energy/blackstart-1`), not storable, with a sourced dependence by industry (outage costs by sector and state). The same for water.
+5. **Electricity and water shortages.** Input of the solver: done for large outages: `outage.md` closes the share of the season that each cell loses (`SeasonSummary::power_closed`), with estimated ride-through and restart hours by industry. The same for water.
 6. **Firmenbuch.** A fetcher that reads its key from an environment variable and is skipped without it.
 7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
 8. **Industrial water.** Replace the assumed -1 % a year by an intensity and a trend per industry with their uncertainty (Eurostat, "Wasserschatz Oesterreichs", Destatis, literature), and compare it with `docs/modules/water-use.md` and
