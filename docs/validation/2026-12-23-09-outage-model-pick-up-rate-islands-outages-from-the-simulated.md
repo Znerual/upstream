@@ -1,6 +1,6 @@
 # 2026-12-23: Outage model: pick-up rate, islands, outages from the simulated weather
 
-Follows entry 2026-12-23-07. The model of `docs/modules/outage.md` is off by default; with the switch off a campaign writes the same saves as before (below).
+Follows the outage entry 2026-12-23-07 ("Outage model against recorded blackouts and the outage statistics"; the economy prototype entry carries the same date number). The model of `docs/modules/outage.md` is off by default; with the switch off a campaign writes the same saves as before (below).
 
 ## Restoration
 
