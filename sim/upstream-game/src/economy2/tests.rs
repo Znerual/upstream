@@ -140,6 +140,7 @@ fn tables() -> Tables {
     Tables {
         products: t.products.clone(),
         prices: None,
+        state_shocks: Vec::new(),
         states: ["West", "Mid", "East"]
             .iter()
             .enumerate()
@@ -887,4 +888,28 @@ fn prices_act_on_the_firms_only_with_the_switch() {
     };
     assert_eq!(sheets(&off), sheets(&none));
     assert_ne!(sheets(&on), sheets(&off));
+}
+
+#[test]
+fn states_take_the_rests_of_one_year_of_the_record_together() {
+    let mut cfg = config(|_| ());
+    let e = cfg.economy2.as_mut().expect("economy2");
+    let mut t = tables();
+    // One year for all: the first state gains two points a year.
+    t.state_shocks = vec![(2010, vec![2.0, -1.0, 0.0])];
+    e.model = Some(Arc::new(
+        Model::new(&e.rules, &e.country, t).expect("model"),
+    ));
+    let turns = play(&cfg, &projection(&cfg, 3), 8);
+    let s = turns[7].state.economy2.clone().expect("state").states;
+    let model = model(&cfg).expect("model");
+    let mean: f64 = s
+        .iter()
+        .enumerate()
+        .map(|(k, x)| x * model.state_weight(k))
+        .sum();
+    assert!(mean.abs() < 1e-9);
+    // Two years: 4 points before the slow return.
+    assert!((s[0] - s[2] - 0.04).abs() < 0.003, "{s:?}");
+    assert!(s[2] > s[1]);
 }

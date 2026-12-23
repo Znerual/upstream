@@ -113,6 +113,9 @@ PRICE_TABLES: dict[str, tuple[str, dict[str, str]]] = {
     "nrg_pc_202-AT": ("nrg_pc_202", {"geo": "AT"}),
     "nrg_pc_203-AT": ("nrg_pc_203", {"geo": "AT"}),
 }
+STATE_TABLES: dict[str, tuple[str, dict[str, str]]] = {
+    "tour_occ_nin2-AT": ("tour_occ_nin2", {"geo": AT_NUTS, "unit": "NR", "nace_r2": "I551-I553"}),
+}
 ECB = "https://data-api.ecb.europa.eu/service/data"
 PRICE_FILES = {
     "ecb-negotiated-wages.csv": f"{ECB}/STS/Q..N.INWR.000000.3.ANR?format=csvdata",
@@ -149,6 +152,7 @@ SOURCES = {
     "economy-eurostat": "Eurostat, https://ec.europa.eu/eurostat; CC BY 4.0 with the exceptions of the copyright notice",
     "economy-prices": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice; European Central Bank, ECB Data Portal, "
     "source to be named, buyers of a product to be told that the data are free (ecb.europa.eu/services/disclaimer)",
+    "economy-regional": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
     "economy-statistik-austria": "Datenquelle: Statistik Austria - data.statistik.gv.at; CC BY 4.0",
     "economy-oenb": "Oesterreichische Nationalbank, data.gv.at bf1bc58e-5e06-44a0-b053-0c1ce859a5a9; CC BY 4.0",
     "economy-outlook": "OECD (data terms: any use with attribution); European Commission Ageing Reports, CC BY 4.0",
@@ -500,6 +504,8 @@ def main() -> None:
         elif folder == "economy-prices":
             fetch_eurostat(out, PRICE_TABLES)
             fetch_plain(out, PRICE_FILES)
+        elif folder == "economy-regional":
+            fetch_eurostat(out, STATE_TABLES)
         elif folder == "economy-statistik-austria":
             fetch_plain(out, {f"{k}.csv": v for k, v in STATISTIK.items()})
         elif folder == "economy-oenb":

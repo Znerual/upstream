@@ -37,8 +37,8 @@ location_quotient_exponent = { value = 0.3, status = "estimated", source = "Delt
 distance_exponent = { value = 1.0, status = "estimated", source = "Exponent of the distance in the gravity prior of the trade between states; no survey of the trade between the states exists." }
 
 [states]
-growth_deviation = { value = 1.8, status = "measured", source = "Standard deviation of the yearly nominal growth of a federal state against the country, regional accounts of Eurostat (docs/research/economy-model.md, section 4)." }
-reversion_per_year = { value = 0.1, status = "game design", source = "Share of the deviation of a state's level that disappears in a year; without it the states drift apart without bound." }
+growth_deviation = { value = 1.5, status = "measured", source = "Only for a package without state_shocks.csv: standard deviation of the yearly growth of a state against the country that its structure does not explain, 2001 to 2024 without 2020 to 2022 (examples/economy2_states.rs)." }
+reversion_per_year = { value = 0.03, status = "estimated", source = "Share of the deviation of a state's level that disappears in a year. The rests of nine states added up over 24 years have a standard deviation of 6.4 %; without return it would be 7.5 %, with 3 % a year 5.5 %, with 10 % a year 3.5 %." }
 
 [shocks]
 stock_days = { value = 30.0, status = "estimated", source = "Order of size of the stocks of manufacturing over its daily use; Pichler et al. 2022 use surveyed stocks by industry (arXiv 2102.09608)." }

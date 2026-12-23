@@ -34,6 +34,7 @@ A region without the table, or a package without `economy/`, runs without the mo
 | `firm_ratios.csv` | quartiles of balance-sheet ratios by section, OeNB | conversion |
 | `firms.csv` | 378 named firms with cell, share, basis of the size and quality flag | `economy_firms.py` |
 | `world_companies.csv` | 3,445 companies above one billion USD of revenue | `economy_firms.py` |
+| `state_shocks.csv` | growth of the states that their structure does not explain, by year | `regional.rs` |
 | `prices.csv` | labour, imported energy, goods and services per output of every product; weights of the consumer price index; unexplained changes of the import prices by quarter. A package without it runs without the price model | `price_fit.rs` from Eurostat |
 | `unit_states.csv` | persons and workplaces of every unit by state | `economy_tables.py --units` |
 
@@ -100,6 +101,19 @@ Final demand of each component moves with its level `L_k` (percent against its t
 
 with the regional Leontief inverse as a power series, computed once at the start. The sum is scaled to the gap of the cycle. The value added embodied in final demand equals the value added of the table
 (test `propagation_conserves_money`).
+
+## 4a. Differences between the states (`regional.rs`)
+
+Growth of a state minus growth of the country, regional accounts 2001 to 2024 at current prices (volumes by section exist only from 2015), without 2020 to 2022:
+
+- **Structure** (the state's sections grow as in the country) explains 12 % of the variance to 2015 and 16 % over all years, with a weight of 1.8 (error 0.4) instead of 1. Held out, 2016 to 2024: error 2.19 with weight 1, 2.21 with the estimated weight, 2.32 without structure.
+  The cells of the model make this part themselves, because every cell follows the demand for its products (section 4); it is no longer drawn a second time.
+- **Tourism**: the nights by state add nothing outside the pandemic (0.14, error 0.14). With 2022, the year of reopening, they do (0.25, error 0.07). Not used: the game has no nights.
+- **Rest**: 1.5 points a year, uncorrelated from year to year. The game draws a year of the record and gives all states their rests of that year, so that the differences between the states and their common movements stay. Vorarlberg has 3.3 points because of
+  single jumps in 2019 to 2023 (-13 points in 2023), the others 0.8 to 1.6.
+- The level of a state returns by 3 % a year, so that the states drift apart about as in the record.
+
+`examples/economy2_states.rs` repeats the numbers; the package table is `state_shocks.csv`.
 
 ## 5. Seasons with losses (`shock.rs`)
 
@@ -230,7 +244,7 @@ Open for phase 2:
 
 1. **Crises and cycles.** Done, section 3a: no fixed cycle, waits without memory.
 2. **Prices.** Done, section 5a; no effect on demand passed the test.
-3. **States.** Replace as much of the random component of the states as data explain (regional accounts, employment and unemployment by month, tourism, construction, exports); only the measured remainder stays random.
+3. **States.** Done, section 4a. Not used: monthly employment by state, construction and exports by state.
 4. **Attribution of losses.** Done, section 5.
 5. **Electricity and water shortages.** The solver takes them (section 5). Open: the adapter that fills `SeasonSummary::outage`, on branch `energy/blackstart-1`.
 6. **Firmenbuch.** A fetcher that reads its key from an environment variable and is skipped without it.

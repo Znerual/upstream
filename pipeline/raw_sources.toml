@@ -758,6 +758,14 @@ licence = "CC BY 4.0"
 notes = "Read by economy_tables.py (long_gdp.csv; opt-in step economy). GDP and population of countries back to the 19th century: test of long cycles and waiting times between crises."
 
 [[source]]
+folder = "economy-regional"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice)"
+notes = "Read by economy_tables.py (state_nights.csv; opt-in step economy). Nights in tourist accommodation by federal state."
+
+[[source]]
 folder = "economy-statistik-austria"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-statistik-austria"

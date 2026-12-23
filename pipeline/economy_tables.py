@@ -7,6 +7,8 @@ io.csv               domestic flows between the 64 products and to final demand,
 io_totals.csv        output and value added by product and year
 states.csv           states with position, household income and investment
 state_sectors.csv    value added and employment by group of sections and state (regional accounts)
+state_growth.csv     value added by group of sections, state and year at current prices and at prices of the year before
+state_nights.csv     nights in tourist accommodation by state and year
 state_persons.csv    employed persons by product and state (structural business statistics; empty = secret)
 quarterly.csv        quarterly accounts, confidence, unemployment, interest rate
 io_costs.csv         labour cost and imports of every buying product by year (Eurostat naio_10_cp1700)
@@ -111,6 +113,27 @@ def input_output(file: pathlib.Path, years: list[int]) -> tuple[pd.DataFrame, pd
             for y in sorted(flows.year.unique()) for p in PRODUCTS]
     return flows.sort_values(["year", "product", "use"]), pd.DataFrame(rows, columns=["year", "product", "output_meur",
                                                                                       "value_added_meur"]).fillna(0.0)
+
+
+def state_growth(file: pathlib.Path, country: str, codes: dict[str, int]) -> pd.DataFrame:
+    """Value added by group of sections, state and year, million EUR: `now` at current prices, `volume` at prices of the year before.
+    State 0 is the country; sections "total" are all of them."""
+    d = pd.read_csv(file)
+    d = d[d.geo.isin([country, *codes])].pivot_table(index=["geo", "TIME_PERIOD", "nace_r2"], columns="unit", values="OBS_VALUE")
+    rows = []
+    for (geo, year), g in d.groupby(level=[0, 1]):
+        g = g.droplevel([0, 1])[["CP_MEUR", "PYP_MEUR"]]
+        for name, letters in {**SECTIONS, "TOTAL": "total"}.items():
+            v = g.loc[name] - g.loc["C"] if name == "B-E" else g.loc[name]
+            rows.append((year, codes.get(geo, 0), letters, v.CP_MEUR, v.PYP_MEUR))
+    return pd.DataFrame(rows, columns=["year", "state", "sections", "now", "volume"])
+
+
+def state_nights(file: pathlib.Path, codes: dict[str, int]) -> pd.DataFrame:
+    d = select(pd.read_csv(file), c_resid="TOTAL")
+    d = d[d.geo.isin(codes)]
+    out = pd.DataFrame({"year": d.TIME_PERIOD, "state": d.geo.map(codes), "nights": d.OBS_VALUE})
+    return out.dropna().sort_values(["year", "state"])
 
 
 def input_costs(file: pathlib.Path, years: list[int]) -> pd.DataFrame:
@@ -282,6 +305,9 @@ def main() -> None:
     for name, table in zip(("states.csv", "state_sectors.csv", "state_persons.csv"), states(eurostat, code, settings)):
         write(name, table)
     write("quarterly.csv", quarterly(eurostat, code, settings["quarter_first"]).rename_axis("quarter").reset_index(), 3)
+    codes = {s["nuts2"]: s["code"] for s in settings["state"]}
+    write("state_growth.csv", state_growth(eurostat / f"nama_10r_3gva-{code}.csv", code, codes), 2)
+    write("state_nights.csv", state_nights(raw / f"economy-regional/tour_occ_nin2-{code}.csv", codes), 0)
     write("long_gdp.csv", long_gdp(raw / "economy-maddison/mpd2023_web.xlsx", 1850, 150), 1)
     write("trend.csv", outlook(raw / "economy-outlook/ageing-report-2027-country-fiches.xlsx", settings["outlook_sheet"]))
     write("firm_ratios.csv", firm_ratios(raw / "economy-oenb/jahresabschluss-abschnitte.xlsx"), 3)

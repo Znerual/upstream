@@ -10,6 +10,7 @@ use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
 use super::estimate::{self, Record};
 use super::price_fit::{PriceData, PriceRecord, Shares, consumer_weights};
 use super::prices::{self, Costs};
+use super::regional::StateRecord;
 use super::rules::Rules;
 use super::split::{COMPONENTS, National, Regions, Split, SplitSettings, component, split};
 
@@ -73,6 +74,8 @@ pub struct Tables {
     pub firms: Vec<NamedFirm>,
     /// Cost structure for the prices, `None` in a package made without it.
     pub prices: Option<Costs>,
+    /// Growth of the states that their structure does not explain, by year of the record, points; empty in a package made without it.
+    pub state_shocks: Vec<(i32, Vec<f64>)>,
     /// Workplaces of every unit by state: `(unit, state, workplaces)`.
     pub units: Vec<(usize, usize, f64)>,
 }
@@ -223,6 +226,7 @@ pub struct Built {
     pub persons: Vec<f64>,
     pub record: Record,
     pub prices: Costs,
+    pub state_shocks: Vec<(i32, Vec<f64>)>,
 }
 
 /// Reads the inputs in `dir`, splits the table of `year` over the states.
@@ -312,8 +316,19 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
         consumer_weights(&read(dir, "consumer_weights.csv")?)?,
         data.shocks(&rules.prices, record.first, record.last()),
     );
+    let growth = StateRecord::parse(
+        &read(dir, "state_growth.csv")?,
+        &read(dir, "state_nights.csv")?,
+    )?;
+    if growth.states != codes {
+        return Err("state_growth.csv: states not those of states.csv in rising order".into());
+    }
+    let years: Vec<i32> = (growth.years.0..=growth.years.1)
+        .filter(|y| (0..4).all(|q| !record.is_excluded(4 * y + q)))
+        .collect();
     Ok(Built {
         prices,
+        state_shocks: growth.rests(&years),
         national,
         states,
         regions,
@@ -447,6 +462,13 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
         writeln!(t, "{},{}", cycle::quarter_name(q), row.join(",")).map_err(fail)?;
     }
     save("record.csv", &t)?;
+    let codes: Vec<String> = b.states.iter().map(|s| s.code.to_string()).collect();
+    let mut t = format!("year,{}\n", codes.join(","));
+    for (y, v) in &b.state_shocks {
+        let row: Vec<String> = v.iter().map(|x| format!("{x:.4}")).collect();
+        writeln!(t, "{y},{}", row.join(",")).map_err(fail)?;
+    }
+    save("state_shocks.csv", &t)?;
     save(
         "prices.csv",
         &prices::write(&b.prices, &b.national.products),
@@ -607,7 +629,6 @@ impl Tables {
             })
             .collect::<Result<Vec<_>, String>>()?;
         Ok(Self {
-            states,
             coefficients,
             cells: Split {
                 output,
@@ -628,10 +649,27 @@ impl Tables {
                 Ok(text) => Some(prices::read(&text, &products)?),
                 Err(_) => None,
             },
+            state_shocks: match read(dir, "state_shocks.csv") {
+                Ok(text) => state_shocks(&text, &states)?,
+                Err(_) => Vec::new(),
+            },
             products,
+            states,
             units,
         })
     }
+}
+
+fn state_shocks(text: &str, states: &[StateInfo]) -> Result<Vec<(i32, Vec<f64>)>, String> {
+    let t = Csv::parse("state_shocks.csv", text)?;
+    let year = t.numbers("year")?;
+    let columns = states
+        .iter()
+        .map(|s| t.numbers(&s.code.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((0..t.len())
+        .map(|r| (year[r] as i32, columns.iter().map(|c| c[r]).collect()))
+        .collect())
 }
 
 type Equations = Vec<(usize, Vec<Coefficient>)>;

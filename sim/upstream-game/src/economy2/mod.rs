@@ -20,6 +20,7 @@ pub mod firms;
 pub mod longrun;
 pub mod price_fit;
 pub mod prices;
+pub mod regional;
 pub mod rules;
 pub mod shock;
 pub mod split;
@@ -98,6 +99,9 @@ pub struct State {
     trend: f64,
     /// Deviation of the states, logarithm.
     pub states: Vec<f64>,
+    /// Year of the record whose differences between the states apply in this year (index of `Tables::state_shocks`).
+    #[serde(default)]
+    state_year: Option<usize>,
     shock: Option<ShockState>,
     #[serde(default)]
     pub prices: PriceState,
@@ -462,6 +466,7 @@ impl Model {
             offset: 0.0,
             trend: 0.0,
             states: vec![0.0; self.m()],
+            state_year: None,
             shock: None,
             firms: self.firms.start(firm_seed, &self.rules.firms),
             jobs: vec![0.0; self.weight.len()],
@@ -550,8 +555,9 @@ impl Model {
         s.area_level = (s.area_level + x[cycle::AREA_GDP]) * (1.0 - back);
     }
 
-    /// Zero-sum random growth of the states.
-    fn step_states(&self, s: &mut State) {
+    /// Zero-sum random growth of the states: the part of a drawn year of the record that their structure does not explain, all states
+    /// together; without that table normal draws of the same spread for all.
+    fn step_states(&self, s: &mut State, new_year: bool) {
         let r = &self.rules.states;
         // The deviations of a year add up from four quarters.
         let sd = r.growth_deviation.get() / 100.0 / f64::from(SEASONS_PER_YEAR).sqrt();
@@ -560,7 +566,17 @@ impl Model {
         let size: Vec<f64> = (0..self.m())
             .map(|k| self.weight[k * n..(k + 1) * n].iter().sum())
             .collect();
-        for x in &mut s.states {
+        let table = &self.tables.state_shocks;
+        if !table.is_empty() && (new_year || s.state_year.is_none()) {
+            let k = (rng::next_f64(&mut s.rng) * table.len() as f64) as usize;
+            s.state_year = Some(k.min(table.len() - 1));
+        }
+        if let Some(row) = s.state_year.and_then(|k| table.get(k)) {
+            for (x, e) in s.states.iter_mut().zip(&row.1) {
+                *x = keep * *x + e / 100.0 / f64::from(SEASONS_PER_YEAR);
+            }
+        }
+        for x in s.states.iter_mut().filter(|_| table.is_empty()) {
             let (u, v) = (1.0 - rng::next_f64(&mut s.rng), rng::next_f64(&mut s.rng));
             let z = (-2.0 * u.ln()).sqrt() * (2.0 * std::f64::consts::PI * v).cos();
             *x = keep * *x + sd * z;
@@ -854,7 +870,7 @@ pub fn step(
     }
     model.step_levels(&mut s);
     if !known {
-        model.step_states(&mut s);
+        model.step_states(&mut s, st.season_of_year() == 0);
     }
     let now = s.cycle.now;
     let gap = now[GAP] - s.offset;
