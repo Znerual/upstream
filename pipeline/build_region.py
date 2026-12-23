@@ -510,6 +510,37 @@ def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> 
     print(f"flood: {target} ({target.stat().st_size // 1024} KB)")
 
 
+ECONOMY_CODE = ["pipeline/economy_tables.py", "pipeline/economy_firms.py", "sim/upstream-cli/src/economy_cmd.rs",
+                "sim/upstream-game/src/economy2/tables.rs", "sim/upstream-game/src/economy2/split.rs",
+                "sim/upstream-game/src/economy2/estimate.rs"]
+
+
+def install_economy(out: pathlib.Path, country: str, force: bool = False) -> None:
+    """Writes the tables of the economic model (docs/modules/economy.md) into the package as `economy/` and records the
+    section `economy` of the manifest. Only for a region that opted in (`[sources] economy` or `--economy`): the callers
+    check that. The flood record stays valid, its key leaves `economy/` out."""
+    tables = ROOT / "regions" / country / "economy_tables.toml"
+    inputs, target = ROOT / "data/processed" / country / "economy/inputs", out / "economy"
+    script = ["uv", "run", "-q", "--project", ROOT / "pipeline", "--with", "openpyxl", "python", "-I",
+              ROOT / "pipeline/economy_tables.py", country]
+    if force or not (inputs / "firms.csv").exists():
+        run(*script)
+    units = ROOT / "data/processed" / country / "economy" / f"units-{out.name}.csv"
+    run(*script, "--package", out, "--units", units)
+    run(CLI, "economy", "build", inputs, target, "--region", tables.parent, "--common", ROOT / "regions/common",
+        "--year", tomllib.loads(tables.read_text())["year"], "--units", units)
+    read = [tables, tables.with_name("economy2.toml"), ROOT / "regions/common/economy2.toml", units, *sorted(inputs.glob("*.csv"))]
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest.setdefault("exporters", {})["economy"] = {
+        "code": {c: sha256(ROOT / c) for c in ECONOMY_CODE},
+        "inputs": {repo_path(p): sha256(p) for p in read},
+        "outputs": {f"economy/{p.name}": sha256(p) for p in sorted(target.glob("*.csv"))},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"economy: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
+
+
 def ship_flood_record(out: pathlib.Path, country: str) -> None:
     """The flood record of the package, written last: its key covers every package file (flood_cache.rs)."""
     if (out / "demand").exists():
@@ -1383,6 +1414,8 @@ class Catchment:
         table = self.dir / "flood" / f"units-{units}" / "exposure.csv"
         if table.exists():
             install_flood_maps(out, table, self.config["country"])
+        if "economy" in self.country["sources"]:
+            install_economy(out, self.config["country"])
         # The flood record ships with the package, written last: its key covers the size and
         # modification time of every package file (sim/upstream-godot/src/flood_cache.rs). The game
         # only reads it; with another library build it keeps its own record in the user cache.

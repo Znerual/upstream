@@ -670,13 +670,14 @@ pub fn balance_hours(
 /// Replaces the thermal generation, the exchange, wind and solar, the emissions and the price of
 /// the seasonal mix `m` by those of the hourly balance (`power_balance::season`). The seasonal mix
 /// stays when the balance is off, the season has no hours or lies before the first year of the
-/// thermal capacities.
+/// thermal capacities. `demand_factor` scales the consumption (`economy2::electricity_factor`; 1 without that model).
 fn hourly_mix(
     cfg: &Config,
     e: &EnergyConfig,
     s: &EnergySummary,
     programme_gwh_year: f64,
-    m: SeasonMix,
+    demand_factor: f64,
+    mut m: SeasonMix,
 ) -> Result<SeasonMix, String> {
     let (Some(hourly), Some(hours)) = (&e.hourly, &s.hours) else {
         return Ok(m);
@@ -684,6 +685,7 @@ fn hourly_mix(
     if f64::from(m.year) < hourly.first_year() {
         return Ok(m);
     }
+    m.demand_gwh *= demand_factor;
     let p = &e.params;
     let d = drivers(cfg, e, hours, s, programme_gwh_year, &m);
     let other = other_gwh(e, &e.year(m.year, cfg)) / Q;
@@ -791,8 +793,9 @@ pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<Se
         st.energy.programme_gwh_year,
     );
     let seasonal = mix.clone();
-    let mix =
-        hourly_mix(cfg, e, &s.energy, st.energy.programme_gwh_year, mix).unwrap_or_else(|x| {
+    let factor = crate::economy2::electricity_factor(cfg, st);
+    let mix = hourly_mix(cfg, e, &s.energy, st.energy.programme_gwh_year, factor, mix)
+        .unwrap_or_else(|x| {
             eprintln!("energy: {x}; the season keeps the seasonal balance");
             seasonal
         });

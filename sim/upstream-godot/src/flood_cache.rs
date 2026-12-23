@@ -21,7 +21,7 @@
 //! The key is the SHA-256 of the library's source fingerprint (`build.rs`: every source file of
 //! `upstream-godot`, `upstream-sim` and `upstream-game`), the record years, the model (the hourly
 //! step, the region tables of the load by [`tables_fingerprint`]) and the path,
-//! size and modification time of every file of the package outside `cache/`. A re-export, a hand
+//! size and modification time of every file of the package outside `cache/` and `economy/`. A re-export, a hand
 //! edit of a package file or a new library therefore misses both caches and the record is
 //! simulated again; a copy of the package that does not keep the modification times misses the
 //! shipped file and uses the user cache. A file that cannot be read or written means no cache,
@@ -47,6 +47,8 @@ use sha2::{Digest, Sha256};
 
 const HEADER: &str = "upstream flood record 1\n";
 const DIR: &str = "cache";
+/// Optional folder of the economic model (`upstream_game::economy2`).
+const ECONOMY: &str = "economy";
 const FILE: &str = "flood_record.bin";
 /// The usual water of the units from the same run ([`crate::explain::normals`]), same key and format:
 /// the rows of [`crate::explain::normals::Normals::to_rows`] in the place of the maxima.
@@ -177,7 +179,8 @@ fn files(dir: &Path) -> Option<Vec<(String, u64, u128)>> {
                 .ok()?
                 .to_string_lossy()
                 .replace('\\', "/");
-            if rel == DIR {
+            // The tables of the economic model cannot change the water of the record.
+            if rel == DIR || rel == ECONOMY {
                 continue;
             }
             let meta = fs::metadata(&p).ok()?;
@@ -218,9 +221,11 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
 }
 
 /// Region tables that cannot change the hydrology of the record (score, grades, scenario texts and targets,
-/// the political camps, the advisors, the texts of the explanations, the sandbox collapse of the Atlantic circulation):
+/// the political camps, the advisors, the texts of the explanations, the economic model, the sandbox collapse of the Atlantic circulation):
 /// left out of the key, so that a new scenario does not cost a new record.
-const NOT_HYDROLOGY: [&str; 7] = [
+const NOT_HYDROLOGY: [&str; 9] = [
+    "economy2.toml",
+    "economy_tables.toml",
     "modes.toml",
     "politics.toml",
     "scenarios.toml",

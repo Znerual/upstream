@@ -285,6 +285,8 @@ year in the 1990s and 2000s, 2.9 bn EUR over 1950 to 2025, docs/validation.md, r
 still costs output and approval, and the player's protection still lowers it; the game does not cap the
 reimbursement at the Katastrophenfonds' annual means.
 
+The opt-in economic model (`docs/modules/economy.md`, off by default) puts a simulated cycle, losses in the supply chains and failures of firms on the path of this section after the record.
+
 ### Historic GDP series (`gdp.rs`, `regions/<region>/gdp.csv`, optional)
 
 Columns `year, gdp_meur_2020, source, status` (status `observed`, `forecast`, `projection`). Austria:

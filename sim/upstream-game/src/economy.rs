@@ -231,10 +231,19 @@ pub fn step_economy(
     s: &SeasonSummary,
     extra_gap: f64,
 ) -> EconomyStep {
+    step_economy_with_gap(cfg, st, output_gap(cfg, s), extra_gap)
+}
+
+/// As [`step_economy`] with the output gap of the shortages given (`economy2` computes the losses itself and gives 0).
+pub fn step_economy_with_gap(
+    cfg: &Config,
+    st: &CountryState,
+    gap: f64,
+    extra_gap: f64,
+) -> EconomyStep {
     let e = &cfg.rules.economy;
     let (base, factor) = potential_parts(cfg, st);
     let potential = base * factor;
-    let gap = output_gap(cfg, s);
     let hit: f64 = st
         .sanctions
         .iter()

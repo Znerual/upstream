@@ -322,6 +322,9 @@ pub struct HourlyMix {
 }
 
 #[cfg(test)]
+pub(crate) use tests::{config as test_hourly_config, season as test_hours};
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -330,7 +333,7 @@ mod tests {
 
     const PRICES: &str = include_str!("../../../../regions/austria/energy_prices.csv");
 
-    fn config() -> HourlyConfig {
+    pub(crate) fn config() -> HourlyConfig {
         HourlyConfig {
             params: BalanceParams::parse(COMMON).unwrap(),
             country: CountryPower::parse(REGION).unwrap(),
@@ -339,7 +342,7 @@ mod tests {
     }
 
     /// Ninety winter days from 2017-12-01.
-    fn season() -> SeasonHours {
+    pub(crate) fn season() -> SeasonHours {
         let days = 90;
         let river = vec![60_000.0; days];
         let storage = vec![25_000.0; days];

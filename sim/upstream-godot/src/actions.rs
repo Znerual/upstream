@@ -1059,6 +1059,10 @@ impl Campaign {
         if let Some(s) = other_start {
             cfg.country.country.start_year = s.year;
         }
+        // The economic model runs only where the region enables it and the package has its tables.
+        if let Some(e) = cfg.economy2.as_mut() {
+            e.attach(package_dir)?;
+        }
         // The people after the last demand table follow the region's projection.
         let population_zones =
             crate::population_path::attach(&mut demand, package_dir, cfg.population.as_ref())?;
@@ -2540,13 +2544,16 @@ impl Campaign {
                     .as_ref()
                     .map_or(0.0, |o| o.turn.economy.growth_annual);
                 let reference = upstream_game::economy::reference_growth(&self.cfg, &self.state);
+                // The economic model gives its own measure: growth or employment over four seasons.
+                let growth_dev = self
+                    .last
+                    .as_ref()
+                    .and_then(|o| o.turn.economy2.as_ref()?.migration_growth_dev)
+                    .unwrap_or(growth - reference);
                 let debt_years = self.last.as_ref().map_or(0.0, |o| {
                     upstream_game::economy::debt_in_years_of_revenue(&o.turn.budget)
                 });
-                let factor = path
-                    .settings
-                    .migration
-                    .factor(growth - reference, debt_years);
+                let factor = path.settings.migration.factor(growth_dev, debt_years);
                 let k = (flow_year - first) as usize;
                 (k < n).then_some((k, factor))
             } else {
@@ -3095,7 +3102,12 @@ impl Campaign {
     ) -> (SeasonSummary, f64) {
         // National figures: only the player's units (foreign units are simulated, not governed).
         let mut b = SummaryBuilder::new();
-        for a in self.own_allocations(&report.allocations).iter() {
+        let own = self.own_allocations(&report.allocations);
+        // Water by unit for the losses of the economic model.
+        if upstream_game::economy2::model(&self.cfg).is_some() {
+            b.keep_units();
+        }
+        for a in own.iter() {
             b.add_allocation(a, &self.roles, 1.0);
         }
         let people: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();

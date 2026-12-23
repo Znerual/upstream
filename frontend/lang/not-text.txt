@@ -89,5 +89,16 @@ a store starts above its size
 pumped storage: efficiencies must be in (0, 1]
 {name}: bad value {x}
 hourly balance: a series of the season is short or not a number
+{name}: empty
+{name} row {}: {} cells
+{} row {}: empty cell
+no residuals for {}
+no residuals of the business cycle
+equation of {} not identified
+autoregression not identified
+product {p} in no group of sections
+{file}: unknown product {name}
+{file}: unknown state {code}
+{file}: bad quarter {name}
 ^Industrial area near |^Wastewater plant | (coal |district heating )*power plant| (coal|iron ore|salt|lead-zinc) mine( and saline| and brine pipeline)?| lead smelter| magnesite (mine and )?works| (aluminium|steel) works| sugar factory
 outage: the balance was run without keep_hours

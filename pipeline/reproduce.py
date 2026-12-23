@@ -58,7 +58,7 @@ CALIBRATION = ["--steps", "calibrate", "--variant-root", "hourly", "--variant", 
 COUNTRY_STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
                  "regionalise", "glacier_balance", "sets", "validate", "population", "energy", "landcover", "moisture", "hydropower", "loads",
                  "irrigation", "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood",
-                 "display"]
+                 "economy", "display"]
 
 
 @dataclasses.dataclass

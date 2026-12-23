@@ -1,0 +1,176 @@
+# Settings of the conversion of the raw economic data into the tables of the game (pipeline/economy_tables.py). Only names, codes
+# and matching rules; the rules of the model stand in regions/common/economy2.toml and regions/austria/economy2.toml.
+
+country = "AT"
+# Reference year of the input-output table, the regional split and the firm sizes: the last year with all regional tables.
+year = 2022
+io_years = [2010, 2023]
+# Sheet of the country in the Ageing Report.
+outlook_sheet = "AT"
+quarter_first = "1995Q1"
+
+# Smallest revenue (million EUR) and number of employees of a named firm.
+min_revenue_meur = 90.0
+min_employees = 250
+# Register entries with these activities are mostly holding, leasing and property companies whose size is not known.
+holding_products = ["K64", "K65", "K66", "L68B", "M69_70", "N77", "S94", "T", "O"]
+
+# Federal states: code of the game (first digit of the municipality code), region code of Eurostat, name, position of the state
+# capital (WGS84; only distances between the states are used).
+[[state]]
+code = 1
+nuts2 = "AT11"
+name = "Burgenland"
+lat = 47.85
+lon = 16.52
+[[state]]
+code = 2
+nuts2 = "AT21"
+name = "Kärnten"
+lat = 46.62
+lon = 14.31
+[[state]]
+code = 3
+nuts2 = "AT12"
+name = "Niederösterreich"
+lat = 48.20
+lon = 15.63
+[[state]]
+code = 4
+nuts2 = "AT31"
+name = "Oberösterreich"
+lat = 48.31
+lon = 14.29
+[[state]]
+code = 5
+nuts2 = "AT32"
+name = "Salzburg"
+lat = 47.80
+lon = 13.04
+[[state]]
+code = 6
+nuts2 = "AT22"
+name = "Steiermark"
+lat = 47.07
+lon = 15.44
+[[state]]
+code = 7
+nuts2 = "AT33"
+name = "Tirol"
+lat = 47.27
+lon = 11.39
+[[state]]
+code = 8
+nuts2 = "AT34"
+name = "Vorarlberg"
+lat = 47.50
+lon = 9.75
+[[state]]
+code = 9
+nuts2 = "AT13"
+name = "Wien"
+lat = 48.21
+lon = 16.37
+
+# State of a postcode by its longest prefix. Postal areas do not follow the state borders exactly: a firm close to a border may
+# stand in the neighbouring state (estimated, only the display and the cell of the firm depend on it).
+[postcode_state]
+"1" = 9
+"2" = 3
+"3" = 3
+"4" = 4
+"5" = 5
+"6" = 7
+"7" = 1
+"8" = 6
+"9" = 2
+"2421" = 1
+"2422" = 1
+"2423" = 1
+"2424" = 1
+"2425" = 1
+"2443" = 1
+"2491" = 1
+"512" = 4
+"513" = 4
+"514" = 4
+"52" = 4
+"5201" = 5
+"5202" = 5
+"5203" = 5
+"5204" = 4
+"5205" = 5
+"5310" = 4
+"5311" = 4
+"5360" = 4
+"67" = 8
+"68" = 8
+"69" = 8
+"99" = 7
+
+# Corrections of the main activity (the industry words of Wikidata and the register codes of head offices are rough) and of the seat
+# of firms without an LEI. Game design: one product per firm.
+[firm.549300V62YJ9HTLRI486]
+product = "C19"  # OMV: refinery and filling stations; the crude oil comes mostly from abroad
+[firm.529900O015GLGIMHV534]
+product = "D"  # Wiener Stadtwerke
+[firm.529900B2JGN28UCEQ136]
+product = "H52"  # ASFINAG: operates the motorways
+[firm.5299006C0EVA5LAYOR30]
+product = "C10-12"  # Agrana
+[firm.529900MVUWACNUTK8467]
+product = "H53"  # Österreichische Post
+[firm.529900DS2PAVS3K9RV51]
+product = "C29"  # Rosenbauer
+[firm.529900IIODYNYAZ2ID26]
+product = "C27"  # Zumtobel
+[firm.52990074JMYFJGLSWO60]
+product = "D"  # illwerke vkw
+[firm.549300FQ2ILBH7DJ6I45]
+product = "H52"  # Flughafen Wien
+[firm.52990021YEMY298JY727]
+product = "C30"  # FACC
+[firm.52990038OKF8UAD5LA12]
+product = "G46"  # Frauenthal
+[firm.529900OVSOBJNXZACW81]
+product = "C29"  # Polytec
+[firm.529900N7I4DSM16GF659]
+product = "C26"  # Frequentis
+[firm.529900YBFN87N63PFT67]
+product = "C30"  # Pierer Industrie (motorcycles)
+[firm.549300ZD9ED8GSG3JW36]
+product = "C28"  # Schoeller-Bleckmann Oilfield Equipment
+[firm.529900PD3SI453KAW989]
+product = "C26"  # Kapsch TrafficCom
+[firm.529900IWRUBPP2VNQB05]
+product = "L68B"  # UBM Development
+[firm.529900HM9YCQHAU2QC84]
+product = "C23"  # SW Umwelttechnik (concrete products)
+[firm.5299009A2CSKJBWWKY81]
+product = "C23"  # Rath (refractories)
+
+[firm.Q781770]
+lei = "529900LMTI8YSE62EI88"  # Austrian Airlines
+[firm.Q2003025]
+product = "R90-92"  # Novomatic, Gumpoldskirchen
+state = 3
+[firm.Q300157]
+product = "M71"  # AVL List, Graz: engineering for engine makers
+state = 6
+[firm.Q1545537]
+product = "C22"  # Greiner, Kremsmünster
+state = 4
+[firm.Q28956333]
+product = "J61"  # Hutchison Drei, Vienna
+state = 9
+[firm.Q797203]
+product = "C28"  # BWT, Mondsee
+state = 4
+[firm.Q138684296]
+product = "C25"  # Schlotterer, Adnet
+state = 5
+
+# Left out, with the reason.
+[exclude]
+Q1422071 = "Signa Holding: insolvency proceedings since November 2023, the revenue is of 2019"
+5299003OJ63JPZGDLT05 = "bauMax: left the market in 2015, the number of employees is older"
