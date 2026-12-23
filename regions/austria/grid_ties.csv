@@ -1,0 +1,28 @@
+# Transfer capacity (thermal ratings) between states and to neighbouring countries: 220 and 380 kV lines.
+# Derived database under the Open Database License (ODbL) 1.0, (c) OpenStreetMap contributors; kept as a file of its own.
+# Source: PyPSA-Eur prebuilt network from OpenStreetMap v0.7, https://doi.org/10.5281/zenodo.18619025
+# Written by pipeline/outage_tables.py ties; do not edit.
+from,to,lines,circuits,s_nom_mva
+1,3,1,2,3396
+1,6,1,2,3396
+1,9,2,3,2681
+1,HU,3,4,4558
+2,6,2,4,4379
+2,7,2,4,1966
+2,SI,1,1,492
+3,4,2,4,4379
+3,6,1,2,983
+3,9,3,8,11350
+3,CZ,3,4,4558
+4,5,3,6,5362
+4,6,1,2,983
+4,DE,3,6,2949
+5,6,1,2,983
+5,7,2,4,6792
+6,SI,1,2,3396
+7,8,2,2,2190
+7,CH,1,2,3396
+7,DE,3,4,3173
+7,IT,2,2,983
+8,CH,1,2,983
+8,DE,2,3,3888

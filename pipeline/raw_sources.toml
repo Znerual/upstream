@@ -132,11 +132,35 @@ notes = "Hourly load, wind, PV and day-ahead price of Austria 2015-2019: validat
 files = [{ url = "https://data.open-power-system-data.org/time_series/2020-10-06/time_series_60min_singleindex.csv", name = "time_series_60min_singleindex.csv", sha256 = "6a7f2bc571314cbf9c321cc03437691cd4be95c3a6f075e60ff99e8035c704c8" }]
 
 [[source]]
+folder = "energy-balances-states"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (Statistik Austria open data; the page of the files names none, the general terms allow use with the source named, see statistik-austria-energiebilanz)"
+notes = "Energy balances of the nine federal states of Austria 1988-2025, 47 MB, read by outage_tables.py load (regions/austria/outage_states.csv). The files are replaced every autumn, so the checksums then differ."
+files = [
+  { url = "https://www.statistik.at/fileadmin/pages/99/BurgenlandDatenPublikation.ods", name = "BurgenlandDatenPublikation.ods", sha256 = "b9533a395e2b89bb037900432666df0f6c6826d38aad099f0e839de5d08d3170" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/KaerntenDatenPublikation.ods", name = "KaerntenDatenPublikation.ods", sha256 = "4da6eb24f2b7081d28e5f0b8b441df8f96fc4e23c9133eb1ae63fbb837ead0d1" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/NiederoesterreichDatenPublikation.ods", name = "NiederoesterreichDatenPublikation.ods", sha256 = "addf9bb08c03d048bf51aa6d579faa5e3170d96b92c1cf633a27eb3fbd047bb9" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/OberoesterreichDatenPublikation.ods", name = "OberoesterreichDatenPublikation.ods", sha256 = "6c200c16e07f8164e742eb4d3d503b0bb33895a9b15f7fe004042b14d19addc6" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/SalzburgDatenPublikation.ods", name = "SalzburgDatenPublikation.ods", sha256 = "3a4c98c17ee440019bf6b99a0d5ab2264ac926ea8fe47d88b9e1bccf6c8d11a4" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/SteiermarkDatenPublikation.ods", name = "SteiermarkDatenPublikation.ods", sha256 = "41e68bd95ce02f92f7c4fc376e0e9d17c6fe9383512f86ca35c9e23f197a2f56" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/TirolDatenPublikation.ods", name = "TirolDatenPublikation.ods", sha256 = "09d023d4079eba94428c8e6411503e80cb59a93a1ab17d5203f61eccca3d09e2" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/VorarlbergDatenPublikation.ods", name = "VorarlbergDatenPublikation.ods", sha256 = "05e5574ec5b1ddd2214405c70696b513b3132a830491b1b606ff21ad3519e8f8" },
+  { url = "https://www.statistik.at/fileadmin/pages/99/WienDatenPublikation.ods", name = "WienDatenPublikation.ods", sha256 = "5331c90d9e3ab160aa1134eccba5078e8a51ff14682f4873fdc0f793be8ec3b9" },
+]
+
+[[source]]
 folder = "energy-grid"
-how = "manual"
-group = "unused"
-licence = "derived from OpenStreetMap (ODbL 1.0); the record it was downloaded from is not noted, to be checked before any use"
-notes = "Buses, lines, links and transformers of the European transmission grid in the layout of the PyPSA-Eur network from OpenStreetMap; read only by the prototype data/logs/energy/grid.py. Nothing in the builds or the game reads it."
+how = "fetch"
+group = "exp"
+licence = "ODbL 1.0 ((c) OpenStreetMap contributors); share-alike: the sums between states (regions/austria/grid_ties.csv) are a derived database under ODbL and stay a file of their own"
+notes = "Prebuilt Electricity Network for PyPSA-Eur based on OpenStreetMap Data, version 0.7 (12 February 2026), https://doi.org/10.5281/zenodo.18619025. The origin was found on 2026-12-23: the MD5 sums of the four files are those of the record. Read by outage_tables.py ties and by the prototype data/logs/energy/grid.py."
+files = [
+  { url = "https://zenodo.org/records/18619025/files/buses.csv", name = "buses.csv", sha256 = "f50c75ea0339f5578ae383b47a1c0564b371c5d0d60fd4181ed626c7f3a5a523" },
+  { url = "https://zenodo.org/records/18619025/files/lines.csv", name = "lines.csv", sha256 = "d3ee4f45a0d9889eee9e27376cb9cfc877514964f77ba406bea3b6eb336531cb" },
+  { url = "https://zenodo.org/records/18619025/files/links.csv", name = "links.csv", sha256 = "2c7b4769fecc68bb1887f5ea3b3c259a61145fb0a3ac50dec0d3b2ed10b16832" },
+  { url = "https://zenodo.org/records/18619025/files/transformers.csv", name = "transformers.csv", sha256 = "65ac747f623da832c5d6c1046e106f4b3bba0cc72c443dfbb567a83d4da4a7c0" },
+]
 
 [[source]]
 folder = "energy-pv"
