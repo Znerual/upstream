@@ -13,11 +13,15 @@
 //!   blast-furnace gas), constant over the year.
 //! - Thermal plants: capacity by year and fuel, at the higher of the market's carbon price of the
 //!   record and the player's.
+//! - Prices: fuel, carbon and the neighbours' electricity by year (`prices.rs`) when the country has
+//!   the table, else the constants of `power_balance.toml`. They count in both runs, so the
+//!   price index shows the player's levers only.
 //!
 //! Years before the first thermal capacity of the country's table keep the seasonal balance.
 
 use serde::{Deserialize, Serialize};
 
+use super::prices::Prices;
 use super::profile::{foreign_price, heat_factor, hourly_load, load_days};
 use super::{
     BalanceInput, BalanceParams, BalanceResult, CountryPower, PumpedStorage, Reservoirs, balance,
@@ -30,11 +34,13 @@ const HOURS: usize = 24;
 pub struct HourlyConfig {
     pub params: BalanceParams,
     pub country: CountryPower,
+    /// Prices by year; `None`: the constants of the tables.
+    pub prices: Option<Prices>,
 }
 
 impl HourlyConfig {
     /// `None` without a table or while the country's table does not enable the balance.
-    pub fn parse(common: &str, region: &str) -> Result<Option<Self>, String> {
+    pub fn parse(common: &str, region: &str, prices: &str) -> Result<Option<Self>, String> {
         if common.trim().is_empty() || region.trim().is_empty() {
             return Ok(None);
         }
@@ -45,6 +51,7 @@ impl HourlyConfig {
         Ok(Some(Self {
             params: BalanceParams::parse(common)?,
             country,
+            prices: Prices::parse(prices)?,
         }))
     }
 
@@ -68,12 +75,20 @@ pub struct SeasonHours {
     /// Generation of the plants of the year without the programme, MW by hour.
     pub wind_mw: Vec<f64>,
     pub pv_mw: Vec<f64>,
+    /// After the last year of the energy record: that generation over the one the plants of the
+    /// record's last year would give in the same weather; 1 in the record.
+    #[serde(default = "one")]
+    pub fleet_growth: f64,
     /// Run of river (with small plants and the rest of the country) and release of the storage
     /// plants by day, MWh: with the player's levers and without.
     pub river_mwh: Vec<f64>,
     pub river_ref_mwh: Vec<f64>,
     pub storage_mwh: Vec<f64>,
     pub storage_ref_mwh: Vec<f64>,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 impl SeasonHours {
@@ -91,6 +106,7 @@ impl SeasonHours {
             v.len() == len && v.iter().all(|x| x.is_finite() && *x >= 0.0)
         };
         if n == 0
+            || !(self.fleet_growth.is_finite() && self.fleet_growth > 0.0)
             || !self.temperatures_c.iter().all(|t| t.is_finite())
             || !hourly.iter().all(|v| good(v, n * HOURS))
             || !daily.iter().all(|v| good(v, n))
@@ -167,7 +183,12 @@ pub fn season_input(
         p.heat_led_base_share.value,
         c.normal_heating_degree_days.value,
     );
-    let carbon = c.market_carbon_price_eur_t.value.max(d.carbon_price_eur_t);
+    let prices = cfg.prices.as_ref().map(|t| t.at(d.year));
+    let market_carbon = match prices {
+        Some(_) => c.market_carbon_price(f64::from(d.year)),
+        None => c.market_carbon_price_eur_t.value,
+    };
+    let carbon = market_carbon.max(d.carbon_price_eur_t);
     let pumped_mw = d.pumped_mw.max(0.0);
     // The player's pumped storage has the hours of storage of the country's.
     let turbine = c.pumped_turbine_mw.value;
@@ -181,7 +202,7 @@ pub fn season_input(
         // The neighbours do not follow the player's programme.
         foreign_price_eur_mwh: foreign_price(
             &p.foreign_price_shape.value,
-            p.foreign_price_eur_mwh.value,
+            prices.map_or(p.foreign_price_eur_mwh.value, |y| y.foreign),
             &load_mw,
             &s.wind_mw,
             &s.pv_mw,
@@ -211,7 +232,7 @@ pub fn season_input(
             pump_efficiency: p.pump_efficiency.value,
             turbine_efficiency: p.turbine_efficiency.value,
         },
-        thermal: p.plants(&c.fleet(f64::from(d.year)), carbon, &heat)?,
+        thermal: p.plants(&c.fleet(f64::from(d.year)), prices, carbon, &heat)?,
         import_capacity_mw: c.import_capacity_mw.value,
         export_capacity_mw: c.export_capacity_mw.value,
         keep_hours: false,
@@ -257,10 +278,13 @@ mod tests {
     const COMMON: &str = include_str!("../../../../regions/common/power_balance.toml");
     const REGION: &str = include_str!("../../../../regions/austria/power_balance.toml");
 
+    const PRICES: &str = include_str!("../../../../regions/austria/energy_prices.csv");
+
     fn config() -> HourlyConfig {
         HourlyConfig {
             params: BalanceParams::parse(COMMON).unwrap(),
             country: CountryPower::parse(REGION).unwrap(),
+            prices: None,
         }
     }
 
@@ -282,6 +306,7 @@ mod tests {
                     }
                 })
                 .collect(),
+            fleet_growth: 1.0,
             river_mwh: river.clone(),
             river_ref_mwh: river,
             storage_mwh: storage.clone(),
@@ -300,10 +325,14 @@ mod tests {
 
     #[test]
     fn the_shipped_table_leaves_the_balance_off() {
-        assert!(HourlyConfig::parse(COMMON, REGION).unwrap().is_none());
-        assert!(HourlyConfig::parse(COMMON, "").unwrap().is_none());
+        assert!(
+            HourlyConfig::parse(COMMON, REGION, PRICES)
+                .unwrap()
+                .is_none()
+        );
+        assert!(HourlyConfig::parse(COMMON, "", "").unwrap().is_none());
         let on = REGION.replacen("enabled = false", "enabled = true", 1);
-        let cfg = HourlyConfig::parse(COMMON, &on).unwrap().unwrap();
+        let cfg = HourlyConfig::parse(COMMON, &on, PRICES).unwrap().unwrap();
         assert_eq!(cfg.first_year(), 2015.0);
     }
 
@@ -367,6 +396,40 @@ mod tests {
             ..d
         });
         assert!(pumped.cost_eur < base.cost_eur);
+    }
+
+    #[test]
+    fn the_prices_of_the_year_move_the_gas_plants() {
+        let s = season();
+        let cfg = HourlyConfig {
+            prices: Prices::parse(PRICES).unwrap(),
+            ..config()
+        };
+        let run = |year: i32| {
+            let d = SeasonDrivers { year, ..drivers() };
+            let [a, b] = season_balance(&cfg, &s, &d).unwrap();
+            assert_eq!(a, b, "prices are no lever of the player");
+            a
+        };
+        let input = |year: i32| {
+            let d = SeasonDrivers { year, ..drivers() };
+            season_input(&cfg, &s, &d, true).unwrap()
+        };
+        // Gas at 16.26 EUR/MWh in 2019: 2 + 16.26 / 0.55 + 0.37 x 24.65 EUR/t.
+        let gas = |i: &BalanceInput| i.thermal.iter().find(|t| t.fuel == "gas").cloned().unwrap();
+        let plant = gas(&input(2019));
+        assert!(
+            (plant.marginal_cost_eur_mwh - 40.68).abs() < 0.02,
+            "{plant:?}"
+        );
+        // The years after the table keep its last prices.
+        assert_eq!(
+            gas(&input(2060)).marginal_cost_eur_mwh,
+            gas(&input(2026)).marginal_cost_eur_mwh
+        );
+        assert!(run(2022).mean_price_eur_mwh > 3.0 * run(2019).mean_price_eur_mwh);
+        // With the same capacity: gas was dear against imports in 2015 and cheap in 2019.
+        assert!(run(2019).thermal_total_mwh() > run(2015).thermal_total_mwh());
     }
 
     #[test]

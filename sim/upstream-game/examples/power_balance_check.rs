@@ -550,7 +550,7 @@ impl Country<'_> {
             },
             thermal: self
                 .params
-                .plants(&c.fleet(year as f64), CARBON_PRICE, &heat)
+                .plants(&c.fleet(year as f64), None, CARBON_PRICE, &heat)
                 .expect("fuels"),
             import_capacity_mw: c.import_capacity_mw.value,
             export_capacity_mw: c.export_capacity_mw.value,

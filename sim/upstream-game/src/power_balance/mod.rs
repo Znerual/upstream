@@ -43,6 +43,7 @@
 //! it is a lower bound of the cost of a real operator.
 
 pub mod params;
+pub mod prices;
 pub mod profile;
 pub mod season;
 mod store;

@@ -80,10 +80,6 @@ impl Capacity {
             (a.1 + x * (b.1 - a.1), a.2 + x * (b.2 - a.2))
         })
     }
-
-    fn last_year(&self) -> i32 {
-        self.rows[self.rows.len() - 1].0
-    }
 }
 
 /// Wind and solar generation of a package.
@@ -129,33 +125,9 @@ impl Power {
         }))
     }
 
-    /// Capacity in the middle of the days from `start`, MW. After the table it grows with the wind
-    /// and solar generation that the energy record is carried on with.
-    fn capacity_at(
-        &self,
-        cfg: &upstream_game::Config,
-        e: &EnergyConfig,
-        start: Date,
-    ) -> (f64, f64) {
-        let t = f64::from(start.year) + (f64::from(start.day_of_year()) + 45.0) / 365.25;
-        let (wind, pv) = self.capacity.at(t);
-        let last = self.capacity.last_year();
-        if t <= f64::from(last) + 1.0 {
-            return (wind, pv);
-        }
-        let of = |y: i32| e.year(y, cfg).wind_solar_gwh;
-        let growth = if of(last) > 0.0 {
-            of(start.season_year()) / of(last)
-        } else {
-            1.0
-        };
-        (wind * growth, pv * growth)
-    }
-
     /// The series of the package days `from..to`, with the hydropower of the same days.
     pub fn season(
         &self,
-        cfg: &upstream_game::Config,
         e: &EnergyConfig,
         package: &Package,
         normals: &WeatherNormals,
@@ -186,7 +158,11 @@ impl Power {
                 t_mean_c: 0.5 * (f64::from(v[1]) + f64::from(v[2])),
             })
             .collect();
-        let (wind_capacity_mw, pv_capacity_mw) = self.capacity_at(cfg, e, package.dates[from]);
+        // Capacity in the middle of the season; after the table that of its last year. What comes
+        // on top is the player's: the programme and the parks.
+        let start = package.dates[from];
+        let t = f64::from(start.year) + (f64::from(start.day_of_year()) + 45.0) / 365.25;
+        let (wind_capacity_mw, pv_capacity_mw) = self.capacity.at(t);
         let supply = self.model.supply(&SupplyInput {
             units: &self.units,
             shapes: &self.shapes,
@@ -195,7 +171,25 @@ impl Power {
             days: &days,
             weather: &weather,
         })?;
+        let last = e.history.last().map_or(i32::MAX, |h| h.year);
+        let fleet_growth = if start.season_year() > last {
+            let (wind, pv) = self.capacity.at(f64::from(last) + 0.5);
+            let part = |mw: &[f64], then: f64, now: f64| {
+                let sum: f64 = mw.iter().sum();
+                (sum, if now > 0.0 { sum * then / now } else { 0.0 })
+            };
+            let w = part(&supply.wind_mw, wind, wind_capacity_mw);
+            let p = part(&supply.pv_mw, pv, pv_capacity_mw);
+            if w.1 + p.1 > 0.0 {
+                (w.0 + p.0) / (w.1 + p.1)
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        };
         Ok(SeasonHours {
+            fleet_growth,
             first_day: days[0].date,
             temperatures_c: (from..to).map(|d| normals.temp(package, d)).collect(),
             wind_mw: supply.wind_mw,

@@ -626,12 +626,20 @@ fn hourly_mix(
     let p = &e.params;
     let h = e.year(m.year, cfg);
     let other = other_gwh(e, &h) / Q;
+    // Annual generation of the plants without the programme. After the record the capacity is
+    // known or held (`power.rs` of the adapter); the projection of the seasonal balance does not count.
+    let last = e.history.last().expect("not empty");
+    let fleet_gwh = if m.year > last.year {
+        last.wind_solar_gwh * hours.fleet_growth
+    } else {
+        h.wind_solar_gwh
+    };
     let d = SeasonDrivers {
         year: m.year,
         demand_gwh: m.demand_gwh,
         must_run_gwh: m.biomass_gwh + other,
-        programme_ratio: if h.wind_solar_gwh > 0.0 {
-            programme_gwh_year / h.wind_solar_gwh
+        programme_ratio: if fleet_gwh > 0.0 {
+            programme_gwh_year / fleet_gwh
         } else {
             0.0
         },

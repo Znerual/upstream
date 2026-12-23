@@ -4,10 +4,21 @@
 # The hourly balance in the game (false: the seasonal balance of energy.toml).
 enabled = false
 
+[utc_offset_h]
+value = 1.0
+status = "verified"
+source = "Central European Time, UTC+1; the hourly series run in standard time all year (summer time only moves the load, [holidays])."
+
 [market_carbon_price_eur_t]
 value = 12.0
 status = "estimated"
-source = "Order of the mean price of EU emission allowances 2015 to 2019 (estimate, not checked against a price series); the fuel costs of regions/common/power_balance.toml hold for the same years."
+source = "Order of the mean price of EU emission allowances 2015 to 2019 (estimate, not checked against a price series); the fuel costs of regions/common/power_balance.toml hold for the same years. Used only without energy_prices.csv."
+
+# Used together with energy_prices.csv (fuel and neighbour prices by year); the last value holds after 2024.
+[market_carbon_price_by_year]
+value = [[2015, 7.60], [2016, 5.26], [2017, 5.80], [2018, 14.92], [2019, 24.65], [2020, 24.61], [2021, 52.50], [2022, 80.32], [2023, 83.66], [2024, 65.00]]
+status = "verified"
+source = "Volume-weighted mean price of the German auctions of EU emission allowances by year, EUR/t: Deutsche Emissionshandelsstelle (DEHSt), Auktionierung, Jahresbericht 2015 to 2024 (https://www.dehst.de/SharedDocs/downloads/DE/versteigerung/<year>/<year>_Jahresbericht.pdf, read 2026-12-23). The allowances have one price in the whole EU."
 
 [import_capacity_mw]
 value = 7400.0

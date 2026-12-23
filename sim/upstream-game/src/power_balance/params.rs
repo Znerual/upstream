@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+use super::prices::YearPrices;
+
 use super::ThermalPlant;
 use crate::data::Status;
 
@@ -26,6 +28,29 @@ pub struct FuelCost {
     pub cost_eur_mwh: f64,
     pub spread_eur_mwh: f64,
     pub emission_t_mwh: f64,
+    /// Efficiency of the best and of the poorest plant and the operating cost (EUR/MWh): with a
+    /// fuel price of the year ([`super::prices`]) they give the cost and the spread in place of
+    /// the two constants. 0: the fuel keeps the constants.
+    #[serde(default)]
+    pub efficiency_best: f64,
+    #[serde(default)]
+    pub efficiency_poorest: f64,
+    #[serde(default)]
+    pub operation_eur_mwh: f64,
+}
+
+impl FuelCost {
+    /// Cost of the cheapest plant without a carbon price and rise to the dearest one, EUR/MWh, at
+    /// the fuel price of the year (EUR per MWh of lower heating value), if there is one.
+    pub fn at(&self, fuel_price: Option<f64>) -> (f64, f64) {
+        match fuel_price {
+            Some(p) if self.efficiency_best > 0.0 => (
+                self.operation_eur_mwh + p / self.efficiency_best,
+                p / self.efficiency_poorest - p / self.efficiency_best,
+            ),
+            _ => (self.cost_eur_mwh, self.spread_eur_mwh),
+        }
+    }
 }
 
 /// Shape of the load ([`super::profile::hourly_load`]).
@@ -137,7 +162,14 @@ impl BalanceParams {
             sourced(
                 name,
                 c,
-                v.cost_eur_mwh >= 0.0 && positive(v.spread_eur_mwh) && v.emission_t_mwh >= 0.0,
+                v.cost_eur_mwh >= 0.0
+                    && positive(v.spread_eur_mwh)
+                    && v.emission_t_mwh >= 0.0
+                    && v.operation_eur_mwh >= 0.0
+                    && (v.efficiency_best == 0.0
+                        || (positive(v.efficiency_poorest)
+                            && v.efficiency_poorest < v.efficiency_best
+                            && v.efficiency_best <= 1.0)),
             )?;
         }
         let l = &p.load_shape;
@@ -155,12 +187,14 @@ impl BalanceParams {
         Ok(p)
     }
 
-    /// Thermal plants from the capacity by fuel, the carbon price (EUR/t) and the heat-led part:
+    /// Thermal plants from the capacity by fuel, the prices of the year (none: the constant fuel
+    /// costs of the table), the carbon price (EUR/t) and the heat-led part:
     /// `heat_share` of the capacity on the mean of the year, shaped by the daily `heat` factor
     /// ([`super::profile::heat_factor`]).
     pub fn plants(
         &self,
         fleet: &[Fleet],
+        prices: Option<&YearPrices>,
         carbon_price_eur_t: f64,
         heat: &[f64],
     ) -> Result<Vec<ThermalPlant>, String> {
@@ -172,11 +206,12 @@ impl BalanceParams {
                     .get(&f.fuel)
                     .ok_or(format!("power_balance.toml: no cost of {}", f.fuel))?
                     .value;
+                let (cost, spread) = c.at(prices.and_then(|p| p.fuel.get(&f.fuel).copied()));
                 Ok(ThermalPlant {
                     fuel: f.fuel.clone(),
                     capacity_mw: f.capacity_mw,
-                    marginal_cost_eur_mwh: c.cost_eur_mwh + c.emission_t_mwh * carbon_price_eur_t,
-                    cost_spread_eur_mwh: c.spread_eur_mwh,
+                    marginal_cost_eur_mwh: cost + c.emission_t_mwh * carbon_price_eur_t,
+                    cost_spread_eur_mwh: spread,
                     emission_t_mwh: c.emission_t_mwh,
                     heat_led_mw: heat
                         .iter()
@@ -225,8 +260,14 @@ pub struct CountryPower {
     /// Whether the game uses the hourly balance ([`super::season`]).
     #[serde(default)]
     pub enabled: bool,
+    /// Standard time of the hourly series against UTC, h.
+    pub utc_offset_h: Sourced<f64>,
     /// Carbon price of the emission trading in the years of the fuel costs, EUR/t.
     pub market_carbon_price_eur_t: Sourced<f64>,
+    /// The same by year (linear between the points, constant outside), used with the prices of the
+    /// year ([`super::prices`]).
+    #[serde(default)]
+    pub market_carbon_price_by_year: Option<Sourced<Vec<(f64, f64)>>>,
     pub import_capacity_mw: Sourced<f64>,
     pub export_capacity_mw: Sourced<f64>,
     pub storage_power_mw: Sourced<f64>,
@@ -261,6 +302,14 @@ impl CountryPower {
             sourced(name, s, s.value.is_finite() && s.value >= 0.0)?;
         }
         sourced("holidays", &p.holidays, true)?;
+        let offset = &p.utc_offset_h;
+        sourced("utc_offset_h", offset, offset.value.abs() <= 14.0)?;
+        if let Some(c) = &p.market_carbon_price_by_year {
+            let ok = !c.value.is_empty()
+                && c.value.iter().all(|q| q.1.is_finite() && q.1 >= 0.0)
+                && c.value.windows(2).all(|w| w[0].0 < w[1].0);
+            sourced("market_carbon_price_by_year", c, ok)?;
+        }
         for (name, t) in &p.thermal {
             let ok = !t.value.points.is_empty()
                 && t.value.points.iter().all(|q| q.1 >= 0.0)
@@ -269,6 +318,13 @@ impl CountryPower {
             sourced(name, t, ok)?;
         }
         Ok(p)
+    }
+
+    /// Carbon price of the emission trading in a year with prices of its own, EUR/t.
+    pub fn market_carbon_price(&self, year: f64) -> f64 {
+        self.market_carbon_price_by_year
+            .as_ref()
+            .map_or(self.market_carbon_price_eur_t.value, |c| at(&c.value, year))
     }
 
     /// Thermal capacity of a year.

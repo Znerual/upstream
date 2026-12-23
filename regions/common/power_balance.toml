@@ -44,16 +44,18 @@ value = 0.4
 status = "estimated"
 source = "Part of the heat-led generation that is constant over the year (hot water, industrial processes); the rest follows the heating degree days (estimate)."
 
-# Fuel and operating cost of the cheapest plant without a carbon price, and the rise to the dearest one.
+# Fuel and operating cost of the cheapest plant without a carbon price, and the rise to the dearest one. A country with
+# regions/<region>/energy_prices.csv takes both from the fuel price of the year instead: operation + price / efficiency_best,
+# up to operation + price / efficiency_poorest.
 [fuel.gas]
-value = { cost_eur_mwh = 38.0, spread_eur_mwh = 20.0, emission_t_mwh = 0.37 }
+value = { cost_eur_mwh = 38.0, spread_eur_mwh = 20.0, emission_t_mwh = 0.37, efficiency_best = 0.55, efficiency_poorest = 0.36, operation_eur_mwh = 2.0 }
 status = "estimated"
 source = "20 EUR/MWh gas (order of 2015 to 2019) at 55 % efficiency plus 2 EUR/MWh operation; the dearest plants are gas turbines at about 36 to 40 %. Emission factor as in energy.toml (IPCC AR5 WG3 Annex III)."
 
 [fuel.hard_coal]
-value = { cost_eur_mwh = 25.0, spread_eur_mwh = 6.0, emission_t_mwh = 0.76 }
+value = { cost_eur_mwh = 25.0, spread_eur_mwh = 6.0, emission_t_mwh = 0.76, efficiency_best = 0.40, efficiency_poorest = 0.32, operation_eur_mwh = 2.5 }
 status = "estimated"
-source = "9 EUR/MWh coal at 40 % efficiency plus 2.5 EUR/MWh operation (order of 2015 to 2019). Emission factor as in energy.toml."
+source = "9 EUR/MWh coal at 40 % efficiency plus 2.5 EUR/MWh operation (order of 2015 to 2019). Poorest plant 32 %: from the spread of 6 EUR/MWh at that price. Emission factor as in energy.toml."
 
 [fuel.lignite]
 value = { cost_eur_mwh = 15.0, spread_eur_mwh = 6.0, emission_t_mwh = 1.01 }
@@ -61,9 +63,9 @@ status = "estimated"
 source = "Mine-mouth lignite, order of magnitude. Emission factor as in energy.toml."
 
 [fuel.oil]
-value = { cost_eur_mwh = 90.0, spread_eur_mwh = 30.0, emission_t_mwh = 0.77 }
+value = { cost_eur_mwh = 90.0, spread_eur_mwh = 30.0, emission_t_mwh = 0.77, efficiency_best = 0.36, efficiency_poorest = 0.27, operation_eur_mwh = 1.0 }
 status = "estimated"
-source = "About 32 EUR/MWh fuel oil at 36 % efficiency (order of 2015 to 2019). Emission factor as in energy.toml."
+source = "About 32 EUR/MWh fuel oil at 36 % efficiency (order of 2015 to 2019). Poorest plant 27 %: from the spread of 30 EUR/MWh at that price. The price of the year is that of crude oil (Brent). Emission factor as in energy.toml."
 
 # Shape of the load by day type, temperature and clock hour (sim/upstream-game/src/power_balance/profile.rs).
 [load_shape]

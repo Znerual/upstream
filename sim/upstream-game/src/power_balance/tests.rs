@@ -326,7 +326,7 @@ fn a_carbon_price_moves_generation_from_coal_to_gas_and_abroad() {
         .collect();
     let run = |carbon: f64| {
         let mut x = country(30);
-        x.thermal = p.plants(&fleet, carbon, &[1.0; 30]).expect("fuels");
+        x.thermal = p.plants(&fleet, None, carbon, &[1.0; 30]).expect("fuels");
         balance(&p, &x)
     };
     let (none, high) = (run(0.0), run(80.0));
@@ -410,7 +410,12 @@ fn load_adds_up_and_follows_day_type_temperature_and_summer_time() {
     // The same clock hour comes one hour earlier in summer time.
     assert!((load[7 * 24 + 6] / load[7] - 1.0).abs() < 1e-9);
     let thermal = p
-        .plants(&power.fleet(2019.0), 10.0, &heat_factor(&t, 0.4, 3400.0))
+        .plants(
+            &power.fleet(2019.0),
+            None,
+            10.0,
+            &heat_factor(&t, 0.4, 3400.0),
+        )
         .expect("every fuel has a cost");
     assert!(thermal.iter().all(|x| x.heat_led_mw.len() == 35));
     // Mellach only from 2020.
