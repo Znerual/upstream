@@ -1,0 +1,380 @@
+"""Downloads the open economic data of docs/research/economy-data.md into data/raw/economy-*/ (no processing).
+
+Folders (one per publisher, each with an entry in pipeline/raw_sources.toml and a SOURCE.txt):
+
+- economy-eurostat: Eurostat tables as SDMX-CSV, filtered to the countries and years listed in TABLES (CC BY 4.0;
+  data of countries outside the EU, EFTA and the candidates may not be reused commercially, see the research note).
+- economy-statistik-austria: Statistik Austria open data (CC BY 4.0): municipal results of the workplace census,
+  register numbers with activity codes, annual national accounts and road freight.
+- economy-oenb: ratios of annual accounts by activity and size class (OeNB on data.gv.at, CC BY 4.0).
+- economy-outlook: OECD long-term scenarios and composite leading indicators (OECD terms: any use with
+  attribution) and the country tables of the Ageing Reports 2024 and 2027 (European Commission, CC BY 4.0).
+- economy-pwt: Penn World Table 11.0 (CC BY 4.0).
+- economy-gleif: legal entities with a legal or head office address in Austria and the parent relations of all
+  entities (GLEIF, CC0).
+- economy-wikidata: enterprises with revenue or employees and Austrian enterprises (Wikidata, CC0).
+- economy-esef: annual reports of listed European firms (filings.xbrl.org, "no restrictions" on the use of the data):
+  the yearly index files and, for the latest report of every firm, the undimensioned facts of ESEF_CONCEPTS. Austrian
+  firms come first; the server is slow (10 to 40 s a report), so --esef-hours bounds the run and a later run resumes.
+- economy-sec: annual revenue of the filers of the US Securities and Exchange Commission (public domain).
+
+Files that exist are kept, so the script resumes. Usage:
+  uv run --project pipeline python -I pipeline/economy_download.py [--folders economy-eurostat,economy-pwt]
+      [--esef-hours 2]
+"""
+
+import argparse
+import datetime
+import gzip
+import json
+import pathlib
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RAW = ROOT / "data" / "raw"
+USER_AGENT = "upstream-pipeline/0.1 (reproducible data fetch)"
+
+ESTAT = "https://ec.europa.eu/eurostat/api/dissemination"
+AT_NUTS = (
+    "AT,AT1,AT11,AT111,AT112,AT113,AT12,AT121,AT122,AT123,AT124,AT125,AT126,AT127,AT13,AT130,AT2,AT21,AT211,AT212,"
+    "AT213,AT22,AT221,AT222,AT223,AT224,AT225,AT226,AT3,AT31,AT311,AT312,AT313,AT314,AT315,AT32,AT321,AT322,AT323,"
+    "AT33,AT331,AT332,AT333,AT334,AT335,AT34,AT341,AT342"
+)
+AREA = "AT,DE,IT,EA20,EA19,EU27_2020"
+
+# File name -> (table, filters). A filter value is a comma-separated list of codes.
+TABLES: dict[str, tuple[str, dict[str, str]]] = {
+    "naio_10_cp1700-AT": ("naio_10_cp1700", {"geo": "AT"}),
+    "naio_10_cp15-AT": ("naio_10_cp15", {"geo": "AT"}),
+    "namq_10_gdp-area": ("namq_10_gdp", {"geo": AREA, "s_adj": "SCA,NSA"}),
+    "namq_10_an6-AT": ("namq_10_an6", {"geo": "AT", "s_adj": "SCA,NSA"}),
+    "namq_10_a10-AT": ("namq_10_a10", {"geo": "AT", "s_adj": "SCA,NSA"}),
+    "namq_10_fcs-AT": ("namq_10_fcs", {"geo": "AT"}),
+    "nama_10_gdp-area": ("nama_10_gdp", {"geo": AREA}),
+    "nama_10_a64-AT": ("nama_10_a64", {"geo": "AT"}),
+    "nama_10_a64_e-AT": ("nama_10_a64_e", {"geo": "AT"}),
+    "nama_10r_3gva-AT": ("nama_10r_3gva", {"geo": AT_NUTS}),
+    "nama_10r_3empers-AT": ("nama_10r_3empers", {"geo": AT_NUTS}),
+    "nama_10r_3gdp-AT": ("nama_10r_3gdp", {"geo": AT_NUTS}),
+    "nama_10r_2gfcf-AT": ("nama_10r_2gfcf", {"geo": AT_NUTS}),
+    "nama_10r_2hhinc-AT": ("nama_10r_2hhinc", {"geo": AT_NUTS}),
+    "ei_bssi_m_r2-area": ("ei_bssi_m_r2", {"geo": AREA}),
+    "ei_bsco_m-area": ("ei_bsco_m", {"geo": AREA}),
+    "ei_bsin_q_r2-area": ("ei_bsin_q_r2", {"geo": AREA}),
+    "une_rt_q-area": ("une_rt_q", {"geo": AREA, "sex": "T"}),
+    "une_rt_q_h-area": ("une_rt_q_h", {"geo": AREA, "sex": "T"}),
+    "nasq_10_ki-AT": ("nasq_10_ki", {"geo": "AT"}),
+    "irt_st_q-area": ("irt_st_q", {}),
+    "irt_lt_mcby_q-AT": ("irt_lt_mcby_q", {"geo": "AT"}),
+    "prc_hicp_midx-AT": ("prc_hicp_midx", {"geo": "AT"}),
+    "sts_inpr_q-AT": ("sts_inpr_q", {"geo": "AT"}),
+    "nrg_pc_204-AT": ("nrg_pc_204", {"geo": "AT"}),
+    "nrg_pc_205-AT": ("nrg_pc_205", {"geo": "AT"}),
+    "fats_activ-AT": ("fats_activ", {"geo": "AT"}),
+    "fats_ctrl-AT": ("fats_ctrl", {"geo": "AT"}),
+    "sbs_r_nuts2021-AT": ("sbs_r_nuts2021", {"geo": AT_NUTS}),
+    "sbs_sc_ovw-AT": ("sbs_sc_ovw", {"geo": "AT"}),
+    "sbs_ovw_act-AT": ("sbs_ovw_act", {"geo": "AT"}),
+    "road_go_na_rl3g-AT": ("road_go_na_rl3g", {"geo": AT_NUTS}),
+    "road_go_na_ru3g-AT": ("road_go_na_ru3g", {"geo": AT_NUTS}),
+    **{
+        f"figaro-ii-{side}-AT-{year}": (f"naio_10_fcp_ii{part}", {dim: "AT", "TIME_PERIOD": str(year)})
+        for year, part in ((2010, 1), (2015, 2), (2019, 3), (2022, 4), (2024, 4))
+        for side, dim in (("dest", "c_dest"), ("orig", "c_orig"))
+    },
+    "figaro-supply-world-2022": ("naio_10_fcp_s4", {"TIME_PERIOD": "2022"}),
+    "sts_rb_q-AT": ("sts_rb_q", {"geo": "AT"}),
+    "bd_size-AT": ("bd_size", {"geo": "AT"}),
+    "bd_9bd_sz_cl_r2-AT": ("bd_9bd_sz_cl_r2", {"geo": "AT"}),
+}
+
+STATISTIK = {
+    name: f"https://data.statistik.gv.at/data/{name}.csv"
+    for name in (
+        "OGDEXT_AEST_GEMTAB_1",
+        "OGDEXT_HVD_FBNR_OENACE_1",
+        "OGD_vgr001_VGRJahresR_1",
+        "OGD_vgrrgr103_RGR103_1",
+    )
+}
+OENB = {
+    "jahresabschluss-abschnitte.xlsx": "5",
+    "jahresabschluss-abteilungen.xlsx": "8",
+}
+COMMISSION = "https://economy-finance.ec.europa.eu/document/download"
+OECD = "https://sdmx.oecd.org/public/rest/data"
+OUTLOOK = {
+    "ageing-report-2027-country-fiches.xlsx": f"{COMMISSION}/856f1862-1355-4868-83d1-3c9ac5f1f7b1_en",
+    "ageing-report-2024-horizontal-tables.xlsx": f"{COMMISSION}/403cc04f-9487-406b-a48a-22538e0d461c_en",
+    "ageing-report-2024-country-fiches.xlsx": f"{COMMISSION}/e248db46-f876-4e72-8821-efae678e81ea_en",
+    "oecd-long-term-AUT.csv": f"{OECD}/OECD.ECO.MAD,DSD_EO_LTB@DF_EO_LTB,/AUT...?dimensionAtObservation=AllDimensions",
+    "oecd-long-term-W.csv": f"{OECD}/OECD.ECO.MAD,DSD_EO_LTB@DF_EO_LTB,/.GDPVD+GDPVTRD..?dimensionAtObservation=AllDimensions",
+    "oecd-cli-AUT.csv": f"{OECD}/OECD.SDD.STES,DSD_STES@DF_CLI,/AUT.........?dimensionAtObservation=AllDimensions",
+}
+SEC_YEARS = range(2019, 2026)
+SEC_TAGS = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet")
+SOURCES = {
+    "economy-eurostat": "Eurostat, https://ec.europa.eu/eurostat; CC BY 4.0 with the exceptions of the copyright notice",
+    "economy-statistik-austria": "Datenquelle: Statistik Austria - data.statistik.gv.at; CC BY 4.0",
+    "economy-oenb": "Oesterreichische Nationalbank, data.gv.at bf1bc58e-5e06-44a0-b053-0c1ce859a5a9; CC BY 4.0",
+    "economy-outlook": "OECD (data terms: any use with attribution); European Commission Ageing Reports, CC BY 4.0",
+    "economy-pwt": "Feenstra, Inklaar and Timmer (2015), Penn World Table 11.0, doi:10.34894/FABVLR; CC BY 4.0",
+    "economy-gleif": "GLEIF, https://www.gleif.org/en/meta/lei-data-terms-of-use; CC0 1.0",
+    "economy-wikidata": "Wikidata, https://www.wikidata.org/wiki/Wikidata:Licensing; CC0 1.0",
+    "economy-esef": "XBRL International, https://filings.xbrl.org/docs/about: no restrictions on the use of the data",
+    "economy-sec": "US Securities and Exchange Commission, XBRL frames API; public domain",
+}
+
+
+def get(url: str, headers: dict[str, str] | None = None, data: bytes | None = None, timeout: int = 900) -> bytes:
+    """Body of the URL; four attempts, but none after a refusal (4xx)."""
+    for attempt in range(4):
+        try:
+            request = urllib.request.Request(url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})})
+            with urllib.request.urlopen(request, timeout=timeout) as reply:
+                return reply.read()
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500 or attempt == 3:
+                raise
+        except OSError:
+            if attempt == 3:
+                raise
+        time.sleep(15 * (attempt + 1))
+    raise AssertionError
+
+
+def write(path: pathlib.Path, body: bytes) -> None:
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(body)
+    part.rename(path)
+    print(f"  {path.parent.name}/{path.name}: {len(body) / 1e6:.2f} MB", flush=True)
+
+
+def estat_url(table: str, filters: dict[str, str]) -> str:
+    query = "&".join(f"c[{k}]={v}" for k, v in filters.items())
+    tail = "format=csvdata&formatVersion=1.0"
+    return f"{ESTAT}/sdmx/3.0/data/dataflow/ESTAT/{table}/1.0?{query + '&' if query else ''}{tail}"
+
+
+def estat_ticket(body: bytes) -> str | None:
+    """Ticket of a request that Eurostat answers asynchronously, None when the body is the table."""
+    if not body.lstrip().startswith(b"<"):
+        return None
+    m = re.search(rb"<id>([0-9a-f-]+)</id>", body)
+    if not m:
+        raise ValueError(body[:300].decode("utf-8", "replace"))
+    return m.group(1).decode()
+
+
+def without_unknown(filters: dict[str, str], fault: str) -> dict[str, str]:
+    """The filters without the codes that Eurostat rejects ("... are not allowed: GEO=AT111, GEO=AT112.")."""
+    listed = fault.rpartition("not allowed:")[2]
+    bad = {(k.lower(), v) for k, v in re.findall(r"(\w+)=(\w+)", listed)}
+    return {k: ",".join(v for v in codes.split(",") if (k.lower(), v) not in bad) for k, codes in filters.items()}
+
+
+def estat(table: str, filters: dict[str, str]) -> bytes:
+    try:
+        body = get(estat_url(table, filters))
+    except urllib.error.HTTPError as e:
+        kept = without_unknown(filters, e.read().decode("utf-8", "replace")) if e.code == 400 else filters
+        if kept == filters or not all(kept.values()):
+            raise
+        body = get(estat_url(table, kept))
+    ticket = estat_ticket(body)
+    if ticket is None:
+        return body
+    for _ in range(120):
+        time.sleep(10)
+        if b"AVAILABLE" in get(f"{ESTAT}/1.0/async/status/{ticket}"):
+            return get(f"{ESTAT}/1.0/async/data/{ticket}")
+    raise TimeoutError(f"{table}: ticket {ticket} not ready after 20 minutes")
+
+
+def fetch_eurostat(out: pathlib.Path) -> None:
+    for name, (table, filters) in TABLES.items():
+        path = out / f"{name}.csv"
+        if path.exists():
+            continue
+        try:
+            body = estat(table, filters)
+        except (OSError, ValueError, TimeoutError) as e:
+            print(f"  {name}: FAILED {e}", file=sys.stderr, flush=True)
+            continue
+        if body[:2] == b"\x1f\x8b":
+            body = gzip.decompress(body)
+        write(path, body)
+
+
+def fetch_plain(out: pathlib.Path, files: dict[str, str], headers: dict[str, str] | None = None) -> None:
+    for name, url in files.items():
+        if not (out / name).exists():
+            write(out / name, get(url, headers))
+
+
+def fetch_gleif(out: pathlib.Path) -> None:
+    """Golden copy (level 1 and level 2) of the latest publication, as published (zip)."""
+    latest = json.loads(get("https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest"))["data"]
+    files = {}
+    for kind, name in (("rr", "relationships.csv.zip"), ("lei2", "lei-records.csv.zip")):
+        files[name] = latest[kind]["full_file"]["csv"]["url"]
+    fetch_plain(out, files)
+
+
+# Revenue and employees are taken with their point in time; the best rank only is not enough, because editors rarely
+# mark the newest value as preferred.
+WIKIDATA_QUERIES = {
+    "revenue": """SELECT ?c ?value ?unit ?time WHERE { ?c p:P2139 ?s . ?s psv:P2139 ?v .
+      ?v wikibase:quantityAmount ?value ; wikibase:quantityUnit ?unit . OPTIONAL { ?s pq:P585 ?time } }""",
+    "employees": """SELECT ?c ?value ?time WHERE { ?c p:P1128 ?s . ?s ps:P1128 ?value .
+      OPTIONAL { ?s pq:P585 ?time } }""",
+    "firms": """SELECT ?c ?label ?iso ?lei ?isin WHERE { { ?c wdt:P2139 [] } UNION { ?c wdt:P1128 [] }
+      OPTIONAL { ?c wdt:P17 ?country . ?country wdt:P297 ?iso } OPTIONAL { ?c wdt:P1278 ?lei }
+      OPTIONAL { ?c wdt:P946 ?isin } OPTIONAL { ?c rdfs:label ?label FILTER(LANG(?label) = "en") } }""",
+    "industry": """SELECT ?c ?industry ?label ?nace WHERE { { ?c wdt:P2139 [] } UNION { ?c wdt:P1128 [] }
+      ?c wdt:P452 ?industry . OPTIONAL { ?industry wdt:P4496 ?nace }
+      OPTIONAL { ?industry rdfs:label ?label FILTER(LANG(?label) = "en") } }""",
+    "type": """SELECT ?c ?type ?label WHERE { ?c wdt:P2139 [] . ?c wdt:P31 ?type .
+      OPTIONAL { ?type rdfs:label ?label FILTER(LANG(?label) = "en") } }""",
+    "links": """SELECT ?c ?relation ?other WHERE { VALUES ?relation { wdt:P355 wdt:P749 wdt:P127 }
+      ?c ?relation ?other . { ?c wdt:P2139 [] } UNION { ?c wdt:P17 wd:Q40 } UNION { ?other wdt:P17 wd:Q40 } }""",
+    "austria": """SELECT ?c ?label ?registry ?lei ?place ?coord WHERE { ?c wdt:P17 wd:Q40 .
+      { ?c wdt:P31/wdt:P279* wd:Q4830453 } UNION { ?c wdt:P9307 [] } UNION { ?c wdt:P2139 [] } UNION { ?c wdt:P1278 [] }
+      OPTIONAL { ?c wdt:P1278 ?lei } OPTIONAL { ?c wdt:P9307 ?registry }
+      OPTIONAL { ?c wdt:P159 ?hq . ?hq rdfs:label ?place FILTER(LANG(?place) = "de") . OPTIONAL { ?hq wdt:P625 ?coord } }
+      OPTIONAL { ?c rdfs:label ?label FILTER(LANG(?label) = "de") } }""",
+}
+WIKIDATA_PREFIXES = """PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/> PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX psv: <http://www.wikidata.org/prop/statement/value/> PREFIX pq: <http://www.wikidata.org/prop/qualifier/>
+PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> """
+
+
+def fetch_wikidata(out: pathlib.Path) -> None:
+    """Runs the queries on the QLever mirror of Wikidata, which has no result limit."""
+    for name, query in WIKIDATA_QUERIES.items():
+        path = out / f"{name}.csv"
+        if path.exists():
+            continue
+        data = urllib.parse.urlencode({"query": WIKIDATA_PREFIXES + query}).encode()
+        try:
+            write(path, get("https://qlever.dev/api/wikidata", {"Accept": "text/csv"}, data))
+        except urllib.error.HTTPError as e:
+            print(f"  {name}: FAILED {e} {e.read()[:400]}", file=sys.stderr, flush=True)
+
+
+def fetch_sec(out: pathlib.Path) -> None:
+    for tag in SEC_TAGS:
+        for year in SEC_YEARS:
+            path = out / f"{tag}-CY{year}.json"
+            if path.exists():
+                continue
+            try:
+                write(path, get(f"https://data.sec.gov/api/xbrl/frames/us-gaap/{tag}/USD/CY{year}.json"))
+            except urllib.error.HTTPError as e:
+                print(f"  {path.name}: {e}", file=sys.stderr, flush=True)
+            time.sleep(0.5)
+
+
+ESEF = "https://filings.xbrl.org"
+ESEF_CONCEPTS = {
+    f"ifrs-full:{c}"
+    for c in (
+        "Revenue", "RevenueFromContractsWithCustomers", "InterestRevenueExpense", "ProfitLoss", "ProfitLossBeforeTax",
+        "FinanceCosts", "Assets", "CurrentAssets", "Equity", "Liabilities", "CurrentLiabilities", "NoncurrentLiabilities",
+        "CashAndCashEquivalents", "Inventories", "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+        "NumberOfEmployees", "AverageNumberOfEmployees", "EmployeeBenefitsExpense",
+        "RawMaterialsAndConsumablesUsed",
+    )
+}  # fmt: skip
+
+
+def esef_facts(report: dict) -> list[list[str]]:
+    """Rows concept, unit, period, value of the undimensioned facts (group totals) of an xBRL-JSON report."""
+    rows = set()
+    for fact in report.get("facts", {}).values():
+        dims = fact["dimensions"]
+        if dims.get("concept") in ESEF_CONCEPTS and not set(dims) - {"concept", "entity", "period", "unit", "language"}:
+            rows.add((dims["concept"], dims.get("unit", ""), dims.get("period", ""), str(fact.get("value"))))
+    return [list(r) for r in sorted(rows)]
+
+
+def latest_filings(index: list[dict]) -> list[dict]:
+    """The newest report with data of every firm (first part of the filing id), Austrian firms first."""
+    best: dict[str, dict] = {}
+    for filing in index:
+        a = filing["attributes"]
+        firm = a["fxo_id"].split("-")[0]
+        if a["json_url"] and (firm not in best or a["period_end"] > best[firm]["period_end"]):
+            best[firm] = a
+    return sorted(best.values(), key=lambda a: (a["country"] != "AT", a["fxo_id"][::-1]))
+
+
+def fetch_esef(out: pathlib.Path, hours: float) -> None:
+    index = []
+    for year in range(2020, 2027):
+        path = out / f"filings-{year}.json"
+        if not path.exists():
+            write(path, get(f"{ESEF}/indexes/{path.name}"))
+        index += json.loads(path.read_bytes())["data"]
+    (out / "facts").mkdir(exist_ok=True)
+    end = time.monotonic() + hours * 3600
+    for a in latest_filings(index):
+        path = out / "facts" / f"{a['fxo_id']}.json"
+        if path.exists() or time.monotonic() > end:
+            continue
+        try:
+            rows = esef_facts(json.loads(get(ESEF + urllib.parse.quote(a["json_url"]))))
+        except (OSError, ValueError) as e:
+            print(f"  {path.name}: {e}", file=sys.stderr, flush=True)
+            continue
+        path.write_text(json.dumps({"country": a["country"], "period_end": a["period_end"], "facts": rows}))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--folders", default=",".join(SOURCES))
+    parser.add_argument("--esef-hours", type=float, default=2.0, help="time limit of the report downloads")
+    args = parser.parse_args()
+    for folder in args.folders.split(","):
+        out = RAW / folder
+        out.mkdir(parents=True, exist_ok=True)
+        print(folder, flush=True)
+        if folder == "economy-eurostat":
+            fetch_eurostat(out)
+        elif folder == "economy-statistik-austria":
+            fetch_plain(out, {f"{k}.csv": v for k, v in STATISTIK.items()})
+        elif folder == "economy-oenb":
+            base = "https://www.oenb.at/oearb/jahresabschluss/download"
+            fetch_plain(out, {name: f"{base}?systematik={s}&subValue=ALL&kennzahlen=ALL&unternehmen=ALL&statistik=ALL"
+                              for name, s in OENB.items()})
+        elif folder == "economy-outlook":
+            fetch_plain(out, OUTLOOK, {"Accept": "application/vnd.sdmx.data+csv, */*;q=0.5"})
+        elif folder == "economy-pwt":
+            meta = json.loads(get("https://dataverse.nl/api/datasets/:persistentId/?persistentId=doi:10.34894/FABVLR"))
+            files = {f["dataFile"]["filename"]: f"https://dataverse.nl/api/access/datafile/{f['dataFile']['id']}"
+                     for f in meta["data"]["latestVersion"]["files"]
+                     if re.fullmatch(r"pwt110\.(xlsx|tab)", f["dataFile"]["filename"])}
+            fetch_plain(out, files)
+        elif folder == "economy-gleif":
+            fetch_gleif(out)
+        elif folder == "economy-wikidata":
+            fetch_wikidata(out)
+        elif folder == "economy-esef":
+            fetch_esef(out, args.esef_hours)
+        elif folder == "economy-sec":
+            fetch_sec(out)
+        else:
+            raise SystemExit(f"unknown folder {folder}")
+        source = out / "SOURCE.txt"
+        if not source.exists():
+            source.write_text(f"{SOURCES[folder]}\nFetched {datetime.date.today()} by pipeline/economy_download.py\n")
+
+
+if __name__ == "__main__":
+    main()
