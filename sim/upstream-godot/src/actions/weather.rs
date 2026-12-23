@@ -69,6 +69,31 @@ impl Campaign {
         energy.hdd_normal_year = normals.hdd_year;
         energy.cdd_normal_year = normals.cdd_year;
     }
+
+    /// Writes the hourly wind and solar generation and the daily hydropower of the season into the
+    /// energy summary (only with the hourly electricity balance).
+    pub(super) fn power_hours(
+        &mut self,
+        game: &Game,
+        report: &SeasonReport,
+        energy: &mut upstream_game::energy::EnergySummary,
+    ) {
+        if self.power.is_none() {
+            return;
+        }
+        let normals = self.weather_normals(game);
+        let (Some(power), Some(hydro), Some(tables)) = (&self.power, &self.hydro, &self.cfg.energy)
+        else {
+            return;
+        };
+        let p = game.package();
+        let from = p.dates.partition_point(|d| *d < report.start);
+        let days = (from, from + report.days);
+        match power.season(tables, p, &normals, days, &hydro.daily, &self.parks()) {
+            Ok(hours) => energy.hours = Some(hours),
+            Err(e) => eprintln!("energy: {e}; the season keeps the seasonal balance"),
+        }
+    }
 }
 
 #[cfg(test)]

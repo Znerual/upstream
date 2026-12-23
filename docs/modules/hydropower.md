@@ -44,6 +44,7 @@ reservoir gives the plant its own store back (`hydro.rs`).
 | Residual flow | `Q_r = min(Q, Q_b + s max(0, Q - Q_b))`, `Q_b = max(f_mean MQ, f_low MJNQ_T)` at diversions only | form of QZV Oekologie OG 2010 section 13 (2) (RIS, read) |
 | Net head | `H = H_d - d_d ((Q/Q_d)^0.4 - 1)` above the design flow, `d_d = 0.27 Q_d^0.4` | at-a-station depth exponent 0.40, Leopold and Maddock 1953; coefficient an estimate |
 | Design values | head and capacity give `Q_d = P / (rho g H eta)`; without either, `Q_d = 1.4 MQ` and `H` from the capacity | design factor: an estimate (Austrian practice of the flow exceeded on 80 to 100 days; no source found) |
+| Mean flow of a unit (sizing) | mean outflow of the unit in the game's own run over the record, seasons of `[normal]` (1961-1990; `explain/normals.rs`, `Normals::mean_outflow_m3s`) | it sizes the plants: design flows and heads derived from a mean flow, residual and low flows, and the share of a unit's outflow that stands for a volume of full-load hours. Until 2026-12-23 the game used the outlet record scaled by area, which made the hydropower of a played campaign 15 % too high (validation entry 2026-12-23-01) |
 | Own store | `lakes::Reservoir` with the hydropower rule curve of `hydropower.toml`, base release the mean inflow, hedged below the curve | the store's balance closes exactly (test) |
 | Store inflow | `Q = P T / (8760 rho g H eta)` with full-load hours `T` (1,800 h storage, 600 h pumped storage), with the flow pattern of the unit | the powerhouse lies in the valley, the water comes through tunnels: the network does not resolve the catchment |
 | Own store moving water (opt-in) | `[store] move_water = true` turns the own stores of the plants on a unit into one synthetic reservoir of the basin at the unit outlet (`Fleet::take_own_stores`), with the plant stores' capacities and current water, the hydropower rule curve and the sum of the plant inflow shares; the plants then turbine the regulated unit outflow | tested in validation entry 2026-12-21-10: neutral/slightly positive on rivers (half 0 0.34 to 0.33), groundwater unchanged; default off |
@@ -147,6 +148,54 @@ stances of the four laws. Budget: the fund keeps half the sales of the plants th
 EUR/MWh), pays half the premium of the programme, and the electricity part of the network running cost (30 % of the
 per-m3 rate) follows the price index.
 
+### Hourly balance (opt-in)
+
+`enabled = true` in `regions/<region>/power_balance.toml` replaces the thermal generation, the exchange, the emissions and the price of the
+season's mix by an hourly balance. It is off in every region. It needs `energy/` in the package (`units-energy.csv`, `capacity.csv`,
+`wind-shape.bin`, `wind-shape.json`): `build_country.py CONFIG --steps energy --energy osm-boku-eurostat` makes the tables and puts them
+into the package (`--out DIR` for another one), with their hashes in the manifest, and ships the flood record again, because its
+key covers every package file. A package without `energy/` keeps the seasonal balance and stays byte-identical. Catchments hold only a
+part of the national capacity and have no hourly balance.
+
+- **Generation**: wind and solar by hour from the daily weather of every unit (`upstream_sim::power`); run of river and the release of the
+  storage plants by day from the simulated flows, with the plants and laws of the player and without.
+- **Load**: the season's consumption less 2.1 % losses of pumped storage, by hour from season, day type and temperature.
+- **Dispatch** (`upstream_game::power_balance`): reservoirs, pumped storage, thermal plants in merit order, imports at a rising price;
+  unserved load only beyond the import capacity.
+- **Levers** (`power_balance/season.rs`): the season is balanced with the player's levers and without. The renewables programme scales wind
+  and solar, the carbon price counts where it exceeds that of the market, the peaking limit moves its peak energy into a flat
+  part, the player's pumped storage adds power and energy. The price index is the ratio of the two mean prices.
+- **Demand input**: `SeasonDrivers::demand_gwh`, one figure per season, which `season_input` turns into the hourly load
+  (`power_balance/profile.rs::hourly_load`). A model of the demand by sector replaces this figure in `energy.rs::hourly_mix`.
+- **Prices**: constants of 2015 to 2019. `prices_by_year = true` takes fuel and neighbour prices of the year from
+  `regions/<region>/energy_prices.csv` (`pipeline/energy_prices.py`: World Bank, Eurostat, Ember) and the carbon price from
+  `[market_carbon_price_by_year]`; the plant cost is operation plus fuel price over efficiency. Off, because the yearly thermal
+  generation then follows the record less well (entry 2026-12-23-05).
+- **Years** before the first thermal capacity of the table (2015) keep the seasonal balance; so do seasons whose series are damaged. After
+  the last year of `capacity.csv` and of the thermal table the capacities stay; consumption still grows by 1.2 % a year
+  (`energy.toml`). The weather is that of the generator, the wind takes the hours of the most similar record day.
+
+### Wind and solar parks of the player
+
+With the hourly balance on, the player builds wind and solar parks (`Action::PowerPark`, `actions/parks.rs`, projects `wind_park` and
+`solar_park`), from the first year of the balance (2015).
+
+- **Site**: a unit of the country below 2,000 m with room on its open land (crop and grass): 5 MW/km2 on 25 % of it for wind, 170 MW/km2 on
+  3 % for solar, less the present fleet of the unit and the parks ordered there (`regions/common/power_parks.toml`). Protected
+  areas are not in the package and do not count.
+- **Expected generation**: the full-load hours of the unit over the last ten years of the wind record, computed when the game loads; the
+  order shows them before the player pays. They come from the 0.1 degree reanalysis: a ridge or a sheltered basin inside a unit does not show.
+- **Generation**: the power curve and the hours of the country's fleet in the weather of the unit (`PowerModel::supply_with_sites`),
+  times the condition of the plant. It enters the balance with the player's levers only, so it lowers the price index, the
+  thermal generation, the imports and the emissions against the reference. The neighbours' price does not react.
+- **Money**: cost, build time and life in `projects.toml` (Fraunhofer ISE 2024). Sales on the terms of hydropower, at the mean price of the hours
+  the parks run (`park_price_ratio`); the fund keeps half.
+- No group reacts to a park yet, and a park changes neither the land cover nor the water.
+
+Validation: entries 2026-12-22-07 and 2026-12-23-05. Both were measured with the storage inflow corrected in a copy of the package; the
+correction now lives in the sizing of the plants (entry 2026-12-23-01), and no table or code of the balance corrects it a second time.
+The balance was not measured again with that sizing.
+
 ## 5. Map and windows
 
 Hydropower view (`hydro_views.rs`, one level, region data): units with a plant washed by the state of the river at the
@@ -155,7 +204,7 @@ peaking above 1:5 on a fifth of the days, not yet running); ink plant symbols si
 at the lowest cell of the unit, a paper ring for storage plants, the caution colour for a stressed river, the twelve
 largest lettered by hand (`energy.gd`); inspector rows per plant. Energy window: the mix of the last season, emissions,
 price, the hydropower parts and two shared charts (electricity by source in GWh per season, power-plant emissions in Mt
-CO2 per season). The season report names energy only when the player moved it (carbon price, hydropower laws, own
+CO2 per season); the player's parks have rows of their own and classes and symbols in the view. The season report names energy only when the player moved it (carbon price, hydropower laws, own
 plants, the programme).
 
 ## 6. Tests
@@ -182,7 +231,8 @@ price and the residual-flow law move the emissions and the output.
 - Plant positions and the snapping of plants without a head; 13 plants without a year.
 - Peak hours, design factor, tailwater coefficient, the carbon-price responses, the programme and all group weights are
   estimates; the 1950s mix rests on a GDP elasticity derived from E-Control (offline only).
-- The country package resolves the plants with the flows of the validation run; the game's own mean flows of a country
-  package are area-scaled from the outlet record.
+- The plants are sized against the simulated mean flows of the units; the other uses of a unit's mean flow in the
+  game (reservoir sizing, ecology, hazards) still take the outlet record scaled by area.
+- The pumped-storage plants generate only from their natural inflow; their reported generation includes the pumped part.
 - The country game package of the 1,216 units has no water bodies yet; its linked plants run with their own stores
   until it is re-exported with them.

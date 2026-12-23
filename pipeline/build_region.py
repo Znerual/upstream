@@ -12,7 +12,7 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population landcover
-moisture loads climate springs irrigation waterbodies boundaries calibrate emissions (world and country emissions tables
+moisture energy loads climate springs irrigation waterbodies boundaries calibrate emissions (world and country emissions tables
 in data/processed/emissions/, shared by all catchments, see docs/modules/climate-game.md) display (game package in
 data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); `wetlands` (before display: present wetland extent per unit from the region's land-cover
@@ -23,6 +23,9 @@ docs/modules/climate-layer.md) and `weather` (trained weather generator in <catc
 docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 landcover and moisture: docs/modules/landcover.md
+energy: share of every unit in the national wind and PV capacity, its federal state and the capacity per year
+(<catchment>/energy/, energy_units.py and energy_capacity.py); only with `[sources] energy` in region.toml
+(opt-in, the step does nothing without the key).
 Existing outputs are kept unless --force is given. The display step records what the package was
 made from in <package>/manifest.json (sim/upstream-godot/src/package_manifest.rs); the game compares it
 with the checkout at start-up and offers to rerun the display step when it no longer matches.
@@ -46,7 +49,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology", "boundaries", "calibrate", "emissions", "wetlands", "sediment",
+         "energy", "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology", "boundaries", "calibrate", "emissions", "wetlands", "sediment",
          "flood", "display", "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
@@ -119,6 +122,69 @@ def run_parallel(commands: list, concurrent: int) -> list:
     with concurrent_futures.ThreadPoolExecutor(max_workers=concurrent) as pool:
         futures = [pool.submit(run, *c) for c in commands]
         return [f.result() for f in futures]
+
+
+def energy_tables(folder: pathlib.Path, units: pathlib.Path, region: dict, force: bool, national: bool,
+                  region_name: str = "") -> None:
+    """Step `energy` of a catchment or (`national`) country folder: `energy/units-energy.csv` and `energy/capacity.csv`,
+    for a country also `wind-shape.bin` and `wind-shape.json` (needs the hourly reanalysis of the step climate).
+    Does nothing without `[sources] energy` in region.toml. The unit table needs the step population (its
+    unit-zones table of the same units)."""
+    source = region["sources"].get("energy")
+    if source is None:
+        print("energy: no energy source in region.toml, nothing written")
+        return
+    if source != "osm-boku-eurostat":
+        raise SystemExit(f"energy: unknown source {source} (implemented: osm-boku-eurostat)")
+    geo = region["quality"]["eurostat_geo"]
+    out = folder / "energy"
+    if force or not (out / "units-energy.csv").exists():
+        tables = sorted((folder / "population" / units.name).glob("unit-zones-*.csv"))
+        if not tables:
+            raise SystemExit(f"energy: no unit-zones table in {folder / 'population' / units.name} (step population)")
+        mask = folder / "grid/country"
+        python("energy_units.py", ROOT / "data/raw/energy-osm/wind.json",
+               ROOT / "data/raw/energy-pv/PV_panels_AT_2023-21.gpkg", units / "labels", tables[-1],
+               out / "units-energy.csv", "--iso2", geo, *(["--national"] if national else []),
+               *(["--mask", mask] if mask.with_suffix(".bin").exists() else []))
+    if force or not (out / "capacity.csv").exists():
+        python("energy_capacity.py", ROOT / "data/raw/eurostat", geo, out / "capacity.csv")
+    # The hourly wind of every state (`upstream-cli power shapes`). A catchment holds part of the national capacity only, so
+    # the hourly balance of the country cannot run on its package: no shapes.
+    if national and (force or not (out / "wind-shape.bin").exists()):
+        settings = ROOT / "regions" / region_name / "power_balance.toml"
+        offset = tomllib.loads(settings.read_text())["utc_offset_h"]["value"]
+        run(CLI, "power", "shapes", folder / "era5land-raw", "--units", units, "--energy", out / "units-energy.csv",
+            "--utc-offset", offset, "--out", out)
+
+
+ENERGY_FILES = ["units-energy.csv", "capacity.csv", "wind-shape.bin", "wind-shape.json"]
+ENERGY_CODE = ["pipeline/energy_units.py", "pipeline/energy_capacity.py", "sim/upstream-cli/src/power_cmd.rs",
+               "sim/upstream-sim/src/power/shapes.rs"]
+
+
+def install_energy(out: pathlib.Path, folder: pathlib.Path) -> bool:
+    """Copies the energy tables of the country folder into the package as `energy/` and records the section `energy` of the
+    manifest. Only for a region that opted in: the callers check that, a package without `energy/` stays as it is. The
+    flood record of the package has to be shipped again after it (`ship_flood_record`). Returns whether it copied."""
+    source, target = folder / "energy", out / "energy"
+    missing = [name for name in ENERGY_FILES if not (source / name).exists()]
+    if missing:
+        print(f"energy: {source} lacks {', '.join(missing)}; the package gets no energy tables")
+        return False
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ENERGY_FILES:
+        shutil.copyfile(source / name, target / name)
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest.setdefault("exporters", {})["energy"] = {
+        "code": {c: sha256(ROOT / c) for c in ENERGY_CODE},
+        "inputs": {repo_path(source / name): sha256(source / name) for name in ENERGY_FILES},
+        "outputs": {f"energy/{name}": sha256(target / name) for name in ENERGY_FILES},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"energy: {target} ({sum((target / n).stat().st_size for n in ENERGY_FILES) // 1024} KB)")
+    return True
 
 
 # --- eHYD (Austria) -----------------------------------------------------------------------
@@ -951,6 +1017,11 @@ class Catchment:
             if self.missing(target):
                 python("landcover_moisture.py", self.dir / "grid/dem", self.dir / f"units-{f}/labels",
                        self.dir / f"landcover/units-{f}/moisture", ROOT / "data/raw/utrack")
+
+    def energy(self):
+        """Wind and PV per unit and the national capacity (`energy_tables`, opt-in)."""
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        energy_tables(self.dir, units, self.country, self.force, national=False)
 
     def loads(self):
         """Inputs of the constituent sources per unit (quality/sources.rs): plants, land use, road

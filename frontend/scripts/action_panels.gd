@@ -210,7 +210,7 @@ const TOOL_CATEGORIES := [
 	["rivers", "Floods and rivers", ["flood_protection", "floodplain", "storm_water", "wetland", "river_restoration", "fish_pass", "hazard_protection"]],
 	["land", "Land and wastewater", ["landuse", "soil_care", "buffer_strip", "wastewater"]],
 	["recharge", "Groundwater recharge", ["infiltration_basin", "injection_well", "bank_filtration"]],
-	["energy", "Hydropower", ["hydropower", "hydropower_upgrade", "pumped_storage"]],
+	["energy", "Hydropower", ["hydropower", "hydropower_upgrade", "pumped_storage", "wind_park", "solar_park"]],
 ]
 var _tool_flow: HFlowContainer
 var _tool_category := "supply"
@@ -413,6 +413,8 @@ func _rebuild_tool() -> void:
 		"hydropower": "Click a unit on a river with enough water. A weir diverts it to a powerhouse; the reach below keeps the residual flow the law asks for.",
 		"hydropower_upgrade": "Click a unit with a hydropower plant. New turbines raise its capacity and design flow.",
 		"pumped_storage": "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched.",
+		"wind_park": "Click a unit with open, windy land. The price line shows what the wind of this place gives in an average year; look for many full-load hours.",
+		"solar_park": "Click a unit with open, sunny land. The price line shows what the sun of this place gives in an average year.",
 		"infiltration_basin": "Click a unit with an aquifer. Basins beside the river let its high water seep into the ground; they silt up and are dried and cleaned every few weeks.",
 		"injection_well": "Click a unit with a wastewater plant. Wells put its well-treated wastewater into the aquifer; they clog and are redeveloped every spring.",
 		"bank_filtration": "Click a unit on a river with an aquifer. Wells beside the river pump water that seeps through the riverbed: cleaner than the river, gentler on the aquifer.",

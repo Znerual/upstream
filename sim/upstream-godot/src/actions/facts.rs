@@ -33,7 +33,11 @@ impl Campaign {
             household_now_m3d: now,
             governed,
             building_code: self.building_code_facts(hh),
-            hydro: self.plant_facts(game),
+            hydro: {
+                let mut plants = self.plant_facts(game);
+                plants.extend(self.park_facts());
+                plants
+            },
             hydro_tables: self.hydro.is_some(),
             ecology: self.reach_facts(game),
             ecology_agreement: self.ecology.as_ref().and_then(|e| e.thresholds.agreement),
@@ -143,6 +147,7 @@ impl Campaign {
                     peak_ratio: s.map_or(1.0, |s| s.peak_ratio),
                     poor_share: s.map_or(0.0, |s| s.poor_days as f64 / s.days.max(1) as f64),
                     has_season: s.is_some(),
+                    year_gwh: 0.0,
                 }
             })
             .collect()

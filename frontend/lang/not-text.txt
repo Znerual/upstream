@@ -74,6 +74,21 @@ politics: the camps take {sum} of group {}
 politics: unknown law {id}
 politics: levels of {} out of order
 politics: no text {key}
+the weather of the season is not in the package
+{n} hours are not whole days
+run of river
+must run
+{name}: {} hours, expected {n}
+storage inflow: one value per day expected
+storage inflow
+neighbours' price: one positive value per hour expected
+{}: heat-led power per day expected
+{}: the cost spread must be positive
+storage and exchange
+a store starts above its size
+pumped storage: efficiencies must be in (0, 1]
+{name}: bad value {x}
+hourly balance: a series of the season is short or not a number
 {name}: empty
 {name} row {}: {} cells
 {} row {}: empty cell

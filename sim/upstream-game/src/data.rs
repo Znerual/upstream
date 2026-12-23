@@ -283,6 +283,9 @@ pub enum ProjectKind {
     Hydropower,
     /// Pumped storage (an energy store, no change of the river); capacity in MW.
     PumpedStorage,
+    /// A wind or solar park on a unit; capacity in MW (hourly electricity balance only). Its
+    /// generation follows the weather of the unit, so the adapter adds it up, not a total here.
+    PowerPark,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1027,6 +1030,20 @@ impl Config {
         Ok(self)
     }
 
+    /// Tables of the hourly electricity balance (`power_balance.toml` of common and region, the
+    /// region's `energy_prices.csv`), off unless the region enables it; needs the energy tables.
+    pub fn with_hourly_power(
+        mut self,
+        common: &str,
+        region: &str,
+        prices: &str,
+    ) -> Result<Config, String> {
+        if let Some(e) = self.energy.as_mut() {
+            e.hourly = crate::power_balance::season::HourlyConfig::parse(common, region, prices)?;
+        }
+        Ok(self)
+    }
+
     /// Food tables (`food.toml` of common and region, the region's `food_history.csv`); empty
     /// common text or record leaves the food system off.
     pub fn with_food(
@@ -1089,6 +1106,11 @@ impl Config {
         .with_energy(
             &optional(common.join("energy.toml"))?,
             &optional(region.join("energy_history.csv"))?,
+        )?
+        .with_hourly_power(
+            &optional(common.join("power_balance.toml"))?,
+            &optional(region.join("power_balance.toml"))?,
+            &optional(region.join("energy_prices.csv"))?,
         )?
         .with_food(
             &optional(common.join("food.toml"))?,
@@ -1429,7 +1451,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 25);
+        assert_eq!(c.projects.len(), 27);
     }
 
     #[test]

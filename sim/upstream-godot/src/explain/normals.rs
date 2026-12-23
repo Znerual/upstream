@@ -94,6 +94,22 @@ impl Normals {
             .map(|s| s.at_length(days))
     }
 
+    /// Mean outflow of every unit over the seasons of the period, m3/s: what the game's own
+    /// hydrology gives at each reach. `None` when the record has no whole season or not `units`
+    /// units.
+    pub fn mean_outflow_m3s(&self, units: usize) -> Option<Vec<f64>> {
+        if !self.complete(units) {
+            return None;
+        }
+        let days: usize = self.sums.iter().map(|s| s.days).sum();
+        let seconds = days.max(1) as f64 * 86_400.0;
+        Some(
+            (0..units)
+                .map(|u| self.sums.iter().map(|s| s.flows[u].outflow).sum::<f64>() / seconds)
+                .collect(),
+        )
+    }
+
     /// The sums as rows of numbers for the cache file.
     pub fn to_rows(&self) -> Vec<Vec<f64>> {
         let p = self.period.unwrap_or_default();
@@ -213,5 +229,34 @@ impl Collector {
             (self.out.count, self.out.sums) = ([0; 4], Vec::new());
         }
         self.out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mean_outflow_is_the_water_of_all_seasons_over_their_days() {
+        // Two units, 90 days in every season; the first unit carries 2, 4, 6 and 8 m3/s.
+        let mut rows = vec![vec![
+            1961.0, 1990.0, 1.0, 1.0, 1.0, 1.0, 90.0, 90.0, 90.0, 90.0,
+        ]];
+        for season in 1..=4 {
+            for flow in [2.0 * f64::from(season), 1.0] {
+                let water = UnitWater {
+                    outflow: flow * 90.0 * 86_400.0,
+                    ..UnitWater::default()
+                };
+                let mut row = water.to_list().to_vec();
+                row.extend(UnitStores::default().to_list());
+                rows.push(row);
+            }
+        }
+        let normals = Normals::from_rows(&rows, 2).unwrap();
+        let mean = normals.mean_outflow_m3s(2).unwrap();
+        assert!((mean[0] - 5.0).abs() < 1e-9 && (mean[1] - 1.0).abs() < 1e-9);
+        assert_eq!(normals.mean_outflow_m3s(3), None);
+        assert_eq!(Normals::default().mean_outflow_m3s(2), None);
     }
 }

@@ -138,11 +138,12 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `shocks` | the solver replaces the national output gaps |
 | `firms` | failures and entry move GDP |
 | `industrial_water` | industrial demand x output of the water-using industries x intensity (-1 % a year), weights by product from German data |
-| `electricity` | reported as `electricity_gwh`: demand of the energy step x output index of the using cells and consumption |
+| `electricity` | the hourly electricity balance, when it runs, takes `electricity_gwh`: demand of the energy step x output index of the using cells and consumption; without that balance the figure is only reported |
 | `water_fund` | the levy follows the simulated GDP |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
 
-**Join for the merge with `energy/integration`:** `SeasonDrivers::demand_gwh` of that branch takes `Report::electricity_gwh` when `couplings.electricity` is on. Until then the switch has no effect.
+**Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
+The balance without the levers of the player uses the same demand, so the emission change that the climate layer sees remains that of the levers. With either model off nothing changes.
 
 **Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"`, the default when the model is on, takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
 in the population link.
@@ -187,5 +188,5 @@ Open for phase 2:
 7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
 8. **Industrial water.** Replace the assumed -1 % a year by an intensity and a trend per industry with their uncertainty (Eurostat, "Wasserschatz Oesterreichs", Destatis, literature), and compare it with `docs/modules/water-use.md` and
    `regions/austria/industry_history.csv`.
-9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 106 area codes, 50 activities, 1995 to 2024) instead of the euro area as a whole. The derived tables stay offline until the terms are settled.
+9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 106 area codes, 50 activities, 1995 to 2024) instead of the euro area as a whole. The terms are not settled: the dissemination guide of the edition is marked "Restricted Use" and names none. Nothing derived from these tables ships; the converted tables stay under `data/processed`.
 10. **Balance.** Measure the reference campaigns with the model on and balance the water fund again before the switch becomes the default.

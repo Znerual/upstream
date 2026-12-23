@@ -6,3 +6,11 @@ members = ["sim/upstream-sim", "sim/upstream-cli", "sim/upstream-godot", "sim/up
 edition = "2024"
 license = "UNLICENSED"
 publish = false
+
+# Debug builds: line tables instead of full debug information (smaller, faster to link; backtraces keep file and line),
+# dependencies optimised once so that debug tests run faster. Results are the same: no fast-math at any level.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1

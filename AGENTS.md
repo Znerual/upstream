@@ -24,6 +24,10 @@ taken so far.
 - Units: mm and mm per day for water depths and fluxes, degrees C, days. State units in doc
   comments.
 - Run `cargo fmt`, `cargo clippy --all-targets` and `cargo test` before committing.
+- Builds: incremental compilation stays on (do not set `CARGO_INCREMENTAL=0` outside `scripts/release.sh`). The build folders
+  of the checkout and all worktrees are limited by `scripts/target-guard.sh` (limits at its head), installed as a user timer
+  with `scripts/install-target-guard.sh`. Each worktree keeps its own `target/`: a shared compiler cache (sccache) was
+  measured on 2026-12-23 and saves nothing here, because the workspace crates dominate the build.
 - Python: `scripts/check_pipeline.sh` (also run by `frontend/check.sh`) must pass before a commit that touches
   `pipeline/`: `uvx ruff@0.17.6 check pipeline` with zero findings (default rules of the pinned version; fix the code,
   a per-line `# noqa: <code> - <reason>` only with a reason, no file- or project-wide ignores) and the unit tests

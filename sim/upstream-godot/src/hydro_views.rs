@@ -29,7 +29,7 @@ pub const VIEW_ID: &str = "hydropower";
 /// Share of the days in poor state above which a plant's river counts as stressed.
 pub const STRESS_SHARE: f64 = 0.2;
 
-const CLASSES: [(&str, [f32; 3]); 5] = [
+const CLASSES: [(&str, [f32; 3]); 7] = [
     // Water-family blues for working plants, load-family ochre and brown for stressed rivers
     // (the alert red stays reserved), a pale wash for plants not yet running.
     ("Run-of-river plant", [0.424, 0.620, 0.761]),
@@ -40,12 +40,17 @@ const CLASSES: [(&str, [f32; 3]); 5] = [
     ),
     ("Peaking above the poor threshold", [0.486, 0.184, 0.063]),
     ("Not yet in operation", [0.890, 0.925, 0.933]),
+    // The player's parks (hourly electricity balance): a grey green and a pale straw.
+    ("Wind park", [0.478, 0.604, 0.545]),
+    ("Solar park", [0.910, 0.847, 0.604]),
 ];
 const RUN: usize = 0;
 const STORE: usize = 1;
 const DRY: usize = 2;
 const PEAK: usize = 3;
 const NOT_YET: usize = 4;
+const WIND: usize = 5;
+const SUN: usize = 6;
 
 /// Whether `id` is the view built here.
 pub fn builds(id: &str) -> bool {
@@ -62,6 +67,10 @@ pub fn available(game: &Game) -> bool {
 pub fn class_of(p: &PlantFact) -> usize {
     if !p.operating {
         NOT_YET
+    } else if p.kind == "wind_park" {
+        WIND
+    } else if p.kind == "solar_park" {
+        SUN
     } else if p.has_season && p.poor_share >= STRESS_SHARE {
         if p.kind == "run_of_river" { DRY } else { PEAK }
     } else if p.kind == "run_of_river" {
@@ -76,7 +85,7 @@ fn severity(class: usize) -> u8 {
     match class {
         PEAK | DRY => 3,
         STORE => 2,
-        RUN => 1,
+        RUN | WIND | SUN => 1,
         _ => 0,
     }
 }
@@ -110,6 +119,7 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
     }
     let mut unit_class: Vec<Option<usize>> = vec![None; units];
     let (mut cap, mut gwh, mut stressed, mut running) = (0.0, 0.0, 0, 0);
+    let mut parks = 0.0;
     for p in &game.facts.hydro {
         if p.unit >= units {
             continue;
@@ -121,7 +131,9 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
         let v = &mut frame.unit_value[p.unit];
         *v = if v.is_nan() { 0.0 } else { *v } + if p.operating { p.capacity_mw } else { 0.0 };
         frame.unit_kind[p.unit] = Kind::Static;
-        if p.operating {
+        if p.operating && matches!(c, WIND | SUN) {
+            parks += p.capacity_mw;
+        } else if p.operating {
             running += 1;
             cap += p.capacity_mw;
             gwh += p.season_gwh;
@@ -157,6 +169,11 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
             "{running} plants with {cap:.0} MW run here and gave {gwh:.0} GWh last season; {stressed} of them left their river in poor state on at least a fifth of the days (residual flow below a tenth of the mean flow, or peaking above the poor threshold). Symbols are sized by capacity."
         )
     };
+    if parks > 0.0 {
+        frame
+            .statement
+            .push_str(&format!(" Your wind and solar parks have {parks:.0} MW."));
+    }
     frame.counts = [0, units, 0];
     Some(frame)
 }
@@ -191,6 +208,21 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
         return rows;
     }
     for p in plants {
+        if matches!(p.kind.as_str(), "wind_park" | "solar_park") {
+            rows.push((
+                "Park".into(),
+                format!("{}, {:.0} MW, built by you", p.name, p.capacity_mw),
+            ));
+            rows.push(if p.operating {
+                (
+                    "Output".into(),
+                    format!("about {:.0} GWh in an average year", p.year_gwh),
+                )
+            } else {
+                ("Status".into(), "being built".into())
+            });
+            continue;
+        }
         let river = if p.river.is_empty() {
             String::new()
         } else {
@@ -283,6 +315,9 @@ mod tests {
         assert_eq!(class_of(&fact("storage", true, 0.1)), STORE);
         assert_eq!(class_of(&fact("pumped_storage", true, 0.9)), PEAK);
         assert_eq!(class_of(&fact("storage", false, 0.9)), NOT_YET);
+        assert_eq!(class_of(&fact("wind_park", true, 0.0)), WIND);
+        assert_eq!(class_of(&fact("solar_park", true, 0.0)), SUN);
+        assert_eq!(class_of(&fact("solar_park", false, 0.0)), NOT_YET);
         assert!(severity(PEAK) > severity(STORE) && severity(STORE) > severity(RUN));
     }
 }

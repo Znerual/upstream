@@ -56,6 +56,9 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use crate::data::{Config, PolicyKind, Status};
+use crate::power_balance::season::{
+    HourlyConfig, HourlyMix, SeasonDrivers, SeasonHours, park_generation, season_balance,
+};
 use crate::state::CountryState;
 use crate::summary::SeasonSummary;
 
@@ -209,6 +212,8 @@ impl HistoryYear {
 pub struct EnergyConfig {
     pub params: EnergyParams,
     pub history: Vec<HistoryYear>,
+    /// Hourly balance in place of the seasonal one (`power_balance::season`), when enabled.
+    pub hourly: Option<HourlyConfig>,
 }
 
 impl EnergyConfig {
@@ -277,7 +282,11 @@ impl EnergyConfig {
         if p.source.trim().is_empty() {
             return Err("energy.toml: empty source".into());
         }
-        Ok(Self { params, history })
+        Ok(Self {
+            params,
+            history,
+            hourly: None,
+        })
     }
 
     /// The record year, or the year carried before or after the record (module documentation).
@@ -360,6 +369,9 @@ pub struct EnergySummary {
     pub hdd_normal_year: f64,
     #[serde(default)]
     pub cdd_normal_year: f64,
+    /// Hourly wind and solar and daily hydropower for the hourly balance (only when enabled).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hours: Option<SeasonHours>,
 }
 
 /// Change of the season's consumption by its degree days, GWh: `D (h dHDD / HDD_n + c dCDD /
@@ -415,6 +427,9 @@ pub struct SeasonMix {
     /// renewables programme, extra electricity cost of the water network, million EUR.
     pub sales_meur: f64,
     pub programme_meur: f64,
+    /// Results of the hourly balance (only when enabled).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hourly: Option<HourlyMix>,
 }
 
 /// What persists between seasons.
@@ -573,7 +588,144 @@ pub fn season_mix(
             * p.sales_fund_share
             / 1000.0,
         programme_meur: wind_add * premium.max(0.0) * p.renewables_fund_share / 1000.0,
+        hourly: None,
     }
+}
+
+/// Generation that the record's balance does not name (coke-oven and blast-furnace gas), GWh a
+/// year; after the record that of its last year.
+fn other_gwh(e: &EnergyConfig, h: &HistoryYear) -> f64 {
+    let last = e.history.last().expect("not empty");
+    let h = if h.year > last.year { last } else { h };
+    (h.demand_gwh
+        - h.hydro_gwh
+        - h.wind_solar_gwh
+        - h.biomass_gwh
+        - h.thermal_gwh()
+        - h.net_imports_gwh)
+        .max(0.0)
+}
+
+/// Replaces the thermal generation, the exchange, wind and solar, the emissions and the price of
+/// the seasonal mix `m` by those of the hourly balance (`power_balance::season`). The seasonal mix
+/// stays when the balance is off, the season has no hours or lies before the first year of the
+/// thermal capacities. `demand_factor` scales the consumption (`economy2::electricity_factor`; 1 without that model).
+fn hourly_mix(
+    cfg: &Config,
+    e: &EnergyConfig,
+    s: &EnergySummary,
+    programme_gwh_year: f64,
+    demand_factor: f64,
+    mut m: SeasonMix,
+) -> Result<SeasonMix, String> {
+    let (Some(hourly), Some(hours)) = (&e.hourly, &s.hours) else {
+        return Ok(m);
+    };
+    if f64::from(m.year) < hourly.first_year() {
+        return Ok(m);
+    }
+    m.demand_gwh *= demand_factor;
+    let p = &e.params;
+    let h = e.year(m.year, cfg);
+    let other = other_gwh(e, &h) / Q;
+    // Annual generation of the plants without the programme. After the record the capacity is
+    // known or held (`power.rs` of the adapter); the projection of the seasonal balance does not count.
+    let last = e.history.last().expect("not empty");
+    let fleet_gwh = if m.year > last.year {
+        last.wind_solar_gwh * hours.fleet_growth
+    } else {
+        h.wind_solar_gwh
+    };
+    let d = SeasonDrivers {
+        year: m.year,
+        demand_gwh: m.demand_gwh,
+        must_run_gwh: m.biomass_gwh + other,
+        programme_ratio: if fleet_gwh > 0.0 {
+            programme_gwh_year / fleet_gwh
+        } else {
+            0.0
+        },
+        pumped_mw: s.pumped_mw,
+        carbon_price_eur_t: m.carbon_price,
+        peak_shift_gwh: s.peak_shift_gwh,
+    };
+    let [game, base] = season_balance(hourly, hours, &d)?;
+    let fleet = hourly.country.fleet(f64::from(m.year));
+    let of = |fuel: &str| -> f64 {
+        fleet
+            .iter()
+            .zip(&game.thermal_mwh)
+            .filter(|(f, _)| f.fuel == fuel)
+            .map(|(_, x)| x)
+            .sum()
+    };
+    let fuels = FuelShares {
+        hard_coal: of("hard_coal"),
+        lignite: of("lignite"),
+        oil: of("oil"),
+        gas: of("gas"),
+    }
+    .normalized();
+    let gwh = |mwh: f64| mwh / 1000.0;
+    let wind_solar = gwh(game.wind_mwh + game.pv_mwh);
+    let net = gwh(game.net_import_mwh());
+    let price_index = if base.mean_price_eur_mwh > 0.0 {
+        game.mean_price_eur_mwh / base.mean_price_eur_mwh
+    } else {
+        1.0
+    };
+    let per_demand = |x: f64| {
+        if m.demand_gwh > 0.0 {
+            x / m.demand_gwh
+        } else {
+            0.0
+        }
+    };
+    let (park_wind, park_pv, park_price_ratio) = park_generation(hours, &game);
+    let parks = gwh(park_wind + park_pv);
+    // The parks sell at the price of their hours, on the terms of the player's hydropower.
+    let park_price = p.reference_price_eur_mwh * price_index * park_price_ratio;
+    // Generation of the programme by its share in the grown series.
+    let programme = (wind_solar - parks) * d.programme_ratio / (1.0 + d.programme_ratio);
+    let premium = p.renewables_premium_eur_mwh
+        * (1.0 - p.renewables_premium_decline).powf(f64::from(m.year - 2020));
+    Ok(SeasonMix {
+        wind_solar_gwh: wind_solar,
+        thermal_gwh: gwh(game.thermal_total_mwh()),
+        net_imports_gwh: net,
+        pumped_gwh: gwh(game.pumped_out_mwh),
+        pumped_loss_gwh: gwh(game.pumped_in_mwh - game.pumped_out_mwh),
+        fuels,
+        power_mt: game.emissions_t / 1.0e6,
+        power_base_mt: base.emissions_t / 1.0e6,
+        import_mt: net.max(0.0) * p.import_emission_factor / 1000.0,
+        price_index,
+        import_share: per_demand(net).max(0.0),
+        renewable_share: per_demand(m.hydro_gwh + wind_solar + m.biomass_gwh).clamp(0.0, 2.0),
+        sales_meur: (s.player_plants_gwh
+            * (p.reference_price_eur_mwh * price_index - p.sales_opex_eur_mwh).max(0.0)
+            + parks * (park_price - p.sales_opex_eur_mwh).max(0.0))
+            * p.sales_fund_share
+            / 1000.0,
+        programme_meur: programme * premium.max(0.0) * p.renewables_fund_share / 1000.0,
+        hourly: Some(HourlyMix {
+            wind_gwh: gwh(game.wind_mwh),
+            pv_gwh: gwh(game.pv_mwh),
+            other_gwh: other,
+            import_gwh: gwh(game.import_mwh),
+            export_gwh: gwh(game.export_mwh),
+            curtailed_gwh: gwh(game.curtailed_mwh),
+            unserved_gwh: gwh(game.unserved_mwh),
+            unserved_hours: game.unserved_hours,
+            peak_import_mw: game.peak_import_mw,
+            price_eur_mwh: game.mean_price_eur_mwh,
+            price_base_eur_mwh: base.mean_price_eur_mwh,
+            park_wind_gwh: gwh(park_wind),
+            park_pv_gwh: gwh(park_pv),
+            park_price_ratio,
+        }),
+        ..m
+    })
 }
 
 /// Advances the energy system by one season: the renewables programme grows with the level of
@@ -595,6 +747,13 @@ pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<Se
         carbon_price(cfg, st),
         st.energy.programme_gwh_year,
     );
+    let seasonal = mix.clone();
+    let factor = crate::economy2::electricity_factor(cfg, st);
+    let mix = hourly_mix(cfg, e, &s.energy, st.energy.programme_gwh_year, factor, mix)
+        .unwrap_or_else(|x| {
+            eprintln!("energy: {x}; the season keeps the seasonal balance");
+            seasonal
+        });
     st.energy.recent.push(mix.clone());
     if st.energy.recent.len() > 4 {
         st.energy.recent.remove(0);

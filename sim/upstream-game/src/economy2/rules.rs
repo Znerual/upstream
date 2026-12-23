@@ -50,7 +50,8 @@ pub struct Couplings {
     /// Failures and entry of firms move the output of the cells and GDP (needs `gdp`).
     pub firms: Sourced<bool>,
     pub industrial_water: Sourced<bool>,
-    /// The electricity demand of the model replaces that of the energy record's trend. Only reported on this branch.
+    /// The electricity demand of the model replaces that of the energy record's trend in the hourly balance (`energy.rs`);
+    /// without that balance it is only reported.
     pub electricity: Sourced<bool>,
     /// The levy of the water fund follows the simulated GDP (needs `gdp`; off: the GDP without this model).
     pub water_fund: Sourced<bool>,

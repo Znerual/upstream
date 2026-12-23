@@ -10,7 +10,7 @@ gdp = { value = true, status = "game design", source = "Decision of the project 
 shocks = { value = true, status = "game design", source = "As gdp. Replaces the national output gaps of floods and shortages by the losses in the supply chains." }
 firms = { value = true, status = "game design", source = "As gdp. Failures and entry of firms change output." }
 industrial_water = { value = true, status = "game design", source = "As gdp." }
-electricity = { value = true, status = "game design", source = "As gdp. The figure is reported in the turn result; the hourly electricity balance that uses it is not on this branch." }
+electricity = { value = true, status = "game design", source = "As gdp. The hourly electricity balance takes it when it runs; without that balance the figure is only reported." }
 water_fund = { value = true, status = "game design", source = "As gdp. The levy is a share of GDP." }
 migration = { value = true, status = "game design", source = "As gdp. Strength of the link: population_path.rs." }
 employment = { value = true, status = "game design", source = "As gdp. The migration follows jobs instead of GDP." }

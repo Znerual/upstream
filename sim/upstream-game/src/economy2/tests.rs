@@ -464,6 +464,69 @@ fn couplings_switch_one_by_one() {
 }
 
 #[test]
+fn the_hourly_balance_takes_the_electricity_demand() {
+    use crate::power_balance::season::{test_hourly_config, test_hours};
+    let run = |mut cfg: Config, hourly: bool, start: Option<i32>| {
+        if hourly {
+            cfg.energy.as_mut().expect("energy").hourly = Some(test_hourly_config());
+        }
+        let mut st = projection(&cfg, 13);
+        if let Some(year) = start {
+            st.season = (year - st.start_year) as u32 * SEASONS_PER_YEAR;
+        }
+        let mut s = SeasonSummary::calm(8.0e6);
+        s.energy.hydro_gwh = 9_000.0;
+        s.energy.hydro_ref_gwh = 9_000.0;
+        s.energy.hours = Some(test_hours());
+        let mut out: Vec<TurnResult> = Vec::new();
+        for _ in 0..12 {
+            let now = out.last().map_or(&st, |r| &r.state).clone();
+            out.push(resolve_turn(&cfg, &now, &s, &Decisions::default()));
+        }
+        out
+    };
+    let demand = |r: &TurnResult| r.state.energy.last().expect("mix").demand_gwh;
+    let mixes = |v: &[TurnResult]| v.iter().map(demand).collect::<Vec<_>>();
+    let off = |r: &mut Rules| r.couplings.electricity.value = false;
+    let (plain, joined, apart) = (
+        run(test_config(), true, None),
+        run(config(|_| ()), true, None),
+        run(config(off), true, None),
+    );
+    assert!(
+        plain
+            .iter()
+            .all(|r| r.state.energy.last().expect("mix").hourly.is_some())
+    );
+    // The balance of a season uses the factor of the season before; the report starts from the consumption without it.
+    let mut factor = 1.0;
+    for (j, p) in joined.iter().zip(&plain) {
+        assert!((demand(j) / (demand(p) * factor) - 1.0).abs() < 1e-12);
+        let r = j.economy2.as_ref().expect("report");
+        assert!((r.electricity_gwh / (demand(p) * r.electricity_factor) - 1.0).abs() < 1e-12);
+        factor = r.electricity_factor;
+    }
+    assert!((factor - 1.0).abs() > 1e-4);
+    let thermal = |v: &[TurnResult]| -> f64 {
+        let mix = |r: &TurnResult| r.state.energy.last().expect("mix").clone();
+        v.iter()
+            .map(|r| mix(r).thermal_gwh + mix(r).net_imports_gwh)
+            .sum()
+    };
+    assert_ne!(thermal(&joined), thermal(&plain));
+    // Coupling off, hourly balance off, or a year of the record: the consumption stays.
+    assert_eq!(mixes(&apart), mixes(&plain));
+    assert_eq!(
+        mixes(&run(config(|_| ()), false, None)),
+        mixes(&run(test_config(), false, None))
+    );
+    assert_eq!(
+        mixes(&run(config(|_| ()), true, Some(2018))),
+        mixes(&run(test_config(), true, Some(2018)))
+    );
+}
+
+#[test]
 fn a_save_goes_on_without_the_model() {
     let (on, off) = (config(|_| ()), test_config());
     let last = play(&on, &projection(&on, 23), 20).remove(19);

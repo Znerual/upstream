@@ -45,7 +45,7 @@ COUNTRY_5KM = ROOT / "regions" / REGION / "country-5km.toml"
 # (and without the MODFLOW comparison `wells`/`modflow`, a validation), plus the optional `quality`, `weather` and
 # `climate_patterns` whose outputs the package carries.
 CATCHMENT_STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover",
-                   "moisture", "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology",
+                   "moisture", "energy", "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology",
                    "boundaries", "emissions", "wetlands", "sediment", "quality", "climate_patterns", "weather",
                    "flood", "display"]
 # Recorded calibration of the game packages (docs/modules/calibration.md, "Hourly step"): three DDS seeds of the layered
@@ -56,7 +56,7 @@ CALIBRATION = ["--steps", "calibrate", "--variant-root", "hourly", "--variant", 
 # Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds` (`sets` skips itself while the
 # committed tables of the regional adjustment exist).
 COUNTRY_STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
-                 "regionalise", "glacier_balance", "sets", "validate", "population", "landcover", "moisture", "hydropower", "loads",
+                 "regionalise", "glacier_balance", "sets", "validate", "population", "energy", "landcover", "moisture", "hydropower", "loads",
                  "irrigation", "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood",
                  "economy", "display"]
 

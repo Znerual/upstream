@@ -46,20 +46,20 @@ played = 78.3
 [[reference]]
 package = "austria"
 end_year = 2000
-passive = 47.7
+passive = 47.8
 played = 51.7
 
 [[reference]]
 package = "austria"
 end_year = 2050
 passive = 49.5
-played = 57.3
+played = 57.4
 
 [[reference]]
 package = "austria"
 end_year = 2100
-passive = 49.0
-played = 58.6
+passive = 49.1
+played = 58.5
 
 [[scenario]]
 id = "recovery"
@@ -104,7 +104,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { safe = 0.915, rivers = 0.534, debt = 0.0032 }
-measured = "Passive: safe 0.941, ecology 0.538, debt 0.54 to 0.56 % of GDP (the debt decides). Scripted: 0.943, 0.545 to 0.547, debt 0.23 %."
+measured = "Passive: safe 0.941, ecology 0.539, debt 0.54 to 0.56 % of GDP (the debt decides). Scripted: 0.943, 0.546 to 0.548, debt 0.23 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -158,7 +158,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { rivers = 0.548, debt = 0.002 }
-measured = "Passive: ecology 0.535, reserve 0.12 to debt 0.19 % of GDP. Scripted: 0.548 to 0.569 (seeds 1 to 3; seed 2 meets the target by less than 0.001), debt 0.06 % at most."
+measured = "Passive: ecology 0.536, reserve 0.12 to debt 0.19 % of GDP. Scripted: 0.549 to 0.570 (seeds 1 to 3; seed 2 meets the target by less than 0.001), debt 0.04 % at most."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -313,7 +313,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { summers = 0.92, rivers = 0.538, debt = 0.001 }
-measured = "Passive: 0.885 to 0.890, ecology 0.539, reserve 0.31 % of GDP. Scripted: 0.957 to 0.958, 0.553, debt 0.04 to 0.05 %."
+measured = "Passive: 0.885 to 0.890, ecology 0.539, reserve 0.31 % of GDP. Scripted: 0.957 to 0.958, 0.552, debt 0.04 to 0.06 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"

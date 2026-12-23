@@ -16,7 +16,9 @@ parameter zones take their units), glacier_balance (precipitation factor of ever
 validate after it), seeds (the seed of every donor and zone by calibration-period skill on the country gauges it serves;
 rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
 (population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
-package years), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
+package years), energy (share of every unit in the national wind and PV capacity, its federal state and the capacity
+per year and the hourly wind of the states in energy/, copied into the package; only with `[sources] energy` in region.toml
+or `--energy SOURCE`; build_region.energy_tables, install_energy), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), economy (the tables of the economic model in economy/ of the package; only with `[sources] economy` in region.toml or
@@ -50,7 +52,7 @@ CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise",
          "glacier_balance", "zones",
-         "seeds", "sets", "validate", "population",
+         "seeds", "sets", "validate", "population", "energy",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
          "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "display"]
 
@@ -934,6 +936,20 @@ class Country:
         if bands is None:
             return []
         return ["--glaciers", bands, "--glacier-donor", self.config["glaciers"]["donor"]]
+
+    def energy(self):
+        """Wind and PV per unit, the national capacity and the hourly wind of the states (build_region.energy_tables,
+        opt-in); put into an existing package, whose flood record is shipped again."""
+        country = self.config["country"]
+        br.energy_tables(self.dir, self.units(), self.region, self.force, national=True, region_name=country)
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_energy() and (out / br.MANIFEST).exists() and br.install_energy(out, self.dir):
+            br.ship_flood_record(out, country)
+
+    def with_energy(self) -> bool:
+        """Whether the country opted in to the energy tables (`[sources] energy` in region.toml or `--energy`)."""
+        return "energy" in self.region["sources"]
+
     def population(self):
         """Population per cell (GHS-POP scaled to the municipal censuses, population.rs) and the demand tables of
         the package years (`upstream-cli demand`), as for a catchment (build_region.py, step population)."""
@@ -1126,6 +1142,8 @@ class Country:
         table = self.dir / "flood" / units.name / "exposure.csv"
         if table.exists():
             br.install_flood_maps(out, table, self.config["country"])
+        if self.with_energy():
+            br.install_energy(out, self.dir)
         if self.with_economy():
             br.install_economy(out, self.config["country"])
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
@@ -1372,11 +1390,16 @@ def main() -> None:
     parser.add_argument("--validation-folder",
                         help="step validate: output folder in data/processed/<name>/ (default [validation] folder, "
                              "else validation)")
+    parser.add_argument("--energy", metavar="SOURCE",
+                        help="opt in to the energy tables of the hourly electricity balance (osm-boku-eurostat) without "
+                             "[sources] energy in region.toml: steps energy and display")
     parser.add_argument("--economy", metavar="SOURCE",
                         help="opt in to the tables of the economic model (eurostat-figaro) without [sources] economy in "
                              "region.toml: steps economy and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
+    if args.energy:
+        country.region["sources"]["energy"] = args.energy
     if args.economy:
         country.region["sources"]["economy"] = args.economy
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select

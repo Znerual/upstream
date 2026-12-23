@@ -71,6 +71,10 @@ pub struct Model {
     electricity_homes: f64,
 }
 
+fn one() -> f64 {
+    1.0
+}
+
 /// What persists between seasons (`CountryState::economy2`).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct State {
@@ -94,6 +98,9 @@ pub struct State {
     pub jobs: Vec<f64>,
     /// Industrial output with its water intensity against the start of the projection.
     pub water_factor: f64,
+    /// Electricity demand of the hourly balance in the next season against that of the energy record's trend.
+    #[serde(default = "one")]
+    pub electricity_factor: f64,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -336,6 +343,7 @@ impl Model {
             firms: self.firms.start(firm_seed, &self.rules.firms),
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
+            electricity_factor: 1.0,
             applied_gdp: 1.0,
             applied_potential: 1.0,
             recent: Vec::new(),
@@ -808,7 +816,21 @@ pub fn step(
             .zip(&model.electricity)
             .map(|(x, w)| x * w)
             .sum::<f64>();
-    let demand_gwh = st.energy.last().map_or(0.0, |mix| mix.demand_gwh);
+    // The energy step ran before, with the factor of the last season when the hourly balance took it: that factor leaves
+    // the consumption again.
+    let demand_gwh = st.energy.last().map_or(0.0, |mix| {
+        mix.demand_gwh
+            / if mix.hourly.is_some() {
+                s.electricity_factor
+            } else {
+                1.0
+            }
+    });
+    s.electricity_factor = if s.active && r.couplings.electricity.get() {
+        electricity_factor
+    } else {
+        1.0
+    };
 
     let failed = q
         .failures
@@ -994,6 +1016,17 @@ pub fn apply(
 
 fn replaces(c: &rules::Couplings) -> bool {
     c.gdp.get() && c.shocks.get()
+}
+
+/// Factor on the electricity demand of the hourly balance (`energy.rs`): the output index of the last season, because the
+/// balance runs before this model, which needs its price. 1 without the model, in the shadow and with the coupling off.
+pub fn electricity_factor(cfg: &Config, st: &CountryState) -> f64 {
+    match (model(cfg), st.economy2.as_ref()) {
+        (Some(m), Some(s)) if s.active && m.rules.couplings.electricity.get() => {
+            s.electricity_factor
+        }
+        _ => 1.0,
+    }
 }
 
 /// The multipliers of the water demand with the industrial output of the model; unchanged without it.

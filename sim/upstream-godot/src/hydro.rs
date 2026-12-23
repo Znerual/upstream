@@ -128,11 +128,36 @@ pub struct HydroSeason {
     pub ecology_total: usize,
 }
 
+/// National hydropower of the last season by day, MWh, with the player's levers and of the reference:
+/// run of river (with small plants and the rest of the country) and release of the storage plants.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HydroDaily {
+    pub river_mwh: Vec<f64>,
+    pub river_ref_mwh: Vec<f64>,
+    pub storage_mwh: Vec<f64>,
+    pub storage_ref_mwh: Vec<f64>,
+}
+
+/// Adds `mwh` to the days in proportion to `days`, evenly without any generation there.
+fn spread(days: &mut [f64], mwh: f64) {
+    let total: f64 = days.iter().sum();
+    let n = days.len() as f64;
+    for d in days {
+        *d += if total > 0.0 {
+            mwh * *d / total
+        } else {
+            mwh / n
+        };
+    }
+}
+
 /// Hydropower of a campaign.
 #[derive(Clone, Debug)]
 pub struct Hydro {
     pub defaults: PlantDefaults,
     pub rules: HydroRules,
+    /// Mean outflow of every unit that the plants are sized against, m3/s.
+    mean_m3s: Vec<f64>,
     national: Vec<NationalRow>,
     /// The package holds the plants of the whole country (no rest of the country).
     country: bool,
@@ -148,6 +173,8 @@ pub struct Hydro {
     /// an upgrade, 0 for the package's plants).
     player_share: Vec<f64>,
     pub last: Option<HydroSeason>,
+    /// Days of the season just played (not saved: the energy step of the same turn reads them).
+    pub daily: HydroDaily,
     /// Every season played (for the charts).
     pub history: Vec<HydroSeason>,
 }
@@ -231,6 +258,7 @@ impl Hydro {
         Ok(Self {
             defaults,
             rules,
+            mean_m3s: mean_m3s.to_vec(),
             national,
             country,
             historic: plants.len(),
@@ -240,6 +268,7 @@ impl Hydro {
             own,
             player_share,
             last: None,
+            daily: HydroDaily::default(),
             history: Vec::new(),
         })
     }
@@ -256,6 +285,16 @@ impl Hydro {
         out
     }
 
+    /// Mean outflow of `unit` that the plants are sized against, m3/s.
+    pub fn mean_m3s(&self, unit: usize) -> f64 {
+        self.mean_m3s.get(unit).copied().unwrap_or(0.0)
+    }
+
+    /// Water in the own stores of the game's fleet, m3.
+    pub fn own_store_m3(&self) -> f64 {
+        self.fleet.store_m3()
+    }
+
     /// The plants of the game's fleet (package plants first, then the player's).
     pub fn plants(&self) -> &[upstream_sim::hydropower::ResolvedPlant] {
         &self.fleet.plants
@@ -270,9 +309,9 @@ impl Hydro {
         unit: usize,
         capacity_mw: f64,
         upgrade: bool,
-        mean_m3s: f64,
         own: bool,
     ) {
+        let mean_m3s = self.mean_m3s(unit);
         if upgrade
             && let Some(i) = (0..self.fleet.plants.len())
                 .filter(|&i| self.fleet.plants[i].plant.unit == unit)
@@ -395,8 +434,11 @@ impl Hydro {
         let (mut e_hist, mut e_ref, mut peak_game, mut peak_ref) = (0.0, 0.0, 0.0, 0.0);
         let (mut package, mut package_ref, mut player) = (0.0, 0.0, 0.0);
         let (mut poor, mut affected, mut good, mut total) = (0usize, 0usize, 0usize, 0usize);
+        let mut daily = HydroDaily::default();
         let mut date = start;
         for flows in daily_unit_outflow_m3s {
+            // Run of river and storage, with the levers and of the reference, MWh.
+            let mut day = [[0.0f64; 2]; 2];
             let doy = date.day_of_year();
             let game = self.fleet.step(date.year, doy, flows, &op);
             let reference = self.reference.step(date.year, doy, flows, &none);
@@ -418,6 +460,8 @@ impl Hydro {
                     ps.residual_daily.push(d.residual_m3s);
                 }
                 package += d.energy_mwh * share / 1000.0;
+                let store = usize::from(p.plant.kind.stores());
+                day[0][store] += d.energy_mwh * share;
                 let built = self.player_share.get(i).copied().unwrap_or(0.0);
                 player += d.energy_mwh * built * share / 1000.0;
                 let diversion = p.plant.diversion && p.plant.kind == PlantKind::RunOfRiver;
@@ -447,8 +491,13 @@ impl Hydro {
                     peak_game += d.energy_mwh * d.peak_share;
                     peak_ref += r.energy_mwh * r.peak_share;
                     package_ref += r.energy_mwh * share / 1000.0;
+                    day[1][store] += r.energy_mwh * share;
                 }
             }
+            daily.river_mwh.push(day[0][0]);
+            daily.storage_mwh.push(day[0][1]);
+            daily.river_ref_mwh.push(day[1][0]);
+            daily.storage_ref_mwh.push(day[1][1]);
             date = date.next_day();
         }
         for ps in &mut plants {
@@ -472,6 +521,9 @@ impl Hydro {
         };
         let rest = rest_ref * law_cut;
         let small_gwh = small_part * law_cut;
+        spread(&mut daily.river_mwh, (rest + small_gwh) * 1000.0);
+        spread(&mut daily.river_ref_mwh, (rest_ref + small_part) * 1000.0);
+        self.daily = daily;
         let peak_shift = ((peak_ref - peak_game) / 1000.0).max(0.0);
         let loss = if e_ref > 0.0 {
             ((1.0 - e_hist / e_ref) + self.rules.peak_value_weight * peak_shift * 1000.0 / e_ref)
@@ -554,6 +606,7 @@ fn parse_national(text: &str) -> Result<Vec<NationalRow>, String> {
 
 upstream_sim::snapshot! { Hydro {
     saved {
+        #[serde(default)] mean_m3s: Vec<f64>,
         fleet: Fleet,
         reference: Fleet,
         player: Vec<(u32, usize)>,
@@ -562,6 +615,7 @@ upstream_sim::snapshot! { Hydro {
         history: Vec<HydroSeason>,
     }
     fixed { defaults, rules, national, country, historic, own }
+    runtime { daily }
 } }
 
 #[cfg(test)]
@@ -650,7 +704,7 @@ mod tests {
         let days: Vec<Vec<f64>> = (0..92).map(|_| vec![100.0]).collect();
         let before = h.clone().step_season(2030, 2, start(), &days, 0.0, 0.0);
         assert_eq!(before.national_gwh, 0.0);
-        h.add_player_plant(7, 0, 30.0, false, 100.0, true);
+        h.add_player_plant(7, 0, 30.0, false, true);
         let after = h.step_season(2030, 2, start(), &days, 0.0, 0.0);
         assert!(after.player_gwh > 0.0);
         assert!((after.player_gwh - after.national_gwh).abs() < 1e-9);

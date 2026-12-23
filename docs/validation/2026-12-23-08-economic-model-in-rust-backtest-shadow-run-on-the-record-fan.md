@@ -2,7 +2,7 @@
 
 Branch `game/economy-2`, model of `docs/modules/economy.md`, tables of 2022. Command: `cargo run --release -p upstream-game --example economy2_check -- regions/austria regions/common data/processed/austria/economy/inputs <package>`.
 
-**The model does not beat an autoregression.** Root mean square error of cumulated GDP growth, percentage points; coefficients estimated again at each origin, revised data, nothing tuned on these periods. In brackets the prototype (entry 2026-12-23-01).
+**The model does not beat an autoregression.** Root mean square error of cumulated GDP growth, percentage points; coefficients estimated again at each origin, revised data, nothing tuned on these periods. In brackets the prototype (entry 2026-12-23-07).
 
 | Origins | Quarters | Model | AR(1) | Past mean | Zero growth | Diebold-Mariano, model against AR(1) | Inside the 80 % band |
 |---|---|---|---|---|---|---|---|

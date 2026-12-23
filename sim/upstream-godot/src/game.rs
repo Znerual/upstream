@@ -302,7 +302,8 @@ pub struct ReachFact {
 pub struct PlantFact {
     pub name: String,
     pub river: String,
-    /// `run_of_river`, `storage` or `pumped_storage`.
+    /// `run_of_river`, `storage` or `pumped_storage`; for a park of the player `wind_park` or
+    /// `solar_park`.
     pub kind: String,
     pub unit: usize,
     pub year: Option<i32>,
@@ -324,6 +325,8 @@ pub struct PlantFact {
     pub poor_share: f64,
     /// Whether a season was played since the plant runs.
     pub has_season: bool,
+    /// Expected generation of a wind or solar park (`wind_park`, `solar_park`) in an average year, GWh.
+    pub year_gwh: f64,
 }
 
 /// State of the water-saving building code (policy kind `building_code`).

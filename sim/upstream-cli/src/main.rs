@@ -74,6 +74,7 @@ mod hydropower_cmd;
 mod irrigation_cmd;
 mod landcover_cmd;
 mod modflow_cmd;
+mod power_cmd;
 mod quality_cmd;
 mod rain_cmd;
 mod sediment_cmd;
@@ -2742,6 +2743,10 @@ fn usage() -> ! {
         "       upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]\n\
        upstream-cli hydropower <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]"
     );
+    eprintln!(
+        "       upstream-cli power shapes <era5land_dir> --units DIR --energy CSV --utc-offset H --out DIR\n\
+       upstream-cli power validate <package_dir> --energy CSV --shapes DIR --params FILE[,FILE] --observed CSV --wind-column NAME --pv-column NAME [--periods Y0-Y1,Y0-Y1] [--analogue-from YEAR] [--capacity CSV] [--out CSV]"
+    );
     eprintln!("       upstream-cli assemble <spec.toml>   (one model from catchment models)");
     eprintln!(
         "       upstream-cli country network <grid_prefix> --country <mask_prefix> --cuts <cuts.csv> [--factor 50] --out <dir>"
@@ -2783,6 +2788,7 @@ fn main() {
         (Some("hydropower"), Some(prefix)) => {
             hydropower_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
         }
+        (Some("power"), Some(step)) => power_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("wetlands"), Some(_)) => wetland_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("landcover"), Some(_)) => landcover_cmd::run(args.get(2..).unwrap_or(&[])),
