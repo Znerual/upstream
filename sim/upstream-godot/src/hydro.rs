@@ -264,6 +264,11 @@ impl Hydro {
         self.mean_m3s.get(unit).copied().unwrap_or(0.0)
     }
 
+    /// Water in the own stores of the game's fleet, m3.
+    pub fn own_store_m3(&self) -> f64 {
+        self.fleet.store_m3()
+    }
+
     /// The plants of the game's fleet (package plants first, then the player's).
     pub fn plants(&self) -> &[upstream_sim::hydropower::ResolvedPlant] {
         &self.fleet.plants

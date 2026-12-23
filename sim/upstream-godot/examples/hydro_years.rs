@@ -6,6 +6,10 @@
 //! of the country; of the package's plants the output of run-of-river, storage and pumped-storage
 //! plants. PLANTS.csv: per plant the inflow share, mean flow and storage as resolved, and the mean
 //! annual output over the run.
+//!
+//! `store_mm3` and `reservoir_mm3` are the water in the plants' own stores and in the reservoirs of the
+//! basin at the end of the season. `UPSTREAM_REGIONS=DIR` reads the region tables from `DIR` (a variant
+//! of a switch) instead of the repository's `regions/`.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -21,7 +25,10 @@ fn main() {
     };
     let year = |s: &String| s.parse::<i32>().expect("a year");
     let (start, end) = (year(start), year(end));
-    let regions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    let regions = std::env::var("UPSTREAM_REGIONS").map_or_else(
+        |_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions"),
+        std::path::PathBuf::from,
+    );
     let setup = RunSetup {
         start_year: (start > 0).then_some(start),
         end_year: end + 1,
@@ -37,7 +44,7 @@ fn main() {
     )
     .expect("the package loads");
     let mut text = String::from(
-        "year,season,national_gwh,package_gwh,small_gwh,rest_gwh,river_gwh,storage_gwh,pumped_gwh\n",
+        "year,season,national_gwh,package_gwh,small_gwh,rest_gwh,river_gwh,storage_gwh,pumped_gwh,store_mm3,reservoir_mm3\n",
     );
     let mut sums: Vec<f64> = Vec::new();
     let mut seasons = 0usize;
@@ -60,9 +67,20 @@ fn main() {
             sums[i] += p.energy_mwh / 1000.0;
         }
         seasons += 1;
+        let reservoirs: f64 = g
+            .basin()
+            .river
+            .waterbodies
+            .iter()
+            .flatten()
+            .filter_map(|b| match b {
+                upstream_sim::lakes::Waterbody::Reservoir(r) => Some(r.storage_m3),
+                upstream_sim::lakes::Waterbody::Lake(_) => None,
+            })
+            .sum();
         let _ = writeln!(
             text,
-            "{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}",
+            "{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}",
             s.year,
             s.season,
             s.national_gwh,
@@ -72,6 +90,8 @@ fn main() {
             kinds[0],
             kinds[1],
             kinds[2],
+            h.own_store_m3() / 1e6,
+            reservoirs / 1e6,
         );
     }
     std::fs::write(out, text).expect("the output is written");

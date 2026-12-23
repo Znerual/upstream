@@ -31,7 +31,11 @@ fn main() {
     };
     let year = |s: &String| s.parse::<i32>().expect("a year");
     let (start, from, to) = (year(start), year(from), year(to));
-    let regions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    // `UPSTREAM_REGIONS=DIR` reads the region tables from `DIR` (a variant of a switch).
+    let regions = std::env::var("UPSTREAM_REGIONS").map_or_else(
+        |_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions"),
+        std::path::PathBuf::from,
+    );
     let setup = RunSetup {
         start_year: (start > 0).then_some(start),
         end_year: to + 1,
