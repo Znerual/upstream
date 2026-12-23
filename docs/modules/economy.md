@@ -101,7 +101,14 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
 - There is no cap on the total loss (decision of 2026-12-23). With the whole manufacturing of one state closed for 13 weeks the total loss over four seasons is 0.89 to 1.64 times the direct one.
 - The solver replaces the national output gaps of floods and shortages (`mandatory::flood_effects`, `economy::output_gap`); the lasting capital losses of `links.rs` stay.
-- An electricity shortage has no input yet: closing the cells of `D` is the place for it.
+- **Outages** (`SeasonSummary::outage`, `shock::Outage`): share of the demand for electricity and for water that is served, by state and week. In a week a cell loses `dependence x missing share` of its capacity.
+  The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch
+  `energy/blackstart-1`: `EconomyOutage::closed_cells`, `weekly`); it then replaces the dependence. The missing deliveries of the grid are not counted a second time as a missing input. The cost figure of an outage model must not be
+  added to the loss of the solver. No code of the game fills the field yet.
+- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders. The constraint that binds in
+  a week takes the loss beyond the closure. A missing input goes to the suppliers of the scarcest input by what each failed to deliver within the refill time of the stocks. The parts add up to the loss (tests `causes_add_up_to_the_loss`). Orders gained from others are negative.
+  The report names cells and links above 0.01 % of all losses and keeps the sum of the rest. It is in the turn result and in the save.
+- The page Why shows them (`loss`, `loss:cell`, `docs/modules/explain.md`): the season, then an industry in a state, then the supplier that failed, and so on to the flood or shortage. Amounts are in the size of the economy of that year.
 
 ## 6. Firms (`firms.rs`)
 
@@ -182,8 +189,8 @@ Open for phase 2:
 2. **Prices.** Energy and input costs through the Leontief price dual with pass-through and lags by industry, then consumer prices, wages (collective bargaining follows past inflation), real income, the interest rate, demand and insolvency.
    Estimate on producer prices, consumer prices and negotiated wages; 2021 to 2023 is the test out of sample.
 3. **States.** Replace as much of the random component of the states as data explain (regional accounts, employment and unemployment by month, tourism, construction, exports); only the measured remainder stays random.
-4. **Attribution of losses.** The solver returns for every cell the direct loss, the loss by missing input per supplying cell and the loss by missing demand; the parts must add up to the total. The player reads the chain of causes.
-5. **Electricity and water shortages.** Input of the solver: availability of electricity by state and hour or day (branch `energy/blackstart-1`), not storable, with a sourced dependence by industry (outage costs by sector and state). The same for water.
+4. **Attribution of losses.** Done, section 5.
+5. **Electricity and water shortages.** The solver takes them (section 5). Open: the adapter that fills `SeasonSummary::outage`, on branch `energy/blackstart-1`.
 6. **Firmenbuch.** A fetcher that reads its key from an environment variable and is skipped without it.
 7. **Links between firms.** Procurement awards name the builders and suppliers of the player's projects; other open links are for display only.
 8. **Industrial water.** Replace the assumed -1 % a year by an intensity and a trend per industry with their uncertainty (Eurostat, "Wasserschatz Oesterreichs", Destatis, literature), and compare it with `docs/modules/water-use.md` and

@@ -22,6 +22,8 @@
 //! `UPSTREAM_RUNS_SERIES=PATH` writes one CSV line per season to `PATH-SEED.csv`: output, potential output,
 //! household water requested and delivered, the household demand multiplier, the electricity consumption and
 //! the food price indices of the last harvest year (the record-period comparison of the society links).
+//! `UPSTREAM_RUNS_ECONOMY=PATH` writes the water fund, the electricity balance and the results of the economic model of
+//! every season to `PATH-SEED.csv` ([`ECONOMY_HEADER`]).
 //! `UPSTREAM_RUNS_REGIONS=DIR` reads the region tables from `DIR` instead of the repository's `regions/`
 //! (a frozen copy, so that a long measurement does not see later edits).
 
@@ -510,6 +512,60 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
     )
 }
 
+/// Columns of `UPSTREAM_RUNS_ECONOMY`: money in million EUR, energy in GWh, prices in EUR/MWh; the figures from `active` on belong to the
+/// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year.
+const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births";
+
+/// One season of `UPSTREAM_RUNS_ECONOMY`.
+fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
+    let (b, st) = (&o.turn.budget, &o.turn.state);
+    let named = b.mandatory() + b.construction + b.maintenance + b.project_opex + b.interest;
+    let m = st.energy.last();
+    let h = m.and_then(|m| m.hourly.as_ref());
+    let mut x = vec![
+        o.turn.economy.gdp_meur_year,
+        o.turn.economy.potential_meur_year,
+        o.summary.population,
+        b.tax_revenue,
+        b.tariff_revenue,
+        b.electricity_sales,
+        b.disaster_fund,
+        b.mandatory(),
+        b.construction,
+        b.maintenance,
+        b.project_opex,
+        b.cost() - named,
+        b.interest,
+        b.debt_after,
+        m.map_or(f64::NAN, |m| m.demand_gwh),
+        m.map_or(f64::NAN, |m| m.price_index),
+        h.map_or(f64::NAN, |h| h.price_eur_mwh),
+        m.map_or(f64::NAN, |m| m.thermal_gwh),
+        m.map_or(f64::NAN, |m| m.net_imports_gwh),
+        h.map_or(f64::NAN, |h| h.unserved_gwh),
+    ];
+    if let Some(r) = &o.turn.economy2 {
+        let mean = |v: &[(char, f64)]| v.iter().map(|x| x.1).sum::<f64>() / v.len().max(1) as f64;
+        x.extend([
+            f64::from(u8::from(r.active)),
+            r.gap,
+            r.gdp_factor,
+            r.potential_factor,
+            r.shock_direct,
+            r.shock_loss,
+            r.firm_effect,
+            r.water_factor,
+            r.electricity_factor,
+            f64::from(u8::from(r.crisis)),
+            r.failed.len() as f64,
+            mean(&r.insolvencies),
+            mean(&r.births),
+        ]);
+    }
+    let cells: Vec<String> = x.iter().map(|v| format!("{v:.6}")).collect();
+    format!("{},{},{}", o.year, o.season.index(), cells.join(","))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let dir = Path::new(&args[1]);
@@ -554,6 +610,9 @@ fn main() {
             out.push('\n');
             (format!("{p}-{seed}.csv"), out)
         });
+        let mut economy = std::env::var("UPSTREAM_RUNS_ECONOMY")
+            .ok()
+            .map(|p| (format!("{p}-{seed}.csv"), format!("{ECONOMY_HEADER}\n")));
         loop {
             strategy.play(&mut c, &mut g);
             if c.advance(&mut g).is_err() {
@@ -564,6 +623,10 @@ fn main() {
             spent += o.turn.budget.construction;
             if let Some((_, out)) = series.as_mut() {
                 out.push_str(&series_line(o, &g));
+                out.push('\n');
+            }
+            if let Some((_, out)) = economy.as_mut() {
+                out.push_str(&economy_line(o));
                 out.push('\n');
             }
             if every > 0 && n % every == 0 {
@@ -588,6 +651,9 @@ fn main() {
                     println!("    {:?}", c.last().expect("played").turn.budget);
                 }
             }
+        }
+        if let Some((path, out)) = &economy {
+            std::fs::write(path, out).expect("writes the economy series");
         }
         if let Some((path, out)) = &series {
             std::fs::write(path, out).expect("writes the series");

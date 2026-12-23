@@ -513,3 +513,58 @@ fn the_ledger_of_the_season_is_the_one_of_the_report() {
     let sum: f64 = w.ledger.flows.iter().map(UnitWater::precipitation).sum();
     assert!((sum / (area * 1000.0) - precipitation).abs() < 1e-6 * precipitation);
 }
+
+/// The chain of a loss: the season, an industry with a missing delivery, the supplier that stood still.
+#[test]
+fn a_loss_of_the_economy_names_the_supplier_that_failed() {
+    use upstream_game::economy2::{Losses, shock};
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let products: Vec<String> = ["C17", "C18", "G47"].map(String::from).to_vec();
+    // Paper of the second state is flooded; the printers of the first miss it.
+    let loss = shock::Loss {
+        cells: vec![0.0; 6],
+        direct_meur: 40.0,
+        total_meur: 52.0,
+        parts: vec![
+            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0],
+            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0],
+            [0.0; 6],
+            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            [0.0; 6],
+            [0.0; 6],
+        ],
+        links: [((1, 3), 13.0), ((1, 0), 1.0)].into(),
+    };
+    let losses = Losses::new(&loss, 1.0).unwrap();
+    let view = |active| causes::LossView {
+        products: &products,
+        states: vec!["West", "East"],
+        losses: &losses,
+        active,
+    };
+    let b = |id| causes::Builder { ctx: &ctx, id };
+    let page = b("loss").loss(&view(true)).unwrap();
+    assert!(page.text.contains("52") && page.text.contains("40"));
+    assert_eq!(page.links[0].id, "loss:3");
+    assert_eq!(page.links[0].text, "Paper and cardboard, East");
+    assert_eq!(page.links[1].id, "loss:1");
+    assert!(b("loss").loss(&view(false)).unwrap().text.len() > page.text.len());
+    let printers = b("loss:1").loss_of(&view(true), 1).unwrap();
+    assert_eq!(printers.title, "Printing in West");
+    assert_eq!(printers.figures.len(), 1);
+    assert_eq!(printers.links[0].id, "loss:3");
+    assert!(printers.links[0].text.contains("Paper and cardboard, East"));
+    let gain = b("loss:0").loss_of(&view(true), 0).unwrap();
+    assert!(gain.text.contains("3.0") && gain.links.is_empty());
+    assert!(b("loss:5").loss_of(&view(true), 5).is_none());
+    for p in [&page, &printers, &gain] {
+        let shown = format!("{p:?}");
+        assert!(
+            !shown.contains(['{', '[']) || !shown.contains("[industry"),
+            "{shown}"
+        );
+    }
+    // Without the economic model there is no page.
+    assert!(cause(&ctx, "loss").is_none() && cause(&ctx, "loss:1").is_none());
+}

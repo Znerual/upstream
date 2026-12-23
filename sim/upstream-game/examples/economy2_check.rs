@@ -13,6 +13,7 @@ use upstream_game::economy2::cycle::{self, GAP};
 use upstream_game::economy2::estimate::{self, ForecastError, Record};
 use upstream_game::economy2::firms::Conditions;
 use upstream_game::economy2::rules::TrendSource;
+use upstream_game::economy2::shock::{Disturbance, Outage, WEEKS};
 use upstream_game::economy2::{self, Model, tables};
 use upstream_game::state::CountryState;
 use upstream_game::summary::SeasonSummary;
@@ -54,6 +55,7 @@ fn main() -> Result<(), Failure> {
     fan(&model);
     flood(&model);
     extremes(&model);
+    outages(&model);
     insolvencies(&model);
     Ok(())
 }
@@ -343,6 +345,58 @@ fn fan(model: &Model) {
     }
 }
 
+/// Electricity or water missing in the whole country for a day, two days and a week, loss over four seasons.
+fn outages(model: &Model) {
+    println!("## Nationwide outage, million EUR of value added over four seasons");
+    let m = model.tables.states.len();
+    let none = Disturbance::flood(vec![0.0; model.weight.len()]);
+    let day = model.baseline.season_value_added() / (7 * WEEKS) as f64;
+    println!("value added of a day: {day:.0}");
+    for (name, water) in [("electricity", false), ("water", true)] {
+        for days in [1.0, 2.0, 7.0] {
+            let served: Vec<f64> = (0..m * WEEKS)
+                .map(|k| {
+                    if k % WEEKS == 0 {
+                        1.0 - days / 7.0
+                    } else {
+                        1.0
+                    }
+                })
+                .collect();
+            let mut outage = Outage::default();
+            *(if water {
+                &mut outage.water
+            } else {
+                &mut outage.electricity
+            }) = served;
+            let hit = Disturbance {
+                outage: Some(outage),
+                ..none.clone()
+            };
+            let (mut s, mut total, mut direct) = (None, 0.0, 0.0);
+            let mut causes = [0.0; 6];
+            for season in 0..4 {
+                let l = model.baseline.season(
+                    &mut s,
+                    if season == 0 { &hit } else { &none },
+                    &model.rules.shocks,
+                );
+                (total, direct) = (total + l.total_meur, direct + l.direct_meur);
+                l.parts
+                    .iter()
+                    .for_each(|p| causes.iter_mut().zip(p).for_each(|(c, x)| *c += x));
+            }
+            println!(
+                "{name}, {days} days: direct {direct:.0}, total {total:.0} ({:.2} x, {:.2} days of value added), inputs {:.0}, orders {:.0}",
+                total / direct,
+                total / day,
+                causes[4],
+                causes[5]
+            );
+        }
+    }
+}
+
 /// Without a cap: larger closures of the manufacturing of the largest industrial state.
 fn extremes(model: &Model) {
     println!("## All or half of the manufacturing of one state closed for 13 weeks, four seasons");
@@ -359,7 +413,11 @@ fn extremes(model: &Model) {
             let (mut s, mut total, mut direct) = (None, 0.0, 0.0);
             for season in 0..4 {
                 let input = if season == 0 { &closed } else { &none };
-                let l = model.baseline.season(&mut s, input, &model.rules.shocks);
+                let l = model.baseline.season(
+                    &mut s,
+                    &Disturbance::flood(input.clone()),
+                    &model.rules.shocks,
+                );
                 total += l.total_meur;
                 direct += l.direct_meur;
             }
@@ -402,7 +460,15 @@ fn flood(model: &Model) {
             let mut total = 0.0;
             let mut direct = 0.0;
             for season in 0..4 {
-                let l = base.season(&mut s, if season == 0 { &closed } else { &none }, &rules);
+                let l = base.season(
+                    &mut s,
+                    &Disturbance::flood(if season == 0 {
+                        closed.clone()
+                    } else {
+                        none.clone()
+                    }),
+                    &rules,
+                );
                 total += l.total_meur;
                 direct += l.direct_meur;
             }

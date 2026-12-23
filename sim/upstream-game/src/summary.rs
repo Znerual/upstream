@@ -482,6 +482,10 @@ pub struct SeasonSummary {
     /// the save, without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unit_supply: Vec<UnitWater>,
+    /// Outage of electricity and water in the season for the economic model, in the order of its states (`economy2::Tables::states`)
+    /// and products. The loss that it brings is the model's; costs of an outage model must not be added to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outage: Option<crate::economy2::shock::Outage>,
 }
 
 impl SeasonSummary {
@@ -515,6 +519,7 @@ impl SeasonSummary {
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
             unit_supply: Vec::new(),
+            outage: None,
         }
     }
 
@@ -748,6 +753,7 @@ impl SummaryBuilder {
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
+            outage: None,
             unit_supply: self
                 .units
                 .unwrap_or_default()

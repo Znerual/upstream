@@ -1135,6 +1135,330 @@ msgstr "Anderswo zurückgegeben"
 msgid "From users elsewhere"
 msgstr "Von Nutzern anderswo"
 
+#: regions/common/explain.toml
+msgid "Economy"
+msgstr "Wirtschaft"
+
+#: regions/common/explain.toml
+msgid "What floods and shortages cost the economy"
+msgstr "Was Überflutungen und Engpässe die Wirtschaft kosten"
+
+#: regions/common/explain.toml
+msgid "{total} million EUR of output were lost this season. {direct} million were lost where the works stood still, the rest because deliveries or orders were missing."
+msgstr "In dieser Saison gingen {1} Mio. EUR an Wertschöpfung verloren. {2} Mio. gingen dort verloren, wo die Betriebe stillstanden, der Rest durch fehlende Lieferungen oder Aufträge."
+
+#: regions/common/explain.toml
+msgid "Nothing stands still any more, but the losses of the last seasons still act: {total} million EUR of output this season, because stocks are low and customers have changed their suppliers."
+msgstr "Nichts steht mehr still, aber die Verluste der letzten Saisonen wirken nach: {1} Mio. EUR an Wertschöpfung in dieser Saison, weil die Lager leer sind und Kunden den Lieferanten gewechselt haben."
+
+#: regions/common/explain.toml
+msgid "The recorded output of this year already contains such losses. This page is an estimate and changes nothing."
+msgstr "Die aufgezeichnete Wirtschaftsleistung dieses Jahres enthält solche Verluste bereits. Diese Seite ist eine Schätzung und ändert nichts."
+
+#: regions/common/explain.toml
+msgid "All other industries together: {n} million EUR."
+msgstr "Alle anderen Branchen zusammen: {1} Mio. EUR."
+
+#: regions/common/explain.toml
+msgid "{industry} in {state}"
+msgstr "{1} in {2}"
+
+#: regions/common/explain.toml
+msgid "This industry lost {n} million EUR of output this season. These causes add up to it."
+msgstr "Diese Branche verlor in dieser Saison {1} Mio. EUR an Wertschöpfung. Diese Ursachen ergeben zusammen den Verlust."
+
+#: regions/common/explain.toml
+msgid "Other places could not deliver, so this industry got their orders: {n} million EUR of output more than usual."
+msgstr "Andere Orte konnten nicht liefern, deshalb bekam diese Branche deren Aufträge: {1} Mio. EUR mehr Wertschöpfung als sonst."
+
+#: regions/common/explain.toml
+msgid "Smaller suppliers together: {n} million EUR."
+msgstr "Kleinere Lieferanten zusammen: {1} Mio. EUR."
+
+#: regions/common/explain.toml
+msgid "Closed by floods"
+msgstr "Durch Überflutung stillgelegt"
+
+#: regions/common/explain.toml
+msgid "Closed by a shortage of water"
+msgstr "Durch Wassermangel stillgelegt"
+
+#: regions/common/explain.toml
+msgid "Closed by a power cut"
+msgstr "Durch Stromausfall stillgelegt"
+
+#: regions/common/explain.toml
+msgid "Closed because the waterworks failed"
+msgstr "Durch Ausfall der Wasserwerke stillgelegt"
+
+#: regions/common/explain.toml
+msgid "Missing deliveries"
+msgstr "Fehlende Lieferungen"
+
+#: regions/common/explain.toml
+msgid "Missing orders"
+msgstr "Fehlende Aufträge"
+
+#: regions/common/explain.toml
+msgid "No deliveries from: {industry}, {state}"
+msgstr "Keine Lieferungen von: {1}, {2}"
+
+#: regions/common/explain.toml
+msgid "The floods of this season"
+msgstr "Die Überflutungen dieser Saison"
+
+#: regions/common/explain.toml
+msgid "The shortage of water"
+msgstr "Der Wassermangel"
+
+#: regions/common/explain.toml
+msgid "Farming"
+msgstr "Landwirtschaft"
+
+#: regions/common/explain.toml
+msgid "Forestry"
+msgstr "Forstwirtschaft"
+
+#: regions/common/explain.toml
+msgid "Fishing and fish farming"
+msgstr "Fischerei und Fischzucht"
+
+#: regions/common/explain.toml
+msgid "Mining and quarrying"
+msgstr "Bergbau"
+
+#: regions/common/explain.toml
+msgid "Food, drink and tobacco"
+msgstr "Nahrungsmittel, Getränke und Tabak"
+
+#: regions/common/explain.toml
+msgid "Textiles, clothing and leather"
+msgstr "Textilien, Bekleidung und Leder"
+
+#: regions/common/explain.toml
+msgid "Wood products"
+msgstr "Holzwaren"
+
+#: regions/common/explain.toml
+msgid "Paper and cardboard"
+msgstr "Papier und Pappe"
+
+#: regions/common/explain.toml
+msgid "Printing"
+msgstr "Druckereien"
+
+#: regions/common/explain.toml
+msgid "Oil refining"
+msgstr "Mineralölverarbeitung"
+
+#: regions/common/explain.toml
+msgid "Chemicals"
+msgstr "Chemische Industrie"
+
+#: regions/common/explain.toml
+msgid "Medicines"
+msgstr "Arzneimittel"
+
+#: regions/common/explain.toml
+msgid "Rubber and plastics"
+msgstr "Gummi- und Kunststoffwaren"
+
+#: regions/common/explain.toml
+msgid "Glass, cement and ceramics"
+msgstr "Glas, Zement und Keramik"
+
+#: regions/common/explain.toml
+msgid "Steel and other metals"
+msgstr "Stahl und andere Metalle"
+
+#: regions/common/explain.toml
+msgid "Metal products"
+msgstr "Metallwaren"
+
+#: regions/common/explain.toml
+msgid "Electronics and instruments"
+msgstr "Elektronik und Messgeräte"
+
+#: regions/common/explain.toml
+msgid "Electrical equipment"
+msgstr "Elektrische Ausrüstungen"
+
+#: regions/common/explain.toml
+msgid "Machinery"
+msgstr "Maschinenbau"
+
+#: regions/common/explain.toml
+msgid "Cars and car parts"
+msgstr "Autos und Autoteile"
+
+#: regions/common/explain.toml
+msgid "Trains, aircraft and other vehicles"
+msgstr "Bahnen, Flugzeuge und andere Fahrzeuge"
+
+#: regions/common/explain.toml
+msgid "Furniture and other goods"
+msgstr "Möbel und sonstige Waren"
+
+#: regions/common/explain.toml
+msgid "Repair of machines"
+msgstr "Reparatur von Maschinen"
+
+#: regions/common/explain.toml
+msgid "Electricity and gas supply"
+msgstr "Strom- und Gasversorgung"
+
+#: regions/common/explain.toml
+msgid "Sewage and waste"
+msgstr "Abwasser und Abfall"
+
+#: regions/common/explain.toml
+msgid "Car trade and repair"
+msgstr "Autohandel und Werkstätten"
+
+#: regions/common/explain.toml
+msgid "Wholesale trade"
+msgstr "Großhandel"
+
+#: regions/common/explain.toml
+msgid "Shops"
+msgstr "Einzelhandel"
+
+#: regions/common/explain.toml
+msgid "Rail, road and pipeline transport"
+msgstr "Verkehr auf Schiene, Straße und in Rohrleitungen"
+
+#: regions/common/explain.toml
+msgid "Shipping"
+msgstr "Schifffahrt"
+
+#: regions/common/explain.toml
+msgid "Air transport"
+msgstr "Luftfahrt"
+
+#: regions/common/explain.toml
+msgid "Warehouses and transport services"
+msgstr "Lagerei und Verkehrsdienste"
+
+#: regions/common/explain.toml
+msgid "Post and couriers"
+msgstr "Post und Kurierdienste"
+
+#: regions/common/explain.toml
+msgid "Hotels and restaurants"
+msgstr "Hotels und Gaststätten"
+
+#: regions/common/explain.toml
+msgid "Publishing"
+msgstr "Verlage"
+
+#: regions/common/explain.toml
+msgid "Film, music and broadcasting"
+msgstr "Film, Musik und Rundfunk"
+
+#: regions/common/explain.toml
+msgid "Telecommunications"
+msgstr "Telekommunikation"
+
+#: regions/common/explain.toml
+msgid "Computer and data services"
+msgstr "IT- und Datendienste"
+
+#: regions/common/explain.toml
+msgid "Banks"
+msgstr "Banken"
+
+#: regions/common/explain.toml
+msgid "Insurance"
+msgstr "Versicherungen"
+
+#: regions/common/explain.toml
+msgid "Other financial services"
+msgstr "Sonstige Finanzdienste"
+
+#: regions/common/explain.toml
+msgid "Real estate"
+msgstr "Immobilien"
+
+#: regions/common/explain.toml
+msgid "Homes used by their owners"
+msgstr "Von Eigentümern bewohnte Wohnungen"
+
+#: regions/common/explain.toml
+msgid "Law, accounting and head offices"
+msgstr "Recht, Steuerberatung und Firmenzentralen"
+
+#: regions/common/explain.toml
+msgid "Architects and engineers"
+msgstr "Architektur- und Ingenieurbüros"
+
+#: regions/common/explain.toml
+msgid "Research and development"
+msgstr "Forschung und Entwicklung"
+
+#: regions/common/explain.toml
+msgid "Advertising and market research"
+msgstr "Werbung und Marktforschung"
+
+#: regions/common/explain.toml
+msgid "Other professional services"
+msgstr "Sonstige freiberufliche Dienste"
+
+#: regions/common/explain.toml
+msgid "Rental and leasing"
+msgstr "Vermietung und Leasing"
+
+#: regions/common/explain.toml
+msgid "Temporary work agencies"
+msgstr "Arbeitskräfteüberlassung"
+
+#: regions/common/explain.toml
+msgid "Travel agencies"
+msgstr "Reisebüros"
+
+#: regions/common/explain.toml
+msgid "Security, cleaning and office services"
+msgstr "Sicherheits-, Reinigungs- und Bürodienste"
+
+#: regions/common/explain.toml
+msgid "Public administration"
+msgstr "Öffentliche Verwaltung"
+
+#: regions/common/explain.toml
+msgid "Schools and universities"
+msgstr "Schulen und Hochschulen"
+
+#: regions/common/explain.toml
+msgid "Health care"
+msgstr "Gesundheitswesen"
+
+#: regions/common/explain.toml
+msgid "Care homes and social work"
+msgstr "Heime und Sozialwesen"
+
+#: regions/common/explain.toml
+msgid "Arts, museums and gambling"
+msgstr "Kunst, Museen und Glücksspiel"
+
+#: regions/common/explain.toml
+msgid "Sport and leisure"
+msgstr "Sport und Freizeit"
+
+#: regions/common/explain.toml
+msgid "Associations and churches"
+msgstr "Vereine und Kirchen"
+
+#: regions/common/explain.toml
+msgid "Repair of household goods"
+msgstr "Reparatur von Gebrauchsgütern"
+
+#: regions/common/explain.toml
+msgid "Other personal services"
+msgstr "Sonstige persönliche Dienste"
+
+#: regions/common/explain.toml
+msgid "Household staff"
+msgstr "Hauspersonal"
+
 #: regions/common/food.toml
 msgid "Cereals"
 msgstr "Getreide"

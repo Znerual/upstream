@@ -647,6 +647,42 @@ msgstr "Klimazusage: {1} % weniger Emissionen"
 msgid "Maintenance of the works: {:.0} %"
 msgstr "Instandhaltung der Anlagen: {1} %"
 
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "this game has no hourly electricity balance"
+msgstr "dieses Spiel hat keine stündliche Strombilanz"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "wind and solar parks can be ordered from {first} on"
+msgstr "Wind- und Solarparks können ab {1} bestellt werden"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "capacity must be between {:.0} and {:.0} MW"
+msgstr "die Leistung muss zwischen {1} und {2} MW liegen"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "the unit lies at {elevation:.0} m on average; parks stand below {:.0} m"
+msgstr "das Teilgebiet liegt im Mittel auf {1} m; Parks stehen unter {2} m"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "no wind and sun data for this unit"
+msgstr "keine Wind- und Sonnendaten für dieses Teilgebiet"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "the open land of this unit has room for {limit:.0} MW; {:.0} MW stand or are ordered there"
+msgstr "das offene Land dieses Teilgebiets hat Platz für {1} MW; {2} MW stehen dort oder sind bestellt"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "room for {:.0} MW more in this unit"
+msgstr "Platz für weitere {1} MW in diesem Teilgebiet"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "A wind park of {capacity_mw:.0} MW: about {gwh:.0} GWh in an average year at this site ({hours:.0} full-load hours), most of it in the winter half-year; its power is sold, half of the sales go to the fund"
+msgstr "Ein Windpark mit {1} MW: etwa {2} GWh in einem mittleren Jahr an diesem Ort ({3} Volllaststunden), das meiste davon im Winterhalbjahr; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
+
+#: sim/upstream-godot/src/actions/parks.rs
+msgid "A solar park of {capacity_mw:.0} MW: about {gwh:.0} GWh in an average year at this site ({hours:.0} full-load hours), most of it around noon in the summer half-year; its power is sold, half of the sales go to the fund"
+msgstr "Ein Solarpark mit {1} MW: etwa {2} GWh in einem mittleren Jahr an diesem Ort ({3} Volllaststunden), das meiste davon um die Mittagszeit im Sommerhalbjahr; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
+
 #: sim/upstream-godot/src/actions/politics.rs
 msgid "elections are simple in this run"
 msgstr "in diesem Lauf sind die Wahlen einfach"
@@ -787,6 +823,7 @@ msgstr "{1} MW Leistung und die Stromerlöse gehen verloren. Das Wehr von Teilge
 msgid "{capacity_mw:.0} MW of storage for wind and solar power are lost."
 msgstr "{1} MW Speicher für Wind- und Sonnenstrom gehen verloren."
 
+#: sim/upstream-godot/src/actions/removal.rs
 msgid "{capacity_mw:.0} MW of wind and solar power and their sales are lost."
 msgstr "{1} MW Wind- und Sonnenstrom und ihre Erlöse gehen verloren."
 
@@ -966,9 +1003,11 @@ msgstr "Wasserkraftwerk mit {1} MW in Teilgebiet {2}"
 msgid "Pumped storage {capacity_mw:.0} MW at unit {unit}"
 msgstr "Pumpspeicherkraftwerk mit {1} MW in Teilgebiet {2}"
 
+#: sim/upstream-godot/src/actions.rs
 msgid "Wind park {capacity_mw:.0} MW at unit {unit}"
 msgstr "Windpark mit {1} MW in Teilgebiet {2}"
 
+#: sim/upstream-godot/src/actions.rs
 msgid "Solar park {capacity_mw:.0} MW at unit {unit}"
 msgstr "Solarpark mit {1} MW in Teilgebiet {2}"
 
@@ -1125,10 +1164,6 @@ msgid "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of un
 msgstr "Fischaufstiegshilfen für {1} {1|unpassierbares Querbauwerk|unpassierbare Querbauwerke} (Talsperren, Wehre, Sohlstufen) von Teilgebiet {3}: Für die Durchgängigkeit im ökologischen Zustand zählen sie als offen; in Untersuchungen kommen etwa {4} % der wandernden Fische durch eine Fischaufstiegshilfe"
 
 #: sim/upstream-godot/src/actions.rs
-msgid "capacity must be between {:.0} and {:.0} MW"
-msgstr "die Leistung muss zwischen {1} und {2} MW liegen"
-
-#: sim/upstream-godot/src/actions.rs
 msgid "pumped storage needs mountains: the unit lies at {relief:.0} m on average, at least {:.0} m"
 msgstr "ein Pumpspeicher braucht Berge: Das Teilgebiet liegt im Mittel auf {1} m, nötig sind mindestens {2} m"
 
@@ -1203,30 +1238,6 @@ msgstr "ein Wehr und eine Ausleitung mit {1} m Fallhöhe: Die Strecke darunter b
 #: sim/upstream-godot/src/actions.rs
 msgid "A run-of-river plant of {capacity_mw:.0} MW for a design flow of {q:.0} m3/s; its power is sold, half of the sales go to the fund"
 msgstr "Ein Laufkraftwerk mit {1} MW für eine Ausbauwassermenge von {2} m³/s; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
-
-msgid "this game has no hourly electricity balance"
-msgstr "dieses Spiel hat keine stündliche Strombilanz"
-
-msgid "wind and solar parks can be ordered from {first} on"
-msgstr "Wind- und Solarparks können ab {1} bestellt werden"
-
-msgid "the unit lies at {elevation:.0} m on average; parks stand below {:.0} m"
-msgstr "das Teilgebiet liegt im Mittel auf {1} m; Parks stehen unter {2} m"
-
-msgid "no wind and sun data for this unit"
-msgstr "keine Wind- und Sonnendaten für dieses Teilgebiet"
-
-msgid "the open land of this unit has room for {limit:.0} MW; {:.0} MW stand or are ordered there"
-msgstr "das offene Land dieses Teilgebiets hat Platz für {1} MW; {2} MW stehen dort oder sind bestellt"
-
-msgid "room for {:.0} MW more in this unit"
-msgstr "Platz für weitere {1} MW in diesem Teilgebiet"
-
-msgid "A wind park of {capacity_mw:.0} MW: about {gwh:.0} GWh in an average year at this site ({hours:.0} full-load hours), most of it in the winter half-year; its power is sold, half of the sales go to the fund"
-msgstr "Ein Windpark mit {1} MW: etwa {2} GWh in einem mittleren Jahr an diesem Ort ({3} Volllaststunden), das meiste davon im Winterhalbjahr; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
-
-msgid "A solar park of {capacity_mw:.0} MW: about {gwh:.0} GWh in an average year at this site ({hours:.0} full-load hours), most of it around noon in the summer half-year; its power is sold, half of the sales go to the fund"
-msgstr "Ein Solarpark mit {1} MW: etwa {2} GWh in einem mittleren Jahr an diesem Ort ({3} Volllaststunden), das meiste davon um die Mittagszeit im Sommerhalbjahr; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "does not exist before {}"
@@ -2552,18 +2563,6 @@ msgstr "Laufkraftwerk"
 msgid "Storage or pumped-storage plant"
 msgstr "Speicher- oder Pumpspeicherkraftwerk"
 
-msgid "Your wind and solar parks have {parks:.0} MW."
-msgstr "Die eigenen Wind- und Solarparks haben {1} MW."
-
-msgid "Park"
-msgstr "Park"
-
-msgid "{}, {:.0} MW, built by you"
-msgstr "{1}, {2} MW, selbst gebaut"
-
-msgid "about {:.0} GWh in an average year"
-msgstr "etwa {1} GWh in einem mittleren Jahr"
-
 #: sim/upstream-godot/src/hydro_views.rs
 msgid "Residual flow below a tenth of the mean flow"
 msgstr "Restwasser unter einem Zehntel des Mittelwassers"
@@ -2585,6 +2584,10 @@ msgid "{running} plants with {cap:.0} MW run here and gave {gwh:.0} GWh last sea
 msgstr "Hier laufen {1} Kraftwerke mit {2} MW; sie lieferten in der letzten Jahreszeit {3} GWh. {4} davon belasteten ihren Fluss an mindestens einem Fünftel der Tage stark (Restwasser unter einem Zehntel des Mittelwassers oder Schwall über der Schwelle für unbefriedigend). Die Größe der Zeichen zeigt die Leistung."
 
 #: sim/upstream-godot/src/hydro_views.rs
+msgid "Your wind and solar parks have {parks:.0} MW."
+msgstr "Die eigenen Wind- und Solarparks haben {1} MW."
+
+#: sim/upstream-godot/src/hydro_views.rs
 msgid "storage plant"
 msgstr "Speicherkraftwerk"
 
@@ -2601,6 +2604,26 @@ msgid "no plant on this unit"
 msgstr "kein Kraftwerk in diesem Teilgebiet"
 
 #: sim/upstream-godot/src/hydro_views.rs
+msgid "Park"
+msgstr "Park"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "{}, {:.0} MW, built by you"
+msgstr "{1}, {2} MW, selbst gebaut"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Output"
+msgstr "Erzeugung"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "about {:.0} GWh in an average year"
+msgstr "etwa {1} GWh in einem mittleren Jahr"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "being built"
+msgstr "im Bau"
+
+#: sim/upstream-godot/src/hydro_views.rs
 msgid "on the {}"
 msgstr "am Fluss {1}"
 
@@ -2613,16 +2636,8 @@ msgid ", built by you"
 msgstr ", selbst gebaut"
 
 #: sim/upstream-godot/src/hydro_views.rs
-msgid "being built"
-msgstr "im Bau"
-
-#: sim/upstream-godot/src/hydro_views.rs
 msgid "in operation from {y}"
 msgstr "in Betrieb ab {1}"
-
-#: sim/upstream-godot/src/hydro_views.rs
-msgid "Output"
-msgstr "Erzeugung"
 
 #: sim/upstream-godot/src/hydro_views.rs
 msgid "counted once a season has passed"

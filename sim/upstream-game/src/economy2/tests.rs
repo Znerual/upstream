@@ -7,7 +7,9 @@ use super::csv::Csv;
 use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
 use super::firms::Conditions;
 use super::rules::TrendSource;
-use super::shock::{Baseline, WEEKS};
+use super::shock::{
+    Baseline, Disturbance, ELECTRICITY, FLOOD, INPUT, ORDERS, Outage, SHORTAGE, WATER, WEEKS,
+};
 use super::split::{self, National, Regions, SplitSettings};
 use super::tables::{NamedFirm, Ratios, StateInfo};
 use super::*;
@@ -265,24 +267,33 @@ fn flood_loss_is_bounded_and_ends() {
     // Nothing closed: exactly nothing happens.
     let mut state = None;
     let none = vec![0.0; 15];
-    let l = model.baseline.season(&mut state, &none, rules);
+    let l = model
+        .baseline
+        .season(&mut state, &Disturbance::flood(none.clone()), rules);
     assert_eq!((l.total_meur, state.is_none()), (0.0, true));
     // A closed share so small that only rounding is left gives a loss of its size.
     let mut tiny = none.clone();
     tiny[5 + 1] = 1e-6;
-    let l = model.baseline.season(&mut None, &tiny, rules);
+    let l = model
+        .baseline
+        .season(&mut None, &Disturbance::flood(tiny.clone()), rules);
     assert!(l.total_meur.abs() < 1e-3 * model.baseline.season_value_added());
 
     let mut closed = none.clone();
     closed[5 + 1] = 0.9;
     let direct = 0.9 * model.tables.cells.value_added[6] / 52.0 * WEEKS as f64;
     let mut total = 0.0;
-    let l = model.baseline.season(&mut state, &closed, rules);
+    let l = model
+        .baseline
+        .season(&mut state, &Disturbance::flood(closed.clone()), rules);
     assert!((l.direct_meur - direct).abs() < 1e-9);
     total += l.total_meur;
     assert!(Baseline::least_stock(state.as_ref().expect("disturbed")) >= 0.0);
     for _ in 0..40 {
-        total += model.baseline.season(&mut state, &none, rules).total_meur;
+        total += model
+            .baseline
+            .season(&mut state, &Disturbance::flood(none.clone()), rules)
+            .total_meur;
         if let Some(s) = &state {
             assert!(Baseline::least_stock(s) >= 0.0);
         }
@@ -290,6 +301,136 @@ fn flood_loss_is_bounded_and_ends() {
     assert!(state.is_none(), "the disturbance ends");
     // No cap: the loss is limited only by the output that exists.
     assert!(total > 0.3 * direct && total < 41.0 * model.baseline.season_value_added());
+}
+
+/// One season with a disturbance and three calm ones: the losses.
+fn four_seasons(m: &Model, d: &Disturbance) -> Vec<super::shock::Loss> {
+    let calm = Disturbance::flood(vec![0.0; m.weight.len()]);
+    let mut state = None;
+    (0..4)
+        .map(|k| {
+            m.baseline
+                .season(&mut state, if k == 0 { d } else { &calm }, &m.rules.shocks)
+        })
+        .collect()
+}
+
+#[test]
+fn causes_add_up_to_the_loss() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    d.shortage[5 + 1] = 0.3;
+    d.shortage[10 + 2] = 0.2;
+    let mut served = vec![1.0; 3 * WEEKS];
+    served[2 * WEEKS + 4] = 0.0;
+    d.outage = Some(Outage {
+        electricity: served,
+        ..Outage::default()
+    });
+    let losses = four_seasons(model, &d);
+    let scale = losses[0].direct_meur;
+    for l in &losses {
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9 * scale);
+        let week = |c: usize| model.tables.cells.value_added[c] / 52.0 * WEEKS as f64;
+        let direct: f64 = l.parts.iter().flat_map(|p| &p[..INPUT]).sum();
+        assert!((direct - l.direct_meur).abs() < 1e-9 * scale);
+        for (c, p) in l.parts.iter().enumerate() {
+            assert!((p.iter().sum::<f64>() - l.cells[c] * week(c)).abs() < 1e-9 * scale);
+            let by_supplier: f64 = l.links.iter().filter(|(k, _)| k.0 == c).map(|x| x.1).sum();
+            assert!((by_supplier - p[INPUT]).abs() < 1e-9 * scale);
+            assert!(p[..ORDERS].iter().all(|x| *x >= 0.0));
+        }
+        // The report keeps the sums.
+        if let Some(r) = super::Losses::new(l, 1.0) {
+            assert!((r.causes().iter().sum::<f64>() - l.total_meur).abs() < 1e-9 * scale);
+            let links: f64 = r.links.iter().map(|x| x.2).sum::<f64>() + r.rest_links;
+            assert!((links - r.causes()[INPUT]).abs() < 1e-9 * scale);
+        }
+    }
+    let first = &losses[0].parts;
+    // Two causes in one cell share its closed capacity 1 - 0.4 x 0.7 as 2 : 1.
+    let v = model.tables.cells.value_added[6] / 52.0 * WEEKS as f64;
+    assert!((first[6][FLOOD] / (0.72 * v * 2.0 / 3.0) - 1.0).abs() < 1e-9);
+    assert!((first[6][SHORTAGE] / (0.72 * v / 3.0) - 1.0).abs() < 1e-9);
+    assert!(first[10][ELECTRICITY] > 0.0 && first[0][ELECTRICITY] == 0.0);
+    // Somebody misses the deliveries of the closed cell.
+    assert!(
+        losses
+            .iter()
+            .any(|l| l.links.iter().any(|(k, x)| k.1 == 6 && *x > 0.0))
+    );
+}
+
+#[test]
+fn outages_of_a_day_and_a_week_cost_what_the_industries_depend_on() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let rules = &model.rules.shocks;
+    let day = model.baseline.season_value_added() / (7 * WEEKS) as f64;
+    let run = |days: f64, water: bool| {
+        let served: Vec<f64> = (0..3 * WEEKS)
+            .map(|k| {
+                if k % WEEKS == 2 {
+                    1.0 - days / 7.0
+                } else {
+                    1.0
+                }
+            })
+            .collect();
+        let (electricity, water) = if water {
+            (vec![], served)
+        } else {
+            (served, vec![])
+        };
+        let mut d = Disturbance::flood(vec![0.0; 15]);
+        d.outage = Some(Outage {
+            electricity,
+            water,
+            closed: None,
+        });
+        four_seasons(model, &d)
+    };
+    let sum = |l: &[super::shock::Loss]| l.iter().map(|x| x.total_meur).sum::<f64>();
+    for (water, table, cause) in [
+        (false, &rules.electricity_dependence, ELECTRICITY),
+        (true, &rules.water_dependence, WATER),
+    ] {
+        let want: f64 = model
+            .weight
+            .iter()
+            .enumerate()
+            .map(|(c, w)| w * rules::by_prefix(&table.value, &model.tables.products[c % 5]))
+            .sum();
+        for days in [1.0, 7.0] {
+            let l = run(days, water);
+            assert!((l[0].direct_meur / (want * days * day) - 1.0).abs() < 1e-9);
+            let by_cause: f64 = l[0].parts.iter().map(|p| p[cause]).sum();
+            assert!((by_cause - l[0].direct_meur).abs() < 1e-9 * by_cause);
+            // Neither more than the output of the days with the weeks of the recovery, nor a gain.
+            assert!(sum(&l) > 0.3 * l[0].direct_meur && sum(&l) < 3.0 * days * day);
+        }
+        assert!(sum(&run(7.0, water)) > 6.0 * sum(&run(1.0, water)));
+    }
+    // The users of the missing electricity do not lose it a second time as an input.
+    let l = run(7.0, false);
+    let grid = model.tables.products.iter().position(|p| p == "D");
+    assert!(l[0].links.keys().all(|(_, s)| Some(s % 5) != grid));
+    // A caller that knows the lost share of the season gives it instead.
+    let closed: Vec<f64> = (0..15).map(|c| 0.01 * f64::from(c as u8 % 3)).collect();
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.outage = Some(Outage {
+        electricity: (0..3 * WEEKS)
+            .map(|k| if k % WEEKS < 2 { 0.5 } else { 1.0 })
+            .collect(),
+        water: vec![],
+        closed: Some(closed.clone()),
+    });
+    let direct: f64 = closed.iter().zip(&model.weight).map(|(c, w)| c * w).sum();
+    let l = four_seasons(model, &d);
+    assert!((l[0].direct_meur / (direct * model.baseline.season_value_added()) - 1.0).abs() < 1e-9);
 }
 
 #[test]
@@ -305,7 +446,9 @@ fn floods_hit_the_states_of_the_workplaces() {
         damage_meur: 5_000.0,
         fund_meur: 0.0,
     };
-    let closed = model.closed_capacity(&cfg, &SeasonSummary::calm(8.0e6), &[flood], 4.0e5);
+    let closed = model
+        .closed_capacity(&cfg, &SeasonSummary::calm(8.0e6), &[flood], 4.0e5)
+        .flood;
     assert!(closed[..10].iter().all(|c| *c == 0.0));
     assert!(closed[10..].iter().all(|c| *c > 0.0 && *c < 1.0));
     // In total the direct loss of the national rule.

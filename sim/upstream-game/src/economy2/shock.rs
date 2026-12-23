@@ -14,13 +14,98 @@
 //! 5. buyers move orders away from suppliers that deliver less, and slowly back after the loss of capacity.
 //!
 //! Output is relative to the undisturbed year, so growth does not enter.
+//!
+//! **Causes** ([`Loss::parts`], [`Loss::links`]). What a cell loses in a week is its closed capacity (by flood, water shortage, and
+//! outages of electricity and water, in proportion to each closure) and, beyond that, the consequence of the constraint that binds:
+//! a missing input, given to the suppliers of the scarcest one by what they failed to deliver ([`ShockState`] remembers it over
+//! the refill time of the stocks), or missing orders. The parts add up to the loss.
+//!
+//! **Outages** ([`Outage`]). Electricity and water cannot be stored: an industry loses `dependence x missing share` of its capacity in
+//! the week. The missing deliveries of the grid itself are no input shortage on top of that.
 
-use super::rules::ShockRules;
+use std::collections::BTreeMap;
+
+use super::rules::{self, ShockRules};
 use super::split::EXPORTS;
 use super::tables::Tables;
 
 /// Weeks of a season.
 pub const WEEKS: usize = 13;
+
+/// Causes of a loss, the index of [`Loss::parts`]: closed by a flood, by a shortage of water, by an outage of electricity, by an outage of
+/// the water supply; missing inputs; missing orders (negative: orders gained from others).
+pub const CAUSES: usize = 6;
+pub const FLOOD: usize = 0;
+pub const SHORTAGE: usize = 1;
+pub const ELECTRICITY: usize = 2;
+pub const WATER: usize = 3;
+pub const INPUT: usize = 4;
+pub const ORDERS: usize = 5;
+
+/// What closes capacity in a season, shares of the capacity of every cell (`state * products + product`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Disturbance {
+    pub flood: Vec<f64>,
+    pub shortage: Vec<f64>,
+    pub outage: Option<Outage>,
+}
+
+/// Outage of supplies that nobody can store, by state and week (`state * WEEKS + week`), share of the demand served, 0 to 1; an empty
+/// list means full supply.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Outage {
+    pub electricity: Vec<f64>,
+    pub water: Vec<f64>,
+    /// Share of the output of the season that every cell loses directly by the outage of electricity, when the caller knows it (with
+    /// hours without loss and the time to start again); it replaces `dependence x missing share` and is spread over the weeks
+    /// like the missing electricity.
+    pub closed: Option<Vec<f64>>,
+}
+
+impl Disturbance {
+    /// Capacity closed by floods alone, for all weeks alike.
+    pub fn flood(closed: Vec<f64>) -> Self {
+        Self {
+            shortage: vec![0.0; closed.len()],
+            flood: closed,
+            outage: None,
+        }
+    }
+
+    /// Closed share of a cell without the outages.
+    pub fn closed(&self, cell: usize) -> f64 {
+        1.0 - (1.0 - self.flood[cell]) * (1.0 - self.shortage[cell])
+    }
+}
+
+impl Outage {
+    /// Missing share of a supply in a state and week.
+    fn missing(served: &[f64], state: usize, week: usize) -> f64 {
+        1.0 - served
+            .get(state * WEEKS + week)
+            .copied()
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0)
+    }
+
+    /// Capacity of a cell closed in a week by the outage of electricity.
+    fn by_electricity(&self, state: usize, cell: usize, week: usize, dependence: f64) -> f64 {
+        let missing = Self::missing(&self.electricity, state, week);
+        let Some(closed) = self.closed.as_ref() else {
+            return dependence * missing;
+        };
+        let all: f64 = (0..WEEKS)
+            .map(|w| Self::missing(&self.electricity, state, w))
+            .sum();
+        let share = if all > 0.0 {
+            missing / all
+        } else {
+            1.0 / WEEKS as f64
+        };
+        (closed[cell] * WEEKS as f64 * share).clamp(0.0, 1.0)
+    }
+}
 
 /// The undisturbed week of a regional table.
 #[derive(Clone, Debug)]
@@ -36,6 +121,10 @@ pub struct Baseline {
     value_added: Vec<f64>,
     trade: Vec<f64>,
     storable: Vec<bool>,
+    /// Dependence of every product on electricity and on water, share of the output lost without it.
+    dependence: [Vec<f64>; 2],
+    /// Products that carry electricity and water.
+    carriers: [Option<usize>; 2],
 }
 
 /// Stocks and trade shares while a disturbance lasts.
@@ -47,6 +136,10 @@ pub struct ShockState {
     trade: Vec<f64>,
     /// Output of the last week by cell over the undisturbed one.
     activity: Vec<f64>,
+    /// Share of its orders of product `i` that state `s` did not get from state `r`, summed over the weeks a stock remembers (services:
+    /// the last week), `(i * m + r) * m + s`: the cause of a missing input.
+    #[serde(default)]
+    missed: Vec<f64>,
     /// Direct and total loss since the disturbance began, million EUR of value added.
     pub direct_meur: f64,
     pub total_meur: f64,
@@ -59,6 +152,10 @@ pub struct Loss {
     pub cells: Vec<f64>,
     pub direct_meur: f64,
     pub total_meur: f64,
+    /// Loss of every cell by cause, million EUR of value added; the causes of a cell add up to its loss.
+    pub parts: Vec<[f64; CAUSES]>,
+    /// The part [`INPUT`] by `(cell, supplying cell)`, million EUR.
+    pub links: BTreeMap<(usize, usize), f64>,
 }
 
 impl Baseline {
@@ -102,6 +199,13 @@ impl Baseline {
             value_added: week(&c.value_added),
             trade: c.trade.clone(),
             storable,
+            dependence: [&rules.electricity_dependence, &rules.water_dependence].map(|d| {
+                products
+                    .iter()
+                    .map(|p| rules::by_prefix(&d.value, p))
+                    .collect()
+            }),
+            carriers: ["D", "E36"].map(|c| products.iter().position(|p| p == c)),
         }
     }
 
@@ -120,40 +224,75 @@ impl Baseline {
                 .collect(),
             trade: self.trade.clone(),
             activity: vec![1.0; self.n * self.m],
+            missed: vec![0.0; self.trade.len()],
             direct_meur: 0.0,
             total_meur: 0.0,
         }
     }
 
-    /// Runs one season: `closed[cell]` is the share of the capacity that is lost in it. `state` carries stocks and orders from
+    /// Closed capacity of every cell in a week by cause ([`FLOOD`] to [`WATER`]) and in total.
+    fn closed(&self, d: &Disturbance, week: usize) -> Vec<([f64; 4], f64)> {
+        (0..self.n * self.m)
+            .map(|cell| {
+                let (st, i) = (cell / self.n, cell % self.n);
+                let (e, w) = d.outage.as_ref().map_or((0.0, 0.0), |o| {
+                    let [electricity, water] = &self.dependence;
+                    (
+                        o.by_electricity(st, cell, week, electricity[i]),
+                        water[i] * Outage::missing(&o.water, st, week),
+                    )
+                });
+                let total = 1.0 - (1.0 - d.closed(cell)) * (1.0 - e) * (1.0 - w);
+                let total = if e == 0.0 && w == 0.0 {
+                    d.closed(cell)
+                } else {
+                    total
+                };
+                (
+                    [d.flood[cell], d.shortage[cell], e, w],
+                    total.clamp(0.0, 1.0),
+                )
+            })
+            .collect()
+    }
+
+    /// Runs one season with the disturbance `d`. `state` carries stocks and orders from
     /// the season before; it is dropped when nothing is disturbed any more.
     pub fn season(
         &self,
         state: &mut Option<ShockState>,
-        closed: &[f64],
+        d: &Disturbance,
         rules: &ShockRules,
     ) -> Loss {
         let (n, m) = (self.n, self.m);
-        let direct_season: f64 = closed
-            .iter()
-            .zip(&self.value_added)
-            .map(|(c, v)| WEEKS as f64 * c.clamp(0.0, 1.0) * v)
-            .sum();
         let mut loss = Loss {
             cells: vec![0.0; n * m],
+            parts: vec![[0.0; CAUSES]; n * m],
             ..Loss::default()
         };
+        // Without an outage every week is alike.
+        let weeks: Vec<Vec<([f64; 4], f64)>> = (0..if d.outage.is_some() { WEEKS } else { 1 })
+            .map(|w| self.closed(d, w))
+            .collect();
+        let direct_season: f64 = weeks
+            .iter()
+            .flat_map(|w| w.iter().zip(&self.value_added))
+            .map(|((_, c), v)| (WEEKS / weeks.len()) as f64 * c * v)
+            .sum();
         if direct_season <= 0.0 && state.is_none() {
             return loss;
         }
         let mut s = state.take().unwrap_or_else(|| self.undisturbed(rules));
         s.direct_meur += direct_season;
+        // A save from before the causes were kept.
+        s.missed.resize(self.trade.len(), 0.0);
         let days = rules.stock_days.value / 7.0;
         let (spare, refill) = (
             1.0 + rules.spare_capacity.value,
             rules.stock_refill_weeks.value,
         );
-        for _ in 0..WEEKS {
+        for week in 0..WEEKS {
+            let closed = &weeks[week % weeks.len()];
             // 1. Orders of product i in state st, relative parts summed over the industries.
             let mut wanted = vec![0.0; n * m];
             let mut k = 0;
@@ -188,20 +327,61 @@ impl Baseline {
                     let cell = st * n + j;
                     let x0 = self.output[cell];
                     let mut limit = f64::INFINITY;
-                    for (_, _, critical) in list {
-                        if *critical {
-                            limit = limit.min(s.store[k]);
+                    let mut scarce = 0;
+                    for (i, _, critical) in list {
+                        if *critical && s.store[k] < limit {
+                            (limit, scarce) = (s.store[k], *i);
                         }
                         k += 1;
                     }
-                    let c = closed[cell].clamp(0.0, 1.0);
+                    let (causes, c) = &closed[cell];
+                    let c = *c;
                     let capacity = x0 * if c > 0.0 { 1.0 - c } else { spare };
                     let x = capacity.min(demand[cell]).min(limit * x0).max(0.0);
                     s.activity[cell] = if x0 > 0.0 { x / x0 } else { 1.0 };
                     if demand[cell] > 1e-12 {
-                        fill[cell] = (x / demand[cell]).min(1.0);
+                        // What the grid does not deliver in an outage is already the closed capacity of its users.
+                        let cut = match self.carriers.iter().position(|p| *p == Some(j)) {
+                            Some(k) => causes[ELECTRICITY + k],
+                            None => 0.0,
+                        };
+                        let asked = demand[cell] * (1.0 - cut);
+                        fill[cell] = if x < asked { x / asked } else { 1.0 };
                     }
-                    loss.cells[cell] += (1.0 - s.activity[cell]) * self.value_added[cell];
+                    let lost = (1.0 - s.activity[cell]) * self.value_added[cell];
+                    loss.cells[cell] += lost;
+                    // Causes.
+                    let direct = if x0 > 0.0 {
+                        c * self.value_added[cell]
+                    } else {
+                        0.0
+                    };
+                    let sum: f64 = causes.iter().sum();
+                    let parts = &mut loss.parts[cell];
+                    if sum > 0.0 {
+                        for (p, share) in parts.iter_mut().zip(causes) {
+                            *p += direct * share / sum;
+                        }
+                    }
+                    let more = lost - direct;
+                    if more > 0.0 && limit * x0 <= demand[cell].min(capacity) {
+                        parts[INPUT] += more;
+                        let at = |r: usize| (scarce * m + r) * m + st;
+                        let missed: f64 = (0..m).map(|r| s.missed[at(r)]).sum();
+                        for r in 0..m {
+                            let share = if missed > 0.0 {
+                                s.missed[at(r)] / missed
+                            } else {
+                                s.trade[at(r)]
+                            };
+                            if share > 0.0 {
+                                *loss.links.entry((cell, r * n + scarce)).or_default() +=
+                                    more * share;
+                            }
+                        }
+                    } else {
+                        parts[ORDERS] += more;
+                    }
                 }
             }
             // 3. Deliveries, 4. stocks.
@@ -212,6 +392,15 @@ impl Baseline {
                         .map(|r| s.trade[(i * m + r) * m + st] * fill[r * n + i])
                         .sum();
                     got[st * n + i] = g + (1.0 - g).max(0.0) * rules.import_replacement.value;
+                    let kept = if self.storable[i] {
+                        1.0 - 1.0 / refill
+                    } else {
+                        0.0
+                    };
+                    for r in 0..m {
+                        let at = (i * m + r) * m + st;
+                        s.missed[at] = kept * s.missed[at] + s.trade[at] * (1.0 - fill[r * n + i]);
+                    }
                 }
             }
             let mut k = 0;

@@ -65,6 +65,7 @@ A page has an id (`shortage:12`, `flow:12`); the trail of the player is a list o
 | `rain:u`, `snow:u`, `evap:u`, `ground:u`, `warming:u` | one term of that balance | |
 | `disease`, `disease:u` | where people fall sick | |
 | `flood`, `flood:u` | which places were flooded | |
+| `loss`, `loss:c` | what floods, shortages and outages cost the economy, and why industry and state `c` lost output (only with the economic model, `docs/modules/economy.md`, section 5) | million EUR |
 
 The parts of `flow:u` are the differences of all other terms of the closed balance, so they add up to the difference of
 the flow (tested for every catchment). The player sees the known terms; the rest of the measured difference stands as

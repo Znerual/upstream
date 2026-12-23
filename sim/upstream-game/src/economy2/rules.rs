@@ -135,6 +135,18 @@ pub struct ShockRules {
     pub storable_sections: Sourced<String>,
     /// Products that cannot be stored although their section can.
     pub not_storable: Sourced<Vec<String>>,
+    /// Share of the output that an industry loses without electricity and without water, by prefix of the product code ([`by_prefix`]).
+    pub electricity_dependence: Sourced<BTreeMap<String, f64>>,
+    pub water_dependence: Sourced<BTreeMap<String, f64>>,
+}
+
+/// Value of the longest key that `product` starts with; 0 without one.
+pub fn by_prefix(table: &BTreeMap<String, f64>, product: &str) -> f64 {
+    table
+        .iter()
+        .filter(|(k, _)| product.starts_with(k.as_str()))
+        .max_by_key(|(k, _)| k.len())
+        .map_or(0.0, |(_, v)| *v)
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -348,6 +360,12 @@ fn check(r: &Rules) -> Result<(), String> {
     }
     if s.stock_days.value < 0.0 || s.stock_refill_weeks.value < 1.0 {
         return bad("shocks");
+    }
+    if [&s.electricity_dependence, &s.water_dependence]
+        .iter()
+        .any(|d| d.value.values().any(|x| !(0.0..=1.0).contains(x)))
+    {
+        return bad("shocks.dependence");
     }
     if s.spare_capacity.value < 0.01 && !s.not_storable.value.is_empty() {
         // Without a margin the rounding of the tables grows in the inputs that cannot be stored (`shock.rs`).

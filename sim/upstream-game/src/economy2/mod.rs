@@ -36,7 +36,7 @@ use crate::summary::SeasonSummary;
 use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
 use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
-use shock::{Baseline, ShockState};
+use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, ShockState, WEEKS};
 use tables::Tables;
 use upstream_sim::water_use::allocate::Sector;
 
@@ -143,6 +143,9 @@ pub struct Report {
     pub shock_direct: f64,
     pub shock_loss: f64,
     pub firm_effect: f64,
+    /// Causes of the losses, only in seasons with some.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub losses: Option<Losses>,
     /// Output of every cell against its trend, share (`state * products + product`).
     pub cells: Vec<f64>,
     /// Value added of every state, million EUR a year.
@@ -164,6 +167,98 @@ pub struct Report {
     pub migration_growth_dev: Option<f64>,
     /// GDP that the levy of the water fund is taken from, million EUR a year (projection years).
     pub fund_gdp: Option<f64>,
+}
+
+/// The losses of a season by cell and cause (`shock.rs`), million EUR in the size of the
+/// economy of the season. Small ones are added up in the rests, so that the
+/// sums hold.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Losses {
+    pub direct_meur: f64,
+    pub total_meur: f64,
+    /// Cells (`state * products + product`) by falling loss, with their causes (`shock::FLOOD` and following).
+    pub cells: Vec<(usize, [f64; CAUSES])>,
+    pub rest: [f64; CAUSES],
+    /// Loss of a cell by missing deliveries of another, `(cell, supplier, million EUR)`, by falling loss.
+    pub links: Vec<(usize, usize, f64)>,
+    pub rest_links: f64,
+}
+
+/// Cells and links that [`Losses`] names, and the least part of the sum of all losses that is worth a name.
+const LOSS_CELLS: usize = 200;
+const LOSS_LINKS: usize = 400;
+const LOSS_SHARE: f64 = 1e-4;
+
+impl Losses {
+    /// `None` when nothing is lost. `scale` is the economy of the year over that of the table.
+    pub fn new(loss: &Loss, scale: f64) -> Option<Self> {
+        let size = |p: &[f64; CAUSES]| p.iter().map(|x| x.abs()).sum::<f64>();
+        let all: f64 = loss.parts.iter().map(size).sum();
+        if all <= 0.0 {
+            return None;
+        }
+        let mut out = Self {
+            direct_meur: loss.direct_meur,
+            total_meur: loss.total_meur,
+            ..Self::default()
+        };
+        let mut cells: Vec<_> = loss.parts.iter().copied().enumerate().collect();
+        cells.sort_by(|a, b| {
+            let sum = |p: &[f64; CAUSES]| p.iter().sum::<f64>();
+            sum(&b.1).total_cmp(&sum(&a.1)).then(a.0.cmp(&b.0))
+        });
+        for (cell, parts) in cells {
+            if out.cells.len() < LOSS_CELLS && size(&parts) >= LOSS_SHARE * all {
+                out.cells.push((cell, parts));
+            } else {
+                out.rest.iter_mut().zip(parts).for_each(|(r, p)| *r += p);
+            }
+        }
+        let mut links: Vec<_> = loss.links.iter().map(|((c, s), x)| (*c, *s, *x)).collect();
+        links.sort_by(|a, b| b.2.total_cmp(&a.2).then((a.0, a.1).cmp(&(b.0, b.1))));
+        for l in links {
+            if out.links.len() < LOSS_LINKS && l.2 >= LOSS_SHARE * all {
+                out.links.push(l);
+            } else {
+                out.rest_links += l.2;
+            }
+        }
+        out.direct_meur *= scale;
+        out.total_meur *= scale;
+        let parts = out.cells.iter_mut().flat_map(|c| c.1.iter_mut());
+        parts
+            .chain(&mut out.rest)
+            .chain(out.links.iter_mut().map(|l| &mut l.2))
+            .for_each(|x| *x *= scale);
+        out.rest_links *= scale;
+        Some(out)
+    }
+
+    /// Causes of all cells together.
+    pub fn causes(&self) -> [f64; CAUSES] {
+        let mut sum = self.rest;
+        for (_, p) in &self.cells {
+            sum.iter_mut().zip(p).for_each(|(s, x)| *s += x);
+        }
+        sum
+    }
+
+    /// Suppliers whose missing deliveries cost the cell most, and what they do not explain.
+    pub fn suppliers(&self, cell: usize) -> (Vec<(usize, f64)>, f64) {
+        let list: Vec<(usize, f64)> = self
+            .links
+            .iter()
+            .filter(|l| l.0 == cell)
+            .map(|l| (l.1, l.2))
+            .collect();
+        let whole = self
+            .cells
+            .iter()
+            .find(|c| c.0 == cell)
+            .map_or(0.0, |c| c.1[INPUT]);
+        let rest = whole - list.iter().map(|l| l.1).sum::<f64>();
+        (list, rest)
+    }
 }
 
 /// One year of the fan: quantiles of GDP over its trend.
@@ -428,9 +523,10 @@ impl Model {
         s: &SeasonSummary,
         floods: &[FloodDamage],
         gdp_meur_year: f64,
-    ) -> Vec<f64> {
+    ) -> Disturbance {
         let (n, m) = (self.n(), self.m());
-        let mut closed = vec![0.0; n * m];
+        let mut flood = vec![0.0; n * m];
+        let mut shortage = flood.clone();
         // Floods: damage of a unit goes to the states of its workplaces.
         let mut damage = vec![0.0; m];
         for f in floods {
@@ -447,9 +543,7 @@ impl Model {
         for (k, d) in damage.iter().enumerate() {
             let gdp = self.state_weight(k) * gdp_meur_year.max(1.0);
             let loss = (cfg.rules.flood.output_loss_per_damage * d.max(0.0) / gdp).min(0.95);
-            closed[k * n..(k + 1) * n]
-                .iter_mut()
-                .for_each(|c| *c = loss);
+            flood[k * n..(k + 1) * n].iter_mut().for_each(|c| *c = loss);
         }
         // Shortages: unserved share of the state where the adapter gives it, else of the country.
         let sensitivity = cfg.sector_sensitivity();
@@ -468,18 +562,23 @@ impl Model {
         }
         for st in 0..m {
             for i in 0..n {
-                let sector = water_sector(&self.tables.products[i]);
+                let Some(sector) = water_sector(&self.tables.products[i]) else {
+                    continue;
+                };
                 let (asked, got) = volume[st][sector as usize];
                 let unserved = if asked > 0.0 {
                     (1.0 - got / asked).clamp(0.0, 1.0)
                 } else {
                     s.shortage_frac(sector)
                 };
-                let c = &mut closed[st * n + i];
-                *c = 1.0 - (1.0 - *c) * (1.0 - sensitivity[sector as usize] * unserved);
+                shortage[st * n + i] = sensitivity[sector as usize] * unserved;
             }
         }
-        closed
+        Disturbance {
+            flood,
+            shortage,
+            outage: s.outage.clone(),
+        }
     }
 
     /// Share of a state in the value added.
@@ -573,14 +672,17 @@ impl Model {
 }
 
 /// Water-use sector whose supply an industry depends on: farms, power stations, manufacturing and mining, and for the services the
-/// public supply of the households.
-fn water_sector(product: &str) -> Sector {
-    match product.chars().next() {
+/// public supply of the households. `None`: forests, which nobody supplies with water.
+fn water_sector(product: &str) -> Option<Sector> {
+    if product == "A02" {
+        return None;
+    }
+    Some(match product.chars().next() {
         Some('A') => Sector::Agriculture,
         Some('D') => Sector::Energy,
         Some('B' | 'C' | 'E') => Sector::Industry,
         _ => Sector::Household,
-    }
+    })
 }
 
 impl Tables {
@@ -882,6 +984,10 @@ pub fn step(
         shock_direct: loss.direct_meur / model.baseline.season_value_added(),
         shock_loss,
         firm_effect,
+        losses: Losses::new(
+            &loss,
+            st.gdp_meur_year * WEEKS as f64 / 52.0 / model.baseline.season_value_added(),
+        ),
         cells,
         state_value_added: Vec::new(),
         state_jobs: Vec::new(),
