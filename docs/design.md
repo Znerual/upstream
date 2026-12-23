@@ -425,6 +425,8 @@ then 19-22):
     3.2 % less than the record of 2005-2023, before 15 % more (validation entry 2026-12-23-01).
     Extension (stages 1 to 3 done 2026-12-23, opt-in, off): an hourly electricity balance with wind and solar from the weather of every unit and parks the
     player builds; a grid of nine regions (stage 4) is only a design note (`docs/modules/power.md`).
+    Large outages and black-start restoration by state with their effect on water supply and economy are a tested prototype (2026-12-23,
+    `docs/modules/outage.md`), off and not wired into the turn.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
     the Austrian erosivity, EPIC K from SoilGrids, Desmet-Govers LS, C by land-cover group, P), connectivity-based
     delivery (Borselli IC, Vigiak SDR), reach transport with the SWAT simplified Bagnold capacity, excess-shear channel
