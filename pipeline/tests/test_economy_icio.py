@@ -20,3 +20,8 @@ def test_exports_leave_out_the_home_market():
     exports, output = economy_icio.read_year(TABLE.splitlines(), "AUT")
     assert exports == {("A7_O", "A01"): 11.0}
     assert output == {("AUT", "A01"): 15.0, ("A7_O", "A01"): 5.0}
+
+
+def test_codes_with_underscores_on_either_side():
+    assert economy_icio.split_code("AUT_C17_18") == ("AUT", "C17_18")
+    assert economy_icio.split_code("A7_X_J62_63") == ("A7_X", "J62_63")

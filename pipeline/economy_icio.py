@@ -11,6 +11,7 @@ Values are million US dollars at current basic prices. Purchases of foreign visi
 
 import argparse
 import pathlib
+import re
 import zipfile
 from collections.abc import Iterable
 
@@ -19,20 +20,31 @@ import pandas as pd
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
+# Three letters for a country, two parts for a group of countries (A7_X); activities may contain an underscore too (C17_18).
+CODE = re.compile(r"([A-Z]{3}|[A-Z]\d?_[A-Z])_(\w+)")
+
+
+def split_code(code: str) -> tuple[str, str]:
+    """`AUT_C17_18` to `("AUT", "C17_18")`."""
+    match = CODE.fullmatch(code)
+    if match is None:
+        raise ValueError(f"unknown code {code}")
+    return match[1], match[2]
+
+
 def read_year(lines: Iterable[str], country: str) -> tuple[dict, dict]:
     """`{(partner, activity): exports}` of `country` and `{(country, activity): output}` of one table."""
     rows = iter(lines)
     header = next(rows).strip().split(",")
     if header[-1] != "OUT":
         raise ValueError("the last column is not OUT")
-    # Codes of country groups contain an underscore (A7_O), codes of activities do not.
-    partners = [c.rpartition("_")[0] for c in header[1:-1]]
+    partners = [split_code(c)[0] for c in header[1:-1]]
     exports, output = {}, {}
     for line in rows:
         name, _, rest = line.strip().partition(",")
         if name in ("TLS", "VA", "OUT"):
             continue
-        supplier, _, activity = name.rpartition("_")
+        supplier, activity = split_code(name)
         output[supplier, activity] = float(rest.rpartition(",")[2])
         if supplier != country:
             continue
