@@ -512,7 +512,7 @@ def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> 
 
 ECONOMY_CODE = ["pipeline/economy_tables.py", "pipeline/economy_firms.py", "sim/upstream-cli/src/economy_cmd.rs",
                 "sim/upstream-game/src/economy2/tables.rs", "sim/upstream-game/src/economy2/split.rs",
-                "sim/upstream-game/src/economy2/estimate.rs"]
+                "sim/upstream-game/src/economy2/estimate.rs", "sim/upstream-game/src/economy2/partners.rs"]
 
 
 def install_economy(out: pathlib.Path, country: str, force: bool = False) -> None:

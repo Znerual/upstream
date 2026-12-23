@@ -8,6 +8,7 @@ use std::path::Path;
 use super::csv::{Csv, quote};
 use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
 use super::estimate::{self, Record};
+use super::partners::{self, Groups, WorldCompany};
 use super::price_fit::{PriceData, PriceRecord, Shares, consumer_weights};
 use super::prices::{self, Costs};
 use super::regional::StateRecord;
@@ -76,6 +77,10 @@ pub struct Tables {
     pub prices: Option<Costs>,
     /// Growth of the states that their structure does not explain, by year of the record, points; empty in a package made without it.
     pub state_shocks: Vec<(i32, Vec<f64>)>,
+    /// Growth of the groups of foreign trade partners against the euro area; empty in a package made without it.
+    pub partners: Groups,
+    /// Large companies abroad and at home, largest first.
+    pub world: Vec<WorldCompany>,
     /// Companies that build the works of the player, with their weight (awards in the public procurement data); may be empty.
     pub builders: Vec<(String, f64)>,
     /// Workplaces of every unit by state: `(unit, state, workplaces)`.
@@ -229,6 +234,7 @@ pub struct Built {
     pub record: Record,
     pub prices: Costs,
     pub state_shocks: Vec<(i32, Vec<f64>)>,
+    pub partners: Option<Groups>,
 }
 
 /// Reads the inputs in `dir`, splits the table of `year` over the states.
@@ -331,6 +337,11 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
     Ok(Built {
         prices,
         state_shocks: growth.rests(&years),
+        // A country without partner data keeps the euro area as the only foreign demand.
+        partners: match read(dir, "partner_growth.csv") {
+            Ok(text) => Some(Groups::new(&partners::growth(&text)?, (i32::MIN, i32::MAX))),
+            Err(_) => None,
+        },
         national,
         states,
         regions,
@@ -482,6 +493,10 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
         "world_companies.csv",
     ] {
         save(name, &read(inputs, name)?)?;
+    }
+    if let Some(p) = &b.partners {
+        save("partner_growth.csv", &p.write())?;
+        save("country_groups.csv", &read(inputs, "country_groups.csv")?)?;
     }
     // A region without open award data has no builders.
     if inputs.join("builders.csv").exists() {
@@ -669,6 +684,14 @@ impl Tables {
                 Ok(text) => state_shocks(&text, &states)?,
                 Err(_) => Vec::new(),
             },
+            partners: match read(dir, "partner_growth.csv") {
+                Ok(text) => Groups::parse(&text)?,
+                Err(_) => Groups::default(),
+            },
+            world: partners::companies(
+                &read(dir, "world_companies.csv")?,
+                &read(dir, "country_groups.csv").unwrap_or_default(),
+            )?,
             products,
             states,
             units,

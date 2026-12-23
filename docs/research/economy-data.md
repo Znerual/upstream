@@ -75,10 +75,10 @@ buyers, including water and rail. Contractors with neither a register number nor
 | Statistik Austria, workplaces by municipality | enterprises, workplaces, employees since 2011, **no industry** | CC BY 4.0, read | ship | downloaded |
 | Eurostat road freight `road_go_na_rl3g`, `road_go_na_ru3g` | loading and unloading by NUTS 3 | CC BY 4.0, read | ship | downloaded, not used yet |
 | Eurostat foreign affiliates `fats_*` | foreign-controlled firms in Austria by industry and country | CC BY 4.0, read | ship | downloaded, not used yet |
-| Foreign trade (Comext) | goods by partner | CC BY 4.0, but **not** data declared by Austria at eight digits | ship at higher level | not downloaded |
+| Foreign trade (Comext) | goods by partner | CC BY 4.0, but **not** data declared by Austria at eight digits | ship at higher level | `DS-059366` (CPA, two digits), `economy-world` |
 
-**Eurostat exceptions.** Data of countries outside the EU, EFTA and the candidates (United States, Japan, China and others) need permission for commercial reuse. The world side of the game must therefore rest on
-the OECD tables, not on FIGARO.
+**Eurostat exceptions.** Data of countries outside the EU, EFTA and the candidates (United States, Japan, China and others) need permission for commercial reuse. The world side of the game therefore does not rest on
+FIGARO. The terms of the OECD tables are unsettled, so they stay offline as well. Shipped are the exports that Austria itself reports above eight digits (Comext) and the growth of GDP by country of the World Bank (CC BY 4.0).
 
 ## 5. Business cycle and expectations
 

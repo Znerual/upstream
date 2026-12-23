@@ -1,7 +1,9 @@
 """Pure functions of economy_tables.py and economy_firms.py: codes, names, quarters and the units by state."""
 
 import importlib.util
+import json
 import pathlib
+import zipfile
 
 import pandas as pd
 import pytest
@@ -104,3 +106,20 @@ def test_state_growth_takes_manufacturing_out_of_industry(tmp_path):
     pd.DataFrame(rows, columns=["geo", "TIME_PERIOD", "nace_r2", "unit", "OBS_VALUE"]).to_csv(file, index=False)
     d = et.state_growth(file, "AT", {"AT11": 1}).set_index(["state", "sections"]).now
     assert d[(1, et.SECTIONS["B-E"])] == 3.0 and d[(0, "total")] == 8.0
+
+
+def test_partners_are_grouped_and_weighted_by_the_exports_before(tmp_path):
+    countries = [{"id": i, "iso2Code": c, "region": {"value": r}} for i, c, r in (
+        ("DEU", "DE", "Europe & Central Asia"), ("CHE", "CH", "Europe & Central Asia"), ("NAM", "NA", "Latin America & Caribbean"),
+        ("WLD", "1W", "Aggregates"))]
+    (tmp_path / "countries.json").write_text(json.dumps([{}, countries]))
+    groups = et.country_groups(tmp_path / "countries.json", ["DE"])
+    assert dict(zip(groups.iso2, groups.group)) == {"CH": "europe", "DE": "euro_area", "NA": "others"}
+    (tmp_path / "ex.csv").write_text("partner,product,TIME_PERIOD,OBS_VALUE\n" + "".join(
+        f"{c},{p},{y},{v}\n" for y in (2002, 2003) for c, p, v in (("DE", "10", 2e6), ("DE", "12", 1e6), ("NA", "24", 4e6), ("DE", "TOTAL", 9e6))))
+    with zipfile.ZipFile(tmp_path / "g.zip", "w") as z:
+        z.writestr("API_x.csv", "a\n\nb\n\n" + "Country Name,Country Code,2003\nGermany,DEU,1.5\nNamibia,NAM,4\n")
+    exports, growth = et.partners(tmp_path / "ex.csv", tmp_path / "g.zip", groups)
+    row = exports[(exports.year == 2003) & (exports["product"] == "C10-12")]
+    assert row.meur.tolist() == [3.0] and set(exports["product"]) == {"C10-12", "C24"}
+    assert dict(zip(growth.group, growth.growth)) == {"euro_area": 1.5, "others": 4.0}

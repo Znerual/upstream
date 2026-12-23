@@ -10,6 +10,9 @@ state_sectors.csv    value added and employment by group of sections and state (
 state_growth.csv     value added by group of sections, state and year at current prices and at prices of the year before
 industry_water.csv   water use (million m3) and real value added (million EUR of 2020) of manufacturing by branch, country and year
 builders.csv         companies with awarded civil engineering works, and the number of their awards in the sample
+country_groups.csv   group of partners of every country (euro area, other Europe, North America, East Asia, others)
+partner_exports.csv  exports of goods by product, group of partners and year, million EUR
+partner_growth.csv   real growth of GDP of the groups, weighted by the exports of the country in the year before
 state_nights.csv     nights in tourist accommodation by state and year
 state_persons.csv    employed persons by product and state (structural business statistics; empty = secret)
 quarterly.csv        quarterly accounts, confidence, unemployment, interest rate
@@ -26,10 +29,13 @@ Usage: uv run --project pipeline --with openpyxl python -I pipeline/economy_tabl
 """
 
 import argparse
+import io
+import json
 import pathlib
 import re
 import sys
 import tomllib
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -242,6 +248,44 @@ def builders(files: list[pathlib.Path]) -> pd.DataFrame:
     return counts.sort_values(["awards", "name"], ascending=[False, True]).reset_index()[["name", "awards"]]
 
 
+def country_groups(file: pathlib.Path, euro: list[str]) -> pd.DataFrame:
+    """Country codes and the group: the euro area, and the regions of the World Bank with the small ones together."""
+    names = {"Europe & Central Asia": "europe", "North America": "north_america", "East Asia & Pacific": "east_asia"}
+    rows = [
+        (c["iso2Code"], c["id"], "euro_area" if c["iso2Code"] in euro else names.get(c["region"]["value"].strip(), "others"))
+        for c in json.loads(file.read_text())[1]
+        if c["region"]["value"] != "Aggregates"
+    ]
+    return pd.DataFrame(rows, columns=["iso2", "iso3", "group"]).sort_values("iso2")
+
+
+def partners(exports: pathlib.Path, growth: pathlib.Path, groups: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Exports by product of the input-output table and group, and the growth of the groups."""
+    d = pd.read_csv(exports, dtype={"product": str}, keep_default_na=False)
+    d = d.rename(columns={"partner": "iso2"}).merge(groups, on="iso2")
+    digits = {f"{n:02d}": p for p in PRODUCTS for n in ef.divisions(p)}
+    d["io"] = d["product"].map(digits)
+    d["meur"] = pd.to_numeric(d.OBS_VALUE) / 1e6
+    table = d.dropna(subset="io").groupby(["TIME_PERIOD", "io", "group"], as_index=False).meur.sum()
+    table.columns = ["year", "product", "group", "meur"]
+    with zipfile.ZipFile(growth) as z:
+        name = next(n for n in z.namelist() if n.startswith("API_"))
+        g = pd.read_csv(io.BytesIO(z.read(name)), skiprows=4).set_index("Country Code")
+    g = g[[c for c in g.columns if c.isdigit()]].rename(columns=int)
+    weight = d.groupby(["iso3", "TIME_PERIOD"]).meur.sum().unstack()
+    of = groups.set_index("iso3").group
+    rows = []
+    # Seven years before the first exports take the weights of that year.
+    for year in (y for y in g.columns if y >= weight.columns.min() - 7):
+        w = weight[min(max(year - 1, weight.columns.min()), weight.columns.max())]
+        v = pd.DataFrame({"w": w, "g": g[year].reindex(w.index)}).dropna()
+        for group, x in v.groupby(of.reindex(v.index)):
+            # Late years lack countries: a group needs nine tenths of its weight.
+            if x.w.sum() >= 0.9 * w[of.reindex(w.index) == group].sum():
+                rows.append((year, group, (x.w * x.g).sum() / x.w.sum()))
+    return table, pd.DataFrame(rows, columns=["year", "group", "growth"])
+
+
 WATER_BRANCHES = {
     "C": ["C"],
     "C10_C11": ["C10-C12"],
@@ -364,6 +408,12 @@ def main() -> None:
     write("state_growth.csv", state_growth(eurostat / f"nama_10r_3gva-{code}.csv", code, codes), 2)
     write("state_nights.csv", state_nights(raw / f"economy-regional/tour_occ_nin2-{code}.csv", codes), 0)
     write("builders.csv", builders(sorted((raw / "economy-links").glob("awards-*.csv"))), 0)
+    world = raw / "economy-world"
+    groups = country_groups(world / "countries.json", settings["euro_area"])
+    write("country_groups.csv", groups)
+    for name, table in zip(("partner_exports.csv", "partner_growth.csv"),
+                           partners(world / "exports-AT.csv", world / "gdp-growth.zip", groups)):
+        write(name, table, 3)
     water = raw / "economy-water"
     write("industry_water.csv", industry_water(water / "env_wat_ind.csv", water / "nama_10_a64-water.csv"), 3)
     write("long_gdp.csv", long_gdp(raw / "economy-maddison/mpd2023_web.xlsx", 1850, 150), 1)

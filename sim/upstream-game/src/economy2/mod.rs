@@ -18,6 +18,7 @@ pub mod cycle;
 pub mod estimate;
 pub mod firms;
 pub mod longrun;
+pub mod partners;
 pub mod price_fit;
 pub mod prices;
 pub mod regional;
@@ -92,6 +93,9 @@ pub struct State {
     pub levels: [f64; 5],
     /// Euro-area GDP against its trend, percent.
     pub area_level: f64,
+    /// Output of the groups of trade partners against the euro area, percent, in the order of `Tables::partners`.
+    #[serde(default)]
+    pub partners: Vec<f64>,
     /// The couplings apply (projection years).
     pub active: bool,
     /// Part of the gap at the start of the projection that the official forecast already contains, percent.
@@ -184,6 +188,9 @@ pub struct Report {
     pub electricity_factor: f64,
     /// Euro-area output against its trend, factor: the revenue index of the companies abroad.
     pub area_factor: f64,
+    /// The same for the groups of `Tables::partners`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub partners: Vec<f64>,
     /// Growth above the reference for the approval and for the net migration (projection years).
     pub growth_dev: Option<f64>,
     pub migration_growth_dev: Option<f64>,
@@ -474,6 +481,7 @@ impl Model {
             cycle: CycleState::default(),
             levels: [0.0; 5],
             area_level: 0.0,
+            partners: Vec::new(),
             active: false,
             offset: 0.0,
             trend: 0.0,
@@ -528,6 +536,7 @@ impl Model {
                     -r.consumption_on_real_wage.get() * s.prices.real_wage_loss();
             }
             let drawn = self.cycle.step(&mut s.cycle, &mut s.rng, &extra);
+            self.step_partners(s, drawn);
             self.step_prices(s, drawn, electricity);
             if on {
                 s.cycle.now[cycle::INTEREST] +=
@@ -537,8 +546,23 @@ impl Model {
             let area = (r[cycle::AREA_GDP], r[cycle::AREA_CONFIDENCE]);
             let none = [0.0; cycle::SHOCKS];
             s.cycle.now = self.cycle.advance_given(&s.cycle.now, &none, Some(area));
+            self.step_partners(s, Some(quarter));
             self.step_prices(s, Some(quarter), electricity);
         }
+    }
+
+    fn step_partners(&self, s: &mut State, quarter: Option<i32>) {
+        let back = self.rules.cycle.structure_return.get();
+        self.tables.partners.step(&mut s.partners, quarter, back);
+    }
+
+    /// Output of a group of partners in this season over its trend, factor; the euro area itself without a table of the group.
+    pub fn partner_factor(&self, r: &Report, group: Option<&str>) -> f64 {
+        let names = &self.tables.partners.names;
+        let k = group.and_then(|g| names.iter().position(|n| n == g));
+        k.and_then(|k| r.partners.get(k))
+            .copied()
+            .unwrap_or(r.area_factor)
     }
 
     fn step_prices(&self, s: &mut State, quarter: Option<i32>, electricity: f64) {
@@ -1146,6 +1170,11 @@ pub fn step(
         electricity_gwh: demand_gwh * electricity_factor,
         electricity_factor,
         area_factor: (s.area_level / 100.0).exp(),
+        partners: s
+            .partners
+            .iter()
+            .map(|x| ((s.area_level + x) / 100.0).exp())
+            .collect(),
         growth_dev: None,
         migration_growth_dev: None,
         fund_gdp: None,

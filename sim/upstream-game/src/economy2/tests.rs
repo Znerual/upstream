@@ -141,6 +141,8 @@ fn tables() -> Tables {
         products: t.products.clone(),
         prices: None,
         state_shocks: Vec::new(),
+        partners: Default::default(),
+        world: Vec::new(),
         builders: vec![("Alpha Bau AG".into(), 3.0), ("Beta Bau GmbH".into(), 1.0)],
         states: ["West", "Mid", "East"]
             .iter()
@@ -931,6 +933,32 @@ fn prices_act_on_the_firms_only_with_the_switch() {
     };
     assert_eq!(sheets(&off), sheets(&none));
     assert_ne!(sheets(&on), sheets(&off));
+}
+
+#[test]
+fn partners_follow_the_drawn_year_and_change_nothing_else() {
+    let mut cfg = config(|_| ());
+    let start = projection(&cfg, 3);
+    let without = play(&cfg, &start, 8);
+    let e = cfg.economy2.as_mut().expect("economy2");
+    let mut t = tables();
+    let years = t.residuals.iter().map(|r| (r.0.div_euclid(4), vec![2.0]));
+    t.partners = super::partners::Groups {
+        names: vec!["asia".into()],
+        years: years.collect(),
+    };
+    let model = Arc::new(Model::new(&e.rules, &e.country, t).expect("model"));
+    e.model = Some(model.clone());
+    let with = play(&cfg, &start, 8);
+    let r = with[7].economy2.as_ref().expect("report");
+    // Two points a year against the euro area, before the slow return.
+    let ahead = 100.0 * (model.partner_factor(r, Some("asia")) / r.area_factor).ln();
+    assert!((3.0..=4.0).contains(&ahead), "{ahead}");
+    assert_eq!(model.partner_factor(r, Some("mars")), r.area_factor);
+    assert_eq!(
+        with[7].state.economy2.as_ref().expect("s").cycle,
+        without[7].state.economy2.as_ref().expect("s").cycle
+    );
 }
 
 #[test]

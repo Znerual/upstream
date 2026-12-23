@@ -168,6 +168,15 @@ OUTLOOK = {
 }
 SEC_YEARS = range(2019, 2026)
 SEC_TAGS = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet")
+COMEXT = "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data"
+# Exports of goods reported by Austria by partner and two-digit product (CPA 2.2), euros a year. Only the eight-digit data that
+# Austria declares are excluded from commercial reuse.
+CPA_GOODS = "+".join(f"{k:02d}" for k in (*range(1, 4), *range(5, 9), *range(10, 33), 35, 38, 58, 59, 90))
+WORLD_FILES = {
+    "exports-AT.csv": f"{COMEXT}/DS-059366/A.AT..{CPA_GOODS}.2.VALUE_EUR?format=SDMX-CSV",
+    "gdp-growth.zip": "https://api.worldbank.org/v2/en/indicator/NY.GDP.MKTP.KD.ZG?downloadformat=csv",
+    "countries.json": "https://api.worldbank.org/v2/country?format=json&per_page=400",
+}
 FIRMENBUCH = "https://justizonline.gv.at/jop/api/at.gv.justiz.fbw/ws"
 FIRMENBUCH_KEY = "UPSTREAM_FIRMENBUCH_KEY"
 FIRMENBUCH_NS = "ns://firmenbuch.justiz.gv.at/Abfrage/"
@@ -177,6 +186,8 @@ SOURCES = {
     "economy-eurostat": "Eurostat, https://ec.europa.eu/eurostat; CC BY 4.0 with the exceptions of the copyright notice",
     "economy-prices": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice; European Central Bank, ECB Data Portal, "
     "source to be named, buyers of a product to be told that the data are free (ecb.europa.eu/services/disclaimer)",
+    "economy-world": "Eurostat Comext, CC BY 4.0 with the exceptions of the copyright notice; World Bank, World Development Indicators, "
+    "CC BY 4.0",
     "economy-water": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
     "economy-regional": "Eurostat, CC BY 4.0 with the exceptions of the copyright notice",
     "economy-statistik-austria": "Datenquelle: Statistik Austria - data.statistik.gv.at; CC BY 4.0",
@@ -624,6 +635,8 @@ def main() -> None:
         elif folder == "economy-prices":
             fetch_eurostat(out, PRICE_TABLES)
             fetch_plain(out, PRICE_FILES)
+        elif folder == "economy-world":
+            fetch_plain(out, WORLD_FILES)
         elif folder == "economy-firmenbuch":
             fetch_firmenbuch(out, os.environ[FIRMENBUCH_KEY])
         elif folder == "economy-regional":

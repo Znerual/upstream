@@ -790,6 +790,14 @@ licence = "CC BY 4.0 (Bundesministerium fuer Justiz, high-value datasets)"
 notes = "Not fetched yet: needs the key of JustizOnline. Read by nothing yet. Figures of the filed annual accounts of named firms, no persons."
 
 [[source]]
+folder = "economy-world"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-world"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice; World Bank World Development Indicators)"
+notes = "Read by economy_tables.py (partner_exports.csv, partner_growth.csv, country_groups.csv; opt-in step economy). Exports of goods of Austria by partner and product, growth of GDP by country."
+
+[[source]]
 folder = "economy-regional"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"

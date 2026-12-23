@@ -143,6 +143,39 @@ impl UpstreamActions {
         d
     }
 
+    /// Economy abroad: `partners` (`group`, `output` over its trend) and the `count` largest `companies` (`name`, `country`,
+    /// `product`, `revenue_meur` of `year`, `output` of its home region over the trend). The size of a company is published, what
+    /// happens to it is simulated.
+    #[func]
+    fn economy_world(&self, count: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((_, m, r)) = self.economy2() else {
+            return d;
+        };
+        let mut partners: Array<VarDictionary> = Array::new();
+        let names = m.tables.partners.names.iter().map(String::as_str);
+        for group in std::iter::once(economy2::partners::HOME).chain(names) {
+            let mut x = VarDictionary::new();
+            x.set("group", &GString::from(group));
+            x.set("output", m.partner_factor(r, Some(group)));
+            partners.push(&x);
+        }
+        d.set("partners", &partners);
+        let mut companies: Array<VarDictionary> = Array::new();
+        for w in m.tables.world.iter().take(count.max(0) as usize) {
+            let mut x = VarDictionary::new();
+            x.set("name", &GString::from(w.name.as_str()));
+            x.set("country", &GString::from(w.country.as_str()));
+            x.set("product", &GString::from(w.product.as_str()));
+            x.set("revenue_meur", w.revenue_meur);
+            x.set("year", i64::from(w.year));
+            x.set("output", m.partner_factor(r, w.group.as_deref()));
+            companies.push(&x);
+        }
+        d.set("companies", &companies);
+        d
+    }
+
     /// The fan of possible futures for `years`: arrays `year` and the quantiles `p05`, `p25`, `p50`, `p75`, `p95` of the yearly
     /// GDP over its trend. A spread, not a forecast; it changes nothing of the campaign.
     #[func]

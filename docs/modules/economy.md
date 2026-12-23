@@ -94,6 +94,14 @@ Data: GDP per head of Austria and 15 countries, Maddison Project Database 2023, 
 - **Interval.** 15 years stays, now as a calibrated value: the model then has a fall of 2 % and more once in 54 years, Austria had one or two in 71 years. The mean of the 16 countries is one in 25 years (1981 to 2019), because small open and southern economies fell more often.
 - **Distance of the peaks.** In 1995 to 2019 the record has only three peaks, 5.4 years apart; the model gives 5.2 years (90 % of the paths between 3.1 and 10.4). The difference seen in the prototype came from the measure of a peak and is not significant: nothing was corrected.
 
+## 3b. Trade partners and companies of the world (`partners.rs`)
+
+Foreign demand stays the output of the euro area, a variable of the quarterly equations. The package table `partner_growth.csv` holds the growth of four groups of partners against it by year (other Europe, North America, East Asia, others; weighted by the exports of Austria).
+In a season every group takes the growth of the year whose quarter was drawn, so that shock, exports and partners belong together; the difference returns with `structure_return`. The groups change nothing at home, because the residuals of the exports already contain them.
+
+`Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end; no screen shows them yet.
+A split of the export demand by partner and product was tested and not adopted: validation entry "trade partners and companies of the world".
+
 ## 4. From demand to the cells
 
 Final demand of each component moves with its level `L_k` (percent against its trend; it returns slowly to the gap so that the structure of the table holds over 75 years). The value added of cell `c` is
@@ -231,7 +239,7 @@ The balance without the levers of the player uses the same demand, so the emissi
 **Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"`, the default when the model is on, takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
 in the population link.
 
-**API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_fan(years)`; all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
+**API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)`; all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
 
 **Save**: `CountryState::economy2` holds the cycle, levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
 
@@ -270,5 +278,5 @@ Open for phase 2:
    about persons. Which figures the accounts name is known only after the first run; the model does not read them yet.
 7. **Links between firms.** Done for the player's projects, section 6.
 8. **Industrial water.** Done, section 6a.
-9. **Foreign demand by partner.** Couple exports and the cells of the global companies to the OECD tables (`pipeline/economy_icio.py`, 106 area codes, 50 activities, 1995 to 2024) instead of the euro area as a whole. The terms are not settled: the dissemination guide of the edition is marked "Restricted Use" and names none. Nothing derived from these tables ships; the converted tables stay under `data/processed`.
+9. **Foreign demand by partner.** Done, section 3b: groups of partners and companies of the world; no split of the exports by partner. The OECD tables stay offline, for validation only.
 10. **Balance.** Measure the reference campaigns with the model on and balance the water fund again before the switch becomes the default.

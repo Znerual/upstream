@@ -10,6 +10,8 @@ outlook_sheet = "AT"
 quarter_first = "1995Q1"
 # Import prices by product are published in full for Germany only; they stand for those of Austria.
 import_price_country = "DE"
+# Members of the euro area, one group of the partners of foreign trade.
+euro_area = ["AT", "BE", "BG", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"]
 
 # Smallest revenue (million EUR) and number of employees of a named firm.
 min_revenue_meur = 90.0
