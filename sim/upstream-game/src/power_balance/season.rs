@@ -263,14 +263,54 @@ pub fn season_input(
     Ok(input)
 }
 
-/// The season with the player's levers and without them.
+/// The balance of a season with the player's levers and with its hours, computed ahead of the turn (the outage
+/// model needs the hours) and handed to [`season_balance`], which then does not compute it again. Lives for
+/// one turn and is in no save.
+#[derive(Clone, Debug)]
+pub struct LeverRun {
+    pub input: BalanceInput,
+    pub result: BalanceResult,
+}
+
+impl LeverRun {
+    pub fn new(cfg: &HourlyConfig, s: &SeasonHours, d: &SeasonDrivers) -> Result<Self, String> {
+        let mut input = season_input(cfg, s, d, true)?;
+        input.keep_hours = true;
+        let result = balance(&cfg.params, &input);
+        Ok(Self { input, result })
+    }
+
+    /// The result for `input`, as `balance` would give it, when this run had the same input. A law or a world
+    /// event of the turn may have changed the input since; then `None`. `keep_hours` changes no other value.
+    fn result_for(self, input: &BalanceInput) -> Option<BalanceResult> {
+        let Self {
+            input: mut own,
+            mut result,
+        } = self;
+        own.keep_hours = input.keep_hours;
+        if own != *input {
+            return None;
+        }
+        if !input.keep_hours {
+            result.hours = None;
+        }
+        Some(result)
+    }
+}
+
+/// The season with the player's levers and without them. `ready`: a run with the levers that was computed before
+/// with the same `cfg`; it is used when its input is the one of this season.
 pub fn season_balance(
     cfg: &HourlyConfig,
     s: &SeasonHours,
     d: &SeasonDrivers,
+    ready: Option<LeverRun>,
 ) -> Result<[BalanceResult; 2], String> {
+    let input = season_input(cfg, s, d, true)?;
     Ok([
-        balance(&cfg.params, &season_input(cfg, s, d, true)?),
+        ready
+            .and_then(|r| r.result_for(&input))
+            .unwrap_or_else(|| balance(&cfg.params, &input)),
         balance(&cfg.params, &season_input(cfg, s, &d.baseline(), false)?),
     ])
 }
@@ -394,7 +434,7 @@ mod tests {
     #[test]
     fn a_season_without_levers_equals_its_baseline_and_closes() {
         let (cfg, s, d) = (config(), season(), drivers());
-        let [a, b] = season_balance(&cfg, &s, &d).unwrap();
+        let [a, b] = season_balance(&cfg, &s, &d, None).unwrap();
         assert_eq!(a, b);
         let supply = a.must_run_mwh
             + a.run_of_river_mwh
@@ -415,10 +455,38 @@ mod tests {
         assert!((a.load_mwh - 20.0e6 * (1.0 - 0.021)).abs() < 1.0);
     }
 
+    /// A run handed over gives the same bits as a new one, with and without parks (which need the hours), and
+    /// only for its own input.
+    #[test]
+    fn a_run_handed_over_equals_a_new_one() {
+        let (cfg, d) = (config(), drivers());
+        let mut parks = season();
+        parks.park_wind_mw = vec![120.0; parks.wind_mw.len()];
+        parks.park_pv_mw = parks.pv_mw.clone();
+        let other = SeasonDrivers {
+            carbon_price_eur_t: 150.0,
+            programme_ratio: 0.2,
+            ..d
+        };
+        // `Debug` writes the shortest digits that give the number back, and the sign of zero.
+        let bits = |r: &[BalanceResult; 2]| format!("{r:?}");
+        for s in [season(), parks] {
+            let ready = LeverRun::new(&cfg, &s, &d).unwrap();
+            assert!(ready.result.hours.is_some());
+            for now in [d, other] {
+                let new = season_balance(&cfg, &s, &now, None).unwrap();
+                let handed = season_balance(&cfg, &s, &now, Some(ready.clone())).unwrap();
+                assert_eq!(bits(&new), bits(&handed));
+                let input = season_input(&cfg, &s, &now, true).unwrap();
+                assert_eq!(ready.clone().result_for(&input).is_some(), now == d);
+            }
+        }
+    }
+
     #[test]
     fn levers_move_the_balance_the_right_way() {
         let (cfg, s, d) = (config(), season(), drivers());
-        let run = |d: SeasonDrivers| season_balance(&cfg, &s, &d).unwrap();
+        let run = |d: SeasonDrivers| season_balance(&cfg, &s, &d, None).unwrap();
         let [_, base] = run(d);
         let [wind, still] = run(SeasonDrivers {
             programme_ratio: 1.0,
@@ -457,11 +525,11 @@ mod tests {
     fn parks_displace_plants_and_imports_and_count_in_the_run_with_levers_only() {
         let cfg = config();
         let mut s = season();
-        let [none, base] = season_balance(&cfg, &s, &drivers()).unwrap();
+        let [none, base] = season_balance(&cfg, &s, &drivers(), None).unwrap();
         assert_eq!(none, base);
         s.park_wind_mw = s.wind_mw.iter().map(|x| 0.2 * x).collect();
         s.park_pv_mw = s.pv_mw.iter().map(|x| 0.5 * x).collect();
-        let [game, again] = season_balance(&cfg, &s, &drivers()).unwrap();
+        let [game, again] = season_balance(&cfg, &s, &drivers(), None).unwrap();
         assert_eq!(again, base, "the reference has no parks");
         let (wind, pv, ratio) = park_generation(&s, &game);
         let more = game.wind_mwh + game.pv_mwh - base.wind_mwh - base.pv_mwh;
@@ -477,7 +545,7 @@ mod tests {
         };
         assert!((rest(&base) - rest(&game) - more).abs() < 1e-3 * more);
         s.park_pv_mw.pop();
-        assert!(season_balance(&cfg, &s, &drivers()).is_err());
+        assert!(season_balance(&cfg, &s, &drivers(), None).is_err());
     }
 
     #[test]
@@ -489,7 +557,7 @@ mod tests {
         };
         let run = |year: i32| {
             let d = SeasonDrivers { year, ..drivers() };
-            let [a, b] = season_balance(&cfg, &s, &d).unwrap();
+            let [a, b] = season_balance(&cfg, &s, &d, None).unwrap();
             assert_eq!(a, b, "prices are no lever of the player");
             a
         };
@@ -518,9 +586,9 @@ mod tests {
     fn a_short_series_is_an_error() {
         let mut s = season();
         s.wind_mw.pop();
-        assert!(season_balance(&config(), &s, &drivers()).is_err());
+        assert!(season_balance(&config(), &s, &drivers(), None).is_err());
         let mut s = season();
         s.river_mwh[3] = f64::NAN;
-        assert!(season_balance(&config(), &s, &drivers()).is_err());
+        assert!(season_balance(&config(), &s, &drivers(), None).is_err());
     }
 }

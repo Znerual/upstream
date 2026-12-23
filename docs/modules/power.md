@@ -1,7 +1,18 @@
 # Electricity grid between regions (design note, not built)
 
 Stage 4 of the energy extension. The hourly balance (`docs/modules/hydropower.md`, section 4) treats Austria as one node. This note says
-what nine regions would add and how to solve them fast enough. Nothing here is implemented.
+what nine regions would add and how to solve them fast enough. Nothing of the grid is implemented; only the hand-over of the hours below is.
+
+## 0. Hours of the balance for other models
+
+`energy::balance_hours(cfg, state, energy)` computes the balance of the season with the player's levers ahead of the turn and returns a `power_balance::season::LeverRun`: the `BalanceInput` and the `BalanceResult` with
+its hours (`keep_hours`). A model reads the hours by reference (`outage::season::SeasonInput::from_balance`). The caller then hands the run to `resolve_turn_with`, which passes it through `energy::step` to `season_balance`.
+
+`season_balance` builds the input of the turn and takes the run only if every value of the two inputs is equal; otherwise it computes the balance again. That happens when the turn itself changed the input: a law
+that comes into force or changes (carbon price, renewables programme) or a world event with such an effect. So the hand-over saves time and never changes a result. The parameters of the balance are not compared: both calls
+must have the same `Config`. The run lives for one turn, it is not part of `SeasonSummary`, `TurnResult` or a save. `resolve_turn` is the same without a run.
+
+The run without the levers (the reference of the price index) is always computed.
 
 ## 1. What it should answer
 

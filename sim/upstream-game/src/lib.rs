@@ -38,4 +38,4 @@ pub mod zoning;
 pub use data::Config;
 pub use state::CountryState;
 pub use summary::SeasonSummary;
-pub use turn::{Decisions, TurnResult, resolve_turn};
+pub use turn::{Decisions, TurnResult, resolve_turn, resolve_turn_with};

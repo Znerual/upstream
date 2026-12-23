@@ -45,7 +45,8 @@ P(season) = 1 - exp(-sum rate(h))
 drawn by load and passes each tie with probability 0.85 (branching process), so its size runs from one state to the country. Each neighbour is dark as well with
 probability 0.3.
 
-The hours at the limit come from the hourly balance of the same season (`energy::balance_hours`).
+The hours at the limit come from the hourly balance of the same season (`energy::balance_hours`). The turn takes that balance over and does not compute it again, unless a law or an event of the turn
+changed its input (`power.md`, section 0); the outages see the balance before that change.
 
 **Weather outages** come from the weather of the season, by state and day (`people`: share of the unit in the people of the state):
 
