@@ -2,6 +2,8 @@
 # From the ENTSO-E final report (20 March 2026): lost load 25,638 MW and 5,900 MW, voltage from France after 10 minutes and from
 # Morocco (up to 100 MW), 10 black-start hydropower plants in Spain and two plants in Portugal, wind and PV held at 0 at first,
 # load served in MW by hour, transmission grid complete at 04:00.
+# Spain and Portugal are not tied in the replay: the first line between them had voltage at 18:36 (6.05 h) and carried no scheduled
+# energy (sections 5.3.1 and 5.5.2), so Portugal has a border of 1 MW from that hour. That is a recorded boundary condition, not a result.
 # Assumed: the load without the event after hour 0, its split between north-east and south-west Spain, support from France,
 # ties, and the plants that could follow (hydropower and gas turbines of the order of figure 5-45).
 name = "Spain and Portugal 2025"
@@ -26,13 +28,12 @@ load = [[0, 5900], [4, 5700], [8.5, 6300], [12, 5200], [15, 4600], [19, 5800], [
 storage_mw = 3000
 storage_mwh = 100000
 thermal_mw = 3000
+border_mw = 1
+border_from_h = 6.05
 
 [[tie]]
 between = [0, 1]
 mw = 4000
-[[tie]]
-between = [1, 2]
-mw = 2000
 
 [[source]]
 node = 0

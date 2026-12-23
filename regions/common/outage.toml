@@ -23,6 +23,11 @@ value = 0.3
 status = "estimated"
 source = "Chance that a neighbouring country is dark too when the collapse comes from the interconnected system. 2003: Italy alone (its neighbours helped); 2025: Spain and Portugal, France not; 2024: three countries together."
 
+[neighbour_back_h]
+value = 6.0
+status = "derived"
+source = "Hours until a neighbour that is dark too can give voltage. Portugal 2025 got it from Spain at 18:36, 6.05 h after the collapse (ENTSO-E final report 2026, section 5.3.1). One case."
+
 [weather.storm]
 value = { events_per_state_season = [0.08, 0.02, 0.05, 0.08], repair_h = 6.0, share_min = 0.01, share_max = 0.6, exponent = 2.0 }
 status = "estimated"
@@ -111,9 +116,14 @@ status = "estimated"
 source = "Hours after the return of voltage until a plant runs, and until full power. Thermal: units that miss the hot start wait for hours (UCTE 2004: 750 MW at technical minimum after 3 h). Variable: wind and PV were held at 0 MW by the operator at first (ENTSO-E 2026, section 5.2)."
 
 [pickup_share_per_h]
-value = 0.11
+value = 0.08
 status = "estimated"
-source = "Share of a state's load that can be switched on again per hour. Italy 2003 (50, 70 and 99 % after 6.5, 10 and 15 h, UCTE 2004) excludes values below about 0.10 (root mean square error of the share 0.05 at 0.10, 0.10 at 0.08) and does not tell higher values apart (0.036 at 0.11, 0.024 from 0.15 on): the assumed plants of the replay hold the load back there. Not fitted to Spain and Portugal 2025 (docs/validation, outage model)."
+source = "Game design, open to the user's decision. Share of a state's load that can be switched on again per hour while the state hangs on the interconnected system. Italy 2003 (50, 70 and 99 % after 6.5, 10 and 15 h, UCTE 2004) asks for 0.10 or more, Spain 2025 for about 0.07 to 0.08; 0.08 stands between them and is fitted to neither (docs/validation, second entry on the outage model)."
+
+[island_pickup_share_per_h]
+value = 0.2
+status = "derived"
+source = "New load per hour in an island without the interconnected system, as a share of the power of its running plants: steps of at most 5 % of the generation online, the usual rule of operators (Zou, Farhat and Simpson-Porco 2025, A Method for Incorporating Frequency Nadir Limits in Power System Restoration Planning, introduction), every 15 minutes (11 and 16 minutes from voltage to the next load in the two islands of Portugal 2025, ENTSO-E final report 2026, sections 5.3.2 and 5.3.3). The report names the small islands and the connection with Spain as what held back and then released the restoration there (section 5.5.2)."
 
 [cold_load]
 value = { extra = 0.5, full_after_h = 6.0, decay_h = 2.0 }

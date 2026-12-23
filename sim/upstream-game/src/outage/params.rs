@@ -101,6 +101,8 @@ pub struct OutageParams {
     pub stress: Sourced<Stress>,
     pub spread_probability: Sourced<f64>,
     pub neighbour_affected_probability: Sourced<f64>,
+    /// Hours until a dark neighbour can give voltage again.
+    pub neighbour_back_h: Sourced<f64>,
     pub weather: BTreeMap<String, Sourced<WeatherKind>>,
     pub escalation_at_full_loss: Sourced<f64>,
     pub preparation_h: Sourced<f64>,
@@ -118,6 +120,8 @@ pub struct OutageParams {
     pub sync_h: Sourced<f64>,
     pub follower: Sourced<Followers>,
     pub pickup_share_per_h: Sourced<f64>,
+    /// New load per hour of an island without the interconnected system, share of its running plants.
+    pub island_pickup_share_per_h: Sourced<f64>,
     pub cold_load: Sourced<ColdLoad>,
     pub restored_share: Sourced<f64>,
     pub horizon_h: Sourced<f64>,
@@ -164,6 +168,7 @@ impl OutageParams {
             ("turbine_efficiency", &p.turbine_efficiency),
             ("import_ramp_share_per_h", &p.import_ramp_share_per_h),
             ("pickup_share_per_h", &p.pickup_share_per_h),
+            ("island_pickup_share_per_h", &p.island_pickup_share_per_h),
             ("restored_share", &p.restored_share),
             ("line_factor", &p.line_factor),
         ] {
@@ -176,6 +181,7 @@ impl OutageParams {
             ("min_start_hours", &p.min_start_hours),
             ("unknown_storage_h", &p.unknown_storage_h),
             ("border_delay_h", &p.border_delay_h),
+            ("neighbour_back_h", &p.neighbour_back_h),
             ("tie_h", &p.tie_h),
             ("sync_h", &p.sync_h),
             ("horizon_h", &p.horizon_h),

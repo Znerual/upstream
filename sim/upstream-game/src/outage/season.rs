@@ -207,7 +207,11 @@ impl OutageModel {
                             neighbour: to.clone(),
                             mw: (region.import_capacity_mw.value * mva / rating)
                                 .min(mva * p.line_factor.value),
-                            live: !neighbours_dark.contains(to),
+                            live_from_h: if neighbours_dark.contains(to) {
+                                p.neighbour_back_h.value
+                            } else {
+                                0.0
+                            },
                         })
                         .collect(),
                 }

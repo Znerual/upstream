@@ -7,8 +7,9 @@
 //! 1. plants start, borders and ties bring voltage, islands of sufficient age are joined;
 //! 2. supply of a live state: black-start plants, imports (ramped) and the plants that needed
 //!    voltage (restart time and ramp of their class);
-//! 3. the share `c` of the load that is switched on may rise by `pickup_share_per_h`. Load that
-//!    returns draws more than normal for a while (cold load);
+//! 3. the share `c` of the load that is switched on may rise by `pickup_share_per_h`, in an island
+//!    without the interconnected system by no more than `island_pickup_share_per_h` of the power of
+//!    its running plants. Load that returns draws more than normal for a while (cold load);
 //! 4. a maximum flow over the ties inside the islands decides how much of it can be fed: load that
 //!    is on comes first, then the new load in equal rounds. Without enough supply, load is shed.
 //!
@@ -38,8 +39,15 @@ impl Profile {
 pub struct Border {
     pub neighbour: String,
     pub mw: f64,
-    /// The neighbour has voltage.
-    pub live: bool,
+    /// Hour from which the neighbour has voltage: 0 when it never lost it, infinite when it does not
+    /// return.
+    pub live_from_h: f64,
+}
+
+impl Border {
+    fn live(&self, hour: f64) -> bool {
+        hour >= self.live_from_h
+    }
 }
 
 /// One state in the event.
@@ -105,15 +113,18 @@ pub enum Limit {
     NoVoltage,
     /// The state is live; its load is switched on step by step.
     PickUp,
+    /// The state runs in an island of its own, whose frequency allows small steps of load only.
+    Island,
     /// Generation, imports or ties cannot feed more.
     Supply,
 }
 
-pub const LIMITS: [Limit; 5] = [
+pub const LIMITS: [Limit; 6] = [
     Limit::Damage,
     Limit::Preparation,
     Limit::NoVoltage,
     Limit::PickUp,
+    Limit::Island,
     Limit::Supply,
 ];
 
@@ -165,7 +176,7 @@ pub struct Course {
     pub cold_mw: Vec<f64>,
     pub supply_mw: Vec<f64>,
     /// Unserved energy by [`LIMITS`], MWh.
-    pub unserved_by_mwh: [f64; 5],
+    pub unserved_by_mwh: [f64; 6],
 }
 
 impl Course {
@@ -425,7 +436,7 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
             if import_since[s].is_some() || now < preparation + p.border_delay_h.value {
                 continue;
             }
-            let Some(b) = node.borders.iter().find(|b| b.live && b.mw > 0.0) else {
+            let Some(b) = node.borders.iter().find(|b| b.live(now) && b.mw > 0.0) else {
                 continue;
             };
             match live[s] {
@@ -512,7 +523,12 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
                 + node.thermal_mw.at(h) * ramp(follow.thermal, t);
             if let Some(since) = import_since[s] {
                 let share = p.import_ramp_share_per_h.value * (now - since as f64 + 1.0);
-                let mw: f64 = node.borders.iter().filter(|b| b.live).map(|b| b.mw).sum();
+                let mw: f64 = node
+                    .borders
+                    .iter()
+                    .filter(|b| b.live(now))
+                    .map(|b| b.mw)
+                    .sum();
                 firm[s] += mw * share.min(1.0);
             }
             from_storage[s] = (node.storage_mw * ramp(follow.storage, t)).min(storage[s]);
@@ -556,7 +572,27 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
             if !sit.dark[s] {
                 target[s] = limit;
             }
-            wish[s] = (target[s] - on[s]).max(0.0) * load * (1.0 + cold_share);
+        }
+        // An island without the interconnected system takes new load in steps that its running
+        // plants can hold.
+        let mut held = vec![0.0; n];
+        for s in 0..n {
+            let Some(island) = live[s].map(|l| l.island).filter(|i| *i != 0) else {
+                continue;
+            };
+            let (mut running, mut asked) = (0.0, 0.0);
+            for k in (0..n).filter(|k| live[*k].is_some_and(|l| l.island == island)) {
+                running += firm[k] + stored[k];
+                asked += (target[k] - on[k]).max(0.0) * sit.nodes[k].load_mw.at(h);
+            }
+            let room = p.island_pickup_share_per_h.value * running;
+            if asked > room {
+                held[s] = (target[s] - on[s]).max(0.0) * (1.0 - room / asked);
+            }
+        }
+        for (s, node) in sit.nodes.iter().enumerate() {
+            target[s] -= held[s];
+            wish[s] = (target[s] - on[s]).max(0.0) * node.load_mw.at(h) * (1.0 + cold_share);
             flow.supply(s, firm[s]);
             flow.demand(s, base[s]);
         }
@@ -605,7 +641,8 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
                 let k = if now < preparation { 1 } else { 2 };
                 take(k, f64::INFINITY, &mut rest);
             } else {
-                take(4, target[s] * load - served, &mut rest);
+                take(5, target[s] * load - served, &mut rest);
+                take(4, held[s] * load, &mut rest);
                 take(3, f64::INFINITY, &mut rest);
             }
             if !restored[s] && on[s] >= p.restored_share.value {

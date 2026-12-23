@@ -3,18 +3,21 @@
 //! ```text
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> fit
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> replay
+//! cargo run --release -p upstream-game --example outage_check -- <repo> <region> portugal
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> frequency
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> cases
 //! cargo run --release -p upstream-game --example outage_check -- <repo> <region> time
 //! ```
 //!
-//! `fit` scans the pick-up rate on Italy 2003, `replay` compares both recorded blackouts, `frequency`
+//! `fit` scans the pick-up rate on Italy 2003, `replay` compares both recorded blackouts, `portugal`
+//! asks what holds the second one back, `frequency`
 //! draws 20,000 years against the outage statistics, `cases` runs nationwide blackouts with different boundary
 //! conditions, and `time` measures the cost per season.
 
 use std::path::Path;
 use std::time::Instant;
 
+use upstream_game::outage::params::PlantKind;
 use upstream_game::outage::replay::{IBERIA_2025, ITALY_2003, Replay};
 use upstream_game::outage::report::Trigger;
 use upstream_game::outage::trigger::{Cause, Collapse, HourStress, collapse_probability};
@@ -65,7 +68,7 @@ fn blackout(m: &OutageModel, neighbours: bool) -> Trigger {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, repo, region, mode] = &args[..] else {
-        panic!("usage: outage_check <repo> <region> fit|replay|frequency|cases|time");
+        panic!("usage: outage_check <repo> <region> fit|replay|portugal|frequency|cases|time");
     };
     let regions = Path::new(repo).join("regions");
     let read = |f: &str| std::fs::read_to_string(regions.join(f)).expect("table");
@@ -112,6 +115,26 @@ fn main() {
                     println!("  not supplied {gwh:.0} GWh, recorded {:?}", m.unserved_gwh);
                 }
             }
+        }
+        "portugal" => {
+            // The recorded hours at which the two islands of Portugal stood for good (16:13 and 17:26), as
+            // boundary condition: what is left is not a matter of failed starts.
+            let mut p = model.params.clone();
+            let wait = |h: f64| h - p.preparation_h.value;
+            let (hydro, gas) = (wait(3.67), wait(4.88));
+            p.start_h.value.insert(PlantKind::Storage, hydro);
+            p.start_h.value.insert(PlantKind::Gas, gas);
+            p.start_success.value.values_mut().for_each(|x| *x = 1.0);
+            let m = &iberia.measured[1];
+            println!("recorded starts: {}", line(&m.compare(&iberia.run(&p, 1))));
+            // Without the plants that need voltage inside the islands.
+            let f = &mut p.follower.value;
+            f.storage.restart_h = 6.05 - 3.67;
+            f.thermal.restart_h = 6.05 - 3.67;
+            println!(
+                "and no other plant before the connection: {}",
+                line(&m.compare(&iberia.run(&p, 1)))
+            );
         }
         "frequency" => {
             let years = 20_000;

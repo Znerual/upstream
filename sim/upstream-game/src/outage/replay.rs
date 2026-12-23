@@ -21,6 +21,9 @@ struct NodeRow {
     thermal_mw: f64,
     #[serde(default)]
     border_mw: f64,
+    /// Hour of the first voltage over the border.
+    #[serde(default)]
+    border_from_h: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -98,7 +101,7 @@ impl Replay {
                     borders: vec![Border {
                         neighbour: "abroad".into(),
                         mw: n.border_mw,
-                        live: true,
+                        live_from_h: n.border_from_h,
                     }],
                     ..Default::default()
                 })
