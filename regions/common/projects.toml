@@ -496,7 +496,7 @@ upkeep_frac_year = 0.02
 lifetime_years = 25
 decay_per_season = 0.012
 status = "estimated"
-source = "Fixed or mobile generating sets with connection, control and fuel for 72 h at the pumps and treatment of a supply. Estimate, no cost study found: about 10 to 20 W of pump and treatment power a person and 1,000 to 2,000 EUR per kW installed. Effect: sim/upstream-game/src/outage (docs/modules/outage.md)."
+source = "Fixed or mobile generating sets with connection, control and fuel for 72 h at the pumps and treatment of a supply. ESTIMATE: no cost per person served was found. Assumed 10 to 20 W of pump and treatment power a person and 1,000 to 2,000 EUR per kW installed; the only contract with a stated power, 250 kVA for Stadtwerke Fuessen, cost 292,900 EUR net = 1,170 EUR/kVA (TED notice 101799-2023). Effect: sim/upstream-game/src/outage (docs/modules/outage.md)."
 
 [[project]]
 id = "elevated_storage"
@@ -504,10 +504,10 @@ name = "Elevated storage tanks"
 kind = "landscape"
 capacity_unit = "m3 tank"
 unit_size = 1000.0
-capex_central_eur = 4000.0
+capex_central_eur = 1400.0
 capex_low = 1000.0
-capex_high = 5000.0
-capex_meur_per_unit = 4.0
+capex_high = 4000.0
+capex_meur_per_unit = 1.4
 per_100km = false
 build_seasons = 6
 opex_frac_year = 0.005
@@ -515,7 +515,7 @@ upkeep_frac_year = 0.01
 lifetime_years = 60
 decay_per_season = 0.004
 status = "derived"
-source = "Central value: elevated tank Hitzing of Linz AG, about 8 MEUR for 2,000 m3 with its emergency generating set (Linz AG, 2022), one tank only. Range, build time and running costs: estimates; large tanks cost less per m3."
+source = "Median of ten Austrian drinking water tanks, published total cost over volume, prices of the year as published: Neusiedl am Steinfeld 200,000 m3 490 EUR/m3 (ORF 2026), Thalheim bei Wels 5,000 m3 1,000 (Land Oberoesterreich 2022), Korneuburg 3,000 m3 1,020 (BMLUK 2024), Goefis 600 m3 1,060 (vol.at, year not read), Pitten 1,200 m3 1,330 (BMLUK 2026), Henndorf 1,200 m3 1,420 (BMLUK 2025), Villach Grossvassach 500 m3 1,830 net (Villach 2016), Seiersberg-Pirka 400 m3 3,250 (BMLUK 2026), Linz Hitzing 2,000 m3 4,000 with its emergency set (Linz AG 2022), Sankt Margarethen bei Knittelfeld 350 m3 7,100, probably with other works (BMLUK 2026). Large tanks cost less per m3; the action has one price. Build time and running costs: estimates."
 
 [[project]]
 id = "infiltration_basin"

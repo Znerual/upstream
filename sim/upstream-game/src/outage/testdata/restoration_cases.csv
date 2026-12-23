@@ -1,0 +1,22 @@
+# Recorded restorations after large blackouts: validation data of the outage model, not shipped (no rule of the game reads this file).
+# Facts taken from official reports; curves marked "figure" were read from a chart by its pixels, about 2 % of full scale. The reports are not redistributed.
+# before, left: load before the collapse and load that never lost supply, in the unit of restoration_curves.csv; the share restored is (value - left) / (before - left).
+# lost_mw: load that was lost. live: 1 = voltage and power from neighbours that stayed in operation within 2 h. from_h: hour of the first voltage in the dark area (empty: not known).
+# hydro: share of hydropower in the plants that rebuilt the grid, in words (none, some, much). curve: figure, log (times and MW in the text) or coarse (three points or fewer).
+id,date,name,lost_mw,live,from_h,hydro,curve,before,left,unit,source
+new_york_2003,2003-08-14,New York,22984,1,,some,coarse,28700,5700,MW,"NYISO final report on the August 14 2003 blackout (2005) for 40 and 60 %, DGA Consulting for the AEMC 2016 for 64 %; the western part stayed in operation. NERC gave 13,600 MW restored at 23:00, above these values"
+ontario_2003,2003-08-14,Ontario,21000,1,,some,coarse,21000,0,MW,"NERC update of 15 August 2003, 12:00 a.m. (5,000 of 21,000 MW at 23:00); full after 30 h, US-Canada Power System Outage Task Force 2004"
+denmark_east_2003,2003-09-23,Eastern Denmark,1850,1,1.15,none,figure,1850,0,MW,"Elkraft System, Power failure in Eastern Denmark and Southern Sweden on 23 September 2003, final report, figure 3"
+sweden_south_2003,2003-09-23,Southern Sweden,4700,1,0.1,much,figure,1,0,share,"Svenska Kraftnaet, Elavbrottet 23 september 2003, figure 6: hourly means against the day before, low point 1,200 MW; all customers 18:30"
+italy_2003,2003-09-28,Italy,23000,1,0.25,much,figure,25.0,2.0,GW,"DGA Consulting, International comparison of major blackouts and restoration, for the AEMC 2016, figure 11 (hourly generation and import); agrees with 50, 70 and 99 % of the expected load after 6.5, 10 and 15 h, UCTE final report 2004"
+oahu_2008,2008-12-26,Oahu,1060,0,,none,figure,1060,0,MW,"Hawaiian Electric, investigation of the 2008 Oahu island-wide outage (POWER Engineers), load curve on page 30"
+india_north_2012,2012-07-30,Northern India,36000,1,,some,coarse,1,0,share,"Central Electricity Regulatory Commission and enquiry committee, grid disturbance on 30 and 31 July 2012: 40 % at 10:00, full at 16:00"
+turkey_2015,2015-03-31,Turkey,32000,1,0.3,much,log,1,0,share,"ENTSO-E, Report on blackout in Turkey on 31 March 2015"
+south_australia_2016,2016-09-28,South Australia,1826,1,1.2,none,log,1826,0,MW,"AEMO, Black System South Australia 28 September 2016, final report 2017; part of the load could not return because the storm had broken lines"
+tenerife_2020,2020-07-15,Tenerife,424,0,0.43,none,figure,424,0,MW,"Red Electrica, report on the incident of 15 July 2020 in the system Tenerife - La Gomera, load curve on page 6"
+albania_2024,2024-06-21,Albania,1090,1,0.2,much,figure,1160,70,MW,"ENTSO-E, Grid incident in south-east Europe on 21 June 2024, final report 2025, load of OST"
+bosnia_2024,2024-06-21,Bosnia and Herzegovina,1530,1,0.5,much,figure,1535,8,MW,"ENTSO-E, Grid incident in south-east Europe on 21 June 2024, final report 2025, load of NOSBiH"
+montenegro_2024,2024-06-21,Montenegro,323,1,,much,figure,355,32,MW,"ENTSO-E, Grid incident in south-east Europe on 21 June 2024, final report 2025, load of CGES"
+chile_2025,2025-02-25,Chile,11066,0,,much,figure,100,0,percent,"Coordinador Electrico Nacional, Estudio para analisis de falla EAF 089/2025, page 152"
+portugal_2025,2025-04-28,Portugal,5900,0,3.67,much,log,5900,0,MW,"ENTSO-E, Grid incident in Spain and Portugal on 28 April 2025, final report 2026; voltage from Spain only after 6.05 h"
+spain_2025,2025-04-28,Spain (peninsula),25638,1,0.17,much,log,25638,0,MW,"ENTSO-E, Grid incident in Spain and Portugal on 28 April 2025, final report 2026"

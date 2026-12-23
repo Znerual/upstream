@@ -7,13 +7,16 @@
 //! 1. plants start, borders and ties bring voltage, islands of sufficient age are joined;
 //! 2. supply of a live state: black-start plants, imports (ramped) and the plants that needed
 //!    voltage (restart time and ramp of their class);
-//! 3. the share `c` of the load that is switched on may rise by `pickup_share_per_h`, in an island
+//! 3. the share `c` of the load that is switched on may rise by the pick-up rate of the event, in an island
 //!    without the interconnected system by no more than `island_pickup_share_per_h` of the power of
 //!    its running plants. Load that returns draws more than normal for a while (cold load);
 //! 4. a maximum flow over the ties inside the islands decides how much of it can be fed: load that
 //!    is on comes first, then the new load in equal rounds. Without enough supply, load is shed.
 //!
 //! The load not served is split by the reason that held it back ([`Limit`]); the parts add up.
+//! Pick-up rate and preparation are drawn once per event from the spread of the recorded blackouts
+//! ([`Pace`], [`super::recorded`]).
+//!
 //! Reactive power, frequency and protection are not modelled; their failures enter through the
 //! chance of a failed start and the pick-up rate.
 
@@ -199,6 +202,7 @@ impl Course {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Restoration {
+    pub pace: Pace,
     pub hours: usize,
     /// All load was back within the horizon.
     pub complete: bool,
@@ -334,12 +338,63 @@ fn ramp(s: Start, hours: f64) -> f64 {
     }
 }
 
+/// How fast the operators bring back the load in this event.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pace {
+    /// Hours before plants and borders are switched.
+    pub preparation_h: f64,
+    pub pickup_share_per_h: f64,
+    pub import_ramp_share_per_h: f64,
+}
+
+/// Share of the lost load whose return ends the recorded delay ([`super::recorded`]).
+const FIRST_LOAD: f64 = 0.05;
+
+impl Pace {
+    /// Pace at the given deviations (in standard deviations) of the pick-up rate and the delay.
+    pub fn at(p: &OutageParams, sit: &Situation, rate: f64, delay: f64) -> Self {
+        let dark = || (0..sit.nodes.len()).filter(|s| sit.dark[*s]);
+        let lost_mw: f64 = dark().map(|s| sit.nodes[s].load_mw.at(0)).sum();
+        let live = dark().count() < sit.nodes.len()
+            || sit
+                .nodes
+                .iter()
+                .flat_map(|n| &n.borders)
+                .any(|b| b.mw > 0.0 && b.live_from_h <= 0.0);
+        let pickup = p.pickup_share_per_h.value.at(lost_mw, live, rate).min(1.0);
+        // The recorded delay holds the switching of the first line and the first load as well.
+        let first = p.first_load_h.value.at(lost_mw, live, delay);
+        Self {
+            preparation_h: (first - p.border_delay_h.value - FIRST_LOAD / pickup).max(0.0),
+            pickup_share_per_h: pickup,
+            import_ramp_share_per_h: p.import_ramp_factor.value * pickup,
+        }
+    }
+
+    /// Draws the pace of an event. An outage without a dark state draws nothing.
+    pub fn draw(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Self {
+        if !sit.dark.contains(&true) {
+            return Self::at(p, sit, 0.0, 0.0);
+        }
+        // Two independent normal numbers (Box and Muller).
+        let radius = (-2.0 * (1.0 - next_f64(seed)).ln()).sqrt();
+        let angle = std::f64::consts::TAU * next_f64(seed);
+        Self::at(p, sit, radius * angle.cos(), radius * angle.sin())
+    }
+}
+
 /// Runs the restoration from hour 0 of the event.
 pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration {
+    let pace = Pace::draw(p, sit, seed);
+    restore_at(p, sit, pace, seed)
+}
+
+/// Runs the restoration with a given pace; the seed decides the starts of the plants.
+pub fn restore_at(p: &OutageParams, sit: &Situation, pace: Pace, seed: &mut u64) -> Restoration {
     let n = sit.nodes.len();
     let follow = &p.follower.value;
     let cold = &p.cold_load.value;
-    let preparation = p.preparation_h.value;
+    let preparation = pace.preparation_h;
     let horizon = p.horizon_h.value as usize;
     let mut live: Vec<Option<Live>> = sit
         .dark
@@ -357,6 +412,7 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
     // First hour of the imports by state.
     let mut import_since: Vec<Option<usize>> = vec![None; n];
     let mut out = Restoration {
+        pace,
         states: vec![Course::default(); n],
         sources: vec![SourceLog::default(); sit.sources.len()],
         ..Default::default()
@@ -522,7 +578,7 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
                 + node.variable_mw.at(h) * ramp(follow.variable, t)
                 + node.thermal_mw.at(h) * ramp(follow.thermal, t);
             if let Some(since) = import_since[s] {
-                let share = p.import_ramp_share_per_h.value * (now - since as f64 + 1.0);
+                let share = pace.import_ramp_share_per_h * (now - since as f64 + 1.0);
                 let mw: f64 = node
                     .borders
                     .iter()
@@ -564,7 +620,7 @@ pub fn restore(p: &OutageParams, sit: &Situation, seed: &mut u64) -> Restoration
             on[s] = on[s].min(limit);
             base[s] = on[s] * load + extra[s];
             target[s] = if live[s].is_some() {
-                (on[s] + p.pickup_share_per_h.value).min(limit)
+                (on[s] + pace.pickup_share_per_h).min(limit)
             } else {
                 0.0
             };

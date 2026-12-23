@@ -3,12 +3,13 @@
 use std::path::Path;
 
 use super::consequence::{cost_eur_kwh, lost_hours, water_loss};
-use super::params::{Basis, OutageParams, PlantKind, RegionOutage, Tables};
+use super::params::{Basis, Law, OutageParams, PlantKind, RegionOutage, Tables};
+use super::recorded::{self, Driver, Fit, Recorded, Sample, held_out};
 use super::replay::{IBERIA_2025, ITALY_2003, Replay};
 use super::report::{PlantOutcome, Trigger};
 use super::restore::{
-    Border, Course, Damage, Limit, Node, Origin, Profile, Restoration, Situation, Source, StepKind,
-    restore,
+    Border, Course, Damage, Limit, Node, Origin, Pace, Profile, Restoration, Situation, Source,
+    StepKind, restore,
 };
 use super::trigger::{
     Cause, Collapse, HourStress, WeatherOutage, collapse, collapse_probability, weather_outages,
@@ -39,6 +40,10 @@ fn plain() -> OutageParams {
     let mut p = params();
     p.start_success.value.values_mut().for_each(|x| *x = 1.0);
     p.cold_load.value.extra = 0.0;
+    // Preparation of 1.5 h, 8 % of the load and 20 % of the imports an hour.
+    p.pickup_share_per_h.value = Law::fixed(0.08);
+    p.import_ramp_factor.value = 2.5;
+    p.first_load_h.value = Law::fixed(1.5 + p.border_delay_h.value + 0.05 / 0.08);
     p
 }
 
@@ -147,7 +152,7 @@ fn energy_closes_in_every_hour_and_reasons_add_up() {
             share: 0.3,
             repair_h: 8.0,
         }];
-        p.pickup_share_per_h.value = 0.05 + 0.02 * seed as f64;
+        p.pickup_share_per_h.value = Law::fixed(0.05 + 0.02 * seed as f64);
         let r = restore(&p, &sit, &mut { seed });
         check_energy(&sit, &r);
         assert!(r.states[1].unserved_by_mwh[0] > 0.0);
@@ -283,46 +288,112 @@ fn a_weather_outage_ends_with_the_repair() {
     assert_eq!(r.states[0].unserved_mwh() + r.states[2].unserved_mwh(), 0.0);
 }
 
-/// Recorded events are tests of record: they hold the distance to the record, they do not ask for a
-/// fit. The model is too slow for Italy (0.30, 0.57 and 0.95 against 0.50, 0.70 and 0.99) and right for
-/// Spain; the pick-up rate is a compromise that is fitted to neither (validation entries of 2026-12-23).
+/// The laws of `outage.toml` are the estimates from the recorded curves, and the size of the system is
+/// left out of the pick-up rate because the held-out half of the cases does not confirm it.
 #[test]
-fn italy_2003_is_slower_than_the_record_by_a_known_distance() {
-    let replay = Replay::parse(ITALY_2003).unwrap();
-    let runs = replay.run(&params(), 50);
-    for (h, recorded, model) in replay.measured[0].compare(&runs) {
+fn the_pace_comes_from_the_recorded_restorations() {
+    let cases = recorded::parse(recorded::CASES, recorded::CURVES).unwrap();
+    assert_eq!(cases.len(), 16);
+    for c in &cases {
+        assert!(c.curve.windows(2).all(|w| w[1].0 >= w[0].0), "{}", c.id);
         assert!(
-            (0.0..0.22).contains(&(recorded - model)),
-            "hour {h}: {recorded} {model}"
+            c.curve.iter().all(|q| (-0.03..1.4).contains(&q.1)),
+            "{}",
+            c.id
         );
     }
-    let gwh = runs
-        .iter()
-        .map(|r| r.states.iter().map(Course::unserved_mwh).sum::<f64>())
-        .sum::<f64>()
-        / 50e3;
-    assert!((177.0..177.0 * 1.45).contains(&gwh), "{gwh}");
+    let samples = |f: fn(&Recorded) -> Option<f64>| -> Vec<(usize, Sample)> {
+        cases
+            .iter()
+            .enumerate()
+            .filter_map(|(k, c)| Some((k, Sample::new(c, f(c)?))))
+            .collect()
+    };
+    let p = params();
+    let check = |law: &Law, driver: Driver, samples: &[(usize, Sample)]| {
+        let all: Vec<Sample> = samples.iter().map(|s| s.1).collect();
+        let fit = Fit::new(driver, &all).unwrap();
+        for s in &all {
+            let gw = s.ln_gw.exp();
+            let law = Law {
+                least: 1e-9,
+                most: 1e9,
+                ..*law
+            };
+            let median = law.at(1000.0 * gw, s.live > 0.5, 0.0);
+            assert!((median.ln() - fit.predict(s)).abs() < 0.02);
+        }
+        assert!((law.spread - fit.spread).abs() < 0.01);
+        let values = all.iter().map(|s| s.ln_value.exp());
+        let (least, most) = values.fold((f64::MAX, 0.0f64), |a, x| (a.0.min(x), a.1.max(x)));
+        assert!((law.least / least - 1.0).abs() < 0.05, "{least}");
+        assert!((law.most / most - 1.0).abs() < 0.05, "{most}");
+    };
+    let rates = samples(Recorded::rate_per_h);
+    check(&p.pickup_share_per_h.value, Driver::Constant, &rates);
+    let (half, one) = held_out(Driver::Constant, &rates).unwrap();
+    let (half_size, one_size) = held_out(Driver::Size, &rates).unwrap();
+    assert!(half_size > half && one_size < one);
+    let delays = samples(Recorded::delay_h);
+    check(&p.first_load_h.value, Driver::Both, &delays);
+    let (half, one) = held_out(Driver::Both, &delays).unwrap();
+    for d in [Driver::Constant, Driver::Size, Driver::Neighbours] {
+        let other = held_out(d, &delays).unwrap();
+        assert!(half < other.0 && one < other.1, "{d:?}");
+    }
 }
 
-/// Spain is met within 15 % after the first point. Portugal is not: both of its plants failed for
-/// hours and its islands stayed at a few plants, which the model does not foresee; the course after
-/// 12 h is met (docs/modules/outage.md).
 #[test]
-fn iberia_2025_meets_spain_and_only_the_end_of_portugal() {
+fn the_pace_is_drawn_once_per_blackout_and_stays_in_the_recorded_range() {
+    let (p, sit) = (params(), chain());
+    let mut seed = 5;
+    let mut rates: Vec<f64> = (0..2001)
+        .map(|_| Pace::draw(&p, &sit, &mut seed).pickup_share_per_h)
+        .collect();
+    rates.sort_by(f64::total_cmp);
+    let law = &p.pickup_share_per_h.value;
+    assert!(rates[0] >= law.least && rates[2000] <= law.most.min(1.0));
+    assert!((rates[1000] / law.median - 1.0).abs() < 0.1);
+    // A weather outage leaves the generator alone.
+    let mut lit = chain();
+    lit.dark = vec![false; 3];
+    let mut other = 5;
+    Pace::draw(&p, &lit, &mut other);
+    assert_eq!(other, 5);
+}
+
+/// Recorded events are tests of record: they hold the distance to the record and do not ask for a fit.
+/// The spread of the model takes in both records; only the last hours of Italy are out of its reach,
+/// because Sicily hangs on 200 MW (docs/modules/outage.md).
+#[test]
+fn the_records_of_italy_and_spain_lie_inside_the_spread_of_the_model() {
+    let inside = |text: &str| {
+        let replay = Replay::parse(text).unwrap();
+        replay.measured[0].rank(&replay.run(&params(), 200))
+    };
+    let italy = inside(ITALY_2003);
+    assert!(italy[..2].iter().all(|q| (0.2..0.8).contains(&q.2)));
+    assert_eq!(italy[2].2, 1.0);
+    let spain = inside(IBERIA_2025);
+    assert!(spain.iter().all(|q| (0.2..0.8).contains(&q.2)), "{spain:?}");
+}
+
+/// With the rate and the delay of the event itself the steps of the model give the course of Spain
+/// within 15 % after the first point.
+#[test]
+fn spain_2025_follows_from_its_own_pace() {
+    let cases = recorded::parse(recorded::CASES, recorded::CURVES).unwrap();
+    let own = cases.iter().find(|c| c.id == "spain_2025").unwrap();
     let replay = Replay::parse(IBERIA_2025).unwrap();
-    let runs = replay.run(&params(), 50);
-    let spain = replay.measured[0].compare(&runs);
-    assert!((0.45..1.0).contains(&(spain[0].2 / spain[0].1)));
-    for (h, recorded, model) in &spain[1..] {
+    let (rate, first) = (own.rate_per_h().unwrap(), own.delay_h().unwrap());
+    let runs = replay.run_with(&params(), rate, first, 50);
+    for (h, recorded, model) in &replay.measured[0].compare(&runs)[1..] {
         let ratio = model / recorded;
         assert!(
             (0.85..1.15).contains(&ratio),
             "hour {h}: {recorded} {model}"
         );
     }
-    let portugal = replay.measured[1].compare(&runs);
-    let (_, recorded, model) = portugal[portugal.len() - 1];
-    assert!((0.8..1.2).contains(&(model / recorded)));
 }
 
 #[test]

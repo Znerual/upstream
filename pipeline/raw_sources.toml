@@ -884,3 +884,31 @@ by = "uv run --project pipeline python -I pipeline/economy_download.py --folders
 group = "exp"
 licence = "CC BY 4.0 (CERTH, doi:10.5281/zenodo.2561880; core data under the BVergG 2018, data.gv.at)"
 notes = "Named supplier links; the procurement notices are a time-limited sample in a fixed pseudo-random order. Contractors with neither a register number nor a legal form in the name are left out (possible natural persons)."
+
+[[source]]
+folder = "blackout-reports"
+how = "fetch"
+group = "exp"
+licence = "Official reports without a data licence (ENTSO-E, AEMO, Elkraft, Svenska Kraftnaet, NYISO, NERC, CEN, HECO, REE, NEPRA and others): not redistributed; single values quoted with their source"
+notes = "Inquiry reports on large blackouts. Load curves read from them are validation data of the outage model (sim/upstream-game/src/outage/testdata/restoration_curves.csv), in no package and no release. Some are copies in web.archive.org because the publisher moved the file."
+files = [
+  { url = "https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/arquivos/conselhos-e-comites/Anexo_2__Relatxrio_de_Anxlise_da_Perturbaxo__RAP_xONSRE32522009x.pdf", name = "br2009.pdf", sha256 = "3279857dac5f596a0d92cc1126facaa01e31a0bf51fd15262ee52899b88b8b4f" },
+  { url = "https://www.ciperchile.cl/wp-content/uploads/EAF-089-2025.pdf", name = "cl2025.pdf", sha256 = "a12f7e75eb06f5cbac6cb8806030343cb0e26e11b3433d1cf923f451a4e65fa3" },
+  { url = "https://aemc.gov.au/sites/default/files/content/144f4579-f61f-41ea-803f-2048e2eb695d/DGA-Consulting-_International-comparison-of-major-blackouts-and-restorat.pdf", name = "dga.pdf", sha256 = "0176cb276a6e477152dde4ab4d43eafd2a04b60679dea5f5b6cacf2d3dde8c58" },
+  { url = "https://ens.dk/media/483/download", name = "dk2003.pdf", sha256 = "bd3f607efeb75ebdfa81b2286ade18dc3ba3f543cfebc9f78c16748456a61e44" },
+  { url = "https://ens.dk/media/485/download", name = "dk2003b.pdf", sha256 = "b1dd88928404580e3946e3ae1abdcef1f27eb52ec2d0930fc27fe0a24d6def8c" },
+  { url = "https://www.energy.gov/sites/default/files/oeprod/DocumentsandMedia/8-14-03-outage-announcement4.pdf", name = "doe4.pdf", sha256 = "c2c2585abc45f05b1ef562588ab4e3ad430a751a1a4daa1d950f7886de273a5e" },
+  { url = "https://web.archive.org/web/2015id_/http://www.cercind.gov.in/2012/orders/Final_Report_Grid_Disturbance.pdf", name = "in2012.pdf", sha256 = "c2a7ee311a3cbdbdcc91c40e483e8c988b7fb6dc5016ed0d15cbabe89c35c753" },
+  { url = "https://archive.prayaspune.org/collection/5/document/1144", name = "in2012b.pdf", sha256 = "0f143c4100826f534d2ebbfbb6c67ecd4b9099a2ff3471cc4f6fcc21f588e356" },
+  { url = "https://data.capitol.hawaii.gov/sessions/session2009/Testimony/info_testimony_ENE-CPN_01-14-09_HECO.pdf", name = "oahu2008.pdf", sha256 = "893962f281d2cc66b67721db1fa435c9c964e4772e8581d3ab89f62dbca09a72" },
+  { url = "https://www.nepra.org.pk/Standards/2021/Inquiry%20Report%20regarding%20total%20power%20system%20collapse%20on%2009%20Jan%202021.PDF", name = "pk2021.pdf", sha256 = "0be185653d0ddee9865e359aa62f9455824f1c87d0a8ff9a4f549a9fceeee03f" },
+  { url = "https://www.aemo.com.au/-/media/Files/Electricity/NEM/Market_Notices_and_Events/Power_System_Incident_Reports/2017/Integrated-Final-Report-SA-Black-System-28-September-2016.pdf", name = "sa2016.pdf", sha256 = "722bd04073ad3a0aa47c13a598e2adb0d54040b4a19081e8726d688af85dda71" },
+  { url = "https://www.ferc.gov/sites/default/files/2020-05/04-27-2012-ferc-nerc-report.pdf", name = "sd2011.pdf", sha256 = "9287f218f2b7c0c94134d5c2b13da8ebedb7155cca9139a5a0637010aadb0aa3" },
+  { url = "https://web.archive.org/web/2022id_/https://www.svk.se/siteassets/om-oss/rapporter/2015-och-aldre/rapport_avbrott_20030923_for_webb.pdf", name = "se2003.pdf", sha256 = "538c3dd0559f3fde2fb88e914337dee69ac0d30700f1f7d6424078543f5c2c49" },
+  { url = "https://eepublicdownloads.blob.core.windows.net/public-cdn-container/clean-documents/Publications/2024/entso-e_incident_report_240621_250225_02.pdf", name = "see2024.pdf", sha256 = "3eafce7ed0148af56503ae9681468b5d00c228f923f5b93836162e12aa3fa5e2" },
+  { url = "https://api.esios.ree.es/documents/609/download?locale=es", name = "tf2020.pdf", sha256 = "85c057c39f55946c673fb1e23b30b0ee075ce7e1e8e1cad37755a77f4025af6c" },
+  { url = "https://eepublicdownloads.entsoe.eu/clean-documents/SOC%20documents/Regional_Groups_Continental_Europe/20150921_Black_Out_Report_v10_w.pdf", name = "turkey2015.pdf", sha256 = "25ba43c64c515427778b49e1e75740534b96107bd468d5bdba54992ca99c9c3a" },
+  { url = "https://eepublicdownloads.entsoe.eu/clean-documents/pre2015/publications/ce/otherreports/Final-Report-20070130.pdf", name = "ucte2006.pdf", sha256 = "9b38a4e307c489a6a6bf8cf877f34fc2f0f48809547c2a6daac08b7686c1cf62" },
+  { url = "https://archive.org/download/blackout_rpt_final/blackout_rpt_final.pdf", name = "us2003.pdf", sha256 = "dea36de2b88ef864794807c0f5a11357208c8b3e9ea5e9db6886b5c3c266b88a" },
+  { url = "https://www.energy.gov/sites/prod/files/oeprod/DocumentsandMedia/BlackoutFinal-Web.pdf", name = "usca2003.pdf", sha256 = "118b854a588297c019afc917cddf1c7406be0ce3fdcc3eed412dcea2e51c7397" },
+]
