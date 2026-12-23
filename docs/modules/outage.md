@@ -149,8 +149,9 @@ Numbers and method: validation entry of 2026-12-23. In short:
 - **Weather outages** against the minutes of exceptional events, 2005 to 2023: fitted on the odd years, correlation 0.77 and 10.3 against 10.0 minutes a year on the even years. With the limits and the spread of the model
   8.7 minutes. Minutes by cause are not published. Thunderstorms (August 2022) are not in the daily weather and are underestimated.
 
-**Time**, Austria, 24 seasons 2015 to 2020, CPU, other jobs running: second run of the hourly balance 1.8 to 5.6 ms (it hands out the hours), wind and snow of the units 1.7 to 2.4, floods 1.1 to 1.2, the model 0.03 to 1.8, water
-that was not used 1.1 to 3.8, sewage 0.1. Without the last two the median is 7.0 ms. **The target of 5 ms is missed**, also in three of the four seasons without an event; the one of 50 ms with an event is met.
+**Time**, Austria, 24 seasons 2015 to 2020, CPU, machine under load (validation entry 2026-12-23-20): the outages add 2.3 to 2.5 ms (median) to a season without an event and 4.6 to 4.9 ms to one with events. The targets of 5 and 50 ms are
+met; since the turn takes over the balance. The rest: wind and snow of the units 1.4 to 1.5 ms, floods 1.0, the model 0.4, water that was not used 1.6 to 1.7 (only with events). Open savings: the hourly wind of the states is
+computed for the balance already (`Power::hourly_wind` builds it again), and the flood damage of the units is computed again for the turn.
 
 ## 7. Parameters
 
