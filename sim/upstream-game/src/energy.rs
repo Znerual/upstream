@@ -57,10 +57,8 @@ use serde::Deserialize;
 
 use crate::data::{Config, PolicyKind, Status};
 use crate::power_balance::season::{
-    HourlyConfig, HourlyMix, SeasonDrivers, SeasonHours, park_generation, season_balance,
-    season_input,
+    HourlyConfig, HourlyMix, LeverRun, SeasonDrivers, SeasonHours, park_generation, season_balance,
 };
-use crate::power_balance::{BalanceInput, BalanceResult, balance};
 use crate::state::CountryState;
 use crate::summary::SeasonSummary;
 
@@ -641,14 +639,14 @@ fn drivers(
     }
 }
 
-/// The hourly balance that [`step`] will compute for the season, with its hours, for the outage model
-/// (`crate::outage`); laws and the economy of this very turn are not in it yet. `None` without the
-/// hourly balance or before its first year.
+/// The hourly balance of the season ahead of the turn, with its hours, for the outage model (`crate::outage`);
+/// laws and the economy of this very turn are not in it yet. Hand it to `turn::resolve_turn_with`: [`step`] uses it
+/// if the turn changed nothing in its input. `None` without the hourly balance or before its first year.
 pub fn balance_hours(
     cfg: &Config,
     st: &CountryState,
     s: &EnergySummary,
-) -> Result<Option<(BalanceInput, BalanceResult)>, String> {
+) -> Result<Option<LeverRun>, String> {
     let Some(e) = cfg.energy.as_ref() else {
         return Ok(None);
     };
@@ -663,22 +661,21 @@ pub fn balance_hours(
     let mut m = season_mix(cfg, e, year, s, carbon_price(cfg, st), programme);
     m.demand_gwh *= crate::economy2::electricity_factor(cfg, st);
     let d = drivers(cfg, e, hours, s, programme, &m);
-    let mut input = season_input(hourly, hours, &d, true)?;
-    input.keep_hours = true;
-    let result = balance(&hourly.params, &input);
-    Ok(Some((input, result)))
+    LeverRun::new(hourly, hours, &d).map(Some)
 }
 
 /// Replaces the thermal generation, the exchange, wind and solar, the emissions and the price of
 /// the seasonal mix `m` by those of the hourly balance (`power_balance::season`). The seasonal mix
 /// stays when the balance is off, the season has no hours or lies before the first year of the
 /// thermal capacities. `demand_factor` scales the consumption (`economy2::electricity_factor`; 1 without that model).
+/// `ready`: the balance of [`balance_hours`].
 fn hourly_mix(
     cfg: &Config,
     e: &EnergyConfig,
     s: &EnergySummary,
     programme_gwh_year: f64,
     demand_factor: f64,
+    ready: Option<LeverRun>,
     mut m: SeasonMix,
 ) -> Result<SeasonMix, String> {
     let (Some(hourly), Some(hours)) = (&e.hourly, &s.hours) else {
@@ -691,7 +688,7 @@ fn hourly_mix(
     let p = &e.params;
     let d = drivers(cfg, e, hours, s, programme_gwh_year, &m);
     let other = other_gwh(e, &e.year(m.year, cfg)) / Q;
-    let [game, base] = season_balance(hourly, hours, &d)?;
+    let [game, base] = season_balance(hourly, hours, &d, ready)?;
     let fleet = hourly.country.fleet(f64::from(m.year));
     let of = |fuel: &str| -> f64 {
         fleet
@@ -777,8 +774,14 @@ fn programme_step(cfg: &Config, e: &EnergyConfig, st: &CountryState) -> f64 {
 }
 
 /// Advances the energy system by one season: the renewables programme grows with the level of
-/// its law, the season's mix is computed and kept. `None` without energy tables.
-pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<SeasonMix> {
+/// its law, the season's mix is computed and kept. `None` without energy tables. `ready`: the hourly balance of
+/// [`balance_hours`], if the caller has it; it saves a run and changes no result.
+pub fn step(
+    cfg: &Config,
+    st: &mut CountryState,
+    s: &SeasonSummary,
+    ready: Option<LeverRun>,
+) -> Option<SeasonMix> {
     let e = cfg.energy.as_ref()?;
     st.energy.programme_gwh_year += programme_step(cfg, e, st);
     let year = if s.energy.year != 0 {
@@ -796,11 +799,19 @@ pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<Se
     );
     let seasonal = mix.clone();
     let factor = crate::economy2::electricity_factor(cfg, st);
-    let mix = hourly_mix(cfg, e, &s.energy, st.energy.programme_gwh_year, factor, mix)
-        .unwrap_or_else(|x| {
-            eprintln!("energy: {x}; the season keeps the seasonal balance");
-            seasonal
-        });
+    let mix = hourly_mix(
+        cfg,
+        e,
+        &s.energy,
+        st.energy.programme_gwh_year,
+        factor,
+        ready,
+        mix,
+    )
+    .unwrap_or_else(|x| {
+        eprintln!("energy: {x}; the season keeps the seasonal balance");
+        seasonal
+    });
     st.energy.recent.push(mix.clone());
     if st.energy.recent.len() > 4 {
         st.energy.recent.remove(0);
@@ -880,6 +891,33 @@ mod tests {
             hydro_ref_gwh: reference,
             ..EnergySummary::default()
         }
+    }
+
+    /// The balance computed ahead of the turn changes no bit of the turn: neither as it is, nor when the turn has
+    /// another input (here: the balance of a state with a larger renewables programme).
+    #[test]
+    fn a_balance_ahead_of_the_turn_changes_nothing() {
+        use crate::power_balance::season::{test_hourly_config, test_hours};
+        use crate::{Decisions, resolve_turn, resolve_turn_with};
+        let mut cfg = test_config();
+        cfg.energy.as_mut().expect("energy").hourly = Some(test_hourly_config());
+        let mut st = CountryState::new(&cfg, 7);
+        st.season = (2030 - st.start_year) as u32 * crate::state::SEASONS_PER_YEAR;
+        let mut s = SeasonSummary::calm(8.0e6);
+        s.energy = summary(0, 9_000.0, 9_000.0);
+        s.energy.hours = Some(test_hours());
+        let mut larger = st.clone();
+        larger.energy.programme_gwh_year += 5_000.0;
+        let d = Decisions::default();
+        let plain = resolve_turn(&cfg, &st, &s, &d);
+        assert!(plain.state.energy.last().expect("mix").hourly.is_some());
+        let mix = |from: &CountryState| {
+            let ready = balance_hours(&cfg, from, &s.energy).unwrap();
+            assert!(ready.is_some());
+            format!("{:?}", resolve_turn_with(&cfg, &st, &s, &d, ready))
+        };
+        assert_eq!(mix(&st), format!("{plain:?}"));
+        assert_eq!(mix(&larger), format!("{plain:?}"));
     }
 
     /// A winter colder than the weather of the record raises the consumption by the heating share

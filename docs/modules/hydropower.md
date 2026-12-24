@@ -164,7 +164,8 @@ part of the national capacity and have no hourly balance.
   unserved load only beyond the import capacity.
 - **Levers** (`power_balance/season.rs`): the season is balanced with the player's levers and without. The renewables programme scales wind
   and solar, the carbon price counts where it exceeds that of the market, the peaking limit moves its peak energy into a flat
-  part, the player's pumped storage adds power and energy. The price index is the ratio of the two mean prices.
+  part, the player's pumped storage adds power and energy. The price index is the ratio of the two mean prices. The outage model computes the first of
+  the two ahead of the turn and hands it over (`power.md`, section 0).
 - **Demand input**: `SeasonDrivers::demand_gwh`, one figure per season, which `season_input` turns into the hourly load
   (`power_balance/profile.rs::hourly_load`). A model of the demand by sector replaces this figure in `energy.rs::hourly_mix`.
 - **Prices**: constants of 2015 to 2019. `prices_by_year = true` takes fuel and neighbour prices of the year from

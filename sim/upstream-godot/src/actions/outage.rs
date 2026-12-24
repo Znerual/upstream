@@ -10,6 +10,7 @@ use upstream_game::outage::consequence::WaterLevers;
 use upstream_game::outage::report::{EventReport, SewageReport, Trigger};
 use upstream_game::outage::weather::{FloodHit, heat_loss, simulated_outages};
 use upstream_game::outage::{SeasonInput, SeasonOutage};
+use upstream_game::power_balance::season::LeverRun;
 use upstream_game::state::ProjectPhase;
 use upstream_sim::lakes::Waterbody;
 use upstream_sim::quality::loads::Loads;
@@ -36,6 +37,14 @@ impl Campaign {
         self.outages.as_ref()
     }
 
+    /// The hourly electricity balance of the season when the outage model needs it. The turn takes it over
+    /// (`resolve_turn_with`), so the season computes it once.
+    pub(super) fn balance_ahead(&self, energy: &EnergySummary) -> Option<LeverRun> {
+        self.outages.as_ref().zip(self.power.as_ref())?;
+        upstream_game::energy::balance_hours(&self.cfg, &self.state, energy)
+            .unwrap_or_else(|e| no_outages(&e))
+    }
+
     /// Outages of the season that `report` describes, with what they take from the users of water: the public
     /// supply and the private wells stand still, closed firms ask for less. What is not withdrawn stays in
     /// the rivers and in the groundwater, what is not used does not come back as waste water, and the plants
@@ -44,16 +53,14 @@ impl Campaign {
         &self,
         game: &mut Game,
         report: &mut SeasonReport,
-        energy: &EnergySummary,
+        season_in_year: usize,
+        balance: &LeverRun,
         rows: &[DemandRow],
     ) -> Option<SeasonOutage> {
         let o = self.outages.as_ref()?;
-        let mut out = match self.compute_outages(o, game, report, energy, rows) {
+        let mut out = match self.compute_outages(o, game, report, season_in_year, balance, rows) {
             Ok(out) => out?,
-            Err(e) => {
-                eprintln!("outage: {e}; the season has no outages");
-                return None;
-            }
+            Err(e) => return no_outages(&e),
         };
         if out.events.is_empty() {
             return Some(out);
@@ -205,21 +212,20 @@ impl Campaign {
         o: &Outages,
         game: &Game,
         report: &SeasonReport,
-        energy: &EnergySummary,
+        season_in_year: usize,
+        LeverRun {
+            input,
+            result: balance,
+        }: &LeverRun,
         rows: &[DemandRow],
     ) -> Result<Option<SeasonOutage>, String> {
         let Some(power) = &self.power else {
             return Ok(None);
         };
-        let Some((input, balance)) =
-            upstream_game::energy::balance_hours(&self.cfg, &self.state, energy)?
-        else {
-            return Ok(None);
-        };
         let p = &o.model.params;
-        let mut season = SeasonInput::from_balance(energy.season_in_year, p, &input, &balance)?;
+        let mut season = SeasonInput::from_balance(season_in_year, p, input, balance)?;
         let lost = self.heat_losses(o, report);
-        season.stop_thermal(p, &input, &balance, &lost);
+        season.stop_thermal(p, input, balance, &lost);
         season.reservoir_level = self.reservoir_levels(o, game);
         season.levers = self.water_levers(o, rows);
 
@@ -514,6 +520,11 @@ impl Campaign {
             capacity_m3 / hourly
         ))
     }
+}
+
+fn no_outages<T>(error: &str) -> Option<T> {
+    eprintln!("outage: {error}; the season has no outages");
+    None
 }
 
 #[cfg(test)]

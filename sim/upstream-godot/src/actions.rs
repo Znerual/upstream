@@ -62,7 +62,7 @@ use upstream_game::{
     policy::{self, SimInputs},
     policy_text,
     projects::{self, BuildOrder},
-    resolve_turn,
+    resolve_turn_with,
     state::{GameStatus, LoseReason, ProjectPhase},
     summary::{HealthSummary, NodeRoles, SummaryBuilder},
     turn::{Event, PolicyAction},
@@ -2929,9 +2929,10 @@ impl Campaign {
             energy
         });
         // Large outages take their share off the use of water before anybody counts it.
-        let outage = energy
+        let balance = energy.as_ref().and_then(|e| self.balance_ahead(e));
+        let outage = balance
             .as_ref()
-            .and_then(|e| self.outage_season(game, &mut report, e, &rows));
+            .and_then(|b| self.outage_season(game, &mut report, date.season().index(), b, &rows));
         if let Some(w) = game.take_season_water() {
             self.explain
                 .remember(crate::explain::record::SeasonWater::new(
@@ -3013,7 +3014,7 @@ impl Campaign {
             .map(|p| (p.uid, matches!(p.phase, ProjectPhase::Building { .. })))
             .collect();
         let next_uid = self.state.next_uid;
-        let mut turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
+        let mut turn = resolve_turn_with(&self.cfg, &self.state, &summary, &decisions, balance);
         turn.outages = outage.map_or(Vec::new(), |o| {
             o.events.into_iter().map(|e| e.report).collect()
         });

@@ -28,6 +28,7 @@ use crate::mandatory::{self, FloodDamage, GrantStep};
 use crate::opposition::{self, Ask};
 use crate::policy::{self, SimInputs};
 use crate::politics::{self, PoliticsAction, Role, agenda, coalition};
+use crate::power_balance::season::LeverRun;
 use crate::projects::{self, BuildOrder};
 use crate::rng;
 use crate::state::{CountryState, GameStatus, LoseReason, Pledge, SEASONS_PER_YEAR};
@@ -387,6 +388,18 @@ pub fn resolve_turn(
     summary: &SeasonSummary,
     decisions: &Decisions,
 ) -> TurnResult {
+    resolve_turn_with(cfg, state, summary, decisions, None)
+}
+
+/// [`resolve_turn`] with the hourly electricity balance of the season, if the caller already has it
+/// (`energy::balance_hours`). It saves time and changes no result.
+pub fn resolve_turn_with(
+    cfg: &Config,
+    state: &CountryState,
+    summary: &SeasonSummary,
+    decisions: &Decisions,
+    balance: Option<LeverRun>,
+) -> TurnResult {
     let mut st = state.clone();
     let mut events: Vec<Event> = Vec::new();
 
@@ -614,7 +627,7 @@ pub fn resolve_turn(
     }
 
     // Energy system of the season: renewables programme, mix, emissions, prices (`energy.rs`).
-    let energy_mix = crate::energy::step(cfg, &mut st, summary);
+    let energy_mix = crate::energy::step(cfg, &mut st, summary, balance);
     for h in &summary.costs.hazards {
         events.push(Event::Hazard {
             kind: h.kind.clone(),
