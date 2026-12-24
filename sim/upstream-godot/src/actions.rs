@@ -55,7 +55,8 @@ use std::sync::Arc;
 
 use upstream_game::{
     Config, CountryState, Decisions, SeasonSummary, TurnResult,
-    data::PolicyKind,
+    data::{PolicyKind, ProjectDef},
+    economy2::work_costs::{self, WorkPrice, WorkPrices},
     groups::ApprovalChange,
     opposition::{self, Ask, Motion},
     policy::{self, SimInputs},
@@ -490,6 +491,27 @@ pub struct Quote {
     pub effect: String,
     /// Things that do not forbid the action but matter.
     pub warnings: Vec<String>,
+    /// How the prices moved since 2020; `None` where the costs keep them.
+    pub price: Option<PriceNote>,
+}
+
+/// The cost of an order against the prices of 2020 (`upstream_game::economy2::work_costs`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PriceNote {
+    /// Cost of building at the prices of 2020, million EUR.
+    pub base_meur: f64,
+    /// Levels of the cost of building and of running it, 1 at the prices of 2020.
+    pub building: f64,
+    pub running: f64,
+    /// Page that explains it (`explain::causes`).
+    pub page: String,
+}
+
+/// Operation and maintenance (at the level `maintenance`, 0 to 1) of a work that costs `base` million EUR at the prices of 2020,
+/// million EUR a year.
+fn running_meur_year(def: &ProjectDef, base: f64, price: WorkPrice, maintenance: f64) -> f64 {
+    base * (def.opex_frac_year * price.operation
+        + def.upkeep_frac_year * price.maintenance * maintenance)
 }
 
 /// What a finished project is, to apply it to the simulation.
@@ -1887,7 +1909,9 @@ impl Campaign {
         }
         order.units = self.retention_priced(action, order.units);
         let def = self.cfg.project(&order.project).ok_or("project missing")?;
-        let capex = projects::capex_meur(def, order.units, order.length_km);
+        let base = projects::capex_meur(def, order.units, order.length_km);
+        let price = self.work_price(&def.id);
+        let capex = base * price.building;
         if let (Some(last), true) = (self.last.as_ref(), capex > 0.0) {
             let revenue = (last.turn.budget.tax_revenue + last.turn.budget.tariff_revenue) * 4.0;
             let limit = self.cfg.rules.budget.debt_limit_years_revenue * revenue;
@@ -1904,7 +1928,8 @@ impl Campaign {
         Ok(Quote {
             capex_meur: capex,
             build_seasons: def.build_seasons.max(1),
-            running_meur_year: capex * (def.opex_frac_year + def.upkeep_frac_year),
+            running_meur_year: running_meur_year(def, base, price, 1.0),
+            price: self.price_note(def, base, price),
             length_km,
             effect,
             warnings,
@@ -2100,6 +2125,7 @@ impl Campaign {
                         _ => 0.0,
                     };
                     projects::capex_meur(d, o.units, if d.per_100km { len } else { o.length_km })
+                        * self.work_price(&d.id).building
                 });
             v.push(ProjectView {
                 uid: 0,
@@ -2120,10 +2146,9 @@ impl Campaign {
             let Some(meta) = self.meta.get(&p.uid) else {
                 continue;
             };
-            let capex = self
-                .cfg
-                .project(&p.def)
-                .map_or(0.0, |d| projects::capex_meur(d, p.units, p.length_km));
+            let capex = self.cfg.project(&p.def).map_or(0.0, |d| {
+                projects::capex_meur(d, p.units, p.length_km) * self.work_price(&d.id).building
+            });
             let (building, left) = match p.phase {
                 ProjectPhase::Building { seasons_left } => (true, seasons_left),
                 ProjectPhase::Operating => (false, 0),
@@ -2141,6 +2166,29 @@ impl Campaign {
             });
         }
         v
+    }
+
+    /// Cost of a kind of work this season against the prices of 2020.
+    pub(crate) fn work_price(&self, project: &str) -> WorkPrice {
+        work_costs::work_price(&self.cfg, &self.state, project)
+    }
+
+    fn price_note(&self, def: &ProjectDef, base: f64, price: WorkPrice) -> Option<PriceNote> {
+        WorkPrices::new(&self.cfg, &self.state)?;
+        let running = running_meur_year(def, base, WorkPrice::BASE, 1.0);
+        Some(PriceNote {
+            base_meur: base,
+            building: price.building,
+            running: if running > 0.0 {
+                running_meur_year(def, base, price, 1.0) / running
+            } else {
+                1.0
+            },
+            page: format!(
+                "price:{}",
+                self.cfg.projects.iter().position(|d| d.id == def.id)?
+            ),
+        })
     }
 
     // ----- research ----------------------------------------------------------------------
@@ -3884,7 +3932,9 @@ impl Campaign {
             .filter_map(|id| {
                 let t = types.get(&id)?;
                 let f = self.params.station_cost_factor(&id)?;
-                let c = self.cfg.project("monitoring")?.capex_meur_per_unit * f;
+                let c = self.cfg.project("monitoring")?.capex_meur_per_unit
+                    * f
+                    * self.work_price("monitoring").building;
                 Some((id, t.name.clone(), c, !t.wide_area))
             })
             .collect()

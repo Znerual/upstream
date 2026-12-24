@@ -332,6 +332,10 @@ msgid "No station type is available yet. Research rain gauges or stream gauges f
 msgstr "Noch gibt es keine Messstelle zu bauen. Zuerst Niederschlagsmessstellen oder Pegel erforschen."
 
 #: frontend/scripts/action_panels.gd
+msgid "Why this price?"
+msgstr "Warum dieser Preis?"
+
+#: frontend/scripts/action_panels.gd
 msgid "Preview effect shows the expected effect with and without the action."
 msgstr "„Wirkung zeigen“ zeigt die erwartete Wirkung mit und ohne die Maßnahme."
 
@@ -506,6 +510,18 @@ msgstr "Notversorgung bei Dürre"
 #: frontend/scripts/action_panels.gd
 msgid "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."
 msgstr "Tankwagen und Notbrunnen, wenn Quellen versiegen. Brunnen, Fernleitungen und Speicher senken die Kosten."
+
+#: frontend/scripts/action_panels.gd
+msgid "At the prices of 2020 it would cost %s. Building it costs %s %% against then, running it %s %%, without general inflation."
+msgstr "Zu den Preisen von 2020 würde es {1} kosten. Der Bau kostet {2} % gegenüber damals, der Betrieb {3} %, ohne die allgemeine Teuerung."
+
+#: frontend/scripts/action_panels.gd
+msgid "Works under construction pay the prices of the season. Against the prices of 2020, without inflation: building work %s %%, because wages changed by %s %%; machines and materials %s %%."
+msgstr "Baustellen zahlen die Preise der Saison. Gegenüber den Preisen von 2020, ohne Teuerung: Bauarbeiten {1} %, weil sich die Löhne um {2} % geändert haben; Maschinen und Material {3} %."
+
+#: frontend/scripts/action_panels.gd
+msgid "Against the prices of 2020, without inflation: staff, contractors and materials %s %%, because wages changed by %s %%; electricity %s %%."
+msgstr "Gegenüber den Preisen von 2020, ohne Teuerung: Personal, Fremdleistungen und Material {1} %, weil sich die Löhne um {2} % geändert haben; Strom {3} %."
 
 #: frontend/scripts/action_panels.gd
 msgid "%.1f million m3"
@@ -894,6 +910,10 @@ msgstr "Anlagen der Versorgung, die in dieser Jahreszeit durch Naturgefahren bes
 #: frontend/scripts/action_panels.gd
 msgid "Lines without money this season are left out."
 msgstr "Zeilen ohne Geld in dieser Jahreszeit fehlen."
+
+#: frontend/scripts/action_panels.gd
+msgid "Prices have moved since 2020: what works cost, and why."
+msgstr "Die Preise haben sich seit 2020 bewegt: was Bauwerke kosten, und warum."
 
 #: frontend/scripts/action_panels.gd
 msgid "Balance of the season"

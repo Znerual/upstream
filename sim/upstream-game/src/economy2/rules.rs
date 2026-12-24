@@ -57,6 +57,8 @@ pub struct Couplings {
     pub water_fund: Sourced<bool>,
     /// The recurring costs of the water fund follow wages, prices and the age of the networks (`costs.rs`).
     pub water_costs: Sourced<bool>,
+    /// The player's own works follow the same prices (`work_costs.rs`; needs `water_costs`).
+    pub work_costs: Sourced<bool>,
     /// Prices act on the firms, the interest rate and the confidence of the households.
     pub prices: Sourced<bool>,
     /// The net migration follows the simulated growth.
@@ -277,6 +279,16 @@ pub struct WaterCostRules {
     pub life_spread: Sourced<f64>,
 }
 
+/// What the works of the player are made of, by the id of `projects.toml`; a work without an entry has the share 0.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkCostRules {
+    /// Share of machines and equipment in the cost of building; the rest is building work.
+    pub equipment_share: BTreeMap<String, Sourced<f64>>,
+    /// Share of electricity in the cost of operation, without maintenance.
+    pub electricity_share: BTreeMap<String, Sourced<f64>>,
+}
+
 /// `regions/common/economy2.toml`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -292,6 +304,7 @@ pub struct Rules {
     pub water: WaterRules,
     pub jobs: JobRules,
     pub water_costs: WaterCostRules,
+    pub work_costs: WorkCostRules,
 }
 
 /// Firm demography of a section.
@@ -461,6 +474,13 @@ fn check(r: &Rules) -> Result<(), String> {
         .any(|d| d.value.values().any(|x| !(0.0..=1.0).contains(x)))
     {
         return bad("shocks.dependence");
+    }
+    let w = &r.work_costs;
+    if [&w.equipment_share, &w.electricity_share]
+        .iter()
+        .any(|t| t.values().any(|x| !share(x.value)))
+    {
+        return bad("work_costs");
     }
     let p = &r.prices;
     if p.pass_through.value.values().any(|w| w.len() > 3)

@@ -550,6 +550,7 @@ impl Campaign {
         for (a, order) in accepted.iter().zip(&decisions.builds) {
             let cost = self.cfg.project(&order.project).map_or(0.0, |p| {
                 projects::capex_meur(p, order.units, order.length_km)
+                    * self.work_price(&p.id).building
             });
             let mut d = base("build", a.project_id(), a.label(), cost);
             d.predictions = self.predictions_for(&Self::action_key(a));

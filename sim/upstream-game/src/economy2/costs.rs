@@ -38,6 +38,17 @@ pub struct CostState {
     /// Prices of the price model at that start: wages, construction, goods, percent.
     base: Option<[f64; 3]>,
     pub now: Option<WaterCosts>,
+    /// Levels in the first season of every year, for the comparison of years.
+    #[serde(default)]
+    pub history: Vec<CostYear>,
+}
+
+/// Levels of a year against the prices of 2020.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct CostYear {
+    pub year: i32,
+    pub building: f64,
+    pub operation: f64,
 }
 
 /// Mean of the cost levels of staff, contractors and materials by their shares (any sum).
@@ -154,13 +165,19 @@ fn deviations(p: &PriceState, products: &[String]) -> [f64; 3] {
 }
 
 impl CostState {
+    /// Level of the building price from the output per head alone, without the swings of the price model.
+    pub fn building_trend(&self, r: &WaterCostRules) -> f64 {
+        (r.construction_on_wage.get() * r.wage_on_productivity.get() * self.productivity).exp()
+    }
+
     /// Moves the cost levels by a season. `growth` is the growth of potential output per head, percent a year; `prices` is `None`
-    /// without the price model.
+    /// without the price model; `year` is the year of the season.
     pub(super) fn step(
         &mut self,
         r: &WaterCostRules,
         growth: f64,
         prices: Option<(&PriceState, &[String])>,
+        year: i32,
     ) {
         let now = prices.map_or([0.0; 3], |(p, names)| deviations(p, names));
         let base = *self.base.get_or_insert(now);
@@ -177,13 +194,21 @@ impl CostState {
             [labour, construction, materials],
         );
         let staff = r.office_staff_share.get();
-        self.now = Some(WaterCosts {
+        let now = WaterCosts {
             labour,
             construction,
             materials,
             operation: running * (-r.efficiency.get() / 100.0 * self.years).exp(),
             offices: staff * labour + (1.0 - staff) * materials,
-        });
+        };
+        self.now = Some(now);
+        if self.history.last().is_none_or(|y| y.year < year) {
+            self.history.push(CostYear {
+                year,
+                building: now.construction,
+                operation: now.operation,
+            });
+        }
     }
 }
 

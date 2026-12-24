@@ -14,6 +14,7 @@ electricity = { value = true, status = "game design", source = "As gdp. The hour
 water_fund = { value = true, status = "game design", source = "As gdp. The levy is a share of GDP." }
 prices = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23: prices act through the costs and failures of firms, wages, the interest rate and demand." }
 water_costs = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23: costs scale realistically. The recurring costs of the water fund follow wages, building prices and the age of the networks ([water_costs])." }
+work_costs = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23: the works of the player follow the same prices as the recurring costs ([work_costs])." }
 migration = { value = true, status = "game design", source = "As gdp. Strength of the link: population_path.rs." }
 employment = { value = true, status = "game design", source = "As gdp. The migration follows jobs instead of GDP." }
 
@@ -156,3 +157,29 @@ office_staff_share = { value = 0.7, status = "estimated", source = "Order of siz
 supply_life_years = { value = 65.0, status = "published", source = "OeVGW Benchmarking 2025, section 3.1: large parts of the Austrian mains reach the end of their technical and economic life after about 60 to 70 years." }
 sewer_life_years = { value = 80.0, status = "published", source = "Technische Herausforderungen in der Siedlungswasserwirtschaft (BMLFUW, OeVGW, OeWAV 2012), section 4: a renewal rate of 1.25 % a year, equal to a mean life of 80 years." }
 life_spread = { value = 0.3, status = "estimated", source = "Standard deviation over the mean life. The study of 2012 uses twelve lives by material; their spread is not evaluated here." }
+
+# Prices of the player's own works after the record (work_costs.rs, docs/modules/economy.md, section 5c). projects.toml holds the
+# prices of 2020. A work without an entry is building work only and uses no electricity worth naming.
+[work_costs.equipment_share]
+wastewater_plant = { value = 0.5, status = "published", source = "The fund rules of Styria convert the cost of waste water treatment and sludge treatment half with the price index of civil engineering and half with that of machines (Ehgartner and Grabner 2003, diploma thesis, TU Graz, section 6.3.2, figure 18)." }
+treatment_plant = { value = 0.5, status = "estimated", source = "As the waste water plant; no source for drinking water was found." }
+desalination = { value = 0.7, status = "estimated", source = "More machines than a conventional plant (membranes, high-pressure pumps); no source for the share was found." }
+well = { value = 0.4, status = "estimated", source = "Pumps, pipes and control beside drilling and buildings; no source was found." }
+bank_filtration = { value = 0.4, status = "estimated", source = "As the well." }
+injection_well = { value = 0.5, status = "estimated", source = "As the waste water plant: its cost contains the treatment for the injection." }
+monitoring = { value = 0.7, status = "estimated", source = "Instruments and data transmission beside a small structure; no source was found." }
+emergency_power = { value = 0.9, status = "estimated", source = "Generating sets with their control; no source was found." }
+hydropower = { value = 0.5, status = "published", source = "IRENA, Renewable Power Generation Costs in 2021, table 6.1, Europe 2021: run of river, civil 50 %, mechanical 30 %, electrical 20 %." }
+hydropower_upgrade = { value = 0.8, status = "estimated", source = "New turbines and generators in a standing plant; no source was found." }
+pumped_storage = { value = 0.6, status = "published", source = "IRENA, Renewable Power Generation Costs in 2021, table 6.1, Europe 2021: civil 30 to 50 %, middle 40 %." }
+wind_park = { value = 0.74, status = "published", source = "IRENA, Renewable Power Generation Costs in 2021, chapter 2: the turbines are 64 to 84 % of the total cost, middle." }
+solar_park = { value = 0.58, status = "published", source = "IRENA, Renewable Power Generation Costs in 2021, chapter 3: balance of system without inverters 42 % in Austria in 2021; the rest is modules and inverters. The faster fall of module prices is not in the model." }
+
+[work_costs.electricity_share]
+wastewater_plant = { value = 0.17, status = "published", source = "Benchmarking fuer Klaeranlagen, Oeffentlicher Bericht 2021: energy 17 % of the running cost." }
+treatment_plant = { value = 0.15, status = "estimated", source = "Between the mean of Austrian water suppliers, 6 % of the whole running cost (OeVGW Benchmarking 2006, table 6), and the waste water plants." }
+well = { value = 0.4, status = "estimated", source = "Pumping is the main running cost of a well; no source was found." }
+bank_filtration = { value = 0.4, status = "estimated", source = "As the well." }
+pipeline = { value = 0.3, status = "estimated", source = "Pumping over 100 km; no source was found." }
+desalination = { value = 0.45, status = "estimated", source = "At least 45 % of the running cost of sea water plants (Danfoss, maker of pumps, web page; not a neutral source)." }
+injection_well = { value = 0.3, status = "estimated", source = "Pumping and treatment; no source was found." }

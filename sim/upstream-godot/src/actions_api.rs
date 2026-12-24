@@ -742,7 +742,9 @@ impl UpstreamActions {
     // ----- build actions ------------------------------------------------------------------
 
     /// Cost, time and validity of an action. `{"ok": true, capex_meur, build_seasons,
-    /// running_meur_year, length_km, effect, warnings}` or `{"ok": false, "error"}`.
+    /// running_meur_year, length_km, effect, warnings}`, after the record with the economic model also
+    /// `price` (`base_meur` at the prices of 2020, `building` and `running` in percent against them,
+    /// `page` of the explanation), or `{"ok": false, "error"}`.
     #[func]
     fn quote(&mut self, kind: GString, params: VarDictionary) -> VarDictionary {
         let kind = kind.to_string();
@@ -763,6 +765,14 @@ impl UpstreamActions {
                     d.set("effect", &g(&q.effect));
                     let w: VarArray = q.warnings.iter().map(|x| g(x).to_variant()).collect();
                     d.set("warnings", &w);
+                    if let Some(p) = &q.price {
+                        let mut x = VarDictionary::new();
+                        x.set("base_meur", p.base_meur);
+                        x.set("building", 100.0 * (p.building - 1.0));
+                        x.set("running", 100.0 * (p.running - 1.0));
+                        x.set("page", &g(&p.page));
+                        d.set("price", &x);
+                    }
                     d
                 }
                 Err(e) => error_dict(&e),

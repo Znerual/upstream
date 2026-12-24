@@ -50,6 +50,9 @@ var world: HFlowContainer  # tray "World" of the top bar
 var _tool_panel: PanelContainer
 var _tool_box: VBoxContainer
 var _quote_label: Label
+## Opens the page on the price of the quoted work; shown when prices have moved since 2020.
+var _price_button: Button
+var _price_page := ""
 var _hover_label: Label
 var _order_button: Button
 var _preview_box: VBoxContainer
@@ -469,6 +472,11 @@ func _rebuild_tool() -> void:
 			controller.station_type = stations[0]["id"]
 	_hover_label = _label(_tool_box, "", 12, DIM_TEXT, true)
 	_quote_label = _label(_tool_box, "", 12, TEXT, true)
+	_price_button = _button(_tool_box, "Why this price?", func():
+		if explain != null and _price_page != "":
+			explain.open(_price_page))
+	_price_button.theme_type_variation = "LinkLikeButton"
+	_price_button.visible = false
 	_label(_preview_col, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
 	_update_quote()
 
@@ -512,14 +520,20 @@ func _update_quote() -> void:
 		var seasons := int(q["build_seasons"])
 		lines.append("Cost %s, built in %d season%s, running cost %s a year." % [
 			controller.meur(q["capex_meur"]), seasons, "" if seasons == 1 else "s", controller.meur(q["running_meur_year"])])
+		if q.has("price"):
+			lines.append(price_line(q["price"], controller))
 		lines.append(q["effect"])
 		for w in q["warnings"]:
 			lines.append("Note: " + w)
 		_quote_label.text = Style.units("\n".join(lines))
 		_quote_label.add_theme_color_override("font_color", GOOD)
+		_price_page = q.get("price", {}).get("page", "")
 	else:
+		_price_page = ""
 		_quote_label.text = Style.units("Cannot place: " + q["error"])
 		_quote_label.add_theme_color_override("font_color", BAD)
+	if _price_button != null and is_instance_valid(_price_button):
+		_price_button.visible = _price_page != ""
 	_order_button.disabled = not complete["ok"]
 
 
@@ -703,6 +717,24 @@ static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs, levees, reconnected floodplains and polders lower it."],
 		["Drought emergency supply", -b.get("drought_response", 0.0), "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."],
 	]
+
+
+## The price of a quoted work against the prices of 2020 (`quote()["price"]`).
+static func price_line(p: Dictionary, controller) -> String:
+	return "At the prices of 2020 it would cost %s. Building it costs %s %% against then, running it %s %%, without general inflation." % [
+		controller.meur(p["base_meur"]), _percent(p["building"]), _percent(p["running"])]
+
+
+## Tooltip of the player's own works in the budget, by `t["economy"]["water_costs"]`: empty without the economic model.
+static func own_works_tip(t: Dictionary, building: bool) -> String:
+	var levels: Dictionary = t.get("economy", {}).get("water_costs", {})
+	if not levels.has("electricity"):
+		return ""
+	if building:
+		return "Works under construction pay the prices of the season. Against the prices of 2020, without inflation: building work %s %%, because wages changed by %s %%; machines and materials %s %%." % [
+			_percent(levels["construction"]), _percent(levels["labour"]), _percent(levels["materials"])]
+	return "Against the prices of 2020, without inflation: staff, contractors and materials %s %%, because wages changed by %s %%; electricity %s %%." % [
+		_percent(levels["operation"]), _percent(levels["labour"]), _percent(levels["electricity"])]
 
 
 ## "+12", "-3", "0": a change in percent.
@@ -1249,14 +1281,18 @@ func _fill_budget() -> void:
 	_budget_rows(mandatory_lines(b, t))
 	_label(_window_body, "Your decisions", 13, DIM_TEXT)
 	_budget_rows([
-		["Operation of new projects", -b["project_opex"], ""], ["Maintenance", -b["maintenance"], ""],
-		["Construction", -b["construction"], ""], ["Law enforcement", -b["enforcement"], ""],
+		["Operation of new projects", -b["project_opex"], own_works_tip(t, false)],
+		["Maintenance", -b["maintenance"], own_works_tip(t, false)],
+		["Construction", -b["construction"], own_works_tip(t, true)], ["Law enforcement", -b["enforcement"], ""],
 		["Research", -b["research"], ""], ["New laws", -b["admin"], ""], ["Interest", -b["interest"], ""],
 		["Wind and solar programme", -b.get("renewables_programme", 0.0), "The fund's share of the market premium for the generation the programme added."],
 		["Food laws", -b.get("food_programmes", 0.0), "Crop-choice premiums, the irrigation programme, domestic sourcing and the food reserve (Food window)."],
 		["Repairs after ice jams, debris flows, avalanches", -b.get("hazard_repair", 0.0), "Supply works damaged by natural hazards this season; protection works (build tool Protection) lower the risk."],
 	])
 	_label(_window_body, "Lines without money this season are left out.", 11, DIM_TEXT, true)
+	if own_works_tip(t, true) != "":
+		_label(_window_body, "Prices have moved since 2020: what works cost, and why.", 11, DIM_TEXT, true)
+		_why_link(_window_body, "prices")
 	var total: float = b["debt_before"] - b["debt_after"]
 	var total_row := _row(_window_body)
 	_cell(total_row, "Balance of the season", 280)

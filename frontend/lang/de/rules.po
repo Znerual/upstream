@@ -1540,6 +1540,82 @@ msgid "From users elsewhere"
 msgstr "Von Nutzern anderswo"
 
 #: regions/common/explain.toml
+msgid "Prices"
+msgstr "Preise"
+
+#: regions/common/explain.toml
+msgid "Why works do not cost what they did"
+msgstr "Warum Bauwerke nicht mehr kosten, was sie einmal gekostet haben"
+
+#: regions/common/explain.toml
+msgid "All amounts are in the money of 2020, so general inflation is left out. What remains is real: when people produce more per hour, their wages rise. Building sites and waterworks need many hours, so they become dearer; machines and materials are made with fewer hours each year and become cheaper. The numbers compare with the prices of 2020, which hold until the forecast begins."
+msgstr "Alle Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Was bleibt, ist wirklich: Wenn Menschen je Stunde mehr erzeugen, steigen ihre Löhne. Baustellen und Wasserwerke brauchen viele Arbeitsstunden und werden daher teurer; Maschinen und Material entstehen jedes Jahr mit weniger Stunden und werden billiger. Die Zahlen vergleichen mit den Preisen von 2020, die bis zum Beginn der Vorhersage gelten."
+
+#: regions/common/explain.toml
+msgid "The price of a work: {work}"
+msgstr "Der Preis eines Bauwerks: {1}"
+
+#: regions/common/explain.toml
+msgid "The parts of the cost move with different prices. The amounts are in the money of 2020, so general inflation is left out. While a work is built, it pays the prices of each season."
+msgstr "Die Teile der Kosten folgen verschiedenen Preisen. Die Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Solange gebaut wird, gelten die Preise der jeweiligen Saison."
+
+#: regions/common/explain.toml
+msgid "Wages"
+msgstr "Löhne"
+
+#: regions/common/explain.toml
+msgid "Building work"
+msgstr "Bauarbeiten"
+
+#: regions/common/explain.toml
+msgid "Machines and materials"
+msgstr "Maschinen und Material"
+
+#: regions/common/explain.toml
+msgid "Electricity"
+msgstr "Strom"
+
+#: regions/common/explain.toml
+msgid "Running a waterworks, without electricity"
+msgstr "Betrieb eines Wasserwerks, ohne Strom"
+
+#: regions/common/explain.toml
+msgid "Building work in {year}"
+msgstr "Bauarbeiten im Jahr {1}"
+
+#: regions/common/explain.toml
+msgid "Building it"
+msgstr "Der Bau"
+
+#: regions/common/explain.toml
+msgid "Running it, with maintenance"
+msgstr "Der Betrieb, mit Instandhaltung"
+
+#: regions/common/explain.toml
+msgid "Building prices: people produce more, and wages follow"
+msgstr "Baupreise: Die Menschen erzeugen mehr, und die Löhne folgen"
+
+#: regions/common/explain.toml
+msgid "Building prices: swings of wages, energy and materials in good and bad years"
+msgstr "Baupreise: Schwankungen von Löhnen, Energie und Material in guten und schlechten Jahren"
+
+#: regions/common/explain.toml
+msgid "Building work, {share} of the cost"
+msgstr "Bauarbeiten, {1} der Kosten"
+
+#: regions/common/explain.toml
+msgid "Machines and equipment, {share} of the cost"
+msgstr "Maschinen und Ausrüstung, {1} der Kosten"
+
+#: regions/common/explain.toml
+msgid "Staff, contractors and materials, {share} of the running cost"
+msgstr "Personal, Fremdleistungen und Material, {1} der Betriebskosten"
+
+#: regions/common/explain.toml
+msgid "Electricity, {share} of the running cost"
+msgstr "Strom, {1} der Betriebskosten"
+
+#: regions/common/explain.toml
 msgid "Economy"
 msgstr "Wirtschaft"
 
