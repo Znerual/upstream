@@ -244,6 +244,8 @@ Root mean square error of the level 2011 to 2025, percent, every path set to the
 - A work under construction pays the price of each season; the water capital of `links.rs` counts what is built, not its price. Also at today's prices: the quote, the list of works, the prices of stations and the value of a removed work.
 - The price index of electricity is 1 without a carbon price or a changed mix of plants, so this part moves with the policy of the player, not with time.
 - Not covered: the investment in research, the cost of new laws and of their enforcement. The learning of wind and solar plants, whose prices fell much faster than those of other goods, is not in the model either; both parks are therefore too dear late in the century.
+- **Size** (`examples/work_prices.rs`, Ybbs, seed 1, no decisions; autumn, cost of building against 2020): a dyke +2 % in 2030, +9 % in 2040, +33 % in 2060 and +96 % in 2099; a treatment plant 0, +3, +11 and +38 %; a wind park -1, -1, +1 and +10 %.
+  Operation and maintenance: +44 % in 2099 without electricity. Nearly all of it is the growth of output per person, on which the wages rest.
 - **For the player**: the quote names the cost at the prices of 2020 and the change since, with a link to the page `price:<kind>` (parts of the cost), which leads to `prices` (wages, prices, the building price of every tenth year, and how much of it comes from
   the output per person). The budget window has the same link and tooltips. `CostState::history` keeps the levels of every year.
 

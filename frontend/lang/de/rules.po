@@ -1549,7 +1549,7 @@ msgstr "Warum Bauwerke nicht mehr kosten, was sie einmal gekostet haben"
 
 #: regions/common/explain.toml
 msgid "All amounts are in the money of 2020, so general inflation is left out. What remains is real: when people produce more per hour, their wages rise. Building sites and waterworks need many hours, so they become dearer; machines and materials are made with fewer hours each year and become cheaper. The numbers compare with the prices of 2020, which hold until the forecast begins."
-msgstr "Alle Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Was bleibt, ist wirklich: Wenn Menschen je Stunde mehr erzeugen, steigen ihre Löhne. Baustellen und Wasserwerke brauchen viele Arbeitsstunden und werden daher teurer; Maschinen und Material entstehen jedes Jahr mit weniger Stunden und werden billiger. Die Zahlen vergleichen mit den Preisen von 2020, die bis zum Beginn der Vorhersage gelten."
+msgstr "Alle Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Was bleibt, sind echte Änderungen: Wenn Menschen je Stunde mehr erzeugen, steigen ihre Löhne. Baustellen und Wasserwerke brauchen viele Arbeitsstunden und werden daher teurer; Maschinen und Material entstehen jedes Jahr mit weniger Stunden und werden billiger. Die Zahlen vergleichen mit den Preisen von 2020, die bis zum Beginn der Vorhersage gelten."
 
 #: regions/common/explain.toml
 msgid "The price of a work: {work}"
