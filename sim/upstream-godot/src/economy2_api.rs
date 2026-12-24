@@ -49,8 +49,9 @@ pub(crate) fn report(c: &Campaign, r: &Report) -> VarDictionary {
         ] {
             x.set(name, 100.0 * (level - 1.0));
         }
-        x.set("renewal_supply", 100.0 * w.renewal[0]);
-        x.set("renewal_sewers", 100.0 * w.renewal[1]);
+        let due = economy2::costs::renewal_share(c.config(), c.state().year());
+        x.set("renewal_supply", 100.0 * due[0]);
+        x.set("renewal_sewers", 100.0 * due[1]);
         d.set("water_costs", &x);
     }
     d.set("failed_firms", r.failed.len() as i64);

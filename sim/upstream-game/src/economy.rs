@@ -396,10 +396,7 @@ pub fn close_budget(
     // Cost levels of the economic model; 1 without it.
     let levels = crate::economy2::costs::water_costs(cfg, st);
     let (operation, offices) = levels.map_or((1.0, 1.0), |c| (c.operation, c.offices));
-    let network = levels.map_or_else(
-        || mandatory::network_opex_meur(cfg, s),
-        |c| mandatory::network_opex_at(cfg, s, st.grants.supply_connected, &c),
-    );
+    let network = mandatory::network_opex_meur(cfg, st, s, operation);
     let mut r = BudgetReport {
         tax_revenue: tax_level * gdp_meur_year / q,
         tariff_revenue: tariff,

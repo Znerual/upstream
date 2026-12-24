@@ -1096,7 +1096,8 @@ fn water_costs_follow_wages_and_buildings() {
         c.labour > c.operation && c.operation > 1.0 && c.operation < 1.4,
         "{c:?}"
     );
-    assert!(c.renewal.iter().all(|x| (0.013..0.02).contains(x)), "{c:?}");
+    let due = super::costs::renewal_share(&config(|_| ()), 2067);
+    assert!(due.iter().all(|x| (0.013..0.02).contains(x)), "{due:?}");
     assert!(r.efficiency.get() > 0.0);
     let ratio = |f: fn(&TurnResult) -> f64| f(a) / f(b);
     assert!((ratio(|r| r.budget.administration) / c.offices - 1.0).abs() < 0.01);
@@ -1106,26 +1107,6 @@ fn water_costs_follow_wages_and_buildings() {
     );
     assert!(ratio(|r| r.grants.eligible_meur) > c.construction * 0.99);
     assert!(a.budget.mandatory() > b.budget.mandatory());
-}
-
-#[test]
-fn pipes_stay_when_people_leave() {
-    // 8 million people, 6 million, and back.
-    let people = |k: u32| if (4..12).contains(&k) { 6.0e6 } else { 8.0e6 };
-    let run = |on: bool| play_connected(|r| r.couplings.water_costs.value = on, 14, people);
-    let (on, off) = (run(true), run(false));
-    let eligible = |r: &TurnResult| r.grants.eligible_meur;
-    // On: no new connections are paid when the people return. Off: they are, as before.
-    assert!((eligible(&on[12]) / eligible(&on[3]) - 1.0).abs() < 0.05);
-    assert!(eligible(&off[12]) > 5.0 * eligible(&off[3]));
-    // A quarter of the mains costs its rate per km although nobody uses it.
-    let n = config(|_| ()).rules.network;
-    let km = 2.0e6 * n.mains_m_per_person / 1000.0;
-    let more = on[6].budget.network_opex - off[6].budget.network_opex;
-    assert!(
-        (more / (km * n.eur_per_km_year / 4.0e6) - 1.0).abs() < 0.1,
-        "{more}"
-    );
 }
 
 #[test]

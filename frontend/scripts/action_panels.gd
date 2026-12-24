@@ -677,13 +677,13 @@ static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 	var works_tip := "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities." % [
 		t.get("works_added_total_m3d", 0.0) / 1.0e6, t.get("works_opex_eur_per_m3d_year", 0.0),
 		t.get("works_eur_per_m3d", 0.0), 100.0 * t.get("grant_rate", 0.0)]
-	var network_tip := "Grows with the people connected (length of the mains) and the water delivered."
+	var network_tip := "Grows with the people connected (length of the mains, which stay when people leave) and the water delivered."
 	var office_tip := "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."
 	var research_tip := "Staff and operation of the researched nodes (see the research window)."
 	# Only a game with the economic model has it, after the years of the record.
 	var levels: Dictionary = t.get("economy", {}).get("water_costs", {})
 	if not levels.is_empty():
-		var running := "Costs per km and per m3 against the last year before the forecast, without inflation: %s %%, because wages changed by %s %%, building prices by %s %% and materials by %s %%. Electricity comes on top at its own price. Mains stay when people leave." % [
+		var running := "Costs per km and per m3 against the last year before the forecast, without inflation: %s %%, because wages changed by %s %%, building prices by %s %% and materials by %s %%. Electricity comes on top at its own price." % [
 			_percent(levels["operation"]), _percent(levels["labour"]), _percent(levels["construction"]), _percent(levels["materials"])]
 		network_tip += "\n" + running
 		works_tip += "\n" + running

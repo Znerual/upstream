@@ -440,8 +440,8 @@ msgid "The municipal waterworks (wells, springs and river intakes of the towns) 
 msgstr "Die Wasserwerke der Gemeinden (Brunnen, Quellen und Flussentnahmen der Orte) wachsen mit dem Bedarf, und ihre Kosten auch. Betrieb: Der Fonds zahlt Personal und Instandhaltung der {1} Mio. m³ pro Tag, die seit dem Beginn dazukamen ({2} EUR pro m³/Tag und Jahr; die Werke von 1950 stecken in der Zeile für das Netz). Investition: Dieselbe Kapazität zählt als Investition der Gemeinden mit {3} EUR pro m³/Tag; davon zahlt der Fonds den Fördersatz (jetzt {4} %) über 25 Jahre. Dieser Teil steht in der Zeile „Förderungen an Gemeinden“."
 
 #: frontend/scripts/action_panels.gd
-msgid "Grows with the people connected (length of the mains) and the water delivered."
-msgstr "Wächst mit den angeschlossenen Menschen (Länge der Leitungen) und dem gelieferten Wasser."
+msgid "Grows with the people connected (length of the mains, which stay when people leave) and the water delivered."
+msgstr "Wächst mit den angeschlossenen Menschen (Länge der Leitungen, die auch bleiben, wenn Menschen wegziehen) und dem gelieferten Wasser."
 
 #: frontend/scripts/action_panels.gd
 msgid "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."
@@ -452,8 +452,8 @@ msgid "Staff and operation of the researched nodes (see the research window)."
 msgstr "Personal und Betrieb des erforschten Wissens (siehe Fenster Forschung)."
 
 #: frontend/scripts/action_panels.gd
-msgid "Costs per km and per m3 against the last year before the forecast, without inflation: %s %%, because wages changed by %s %%, building prices by %s %% and materials by %s %%. Electricity comes on top at its own price. Mains stay when people leave."
-msgstr "Kosten je km und je m3 gegenüber dem letzten Jahr vor der Prognose, ohne Inflation: {1} %, weil sich die Löhne um {2} %, die Baupreise um {3} % und die Materialpreise um {4} % geändert haben. Strom kommt zu seinem eigenen Preis dazu. Leitungen bleiben, auch wenn Menschen wegziehen."
+msgid "Costs per km and per m3 against the last year before the forecast, without inflation: %s %%, because wages changed by %s %%, building prices by %s %% and materials by %s %%. Electricity comes on top at its own price."
+msgstr "Kosten je km und je m3 gegenüber dem letzten Jahr vor der Prognose, ohne Inflation: {1} %, weil sich die Löhne um {2} %, die Baupreise um {3} % und die Materialpreise um {4} % geändert haben. Strom kommt zu seinem eigenen Preis dazu."
 
 #: frontend/scripts/action_panels.gd
 msgid "New grants follow building prices (%s %% without inflation) and the age of the pipes: %.1f %% of the mains and %.1f %% of the sewers are renewed a year."

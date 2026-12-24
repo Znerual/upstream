@@ -224,6 +224,13 @@ fn main() -> Result<(), String> {
             (80.0, 100.0),
         ] {
             let (s, w) = (need(0, a), need(1, b));
+            let least = 0.013;
+            let above = |v: &[(i32, f64)]| v.iter().find(|r| r.1 > least).map_or(0, |r| r.0);
+            println!(
+                "first year above 1.3 %: supply {}, sewers {}",
+                above(&s),
+                above(&w)
+            );
             let mean = |v: &[(i32, f64)], from: i32, to: i32| {
                 let x: Vec<f64> = v
                     .iter()

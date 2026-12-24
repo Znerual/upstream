@@ -406,19 +406,25 @@ statistics in `regions/common/actions.toml [flood]`.
 
 | Line | Formula per season | Size (passive player, Ybbs package) |
 |---|---|---|
-| Running cost of the network | `(km * 1,130 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = connected persons * 9.4 m / 1000`, times the oil-price factor of historic events | 45 (1950, three seasons) and 60 MEUR/yr (1951), 108 (1970), 160 (1990), 162 (2020) |
+| Running cost of the network | `(km * 1,130 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = most persons connected so far * 9.4 m / 1000`, times the oil-price factor of historic events | 45 (1950, three seasons) and 60 MEUR/yr (1951), 108 (1970), 160 (1990), 162 (2020) |
 | Municipal waterworks | `works_grown * 9 EUR / 4 / 1e6` with `works_grown` = m3/day that `follow_demand` has added to the town's wells, spring catchments and river intakes since the start (country scale), times the oil-price factor. The works of the start year are not charged (no growth, no cost; they were inside the network line before the split, see below) | 0 in 1950; 8 (1970), 18 (1990), 21 MEUR/yr (2020) on Opponitz; 18 MEUR/yr (2020) on the country package |
-| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,390 + new sewer connections * 4,600 EUR + 1.3 %/4 * network value + capacity added by the municipal works * 300 EUR per m3/day) / 1e6`, paid in equal parts over 25 years | 6 (1955), 48 (1970), 105 (1990), 79 MEUR/yr (2020) (payouts, with the works capacity); 900 to 1,420 MEUR committed and unpaid from 1970 |
+| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,390 + new sewer connections * 4,600 EUR + renewal share (at least 1.3 %) / 4 * network value + capacity added by the municipal works * 300 EUR per m3/day) / 1e6`, paid in equal parts over 25 years | 6 (1955), 48 (1970), 105 (1990), 79 MEUR/yr (2020) (payouts, with the works capacity); 900 to 1,420 MEUR committed and unpaid from 1970 |
 | Water administration and gauges | `1.0 EUR * people / 4 + 0.3 MEUR/4 * laws in force * people / 8 M + sum stations * EUR per station type / 4` | 6.9 MEUR/yr without stations and laws; a stream gauge costs 15,000 EUR a year, and one in the Ybbs package stands for 165 in the country (2.5 MEUR/yr) |
 | Research staff | sum over owned nodes of `node_meur_year / 4` (0.1 to 4 MEUR/yr per node; oral rehydration 0: health care) | 0 (the passive player owns only the start node); about 20 MEUR/yr with the whole tree |
 | Outbreak response | `(waterborne cases * 60 EUR + cholera cases * 5,000 EUR) * detection / 1e6`, waterborne = diarrhoea cases of the nodes times their share of days failing the microbial check; detection 0.7 with the water-quality laboratory, 0.8 with health surveillance | below 0.5 MEUR/yr (the Ybbs supply rarely fails) |
 | Flood repairs | sum over units of `fund_share * damage`, see below | 0 in most years; 8 (2002), 282 (autumn 2007, a 280-year peak), 145 MEUR (2009) in the Ybbs package; the country package pays 37 MEUR/yr on average (damage 248 MEUR/yr) |
 | Drought emergency supply | `(0.1 * household m3 lost to a drought * 15 EUR + public m3 lost to it * 1 EUR) / 1e6`; drought = source dry, low-flow rule, source run out among its users | 0 (Ybbs shortages of the passive player come from full intakes, which are missing capacity, not drought) |
 
+**Length and renewal of the networks.** Networks never shrink: the running cost and the renewal count the longest network so
+far (`GrantState::supply_connected`, `sewer_connected`), because pipes stay when people leave. People who return are no new
+connections. The renewal is 1.3 % of the network value a year or the need by the age of the pipes, whichever is larger
+(`economy2::costs::renewal_share`, `[networks]` in `regions/<region>/economy2.toml`; `economy.md` section 5b): the need of the
+mains passes 1.3 % in 2020 and reaches 1.6 % at the end of the century, that of the sewers passes it in 2061. Until
+2026-12-23 the mains shrank with the people connected, and returning people were paid for again.
+
 **Unit costs after the record.** The rates of the table are prices of 2020 and stay constant in real terms. Only the economic
 model (opt-in, coupling `water_costs`, `economy.md` section 5b) moves them from 2028 on: operation, offices and grants follow
-wages, building prices and materials, renewal the age of the pipes, and the networks do not shrink. Without the model the
-mains follow the number of people connected, also downwards, and people who return count as new connections.
+wages, building prices and materials.
 
 **Grants and connection.** The statutory rate is a step function of the country (Austria: 5 % from
 1950, Wasserbautenfoerderungsgesetz 1948; 11 % from 1959, Wasserwirtschaftsfonds); the law
