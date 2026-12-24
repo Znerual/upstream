@@ -59,7 +59,7 @@ played = 57.4
 package = "austria"
 end_year = 2100
 passive = 49.1
-played = 58.5
+played = 58.4
 
 [[scenario]]
 id = "recovery"

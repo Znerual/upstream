@@ -50,9 +50,9 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | | 2100 | 68.8 | 78.3 |
 | Austria | 2000 | 47.8 | 51.7 |
 | | 2050 | 49.5 | 57.4 |
-| | 2100 | 49.1 | 58.5 |
+| | 2100 | 49.1 | 58.4 |
 
-Measured on 2026-12-23 (validation entry 2026-12-23-06) with elections, camps and the script of "The reference script"; means of seeds 1 to 3.
+Measured on 2026-12-24 (validation entry 2026-12-24-01) with elections, camps and the script of "The reference script"; means of seeds 1 to 3.
 The seeds agree within 1.1 points on the Ybbs. On Austria they spread by up to 2.2 (passive) and 1.4 points (scripted), because the lost
 elections fall in different years. The hydropower sizing of 2026-12-23 moved Austria by 0.1 points at most and the Ybbs not at all. The nitrate loss law of 2026-12-22 lowered Austria through the safe water alone (`quality.md`), and most of
 that came back once the mains of Vienna served the unit of eastern Vienna and the Marchfeld (`country.md`).
