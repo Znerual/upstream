@@ -35,15 +35,15 @@ MONTHLY_PARTNERS = "CN+JP+KR+TW+VN+MY+TH+SG+IN+RU+UA+US+GB+CH+CZ+HU+PL+TR+DE+IT+
 
 SOURCES: dict[str, tuple[str, dict[str, str]]] = {
     "economy-regional-trade": (
-        "Huang and Koutroumpis 2023, European Multi Regional Input Output Data for 2008-2018, Zenodo record 7765776; licence field of "
+        ("Huang and Koutroumpis 2023, European Multi Regional Input Output Data for 2008-2018, Zenodo record 7765776; licence field of "
         "the record: Creative Commons Attribution 4.0 International. The regional tables of Austria in Code/Technical validation come "
-        "from third parties and are used offline only.",
+        "from third parties and are used offline only."),
         {"compress.zip": "https://zenodo.org/api/records/7765776/files/compress.zip/content"},
     ),
     "economy-world": (
-        "Eurostat Comext, DS-059366 (EU trade since 2002 by CPA 2.1); copyright notice of Eurostat: reuse 'for commercial or "
+        ("Eurostat Comext, DS-059366 (EU trade since 2002 by CPA 2.1); copyright notice of Eurostat: reuse 'for commercial or "
         "non-commercial purposes is authorised provided the source is acknowledged', except trade data of Austria at eight digits of "
-        "the Combined Nomenclature.",
+        "the Combined Nomenclature."),
         {
             "imports-AT.csv": f"{COMEXT}/DS-059366/A.AT..{CPA_GOODS}.1.VALUE_EUR?format=SDMX-CSV",
             "imports-AT-monthly.csv": f"{COMEXT}/DS-059366/M.AT.{MONTHLY_PARTNERS}.{CPA_GOODS}.1.VALUE_EUR?format=SDMX-CSV",
@@ -51,8 +51,8 @@ SOURCES: dict[str, tuple[str, dict[str, str]]] = {
     ),
 }
 TED = (
-    "Publications Office of the European Union, TED contract award notices (CSV subset); legal notice of ted.europa.eu: the notices 'can "
-    "be freely reused, for commercial or non-commercial purposes'.",
+    ("Publications Office of the European Union, TED contract award notices (CSV subset); legal notice of ted.europa.eu: the notices 'can "
+    "be freely reused, for commercial or non-commercial purposes'."),
     "https://data.europa.eu/api/hub/store/data/ted-contract-award-notices-{year}.zip",
 )
 
