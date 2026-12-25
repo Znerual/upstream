@@ -101,8 +101,7 @@ What the results prove:
   the country.
 - **Views.** The frontend checks load the views on `ybbs-opponitz` without a window and read their texts and the size of their boxes. The
   economic windows run on invented tables. Only the borders and the continent are checked on the country package too. No check looks at a
-  picture. A change of a view needs a
-  look at a screenshot (`frontend/README.md`).
+  picture. A change of a view needs a look at a screenshot (`frontend/README.md`).
 - **Right results.** Equal to main means unchanged, not right. That is what `docs/validation/` is for.
 - **Later years and other runs.** Austria is not played beyond the winter of 2029/30, and only seed 1 and the standard campaign are
   played, no scenario and no sandbox. The frame rate, the memory and the time of a season are not measured.
@@ -130,8 +129,11 @@ UPSTREAM_DATA=$PWD/data/export/ybbs-opponitz cargo test --release -p upstream-go
 | `frontend/check.sh` without its build | 261 s | 93 to 117 s |
 | `frontend/check.sh fast` with its build, after an edit | 171 s | 34 s |
 | build of the library, cold / after an edit | 251 s / 127 to 160 s | the same; nothing to build after an edit in `tests.rs` or `*_tests.rs` |
-| save identity, branch | 235 s | 225 s (104 s when the library has not changed since the last run) |
-| save identity, main | built and played by every branch | once per commit of main: 200 to 250 s for the build and 235 s for the runs |
+| save identity, nothing to build, runs of main and flood record kept | 235 s (Ybbs and one Austria campaign, with the build) | 248 s, with the campaign from 2023 |
+| save identity, new commit of main and changed library | the same for every branch | 977 s: two builds, the runs of main and of the branch, two flood records |
+
+The campaigns alone, with the flood record kept (3 threads, load 9 to 16): Ybbs 35 s (34 s of processor time), Austria from 1950 81 s
+(93 s), Austria from 2023 129 s (157 s).
 
 In processor time the same tests fall from 380 s to 158 s (the optimised simulation crate, at the same or a higher load), and the
 default run without the slow tier takes 107 s.
@@ -141,15 +143,18 @@ the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
 
 | Stage | 3 threads | 1 thread |
 |---|---|---|
-| tests | 47 s | 107 s |
-| slow tier | 30 s | 85 s |
-| frontend, every step | 103 to 124 s | 338 s |
-| identity (Ybbs and Austria) | 112 to 126 s | about 400 s (489 s measured with one `--with`) |
-| all of the merge tier | about 5 minutes | about 16 minutes |
+| tests | 22 to 47 s | 107 s |
+| slow tier | 28 to 43 s | 85 s |
+| frontend, every step | 96 to 124 s | 338 s |
+| identity | 248 s | not measured with the campaign from 2023; about 400 s without it |
+| all of the merge tier | 431 s | not measured; about 16 minutes without the campaign from 2023 |
 
-Add for compiling after an edit about 2 minutes for the library and the tests, 3 to 5 minutes when nobody has built this commit of
-main yet, and about 130 s when the sources of the library changed, for the flood record of the Austria package. Each option of the
-identity costs one Austria campaign more (65 to 200 s), and `--economy off` and `--start` one of main the first time.
+The whole merge tier took 1406 s right after a merge of a new main (load about 20), 977 s of it the identity.
+
+Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
+package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
+played too, with its own flood record; a new export of the package counts as a new package. Each option of the identity costs one
+campaign from 2023 more, and `--economy off`, `--start` and `--seasons` one of main the first time.
 `CARGO_BUILD_JOBS` (4) sets the compiler alone. Beside a long campaign take `GATE_THREADS=1`; the result is the same.
 
 What decides the time:
