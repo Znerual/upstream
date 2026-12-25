@@ -6396,11 +6396,11 @@ msgid "heavy snowfall"
 msgstr "starker Schneefall"
 
 #: frontend/scripts/transport_map.gd
-msgid "%s, closed %d days this season and %d more"
-msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {3}"
+msgid "%s, closed %d day%s this season and %d more"
+msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {4}"
 
 #: frontend/scripts/transport_map.gd
-msgid "%s, closed %d days, open again"
+msgid "%s, closed %d day%s, open again"
 msgstr "{1}, Tage gesperrt: {2}, wieder offen"
 
 #: frontend/scripts/transport_map.gd
@@ -6472,11 +6472,11 @@ msgid "Carries detours this season"
 msgstr "Trägt in dieser Jahreszeit Umwege"
 
 #: frontend/scripts/transport_map.gd
-msgid "%d days left"
+msgid "%d day%s left"
 msgstr "noch {1} T."
 
 #: frontend/scripts/transport_map.gd
-msgid "%d days"
+msgid "%d day%s"
 msgstr "{1} T."
 
 #: frontend/scripts/tutorial.gd

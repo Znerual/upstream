@@ -137,8 +137,8 @@ static func link_name(l: Dictionary) -> String:
 static func closure_text(c: Dictionary) -> String:
 	var days := int(ceil(c["days_now"]))
 	if c["days_left"] > 0.0:
-		return "%s, closed %d days this season and %d more" % [c["cause"], days, int(ceil(c["days_left"]))]
-	return "%s, closed %d days, open again" % [c["cause"], days]
+		return "%s, closed %d day%s this season and %d more" % [c["cause"], days, "" if days == 1 else "s", int(ceil(c["days_left"]))]
+	return "%s, closed %d day%s, open again" % [c["cause"], days, "" if days == 1 else "s"]
 
 
 ## The closures of a season with their link, those that are still closed first, then by days: `[link, closure]`.
@@ -300,6 +300,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not enabled or _drawing == null:
 		return
+	_drawing.free = _layout.free_rect()
+	_drawing.covered = _layout.covered_rects()
 	_drawing.follow(_mouse)
 
 
@@ -359,6 +361,8 @@ class Drawing:
 			_seen = Transform3D()
 	var highlighted := ""
 	var hovered := -1
+	var free := Rect2()  # the map between the docks
+	var covered := []  # the panels on it
 	var _seen := Transform3D()
 	var _seen_size := 0.0
 	var _seen_mouse := Vector2(-1, -1)
@@ -479,7 +483,8 @@ class Drawing:
 			var ink := Style.ALERT if l["closed"] else Style.INK_2
 			var at: Vector2 = _lines[i][Map.STEPS / 2]
 			Map.draw_sign(self, at, c["cause"], Map.SIGN, ink)
-			var words := "%d days left" % int(ceil(c["days_left"])) if l["closed"] else "%d days" % int(ceil(c["days_now"]))
+			var days := int(ceil(c["days_left"] if l["closed"] else c["days_now"]))
+			var words := ("%d day%s left" if l["closed"] else "%d day%s") % [days, "" if days == 1 else "s"]
 			words = Language.text(words)
 			var extent := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 			var box := Rect2(at + Vector2(Map.SIGN + 3.0, -extent.y * 0.5 - 1.0), extent + Vector2(8, 2))
@@ -498,11 +503,14 @@ class Drawing:
 		for i in lines.size():
 			width = maxf(width, (bold if i == 0 else font).get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
 		var step := 17.0
-		var box := Rect2(at + Vector2(16, 14), Vector2(width + 16.0, step * lines.size() + 10.0))
-		if box.end.x > size.x - 4.0:
-			box.position.x = at.x - 16.0 - box.size.x
-		if box.end.y > size.y - 4.0:
-			box.position.y = at.y - 14.0 - box.size.y
+		var extent := Vector2(width + 16.0, step * lines.size() + 10.0)
+		var box := Rect2(at + Vector2(16, 14), extent)
+		# The first corner around the mouse that no panel covers.
+		for corner in [Vector2(16, 14), Vector2(16, -14 - extent.y), Vector2(-16 - extent.x, 14), -Vector2(16, 14) - extent]:
+			var here := Rect2(at + corner, extent)
+			if free.encloses(here) and not covered.any(func(r: Rect2): return r.intersects(here)):
+				box = here
+				break
 		draw_rect(box, Style.PAPER)
 		draw_rect(box, Style.INK, false, 1.2)
 		for i in lines.size():
