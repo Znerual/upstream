@@ -646,6 +646,16 @@ func _why_link(parent: Control, story: Dictionary) -> void:
 		hide_summary()
 		explain.open(id))
 	parent.add_child(link)
+	if id == "transport":
+		var map := Button.new()
+		map.name = "ToMap"
+		map.theme_type_variation = "LinkLikeButton"
+		map.text = "Show on the map"
+		map.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		map.pressed.connect(func():
+			hide_summary()
+			explain.open_target("transport:"))
+		parent.add_child(map)
 
 
 ## Key figures in a 2 x 2 grid: serif numerals, coloured only past an alert threshold, with the

@@ -78,6 +78,7 @@ pub mod subdaily_game;
 pub mod supply_quality;
 pub mod terrain;
 pub mod time;
+mod transport_api;
 mod trial_api;
 pub mod views;
 mod views_godot;

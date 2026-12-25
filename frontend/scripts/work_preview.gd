@@ -213,6 +213,7 @@ func _fill(s: Dictionary) -> void:
 	grid.add_child(Control.new())
 	var hidden := false
 	var shown := 0
+	var output := false
 	for r in s["rows"]:
 		if r["id"] in ECONOMY and not _economy_known(r):
 			continue
@@ -220,10 +221,13 @@ func _fill(s: Dictionary) -> void:
 		if r["purpose"] or differs(r) or (r["id"] in ECONOMY and r["place"] == "state"):
 			hidden = _row(grid, r, s) or hidden
 			shown += 1
+			output = output or r["id"] == "lost_output"
 	grid.visible = shown > 0
 	var economy: Dictionary = api.economy_season()
 	if not economy.is_empty() and economy["time"] < economy["structure_from"]:
 		_label(_table, "What it changes for the economy follows in %d, the year of the tables behind it." % economy["structure_from"], 11, Style.INK_2, true)
+	if output and api.economy_transport_on():
+		_label(_table, "Lost output holds roads and railways that chance closes in these courses. It is one possible course, no forecast.", 11, Style.INK_2, true)
 	if hidden:
 		_label(_table, "Without measurements only the calculated difference is shown.", 11, Style.INK_2, true)
 	_label(_table, "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build." % [

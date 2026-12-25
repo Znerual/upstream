@@ -72,6 +72,7 @@ const Health := preload("res://scripts/health.gd")
 const Diplomacy := preload("res://scripts/diplomacy.gd")
 const Politics := preload("res://scripts/politics.gd")
 const Economy := preload("res://scripts/economy.gd")
+const TransportMap := preload("res://scripts/transport_map.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
@@ -117,6 +118,7 @@ var sites  # settlements and industry (sites.gd) or null when the package has no
 var actions  # player actions (actions.gd) or null when the package has no demand tables
 var build_mode
 var action_panels
+var transport  # roads, railways and the Danube on the map (transport_map.gd) or null without player actions
 var economy  # Economy window (economy.gd), empty without the economic model; null without player actions
 var climate_panel  # era badge and climate window (climate_panel.gd)
 var intro  # introduction (intro.gd)
@@ -557,6 +559,14 @@ func _build_explanations() -> void:
 	explain.balance = balance
 	action_panels.explain = explain
 	economy.explain = explain
+	transport = TransportMap.new()
+	add_child(transport)
+	transport.explain = explain
+	transport.setup(economy, terrain, camera, layout, views, continent)
+	transport.fly_requested.connect(fly_to)
+	economy.transport = transport
+	explain.transport = transport
+	actions.tool_changed.connect(func(): transport.set_quiet(actions.tool != ""))
 	action_panels.add_world_button(WaterBalance.TEXTS["title"], func():
 		hud.hide_summary()
 		balance.toggle())
