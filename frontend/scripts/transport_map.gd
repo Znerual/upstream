@@ -96,6 +96,7 @@ func show_link(id := "") -> void:
 		return
 	enabled = true
 	highlighted = id
+	_listed = false  # the panel is low again, so that the link lies beside it
 	refresh()
 	_views._refresh_selector()
 	for l in _drawing.links:
@@ -231,7 +232,7 @@ func _keys(closed: Array, detours: Dictionary) -> void:
 	for mode in MODE_NAMES:
 		_key(key, mode, MODE_NAMES[mode])
 	if closed.any(func(x): return x[0]["closed"]):
-		_key(key, "closed", "closed")
+		_key(key, "closed", "still closed")
 	if closed.any(func(x): return not x[0]["closed"]):
 		_key(key, "open", "open again")
 	if not detours.is_empty():
@@ -252,7 +253,7 @@ func _list(closed: Array) -> void:
 		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if closed.size() > ROWS:
-		Style.text(_body, "%d more closures on the map" % (closed.size() - ROWS), "small")
+		Style.text(_body, "More closures on the map: %d" % (closed.size() - ROWS), "small")
 
 
 static func headline(data: Dictionary) -> String:

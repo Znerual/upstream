@@ -71,7 +71,7 @@ static func _table(economy, body: Control, closed: Array) -> void:
 		economy._cell(row, TransportMap.tonnes(x[1]["kt"]) if x[1]["kt"] >= 0.0 else "too uncertain", 150, "small")
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if closed.size() > ROWS:
-		Style.text(body, "%d more closures on the map" % (closed.size() - ROWS), "small")
+		Style.text(body, "More closures on the map: %d" % (closed.size() - ROWS), "small")
 
 
 ## A name that leads to its place on the map.

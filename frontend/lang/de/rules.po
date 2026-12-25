@@ -1664,10 +1664,6 @@ msgid "Days: {n}"
 msgstr "Tage: {1}"
 
 #: regions/common/explain.toml
-msgid "still closed"
-msgstr "noch gesperrt"
-
-#: regions/common/explain.toml
 msgid "Other closures, each with a smaller cost: {n}."
 msgstr "Weitere Sperren mit jeweils geringeren Kosten: {1}."
 

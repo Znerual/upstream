@@ -6336,8 +6336,8 @@ msgid "too uncertain"
 msgstr "zu unsicher"
 
 #: frontend/scripts/trade_transport.gd
-msgid "%d more closures on the map"
-msgstr "{1} weitere Sperren auf der Karte"
+msgid "More closures on the map: %d"
+msgstr "Weitere Sperren auf der Karte: {1}"
 
 #: frontend/scripts/trade_transport.gd
 msgid "Click: show it on the map"
@@ -6357,7 +6357,7 @@ msgstr "Straßen, Bahnstrecken und die Donau als Linien zwischen Orten, die in d
 
 #: frontend/scripts/transport_map.gd
 msgid "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
-msgstr "Ein Modell der Korridore, nicht das wirkliche Netz. Welche Strecke gesperrt wird, entscheidet der Zufall nach Wetter und Gefährdung: keine Aussage, dass ein bestimmtes Unwetter eine bestimmte Strecke sperrt."
+msgstr "Ein Modell der Korridore, nicht das wirkliche Netz. Sperren fallen nach Zufall, Wetter und Gefährdung: keine Aussage, dass ein Unwetter eine bestimmte Strecke sperrt."
 
 #: frontend/scripts/transport_map.gd
 msgid "This is a year of the record: its output already holds what really happened, and these closures change nothing."
@@ -6432,6 +6432,10 @@ msgid "Hide"
 msgstr "Ausblenden"
 
 #: frontend/scripts/transport_map.gd
+msgid "still closed"
+msgstr "noch gesperrt"
+
+#: frontend/scripts/transport_map.gd
 msgid "open again"
 msgstr "wieder offen"
 
@@ -6445,11 +6449,11 @@ msgstr "Alle Strecken in dieser Jahreszeit offen"
 
 #: frontend/scripts/transport_map.gd
 msgid "Lines closed this season: %d, all open again"
-msgstr "Gesperrte Strecken in dieser Jahreszeit: {1}, alle wieder offen"
+msgstr "Gesperrte Strecken: {1}, alle wieder offen"
 
 #: frontend/scripts/transport_map.gd
 msgid "Lines closed this season: %d, still closed: %d"
-msgstr "Gesperrte Strecken in dieser Jahreszeit: {1}, noch gesperrt: {2}"
+msgstr "Gesperrte Strecken: {1}, noch gesperrt: {2}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%.0f km"
