@@ -815,3 +815,28 @@ Wet-snow days move into the winter: December to February from 8 to 21, March and
 So the budget of 0.2 s for a winter season holds on a machine that is not overloaded, and narrowly misses it at load 32.
 
 **Nothing else changes.** Two saved campaigns with the same package, once with and once without the danger level, hold the same bytes in everything but the state of the model, the levels in the report of the last season and one line of the season report (Austria 12 and 4 seasons, Ybbs 560 and 30).
+
+## 20. Extent of the high levels: protocol for a new law, fixed before its test
+
+**Question of the coordinator, 2026-12-26.** On 4 February 2023 the game shows level 4 in 99 of 140 regions, and 121 regions reach it in the winter. Is that too much, above all in the east?
+
+**What was already looked at.** The shipped law against the ratings of all Austrian services in the EAWS archive, November 2021 to December 2023, region by region. No other law has been compared with these data. The services besides Tyrol are used for checks only, because their ratings are not licensed for a fit.
+
+**Causes, found without the EAWS winters** (Tyrol 1994 to 2020 and the highest levels of the other services, 2011/12 to 2014/15):
+
+1. The limits between the levels are quantiles of the bulletins of 1994 to 2011. The bulletins have since given level 3 and 4 less often: in Tyrol 2012 to 2020 the law has 53 % of the days at level 3 or 4 and the bulletin 45 %; level 4 6.1 against 4.0 %.
+2. The error is largest at the start of the winter: level 4 on 8.2 % of the December days against 2.3 %, in November 14 against 6 %. The law hardly uses the depth of the snow (weight 0.0004).
+3. The height and the amount of release terrain of a region are **not** the cause: the share of level 4 is about twice the record in low and in high regions, and both quantities as features gain nothing.
+
+**New law.** The 17 features and one more, the logarithm of the snow depth of three days before (0.1 m at least). Little old snow leaves the ground rough, and that hinders slab release. Weights from Tyrol 1994 to 2020, limits as quantiles of Tyrol 2006 to 2020. Chosen among 14 variants by Tyrol with winters left out and by the other services 2011/12 to 2014/15.
+
+| Same level | Shipped | New |
+|---|---|---|
+| Tyrol 2012 to 2020, winters left out | 0.558 | 0.622 |
+| Other services, 2011/12 to 2014/15 (not fitted, but used to choose) | 0.542 | 0.584 |
+
+**Test**, once, on the EAWS winters 2021/22, 2022/23 and November and December 2023. The states besides Tyrol were never fitted. Lower Austria, Styria and Upper Austria are reported apart. The new law replaces the shipped one if all hold:
+
+1. Same level: higher over all regions, and not lower by more than one point in Tyrol.
+2. Level 4: the number of region days nearer to the bulletins over all regions, with a hit rate that falls by at most ten points.
+3. On the five days with the most regions at level 4 in the bulletins, at least 80 % of the regions that the shipped law finds are still found.
