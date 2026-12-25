@@ -10,7 +10,8 @@ use super::price_fit;
 use super::prices::{self, Costs, Drivers, PriceState, Prices};
 use super::rules::TrendSource;
 use super::shock::{
-    Baseline, Disturbance, ELECTRICITY, FLOOD, INPUT, ORDERS, Outage, SHORTAGE, WATER, WEEKS,
+    Baseline, Disturbance, ELECTRICITY, FLOOD, FOREIGN, INPUT, ORDERS, Outage, SHORTAGE, WATER,
+    WEEKS,
 };
 use super::split::{self, National, Regions, SplitSettings};
 use super::tables::{NamedFirm, Ratios, StateInfo};
@@ -144,6 +145,7 @@ fn tables() -> Tables {
         partners: Default::default(),
         world: Vec::new(),
         builders: vec![("Alpha Bau AG".into(), 3.0), ("Beta Bau GmbH".into(), 1.0)],
+        foreign: None,
         states: ["West", "Mid", "East"]
             .iter()
             .enumerate()
@@ -1185,4 +1187,114 @@ fn works_of_the_player_follow_the_prices() {
         .keys()
         .chain(rules.electricity_share.keys());
     assert!(named.into_iter().all(|id| cfg.project(id).is_some()));
+}
+
+/// Foreign links of the small country: every industry uses imported food products, half of them from each of two groups.
+fn with_imports(model: &Model) -> (Tables, Baseline) {
+    let mut t = model.tables.clone();
+    let n = t.products.len();
+    let mut imports = vec![0.0; n * n];
+    imports[n..2 * n].iter_mut().for_each(|x| *x = 0.05);
+    t.foreign = Some(foreign::Foreign {
+        groups: vec!["near".into(), "far".into()],
+        imports,
+        import_share: [0.5, 0.5].repeat(n),
+        export_share: [1.0, 0.0].repeat(n),
+    });
+    let base = Baseline::new(&t, &model.rules.shocks);
+    (t, base)
+}
+
+#[test]
+fn imports_matter_only_while_some_are_closed() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (t, base) = with_imports(model);
+    let rules = &model.rules.shocks;
+    // Nothing closed abroad: the same losses to the last bit as without the foreign tables.
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    let (mut a, mut b) = (None, None);
+    for k in 0..4 {
+        let calm = Disturbance::flood(vec![0.0; 15]);
+        let d = if k == 0 { &d } else { &calm };
+        assert_eq!(
+            base.season(&mut a, d, rules),
+            model.baseline.season(&mut b, d, rules)
+        );
+    }
+    // Imports closed: output falls after the stocks, the loss is that of missing imports, and its parts add up.
+    let f = t.foreign.as_ref().expect("foreign");
+    let closure = f.close(&t.products, &["C10"], "far", 1.0);
+    let closed = Disturbance {
+        foreign: Some(closure.clone()),
+        ..Disturbance::flood(vec![0.0; 15])
+    };
+    let mut state = None;
+    let mut lost = 0.0;
+    for _ in 0..3 {
+        let l = base.season(&mut state, &closed, rules);
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+        assert_eq!(l.direct_meur, 0.0);
+        for (c, p) in l.parts.iter().enumerate() {
+            let named: f64 = l
+                .imports
+                .iter()
+                .filter(|(k, _)| k.0 == c)
+                .map(|x| x.1)
+                .sum();
+            assert!((named - p[FOREIGN]).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+            assert!(l.imports.keys().all(|k| k.1 == 1));
+        }
+        lost += l.parts.iter().map(|p| p[FOREIGN]).sum::<f64>();
+    }
+    assert!(lost > 0.0, "closed imports cost output");
+    // Open again: the stocks fill up and the state is dropped.
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let mut seasons = 0;
+    while state.is_some() && seasons < 40 {
+        base.season(&mut state, &calm, rules);
+        seasons += 1;
+    }
+    assert!(state.is_none(), "the closure ends");
+    // Less demand of a group of partners: orders are missing, nothing else.
+    let fewer = Disturbance {
+        foreign: Some(foreign::Closure {
+            demand: vec![0.2, 0.0],
+            ..foreign::Closure::default()
+        }),
+        ..Disturbance::flood(vec![0.0; 15])
+    };
+    let l = base.season(&mut None, &fewer, rules);
+    assert!(l.total_meur > 0.0);
+    assert!(
+        l.parts
+            .iter()
+            .all(|p| p[..ORDERS].iter().chain(&p[FOREIGN..]).all(|x| *x == 0.0))
+    );
+}
+
+#[test]
+fn seeded_closures_come_at_their_rate_and_only_with_the_switch() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (t, base) = with_imports(model);
+    let f = t.foreign.as_ref().expect("foreign");
+    let (goods, output) = base.goods_and_output();
+    let r = &model.rules.foreign;
+    assert!(!r.events.get(), "off until the evidence is there");
+    let mut e = foreign::EventState::default();
+    let seasons = 40_000;
+    let closed = (0..seasons)
+        .filter(|_| e.step(f, r, &goods, &output, 7).is_some())
+        .count();
+    // A closure of event_seasons starts with the chance 1 / (4 x interval) in a free season.
+    let (length, wait) = (
+        f64::from(r.event_seasons.get()),
+        4.0 * r.event_interval_years.get(),
+    );
+    let expected = length / (length + wait);
+    assert!((closed as f64 / f64::from(seasons) / expected - 1.0).abs() < 0.15);
+    assert!(goods[e.product]);
 }

@@ -1680,6 +1680,14 @@ msgid "Missing orders"
 msgstr "Fehlende Aufträge"
 
 #: regions/common/explain.toml
+msgid "Missing imports"
+msgstr "Fehlende Importe"
+
+#: regions/common/explain.toml
+msgid "Failed firms"
+msgstr "Ausgefallene Unternehmen"
+
+#: regions/common/explain.toml
 msgid "No deliveries from: {industry}, {state}"
 msgstr "Keine Lieferungen von: {1}, {2}"
 

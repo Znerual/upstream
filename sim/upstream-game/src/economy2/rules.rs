@@ -169,6 +169,8 @@ pub struct ShockRules {
     pub stock_refill_weeks: Sourced<f64>,
     /// Smallest technical coefficient of a critical input.
     pub critical_share: Sourced<f64>,
+    /// Share of a missing import that other sources replace (`foreign.rs`).
+    pub foreign_replacement: Sourced<f64>,
     /// Section letters of products that can be stored.
     pub storable_sections: Sourced<String>,
     /// Products that cannot be stored although their section can.
@@ -337,6 +339,7 @@ pub struct Rules {
     pub jobs: JobRules,
     pub water_costs: WaterCostRules,
     pub work_costs: WorkCostRules,
+    pub foreign: super::foreign::ForeignRules,
 }
 
 /// Firm demography of a section.
@@ -455,6 +458,8 @@ fn check(r: &Rules) -> Result<(), String> {
         ),
         ("shocks.spare_capacity", s.spare_capacity.value),
         ("shocks.import_replacement", s.import_replacement.value),
+        ("shocks.foreign_replacement", s.foreign_replacement.value),
+        ("foreign.event_share", r.foreign.event_share.value),
         (
             "shocks.supplier_change_per_week",
             s.supplier_change_per_week.value,

@@ -51,6 +51,7 @@ import_replacement = { value = 0.25, status = "game design", source = "Share of 
 supplier_change_per_week = { value = 0.1, status = "game design", source = "Speed at which buyers move orders away from a supplier that delivers less." }
 supplier_return_per_week = { value = 0.05, status = "game design", source = "Speed at which they return after the loss of capacity." }
 stock_refill_weeks = { value = 4.0, status = "estimated", source = "Pichler et al. 2022, inventory adjustment (arXiv 2102.09608, eq. 2), order of size." }
+foreign_replacement = { value = 0.25, status = "game design", source = "Share of a missing import that other partners or domestic producers replace within the season; the same share as import_replacement. Boehm, Flaaen and Pandalai-Nayar (2019, Review of Economics and Statistics 101) find almost no replacement of Japanese inputs in the months after the earthquake of 2011 for the affiliates of Japanese firms; other buyers replace more." }
 critical_share = { value = 0.001, status = "game design", source = "A good or energy above 0.1 % of the cost stops production when it is missing (between Leontief and linear, Pichler et al. 2022)." }
 storable_sections = { value = "ABCD", status = "game design", source = "Goods can be stored, services cannot (Hallegatte 2014)." }
 not_storable = { value = ["D", "E36"], status = "published", source = "Electricity and water cannot be stored by their users (Hallegatte 2014, class 1)." }
@@ -185,3 +186,11 @@ bank_filtration = { value = 0.4, status = "estimated", source = "As the well." }
 pipeline = { value = 0.3, status = "estimated", source = "Pumping over 100 km; no source was found." }
 desalination = { value = 0.45, status = "estimated", source = "At least 45 % of the running cost of sea water plants (Danfoss, maker of pumps, web page; not a neutral source)." }
 injection_well = { value = 0.3, status = "estimated", source = "Pumping and treatment; no source was found." }
+
+# Foreign links by partner and product (foreign.rs, docs/modules/economy.md, section 3c).
+[foreign]
+share_years = { value = 3, status = "game design", source = "Years of trade by partner (Eurostat Comext) whose mean gives the shares of the groups of partners in the imports and exports of a product." }
+events = { value = false, status = "game design", source = "Seeded closures of imports in the years of the projection. Off: the record does not give the size of a closure, and in two of the three episodes checked the closure does not improve the output by industry (docs/validation, entry 2026-12-25-03)." }
+event_interval_years = { value = 15.0, status = "game design", source = "Two episodes with missing imported inputs in the 31 years of the record of Austria, 1995 to 2026: semiconductors 2021 and natural gas 2022. A count of two gives no more than the order of magnitude." }
+event_share = { value = 0.3, status = "game design", source = "Share of the imports of the drawn product from the drawn group of partners that does not arrive. Not estimated; with the stocks of 30 days a smaller share that lasts a year closes no output." }
+event_seasons = { value = 4, status = "game design", source = "The shortage of semiconductors lasted from early 2021 into 2022, the fall of the gas deliveries from mid 2022 through 2023." }

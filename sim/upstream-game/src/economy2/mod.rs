@@ -18,6 +18,7 @@ pub mod csv;
 pub mod cycle;
 pub mod estimate;
 pub mod firms;
+pub mod foreign;
 pub mod longrun;
 pub mod partners;
 pub mod price_fit;
@@ -134,6 +135,9 @@ pub struct State {
     pub electricity_factor: f64,
     #[serde(default)]
     pub costs: costs::CostState,
+    /// Seeded closures of imports (`foreign.rs`).
+    #[serde(default)]
+    pub foreign: foreign::EventState,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -500,6 +504,7 @@ impl Model {
         );
         State {
             rng,
+            foreign: foreign::EventState::default(),
             cycle: CycleState::default(),
             levels: [0.0; 5],
             area_level: 0.0,
@@ -715,6 +720,7 @@ impl Model {
                 closed: Some(s.power_closed.clone()),
                 ..Outage::default()
             }),
+            foreign: None,
         }
     }
 
@@ -969,7 +975,11 @@ pub fn step(
         *v *= s.states[c / n].exp();
     }
     let scale = (now[GAP] / 100.0).exp() / value.iter().sum::<f64>();
-    let closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
+    let mut closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
+    if let (Some(f), true) = (&model.tables.foreign, r.foreign.events.get() && s.active) {
+        let (goods, output) = model.baseline.goods_and_output();
+        closed.foreign = s.foreign.step(f, &r.foreign, &goods, &output, s.names_seed);
+    }
     let loss = model.baseline.season(&mut s.shock, &closed, &r.shocks);
     let demand: Vec<f64> = value
         .iter()

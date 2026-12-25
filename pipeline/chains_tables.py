@@ -6,6 +6,7 @@ Converts formats and joins codes only; every estimate is made by `upstream-cli e
 state_trade.csv          trade between the states by group of products, million EUR (PBL, trade between NUTS 2 regions of 2013)
 state_freight.csv        tonnes loaded and unloaded by state and type of goods, national road transport (Eurostat), mean of the years
 partner_imports.csv      imports of goods by product, group of partners and year, million EUR (Eurostat Comext)
+industry_output.csv      production index of mining, manufacturing and energy by product and quarter (Eurostat sts_inpr_q)
 io_imports.csv           imported flows between the products and to final demand of the reference year (Eurostat naio_10_cp1700)
 offline/state_tables.csv regional tables of the states (Rokicki et al. 2021, as distributed with Zenodo 7765776): output, sales to
                          the other states and abroad by product; own and other states' inputs by user. Offline only, never shipped.
@@ -111,6 +112,16 @@ def io_imports(file: pathlib.Path, year: int) -> pd.DataFrame:
     return out[out.meur != 0]
 
 
+def industry_output(file: pathlib.Path) -> pd.DataFrame:
+    """Production index of mining, the manufacturing divisions and energy by quarter, seasonally adjusted (Eurostat sts_inpr_q)."""
+    t = pd.read_csv(file)
+    code = {p.replace("-", "-C") if p.startswith("C") and "-" in p else p.replace("_", "_C"): p
+            for p in et.PRODUCTS if p[0] in "BCD"}
+    t = t[(t.s_adj == "SCA") & (t.unit == "I21") & t.nace_r2.isin(code)].dropna(subset=["OBS_VALUE"])
+    out = pd.DataFrame({"quarter": t.TIME_PERIOD.str.replace("-", ""), "product": t.nace_r2.map(code), "index": t.OBS_VALUE})
+    return out.sort_values(["product", "quarter"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("country")
@@ -135,6 +146,7 @@ def main() -> None:
     if not imports.exists():
         imports = (args.raw or ROOT / "data/logs/chains/raw") / "economy-world" / "imports-AT.csv"
     write("partner_imports.csv", partner_imports(imports, pd.read_csv(inputs / "country_groups.csv")))
+    write("industry_output.csv", industry_output(eurostat / f"sts_inpr_q-{settings['country']}.csv"))
     write("io_imports.csv", io_imports(eurostat / f"naio_10_cp1700-{settings['country']}.csv", settings["year"]))
 
 

@@ -316,6 +316,8 @@ const LOSS_FIGURES: [&str; CAUSES] = [
     "figure.loss_water",
     "figure.loss_input",
     "figure.loss_orders",
+    "figure.loss_foreign",
+    "figure.loss_firm",
 ];
 
 pub(super) struct Builder<'a, 'b> {

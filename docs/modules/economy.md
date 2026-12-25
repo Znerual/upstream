@@ -118,6 +118,21 @@ In a season every group takes the growth of the year whose quarter was drawn, so
 `Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end; no screen shows them yet.
 A split of the export demand by partner and product was tested and not adopted: validation entry "trade partners and companies of the world".
 
+## 3c. Foreign links by partner and product (`foreign.rs`)
+
+The package holds, when the inputs `io_imports.csv`, `partner_imports.csv` and `partner_exports.csv` exist: `import_coefficients.csv`, the imports of every product per unit of output of the using industry (imports
+of the input-output table), and `partner_shares.csv`, the shares of the groups of partners in the imports and exports of every product (trade in goods by partner, mean of `foreign.share_years` years; services take the
+shares of all goods). A package without them works as before.
+
+- **Input of the solver** (`Disturbance::foreign`, a `foreign::Closure`): the share of the imports of a product from a group that does not arrive, and the share of the export demand of a group that is missing.
+  `shocks.foreign_replacement` of what is missing comes from elsewhere. Imported inputs get stocks of their own in the first season with a closure (as many days as the domestic ones). What is closed cannot be ordered. An industry
+  whose scarcest critical input is an import produces what that stock allows; the loss has the cause `FOREIGN` ("Missing imports" on the page Why) and `Loss::imports` names the product. When the stocks are full again they are
+  dropped. Without a closure nothing changes, to the last bit (test `imports_matter_only_while_some_are_closed`).
+- **Seeded closures** (`foreign.events`, off): in the projection a closure starts with a constant chance (`event_interval_years`), for `event_seasons` seasons, of `event_share` of the imports of one good from one group; the
+  good is drawn by the value of its imports that industries use, the group by its share. The draws come from a stream of their own. Off, because the record gives neither the frequency nor the size (entry 2026-12-25-03).
+- **Exposure**: `economy2_foreign` prints the imported inputs by product and group, the largest imported inputs of an industry and the exports of the states by group. The partner shares are national; no source gives them by state.
+- Checked against the gas study of the Complexity Science Hub (2022) and the output of the manufacturing divisions in 2009, 2021 and 2022 to 2023: `docs/validation`, entry 2026-12-25-03.
+
 ## 4. From demand to the cells
 
 Final demand of each component moves with its level `L_k` (percent against its trend; it returns slowly to the gap so that the structure of the table holds over 75 years). The value added of cell `c` is
@@ -157,7 +172,7 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch
   `energy/blackstart-1`: `EconomyOutage::closed_cells`, `weekly`); it then replaces the dependence. The missing deliveries of the grid are not counted a second time as a missing input. The cost figure of an outage model must not be
   added to the loss of the solver. No code of the game fills the field yet.
-- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders. The constraint that binds in
+- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders, and, with the foreign links and the firm network (sections 3c, 6b), missing imports and failed firms. The constraint that binds in
   a week takes the loss beyond the closure. A missing input goes to the suppliers of the scarcest input by what each failed to deliver within the refill time of the stocks. The parts add up to the loss (tests `causes_add_up_to_the_loss`). Orders gained from others are negative.
   The report names cells and links above 0.01 % of all losses and keeps the sum of the rest. It is in the turn result and in the save.
 - The page Why shows them (`loss`, `loss:cell`, `docs/modules/explain.md`): the season, then an industry in a state, then the supplier that failed, and so on to the flood or shortage. Amounts are in the size of the economy of that year.
@@ -352,6 +367,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - The trade between the states is checked against two published estimates that disagree, not against a measurement; by product it is weak (section 2a). The sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
 - The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
+- A closure of imports hits every user of the product alike and after the stocks at once; the record of 2021 (vehicles down, electronics up) is not reproduced, and the size and frequency of closures are not estimated (section 3c). Imports for final demand do not fall with a closure. The partner shares of imports and exports are those of the country in every state.
 - Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).
 
 ## 11. Decisions of 2026-12-23 and phase 2
