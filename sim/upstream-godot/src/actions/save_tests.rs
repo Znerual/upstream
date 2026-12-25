@@ -370,6 +370,9 @@ fn economy_package(name: &str) -> std::path::PathBuf {
 fn with_economy(package: &std::path::Path) -> (Campaign, Game) {
     let (mut c, g) = super::tests::campaign();
     let e = c.cfg.economy2.as_mut().unwrap();
+    // The small tables have no retail trade: farming pays for what the households buy.
+    let rules = e.transport.as_mut().unwrap();
+    rules.effect.households.value = "A01".into();
     e.attach(package).expect("the tables load");
     c.run.state.setup.economy = c.economy_model();
     (c, g)
@@ -394,6 +397,86 @@ fn a_new_campaign_keeps_the_economic_model_in_its_save() {
     let older = upstream_game::modes::RunSetup::before_the_modes();
     assert!(!older.economy.is_on() && saved.economy_model(&older).is_on());
     let (mut c2, mut g2) = with_economy(&package);
+    saved.restore(&mut c2, &mut g2).unwrap();
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+        c2.advance(&mut g2).unwrap();
+    }
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+    std::fs::remove_dir_all(&package).unwrap();
+}
+
+/// The tables of `economy_package` with a road between the two states that runs along the rivers of units 0 and 1.
+pub(super) fn transport_package(name: &str) -> std::path::PathBuf {
+    let package = economy_package(name);
+    let links = package.join("transport");
+    std::fs::create_dir_all(&links).unwrap();
+    for (file, text) in [
+        (
+            "nodes.csv",
+            "node,lon,lat,state,country,name\nA,14,48,3,AT,Atown\nB,15,48,4,AT,Btown\n",
+        ),
+        (
+            "links.csv",
+            "link,mode,from,to,km,hours,toll_eur,climb_m,extra_eur_t,abroad,access,protection_years,avalanche\n\
+             road:A-B,road,A,B,100,1.25,0,0,0,0,all,1.01,0\nroad:A-B:slow,road,A,B,200,4,0,0,0,0,all,1000,0\n",
+        ),
+        (
+            "link_units.csv",
+            "link,unit,km,open_km,wet10,wet20,wet50,wet100,wet200,wet500\n\
+             road:A-B,0,20,20,20,20,20,20,20,20\nroad:A-B,1,20,20,20,20,20,20,20,20\n",
+        ),
+        (
+            "flows.csv",
+            "layer,group,from,to,kt\nroad,4,A,B,900\nroad,4,B,A,900\n",
+        ),
+    ] {
+        std::fs::write(links.join(file), text).unwrap();
+    }
+    package
+}
+
+/// The campaign on `transport_package`: every flow of the calm test country is a large flood.
+pub(super) fn with_transport(package: &std::path::Path) -> (Campaign, Game) {
+    let (mut c, g) = with_economy(package);
+    c.flood_stats = vec![
+        Some(upstream_game::summary::FloodFrequency {
+            loc: 1e-9,
+            scale: 1e-9,
+            shape: 0.0
+        });
+        c.units()
+    ];
+    (c, g)
+}
+
+/// A river that floods the road between the two states: the season hands the flood over, the road closes, and a save in
+/// the middle of it goes on bit for bit. The page and the line of the report wait for the years of the simulation.
+#[test]
+fn a_flood_closes_a_road_and_the_save_goes_on() {
+    let package = transport_package("transport");
+    let play = || with_transport(&package);
+    let (mut c, mut g) = play();
+    let mut closed = 0;
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+        let report = c.last().unwrap().turn.economy2.as_ref().unwrap();
+        let transport = report.transport.as_ref();
+        closed += transport.map_or(0, |t| t.closed.len());
+        assert!(
+            c.last()
+                .unwrap()
+                .messages
+                .iter()
+                .all(|m| m.kind != "transport")
+        );
+        if closed > 0 {
+            break;
+        }
+    }
+    assert!(closed > 0, "no flood closed the road");
+    let (_, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    let (mut c2, mut g2) = play();
     saved.restore(&mut c2, &mut g2).unwrap();
     for _ in 0..3 {
         c.advance(&mut g).unwrap();
@@ -444,11 +527,11 @@ fn a_map_without_the_tables_plays_without_the_model() {
     assert_eq!(offer, (true, c.economy_note()));
 }
 
-/// Saves made with the economic model on before the causes "missing imports" and "failed firms" hold six causes of a loss. Their
-/// state is refused when it is read (`save::load` turns the error into "made by another version of the game"); it is never read
-/// into the eight causes of today.
+/// Saves made with the economic model on hold six causes of a loss before "missing imports" and "failed firms", and eight before
+/// "transport interrupted". Both are read with nothing lost by the later causes; more causes than today are refused (`save::load`
+/// turns the error into "made by another version of the game").
 #[test]
-fn losses_with_the_six_causes_of_older_saves_are_refused() {
+fn losses_with_the_fewer_causes_of_older_saves_are_read() {
     use upstream_game::economy2::Losses;
     // An array is written as a list of its values.
     #[derive(serde::Serialize)]
@@ -472,7 +555,11 @@ fn losses_with_the_six_causes_of_older_saves_are_refused() {
         rmp_serde::to_vec_named(&payload).expect("payload")
     }
     for cells in [0, 3] {
-        let error = rmp_serde::from_slice::<Losses>(&old(6, cells)).expect_err("six causes");
+        let six: Losses = rmp_serde::from_slice(&old(6, cells)).expect("six causes");
+        let lost: f64 = six.causes().iter().sum();
+        assert!((lost - 6.0 * (cells as f64 + 0.5)).abs() < 1e-9 && six.causes()[6..] == [0.0; 3]);
+        let more = upstream_game::economy2::shock::CAUSES + 1;
+        let error = rmp_serde::from_slice::<Losses>(&old(more, cells)).expect_err("ten causes");
         assert!(error.to_string().contains("length"), "{error}");
     }
     // The layout of today without the fields that came later is read, with nothing in them.

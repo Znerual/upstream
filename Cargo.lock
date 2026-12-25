@@ -1073,6 +1073,7 @@ dependencies = [
 name = "upstream-game"
 version = "0.1.0"
 dependencies = [
+ "rmp-serde",
  "serde",
  "toml",
  "upstream-sim",

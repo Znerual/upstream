@@ -5,6 +5,7 @@
 //! to roles (capital, rural) through [`NodeRoles`].
 
 use crate::data::PerSector;
+use crate::economy2::transport::closures::Triggers;
 use upstream_sim::quality::health::Outcome;
 use upstream_sim::water_use::allocate::{Allocation, Sector, ShortageReason};
 
@@ -492,6 +493,17 @@ pub struct SeasonSummary {
     /// tells the economic model in which weeks the capacity of `power_closed` is lost; empty: spread over the season.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub power_served: Vec<f64>,
+    /// What may close transport links in the season, with days from its start (`economy2::transport`); empty, and absent from the save,
+    /// without the links.
+    #[serde(default, skip_serializing_if = "Triggers::is_empty")]
+    pub transport: Triggers,
+}
+
+/// Largest volume that counts as a rounding residue where `total_m3` is requested in all, m3: a part in 10^12 of it (sums of
+/// daily volumes are exact to about 10^-13), at least a millilitre. The daily sums of the irrigation demand can leave 10^-13 m3
+/// in a season without irrigation; undelivered, that would be a complete shortage of the sector.
+pub fn rounding_m3(total_m3: f64) -> f64 {
+    (1e-12 * total_m3).max(1e-6)
 }
 
 impl SeasonSummary {
@@ -527,6 +539,7 @@ impl SeasonSummary {
             unit_supply: Vec::new(),
             power_closed: Vec::new(),
             power_served: Vec::new(),
+            transport: Triggers::default(),
         }
     }
 
@@ -535,10 +548,15 @@ impl SeasonSummary {
         self.delivered_m3[Sector::Household as usize] + self.delivered_m3[Sector::Industry as usize]
     }
 
+    /// Demand up to this volume is no demand but what rounding leaves ([`rounding_m3`]), m3.
+    pub fn rounding_m3(&self) -> f64 {
+        rounding_m3(self.requested_m3.iter().sum())
+    }
+
     /// Unserved share of a sector, 0 to 1 (0 when nothing was requested).
     pub fn shortage_frac(&self, s: Sector) -> f64 {
         let r = self.requested_m3[s as usize];
-        if r <= 0.0 {
+        if r <= self.rounding_m3() {
             0.0
         } else {
             (1.0 - self.delivered_m3[s as usize] / r).clamp(0.0, 1.0)
@@ -547,7 +565,7 @@ impl SeasonSummary {
 
     /// Unserved share of rural household demand; falls back to the household sector.
     pub fn rural_shortage_frac(&self) -> f64 {
-        if self.rural_requested_m3 <= 0.0 {
+        if self.rural_requested_m3 <= self.rounding_m3() {
             self.shortage_frac(Sector::Household)
         } else {
             (1.0 - self.rural_delivered_m3 / self.rural_requested_m3).clamp(0.0, 1.0)
@@ -575,7 +593,7 @@ impl SeasonSummary {
     /// Unserved share over a set of sectors, weighted by their demand.
     pub fn shortage_frac_of(&self, sectors: &[Sector]) -> f64 {
         let r: f64 = sectors.iter().map(|s| self.requested_m3[*s as usize]).sum();
-        if r <= 0.0 {
+        if r <= self.rounding_m3() {
             return 0.0;
         }
         let d: f64 = sectors.iter().map(|s| self.delivered_m3[*s as usize]).sum();
@@ -762,6 +780,7 @@ impl SummaryBuilder {
             food: crate::food::FoodSummary::default(),
             power_closed: Vec::new(),
             power_served: Vec::new(),
+            transport: Triggers::default(),
             unit_supply: self
                 .units
                 .unwrap_or_default()
@@ -860,5 +879,28 @@ mod tests {
         // Reasons add up to the shortage.
         let tot: f64 = s.reasons.iter().map(|r| r.shortage_m3).sum();
         assert!((tot - (400.0 + 1000.0)).abs() < 1e-9);
+    }
+
+    /// Autumn 2087 of a campaign on Austria: 1.6e-13 m3 of irrigation demand were left of rounding, and none was delivered.
+    #[test]
+    fn a_rounding_residue_is_no_shortage() {
+        use Sector::{Agriculture, Household, Livestock};
+        let mut s = SeasonSummary::calm(1.0e6);
+        s.requested_m3 = [0.0; 5];
+        s.requested_m3[Household as usize] = 2.0e8;
+        s.delivered_m3 = s.requested_m3;
+        s.requested_m3[Agriculture as usize] = 1.6e-13;
+        s.rural_requested_m3 = 1.6e-13;
+        s.rural_delivered_m3 = 0.0;
+        assert_eq!(s.shortage_frac(Agriculture), 0.0);
+        assert_eq!(s.shortage_frac_of(&[Agriculture, Livestock]), 0.0);
+        assert_eq!(s.rural_shortage_frac(), 0.0);
+        // Also without any other demand.
+        s.requested_m3[Household as usize] = 0.0;
+        assert_eq!(s.shortage_frac(Agriculture), 0.0);
+        // A small demand that stays dry is a shortage, a cubic metre in a country too.
+        s.requested_m3[Household as usize] = 2.0e8;
+        s.requested_m3[Agriculture as usize] = 1.0;
+        assert_eq!(s.shortage_frac(Agriculture), 1.0);
     }
 }

@@ -975,6 +975,30 @@ msgstr "Antrag abgelehnt, {1}"
 msgid "Motion not tabled, {}"
 msgstr "Antrag nicht eingebracht, {1}"
 
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "Road between {from} and {to} closed (days: {days:.0}, cause: {cause})."
+msgstr "Straße zwischen {1} und {2} gesperrt (Tage: {3}, Ursache: {4})."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "Railway between {from} and {to} closed (days: {days:.0}, cause: {cause})."
+msgstr "Bahnstrecke zwischen {1} und {2} gesperrt (Tage: {3}, Ursache: {4})."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "River between {from} and {to} closed to ships (days: {days:.0}, cause: {cause})."
+msgstr "Fluss zwischen {1} und {2} für Schiffe gesperrt (Tage: {3}, Ursache: {4})."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "Closed lines in the simulation this season: {}. Cost to the economy: about {lost:.1} million EUR."
+msgstr "Gesperrte Verbindungen in der Simulation in dieser Jahreszeit: {1}. Kosten für die Wirtschaft: rund {2} Millionen EUR."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "debris flow"
+msgstr "Mure"
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "heavy snowfall"
+msgstr "starker Schneefall"
+
 #: sim/upstream-godot/src/actions/trial.rs
 msgid "Flood damage"
 msgstr "Hochwasserschaden"
@@ -4018,6 +4042,10 @@ msgstr "Diese Karte hat keine Wirtschaftstabellen, daher läuft dieses Spiel ohn
 #: sim/upstream-game/src/economy2/mod.rs
 msgid "The economy tables of this map cannot be read, so this game runs without the economic model."
 msgstr "Die Wirtschaftstabellen dieser Karte sind nicht lesbar, daher läuft dieses Spiel ohne das Wirtschaftsmodell."
+
+#: sim/upstream-game/src/economy2/mod.rs
+msgid "This map has no tables of roads, railways and rivers for freight, so closed lines cost the economy nothing in this game."
+msgstr "Diese Karte hat keine Tabellen der Straßen, Bahnstrecken und Flüsse für den Güterverkehr. Gesperrte Verbindungen kosten die Wirtschaft in diesem Spiel deshalb nichts."
 
 #: sim/upstream-game/src/flood_maps.rs
 msgid "flood maps: empty table"

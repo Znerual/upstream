@@ -65,6 +65,8 @@ politics and, when it runs, the economic model. The front end (`work_preview.gd`
   table then holds means, with the range of the differences in brackets. The text says that this is not a forecast.
 - **Chance.** Both runs get the same random seeds at the start of every season, not those of the campaign. Within a season the draws
   can still part once the work has changed what happens, so small differences of events are not always an effect of the work.
+  Roads, railways and rivers that are closed now stay closed in both runs as long as in the campaign; which lines the borrowed weather
+  closes next, and for how long, is drawn from the seeds of the preview. The cost of closed lines is part of the lost output.
 - **What is shown.** First what the work is built for (`purpose`), then every other quantity that changes by more than 0.1 %. Water
   supply: delivered and missing water. Levees: damage and people. Retention: damage in the country, highest and lowest
   flow. Treatment: days with tap water within the guidelines and illness of the place. Wastewater and strips: phosphorus, nitrate. Rivers: status class. Plants:

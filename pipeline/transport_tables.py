@@ -332,9 +332,9 @@ def main() -> None:
     save("links.csv", pd.DataFrame(home + corridors.abroad(home)))
     save("link_units.csv", pd.DataFrame(units + corridors.river_units()))
     save("link_points.csv", pd.concat(corridors.open_points).round(1))
-    nodes = [(n[0], n[1], n[2], n[3], cfg["country"]) for n in cfg["nodes"]["value"]]
-    nodes += [(k, v[0], v[1], 0, v[2]) for k, v in cfg["abroad"].items()]
-    save("nodes.csv", pd.DataFrame(nodes, columns=["node", "lon", "lat", "state", "country"]))
+    nodes = [(n[0], n[1], n[2], n[3], cfg["country"], cfg["names"][n[0]]) for n in cfg["nodes"]["value"]]
+    nodes += [(k, v[0], v[1], 0, v[2], cfg["names"][k]) for k, v in cfg["abroad"].items()]
+    save("nodes.csv", pd.DataFrame(nodes, columns=["node", "lon", "lat", "state", "country", "name"]))
     year, aliases = cfg["year"], cfg["rail"]["aliases"]
     save("road_regions.csv", road_regions(eurostat(args.raw, "road_go_na_rl3g", year), eurostat(args.raw, "road_go_na_ru3g", year)))
     save("road_distance.csv", road_distance(eurostat(args.raw, "road_go_na_dctg", year)))
