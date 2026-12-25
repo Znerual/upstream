@@ -77,3 +77,8 @@ basin is identical with and without the model.
 - Levels 4 and 5 are one level. Level 4 is found on 58 % of its days, with 55 % false alarms, about as well as by the bulletin of the day before.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
 - No release, size, reach, forest or defence structures. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game.
+
+## 7. Cost
+
+Austria on the 10 km map, a winter season of 90 days: 0.43 s of one core; 0.14 s with all sixteen threads and 0.19 to 0.33 s with three, measured on an overloaded
+machine (load above 20 on 16 cores). Budget: 0.2 s. A save in winter grows from 20.1 to 21.4 MB.
