@@ -7,6 +7,8 @@ const DangerMap := preload("res://scripts/danger_map.gd")
 const DangerPanel := preload("res://scripts/danger_panel.gd")
 const Language := preload("res://scripts/language.gd")
 
+const LOW := 230.0  # greatest height of the folded panel, px
+
 var cases  # economy_window_checks.gd
 var main: Node
 
@@ -39,10 +41,21 @@ func run(p_cases) -> void:
 	layer.set_enabled(true)
 	_check(layer._drawing.links.size() == 2, "danger: %d lines below avalanche paths" % layer._drawing.links.size())
 	_check(not main.transport.enabled, "danger: the layer Transport stays on")
+	# The panel opens low, so that the country below it stays in sight; the details are one click away.
+	for r in [-1, 0, 1]:
+		layer.select(r)
+		await cases._walk(main, "danger, folded, region %d" % r)
+		_check(layer._panel.size.y <= LOW, "danger: the folded panel of region %d is %.0f px high" % [r, layer._panel.size.y])
+		_check(_has(_words(layer), DangerPanel.IN_SHORT) and _has(_words(layer), made.avalanche_disclaimer()), "danger: the folded panel of region %d does not say what the level is" % r)
+	layer.select(-1)
+	_button(layer, "Details").pressed.emit()
+	await main.get_tree().process_frame
 	await cases._walk(main, "danger, country")
 	_look(layer, "country")
 	_check(layer.day == MadeLevels.WORST, "danger: opens on day %d" % layer.day)
 	_check(layer.has_levels() and main.views.finding, "danger: the regions have no colour")
+	var texels: Texture2D = main.views.terrain_material.get_shader_parameter("find_units")
+	_check(texels.get_image() == null or range(main.sim.unit_count()).all(func(u): return int(texels.get_image().get_pixel(u, 0).b) == made.unit_region(u) + 1), "danger: the map does not know the region of every unit")
 	var button: Button = _button(layer, "Highest")
 	_check(button != null, "danger: no way to the highest day")
 	layer.set_day(20)
@@ -63,7 +76,7 @@ func run(p_cases) -> void:
 			var why: Dictionary = made.avalanche_why(r, d)
 			_check(_has(words, "No danger level on this day. The simulation gives them from November to April.") == why.is_empty(), "danger: region %d, day %d without a level" % [r, d])
 			if not why.is_empty():
-				_check(_has(words, why["level_name"]) and _has(words, "Likely problem in the simulation: %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
+				_check(_has(words, why["level_name"]) and _has(words, "Likely problem (simulated): %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
 				_check(_has(words, DangerPanel.where_text(why)) == (why["level"] > 1), "danger: where, region %d, day %d" % [r, d])
 			_look(layer, "region %d, day %d" % [r, d])
 	layer.select(1)
