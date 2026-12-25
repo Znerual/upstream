@@ -38,6 +38,10 @@ player's works, prices, migration and employment, with the trend of the Ageing R
 2. `pipeline/build_country.py regions/austria/country.toml` writes `economy/` into a country package when the region enables the model and the raw data are there; `--steps economy` adds it to an
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
+**Firm network.** `firm_network = true` in the same file of the region turns on the synthetic links between firms (section 6b) as one
+set: `chains.enabled`, `chains.share_by_link` and `chains.slow_links`. It is off, it needs the model, and it is illustrative, not
+calibrated. `chains.capacity_bound` and `shocks.stock_by_product` are not part of it; a `[replace]` table of the region sets them.
+
 | Table | Content | Made by |
 |---|---|---|
 | `coefficients.csv` | technical coefficients, domestic, 64 x 64 | Eurostat `naio_10_cp1700`, 2022 |
@@ -140,7 +144,7 @@ shares of all goods). A package without them works as before.
 
 - **Input of the solver** (`Disturbance::foreign`, a `foreign::Closure`): the share of the imports of a product from a group that does not arrive, and the share of the export demand of a group that is missing.
   `shocks.foreign_replacement` of what is missing comes from elsewhere. Imported inputs get stocks of their own in the first season with a closure (as many days as the domestic ones). What is closed cannot be ordered. An industry
-  whose scarcest critical input is an import produces what that stock allows; the loss has the cause `FOREIGN` ("Missing imports" on the page Why) and `Loss::imports` names the product. When the stocks are full again they are
+  whose scarcest critical input is an import produces what that stock allows; the loss has the cause `FOREIGN` ("Missing imports" on the page Why) and `Loss::imports` names the product, and the report of the season keeps the largest ones (`Losses::imports`: cell, product, share of the output of the country) for the line "No imports of: ..." on the page Why and for the tab Trade. When the stocks are full again they are
   dropped. Without a closure nothing changes, to the last bit (test `imports_matter_only_while_some_are_closed`).
 - **Seeded closures** (`foreign.events`, off): in the projection a closure starts with a constant chance (`event_interval_years`), for `event_seasons` seasons, of `event_share` of the imports of one good from one group; the
   good is drawn by the value of its imports that industries use, the group by its share. The draws come from a stream of their own. Off, because the record gives neither the frequency nor the size (entry 2026-12-25-03).
@@ -354,6 +358,14 @@ A **synthetic** network of the large firms, drawn from the seed of the campaign;
   (`chains.share_alpha`, `share_beta`; Dhyne, Kikkawa and Magerman 2022, Belgium). On the table of a failure the customers of a state are followed in `chains.share_classes` groups by share. Result (entry 2026-12-25-06, seeds 1 to
   5): the factor is a smooth function of the mean share; at the published values the 40 largest firms cost 1.10 to 1.18 times the same closure of their cells in sum (1.15 to 1.25 with `slow_links`), 1.21 (1.34) in the mean
   of the firms, 1.01 to 1.06 for the median firm and up to 6.6 for single ones. Diem et al. (2024) find 1.24, which was not used. The factor still moves with `shocks.stock_days`: 1.4 at 20 days, 1.0 at 45.
+- **As one set** (`firm_network = true` in the table of the region, section 1): `enabled`, `share_by_link` and `slow_links`. In twelve campaigns of Austria to 2100 (entry 2026-12-25-07) the set changes almost nothing:
+  a failed firm is closed by 0.3 in the solver, and with stocks of 30 days none of the 40 largest firms then lets a customer miss deliveries in twelve seasons, on any of three seeds. `takeover_share` (0.7) is game design, so
+  the takeover at once is what removes the effect, not a measurement.
+- **Capacity bound** (`chains.capacity_bound`, off): a failed named firm is either continued or closed as a whole (`chains::liquidated`, a draw by campaign, firm and generation; `1 - takeover_share` of the failures close). A continued
+  firm closes nothing in the solver. A closed one opens again at `recovery_per_quarter`, and its competitors take over what `shocks.spare_capacity` and the speed of the links allow. The firm layer keeps counting `1 - takeover_share` of
+  every failed firm, which is the mean of both cases. With a firm closed as a whole 22 to 25 of the 40 largest firms let customers miss deliveries, and the country loses 4.8 to 4.9 times the value added of the firm in a season
+  over three years (1.16 with the closure by 0.3), at most 0.19 % of the value added of a year in the first year (example, section "A failure followed for twelve seasons"). The share that closes is not calibrated: about three
+  quarters of bankrupt Swedish firms were sold as going concerns (Thorburn 2000), which is close to `takeover_share`, a value of game design.
 - **Cost with every switch on**: a loss season with one failed firm followed 4.1 to 5.0 ms (9.7 ms at most), with two 6.9 to 8.1 ms (14.5 ms at most); a season without a loss does not change.
 
 ## 6a. Industrial water (`water.rs`)
@@ -464,7 +476,9 @@ Read-only accessors. The tab Trade reads `product_sections`, `state_flows`, `par
 | `Model::export_shares` | Share of the exports of a product by group of partners |
 | `Model::firm_links(state, firm)` | Customers and main suppliers of a named firm in the network of the campaign: node, name, whether the name is generated, cell, million EUR a year. Every link is synthetic |
 | `Model::link_losses(report)` | For the share market (`market::step`, `LinkLoss`): what the failure of a counterpart costs a named firm in the season, log points; empty with the firm network off |
-| `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news; `None` with the firm network off. The news do not read it yet |
+| `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news (`news::Cause`); `None` with the firm network off |
+| `Model::lost_orders(state, firm, customer)` | Share of the output of a firm that the closed part of a customer bought over a link |
+| `Model::followed(state)` | The failed firms that are closed in the network: node, closed share, output of the firm over that of the country |
 | `Model::loss_without(state, firm, supplier)` | Share of the output of a season that the firm loses when the supplier is closed for it |
 
 | `Model::foreign_flows(section)` | Imports that the industries of a state use by group of partners, and exports by state and group, million EUR a year |

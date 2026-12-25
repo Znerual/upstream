@@ -382,6 +382,9 @@ pub struct NameParts {
 pub struct CountryRules {
     /// Switch of the whole model.
     pub enabled: bool,
+    /// The synthetic firm network as one switch: `chains.enabled`, `chains.share_by_link` and `chains.slow_links` on.
+    #[serde(default)]
+    pub firm_network: bool,
     /// Rules of the common table that the country replaces (same layout, any part of it).
     #[serde(default)]
     pub replace: toml::Table,
@@ -441,9 +444,15 @@ pub fn parse(common: &str, region: &str) -> Result<Option<(Rules, CountryRules)>
         toml::from_str(common).map_err(|e| format!("economy2.toml: {e}"))?;
     merge(&mut table, &country.replace);
     no_empty_source("", &table)?;
-    let rules: Rules = table
+    let mut rules: Rules = table
         .try_into()
         .map_err(|e| format!("economy2.toml: {e}"))?;
+    if country.firm_network {
+        let c = &mut rules.chains;
+        for switch in [&mut c.enabled, &mut c.share_by_link, &mut c.slow_links] {
+            switch.value = true;
+        }
+    }
     if country.sections.source.trim().is_empty() {
         return Err("economy2.toml: sections without a source".into());
     }
