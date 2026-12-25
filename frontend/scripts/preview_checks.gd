@@ -190,3 +190,6 @@ func _ends() -> void:
 	_expect(sure > 0, "no station has an uncertainty to show")
 	_expect(saved == _state(), "the preview of a station changed the campaign")
 	await _walk(main, "preview station")
+	_expect(not main.news._folded_layer.visible, "the folded newspaper lies on the build panel")
+	main.actions.select_tool("")
+	_expect(main.news._folded_layer.visible, "the folded newspaper does not come back")
