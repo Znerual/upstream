@@ -31,3 +31,16 @@ What was not blind: the quarterly rail tonnes of 2005 and 2024, the recovery sha
 gave for autumn 2024, the statements that lorries on the Brenner rose by 14 % in 1999 and that Tauern volumes grew by
 83 % from 1999 to 2024, and the Rastatt totals. Not read before the comparison: the Felbertauern study of 2018, the
 report on the Tyrolean losses of 2005 (Pfurtscheller 2014) and the pass volumes of 1999 and 2000.
+
+## Predictions written before the held-out sources were opened
+
+Second run of the prototype (after the first, two changes that no closure record motivated: interstate tonnes limited to
+the national tonnes carried over more than 50 km, and no through lorries on the Felbertauern, Pass Thurn, Reschen and
+Fernpass roads).
+
+- Tauern motorway closed (29 May to end of August 1999, volumes of 2024): 68 % of its tonnes move to the Brenner, 15 % to the
+  Schoberpass, 16 % to the Felbertauern; +75 km, +1.1 h and EUR 7.6 per tonne.
+- Felbertauern road closed (77 days of 2013): 83 % of the goods move to the Tauern motorway, 12 % to the Brenner; no extra
+  distance on average for goods, EUR 0.4 million.
+- Arlberg railway closed (102 days of 2005): 1.07 million t affected, +86 km by rail; 0.64 million t move to the road (420
+  loaded lorries a day), EUR 13.3 million, 0.35 billion tkm less by rail.
