@@ -166,8 +166,10 @@ play() {
     shift 7
     mkdir -p "$to"
     rm -f "$to"/*.msgpack
+    # The flood record of a package (over 2 minutes for Austria) is kept beside the program. In the common folder of the user there
+    # is one file per package, and programs of different source, as main and the branch are, overwrite that of each other.
     env UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu RAYON_NUM_THREADS="$threads" UPSTREAM_REGIONS="$regions" UPSTREAM_SAVE_DUMP="$to" \
-        "$@" "$program" compare "$package" "$before" "$after" "$run" | tee "$to/run.log"
+        UPSTREAM_CACHE_DIR="$(dirname "$program")/records" "$@" "$program" compare "$package" "$before" "$after" "$run" | tee "$to/run.log"
 }
 # met FOLDER NUMBER: from the line "simulated economy after the save" of a run its seasons (1), winters (2), summers (3),
 # transport closures (4) and the loss in million EUR (6).
