@@ -23,7 +23,8 @@ climate_patterns (the pattern scaling of the climate layer fitted over the count
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), economy (the tables of the economic model in economy/ of the package, when economy2.toml of the region enables it or with
 `--economy SOURCE`; build_region.install_economy), transport (the transport links in transport/ of the package; only with
-`[sources] transport` or `--transport SOURCE`; build_region.install_transport), display (the game package in data/export/<name>/ or --out: 1 km display
+`[sources] transport` or `--transport SOURCE`; build_region.install_transport), avalanche (the tables of the avalanche model in avalanche/ of the package; only
+with `[sources] avalanche` or `--avalanche SOURCE`; build_region.install_avalanche), display (the game package in data/export/<name>/ or --out: 1 km display
 terrain, national borders, units with their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
@@ -55,7 +56,7 @@ STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homoge
          "glacier_balance", "zones",
          "seeds", "sets", "validate", "population", "energy",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
-         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "transport",
+         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "transport", "avalanche",
          "display"]
 
 
@@ -1150,6 +1151,8 @@ class Country:
             br.install_economy(out, self.config["country"])
         if self.with_transport():
             br.install_transport(out, self.config["country"])
+        if self.with_avalanche():
+            self.install_avalanche(out)
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
@@ -1167,6 +1170,19 @@ class Country:
         out = self.out or ROOT / "data/export" / self.name
         if self.with_transport() and (out / br.MANIFEST).exists():
             br.install_transport(out, self.config["country"])
+
+    def avalanche(self):
+        """Tables of the avalanche model (build_region.install_avalanche, opt-in), put into an existing package."""
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_avalanche() and (out / br.MANIFEST).exists():
+            self.install_avalanche(out)
+
+    def install_avalanche(self, out: pathlib.Path):
+        br.install_avalanche(out, self.config["country"], self.units(), self.dir / "era5land-raw", self.dir / "avalanche")
+
+    def with_avalanche(self) -> bool:
+        """Whether the country opted in to the avalanche model (`[sources] avalanche` in region.toml or `--avalanche`)."""
+        return "avalanche" in self.region["sources"]
 
     def with_transport(self) -> bool:
         """Whether the country opted in to the transport links (`[sources] transport` in region.toml or `--transport`)."""
@@ -1423,6 +1439,9 @@ def main() -> None:
     parser.add_argument("--transport", metavar="SOURCE",
                         help="opt in to the tables of the transport links (gip-eurostat) without [sources] transport in "
                              "region.toml: steps transport and display")
+    parser.add_argument("--avalanche", metavar="SOURCE",
+                        help="opt in to the tables of the avalanche model (eaws-wlv) without [sources] avalanche in "
+                             "region.toml: steps avalanche and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     if args.energy:
@@ -1431,6 +1450,8 @@ def main() -> None:
         country.region["sources"]["economy"] = args.economy
     if args.transport:
         country.region["sources"]["transport"] = args.transport
+    if args.avalanche:
+        country.region["sources"]["avalanche"] = args.avalanche
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     country.threads, country.batch = args.threads, args.batch
     if args.validation_folder:

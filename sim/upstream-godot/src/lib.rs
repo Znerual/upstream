@@ -9,6 +9,7 @@
 pub mod actions;
 pub mod actions_api;
 mod analysis_api;
+pub mod avalanche_game;
 pub mod borders;
 pub mod calendar;
 pub mod climate_api;
@@ -76,6 +77,7 @@ pub mod subdaily_game;
 pub mod supply_quality;
 pub mod terrain;
 pub mod time;
+mod trial_api;
 pub mod views;
 mod views_godot;
 pub mod water;

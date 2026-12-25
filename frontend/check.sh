@@ -34,7 +34,7 @@ user_data="$(mktemp -d)"
 failed="$user_data/failed"  # one file per failed step: the steps run in processes of their own
 mkdir "$failed"
 trap 'rm -rf "$user_data"; [[ -n "${UPSTREAM_CHECK_LOGS:-}" ]] || rm -rf "$logs"' EXIT
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # seconds_since START: seconds since a value of EPOCHREALTIME, one decimal.
 seconds_since() { awk -v a="${1/,/.}" -v b="${EPOCHREALTIME/,/.}" 'BEGIN { printf "%.1f", b - a }'; }
@@ -131,6 +131,7 @@ economy_steps() {
     step economy_refused "ECONOMY OK" env UPSTREAM_DATA="$fixture/ybbs-opponitz" UPSTREAM_ECONOMY=off "${gd[@]}" res://scripts/economy_checks.gd
     save_steps economy_ UPSTREAM_DATA="$fixture/ybbs-opponitz"
     step economy "ECONOMY OK" env "${economy_game[@]}" "${gd[@]}" res://scripts/economy_checks.gd
+    step preview_economy "PREVIEW OK" env "${economy_game[@]}" "${gd[@]}" res://scripts/preview_checks.gd
     step economy_language "ECONOMY OK" env "${economy_game[@]}" "${gd[@]}" res://scripts/economy_language_checks.gd
     rm -rf "$fixture"
 }
@@ -178,6 +179,9 @@ together step smoke_modes "SMOKE MODES OK" "${gd[@]}" res://scripts/smoke_modes.
 together step explain "EXPLAIN OK" "${gd[@]}" res://scripts/explain_checks.gd
 together step explain_stress "EXPLAIN OK" env UPSTREAM_DEMAND_STRESS=1500 UPSTREAM_DEV_PRESET=gauges,weather,groundwater_model \
     "${gd[@]}" res://scripts/explain_checks.gd
+# The preview "with and without the work" (docs/modules/actions.md): beside the running game, and it leaves the save as it was.
+together step preview "PREVIEW OK" "${gd[@]}" res://scripts/preview_checks.gd
+together step preview_de "PREVIEW OK" env UPSTREAM_LANG=de "${gd[@]}" res://scripts/preview_checks.gd
 # The search for regions and the first goals (docs/modules/analysis.md).
 together step analysis "ANALYSIS OK" "${gd[@]}" res://scripts/analysis_checks.gd
 together step smoke_climate "SMOKE CLIMATE OK" "${gd[@]}" res://scripts/smoke_climate.gd

@@ -1024,6 +1024,41 @@ impl Package {
         Ok(())
     }
 
+    /// The same package with other days (a trial run, `game/fork.rs`): everything but the weather, whose size is most of it.
+    pub(crate) fn with_days(
+        &self,
+        dates: Vec<Date>,
+        forcing: Vec<f32>,
+        observed_m3s: Vec<f64>,
+    ) -> Self {
+        Self {
+            dates,
+            forcing,
+            observed_m3s,
+            reaches: self.reaches.clone(),
+            geometry: self.geometry.clone(),
+            links: self.links.clone(),
+            outlet: self.outlet,
+            params: self.params.clone(),
+            aquifer: self.aquifer.clone(),
+            karst: self.karst.clone(),
+            velocity_reference_km2: self.velocity_reference_km2,
+            channel_routing_km2: self.channel_routing_km2,
+            local_store: self.local_store,
+            zones: self.zones.clone(),
+            owners: self.owners.clone(),
+            saline: self.saline.clone(),
+            elevation_m: self.elevation_m.clone(),
+            latitude_deg: self.latitude_deg.clone(),
+            karst_share: self.karst_share.clone(),
+            percolation: self.percolation.clone(),
+            precipitation_factor: self.precipitation_factor.clone(),
+            aquifer_pattern: self.aquifer_pattern.clone(),
+            pet_co2_rise: self.pet_co2_rise.clone(),
+            start: self.start,
+        }
+    }
+
     /// [`Package::forcing`] for a range of day indices.
     pub fn forcing_days(&self, days: std::ops::Range<usize>) -> Vec<Vec<Forcing>> {
         days.map(|d| self.forcing(d)).collect()

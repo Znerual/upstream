@@ -250,6 +250,13 @@ pub struct Report {
     pub water_costs: Option<costs::WaterCosts>,
 }
 
+impl State {
+    /// Draws of the cycle from here on from another stream (a trial run must not show the luck of the campaign).
+    pub fn reseed(&mut self, seed: u64) {
+        self.rng = seed ^ STREAM;
+    }
+}
+
 /// Prices of a season against a path with normal inflation, percent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PriceReport {

@@ -1,0 +1,48 @@
+# Avalanche danger of Austria (docs/modules/avalanche.md). The physics is in regions/common/avalanche.toml; the tables come with a package that
+# has the folder avalanche/ (pipeline step `avalanche`).
+
+# Off: nothing of the model is computed or saved.
+enabled = false
+
+# Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
+# quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).
+[crest_wind]
+a = 1.30
+b_per_km = 1.15
+max_km = 0.7
+
+# Sources of the tables (pipeline/avalanche_tables.py): warning regions in force on this day, folders below data/raw.
+[tables]
+regions = "eaws-regions"
+regions_on = "2026-10-01"
+paths = "wlv-avalanche/WLV_EZG_LA_GPKG.gpkg"
+path_id = "WLK-ID"
+
+[region]
+# Wind over open slopes against ERA5-Land at 10 m (exp(1.30), the crest factor at the height of the surroundings).
+slope_wind = 3.67
+# Solar time minus UTC at 12 degrees east, hours.
+solar_offset_h = 0.8
+# Law of the danger level: limits between the levels and weights of the features. Fitted on 13 winters of the danger levels of the Avalanche
+# Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game (docs/research/avalanche.md, section 13).
+# The result is a simulation and no official bulletin.
+cuts = [-1.9372, -0.4052, 2.9194]
+
+[region.features]
+new_snow_1d = [0.129826, 0.289142, -0.23274]
+new_snow_3d = [0.196981, 0.318917, 0.19214]
+new_snow_3d_root = [0.326581, 0.300543, 0.95417]
+season_sin = [0.545834, 0.460375, -0.23337]
+season_cos = [0.518449, 0.470458, -0.11649]
+natural_mean = [-0.843863, 0.35057, 1.662]
+natural_worst = [-0.68063, 0.359924, -0.92465]
+skier_mean = [-0.258763, 0.271279, -0.5202]
+skier_worst = [-0.0803631, 0.242191, 0.74519]
+persistent = [-0.865041, 0.778082, 0.19663]
+wet = [0.00520759, 0.00692282, 0.084896]
+wetting = [0.0157454, 0.0468863, 0.13585]
+depth = [1.23744, 0.430558, 0.00039262]
+natural_worst_exp = [0.560259, 0.192783, -0.3574]
+rain_root = [0.105193, 0.208834, -0.12778]
+drift_1d_root = [0.104096, 0.189864, -0.046151]
+drift_3d_root = [0.163347, 0.209719, 0.40386]

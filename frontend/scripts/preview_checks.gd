@@ -1,0 +1,163 @@
+extends "res://scripts/theme_checks.gd"
+## Check of the preview "with and without a work" (docs/modules/actions.md) in the real game. Prints PREVIEW OK or PREVIEW FAIL.
+##   godot --headless --path frontend -s res://scripts/preview_checks.gd
+##
+## The button of the build panel starts it; the game draws on while it runs; the table comes in the end, with its horizon
+## and the words "not a forecast"; the save is bit for bit the one before; another place, another tool and the next season end
+## it; a station has none. The panel is walked by the design rules of theme_checks.gd. With UPSTREAM_LANG=de in German.
+
+const WorkPreview := preload("res://scripts/work_preview.gd")
+## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
+const HEADER_AT := 12
+## A frame while the preview runs, ms: far from the seconds a season takes on the main thread, and generous for a busy machine.
+const LONGEST_FRAME := 400.0
+
+var main: Node
+var _german := false
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		failures.append(what)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _run() -> void:
+	for f in Style.all_fonts():
+		_fonts[_font_key(f)] = true
+	for pair in [["UPSTREAM_THEME_CHECK", "1"], ["UPSTREAM_INTRO", "0"], ["UPSTREAM_AUTOSAVE", "0"], ["UPSTREAM_DEV_KEEP_OFFICE", "1"]]:
+		OS.set_environment(pair[0], pair[1])
+	_german = OS.get_environment("UPSTREAM_LANG") == "de"
+	root.size = Vector2i(1440, 810)
+	var scene: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(scene)
+	for i in 12000:
+		await process_frame
+		if scene.get("intro") != null:
+			main = scene
+			break
+	if main == null:
+		_expect(false, "the game did not start")
+	else:
+		await _cases()
+	for child in root.get_children():
+		child.queue_free()
+	await _frames(4)
+	for f in failures.slice(0, 40):
+		printerr("PREVIEW FAIL " + f)
+	if failures.is_empty():
+		print("PREVIEW OK")
+	quit(0 if failures.is_empty() else 1)
+
+
+## The state of the campaign as it is saved, without the header (it holds the time of saving).
+func _state() -> PackedByteArray:
+	var path := ProjectSettings.globalize_path("user://preview-check-%d.upsave" % OS.get_process_id())
+	var err: String = main.actions.api.save_campaign(path, "check", "check", "", true)
+	_expect(err == "", "cannot save: " + err)
+	var b := FileAccess.get_file_as_bytes(path)
+	DirAccess.remove_absolute(path)
+	return b.slice(HEADER_AT + 4 + b.decode_u32(HEADER_AT), b.size() - 32)
+
+
+## All visible text of the preview.
+func _text() -> String:
+	var out := PackedStringArray()
+	for l in main.action_panels._preview_box.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree():
+			out.append(l.atr(l.text))
+	return "\n".join(out)
+
+
+## First unit where the tool can build.
+func _place(tool: String) -> int:
+	main.actions.select_tool(tool)
+	for unit in main.sim.unit_count():
+		main.actions.pick(unit)
+		if main.actions.quote()["ok"]:
+			return unit
+	return -1
+
+
+## Starts the preview and waits for its end; returns the longest frame, ms.
+func _play() -> float:
+	var panels = main.action_panels
+	panels.show_preview()
+	var longest := 0.0
+	var last := Time.get_ticks_usec()
+	for i in 100000:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		longest = maxf(longest, (now - last) / 1000.0)
+		last = now
+		if not panels.work_preview.running():
+			break
+	return longest
+
+
+func _cases() -> void:
+	var api = main.actions.api
+	var panels = main.action_panels
+	main._advance()
+	main._advance()
+	await _frames(2)
+	for tool in ["wells", "flood_protection", "reservoir"]:
+		var unit := _place(tool)
+		if unit < 0:
+			print("no place for ", tool)
+			continue
+		var before := _state()
+		var asked: int = main.actions.previews
+		var longest: float = await _play()
+		print("%s at unit %d: longest frame %.0f ms" % [tool, unit, longest])
+		_expect(longest < LONGEST_FRAME, "%s: a frame of %.0f ms while the preview runs" % [tool, longest])
+		_expect(main.actions.previews == asked + 1, "%s: the guided tour does not see the preview" % tool)
+		_expect(before == _state(), "%s: the preview changed the campaign" % tool)
+		var s: Dictionary = api.trial_state()
+		_expect(s.get("error", "none") == "" and s.get("done", 0) == s.get("courses", -1), "%s: not finished: %s" % [tool, s])
+		_expect(int(s.get("played", 0)) == int(s.get("steps", -1)), "%s: the progress does not end at its full length" % tool)
+		_expect(s.has("flood") == (tool == "flood_protection"), "%s: the design flood" % tool)
+		var ids: Array = s["rows"].map(func(r): return r["id"])
+		for id in ids:
+			_expect(WorkPreview.QUANTITIES.has(id), "%s: no name for the quantity %s" % [tool, id])
+		_expect(ids.has("gdp") == api.economy_on() and ids.has("lost_output") == api.economy_on(), "%s: the figures of the economy" % tool)
+		var text := _text()
+		_expect(text.contains("follows in" if not _german else "folgt ab") == (api.economy_on() and not main.economy.structure()), "%s: the years of the economy: %s" % [tool, text])
+		_expect(text.contains("Prognose" if _german else "ot a forecast"), "%s: does not say that it is no forecast: %s" % [tool, text])
+		if not _german:
+			for part in ["seasons from", "Without", "With", "Difference", "building cost"]:
+				_expect(text.contains(part), "%s: '%s' is missing in: %s" % [tool, part, text])
+		await _walk(main, "preview " + tool)
+	await _ends()
+
+
+## What ends a preview, and what has none.
+func _ends() -> void:
+	var api = main.actions.api
+	var panels = main.action_panels
+	var unit := _place("wells")
+	panels.show_preview()
+	await _frames(2)
+	_expect(panels.work_preview.running(), "the preview does not start")
+	main.actions.pick(unit + 1 if unit + 1 < main.sim.unit_count() else unit - 1)
+	await _frames(2)
+	_expect(api.trial_state().is_empty(), "another place leaves the old preview running")
+	_place("wells")
+	panels.show_preview()
+	await _frames(2)
+	main.actions.select_tool("")
+	await _frames(2)
+	_expect(api.trial_state().is_empty(), "closing the tool leaves the preview running")
+	_place("wells")
+	panels.show_preview()
+	await _frames(2)
+	main._advance()
+	await _frames(2)
+	_expect(api.trial_state().is_empty(), "the next season leaves the old preview running")
+	main.actions.select_tool("")
+	_expect(api.start_trial("station", {"type": "rain_gauge", "unit": 0}) != "", "a station has a preview of the water")
+	_expect(api.trial_state().is_empty(), "a refused preview left something behind")

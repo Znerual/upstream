@@ -280,6 +280,13 @@ func order() -> String:
 	return err
 
 
+## Starts the preview "with and without the work" of the current tool (work_preview.gd); "" or why there is none.
+func start_trial() -> String:
+	previews += 1
+	return api.start_trial(kind(), params())
+
+
+## The slower preview of the water alone: the range of the river flow over 24 courses of the weather.
 func preview() -> Dictionary:
 	previews += 1
 	return api.preview(kind(), params())
