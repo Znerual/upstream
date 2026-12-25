@@ -292,6 +292,18 @@ largest town (`sites.gd place_of`).
 
 **Windows and enlarged charts take the stage** with a paper scrim over everything behind them.
 
+**Panels of the map layers.** The replay of the weather, "Avalanche danger", "Transport" and the regions coloured from
+the Economy window look and behave alike (`panel_parts.gd`, `escape.gd`; check: `panel_checks.gd`):
+
+- From top to bottom: a Kalam title, the key, the finding, small notes, a row of quiet buttons. The last button is "Hide".
+- A key is one flow of entries: the swatch, 4 px, then the word in "small" with a capital first letter. An entry wraps as
+  a whole. A plain colour is a wash of 26 x 14 px in a pen outline. The map in the tab Trade uses the same key.
+- Made by the game: a name or a heading takes "(simulated)" behind it; a sentence says "simulated".
+- Under "Over the map" the layers stand in the order weather, avalanche danger, transport (`views.gd OVERLAYS`).
+- Escape closes one thing with every press, the topmost first: an enlarged chart, a window, the build tool, the summary of
+  the season, the replay of the weather, a layer, the colours of the Economy window. It does the same as the button
+  "Close", "Dismiss" or "Hide" there. The docks stay, and so does a search for regions, because ending it loses its conditions.
+
 **Progressive disclosure.** Top bar, one row in three zones: the season with Next season; the figures
 (reserve, approval, influence, stations); the tools Find, Build, Research, Law, Supply, Budget, World,
 News and Menu (section 10). Build, World and Menu unfold a tray. Report: headline, figures, at most six briefs (many messages of

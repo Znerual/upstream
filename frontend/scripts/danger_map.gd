@@ -221,7 +221,7 @@ func _show() -> void:
 		severity.append(0.1 + 0.9 * (l - 1) / (LEVELS - 1) if l > 0 else 0.0)
 	var unknown := PackedByteArray()
 	unknown.resize(severity.size())
-	_views.set_find(severity, unknown, shown, TITLE, Style.DANGER)
+	_views.set_find(severity, unknown, shown, TITLE, Style.DANGER, _unit_regions)
 	_drawing.camera = _camera
 	_drawing.levels = levels[day] if shown else PackedByteArray()
 	_drawing.selected = region

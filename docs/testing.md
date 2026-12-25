@@ -52,31 +52,59 @@ Tests of determinism, saves, the water balance, licences, the language and publi
 
 ## Save identity
 
-`scripts/gate.sh identity` plays a campaign with `save_check compare` on `ybbs-greimpersdorf` (560 and 30 seasons) and on `austria`
-(12 and 4 seasons), saves it and lets a new process continue (`docs/modules/save.md`). The resumed run must equal the
-uninterrupted one, and both must equal the runs of main byte by byte. Main is the merge base of the branch with `main`; its
-program and its runs are made once per commit and package and kept in `~/.cache/upstream-gate` (`UPSTREAM_GATE_CACHE`) for all
-worktrees, the last five commits.
+`scripts/gate.sh identity` plays three campaigns with `save_check compare`, saves each and lets a new process continue
+(`docs/modules/save.md`):
+
+| Campaign | Seasons before and after the save | What it is there for |
+|---|---|---|
+| `ybbs-greimpersdorf` from 1950 | 560 and 30 | a long game: works, laws, research, the climate far into the projection |
+| `austria` from 1950 | 12 and 4 | the country with its record years |
+| `austria` from 2023 | 22 and 6 | the years in which the economic model acts on the game, from spring 2028, with the transport links |
+
+The resumed run must equal the uninterrupted one, and both must equal the runs of main byte by byte. Main is the merge base of the
+branch with `main`; its program and its runs are made once per commit, package and length and kept in `~/.cache/upstream-gate`
+(`UPSTREAM_GATE_CACHE`) for all worktrees, the last five commits.
+
+The third campaign starts in 2023 because the game takes no later start than the last year of the record. The save lies before the
+autumn of 2028, which has the first closures of transport links with this seed. `save_check` counts what the simulated economy did after
+the save, and the gate fails unless it had two winters, a summer, a closed link and a loss above zero. When a change
+of the weather or of the draws leaves the campaign without a closure, choose other seasons in `identity()` of `scripts/gate.sh`.
 
 | Option of `merge` and `identity` | What it adds or changes |
 |---|---|
-| `--changed-results` | a difference from main is a note, not a failure |
-| `--economy off` | the Austria campaign with the economic model refused (`UPSTREAM_ECONOMY=off`) must equal that of main |
-| `--with FILE:KEY=VALUE,...` | the Austria campaign with these values in a copy of `regions/`, e.g. `--with austria/market:enabled=true,common/economy2:chains.enabled=true`: resumed equals uninterrupted. Can be given several times, one campaign each |
-| `--start YEAR` | the campaigns of the two options above, and the defaults against main, from this year on |
+| `--changed-results` | a difference from main is a note, not a failure. The Austria campaign from 2023 must then differ from main |
+| `--economy off` | Austria from 2023 with the economic model refused (`UPSTREAM_ECONOMY=off`) must equal that of main |
+| `--with FILE:KEY=VALUE,...` | Austria from 2023 with these values in a copy of `regions/`, e.g. `--with austria/market:enabled=true,common/economy2:chains.enabled=true`: resumed equals uninterrupted. Can be given several times, one campaign each |
+| `--start YEAR`, `--seasons N` | one more Austria campaign against main, and the two options above on it. Default: from 2023, 28 seasons; the last 6 come after the save. Example: `--seasons 32` ends in winter 2030/31 |
+
+`--start` takes the years of the record of the package (1950 to 2023); the script refuses others at once. The simulated economy begins
+in spring 2028, so 16 seasons from 2023 meet nothing of it, and 28 are the least with two winters.
 
 What the results prove:
 
-- The default campaigns are short on the country package: 16 seasons from 1950. A model that starts later or an event that did
-  not happen there is not covered. A change of such a part needs `--start`, and its own tests.
-- `--changed-results` turns the comparison with main off, no more. It does not prove that a result changed, that it changed only
-  where it was meant to, or that the new result is right. When the saves equal main all the same, the note "this campaign does not
-  reach the change" says that the campaign tested nothing of it: the package has no tables for the model, the years do not
-  fit, or a switch is off. What still fails with it is a resumed run that differs from the uninterrupted one.
-- `--with` fails when the switches change nothing against the defaults, for the same reasons. It does not compare with main.
-- The hourly electricity balance and the outages read tables of the package (folder `energy`). The Austria package of 2026-12-25 has
-  none, so `--with austria/power_balance:enabled=true,austria/outage:enabled=true` fails as a switch without an effect.
-- `ybbs-greimpersdorf` has no tables of the economic model, so only the Austria campaign plays with it.
+- `--changed-results` turns the comparison with main off. It does not prove that a result changed only where it was meant to, or that
+  the new result is right. When a campaign that reaches the simulated economy equals main all the same, the gate fails: the claim is
+  wrong, or the change does not take part (no tables in the package, a switch that is off). A campaign that does not reach these years says
+  so in a note. A branch that changes nothing in Austria after 2023 goes without the flag; if the Ybbs or the record years differ then,
+  that failure is the change, and the report of the branch has to say so.
+- `--with` fails when the switches change nothing against the defaults. It does not compare with main.
+
+## What the gate does not cover
+
+- **Models without tables in the package.** The hourly electricity balance and the outages read the folder `energy` of the package, and
+  the Austria package of 2026-12-25 has none. They have their unit tests, but no campaign of the gate plays with them, and
+  `--with austria/power_balance:enabled=true,austria/outage:enabled=true` fails as a switch without an effect. The packages of the Ybbs
+  have no tables of the economic model.
+- **Models that are switched off** (`regions/austria/*.toml`), unless `--with` names them.
+- **Previews.** The preview of a work is checked on the synthetic basin (`actions/trial_tests.rs`) and on `ybbs-opponitz`
+  (`preview_checks.gd`), that it runs and leaves the save as it was. Nobody compares its figures with main or with a played campaign on
+  the country.
+- **Views.** The frontend checks load the views on `ybbs-opponitz` without a window and read their texts and the size of their boxes. The
+  economic windows run on invented tables. Only the borders and the continent are checked on the country package too. No check looks at a
+  picture. A change of a view needs a look at a screenshot (`frontend/README.md`).
+- **Right results.** Equal to main means unchanged, not right. That is what `docs/validation/` is for.
+- **Later years and other runs.** Austria is not played beyond the winter of 2029/30, and only seed 1 and the standard campaign are
+  played, no scenario and no sandbox. The frame rate, the memory and the time of a season are not measured.
 
 ## Tests that need a package
 
@@ -101,8 +129,11 @@ UPSTREAM_DATA=$PWD/data/export/ybbs-opponitz cargo test --release -p upstream-go
 | `frontend/check.sh` without its build | 261 s | 93 to 117 s |
 | `frontend/check.sh fast` with its build, after an edit | 171 s | 34 s |
 | build of the library, cold / after an edit | 251 s / 127 to 160 s | the same; nothing to build after an edit in `tests.rs` or `*_tests.rs` |
-| save identity, branch | 235 s | 225 s (104 s when the library has not changed since the last run) |
-| save identity, main | built and played by every branch | once per commit of main: 200 to 250 s for the build and 235 s for the runs |
+| save identity, nothing to build, runs of main and flood record kept | 235 s (Ybbs and one Austria campaign, with the build) | 248 s, with the campaign from 2023 |
+| save identity, new commit of main and changed library | the same for every branch | 977 s: two builds, the runs of main and of the branch, two flood records |
+
+The campaigns alone, with the flood record kept (3 threads, load 9 to 16): Ybbs 35 s (34 s of processor time), Austria from 1950 81 s
+(93 s), Austria from 2023 129 s (157 s).
 
 In processor time the same tests fall from 380 s to 158 s (the optimised simulation crate, at the same or a higher load), and the
 default run without the slow tier takes 107 s.
@@ -112,15 +143,18 @@ the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
 
 | Stage | 3 threads | 1 thread |
 |---|---|---|
-| tests | 47 s | 107 s |
-| slow tier | 30 s | 85 s |
-| frontend, every step | 103 to 124 s | 338 s |
-| identity (Ybbs and Austria) | 112 to 126 s | about 400 s (489 s measured with one `--with`) |
-| all of the merge tier | about 5 minutes | about 16 minutes |
+| tests | 22 to 47 s | 107 s |
+| slow tier | 28 to 43 s | 85 s |
+| frontend, every step | 96 to 124 s | 338 s |
+| identity | 248 s | not measured with the campaign from 2023; about 400 s without it |
+| all of the merge tier | 431 s | not measured; about 16 minutes without the campaign from 2023 |
 
-Add for compiling after an edit about 2 minutes for the library and the tests, 3 to 5 minutes when nobody has built this commit of
-main yet, and about 130 s when the sources of the library changed, for the flood record of the Austria package. Each option of the
-identity costs one Austria campaign more (65 to 200 s), and `--economy off` and `--start` one of main the first time.
+The whole merge tier took 1406 s right after a merge of a new main (load about 20), 977 s of it the identity.
+
+Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
+package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
+played too, with its own flood record; a new export of the package counts as a new package. Each option of the identity costs one
+campaign from 2023 more, and `--economy off`, `--start` and `--seasons` one of main the first time.
 `CARGO_BUILD_JOBS` (4) sets the compiler alone. Beside a long campaign take `GATE_THREADS=1`; the result is the same.
 
 What decides the time:

@@ -1288,10 +1288,6 @@ msgid "Emergency power of food stores"
 msgstr "Notstrom der Lebensmittellager"
 
 #: regions/common/explain.toml
-msgid "Flood"
-msgstr "Hochwasser"
-
-#: regions/common/explain.toml
 msgid "Flooded places this season"
 msgstr "Überflutete Orte in dieser Jahreszeit"
 
@@ -1366,10 +1362,6 @@ msgstr "Hier nicht gemessen: {1}."
 #: regions/common/explain.toml
 msgid "what happens in soil and groundwater"
 msgstr "was in Boden und Grundwasser geschieht"
-
-#: regions/common/explain.toml
-msgid "Rain"
-msgstr "Regen"
 
 #: regions/common/explain.toml
 msgid "Land"
@@ -1662,6 +1654,10 @@ msgstr "Gesperrte Verbindungen in dieser Jahreszeit: {1}. Sie kosten die Wirtsch
 #: regions/common/explain.toml
 msgid "Days: {n}"
 msgstr "Tage: {1}"
+
+#: regions/common/explain.toml
+msgid "still closed"
+msgstr "noch gesperrt"
 
 #: regions/common/explain.toml
 msgid "Other closures, each with a smaller cost: {n}."
