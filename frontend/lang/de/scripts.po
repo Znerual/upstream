@@ -1812,16 +1812,16 @@ msgid "The level matches the official bulletins of past winters on about 57 % of
 msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
 
 #: frontend/scripts/danger_panel.gd
-msgid "For information only: the level closes no road or railway and causes no damage in the game."
-msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht im Spiel keinen Schaden."
+msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
+msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
 msgid "No danger levels in this season. The simulation gives them from November to April."
 msgstr "Keine Gefahrenstufen in dieser Jahreszeit. Die Simulation gibt sie von November bis April."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Roads and railways below avalanche paths: %d. Whether snow closes them follows another rule, the snowfall of three days."
-msgstr "Straßen und Bahnstrecken unter Lawinenstrichen: {1}. Ob Schnee sie sperrt, folgt einer anderen Regel, dem Schneefall von drei Tagen."
+msgid "Roads and railways below avalanche paths: %d"
+msgstr "Straßen und Bahnstrecken unter Lawinenstrichen: {1}"
 
 #: frontend/scripts/danger_panel.gd
 msgid "Avalanche danger, simulated"

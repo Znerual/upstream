@@ -10,9 +10,9 @@ const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
 
 const SKILL := "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
-const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage in the game."
+const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 const NO_LEVELS := "No danger levels in this season. The simulation gives them from November to April."
-const LINES := "Roads and railways below avalanche paths: %d. Whether snow closes them follows another rule, the snowfall of three days."
+const LINES := "Roads and railways below avalanche paths: %d"
 const FACING := ["north", "east", "south", "west"]
 ## Regions named for a day of the country.
 const NAMED := 6

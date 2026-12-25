@@ -181,7 +181,7 @@ The layer "Avalanche danger" stands under "Over the map" in games with the dange
 - **Bulletin of a region**, after a click on the map or on a name: level, slope direction and height where the main problem is largest, the main problem, the weather and the snow behind it (`avalanche_why`), and the days of the season at each level.
 - **Roads and railways** below avalanche paths, with the mark of the layer "Transport". The two layers take turns, so that no closed line looks like the result of a level.
 
-The panel says in every state: simulated and not an official bulletin; the level matches the official ones on about 57 % of days (57.0 % in the winters used to develop the model, 58.0 % in four winters never seen, `avalanche.md`, section 0); it predicts no single avalanche; it closes no line and causes no damage in the game. Seasons without levels (summer, most of autumn) say so.
+The panel says in every state: simulated and not an official bulletin; the level matches the official ones on about 57 % of days (57.0 % in the winters used to develop the model, 58.0 % in four winters never seen, `avalanche.md`, section 0); it predicts no single avalanche; it closes no line and causes no damage, because closures and avalanche damage follow rules of their own (`transport.md` in the research folder, `hazards.toml`). Seasons without levels (summer, most of autumn) say so.
 
 ## Charts
 
