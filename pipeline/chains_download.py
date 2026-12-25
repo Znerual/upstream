@@ -28,7 +28,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-USER_AGENT = "upstream-pipeline/0.1 (reproducible data fetch)"
+USER_AGENT = "generic-data-fetch/0.1"
 COMEXT = "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data"
 # Goods by CPA division, as in economy_download.py.
 CPA_GOODS = "+".join(f"{k:02d}" for k in (*range(1, 4), *range(5, 9), *range(10, 33), 35, 38, 58, 59, 90))

@@ -6,7 +6,8 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 
 ## Summary
 
-Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core.
+Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
+section 12 what of it is built (tables, graph, routes, closures; not used by the game yet) and three corrections of section 10.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -461,3 +462,92 @@ with the closure is computed, which should halve it (not measured). The number o
 their own, and only `Expansion::disturb` is touched. `game/trade-tab-1` adds `trade_view.rs`, which reads the undisturbed table and is not affected.
 
 **Order.** Steps 0 and 1 with gate 2; then 3 with fixed closures and gate 4; then 2, 4 and 5; then 6 and the campaigns. Each can be merged with the coupling off.
+
+## 12. Phase 1, parts 1 and 2: tables, graph, routes and closures in Rust
+
+Built on `game/transport-3`. Nothing calls it in a season, and no package holds the tables: the game is unchanged.
+
+| Part | File |
+|---|---|
+| Downloads (GIP by HTTP range, Eurostat, Comext) | `pipeline/transport_download.py` |
+| Paths in the GIP, exposure by unit, statistics | `pipeline/transport_tables.py`, step `transport` of `build_country.py` (opt-in) |
+| Rules with status and source | `regions/common/transport.toml`, `regions/austria/transport.toml` |
+| Freight model | `economy2/transport/build.rs`, `upstream-cli transport build` |
+| Graph and choice of routes; detours; closures | `graph.rs`, `routes.rs`, `closures.rs` in the same folder |
+| All figures below | `examples/economy2_transport.rs` |
+
+**Limits, which every text and view of the game has to keep.** Costs and capacities of corridors are usable. Tonnes on small passes are not (Reschen four times, Felbertauern twice the record) and are not shown as facts. The model does not
+claim that a given storm closed a given line. There is no change of mode, no congestion and no closure of a single direction.
+
+**Corrections of section 10.** The comparison with Rust showed three errors of the prototype and one difference in the data. They are corrected in the reference (`flows3.py`):
+
+1. The road San Candido to Bressanone (Pustertal) had no cost and was left out. With it the Felbertauern has 1.68 Mt instead of 2.17 (record 0.85), and its closure in 2013 costs EUR 7.0 per t and EUR 2.5 M instead of EUR 10.5 and 4.8 M.
+2. The distances of the freight model used the A1 between Pressbaum and Vienna, which is closed to lorries in the model.
+3. Places without a railway got railway tonnes over the border.
+4. The prototype took the goods groups of the railway from the newest year and merged small countries only in the transit. Now the year is 2024 and the countries are merged everywhere.
+
+The Tauern road falls from 0.71 to 0.69 of the record by this, just outside the 30 % of section 10.
+
+**Agreement.** With the random numbers of the prototype Rust gives the same tonnes on every link at home (largest deviation below 0.01 %) without closures and in the four closures below.
+With its own numbers and 30 draws (what the game would use):
+
+| Mt a year | Record | Prototype numbers, 100 draws | Own numbers, 30 draws |
+|---|---|---|---|
+| Reschen | 0.62 | 2.33 | 2.51 |
+| Brenner | 38.32 | 30.49 | 30.11 |
+| Felbertauern | 0.85 | 1.68 | 1.67 |
+| Tauern | 15.77 | 10.94 | 10.83 |
+| Schoberpass | 19.52 | 16.27 | 16.08 |
+| Semmering | 6.43 | 6.06 | 5.69 |
+| Wechsel | 21.33 | 17.69 | 19.09 |
+| Railway Brenner | 13.90 | 12.22 | 12.17 |
+| Railway Tauern | 6.85 | 4.42 | 4.53 |
+| Railway Schoberpass | 5.82 | 6.77 | 6.45 |
+| Railway Semmering | 9.27 | 8.24 | 8.25 |
+| 38 counts: median ratio, within 30 % | | 1.02, 76 % | 0.95, 76 % |
+
+| Closure | Mt a year on the link | EUR per t, prototype numbers | EUR per t, own numbers |
+|---|---|---|---|
+| Gleinalm, June 2024 | 12.3 | 2.5 | 2.9 |
+| Arlberg road tunnel, 2024 | 7.3 | 17.1 | 17.0 |
+| Tauern, 1999, without toll per km | 11.3 | 11.4 | 11.5 |
+| Felbertauern, 2013 | 1.7 | 7.0 | 6.9 |
+
+The Danube was not in the prototype. Its tonnes by direction are published, its tonne-kilometres were not used: the model gives 1,319 million at home, the record of 2023 is 1,187 million (11 % too many).
+
+**Closures 1961 to 2023** (weather of the package, 20 seeds, 135 links by road and railway; the largest flood of a year is put on 1 July):
+
+| Cause | A year and link | In the country a year | Mean days |
+|---|---|---|---|
+| Flood | 0.020 | 2.7 | 11.4 |
+| Debris flow | 0.011 | 1.4 | 5.2 |
+| Snow | 0.058 | 7.9 | 2.9 |
+
+The Arlberg railway is closed by snow 0.67 times and 2.0 days a year. The chance of a hit by a debris flow comes from one event: in June 2013 the rule was met in 66 units with 282 km of road and railway in the open, and five
+lines are known to have been hit. Hits without a report are missing, so the chance is a lower limit. The Danube sections close 2.1 times a year in all; the return period for this (two years) is from knowledge and has no source yet. Durations after floods
+and debris flows are estimates.
+The extra cost of a season is EUR 1.3 M in the mean, EUR 4 M or less in 95 % of the seasons and EUR 107 M in the worst. This counts detours only, without goods that do not arrive.
+
+**Run time and number of draws.** One thread, processor shared with other work.
+
+- Every mode is routed for itself. The statistics give the tonnes by mode, and no open data were found for the change of mode after a closure. A graph with all modes was not timed in Rust.
+- The routes without closures are computed when the package is loaded (28 ms). A closure searches only the origins and draws whose routes used a closed link, and in these only the places that lost their route. This is exact (tested against a full search).
+- The random numbers of a link are spread evenly over its distribution (Latin hypercube). Error against 4,000 draws, for the cost of closing one link (median and 90 % of the links):
+
+| Draws | Independent numbers | Latin hypercube |
+|---|---|---|
+| 10 | 5.8 %, 23.0 % | 2.0 %, 10.5 % |
+| 30 | 3.4 %, 14.3 % | 1.0 %, 5.4 % |
+| 50 | 2.7 %, 11.8 % | 0.7 %, 4.4 % |
+| 100 | 1.7 %, 8.7 % | 0.6 %, 3.3 % |
+
+30 draws are taken: better than 100 independent ones at a third of the time. Tonnes on links from 1 Mt a year are within 13 % for 90 % of the links.
+
+| Time in a season | Measured | Budget |
+|---|---|---|
+| No closure (44 % of the seasons) | no search | 0 ms |
+| With closures, median | 2.1 ms | 10 ms |
+| 95 % | 10.0 ms | |
+| Longest of about 5,000 seasons, at most six sets of closed links | 16.0 ms | 35 ms with the solver of the losses |
+
+The solver of the losses is not in these times. A set of closed links that was routed before costs nothing. Routes per closure set are not stored in the package: there are too many sets, and the search is fast enough.
