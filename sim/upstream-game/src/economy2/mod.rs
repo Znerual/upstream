@@ -78,6 +78,8 @@ pub struct Model {
     /// `None` for a package without `prices.csv`.
     pub prices: Option<Prices>,
     names: NameParts,
+    /// Irrigated share of the farming of every state.
+    irrigated: Vec<f64>,
     /// Value added of every cell embodied in a component of final demand, share of the country's value added.
     embodied: [Vec<f64>; 5],
     /// Share of a cell in the value added.
@@ -460,6 +462,7 @@ impl Model {
             electricity_homes: homes / used.max(1e-12),
             cycle: process,
             names: country.names.clone(),
+            irrigated: country.irrigated(&tables.states)?,
             rules: rules.clone(),
             tables,
         })
@@ -703,7 +706,7 @@ impl Model {
                 } else {
                     s.shortage_frac(sector)
                 };
-                shortage[st * n + i] = sensitivity[sector as usize] * unserved;
+                shortage[st * n + i] = self.water_share(&sensitivity, st, sector) * unserved;
             }
         }
         Disturbance {

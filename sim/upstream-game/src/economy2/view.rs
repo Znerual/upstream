@@ -3,8 +3,8 @@
 //! water demand costs directly. Nothing here changes a state or draws a random number.
 
 use super::shock::{CAUSES, WEEKS};
-use super::{Model, Report, State, water, water_sector};
-use crate::data::Config;
+use super::{Model, Report, Sector, State, water, water_sector};
+use crate::data::{Config, PerSector};
 use crate::state::{CountryState, SEASONS_PER_YEAR};
 
 /// Part of a year that a season of the loss model has.
@@ -59,6 +59,16 @@ impl CellView {
 }
 
 impl Model {
+    /// Share of the output of a water sector that a state loses when none of its water arrives. The water of farming is that of
+    /// irrigation: only the irrigated part of the farming stops without it, rain-fed fields go on.
+    pub(super) fn water_share(&self, sensitivity: &PerSector, state: usize, sector: Sector) -> f64 {
+        let part = match sector {
+            Sector::Agriculture => self.irrigated[state],
+            _ => 1.0,
+        };
+        sensitivity[sector as usize] * part
+    }
+
     /// All cells of the season of `r`.
     pub fn cells_of(&self, s: &State, r: &Report) -> Vec<CellView> {
         let total: f64 = r.cells.iter().zip(&self.weight).map(|(x, w)| x * w).sum();
@@ -132,7 +142,7 @@ impl Model {
             .enumerate()
             .map(|(c, v)| {
                 let share = water_sector(&self.tables.products[c % n])
-                    .map_or(0.0, |s| sensitivity[s as usize]);
+                    .map_or(0.0, |s| self.water_share(&sensitivity, c / n, s));
                 0.01 * share * v.value_added * SEASON
             })
             .collect()

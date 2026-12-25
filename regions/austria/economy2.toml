@@ -18,6 +18,13 @@ value = [[1870, 0.2, 0.0], [1900, 1.5, 0.4], [1951, 3.34, 1.04], [1971, 5.53, 3.
 status = "estimated"
 source = "People (Statistik Austria) times the connected share: supply 48, 74, 90, 93 and 95 to 96 % in 1951, 1971, 1991, 2011 and 2023 (demand tables of the country package), sewers of quality.toml ([sewer] connection_rate; 1951 to 1991 estimated there). 1870 and 1900 are guesses from the start of the networks of the large towns."
 
+# Irrigated share of the farmland by state (code of the municipality numbers), taken as the share of the farming that a shortage of
+# irrigation water can close (closed_capacity in economy2/mod.rs; docs/modules/economy.md, section 5).
+[irrigated_farming]
+value = { "1" = 0.0485, "2" = 0.0113, "3" = 0.0382, "4" = 0.0292, "5" = 0.0006, "6" = 0.0206, "7" = 0.0010, "8" = 0.0011, "9" = 0.0853 }
+status = "estimated"
+source = "Country: 2.3 % of the agricultural land, 65,338 ha in 2009 (BML study of INVEKOS data, cited in water_use.toml and irrigation.toml). Spread over the states like the irrigated fields of the country package: areas of the crop classes by unit (INVEKOS parcels, landscape/irrigation/class_areas.csv) times the irrigated share of each class (irrigation.toml), over all farmland of the state with alpine pastures. The game itself waters 18,600 ha, 0.59 %; its shares are raised by 3.9 to meet the published one."
+
 # insolvency_rate: insolvencies in normal times, percent of the firms a year; birth_rate: births, percent of the firms a year;
 # refill: share of missing equity and cash restored in a quarter.
 [sections]
