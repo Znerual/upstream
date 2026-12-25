@@ -1,8 +1,9 @@
 # Economic model with products, states and firms for Austria (docs/modules/economy.md). The rules are in
 # regions/common/economy2.toml; the tables come with a package that has the folder economy/ (pipeline step `economy`).
 
-# Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
-enabled = false
+# On: every new run has the model when its package has the tables; the player can switch it off on the page New game, and a save
+# keeps what it was made with. Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
+enabled = true
 
 # Replaces rules of the common table, same layout, e.g.
 # [replace.trend_source]

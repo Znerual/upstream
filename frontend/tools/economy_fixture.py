@@ -3,7 +3,7 @@
 
     uv run -q --no-project python -I frontend/tools/economy_fixture.py PACKAGE OUT
 
-Copies the package PACKAGE to OUT/package and the region tables to OUT/regions, turns the model on there and writes the tables of
+Copies the package PACKAGE to OUT/package and the region tables to OUT/regions (the model on in each) and writes the tables of
 the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
 record of made-up waves, invented firms. The real tables come with a country package and stay out of git; these exist so that the
 window can be checked with every package. Nothing here is a figure of a real economy.

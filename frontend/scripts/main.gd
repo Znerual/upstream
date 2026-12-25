@@ -291,6 +291,9 @@ func _ready() -> void:
 		saves.load_requested.connect(load_save)
 		_build_menu()
 		_restore_interface()
+		# A game that asked for the economic model and goes without it says so (docs/modules/economy.md, section 1).
+		if actions.api.economy_note() != "":
+			saves.notice(actions.api.economy_note())
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame

@@ -64,6 +64,12 @@ impl UpstreamActions {
             .is_some_and(|c| economy2::model(c.config()).is_some())
     }
 
+    /// Why the running game goes without the economic model that it asked for; empty when it has it or did not want it.
+    #[func]
+    fn economy_note(&self) -> GString {
+        GString::from(self.campaign.as_ref().map_or("", |c| c.economy_note()))
+    }
+
     /// The season in single figures, for the overview and the history of the window (`economy.gd` keeps one entry a season): `time`
     /// (year plus quarter / 4), `quarter`, `active` (false: a shadow of the record), `cycle` (false: before the quarterly accounts
     /// begin, `cycle_from`), `simulated_from`, `crisis`, `gdp` in million EUR a year at the prices of 2020, `gap` and quarterly `growth`

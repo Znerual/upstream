@@ -607,14 +607,70 @@ fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
     assert!(super::model(&generated).expect("model").firm_name(0, 0).1);
 }
 
-/// Without the model (the default) a turn neither saves nor reports anything of it.
+/// The region enables the model for new runs. Without the tables of a package a turn neither saves nor reports anything of it.
 #[test]
-fn off_by_default() {
+fn on_by_default_and_off_without_tables() {
     let cfg = test_config();
     let e = cfg.economy2.as_ref().expect("economy2.toml");
-    assert!(!e.country.enabled && e.model.is_none());
+    assert!(e.country.enabled && e.model.is_none());
     let r = play(&cfg, &projection(&cfg, 3), 1).remove(0);
     assert!(r.economy2.is_none() && r.state.economy2.is_none());
+}
+
+/// The default turns on the couplings that the campaigns of 2026-12-24 measured, and none of the switches that wait for evidence.
+#[test]
+fn the_default_is_the_measured_configuration() {
+    let cfg = test_config();
+    let r = &cfg.economy2.as_ref().expect("economy2.toml").rules;
+    let c = &r.couplings;
+    let on = [
+        &c.gdp,
+        &c.shocks,
+        &c.firms,
+        &c.industrial_water,
+        &c.electricity,
+        &c.water_fund,
+        &c.water_costs,
+        &c.work_costs,
+        &c.prices,
+        &c.migration,
+        &c.employment,
+    ];
+    assert!(on.iter().all(|s| s.get()));
+    let off = [
+        &r.chains.enabled,
+        &r.chains.slow_links,
+        &r.chains.share_by_link,
+        &r.foreign.events,
+        &r.shocks.stock_by_product,
+    ];
+    assert!(off.iter().all(|s| !s.get()));
+    assert!(!cfg.market.as_ref().expect("market.toml").country.enabled);
+    assert!(cfg.news.is_none());
+    assert!(cfg.energy.as_ref().is_none_or(|e| e.hourly.is_none()));
+}
+
+/// A package without the tables, and one with tables that do not fit, leave the model off with a reason and without a panic.
+#[test]
+fn a_package_without_usable_tables_leaves_the_model_off() {
+    let mut e = test_config().economy2.expect("economy2.toml");
+    let dir = std::env::temp_dir().join(format!("upstream-economy-off-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    e.attach(&dir).expect("no tables are no error");
+    assert_eq!(
+        (e.model.is_none(), &e.missing),
+        (true, &Some(Missing::NoTables))
+    );
+    std::fs::create_dir_all(dir.join("economy")).expect("folder");
+    let error = e.attach(&dir).expect_err("an empty folder");
+    assert!(error.contains("states.csv"), "{error}");
+    std::fs::write(dir.join("economy/states.csv"), "code,name\n1,West\n").expect("table");
+    let error = e.attach(&dir).expect_err("an older package");
+    assert!(error.contains("cells.csv"), "{error}");
+    assert!(e.model.is_none() && matches!(e.missing, Some(Missing::Unreadable(_))));
+    e.detach();
+    assert!(e.model.is_none() && e.missing.is_none());
+    std::fs::remove_dir_all(&dir).expect("clean");
 }
 
 /// In the years of the record the model changes no result of the game.

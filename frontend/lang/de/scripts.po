@@ -4496,6 +4496,14 @@ msgid "no political camps, government programmes and coalitions: an election is 
 msgstr "keine politischen Lager, Regierungsprogramme und Koalitionen: Eine Wahl wird gewonnen oder verloren"
 
 #: frontend/scripts/mode_screen.gd
+msgid "Economic model"
+msgstr "Wirtschaftsmodell"
+
+#: frontend/scripts/mode_screen.gd
+msgid "industries, firms and prices that react to floods and shortages; without it the economy grows on a fixed path"
+msgstr "Branchen, Firmen und Preise, die auf Hochwasser und Mangel reagieren; ohne das Modell wächst die Wirtschaft auf einem festen Pfad"
+
+#: frontend/scripts/mode_screen.gd
 msgid "Run the water administration from %d on. At the end you get a score for safe drinking water, living rivers, sound finances and standing abroad, and a debrief of what happened and why. You can lose office on the way; after a completed campaign you may play on without a score."
 msgstr "Die Wasserverwaltung ab {1} leiten. Am Ende gibt es eine Wertung für sicheres Trinkwasser, lebendige Flüsse, gesunde Finanzen und Ansehen im Ausland und eine Bilanz, was geschah und warum. Das Amt kann unterwegs verloren gehen; nach einer abgeschlossenen Kampagne geht es auf Wunsch ohne Wertung weiter."
 

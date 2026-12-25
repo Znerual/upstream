@@ -58,6 +58,7 @@ use upstream_game::{
     data::{PolicyKind, ProjectDef},
     economy2::work_costs::{self, WorkPrice, WorkPrices},
     groups::ApprovalChange,
+    modes::EconomyModel,
     opposition::{self, Ask, Motion},
     policy::{self, SimInputs},
     policy_text,
@@ -1031,6 +1032,7 @@ impl Campaign {
             zoning: zoning::ZoningState::default(),
         };
         let mut campaign = campaign;
+        campaign.run.state.setup.economy = campaign.economy_model();
         // Before a save can put offsets into the record days (`ClimateGame::restore_offsets`).
         campaign.weather_normals(&game);
         campaign.init_flood_land(&mut game);
@@ -1066,14 +1068,15 @@ impl Campaign {
             region,
             seed,
             plain,
+            EconomyModel::default(),
             None,
             progress,
         )
     }
 
     /// [`Campaign::load_with_progress`] that starts in another year of the record and runs on
-    /// another emissions path (`(None, None)`: the first year, the path of the package); the
-    /// mode of the run is set by [`Campaign::load_run`]. With `saved` the campaign of a save:
+    /// another emissions path (`(None, None)`: the first year, the path of the package), with or
+    /// without the economic model; the mode of the run is set by [`Campaign::load_run`]. With `saved` the campaign of a save:
     /// everything is read and built the same way but not simulated, then the saved state is put
     /// in.
     #[allow(clippy::too_many_arguments)]
@@ -1083,6 +1086,7 @@ impl Campaign {
         region: &str,
         seed: u64,
         (start, baseline): (Option<crate::start::StartAt>, Option<&str>),
+        economy: EconomyModel,
         saved: Option<crate::save::SavedCampaign>,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
@@ -1102,9 +1106,17 @@ impl Campaign {
         if let Some(s) = other_start {
             cfg.country.country.start_year = s.year;
         }
-        // The economic model runs only where the region enables it and the package has its tables.
+        // The economic model runs where the region enables it, the run wants it and the package has its tables. A new run goes
+        // on without tables that cannot be read; a save made with the model does not lose it that way.
         if let Some(e) = cfg.economy2.as_mut() {
-            e.attach(package_dir)?;
+            if !economy.is_on() {
+                e.detach();
+            } else if let Err(error) = e.attach(package_dir) {
+                if saved.is_some() {
+                    return Err(error);
+                }
+                eprintln!("upstream: {error}; the game runs without the economic model");
+            }
         }
         // The share market runs only on the economic model.
         if let Some(m) = cfg.market.as_mut() {
@@ -4487,6 +4499,11 @@ fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static st
 }
 
 // `history` and `preview_base` are caches of the preview; `Game::facts` is published again after a restore.
+/// The saved campaign holds a state of the economic model.
+pub(crate) fn saved_economy(saved: &<Campaign as upstream_sim::snapshot::Snapshot>::Owned) -> bool {
+    saved.state.economy2.is_some()
+}
+
 upstream_sim::snapshot! { Campaign {
     saved {
         model: WaterModel,
