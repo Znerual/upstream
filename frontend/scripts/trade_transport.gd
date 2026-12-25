@@ -70,7 +70,7 @@ static func _table(economy, body: Control, closed: Array) -> void:
 	for x in closed.slice(0, ROWS):
 		var l: Dictionary = x[0]
 		var row: Control = economy._line(body)
-		row.set_meta("closed", l["id"])
+		row.set_meta("closed_line", l["id"])
 		_link(economy, row, TransportMap.link_name(l), l["id"])
 		economy._cell(row, TransportMap.closure_text(x[1]), 0, "small").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		economy._cell(row, TransportMap.tonnes(x[1]["kt"]) if x[1]["kt"] >= 0.0 else "too uncertain", 150, "small")

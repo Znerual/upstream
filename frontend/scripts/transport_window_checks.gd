@@ -120,14 +120,14 @@ func _trade(economy, layer, kind: String) -> void:
 	var body = main.action_panels._window_body
 	var words := _words(body)
 	_check(_has(words, "Transport this season"), "trade, transport %s: no section" % kind)
-	var rows: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("closed"))
+	var rows: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("closed_line"))
 	_check(rows.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.ROWS), "trade, transport %s: %d closed lines" % [kind, rows.size()])
 	_check(_has(words, TransportMap.NOTE), "trade, transport %s: the note on what is not known" % kind)
 	_check(_has(words, TransportMap.snowfall_text({"snow_lines": 2, "snowfalls": 1})) == (kind != "open"), "trade, transport %s: one snowfall, two lines" % kind)
 	if not rows.is_empty():
 		layer.set_enabled(false)
 		rows[0].get_child(0).pressed.emit()
-		_check(layer.enabled and layer.highlighted == rows[0].get_meta("closed"), "trade: a closed line does not lead to the map")
+		_check(layer.enabled and layer.highlighted == rows[0].get_meta("closed_line"), "trade: a closed line does not lead to the map")
 	main.action_panels._close_window()
 
 
