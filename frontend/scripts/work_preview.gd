@@ -161,7 +161,8 @@ func _fill(s: Dictionary) -> void:
 	for r in s["rows"]:
 		if r["id"] in ECONOMY and not _economy_known(r):
 			continue
-		if r["purpose"] or differs(r):
+		# The state of the work always shows its economy, also when next to nothing changes.
+		if r["purpose"] or differs(r) or (r["id"] in ECONOMY and r["place"] == "state"):
 			hidden = _row(grid, r, s) or hidden
 			shown += 1
 	grid.visible = shown > 0

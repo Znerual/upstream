@@ -23,6 +23,8 @@ The copy without the quality chain gives the same figures as the complete copy. 
 | Treatment plant (with the quality chain) | 0.09 | 3.2 | 7.9 |
 | Fish passes (with quality and natural reference) | 0.11 | 4.0 | 10.8 |
 
+In summer 2022, after 289 seasons and with the tables of the economy in force, on a machine with more to do than it has threads (load 21 to 25): first result 4.3 s for wells and reservoir, 3.5 s for levees, 7.3 s for the plant, 8.5 s for fish passes; three courses 7 to 9 s, 16 s and 19 s. The machine was never free, so the times of an idle one are not known.
+
 The budget was 3 s. The first course keeps it for works on the water, and misses it by up to 1 s for river works. Three quarters of a season is the basin step, which gains nothing from more threads here. The ensemble it replaces took 9.1 to 9.4 s on the main thread.
 The main thread is busy for the copies only, about 0.1 s; after that the longest frame on Austria was 16 ms (headless). Peak memory of the process rises from 2.4 to 4.0 GB while three courses are played.
 
@@ -34,6 +36,8 @@ The main thread is busy for the copies only, about 0.1 s; after that the longest
 | Levees: damage of the 100-year flood here, million EUR; people | 1.39; 133 | 0; 0 |
 | Levees: flood damage here in the four seasons | 0, 0, 0 | 0, 0, 0 |
 | Treatment plant: days with tap water within the guidelines here, % | 100, 100, 100 | 99.7, 99.7, 100 |
+
+The same wells in summer 2022, difference with minus without in the three courses: water delivered here +9.5, +11.1, +9.7 points; lost output of Niederösterreich -0.03, -0.16, -0.13 of 120 to 128 million EUR; output of Niederösterreich +0.7, +0.4, +1.2 of 62,000 to 63,000 million EUR a year. One small work does not move a state, and the table says so.
 
 The levees show why the design flood stands beside the seasons: none of the three courses holds a flood there. The plant brings nothing in a place whose water already meets the guidelines; it loses one day.
 
