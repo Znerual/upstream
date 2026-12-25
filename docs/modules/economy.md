@@ -33,7 +33,8 @@ player's works, prices, migration and employment, with the trend of the Ageing R
 
 **Tables of a package**:
 
-1. Raw data: `pipeline/economy_download.py` (folders `economy-*`, `pipeline/raw_sources.toml`).
+1. Raw data: `pipeline/economy_download.py` (folders `economy-*`, `pipeline/raw_sources.toml`). The imports by product come with
+   `pipeline/chains_download.py --folders economy-regional-trade`; without them the package has no trade with other countries in the tab Trade, and the model computes the same.
 2. `pipeline/build_country.py regions/austria/country.toml` writes `economy/` into a country package when the region enables the model and the raw data are there; `--steps economy` adds it to an
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
