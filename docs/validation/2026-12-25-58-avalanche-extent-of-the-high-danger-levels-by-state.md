@@ -30,4 +30,4 @@ Command: `avalanche_hindcast PACKAGE TABLES --from 1993 --dump FILE` (example of
 
 **Canton of Bern.** The download failed again (time out after 100 s), so the frozen test of 2026-12-25-57 is still open.
 
-**Decision.** The three criteria of the protocol hold, the new law is in the region table. The levels stay for display only; the state of the game outside the avalanche part is the same as before, but for one line of the season report. The message on damaged supply works has a new wording, because it said "A avalanche".
+**Decision.** The three criteria of the protocol hold, the new law is in the region table. The levels stay for display only; two Austrian campaigns (1950 to 1954, 2023 to 2030) differ from main only in the levels and reasons of the last season, the depths in the memory of the regions and the wording of the hazard messages. The message on damaged supply works has a new wording, because it said "A avalanche".
