@@ -1799,6 +1799,150 @@ msgstr "Wie das eigene Land zählt"
 msgid "Your country emits about %.2f %% of the world's greenhouse gases. In this game its emissions count %.0fx (a leading bloc that follows you), because at the real size nothing you do could be seen in the global climate. Effect on the global temperature so far: %+.3f °C with this weight and the other countries' reactions; %+.4f °C for your emissions alone at the real size."
 msgstr "Das eigene Land stößt etwa {1} % der Treibhausgase der Welt aus. In diesem Spiel zählen seine Emissionen {2}-fach (eine führende Gruppe, die ihm folgt), denn in wahrer Größe wäre von den eigenen Entscheidungen im Weltklima nichts zu sehen. Wirkung auf die globale Temperatur bisher: {3} °C mit diesem Gewicht und den Reaktionen der anderen Länder; {4} °C für die eigenen Emissionen allein in wahrer Größe."
 
+#: frontend/scripts/danger_map.gd
+msgid "Avalanche danger"
+msgstr "Lawinengefahr"
+
+#: frontend/scripts/danger_map.gd
+msgid "Simulated danger level of every warning region on a day of the last winter season, with the reasons, and the roads and railways below avalanche paths. Not an official bulletin."
+msgstr "Simulierte Gefahrenstufe jeder Warnregion an einem Tag des letzten Winters, mit den Gründen, und die Straßen und Bahnstrecken unter Lawinenstrichen. Kein amtlicher Lagebericht."
+
+#: frontend/scripts/danger_panel.gd
+msgid "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
+msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
+
+#: frontend/scripts/danger_panel.gd
+msgid "For information only: the level closes no road or railway and causes no damage in the game."
+msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht im Spiel keinen Schaden."
+
+#: frontend/scripts/danger_panel.gd
+msgid "No danger levels in this season. The simulation gives them from November to April."
+msgstr "Keine Gefahrenstufen in dieser Jahreszeit. Die Simulation gibt sie von November bis April."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Roads and railways below avalanche paths: %d. Whether snow closes them follows another rule, the snowfall of three days."
+msgstr "Straßen und Bahnstrecken unter Lawinenstrichen: {1}. Ob Schnee sie sperrt, folgt einer anderen Regel, dem Schneefall von drei Tagen."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Avalanche danger, simulated"
+msgstr "Lawinengefahr, simuliert"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The day before"
+msgstr "Der Tag davor"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The day after"
+msgstr "Der Tag danach"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Day with the highest danger"
+msgstr "Tag mit der höchsten Gefahr"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The whole country"
+msgstr "Das ganze Land"
+
+#: frontend/scripts/danger_panel.gd
+msgid "No danger level on this day. The simulation gives them from November to April."
+msgstr "Keine Gefahrenstufe an diesem Tag. Die Simulation gibt sie von November bis April."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Regions at the highest level of the day, %d: %d of %d"
+msgstr "Regionen mit der höchsten Stufe des Tages, {1}: {2} von {3}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "A click on the map or on a name opens the bulletin of a region."
+msgstr "Ein Klick auf die Karte oder auf einen Namen öffnet den Lagebericht einer Region."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Main problem in the simulation: %s"
+msgstr "Hauptproblem in der Simulation: {1}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The weather and the snow behind it, simulated"
+msgstr "Wetter und Schnee dahinter, simuliert"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Largest on slopes facing %s, above %s"
+msgstr "Am größten an Hängen Richtung {1}, über {2}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Largest on slopes facing %s, between %s and %s"
+msgstr "Am größten an Hängen Richtung {1}, zwischen {2} und {3}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "New snow of the day, as water"
+msgstr "Neuschnee des Tages, als Wasser"
+
+#: frontend/scripts/danger_panel.gd
+msgid "%.0f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/danger_panel.gd
+msgid "New snow of three days, as water"
+msgstr "Neuschnee von drei Tagen, als Wasser"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Drifted snow of three days, as water"
+msgstr "Verfrachteter Schnee von drei Tagen, als Wasser"
+
+#: frontend/scripts/danger_panel.gd
+msgid "%.1f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Rain on the snow"
+msgstr "Regen auf den Schnee"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Air temperature"
+msgstr "Lufttemperatur"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Wind on the ridges"
+msgstr "Wind an den Kämmen"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Depth of the snow"
+msgstr "Schneehöhe"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Liquid water in the snow"
+msgstr "Flüssiges Wasser im Schnee"
+
+#: frontend/scripts/danger_panel.gd
+msgid "%d day%s"
+msgstr "{1} {1|Tag|Tage}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "North"
+msgstr "Nord"
+
+#: frontend/scripts/danger_panel.gd
+msgid "East"
+msgstr "Ost"
+
+#: frontend/scripts/danger_panel.gd
+msgid "South"
+msgstr "Süd"
+
+#: frontend/scripts/danger_panel.gd
+msgid "West"
+msgstr "West"
+
+#: frontend/scripts/danger_panel.gd
+msgid "A click or a drag chooses the day"
+msgstr "Klicken oder Ziehen wählt den Tag"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Share of the regions at each level, day by day. A click or a drag chooses the day"
+msgstr "Anteil der Regionen je Stufe, Tag für Tag. Klicken oder Ziehen wählt den Tag"
+
 #: frontend/scripts/diplomacy.gd
 msgid "This country has no neighbours in the game."
 msgstr "Dieses Land hat im Spiel keine Nachbarn."
@@ -3892,10 +4036,6 @@ msgid "Snow and ice melt"
 msgstr "Schnee- und Eisschmelze"
 
 #: frontend/scripts/hud.gd
-msgid "%.0f mm"
-msgstr "{1} mm"
-
-#: frontend/scripts/hud.gd
 msgid "%.1f m3/s (%.0f mm)"
 msgstr "{1} m³/s ({2} mm)"
 
@@ -5392,10 +5532,6 @@ msgid "Nothing flowed."
 msgstr "Nichts floss."
 
 #: frontend/scripts/sankey.gd
-msgid "%.1f mm"
-msgstr "{1} mm"
-
-#: frontend/scripts/sankey.gd
 msgid "%.2f mm"
 msgstr "{1} mm"
 
@@ -5602,10 +5738,6 @@ msgstr "Ort im Ausland"
 #: frontend/scripts/sites.gd
 msgid "outlying settlement of %s"
 msgstr "Außenort von {1}"
-
-#: frontend/scripts/sites.gd
-msgid "Country"
-msgstr "Land"
 
 #: frontend/scripts/sites.gd
 msgid "Population"
@@ -6432,8 +6564,8 @@ msgid "Why, and what it cost"
 msgstr "Warum, und was es kostete"
 
 #: frontend/scripts/transport_map.gd
-msgid "Hide"
-msgstr "Ausblenden"
+msgid "below avalanche paths"
+msgstr "unter Lawinenstrichen"
 
 #: frontend/scripts/transport_map.gd
 msgid "still closed"
@@ -6476,6 +6608,10 @@ msgid "Snow can close it"
 msgstr "Schnee kann sie sperren"
 
 #: frontend/scripts/transport_map.gd
+msgid "Lies below avalanche paths"
+msgstr "Liegt unter Lawinenstrichen"
+
+#: frontend/scripts/transport_map.gd
 msgid "Detours this season: about %s more"
 msgstr "Umwege in dieser Jahreszeit: etwa {1} mehr"
 
@@ -6486,10 +6622,6 @@ msgstr "Trägt in dieser Jahreszeit Umwege"
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
 msgstr "noch {1} {1|Tag|Tage}"
-
-#: frontend/scripts/transport_map.gd
-msgid "%d day%s"
-msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"

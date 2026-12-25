@@ -72,6 +72,7 @@ const Health := preload("res://scripts/health.gd")
 const Diplomacy := preload("res://scripts/diplomacy.gd")
 const Politics := preload("res://scripts/politics.gd")
 const Economy := preload("res://scripts/economy.gd")
+const DangerMap := preload("res://scripts/danger_map.gd")
 const TransportMap := preload("res://scripts/transport_map.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
@@ -118,6 +119,7 @@ var sites  # settlements and industry (sites.gd) or null when the package has no
 var actions  # player actions (actions.gd) or null when the package has no demand tables
 var build_mode
 var action_panels
+var danger  # simulated avalanche danger on the map (danger_map.gd) or null without player actions
 var transport  # roads, railways and the Danube on the map (transport_map.gd) or null without player actions
 var economy  # Economy window (economy.gd), empty without the economic model; null without player actions
 var climate_panel  # era badge and climate window (climate_panel.gd)
@@ -391,6 +393,7 @@ func _restore_interface() -> void:
 		tutorial.restore_state(state.get("tutorial", {}))
 		economy.restore_state(state.get("economy", {}))
 	economy.refresh()
+	danger.refresh()
 	climate_panel.refresh()
 	action_panels.refresh()
 	if loaded["path_warning"] != "":
@@ -527,6 +530,8 @@ func _refresh_all() -> void:
 		climate_panel.refresh()
 	if economy != null:
 		economy.refresh()
+	if danger != null:
+		danger.refresh()
 	if action_panels != null:
 		action_panels.refresh()
 	if news != null:
@@ -562,6 +567,16 @@ func _build_explanations() -> void:
 	transport.explain = explain
 	transport.setup(economy, terrain, camera, layout, views, continent)
 	transport.fly_requested.connect(fly_to)
+	danger = DangerMap.new()
+	add_child(danger)
+	danger.setup(actions.api, camera, layout, views, weather, transport)
+	danger.fly_requested.connect(func(point: Vector3):
+		fly_to(point)
+		# The place stands below the panel of the layer, not under it.
+		if _flight.is_finite():
+			_flight.z -= 0.2 * _zoom_target)
+	explain.danger = danger
+	actions.tool_changed.connect(func(): danger.set_quiet(actions.tool != ""))
 	economy.transport = transport
 	explain.transport = transport
 	actions.tool_changed.connect(func(): transport.set_quiet(actions.tool != ""))

@@ -1081,15 +1081,16 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 ## `unknown` 1 where the value is not known. While it is on, a selected unit gets its outline only, so the
 ## found regions stay in colour, and the legend of the view gives way. The Economy window (economy.gd) colours the
 ## states in the same way: `by` names who colours the map, with a `ramp` of its own; the last one wins, and only
-## that one can end it (`find_changed` tells the others).
+## that one can end it (`find_changed` tells the others). A `ramp` of four colours is a scale of four steps (danger_map.gd).
 func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND) -> void:
 	if not on and by != _find_by:
 		return
 	var was := finding
 	finding = on
 	_find_by = by
-	for i in 3:
-		terrain_material.set_shader_parameter(["find_low", "find_mid", "find_high"][i], ramp[i])
+	for i in ramp.size():
+		terrain_material.set_shader_parameter(["find_low", "find_mid", "find_high", "find_top"][i], ramp[i])
+	terrain_material.set_shader_parameter("find_steps", ramp.size() == 4)
 	terrain_material.set_shader_parameter("has_find", on)
 	if on:
 		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGF)
