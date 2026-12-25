@@ -59,8 +59,8 @@ pub struct ChainRules {
     /// The customers of a failed firm in a state are followed in this many groups by the share of their link.
     pub share_classes: Sourced<usize>,
     /// A failed firm is continued (`firms.takeover_share` of the failures) or closed as a whole in the solver, where its
-    /// competitors take over what their spare capacity allows ([`liquidated`]); off: every failed firm closes by
-    /// `1 - firms.takeover_share`.
+    /// competitors take over what their spare capacity allows ([`liquidated`]); the firm layer books the same case
+    /// (`Firms::step_with`). Off: every failed firm closes by `1 - firms.takeover_share`.
     pub capacity_bound: Sourced<bool>,
 }
 
