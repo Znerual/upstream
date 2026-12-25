@@ -6477,11 +6477,11 @@ msgstr "Trägt in dieser Jahreszeit Umwege"
 
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
-msgstr "noch {1} T."
+msgstr "noch {1} {1|Tag|Tage}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s"
-msgstr "{1} T."
+msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"
