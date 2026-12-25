@@ -593,3 +593,6 @@ These criteria are new and do **not** replace the gate of section 14. They tell 
   the game's does not, the forcing is the cause. The gridded observations of the game start in 1961; 1950/51 and 1953/54 run on scaled reanalysis.
 - **Record:** a reporting rate by decade from events that are hardly ever missed (deaths, destroyed buildings) against all events, with a published source on the completeness of the same cadastre. If the recorded number divided by the rate falls within the 90 % spread, the record is the cause.
 - **Law:** what is left.
+
+**Addition S3, written after S1 and S2 had been looked at and before the file was opened.** The event cadastre of the canton of Bern (StorMe, open terms, days of the events) against the same law, unchanged, with the stations of the Bernese Alps. Counted are avalanches by
+winter; criteria 1 and 2 of S1 with the same list of great winters, normalised in the same way. Also given: the area under the curve for days with recorded avalanches, law against three-day sum.
