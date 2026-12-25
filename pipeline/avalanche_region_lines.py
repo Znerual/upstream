@@ -12,6 +12,7 @@ south, from the upper-left corner of `terrain.json`):
 import json
 import pathlib
 from collections import defaultdict
+from itertools import pairwise
 
 import numpy as np
 import shapely
@@ -30,7 +31,7 @@ def outlines(regions: np.ndarray, grid: Affine, tolerance: float) -> dict[tuple[
     for (region, _), polygon in zip(found, simple):
         for ring in shapely.get_rings(polygon):
             points = [tuple(p) for p in shapely.get_coordinates(ring)]
-            for a, b in zip(points, points[1:]):
+            for a, b in pairwise(points):
                 beside[(min(a, b), max(a, b))].add(region)
     segments = defaultdict(list)
     for segment, both in beside.items():
