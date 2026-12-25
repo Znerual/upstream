@@ -34,14 +34,14 @@ Yearly or monthly **means** (OECD, ECB, Shiller) make returns look correlated fr
 
 ## 3. The implicit Austrian index
 
-| Quarterly changes in %, 1999-Q2 to 2026-Q2 | Implicit (Eurostat) | World Bank | OECD (last month) |
+| Quarterly changes in log points (100 x difference of the logarithm), 1999-Q2 to 2026-Q2 | Implicit (Eurostat) | World Bank | OECD (last month) |
 |---|---|---|---|
 | Standard deviation | 11.5 | 12.1 | 11.1 |
-| Worst quarter | -43.4 (2008-Q4) | -61.9 | -63.0 |
+| Worst quarter | -43.4 (2008-Q4; a fall of 35 %) | -61.9 (46 %) | -63.0 (47 %) |
 | Correlation with the implicit index | 1 | 0.87 | 0.87 |
 | Sum over the period, log points | 114 | about 167 | |
 
-- It contains all listed shares, not the 20 of the ATX, and it misses about a third of the total rise shown by the World Bank. Changes of the group (a firm leaves the exchange, moves its seat or is counted in another sector) enter as if they were prices: in 2008-Q2 the financial part falls by 50 % while the other part rises.
+- It contains all listed shares, not the 20 of the ATX, and it misses about a third of the total rise shown by the World Bank. Changes of the group (a firm leaves the exchange, moves its seat or is counted in another sector) enter as if they were prices: in 2008-Q2 the financial part falls by 39 % while the other part rises.
   It is good for the size and timing of the swings, and poor for the level.
 - It has no dividends. The distributed income of all corporations (`D42`) is published but covers unlisted firms as well, so **an Austrian dividend yield cannot be computed from open data**.
 
