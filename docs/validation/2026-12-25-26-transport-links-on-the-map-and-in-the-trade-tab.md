@@ -26,6 +26,6 @@ Both accessors are called once a season, and the detours only while the layer is
 
 **Checks.** `transport_window_checks.gd` runs with the economy fixture in English and German, with and without the share market: layer as played, all lines open, closures of all four causes, a year of the record, and a year before the tables. It looks at the notes on what is not known, the missing tonnes of small links, the list, the link under the mouse, the way from the tab Trade and from a target of the page Why to the map, and the design rules of `theme_checks.gd`. The campaign is bit for bit the same after all views were opened.
 
-**Damage of a flood.** The message on a flood gave "Damage 0 million EUR" for a small damage. Below EUR 1 M it now gives thousand EUR, and it says when no damage arose. The numbers are the same.
+**Damage of a flood.** The message on a flood gave "Damage 0 million EUR" for a small damage. Below EUR 1 M it now gives thousand EUR, and it says when no damage arose. The numbers are the same. The log of a campaign keeps the sentence, so saves differ from those of main 34291e6 in this text: 52 entries in the campaign of the save identity on the Ybbs package and 3 on the Austria package. A comparison field by field finds no other difference, and a resumed run equals the uninterrupted one. Saves made before keep their old sentences.
 
 **Limits.** The lines join places and are not the course of a road. The costliest line that the tab Trade names beside an industry is that of the season, not of the industry. The news have no item on a closed line.
