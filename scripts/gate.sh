@@ -152,7 +152,9 @@ build_main() {
     source="$cache/source"
     rm -rf "$source"
     mkdir -p "$source" "$to"
-    git archive "$base" | tar -x -C "$source"
+    # -m: the unpacked files take the time of unpacking, not the commit time. With commit times cargo
+    # reused a library built later from another commit of main, because its sources looked older.
+    git archive "$base" | tar -x -m -C "$source"
     CARGO_TARGET_DIR="$cache/target" cargo build --release --manifest-path "$source/Cargo.toml" -p upstream-godot --bin save_check || return 1
     rm -rf "$to/regions"
     cp -r "$source/regions" "$to/regions"
