@@ -692,7 +692,7 @@ fn a_level_4_day_says_what_stands_behind_it() {
         start: Some(crate::calendar::Date::new(2030, 12, 1)),
         levels: vec![vec![3; 9]; 40],
         reasons: vec![(0..9).map(|r| reason(20 + r)).collect(); 40],
-        closures: Vec::new(),
+        ..SeasonDanger::default()
     };
     let b = causes::Builder {
         ctx: &ctx,
@@ -708,7 +708,7 @@ fn a_level_4_day_says_what_stands_behind_it() {
     assert_eq!(page.figures[0].value, "3");
     // Most new snow first.
     assert_eq!(page.links.len(), 6);
-    assert_eq!(page.links[0].text, "Region 7, main problem: New snow");
+    assert_eq!(page.links[0].text, "Region 7");
     assert!(page.links[0].value.contains("27 mm"));
     assert_eq!(page.links[0].open, "danger:7:20");
     assert!(page.rest.contains('2'));

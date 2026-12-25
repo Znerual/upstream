@@ -63,7 +63,7 @@ func attach() -> void:
 	_drawing.name = "Levels"
 	_drawing.visible = false
 	marks.add_child(_drawing)
-	var made: Array = _layout.add_region_panel(false, 660, 0.55)
+	var made: Array = _layout.add_region_panel(false, 660, 0.66)
 	_panel = made[0]
 	_panel.name = "DangerPanel"
 	_panel.visible = false
@@ -187,6 +187,11 @@ static func highest_day(p_levels: Array[PackedByteArray]) -> int:
 ## The season has days with a danger level (November to April).
 func has_levels() -> bool:
 	return not levels.is_empty() and levels.any(func(l): return l.count(0) < l.size())
+
+
+## A season was played and the game has no levels of it: a save from before the model.
+func without_history() -> bool:
+	return season.is_empty() and not api.outcome().is_empty()
 
 
 func level_of(r: int, d: int) -> int:

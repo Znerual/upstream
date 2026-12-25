@@ -1816,6 +1816,18 @@ msgid "For information only: the level closes no road or railway and causes no d
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
+msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
+msgstr "Problem und Hangrichtung sind unsicher. Das Problem steht an etwa 69 % der Tage auch in den amtlichen Lageberichten, und immer Triebschnee zu nennen käme auf 83 %; die Richtung ist kaum besser als Zufall."
+
+#: frontend/scripts/danger_panel.gd
+msgid "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
+msgstr "Diesem Spielstand fehlt die Vorgeschichte des Schnees, deshalb hat die gespielte Jahreszeit keine Gefahrenstufen. Sie kommen mit der nächsten Jahreszeit zwischen November und April zurück."
+
+#: frontend/scripts/danger_panel.gd
+msgid "This saved game held no snow history: the levels of the first two to three weeks of the season are too low."
+msgstr "Diesem Spielstand fehlte die Vorgeschichte des Schnees: Die Stufen der ersten zwei bis drei Wochen der Jahreszeit sind zu niedrig."
+
+#: frontend/scripts/danger_panel.gd
 msgid "No danger levels in this season. The simulation gives them from November to April."
 msgstr "Keine Gefahrenstufen in dieser Jahreszeit. Die Simulation gibt sie von November bis April."
 
@@ -1860,20 +1872,24 @@ msgid "A click on the map or on a name opens the bulletin of a region."
 msgstr "Ein Klick auf die Karte oder auf einen Namen öffnet den Lagebericht einer Region."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Main problem in the simulation: %s"
-msgstr "Hauptproblem in der Simulation: {1}"
+msgid "Likely problem in the simulation: %s"
+msgstr "Wahrscheinliches Problem in der Simulation: {1}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Likely slope direction in the simulation: %s"
+msgstr "Wahrscheinliche Hangrichtung in der Simulation: {1}"
 
 #: frontend/scripts/danger_panel.gd
 msgid "The weather and the snow behind it, simulated"
 msgstr "Wetter und Schnee dahinter, simuliert"
 
 #: frontend/scripts/danger_panel.gd
-msgid "Largest on slopes facing %s, above %s"
-msgstr "Am größten an Hängen Richtung {1}, über {2}"
+msgid "Largest above %s"
+msgstr "Am größten über {1}"
 
 #: frontend/scripts/danger_panel.gd
-msgid "Largest on slopes facing %s, between %s and %s"
-msgstr "Am größten an Hängen Richtung {1}, zwischen {2} und {3}"
+msgid "Largest between %s and %s"
+msgstr "Am größten zwischen {1} und {2}"
 
 #: frontend/scripts/danger_panel.gd
 msgid "New snow of the day, as water"
@@ -1918,22 +1934,6 @@ msgstr "Flüssiges Wasser im Schnee"
 #: frontend/scripts/danger_panel.gd
 msgid "%d day%s"
 msgstr "{1} {1|Tag|Tage}"
-
-#: frontend/scripts/danger_panel.gd
-msgid "North"
-msgstr "Nord"
-
-#: frontend/scripts/danger_panel.gd
-msgid "East"
-msgstr "Ost"
-
-#: frontend/scripts/danger_panel.gd
-msgid "South"
-msgstr "Süd"
-
-#: frontend/scripts/danger_panel.gd
-msgid "West"
-msgstr "West"
 
 #: frontend/scripts/danger_panel.gd
 msgid "A click or a drag chooses the day"
@@ -5738,6 +5738,10 @@ msgstr "Ort im Ausland"
 #: frontend/scripts/sites.gd
 msgid "outlying settlement of %s"
 msgstr "Außenort von {1}"
+
+#: frontend/scripts/sites.gd
+msgid "Country"
+msgstr "Land"
 
 #: frontend/scripts/sites.gd
 msgid "Population"

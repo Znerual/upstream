@@ -178,8 +178,11 @@ The layer "Avalanche danger" stands under "Over the map" in games with the dange
 
 - **Regions.** The units take the colour of the level of their warning region: the colours of the European scale, green, yellow, orange, red (`Style.DANGER`), without steps between them. Every region has its number, because green and red alone do not tell levels apart for everyone. Numbers that would cover each other stay away; the highest level goes first. Units without release terrain have no colour.
 - **Day.** A strip of the season, one column a day: the shares of the regions at each level, or the level of the chosen region. A click or a drag chooses the day. The layer opens on the first day on which most regions have the highest level of the season. While the weather of the season is replayed, the day follows it.
-- **Bulletin of a region**, after a click on the map or on a name: level, slope direction and height where the main problem is largest, the main problem, the weather and the snow behind it (`avalanche_why`), and the days of the season at each level.
+- **Bulletin of a region**, after a click on the map or on a name: level and the heights at which the danger is largest, the weather and the snow behind it (`avalanche_why`), and the days of the season at each level.
 - **Roads and railways** below avalanche paths, with the mark of the layer "Transport". The two layers take turns, so that no closed line looks like the result of a level.
+
+- **Weak parts of the model** stand small, below the level, with their skill: the likely problem and the likely slope direction (`avalanche.md`, section 5). There is no compass rose, and the page Why names neither.
+- **Saves from before the model.** The season played has no levels, and the panel says that the snow history is missing. When the next season began without its layers (`short_history`), the panel says that the levels of the first two to three weeks are too low. They are shown all the same.
 
 The panel says in every state: simulated and not an official bulletin; the level matches the official ones on about 57 % of days (57.0 % in the winters used to develop the model, 58.0 % in four winters never seen, `avalanche.md`, section 0); it predicts no single avalanche; it closes no line and causes no damage, because closures and avalanche damage follow rules of their own (`transport.md` in the research folder, `hazards.toml`). Seasons without levels (summer, most of autumn) say so.
 

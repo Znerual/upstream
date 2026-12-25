@@ -1,9 +1,9 @@
 //! Page of a season with danger level 4 (`crate::avalanche_game`): where, on which day, and what stands behind it. The page says what every view
-//! of a level says: simulated, no official bulletin, and without effect in the game.
+//! of a level says: simulated, no official bulletin, and without effect in the game. It names no main problem and no slope direction, which the
+//! model hardly knows (`docs/modules/avalanche.md`, section 5).
 
 use super::{Builder, Figure, Link, MOST, Page};
 use crate::avalanche_game::{NOT_OFFICIAL, SeasonDanger};
-use crate::avalanche_view_api::problem_text;
 use crate::explain::fog::Source;
 
 /// The level that the page explains; it stands for the levels 4 and 5 of the European scale.
@@ -60,15 +60,11 @@ impl Builder<'_, '_> {
         // Most new snow first.
         regions.sort_by(|a, b| b.1.snow_3d.total_cmp(&a.1.snow_3d));
         for (r, why) in regions.iter().take(MOST) {
-            let problem = problem_text(why.problem)[0];
             let snow = format!("{:.0}", why.snow_3d);
             let region = names.get(*r)?;
             page.links.push(Link {
                 id: String::new(),
-                text: self.ctx.text(
-                    "link.avalanche",
-                    &[("region", region), ("problem", problem)],
-                ),
+                text: region.clone(),
                 value: self.ctx.text("avalanche.snow", &[("n", &snow)]),
                 share: None,
                 source: Source::Estimated,

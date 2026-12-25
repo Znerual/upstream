@@ -2018,6 +2018,8 @@ mod tests {
             assert!((slope.water_mm() - 250.0).abs() < 1e-9 && slope.layers().len() == 3);
         }
         let danger = g.advance_season().unwrap().avalanches.unwrap();
+        // The season says that it began without its snow, and only this one.
+        assert!(danger.short_history);
         // March and April have levels, May has none.
         assert!(danger.levels[..61].iter().all(|l| l[0] > 0) && danger.levels[61][0] == 0);
         for (levels, reasons) in danger.levels.iter().zip(&danger.reasons) {
@@ -2025,6 +2027,8 @@ mod tests {
         }
         let snow = g.avalanches().unwrap().snow()[0][0].water_mm();
         assert!(snow.is_finite());
+        let next = g.advance_season().unwrap().avalanches.unwrap();
+        assert!(!next.short_history);
     }
 
     #[test]

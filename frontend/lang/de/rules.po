@@ -1684,10 +1684,6 @@ msgid "Days of the season with level 4 in a region"
 msgstr "Tage der Jahreszeit mit Stufe 4 in einer Region"
 
 #: regions/common/explain.toml
-msgid "{region}, main problem: {problem}"
-msgstr "{1}, Hauptproblem: {2}"
-
-#: regions/common/explain.toml
 msgid "{n} mm"
 msgstr "{1} mm"
 

@@ -11,6 +11,10 @@ const Chart := preload("res://scripts/chart.gd")
 
 const SKILL := "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
+## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
+const PROBLEM_SKILL := "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
+const NO_HISTORY := "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
+const SHORT_HISTORY := "This saved game held no snow history: the levels of the first two to three weeks of the season are too low."
 const NO_LEVELS := "No danger levels in this season. The simulation gives them from November to April."
 const LINES := "Roads and railways below avalanche paths: %d"
 const FACING := ["north", "east", "south", "west"]
@@ -38,7 +42,7 @@ func build() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not map.has_levels():
 		_button(row, "Hide", func(): map.set_enabled(false))
-		Style.text(_body, NO_LEVELS, "body", true)
+		Style.text(_body, NO_HISTORY if map.without_history() else NO_LEVELS, "body", true)
 		_foot()
 		return
 	_button(row, "‹", func(): map.set_day(map.day - 1)).tooltip_text = "The day before"
@@ -48,7 +52,7 @@ func build() -> void:
 	_button(row, "›", func(): map.set_day(map.day + 1)).tooltip_text = "The day after"
 	_button(row, "Day with the highest danger", func(): map.set_day(_highest())).name = "Highest"
 	if map.region >= 0:
-		_button(row, "The whole country", func(): map.select(-1)).name = "Country"
+		_button(row, "The whole country", func(): map.select(-1)).name = "Whole"
 	_button(row, "Hide", func(): map.set_enabled(false))
 	_strip = Strip.new(map)
 	_body.add_child(_strip)
@@ -129,9 +133,9 @@ func _bulletin() -> void:
 	Style.text(words, why["level_name"], "data", true)
 	if level > 1:
 		Style.text(words, where_text(why), "body", true)
-		head.add_child(Rose.new(why["aspect"], level))
-	Style.text(left, "Main problem in the simulation: %s" % why["problem_name"], "data", true)
-	Style.text(left, why["problem_text"], "body", true)
+		Style.text(left, "Likely problem in the simulation: %s" % why["problem_name"], "label", true)
+		Style.text(left, "Likely slope direction in the simulation: %s" % FACING[why["aspect"]], "label", true)
+		Style.text(left, PROBLEM_SKILL, "small", true)
 	Style.text(right, "The weather and the snow behind it, simulated", "kicker")
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -144,12 +148,11 @@ func _bulletin() -> void:
 		Style.text(grid, line[1], "data").horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
-## Where the main problem is largest: slope and height.
+## The heights at which the danger is largest.
 static func where_text(why: Dictionary) -> String:
-	var side: String = FACING[why["aspect"]]
 	if why["to_m"] < 0.0:
-		return "Largest on slopes facing %s, above %s" % [side, metres(why["from_m"])]
-	return "Largest on slopes facing %s, between %s and %s" % [side, metres(why["from_m"]), metres(why["to_m"])]
+		return "Largest above %s" % metres(why["from_m"])
+	return "Largest between %s and %s" % [metres(why["from_m"]), metres(why["to_m"])]
 
 
 static func metres(m: float) -> String:
@@ -191,6 +194,8 @@ func _key() -> void:
 
 func _foot() -> void:
 	Style.text(_body, map.api.avalanche_disclaimer(), "data", true)
+	if map.season.get("short_history", false) and Array(map.levels[0]).max() > 0:
+		Style.text(_body, SHORT_HISTORY, "small", true)
 	Style.text(_body, SKILL, "small", true)
 	Style.text(_body, NO_EFFECT, "small", true)
 	if map.region < 0 and not map.links.is_empty():
@@ -248,40 +253,6 @@ class Badge:
 
 	func _draw() -> void:
 		Map.draw_badge(self, Rect2(Vector2.ONE, size - Vector2(2, 2)), level, Style.font("sans_semibold"))
-
-
-## The four slope directions, the one where the problem is largest in the colour of the level.
-class Rose:
-	extends Control
-
-	const SIDES := ["North", "East", "South", "West"]
-
-	var aspect := 0
-	var level := 1
-
-	func _init(p_aspect: int, p_level: int) -> void:
-		aspect = p_aspect
-		level = p_level
-		custom_minimum_size = Vector2(62, 62)
-		size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var c := size / 2.0
-		var r := minf(size.x, size.y) / 2.0 - 13.0
-		var font := Style.font("sans_semibold")
-		for i in 4:
-			var middle := -PI / 2.0 + i * PI / 2.0
-			var sector := PackedVector2Array([c])
-			for k in 9:
-				sector.append(c + Vector2.from_angle(middle - PI / 4.0 + k * PI / 16.0) * r)
-			if i == aspect:
-				draw_colored_polygon(sector, Style.DANGER[level - 1])
-			sector.append(c)
-			draw_polyline(sector, Style.INK, 1.0, true)
-			var letter := Language.text(SIDES[i]).left(1)
-			var extent := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
-			draw_string(font, c + Vector2.from_angle(middle) * (r + 7.0) + Vector2(-extent.x / 2.0, 4.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.INK if i == aspect else Style.INK_2)
 
 
 ## The season, a column a day: the level of the region, or for the country the shares of the regions at each level. A click or a drag chooses the

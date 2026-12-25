@@ -63,7 +63,7 @@ func run(p_cases) -> void:
 			var why: Dictionary = made.avalanche_why(r, d)
 			_check(_has(words, "No danger level on this day. The simulation gives them from November to April.") == why.is_empty(), "danger: region %d, day %d without a level" % [r, d])
 			if not why.is_empty():
-				_check(_has(words, why["level_name"]) and _has(words, "Main problem in the simulation: %s" % why["problem_name"]), "danger: the level of region %d, day %d" % [r, d])
+				_check(_has(words, why["level_name"]) and _has(words, "Likely problem in the simulation: %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
 				_check(_has(words, DangerPanel.where_text(why)) == (why["level"] > 1), "danger: where, region %d, day %d" % [r, d])
 			_look(layer, "region %d, day %d" % [r, d])
 	layer.select(1)
@@ -84,6 +84,17 @@ func run(p_cases) -> void:
 	await cases._walk(main, "danger, summer")
 	_check(_has(_words(layer), DangerPanel.NO_LEVELS) and not main.views.finding, "danger: a summer")
 	_look(layer, "summer")
+	# A save from before the model: nothing of the season played, then a season that begins without its snow.
+	made.empty = true
+	layer.refresh()
+	_check(_has(_words(layer), DangerPanel.NO_HISTORY), "danger: a save without snow history")
+	_look(layer, "no history")
+	made.empty = false
+	made.summer = false
+	made.short = true
+	layer.refresh()
+	_check(_has(_words(layer), DangerPanel.SHORT_HISTORY), "danger: a season that begins without its snow")
+	await cases._walk(main, "danger, short history")
 	layer.set_quiet(true)
 	_check(not layer._panel.visible, "danger: the panel stays while something is built")
 	layer.set_quiet(false)
@@ -137,6 +148,8 @@ class MadeLevels:
 
 	var regions := 4
 	var summer := false
+	var empty := false
+	var short := false
 	var read := 0
 	var _units := 0
 	var _links := []
@@ -150,6 +163,9 @@ class MadeLevels:
 
 	func unit_region(u: int) -> int:
 		return _region_of[u] if not _region_of.is_empty() else u * regions / _units
+
+	func outcome() -> Dictionary:
+		return {"season": "Winter"}
 
 	func avalanche_on() -> bool:
 		return true
@@ -180,6 +196,8 @@ class MadeLevels:
 
 	func avalanche_season() -> Dictionary:
 		read += 1
+		if empty:
+			return {}
 		var days := PackedInt32Array()
 		var highest := PackedByteArray()
 		for r in regions:
@@ -187,7 +205,7 @@ class MadeLevels:
 			highest.append(line.max())
 			for l in 4:
 				days.append(line.count(l + 1))
-		return {"year": 2031, "season": 2 if summer else 0, "days": DAYS, "start": "2031-06-01" if summer else "2030-12-01", "highest": highest, "level_days": days}
+		return {"year": 2031, "season": 2 if summer else 0, "days": DAYS, "short_history": short, "start": "2031-06-01" if summer else "2030-12-01", "highest": highest, "level_days": days}
 
 	func avalanche_levels(d: int) -> PackedByteArray:
 		return PackedByteArray(range(regions).map(func(r): return _level(r, d)))

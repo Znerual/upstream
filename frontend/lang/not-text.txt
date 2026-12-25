@@ -168,4 +168,4 @@ List
 Levels
 Highest
 Strip
-Country
+Whole
