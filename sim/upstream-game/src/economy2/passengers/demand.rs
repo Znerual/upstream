@@ -49,6 +49,9 @@ pub struct Matrix {
     pub cells: Vec<Cell>,
 }
 
+/// Nodes, market, trips by mode and their mean km.
+pub type Row = ((usize, usize), usize, [f64; 3], [f64; 3]);
+
 impl Matrix {
     pub fn parse(graph: &Graph, text: &str) -> Result<Self, String> {
         let t = Csv::parse("passengers/pairs.csv", text)?;
@@ -76,7 +79,7 @@ impl Matrix {
         Ok(Self::new(rows))
     }
 
-    pub fn new(rows: Vec<((usize, usize), usize, [f64; 3], [f64; 3])>) -> Self {
+    pub fn new(rows: Vec<Row>) -> Self {
         let mut pairs: Vec<_> = rows.iter().map(|r| r.0).collect();
         pairs.sort_unstable();
         pairs.dedup();

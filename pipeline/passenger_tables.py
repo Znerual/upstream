@@ -191,7 +191,7 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     trains = {int(r["TIME_PERIOD"]): float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat/rail_tf_trainmv.csv")
               if r["train"] == "TRN_PAS" and r["OBS_VALUE"]}
     fuel = {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in
-            re.finditer(r"^\s+((?:19|20)\d\d)\s+(\d,\d+)\s+(\d,\d+)", (folder / "raw/oeamtc/jahreswerte.txt").read_text(), re.M)}
+            re.finditer(r"^\s+((?:19|20)\d\d)\s+(\d,\d+)\s+(\d,\d+)", (folder / "raw/oeamtc/jahreswerte.txt").read_text(), re.MULTILINE)}
     real = lambda y: index["CP00", y] / index["CP00", BASE_YEAR]
     years = sorted(set(fuel) & {y for c, y in index if c == "CP00"} & {y for c, y in index if c == "CP0731"})
     nearest = lambda y: trains[min(trains, key=lambda x: abs(x - y))]

@@ -145,9 +145,12 @@ fn experiments(dir: &Path) -> Result<()> {
     let mut longer = load(dir, false)?;
     longer.network.lines[i].hours += 0.25;
     let after = settled(&longer, 2024).1.load[i];
+    let share = p.base_load[i] / before;
     println!(
-        "E1 Arlberg tunnel closed: {:+.1} % (record -17.9 points, prototype -15.9)",
-        100.0 * (after / before - 1.0)
+        "E1 Arlberg tunnel closed: {:+.1} % of all persons (record -17.9 points); the matrix holds {:.0} % of them and loses {:+.1} % (prototype -15.9)",
+        100.0 * (after / before - 1.0),
+        100.0 * share,
+        100.0 * (after / before - 1.0) / share
     );
 
     let car = |y| settled(&p, y).0.km[0];

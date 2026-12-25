@@ -51,7 +51,8 @@ pub struct Passengers {
     state: Vec<u32>,
     /// Generalised cost of every cell in the base year, and persons a day on every line.
     base_cost: Vec<[f64; 3]>,
-    base_load: Vec<f64>,
+    /// Persons a day of the matrix on the lines in the base year.
+    pub base_load: Vec<f64>,
 }
 
 /// What the game gives a season. Factors are against the base year.
@@ -534,9 +535,9 @@ impl Passengers {
         let rules = &self.rules.supply;
         for (c, t) in self.matrix.cells.iter().zip(&f.trips) {
             // With the lengths of the base year.
-            for m in 0..3 {
-                r.trips[m] += t[m] * days / 1e6;
-                r.km[m] += t[m] * c.km[m] * days / 1e9;
+            for (m, (t, km)) in t.iter().zip(c.km).enumerate() {
+                r.trips[m] += t * days / 1e6;
+                r.km[m] += t * km * days / 1e9;
             }
         }
         for (i, l) in self.network.lines.iter().enumerate() {
@@ -697,8 +698,8 @@ impl Passengers {
                 r.condition[l.class] += l.km * s.condition[i];
             }
         }
-        for k in 0..3 {
-            r.condition[k] /= km[k].max(1e-9);
+        for (k, km) in km.into_iter().enumerate() {
+            r.condition[k] /= km.max(1e-9);
             r.money.need[k] = c.need_meur.value[k] / 4.0;
             r.money.paid[k] = c.need_meur.value[k] / 4.0 * c.paid.value[k];
             r.money.backlog[k] = (1.0 - r.condition[k]) * c.value_meur.value[k];
