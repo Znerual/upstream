@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::closures::{Cause, ClosureState, LinkTrigger, Triggers};
-use super::effect::{Effect, SEASON_DAYS, Season};
+use super::effect::{ClosedLink, Effect, SEASON_DAYS, Season, TransportReport};
 use super::graph::Graph;
 use super::rules::{self, TransportRules};
 use super::*;
@@ -389,4 +389,26 @@ fn losses_of_older_saves_are_read() {
     assert_eq!(rmp_serde::from_slice::<Losses>(&bytes).unwrap(), new);
     assert!(rmp_serde::from_slice::<Losses>(&old(CAUSES + 1)).is_err());
     assert_eq!(WEEKS, super::closures::WEEKS);
+}
+
+#[test]
+fn one_snowfall_can_close_several_lines() {
+    let closed = |link: u16, cause: Cause, from: f64| ClosedLink {
+        link,
+        cause,
+        from,
+        days: 2.0,
+        days_now: 2.0,
+        kt: 0.0,
+        extra_meur: 0.0,
+    };
+    let mut r = TransportReport::default();
+    assert_eq!(r.snowfalls(), (0, 0));
+    r.closed = vec![
+        closed(4, Cause::Snow, 12.0),
+        closed(1, Cause::Snow, 10.0),
+        closed(2, Cause::DebrisFlow, 30.0),
+        closed(1, Cause::Snow, 40.0),
+    ];
+    assert_eq!(r.snowfalls(), (2, 2));
 }

@@ -223,16 +223,24 @@ pub struct SnowSum {
 }
 
 impl SnowSum {
-    /// One day: `snow_mm` by unit (water equivalent), `elevation_m` of the units. The units where the snow can close a link.
-    pub fn step(&mut self, snow_mm: &[f64], elevation_m: &[f64], rules: &ClosureRules) -> Vec<u32> {
+    /// One day: `snow_mm` by unit (water equivalent), `elevation_m` of the units, `ground_mm` the snow on the ground after the day.
+    /// The units where the snow can close a link: the fall of three days reaches the threshold on snow that lay there before.
+    pub fn step(
+        &mut self,
+        snow_mm: &[f64],
+        elevation_m: &[f64],
+        ground_mm: &[f64],
+        rules: &ClosureRules,
+    ) -> Vec<u32> {
         self.last.resize(snow_mm.len(), [0.0; 2]);
         self.over.resize(snow_mm.len(), false);
         let mut out = Vec::new();
         for (u, mm) in snow_mm.iter().enumerate() {
             let sum = self.last[u][0] + self.last[u][1] + mm;
             self.last[u] = [self.last[u][1], *mm];
-            let over =
-                sum >= rules.snow_3d_mm.value && elevation_m[u] >= rules.snow_min_elevation_m.value;
+            let over = sum >= rules.snow_3d_mm.value
+                && elevation_m[u] >= rules.snow_min_elevation_m.value
+                && ground_mm[u] - sum >= rules.snow_base_mm.value;
             if over || self.over[u] {
                 out.push(u as u32);
             }
@@ -519,7 +527,14 @@ mod tests {
         let (mut g, x, r) = setup();
         let high = r.snow_min_elevation_m.value + 100.0;
         let mut sum = SnowSum::default();
-        let mut step = |mm: f64| sum.step(&[mm, mm], &[high, 500.0], &r);
+        // On bare ground the same fall closes nothing.
+        let mut bare = SnowSum::default();
+        assert!((1..4).all(|k| {
+            let ground = [40.0 * f64::from(k); 2];
+            bare.step(&[40.0; 2], &[high, 500.0], &ground, &r)
+                .is_empty()
+        }));
+        let mut step = |mm: f64| sum.step(&[mm, mm], &[high, 500.0], &[500.0; 2], &r);
         assert!(step(40.0).is_empty() && step(40.0).is_empty());
         assert_eq!(step(40.0), [0]);
         // Still open to avalanches on the day after, and closed no more after that.

@@ -113,6 +113,7 @@ transport: link {} has the cost {}
 routes.draws must be at least one
 routes.spread must not be negative
 paths.return_periods must rise
+paths.ruggedness_factors must have one value more than the limits
 closures.snow_days must not be empty
 closures: days must be positive and rise
 closures.most_sets must be at least one

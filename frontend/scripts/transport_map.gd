@@ -155,6 +155,17 @@ static func closed_list(data: Dictionary) -> Array:
 	return out
 
 
+## Says that one snowfall closed several lines; "" when it did not.
+static func snowfall_text(data: Dictionary) -> String:
+	var lines: int = data.get("snow_lines", 0)
+	var falls: int = data.get("snowfalls", 0)
+	if lines <= falls:
+		return ""
+	if falls == 1:
+		return "One snowfall closed %d lines: one event, several lines." % lines
+	return "%d snowfalls closed %d lines: one event can close several lines." % [falls, lines]
+
+
 ## Tonnes with their unit; `kt` in thousand t.
 static func tonnes(kt: float) -> String:
 	if kt >= 1000.0:
@@ -209,6 +220,9 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 		_keys(closed, detours)
 		if _listed:
 			_list(closed)
+		var snow := snowfall_text(data)
+		if snow != "":
+			Style.text(_body, snow, "small")
 		if not closed.is_empty() and not data["active"]:
 			Style.text(_body, RECORD, "small", true)
 		Style.text(_body, NOTE, "small", true)

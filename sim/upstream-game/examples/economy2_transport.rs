@@ -526,11 +526,13 @@ fn closures(args: &[String]) -> Result<()> {
     };
     let first = dates
         .iter()
-        .position(|d| d.0 >= 1961)
+        .position(|d| *d == (1960, 12, 1) || d.0 >= 1961)
         .ok_or("no days from 1961 on")?;
     let years = (dates.len() - first) as f64 / 365.25;
     let (mut snow, mut rain) = (SnowSum::default(), vec![[0.0; 3]; n]);
     let mut all = Triggers::default();
+    // Snow on the ground by degree-days (4 mm per degree and day), in place of the snow model of the game.
+    let mut ground = vec![0.0_f64; n];
     for (day, date) in dates.iter().enumerate() {
         let mut fall = vec![0.0; n];
         for u in 0..n {
@@ -540,6 +542,7 @@ fn closures(args: &[String]) -> Result<()> {
             );
             let frozen = air < hazards.snow_below_c;
             fall[u] = if frozen { mm } else { 0.0 };
+            ground[u] = (ground[u] + fall[u] - 4.0 * air.max(0.0)).max(0.0);
             rain[u].rotate_left(1);
             rain[u][2] = if frozen { 0.0 } else { mm };
             if day >= first
@@ -552,7 +555,7 @@ fn closures(args: &[String]) -> Result<()> {
                 all.debris.push((day as i32, u as u32));
             }
         }
-        for u in snow.step(&fall, &elevation, r) {
+        for u in snow.step(&fall, &elevation, &ground, r) {
             if day >= first {
                 all.snow.push((day as i32, u));
             }
@@ -672,13 +675,19 @@ fn closures(args: &[String]) -> Result<()> {
     let mut by_cause: BTreeMap<Cause, (f64, f64)> = BTreeMap::new();
     let mut arlberg = (0.0, 0.0);
     let mut danube = 0.0;
+    // Closed lines of every season by its time of the year (winter first) and cause; storms: last day and lines.
+    let mut lines: [BTreeMap<Cause, Vec<usize>>; 4] = Default::default();
+    let mut storms: Vec<(i32, usize)> = Vec::new();
     let mut seasons: Vec<(f64, usize, f64)> = Vec::new();
     let mut record_seasons: Vec<(usize, Triggers)> = Vec::new();
     for seed in 0..seeds {
         let mut s = ClosureState::new(seed);
         let mut day = first;
-        while day + 91 <= dates.len() {
-            let inside = |d: &i32| (day..day + 91).contains(&(*d as usize));
+        // Calendar seasons.
+        while let Some(next) =
+            (day + 80..dates.len()).find(|d| dates[*d].2 == 1 && dates[*d].1 % 3 == 0)
+        {
+            let inside = |d: &i32| (day..next).contains(&(*d as usize));
             let trigger = Triggers {
                 debris: all
                     .debris
@@ -690,7 +699,7 @@ fn closures(args: &[String]) -> Result<()> {
                 floods: floods
                     .get(&dates[day].0)
                     .into_iter()
-                    .chain(floods.get(&dates[day + 90].0))
+                    .chain(floods.get(&dates[next - 1].0))
                     .flatten()
                     .filter(|(_, (_, d))| inside(&(*d as i32)))
                     .map(|(u, x)| (*u, *x))
@@ -702,6 +711,29 @@ fn closures(args: &[String]) -> Result<()> {
             }
             let old = s.closures.len();
             s.add(&t.graph, &t.exposure, &trigger, r);
+            let mut kinds: BTreeMap<Cause, std::collections::BTreeSet<u16>> = BTreeMap::new();
+            for c in &s.closures[old..] {
+                kinds.entry(c.cause).or_default().insert(c.link);
+            }
+            let quarter = (dates[day].1 % 12 / 3) as usize;
+            for cause in [Cause::Flood, Cause::DebrisFlow, Cause::Snow] {
+                lines[quarter]
+                    .entry(cause)
+                    .or_default()
+                    .push(kinds.get(&cause).map_or(0, |k| k.len()));
+            }
+            let mut starts: Vec<i32> = s.closures[old..]
+                .iter()
+                .filter(|c| c.cause == Cause::Snow)
+                .map(|c| c.from as i32)
+                .collect();
+            starts.sort_unstable();
+            for d in starts {
+                match storms.last_mut() {
+                    Some((last, k)) if d >= *last && d - *last <= 2 => (*last, *k) = (d, *k + 1),
+                    _ => storms.push((d, 1)),
+                }
+            }
             for c in &s.closures[old..] {
                 let l = usize::from(c.link);
                 if t.graph.links[l].mode == Mode::Water {
@@ -729,7 +761,7 @@ fn closures(args: &[String]) -> Result<()> {
                     / 365.0;
             }
             seasons.push((ms(t0), sets.len(), meur));
-            day += 91;
+            day = next;
             s.forget(day as f64);
         }
     }
@@ -752,6 +784,30 @@ fn closures(args: &[String]) -> Result<()> {
         arlberg.0 / part,
         arlberg.1 / part,
         danube / part
+    );
+    for (name, by) in ["winter", "spring", "summer", "autumn"].iter().zip(&lines) {
+        for (cause, count) in by {
+            let mut v = count.clone();
+            v.sort_unstable();
+            let at = |p: f64| v[(p * (v.len() - 1) as f64) as usize];
+            println!(
+                "  {name} {cause:?}: closed lines mean {:.2}, median {}, 95 % {}, most {}",
+                v.iter().sum::<usize>() as f64 / v.len() as f64,
+                at(0.5),
+                at(0.95),
+                at(1.0)
+            );
+        }
+    }
+    let mut size: Vec<usize> = storms.iter().map(|x| x.1).collect();
+    size.sort_unstable();
+    println!(
+        "  snowfalls that close lines: {:.2} a year; lines in one: mean {:.1}, median {}, 95 % {}, most {}",
+        size.len() as f64 / part,
+        size.iter().sum::<usize>() as f64 / size.len() as f64,
+        size[size.len() / 2],
+        size[size.len() * 95 / 100],
+        size[size.len() - 1]
     );
     let with = seasons.iter().filter(|s| s.1 > 0).count();
     let mut time: Vec<f64> = seasons.iter().filter(|s| s.1 > 0).map(|s| s.0).collect();

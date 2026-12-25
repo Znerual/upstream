@@ -67,7 +67,7 @@ impl UpstreamActions {
     /// `cause`, `days` in all, `days_now` in the season, `days_left` after it, `kt` (thousand t that took another way or did not
     /// arrive), `meur` (part of the extra cost). For the season: `extra_meur` (cost of the detours) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
-    /// (lost value added by closed links).
+    /// (lost value added by closed links), `snow_lines` and `snowfalls` (lines closed by snow, and the snowfalls that did it).
     #[func]
     fn economy_transport(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -117,6 +117,9 @@ impl UpstreamActions {
         d.set("active", r.active);
         d.set("links", &links);
         let t = r.transport.clone().unwrap_or_default();
+        let (lines, storms) = t.snowfalls();
+        d.set("snow_lines", lines as i64);
+        d.set("snowfalls", storms as i64);
         d.set("extra_meur", t.extra_meur);
         d.set("transit_meur", t.transit_meur);
         d.set("detour_kt", t.detour_kt);

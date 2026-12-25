@@ -114,6 +114,7 @@ pub struct ClosureRules {
     pub debris_per_km: Sourced<f64>,
     pub snow_3d_mm: Sourced<f64>,
     pub snow_min_elevation_m: Sourced<f64>,
+    pub snow_base_mm: Sourced<f64>,
     pub least_open_km: Sourced<f64>,
     pub snow_days: Sourced<Vec<f64>>,
     pub debris_days: Sourced<Days>,

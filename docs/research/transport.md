@@ -752,3 +752,28 @@ back onto the corridors, so that views and saves keep their links; (5) counting 
 
 **Recommendation: later, and only for the closures.** The step pays when works of the player on single sections (galleries, raised roads) come, because these need places. For the national economy it changes little: closures cost about EUR 1 M a season in the mean, and the
 uncertain parts are the days and lengths of the closures. The better investment before it is the STATcube table of road freight by pair of states and the closure logs, both with the owner.
+
+## 18. Closures by season of the year and by storm
+
+Asked after a screenshot of autumn 2028: ten closed lines, seven of them by snow. Weather 1961 to 2023, 20 seeds, calendar seasons, lines closed in a season (`examples/economy2_transport.rs closures`):
+
+| Mean, median, 95 %, most | Winter | Spring | Summer | Autumn |
+|---|---|---|---|---|
+| Snow, rule until now | 4.2, 2, 16, 20 | 1.5, 0, 7, 20 | 0.03, 0, 0, 2 | 1.5, 0, 7, 12 |
+| **Snow, with snow on the ground** | 3.7, 2, 14, 19 | 1.3, 0, 7, 16 | 0 | 0.6, 0, 2, 12 |
+| Debris flow | 0 | 0.1, 0, 0, 5 | 0.7, 0, 5, 11 | 0.5, 0, 3, 7 |
+| Flood, Danube included (put on 1 July in this test) | | | 4.2, 1, 16, 44 | |
+
+- **Seven snow closures are one storm.** 1.4 snowfalls a year close lines, 4.5 lines each (median 3, 95 % 14). A snowfall of the south or west covers many units at once, and road and railway of one valley count as two lines. The views now say it: "One snowfall closed 7 lines: one event, several lines."
+- **The count in autumn was too high.** 20 % of the closures by snow fell into autumn. Of the dated avalanches of the control service's cadastre since 1961 (3,919) it is 2 %, and the eight dated closures of the Arlberg railway all lie in January and February. On bare ground the first snow holds to the rough slope.
+- **Change:** a fall of 95 mm in three days closes a line only on at least 25 mm water of older snow (`closures.snow_base_mm`; in the game the snow model of the unit). Fitted on 1961 to 1992, as high as possible without losing one of the closures found in the winters 2017/18 to 2020/21.
+
+| Share of the closures in autumn, % | 1961 to 1992 (fit) | 1993 to 2023 (held out) |
+|---|---|---|
+| Cadastre | 2 | 2 |
+| Rule until now | 19 | 20 |
+| With 25 mm | 8 | 13 |
+| With 100 mm (loses January 2021) | 4 | 10 |
+
+- **Still too many in autumn**, by a factor of four to seven in the share. Part of it is real: on 13 to 17 November 2019 the cadastre has more avalanches than on any other autumn days. The cadastre counts avalanches with damage, not closed roads, so it bounds the season, not the number.
+- **The number of all lines has no record.** Known is the Arlberg railway: at least 0.7 closures a year in the winters with reports, 0.56 in the rule now (0.67 before). 6.2 lines a year in the country (7.9 before) are its extension to 27 exposed lines, not a finding.

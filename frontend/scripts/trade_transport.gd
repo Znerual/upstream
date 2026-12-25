@@ -24,6 +24,9 @@ static func fill(economy, body: Control) -> void:
 	else:
 		_figures(economy, body, data)
 		_table(economy, body, closed)
+		var snow := TransportMap.snowfall_text(data)
+		if snow != "":
+			Style.text(body, snow, "small")
 	Style.text(body, TransportMap.NOTE, "small", true)
 	var row: Control = economy._line(body, Style.SPACE_3)
 	if economy.transport != null:

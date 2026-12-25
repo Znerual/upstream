@@ -6408,6 +6408,14 @@ msgid "%s, closed %d day%s, open again"
 msgstr "{1}, Tage gesperrt: {2}, wieder offen"
 
 #: frontend/scripts/transport_map.gd
+msgid "One snowfall closed %d lines: one event, several lines."
+msgstr "Ein Schneefall sperrte {1} Strecken: ein Ereignis, mehrere Strecken."
+
+#: frontend/scripts/transport_map.gd
+msgid "%d snowfalls closed %d lines: one event can close several lines."
+msgstr "{1} Schneefälle sperrten {2} Strecken: Ein Ereignis kann mehrere Strecken sperren."
+
+#: frontend/scripts/transport_map.gd
 msgid "%.1f million t"
 msgstr "{1} Mio. t"
 

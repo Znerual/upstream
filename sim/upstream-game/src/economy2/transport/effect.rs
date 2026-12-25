@@ -80,6 +80,19 @@ pub struct TransportReport {
     pub stopped_kt: f64,
 }
 
+impl TransportReport {
+    /// Lines that snowfall closed for a part of the season, and the snowfalls behind them: closures that begin at most two days after one
+    /// another belong to one.
+    pub fn snowfalls(&self) -> (usize, usize) {
+        let snow = || self.closed.iter().filter(|c| c.cause == Cause::Snow);
+        let links: std::collections::BTreeSet<u16> = snow().map(|c| c.link).collect();
+        let mut starts: Vec<f64> = snow().map(|c| c.from).collect();
+        starts.sort_by(f64::total_cmp);
+        let gaps = starts.windows(2).filter(|w| w[1] - w[0] > 2.0).count();
+        (links.len(), gaps + usize::from(!starts.is_empty()))
+    }
+}
+
 /// Result of [`Effect::season`]; EUR of the table.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Season {

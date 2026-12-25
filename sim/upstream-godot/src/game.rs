@@ -1217,7 +1217,8 @@ impl Game {
                     .map(|(mm, c)| if *c < h.params.snow_below_c { *mm } else { 0.0 })
                     .collect();
                 let elevation: Vec<f64> = h.terrain.iter().map(|t| t.mean_elevation_m).collect();
-                let units = w.sum.step(&snow, &elevation, &w.rules);
+                let ground: Vec<f64> = self.model.columns.iter().map(|c| c.snow).collect();
+                let units = w.sum.step(&snow, &elevation, &ground, &w.rules);
                 w.list.extend(units.into_iter().map(|u| (w.day, u)));
                 w.day += 1;
             }
