@@ -536,6 +536,9 @@ impl Expansion {
         for ((c, i), x) in &loss.imports {
             *out.imports.entry((real(*c), *i)).or_default() += x;
         }
+        for (buyer, cell) in &self.customers {
+            out.customers.insert(*buyer, loss.cells[*cell]);
+        }
         for (c, p) in out.parts.iter().enumerate() {
             let season = self.value_added[c] * WEEKS as f64;
             let sum: f64 = p.iter().sum();

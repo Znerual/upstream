@@ -1,0 +1,218 @@
+# Rules and texts of the simulated news (docs/modules/news.md), region-independent defaults. A region switches them on in its own
+# news.toml. They report what happens in the campaign; the historic events of the newspaper are in world_events.toml.
+# status: measured, published, estimated or game design, as in economy2.toml.
+# All texts are written for the game: no text, name or logo of a real medium.
+
+[couplings]
+confidence = { value = false, status = "game design", source = "Decision of 2026-12-25: news do not move the economy. No news measure passed the correction for the number of tests (docs/research/market-model.md, section 4)." }
+
+# Attention falls as two exponentials after the peak.
+[attention]
+fast_half_life_days = { value = 2.2, status = "measured", source = "Median over 17 events 2013 to 2025: page views of the German Wikipedia (CC0) and reports in GDELT; docs/research/market-model.md, section 4.4." }
+fast_weight = { value = 0.93, status = "measured", source = "Same fits, weight of the fast part." }
+slow_half_life_days = { value = 17.0, status = "measured", source = "Same fits. Badly determined: in several events the slow part does not end within the window." }
+
+[effect]
+confidence_on_news = { value = -0.078, status = "estimated", source = "Consumer confidence, tens of balance points, per standard deviation of German policy uncertainty in the same quarter, 1996 to 2015, error 0.029; not significant after correction for 66 tests. Acts only with the coupling." }
+index_deviation = { value = 0.10, status = "game design", source = "Value of the index of the season that counts as one standard deviation. The measured series has no counterpart for the events of the game." }
+normal_memory = { value = 0.95, status = "game design", source = "The normal index is the mean of the past with this weight on the past in every season: people get used to a level of bad news." }
+
+[display]
+front_page_items = { value = 3, status = "game design", source = "Items of a season that the newspaper prints." }
+keep_seasons = { value = 8, status = "game design", source = "Seasons for which items that were not printed stay in the archive." }
+
+# A kind of news. tone: -1 bad, 1 good. weight: 1 short item, 2 story, 3 lead story. threshold: smallest size that is news. full: size
+# that gets full attention. pause: seasons without another item of the kind. All of it is game design.
+# Placeholders: {size}, {count}, {unit}, {name}.
+
+[[kind]]
+id = "flood"
+label = "Flood"
+tone = -1.0
+weight = 3
+threshold = 5.0
+full = 500.0
+pause = 0
+headline = "Flood hits unit {unit}"
+deck = "Damage across the region is put at {size} million EUR"
+story = "Rivers rose above the protection in {count} units. The worst damage is in unit {unit}."
+
+[[kind]]
+id = "shortage"
+label = "Water shortage"
+tone = -1.0
+weight = 3
+threshold = 2.0
+full = 20.0
+pause = 0
+headline = "Households run short of water"
+deck = "{size} % of the household demand was not met this season"
+story = "The public supply could not deliver all the water that households asked for."
+
+[[kind]]
+id = "drought"
+label = "Drought"
+tone = -1.0
+weight = 2
+threshold = 0.5
+full = 15.0
+pause = 0
+headline = "Drought brings limits on water use"
+deck = "Households are to save {size} % of their water next season"
+story = "After weeks without enough rain the authorities restrict watering, washing and pools."
+
+[[kind]]
+id = "outage"
+label = "Power outage"
+tone = -1.0
+weight = 3
+threshold = 0.01
+full = 1.0
+pause = 0
+headline = "Large power outage stops plants"
+deck = "Closed industry cost {size} % of the season's production"
+story = "The grid failed over a wide area. Factories and shops had to close until supply returned."
+
+[[kind]]
+id = "failure"
+label = "Insolvency"
+tone = -0.6
+weight = 2
+threshold = 0.0
+full = 60.0
+pause = 0
+headline = "{name} is insolvent"
+deck = "The company made {size} % of the output of its industry in its state"
+story = "Insolvencies of large companies this season: {count}. The company and its failure are part of the simulation."
+
+[[kind]]
+id = "entry"
+label = "New company"
+tone = 0.4
+weight = 1
+threshold = 0.0
+full = 100.0
+pause = 0
+headline = "{name} takes over a market"
+deck = "A new company fills the place of an insolvent one"
+story = "The new company starts with fresh capital. Its name is invented."
+
+[[kind]]
+id = "election_won"
+label = "Election"
+tone = 0.2
+weight = 3
+threshold = 0.0
+full = 100.0
+pause = 0
+headline = "Election confirms the government"
+deck = "Mean approval before the vote was {size} %"
+story = "The voters decided on the record of the last years, water supply included."
+
+[[kind]]
+id = "election_lost"
+label = "Election"
+tone = -0.2
+weight = 3
+threshold = 0.0
+full = 60.0
+pause = 0
+headline = "Election ends in defeat"
+deck = "Mean approval before the vote was {size} %"
+story = "The voters decided on the record of the last years, water supply included."
+
+[[kind]]
+id = "law"
+label = "Law"
+tone = 0.0
+weight = 1
+threshold = 0.0
+full = 3.0
+pause = 0
+headline = "In force: {name}"
+deck = "New laws this season: {count}"
+story = "Offices and companies now have to apply the new rules."
+
+[[kind]]
+id = "repeal"
+label = "Law"
+tone = 0.0
+weight = 1
+threshold = 0.0
+full = 3.0
+pause = 0
+headline = "Repealed: {name}"
+deck = "Laws repealed this season: {count}"
+story = "The rules no longer apply."
+
+[[kind]]
+id = "crisis"
+label = "Economic crisis"
+tone = -1.0
+weight = 3
+threshold = 0.0
+full = 3.0
+pause = 8
+headline = "Economy slides into a crisis"
+deck = "Output is {size} % below normal"
+story = "Demand from abroad breaks away and companies cut their orders."
+
+[[kind]]
+id = "prices"
+label = "Prices"
+tone = -0.7
+weight = 2
+threshold = 2.0
+full = 8.0
+pause = 4
+headline = "Prices jump"
+deck = "Inflation is {size} points above normal"
+story = "Energy, imports and wages push up what households pay."
+
+[[kind]]
+id = "food"
+label = "Food prices"
+tone = -0.7
+weight = 2
+threshold = 0.0
+full = 100.0
+pause = 0
+headline = "Food becomes expensive"
+deck = "Import prices are {size} % above normal"
+story = "Poor harvests or crises in the exporting countries raise the price of imported food."
+
+[[kind]]
+id = "epidemic"
+label = "Epidemic"
+tone = -1.0
+weight = 3
+threshold = 0.0
+full = 10.0
+pause = 0
+headline = "Cholera epidemic declared"
+deck = "{size} deaths per 100,000 people so far"
+story = "The authorities ask people to boil water and to report every case."
+
+[[kind]]
+id = "crash"
+label = "Share market"
+tone = -0.8
+weight = 2
+threshold = 0.0
+full = 45.0
+pause = 0
+headline = "Share prices tumble"
+deck = "The index lost {size} % in one season"
+story = "Listed companies lost value across all industries. The share market is part of the simulation."
+
+[[kind]]
+id = "high"
+label = "Share market"
+tone = 0.4
+weight = 1
+threshold = 0.0
+full = 60.0
+pause = 12
+headline = "Shares at a record high"
+deck = "The index gained {size} % in one season"
+story = "Never before were the listed companies worth more. The share market is part of the simulation."

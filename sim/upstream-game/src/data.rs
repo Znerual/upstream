@@ -956,6 +956,10 @@ pub struct Config {
     pub population: Option<crate::population_path::PopulationPath>,
     /// Economic model with products, states and firms (`economy2.toml` of common and region; its tables come with the package).
     pub economy2: Option<crate::economy2::Economy2>,
+    /// Share market (`market.toml` of common and region, `market_record.csv` of the region); runs only with the economic model.
+    pub market: Option<crate::market::Market>,
+    /// Simulated news (`news.toml` of common and region); `None` unless the region enables them.
+    pub news: Option<crate::news::rules::Rules>,
 }
 
 impl Config {
@@ -992,6 +996,8 @@ impl Config {
             zoning: None,
             population: None,
             economy2: None,
+            market: None,
+            news: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -1126,7 +1132,33 @@ impl Config {
         .with_economy2(
             &optional(common.join("economy2.toml"))?,
             &optional(region.join("economy2.toml"))?,
+        )?
+        .with_market(
+            &optional(common.join("market.toml"))?,
+            &optional(region.join("market.toml"))?,
+            &optional(region.join("market_record.csv"))?,
+        )?
+        .with_news(
+            &optional(common.join("news.toml"))?,
+            &optional(region.join("news.toml"))?,
         )
+    }
+
+    /// Adds the rules and the record of the share market (empty = none). It runs only after `Market::attach`.
+    pub fn with_market(
+        mut self,
+        common: &str,
+        region: &str,
+        record: &str,
+    ) -> Result<Config, String> {
+        self.market = crate::market::Market::parse(common, region, record)?;
+        Ok(self)
+    }
+
+    /// Adds the simulated news (texts of the common and the region's `news.toml`; empty = none).
+    pub fn with_news(mut self, common: &str, region: &str) -> Result<Config, String> {
+        self.news = crate::news::rules::parse(common, region)?;
+        Ok(self)
     }
 
     /// Adds the rules of the economic model (texts of the common and the region's `economy2.toml`; empty = none). It

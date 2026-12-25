@@ -3735,6 +3735,230 @@ msgstr "Choleratote pro 100.000 in jedem Teilgebiet, eine Jahreszeit später gem
 msgid "Laboratory-confirmed cholera cases per 100,000 per unit in the season they happen, with the deaths."
 msgstr "Im Labor bestätigte Cholerafälle pro 100.000 in jedem Teilgebiet noch in derselben Jahreszeit, dazu die Toten."
 
+#: regions/common/news.toml
+msgid "Flood hits unit {unit}"
+msgstr "Hochwasser trifft Teilgebiet {1}"
+
+#: regions/common/news.toml
+msgid "Damage across the region is put at {size} million EUR"
+msgstr "Der Schaden in der ganzen Region wird auf {1} Millionen EUR geschätzt"
+
+#: regions/common/news.toml
+msgid "Rivers rose above the protection in {count} units. The worst damage is in unit {unit}."
+msgstr "In {1} Teilgebieten stiegen die Flüsse über den Schutz. Den größten Schaden hat das Teilgebiet {2}."
+
+#: regions/common/news.toml
+msgid "Water shortage"
+msgstr "Wassermangel"
+
+#: regions/common/news.toml
+msgid "Households run short of water"
+msgstr "Haushalten geht das Wasser aus"
+
+#: regions/common/news.toml
+msgid "{size} % of the household demand was not met this season"
+msgstr "{1} % des Bedarfs der Haushalte blieben in dieser Jahreszeit ungedeckt"
+
+#: regions/common/news.toml
+msgid "The public supply could not deliver all the water that households asked for."
+msgstr "Die öffentliche Versorgung konnte nicht das ganze Wasser liefern, das die Haushalte brauchten."
+
+#: regions/common/news.toml
+msgid "Drought"
+msgstr "Dürre"
+
+#: regions/common/news.toml
+msgid "Drought brings limits on water use"
+msgstr "Dürre: Wasser darf nur begrenzt genutzt werden"
+
+#: regions/common/news.toml
+msgid "Households are to save {size} % of their water next season"
+msgstr "Haushalte sollen in der nächsten Jahreszeit {1} % ihres Wassers sparen"
+
+#: regions/common/news.toml
+msgid "After weeks without enough rain the authorities restrict watering, washing and pools."
+msgstr "Nach Wochen mit zu wenig Regen beschränken die Behörden das Gießen, das Waschen und das Füllen von Becken."
+
+#: regions/common/news.toml
+msgid "Power outage"
+msgstr "Stromausfall"
+
+#: regions/common/news.toml
+msgid "Large power outage stops plants"
+msgstr "Großer Stromausfall legt Betriebe still"
+
+#: regions/common/news.toml
+msgid "Closed industry cost {size} % of the season's production"
+msgstr "Geschlossene Betriebe kosten {1} % der Produktion der Jahreszeit"
+
+#: regions/common/news.toml
+msgid "The grid failed over a wide area. Factories and shops had to close until supply returned."
+msgstr "Das Netz fiel in einem großen Gebiet aus. Fabriken und Geschäfte mussten schließen, bis der Strom zurückkam."
+
+#: regions/common/news.toml
+msgid "Insolvency"
+msgstr "Insolvenz"
+
+#: regions/common/news.toml
+msgid "{name} is insolvent"
+msgstr "{1} ist insolvent"
+
+#: regions/common/news.toml
+msgid "The company made {size} % of the output of its industry in its state"
+msgstr "Das Unternehmen erzeugte {1} % der Produktion seiner Branche in seinem Bundesland"
+
+#: regions/common/news.toml
+msgid "Insolvencies of large companies this season: {count}. The company and its failure are part of the simulation."
+msgstr "Insolvenzen großer Unternehmen in dieser Jahreszeit: {1}. Das Unternehmen und seine Insolvenz sind Teil der Simulation."
+
+#: regions/common/news.toml
+msgid "New company"
+msgstr "Neues Unternehmen"
+
+#: regions/common/news.toml
+msgid "{name} takes over a market"
+msgstr "{1} übernimmt einen Markt"
+
+#: regions/common/news.toml
+msgid "A new company fills the place of an insolvent one"
+msgstr "Ein neues Unternehmen tritt an die Stelle eines insolventen"
+
+#: regions/common/news.toml
+msgid "The new company starts with fresh capital. Its name is invented."
+msgstr "Das neue Unternehmen beginnt mit frischem Kapital. Sein Name ist erfunden."
+
+#: regions/common/news.toml
+msgid "Election"
+msgstr "Wahl"
+
+#: regions/common/news.toml
+msgid "Election confirms the government"
+msgstr "Wahl bestätigt die Regierung"
+
+#: regions/common/news.toml
+msgid "Mean approval before the vote was {size} %"
+msgstr "Die mittlere Zustimmung vor der Wahl lag bei {1} %"
+
+#: regions/common/news.toml
+msgid "The voters decided on the record of the last years, water supply included."
+msgstr "Die Wähler urteilten über die Bilanz der letzten Jahre, auch über die Wasserversorgung."
+
+#: regions/common/news.toml
+msgid "Election ends in defeat"
+msgstr "Wahl endet mit einer Niederlage"
+
+#: regions/common/news.toml
+msgid "In force: {name}"
+msgstr "In Kraft: {1}"
+
+#: regions/common/news.toml
+msgid "New laws this season: {count}"
+msgstr "Neue Gesetze in dieser Jahreszeit: {1}"
+
+#: regions/common/news.toml
+msgid "Offices and companies now have to apply the new rules."
+msgstr "Ämter und Unternehmen müssen die neuen Regeln nun anwenden."
+
+#: regions/common/news.toml
+msgid "Repealed: {name}"
+msgstr "Aufgehoben: {1}"
+
+#: regions/common/news.toml
+msgid "Laws repealed this season: {count}"
+msgstr "Aufgehobene Gesetze in dieser Jahreszeit: {1}"
+
+#: regions/common/news.toml
+msgid "The rules no longer apply."
+msgstr "Die Regeln gelten nicht mehr."
+
+#: regions/common/news.toml
+msgid "Economic crisis"
+msgstr "Wirtschaftskrise"
+
+#: regions/common/news.toml
+msgid "Economy slides into a crisis"
+msgstr "Wirtschaft gerät in eine Krise"
+
+#: regions/common/news.toml
+msgid "Output is {size} % below normal"
+msgstr "Die Produktion liegt {1} % unter dem Normalwert"
+
+#: regions/common/news.toml
+msgid "Demand from abroad breaks away and companies cut their orders."
+msgstr "Die Nachfrage aus dem Ausland bricht weg, und die Unternehmen kürzen ihre Bestellungen."
+
+#: regions/common/news.toml
+msgid "Prices jump"
+msgstr "Preise springen nach oben"
+
+#: regions/common/news.toml
+msgid "Inflation is {size} points above normal"
+msgstr "Die Inflation liegt {1} Punkte über dem Normalwert"
+
+#: regions/common/news.toml
+msgid "Energy, imports and wages push up what households pay."
+msgstr "Energie, Importe und Löhne verteuern das Leben der Haushalte."
+
+#: regions/common/news.toml
+msgid "Food prices"
+msgstr "Lebensmittelpreise"
+
+#: regions/common/news.toml
+msgid "Food becomes expensive"
+msgstr "Lebensmittel werden teuer"
+
+#: regions/common/news.toml
+msgid "Import prices are {size} % above normal"
+msgstr "Die Importpreise liegen {1} % über dem Normalwert"
+
+#: regions/common/news.toml
+msgid "Poor harvests or crises in the exporting countries raise the price of imported food."
+msgstr "Schlechte Ernten oder Krisen in den Exportländern verteuern importierte Lebensmittel."
+
+#: regions/common/news.toml
+msgid "Epidemic"
+msgstr "Epidemie"
+
+#: regions/common/news.toml
+msgid "Cholera epidemic declared"
+msgstr "Cholera-Epidemie ausgerufen"
+
+#: regions/common/news.toml
+msgid "{size} deaths per 100,000 people so far"
+msgstr "Bisher {1} Tote je 100.000 Menschen"
+
+#: regions/common/news.toml
+msgid "The authorities ask people to boil water and to report every case."
+msgstr "Die Behörden bitten, Wasser abzukochen und jeden Fall zu melden."
+
+#: regions/common/news.toml
+msgid "Share market"
+msgstr "Aktienmarkt"
+
+#: regions/common/news.toml
+msgid "Share prices tumble"
+msgstr "Aktienkurse brechen ein"
+
+#: regions/common/news.toml
+msgid "The index lost {size} % in one season"
+msgstr "Der Index verlor in einer Jahreszeit {1} %"
+
+#: regions/common/news.toml
+msgid "Listed companies lost value across all industries. The share market is part of the simulation."
+msgstr "Börsennotierte Unternehmen aller Branchen verloren an Wert. Der Aktienmarkt ist Teil der Simulation."
+
+#: regions/common/news.toml
+msgid "Shares at a record high"
+msgstr "Aktien auf Rekordhoch"
+
+#: regions/common/news.toml
+msgid "The index gained {size} % in one season"
+msgstr "Der Index gewann in einer Jahreszeit {1} %"
+
+#: regions/common/news.toml
+msgid "Never before were the listed companies worth more. The share market is part of the simulation."
+msgstr "Nie zuvor waren die börsennotierten Unternehmen mehr wert. Der Aktienmarkt ist Teil der Simulation."
+
 #: regions/common/world_events.toml
 msgid "WMO founded"
 msgstr "WMO gegründet"
@@ -4378,6 +4602,10 @@ msgstr "Traun bei Steeg"
 #: regions/austria/catchment_titles.toml
 msgid "Austria"
 msgstr "Österreich"
+
+#: regions/austria/market.toml
+msgid "Upstream Share Index"
+msgstr "Upstream-Aktienindex"
 
 #: regions/austria/population_abroad.toml
 msgid "Bavaria"

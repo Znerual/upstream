@@ -18,7 +18,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -103,6 +103,9 @@ step economy_fixture "economy fixture" uv run -q --no-project python -I "$here/t
 economy_game=(UPSTREAM_DATA="$fixture/package" UPSTREAM_REGIONS="$fixture/regions" UPSTREAM_ECONOMY_CHECK=on UPSTREAM_DEMAND_STRESS=1500)
 step economy "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
 step economy_language "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_language_checks.gd
+# The accessors of the share market and of the simulated news (docs/modules/market.md) in the same game with both on.
+step market_fixture "market fixture" uv run -q --no-project python -I "$here/tools/market_fixture.py" "$fixture"
+step market "MARKET OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/market_checks.gd
 rm -rf "$fixture"
 # Modes: a scenario from its start year to its end with the debrief, free play, the sandbox.
 step smoke_modes "SMOKE MODES OK" "$godot" --headless --path "$here" -s res://scripts/smoke_modes.gd

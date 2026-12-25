@@ -177,6 +177,8 @@ pub struct Loss {
     pub imports: BTreeMap<(usize, usize), f64>,
     /// Of the part [`INPUT`], what a failed firm did not deliver, by `(cell, node of the network)`, million EUR (`chains.rs`).
     pub firms: BTreeMap<(usize, usize), f64>,
+    /// Share of the output of the season that a customer with a link to a failed firm loses, by node (`chains.rs`).
+    pub customers: BTreeMap<usize, f64>,
 }
 
 impl Baseline {

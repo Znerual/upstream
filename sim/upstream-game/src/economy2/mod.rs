@@ -31,7 +31,7 @@ pub mod shock;
 pub mod split;
 pub mod tables;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod trade;
 pub mod view;
 pub mod water;
@@ -254,6 +254,9 @@ pub struct Losses {
     /// Of the missing deliveries, those of a failed firm: `(cell, node of the firm network, million EUR)` (`chains.rs`).
     #[serde(default)]
     pub firms: Vec<(usize, usize, f64)>,
+    /// Share of the output of the season that a customer with a link to a failed firm loses: `(node, share)` (`chains.rs`).
+    #[serde(default)]
+    pub customers: Vec<(usize, f64)>,
 }
 
 /// Cells and links that [`Losses`] names, and the least part of the sum of all losses that is worth a name.
@@ -301,6 +304,7 @@ impl Losses {
             .filter(|x| *x.1 >= LOSS_SHARE * all)
             .map(|((c, node), x)| (*c, *node, x * scale))
             .collect();
+        out.customers = loss.customers.iter().map(|(k, x)| (*k, *x)).collect();
         out.direct_meur *= scale;
         out.total_meur *= scale;
         let parts = out.cells.iter_mut().flat_map(|c| c.1.iter_mut());

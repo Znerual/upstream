@@ -5,6 +5,7 @@ Code: `sim/upstream-game/src/world_events.rs` (events, firing, effects), `sim/up
 `frontend/shaders/newsprint.gdshader` (picture print). Data: `regions/common/world_events.toml` (events of global
 reach) and `regions/<region>/world_events.toml` (events of one country and its neighbourhood); both optional.
 Pictures: `frontend/assets/news/` (`credits.cfg`, `CREDITS.md`).
+The simulated news of a campaign (`news.md`, off by default) print on the same front pages.
 
 ## Design
 

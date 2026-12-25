@@ -1106,6 +1106,10 @@ impl Campaign {
         if let Some(e) = cfg.economy2.as_mut() {
             e.attach(package_dir)?;
         }
+        // The share market runs only on the economic model.
+        if let Some(m) = cfg.market.as_mut() {
+            m.attach(cfg.economy2.as_ref());
+        }
         // The people after the last demand table follow the region's projection.
         let population_zones =
             crate::population_path::attach(&mut demand, package_dir, cfg.population.as_ref())?;

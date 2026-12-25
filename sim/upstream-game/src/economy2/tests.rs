@@ -174,7 +174,7 @@ fn tables() -> Tables {
     }
 }
 
-pub(super) fn config(change: impl Fn(&mut Rules)) -> Config {
+pub(crate) fn config(change: impl Fn(&mut Rules)) -> Config {
     let mut cfg = test_config();
     let e = cfg.economy2.as_mut().expect("economy2.toml");
     // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
@@ -186,7 +186,7 @@ pub(super) fn config(change: impl Fn(&mut Rules)) -> Config {
     cfg
 }
 
-fn projection(cfg: &Config, seed: u64) -> CountryState {
+pub(crate) fn projection(cfg: &Config, seed: u64) -> CountryState {
     let mut st = CountryState::new(cfg, seed);
     let start = cfg.gdp.as_ref().expect("series").projection_start_year();
     st.next_election_season = u32::MAX;
@@ -194,7 +194,7 @@ fn projection(cfg: &Config, seed: u64) -> CountryState {
     st
 }
 
-fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
+pub(crate) fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
     let mut out: Vec<TurnResult> = Vec::new();
     for _ in 0..seasons {
         let now = out.last().map_or(st, |r| &r.state).clone();
@@ -1519,4 +1519,33 @@ fn the_views_of_the_chains_keep_the_sums_of_the_table() {
         assert!(sales.windows(2).all(|w| w[0].meur >= w[1].meur));
     }
     assert_eq!(model.loss_without(s, 0, usize::MAX), 0.0);
+}
+
+#[test]
+fn the_share_market_gets_link_losses_only_from_the_firm_network() {
+    // Without the firm network the list is empty in every season, so the market runs as with no links at all.
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    for r in play(&cfg, &projection(&cfg, 7), 40) {
+        assert!(model.link_losses(r.economy2.as_ref()).is_empty());
+    }
+    assert!(model.link_losses(None).is_empty());
+    // A customer of a failed firm that loses a tenth of the season: about -10.5 log points; synthetic firms have no share.
+    let net = network(model, 1.0, 3);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    let (losses, customers) =
+        chains::failure(&net, &model.baseline, &model.rules.shocks, node, 1.0, 1);
+    assert_eq!(losses[0].customers, customers);
+    let mut loss = losses[0].clone();
+    loss.customers = [(0, 0.1), (1, 0.0), (10_000, 0.5)].into();
+    let mut report = play(&cfg, &projection(&cfg, 7), 1)[0]
+        .economy2
+        .clone()
+        .expect("report");
+    report.losses = Losses::new(&loss, 1.0);
+    let links = model.link_losses(Some(&report));
+    assert_eq!(links.len(), 1);
+    assert!(links[0].firm == 0 && (links[0].points - 100.0 * 0.9f64.ln()).abs() < 1e-12);
 }

@@ -319,6 +319,11 @@ pub struct TurnResult {
     /// Results of the economic model (`economy2`); absent when the game does not run it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub economy2: Option<crate::economy2::Report>,
+    /// Results of the share market (`market`) and of the simulated news (`news`); absent when the game does not run them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub market: Option<crate::market::Report>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub news: Option<crate::news::Report>,
     /// Large outages of the season (`outage`), written by the adapter; absent, also from the save, without any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outages: Vec<crate::outage::EventReport>,
@@ -429,6 +434,8 @@ pub fn resolve_turn_with(
                 public_capital_factor: st.economy.public_capital_factor,
             },
             economy2: None,
+            market: None,
+            news: None,
             outages: Vec::new(),
             sim_inputs,
             compliance: vec![],
@@ -729,6 +736,7 @@ pub fn resolve_turn_with(
     // The economic model (`economy2`), off by default: business cycle, losses in the supply chains, firms.
     let before = st.gdp_meur_year;
     let price = energy_mix.as_ref().map_or(1.0, |m| m.price_index);
+    let cycle_before = crate::market::before(cfg, &st);
     let mut eco2 = crate::economy2::step(cfg, &mut st, summary, &floods, price);
     crate::economy2::take_out(&mut st);
     let mut econ = if crate::economy2::replaces_gaps(cfg, &st) {
@@ -742,6 +750,11 @@ pub fn resolve_turn_with(
     }
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
+    // The share market reads the season of the economic model, off by default.
+    // Losses of listed firms by the failure of a counterpart; empty without the firm network of the economic model.
+    let links = crate::economy2::model(cfg).map_or_else(Vec::new, |m| m.link_losses(eco2.as_ref()));
+    let market = crate::market::step(cfg, &mut st, cycle_before, eco2.as_ref(), &links);
+    crate::market::feedback(cfg, &mut st);
     st.links.potential_factor = potential_factor;
     st.economy.applied_factor = st.economy.factor();
     let strict = policy::effective_by_kind(cfg, &st, crate::data::PolicyKind::BuildingCode);
@@ -1007,6 +1020,19 @@ pub fn resolve_turn_with(
         + sc.standing_per_point * (st.reputation - 50.0) / 50.0;
     st.score.last_total += delta;
 
+    // The simulated news report the season, off by default. The clock is already at the next one.
+    let season = st.season.saturating_sub(1);
+    let news = crate::news::step(
+        cfg,
+        &mut st,
+        season,
+        summary,
+        &events,
+        eco2.as_ref(),
+        market.as_ref(),
+    );
+    crate::news::feedback(cfg, &mut st, news.as_ref());
+
     let sim_inputs = policy::sim_inputs(cfg, &st);
     // Sector order check keeps the arrays honest if the simulation adds sectors.
     debug_assert_eq!(Sector::ALL.len(), 5);
@@ -1015,6 +1041,8 @@ pub fn resolve_turn_with(
         budget,
         economy: econ,
         economy2: eco2,
+        market,
+        news,
         outages: Vec::new(),
         sim_inputs,
         compliance: check.reports,

@@ -3,7 +3,8 @@
 //! network. Nothing here changes a state or draws a random number; the network follows from the seed of the campaign.
 
 use super::chains;
-use super::{Model, State};
+use super::{Model, Report, State};
+use crate::market::listed::LinkLoss;
 
 /// Imports of one product that industries use.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +134,23 @@ impl Model {
             out
         };
         (view(net.sales(firm)), view(net.purchases(firm)))
+    }
+
+    /// What the failures of counterparts cost the named firms in the season, for the share market: 100 times the logarithm of the
+    /// output that is left to a customer of a failed firm. Empty without the firm network (`chains.enabled`) and in a season
+    /// without a failed firm that is followed.
+    pub fn link_losses(&self, r: Option<&Report>) -> Vec<LinkLoss> {
+        let Some(l) = r.and_then(|r| r.losses.as_ref()) else {
+            return Vec::new();
+        };
+        l.customers
+            .iter()
+            .filter(|(node, share)| *node < self.tables.firms.len() && *share > 0.0)
+            .map(|(node, share)| LinkLoss {
+                firm: *node,
+                points: 100.0 * (1.0 - share.min(0.99)).ln(),
+            })
+            .collect()
     }
 
     /// Share of the output of a season that the firm `firm` loses when the node `supplier` is closed for that season; 0 without a
