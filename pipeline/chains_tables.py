@@ -1,0 +1,142 @@
+"""Input tables of the supply chains of the economic model (docs/modules/economy.md, sections 2a, 3c and 6b) from the raw folders.
+
+Converts formats and joins codes only; every estimate is made by `upstream-cli economy` and the examples `economy2_trade`,
+`economy2_foreign` and `economy2_chains`. Writes into `data/processed/<country>/economy/inputs/` (or `--inputs DIR`):
+
+state_trade.csv          trade between the states by group of products, million EUR (PBL, trade between NUTS 2 regions of 2013)
+state_freight.csv        tonnes loaded and unloaded by state and type of goods, national road transport (Eurostat), mean of the years
+partner_imports.csv      imports of goods by product, group of partners and year, million EUR (Eurostat Comext)
+io_imports.csv           imported flows between the products and to final demand of the reference year (Eurostat naio_10_cp1700)
+offline/state_tables.csv regional tables of the states (Rokicki et al. 2021, as distributed with Zenodo 7765776): output, sales to
+                         the other states and abroad by product; own and other states' inputs by user. Offline only, never shipped.
+
+Usage: uv run --project pipeline --with openpyxl python -I pipeline/chains_tables.py austria [--inputs DIR] [--raw DIR]
+"""
+
+import argparse
+import io
+import pathlib
+import sys
+import tomllib
+import zipfile
+
+import pandas as pd
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import chains_download as cd
+import economy_tables as et
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Sheets of the trade file of PBL and the section letters of their products. K and L are one sheet twice in the file.
+TRADE_SHEETS = {"A": "A", "B-E": "BCDE", "F": "F", "G-I": "GHI", "J": "J", "K": "KL", "M_N": "MN", "O-Q": "OPQ", "R-U": "RST"}
+# Types of goods of NST 2007 and the products that they hold (the classification follows the CPA).
+NST = {"GT01": ["A01", "A02", "A03"], "GT03": ["B"], "GT04": ["C10-12"], "GT05": ["C13-15"], "GT06": ["C16", "C17", "C18"],
+       "GT07": ["C19"], "GT08": ["C20", "C21", "C22"], "GT09": ["C23"], "GT10": ["C24", "C25"], "GT11": ["C26", "C27", "C28"],
+       "GT12": ["C29", "C30"], "GT13": ["C31_32"]}
+# The 56 sectors of the regional tables in the order of their rows; "+" joins products of the model.
+TABLE_SECTORS = ["A01", "A02", "A03", "B", "C10-12", "C13-15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25",
+                 "C26", "C27", "C28", "C29", "C30", "C31_32", "C33", "D", "E36", "E37-39", "F", "G45+G46+G47", "H49", "H50", "H51",
+                 "H52", "H53", "I", "J58", "J59_60", "J61", "J62_63", "K64", "K65", "K66", "L68B+L68A", "M69_70", "M71", "M72", "M73",
+                 "M74_75", "N77", "N78", "N79", "N80-82", "O", "P", "Q86", "Q87_88", "R90-92+R93+S94+S95+S96+T"]
+
+
+def state_trade(archive: zipfile.ZipFile, codes: dict[str, int]) -> pd.DataFrame:
+    """Flows between the states of the country in the trade file of PBL, long format."""
+    import openpyxl
+
+    book = openpyxl.load_workbook(io.BytesIO(archive.read("Code/REGIO/Trade Data EU 2013 ref.xlsx")), read_only=True, data_only=True)
+    rows = []
+    for sheet, letters in TRADE_SHEETS.items():
+        table = list(book[sheet].iter_rows(values_only=True))
+        column = {name: k for k, name in enumerate(table[0]) if name in codes}
+        for line in table[1:]:
+            if line[0] in codes:
+                rows += [(letters, codes[line[0]], codes[to], float(line[k])) for to, k in column.items()]
+    out = pd.DataFrame(rows, columns=["products", "from", "to", "meur"])
+    if out.meur.isna().any() or len(out) != len(TRADE_SHEETS) * len(codes) ** 2:
+        raise ValueError("trade file: cells of the states missing")
+    return out
+
+
+def state_freight(folder: pathlib.Path, codes: dict[str, int], years: tuple[int, int]) -> pd.DataFrame:
+    """Mean tonnes loaded and unloaded by state and type of goods, thousand tonnes a year."""
+    parts = []
+    for side, name in (("loaded_kt", "road_go_na_rl3g"), ("unloaded_kt", "road_go_na_ru3g")):
+        t = pd.read_csv(next(folder.glob(f"{name}-*.csv")))
+        t = t[t.geo.isin(codes) & t.nst07.isin(NST) & t.TIME_PERIOD.between(*years)]
+        t = t.assign(state=t.geo.map(codes)).groupby(["nst07", "state"]).OBS_VALUE.mean().rename(side)
+        parts.append(t)
+    out = pd.concat(parts, axis=1).reset_index()
+    out.insert(1, "products", out.nst07.map(lambda g: "+".join(NST[g])))
+    return out
+
+
+def state_tables(archive: zipfile.ZipFile, codes: dict[str, int]) -> pd.DataFrame:
+    """Rows `state,product,item,meur` of the regional tables: output, sold_states, sold_abroad by product; inputs_own,
+    inputs_states, inputs_abroad by using product."""
+    rows = []
+    for region, state in codes.items():
+        t = pd.read_csv(io.BytesIO(archive.read(f"Code/Technical validation/Austria/{region}.csv")), index_col=0)
+        t = t.loc[:, ~t.columns.str.startswith("Unnamed")]
+        n = len(TABLE_SECTORS)
+        for k, product in enumerate(TABLE_SECTORS):
+            line, column = t.iloc[k], t.iloc[:, k]
+            for item, value in (("output", line["Total"]), ("sold_states", line["61 EXPROC"]), ("sold_abroad", line["60 EXPROW"]),
+                                ("inputs_own", column.iloc[:n].sum()), ("inputs_states", column["71 ROCimp"]),
+                                ("inputs_abroad", column["70 ROWimp"])):
+                rows.append((state, product, item, float(value)))
+    return pd.DataFrame(rows, columns=["state", "product", "item", "meur"])
+
+
+def partner_imports(file: pathlib.Path, groups: pd.DataFrame) -> pd.DataFrame:
+    """Imports of goods by product of the model, group of partners and year, million EUR (as `economy_tables.partners`)."""
+    t = pd.read_csv(file, dtype={"product": str}, keep_default_na=False)
+    t["OBS_VALUE"] = pd.to_numeric(t.OBS_VALUE)
+    group = groups.set_index("iso2").group
+    division = {f"{d:02d}": p for p in et.PRODUCTS for d in et.ef.divisions(p)}
+    # Greece is GR in the trade statistics of Eurostat as in the table of the groups; unknown partners and aggregates are left out.
+    t = t.assign(group=t.partner.map(group), product=t["product"].map(division)).dropna(subset=["group", "product"])
+    out = t.groupby(["TIME_PERIOD", "product", "group"]).OBS_VALUE.sum().div(1e6).reset_index()
+    return out.rename(columns={"TIME_PERIOD": "year", "OBS_VALUE": "meur"})
+
+
+def io_imports(file: pathlib.Path, year: int) -> pd.DataFrame:
+    """Imported flows of the symmetric table: product, use (product or final use), million EUR."""
+    t = pd.read_csv(file)
+    t = t[(t.stk_flow == "IMP") & (t.unit == "MIO_EUR") & (t.TIME_PERIOD == year)]
+    code = {f"CPA_{p}": p for p in et.PRODUCTS}
+    use = code | et.FINAL
+    t = t.assign(product=t.prd_ava.map(code), use=t.prd_use.map(use)).dropna(subset=["product", "use"])
+    out = t.groupby(["product", "use"]).OBS_VALUE.sum().reset_index().rename(columns={"OBS_VALUE": "meur"})
+    return out[out.meur != 0]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("country")
+    parser.add_argument("--inputs", type=pathlib.Path)
+    parser.add_argument("--raw", type=pathlib.Path, help="root of raw folders that are not yet in data/raw")
+    args = parser.parse_args()
+    settings = tomllib.loads((ROOT / "regions" / args.country / "economy_tables.toml").read_text())
+    inputs = args.inputs or ROOT / "data/processed" / args.country / "economy/inputs"
+    (inputs / "offline").mkdir(parents=True, exist_ok=True)
+    codes = {s["nuts2"]: s["code"] for s in settings["state"]}
+
+    def write(name: str, table: pd.DataFrame) -> None:
+        table.to_csv(inputs / name, index=False, float_format="%.4f")
+        print(f"{name}: {len(table)} rows")
+
+    with zipfile.ZipFile(cd.raw_folder("economy-regional-trade", args.raw) / "compress.zip") as archive:
+        write("state_trade.csv", state_trade(archive, codes))
+        write("offline/state_tables.csv", state_tables(archive, codes))
+    eurostat = ROOT / "data/raw/economy-eurostat"
+    write("state_freight.csv", state_freight(eurostat, codes, (2008, 2025)))
+    imports = cd.raw_folder("economy-world", args.raw) / "imports-AT.csv"
+    if not imports.exists():
+        imports = (args.raw or ROOT / "data/logs/chains/raw") / "economy-world" / "imports-AT.csv"
+    write("partner_imports.csv", partner_imports(imports, pd.read_csv(inputs / "country_groups.csv")))
+    write("io_imports.csv", io_imports(eurostat / f"naio_10_cp1700-{settings['country']}.csv", settings["year"]))
+
+
+if __name__ == "__main__":
+    main()
