@@ -2191,22 +2191,6 @@ msgstr "Nassschnee"
 msgid "Melt or rain made the snow wet, and it loses its strength."
 msgstr "Schmelze oder Regen machte den Schnee nass, und er verliert seine Festigkeit."
 
-#: sim/upstream-godot/src/avalanche_view_api.rs
-msgid "North"
-msgstr "Nord"
-
-#: sim/upstream-godot/src/avalanche_view_api.rs
-msgid "East"
-msgstr "Ost"
-
-#: sim/upstream-godot/src/avalanche_view_api.rs
-msgid "South"
-msgstr "Süd"
-
-#: sim/upstream-godot/src/avalanche_view_api.rs
-msgid "West"
-msgstr "West"
-
 #: sim/upstream-godot/src/calendar.rs
 msgid "Spring"
 msgstr "Frühling"

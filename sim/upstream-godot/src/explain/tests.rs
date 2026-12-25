@@ -148,6 +148,7 @@ fn every_key_of_the_code_is_in_the_table() {
             "limit",
             "origin",
             "transport",
+            "avalanche",
         ]
         .contains(&group)
             || literal.split('.').count() != 2
@@ -676,6 +677,43 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     assert!(show(&[], true).is_none());
     // Without the links in the game there is no page.
     assert!(cause(&ctx, "transport").is_none());
+}
+
+/// A season with danger level 4: the day with most regions at it, the reasons, and that it is no official bulletin.
+#[test]
+fn a_level_4_day_says_what_stands_behind_it() {
+    use crate::avalanche_game::SeasonDanger;
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let names: Vec<String> = (0..9).map(|r| format!("Region {r}")).collect();
+    // Packed: problem 1 (new snow), band, aspect, then snowfall of one and three days in tenths of a mm.
+    let reason = |snow: i16| [1, 2, 0, 50, 10 * snow, 0, 0, 0, 0, 0, 0];
+    let mut danger = SeasonDanger {
+        start: Some(crate::calendar::Date::new(2030, 12, 1)),
+        levels: vec![vec![3; 9]; 40],
+        reasons: vec![(0..9).map(|r| reason(20 + r)).collect(); 40],
+        closures: Vec::new(),
+    };
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "avalanche",
+    };
+    assert!(b.avalanche(&danger, &names).is_none(), "no level 4");
+    danger.levels[10][1] = 4;
+    danger.levels[20] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
+    danger.levels[21] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
+    let page = b.avalanche(&danger, &names).unwrap();
+    assert!(page.text.contains("2030-12-21") && page.text.contains("8 of 9"));
+    assert!(page.text.contains("not an official") && page.text.contains("57 %"));
+    assert_eq!(page.figures[0].value, "3");
+    // Most new snow first.
+    assert_eq!(page.links.len(), 6);
+    assert_eq!(page.links[0].text, "Region 7, main problem: New snow");
+    assert!(page.links[0].value.contains("27 mm"));
+    assert_eq!(page.links[0].open, "danger:7:20");
+    assert!(page.rest.contains('2'));
+    // Without the model there is no page.
+    assert!(cause(&ctx, "avalanche").is_none());
 }
 
 /// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.

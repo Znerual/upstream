@@ -81,7 +81,7 @@ func attach() -> void:
 
 
 func available() -> bool:
-	return api != null and api.has_method("avalanche_on") and api.avalanche_on()
+	return api != null and api.avalanche_on()
 
 
 func set_enabled(on: bool) -> void:

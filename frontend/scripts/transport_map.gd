@@ -136,7 +136,7 @@ func refresh() -> void:
 
 ## The links below avalanche paths (docs/modules/avalanche.md); none without the avalanche model.
 func _below_paths() -> Dictionary:
-	if _below.is_empty() and economy.api.has_method("avalanche_links"):
+	if _below.is_empty():
 		for l in economy.api.avalanche_links():
 			_below[l["link"]] = true
 	return _below

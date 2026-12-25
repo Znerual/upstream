@@ -1668,6 +1668,34 @@ msgid "Other closures, each with a smaller cost: {n}."
 msgstr "Weitere Sperren mit jeweils geringeren Kosten: {1}."
 
 #: regions/common/explain.toml
+msgid "Danger level 4 in the simulation"
+msgstr "Gefahrenstufe 4 in der Simulation"
+
+#: regions/common/explain.toml
+msgid "On {date} the simulated danger was at level 4 in {n} of {all} warning regions, the most of this season. New snow, wind, warmth and weak layers in the snow stand behind it."
+msgstr "Am {1} lag die simulierte Gefahr in {2} von {3} Warnregionen auf Stufe 4, so vielen wie an keinem anderen Tag dieser Jahreszeit. Dahinter stehen Neuschnee, Wind, Wärme und schwache Schichten im Schnee."
+
+#: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 57 % of days. It closes no road or railway and causes no damage in the game."
+msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht im Spiel keinen Schaden."
+
+#: regions/common/explain.toml
+msgid "Days of the season with level 4 in a region"
+msgstr "Tage der Jahreszeit mit Stufe 4 in einer Region"
+
+#: regions/common/explain.toml
+msgid "{region}, main problem: {problem}"
+msgstr "{1}, Hauptproblem: {2}"
+
+#: regions/common/explain.toml
+msgid "New snow of three days, as water: {n} mm"
+msgstr "Neuschnee von drei Tagen, als Wasser: {1} mm"
+
+#: regions/common/explain.toml
+msgid "Other regions at level 4 on this day: {n}."
+msgstr "Weitere Regionen auf Stufe 4 an diesem Tag: {1}."
+
+#: regions/common/explain.toml
 msgid "Goods that arrived too late"
 msgstr "Zu spät angekommene Güter"
 
