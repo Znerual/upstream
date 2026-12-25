@@ -174,6 +174,50 @@ impl Model {
             .map(|((node, _), supplier)| (node, supplier))
     }
 
+    /// Share of the output of the firm `firm` that the closed part of its customer `customer` bought over a link; 0 without the
+    /// link or with the customer open. For the cause of an insolvency in the news.
+    pub fn lost_orders(&self, s: &State, firm: usize, customer: usize) -> f64 {
+        let closed = s.chains.closed.iter().find(|c| c.0 == customer);
+        let Some((_, closed)) = closed else {
+            return 0.0;
+        };
+        let net = self.network_of(s);
+        let Some(x) = net.nodes.get(firm) else {
+            return 0.0;
+        };
+        let sold: f64 = net
+            .sales(firm)
+            .iter()
+            .filter(|l| l.0 == customer)
+            .map(|l| l.1)
+            .sum();
+        // The links hold million EUR a year, the table of the solver a week.
+        let output = 52.0 * x.share * self.baseline.output[x.cell];
+        if output > 0.0 {
+            closed * sold / output
+        } else {
+            0.0
+        }
+    }
+
+    /// The failed firms that the solver follows: `(node, closed share of the firm, output of the firm over that of the country)`.
+    pub fn followed(&self, s: &State) -> Vec<(usize, f64, f64)> {
+        if s.chains.closed.is_empty() {
+            return Vec::new();
+        }
+        let net = self.network_of(s);
+        let output = &self.baseline.output;
+        let all: f64 = output.iter().sum();
+        s.chains
+            .closed
+            .iter()
+            .filter_map(|(node, closed)| {
+                let x = net.nodes.get(*node)?;
+                Some((*node, *closed, x.share * output[x.cell] / all))
+            })
+            .collect()
+    }
+
     /// Share of the output of a season that the firm `firm` loses when the node `supplier` is closed for that season; 0 without a
     /// link between them.
     pub fn loss_without(&self, s: &State, firm: usize, supplier: usize) -> f64 {

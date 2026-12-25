@@ -478,4 +478,5 @@ fn losses_with_the_six_causes_of_older_saves_are_refused() {
     // The layout of today without the fields that came later is read, with nothing in them.
     let now: Losses = rmp_serde::from_slice(&old(8, 3)).expect("eight causes");
     assert!(now.firms.is_empty() && now.customers.is_empty() && now.cells.len() == 3);
+    assert!(now.imports.is_empty());
 }
