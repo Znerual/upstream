@@ -946,3 +946,20 @@ Against the 910 unit days with a dated avalanche in the event cadastre, 1993 to 
 | **50 mm in three days, level 3 or more, at least 2 km2, any height** | 409 | **39.0 %** |
 
 **Proposal, not built:** the last row. It never contradicts the map, needs release terrain instead of a mean height, finds more recorded events and triggers as often, so the chance of damage can stay. The rule was compared on these events only and has no test on others. The danger level is computed at the end of the season and the trigger every day, so the avalanche trigger would move to the end of the season; the player's projects and the draws would change in every campaign with winters. Without the tables of the model the present rule stays.
+
+## 21. Common trigger of damages: protocol, fixed before its test
+
+**Decision of the owner's coordinator, 2026-12-26:** the common trigger is built as its own step with its own switch (`damage`, off).
+
+**Rule**, as in the table of section 20: 50 mm of snowfall in three days (sum starts again after a trigger), danger level 3 or more in the region that holds most of the release terrain of the unit, at least 2 km2 of release terrain in the unit, any height, November to April. The chance of damage and its cost stay as they are.
+
+**What was seen.** The rule was chosen on the weather and the dated avalanches of November to April 1993 to 2023, all states. Not yet looked at with it: the winters **1961/62 to 1991/92**. (The release law of section 15 was fitted on dated events of these winters, the danger law of section 20 on Tyrolean bulletins from 1994 on. Neither fit used this rule.)
+
+**Test**, once, on these 31 winters: unit days with a dated avalanche of the event cadastre (first days of a month left out, as before), found when a trigger of the unit falls on the day, the day before or the day after. The rule is confirmed if both hold:
+
+1. it finds a larger share of the events than the present trigger, and the difference is above zero in at least 95 % of 2,000 samples of whole winters drawn with replacement;
+2. it triggers at most 10 % more often than the present trigger, and its share of found events per trigger is not smaller.
+
+Reported besides: the same by state, and the share of triggers of both rules by danger level.
+
+**Effect on campaigns**, reported and not a criterion: seeds 1 to 3, passive, to 2100, with the switch off and on: triggers on the player's units, damages, repair cost, by period.
