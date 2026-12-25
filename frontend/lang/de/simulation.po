@@ -515,6 +515,26 @@ msgstr "Bezahlt die Landwirte von Teilgebiet {1} dafür, {2} m breite Streifen a
 msgid "not a floodplain, storm-water or soil order"
 msgstr "kein Auftrag für Auen, Regenwasser oder Boden"
 
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "{meur:.0} million EUR"
+msgstr "{1} Mio. EUR"
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "{:.0} thousand EUR"
+msgstr "{1} Tsd. EUR"
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "No damage arose."
+msgstr "Es entstand kein Schaden."
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "Damage {damage} across the region; nothing of it falls to the water fund."
+msgstr "Schaden in der Region {1}; nichts davon trägt der Wasserfonds."
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "Damage {damage} across the region; the water fund pays {fund} for repairs."
+msgstr "Schaden in der Region {1}; der Wasserfonds zahlt {2} für Reparaturen."
+
 #: sim/upstream-godot/src/actions/hazards.rs
 msgid "ice jams"
 msgstr "Eisstöße"
@@ -990,14 +1010,6 @@ msgstr "Fluss zwischen {1} und {2} für Schiffe gesperrt (Tage: {3}, Ursache: {4
 #: sim/upstream-godot/src/actions/transport.rs
 msgid "Closed lines in the simulation this season: {}. Cost to the economy: about {lost:.1} million EUR."
 msgstr "Gesperrte Verbindungen in der Simulation in dieser Jahreszeit: {1}. Kosten für die Wirtschaft: rund {2} Millionen EUR."
-
-#: sim/upstream-godot/src/actions/transport.rs
-msgid "debris flow"
-msgstr "Mure"
-
-#: sim/upstream-godot/src/actions/transport.rs
-msgid "heavy snowfall"
-msgstr "starker Schneefall"
 
 #: sim/upstream-godot/src/actions/trial.rs
 msgid "Flood damage"
@@ -1656,8 +1668,8 @@ msgid "Day Zero countdown: {days:.0} days of stored water left."
 msgstr "Countdown zum Tag Null: gespeichertes Wasser für {1} Tage."
 
 #: sim/upstream-godot/src/actions.rs
-msgid "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs."
-msgstr "Hochwasser in Teilgebiet {1}: {2} überströmte den Schutz. Schaden in der Region {3} Mio. EUR; der Wasserfonds zahlt {4} Mio. EUR für Reparaturen."
+msgid "Flood at unit {unit}: {} overtopped the protection. {}"
+msgstr "Hochwasser in Teilgebiet {1}: {2} überströmte den Schutz. {3}"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "about a {return_years:.0}-year flood"

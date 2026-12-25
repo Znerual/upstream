@@ -225,7 +225,12 @@ func _process(_delta: float) -> void:
 	if _folded == null or not _folded.visible or layout == null:
 		return
 	var free: Rect2 = layout.free_rect()
-	_folded.position = Vector2(free.position.x + 18.0, free.end.y - _folded.size.y - 22.0)
+	var at := Vector2(free.position.x + 18.0, free.end.y - _folded.size.y - 22.0)
+	# It lies above a panel at the bottom of the map (the key of a view or a layer), not on it.
+	for r in layout.covered_rects():
+		if r.end.y > free.get_center().y and r.intersects(Rect2(at, _folded.size)):
+			at.y = maxf(r.position.y - _folded.size.y - 14.0, free.position.y)
+	_folded.position = at
 
 
 func _dismiss() -> void:

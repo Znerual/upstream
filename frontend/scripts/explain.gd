@@ -38,6 +38,7 @@ var action_panels
 var climate_panel
 var views
 var balance  # water_balance.gd
+var transport  # transport_map.gd
 var trail := PackedStringArray()  # ids of the pages from the question to the one shown
 
 var _page: VBoxContainer
@@ -265,6 +266,8 @@ func _link(l: Dictionary) -> void:
 		var bar := ShareBar.new()
 		bar.share = share
 		box.add_child(bar)
+	if id != "" and target.begins_with("transport:"):
+		_link_button(box, "Show on the map", func(): open_target(target, units))
 	if l["known"]:
 		panel.tooltip_text = Style.units("%s: %s" % [l["source"], l["value"]])
 
@@ -349,6 +352,10 @@ func open_target(target: String, units := PackedInt32Array()) -> void:
 		"cause":
 			action_panels._close_window()
 			open(id if has_cause(id) else id.get_slice(":", 0))
+		"transport":
+			# The rest of the target is the id of a link, which holds a ":" itself.
+			action_panels._close_window()
+			transport.show_link(id)
 		"diagram":
 			balance.open("above:" + id)
 
