@@ -223,3 +223,45 @@ One year of tonnes (2022) against passes of 2024. Region weights of the partner 
 Adriatic, and the ship load are estimates. Tolls, night bans and driving times are not in the costs. No congestion. The through-lorry
 bans on four roads were set from recollection and the pass record, not from the regulations. The September 2024 flood lies outside the
 weather record of the package, so its trigger could not be tested. Tunnel lengths come out too short on some passes.
+
+## 9. Second round (phase 0b): what is fitted, what is held out
+
+This section was written and committed before any traffic on a pass or at a counting station was compared with the second model.
+The records had been seen in the first round, so the hold-out is a rule about fitting, not blindness.
+
+**New sources.**
+
+| Source | Use | Licence |
+|---|---|---|
+| Statistik Austria, road freight on Austrian roads 2023 to 2025 by type of traffic and by state of loading and unloading (ODS), traffic statistics 2023 (PDF): partners of the cross-border freight, country pairs of the transit, distance classes. All lorries, foreign ones included | input | reproduction, change and distribution allowed with source |
+| Eurostat road_go_na_rl3g, road_go_na_ru3g (national road freight by NUTS 3 region of loading and unloading, 2024), road_go_na_dctg (distance classes by group of goods) | input | CC BY 4.0 |
+| Eurostat rail_go_trsorde (rail transit by country pair, 2024), rail_go_intcmgn, rail_go_intgong | input | CC BY 4.0 |
+| ASFINAG lorry tolls of the special sections 2023 (times 1.074 for 2024), tariff 2024 of EUR 0.473 per km for four axles and more | input | facts of a tariff |
+| ASFINAG monthly counts of lorries over 3.5 t, about 270 stations, 2022 to 2025 | test only | licence not stated on the page; not shipped |
+| Köll, MONITRAF: route split Germany to Italy, 1994, 1999, 2004 | test only | not shipped |
+
+**Graph.** 38 Austrian nodes with freight for the 35 NUTS 3 regions (Tyrol 5 regions, Carinthia 3, Lower Austria 7, Upper Austria 5),
+junctions and border points; about 135 domestic links from the GIP.
+
+**Road tonnes.**
+- National: tonnes loaded and unloaded per region, spread over pairs with a deterrence exp(-km / b) per group of goods; b is fitted
+  to the share of the tonnes above 50 km and above 150 km. The trade table of the model is not used, only compared.
+- Cross-border: partner country by state, from the margins; one distance parameter fitted to the tonne-kilometres inside Austria.
+- Transit: Comext country pairs, scaled to the published pairs and totals of the consolidated road statistics.
+
+**Fitted to traffic on passes:** the spread of the route choice (0.05 to 0.3) and one weight of the tolls (0.5 to 1.5), on the road tonnes
+of the **Brenner and the Schoberpass** only. The version without any such fit (0.15, 1.0) is reported too.
+
+**Held out:** road tonnes on the Tauern, Semmering, Wechsel, Reschen and Felbertauern; all rail passes; all counting stations;
+transit tonne-kilometres; the route split Germany to Italy in 2004; the closures of the Tauern motorway tunnel 1999,
+the Arlberg road tunnel 2024, the Gleinalm tunnel in June 2024 and the Felbertauern road 2013.
+
+**Route cost.** Values of section 3, plus tolls per link (Austria by section; abroad per km: Germany 0.348, Italy 0.20, Switzerland 0.95,
+Czechia 0.20, Slovakia 0.22, Hungary 0.35, Slovenia 0.43; the last five are approximate and not from a tariff table), plus the fuel for the
+climb, EUR 0.020 per metre and lorry (40 t, 42 % efficiency, 40 % of the energy not recovered downhill) and EUR 0.4 per metre and train. Through lorries are
+kept off the Felbertauern, Pass Thurn, Reschen, Fernpass, Lofer, Ennstal and Klagenfurt to Judenburg roads (bans; the last three not checked against the regulation).
+
+**Pass mark.** The five main road passes within 30 % of the record, the held-out ones named separately; the counts with a median deviation below 30 %.
+
+**Snow trigger.** The threshold is fitted to the closures of the Arlberg railway dated by the press in the winters 2017/18 to 2020/21
+and tested on 2011/12 and 1998/99, for the days closed and for the number of events.
