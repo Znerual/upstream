@@ -305,6 +305,7 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Danger ratings of the services besides Tyrol per micro region (avalanche.report, `eaws-ratings`) | the open data page excludes them from its CC BY licence: **not to be shipped or used for a fit** |
 | Highest danger levels and warning regions of the Alps (EnviDat 53, Techel et al. 2018, ODbL) | only the check of the danger level; use in a package would need the ODbL for the derived database (flag 28) |
 | Event cadastre of the control service (`WLV_Ereignisse`), avalanches | the events do not ship; the fitted numbers of the release law do (row 81, flag 27) |
+| SLF manual stations and fatal accidents (WSL Institute for Snow and Avalanche Research SLF, www.slf.ch, CC BY 4.0), snow avalanche data Davos (EnviDat 134, ODbL) | only the check of the release law (`docs/research/avalanche.md`, section 17) |
 | SNOWGRID-CL (GeoSphere Austria, CC BY 4.0), snow water equivalent in January and February 1999 and 2019 | only the check of the snowfall (`docs/research/avalanche.md`, section 15) |
 | Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
 | Protection forest map, protected forests | not downloaded: the licence field is empty |
