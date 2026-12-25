@@ -175,7 +175,7 @@ Thirteen weekly steps after Hallegatte (2014) and Pichler et al. (2022, arXiv 21
 part of what is missing, stocks, and a slow change of suppliers. The equations are in the head of the file.
 
 - Input: closed share of every cell. A flood damages a unit; its damage goes to the states of the unit's workplaces, and `rules.flood.output_loss_per_damage` turns it into lost
-  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
+  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector. Demand below a part in 10^12 of all water (`summary::rounding_m3`) is a rounding residue and no shortage.
 - **Farming.** The water of the sector agriculture is irrigation. Its shortage closes only the irrigated part of the farming of a state, `sensitivity x irrigated share x unserved share`; rain-fed fields go on. The shares are in `[irrigated_farming]` of
   `regions/austria/economy2.toml`: 2.3 % of the farmland of the country (published), spread over the states like the irrigated fields of the package, from 0.06 % in Salzburg to 3.8 % in Niederösterreich, 4.9 % in Burgenland and 8.5 % in Wien. They are shares of area:
   irrigated vegetables and potatoes earn more per hectare than grassland, so the loss is rather too small. The law for an irrigation programme does not raise them. Until 2026-12-25 the whole farming of a state closed. A state without a share is an error.
@@ -192,7 +192,7 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch
   `energy/blackstart-1`: `EconomyOutage::closed_cells`, `weekly`); it then replaces the dependence. The missing deliveries of the grid are not counted a second time as a missing input. The cost figure of an outage model must not be
   added to the loss of the solver. No code of the game fills the field yet.
-- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders, and, with the foreign links and the firm network (sections 3c, 6b), missing imports and failed firms. The constraint that binds in
+- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders, and, with the foreign links and the firm network (sections 3c, 6b), missing imports and failed firms, and with the transport links (section 5d) interrupted transport. The constraint that binds in
   a week takes the loss beyond the closure. A missing input goes to the suppliers of the scarcest input by what each failed to deliver within the refill time of the stocks. The parts add up to the loss (tests `causes_add_up_to_the_loss`). Orders gained from others are negative.
   The report names cells and links above 0.01 % of all losses and keeps the sum of the rest. It is in the turn result and in the save.
 - The page Why shows them (`loss`, `loss:cell`, `docs/modules/explain.md`): the season, then an industry in a state, then the supplier that failed, and so on to the flood or shortage. Amounts are in the size of the economy of that year.
@@ -300,10 +300,11 @@ Root mean square error of the level 2011 to 2025, percent, every path set to the
 - **For the player**: the quote names the cost at the prices of 2020 and the change since, with a link to the page `price:<kind>` (parts of the cost), which leads to `prices` (wages, prices, the building price of every tenth year, and how much of it comes from
   the output per person). The budget window has the same link and tooltips. `CostState::history` keeps the levels of every year.
 
-## 5d. Transport links (`transport/`, not used yet)
+## 5d. Transport links (`transport/`)
 
-Corridors of road, railway and Danube, the freight on them, and closures by floods, debris flows and snow. The code and the opt-in step `transport` of the pipeline exist; nothing calls them in a season.
-Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 12.
+Corridors of road, railway and Danube, the freight on them, and closures by floods, debris flows and snow. With the folder `transport/` of the package (step `transport` of the pipeline) and `couplings.transport` a closed line costs the buyers its
+detour, and goods without another way do not arrive (cause 8 of section 5). The weather of the simulation decides where a closure is possible, chance decides whether it happens. A package without the folder gives a note and plays without the links.
+Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 13.
 
 ## 6. Firms (`firms.rs`)
 
@@ -392,6 +393,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `water_costs` | the unit costs of the water fund follow wages and prices (section 5b) |
 | `work_costs` | the player's own works follow the same prices (section 5c; needs `water_costs`) |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
+| `transport` | closed roads, railways and river sections (section 5d) |
 
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
 The balance without the levers of the player uses the same demand, so the emission change that the climate layer sees remains that of the levers. With either model off nothing changes.
@@ -401,7 +403,7 @@ in the population link.
 
 **API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)` (`economy2_api.rs`) and the views of the window, `economy_on()`, `economy_season()`, `economy_places()`, `economy_unit_states()`, `economy_exposure(units)` (`economy2_view_api.rs`, from `economy2/view.rs`); all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
 
-**Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
+**Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off. The closed lines (`State::transport`) are in it. Losses with fewer causes, from older saves, are read.
 `RunSetup::economy` says whether the run has the model. It is written only when it has, so a save without the entry, such as every save made before 2026-12-25 without the model, goes on without it (`save.md`, section 1).
 
 ## 8a. Window

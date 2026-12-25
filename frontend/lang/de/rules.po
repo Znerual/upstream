@@ -1628,6 +1628,10 @@ msgid "Closed because the waterworks failed"
 msgstr "Durch Ausfall der Wasserwerke stillgelegt"
 
 #: regions/common/explain.toml
+msgid "Closed roads, railways and rivers"
+msgstr "Gesperrte Straßen, Bahnstrecken und Flüsse"
+
+#: regions/common/explain.toml
 msgid "No deliveries from: {industry}, {state}"
 msgstr "Keine Lieferungen von: {1}, {2}"
 
@@ -1646,6 +1650,46 @@ msgstr "Der Wassermangel"
 #: regions/common/explain.toml
 msgid "The power cut"
 msgstr "Der Stromausfall"
+
+#: regions/common/explain.toml
+msgid "Closed roads, railways and river sections"
+msgstr "Gesperrte Straßen, Bahnstrecken und Flussabschnitte"
+
+#: regions/common/explain.toml
+msgid "Closed lines this season: {n}. They cost the economy about {total} million EUR. The weather of the simulation decides where a closure is possible, and chance decides whether it happens. In reality the same storm can close another line, or none."
+msgstr "Gesperrte Verbindungen in dieser Jahreszeit: {1}. Sie kosten die Wirtschaft rund {2} Millionen EUR. Das Wetter der Simulation bestimmt, wo eine Sperre möglich ist, und der Zufall, ob sie eintritt. In Wirklichkeit kann dasselbe Unwetter eine andere Verbindung sperren oder gar keine."
+
+#: regions/common/explain.toml
+msgid "Days: {n}"
+msgstr "Tage: {1}"
+
+#: regions/common/explain.toml
+msgid "still closed"
+msgstr "noch gesperrt"
+
+#: regions/common/explain.toml
+msgid "Other closures, each with a smaller cost: {n}."
+msgstr "Weitere Sperren mit jeweils geringeren Kosten: {1}."
+
+#: regions/common/explain.toml
+msgid "Cost of the detours"
+msgstr "Kosten der Umwege"
+
+#: regions/common/explain.toml
+msgid "Goods that arrived too late"
+msgstr "Zu spät angekommene Güter"
+
+#: regions/common/explain.toml
+msgid "Road between {from} and {to}, cause: {cause}"
+msgstr "Straße zwischen {1} und {2}, Ursache: {3}"
+
+#: regions/common/explain.toml
+msgid "Railway between {from} and {to}, cause: {cause}"
+msgstr "Bahnstrecke zwischen {1} und {2}, Ursache: {3}"
+
+#: regions/common/explain.toml
+msgid "River between {from} and {to}, cause: {cause}"
+msgstr "Fluss zwischen {1} und {2}, Ursache: {3}"
 
 #: regions/common/explain.toml
 msgid "Farming"

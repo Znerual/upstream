@@ -608,6 +608,10 @@ impl Expansion {
                 closed: o.closed.as_ref().map(|c| cells(c)),
             }),
             foreign: d.foreign.clone(),
+            transport: d
+                .transport
+                .as_ref()
+                .map(|t| t.split(&self.parent, n, self.real)),
         }
     }
 

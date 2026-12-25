@@ -17,6 +17,7 @@ water_costs = { value = true, status = "game design", source = "Decision of the 
 work_costs = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23: the works of the player follow the same prices as the recurring costs ([work_costs])." }
 migration = { value = true, status = "game design", source = "As gdp. Strength of the link: population_path.rs." }
 employment = { value = true, status = "game design", source = "As gdp. The migration follows jobs instead of GDP." }
+transport = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-25: closed roads, railways and waterways stop deliveries and make them dearer (docs/research/transport.md, section 13). Acts only with the tables of a package (folder transport/)." }
 
 # gdp_series: growth of gdp.csv of the region. ageing_report: potential growth of the Ageing Report of the European Commission.
 [trend_source]

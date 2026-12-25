@@ -513,8 +513,9 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
 }
 
 /// Columns of `UPSTREAM_RUNS_ECONOMY`: money in million EUR, energy in GWh, prices in EUR/MWh; the figures from `active` on belong to the
-/// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year.
-const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births";
+/// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year; the `transport` figures are the lost value added,
+/// the closures, and the thousand t with a detour and without a way.
+const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt";
 
 /// One season of `UPSTREAM_RUNS_ECONOMY`.
 fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
@@ -572,6 +573,15 @@ fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
             r.failed.len() as f64,
             mean(&r.insolvencies),
             mean(&r.births),
+            r.losses.as_ref().map_or(0.0, |l| {
+                l.causes()[upstream_game::economy2::shock::TRANSPORT]
+            }),
+        ]);
+        let t = r.transport.as_ref();
+        x.extend([
+            t.map_or(0.0, |t| t.closed.len() as f64),
+            t.map_or(0.0, |t| t.detour_kt),
+            t.map_or(0.0, |t| t.stopped_kt),
         ]);
     }
     let cells: Vec<String> = x.iter().map(|v| format!("{v:.6}")).collect();

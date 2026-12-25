@@ -65,6 +65,8 @@ impl Layer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
     pub id: String,
+    /// Proper name for the player; the id where the table has none.
+    pub name: String,
     /// Code of the state; 0 for a junction, a border point or a place abroad.
     pub state: u32,
     pub country: String,
@@ -298,9 +300,11 @@ impl Graph {
         let t = Csv::parse("nodes.csv", nodes)?;
         let (id, country) = (t.column("node")?, t.column("country")?);
         let (lon, lat, state) = (t.numbers("lon")?, t.numbers("lat")?, t.numbers("state")?);
+        let name = t.column("name").unwrap_or(id);
         let nodes: Vec<Node> = (0..t.len())
             .map(|r| Node {
                 id: t.text(r, id).into(),
+                name: t.text(r, name).into(),
                 state: state[r] as u32,
                 country: t.text(r, country).into(),
                 lon: lon[r],
@@ -542,6 +546,7 @@ pub(crate) mod tests {
         let nodes = (0..5)
             .map(|i| Node {
                 id: format!("N{i}"),
+                name: format!("Town {i}"),
                 state: if i < 4 { i + 1 } else { 0 },
                 country: "XX".into(),
                 lon: 0.0,

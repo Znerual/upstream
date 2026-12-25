@@ -22,8 +22,8 @@ or `--energy SOURCE`; build_region.energy_tables, install_energy), wetlands (pre
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), economy (the tables of the economic model in economy/ of the package, when economy2.toml of the region enables it or with
-`--economy SOURCE`; build_region.install_economy), transport (the transport links in transport/ of the package; only with
-`[sources] transport` or `--transport SOURCE`; build_region.install_transport), avalanche (the tables of the avalanche model in avalanche/ of the package; only
+`--economy SOURCE`; build_region.install_economy), transport (the transport links in transport/ of the package, when the
+package has economy/ and the rules want them, or with `--transport SOURCE`; build_region.install_transport), avalanche (the tables of the avalanche model in avalanche/ of the package; only
 with `[sources] avalanche` or `--avalanche SOURCE`; build_region.install_avalanche), display (the game package in data/export/<name>/ or --out: 1 km display
 terrain, national borders, units with their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
@@ -1166,7 +1166,7 @@ class Country:
             br.install_economy(out, self.config["country"], self.force)
 
     def transport(self):
-        """Tables of the transport links (build_region.install_transport, opt-in), put into an existing package."""
+        """Tables of the transport links (build_region.install_transport), put into an existing package."""
         out = self.out or ROOT / "data/export" / self.name
         if self.with_transport() and (out / br.MANIFEST).exists():
             br.install_transport(out, self.config["country"])
@@ -1185,8 +1185,16 @@ class Country:
         return "avalanche" in self.region["sources"]
 
     def with_transport(self) -> bool:
-        """Whether the country opted in to the transport links (`[sources] transport` in region.toml or `--transport`)."""
-        return "transport" in self.region["sources"]
+        """Whether the package gets the transport links: with the economic model, when its rules want them (`couplings.transport`), the
+        region has a transport.toml and the raw data are there, or when asked for (`[sources] transport` in region.toml, `--transport`)."""
+        if "transport" in self.region["sources"]:
+            return True
+        if not br.transport_enabled(ROOT / "regions" / self.config["country"]) or not self.with_economy():
+            return False
+        if all((ROOT / "data/raw" / f"transport-{k}").exists() for k in ("gip", "eurostat", "comext")):
+            return True
+        print("transport: no data/raw/transport-*, the package gets no transport links (pipeline/transport_download.py)")
+        return False
 
     def with_economy(self) -> bool:
         """Whether the package gets the tables of the economic model: when its rules enable it (economy2.toml) and its raw

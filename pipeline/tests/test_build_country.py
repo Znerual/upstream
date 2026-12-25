@@ -90,3 +90,24 @@ def test_the_region_decides_on_the_economy_tables(tmp_path, monkeypatch):
     assert not country.with_economy()
     country.region["sources"]["economy"] = "eurostat-figaro"
     assert country.with_economy()
+
+
+def test_the_transport_links_come_with_the_economic_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(bc, "ROOT", tmp_path)
+    region, common = tmp_path / "regions/a", tmp_path / "regions/common"
+    for folder in (region, common, tmp_path / "data/raw/economy-eurostat"):
+        folder.mkdir(parents=True)
+    country = object.__new__(bc.Country)
+    country.config, country.region = {"country": "a"}, {"sources": {}}
+    (common / "economy2.toml").write_text("[couplings]\ntransport = { value = true }\n")
+    (region / "economy2.toml").write_text("enabled = true\n")
+    assert not country.with_transport()  # no rules of the region
+    (region / "transport.toml").write_text("")
+    assert not country.with_transport()  # no data
+    for k in ("gip", "eurostat", "comext"):
+        (tmp_path / f"data/raw/transport-{k}").mkdir()
+    assert country.with_transport()
+    (region / "economy2.toml").write_text("enabled = false\n")
+    assert not country.with_transport()
+    country.region["sources"]["transport"] = "gip-eurostat"
+    assert country.with_transport()

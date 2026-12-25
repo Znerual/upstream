@@ -2923,6 +2923,7 @@ impl Campaign {
         self.prepare(game)?;
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
+        self.watch_snow(game);
         let mut report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
@@ -3014,6 +3015,7 @@ impl Campaign {
         // River ice jams, debris flows and avalanches that hit the supply works of the season.
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
+        summary.transport = self.transport_triggers(game, &report);
         // The harvest year of the food system: after the autumn, when the fields of the year are
         // harvested (`upstream_game::food`).
         if self.cfg.food.is_some() && date.season() == Season::Autumn {
@@ -3086,6 +3088,7 @@ impl Campaign {
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
+        messages.extend(self.transport_message(turn.economy2.as_ref()));
         messages.extend(removed.iter().map(|(_, action, operating)| Message {
             kind: "finished".into(),
             text: if *operating {
@@ -3527,8 +3530,10 @@ impl Campaign {
             });
         }
         // Shortages and their causes.
+        let requested = supply.sectors.iter().map(|s| s.requested_m3).sum();
+        let rounding = upstream_game::summary::rounding_m3(requested);
         for s in &supply.sectors {
-            if s.reliability() < 0.99 && s.requested_m3 > 0.0 {
+            if s.reliability() < 0.99 && s.requested_m3 > rounding {
                 let why = s
                     .reasons
                     .first()
@@ -4490,6 +4495,8 @@ mod subdaily_tests;
 mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+mod transport;
+pub(crate) use transport::closure_word;
 pub mod trial;
 #[cfg(test)]
 mod trial_tests;

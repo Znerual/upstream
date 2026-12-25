@@ -4,7 +4,7 @@
 //! cargo run --release -p upstream-game --example economy2_transport -- loads INPUTS CELLS RECORDS [REFERENCE]
 //! cargo run --release -p upstream-game --example economy2_transport -- draws INPUTS CELLS
 //! cargo run --release -p upstream-game --example economy2_transport -- time PACKAGE_TRANSPORT
-//! cargo run --release -p upstream-game --example economy2_transport -- closures PACKAGE PACKAGE_TRANSPORT
+//! cargo run --release -p upstream-game --example economy2_transport -- closures PACKAGE PACKAGE_TRANSPORT [PACKAGE_WITH_TABLES]
 //! ```
 //! INPUTS: output of `pipeline/transport_tables.py`. CELLS: `economy/cells.csv`. RECORDS: a table `kind,name,links,value` of published tonnes
 //! (`road_kt`, `rail_kt`) and counts (`lorries_day`); the counts are not shipped. REFERENCE: a folder with the random numbers of the prototype
@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Instant;
 
+use upstream_game::economy2;
 use upstream_game::economy2::csv::Csv;
 use upstream_game::economy2::transport::build::{Settings, Statistics, freight};
 use upstream_game::economy2::transport::closures::{Cause, ClosureState, SnowSum, Triggers};
@@ -21,7 +22,8 @@ use upstream_game::economy2::transport::graph::{Flow, Graph, Heap, Layer, LinkSe
 use upstream_game::economy2::transport::routes::Routes;
 use upstream_game::economy2::transport::rules::{self, TransportRules};
 use upstream_game::economy2::transport::{Transport, parse_flows, write_flows};
-use upstream_game::summary::{FloodFrequency, gev_shape_from_t3, l_moments};
+use upstream_game::state::CountryState;
+use upstream_game::summary::{FloodFrequency, SeasonSummary, gev_shape_from_t3, l_moments};
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -490,8 +492,10 @@ fn flood_record(path: &Path) -> Result<Vec<Vec<f64>>> {
 
 /// Triggers and closures of the record of weather, by season.
 fn closures(args: &[String]) -> Result<()> {
-    let [package, dir] = args else {
-        return Err("closures PACKAGE PACKAGE_TRANSPORT".into());
+    let (package, dir, tables) = match args {
+        [package, dir] => (package, dir, None),
+        [package, dir, tables] => (package, dir, Some(tables)),
+        _ => return Err("closures PACKAGE PACKAGE_TRANSPORT [PACKAGE_WITH_TABLES]".into()),
     };
     let package = Path::new(package);
     let (rules, _) = rules_and_region()?;
@@ -594,6 +598,46 @@ fn closures(args: &[String]) -> Result<()> {
         open[1],
         5.0 / (open[0] + open[1])
     );
+    // Railways hit by debris flows that a report or the press dates, from 2012 to 2021 without June 2013 (section 13): does the rule fire there on
+    // the day or the two before, and how many hits does it expect in these years on all railways?
+    let mut met: BTreeMap<usize, Vec<(i32, f64)>> = BTreeMap::new();
+    for row in 0..table.len() {
+        let l = t.graph.link(table.text(row, link))?;
+        if t.graph.links[l].mode == Mode::Rail && km[row] > r.least_open_km.value {
+            for (day, _) in all.debris.iter().filter(|x| x.1 == unit[row] as u32) {
+                met.entry(l).or_default().push((*day, km[row]));
+            }
+        }
+    }
+    for (name, date) in [
+        ("rail:LEO-SEL", (2012, 6, 17)),
+        ("rail:BRU-WRN", (2016, 7, 2)),
+        ("rail:GRZ-LEI", (2018, 4, 17)),
+        ("rail:LAN-BLU", (2018, 8, 1)),
+        ("rail:BHF-SPI", (2020, 7, 3)),
+    ] {
+        let day = dates.iter().position(|d| *d == date).ok_or("no such day")? as i32;
+        let near = met.get(&t.graph.link(name)?).into_iter().flatten();
+        let km: f64 = near
+            .filter(|x| (day - 2..=day).contains(&x.0))
+            .map(|x| x.1)
+            .sum();
+        println!("  {name} hit on {date:?}: the rule was met on {km:.1} km of it");
+    }
+    let expected = |from: i32, to: i32| -> f64 {
+        met.values()
+            .flatten()
+            .filter(|x| {
+                let (y, m, _) = dates[x.0 as usize];
+                (from..=to).contains(&y) && (y, m) != (2013, 6)
+            })
+            .map(|x| 1.0 - (-r.debris_per_km.value * x.1).exp())
+            .sum()
+    };
+    println!(
+        "  hits expected on railways 2012 to 2021 without June 2013: {:.1}",
+        expected(2012, 2021)
+    );
     // Floods: the largest flow of the year, on 1 July.
     let record = flood_record(&package.join("cache/flood_record.bin"))?;
     let last_year = dates[dates.len() - 1].0;
@@ -619,6 +663,7 @@ fn closures(args: &[String]) -> Result<()> {
     let mut arlberg = (0.0, 0.0);
     let mut danube = 0.0;
     let mut seasons: Vec<(f64, usize, f64)> = Vec::new();
+    let mut record_seasons: Vec<(usize, Triggers)> = Vec::new();
     for seed in 0..seeds {
         let mut s = ClosureState::new(seed);
         let mut day = first;
@@ -640,7 +685,11 @@ fn closures(args: &[String]) -> Result<()> {
                     .filter(|(_, (_, d))| inside(&(*d as i32)))
                     .map(|(u, x)| (*u, *x))
                     .collect(),
+                links: Vec::new(),
             };
+            if seed == 0 {
+                record_seasons.push((day, trigger.clone()));
+            }
             let old = s.closures.len();
             s.add(&t.graph, &t.exposure, &trigger, r);
             for c in &s.closures[old..] {
@@ -715,6 +764,136 @@ fn closures(args: &[String]) -> Result<()> {
         q(&cost, 0.99),
         q(&cost, 1.0)
     );
+    if let Some(tables) = tables {
+        whole_season(Path::new(tables), &record_seasons)?;
+    }
+    Ok(())
+}
+
+/// Step of the economic model over the seasons of the record, with and without what the weather may close: the difference is the full cost of
+/// the transport links, with the closures, the routes, the effect and the loss solver.
+fn whole_season(package: &Path, seasons: &[(usize, Triggers)]) -> Result<()> {
+    let regions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    let common = regions.join("common");
+    let config = |on: bool| -> Result<upstream_game::Config> {
+        let text = read(&common.join("economy2.toml"))?;
+        let lines = text.lines().map(|l| match l.starts_with("transport = ") {
+            true => l.replacen(&format!("value = {}", !on), &format!("value = {on}"), 1),
+            false => l.to_string(),
+        });
+        let text = lines.collect::<Vec<_>>().join("\n");
+        let mut cfg = upstream_game::Config::load(&common, &regions.join("austria"))?
+            .with_economy2(&text, &read(&regions.join("austria/economy2.toml"))?)?
+            .with_transport(&read(&common.join("transport.toml"))?)?;
+        let rules = cfg.economy2.as_mut().ok_or("no economy2.toml")?;
+        match rules.attach(package)? {
+            Some(m) => Err(m.text().into()),
+            None => Ok(cfg),
+        }
+    };
+    let (cfg, off) = (config(true)?, config(false)?);
+    let calm = SeasonSummary::calm(9.0e6);
+    let (mut plain, mut with, mut quiet) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut lost, mut largest) = (Vec::new(), (0.0, String::new()));
+    let mut parts = [0.0; 4];
+    for seed in 0..5 {
+        let mut st = CountryState::new(&cfg, seed);
+        // The seasons of the record are played from 2030 on, when the losses act.
+        while st.year() < 2030 {
+            economy2::step(&off, &mut st, &calm, &[], 1.0).ok_or("the model does not run")?;
+            st.season += 1;
+        }
+        // The economy in the size of the tables (2022); the step alone does not move it.
+        let base = &economy2::model(&cfg).ok_or("no model")?.baseline;
+        st.gdp_meur_year = base.season_value_added() * 52.0 / economy2::shock::WEEKS as f64;
+        let mut without = st.clone();
+        for (k, (day, trigger)) in seasons.iter().enumerate() {
+            let t0 = Instant::now();
+            economy2::step(&off, &mut without, &calm, &[], 1.0);
+            let before = ms(t0);
+            let shift = |d: i32| d - *day as i32;
+            let summary = SeasonSummary {
+                transport: Triggers {
+                    floods: trigger
+                        .floods
+                        .iter()
+                        .map(|(u, (t, d))| (*u, (*t, d - *day as f64)))
+                        .collect(),
+                    debris: trigger
+                        .debris
+                        .iter()
+                        .map(|(d, u)| (shift(*d), *u))
+                        .collect(),
+                    snow: trigger.snow.iter().map(|(d, u)| (shift(*d), *u)).collect(),
+                    links: Vec::new(),
+                },
+                ..calm.clone()
+            };
+            let t0 = Instant::now();
+            let report = economy2::step(&cfg, &mut st, &summary, &[], 1.0).ok_or("no report")?;
+            let after = ms(t0) - before;
+            st.season += 1;
+            without.season += 1;
+            let x = report
+                .losses
+                .as_ref()
+                .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
+            let closed = report.transport.as_ref().map_or(0, |t| t.closed.len());
+            if let Some(t) = &report.transport {
+                for (sum, x) in
+                    parts
+                        .iter_mut()
+                        .zip([t.extra_meur, t.transit_meur, t.detour_kt, t.stopped_kt])
+                {
+                    *sum += x;
+                }
+            }
+            if closed > 0 {
+                with.push(after);
+            } else {
+                quiet.push(after);
+            }
+            plain.push(before);
+            lost.push(x);
+            if x > largest.0 {
+                largest = (x, format!("season {k} of the record, {closed} closures"));
+            }
+        }
+    }
+    let sorted = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    let show = |name: &str, v: Vec<f64>| {
+        let v = sorted(v);
+        let q = |p: f64| v[(p * (v.len() - 1) as f64) as usize];
+        println!(
+            "  {name}: {} seasons, median {:.2}, 95 % {:.2}, 99 % {:.2}, longest {:.2}",
+            v.len(),
+            q(0.5),
+            q(0.95),
+            q(0.99),
+            q(1.0)
+        );
+    };
+    println!("step of the economic model, ms");
+    show("without closures", plain);
+    show("more in a season without a closed line", quiet);
+    show("more in a season with closed lines", with);
+    println!(
+        "lost by closed lines, million EUR a season, mean {:.2}",
+        lost.iter().sum::<f64>() / lost.len() as f64
+    );
+    let part = |k: usize| parts[k] / lost.len() as f64;
+    println!(
+        "  detours at home {:.2} and of the transit {:.2} million EUR, {:.1} thousand t with a detour and {:.2} thousand t without a way",
+        part(0),
+        part(1),
+        part(2),
+        part(3)
+    );
+    show("lost", lost);
+    println!("  largest {:.1}: {}", largest.0, largest.1);
     Ok(())
 }
 
