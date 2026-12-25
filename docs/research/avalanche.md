@@ -1,6 +1,6 @@
 # Avalanches from a layered snowpack and wind drift: research, data, design and prototype
 
-State: phase 0 (sections 1 to 10) and phase 0b (sections 11 and 12) finished 2026-12-25. Section 1 was committed before any
+State: phase 0 (sections 1 to 10), phase 0b (sections 11 and 12) and the Rust core of phase 1 (section 13) finished 2026-12-25. Section 1 was committed before any
 model result was compared with a record (commit e080d1f), section 11 before the comparisons of phase 0b (7132d73).
 
 ## Summary
@@ -101,14 +101,16 @@ SNOWPACK and Alpine3D (LGPL), RAMMS (commercial) are references only. No code wa
 
 ## 4. Data and licences
 
-Every folder under `data/logs/avalanche/raw/` has a `SOURCE.txt`.
+Every folder under `data/logs/avalanche/raw/` has a `SOURCE.txt`. **Decision of the owner, 2026-12-25:** the data marked as offline until confirmed may be used in
+the package and the model now; the licences are settled at the end of the project. The verdicts below stay, and `CREDITS.md` lists them (rows 80 to 82, flags 27 and 28).
+Excluded all the same: the ratings of the other services, which the open data page takes out of its licence.
 
 | Source | Content | Licence | Verdict |
 |---|---|---|---|
 | Avalanche.report, Tyrol | Danger levels 1993 to 2006, 2010 to 2018 (CAAML), 2018 on (JSON); PDF from 1960 | CC BY 4.0, open data page read | May ship with attribution; used offline. `transport.md` says that no licence was found; that is out of date |
 | Avalanche.report, ratings of other services | Danger levels in Europe from 2021 | Excluded from the CC BY licence | Offline only |
 | EnviDat 53 (Techel 2018) | Highest level in the Alps, 2011/12 to 2014/15 | ODbL | Offline only |
-| EAWS micro regions | Region polygons | CC0 | Ships |
+| EAWS micro regions | Region polygons | CC0 | Ships (warning regions of the model) |
 | Event cadastre of the control service | 8,752 avalanches, 5,219 dated; 4,241 after dropping the first day of a month, often a placeholder (451 on 1 February 1999) | "No conditions apply" on data.gv.at | Offline only until the owner confirms; probably ships |
 | Avalanche catchments of the control service | 8,527 mapped paths, 3,564 km2, partly with the state of the works | the same | the same. **Best source for release and reach** |
 | Hazard zone plans | 1,839 red and 3,668 yellow avalanche zones (77 and 93 km2) | the same | the same. `hazards.md` said that they are not open |
@@ -266,7 +268,7 @@ a later phase; on by default once it matches the record and fits the budget.
 
 ## 9. Build plan
 
-1. **Phase 1, core.** `avalanche/` in Rust: columns, drift, stability, danger level; offline step for terrain classes and wind
+1. **Phase 1, core (built, section 13).** `avalanche/` in Rust: columns, drift, stability, danger level; offline step for terrain classes and wind
    factor; tests for mass and energy, byte-identical discharge, comparison with this prototype; hindcast against the bulletin. Switch
    off at first. Before it: read the papers whose constants came from memory.
 2. **Phase 2, release and reach.** Release law with regional clustering, fitted on the fit winters only; path exposure of the
