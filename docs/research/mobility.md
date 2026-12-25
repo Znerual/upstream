@@ -64,3 +64,15 @@ MeteoSwiss; German arrivals 2024 to 2026 (community archive of the DB interface)
 - **Classes:** new snow of a day 0, 1 to 5, 5 to 15, 15 to 30, 30 to 50, over 50 cm; daily minimum below -5, -10, -15 °C; daily maximum over 28, 30, 32, 34 °C; gusts over 75, 90, 110 km/h;
   rain over 30, 50, 80 mm a day. Lines are split at 700 m of height.
 - **Success:** the effect of a class in the test years within the 90 % interval of the fit or within a factor of 1.5.
+
+### Protocol of the Finnish record (added 2026-12-25, before its first look together with weather)
+
+Found when searching again for road speeds: Fintraffic publishes every vehicle at its road stations with speed and class, and every train with planned and actual times,
+freight trains and causes included (CC BY 4.0). Weather: daily stations of the Finnish Meteorological Institute (CC BY 4.0).
+
+- **Road:** five stations on main roads in the south, the middle and the north, December to February 2019/20 to 2024/25. Measures by day: mean speed of cars and of lorries against the station's own mean in the same month and hour; lowest hour of the day;
+  vehicles against the usual number for the kind of day. A **blocked hour** has under 10 % of the vehicles usual for the hour, where at least 30 are usual.
+- **Railway:** all legs between two timetable points, same months; by day, cell of 1.5 degrees and kind of train (freight, long distance, local): actual over planned running time with stops, cancelled trains, delay at the end.
+  The share of speed is planned over actual time, against the mean of the same cell and month.
+- **Classes:** new snow (rise of the depth) 1 to 5, 5 to 15, over 15 cm; minimum of -10 to -15, -15 to -20, -20 to -25, below -25 °C.
+- **Split:** winters 2019/20 to 2021/22 fit, 2022/23 to 2024/25 test. Uncertainty by resampling weeks. **Success** as for Switzerland.
