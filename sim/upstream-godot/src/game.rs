@@ -39,6 +39,8 @@ pub mod fork;
 
 use upstream_sim::basin::{Basin, build_aquifer};
 
+use upstream_game::economy2::passengers::condition::LineWeather;
+use upstream_game::economy2::passengers::rules::WeatherRules;
 use upstream_game::economy2::transport::closures::SnowSum;
 use upstream_game::economy2::transport::rules::ClosureRules;
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
@@ -50,6 +52,11 @@ use crate::{
     load_progress::{Progress, Stage, spinup_fraction},
     package::Package,
 };
+
+/// Years of the fault record, and the warming of the extremes in Austria for one kelvin of the globe (estimate: +2.0 K on the lines
+/// at mid-century under SSP2-4.5, docs/research/mobility.md, section 6).
+const FAULT_RECORD: (i32, i32) = (2004, 2023);
+const LOCAL_WARMING: f64 = 2.0;
 
 /// Groundwater constants of all regions (river leakage).
 pub const GROUNDWATER_TEXT: &str = include_str!("../../../regions/common/groundwater.toml");
@@ -494,6 +501,8 @@ pub struct Game {
     ),
     /// Snowfall that can close a transport link in the season so far ([`Game::watch_snow`]).
     snow_watch: Option<SnowWatch>,
+    /// Extreme heat and cold on the lines in the season so far ([`Game::watch_line_weather`]).
+    line_watch: Option<(WeatherRules, i32, LineWeather)>,
     /// Layered snow on slopes beside the snow store (`crate::avalanche_game`), `None` while it is off,
     /// and the weather of the season so far with the index of every day.
     pub(crate) avalanches: Option<upstream_sim::avalanche::Avalanches>,
@@ -956,6 +965,7 @@ impl Game {
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
             snow_watch: None,
+            line_watch: None,
             avalanches: None,
             avalanche_release: None,
             avalanche_weather: Vec::new(),
@@ -1227,6 +1237,11 @@ impl Game {
                 w.list.extend(units.into_iter().map(|u| (w.day, u)));
                 w.day += 1;
             }
+            if let Some((rules, day, weather)) = self.line_watch.as_mut() {
+                let elevation: Vec<f64> = h.terrain.iter().map(|t| t.mean_elevation_m).collect();
+                weather.add(*day, &air, &elevation, rules);
+                *day += 1;
+            }
         }
         self.book_avalanche_weather(day, adjust.as_deref());
         result
@@ -1295,6 +1310,24 @@ impl Game {
     /// Days from the start of the season and units with a snowfall over the threshold.
     pub fn take_snow_days(&mut self) -> Vec<(i32, u32)> {
         self.snow_watch.take().map_or(Vec::new(), |w| w.list)
+    }
+
+    /// Collects the days with extreme heat and cold for the lines of the passenger travel in the coming season; `None` ends it.
+    pub fn watch_line_weather(&mut self, rules: Option<&WeatherRules>) {
+        self.line_watch = rules.map(|r| (r.clone(), 0, LineWeather::default()));
+    }
+
+    /// The days since [`Game::watch_line_weather`], and the warming at home against the years 2004 to 2023, for which the faults of the
+    /// lines are recorded.
+    pub fn take_line_weather(&mut self, year: i32) -> LineWeather {
+        let Some((_, _, mut weather)) = self.line_watch.take() else {
+            return LineWeather::default();
+        };
+        if let Some(c) = &self.climate {
+            let k = c.warming().warming_vs_reference(year, FAULT_RECORD);
+            weather.warming_k = LOCAL_WARMING * k.unwrap_or(0.0);
+        }
+        weather
     }
 
     /// Whether the hazard triggers run.
@@ -1730,7 +1763,7 @@ impl Game {
     }
 }
 
-// The parts of a running season (`recorder`, `natural_day`, `hazard_season`, `snow_watch`, `avalanche_weather`) are empty between
+// The parts of a running season (`recorder`, `natural_day`, `hazard_season`, `snow_watch`, `line_watch`, `avalanche_weather`) are empty between
 // seasons, the only time a campaign is saved (`crate::save`).
 upstream_sim::snapshot! { Game {
     saved {
@@ -1756,7 +1789,7 @@ upstream_sim::snapshot! { Game {
         avalanches: upstream_sim::avalanche::Avalanches,
         avalanche_release: upstream_sim::avalanche::release::Release,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, avalanche_weather, avalanche_facts, household_heat, last_heat, trial }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, line_watch, avalanche_weather, avalanche_facts, household_heat, last_heat, trial }
 } }
 
 #[cfg(test)]

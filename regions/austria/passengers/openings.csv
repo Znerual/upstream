@@ -1,0 +1,6 @@
+link,from,to,km,hours,trains,capacity,tunnel_km,year,season,opens,source
+rail:STP-WIE:new,,,,,,,,2013,0,yes,"New line Vienna to St. Poelten, 9 December 2012"
+rail:KLU-WOB:koralm,KLU,WOB,58,0.33,29,145,11,2026,0,yes,"Koralm railway, 14 December 2025"
+rail:WOB-GRZ:koralm,WOB,GRZ,69,0.42,29,145,36,2026,0,yes,"Koralm railway, 14 December 2025"
+rail:BRU-WRN:semmering,BRU,WRN,98,1.14,50,290,27,2030,0,yes,"Semmering base tunnel, planned for 2030; trains as today"
+rail:IBK-BRE:tunnel,IBK,BRE,32,0.25,34,145,32,2033,0,yes,"Brenner base tunnel, planned for the end of 2032; trains as today"

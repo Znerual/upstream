@@ -69,6 +69,8 @@ pub struct Couplings {
     /// Closed roads, railways and waterways stop deliveries and make them dearer (`transport/effect.rs`; needs the folder `transport/` of the
     /// package).
     pub transport: Sourced<bool>,
+    /// Passenger travel on the same lines (`passengers/mod.rs`; needs `transport` and the folder `transport/passengers/` of the package).
+    pub passengers: Sourced<bool>,
 }
 
 /// Source of the growth of potential output after the record.

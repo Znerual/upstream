@@ -569,7 +569,7 @@ def avalanche_enabled(region: pathlib.Path) -> bool:
     return file.exists() and tomllib.loads(file.read_text()).get("switches", {}).get("danger", False)
 
 
-TRANSPORT_CODE = ["pipeline/transport_tables.py", "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs",
+TRANSPORT_CODE = ["pipeline/transport_tables.py", "pipeline/passenger_tables.py", "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs",
                   "sim/upstream-game/src/economy2/transport/graph.rs"]
 
 
@@ -586,13 +586,16 @@ def install_transport(out: pathlib.Path, country: str) -> None:
     run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/transport_tables.py", country,
         "--package", out, "--out", inputs)
     run(CLI, "transport", "build", inputs, target, "--region", region, "--common", common, "--cells", cells)
-    read = [region / "transport.toml", common / "transport.toml", cells, *sorted(inputs.glob("*.csv"))]
+    # Passenger travel on the same links (docs/research/mobility-model.md); the game uses it only with its coupling.
+    if (region / "passengers").is_dir():
+        python("passenger_tables.py", "package", "--region", region, "--package", out)
+    read = [region / "transport.toml", common / "transport.toml", cells, *sorted(inputs.glob("*.csv")), *sorted(region.glob("passengers/*.csv"))]
     file = out / MANIFEST
     manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
     manifest.setdefault("exporters", {})["transport"] = {
         "code": {c: sha256(ROOT / c) for c in TRANSPORT_CODE},
         "inputs": {repo_path(p): sha256(p) for p in read},
-        "outputs": {f"transport/{p.name}": sha256(p) for p in sorted(target.glob("*.csv"))},
+        "outputs": {p.relative_to(out).as_posix(): sha256(p) for p in sorted(target.rglob("*.csv"))},
     }
     file.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"transport: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")

@@ -18,6 +18,7 @@ work_costs = { value = true, status = "game design", source = "Decision of the p
 migration = { value = true, status = "game design", source = "As gdp. Strength of the link: population_path.rs." }
 employment = { value = true, status = "game design", source = "As gdp. The migration follows jobs instead of GDP." }
 transport = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-25: closed roads, railways and waterways stop deliveries and make them dearer (docs/research/transport.md, section 13). Acts only with the tables of a package (folder transport/)." }
+passengers = { value = false, status = "game design", source = "Off until the player has levers on it (docs/research/mobility-model.md). Acts only with transport and with the tables of a package (folder transport/passengers/)." }
 
 # gdp_series: growth of gdp.csv of the region. ageing_report: potential growth of the Ageing Report of the European Commission.
 [trend_source]

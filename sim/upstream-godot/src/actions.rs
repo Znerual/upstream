@@ -3018,6 +3018,7 @@ impl Campaign {
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
         summary.transport = self.transport_triggers(game, &report);
+        summary.line_weather = game.take_line_weather(report.year);
         // The harvest year of the food system: after the autumn, when the fields of the year are
         // harvested (`upstream_game::food`).
         if self.cfg.food.is_some() && date.season() == Season::Autumn {

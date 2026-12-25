@@ -173,6 +173,7 @@ impl Game {
             hazards: self.hazards.clone(),
             hazard_season: Default::default(),
             snow_watch: None,
+            line_watch: None,
             // A preview never runs the layers of snow: nothing in it reads them.
             avalanches: None,
             avalanche_release: None,

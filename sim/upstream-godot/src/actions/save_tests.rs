@@ -487,6 +487,85 @@ fn a_flood_closes_a_road_and_the_save_goes_on() {
     std::fs::remove_dir_all(&package).unwrap();
 }
 
+/// Passenger travel on the same road and a railway beside it: the closed road costs its travellers time, a save goes on bit for bit, and
+/// without its switch or its tables neither the season nor the save knows it.
+#[test]
+fn travellers_on_a_closed_road_and_the_save_goes_on() {
+    use upstream_game::economy2::passengers;
+    let package = transport_package("passengers");
+    let play = |on: bool| {
+        let (mut c, g) = with_transport(&package);
+        let e = c.cfg.economy2.as_mut().unwrap();
+        // The switch as it ships.
+        assert!(e.passengers.is_none());
+        if on {
+            let text = include_str!("../../../../regions/common/passengers.toml");
+            e.passengers = Some(passengers::rules::parse(text).unwrap());
+            e.attach(&package).unwrap();
+        }
+        (c, g)
+    };
+    let travel = |c: &Campaign| {
+        let r = c.last().unwrap().turn.economy2.clone().unwrap();
+        r.passengers
+    };
+    // The switch without the tables.
+    let (mut c, mut g) = play(true);
+    c.advance(&mut g).unwrap();
+    assert!(travel(&c).is_none());
+    let without = pack(&c, &g).state().to_vec();
+    let own = package.join("transport/passengers");
+    std::fs::create_dir_all(&own).unwrap();
+    for (file, text) in [
+        (
+            "links.csv",
+            "link,mode,from,to,km,hours,own,heavy,kind,capacity,abroad,tunnel_km,main\n\
+             road:A-B,road,A,B,100,1.25,20000,2000,count,80000,0,0,1\nroad:A-B:slow,road,A,B,200,4,900,50,rule,24000,0,0,0\n",
+        ),
+        (
+            "pairs.csv",
+            "market,from,to,car,rail,transit,car_km,rail_km,transit_km\nwork,A,B,900,0,100,100,0,100\nlong,A,B,500,0,50,100,0,100\n",
+        ),
+        (
+            "openings.csv",
+            "link,from,to,km,hours,trains,capacity,tunnel_km,year,season,opens,source\nrail:A-B,A,B,90,0.9,30,145,5,1990,0,yes,test\n",
+        ),
+        (
+            "history.csv",
+            "year,fuel,fare,trains\n2000,1,1,1\n2024,1,1,1\n",
+        ),
+    ] {
+        std::fs::write(own.join(file), text).unwrap();
+    }
+    // The tables without the switch.
+    let (mut c, mut g) = play(false);
+    c.advance(&mut g).unwrap();
+    assert!(travel(&c).is_none() && pack(&c, &g).state() == without);
+
+    let (mut c, mut g) = play(true);
+    let mut hours = 0.0;
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+        let r = travel(&c).unwrap();
+        assert!(r.km[0] > 0.0 && r.productivity == 1.0);
+        hours += r.closure_hours;
+        assert!(r.cost_meur.is_finite());
+        if hours > 0.0 {
+            break;
+        }
+    }
+    assert!(hours > 0.0, "no closure reached the travellers");
+    let (_, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    let (mut c2, mut g2) = play(true);
+    saved.restore(&mut c2, &mut g2).unwrap();
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+        c2.advance(&mut g2).unwrap();
+    }
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+    std::fs::remove_dir_all(&package).unwrap();
+}
+
 /// The newspaper tells of the season just played when its closures cost much, and only in the years of the simulation.
 fn closed_road_in_the_newspaper(c: &Campaign, g: &Game, package: &std::path::Path) {
     let o = c.last().unwrap();

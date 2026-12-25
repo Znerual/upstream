@@ -1134,6 +1134,7 @@ impl Config {
             &optional(region.join("economy2.toml"))?,
         )?
         .with_transport(&optional(common.join("transport.toml"))?)?
+        .with_passengers(&optional(common.join("passengers.toml"))?)?
         .with_market(
             &optional(common.join("market.toml"))?,
             &optional(region.join("market.toml"))?,
@@ -1173,6 +1174,15 @@ impl Config {
     pub fn with_transport(mut self, common: &str) -> Result<Config, String> {
         self.economy2 = match self.economy2 {
             Some(e) => Some(e.with_transport(common)?),
+            None => None,
+        };
+        Ok(self)
+    }
+
+    /// Adds the rules of the passenger travel, after those of the transport links (text of the common `passengers.toml`; empty = none).
+    pub fn with_passengers(mut self, common: &str) -> Result<Config, String> {
+        self.economy2 = match self.economy2 {
+            Some(e) => Some(e.with_passengers(common)?),
             None => None,
         };
         Ok(self)

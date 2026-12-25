@@ -24,6 +24,8 @@ impl Campaign {
     /// Before the season: the game adds up the snowfall that can close a link.
     pub(super) fn watch_snow(&self, game: &mut Game) {
         game.watch_snow(self.transport().map(|t| &t.transport.rules.closures));
+        let travel = economy2::model(&self.cfg).and_then(|m| m.passengers.as_ref());
+        game.watch_line_weather(travel.map(|p| &p.rules.weather));
     }
 
     /// Floods with their return period, debris flows and heavy snowfall of the season, on all units of the country.

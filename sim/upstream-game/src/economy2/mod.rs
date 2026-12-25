@@ -24,6 +24,7 @@ pub mod firms;
 pub mod foreign;
 pub mod longrun;
 pub mod partners;
+pub mod passengers;
 pub mod price_fit;
 pub mod prices;
 pub mod regional;
@@ -51,12 +52,15 @@ use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
 use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
+use passengers::Passengers;
+use passengers::condition::Damage;
+use passengers::rules::PassengerRules;
 use prices::{Drivers, PriceState, Prices};
 use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
 use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, Outage, ShockState, WEEKS};
 use tables::Tables;
 use transport::Transport;
-use transport::closures::ClosureState;
+use transport::closures::{Cause, ClosureState};
 use transport::effect::{Effect, TransportReport};
 use transport::rules::TransportRules;
 use upstream_sim::water_use::allocate::Sector;
@@ -76,6 +80,8 @@ pub struct Economy2 {
     pub renewal: costs::Renewal,
     /// Rules of the transport links (`transport.toml`); read only with the coupling `transport`.
     pub transport: Option<TransportRules>,
+    /// Rules of the passenger travel (`passengers.toml`); read only with the couplings `transport` and `passengers`.
+    pub passengers: Option<PassengerRules>,
     /// `None` until a package with `economy/` is loaded, and always when the region or the run does not want the model.
     pub model: Option<Arc<Model>>,
 }
@@ -133,6 +139,8 @@ pub struct Model {
     network: chains::Cache,
     /// `None` without the coupling `transport` and for a package without the folder `transport/`.
     pub transport: Option<Effect>,
+    /// `None` without the coupling `passengers` and for a package without the folder `transport/passengers/`.
+    pub passengers: Option<Passengers>,
 }
 
 fn one() -> f64 {
@@ -190,6 +198,9 @@ pub struct State {
     /// Closed transport links (`transport/closures.rs`); absent from the save without them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transport: Option<ClosureState>,
+    /// Passenger travel (`passengers/mod.rs`); absent from the save without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passengers: Option<passengers::State>,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -241,6 +252,9 @@ pub struct Report {
     /// Closed transport links, only in seasons with some.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transport: Option<TransportReport>,
+    /// Passenger travel; absent without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passengers: Option<passengers::Report>,
     /// Output of every cell against its trend, share (`state * products + product`).
     pub cells: Vec<f64>,
     /// Value added of every state, million EUR a year.
@@ -279,6 +293,9 @@ impl State {
         self.transport
             .get_or_insert_default()
             .reseed(seed ^ STREAM.rotate_left(41));
+        if let Some(p) = &mut self.passengers {
+            p.reseed(seed ^ STREAM.rotate_left(13));
+        }
     }
 }
 
@@ -444,6 +461,7 @@ impl Economy2 {
                 country,
                 renewal,
                 transport: None,
+                passengers: None,
                 model: None,
             }
         }))
@@ -453,6 +471,14 @@ impl Economy2 {
     pub fn with_transport(mut self, common: &str) -> Result<Self, String> {
         if self.rules.couplings.transport.get() && !common.is_empty() {
             self.transport = Some(transport::rules::parse(common)?);
+        }
+        Ok(self)
+    }
+
+    /// Reads the rules of the passenger travel when the couplings `transport` and `passengers` are on (empty text = none).
+    pub fn with_passengers(mut self, common: &str) -> Result<Self, String> {
+        if self.transport.is_some() && self.rules.couplings.passengers.get() && !common.is_empty() {
+            self.passengers = Some(passengers::rules::parse(common)?);
         }
         Ok(self)
     }
@@ -478,6 +504,13 @@ impl Economy2 {
                 Transport::load(&links, rules.clone())
                     .and_then(|t| model.join_transport(t))
                     .map_err(|e| format!("transport: {e}"))?;
+                // A package without these tables plays without passenger travel.
+                if let (Some(rules), Some(t)) = (&self.passengers, &model.transport)
+                    && links.join("passengers").is_dir()
+                {
+                    let p = Passengers::load(&links, &t.transport.graph, rules.clone())?;
+                    model.passengers = Some(p);
+                }
             } else {
                 missing = Some(Missing::NoTransport);
             }
@@ -573,6 +606,7 @@ impl Model {
             baseline: Baseline::new(&tables, &rules.shocks),
             network: chains::Cache::default(),
             transport: None,
+            passengers: None,
             prices: tables
                 .prices
                 .clone()
@@ -639,6 +673,7 @@ impl Model {
             rng,
             foreign: foreign::EventState::default(),
             transport: None,
+            passengers: None,
             chains: chains::ChainState::default(),
             cycle: CycleState::default(),
             levels: [0.0; 5],
@@ -1167,6 +1202,7 @@ pub fn step(
     if lines.is_none() {
         s.transport = None;
     }
+    let travel = model.travel(cfg, st, &mut s, summary);
     let mut lines = lines.unwrap_or_default();
     closed.transport = lines.carriage.take();
     let mut loss = if r.chains.enabled.get() {
@@ -1384,6 +1420,10 @@ pub fn step(
             None => by_section.push((g.section, size, size * q.rate[k], size * births)),
         }
     }
+    let by_reach = match (&model.passengers, &travel) {
+        (Some(p), Some(t)) if s.active && p.rules.productivity.enabled => t.productivity,
+        _ => 1.0,
+    };
     let part = |on: bool, x: f64| if on { x } else { 0.0 };
     let use_shocks = r.couplings.shocks.get();
     let mut report = Report {
@@ -1402,7 +1442,7 @@ pub fn step(
         gdp_factor: (gap / 100.0).exp()
             * (1.0 - part(use_shocks, shock_loss))
             * (1.0 + part(r.couplings.firms.get(), firm_effect)),
-        potential_factor: s.trend.exp(),
+        potential_factor: s.trend.exp() * by_reach,
         shock_direct: loss.direct_meur / model.baseline.season_value_added(),
         shock_loss,
         firm_effect,
@@ -1426,6 +1466,7 @@ pub fn step(
         }),
         losses: Losses::new(&loss, size),
         transport: lines.report,
+        passengers: travel,
         cells,
         state_value_added: Vec::new(),
         state_jobs: Vec::new(),
@@ -1459,6 +1500,89 @@ pub fn step(
 }
 
 impl Model {
+    /// Passenger travel of the season, after the closures of the lines are known.
+    fn travel(
+        &self,
+        cfg: &Config,
+        st: &CountryState,
+        s: &mut State,
+        summary: &SeasonSummary,
+    ) -> Option<passengers::Report> {
+        let Some(p) = &self.passengers else {
+            s.passengers = None;
+            return None;
+        };
+        let d = &p.rules.demand;
+        let base = f64::from(d.base_year.get()) + 0.5;
+        let now = f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / 4.0;
+        let nation = st.population / d.base_people.get();
+        let people = |code: u32| {
+            let path = cfg.population.as_ref();
+            nation * path.map_or(1.0, |x| x.share_index(code, base, now))
+        };
+        let (n, m) = (self.n(), self.m());
+        // Employed persons of a state against the people there.
+        let work: Vec<(u32, f64)> = (0..m)
+            .map(|k| {
+                let cells = k * n..(k + 1) * n;
+                let persons = &self.tables.persons;
+                let all: f64 = persons[cells.clone()].iter().sum();
+                let more: f64 = cells.map(|c| persons[c] * s.jobs[c]).sum();
+                (self.tables.states[k].code, 1.0 + more / all.max(1e-9))
+            })
+            .collect();
+        let jobs = |code: u32| {
+            let own = work.iter().find(|w| w.0 == code);
+            people(code) * own.map_or(1.0, |w| w.1)
+        };
+        let gdp = cfg
+            .gdp
+            .as_ref()
+            .map_or(1.0, |g| st.gdp_meur_year / g.at(base));
+        let season = st.season as i32;
+        let start = f64::from(season * passengers::SEASON_DAYS);
+        let closed: Vec<_> = s
+            .transport
+            .iter()
+            .flat_map(|t| &t.closures)
+            .map(|c| {
+                let damage = match c.cause {
+                    Cause::Flood => Damage::Flood,
+                    Cause::DebrisFlow => Damage::Debris,
+                    _ => Damage::None,
+                };
+                (usize::from(c.link), damage, c.from - start, c.until - start)
+            })
+            .collect();
+        let mut state = s.passengers.take().unwrap_or_default();
+        let mut report = p.season(
+            &mut state,
+            &passengers::Input {
+                year: st.year(),
+                season: st.season_of_year(),
+                number: season,
+                seed: s.names_seed ^ STREAM.rotate_left(13),
+                people: &people,
+                jobs: &jobs,
+                income: gdp / nation,
+                gdp,
+                closed: &closed,
+                slow: &[],
+                weather: &summary.line_weather,
+            },
+        );
+        if s.active {
+            let weight = |code: u32| {
+                let states = self.tables.states.iter();
+                let k = states.enumerate().find(|x| x.1.code == code);
+                k.map_or(0.0, |(k, _)| self.weight[k * n..(k + 1) * n].iter().sum())
+            };
+            p.output(&mut state, &mut report, &weight);
+        }
+        s.passengers = Some(state);
+        Some(report)
+    }
+
     /// Growth of potential output and of the population in the outlook, percent a year; the last year holds after it.
     fn trend(&self, year: i32) -> (i32, f64, f64) {
         let t = &self.tables.trend;

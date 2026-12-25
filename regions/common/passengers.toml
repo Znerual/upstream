@@ -1,0 +1,61 @@
+# Passenger travel between the nodes of the transport links (docs/research/mobility-model.md). Read only with the coupling `passengers`
+# of economy2.toml, and used only with the tables of a package (folder transport/passengers/).
+# status: as in economy2.toml.
+
+# Change of the trips against the recorded base year. The constants were written down before the test on natural experiments.
+[demand]
+base_year = { value = 2024, status = "measured", source = "Year of the counts, the commuters and the railway total behind the tables." }
+base_people = { value = 9177982.0, status = "measured", source = "Eurostat demo_gind, mean population of Austria 2024." }
+elasticity = { value = 1.6, status = "estimated", source = "Exponent of the generalised cost in the weight of a mode. Gives -0.60 on railway time, -0.34 on fares and -0.23 on the fuel price, inside the ranges of the literature (docs/research/mobility.md, section 3)." }
+new_trips = { value = 0.6, status = "published", source = "Part of the change that is new travel and not a change of mode: two thirds of the new riders after Bahn 2000." }
+income = { value = [0.3, 0.3, 0.8], status = "game design", source = "Elasticity of the trips by market (work, other, long) to real GDP per head; literature 0.35 to 2, chosen at the lower side." }
+income_most = { value = 1.5, status = "game design", source = "Above this factor on the income of the base year more income makes no more trips: travel per head has grown little in rich countries since 2000." }
+value_of_time = { value = [14.0, 10.0, 15.0], status = "published", source = "EUR per hour by market, Austrian values of 2021 (docs/research/mobility.md, section 3)." }
+occupants = { value = [1.1, 1.45, 1.6], status = "estimated", source = "Persons in a car by market; mean 1.40 of Oesterreich unterwegs 2013/14." }
+car_eur_km = { value = 0.11, status = "estimated", source = "Fuel for one car-km in 2024 (7 l at 1.57 EUR)." }
+fare_eur_km = { value = 0.09, status = "estimated", source = "Mean fare for a km with commuter and season tickets." }
+adjust_per_year = { value = 0.5, status = "game design", source = "Share of the remaining reaction to a new cost that happens in a year; not used in the test on natural experiments." }
+
+[supply]
+bpr = { value = [0.27, 2.45], status = "published", source = "Factor and exponent of the time on a loaded road; middle of the Swiss values 0.23 to 0.31 and 2.2 to 2.7." }
+heavy_as_cars = { value = 2.0, status = "estimated", source = "A lorry takes the place of two cars." }
+heavy_with_gdp = { value = 0.8, status = "estimated", source = "Elasticity of lorries and goods trains to GDP." }
+rail_delay = { value = 0.02, status = "estimated", source = "Longer time on a railway line by u / (1 - u) of its train paths in use; no Austrian figure found." }
+seats = { value = 350.0, status = "estimated", source = "Seats in a train." }
+crowding = { value = [0.6, 0.3], status = "estimated", source = "From 60 % of the seats a full train feels longer, by 30 % when all are taken; order of the published time multipliers." }
+rounds = { value = 3, status = "game design", source = "Rounds of choice, routes and road times in a season." }
+most_sets = { value = 12, status = "game design", source = "Sets of closed lines in a season that are routed apart; the shortest others are left out." }
+
+# Condition of the lines: 1 new, 0 worn out. By class: railway, motorway and expressway, other road.
+[condition]
+start = { value = [0.73, 0.7, 0.6], status = "estimated", source = "Railway: grade 2.1 of 5 of the network (OeBB 2025). Roads: estimate." }
+life_years = { value = [35.0, 25.0, 25.0], status = "estimated", source = "Railway superstructure 30 to 42 years (TU Graz); roads estimate." }
+need_meur = { value = [1780.0, 874.0, 320.0], status = "published", source = "Renewal 1,068 and upkeep 712 MEUR a year of the railway (OeBB 2025); ASFINAG 874 and states 320 MEUR in 2024." }
+paid = { value = [1.0, 1.0, 1.0], status = "game design", source = "Share of the need that is paid, until the player decides it (phase 2). The railway paid 923 of 1,068 MEUR of its renewal in 2025." }
+value_meur = { value = [69200.0, 21850.0, 8000.0], status = "estimated", source = "Railway: replacement value (OeBB 2025). Roads: need times life, an estimate." }
+faults = { value = 2.0, status = "estimated", source = "Faults and their length times 1 + 2 (start - condition), at least 0.5; no source gives this effect." }
+
+[faults]
+# Mean number for a km of railway in a winter, spring, summer and autumn; the four add up to the year.
+breaks = { value = [0.0066, 0.0024, 0.0008, 0.0022], status = "measured", source = "About 60 broken rails a year on 5,018 km (ERA safety indicators 2016 to 2023), 73 % from November to March. Single years are not predicted (validation 70)." }
+buckles = { value = [0.0, 0.001, 0.0075, 0.0005], status = "measured", source = "About 45 buckles a year (ERA); the split by season is an estimate." }
+buckles_per_k = { value = 0.38, status = "published", source = "Czech record 2002 to 2022: odds +38 % for a K of warmer maximum; used on the warming of the hot days against the base period." }
+breaks_per_k = { value = 0.13, status = "published", source = "The same record: +13 % for a K of colder minimum." }
+hours = { value = [3.0, 16.0], status = "estimated", source = "Length of the closure by a broken or buckled rail; taken from the short obstructions of Swiss lines, not found for faults." }
+cost_eur = { value = 20000.0, status = "estimated", source = "Repair of one broken or buckled rail; no Austrian figure found." }
+
+# Extreme days on a railway: limit of the daily maximum or minimum, share of the speed and of the capacity left.
+[weather]
+heat = { value = [[32.0, 0.98, 0.99], [34.0, 0.97, 0.98]], status = "estimated", source = "Middle of the Swiss and German records (docs/research/mobility.md, section 5.5)." }
+cold = { value = [[-15.0, 0.99, 0.98], [-20.0, 0.99, 0.95], [-25.0, 0.98, 0.92]], status = "estimated", source = "Finnish and Swiss records (the same section)." }
+day_range = { value = [6.5, 5.5], status = "estimated", source = "Daily maximum above, and minimum below, the daily mean of the simulation on extreme days, K." }
+valley_m = { value = 300.0, status = "estimated", source = "A line in a mountain unit (above 700 m in the mean) lies this much below the mean height of the unit; 6.5 K for 1,000 m." }
+
+# Repair after closures. Flooded roads are not here: the game pays them in the flood damage class `roads` and the disaster fund.
+[repair]
+rail_flood_meur_day = { value = 0.4, status = "estimated", source = "About 100 MEUR of the flood of September 2024 in Lower Austria over about 260 days of closed lines." }
+debris_meur_day = { value = 0.2, status = "estimated", source = "Railway and motorway; ASFINAG paid 2.3 MEUR a year in the mean for debris flows." }
+
+[productivity]
+enabled = false
+elasticity = { value = 0.01, status = "published", source = "Output by the reach of a state to people and jobs; Swiss wages 0.014, range 0 to 0.02. Uncertain (docs/research/mobility.md, section 8.5)." }

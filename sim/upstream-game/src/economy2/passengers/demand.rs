@@ -1,0 +1,190 @@
+//! Trips between the nodes: a recorded base year and what changes them.
+//!
+//! **Base year** (`pairs.csv`): trips a mean day by pair of nodes, market (work and education, other daily trips, trips of 100 km and more) and
+//! mode (car, railway, other public transport). Totals of the country and the states are recorded, single pairs mostly follow a rule.
+//!
+//! **Change.** Mode `m` of a pair has the generalised cost `g` in minutes. With the shares `s` of the base year and
+//! `w = (g / g_base)^-elasticity` the pair gets `(sum s w)^new_trips` times its trips, shared out by `s w`. People, jobs and income change the
+//! trips on top. The constants are from the literature; a test on natural experiments is in `docs/research/mobility-model.md`.
+
+use super::super::csv::Csv;
+use super::super::transport::graph::Graph;
+use super::rules::DemandRules;
+
+pub const CAR: usize = 0;
+pub const TRAIN: usize = 1;
+pub const TRANSIT: usize = 2;
+
+pub const MARKETS: [&str; 3] = ["work", "other", "long"];
+const WORK: usize = 0;
+
+/// Minutes beside the ride: to the car and parking; to the station and back; to the bus with its waiting time.
+const CAR_ACCESS: f64 = 10.0;
+const RAIL_ACCESS: f64 = 25.0;
+const TRANSIT_ACCESS: f64 = 25.0;
+/// Ride of a train inside a node with its waiting time, minutes.
+const RAIL_INSIDE: f64 = 40.0;
+/// Speeds, km/h.
+const CAR_INSIDE_KMH: f64 = 30.0;
+const TRANSIT_INSIDE_KMH: f64 = 20.0;
+const TRANSIT_KMH: f64 = 35.0;
+/// Hours of service of a day, and the longest wait that counts, minutes.
+const SERVICE_HOURS: f64 = 18.0;
+const MOST_WAIT: f64 = 30.0;
+
+/// Trips of a market between two nodes on a mean day of the base year, both directions together.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cell {
+    pub market: usize,
+    /// Index in [`Matrix::pairs`].
+    pub pair: usize,
+    pub trips: [f64; 3],
+    pub km: [f64; 3],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Matrix {
+    /// Nodes of the pairs, sorted.
+    pub pairs: Vec<(usize, usize)>,
+    pub cells: Vec<Cell>,
+}
+
+impl Matrix {
+    pub fn parse(graph: &Graph, text: &str) -> Result<Self, String> {
+        let t = Csv::parse("passengers/pairs.csv", text)?;
+        let (market, from, to) = (t.column("market")?, t.column("from")?, t.column("to")?);
+        let columns = ["car", "rail", "transit", "car_km", "rail_km", "transit_km"]
+            .map(|c| t.numbers(c))
+            .into_iter()
+            .collect::<Result<Vec<_>, String>>()?;
+        let rows = (0..t.len())
+            .map(|r| {
+                let name = t.text(r, market);
+                let market = MARKETS
+                    .iter()
+                    .position(|m| *m == name)
+                    .ok_or(format!("passengers/pairs.csv: unknown market {name:?}"))?;
+                let (a, b) = (graph.node(t.text(r, from))?, graph.node(t.text(r, to))?);
+                Ok((
+                    (a.min(b), a.max(b)),
+                    market,
+                    std::array::from_fn(|m| columns[m][r]),
+                    std::array::from_fn(|m| columns[3 + m][r]),
+                ))
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Self::new(rows))
+    }
+
+    pub fn new(rows: Vec<((usize, usize), usize, [f64; 3], [f64; 3])>) -> Self {
+        let mut pairs: Vec<_> = rows.iter().map(|r| r.0).collect();
+        pairs.sort_unstable();
+        pairs.dedup();
+        let cells = rows
+            .into_iter()
+            .map(|(p, market, trips, km)| Cell {
+                market,
+                pair: pairs.binary_search(&p).unwrap(),
+                trips,
+                km,
+            })
+            .collect();
+        Self { pairs, cells }
+    }
+}
+
+/// Real prices against the base year.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Prices {
+    pub fuel: f64,
+    pub fare: f64,
+}
+
+impl Default for Prices {
+    fn default() -> Self {
+        Self {
+            fuel: 1.0,
+            fare: 1.0,
+        }
+    }
+}
+
+/// What the network offers a pair: hours and km by road and railway, and the trains a day on the line with the fewest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Offer {
+    pub hours: [f64; 2],
+    pub km: [f64; 2],
+    pub trains: f64,
+}
+
+/// Generalised cost of a cell by mode, minutes; infinite without a way.
+pub fn cost(cell: &Cell, inside: bool, o: &Offer, p: Prices, r: &DemandRules) -> [f64; 3] {
+    let k = cell.market;
+    let per_eur = 60.0 / r.value_of_time.value[k];
+    let car_eur = r.car_eur_km.get() * p.fuel / r.occupants.value[k];
+    let fare = r.fare_eur_km.get() * p.fare;
+    if inside {
+        let km = cell.km;
+        return [
+            km[CAR] / CAR_INSIDE_KMH * 60.0 + CAR_ACCESS + km[CAR] * car_eur * per_eur,
+            RAIL_INSIDE + km[TRAIN] * fare * per_eur,
+            km[TRANSIT] / TRANSIT_INSIDE_KMH * 60.0 + TRANSIT_ACCESS + km[TRANSIT] * fare * per_eur,
+        ];
+    }
+    let wait = (0.5 * SERVICE_HOURS * 60.0 / o.trains.max(1e-9)).min(MOST_WAIT);
+    [
+        60.0 * o.hours[0] + CAR_ACCESS + o.km[0] * car_eur * per_eur,
+        60.0 * o.hours[1] + RAIL_ACCESS + wait + o.km[1] * fare * per_eur,
+        o.km[0] / TRANSIT_KMH * 60.0 + TRANSIT_ACCESS + o.km[0] * fare * per_eur,
+    ]
+}
+
+/// Trips after a change of the cost, and `sum s w` of the pair, 1 without a change. A mode without a way before keeps its trips, one that
+/// loses its way loses them.
+pub fn respond(
+    trips: &[f64; 3],
+    before: &[f64; 3],
+    now: &[f64; 3],
+    r: &DemandRules,
+) -> ([f64; 3], f64) {
+    let all: f64 = trips.iter().sum();
+    if all <= 0.0 {
+        return (*trips, 1.0);
+    }
+    let part: [f64; 3] = std::array::from_fn(|m| {
+        let w = if !before[m].is_finite() || before[m] == now[m] {
+            1.0
+        } else if now[m].is_finite() {
+            (now[m] / before[m]).powf(-r.elasticity.get())
+        } else {
+            0.0
+        };
+        trips[m] / all * w
+    });
+    let x: f64 = part.iter().sum();
+    if x <= 0.0 {
+        return ([0.0; 3], 0.0);
+    }
+    let total = all * x.powf(r.new_trips.get());
+    (part.map(|p| total * p / x), x)
+}
+
+/// Growth of the trips of a cell: people and jobs at both ends against the base year, and income per head.
+pub fn growth(
+    cell: &Cell,
+    ends: (usize, usize),
+    people: &[f64],
+    jobs: &[f64],
+    income: f64,
+    r: &DemandRules,
+) -> f64 {
+    let (a, b) = ends;
+    let size = if cell.market == WORK {
+        (people[a] * people[b] * jobs[a] * jobs[b]).powf(0.25)
+    } else {
+        (people[a] * people[b]).sqrt()
+    };
+    size * income
+        .min(r.income_most.get())
+        .powf(r.income.value[cell.market])
+}
