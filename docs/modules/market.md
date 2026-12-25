@@ -11,7 +11,7 @@ record is simulated, and so is the share of every named firm, its past included.
 
 Code: `sim/upstream-game/src/market/` (`mod.rs` season, history, fan, coupling; `process.rs` index; `listed.rs` firms; `rules.rs`), `sim/upstream-godot/src/market_api.rs`,
 `pipeline/market_tables.py`. Rules: `regions/common/market.toml`, with status and source per value. Tests: `market/tests.rs`, `pipeline/tests/test_market_tables.py`.
-Check: `examples/market_check.rs`.
+Checks: `examples/market_check.rs`, `frontend/scripts/market_checks.gd` (accessors in Godot).
 
 ## 1. Switching it on
 
