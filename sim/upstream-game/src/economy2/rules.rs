@@ -114,6 +114,8 @@ pub struct SplitRules {
     pub trade_prior: Sourced<TradePrior>,
     /// Exponents `[location quotient, distance]` by product or prefix that replace the two above.
     pub exponents: Sourced<BTreeMap<String, (f64, f64)>>,
+    /// Products whose trade between the states follows the tonnes by road (`state_road.csv`), with their group of goods.
+    pub freight: Sourced<BTreeMap<String, u8>>,
 }
 
 /// Prior of the trade between the states.
@@ -149,6 +151,7 @@ impl SplitRules {
                 _ => None,
             },
             radiation: self.trade_prior.value == TradePrior::Radiation,
+            freight: BTreeMap::new(),
         })
     }
 }

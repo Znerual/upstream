@@ -24,6 +24,9 @@ static func fill(economy, body: Control) -> void:
 	else:
 		_figures(economy, body, data)
 		_table(economy, body, closed)
+		var snow := TransportMap.snowfall_text(data)
+		if snow != "":
+			Style.text(body, snow, "small")
 	Style.text(body, TransportMap.NOTE, "small", true)
 	var row: Control = economy._line(body, Style.SPACE_3)
 	if economy.transport != null:
@@ -44,8 +47,10 @@ static func _figures(economy, body: Control, data: Dictionary) -> void:
 	economy._figure(figures, "Closed lines", str(lines), "this season", "Links of the graph that were closed for a part of the season at least.")
 	economy._figure(figures, "Detours", _thousand(data["detour_kt"]), "thousand t", "Freight that took a longer way around the closed lines, without the transit through the country.")
 	economy._figure(figures, "No way left", _thousand(data["stopped_kt"]), "thousand t", "Freight that had no other way on its road, railway or river and did not arrive in these weeks.")
-	economy._figure(figures, "Cost of the detours", economy._lost(data["extra_meur"]), "million EUR", "The longer ways cost the buyers of the goods this much more.")
-	economy._figure(figures, "Lost output", economy._lost(data["lost_meur"]), "million EUR", "Output lost through closed lines: the cost of the detours and the goods that did not arrive.")
+	economy._figure(figures, "Cost of the detours", economy._lost(data["extra_meur"] - data.get("delay_meur", 0.0)), "million EUR", "The longer ways cost the buyers of the goods this much more.")
+	if data.get("delay_meur", 0.0) >= 0.05:
+		economy._figure(figures, "Cost of slow lines", economy._lost(data["delay_meur"]), "million EUR", "Snow makes lorries and trains slower until the winter service has cleared the lines. The buyers of the goods pay for the time.")
+	economy._figure(figures, "Lost output", economy._lost(data["lost_meur"]), "million EUR", "Output lost through closed and slow lines: the cost of the detours, of the longer time, and the goods that did not arrive.")
 	if data["transit_meur"] >= economy.LEAST_LOSS:
 		Style.text(body, "Freight that only crosses the country paid %s million EUR more for its detours. This is not part of the loss." % economy.meur(data["transit_meur"]), "small", true)
 	if not data["active"]:
@@ -65,7 +70,7 @@ static func _table(economy, body: Control, closed: Array) -> void:
 	for x in closed.slice(0, ROWS):
 		var l: Dictionary = x[0]
 		var row: Control = economy._line(body)
-		row.set_meta("closed", l["id"])
+		row.set_meta("closed_line", l["id"])
 		_link(economy, row, TransportMap.link_name(l), l["id"])
 		economy._cell(row, TransportMap.closure_text(x[1]), 0, "small").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		economy._cell(row, TransportMap.tonnes(x[1]["kt"]) if x[1]["kt"] >= 0.0 else "too uncertain", 150, "small")

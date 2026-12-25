@@ -631,6 +631,7 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
         abroad: false,
         snow: true,
         kt_year: None,
+        slowed: Vec::new(),
         closures: vec![ClosureView {
             cause,
             days: 2.4 + days_left,

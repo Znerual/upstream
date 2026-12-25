@@ -63,11 +63,12 @@ impl UpstreamActions {
 
     /// The links of the graph of corridors and their closures in the last season. `crs` of the positions; `active` (false: a year of the
     /// record, whose output does not change); `links`: `id`, `mode` ("road", "rail", "water"), `from`, `to` (names), `a`, `b` (km east and
-    /// north), `km`, `abroad`, `snow` (snow can close it), `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
+    /// north), `km`, `abroad`, `snow` (avalanche danger can close it), `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
     /// `cause`, `days` in all, `days_now` in the season, `days_left` after it, `kt` (thousand t that took another way or did not
-    /// arrive), `meur` (part of the extra cost). For the season: `extra_meur` (cost of the detours) and `transit_meur` (that of the transit,
+    /// arrive), `meur` (part of the extra cost); `slowed`: open but slower, `cause`, `days` in the season, `speed` and `capacity` (shares of the
+    /// usual ones), `meur` (cost of the longer time). For the season: `extra_meur` (cost of the detours and delays), `delay_meur` (the part of the slow lines) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
-    /// (lost value added by closed links).
+    /// (lost value added by closed links), `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
     #[func]
     fn economy_transport(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -111,12 +112,27 @@ impl UpstreamActions {
                 closures.push(&y);
             }
             x.set("closures", &closures);
+            let mut slowed: Array<VarDictionary> = Array::new();
+            for s in &l.slowed {
+                let mut y = VarDictionary::new();
+                y.set("cause", closure_word(s.cause));
+                y.set("days", s.days);
+                y.set("speed", s.speed);
+                y.set("capacity", s.capacity);
+                y.set("meur", s.extra_meur);
+                slowed.push(&y);
+            }
+            x.set("slowed", &slowed);
             links.push(&x);
         }
         d.set("crs", CRS);
         d.set("active", r.active);
         d.set("links", &links);
         let t = r.transport.clone().unwrap_or_default();
+        let (lines, storms) = t.snowfalls();
+        d.set("snow_lines", lines as i64);
+        d.set("snowfalls", storms as i64);
+        d.set("delay_meur", t.delay_meur);
         d.set("extra_meur", t.extra_meur);
         d.set("transit_meur", t.transit_meur);
         d.set("detour_kt", t.detour_kt);

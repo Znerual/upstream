@@ -6456,8 +6456,16 @@ msgid "The longer ways cost the buyers of the goods this much more."
 msgstr "So viel mehr kosteten die längeren Wege die Käufer der Waren."
 
 #: frontend/scripts/trade_transport.gd
-msgid "Output lost through closed lines: the cost of the detours and the goods that did not arrive."
-msgstr "Durch gesperrte Strecken entgangene Leistung: die Kosten der Umwege und die Waren, die nicht ankamen."
+msgid "Cost of slow lines"
+msgstr "Kosten langsamer Strecken"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Snow makes lorries and trains slower until the winter service has cleared the lines. The buyers of the goods pay for the time."
+msgstr "Schnee macht Lkw und Züge langsamer, bis der Winterdienst die Strecken geräumt hat. Die Zeit bezahlen die Käufer der Güter."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Output lost through closed and slow lines: the cost of the detours, of the longer time, and the goods that did not arrive."
+msgstr "Produktion, die durch gesperrte und langsame Strecken verloren ging: die Kosten der Umwege und der längeren Fahrzeit und die Güter, die nicht ankamen."
 
 #: frontend/scripts/trade_transport.gd
 msgid "Freight that only crosses the country paid %s million EUR more for its detours. This is not part of the loss."
@@ -6544,6 +6552,22 @@ msgid "heavy snowfall"
 msgstr "starker Schneefall"
 
 #: frontend/scripts/transport_map.gd
+msgid "extreme heat"
+msgstr "extreme Hitze"
+
+#: frontend/scripts/transport_map.gd
+msgid "severe cold"
+msgstr "strenge Kälte"
+
+#: frontend/scripts/transport_map.gd
+msgid "worn line"
+msgstr "schlechter Zustand der Strecke"
+
+#: frontend/scripts/transport_map.gd
+msgid "avalanche danger"
+msgstr "Lawinengefahr"
+
+#: frontend/scripts/transport_map.gd
 msgid "Flood"
 msgstr "Hochwasser"
 
@@ -6560,12 +6584,32 @@ msgid "Avalanche"
 msgstr "Lawine"
 
 #: frontend/scripts/transport_map.gd
+msgid "Extreme heat"
+msgstr "Extreme Hitze"
+
+#: frontend/scripts/transport_map.gd
+msgid "Severe cold"
+msgstr "Strenge Kälte"
+
+#: frontend/scripts/transport_map.gd
+msgid "Worn line"
+msgstr "Schlechter Zustand der Strecke"
+
+#: frontend/scripts/transport_map.gd
 msgid "%s, closed %d day%s this season and %d more"
 msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {4}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%s, closed %d day%s, open again"
 msgstr "{1}, Tage gesperrt: {2}, wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Avalanche danger after one snowfall closed %d lines: one event, several lines."
+msgstr "Lawinengefahr nach einem Schneefall sperrte {1} Strecken: ein Ereignis, mehrere Strecken."
+
+#: frontend/scripts/transport_map.gd
+msgid "Avalanche danger after %d snowfalls closed %d lines: one event can close several lines."
+msgstr "Lawinengefahr nach {1} Schneefällen sperrte {2} Strecken: Ein Ereignis kann mehrere Strecken sperren."
 
 #: frontend/scripts/transport_map.gd
 msgid "%.1f million t"

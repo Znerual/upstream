@@ -202,6 +202,19 @@ impl Routes {
         d
     }
 
+    /// Calls `f` with a pair, a link of its usual routes and the share of its freight there, by draw.
+    pub fn walk(&self, graph: &Graph, mut f: impl FnMut(usize, usize, f64)) {
+        let share = 1.0 / graph.draws as f64;
+        for o in &self.origins {
+            for b in &o.base {
+                for p in o.pairs.clone() {
+                    let target = self.pairs[p].target;
+                    graph.route(&b.tree, target).for_each(|l| f(p, l, share));
+                }
+            }
+        }
+    }
+
     /// Thousand t a year on every link with a set of closed links; a pair without a route counts nowhere.
     pub fn loads(&self, graph: &Graph, closed: &LinkSet) -> Vec<f64> {
         let mut out = vec![0.0; graph.links.len()];

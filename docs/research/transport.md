@@ -332,7 +332,7 @@ The same national tonnes (326 million t in 13 groups) were split once by the val
   product also holds dear minerals that do travel far.
 - The comparison of phase 0 was also unfair: it set all trade between states against trips above 50 km, but trips between Vienna and Lower Austria are shorter.
 - The distance model is no measurement. It puts only 1 % of the stone above 50 km, against 10 % in the statistics, so the truth lies between the two.
-- As decided, the trade table stays. The transport tonnes use the distance model.
+- As decided, the trade table stays. The transport tonnes use the distance model. (Since section 14 the tonnes are the prior of the trade in these two groups.)
 
 ### Closures
 
@@ -580,8 +580,8 @@ product and are spread over the products like those of the road. A repair costs 
 
 **Room for avalanches.** `Triggers::links` closes a single link for a named cause with or without days, and `Cause::Avalanche` exists. An avalanche model can fill it without a new layout of the save.
 
-**Snow rule and avalanche model.** By default the snow rule closes the links. With the switch `release` of `avalanche.toml` on (default off, `docs/modules/avalanche.md`, section 4), the closures of the avalanche model replace it, also on links without avalanche paths. The rule of 95 mm is fitted on closures of the Arlberg
-railway, a line below paths, all of them for avalanches or the danger of them. No dated closure by snow on a link without paths is in the record. Counted over 1960/61 to 2022/23 the rule closes 7.9 links a year, 3.0 of them on ten links
+**Snow rule and avalanche model.** By default the snow rule closes the links for avalanche danger, since section 20 only those below mapped paths. With the switch `release` of `avalanche.toml` on (default off, `docs/modules/avalanche.md`, section 4), the closures of the avalanche model replace it, also on links without avalanche paths. The rule of 95 mm is fitted on closures of the Arlberg
+railway, a line below paths, all of them for avalanches or the danger of them. No dated closure by snow on a link without paths is in the record. Counted over 1960/61 to 2022/23 it closed 7.9 links a year, 3.0 of them on ten links
 without mapped paths (Lienz to Spittal by road and rail 0.6 each); those are the part without support. What the model then leaves out is closures by fallen trees and drifts, which have no record here. Three conditions: links with
 `avalanche = 0` (motorways except the open pass section) stay exempt, which `actions/transport.rs` checks because `Triggers::links` does not; five of the 23 links that the paths reach are such motorways. A package without the release tables
 keeps the snow rule. A preview runs no layers of snow and has to keep the snow rule too, or it would show no winter closures.
@@ -620,3 +620,246 @@ A season without a closed line costs up to 2 ms when a loss of an earlier season
 ### Campaigns to 2100
 
 Seed 1, passive and with the steady strategy: 52 to 54 % of the seasons have a closed line, the loss is EUR 1.8 to 2.0 M a season and EUR 81 M at most. Points and elections are the same as without the links, and the wall time differs by less than 0.3 %. Table: `docs/validation.md`, entry 2026-12-25-33.
+
+## 14. Freight between the states as a constraint on the trade table
+
+### Protocol, written before the held-out years were opened
+
+Question: how much of the heavy, low-value goods do the states deliver to each other? The trade table of the economic model has a gravity prior without data;
+the national road freight of Eurostat has tonnes by group of goods and distance class (`road_go_na_dctg`), by loading and unloading NUTS 3 region
+(`road_go_na_rl3g`, `road_go_na_ru3g`) and the tonne-kilometres (`road_go_na_tgtt`).
+
+- **Fitted:** one length per group and year, to the share of the tonnes above 50 km, with the tonnes of the regions as margins.
+- **Form of the distance function:** four forms were compared on the years 2022 to 2025 by the share above 150 km and the mean haul, which the fit does not see:
+  exponential, exponential of the square root of the distance, power, lognormal. Error of the share above 150 km 3.2, 2.2, 3.4 and 2.3 points, of the mean haul 8, 8, 22 and
+  12 %. These years chose the form, so they are no test of it.
+- **Held out:** the years 2016 to 2021, not opened for any of this. Form accepted if the square root beats the exponential in both numbers there as well.
+- **Which products:** only goods that go from the producer to the user in one trip. The tonnes of food, machines or chemicals are lifted several times through warehouses, so a
+  trip is not a sale. The rule is the value of the domestic supply per tonne lifted: below 150 EUR/t (stone and gravel 18, glass and cement 89; next comes waste
+  with 270). The limit was set with these values in view; anything between 90 and 260 gives the same two products.
+- **Accepted as default** if the share between states moves by less than 3 points between the years, if the tonnes from the trade table for the two groups come
+  closer to the distance model, and if the errors against the two published trade references (PBL 2013, Rokicki et al. 2021) are reported, whatever they are. The references disagree with each
+  other (self-supply 80 % against 62 to 64 %) and are models themselves, so they do not decide.
+- **Lorry counts** at the passes stay a check only.
+
+### Result
+
+**The form of the distance function: not adopted.** In 2016 to 2021 the square root has the share above 150 km better (error 1.8 against 2.9 points), but not the mean haul (9.7 against 9.5 %). The protocol asked for both, so the freight model keeps
+the exponential. For the two groups in question the choice does not matter: 12.4 % between states with either form for stone, 23 and 22 % for glass and cement.
+
+**The tonnes between states are stable over ten years:**
+
+| Share of the tonnes at home that goes to another state, % (exponential) | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Stone, gravel | 12.8 | 11.8 | 12.6 | 11.8 | 12.9 | 12.8 | 12.3 | 11.3 | 11.7 | 11.4 |
+| Glass, cement | 21.6 | 22.3 | 23.0 | 23.6 | 19.8 | 21.8 | 21.6 | 22.6 | 20.6 | 19.6 |
+
+Stone meets the mark of 3 points between the years (1.6). **Glass and cement miss it** (4.0 points). They are adopted all the same, against the letter of the protocol: the mark was set without a look at the size of the change, and the
+old table is 20 points away from every one of the ten years. Whoever wants the strict reading removes `C23` from `split.freight`.
+
+**What changes in the trade table** (`split.freight` in `regions/common/economy2.toml`; the tonnes by road between the states replace the gravity prior, then the usual fit to supply and use):
+
+| Sold to other states, % of the domestic supply | Gravity | Tonnes as prior | Tonnes alone | Least possible with the supply and use of the model |
+|---|---|---|---|---|
+| Stone, gravel, ores, oil and gas (B) | 45.1 | 37.2 | about 12 | 28 |
+| Glass, cement (C23) | 42.0 | 36.2 | about 22 | 14 |
+
+- **The rest of the gap does not lie in the prior.** The model places the supply of B by jobs and value added and its use by the industries that buy it. With these two margins at least 28 % must cross a border, whatever the prior. The
+  product also holds oil, gas, salt and ores, which do travel far and hardly by lorry. In tonnes the table still gives about 66 million t for the two groups, against 80 before and 27 in the distance model: about a quarter of the excess is gone. So the
+  transport tonnes keep coming from the distance model.
+- **References.** Against the regional tables (Rokicki et al.) nothing moves: sales error 17.0 points before and after, inputs 6.8 and 6.8, by state 2.7 and 2.7 (3.5 to 3.4 for inputs). The two products are 1 % of the domestic sales.
+- **Loss propagation** (entry 2026-12-25-02, total over direct loss): a flood that closes a fifth of a state 0.74 to 0.87, unchanged. Manufacturing of one state closed: unchanged within 0.01 in eight states, **Tyrol 1.16 to 1.49**. Its buyers of glass and
+  cement now depend more on their own state, and a missing critical input stops them.
+- **Other goods.** For food the distances say 49 to 53 % between states against 41 % in the table, for metals 28 to 32 against 27. They are not used: these goods are lifted several times, and a trip from a warehouse is no sale.
+
+
+## 15. Place and day of debris flows on the lines
+
+### Protocol, written before the test
+
+The rule of the hazards module (rain of one to three days over a threshold, units of at least 700 m) gives a plausible number of hits, but none of the five dated hits on railways falls on
+a day and unit where it was met. One sourced improvement of the place is tested: the **ruggedness of the slope above the line**, after Melton (1965), relief divided by the root
+of the area, the usual first number to tell torrents with debris flows from others.
+
+- **Number:** for every cell of the elevation model (200 m) the highest cell within 3 km minus the cell itself, over the root of the area of the circle (5.3 km).
+- **Fitted:** density of the debris flows of the torrent cadastre 1961 to 1992 in ten classes of this number with equal areas. The cadastre is not shipped, a table of ten factors would be.
+- **Held out 1:** the debris flows of the cadastre 1993 to 2023. Measure: share of the events in the fifth of the area with the highest density.
+- **Held out 2, the places:** the five dated railway hits (Rottenmann to Trieben 2012, Wartberg 2016, Retznei 2018, Pettneu 2018, Bad Hofgastein 2020) and the sections reported closed or on one
+  track by debris flows and floods in the mountains in June 2013 (railway: Hochfilzen to Saalfelden, Lend to Taxenbach, Golling to Werfen, Obertraun to Bad Aussee; road: B311 Taxenbach to St. Georgen, B159 Pass Lueg,
+  B178 Erpfendorf to Lofer). Measure: factor at the place (mean of the line within 2 km) over the mean factor of all kilometres of that mode.
+- **Adopted** if both groups have a mean ratio of at least 1.5, and random places on the lines reach the mean of all places in less than 5 % of 10,000 draws.
+- **The day** is not tested again: hourly windows of the rain cascade were tested on 2026-12-18 and found fewer events than daily sums, because the cascade draws the hours at random.
+
+### Result
+
+| Test | Result | Mark |
+|---|---|---|
+| Events 1993 to 2023 in the steepest fifth of the area | 82 % (938 events, fit on 1,676) | reported |
+| Mean factor at the five dated hits over the lines | 2.2 (Pettneu 4.1, Bad Hofgastein 4.1, Rottenmann 2.0, Wartberg 0.7, Retznei 0.0) | 1.5, met |
+| Mean factor at the sections of June 2013 | 3.2 (six of seven; the line at Obertraun is not in the graph) | 1.5, met |
+| Random places that reach the mean of the eleven | none of 10,000 draws | below 5 %, met |
+
+**Adopted.** `debris_km` in `transport/link_units.csv` is the km in the open times the factor (`paths.ruggedness_factors`); a package without the column counts every km with the mean factor 3.5 (`paths.ruggedness_mean`). The rate is set again on June 2013: 5 hits on 981 weighted km,
+0.005 per weighted km. It gives 0.0099 closures a year and link (0.011 before) and 9.7 hits on railways in 2012 to 2021 without June 2013, against five known ones.
+
+**The gain is smaller than the table says.** The rule only acts on units of at least 700 m, and most of the difference between lowland and mountains is in that limit already. Among the lines on these units the ten places in them have 1.4 times the mean
+factor, the six of June 2013 1.5 times. Retznei lies below 700 m and cannot be hit at all.
+
+**The day stays chance.** At none of the five places was the rule met on the day of the hit or the two days before. What the hazards module would need:
+
+1. **Rain by the hour from observations**, not from the cascade: the storms that release a torrent last one to three hours over a few km2. The analysis INCA of GeoSphere has such a resolution (from knowledge); its archive and licence were not checked. In the forecast part
+   of a campaign no such rain exists, so there a rate per season (from days with strong convection) is the honest form, not a day.
+2. **The catchments of the torrents** (1 to 10 km2) with their outlets on the lines instead of units of about 100 km2. The control service publishes catchments (those of avalanches are in use, CREDITS row 81); its torrent layer and the terms were not checked. A catchment from the 200 m elevation model
+   is too coarse; the 10 m model of the states would do.
+3. **Loose material by geology** in each catchment, and the works in it (check dams, basins), which decide whether an event reaches the line. The factor here has the slope only.
+
+## 16. Small passes and the Tauern, one more look
+
+The lorry counts and pass tonnes were used as a check only; nothing was fitted to them.
+
+- **Reschen (4 times the record).** 2.0 of the 2.4 million t are trade between Verona and four places: Landeck 0.86, Bludenz 0.42, Dornbirn 0.41, Feldkirch 0.26. The border trade is known by state and by country, but not by pair. The model spreads
+  it by distance, so the nearest places get the most. Landeck to Verona alone is more than the whole record of the pass. Only a table of loading and unloading by region and foreign region would settle it (the open tables of Eurostat have none for Austria).
+- **Felbertauern (2 times).** Half of the tonnes start or end at the single node Lienz. The survey is thin there: the tonnes loaded in East Tyrol are 2.7 million t in 2023 and 4.1 in 2024. Not to be fixed with a route cost.
+- **Tauern (0.69) and Brenner (0.79).** The Swiss passes carry 34 % of the road freight between Germany and Italy in the model, against 16 % (2004). Tested as a cause: Swiss tolls times 1.5 and 2.5.
+
+| Swiss toll times | Swiss share, % | Brenner | Tauern | Reschen | Felbertauern |
+|---|---|---|---|---|---|
+| 1 | 34 | 0.79 | 0.69 | 3.78 | 1.98 |
+| 1.5 | 29 | 0.85 | 0.69 | 3.87 | 1.99 |
+| 2.5 | 18 | 0.97 | 0.68 | 4.23 | 1.99 |
+
+A dearer Switzerland repairs the Brenner and leaves the Tauern as it is. The Tauern therefore lacks trade between Germany and the south-east, not a better route. The factor of 2.5 has no source and was not adopted. **The views keep hiding the tonnes of small passes.**
+
+## 17. Plan for the real network (roadmap item 28), not built
+
+**What it would improve.** Detours inside a corridor: today a closed link is closed for its whole length, although a parallel state road often passes the spot. Places of closures: a flood closes a road section between two junctions, not a
+corridor. Costs of closures on small passes per lorry. **What it would not improve:** the tonnes on the Reschen, Felbertauern and Tauern (section 16), which fail for lack of pairs, not of roads. That was the first reason to want the network, and it does not hold.
+
+**Data.** The network is here: GIP routing export, CC BY 4.0, functional classes 0 to 2 and railways (`data/raw/transport-gip`), 124,559 links. Missing: class 3 roads, which many real detours use (same source); limits of weight, height and hazardous goods (the GIP
+export has access by vehicle class only); roads abroad (OpenStreetMap, ODbL, would put its share-alike on the tables; the great circles stay otherwise).
+
+**Contraction, measured.** The part open to lorries has 74,696 nodes and 78,525 edges. Without dead ends and with chains joined, **5,491 junctions and 8,380 edges** remain, 14 times fewer nodes. Sixty origins then cost 29 ms per draw (SciPy, shared processor, direction and tolls left out)
+against 182 ms before. Sixteen draws cost about 0.5 s: still ten times the budget of 35 ms.
+
+**Precomputed routes.** All sets of closed links cannot be computed in advance; single closures can.
+
+1. In the pipeline: the routes of all pairs and draws without a closure, and for each edge the pairs whose route uses it.
+2. For each group of edges that the triggers can close together (a corridor in a unit, 809 in `link_units.csv`), the new routes of the affected pairs only, stored as the change of cost and tonnes by corridor. Computing: 809 times at most 0.5 s, some seven minutes on one core.
+3. In the game: a season with one closed group reads its row. With several groups that share no pair the rows add up. When pairs are shared, a search runs for these pairs alone; its time is the open question and needs a prototype before the decision to build.
+
+**Steps:** (1) contraction and tables in the pipeline, with the present corridor results as a test: same national tonne-kilometres within 5 %; (2) prototype of the search for shared pairs, stop if the worst season is above 35 ms; (3) closures by section from the flood maps, slopes and snow; (4) loads
+back onto the corridors, so that views and saves keep their links; (5) counting stations as a held-out check.
+
+**Recommendation: later, and only for the closures.** The step pays when works of the player on single sections (galleries, raised roads) come, because these need places. For the national economy it changes little: closures cost about EUR 1 M a season in the mean, and the
+uncertain parts are the days and lengths of the closures. The better investment before it is the STATcube table of road freight by pair of states and the closure logs, both with the owner.
+
+## 18. Closures by season of the year and by storm
+
+Asked after a screenshot of autumn 2028: ten closed lines, seven of them by snow. Weather 1961 to 2023, 20 seeds, calendar seasons, lines closed in a season (`examples/economy2_transport.rs closures`):
+
+| Mean, median, 95 %, most | Winter | Spring | Summer | Autumn |
+|---|---|---|---|---|
+| Snow, rule until now | 4.2, 2, 16, 20 | 1.5, 0, 7, 20 | 0.03, 0, 0, 2 | 1.5, 0, 7, 12 |
+| **Snow, with snow on the ground** | 3.7, 2, 14, 19 | 1.3, 0, 7, 16 | 0 | 0.6, 0, 2, 12 |
+| Debris flow | 0 | 0.1, 0, 0, 5 | 0.7, 0, 5, 11 | 0.5, 0, 3, 7 |
+| Flood, Danube included (put on 1 July in this test) | | | 4.2, 1, 16, 44 | |
+
+- **Seven snow closures are one storm.** 1.4 snowfalls a year close lines, 4.5 lines each (median 3, 95 % 14). A snowfall of the south or west covers many units at once, and road and railway of one valley count as two lines. The views now say it: one event, several lines.
+- **The count in autumn was too high.** 20 % of the closures by snow fell into autumn. Of the dated avalanches of the control service's cadastre since 1961 (3,919) it is 2 %, and the eight dated closures of the Arlberg railway all lie in January and February. On bare ground the first snow holds to the rough slope.
+- **Change:** a fall of 95 mm in three days closes a line only on at least 25 mm water of older snow (`closures.snow_base_mm`; in the game the snow model of the unit). Fitted on 1961 to 1992, as high as possible without losing one of the closures found in the winters 2017/18 to 2020/21.
+
+| Share of the closures in autumn, % | 1961 to 1992 (fit) | 1993 to 2023 (held out) |
+|---|---|---|
+| Cadastre | 2 | 2 |
+| Rule until now | 19 | 20 |
+| With 25 mm | 8 | 13 |
+| With 100 mm (loses January 2021) | 4 | 10 |
+
+- **Still too many in autumn**, by a factor of four to seven in the share. Part of it is real: on 13 to 17 November 2019 the cadastre has more avalanches than on any other autumn days. The cadastre counts avalanches with damage, not closed roads, so it bounds the season, not the number.
+- **The number of all lines has no record.** Known is the Arlberg railway: at least 0.7 closures a year in the winters with reports, 0.56 in the rule now (0.67 before). 6.2 lines a year in the country (7.9 before) are its extension to 27 exposed lines, not a finding.
+
+## 19. Interface for further causes, reduced service and the condition of a line
+
+For the work on passenger travel and maintenance. Since section 20 the snow on the lines uses the restrictions and the freight pays for them; heat, cold, wear and the condition are open.
+
+- **Causes.** `Cause` has three new values: `Heat`, `Cold`, `Wear`. A save holds the name of a cause, so further ones change no layout.
+- **Closures from another model:** `LinkTrigger { day, link, cause, days }` in `Triggers::links`, as before.
+- **Reduced service:** `Restriction { link, cause, from, until, speed, capacity }` in `Triggers::restrictions`, days from the start of the season, `speed` and `capacity` as shares of the usual ones. A season keeps in `ClosureState::restrictions` only what lasts into the next one; what happened is in the report (`TransportReport::slowed`).
+- **Reading a day:** `ClosureState::service(link, day)` gives `Service { speed, capacity }`: 1 and 1 without anything, 0 and 0 when closed, else the strongest restriction. Days count as `season * 91 + day of the season`.
+- **Condition:** `ClosureState::condition(link)`, 1 good to 0 worn out, set by a maintenance model through the field `condition`. It does not act on speed, chance or duration by itself.
+- **Saves:** both lists are absent when empty, so older saves read and saves without them are the same byte for byte.
+
+**What a restriction does.** The freight keeps its way and pays the time part of the link cost times `1 / speed - 1` for the days. That is an upper limit: a lorry with a better way would take it. **A lower capacity costs nothing yet**: it is stored and reported, but the graph has no capacities, and lorries alone do not fill a road. It needs
+the cars of the passenger model.
+
+**Repairs, as booked today: nothing.** A closure costs the longer ways of the freight (paid by the buyers of the goods), the goods that do not arrive, and the output lost by both. No repair is booked for any cause, neither to the federal budget nor to a state or the player. One overlap has to be solved first: the flood damage of the game
+(`regions/common/flood_damage.toml`) already holds a class "roads" for flooded road surface, and the disaster fund pays its share as `flood_repair` in the budget of the player. A repair cost per flooded link would count these roads twice. Railways, debris flows, snow, heat and cold are in no account.
+
+## 20. Snow is cleared: winter service, slow lines and avalanche danger
+
+Correction by the owner: snow that is expected or lies for a while gets cleared; it slows a line and seldom blocks it. The rule until now closed a line for days whenever much snow fell, and called that "heavy snowfall". It stood in for avalanche danger, on which it was fitted. Now there are three things (`economy2/transport/winter.rs`, `closures.rs`):
+
+| What | When | Effect |
+|---|---|---|
+| **Snow on the line** (`Restriction`, cause `Snow`) | from 1 cm of new snow a day at the height of the line | open, slower and with less capacity, until one round of the winter service after the snowfall (15 hours on main lines, 17 on others) |
+| **Short obstruction** (closure, cause `Snow`) | chance per km with more than 20 cm in a day (railway: 30 cm) | closed for 2 to 12 hours (road) or 4 to 24 hours (railway); the freight waits, no detour |
+| **Avalanche danger** (closure, cause `AvalancheDanger`) | 95 mm in three days on 25 mm of old snow, unit of 1,200 m or more, as fitted on the Arlberg railway | closed for 0.6 to 5 days, only on lines that a mapped avalanche path reaches |
+
+`Avalanche` stays free for the avalanche model, which can take over the third row.
+
+**Winter service.** The rounds are those of the Austrian guideline RVS 12.04.12: below 180 minutes on motorways, below 300 on regional roads. The snow that falls between two rounds decides:
+
+- Treated road: speed 4 to 14 % and capacity 4 to 22 % lower by the rate of the snowfall (Agarwal et al. 2005, measured on motorways).
+- Covered road: speed 35 % and capacity 30 % lower (FHWA). Reached above 1 cm in a round on other roads (more cannot be thawed below -3 °C, Hoffmann et al. 2014), above 5 cm on main roads.
+- `winter.service` multiplies the rounds. It is 1 now and the place for a maintenance budget.
+- Chains and bans for lorries on passes have no own rule: 35 % off 55 km/h is already slower than a lorry with chains.
+
+**Railway: provisional values from a record of delays** (Swiss railways, 12 months of 2018 to 2021, every section against its usual day; study of passenger travel, `mobility.md`, section 5):
+
+| New snow of a day | Record: delay a train, running time, more trains cancelled | Speed, capacity here |
+|---|---|---|
+| 5 to 15 cm | 0.9 min (0.4 to 1.3), +1.1 %, 1.1 points | 97 %, 99 % |
+| 15 to 30 cm | 1.2 min (0.4 to 1.6), +1.0 %, 1.1 points | 96 %, 98 % |
+| 30 to 50 cm | 2.9 min (1.7 to 3.1), +2.6 %, 3.4 points | 90 %, 95 % |
+
+The first guess (10 % from 10 cm, 25 % from 20 cm) was far too strong. Even these values are rather high: the test years 2022 to 2024 show about 0.25 minutes at 5 to 30 cm, outside the interval of the fit. On the day of a snowfall no more sections than usual had three hours without a train, at any depth; only the day after more than 30 cm had 3.8 points more, from 104 days of
+sections. The record has passenger trains only, and none in Austria. The final values of `mobility.md` replace these.
+
+**Height of the line.** The weather is that of the unit at its mean height. The new column `elevation_m` of `link_units.csv` moves the temperature to the line (6.5 °C per km), or valley roads would have the snow of the slopes. The column `path_km` holds the km below mapped avalanche paths (24 of 135 lines, five of them motorways that stay exempt). Packages without the columns use the height of the unit and count every exposed line.
+
+**Before and after**, weather 1961 to 2023, 20 seeds, 135 lines by road and rail:
+
+| A year, all lines | Snow rule of section 10 | Section 18 | Now |
+|---|---|---|---|
+| Closed for days by snow or avalanche danger | 7.9 lines, 2.9 days each | 6.2, 2.9 | **4.1**, 2.9 |
+| Closed for hours by snow | | | 5.1 lines, 0.3 days |
+| Flood | 2.7, 11.4 | the same | the same |
+| Debris flow | 1.3, 5.3 | the same | the same |
+| Slow by snow, days a line: road | | | 15.3 (on 23 days with snow) |
+| railway | | | 5.4 (on 8.2 days with snow, median speed 98 %) |
+| Arlberg railway, closed for danger | 0.67 (2.0 days) | 0.56 (1.6) | 0.56 (1.6) |
+
+- Median speed on a slow road 94 % of the usual one, 69 % on the worst twentieth.
+- Slow lines cost about EUR 7.9 M a year in the size of the table, EUR 0.1 M of it on railways. That is more than the detours of all closures (about EUR 4 M): snow is frequent and cheap by the day.
+- **Time of a season** with the loss solver: 2.2 ms usual, 12 ms in 95 % of the seasons with closures, 23 ms at most; 0.1 ms with slow lines only.
+
+**Not tested against a record:** the days with snow by line, the chance of the short obstructions (a judgement; about one in 27 years and line) and the railway values for freight trains. The whole time of a snowfall counts with the same speed, although the road improves after the last round, so the cost is rather too high.
+
+**Campaigns to 2100**, Austria, seed 1, no decisions, the 74 simulated years from 2027 (section 18 with the slopes and the new trade table, against now):
+
+| A year | Section 18 | Now |
+|---|---|---|
+| Closed lines: flood, debris flow | 6.8, 2.5 | the same |
+| Closed for days by snow or avalanche danger | 4.9 | 3.4 |
+| Closed for hours by snow | | 3.8 |
+| Slow by snow, days over all lines | | 943 (7.0 a line) |
+| Lost by transport, million EUR | 7.1 | **11.3**, of it 4.3 by slow lines |
+| Seasons that lose EUR 5 M or more by closed lines | 23 | 20 |
+
+| Lines closed for days in a season: mean, median, 95 %, most | Winter | Spring | Summer | Autumn |
+|---|---|---|---|---|
+| All causes, now | 3.1, 1, 11, 35 | 1.9, 0, 9, 27 | 2.5, 0, 8, 33 | 5.1, 1, 19, 68 |
+| Avalanche danger | 2.0, 0, 9, 27 | 0.5, 0, 3, 11 | 0 | 0.9, 0, 6, 12 |
+
+- The loss grows although fewer lines close: slow lines are a small cost on many days. GDP changes by at most 0.01 % in a season without decisions. In the campaign with decisions the loss goes from 7.7 to 11.9 million EUR a year; GDP drifts by up to 0.18 %, because small differences change what is decided later. The scores stay (48.5 and 58.9).
+- **Autumn is the season with most closures**, by floods. It still has too much avalanche danger against the cadastre (section 18). One seed is one course of the weather: the largest seasons are single floods.

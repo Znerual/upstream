@@ -55,11 +55,15 @@ struct Closure {
     link: String,
 }
 
-const CAUSES: [(Cause, &str); 4] = [
+const CAUSES: [(Cause, &str); 8] = [
     (Cause::Flood, "flood"),
     (Cause::DebrisFlow, "debris"),
     (Cause::Snow, "snow"),
     (Cause::Avalanche, "avalanche"),
+    (Cause::AvalancheDanger, "danger"),
+    (Cause::Heat, "heat"),
+    (Cause::Cold, "cold"),
+    (Cause::Wear, "wear"),
 ];
 
 impl Closure {
@@ -111,13 +115,19 @@ fn deck(mode: Mode, cause: Cause) -> &'static str {
         (_, Cause::DebrisFlow) => "A debris flow has closed the line",
         (_, Cause::Snow) => "Heavy snowfall has closed the line",
         (_, Cause::Avalanche) => "An avalanche has closed the line",
+        (_, Cause::AvalancheDanger) => "The line is closed because of avalanche danger",
+        (_, Cause::Heat) => "The heat has closed the line",
+        (_, Cause::Cold) => "The cold has closed the line",
+        (_, Cause::Wear) => "The line is in too bad a condition",
     }
 }
 
-/// What the closed links of a season cost the economy, million EUR.
+/// What the closed links of a season cost the economy, million EUR. Without the lines that were only slow: the stories are about closed ones.
 fn transport_cost(r: &Report) -> f64 {
     let losses = r.losses.as_ref();
-    losses.map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT])
+    let all = losses.map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
+    let slow = r.transport.as_ref().map_or(0.0, |t| t.delay_meur);
+    (all - slow).max(0.0)
 }
 
 impl Campaign {
