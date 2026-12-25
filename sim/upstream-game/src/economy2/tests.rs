@@ -635,6 +635,7 @@ fn the_default_is_the_measured_configuration() {
         &c.prices,
         &c.migration,
         &c.employment,
+        &c.transport,
     ];
     assert!(on.iter().all(|s| s.get()));
     let off = [
@@ -643,7 +644,13 @@ fn the_default_is_the_measured_configuration() {
         &r.chains.share_by_link,
         &r.foreign.events,
         &r.shocks.stock_by_product,
+        &r.chains.capacity_bound,
     ];
+    let country = &cfg.economy2.as_ref().expect("economy2.toml").country;
+    assert!(
+        !country.firm_network,
+        "the preset of the firm network is off"
+    );
     assert!(off.iter().all(|s| !s.get()));
     assert!(!cfg.market.as_ref().expect("market.toml").country.enabled);
     assert!(cfg.news.is_none());
@@ -894,6 +901,16 @@ fn tables_without_a_source_are_refused() {
     );
     assert!(rules::parse(&bad, &region).is_err());
     assert_eq!(rules::parse("", "").expect("absent"), None);
+    // The firm network is off, and one switch of the region turns its three rules on.
+    let c = &rules.chains;
+    assert!(!c.enabled.get() && !c.share_by_link.get() && !c.slow_links.get());
+    assert!(!c.capacity_bound.get() && !rules.shocks.stock_by_product.get());
+    let on = region.replacen("firm_network = false", "firm_network = true", 1);
+    assert_ne!(on, region);
+    let (with, country) = rules::parse(&common, &on).expect("valid").expect("present");
+    let c = &with.chains;
+    assert!(country.firm_network && c.enabled.get() && c.share_by_link.get() && c.slow_links.get());
+    assert!(!c.capacity_bound.get() && !with.shocks.stock_by_product.get());
 }
 
 #[test]
@@ -1265,7 +1282,7 @@ fn works_of_the_player_follow_the_prices() {
 }
 
 /// Foreign links of the small country: every industry uses imported food products, half of them from each of two groups.
-fn with_imports(model: &Model) -> (Tables, Baseline) {
+pub(crate) fn with_imports(model: &Model) -> (Tables, Baseline) {
     let mut t = model.tables.clone();
     let n = t.products.len();
     let mut imports = vec![0.0; n * n];
@@ -1321,6 +1338,14 @@ fn imports_matter_only_while_some_are_closed() {
                 .sum();
             assert!((named - p[FOREIGN]).abs() < 1e-9 * l.total_meur.abs().max(1.0));
             assert!(l.imports.keys().all(|k| k.1 == 1));
+        }
+        // The report of the season names the product, largest loss first.
+        if let Some(report) = super::Losses::new(&l, 2.0) {
+            let named: f64 = report.imports.iter().map(|x| x.2).sum();
+            assert!(named <= 2.0 * l.imports.values().sum::<f64>() + 1e-9);
+            assert!(report.imports.iter().all(|x| x.1 == 1 && x.2 > 0.0));
+            assert!(report.imports.windows(2).all(|w| w[0].2 >= w[1].2));
+            assert_eq!(report.imports.is_empty(), l.imports.is_empty());
         }
         lost += l.parts.iter().map(|p| p[FOREIGN]).sum::<f64>();
     }
@@ -1624,6 +1649,83 @@ fn a_saved_state_continues_with_slow_links() {
 }
 
 #[test]
+fn the_capacity_bound_closes_a_failed_firm_fully() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    assert!(!model.rules.chains.capacity_bound.get(), "off in the rules");
+    let mut r = model.rules.chains.clone();
+    r.supplier_share.value = 0.9;
+    let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+    let net = chains::Network::new(base, &named, &[(1, 8.0, 0.9)], &r, 3);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    // What the solver closes of the firm: the share that no competitor takes over at once, or all of it with the rule.
+    let run = |lost: f64| {
+        let mut chain = chains::ChainState::default();
+        chain.step(&[node], lost, 0.15, 0.05);
+        assert_eq!(chain.closed, vec![(node, lost)]);
+        let mut state = None;
+        let losses: Vec<_> = (0..8)
+            .map(|_| {
+                let l = chain.season(&net, base, &mut state, &calm, rules, 2);
+                chain.step(&[], lost, 0.15, 0.05);
+                l
+            })
+            .collect();
+        for l in &losses {
+            let parts: f64 = l.parts.iter().flatten().sum();
+            assert!((parts - l.total_meur).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+        }
+        let input: f64 = losses.iter().flat_map(|l| &l.parts).map(|p| p[INPUT]).sum();
+        (input, chain.closed.first().map_or(0.0, |x| x.1))
+    };
+    let (part, full) = (run(0.3), run(1.0));
+    assert!(full.0 > part.0, "{full:?} {part:?}");
+    assert!(full.0 > 0.0);
+    // The firm opens again at the same rate.
+    assert!((full.1 - 0.85f64.powi(8)).abs() < 1e-12);
+    // The solver counts the share of the firm's own closed capacity that it is asked for, as the cause `FIRM`, and nothing else moves.
+    let own = |share: f64| {
+        let mut chain = chains::ChainState::default();
+        chain.step(&[node], 1.0, 0.15, 0.05);
+        chain.season_with(&net, base, &mut None, &calm, rules, 2, share)
+    };
+    let (none, most, all) = (own(0.0), own(0.7), own(1.0));
+    let firm = |l: &super::shock::Loss| l.parts.iter().map(|p| p[super::shock::FIRM]).sum::<f64>();
+    assert!(firm(&none) == 0.0 && firm(&all) > 0.0);
+    assert!((firm(&most) - 0.7 * firm(&all)).abs() < 1e-9 * firm(&all));
+    assert!((most.total_meur - none.total_meur - firm(&most)).abs() < 1e-9 * firm(&all));
+    assert_eq!(most.firms, none.firms);
+    assert_eq!(most.customers, none.customers);
+    // A failed firm is closed as a whole or continued: the same answer for a campaign, and the share of the rules over many.
+    let closed = |seed: u64, share: f64| {
+        (0..4000)
+            .filter(|k| chains::liquidated(seed, k / 4, (k % 4) as u16, share))
+            .count()
+    };
+    assert_eq!(closed(7, 0.0), 0);
+    assert_eq!(closed(7, 1.0), 4000);
+    assert_eq!(closed(7, 0.3), closed(7, 0.3));
+    assert_ne!(closed(7, 0.3), closed(8, 0.3));
+    for seed in [1, 7, 8] {
+        assert!(
+            (1080..1320).contains(&closed(seed, 0.3)),
+            "{}",
+            closed(seed, 0.3)
+        );
+    }
+    // In a campaign the rule changes nothing while the firm network is off.
+    let off = config(|r| r.chains.capacity_bound.value = true);
+    assert_same(
+        &play(&off, &projection(&off, 7), 12),
+        &play(&cfg, &projection(&cfg, 7), 12),
+    );
+}
+
+#[test]
 fn links_with_shares_of_their_own_keep_the_table() {
     let cfg = config(|_| ());
     let model = model(&cfg).expect("model");
@@ -1816,6 +1918,31 @@ fn the_views_of_the_chains_keep_the_sums_of_the_table() {
         assert_eq!(found.map(|f| f.1), Some(true));
         let back = model.failed_counterpart(&with, link.supplier as usize);
         assert!(back.is_none_or(|f| f.0 != link.supplier as usize));
+        // The orders that the supplier loses with the closed part of its customer, over its output.
+        let (a, b) = (link.supplier as usize, link.buyer as usize);
+        assert_eq!(model.lost_orders(s, a, b), 0.0);
+        assert_eq!(model.lost_orders(&with, b, a), 0.0);
+        let mut other = s.clone();
+        other.chains.step(&[b], 0.5, 0.15, 0.05);
+        let part = model.lost_orders(&other, a, b);
+        let sold: f64 = net.sales(a).iter().filter(|l| l.0 == b).map(|l| l.1).sum();
+        let output = 52.0 * net.nodes[a].share * model.baseline.output[net.nodes[a].cell];
+        assert!(part > 0.0 && part <= 0.5 && (part - 0.5 * sold / output).abs() < 1e-12);
+        // The firm that the solver follows, with its closed share and its part of the output of the country.
+        assert!(model.followed(s).is_empty());
+        let followed = model.followed(&with);
+        assert_eq!(followed.len(), 1);
+        let (node, closed, part) = followed[0];
+        assert_eq!(node, link.supplier as usize);
+        assert!((closed - 0.3).abs() < 1e-12);
+        let x = net.nodes[node];
+        let all: f64 = model.baseline.output.iter().sum();
+        assert!((part - x.share * model.baseline.output[x.cell] / all).abs() < 1e-12 && part > 0.0);
+        // Every node closed at once: the parts are those of all nodes.
+        let mut every = s.clone();
+        every.chains.closed = (0..net.nodes.len()).map(|k| (k, 1.0)).collect();
+        let held: f64 = model.followed(&every).iter().map(|f| f.2).sum();
+        assert!(held > 0.0 && held <= 1.0 + 1e-9);
     }
 }
 

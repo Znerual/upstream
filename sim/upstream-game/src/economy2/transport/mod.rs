@@ -8,13 +8,19 @@
 //! **Limits.** Corridor totals agree with the record within about 30 %; tonnes on small passes do not and must not be shown as facts. The
 //! closures have a realistic frequency; whether a given storm closed a given line is not predicted. There is no congestion.
 //!
-//! **Not used by the game yet**: nothing calls this module in a season. The tables are the folder `transport/` of a package.
+//! **Opt-in.** A game uses it only with the coupling `transport` of `economy2.toml` and with the folder `transport/` in the package.
+//! [`effect`] then gives the solver of the losses the deliveries that do not arrive and the cost of the detours; [`view`] is for the
+//! windows.
 
 pub mod build;
 pub mod closures;
+pub mod effect;
 pub mod graph;
 pub mod routes;
 pub mod rules;
+#[cfg(test)]
+mod tests;
+pub mod view;
 
 use std::path::Path;
 

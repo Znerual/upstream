@@ -23,3 +23,9 @@ def test_shapes_become_positions() -> None:
     a = at.burn(gpd.GeoSeries([box(0, 0, 100, 200), box(100, 100, 200, 200)]), (2, 2), Affine(100, 0, 0, 0, -100, 200))
     assert a.tolist() == [[0, 1], [0, at.NONE]]
     assert (at.burn(gpd.GeoSeries([]), (1, 2), Affine.identity()) == at.NONE).all()
+
+
+def test_points_of_links_become_cells_once() -> None:
+    points = pd.DataFrame({"link": ["a", "a", "b", "b"], "x": [10.0, 60.0, 150.0, 500.0], "y": [190.0, 150.0, 20.0, 20.0]})
+    cells = at.link_points(points, Affine(100, 0, 0, 0, -100, 200), (2, 2))
+    assert cells.to_numpy().tolist() == [["a", 0, 0], ["b", 1, 1]]

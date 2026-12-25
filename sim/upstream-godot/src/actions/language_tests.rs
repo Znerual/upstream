@@ -384,6 +384,7 @@ fn every_message_of_an_event_is_german() {
         "research",
         "sediment",
         "shortage",
+        "transport",
         "turbidity",
         "wetland",
         "world",
@@ -408,6 +409,47 @@ fn every_message_of_an_event_is_german() {
         list.len(),
         list.join("\n")
     );
+}
+
+/// The story of an insolvency with the failed supplier or customer behind it (news of the firm network).
+#[test]
+fn the_cause_of_an_insolvency_is_german() {
+    let common = std::fs::read_to_string(regions().join("common/news.toml")).unwrap();
+    let rules = upstream_game::news::rules::parse(&common, "enabled = true")
+        .unwrap()
+        .unwrap();
+    let k = rules.kind("failure").unwrap();
+    let mut german = german_catalogue();
+    german.add_names(["Musterwerk GmbH", "Beispiel AG", "Neuwerk GmbH"]);
+    let fill = |t: &str| {
+        t.replace("{size}", "12")
+            .replace("{next}", "Neuwerk GmbH")
+            .replace("{industry}", "Chemicals")
+            .replace("{state}", "Tirol")
+            .replace("{name}", "Musterwerk GmbH (simulated)")
+    };
+    let mut after = Vec::new();
+    for sentence in [&k.after_supplier, &k.after_customer] {
+        let sentence = sentence.as_ref().expect("the sentence of the kind");
+        for name in ["Beispiel AG (simulated)", "Beispiel AG"] {
+            after.push(sentence.replace("{cause}", name));
+        }
+    }
+    let mut faults = Vec::new();
+    for t in &k.text {
+        for a in &after {
+            let out = german.translate(&format!("{} {a}", fill(&t.story)));
+            assert!(
+                out.contains("Beispiel AG") && !out.contains("failed"),
+                "{out}"
+            );
+            faults.extend(german.take_misses());
+        }
+    }
+    assert!(faults.is_empty(), "texts stay English: {faults:?}");
+    // The link of the page Why to the missing imports of a product.
+    let out = german.translate("No imports of: Chemicals");
+    assert!(out.starts_with("Keine Importe von: "), "{out}");
 }
 
 /// Where an objective of a scenario stands (run_panel.gd), with every quantity and every word for it, and the motions in the

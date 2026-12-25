@@ -4,7 +4,7 @@
     uv run -q --no-project python -I frontend/tools/economy_fixture.py PACKAGE OUT
 
 Copies the package PACKAGE to OUT under its own name (the scenarios go by it) and the region tables to OUT/regions (the model on
-in each), and writes the tables of the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
+in each), and writes the tables of the model (`economy/`, `transport/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
 record of made-up waves, invented firms. The real tables come with a country package and stay out of git; these exist so that the
 window can be checked with every package. Nothing here is a figure of a real economy.
 """
@@ -93,6 +93,27 @@ def tables(out: Path, units: list[int]) -> None:
     write("unit_states.csv", "unit,state,persons,workplaces", [(u, 3 if k < 2 * len(units) / 3 else 4, 100, 50) for k, u in enumerate(units)])
 
 
+def transport(out: Path, units: list[int]) -> None:
+    """Invented roads, railways and a river on a ring of the states, with a place abroad: the folder `transport/`."""
+
+    def write(name: str, head: str, rows) -> None:
+        text = "\n".join([head, *(",".join(map(str, row)) for row in rows)])
+        (out / name).write_text(text + "\n")
+
+    m = len(STATES)
+    write("nodes.csv", "node,lon,lat,state,country,name", [*((f"N{k}", 10 + 0.7 * k, 47 + 0.1 * k, k + 1, "AT", f"Musterstadt {k + 1}") for k in range(m)), ("X", 18, 48, 0, "HU", "Musterhausen")])
+    ring = [(f"N{k}", f"N{(k + 1) % m}") for k in range(m)]
+    lines = [*(("road", a, b) for a, b in ring), ("road", f"N{m - 1}", "X"), *(("rail", a, b) for a, b in ring), ("water", "N2", "N3")]
+    write("links.csv", "link,mode,from,to,km,hours,toll_eur,climb_m,extra_eur_t,abroad,access,protection_years,avalanche",
+        [(f"{mode}:{a}-{b}", mode, a, b, 100, 1.5, 10, 200, 0, 0, "all", 3 if mode == "water" else 30, 1) for mode, a, b in lines])
+    write("link_units.csv", "link,unit,km,open_km,wet10,wet20,wet50,wet100,wet200,wet500",
+        [(f"{mode}:{a}-{b}", units[k % len(units)], 20, 20, 1, 1, 2, 2, 3, 3) for k, (mode, a, b) in enumerate(lines)])
+    pairs = [(a, b) for a in range(m) for b in range(m) if a != b]
+    write("flows.csv", "layer,group,from,to,kt", [
+        *(("road", group, f"N{a}", f"N{b}", 100) for group in (1, 4, 6, 10) for a, b in pairs), *(("rail", 0, f"N{a}", f"N{b}", 60) for a, b in pairs),
+        ("road", 0, "X", "N0", 300), ("road", 0, "N0", "X", 300), ("water", 0, "N2", "N3", 200)])
+
+
 def main() -> int:
     package, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
     shutil.copytree(package, out / package.name, symlinks=False)
@@ -107,6 +128,10 @@ def main() -> int:
     with (package / "units.csv").open() as f:
         units = [int(row.get("unit", k)) for k, row in enumerate(csv.DictReader(f))]
     tables(economy, units)
+    links = out / package.name / "transport"
+    shutil.rmtree(links, ignore_errors=True)
+    links.mkdir()
+    transport(links, units)
     print(f"economy fixture: {len(units)} units in {out}")
     return 0
 

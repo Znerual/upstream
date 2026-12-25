@@ -2,7 +2,8 @@
 //! work alone, and what is shown is what the rules make of it.
 
 use super::landscape_tests::{Fixture, campaign_with_package};
-use super::save_tests::pack;
+use super::preview_tests::sandbox;
+use super::save_tests::{pack, transport_package, with_transport};
 use super::tests::{campaign_with, campaign_with_fixed_intakes, package};
 use super::trial::{Outcome, Place, Quantity, Row, SEASONS, Watch};
 use super::*;
@@ -200,7 +201,56 @@ fn a_trial_can_be_stopped_and_refuses_what_it_cannot_show() {
     assert!(c.trial(&g, &too_small, 1).is_err());
 }
 
-/// With the days that really come the copy plays what the game plays: nothing is lost in the copying.
+/// The debrief sets what the preview expected beside the first season of the finished work, by the quantities of its purpose.
+#[test]
+fn the_debrief_compares_the_preview_with_what_came() {
+    let (mut c, mut g) = campaign_with_fixed_intakes(10.0);
+    sandbox(&mut c);
+    for _ in 0..8 {
+        c.advance(&mut g).unwrap();
+    }
+    let o = played(&c, &g, &WELLS, 3);
+    let all = o.predictions(2, |_| true);
+    assert_eq!(all.len(), 3, "{all:?}");
+    assert!(o.predictions(2, |q| q != Quantity::Missing).len() == 1);
+    for p in &all {
+        assert_eq!(p.seasons.len(), SEASONS);
+        for k in 0..SEASONS {
+            assert!(p.p05[k] <= p.p50[k] && p.p50[k] <= p.p95[k], "{p:?}");
+        }
+    }
+    c.plan(&g, WELLS).unwrap();
+    c.expect(&WELLS, all);
+    for _ in 0..8 {
+        c.advance(&mut g).unwrap();
+    }
+    let d = &c.run().state.decisions[0];
+    assert_eq!(
+        d.outcomes.len(),
+        3 * SEASONS,
+        "every season of the first year once: {d:?}"
+    );
+    let told = d.telling_outcomes();
+    assert_eq!(told.len(), 3);
+    for o in &d.outcomes {
+        let t = told.iter().find(|t| t.label == o.label).unwrap();
+        assert!((t.p50 - t.without_p50).abs() >= (o.p50 - o.without_p50).abs());
+    }
+    let first = &d.outcomes[0];
+    assert_eq!(first.label, "Water delivered");
+    assert_eq!(
+        format!("{} {}", first.season, first.year),
+        d.in_effect,
+        "the first season in effect"
+    );
+    // The wells work: closer to what was expected with them than without.
+    assert!(
+        (first.actual - first.p50).abs() < (first.actual - first.without_p50).abs(),
+        "{first:?}"
+    );
+}
+
+/// With the days and the chance that really come the copy plays what the game plays, bit for bit.
 #[test]
 fn a_copy_with_the_same_weather_plays_the_same_seasons() {
     let fixture = Fixture::new(
@@ -248,6 +298,11 @@ fn a_copy_with_the_same_weather_plays_the_same_seasons() {
             for _ in 0..SEASONS {
                 real.advance(&mut game).unwrap();
             }
+            assert_eq!(
+                upstream_sim::snapshot::debug_hash(&real.state),
+                upstream_sim::snapshot::debug_hash(&a.state),
+                "society, money and chance"
+            );
             let (x, y) = (real.last().unwrap(), a.last().unwrap());
             assert_eq!(
                 x.report.daily_unit_outflow_m3s,
@@ -257,4 +312,123 @@ fn a_copy_with_the_same_weather_plays_the_same_seasons() {
             assert_eq!(x.report.unit_nitrate_n_mg_l, y.report.unit_nitrate_n_mg_l);
         }
     }
+}
+
+/// The same with a climate: borrowed days are warmed from their year to that of the game, which for the own days is no warming,
+/// in a December too (it counts to the winter of the next year).
+#[test]
+fn a_copy_in_a_climate_warms_its_own_days_by_nothing() {
+    let (mut c, mut g) = super::preview_tests::climate_sandbox(None);
+    for _ in 0..2 {
+        c.advance(&mut g).unwrap();
+    }
+    let now = g.current_date().unwrap();
+    let own = crate::game::fork::Stretch {
+        first: g.package().dates.iter().position(|d| *d == now).unwrap(),
+        year: now.year,
+    };
+    let parts = crate::game::fork::Parts {
+        quality: true,
+        natural: false,
+    };
+    let (mut a, mut ga) = (c.clone(), g.fork(own, SEASONS, parts).unwrap());
+    a.trial = true;
+    for _ in 0..SEASONS {
+        let x = a.advance(&mut ga).unwrap().clone();
+        let y = c.advance(&mut g).unwrap();
+        assert_eq!(
+            x.report.daily_unit_outflow_m3s, y.report.daily_unit_outflow_m3s,
+            "{:?}",
+            y.season
+        );
+        assert_eq!(
+            upstream_sim::snapshot::debug_hash(&a.state),
+            upstream_sim::snapshot::debug_hash(&c.state)
+        );
+    }
+}
+
+#[test]
+fn little_memory_changes_the_order_not_the_result() {
+    let (mut c, mut g) = campaign_with_fixed_intakes(10.0);
+    c.advance(&mut g).unwrap();
+    let play = |free| {
+        let t = c.trial(&g, &WELLS, 3).unwrap().with_memory(free);
+        t.play(&Watch::default(), |_| ()).unwrap()
+    };
+    assert_eq!(play(0), play(u64::MAX));
+}
+
+/// With the transport links on: a preview is reproducible, leaves the save and the seasons after it alone, and its copies carry
+/// the closed roads, but not the durations that the campaign will draw.
+#[test]
+fn a_trial_carries_the_closed_roads_and_not_the_luck_of_the_next_ones() {
+    use upstream_game::economy2::transport::closures::ClosureState;
+    let package = transport_package("trial-transport");
+    let closed = |c: &Campaign| -> ClosureState {
+        let e = c.state.economy2.as_ref().expect("the economic model runs");
+        e.transport.clone().expect("the links are in the game")
+    };
+    let make = || {
+        let (mut c, mut g) = with_transport(&package);
+        // Up to a season that ends with the road closed.
+        while c.state.season < 12 {
+            c.advance(&mut g).unwrap();
+            if !closed(&c).closures.is_empty() {
+                return (c, g);
+            }
+        }
+        panic!("no flood closed the road");
+    };
+    let (mut a, mut ga) = make();
+    let (mut b, mut gb) = make();
+    let before = pack(&a, &ga).state().to_vec();
+    assert!(
+        before == pack(&b, &gb).state().to_vec(),
+        "the fixture is reproducible"
+    );
+    let o = played(&a, &ga, &WELLS, 2);
+    assert_eq!(bits(&o), bits(&played(&a, &ga, &WELLS, 2)), "reproducible");
+    assert!(before == pack(&a, &ga).state().to_vec(), "the save");
+
+    // The seasons that really come, played by the campaign, by a copy with its chance and by copies with that of a trial.
+    let now = ga.current_date().unwrap();
+    let dates = &ga.package().dates;
+    let own = crate::game::fork::Stretch {
+        first: dates.iter().position(|d| *d == now).unwrap(),
+        year: now.year,
+    };
+    let parts = crate::game::fork::Parts {
+        quality: true,
+        natural: false,
+    };
+    let copy = |seed: Option<u64>| {
+        let (mut c, mut g) = (a.clone(), ga.fork(own, SEASONS, parts).unwrap());
+        c.trial = true;
+        if let Some(s) = seed {
+            c.reseed(s);
+        }
+        assert_eq!(closed(&c).closures, closed(&a).closures, "what is closed");
+        let mut seen = Vec::new();
+        for _ in 0..SEASONS {
+            c.advance(&mut g).unwrap();
+            seen.push(closed(&c).closures);
+        }
+        seen
+    };
+    let (same, trial) = (copy(None), copy(Some(7)));
+    assert_eq!(trial, copy(Some(7)), "reproducible");
+    let mut real = Vec::new();
+    for _ in 0..SEASONS {
+        a.advance(&mut ga).unwrap();
+        b.advance(&mut gb).unwrap();
+        real.push(closed(&a).closures);
+    }
+    assert_eq!(same, real, "nothing is lost in the copying");
+    assert_ne!(trial, real, "the luck of the campaign");
+    assert!(
+        pack(&a, &ga).state() == pack(&b, &gb).state(),
+        "the seasons after a trial are those without one"
+    );
+    std::fs::remove_dir_all(&package).unwrap();
 }

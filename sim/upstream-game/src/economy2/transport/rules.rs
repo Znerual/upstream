@@ -1,5 +1,7 @@
 //! Rules of the transport links: `regions/common/transport.toml`. Every value has a status and a source.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use super::super::rules::{Sourced, Status};
@@ -13,6 +15,7 @@ pub struct TransportRules {
     pub freight: FreightRules,
     pub protection: ProtectionRules,
     pub closures: ClosureRules,
+    pub effect: EffectRules,
 }
 
 /// Settings of `pipeline/transport_tables.py`; the game reads only the return periods.
@@ -114,6 +117,18 @@ pub struct ClosureRules {
     pub most_sets: Sourced<usize>,
 }
 
+/// How the freight is joined to the industries (`effect.rs`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectRules {
+    /// Group of goods (NST 2007) of every product that is carried.
+    pub groups: Sourced<BTreeMap<String, u8>>,
+    /// Product of the industry that pays the detours of the goods for final demand.
+    pub households: Sourced<String>,
+    /// Least tonnes a year on a link, thousand t, from which its tonnes may be shown.
+    pub shown_kt: Sourced<f64>,
+}
+
 /// Duration of a closure: log-uniform between the limits of `short`, or with the chance `long` between those of `long_days`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -192,7 +207,7 @@ pub(crate) mod tests {
         assert!(
             (r.cost.road.per_tonne(0.0, 1.0, 0.0, 15.0) - (35.4 / 15.0 + 1.0 + 1.0)).abs() < 1e-12
         );
-        let bad = TEXT.replace("short = [2.0, 4.5]", "short = [5.0, 4.5]");
+        let bad = TEXT.replace("short = [0.6, 9.5]", "short = [9.9, 9.5]");
         assert!(parse(&bad).unwrap_err().contains("days"));
         assert!(parse(&TEXT.replace("most_sets", "most_set")).is_err());
     }

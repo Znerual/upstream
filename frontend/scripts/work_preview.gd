@@ -8,29 +8,29 @@ extends VBoxContainer
 
 const Style := preload("res://scripts/style.gd")
 const Layout := preload("res://scripts/layout.gd")
+const Language := preload("res://scripts/language.gd")
 
-## Quantity id of the API -> [name, unit, digits after the point, better: 1 more, -1 less, 0 neither,
-## view that must be open to see the values themselves ("": always seen), its least level (1 if not named)].
+## Quantity id of the API -> [digits after the point, better: 1 more, -1 less, 0 neither].
 const QUANTITIES := {
-	"flood_damage": ["Flood damage", "million EUR", 2, -1, ""],
-	"flood_people": ["People hit by floods", "", 0, -1, ""],
-	"high_flow": ["Highest flow of the river", "m3/s", 1, -1, ""],
-	"low_flow": ["Lowest flow of the river", "m3/s", 2, 1, ""],
-	"delivered": ["Water delivered", "% of the demand", 1, 1, ""],
-	"missing": ["Missing water", "million m3", 3, -1, ""],
-	"illness": ["Illness from the water", "cases", 0, -1, "health", 2],
-	"clean_days": ["Tap water within the guidelines", "% of the days", 1, 1, "quality"],
-	"safe_water": ["Safe drinking water", "% of the people", 1, 1, ""],
-	"nitrate": ["Nitrate in the river", "mg N/l", 2, -1, "nitrate"],
-	"phosphorus": ["Phosphorus in the river", "mg/l", 3, -1, "quality"],
-	"warmest": ["Warmest river water", "°C", 1, -1, "watertemp"],
-	"silt": ["Suspended soil in the river", "mg/l", 1, -1, "sediment"],
-	"electricity": ["Electricity of your plants", "GWh", 1, 1, ""],
-	"hazard_repair": ["Repairs after natural hazards", "million EUR", 2, -1, ""],
-	"fund": ["Water fund at the end", "million EUR", 2, 1, ""],
-	"river_status": ["Status class of the river (1 best, 5 worst)", "", 0, -1, "ecology"],
-	"lost_output": ["Lost output of the economy", "million EUR", 2, -1, ""],
-	"gdp": ["Economic output a year", "million EUR", 1, 1, ""],
+	"flood_damage": [2, -1],
+	"flood_people": [0, -1],
+	"high_flow": [1, -1],
+	"low_flow": [2, 1],
+	"delivered": [1, 1],
+	"missing": [3, -1],
+	"illness": [0, -1],
+	"clean_days": [1, 1],
+	"safe_water": [1, 1],
+	"nitrate": [2, -1],
+	"phosphorus": [3, -1],
+	"warmest": [1, -1],
+	"silt": [1, -1],
+	"electricity": [1, 1],
+	"hazard_repair": [2, -1],
+	"fund": [2, 1],
+	"river_status": [0, -1],
+	"lost_output": [2, -1],
+	"gdp": [1, 1],
 }
 ## Rows of the economic model: shown for the years that its data cover, like the Economy window (docs/modules/economy.md, 8a).
 const ECONOMY := ["lost_output", "gdp"]
@@ -69,6 +69,10 @@ func start() -> void:
 	_table.add_theme_constant_override("separation", 3)
 	add_child(_table)
 	about = [controller.kind(), controller.params()]
+	if controller.tool == "station":
+		_progress.visible = false
+		_station(controller.station_preview())
+		return
 	var err: String = controller.start_trial()
 	if err != "":
 		_progress.visible = false
@@ -85,7 +89,9 @@ func running() -> bool:
 
 
 func _process(_delta: float) -> void:
-	_poll()
+	# The engine switches the processing on when the node is ready, also after a refusal.
+	if _running:
+		_poll()
 
 
 func _exit_tree() -> void:
@@ -117,6 +123,55 @@ func _poll() -> void:
 		_status.text = "Playing the next seasons with and without the work …"
 	if not s["running"]:
 		_end()
+
+
+## A station changes nothing in the water: what it takes away is uncertainty.
+func _station(s: Dictionary) -> void:
+	if s["error"] != "":
+		_status.text = Style.units("No preview: " + s["error"])
+		_status.add_theme_color_override("font_color", Style.ALERT)
+		return
+	_status.text = "A station changes what you know, not the water. Its uncertainty for the season that ended:"
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 2)
+	_table.add_child(grid)
+	for title in ["", "Today", "With the station", ""]:
+		var l := _label(grid, title, 11, Style.INK_2)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var notes := PackedStringArray()
+	for r in s["rows"]:
+		var name := _capital(Language.text(r["name"]))
+		var title := _label(grid, name, 12, Style.INK, true)
+		title.custom_minimum_size = Vector2(150, 0)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for v in [r["now"], r["with"]]:
+			_number(grid, uncertainty(v, r["unit"]), Style.INK)
+		grid.add_child(Control.new())
+		if r["why"] != "":
+			notes.append("%s: no uncertainty, %s." % [name, r["why"]])
+		elif r["now"] >= 0.0 and r["with"] >= r["now"]:
+			notes.append("%s: what you know today is already more certain." % name)
+		if r["first_values"] > 0:
+			notes.append("%s: a first estimate at %d other places." % [name, r["first_values"]])
+		if r["better"] > 0:
+			notes.append("%s: a more certain estimate at %d other places." % [name, r["better"]])
+	for n in notes:
+		_label(_table, n, 11, Style.INK_2, true)
+	if s["wide"]:
+		_label(_table, "The figures are the middle ones of all places.", 11, Style.INK_2, true)
+	_label(_table, "Two of three values lie within the uncertainty. It grows without maintenance.", 11, Style.INK_2, true)
+
+
+static func _capital(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+
+static func uncertainty(v: float, unit: String) -> String:
+	if v < 0.0:
+		return "not known"
+	return "± %s %s" % [figure(v, 0 if unit == "%" and v >= 1.0 else 1), unit]
 
 
 func _end() -> void:
@@ -190,26 +245,26 @@ func _row(grid: GridContainer, r: Dictionary, s: Dictionary) -> bool:
 	name_box.add_theme_constant_override("separation", -2)
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(name_box)
-	var title := _label(name_box, q[0], 12, Style.INK, true)
+	var title := _label(name_box, r["name"], 12, Style.INK, true)
 	title.custom_minimum_size = Vector2(150, 0)
 	var where := HBoxContainer.new()
 	where.add_theme_constant_override("separation", 6)
 	name_box.add_child(where)
 	_label(where, _place(r["place"], int(s["state"])), 11, Style.INK_2)
-	if q[1] != "":
-		_label(where, q[1], 11, Style.INK_2)
-	var secret: bool = q[4] != "" and controller.sim.view_info(q[4]).get("level", 0) < (q[5] if q.size() > 5 else 1)
+	if r["unit"] != "":
+		_label(where, r["unit"], 11, Style.INK_2)
+	var secret: bool = not r["known"]
 	var without := mean(r["without"])
 	var with := mean(r["with"])
 	for v in [without, with]:
-		_number(grid, "?" if secret else figure(v, q[2]), Style.INK)
+		_number(grid, "?" if secret else figure(v, q[0]), Style.INK)
 	var d := difference(r)
 	var color: Color = Style.INK
-	if q[3] != 0 and signed(d[0], q[2]) != "0":
-		color = Style.INK if d[0] * q[3] > 0.0 else Style.ALERT
-	var text := signed(d[0], q[2])
-	if signed(d[1], q[2]) != signed(d[2], q[2]):
-		text += " (%s … %s)" % [signed(d[1], q[2]), signed(d[2], q[2])]
+	if q[1] != 0 and signed(d[0], q[0]) != "0":
+		color = Style.INK if d[0] * q[1] > 0.0 else Style.ALERT
+	var text := signed(d[0], q[0])
+	if signed(d[1], q[0]) != signed(d[2], q[0]):
+		text += " (%s … %s)" % [signed(d[1], q[0]), signed(d[2], q[0])]
 	_number(grid, text, color)
 	grid.add_child(Control.new())
 	return secret
@@ -264,7 +319,7 @@ static func differs(r: Dictionary) -> bool:
 	var q: Array = QUANTITIES[r["id"]]
 	var d := difference(r)
 	var most := maxf(absf(d[1]), absf(d[2]))
-	return signed(most, q[2]) != "0" and most > LEAST_SHARE * absf(mean(r["without"]))
+	return signed(most, q[0]) != "0" and most > LEAST_SHARE * absf(mean(r["without"]))
 
 
 static func figure(v: float, digits: int) -> String:

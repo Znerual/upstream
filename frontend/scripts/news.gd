@@ -54,6 +54,7 @@ var _archive_button: Button
 var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _folded: FoldedPaper
+var _folded_layer: CanvasLayer
 var _top_button: Button
 var _page := -1  # page shown, ARCHIVE for the archive
 var _seen := 0  # front pages the player has opened or dismissed
@@ -150,10 +151,10 @@ func setup(p_api, p_layout) -> void:
 	_folded.visible = false
 	_folded.open_requested.connect(func(): open_page(-1))
 	_folded.dismissed.connect(_dismiss)
-	var layer := CanvasLayer.new()
-	layer.layer = 3  # above the map interface, below the windows
-	add_child(layer)
-	layer.add_child(_folded)
+	_folded_layer = CanvasLayer.new()
+	_folded_layer.layer = Style.LAYER_MAP_NOTES
+	add_child(_folded_layer)
+	_folded_layer.add_child(_folded)
 	_top_button = layout.add_tool("News", "news", "The newspaper: front page of the latest season with world news, and the archive", func(): open_page(-1))
 	_top_button.disabled = true
 
@@ -190,6 +191,11 @@ func refresh() -> void:
 			_folded.visible = true
 	else:
 		_folded.visible = false
+
+
+## The folded paper makes room for the build panel and comes back when it closes.
+func make_room(building: bool) -> void:
+	_folded_layer.visible = not building
 
 
 ## What a save keeps of the newspaper: the front pages the player has seen.

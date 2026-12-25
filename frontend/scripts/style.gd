@@ -208,6 +208,7 @@ const Z_ORDER := [
 	"focus callout (canvas layer 3)",
 ]
 ## Canvas layers of the 2D interface.
+const LAYER_MAP_MARKS := 1  # marks of the weather replay on the map (weather.gd): under every panel
 const LAYER_UI := 2  # docks, legend, top bar, status line (layout.gd)
 const LAYER_MAP_NOTES := 3  # callout, folded newspaper
 const LAYER_WINDOWS := 4  # windows (layout.gd overlay)

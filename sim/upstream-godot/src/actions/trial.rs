@@ -10,10 +10,11 @@
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use upstream_game::rng;
+use upstream_game::{modes::Prediction, rng};
 
 use super::*;
 use crate::game::fork::{Parts, Stretch};
+use crate::knowledge_state::StationGain;
 
 /// Seasons of a trial: a year, so that every season of the weather is in it once.
 pub const SEASONS: usize = 4;
@@ -68,6 +69,28 @@ pub enum Quantity {
 }
 
 impl Quantity {
+    const ALL: [Self; 19] = [
+        Self::FloodDamage,
+        Self::FloodPeople,
+        Self::HighFlow,
+        Self::LowFlow,
+        Self::Delivered,
+        Self::Missing,
+        Self::Illness,
+        Self::SafeWater,
+        Self::CleanDays,
+        Self::Nitrate,
+        Self::Phosphorus,
+        Self::Warmest,
+        Self::Silt,
+        Self::Electricity,
+        Self::HazardRepair,
+        Self::Fund,
+        Self::RiverStatus,
+        Self::LostOutput,
+        Self::Gdp,
+    ];
+
     pub fn id(self) -> &'static str {
         match self {
             Self::FloodDamage => "flood_damage",
@@ -91,6 +114,49 @@ impl Quantity {
             Self::Gdp => "gdp",
         }
     }
+
+    fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|q| q.id() == id)
+    }
+
+    /// Name and unit as the player reads them.
+    pub fn words(self) -> (&'static str, &'static str) {
+        match self {
+            Self::FloodDamage => ("Flood damage", "million EUR"),
+            Self::FloodPeople => ("People hit by floods", ""),
+            Self::HighFlow => ("Highest flow of the river", "m3/s"),
+            Self::LowFlow => ("Lowest flow of the river", "m3/s"),
+            Self::Delivered => ("Water delivered", "% of the demand"),
+            Self::Missing => ("Missing water", "million m3"),
+            Self::Illness => ("Illness from the water", "cases"),
+            Self::SafeWater => ("Safe drinking water", "% of the people"),
+            Self::CleanDays => ("Tap water within the guidelines", "% of the days"),
+            Self::Nitrate => ("Nitrate in the river", "mg N/l"),
+            Self::Phosphorus => ("Phosphorus in the river", "mg/l"),
+            Self::Warmest => ("Warmest river water", "°C"),
+            Self::Silt => ("Suspended soil in the river", "mg/l"),
+            Self::Electricity => ("Electricity of your plants", "GWh"),
+            Self::HazardRepair => ("Repairs after natural hazards", "million EUR"),
+            Self::Fund => ("Water fund at the end", "million EUR"),
+            Self::RiverStatus => ("Status class of the river (1 best, 5 worst)", ""),
+            Self::LostOutput => ("Lost output of the economy", "million EUR"),
+            Self::Gdp => ("Economic output a year", "million EUR"),
+        }
+    }
+
+    /// The map view, and its level, that the player needs to know the values themselves; `None`: they are in the season report.
+    pub fn view(self) -> Option<(&'static str, u8)> {
+        match self {
+            Self::Illness => Some(("health", 2)),
+            Self::CleanDays => Some(("quality", 1)),
+            Self::Nitrate => Some(("nitrate", 1)),
+            Self::Phosphorus => Some(("quality", 1)),
+            Self::Warmest => Some(("watertemp", 1)),
+            Self::Silt => Some(("sediment", 1)),
+            Self::RiverStatus => Some(("ecology", 1)),
+            _ => None,
+        }
+    }
 }
 
 /// A quantity without and with the work, one value per course of the weather.
@@ -102,6 +168,9 @@ pub struct Row {
     pub purpose: bool,
     pub without: Vec<f64>,
     pub with: Vec<f64>,
+    /// The same season by season, by course and season; only for what the work is built for.
+    pub seasons_without: Vec<Vec<f64>>,
+    pub seasons_with: Vec<Vec<f64>>,
 }
 
 /// The flood of the design return period at the place of the work, computed from the damage rule alone (no run): what
@@ -139,6 +208,25 @@ pub struct Trial {
     /// The copies of the game, one per course of the weather.
     games: Vec<Game>,
     quote: (f64, u32, f64),
+    /// Courses played at once after the first.
+    at_once: usize,
+}
+
+/// Memory that two courses at once may take on a country package, and what must be left beside it, bytes.
+const AT_ONCE_BYTES: u64 = 4_000_000_000;
+
+/// Gives freed memory back to the system: glibc keeps what the ended threads of a trial had, up to 1 GB on a country package.
+fn give_back_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        unsafe extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        // SAFETY: a function of glibc without conditions, safe to call from any thread.
+        unsafe {
+            malloc_trim(0);
+        }
+    }
 }
 
 /// What all runs of a trial share.
@@ -320,6 +408,72 @@ impl Tally {
     }
 }
 
+fn find(v: &Values, quantity: Quantity, place: Place) -> Option<f64> {
+    v.iter()
+        .find(|(q, p, _)| (*q, *p) == (quantity, place))
+        .map(|x| x.2)
+}
+
+/// Start of the targets of the predictions that come from a trial: "trial delivered here".
+const TARGET: &str = "trial";
+
+impl Outcome {
+    /// What the trial expects of the quantities that the work is built for, season by season, for the debrief: the least, the
+    /// middle and the largest value over the courses. `known` says whether the player can check a quantity.
+    pub(crate) fn predictions(
+        &self,
+        here: usize,
+        known: impl Fn(Quantity) -> bool,
+    ) -> Vec<Prediction> {
+        let codes = ["DJF", "MAM", "JJA", "SON"];
+        let first = codes
+            .iter()
+            .position(|c| *c == self.from.0.code())
+            .unwrap_or(0);
+        self.rows
+            .iter()
+            .filter(|r| r.purpose && known(r.quantity))
+            .map(|r| {
+                let over = |list: &[Vec<f64>], pick: fn(&[f64]) -> f64| -> Vec<f64> {
+                    let seasons = list.iter().map(Vec::len).min().unwrap_or(0);
+                    (0..seasons)
+                        .map(|k| {
+                            let mut v: Vec<f64> = list.iter().map(|c| c[k]).collect();
+                            v.sort_by(f64::total_cmp);
+                            pick(&v)
+                        })
+                        .collect()
+                };
+                let (name, unit) = r.quantity.words();
+                let country = r.place == Place::Country;
+                let p50 = over(&r.seasons_with, |v| v[v.len() / 2]);
+                Prediction {
+                    label: if country {
+                        format!("{name}, whole country")
+                    } else {
+                        name.into()
+                    },
+                    unit: unit.into(),
+                    target: format!(
+                        "{TARGET} {} {}",
+                        r.quantity.id(),
+                        if country { "country" } else { "here" }
+                    ),
+                    index: here,
+                    factor: 1.0,
+                    seasons: (0..p50.len())
+                        .map(|k| codes[(first + k) % 4].to_string())
+                        .collect(),
+                    p05: over(&r.seasons_with, |v| v[0]),
+                    p95: over(&r.seasons_with, |v| v[v.len() - 1]),
+                    without_p50: over(&r.seasons_without, |v| v[v.len() / 2]),
+                    p50,
+                }
+            })
+            .collect()
+    }
+}
+
 /// The quantities a work is built for, the first the most important.
 fn purpose(action: &Action) -> &'static [(Quantity, bool)] {
     use Quantity as Q;
@@ -419,7 +573,7 @@ impl Campaign {
     }
 
     /// The chance of a season of a trial: the same in both runs, whatever happened before.
-    fn reseed(&mut self, seed: u64) {
+    pub(super) fn reseed(&mut self, seed: u64) {
         let mut s = seed ^ u64::from(self.state.season).rotate_left(32);
         self.state.rng = rng::next_u64(&mut s);
         self.state.politics.rng = rng::next_u64(&mut s);
@@ -451,11 +605,43 @@ impl Campaign {
         Some((years, flow, d.damage_meur, d.people))
     }
 
+    /// What a planned station would tell about the season just played.
+    pub fn station_gain(&self, game: &Game, action: &Action) -> Result<Vec<StationGain>, String> {
+        let Action::Station { type_id, unit } = action else {
+            return Err("not a station".into());
+        };
+        self.quote(game, action)?;
+        let truth = game
+            .last_truth()
+            .ok_or("play a season first: the station is compared with what was measured in it")?;
+        let place = unit.map_or(Location::Basin, Location::Unit);
+        let reference = unit.map(|u| self.mean_outflow_m3s[u]);
+        game.knowledge
+            .station_gain(truth, type_id, place, reference)
+    }
+
+    /// What the season just played (`last`) made of a prediction of a trial; `None` for another target.
+    pub(super) fn trial_target(&self, game: &Game, target: &str, here: usize) -> Option<f64> {
+        let mut words = target.split(' ');
+        if words.next() != Some(TARGET) {
+            return None;
+        }
+        let quantity = Quantity::from_id(words.next()?)?;
+        let place = if words.next()? == "here" {
+            Place::Here
+        } else {
+            Place::Country
+        };
+        let mut one = Tally::default();
+        one.add(self.last.as_ref()?, game, self, here, None);
+        find(&one.values(self, here, None, true), quantity, place)
+    }
+
     /// Prepares the trial of `action` with up to `courses` courses of the weather. Reads the campaign and the game only.
     pub fn trial(&self, game: &Game, action: &Action, courses: usize) -> Result<Trial, String> {
         if matches!(action, Action::Station { .. }) {
             return Err(
-                "A station changes what you know about the water, not the water itself.".into(),
+                "a station changes what you know about the water, not the water itself".into(),
             );
         }
         let quote = self.quote(game, action)?;
@@ -508,6 +694,7 @@ impl Campaign {
                 quote.build_seasons,
                 quote.running_meur_year,
             ),
+            at_once: std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).max(1)),
         })
     }
 }
@@ -516,6 +703,19 @@ impl Campaign {
 const TRIAL_STREAM: u64 = 0x7472_6961_6C00_0001;
 
 impl Trial {
+    /// With `free` bytes of memory left in the machine: one course after the other when they are few. The result is the same.
+    pub fn with_memory(mut self, free: u64) -> Self {
+        if free < AT_ONCE_BYTES {
+            self.at_once = 1;
+        }
+        self
+    }
+
+    /// The unit the work is for.
+    pub fn here(&self) -> usize {
+        self.plan.here
+    }
+
     /// Runs and seasons in all, for the progress.
     pub fn steps(&self) -> usize {
         2 * self.games.len() * self.plan.seasons
@@ -548,13 +748,12 @@ impl Trial {
             design_flood: self.design_floods()?,
             state: self.plan.state,
         };
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
         let mut next = 0;
         while next < courses {
-            let batch = if next == 0 { 1 } else { (cores / 4).max(1) };
+            let batch = if next == 0 { 1 } else { self.at_once };
             let end = (next + batch).min(courses);
             let games: Vec<Game> = self.games.drain(..batch.min(courses - next)).collect();
-            let results: Vec<Result<Values, String>> = std::thread::scope(|s| {
+            let results: Vec<Result<(Values, Vec<Values>), String>> = std::thread::scope(|s| {
                 let mut hands = Vec::new();
                 for (k, g) in (next..end).zip(games) {
                     let (plan, copy) = (&self.plan, g.copy());
@@ -570,7 +769,7 @@ impl Trial {
             });
             let results = results.into_iter().collect::<Result<Vec<_>, _>>()?;
             for pair in results.chunks(2) {
-                for (i, (quantity, place, value)) in pair[0].iter().enumerate() {
+                for (i, (quantity, place, value)) in pair[0].0.iter().enumerate() {
                     if out.rows.len() == i {
                         out.rows.push(Row {
                             quantity: *quantity,
@@ -578,10 +777,23 @@ impl Trial {
                             purpose: wanted.contains(&(*quantity, *place == Place::Here)),
                             without: Vec::new(),
                             with: Vec::new(),
+                            seasons_without: Vec::new(),
+                            seasons_with: Vec::new(),
                         });
                     }
-                    out.rows[i].without.push(*value);
-                    out.rows[i].with.push(pair[1][i].2);
+                    let row = &mut out.rows[i];
+                    row.without.push(*value);
+                    row.with.push(pair[1].0[i].2);
+                    if row.purpose {
+                        let of = |seasons: &[Values]| {
+                            seasons
+                                .iter()
+                                .filter_map(|v| find(v, *quantity, *place))
+                                .collect()
+                        };
+                        row.seasons_without.push(of(&pair[0].1));
+                        row.seasons_with.push(of(&pair[1].1));
+                    }
                 }
             }
             next = end;
@@ -590,6 +802,8 @@ impl Trial {
             show(&shown);
         }
         out.rows.sort_by_key(rank);
+        drop(self);
+        give_back_memory();
         Ok(out)
     }
 
@@ -623,11 +837,13 @@ impl Plan {
         k: usize,
         work: bool,
         watch: &Watch,
-    ) -> Result<Values, String> {
+    ) -> Result<(Values, Vec<Values>), String> {
         if work {
             c.finish_now(&g, &self.action)?;
         }
+        let quality = parts(&self.action).quality;
         let mut t = Tally::default();
+        let mut seasons = Vec::new();
         for _ in 0..self.seasons {
             if watch.stop.load(Ordering::Relaxed) {
                 return Err("stopped".into());
@@ -636,9 +852,12 @@ impl Plan {
             c.advance(&mut g)?;
             let o = c.last.take().expect("a season was played");
             t.add(&o, &g, &c, self.here, self.state);
+            let mut one = Tally::default();
+            one.add(&o, &g, &c, self.here, self.state);
+            seasons.push(one.values(&c, self.here, self.state, quality));
             c.last = Some(o);
             watch.played.fetch_add(1, Ordering::Relaxed);
         }
-        Ok(t.values(&c, self.here, self.state, parts(&self.action).quality))
+        Ok((t.values(&c, self.here, self.state, quality), seasons))
     }
 }

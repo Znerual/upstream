@@ -279,6 +279,7 @@ func _ready() -> void:
 		news.explain = explain
 		news.economy = economy
 		news.setup(actions.api, layout)
+		actions.tool_changed.connect(func(): news.make_room(actions.tool != ""))
 		run_panel = RunPanel.new()
 		add_child(run_panel)
 		run_panel.setup(actions.api, layout, hud.season_page)

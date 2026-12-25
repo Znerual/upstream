@@ -117,8 +117,12 @@ closures.snow_days must not be empty
 closures: days must be positive and rise
 closures.most_sets must be at least one
 cost: load_t and eur_km must be positive
-short = [2.0, 4.5]
-short = [5.0, 4.5]
+short = [0.6, 9.5]
+short = [9.9, 9.5]
+Town {i}
+a list of at most {CAUSES} causes
+transport: unknown state {}
+
 # Small words that are names of the code (views, sounds, styles, tabs, keys of a table) or parts of a sentence with an entry of its own.
 austria
 and
@@ -157,3 +161,4 @@ power
 between
 Flows
 Products
+country

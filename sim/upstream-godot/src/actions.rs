@@ -1273,8 +1273,11 @@ impl Campaign {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
         }
-        game.avalanches =
-            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
+        if let Some((model, release)) =
+            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?
+        {
+            (game.avalanches, game.avalanche_release) = (Some(model), release);
+        }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         if let Some(climate) = game.climate.as_mut() {
@@ -2923,6 +2926,7 @@ impl Campaign {
         self.prepare(game)?;
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
+        self.watch_snow(game);
         let mut report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
@@ -3014,6 +3018,7 @@ impl Campaign {
         // River ice jams, debris flows and avalanches that hit the supply works of the season.
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
+        summary.transport = self.transport_triggers(game, &report);
         // The harvest year of the food system: after the autumn, when the fields of the year are
         // harvested (`upstream_game::food`).
         if self.cfg.food.is_some() && date.season() == Season::Autumn {
@@ -3086,6 +3091,7 @@ impl Campaign {
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
+        messages.extend(self.transport_message(turn.economy2.as_ref()));
         messages.extend(removed.iter().map(|(_, action, operating)| Message {
             kind: "finished".into(),
             text: if *operating {
@@ -3120,6 +3126,7 @@ impl Campaign {
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
+        let playing = self.run.state.phase == upstream_game::modes::Phase::Playing;
         self.record_season(game, date, &mut turn, &summary, &new_uids);
         if self.state.status == GameStatus::Completed {
             messages.push(Message {
@@ -3144,6 +3151,9 @@ impl Campaign {
             summary,
         });
         if !self.trial {
+            if playing {
+                self.compare_trials(game);
+            }
             self.ask_advisors(game);
         }
         Ok(self.last.as_ref().expect("just set"))
@@ -3523,8 +3533,10 @@ impl Campaign {
             });
         }
         // Shortages and their causes.
+        let requested = supply.sectors.iter().map(|s| s.requested_m3).sum();
+        let rounding = upstream_game::summary::rounding_m3(requested);
         for s in &supply.sectors {
-            if s.reliability() < 0.99 && s.requested_m3 > 0.0 {
+            if s.reliability() < 0.99 && s.requested_m3 > rounding {
                 let why = s
                     .reasons
                     .first()
@@ -3907,9 +3919,7 @@ impl Campaign {
             | Action::BufferStrip { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
-        let p = self.run_preview(game, (with, extra), without, &action.label())?;
-        self.remember_preview(Self::action_key(action), &p);
-        Ok(p)
+        self.run_preview(game, (with, extra), without, &action.label())
     }
 
     /// Preview of a law: the policy at `level`/`choice` in force from the next season, against
@@ -4488,6 +4498,8 @@ mod subdaily_tests;
 mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+mod transport;
+pub(crate) use transport::closure_word;
 pub mod trial;
 #[cfg(test)]
 mod trial_tests;
@@ -4497,7 +4509,7 @@ pub mod zoning;
 mod zoning_tests;
 
 /// What a station measures, in the player's words.
-fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
+pub(crate) fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
     use upstream_sim::observe::stations::Measurand as M;
     match m {
         M::Precipitation => "rain and snowfall",

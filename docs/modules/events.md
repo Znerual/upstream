@@ -66,7 +66,7 @@ that every node named by an effect exists in `regions/common/knowledge_tree.toml
 
 ## Newspaper
 
-After a season with news a folded paper lies at the lower left of the map; a click opens the front page, the cross
+After a season with news a folded paper lies at the lower left of the map (hidden while a build tool is open); a click opens the front page, the cross
 puts it away (the News button of the top bar opens the latest front page again). A front page has the
 masthead, the edition number and the season, the lead story (the event with the highest `weight`, then the
 earliest) with headline, deck, picture, caption, credit line, dateline and text, the box "What it means for your

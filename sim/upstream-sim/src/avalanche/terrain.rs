@@ -5,7 +5,7 @@
 //! The wind factor of a crest is `exp(a + b h)`, `h` the height in km above the mean of the surroundings, fitted at mountain stations
 //! (`docs/research/avalanche.md`, section 12).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use super::{SECTORS, transport_rate};
@@ -116,9 +116,7 @@ pub fn tables(r: &Rasters, rules: &Rules, wind: &CrestWind) -> Result<[String; 3
             let band = rules.band_from_m.partition_point(|b| *b <= z) - 1;
             let cell = cells.entry((unit, band)).or_default();
             cell.above.push(z - mean[k]);
-            let at = |k: usize| f64::from(r.height_m[k]);
-            let east = (at(k + 1) - at(k - 1)) / (2.0 * r.cell_m);
-            let north = (at(k - r.cols) - at(k + r.cols)) / (2.0 * r.cell_m);
+            let (east, north) = gradient(r, k);
             let slope = east.hypot(north).atan().to_degrees();
             if !(rules.slope_deg[0]..=rules.slope_deg[1]).contains(&slope) {
                 continue;
@@ -165,6 +163,148 @@ pub fn tables(r: &Rasters, rules: &Rules, wind: &CrestWind) -> Result<[String; 3
         }
     }
     Ok(out)
+}
+
+/// Statistical reach of an avalanche without a mapped path: `alpha = slope beta + intercept`, degrees. `beta` is the angle of the line from
+/// the release to the first point of the track with less than `beta_point_deg`, `alpha` that to the end of the avalanche.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    pub slope: f64,
+    pub intercept_deg: f64,
+    pub beta_point_deg: f64,
+    /// A mapped path that is larger holds many avalanches under one name; there the tracks count, km2.
+    pub collective_km2: f64,
+}
+
+/// A point of a link in the open: position of the link, row and column of its cell.
+pub type LinkPoint = (usize, usize, usize);
+
+/// Rise of the ground to the east and to the north at a cell inside the grid.
+fn gradient(r: &Rasters, k: usize) -> (f64, f64) {
+    let at = |k: usize| f64::from(r.height_m[k]);
+    (
+        (at(k + 1) - at(k - 1)) / (2.0 * r.cell_m),
+        (at(k - r.cols) - at(k + r.cols)) / (2.0 * r.cell_m),
+    )
+}
+
+/// Whether every cell is release terrain.
+fn release_terrain(r: &Rasters, rules: &Rules) -> Vec<bool> {
+    let mut out = vec![false; r.rows * r.cols];
+    for i in 1..r.rows.saturating_sub(1) {
+        for j in 1..r.cols.saturating_sub(1) {
+            let k = i * r.cols + j;
+            let z = f64::from(r.height_m[k]);
+            if r.units[k] == NONE || z.is_nan() || z < rules.band_from_m[0] {
+                continue;
+            }
+            let (east, north) = gradient(r, k);
+            let slope = east.hypot(north).atan().to_degrees();
+            out[k] = (rules.slope_deg[0]..=rules.slope_deg[1]).contains(&slope);
+        }
+    }
+    out
+}
+
+/// Cells that an avalanche from `start` runs over: down the steepest way until the line back to the start is flatter than `alpha`.
+fn track(r: &Rasters, start: usize, reach: &Reach) -> Vec<usize> {
+    let z = |k: usize| f64::from(r.height_m[k]);
+    let angle = |k: usize, length: f64| ((z(start) - z(k)) / length).atan().to_degrees();
+    let mut path = vec![start];
+    let (mut k, mut length, mut alpha) = (start, 0.0, None);
+    loop {
+        let (i, j) = (k / r.cols, k % r.cols);
+        if i == 0 || j == 0 || i + 1 >= r.rows || j + 1 >= r.cols {
+            return path;
+        }
+        // The lowest neighbour by slope that the track has not crossed; the bottom of a valley may rise a little.
+        let next = (0..9)
+            .filter(|n| *n != 4)
+            .map(|n| {
+                let step = if n % 2 == 0 {
+                    std::f64::consts::SQRT_2
+                } else {
+                    1.0
+                };
+                ((i + n / 3 - 1) * r.cols + j + n % 3 - 1, step * r.cell_m)
+            })
+            .filter(|(n, _)| z(*n).is_finite() && !path.contains(n))
+            .max_by(|a, b| ((z(k) - z(a.0)) / a.1).total_cmp(&((z(k) - z(b.0)) / b.1)));
+        let Some((next, step)) = next else {
+            return path;
+        };
+        if alpha.is_none() && ((z(k) - z(next)) / step).atan().to_degrees() < reach.beta_point_deg {
+            if length == 0.0 {
+                return path;
+            }
+            alpha = Some(reach.slope * angle(k, length) + reach.intercept_deg);
+        }
+        length += step;
+        if alpha.is_some_and(|a| angle(next, length) < a) {
+            return path;
+        }
+        path.push(next);
+        k = next;
+    }
+}
+
+/// Text of `link_release.csv`: the share of the release terrain of every unit from which avalanches reach a link. Where the country has
+/// mapped paths (`r.paths`), those that hold a point of the link; without any and in collective paths, the tracks from the release terrain. `skip` names mapped
+/// paths that are fully built up.
+pub fn link_release(
+    r: &Rasters,
+    rules: &Rules,
+    reach: &Reach,
+    ids: &[String],
+    points: &[LinkPoint],
+    skip: &[u16],
+) -> String {
+    let release = release_terrain(r, rules);
+    let mut all: BTreeMap<u16, f64> = BTreeMap::new();
+    for (k, _) in release.iter().enumerate().filter(|(_, yes)| **yes) {
+        *all.entry(r.units[k]).or_default() += 1.0;
+    }
+    let mut hit: BTreeMap<(usize, u16), f64> = BTreeMap::new();
+    let mapped = r.paths.iter().any(|p| *p != NONE);
+    let mut size = vec![0usize; usize::from(NONE) + 1];
+    r.paths.iter().for_each(|p| size[usize::from(*p)] += 1);
+    let largest = reach.collective_km2 * 1e6 / (r.cell_m * r.cell_m);
+    // Links by mapped path and by cell.
+    let (mut by_path, mut by_cell): (
+        BTreeMap<u16, BTreeSet<usize>>,
+        BTreeMap<usize, BTreeSet<usize>>,
+    ) = Default::default();
+    for &(link, i, j) in points {
+        let k = i * r.cols + j;
+        by_path.entry(r.paths[k]).or_default().insert(link);
+        by_cell.entry(k).or_default().insert(link);
+    }
+    for (k, _) in release.iter().enumerate().filter(|(_, yes)| **yes) {
+        let path = r.paths[k];
+        if skip.contains(&path) || (mapped && path == NONE) {
+            continue;
+        }
+        let links: BTreeSet<usize> = if mapped && size[usize::from(path)] as f64 <= largest {
+            by_path.get(&path).cloned().unwrap_or_default()
+        } else {
+            let cells = track(r, k, reach);
+            cells
+                .iter()
+                .filter_map(|c| by_cell.get(c))
+                .flatten()
+                .copied()
+                .collect()
+        };
+        for l in links {
+            *hit.entry((l, r.units[k])).or_default() += 1.0;
+        }
+    }
+    let mut out = format!("{}\n", super::release::Release::LINKS);
+    for ((link, unit), n) in &hit {
+        let _ = writeln!(out, "{},{unit},{:.5}", ids[*link], n / all[unit]);
+    }
+    out
 }
 
 /// Shares of the snow transport by the direction the wind comes from, from hourly wind components at 10 m (towards east and north, m s-1).
@@ -239,6 +379,71 @@ mod tests {
         );
         assert!(top.crest_wind > t.cells[0].crest_wind);
         assert!((t.regions[0].cells.iter().map(|c| c.1).sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_line_in_the_valley_is_reached_by_track_or_mapped_path() {
+        // A slope of 35 degrees over 1.4 km to the west, then flat ground with 2 degrees.
+        let (rows, cols) = (5, 60);
+        let height: Vec<f32> = (0..rows * cols)
+            .map(|k| {
+                let x = (k % cols) as f64;
+                (1200.0 + 70.0 * (x - 40.0).max(0.0) + 3.5 * x) as f32
+            })
+            .collect();
+        let zero = vec![0; rows * cols];
+        let none = vec![NONE; rows * cols];
+        let mut r = Rasters {
+            rows,
+            cols,
+            cell_m: 100.0,
+            height_m: &height,
+            units: &zero,
+            regions: &zero,
+            paths: &none,
+        };
+        let rules = Rules {
+            band_from_m: vec![1000.0],
+            band_height_m: vec![1500.0],
+            slope_deg: [28.0, 55.0],
+            min_release_km2: 0.0,
+            surroundings_m: 4200.0,
+            crest_quantile: 0.9,
+        };
+        let reach = Reach {
+            slope: 0.946,
+            intercept_deg: -0.83,
+            beta_point_deg: 10.0,
+            collective_km2: 10.0,
+        };
+        // From the top cell: 1.8 km of slope with 73.5 m a cell, beta 36.3 degrees, alpha 33.5; one more cell gives 34.9, two 33.5.
+        let top = track(&r, 2 * cols + 58, &reach);
+        let end = top.last().unwrap() % cols;
+        assert!((38..=39).contains(&end), "{end}");
+        let ids = ["near".to_string(), "far".to_string()];
+        let points = [(0, 2, 39), (1, 2, 20)];
+        let share = |text: &str| -> Vec<(String, f64)> {
+            let row = |l: &str| {
+                let v: Vec<&str> = l.split(',').collect();
+                (v[0].to_string(), v[2].parse().unwrap())
+            };
+            text.lines().skip(1).map(row).collect()
+        };
+        let terrain = share(&link_release(&r, &rules, &reach, &ids, &points, &[]));
+        assert_eq!(terrain.len(), 1);
+        assert!(
+            terrain[0].0 == "near" && terrain[0].1 > 0.1 && terrain[0].1 < 0.4,
+            "{terrain:?}"
+        );
+        // A mapped path over the whole of row 2 reaches both; a path that is built up none.
+        let paths: Vec<u16> = (0..rows * cols)
+            .map(|k| if k / cols == 2 { 7 } else { NONE })
+            .collect();
+        r.paths = &paths;
+        let mapped = share(&link_release(&r, &rules, &reach, &ids, &points, &[]));
+        assert_eq!(mapped.len(), 2);
+        assert!((mapped[0].1 - 1.0 / 3.0).abs() < 1e-4, "{mapped:?}");
+        assert!(share(&link_release(&r, &rules, &reach, &ids, &points, &[7])).is_empty());
     }
 
     #[test]

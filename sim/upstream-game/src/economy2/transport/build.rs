@@ -32,6 +32,8 @@ pub struct Settings {
     #[serde(default)]
     pub rail_places: BTreeMap<String, [f64; 2]>,
     pub abroad: BTreeMap<String, (f64, f64, String)>,
+    /// Names of the nodes for the player; read by the pipeline.
+    pub names: BTreeMap<String, String>,
     pub links: LinkList,
     pub tolls: Tolls,
     pub bans: Bans,

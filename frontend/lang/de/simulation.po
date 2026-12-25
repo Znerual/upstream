@@ -975,9 +975,125 @@ msgstr "Antrag abgelehnt, {1}"
 msgid "Motion not tabled, {}"
 msgstr "Antrag nicht eingebracht, {1}"
 
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "Road between {from} and {to} closed (days: {days:.0}, cause: {cause})."
+msgstr "Straße zwischen {1} und {2} gesperrt (Tage: {3}, Ursache: {4})."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "Railway between {from} and {to} closed (days: {days:.0}, cause: {cause})."
+msgstr "Bahnstrecke zwischen {1} und {2} gesperrt (Tage: {3}, Ursache: {4})."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "River between {from} and {to} closed to ships (days: {days:.0}, cause: {cause})."
+msgstr "Fluss zwischen {1} und {2} für Schiffe gesperrt (Tage: {3}, Ursache: {4})."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "Closed lines in the simulation this season: {}. Cost to the economy: about {lost:.1} million EUR."
+msgstr "Gesperrte Verbindungen in der Simulation in dieser Jahreszeit: {1}. Kosten für die Wirtschaft: rund {2} Millionen EUR."
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "debris flow"
+msgstr "Mure"
+
+#: sim/upstream-godot/src/actions/transport.rs
+msgid "heavy snowfall"
+msgstr "starker Schneefall"
+
 #: sim/upstream-godot/src/actions/trial.rs
-msgid "A station changes what you know about the water, not the water itself."
-msgstr "Eine Messstelle ändert, was du über das Wasser weißt, nicht das Wasser selbst."
+msgid "Flood damage"
+msgstr "Hochwasserschaden"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "People hit by floods"
+msgstr "Vom Hochwasser Betroffene"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Highest flow of the river"
+msgstr "Höchster Abfluss des Flusses"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Lowest flow of the river"
+msgstr "Niedrigster Abfluss des Flusses"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Missing water"
+msgstr "Fehlendes Wasser"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "million m3"
+msgstr "Mio. m3"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Illness from the water"
+msgstr "Erkrankungen durch das Wasser"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Tap water within the guidelines"
+msgstr "Leitungswasser innerhalb der Richtwerte"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "% of the days"
+msgstr "% der Tage"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Nitrate in the river"
+msgstr "Nitrat im Fluss"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "mg N/l"
+msgstr "mg N/l"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Phosphorus in the river"
+msgstr "Phosphor im Fluss"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Warmest river water"
+msgstr "Wärmstes Flusswasser"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Suspended soil in the river"
+msgstr "Schwebstoffe im Fluss"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Electricity of your plants"
+msgstr "Strom deiner Kraftwerke"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Repairs after natural hazards"
+msgstr "Reparaturen nach Naturgefahren"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Water fund at the end"
+msgstr "Wasserfonds am Ende"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Status class of the river (1 best, 5 worst)"
+msgstr "Zustandsklasse des Flusses (1 beste, 5 schlechteste)"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Lost output of the economy"
+msgstr "Verlust der Wirtschaft"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "Economic output a year"
+msgstr "Wirtschaftsleistung im Jahr"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "{name}, whole country"
+msgstr "{1}, ganzes Land"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "not a station"
+msgstr "keine Messstation"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "play a season first: the station is compared with what was measured in it"
+msgstr "spielen Sie zuerst eine Jahreszeit: Die Station wird mit den Messungen darin verglichen"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "a station changes what you know about the water, not the water itself"
+msgstr "eine Messstation ändert Ihr Wissen über das Wasser, nicht das Wasser selbst"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "the forcing series has ended"
@@ -1918,6 +2034,10 @@ msgstr "Renaturierbarer Fluss"
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "Straightened or walled river that could get a natural bed again."
 msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "{}: enabled must be true or false"
+msgstr "{1}: enabled muss true oder false sein"
 
 #: sim/upstream-godot/src/calendar.rs
 msgid "Spring"
@@ -3495,6 +3615,26 @@ msgstr "der Wettergenerator steht bei Tag {1}, die Karte setzt bei {2} fort"
 msgid "cannot start the preview: {e}"
 msgstr "die Vorschau lässt sich nicht starten: {1}"
 
+#: sim/upstream-godot/src/trial_api.rs
+msgid "there was none in this season"
+msgstr "in dieser Jahreszeit gab es keine"
+
+#: sim/upstream-godot/src/trial_api.rs
+msgid "there is no such water here"
+msgstr "solches Wasser gibt es hier nicht"
+
+#: sim/upstream-godot/src/trial_api.rs
+msgid "the area is too small for it"
+msgstr "die Fläche ist dafür zu klein"
+
+#: sim/upstream-godot/src/trial_api.rs
+msgid "it passes too rarely"
+msgstr "der Satellit kommt zu selten vorbei"
+
+#: sim/upstream-godot/src/trial_api.rs
+msgid "the sensor failed"
+msgstr "der Sensor ist ausgefallen"
+
 #: sim/upstream-godot/src/views/appearance.rs
 msgid "not applicable"
 msgstr "entfällt"
@@ -3903,6 +4043,10 @@ msgstr "Diese Karte hat keine Wirtschaftstabellen, daher läuft dieses Spiel ohn
 msgid "The economy tables of this map cannot be read, so this game runs without the economic model."
 msgstr "Die Wirtschaftstabellen dieser Karte sind nicht lesbar, daher läuft dieses Spiel ohne das Wirtschaftsmodell."
 
+#: sim/upstream-game/src/economy2/mod.rs
+msgid "This map has no tables of roads, railways and rivers for freight, so closed lines cost the economy nothing in this game."
+msgstr "Diese Karte hat keine Tabellen der Straßen, Bahnstrecken und Flüsse für den Güterverkehr. Gesperrte Verbindungen kosten die Wirtschaft in diesem Spiel deshalb nichts."
+
 #: sim/upstream-game/src/flood_maps.rs
 msgid "flood maps: empty table"
 msgstr "Hochwasserkarten: leere Tabelle"
@@ -4182,7 +4326,3 @@ msgstr "retention.cost_cut muss in [0, 1) liegen"
 #: sim/upstream-sim/src/observe/knowledge.rs
 msgid "Tier {tier}"
 msgstr "Stufe {1}"
-
-#: sim/upstream-godot/src/avalanche_game.rs
-msgid "{}: enabled must be true or false"
-msgstr "{1}: enabled muss true oder false sein"

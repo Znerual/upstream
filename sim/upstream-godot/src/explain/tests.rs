@@ -125,6 +125,7 @@ fn every_key_of_the_code_is_in_the_table() {
         include_str!("causes.rs"),
         include_str!("causes/outage.rs"),
         include_str!("causes/prices.rs"),
+        include_str!("causes/transport.rs"),
         include_str!("balance.rs"),
         include_str!("fog.rs"),
         include_str!("mod.rs"),
@@ -134,8 +135,19 @@ fn every_key_of_the_code_is_in_the_table() {
     for literal in code.split('"').skip(1).step_by(2) {
         let group = literal.split('.').next().unwrap_or("");
         if ![
-            "need", "act", "figure", "link", "why", "term", "usual", "source", "balance", "outage",
-            "limit", "origin",
+            "need",
+            "act",
+            "figure",
+            "link",
+            "why",
+            "term",
+            "usual",
+            "source",
+            "balance",
+            "outage",
+            "limit",
+            "origin",
+            "transport",
         ]
         .contains(&group)
             || literal.split('.').count() != 2
@@ -530,14 +542,15 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
         direct_meur: 40.0,
         total_meur: 52.0,
         parts: vec![
-            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0, 0.0, 0.0],
-            [0.0; 8],
-            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-            [0.0; 8],
-            [0.0; 8],
+            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0; shock::CAUSES],
+            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0],
+            [0.0; shock::CAUSES],
         ],
         links: [((1, 3), 13.0), ((1, 0), 1.0)].into(),
+        imports: [((4, 0), 6.0)].into(),
         ..shock::Loss::default()
     };
     let losses = Losses::new(&loss, 1.0).unwrap();
@@ -562,6 +575,21 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     assert!(printers.links[0].text.contains("Paper and cardboard, East"));
     // A failed firm among the suppliers is named.
     assert!(printers.links.iter().any(|l| l.text.contains("Papier AG")));
+    // Missing imports name their product.
+    let shops = b("loss:4").loss_of(&view(true), 4).unwrap();
+    let link = shops
+        .links
+        .iter()
+        .find(|l| l.text.starts_with("No imports of: "));
+    let link = link.expect("the product of the missing imports");
+    assert_eq!(link.text, "No imports of: Paper and cardboard");
+    assert!(link.id.is_empty() && link.value.contains("6.0"));
+    assert!(
+        printers
+            .links
+            .iter()
+            .all(|l| !l.text.starts_with("No imports"))
+    );
     let gain = b("loss:0").loss_of(&view(true), 0).unwrap();
     assert!(gain.text.contains("3.0") && gain.links.is_empty());
     assert!(b("loss:5").loss_of(&view(true), 5).is_none());
@@ -574,6 +602,79 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     }
     // Without the economic model there is no page.
     assert!(cause(&ctx, "loss").is_none() && cause(&ctx, "loss:1").is_none());
+}
+
+/// Closed lines: the costliest first, the parts of the cost, and what is still closed.
+#[test]
+fn closed_lines_have_a_page_with_their_cost_and_days() {
+    use upstream_game::economy2::transport::{
+        closures::Cause,
+        effect::TransportReport,
+        graph::Mode,
+        view::{ClosureView, LinkView, PlaceView},
+    };
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let place = |name| PlaceView {
+        id: name,
+        name,
+        lon: 0.0,
+        lat: 0.0,
+    };
+    let line = |id, mode, cause, days_left, extra_meur| LinkView {
+        id,
+        mode,
+        from: place("West"),
+        to: place("East"),
+        km: 50.0,
+        abroad: false,
+        kt_year: None,
+        closures: vec![ClosureView {
+            cause,
+            days: 2.4 + days_left,
+            days_now: 2.4,
+            days_left,
+            kt: None,
+            extra_meur,
+        }],
+    };
+    let mut links = vec![
+        line("a", Mode::Road, Cause::Snow, 0.0, 0.2),
+        line("b", Mode::Rail, Cause::DebrisFlow, 9.0, 4.0),
+    ];
+    let report = TransportReport {
+        extra_meur: 4.2,
+        ..TransportReport::default()
+    };
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "transport",
+    };
+    let show = |links: &[LinkView], active| {
+        b.transport(&causes::transport::TransportView {
+            links: links.to_vec(),
+            report: &report,
+            lost: 7.0,
+            active,
+        })
+    };
+    let page = show(&links, true).unwrap();
+    assert!(page.text.contains('2') && page.text.contains("7.0"));
+    assert_eq!(
+        page.links[0].text,
+        "Railway between West and East, cause: debris flow"
+    );
+    assert_eq!(page.links[0].value, "Days: 3, still closed");
+    assert_eq!(page.links[1].value, "Days: 3");
+    assert_eq!(page.figures.len(), 2);
+    assert!(page.figures[1].value.contains("2.8"));
+    assert!(show(&links, false).unwrap().text.len() > page.text.len());
+    let first = links[0].clone();
+    links.extend((0..8).map(|_| first.clone()));
+    assert!(show(&links, true).unwrap().rest.contains('4'));
+    assert!(show(&[], true).is_none());
+    // Without the links in the game there is no page.
+    assert!(cause(&ctx, "transport").is_none());
 }
 
 /// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.

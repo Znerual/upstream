@@ -789,9 +789,15 @@ impl UpstreamActions {
     #[func]
     fn plan(&mut self, kind: GString, params: VarDictionary) -> GString {
         let kind = kind.to_string();
+        let expected = self.expected(&kind, &params);
         let r = self.with(|c, game| {
             let action = action_of(&kind, &params, c.units())?;
-            c.plan(game, action).map(|_| ())
+            c.plan(game, action.clone())?;
+            // What the preview of this very work expected, for the debrief.
+            if let Some(p) = expected {
+                c.expect(&action, p);
+            }
+            Ok::<(), String>(())
         });
         match r {
             Some(Ok(())) => GString::new(),

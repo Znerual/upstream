@@ -11,7 +11,7 @@ The method is in `docs/modules/actions.md`, "With and without the work". Four se
 | Summer 1951 | 53.5308 | 0.49234 / 0.49233 | 4.5e-6 |
 | Autumn 1951 | 100.0000 | 0 / 0 | 3.8e-7 |
 
-The copy without the quality chain gives the same figures as the complete copy. On the synthetic basin copy and game are equal bit for bit; where the remaining 2e-5 on the climate package come from was not followed up.
+The copy without the quality chain gives the same figures as the complete copy. On the synthetic basin copy and game are equal bit for bit; the remaining 2e-5 on the climate package are explained and removed in entry 2026-12-25-25.
 
 **Time.** Austria (1,216 units), economic model on, two threads per course, machine shared with other work (load 8 to 10 on 16 threads), `trial_bench`.
 

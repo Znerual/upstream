@@ -1,21 +1,27 @@
 //! The avalanche model over the weather record of a package: its cost, and the agreement with a record of danger levels.
 //!
-//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--from YEAR]`
+//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--cells FILE] [--release FILE] [--from YEAR]`
 //!
 //! - `tables`: a folder with the files of `avalanche/`; `--region`: the folder with `avalanche.toml` (default `regions/austria`).
 //! - `--wind`: wind at 10 m of the two steps instead of the daily wind of the package, float32, days x units x 2 x (speed, direction).
 //! - `--features`: cell features of the Python prototype for the last days, float32, days x cells x 10, compared column by column.
 //! - `--records`: `day,region,level,set`, the danger levels to compare with, by set.
 //! - `--from`: starts on 1 September of this year instead of the start of the record (for timing).
+//! - `--cells`: writes the ten numbers of every cell ([`prototype_features`]), float32, days x cells x 10 (zero in summer), for fits.
+//! - `--release`: writes the chance of a closure without clusters, float32, days x links, and beside it `<FILE>.csv` with the drawn closures of
+//!   20 seeds (`seed,day,link`); the time then includes one seed.
 //! - `--dump`: writes the features of the law, float32, days x regions x 17 (zero in summer), and beside it `<FILE>.levels`, bytes, days x regions.
 
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use upstream_godot::avalanche_game::day_of;
 use upstream_godot::package::{Package, VARIABLES};
-use upstream_sim::avalanche::danger::{FEATURES, RegionSnow};
+use upstream_sim::avalanche::danger::{FEATURES, RegionMeans, RegionSnow};
+use upstream_sim::avalanche::release::{Release, ReleaseParams};
 use upstream_sim::avalanche::{
     Avalanches, CellDay, Day, DayOf, Params, RegionParams, Tables, Weather,
 };
@@ -112,6 +118,7 @@ fn main() {
         .map(|c| package.latitude_deg[c.unit])
         .sum::<f64>()
         / tables.cells.len() as f64;
+    let months = params.months.clone();
     let mut model = Avalanches::new(params, own, tables, places, latitude, 1).unwrap();
     println!(
         "{} cells, {} regions, latitude {latitude:.2}",
@@ -128,6 +135,32 @@ fn main() {
     let mut pairs = [Pair::default(); 10];
     let mut levels: Vec<Vec<u8>> = Vec::with_capacity(days);
     let mut dump: Vec<u8> = Vec::new();
+    let mut cells = options
+        .get("--cells")
+        .map(|p| BufWriter::new(File::create(p).unwrap()));
+    // The first has no clusters and one closure per release, the others are draws.
+    let mut releases: Vec<Release> = Vec::new();
+    if options.contains_key("--release") {
+        let p: ReleaseParams = toml(region.join("avalanche.toml"), "release")
+            .try_into()
+            .unwrap();
+        let texts = Release::FILES.map(|f| read(&Path::new(&args[1]).join(f)));
+        let new = |p: &ReleaseParams, seed| {
+            let texts = texts.each_ref().map(String::as_str);
+            Release::new(p.clone(), &months, model.cells(), texts, seed).unwrap()
+        };
+        let plain = ReleaseParams {
+            winter_variance: 0.0,
+            storm_variance: 0.0,
+            group_variance: 0.0,
+            closures_per_release: 1.0,
+            ..p.clone()
+        };
+        releases.push(new(&plain, 0));
+        releases.extend((1..=20).map(|seed| new(&p, seed)));
+    }
+    let mut chances: Vec<u8> = Vec::new();
+    let mut closures = String::from("seed,day,link\n");
     let mut memory = vec![RegionSnow::default(); model.regions().len()];
     let (mut winter_time, mut winter_days) = (0.0, 0);
     let from: i32 = options.get("--from").map_or(0, |y| y.parse().unwrap());
@@ -178,6 +211,24 @@ fn main() {
         }
         for (k, out) in out.iter().enumerate() {
             let d = d0 + k;
+            let means: Vec<RegionMeans> = out.cells.iter().map(|c| c.means).collect();
+            for (seed, r) in releases.iter_mut().enumerate() {
+                let t = Instant::now();
+                let mut of_day = vec![0.0; r.links().len()];
+                let closed = r.step(dates[k], &means, |l, chance| of_day[l] = chance);
+                if seed == 0 {
+                    let bytes = of_day.iter().flat_map(|c| (*c as f32).to_le_bytes());
+                    chances.extend(bytes);
+                    continue;
+                }
+                if seed == 1 && matches!(month, 12 | 1 | 2) {
+                    winter_time += t.elapsed().as_secs_f64();
+                }
+                for c in closed {
+                    let id = &r.links()[c.link].id;
+                    closures.push_str(&format!("{seed},{d},{id}\n"));
+                }
+            }
             if let (Some(f), true) = (&features, d + compared >= days && !out.cells.is_empty()) {
                 let row = (d + compared - days) * model.cells().len() * 10;
                 for (k, (c, cell)) in out.cells.iter().zip(model.cells()).enumerate() {
@@ -186,6 +237,17 @@ fn main() {
                         .enumerate()
                     {
                         pairs[i].add(f64::from(f[row + k * 10 + i]), x);
+                    }
+                }
+            }
+            if let Some(file) = &mut cells {
+                for (k, cell) in model.cells().iter().enumerate() {
+                    let x = out
+                        .cells
+                        .get(k)
+                        .map_or([0.0; 10], |c| prototype_features(c, &cell.release_km2));
+                    for v in x {
+                        file.write_all(&(v as f32).to_le_bytes()).unwrap();
                     }
                 }
             }
@@ -266,6 +328,13 @@ fn main() {
                 hit / four,
                 wrong / (hit + wrong)
             );
+        }
+    }
+    if let Some(p) = options.get("--release") {
+        std::fs::write(p, chances).unwrap();
+        std::fs::write(format!("{p}.csv"), closures).unwrap();
+        for l in releases[0].links() {
+            println!("link {}", l.id);
         }
     }
     if let Some(p) = options.get("--dump") {

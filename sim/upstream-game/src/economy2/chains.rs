@@ -58,6 +58,10 @@ pub struct ChainRules {
     pub share_beta: Sourced<f64>,
     /// The customers of a failed firm in a state are followed in this many groups by the share of their link.
     pub share_classes: Sourced<usize>,
+    /// A failed firm is continued (`firms.takeover_share` of the failures) or closed as a whole in the solver, where its
+    /// competitors take over what their spare capacity allows ([`liquidated`]); off: every failed firm closes by
+    /// `1 - firms.takeover_share`.
+    pub capacity_bound: Sourced<bool>,
 }
 
 /// A firm of the network.
@@ -608,6 +612,10 @@ impl Expansion {
                 closed: o.closed.as_ref().map(|c| cells(c)),
             }),
             foreign: d.foreign.clone(),
+            transport: d
+                .transport
+                .as_ref()
+                .map(|t| t.split(&self.parent, n, self.real)),
         }
     }
 
@@ -620,13 +628,13 @@ impl Expansion {
     }
 
     /// The loss on the cells of the real states. `d`: the disturbance of the real states, `closed` as in [`Self::disturb`].
-    /// With `own` false the closed capacity of the failed firms themselves is left out (the firm layer counts it).
+    /// `own`: the share of the closed capacity of the failed firms themselves that counts here; the firm layer counts the rest.
     pub fn collapse(
         &self,
         loss: &Loss,
         d: &Disturbance,
         closed: &[(usize, f64)],
-        own: bool,
+        own: f64,
     ) -> Loss {
         let n = self.base.n;
         let mut out = Loss {
@@ -644,7 +652,7 @@ impl Expansion {
                 let flood = d.flood[real(c)];
                 let firm = p[FLOOD] * share / (share + flood).max(1e-12);
                 p[FLOOD] -= firm;
-                p[FIRM] += if own { firm } else { 0.0 };
+                p[FIRM] += own * firm;
             }
             out.parts[real(c)]
                 .iter_mut()
@@ -727,7 +735,8 @@ impl ChainState {
         key
     }
 
-    /// One season of the solver with the failed firms of the campaign. Without any it is `Baseline::season`.
+    /// One season of the solver with the failed firms of the campaign. Without any it is `Baseline::season`. The firm layer
+    /// counts the closed capacity of the firms themselves.
     pub fn season(
         &mut self,
         net: &Network,
@@ -736,6 +745,22 @@ impl ChainState {
         d: &Disturbance,
         rules: &ShockRules,
         most: usize,
+    ) -> Loss {
+        self.season_with(net, base, state, d, rules, most, 0.0)
+    }
+
+    /// [`Self::season`] with the share `own` of the closed capacity of the failed firms counted here, for a measurement of
+    /// what a failure costs the country with the firm itself (example `economy2_chains`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn season_with(
+        &mut self,
+        net: &Network,
+        base: &Baseline,
+        state: &mut Option<ShockState>,
+        d: &Disturbance,
+        rules: &ShockRules,
+        most: usize,
+        own: f64,
     ) -> Loss {
         let key = self.wanted(net, base, most);
         if key.is_empty() && self.key.is_empty() {
@@ -757,7 +782,7 @@ impl ChainState {
             .copied()
             .collect();
         let loss = now.base.season(state, &now.disturb(d, &closed), rules);
-        now.collapse(&loss, d, &closed, false)
+        now.collapse(&loss, d, &closed, own)
     }
 
     /// After the firm layer of the season: new failures close `lost` of a firm, and what is closed opens by `recovery`.
@@ -773,6 +798,15 @@ impl ChainState {
         }
         self.closed.retain(|x| x.1 >= least);
     }
+}
+
+/// With `chains.capacity_bound`: whether the failed firm `node` of `generation` is closed as a whole (`share` of the failures)
+/// or continued. The same for the whole campaign, and no stream of the state moves.
+pub fn liquidated(seed: u64, node: usize, generation: u16, share: f64) -> bool {
+    let mut draw =
+        seed ^ STREAM.rotate_left(41) ^ (node as u64).rotate_left(24) ^ u64::from(generation);
+    rng::next_u64(&mut draw);
+    rng::next_f64(&mut draw) < share
 }
 
 /// What the closure of the share `share` of one firm for a season costs, over `seasons`: the loss by season on the real cells with the firm's own
@@ -798,7 +832,7 @@ pub fn failure(
                     customers.insert(*buyer, loss.cells[*cell]);
                 }
             }
-            e.collapse(&loss, &calm, &closed, true)
+            e.collapse(&loss, &calm, &closed, 1.0)
         })
         .collect();
     (losses, customers)

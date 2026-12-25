@@ -738,3 +738,27 @@ msgstr "Erreicht: eine Rücklage von {1}"
 
 msgid "Munich"
 msgstr "München"
+
+msgid "Prague"
+msgstr "Prag"
+
+msgid "Milan"
+msgstr "Mailand"
+
+msgid "Zurich"
+msgstr "Zürich"
+
+msgid "Nuremberg"
+msgstr "Nürnberg"
+
+msgid "Karawanks tunnel"
+msgstr "Karawankentunnel"
+
+msgid "Reschen Pass"
+msgstr "Reschenpass"
+
+msgid "Brno"
+msgstr "Brünn"
+
+msgid "Tarvisio"
+msgstr "Tarvis"

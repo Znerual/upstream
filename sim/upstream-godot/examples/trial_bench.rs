@@ -51,6 +51,10 @@ fn main() {
         same_weather(&c, &mut g);
         return;
     }
+    println!("resident before the trials {:.0} MB", resident_mb());
+    if std::env::var("BENCH_MEMORY").is_ok() {
+        memory(&c, &g);
+    }
     for kind in kinds {
         let Some(action) = units
             .iter()
@@ -66,6 +70,12 @@ fn main() {
         };
         let t = Instant::now();
         let trial = c.trial(&g, &action, courses).unwrap();
+        // As on a machine with little free memory.
+        let trial = if std::env::var("BENCH_SMALL").is_ok() {
+            trial.with_memory(0)
+        } else {
+            trial
+        };
         let prepared = t.elapsed().as_secs_f64();
         let mut first = None;
         let out = trial.play(&Watch::default(), |_| {
@@ -77,6 +87,7 @@ fn main() {
             first.unwrap_or(f64::NAN),
             t.elapsed().as_secs_f64()
         );
+        println!("  resident after it {:.0} MB", resident_mb());
         match out {
             Ok(o) => {
                 println!(
@@ -103,6 +114,46 @@ fn main() {
     {
         println!("peak memory {line}");
     }
+}
+
+/// Resident memory of the process now, MB.
+fn resident_mb() -> f64 {
+    let text = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
+    let pages: f64 = text
+        .split(' ')
+        .nth(1)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.0);
+    pages * 4096.0 / 1.0e6
+}
+
+/// What the copies of a trial hold.
+fn memory(c: &Campaign, g: &upstream_godot::game::Game) {
+    use upstream_godot::game::fork::Parts;
+    let s = g.stretches(4)[0];
+    for (quality, natural) in [(false, false), (true, false), (true, true)] {
+        let before = resident_mb();
+        let f = g.fork(s, 4, Parts { quality, natural }).unwrap();
+        println!(
+            "copy of the game, quality {quality}, natural {natural}: {:.0} MB",
+            resident_mb() - before
+        );
+        drop(f);
+    }
+    let before = resident_mb();
+    let f: Vec<Campaign> = (0..4).map(|_| c.clone()).collect();
+    println!(
+        "copy of the campaign: {:.0} MB",
+        (resident_mb() - before) / 4.0
+    );
+    drop(f);
+    let before = resident_mb();
+    let f: Vec<_> = (0..4).map(|_| g.basin().clone()).collect();
+    println!(
+        "copy of the basin: {:.0} MB",
+        (resident_mb() - before) / 4.0
+    );
+    drop(f);
 }
 
 /// Plays four seasons of the campaign and of copies with the same days, complete and without the quality chain.
@@ -143,9 +194,31 @@ fn same_weather(c: &Campaign, g: &mut upstream_godot::game::Game) {
         );
     };
     for _ in 0..4 {
-        tell("campaign", real.advance(g).unwrap());
+        let own = real.advance(g).unwrap().clone();
+        tell("campaign", &own);
         for (name, c, g) in &mut runs {
-            tell(name, c.advance(g).unwrap());
+            let o = c.advance(g).unwrap();
+            tell(name, o);
+            // Days and units whose flow is not the same bit for bit, the first of them and the largest difference.
+            let (mut days, mut first, mut most) = (0, None, 0.0f64);
+            for (d, (x, y)) in own
+                .report
+                .daily_unit_outflow_m3s
+                .iter()
+                .zip(&o.report.daily_unit_outflow_m3s)
+                .enumerate()
+            {
+                for (u, (x, y)) in x.iter().zip(y).enumerate() {
+                    if x.to_bits() != y.to_bits() {
+                        days += 1;
+                        first.get_or_insert((d, u, *x, *y));
+                        most = most.max((x - y).abs());
+                    }
+                }
+            }
+            println!(
+                "                 other bits: {days}, first (day, unit) {first:?}, largest difference {most:e} m3/s"
+            );
         }
     }
 }

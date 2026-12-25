@@ -38,6 +38,10 @@ player's works, prices, migration and employment, with the trend of the Ageing R
 2. `pipeline/build_country.py regions/austria/country.toml` writes `economy/` into a country package when the region enables the model and the raw data are there; `--steps economy` adds it to an
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
+**Firm network.** `firm_network = true` in the same file of the region turns on the synthetic links between firms (section 6b) as one
+set: `chains.enabled`, `chains.share_by_link` and `chains.slow_links`. It is off, it needs the model, and it is illustrative, not
+calibrated. `chains.capacity_bound` and `shocks.stock_by_product` are not part of it; a `[replace]` table of the region sets them.
+
 | Table | Content | Made by |
 |---|---|---|
 | `coefficients.csv` | technical coefficients, domestic, 64 x 64 | Eurostat `naio_10_cp1700`, 2022 |
@@ -140,7 +144,7 @@ shares of all goods). A package without them works as before.
 
 - **Input of the solver** (`Disturbance::foreign`, a `foreign::Closure`): the share of the imports of a product from a group that does not arrive, and the share of the export demand of a group that is missing.
   `shocks.foreign_replacement` of what is missing comes from elsewhere. Imported inputs get stocks of their own in the first season with a closure (as many days as the domestic ones). What is closed cannot be ordered. An industry
-  whose scarcest critical input is an import produces what that stock allows; the loss has the cause `FOREIGN` ("Missing imports" on the page Why) and `Loss::imports` names the product. When the stocks are full again they are
+  whose scarcest critical input is an import produces what that stock allows; the loss has the cause `FOREIGN` ("Missing imports" on the page Why) and `Loss::imports` names the product, and the report of the season keeps the largest ones (`Losses::imports`: cell, product, share of the output of the country) for the line "No imports of: ..." on the page Why and for the tab Trade. When the stocks are full again they are
   dropped. Without a closure nothing changes, to the last bit (test `imports_matter_only_while_some_are_closed`).
 - **Seeded closures** (`foreign.events`, off): in the projection a closure starts with a constant chance (`event_interval_years`), for `event_seasons` seasons, of `event_share` of the imports of one good from one group; the
   good is drawn by the value of its imports that industries use, the group by its share. The draws come from a stream of their own. Off, because the record gives neither the frequency nor the size (entry 2026-12-25-03).
@@ -175,7 +179,7 @@ Thirteen weekly steps after Hallegatte (2014) and Pichler et al. (2022, arXiv 21
 part of what is missing, stocks, and a slow change of suppliers. The equations are in the head of the file.
 
 - Input: closed share of every cell. A flood damages a unit; its damage goes to the states of the unit's workplaces, and `rules.flood.output_loss_per_damage` turns it into lost
-  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
+  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector. Demand below a part in 10^12 of all water (`summary::rounding_m3`) is a rounding residue and no shortage.
 - **Farming.** The water of the sector agriculture is irrigation. Its shortage closes only the irrigated part of the farming of a state, `sensitivity x irrigated share x unserved share`; rain-fed fields go on. The shares are in `[irrigated_farming]` of
   `regions/austria/economy2.toml`: 2.3 % of the farmland of the country (published), spread over the states like the irrigated fields of the package, from 0.06 % in Salzburg to 3.8 % in Niederösterreich, 4.9 % in Burgenland and 8.5 % in Wien. They are shares of area:
   irrigated vegetables and potatoes earn more per hectare than grassland, so the loss is rather too small. The law for an irrigation programme does not raise them. Until 2026-12-25 the whole farming of a state closed. A state without a share is an error.
@@ -192,7 +196,7 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch
   `energy/blackstart-1`: `EconomyOutage::closed_cells`, `weekly`); it then replaces the dependence. The missing deliveries of the grid are not counted a second time as a missing input. The cost figure of an outage model must not be
   added to the loss of the solver. No code of the game fills the field yet.
-- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders, and, with the foreign links and the firm network (sections 3c, 6b), missing imports and failed firms. The constraint that binds in
+- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders, and, with the foreign links and the firm network (sections 3c, 6b), missing imports and failed firms, and with the transport links (section 5d) interrupted transport. The constraint that binds in
   a week takes the loss beyond the closure. A missing input goes to the suppliers of the scarcest input by what each failed to deliver within the refill time of the stocks. The parts add up to the loss (tests `causes_add_up_to_the_loss`). Orders gained from others are negative.
   The report names cells and links above 0.01 % of all losses and keeps the sum of the rest. It is in the turn result and in the save.
 - The page Why shows them (`loss`, `loss:cell`, `docs/modules/explain.md`): the season, then an industry in a state, then the supplier that failed, and so on to the flood or shortage. Amounts are in the size of the economy of that year.
@@ -300,10 +304,11 @@ Root mean square error of the level 2011 to 2025, percent, every path set to the
 - **For the player**: the quote names the cost at the prices of 2020 and the change since, with a link to the page `price:<kind>` (parts of the cost), which leads to `prices` (wages, prices, the building price of every tenth year, and how much of it comes from
   the output per person). The budget window has the same link and tooltips. `CostState::history` keeps the levels of every year.
 
-## 5d. Transport links (`transport/`, not used yet)
+## 5d. Transport links (`transport/`)
 
-Corridors of road, railway and Danube, the freight on them, and closures by floods, debris flows and snow. The code and the opt-in step `transport` of the pipeline exist; nothing calls them in a season.
-Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 12.
+Corridors of road, railway and Danube, the freight on them, and closures by floods, debris flows and snow. With the folder `transport/` of the package (step `transport` of the pipeline) and `couplings.transport` a closed line costs the buyers its
+detour, and goods without another way do not arrive (cause 8 of section 5). The weather of the simulation decides where a closure is possible, chance decides whether it happens. A package without the folder gives a note and plays without the links.
+Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 13.
 
 ## 6. Firms (`firms.rs`)
 
@@ -354,6 +359,14 @@ A **synthetic** network of the large firms, drawn from the seed of the campaign;
   (`chains.share_alpha`, `share_beta`; Dhyne, Kikkawa and Magerman 2022, Belgium). On the table of a failure the customers of a state are followed in `chains.share_classes` groups by share. Result (entry 2026-12-25-06, seeds 1 to
   5): the factor is a smooth function of the mean share; at the published values the 40 largest firms cost 1.10 to 1.18 times the same closure of their cells in sum (1.15 to 1.25 with `slow_links`), 1.21 (1.34) in the mean
   of the firms, 1.01 to 1.06 for the median firm and up to 6.6 for single ones. Diem et al. (2024) find 1.24, which was not used. The factor still moves with `shocks.stock_days`: 1.4 at 20 days, 1.0 at 45.
+- **As one set** (`firm_network = true` in the table of the region, section 1): `enabled`, `share_by_link` and `slow_links`. In twelve campaigns of Austria to 2100 (entry 2026-12-25-07) the set changes almost nothing:
+  a failed firm is closed by 0.3 in the solver, and with stocks of 30 days none of the 40 largest firms then lets a customer miss deliveries in twelve seasons, on any of three seeds. `takeover_share` (0.7) is game design, so
+  the takeover at once is what removes the effect, not a measurement.
+- **Capacity bound** (`chains.capacity_bound`, off): a failed named firm is either continued or closed as a whole (`chains::liquidated`, a draw by campaign, firm and generation; `1 - takeover_share` of the failures close). A continued
+  firm closes nothing in the solver. A closed one opens again at `recovery_per_quarter`, and its competitors take over what `shocks.spare_capacity` and the speed of the links allow. The firm layer keeps counting `1 - takeover_share` of
+  every failed firm, which is the mean of both cases. With a firm closed as a whole 22 to 25 of the 40 largest firms let customers miss deliveries, and the country loses 4.8 to 4.9 times the value added of the firm in a season
+  over three years (1.16 with the closure by 0.3), at most 0.19 % of the value added of a year in the first year (example, section "A failure followed for twelve seasons"). The share that closes is not calibrated: about three
+  quarters of bankrupt Swedish firms were sold as going concerns (Thorburn 2000), which is close to `takeover_share`, a value of game design.
 - **Cost with every switch on**: a loss season with one failed firm followed 4.1 to 5.0 ms (9.7 ms at most), with two 6.9 to 8.1 ms (14.5 ms at most); a season without a loss does not change.
 
 ## 6a. Industrial water (`water.rs`)
@@ -392,6 +405,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `water_costs` | the unit costs of the water fund follow wages and prices (section 5b) |
 | `work_costs` | the player's own works follow the same prices (section 5c; needs `water_costs`) |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
+| `transport` | closed roads, railways and river sections (section 5d) |
 
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
 The balance without the levers of the player uses the same demand, so the emission change that the climate layer sees remains that of the levers. With either model off nothing changes.
@@ -401,7 +415,7 @@ in the population link.
 
 **API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)` (`economy2_api.rs`) and the views of the window, `economy_on()`, `economy_season()`, `economy_places()`, `economy_unit_states()`, `economy_exposure(units)` (`economy2_view_api.rs`, from `economy2/view.rs`); all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
 
-**Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
+**Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off. The closed lines (`State::transport`) are in it. Losses with fewer causes, from older saves, are read.
 `RunSetup::economy` says whether the run has the model. It is written only when it has, so a save without the entry, such as every save made before 2026-12-25 without the model, goes on without it (`save.md`, section 1).
 
 ## 8a. Window
@@ -464,7 +478,9 @@ Read-only accessors. The tab Trade reads `product_sections`, `state_flows`, `par
 | `Model::export_shares` | Share of the exports of a product by group of partners |
 | `Model::firm_links(state, firm)` | Customers and main suppliers of a named firm in the network of the campaign: node, name, whether the name is generated, cell, million EUR a year. Every link is synthetic |
 | `Model::link_losses(report)` | For the share market (`market::step`, `LinkLoss`): what the failure of a counterpart costs a named firm in the season, log points; empty with the firm network off |
-| `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news; `None` with the firm network off. The news do not read it yet |
+| `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news (`news::Cause`); `None` with the firm network off |
+| `Model::lost_orders(state, firm, customer)` | Share of the output of a firm that the closed part of a customer bought over a link |
+| `Model::followed(state)` | The failed firms that are closed in the network: node, closed share, output of the firm over that of the country |
 | `Model::loss_without(state, firm, supplier)` | Share of the output of a season that the firm loses when the supplier is closed for it |
 
 | `Model::foreign_flows(section)` | Imports that the industries of a state use by group of partners, and exports by state and group, million EUR a year |
