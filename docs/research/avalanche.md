@@ -281,3 +281,29 @@ a later phase; on by default once it matches the record and fits the budget.
 - Weather is a mean over about 108 km2; the storm of one valley is smoothed.
 - Snow is too deep in valleys and in the south, because one snow correction holds for a whole group of units.
 - Terrain from a 90 m model loses short steep slopes.
+
+## 11. Phase 0b: protocol, fixed before the comparison
+
+Two faults of phase 0 are examined: too few avalanches in the great winters, and the weak wind of the reanalysis. The test
+winters of section 1 have been seen and **count as development winters from here on**.
+
+| Use | Danger level | Avalanche events | Wind |
+|---|---|---|---|
+| Fit | the 13 fit winters of section 1 | winters 1961/62 to 2022/23 without the held-out ones; 1998/99 and 2018/19 are now fitted | GeoSphere mountain stations without the held-out ones |
+| Development, seen | 1998/99, 2011/12 to 2022/23; other services | the same winters, by leaving out one winter at a time | |
+| **Held out, one look** | 2006/07 to 2009/10: highest level named in the text of the Tyrolean bulletin (PDF); never looked at | great: 1950/51, 1953/54, 1969/70, 1974/75, 1983/84, 1987/88, 2008/09; ordinary: 1963/64, 1971/72, 1979/80, 1989/90, 2004/05 | every third station, sorted by height, starting with the second |
+
+Known beforehand: the number of cadastre records of most great winters, and one pooled score of 1950/51 with 1953/54. The held-out
+winters from 1962 on were part of the fit in phase 0; all laws are fitted again without them.
+
+**(a) Great winters.** Candidates: snowfall at the release height against stations (gradient, undercatch), the shape of the
+release law for extreme sums, a changing completeness of the record, a random factor shared by a region and storm. Chosen by
+the likelihood of left-out development winters. **Passed** if the median of the simulated total lies within a factor of 2 of the record in at
+least five of the seven held-out great winters, and the record lies in the 90 % spread of the draws in at least ten of the twelve.
+
+**(b) Wind.** A factor from terrain (height above the surroundings, slope) and height, fitted on daily means and high quantiles.
+**Passed** if the error of the 90 % quantile at the held-out stations is smaller than with one factor by height alone. Then the drift
+is run again and compared with no drift.
+
+**(d) Level 4.** Limits are measured on the bulletin itself (neighbouring regions, day to day). Two improvements are tested:
+corrected precipitation, and a memory of the model's own danger of the days before. The bulletin of the day before is never an input.
