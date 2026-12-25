@@ -1467,10 +1467,16 @@ impl Config {
     }
 }
 
+/// The tables of the repository, read once for all tests of the process; every caller gets its own copy.
 #[cfg(test)]
 pub(crate) fn test_config() -> Config {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
-    Config::load(&root.join("common"), &root.join("austria")).expect("config loads")
+    static CONFIG: std::sync::OnceLock<Config> = std::sync::OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+            Config::load(&root.join("common"), &root.join("austria")).expect("config loads")
+        })
+        .clone()
 }
 
 #[cfg(test)]

@@ -44,21 +44,28 @@ fn synthetic_record() -> (i64, Vec<f32>) {
     (first, values)
 }
 
+/// The record and the parameters fitted to it, once for all tests of the process.
 fn trained() -> (WeatherParams, i64, Vec<f32>) {
-    let (first, values) = synthetic_record();
-    let params = fit(
-        &TrainingData {
-            first_day: first,
-            units: UNITS,
-            values: &values,
-        },
-        &FitOptions {
-            calibrate_years: 30,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    (params, first, values)
+    static TRAINED: std::sync::OnceLock<(WeatherParams, i64, Vec<f32>)> =
+        std::sync::OnceLock::new();
+    TRAINED
+        .get_or_init(|| {
+            let (first, values) = synthetic_record();
+            let params = fit(
+                &TrainingData {
+                    first_day: first,
+                    units: UNITS,
+                    values: &values,
+                },
+                &FitOptions {
+                    calibrate_years: 30,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            (params, first, values)
+        })
+        .clone()
 }
 
 #[test]
