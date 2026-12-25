@@ -6,17 +6,20 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 
 ## Summary
 
-- Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from
-  Eurostat (CC BY 4.0). OpenStreetMap is not needed.
-- The graph has 164 links (87 in Austria, 83 of them with a path in the GIP and 4 on the Danube) and meets the pass
-  tonnes only roughly: by road -20 % on the Brenner, +59 % on the Tauern, -54 % on the Wechsel and 2.6 times the record on the
-  Semmering, although the transit was fitted to these same figures.
-- Closures of a single link cost money and rarely stop goods: EUR 3 to 20 per tonne. In the model, 102 days without the
-  Arlberg railway cost EUR 13 million.
-- The proposed snow rule fires in both historic winters on the Arlberg, but far too often on motorways and in the Inn
-  valley. The flood maps with their protection level miss the floods of 2005 and nearly all closures of 2013. The debris
-  flow rule finds half of the closures of June 2013 that could be placed on a link.
-- Routing the corridor graph takes 0.17 ms for all pairs of nodes; the main network of the GIP takes 182 ms for 60 origins.
+Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core.
+
+- Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
+  (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
+- The second model builds the tonnes from published statistics instead of the trade table. On the five main road passes it gives
+  0.71 to 0.94 of the record; two of the five (Tauern, Wechsel) are held out. At 38 counting sections the median ratio is 1.02, and 76 % are
+  within 30 %. Small passes are wrong by a factor of 2.5 to 4.
+- Closures of a single link cost money and rarely stop goods: EUR 2.5 to 17 per diverted tonne.
+- Detours: the Gleinalm closure of 2024 is reproduced; the Arlberg closure of 2024 on four of five sections; the Tauern closure of 1999 is right on
+  the Schoberpass and still too high on the Brenner.
+- The snow rule now has a realistic frequency on the Arlberg (0.7 closures a year), but missed all three closures of the
+  held-out winter 2011/12. Floods and debris flows have a plausible frequency at best; single historic closures are not predicted.
+- **Verdict:** good enough to build cost and capacity on corridors. Not good enough to show tonnes on small passes as facts or to claim
+  that a given storm closes a given line.
 
 ## 1. Data and licences
 
@@ -52,7 +55,7 @@ Read in the parts used: van Ginkel et al. 2021 (flood damage of roads), Kellerma
 review of Significance and CE Delft, the LowCarb-RFC paper, Schweizer et al. 2008, Pfurtscheller 2014, Pfurtscheller and
 Genovese 2018, the observatory report 2024, the parliamentary answer 2168/AB-BR/2005. Searched for closure times without
 a usable figure: Schlögl et al. 2019, Koks et al. 2022. **Not read, only summaries:** Bachner 2017 (weather costs of EUR 47 million a year on roads and 18 on
-railways, indirect effects larger), Koks et al. 2019, Colon et al. 2021; the publisher refused the download.
+railways, indirect effects larger), Colon et al. 2021; the publisher refused the download (state after the second round: section 10).
 
 | Event | Record | Source |
 |---|---|---|
@@ -185,13 +188,13 @@ opening per link. The real network is on the roadmap (`docs/design.md`, section 
 
 Federal roads and railways are paid by the federal budget, state roads by the state. The player pays only for works that the player builds.
 
-**(d) Code.** New cause `TRANSPORT = 8` in `shock.rs` (`CAUSES` 8 to 9, old saves filled with zero as in the step from 6 to 8), a field
+**(d) Code.** New cause `TRANSPORT = 8` in `shock.rs` (`CAUSES` 8 to 9, the reader for old saves is step 5 of section 11), a field
 `transport` in `Disturbance`. The trade table stays; its tonnes are limited per goods group as in section 5.
 
 **(e) Views and works (later).** Map layer with load and closures, "Trade" tab with detours, page Why with the cause; galleries, raised lines and
 second routes as works of the player.
 
-**(f) Save and determinism.** The save holds the closures with their end dates; routes are computed again. All draws come from a stream
+**(f) Save and determinism.** (Corrected in section 11, step 5: a ninth cause is not filled with zero by itself.) The save holds the closures with their end dates; routes are computed again. All draws come from a stream
 of their own. Models off, or a package without the tables, stays byte-identical, and the page of the economy says that transport is not modelled.
 
 **(g) Run time.** Measured on one core: 0.17 ms for all pairs of the corridor graph (107 mode nodes, 328 arcs). With 16 cost draws that is
@@ -240,8 +243,8 @@ The records had been seen in the first round, so the hold-out is a rule about fi
 | ASFINAG monthly counts of lorries over 3.5 t, about 270 stations, 2022 to 2025 | test only | licence not stated on the page; not shipped |
 | Köll, MONITRAF: route split Germany to Italy, 1994, 1999, 2004 | test only | not shipped |
 
-**Graph.** 38 Austrian nodes with freight for the 35 NUTS 3 regions (Tyrol 5 regions, Carinthia 3, Lower Austria 7, Upper Austria 5),
-junctions and border points; about 135 domestic links from the GIP.
+**Graph.** 40 Austrian nodes with freight for the 35 NUTS 3 regions (Tyrol 5 regions, Carinthia 3, Lower Austria 7, Upper Austria 5),
+junctions and border points; 80 road and 55 rail links in Austria from the GIP, 78 links abroad, 6 on the Danube (counts corrected after the first run).
 
 **Road tonnes.**
 - National: tonnes loaded and unloaded per region, spread over pairs with a deterrence exp(-km / b) per group of goods; b is fitted
@@ -265,3 +268,196 @@ kept off the Felbertauern, Pass Thurn, Reschen, Fernpass, Lofer, Ennstal and Kla
 
 **Snow trigger.** The threshold is fitted to the closures of the Arlberg railway dated by the press in the winters 2017/18 to 2020/21
 and tested on 2011/12 and 1998/99, for the days closed and for the number of events.
+
+## 10. Results of the second round
+
+### Changes made after the first look
+
+The first run of the second model gave 17.1 million t on the Brenner (record 38.3) and 19.9 on the Tauern (15.8). These changes followed. The
+values come from outside evidence and were not tuned, but **the held-out records had been seen when they were made**:
+
+1. Weights of the regions abroad from the regional GDP of 2022 instead of guesses.
+2. 55 km/h for lorries off the motorways, also on seven foreign links without a motorway.
+3. Motorway A1 west of Vienna closed to through lorries. This was inferred from a counting station, which therefore is no longer held out.
+4. Polish transit split over Brno and Prague by GDP.
+5. An error in the graph: paths began up to 4 km from the node, so links were too short. The missing ends were added.
+6. **The Semmering is now fitted.** It stood at 1.9 times the record. One extra cost of EUR 3 per tonne on the S6, chosen from six values,
+   brings it to 0.94. Its cause is not known.
+
+The fit on Brenner and Schoberpass chose the values set before any fit (spread 0.15, tolls 1.0), so both versions are the same model.
+
+### Road and rail tonnes, 2024, million t
+
+| Road | Reschen | Brenner | Felbertauern | Tauern | Schoberpass | Semmering | Wechsel |
+|---|---|---|---|---|---|---|---|
+| Record | 0.6 | 38.3 | 0.8 | 15.8 | 19.5 | 6.4 | 21.3 |
+| Before (phase 0, transit fitted to all passes) | 0.5 | 30.7 | 1.1 | 25.1 | 23.1 | 16.4 | 9.8 |
+| Ratio before | 0.8 | 0.80 | 1.3 | 1.59 | 1.18 | 2.55 | 0.46 |
+| After, without the Semmering cost | 2.4 | 29.5 | 2.2 | 11.2 | 17.5 | 12.2 | 13.7 |
+| **After** | 2.4 | 29.4 | 2.2 | 11.2 | 16.3 | 6.0 | 17.7 |
+| **Ratio after** | 3.86 | 0.77 | 2.56 | 0.71 | 0.84 | 0.94 | 0.83 |
+| Role | held out | fitted | held out | held out | fitted | fitted | held out |
+
+| Rail (nothing fitted to a pass) | Brenner | Tauern | Schoberpass | Semmering |
+|---|---|---|---|---|
+| Record | 13.9 | 6.9 | 5.8 | 9.3 |
+| Before | 11.8 | 9.7 | 7.4 | 9.5 |
+| After | 12.1 | 4.4 | 6.7 | 8.0 |
+| Ratio after | 0.87 | 0.64 | 1.15 | 0.87 |
+
+| Other records (road) | Model | Record |
+|---|---|---|
+| Counting sections (38): median ratio; median factor of deviation; within 30 %; within a factor of 2 | 1.02; 1.22; 76 %; 95 % | |
+| Transit, billion tkm (before the Semmering cost) | 17.7 | 18.1 |
+| Germany to Italy, share of Brenner, Tauern, Swiss passes, % | 60, 5, 34 | 71, 8, 16 (2004) |
+
+The pass mark (five passes within 30 %, median deviation of the counts below 30 %) is met, with the Tauern at the edge, and only after one
+more parameter than announced. All main passes are too low: the Swiss passes take twice their share of the traffic between Germany and Italy. The worst
+sections are Eisenstadt to Wiener Neustadt (3.8 times the count) and Villach to the Karawanken tunnel (0.4). Rail stays too low in total: 16.5 of 21.0 billion tkm.
+The six Danube links were not compared again.
+
+### Trade between the states: table or conversion?
+
+The same national tonnes (326 million t in 13 groups) were split once by the value shares of the trade table and once by the distance model.
+
+| Million t between states | Stone, gravel | Glass, cement | Other 11 groups | Sum |
+|---|---|---|---|---|
+| Shares of the trade table | 54.8 | 25.1 | 55.8 | 135.7 |
+| Distance model (fitted to the distance classes) | 14.0 | 13.4 | 47.2 | 74.6 |
+
+- **The fault lies in the trade table read as tonnes, and mainly in two groups:** 53 of the 61 million t too much are stone, gravel, glass and cement. The table
+  sends 45 % of the stone to another state, the distance model 11 %. For the other groups table and distances agree within about 20 % in sum.
+- The conversion with one density per group is not the main cause, because the split is wrong with the same tonnes. Its part cannot be excluded for stone: the
+  product also holds dear minerals that do travel far.
+- The comparison of phase 0 was also unfair: it set all trade between states against trips above 50 km, but trips between Vienna and Lower Austria are shorter.
+- The distance model is no measurement. It puts only 1 % of the stone above 50 km, against 10 % in the statistics, so the truth lies between the two.
+- As decided, the trade table stays. The transport tonnes use the distance model.
+
+### Closures
+
+| Closure | Model | Record | Verdict |
+|---|---|---|---|
+| Tauern motorway 1999, no toll per km | Schoberpass 32 % of the diverted tonnes, Brenner 38 %, Felbertauern 26 % | against 2000: Tauern -3.4 million t, Schoberpass +1.3 (38 %), Felbertauern +0.2 (6 %), Brenner -0.2 | **half**: Schoberpass right (15 % in phase 0), Brenner and Felbertauern too high. Yearly totals hide part of the change |
+| Gleinalm tunnel, June 2024 | 93 % over Bruck | A9 -1,714 lorries a day, S35 +1,690, S6 +1,746 against June 2023 | **right** |
+| Arlberg road tunnel 2024 (May to October against 2022) | lorries a day: Bludenz -648, west of Landeck -754, Kufstein +429, Pfänder +508 | -726, -869, +346, **-769** | **four of five** (with the tunnel itself); at the Pfänder the sign is wrong, in 2023 as well. Much of the Arlberg traffic goes on to Germany and stays there during the closure |
+| Felbertauern road 2013 | EUR 4.8 million in 77 days; 494 lorries a day | EUR 0.76 to 1.41 million; 185 a day | **too high**, mainly by the traffic. With the recorded lorries the model cost is about EUR 1.8 million |
+
+The closure of the Arlberg railway in 2005 was not run again; it was no evidence in phase 0. One week without the Brenner motorway costs EUR 9.3 million in the
+model (no congestion, no record).
+
+### Snow
+
+Eight closures of the Arlberg railway could be dated from press reports. The search was not complete, so counts are lower bounds.
+
+| Closure | Days | Largest snowfall in three days, mm water |
+|---|---|---|
+| 20 February 1999 | about 4 to 5 | 134 |
+| 6 January 2012 | about 4 to 5 | 70 |
+| 21 January 2012 | 1.1 | 60 |
+| 15 February 2012 | 2.0 | 27 |
+| 18 January 2018 | under 1 | 40 |
+| 21 January 2018 | 3.2 | 108 |
+| 13 January 2019 | about 5 | 96 |
+| 14 January 2021 | 2.5 | 101 |
+
+- **Fitted** on the winters 2017/18 to 2020/21: 95 mm in three days, and the day after. 3 of 4 closures found, no false alarm, 8 days against 14.
+- **Test:** February 1999 found (6 days against 5). **Winter 2011/12 failed:** 0 of 3 found and one false alarm.
+- **Frequency** 1961 to 2023: 0.67 closures and 1.9 days a year on the Arlberg (phase 0: 8.8 days). The winters with records hold about 0.7 closures and 2 days
+  a year. The rule fits a frequency, not a date. Windows of one and five days did no better in 2011/12.
+- **Avalanche danger as a trigger of its own:** not possible with the data of the game. It would need wind and the layers of the snow cover, which neither the weather nor the snow
+  model has. The game already has an avalanche trigger (50 mm in three days, `regions/common/hazards.toml`); it uses the same information and
+  fires far more often. The daily bulletins of Tyrol since 1960 could serve as a record of the danger; no licence was found, so they were not used.
+- Other links get the same threshold unverified, for example 0.76 days a year on the Tauern motorway. Motorways should be exempt except for the open pass sections.
+
+### Flood and debris flow
+
+| Limit | Finding | Can it be improved? |
+|---|---|---|
+| Protection level of the line | taken from settlements in phase 0. With 100 years for motorways and main railways and 30 for other lines (a judgement, not a record): 0.020 closures per link and year; 2002 and 2013 now appear on 12 and 11 links, March 2006 on the Northern Railway with 18 km against about 10 | yes, done. No open list of design levels was found |
+| Trigger | August 2005: the simulated peaks on the Arlberg line have return periods of 2 to 25 years, on the Inn above Innsbruck 2 to 4, although the line was destroyed | no: the daily weather and the unit size smooth the storm. **Documented miss** |
+| Debris rule | August 2005 on the Arlberg reaches 0.96 of the threshold. At 0.95 the rule finds it, with 47 % more trigger days | possible, but seen after the event; not adopted |
+| Resolution | the rule works on whole units (about 100 km2), a torrent on 1 to 10; it finds that a valley is hit, not which line | with a chance per open km, not with a better rule |
+| Cause outside the weather | Felbertauern 2013 was a rockslide | no trigger; a small random rate |
+
+### Durations
+
+Snow: the eight closures above, mean 2.9 days, median about 2.9, largest about 5. This is a record, if a small one. Flood and debris flow: no series exists. Known are 74 days
+(Felbertauern 2013) and 102 days (Arlberg 2005), both after destroyed structures, and days for most others. Their distribution is therefore an **estimate**: most closures 1 to 4 days, about one in
+twenty for 60 to 110 days.
+
+### Papers and data that were still open
+
+- Koks et al. 2019: obtained through Europe PMC and read in part. Bachner 2017: stays unread. Colon et al. 2021: stays unread, but the World Bank study with the same
+  model (Tanzania) is free and was read in part. There the loss of households grows far faster than the duration: 1, 5.3, 32 and 125 for one to four weeks. This supports
+  weekly stocks instead of a cost per day.
+- GISCO offers airports and ports only, no roads or railways. TENtec shows the trans-European network as a map service; no licence for its data and no traffic was found. The railway data of
+  ÖBB-Infrastruktur are listed in the INSPIRE portal, by a search result under CC BY 4.0; they describe tracks, not tonnes. None adds to the GIP. No tonnes per rail corridor beyond the passes
+  were found; the corridor study of 2020 gives classes of capacity use only.
+
+## 11. Plan for phase 1, the Rust core
+
+State of the code: main 7701091. `game/economy-default-1` (model on by default) is assumed to be merged first.
+
+**Step 0. Tables (`pipeline/transport_tables.py`, new; `pipeline/build_region.py`).** The scripts of the working copy become one versioned step that writes `transport/` into the package, called
+next to `install_economy` with a section of its own in the manifest. `flood_cache.rs` must leave the folder out of the key of the flood record, as it does with `economy/`.
+
+| File | Content | Rows | Size |
+|---|---|---|---|
+| `links.csv` | mode, ends, km, hours, toll, climb, class of protection, year of opening | 219 | about 12 KB |
+| `link_units.csv` | open km and flooded km by return period per unit | 800 | 47 KB |
+| `flows.csv` | tonnes by mode, from, to; own traffic and transit | about 3,000 (estimate; 1,314 national road pairs above 1,000 t) | about 60 KB |
+| `cells.csv` | node weights by goods group between the states, tonnes per EUR and mode by product | at most 8,400 | about 200 KB |
+
+Sources to name in the package: GIP, Eurostat, Statistik Austria (edited), JRC. ASFINAG counts, the pass record and press reports stay out.
+
+**Step 1. Graph and routes (`economy2/transport/graph.rs`, new).** `Graph::load`, `Routes::new(&Graph, closed: &[u16])`: Dijkstra by mode with fixed cost draws, gives cost and share per pair. A cache by set
+of closed links lives in `Model`, like `chains::Cache`, and is not saved. Rules in a new table `[transport]` of `regions/common/economy2.toml` with status and source; parser in `rules.rs`.
+
+**Step 2. Closures (`economy2/transport/closures.rs`, new).** Input is a new field `transport_events` of `SeasonSummary` (empty: not in the save), filled in `upstream-godot/src/actions.rs` beside `hazard_damage`:
+
+- debris flow: the dated events of `SeasonReport::hazards`, on all units and not only on those of the player, times a chance per open km;
+- snow: the existing avalanche event cannot be used, because its sum starts again after each event at 50 mm. `upstream-sim/src/hazards.rs` gets a second three-day sum with the threshold 95 mm;
+- flood: peak and return period of `FloodSite` against the class of the link. The day of the peak is not in `FloodSite` and has to be added.
+
+Durations are drawn from section 10 with a random stream of its own. A closure becomes a share of each of the 13 weeks and may last into later seasons.
+
+**Step 3. Effect (`shock.rs`).** `Disturbance` gets `transport: Option<Carriage>`: a share by `(product, from, to, week)` that arrives, and an extra cost per cell.
+
+- The share multiplies `fill` in the deliveries, in `missed` and in the change of suppliers. A second memory beside `missed` separates the cause, so that `TRANSPORT` (8) takes its part of `INPUT` and `links` still adds up to `INPUT`.
+- Imports and exports use the border links through the shares of `foreign.rs`.
+- `Expansion::disturb` in `chains.rs` maps the shares to the states of failed firms. The early return of `season` and the test for equal weeks need the new field.
+- **Extra cost:** in the first version a loss of value added of the buyers, cause `TRANSPORT`. This is simpler than the price and the revenue of H49 of section 6 and does not count
+  fuel and time as income. Prices follow later.
+
+**Step 4. Wiring (`economy2/mod.rs`).** `Model` gets `transport: Option<Transport>`; `step` runs the closures after `closed_capacity`. A package without `transport/` runs as today and gives the player a note, like
+`Missing` in `game/economy-default-1`. Coupling `transport` in `[couplings]`, on.
+
+**Step 5. Save.** `State` gets `transport` with `#[serde(default)]`: closures as (link, cause, first day, last day) and the random stream, below 1 KB. **Correction of section 6:** `Losses` is
+stored with a fixed array of eight causes, and a save with another number is refused today (`save_tests.rs`, `losses_with_the_six_causes_of_older_saves_are_refused`). With the model on by default this would make
+every current save unreadable. The step needs a reader that accepts eight causes and fills the ninth with zero, with a test on a real save.
+
+**Step 6. Figures that follow the causes.** `LOSS_FIGURES` in `explain/causes.rs`, `causes` in `economy2_view_api.rs`, `view.rs`, the scripts that draw them, German entries. No map layer yet.
+
+**Cost per season.** Measured with SciPy on one core: 0.59 ms for all pairs of 147 mode nodes and 436 arcs, one draw. 16 draws cost about 9 ms per set of closed links. Three sets would break the 10 ms budget, so only the mode
+with the closure is computed, which should halve it (not measured). The number of draws (100 in the prototype) is chosen by the error of the shares.
+
+| Season | Budget |
+|---|---|
+| No closure | 0 ms, no solver run |
+| 1 to 3 sets | 10 ms |
+| Worst case, 6 sets and the solver | 35 ms |
+
+**Tests and gates.**
+
+1. Model off, or package without `transport/`: results and saves byte-identical.
+2. Routes in Rust equal the prototype on all links within 1 %; passes and counts as in section 10.
+3. The closures of section 10 run again; the misses stay listed.
+4. Causes of a cell add up to its loss; a closure without a detour stops the goods, one with a detour does not.
+5. Save and load in the middle of a closure gives the same campaign; a save with eight causes loads.
+6. Campaigns to 2100 over at least five seeds: closures per decade and link against section 10, snow closures fall with warming, loss in million EUR a year. Effect on scores and scenario targets reported, not tuned.
+7. Time per season against the budget, in `examples/economy2_transport.rs`.
+
+**Other branches.** `game/economy-default-1` changes `attach` in `mod.rs`, `modes.rs`, `save.rs` and `build_region.py`: merge it before step 0. `game/chains-4` works in `chain_view.rs`, `tests.rs` and `modes_run.rs`; tests of transport go into a file of
+their own, and only `Expansion::disturb` is touched. `game/trade-tab-1` adds `trade_view.rs`, which reads the undisturbed table and is not affected.
+
+**Order.** Steps 0 and 1 with gate 2; then 3 with fixed closures and gate 4; then 2, 4 and 5; then 6 and the campaigns. Each can be merged with the coupling off.
