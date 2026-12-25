@@ -19,6 +19,7 @@
 pub mod column;
 pub mod danger;
 mod fast;
+pub mod release;
 pub mod sun;
 pub mod terrain;
 

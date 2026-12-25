@@ -583,18 +583,26 @@ def install_transport(out: pathlib.Path, country: str) -> None:
     print(f"transport: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
 
 
-AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "sim/upstream-cli/src/avalanche_cmd.rs", "sim/upstream-sim/src/avalanche/terrain.rs"]
+AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "sim/upstream-cli/src/avalanche_cmd.rs", "sim/upstream-sim/src/avalanche/terrain.rs",
+                  "sim/upstream-sim/src/avalanche/release.rs"]
 
 
 def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, wind: pathlib.Path, work: pathlib.Path) -> None:
     """Writes the tables of the avalanche model (docs/modules/avalanche.md) into the package as `avalanche/` and records the section
     `avalanche` of the manifest. Only for a region that opted in (`[sources] avalanche` or `--avalanche`): the callers check that. The
-    flood record stays valid, its key leaves `avalanche/` out. `labels`: folder of the units; `wind`: hourly reanalysis; `work`: rasters."""
+    flood record stays valid, its key leaves `avalanche/` out. `labels`: folder of the units; `wind`: hourly reanalysis; `work`: rasters.
+    With the transport links of the country (install_transport, before this) also the terrain that threatens them."""
     region, common, target = ROOT / "regions" / country, ROOT / "regions/common", out / "avalanche"
+    points = ROOT / "data/processed" / country / "transport/inputs/link_points.csv"
+    links = points.exists() and (out / "transport").exists()
     run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/avalanche_tables.py", country,
-        "--labels", labels, "--out", work)
+        "--labels", labels, "--out", work, *(["--links", points] if links else []))
     run(CLI, "avalanche", "build", work, target, "--region", region, "--common", common, "--wind", wind)
-    read = [region / "avalanche.toml", common / "avalanche.toml", labels / "labels.bin", wind / "era5land.json", *sorted(work.glob("*.csv"))]
+    if links:
+        run(CLI, "avalanche", "links", work, target, "--common", common)
+        run(CLI, "avalanche", "extremes", out, target, "--region", region, "--common", common)
+    read = [region / "avalanche.toml", common / "avalanche.toml", labels / "labels.bin", wind / "era5land.json", *sorted(work.glob("*.csv")),
+            *([out / "forcing.f32"] if links else [])]
     file = out / MANIFEST
     manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
     manifest.setdefault("exporters", {})["avalanche"] = {
