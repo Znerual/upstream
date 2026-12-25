@@ -169,6 +169,7 @@ class Corridors:
     """The links of the settings as paths in the network."""
 
     def __init__(self, cfg: dict, rules: dict, raw: pathlib.Path, package: pathlib.Path, flood: pathlib.Path):
+        self.open_points: list[pd.DataFrame] = []
         self.cfg, self.rules, self.package = cfg, rules, package
         self.nodes = {n[0]: n for n in cfg["nodes"]["value"]}
         points = pd.read_csv(raw / "transport-gip/nodes.csv.gz").set_index("id")
@@ -222,14 +223,16 @@ class Corridors:
         out[ok] = self.units[row[ok], col[ok]]
         return out
 
-    def units_along(self, path: np.ndarray, km: np.ndarray, closed: np.ndarray) -> pd.DataFrame:
-        """Km by unit: all, in the open, and in the open below the flood depth by return period, from points every 50 m."""
+    def units_along(self, path: np.ndarray, km: np.ndarray, closed: np.ndarray, link: str) -> pd.DataFrame:
+        """Km by unit: all, in the open, and in the open below the flood depth by return period, from points every 50 m. Keeps the points
+        in the open for the avalanches (avalanche_tables.py)."""
         count = np.maximum(1, (km * 20).astype(int))
         piece = np.repeat(np.arange(len(km)), count)
         share = (np.concatenate([np.arange(m) for m in count]) + 0.5) / count[piece]
         a, b = path[:-1][piece], path[1:][piece]
         x, y = self.x[a] + share * (self.x[b] - self.x[a]), self.y[a] + share * (self.y[b] - self.y[a])
         weight = km[piece] / count[piece]
+        self.open_points.append(pd.DataFrame({"link": link, "x": x, "y": y})[~closed[piece]])
         table = {"unit": self.unit_of(x, y), "km": weight, "open_km": np.where(closed[piece], 0.0, weight)}
         for year in self.years:
             table[f"wet{year}"] = table["open_km"] * (self.floods.depth(year, x, y) > self.rules["paths"]["flood_depth_m"])
@@ -281,7 +284,7 @@ class Corridors:
                 stretch = 1.0 + more / km.sum()
                 closed, line_m = tunnels(self.z[path], km, e.below.to_numpy(), r["tunnel_grade"][mode], r["tunnel_cover_m"])
                 key = f"{mode}:{name}" + (f":{line[0]}" if line else "")
-                for unit, row in self.units_along(path, km, closed).iterrows():
+                for unit, row in self.units_along(path, km, closed, key).iterrows():
                     if unit != NO_UNIT:
                         units.append({"link": key, "unit": int(unit), **row.round(3)})
                 motorway = km[e.motorway.to_numpy()].sum() * stretch if mode == "road" else 0.0
@@ -328,6 +331,7 @@ def main() -> None:
     home, units = corridors.at_home()
     save("links.csv", pd.DataFrame(home + corridors.abroad(home)))
     save("link_units.csv", pd.DataFrame(units + corridors.river_units()))
+    save("link_points.csv", pd.concat(corridors.open_points).round(1))
     nodes = [(n[0], n[1], n[2], n[3], cfg["country"]) for n in cfg["nodes"]["value"]]
     nodes += [(k, v[0], v[1], 0, v[2]) for k, v in cfg["abroad"].items()]
     save("nodes.csv", pd.DataFrame(nodes, columns=["node", "lon", "lat", "state", "country"]))

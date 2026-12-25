@@ -485,6 +485,8 @@ pub struct Game {
     /// Layered snow on slopes beside the snow store (`crate::avalanche_game`), `None` while it is off,
     /// and the weather of the season so far with the index of every day.
     pub(crate) avalanches: Option<upstream_sim::avalanche::Avalanches>,
+    /// Avalanches onto the transport links, `None` while the model is off or the package has no tables of them.
+    pub(crate) avalanche_release: Option<upstream_sim::avalanche::release::Release>,
     pub(crate) avalanche_weather: Vec<(usize, Vec<f32>)>,
     /// Heat response of the household demand that the campaign orders for the coming season,
     /// applied once its weather is known (`weather_links.rs`), and what it gave.
@@ -940,6 +942,7 @@ impl Game {
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
             avalanches: None,
+            avalanche_release: None,
             avalanche_weather: Vec::new(),
             household_heat: None,
             last_heat: None,
@@ -1703,7 +1706,10 @@ upstream_sim::snapshot! { Game {
         weather: crate::weather_map::SeasonWeather,
         hazards: Option<upstream_sim::hazards::Hazards>,
     }
-    optional { avalanches: upstream_sim::avalanche::Avalanches }
+    optional {
+        avalanches: upstream_sim::avalanche::Avalanches,
+        avalanche_release: upstream_sim::avalanche::release::Release,
+    }
     runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, avalanche_weather, household_heat, last_heat, trial }
 } }
 
@@ -1869,16 +1875,49 @@ mod tests {
         Avalanches::new(params, region, tables, vec![(900.0, 1.2); 3], 47.6, 1).unwrap()
     }
 
+    /// One link below the cell of [`avalanches`]; every day of the winter has a fair chance of an avalanche.
+    fn avalanche_release() -> upstream_sim::avalanche::release::Release {
+        use upstream_sim::avalanche::release::{FEATURES, Release, ReleaseParams};
+        let weight = |f: &str| f64::from(u8::from(f == "snow_30d"));
+        let params = ReleaseParams {
+            base: -4.0,
+            area_exponent: 1.0,
+            min_unit_km2: 1.0,
+            extent_years: 5.0,
+            winter_variance: 0.2,
+            storm_variance: 0.5,
+            group_variance: 0.5,
+            closures_per_release: 1.0,
+            provinces: Default::default(),
+            features: FEATURES
+                .iter()
+                .map(|f| (f.to_string(), [0.0, 1.0, weight(f)]))
+                .collect(),
+        };
+        let units = format!("{}\n0,A,50,20,80,30\n", Release::UNITS);
+        let links = format!("{}\nrail:A-B,0,0.5\n", Release::LINKS);
+        Release::new(
+            params,
+            &[11, 12, 1, 2, 3, 4],
+            avalanches().cells(),
+            [&units, &links],
+            1,
+        )
+        .unwrap()
+    }
+
     #[test]
     fn avalanches_run_beside_the_basin_and_catch_up_with_the_winter() {
         let new = || Game::new(package(4, 6.0, false), 1).unwrap();
         let (mut off, mut on, mut late) = (new(), new(), new());
         on.avalanches = Some(avalanches());
-        let mut levels = Vec::new();
+        on.avalanche_release = Some(avalanche_release());
+        let (mut levels, mut closures) = (Vec::new(), 0);
         for season in 0..6 {
             if season == 4 {
                 // Switched on later: the winter so far runs first, so that the snow is the same.
                 late.avalanches = Some(avalanches());
+                late.avalanche_release = Some(avalanche_release());
             }
             let (a, b, c) = (
                 off.advance_season().unwrap(),
@@ -1897,12 +1936,17 @@ mod tests {
                     on.avalanches().unwrap().snow()
                 );
             }
+            for (day, link) in &danger.closures {
+                assert!(link == "rail:A-B" && danger.levels[*day as usize][0] > 0);
+            }
+            closures += danger.closures.len();
             levels.extend(danger.levels.into_iter().flatten());
         }
         assert!(
             levels.contains(&0) && levels.contains(&1) && levels.contains(&2),
             "{levels:?}"
         );
+        assert!(closures > 0);
     }
 
     #[test]

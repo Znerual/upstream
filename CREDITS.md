@@ -259,7 +259,7 @@ noted in the use column.
 | 78 | Eurostat: road freight `road_go_na_rl3g`, `road_go_na_ru3g`, `road_go_na_dctg`, railway freight `rail_go_grpgood`, `rail_go_intcmgn`, `rail_go_intgong`, `rail_go_trsorde`, `rail_go_total`; Comext `DS-045409`; regional accounts `nama_10r_2gdp` | `transport/flows.csv` (modelled tonnes between the nodes), shares of the places abroad in `regions/austria/transport.toml` | CC BY 4.0 (Eurostat copyright notice) | "Source: Eurostat; modified" | opt-in packages, none yet; the region table is in the repository | read 2026-12-25 |
 | 79 | Statistik Austria: Gueterverkehr auf Oesterreichs Strassen 2024, Schienengueterverkehr 2024, Verkehrsstatistik 2023 | totals, tonnes by state, partner and country pair in `regions/austria/transport.toml`; `transport/flows.csv` | published single figures; general terms allow use with the source named and edits marked | "Source: STATISTIK AUSTRIA; edited" | opt-in packages, none yet; the region table is in the repository | read 2026-12-25 |
 | 80 | EAWS micro regions of Austria (European Avalanche Warning Services, `gitlab.com/eaws/eaws-regions`) | `avalanche/regions.csv`, `avalanche/region_cells.csv` (release terrain of a warning region by unit and band) | CC0 1.0 | none required; proposed: "Warning regions: EAWS" | opt-in packages, none yet | read 2026-12-25 |
-| 81 | Austrian torrent and avalanche control service (WLV), avalanche catchments `WLV_EZG_LA`, state 2026-12-18 | `avalanche/paths.csv`, `avalanche/path_cells.csv` (name and release terrain of 8,527 mapped paths by unit, band and aspect) | INSPIRE field "noConditionsApply" (data.gv.at) | proposed: "Datenquelle: Forsttechnischer Dienst fuer Wildbach- und Lawinenverbauung; modified" | opt-in packages, none yet | **open**, flag 27 |
+| 81 | Austrian torrent and avalanche control service (WLV), avalanche catchments `WLV_EZG_LA`, state 2026-12-18 | `avalanche/paths.csv`, `avalanche/path_cells.csv` (name and release terrain of 8,527 mapped paths by unit, band and aspect), `avalanche/link_release.csv`; event cadastre `WLV_Ereignisse`: weights of the release law in `[release]` of `regions/austria/avalanche.toml` (fitted numbers) | INSPIRE field "noConditionsApply" (data.gv.at) | proposed: "Datenquelle: Forsttechnischer Dienst fuer Wildbach- und Lawinenverbauung; modified" | opt-in packages, none yet | **open**, flag 27 |
 | 82 | Avalanche Warning Service of the Province of Tyrol, danger levels 1993 to 2011 (avalanche.report) | weights and limits of the law of the danger level in `regions/austria/avalanche.toml` (fitted numbers) | CC BY 4.0 (open data page) | "Avalanche Warning Service of the Province of Tyrol, CC BY 4.0; modified". Adapted versions must not look official | the region table is in the repository | read 2026-12-25 |
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
@@ -302,7 +302,8 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Raw eHYD, SPARTACUS, ERA5-Land, HYRAS files | the packages hold per-unit series only (the repository does not say whether per-unit aggregated series are "derived"; see flag 11) |
 | Danger ratings of the services besides Tyrol per micro region (avalanche.report, `eaws-ratings`) | the open data page excludes them from its CC BY licence: **not to be shipped or used for a fit** |
 | Highest danger levels and warning regions of the Alps (EnviDat 53, Techel et al. 2018, ODbL) | only the check of the danger level; use in a package would need the ODbL for the derived database (flag 28) |
-| Event cadastre of the control service (`WLV_Ereignisse`), avalanches | only research (`docs/research/avalanche.md`); a fitted release law may use it (flag 27) |
+| Event cadastre of the control service (`WLV_Ereignisse`), avalanches | the events do not ship; the fitted numbers of the release law do (row 81, flag 27) |
+| SNOWGRID-CL (GeoSphere Austria, CC BY 4.0), snow water equivalent in January and February 1999 and 2019 | only the check of the snowfall (`docs/research/avalanche.md`, section 15) |
 | Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
 | Protection forest map, protected forests | not downloaded: the licence field is empty |
 
@@ -417,10 +418,10 @@ fallback removal is needed. Keep the written consent with the release records.
     the future as simulated and give no invented reason. Fallback: `firms.names = "generated"` in
     `regions/common/economy2.toml`.
 
-27. Data of the torrent and avalanche control service (row 81; also the event cadastre and the hazard zones once they are used). **Open.** The records on
+27. Data of the torrent and avalanche control service (row 81: mapped paths and, in the fitted release law, the event cadastre; the hazard zones once they are used). **Open.** The records on
     data.gv.at say "no conditions apply"; nothing was asked. The user decided on 2026-12-25 to use the data now and to settle the licences at the end of the
-    project. Minimal action: ask the control service for a confirmation and the wording of the credit. Fallback: leave out the two path tables; the
-    model runs on the release terrain from the terrain model.
+    project. Minimal action: ask the control service for a confirmation and the wording of the credit. Fallback: leave out the path tables and the
+    table `[release]`; the model runs on the release terrain from the terrain model.
 28. EnviDat 53 (ODbL). **Open only if it is ever shipped.** Nothing derived from it is in a package or a region table.
 
 ### Unresolved shipped-or-offline decisions
