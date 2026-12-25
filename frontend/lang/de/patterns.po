@@ -735,3 +735,6 @@ msgstr "Jetzt eine Rücklage von {1}"
 
 msgid "Reached a reserve of %s"
 msgstr "Erreicht: eine Rücklage von {1}"
+
+msgid "Munich"
+msgstr "München"
