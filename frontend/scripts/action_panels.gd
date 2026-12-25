@@ -65,10 +65,12 @@ var _window_subtitle: Label
 var _window_body: VBoxContainer
 var _open_window := ""
 var _hover_unit := -1
+var _economy_label: Label
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
 var food_panel  # food.gd (Food window), set by main.gd
+var economy_panel  # economy.gd (Economy window), set by main.gd
 var explain  # explain.gd (chain of causes), set by main.gd
 var diplomacy_panel  # diplomacy.gd (Diplomacy window), set by main.gd
 var politics_panel  # politics.gd (Politics window), set by main.gd
@@ -173,6 +175,10 @@ func _build_bar() -> void:
 	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"], ["politics", "Politics"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(world, entry[1], func(): _toggle_window(id), true)
+	# Only a game with the economic model has the window, from its first season on (`refresh`).
+	_window_buttons["economy"] = _button(world, "Economy", func(): _toggle_window("economy"), true)
+	_window_buttons["economy"].visible = false
+	world.move_child(_window_buttons["economy"], 0)
 
 
 ## The approval over the seasons played; before there are two, the window that explains it.
@@ -350,6 +356,7 @@ func refresh() -> void:
 		layout.set_figure(_figures["capital"], "%.0f" % t["political_capital"], Style.Level.CAUTION if weak else Style.Level.NOTICE, role if weak and role != "" else "Influence")
 		_figures["capital"].tooltip_text = CAPITAL_TEXT if role == "" else "%s\n%s." % [CAPITAL_TEXT, role]
 		layout.set_figure(_figures["stations"], "%d" % t["stations"], Style.Level.CAUTION if int(t["stations"]) == 0 else Style.Level.NOTICE)
+	_window_buttons["economy"].visible = economy_panel != null and economy_panel.unlocked()
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":
@@ -477,6 +484,10 @@ func _rebuild_tool() -> void:
 			explain.open(_price_page))
 	_price_button.theme_type_variation = "LinkLikeButton"
 	_price_button.visible = false
+	_economy_label = _label(_tool_box, "", 12, DIM_TEXT, true)
+	_economy_label.visible = false
+	_economy_label.tooltip_text = "What closes when water is missing, by the rules of the economy. The effect of this work itself is not computed: Preview effect shows what it does for the water."
+	_economy_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	_label(_preview_col, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
 	_update_quote()
 
@@ -515,6 +526,7 @@ func _update_quote() -> void:
 	_hover_label.text = Style.units(_unit_text(_hover_unit) if _hover_unit >= 0 else _tool_hint)
 	var q: Dictionary = controller.quote(_hover_unit)
 	var complete: Dictionary = api.quote(controller.kind(), controller.params())
+	var exposed := ""  # what the economy there has to lose (economy.gd)
 	if q["ok"]:
 		var lines := PackedStringArray()
 		var seasons := int(q["build_seasons"])
@@ -525,6 +537,10 @@ func _update_quote() -> void:
 		lines.append(q["effect"])
 		for w in q["warnings"]:
 			lines.append("Note: " + w)
+		if economy_panel != null:
+			var p: Dictionary = controller.params(_hover_unit)
+			var at := int(p.get("to", p.get("unit", -1)))
+			exposed = economy_panel.exposure_text(controller.tool, PackedInt32Array([at] if at >= 0 else []))
 		_quote_label.text = Style.units("\n".join(lines))
 		_quote_label.add_theme_color_override("font_color", GOOD)
 		_price_page = q.get("price", {}).get("page", "")
@@ -534,6 +550,9 @@ func _update_quote() -> void:
 		_quote_label.add_theme_color_override("font_color", BAD)
 	if _price_button != null and is_instance_valid(_price_button):
 		_price_button.visible = _price_page != ""
+	if _economy_label != null and is_instance_valid(_economy_label):
+		_economy_label.text = Style.units(exposed)
+		_economy_label.visible = exposed != ""
 	_order_button.disabled = not complete["ok"]
 
 
@@ -558,8 +577,20 @@ func show_preview() -> void:
 
 ## Opens one of the windows: research, law, supply, budget.
 func open_window(id: String) -> void:
+	if id == "economy" and not (economy_panel != null and economy_panel.on()):
+		return
 	if _open_window != id:
 		_toggle_window(id)
+
+
+## Fills the open window again and keeps its place (a tab or a fold of it changed: economy.gd).
+func refill(keep_place := true) -> void:
+	var scroll: ScrollContainer = _window.get_meta("scroll")
+	var at := scroll.scroll_vertical if keep_place else 0
+	if _open_window != "":
+		_fill_window()
+		await get_tree().process_frame
+		scroll.scroll_vertical = at
 
 
 func _on_preview() -> void:
@@ -679,6 +710,10 @@ func _fill_window() -> void:
 			_set_title("Food", "Harvests, food trade and the water in it")
 			if food_panel != null:
 				food_panel.fill(self, _window_body)
+		"economy":
+			_set_title("Economy", "Output, states, industries and firms")
+			if economy_panel != null:
+				economy_panel.fill(self, _window_body)
 
 
 ## "+1.25", "-0.40", "0.00" (never "-0.00").
@@ -1220,6 +1255,8 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
+	if economy_panel != null:
+		economy_panel.add_supply_line(_window_body, self)
 	if not idle.is_empty():
 		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
 	_fill_abroad()

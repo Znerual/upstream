@@ -705,3 +705,15 @@ msgstr "eine"
 
 msgid "at least"
 msgstr "ab"
+
+msgid "million"
+msgstr "Mio."
+
+msgid "points"
+msgstr "Punkte"
+
+msgid "insolvent"
+msgstr "insolvent"
+
+msgid "founded"
+msgstr "gegründet"

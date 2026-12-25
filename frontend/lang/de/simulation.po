@@ -3768,10 +3768,6 @@ msgid "no electricity for the pumps and works"
 msgstr "kein Strom für die Pumpen und Werke"
 
 #: sim/upstream-godot/src/water.rs
-msgid "Households"
-msgstr "Haushalte"
-
-#: sim/upstream-godot/src/water.rs
 msgid "Livestock"
 msgstr "Viehhaltung"
 

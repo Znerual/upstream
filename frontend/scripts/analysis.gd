@@ -60,7 +60,7 @@ const SORTS := ["Worst first", "Most people"]
 const NOT_APPLICABLE := 0
 const UNKNOWN := 1
 ## Colours of a match, from just beyond the limit to far beyond it.
-const RAMP := [Style.FOCUS, Style.SERIES_WARM, Style.ALERT]
+const RAMP := Style.RAMP_FIND
 
 ## A region of the list was chosen: the map goes there (main.gd `fly_to`).
 signal region_chosen(unit: int)
