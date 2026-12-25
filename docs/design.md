@@ -559,6 +559,11 @@ then 19-22):
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
     it needs contraction to junctions and routes computed ahead.
 
+29. Avalanches from a layered snowpack and wind drift (research and prototype done 2026-12-25, `docs/research/avalanche.md`, validation 2026-12-25-50; nothing in the game yet):
+    snow layers per unit, band and aspect beside the present snow store, danger level, release and reach. On by default once it matches the record and fits the run time. Phase 1 layers, drift
+    and danger level; phase 2 release with regional clustering and exposed objects (transport links, settlements, power lines, intakes); phase 3 views and works of the player.
+    Later, only if discharge is matched as well: the layered snow in place of the snow store.
+
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads

@@ -79,5 +79,5 @@ loads, the draw is uniform. Real-package test (ignored): `real_country_hazard_hi
 ## 5. Open points
 
 Low priority by design (`docs/design.md` item 22). No supply interruption during a repair, no frazil or anchor ice at
-intakes, no hazard zone plans (the Austrian torrent and avalanche hazard zones are not open data for the whole country),
+intakes, no hazard zone plans (now published by the control service, `docs/research/avalanche.md` section 4; not used yet),
 no river-ice view; the avalanche trigger uses the unit's mean elevation.
