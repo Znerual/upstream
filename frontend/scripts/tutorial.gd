@@ -58,7 +58,7 @@ const STEPS := [
 	{"id": "wells", "part": "Find and fix", "done": "wells", "mark": "build", "title": "Build wells",
 		"text": "Wells are the quickest help for a dry town. The panel below names the price.", "task": "Open Build, choose Wells and click a town on the map."},
 	{"id": "preview", "part": "Find and fix", "done": "preview", "mark": "preview", "title": "Look before you pay",
-		"text": "Grey is the future without the wells, blue with them.", "task": "Press Preview effect."},
+		"text": "The table compares the next seasons with and without the wells.", "task": "Press Preview effect."},
 	{"id": "order", "part": "Find and fix", "done": "order", "mark": "order", "title": "Give the order",
 		"text": "Construction starts when the season ends. The tab Projects shows the queue.", "task": "Press Order."},
 	{"id": "research", "part": "Knowledge and laws", "done": "research", "mark": "research", "title": "Knowledge comes first",

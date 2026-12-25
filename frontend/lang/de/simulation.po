@@ -975,6 +975,34 @@ msgstr "Antrag abgelehnt, {1}"
 msgid "Motion not tabled, {}"
 msgstr "Antrag nicht eingebracht, {1}"
 
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "A station changes what you know about the water, not the water itself."
+msgstr "Eine Messstelle ändert, was du über das Wasser weißt, nicht das Wasser selbst."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the forcing series has ended"
+msgstr "die Wetterreihe ist zu Ende"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "the simulated climate ends here"
+msgstr "das simulierte Klima endet hier"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "the weather record is too short for a preview"
+msgstr "die Wetteraufzeichnung ist zu kurz für eine Vorschau"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "the work has no place"
+msgstr "das Bauwerk hat keinen Ort"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "no weather"
+msgstr "kein Wetter"
+
+#: sim/upstream-godot/src/actions/trial.rs
+msgid "the preview stopped with an internal error"
+msgstr "die Vorschau brach mit einem internen Fehler ab"
+
 #: sim/upstream-godot/src/actions.rs
 msgid "Reservoir {:.1} Mm3 at unit {unit}"
 msgstr "Speicher mit {1} Mio. m³ in Teilgebiet {2}"
@@ -1318,10 +1346,6 @@ msgstr "das Spiel ist zu Ende"
 #: sim/upstream-godot/src/actions.rs
 msgid "the simulated climate ends in {}"
 msgstr "das simulierte Klima endet {1}"
-
-#: sim/upstream-godot/src/actions.rs
-msgid "the forcing series has ended"
-msgstr "die Wetterreihe ist zu Ende"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "no full season left in the forcing"
@@ -1748,10 +1772,6 @@ msgid "Share of the water demand that was delivered in the last season."
 msgstr "Anteil des Wasserbedarfs, der in der letzten Jahreszeit geliefert wurde."
 
 #: sim/upstream-godot/src/analysis_api.rs
-msgid "Missing water"
-msgstr "Fehlendes Wasser"
-
-#: sim/upstream-godot/src/analysis_api.rs
 msgid "Water that was asked for and not delivered, mean of the last season."
 msgstr "Wasser, das verlangt und nicht geliefert wurde, Mittel der letzten Jahreszeit."
 
@@ -1806,10 +1826,6 @@ msgstr "Zustand des Flusses"
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "Ecological status from 1 (high) to 5 (bad). The European target is 2 (good)."
 msgstr "Ökologischer Zustand von 1 (sehr gut) bis 5 (schlecht). Das europäische Ziel ist 2 (gut)."
-
-#: sim/upstream-godot/src/analysis_api.rs
-msgid "Nitrate in the river"
-msgstr "Nitrat im Fluss"
 
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "Fertiliser washed off the fields. The limit for drinking water is 50."
@@ -1902,10 +1918,6 @@ msgstr "Renaturierbarer Fluss"
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "Straightened or walled river that could get a natural bed again."
 msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
-
-#: sim/upstream-godot/src/calendar.rs
-msgid "Winter"
-msgstr "Winter"
 
 #: sim/upstream-godot/src/calendar.rs
 msgid "Spring"
@@ -3478,6 +3490,10 @@ msgstr "die Drossel hielt den stündlichen Abfluss des Orts von bis zu {1} m³/s
 #: sim/upstream-godot/src/time.rs
 msgid "generator is at day {}, the package continues at {next_day}"
 msgstr "der Wettergenerator steht bei Tag {1}, die Karte setzt bei {2} fort"
+
+#: sim/upstream-godot/src/trial_api.rs
+msgid "cannot start the preview: {e}"
+msgstr "die Vorschau lässt sich nicht starten: {1}"
 
 #: sim/upstream-godot/src/views/appearance.rs
 msgid "not applicable"
