@@ -3,9 +3,11 @@
 
 # `danger`: layers of snow and the danger level of the warning regions, for display. `release`: avalanches close transport links in place of the
 # snow rule; needs `danger`. Off, because the release law failed its test (docs/research/avalanche.md, sections 15 and 17).
+# `damage`: avalanches damage the works of a unit on days that fit its danger level and release terrain, in place of the rule of hazards.toml; needs `danger`.
 [switches]
 danger = true
 release = false
+damage = false
 
 # Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
 # quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).

@@ -17,6 +17,7 @@
 //! the day itself and writes one event for every transport link and day, with a duration if it knows one.
 
 pub mod column;
+pub mod damage;
 pub mod danger;
 mod fast;
 pub mod problem;

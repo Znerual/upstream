@@ -3,7 +3,7 @@
 //!
 //! Usage: avalanche_campaign PACKAGE REGIONS END_YEAR SEED OUT.csv [FROM]
 //!
-//! One line per season: date, seconds, and the region days at the levels 1 to 4 and with the problems new snow, wind slab, old snow and wet snow,
+//! Prints the avalanches that can damage works and the damages. One line per season: date, seconds, and the region days at the levels 1 to 4 and with the problems new snow, wind slab, old snow and wet snow,
 //! with the means of snow depth, m, air temperature, degrees C, and rain, mm a day; for all regions, and for those whose release terrain lies in the
 //! mean below and above 2,000 m. With `FROM` it also starts a second model from the snow store of the units on every 1 December and 1 March from that year on, as
 //! an older save does, and prints how fast its levels come back to those of the campaign.
@@ -17,8 +17,30 @@ use upstream_godot::avalanche_game::day_of;
 use upstream_godot::game::{Game, SeasonReport};
 use upstream_godot::package::VARIABLES;
 use upstream_sim::avalanche::{Avalanches, Weather};
+use upstream_sim::hazards::HazardKind;
 
 const SPLIT_M: f64 = 2000.0;
+
+/// Avalanches on the player's units that can damage works, the damages and their repair, by periods of 25 years.
+fn print_damages(c: &Campaign) {
+    let Some(h) = &c.hazards else { return };
+    let mut periods = std::collections::BTreeMap::<i32, (u32, u32, f64)>::new();
+    let of = |year: i32| (year - 1950).div_euclid(25) * 25 + 1950;
+    for (date, _) in h
+        .events
+        .iter()
+        .filter(|(_, e)| e.kind == HazardKind::Avalanche)
+    {
+        periods.entry(of(date.year)).or_default().0 += 1;
+    }
+    for hit in h.hits.iter().filter(|h| h.kind == HazardKind::Avalanche) {
+        let p = periods.entry(of(hit.year)).or_default();
+        (p.1, p.2) = (p.1 + 1, p.2 + hit.repair_meur);
+    }
+    for (from, (days, hits, cost)) in periods {
+        println!("damage from {from}: {days} triggers, {hits} damages, {cost:.1} million EUR");
+    }
+}
 
 /// The model as a save without it, in a year of generated weather, starts it before the coming season.
 fn resume(g: &Game) -> Option<Avalanches> {
@@ -163,6 +185,7 @@ fn main() {
         height.iter().filter(|h| **h > SPLIT_M).count(),
         whole.elapsed().as_secs_f64()
     );
+    print_damages(&c);
     for (name, w) in ["1 December", "1 March"].iter().zip(&weeks) {
         w.print(name);
     }

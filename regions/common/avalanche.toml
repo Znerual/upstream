@@ -24,6 +24,13 @@ snow_mm = 10.0
 large_snow_mm = 20.0
 over_drift = 8.0
 
+# Days on which avalanches can damage the works of a unit (damage.rs), with the switch `damage` of the region: the snowfall of three days of [avalanche] in
+# hazards.toml, on a day with this danger level in the region of the unit, and with this release terrain in the unit in place of its mean height. Estimates,
+# compared with dated avalanches (docs/research/avalanche.md, sections 20 and 21).
+[damage]
+least_level = 3
+least_release_km2 = 2.0
+
 # Release terrain, used when the tables of a package are built (upstream-cli avalanche build).
 [terrain]
 band_from_m = [1000.0, 1500.0, 2000.0, 2500.0]

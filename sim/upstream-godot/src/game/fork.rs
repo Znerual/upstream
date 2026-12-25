@@ -176,6 +176,7 @@ impl Game {
             // A preview never runs the layers of snow: nothing in it reads them.
             avalanches: None,
             avalanche_release: None,
+            avalanche_damage: None,
             avalanche_weather: Vec::new(),
             avalanche_facts: Default::default(),
             household_heat: None,
