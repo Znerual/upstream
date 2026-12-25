@@ -1091,6 +1091,7 @@ dependencies = [
  "toml",
  "upstream-game",
  "upstream-gpu",
+ "upstream-language",
  "upstream-sim",
  "zstd",
 ]
@@ -1105,6 +1106,10 @@ dependencies = [
  "upstream-sim",
  "wgpu",
 ]
+
+[[package]]
+name = "upstream-language"
+version = "0.1.0"
 
 [[package]]
 name = "upstream-sim"

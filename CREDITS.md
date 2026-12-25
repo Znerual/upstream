@@ -33,7 +33,7 @@ affected by the data flags; see the "Packages" column of the data table.
 | godot-rust (gdext) 0.5.6: `godot`, `godot-core`, `godot-ffi`, `godot-macros`, `godot-cell` | MPL-2.0 | file-level copyleft; the sources of these crates are public (<https://github.com/godot-rust/gdext>), nothing of them is modified |
 | wgpu 30 and its dependencies (GPU preview ensembles) | MIT OR Apache-2.0 | see the crate table |
 
-Rust crates linked into `libupstream_godot.so` (the Linux target, `cargo tree -p upstream-godot`, 94 crates besides the four of
+Rust crates linked into `libupstream_godot.so` (the Linux target, `cargo tree -p upstream-godot`, 94 crates besides the five of
 this project; versions in `Cargo.lock`). All are permissive except the MPL-2.0 godot-rust crates above. Their licence texts are
 in the crate sources (<https://crates.io>); a release that wants them in one place can generate them with `cargo about` or
 `cargo license`.
