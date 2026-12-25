@@ -1416,3 +1416,43 @@ fn failed_firms_are_followed_until_they_are_open_again() {
     assert_eq!(l, base.season(&mut None, &d, rules));
     assert!(chain.key.is_empty());
 }
+
+#[test]
+fn a_saved_state_continues_with_closed_imports_and_the_firm_network() {
+    let mut cfg = config(|r| {
+        r.foreign.events.value = true;
+        r.foreign.event_interval_years.value = 1.0;
+        r.foreign.event_share.value = 1.0;
+        r.chains.enabled.value = true;
+    });
+    let e = cfg.economy2.as_mut().expect("economy2.toml");
+    let (mut tables, _) = with_imports(e.model.as_ref().expect("model"));
+    tables.sizes = vec![(1, 8.0, 0.9)];
+    e.model = Some(Arc::new(
+        Model::new(&e.rules, &e.country, tables).expect("model"),
+    ));
+    let long = play(&cfg, &projection(&cfg, 7), 60);
+    let state = |r: &TurnResult| r.state.economy2.clone().expect("state");
+    // Imports were closed, and that cost output.
+    assert!(long.iter().any(|r| state(r).foreign.seasons > 0));
+    let foreign = |r: &TurnResult| {
+        r.economy2
+            .as_ref()
+            .and_then(|e| e.losses.as_ref())
+            .map_or(0.0, |l| l.causes()[FOREIGN])
+    };
+    assert!(long.iter().any(|r| foreign(r) > 0.0));
+    // The state in the middle of a closure holds the stocks of imports, the stream of the closures and the failed firms.
+    let k = long
+        .iter()
+        .position(|r| state(r).foreign.seasons > 0)
+        .expect("a closure");
+    assert_same(&play(&cfg, &long[k].state, 59 - k as u32), &long[k + 1..]);
+    // The switches off: the path without them.
+    let off = config(|_| ());
+    assert!(
+        play(&off, &projection(&off, 7), 60)
+            .iter()
+            .all(|r| foreign(r) == 0.0)
+    );
+}
