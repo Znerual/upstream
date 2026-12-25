@@ -91,9 +91,9 @@ pub(super) fn season_window(date: Date) -> (Ymd, Ymd) {
 /// Start of the id of a simulated item on a front page.
 const ITEM: &str = "item:";
 
-/// Calendar date of a day of a season (0 winter), `YYYY-MM-DD`; the winter starts in the December before.
-fn item_date(year: i32, season: u32, day: u32) -> String {
-    let month = (season * 3 + day.min(90) / 31 + 11) % 12 + 1;
+/// Calendar date of a day of a season, `YYYY-MM-DD`; the winter starts in the December before.
+fn item_date(year: i32, season: Season, day: u32) -> String {
+    let month = (season.first_month() + day.min(90) / 31 - 1) % 12 + 1;
     let year = if month == 12 { year - 1 } else { year };
     format!("{year:04}-{month:02}-{:02}", day.min(90) % 31 % 28 + 1)
 }
@@ -130,7 +130,7 @@ impl Campaign {
                 headline: s.headline,
                 deck: s.deck,
                 story: s.story,
-                date: item_date(page.year, item.season % 4, item.day),
+                date: item_date(page.year, page.season, item.day),
                 weight: s.weight,
                 effects: vec![
                     "The report itself changes nothing; what happened is already counted.".into(),
@@ -215,9 +215,9 @@ mod tests {
 
     #[test]
     fn items_get_a_day_of_their_season() {
-        assert_eq!(item_date(2030, 0, 0), "2029-12-01");
-        assert_eq!(item_date(2030, 0, 90), "2030-02-01");
-        assert_eq!(item_date(2030, 3, 40), "2030-10-10");
+        assert_eq!(item_date(2030, Season::Winter, 0), "2029-12-01");
+        assert_eq!(item_date(2030, Season::Winter, 90), "2030-02-01");
+        assert_eq!(item_date(2030, Season::Autumn, 40), "2030-10-10");
     }
 
     #[test]

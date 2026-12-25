@@ -444,6 +444,9 @@ func _link(parent: Control, link: String) -> void:
 		go = explain.open_target.bind(link)
 	elif not explain.has_cause(link):
 		return
+	elif kind == "loss":
+		# Not why the firm failed: what its industry lost.
+		text = "What its industry lost"
 	var b := _paper_button(parent, text, func():
 		close()
 		go.call())

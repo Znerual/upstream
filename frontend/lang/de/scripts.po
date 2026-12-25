@@ -4760,6 +4760,10 @@ msgid "To the food supply"
 msgstr "Zur Lebensmittelversorgung"
 
 #: frontend/scripts/news.gd
+msgid "What its industry lost"
+msgstr "Was die Branche verlor"
+
+#: frontend/scripts/news.gd
 msgid "Winter %d/%02d"
 msgstr "Winter {1}/{2}"
 
