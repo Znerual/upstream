@@ -1506,6 +1506,9 @@ fn the_views_of_the_chains_keep_the_sums_of_the_table() {
     let played = play(&cfg, &projection(&cfg, 7), 1);
     let s = played[0].state.economy2.as_deref().expect("state");
     let net = model.network_of(s);
+    // The network kept by the model is no change of the model: the checksum of the static data reads its printed form.
+    let fresh = Model::new(&e.rules, &e.country, model.tables.clone()).expect("model");
+    assert_eq!(format!("{fresh:?}"), format!("{model:?}"));
     // One network for the whole campaign.
     let later = play(&cfg, &played[0].state, 12);
     let then = later[11].state.economy2.as_deref().expect("state");

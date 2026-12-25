@@ -88,9 +88,16 @@ pub struct ChainState {
     pub key: Vec<usize>,
 }
 
-/// The network of the last seed asked for.
-#[derive(Debug, Default)]
+/// The network of the last seed asked for. It is no part of what a model is: it shows nothing when the model is printed or
+/// compared, so that filling it does not look like a change of the rules.
+#[derive(Default)]
 pub struct Cache(Mutex<Option<(u64, Arc<Network>)>>);
+
+impl std::fmt::Debug for Cache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Cache")
+    }
+}
 
 const STREAM: u64 = 0x6368_6169_6e73_3031;
 
