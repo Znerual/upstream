@@ -77,7 +77,7 @@ impl Gumbel {
         let variance = maxima.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n;
         let scale = (6.0 * variance).sqrt() / std::f64::consts::PI;
         Self {
-            location: mean - 0.5772 * scale,
+            location: mean - std::f64::consts::EULER_GAMMA * scale,
             scale,
         }
     }
