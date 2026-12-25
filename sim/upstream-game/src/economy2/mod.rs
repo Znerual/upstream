@@ -13,11 +13,14 @@
 //! The path of a campaign is one of many: it depends on the seed of the campaign, and [`Model::fan`] shows the spread. In the
 //! backtest the model does not beat an autoregression (`docs/modules/economy.md`, section 7), so no single path is a forecast.
 
+pub mod chain_view;
+pub mod chains;
 pub mod costs;
 pub mod csv;
 pub mod cycle;
 pub mod estimate;
 pub mod firms;
+pub mod foreign;
 pub mod longrun;
 pub mod partners;
 pub mod price_fit;
@@ -29,6 +32,7 @@ pub mod split;
 pub mod tables;
 #[cfg(test)]
 pub(crate) mod tests;
+pub mod trade;
 pub mod view;
 pub mod water;
 pub mod work_costs;
@@ -88,6 +92,8 @@ pub struct Model {
     water: Vec<f64>,
     electricity: Vec<f64>,
     electricity_homes: f64,
+    /// The firm network of the last seed (`chains.rs`).
+    network: chains::Cache,
 }
 
 fn one() -> f64 {
@@ -136,6 +142,12 @@ pub struct State {
     pub electricity_factor: f64,
     #[serde(default)]
     pub costs: costs::CostState,
+    /// Failed firms that the network follows (`chains.rs`).
+    #[serde(default)]
+    pub chains: chains::ChainState,
+    /// Seeded closures of imports (`foreign.rs`).
+    #[serde(default)]
+    pub foreign: foreign::EventState,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -239,6 +251,12 @@ pub struct Losses {
     /// Loss of a cell by missing deliveries of another, `(cell, supplier, million EUR)`, by falling loss.
     pub links: Vec<(usize, usize, f64)>,
     pub rest_links: f64,
+    /// Of the missing deliveries, those of a failed firm: `(cell, node of the firm network, million EUR)` (`chains.rs`).
+    #[serde(default)]
+    pub firms: Vec<(usize, usize, f64)>,
+    /// Share of the output of the season that a customer with a link to a failed firm loses: `(node, share)` (`chains.rs`).
+    #[serde(default)]
+    pub customers: Vec<(usize, f64)>,
 }
 
 /// Cells and links that [`Losses`] names, and the least part of the sum of all losses that is worth a name.
@@ -280,6 +298,13 @@ impl Losses {
                 out.rest_links += l.2;
             }
         }
+        out.firms = loss
+            .firms
+            .iter()
+            .filter(|x| *x.1 >= LOSS_SHARE * all)
+            .map(|((c, node), x)| (*c, *node, x * scale))
+            .collect();
+        out.customers = loss.customers.iter().map(|(k, x)| (*k, *x)).collect();
         out.direct_meur *= scale;
         out.total_meur *= scale;
         let parts = out.cells.iter_mut().flat_map(|c| c.1.iter_mut());
@@ -451,6 +476,7 @@ impl Model {
                 &rules.firms,
             ),
             baseline: Baseline::new(&tables, &rules.shocks),
+            network: chains::Cache::default(),
             prices: tables
                 .prices
                 .clone()
@@ -503,6 +529,8 @@ impl Model {
         );
         State {
             rng,
+            foreign: foreign::EventState::default(),
+            chains: chains::ChainState::default(),
             cycle: CycleState::default(),
             levels: [0.0; 5],
             area_level: 0.0,
@@ -718,6 +746,7 @@ impl Model {
                 closed: Some(s.power_closed.clone()),
                 ..Outage::default()
             }),
+            foreign: None,
         }
     }
 
@@ -725,6 +754,45 @@ impl Model {
     pub fn state_weight(&self, state: usize) -> f64 {
         let n = self.n();
         self.weight[state * n..(state + 1) * n].iter().sum()
+    }
+
+    /// The firm network of a campaign: that of a seed which stays the same in all its seasons.
+    pub fn network_of(&self, s: &State) -> Arc<chains::Network> {
+        self.network(s.names_seed)
+    }
+
+    /// The firm network of a seed (`chains.rs`): the named firms first, then synthetic ones.
+    pub fn network(&self, seed: u64) -> Arc<chains::Network> {
+        self.network.get(seed, || {
+            let n = self.n();
+            let named: Vec<(usize, f64)> = self
+                .tables
+                .firms
+                .iter()
+                .zip(&self.firms.named_share)
+                .map(|(f, share)| (f.state * n + f.product, *share))
+                .collect();
+            chains::Network::new(
+                &self.baseline,
+                &named,
+                &self.tables.sizes,
+                &self.rules.chains,
+                seed,
+            )
+        })
+    }
+
+    /// Name of a node of the firm network, and whether it is generated; synthetic firms always are.
+    pub fn node_name(&self, net: &chains::Network, node: usize) -> (String, bool) {
+        let x = &net.nodes[node];
+        match x.named {
+            Some(firm) => self.firm_name(firm, 0),
+            None => {
+                let section = &self.tables.products[x.cell % self.n()][..1];
+                let seed = STREAM.rotate_left(29) ^ node as u64;
+                (firms::generated_name(seed, section, &self.names), true)
+            }
+        }
     }
 
     /// Name of a named firm after `generation` successors, and whether it is generated.
@@ -972,8 +1040,28 @@ pub fn step(
         *v *= s.states[c / n].exp();
     }
     let scale = (now[GAP] / 100.0).exp() / value.iter().sum::<f64>();
-    let closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
-    let loss = model.baseline.season(&mut s.shock, &closed, &r.shocks);
+    let mut closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
+    if let (Some(f), true) = (&model.tables.foreign, r.foreign.events.get() && s.active) {
+        let (goods, output) = model.baseline.goods_and_output();
+        closed.foreign = s.foreign.step(f, &r.foreign, &goods, &output, s.names_seed);
+    }
+    let loss = if r.chains.enabled.get() {
+        let net = model.network_of(&s);
+        let most = r.chains.firms_at_once.get();
+        let mut chain = std::mem::take(&mut s.chains);
+        let loss = chain.season(
+            &net,
+            &model.baseline,
+            &mut s.shock,
+            &closed,
+            &r.shocks,
+            most,
+        );
+        s.chains = chain;
+        loss
+    } else {
+        model.baseline.season(&mut s.shock, &closed, &r.shocks)
+    };
     let demand: Vec<f64> = value
         .iter()
         .zip(&model.weight)
@@ -1022,6 +1110,15 @@ pub fn step(
     let q = model
         .firms
         .step(&mut s.firms, &conditions, s.active, &r.firms);
+    if r.chains.enabled.get() {
+        let failed: Vec<usize> = q.failures.iter().map(|f| f.named).collect();
+        s.chains.step(
+            &failed,
+            1.0 - r.firms.takeover_share.get(),
+            r.firms.recovery_per_quarter.get(),
+            r.chains.least_closure.get(),
+        );
+    }
     let mut cells = demand;
     for (g, c) in model.firms.groups.iter().zip(&s.firms.capacity) {
         g.cells.iter().for_each(|(cell, _)| cells[*cell] *= 1.0 + c);

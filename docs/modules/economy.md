@@ -12,8 +12,8 @@ both (section 7). A path of a campaign is one of many plausible ones, drawn from
 the record is simulated and says nothing about the real firm.
 
 Code: `sim/upstream-game/src/economy2/` (`mod.rs` season and couplings, `cycle.rs`, `estimate.rs`, `split.rs`, `shock.rs`, `firms.rs`, `rules.rs`,
-`tables.rs`), `upstream-cli economy build`, `sim/upstream-godot/src/economy2_api.rs`, `pipeline/economy_tables.py` and `economy_firms.py`. Tests:
-`economy2/tests.rs`, `pipeline/tests/test_economy_tables.py`. Checks: `examples/economy2_check.rs`.
+`tables.rs`, `trade.rs`, `foreign.rs`, `chains.rs`, `chain_view.rs`), `upstream-cli economy build`, `sim/upstream-godot/src/economy2_api.rs`, `pipeline/economy_tables.py`, `economy_firms.py` and `chains_tables.py`. Tests:
+`economy2/tests.rs`, `pipeline/tests/test_economy_tables.py`. Checks: `examples/economy2_check.rs`, `economy2_trade.rs`, `economy2_foreign.rs`, `economy2_chains.rs`.
 
 ## 1. Switching it on
 
@@ -53,9 +53,25 @@ National table: `x_i = sum_j a_ij x_j + sum_k d_ik` with domestic coefficients `
 - Output of product `i` in state `s`: national output times local employment; where that is secret, the national remainder is spread by the value added of the section. Every
   group of sections is then scaled to the value added of the regional accounts.
 - Self-supply: augmented Flegg location quotient, `FLQ = CILQ * lambda`, `lambda = [log2(1 + size_s / size)]^delta`, `delta = 0.3` (Flegg et al.; a usual value, not tested for Austria).
-- Trade between states: gravity prior with the distance to the power of -1, fitted to supply and use by RAS.
+- Trade between states: gravity prior with the distance to the power of -1, fitted to supply and use by RAS (other priors: section 2a).
 
-There is no survey of the trade between the states, so this part is an estimate without a check. The largest imbalance of the national table is 0.08 million EUR.
+The largest imbalance of the national table is 0.08 million EUR.
+
+## 2a. Trade between the states against published tables (`trade.rs`)
+
+No measured table of the trade between the states is open to a program (the freight tables of Statistik Austria by state of loading and unloading are in the interactive database only). The estimate was compared with two published estimates
+(validation entry "trade between the states against published tables", `examples/economy2_trade.rs`):
+
+| Target | Present method | Best other candidate |
+|---|---|---|
+| Trade between the NUTS 2 regions of 2013 (PBL; ten groups, from freight statistics): purchases given to another origin | 23.1 % | 9.8 % held out, with exponents fitted by group (delta 0 to 0.4, distance 0.25 to 1.25) |
+| Regional tables of the nine states (Rokicki et al. 2021; offline): share of the domestic sales to other states, error by state | 2.7 points (mean 40.3 against 37.6 %) | 17.2 points with those fitted exponents; 5.1 with the radiation model |
+| The same tables, share of the domestic inputs from other states, error by state | 3.5 points (39.2 against 35.6 %) | 2.9 with the distance to the power -2 |
+
+- The two targets disagree on the self-supply of a state (80 % in the first, about 63 % in the second). The Austrian tables decide: **delta 0.3 and the distance exponent 1 stay**, now with a check of the level by state.
+- By product the estimate is weak in every variant: the sales of a product of a state to the other states correlate with the Austrian tables with 0.2 to 0.3. The model knows how much a state trades with the others, not which product.
+- `[split] trade_prior` (`gravity`, `table`, `radiation`) and `exponents` (by product or prefix) choose another prior when the package is built; `table` reads `state_trade.csv` of the inputs. With the table of PBL the loss of a flood in one state is 0.84 to 0.91 times
+  the direct loss instead of 0.74 to 0.87, because the other states replace less.
 
 ## 3. Business cycle (`cycle.rs`, `estimate.rs`)
 
@@ -102,6 +118,21 @@ In a season every group takes the growth of the year whose quarter was drawn, so
 `Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end. No screen shows them: they explain no decision about water. They belong to a later tab for trade (section 8a).
 A split of the export demand by partner and product was tested and not adopted: validation entry "trade partners and companies of the world".
 
+## 3c. Foreign links by partner and product (`foreign.rs`)
+
+The package holds, when the inputs `io_imports.csv`, `partner_imports.csv` and `partner_exports.csv` exist: `import_coefficients.csv`, the imports of every product per unit of output of the using industry (imports
+of the input-output table), and `partner_shares.csv`, the shares of the groups of partners in the imports and exports of every product (trade in goods by partner, mean of `foreign.share_years` years; services take the
+shares of all goods). A package without them works as before.
+
+- **Input of the solver** (`Disturbance::foreign`, a `foreign::Closure`): the share of the imports of a product from a group that does not arrive, and the share of the export demand of a group that is missing.
+  `shocks.foreign_replacement` of what is missing comes from elsewhere. Imported inputs get stocks of their own in the first season with a closure (as many days as the domestic ones). What is closed cannot be ordered. An industry
+  whose scarcest critical input is an import produces what that stock allows; the loss has the cause `FOREIGN` ("Missing imports" on the page Why) and `Loss::imports` names the product. When the stocks are full again they are
+  dropped. Without a closure nothing changes, to the last bit (test `imports_matter_only_while_some_are_closed`).
+- **Seeded closures** (`foreign.events`, off): in the projection a closure starts with a constant chance (`event_interval_years`), for `event_seasons` seasons, of `event_share` of the imports of one good from one group; the
+  good is drawn by the value of its imports that industries use, the group by its share. The draws come from a stream of their own. Off, because the record gives neither the frequency nor the size (entry 2026-12-25-03).
+- **Exposure**: `economy2_foreign` prints the imported inputs by product and group, the largest imported inputs of an industry and the exports of the states by group. The partner shares are national; no source gives them by state.
+- Checked against the gas study of the Complexity Science Hub (2022) and the output of the manufacturing divisions in 2009, 2021 and 2022 to 2023: `docs/validation`, entry 2026-12-25-03.
+
 ## 4. From demand to the cells
 
 Final demand of each component moves with its level `L_k` (percent against its trend; it returns slowly to the gap so that the structure of the table holds over 75 years). The value added of cell `c` is
@@ -144,7 +175,7 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   The dependence comes from ATC-25 (FEMA 224, 1991, table 6-2; expert judgement for the United States, for an extended outage). A caller that knows the lost output of the season by cell gives it in `Outage::closed` (branch
   `energy/blackstart-1`: `EconomyOutage::closed_cells`, `weekly`); it then replaces the dependence. The missing deliveries of the grid are not counted a second time as a missing input. The cost figure of an outage model must not be
   added to the loss of the solver. No code of the game fills the field yet.
-- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders. The constraint that binds in
+- **Causes** (`Report::losses`): the loss of a cell is split into its closed capacity (flood, shortage of water, outage of electricity, outage of water, in proportion to the closures), missing inputs and missing orders, and, with the foreign links and the firm network (sections 3c, 6b), missing imports and failed firms. The constraint that binds in
   a week takes the loss beyond the closure. A missing input goes to the suppliers of the scarcest input by what each failed to deliver within the refill time of the stocks. The parts add up to the loss (tests `causes_add_up_to_the_loss`). Orders gained from others are negative.
   The report names cells and links above 0.01 % of all losses and keeps the sum of the rest. It is in the turn result and in the save.
 - The page Why shows them (`loss`, `loss:cell`, `docs/modules/explain.md`): the season, then an industry in a state, then the supplier that failed, and so on to the flood or shortage. Amounts are in the size of the economy of that year.
@@ -276,6 +307,24 @@ margin moves around the quartiles of the section with a persistence of 0.7 a yea
 notices, weighted by the number of awards. The table is small (the sample has about 1,770 awards) and not a market share. The choice has no effect on cost, time or the firm. Only names with the legal form of a corporation are used, so that no person is named; the switch to
 generated names applies here too. Other open links between firms are not used.
 
+## 6b. Links between firms (`chains.rs`)
+
+A **synthetic** network of the large firms, drawn from the seed of the campaign; no open source names the suppliers of Austrian firms (entry 2026-12-25-04). It is not saved.
+
+- **Nodes**: the named firms, and for every product the enterprises with 250 and more persons that the named ones leave (`firm_sizes.csv` from Eurostat `sbs_sc_ovw`), with sizes by rank (`chains.size_exponent`) and a state drawn by the
+  output of the product. Their names are generated. All other firms are the rest of their cell.
+- **Links**: a node buys `chains.supplier_share` of every critical input that can be stored from one main supplier, drawn by the trade share of the supplier's state and its size (`chains.degree_on_size`). A supplier sells to its
+  customers no more than its part of the sales of its cell to their state. Electricity and water have no links.
+- **A failure** (`Network::expand`): the failed firm becomes a state of its own with its part of the cell, its customers likewise; the customers buy the share of the link from it and all others what is left of its sales. Every sum
+  of the regional table stays, so with nobody closed the solver loses nothing. `shock.rs` then runs on the larger table with all its rules, and `Expansion::collapse` adds the result up to the cells: cause `FIRM` for the firm's
+  own closed capacity, `Loss::firms` for the deliveries that its customers miss ("Of these, from the failed firm ..." on the page Why).
+- **In the campaign** (`chains.enabled`, off): a named firm that fails in the firm layer is closed by `1 - takeover_share`, opens with `recovery_per_quarter` and is followed while `least_closure` of it is closed; at most
+  `firms_at_once` firms, one per product. Its own lost output stays with the firm layer. Without a failed named firm the solver of the cells runs, to the last bit.
+- **For a stock market**: `Model::network(seed)`, `Network::sales(node)` and `purchases(node)` (counterparts with million EUR a year), `chains::failure` (loss by cell and cause of a closure of a firm, and the share of a season that every
+  customer loses), `Model::node_name`. The switch `firms.names = "generated"` covers the named firms here as everywhere.
+- **Result**: with the stocks and the change of suppliers of the solver the failure of a firm costs what the same closure of its cell costs while its customers buy less than about four fifths of an input from it; above that the loss
+  rises steeply (factor 1.3 at 0.85, 3.5 at 1.0; Diem et al. 2024 find 1.24). The share is not measured, so the coupling is off.
+
 ## 6a. Industrial water (`water.rs`)
 
 Water per unit of output changes by `trend` percent a year at the start of the projection and fades to `long_run_trend`: `ln w(t) = L t + (T + z S - L)(1 - e^(-k t)) / k`, `k = ln 2 / half_life_years`; `z` is drawn once for a campaign.
@@ -356,6 +405,22 @@ This is the rule of the loss model (section 5), not the effect of the work. That
 
 Checks: `economy_checks.gd` (off and on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, without and with the share market (`UPSTREAM_MARKET_CHECK=on`, after `market_fixture.py`), on the invented tables of `frontend/tools/economy_fixture.py`.
 
+## 8b. Views of the supply chains (`chain_view.rs`)
+
+Read-only accessors for a later window (a map of the flows between the states, suppliers and buyers of an industry with the losses, the links of a firm). No window and no Godot API reads them yet.
+
+| Accessor | Content |
+|---|---|
+| `Model::product_sections`, `state_flows(section)` | Deliveries between the states in the table, million EUR a year, `[from * states + to]`, for one section of products or all |
+| `Model::partner_groups`, `import_dependence` | Imports that industries use by product: million EUR, share of all inputs of the product, critical or not, shares of the groups of partners |
+| `Model::export_shares` | Share of the exports of a product by group of partners |
+| `Model::firm_links(state, firm)` | Customers and main suppliers of a named firm in the network of the campaign: node, name, whether the name is generated, cell, million EUR a year. Every link is synthetic |
+| `Model::link_losses(report)` | For the share market (`market::step`, `LinkLoss`): what the failure of a counterpart costs a named firm in the season, log points; empty with the firm network off |
+| `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news; `None` with the firm network off. The news do not read it yet |
+| `Model::loss_without(state, firm, supplier)` | Share of the output of a season that the firm loses when the supplier is closed for it |
+
+The losses by cell, supplier and failed firm are in `Report::losses` (`Losses::links`, `Losses::firms`) and `view.rs`.
+
 ## 9. Parameters
 
 Every value is in `regions/common/economy2.toml` with its status (`measured`, `published`, `estimated`, `game design`) and source; `[replace]` in the table of the region changes any of them. The status of the most important ones:
@@ -369,12 +434,13 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 
 ## 10. Limits
 
-- Trade between the states, the sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
+- The trade between the states is checked against two published estimates that disagree, not against a measurement; by product it is weak (section 2a). The sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
 - The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
 - Named real firms can fail in the simulation, for example Österreichische Post in 2068 in a campaign with seed 1. The interface marks every real name "(simulated)" and gives no reason for the failure, but the sentence still names a real company. This belongs to flag 26 of
   `CREDITS.md`: before a public release the owner decides between real and generated names (`firms.names = "generated"`).
-- Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).
+- A closure of imports hits every user of the product alike and after the stocks at once; the record of 2021 (vehicles down, electronics up) is not reproduced, and the size and frequency of closures are not estimated (section 3c). Imports for final demand do not fall with a closure. The partner shares of imports and exports are those of the country in every state.
+- Firm-to-firm links are synthetic and off (section 6b): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths. One failed firm per product is followed.
 
 ## 11. Decisions of 2026-12-23 and phase 2
 

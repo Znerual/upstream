@@ -116,7 +116,7 @@ impl UpstreamActions {
         let l = r.losses.as_ref();
         d.set("loss", l.map_or(0.0, |l| l.total_meur));
         d.set("loss_direct", l.map_or(0.0, |l| l.direct_meur));
-        let causes = l.map_or([0.0; 6], |l| l.causes());
+        let causes = l.map_or([0.0; economy2::shock::CAUSES], |l| l.causes());
         d.set("causes", &packed(causes.into_iter()));
         d
     }

@@ -256,3 +256,39 @@ fn the_check_names_the_package_and_what_has_changed() {
     assert!(save::path_warning(&gpu).is_some());
     assert!(save::path_warning(&header).is_none());
 }
+
+/// Saves made with the economic model on before the causes "missing imports" and "failed firms" hold six causes of a loss. Their
+/// state is refused when it is read (`save::load` turns the error into "made by another version of the game"); it is never read
+/// into the eight causes of today.
+#[test]
+fn losses_with_the_six_causes_of_older_saves_are_refused() {
+    use upstream_game::economy2::Losses;
+    // An array is written as a list of its values.
+    #[derive(serde::Serialize)]
+    struct Old {
+        direct_meur: f64,
+        total_meur: f64,
+        cells: Vec<(usize, Vec<f64>)>,
+        rest: Vec<f64>,
+        links: Vec<(usize, usize, f64)>,
+        rest_links: f64,
+    }
+    fn old(causes: usize, cells: usize) -> Vec<u8> {
+        let payload = Old {
+            direct_meur: 40.0,
+            total_meur: 52.0,
+            cells: (0..cells).map(|c| (c, vec![1.0; causes])).collect(),
+            rest: vec![0.5; causes],
+            links: vec![(1, 3, 13.0)],
+            rest_links: 0.0,
+        };
+        rmp_serde::to_vec_named(&payload).expect("payload")
+    }
+    for cells in [0, 3] {
+        let error = rmp_serde::from_slice::<Losses>(&old(6, cells)).expect_err("six causes");
+        assert!(error.to_string().contains("length"), "{error}");
+    }
+    // The layout of today without the fields that came later is read, with nothing in them.
+    let now: Losses = rmp_serde::from_slice(&old(8, 3)).expect("eight causes");
+    assert!(now.firms.is_empty() && now.customers.is_empty() && now.cells.len() == 3);
+}

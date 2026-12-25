@@ -35,8 +35,10 @@ fan_paths = { value = 200, status = "game design", source = "Number of paths of 
 
 # Used only when the tables of a package are built (upstream-cli economy build).
 [split]
-location_quotient_exponent = { value = 0.3, status = "estimated", source = "Delta of the Flegg location quotient, a usual value of the literature; the multiplier inside a state is 1.31 with 0.3, 1.38 with 0.2 and 1.25 with 0.4 (docs/research/economy-model.md). No Austrian table by states exists to test it." }
+location_quotient_exponent = { value = 0.3, status = "estimated", source = "Delta of the Flegg location quotient, a usual value of the literature; the multiplier inside a state is 1.31 with 0.3, 1.38 with 0.2 and 1.25 with 0.4 (docs/research/economy-model.md). Checked on 2026-12-25 against the regional tables of the nine states (Rokicki et al. 2021, offline): share of the domestic sales to other states 40.3 against 37.6 %, error by state 2.7 points; 6.0 with 0.2 and 10.9 with 0.4 (examples/economy2_trade.rs)." }
 distance_exponent = { value = 1.0, status = "estimated", source = "Exponent of the distance in the gravity prior of the trade between states; no survey of the trade between the states exists." }
+trade_prior = { value = "gravity", status = "estimated", source = "gravity, table (state_trade.csv: trade between the NUTS 2 regions of 2013, PBL) or radiation (Simini et al. 2012). Against the regional tables of the nine states (Rokicki et al. 2021, offline) the gravity prior with the two exponents above gives the share of the domestic sales that goes to other states with an error of 2.7 points by state; the table of PBL and the exponents fitted to it give 17 points, the radiation model 5 (examples/economy2_trade.rs, docs/modules/economy.md, section 2a)." }
+exponents = { value = {}, status = "estimated", source = "Exponents [location quotient, distance] by product or prefix that replace the two above. Empty: the values fitted to the table of PBL (0.0 to 0.4 and 0.25 to 1.25) fail against the regional tables of the states (economy2_trade)." }
 
 [states]
 growth_deviation = { value = 1.5, status = "measured", source = "Only for a package without state_shocks.csv: standard deviation of the yearly growth of a state against the country that its structure does not explain, 2001 to 2024 without 2020 to 2022 (examples/economy2_states.rs)." }
@@ -49,6 +51,7 @@ import_replacement = { value = 0.25, status = "game design", source = "Share of 
 supplier_change_per_week = { value = 0.1, status = "game design", source = "Speed at which buyers move orders away from a supplier that delivers less." }
 supplier_return_per_week = { value = 0.05, status = "game design", source = "Speed at which they return after the loss of capacity." }
 stock_refill_weeks = { value = 4.0, status = "estimated", source = "Pichler et al. 2022, inventory adjustment (arXiv 2102.09608, eq. 2), order of size." }
+foreign_replacement = { value = 0.25, status = "game design", source = "Share of a missing import that other partners or domestic producers replace within the season; the same share as import_replacement. Boehm, Flaaen and Pandalai-Nayar (2019, Review of Economics and Statistics 101) find almost no replacement of Japanese inputs in the months after the earthquake of 2011 for the affiliates of Japanese firms; other buyers replace more." }
 critical_share = { value = 0.001, status = "game design", source = "A good or energy above 0.1 % of the cost stops production when it is missing (between Leontief and linear, Pichler et al. 2022)." }
 storable_sections = { value = "ABCD", status = "game design", source = "Goods can be stored, services cannot (Hallegatte 2014)." }
 not_storable = { value = ["D", "E36"], status = "published", source = "Electricity and water cannot be stored by their users (Hallegatte 2014, class 1)." }
@@ -183,3 +186,22 @@ bank_filtration = { value = 0.4, status = "estimated", source = "As the well." }
 pipeline = { value = 0.3, status = "estimated", source = "Pumping over 100 km; no source was found." }
 desalination = { value = 0.45, status = "estimated", source = "At least 45 % of the running cost of sea water plants (Danfoss, maker of pumps, web page; not a neutral source)." }
 injection_well = { value = 0.3, status = "estimated", source = "Pumping and treatment; no source was found." }
+
+# Foreign links by partner and product (foreign.rs, docs/modules/economy.md, section 3c).
+[foreign]
+share_years = { value = 3, status = "game design", source = "Years of trade by partner (Eurostat Comext) whose mean gives the shares of the groups of partners in the imports and exports of a product." }
+events = { value = false, status = "game design", source = "Seeded closures of imports in the years of the projection. Off: the record does not give the size of a closure, and in two of the three episodes checked the closure does not improve the output by industry (docs/validation, entry 2026-12-25-03)." }
+event_interval_years = { value = 15.0, status = "game design", source = "Two episodes with missing imported inputs in the 31 years of the record of Austria, 1995 to 2026: semiconductors 2021 and natural gas 2022. A count of two gives no more than the order of magnitude." }
+event_share = { value = 0.3, status = "game design", source = "Share of the imports of the drawn product from the drawn group of partners that does not arrive. Not estimated; with the stocks of 30 days a smaller share that lasts a year closes no output." }
+event_seasons = { value = 4, status = "game design", source = "The shortage of semiconductors lasted from early 2021 into 2022, the fall of the gas deliveries from mid 2022 through 2023." }
+
+# Links between firms (chains.rs, docs/modules/economy.md, section 6b). The network is synthetic.
+[chains]
+enabled = { value = false, status = "game design", source = "Failures of named firms pass through the firm network in the campaign. Off: with the stocks and the change of suppliers of the solver the failure of a firm costs what the same closure of its cell costs as long as its customers buy less than about four fifths of an input from it, and the share is not measured for Austria (docs/validation, entry 2026-12-25-04)." }
+supplier_share = { value = 0.5, status = "game design", source = "Share of a critical input that a firm buys from its main supplier. Not measured for Austria: no open source holds supplier links. The loss does not depend on it below about 0.8 (entry 2026-12-25-04)." }
+size_exponent = { value = 1.0, status = "published", source = "Sizes of firms fall with the rank to the power -1 (Zipf): Axtell (2001), Zipf distribution of U.S. firm sizes, Science 293, tail exponent 1.06." }
+degree_on_size = { value = 0.33, status = "published", source = "The number of customers of a firm rises with its sales to the power 0.31 to 0.36: Bacilieri, Borsos, Astudillo-Estevez and Lafond (2026), Firm-level production networks: what do we (really) know?, Journal of Economic Dynamics and Control 187." }
+firms_per_product = { value = 60, status = "game design", source = "Most synthetic large firms of one product; the number itself is that of the enterprises with 250 and more persons (Eurostat sbs_sc_ovw) less the named firms." }
+cell_cap = { value = 0.9, status = "game design", source = "Largest share of the named and synthetic firms in the output of a cell." }
+firms_at_once = { value = 2, status = "game design", source = "Failed firms that the solver follows at once, the largest first and one per product; the cost of a season grows with the square of the states added." }
+least_closure = { value = 0.05, status = "game design", source = "A failed firm is followed until less than this share of it is closed (the recovery of the firm layer)." }

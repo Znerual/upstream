@@ -542,6 +542,9 @@ then 19-22):
     The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
     choices are values in `regions/common/economy2.toml`. The Economy window (overview, states, industries, firms; `economy.md`, section 8a) shows it in games that run it. Open: the effect of a planned work on the economy (a second run of the season), supplier names from procurement notices, equity of real firms from the company register,
     the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
+    Supply chains (2026-12-25, `docs/research/supply-chains.md`, validation 2026-12-25-02 to -04): the trade between the states is checked against two published tables and kept
+    (switch `split.trade_prior`); imports by product and group of partners can be closed in the solver, seeded closures are built and off (`foreign.events`); a synthetic network of
+    1,233 large firms follows the failure of a named firm, off (`chains.enabled`), because its effect rests on an unmeasured share. No open source names supplier links of Austrian firms.
 
 27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
     measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves

@@ -147,6 +147,8 @@ impl Regions {
     }
 }
 
+pub use super::trade::Prior;
+
 /// Settings of the split.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SplitSettings {
@@ -173,7 +175,7 @@ fn normal(v: &[f64]) -> Vec<f64> {
 }
 
 /// Distance between two positions, km (plane approximation).
-fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
+pub(super) fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
     let mid = f64::midpoint(a.0, b.0).to_radians();
     let (dy, dx) = (a.0 - b.0, (a.1 - b.1) * mid.cos());
     111.0 * (dy * dy + dx * dx).sqrt()
@@ -181,6 +183,16 @@ fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
 
 /// Splits the national table over the states (module documentation).
 pub fn split(t: &National, r: &Regions, s: &SplitSettings) -> Result<Split, String> {
+    split_with(t, r, s, &Prior::default())
+}
+
+/// As [`split`], with the prior of the trade between the states of `p` (`trade.rs`).
+pub fn split_with(
+    t: &National,
+    r: &Regions,
+    s: &SplitSettings,
+    p: &Prior,
+) -> Result<Split, String> {
     let (n, m) = (t.n(), r.m());
     let sector: Vec<usize> = t
         .products
@@ -274,13 +286,15 @@ pub fn split(t: &National, r: &Regions, s: &SplitSettings) -> Result<Split, Stri
     let gva: Vec<f64> = (0..m)
         .map(|st| r.sectors.iter().map(|(_, v)| v[st]).sum())
         .collect();
-    let lambda: Vec<f64> = normal(&gva)
-        .iter()
-        .map(|x| (1.0 + x).log2().powf(s.delta))
-        .collect();
+    let size_share = normal(&gva);
     let total: f64 = size.iter().sum();
     let quotient = |i: usize, st: usize| share[i][st] / (size[st] / total);
     for i in 0..n {
+        let (delta, beta) = p.exponents(&t.products[i], s);
+        let lambda: Vec<f64> = size_share
+            .iter()
+            .map(|x| (1.0 + x).log2().powf(delta))
+            .collect();
         let use_of = |j: usize, st: usize| a[i * n + j] * out.output[st * n + j];
         let home = |st: usize| -> f64 {
             [CONSUMPTION, INVESTMENT, GOVERNMENT, OTHER]
@@ -330,10 +344,7 @@ pub fn split(t: &National, r: &Regions, s: &SplitSettings) -> Result<Split, Stri
                     if o == st {
                         0.0
                     } else {
-                        supply[o]
-                            / distance(r.position[o], r.position[st])
-                                .max(30.0)
-                                .powf(s.beta)
+                        supply[o] / distance(r.position[o], r.position[st]).max(30.0).powf(beta)
                     }
                 })
                 .collect();
@@ -347,6 +358,7 @@ pub fn split(t: &National, r: &Regions, s: &SplitSettings) -> Result<Split, Stri
                 .max(1e-12);
             }
         }
+        p.replace(&t.products[i], &r.position, &supply, &demand, &mut k);
         for _ in 0..500 {
             for o in 0..m {
                 let f = supply[o] / k[o * m..(o + 1) * m].iter().sum::<f64>();

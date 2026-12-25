@@ -751,7 +751,9 @@ pub fn resolve_turn_with(
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
     // The share market reads the season of the economic model, off by default.
-    let market = crate::market::step(cfg, &mut st, cycle_before, eco2.as_ref(), &[]);
+    // Losses of listed firms by the failure of a counterpart; empty without the firm network of the economic model.
+    let links = crate::economy2::model(cfg).map_or_else(Vec::new, |m| m.link_losses(eco2.as_ref()));
+    let market = crate::market::step(cfg, &mut st, cycle_before, eco2.as_ref(), &links);
     crate::market::feedback(cfg, &mut st);
     st.links.potential_factor = potential_factor;
     st.economy.applied_factor = st.economy.factor();

@@ -282,6 +282,8 @@ pub(super) struct LossView<'a> {
     pub losses: &'a Losses,
     /// False: a year of the record, whose output does not change.
     pub active: bool,
+    /// Missing deliveries of a failed firm: `(cell, name of the firm, million EUR)`.
+    pub firms: Vec<(usize, String, f64)>,
 }
 
 impl<'a> LossView<'a> {
@@ -290,7 +292,20 @@ impl<'a> LossView<'a> {
         let report = ctx.outcome.turn.economy2.as_ref()?;
         let losses = report.losses.as_ref()?;
         let size = losses.total_meur.abs().max(losses.direct_meur);
+        // The firm that failed is the one before the successor of today.
+        let generation = ctx.campaign.state().economy2.as_deref();
+        let firms = losses
+            .firms
+            .iter()
+            .filter(|f| f.1 < model.tables.firms.len())
+            .map(|(cell, firm, x)| {
+                let now = generation.and_then(|s| s.firms.generation.get(*firm).copied());
+                let before = now.unwrap_or(0).saturating_sub(1);
+                (*cell, model.firm_name(*firm, before).0, *x)
+            })
+            .collect();
         (size >= LEAST_LOSS_MEUR).then(|| Self {
+            firms,
             products: &model.tables.products,
             states: model
                 .tables
@@ -316,6 +331,8 @@ const LOSS_FIGURES: [&str; CAUSES] = [
     "figure.loss_water",
     "figure.loss_input",
     "figure.loss_orders",
+    "figure.loss_foreign",
+    "figure.loss_firm",
 ];
 
 pub(super) struct Builder<'a, 'b> {
@@ -581,6 +598,17 @@ impl Builder<'_, '_> {
             } else {
                 rest += x;
             }
+        }
+        for (_, firm, x) in v.firms.iter().filter(|f| f.0 == cell).take(MOST) {
+            page.links.push(Link {
+                id: String::new(),
+                text: self.ctx.text("link.supplier_firm", &[("firm", firm)]),
+                value: self.ctx.text("meur", &[("n", &meur(*x))]),
+                share: Some(x / all.max(1e-9)),
+                source: Source::Estimated,
+                units: Vec::new(),
+                open: String::new(),
+            });
         }
         if rest >= 0.05 {
             page.rest = self.ctx.text("loss_of.others", &[("n", &meur(rest))]);

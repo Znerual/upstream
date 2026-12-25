@@ -25,6 +25,7 @@
 
 use std::collections::BTreeMap;
 
+use super::foreign::{Closure, Foreign};
 use super::rules::{self, ShockRules};
 use super::split::EXPORTS;
 use super::tables::Tables;
@@ -33,14 +34,17 @@ use super::tables::Tables;
 pub const WEEKS: usize = 13;
 
 /// Causes of a loss, the index of [`Loss::parts`]: closed by a flood, by a shortage of water, by an outage of electricity, by an outage of
-/// the water supply; missing inputs; missing orders (negative: orders gained from others).
-pub const CAUSES: usize = 6;
+/// the water supply; missing inputs; missing orders (negative: orders gained from others); missing imports; closed by the failure or
+/// closure of a single firm (`chains.rs`).
+pub const CAUSES: usize = 8;
 pub const FLOOD: usize = 0;
 pub const SHORTAGE: usize = 1;
 pub const ELECTRICITY: usize = 2;
 pub const WATER: usize = 3;
 pub const INPUT: usize = 4;
 pub const ORDERS: usize = 5;
+pub const FOREIGN: usize = 6;
+pub const FIRM: usize = 7;
 
 /// What closes capacity in a season, shares of the capacity of every cell (`state * products + product`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -48,6 +52,8 @@ pub struct Disturbance {
     pub flood: Vec<f64>,
     pub shortage: Vec<f64>,
     pub outage: Option<Outage>,
+    /// Imports that do not arrive and demand from abroad that is missing (`foreign.rs`); needs the foreign tables of the package.
+    pub foreign: Option<Closure>,
 }
 
 /// Outage of supplies that nobody can store, by state and week (`state * WEEKS + week`), share of the demand served, 0 to 1; an empty
@@ -70,6 +76,7 @@ impl Disturbance {
             shortage: vec![0.0; closed.len()],
             flood: closed,
             outage: None,
+            foreign: None,
         }
     }
 
@@ -110,21 +117,24 @@ impl Outage {
 /// The undisturbed week of a regional table.
 #[derive(Clone, Debug)]
 pub struct Baseline {
-    n: usize,
-    m: usize,
+    pub(super) n: usize,
+    pub(super) m: usize,
     /// Coefficients `a[i * n + j]` above zero by using industry: `(supplier, value, critical)`.
-    inputs: Vec<Vec<(usize, f64, bool)>>,
+    pub(super) inputs: Vec<Vec<(usize, f64, bool)>>,
     /// Weekly output, final demand of the state's buyers and exports by cell (`state * n + product`).
-    output: Vec<f64>,
-    home: Vec<f64>,
-    exports: Vec<f64>,
-    value_added: Vec<f64>,
-    trade: Vec<f64>,
-    storable: Vec<bool>,
+    pub(super) output: Vec<f64>,
+    pub(super) home: Vec<f64>,
+    pub(super) exports: Vec<f64>,
+    pub(super) value_added: Vec<f64>,
+    pub(super) trade: Vec<f64>,
+    pub(super) storable: Vec<bool>,
     /// Dependence of every product on electricity and on water, share of the output lost without it.
-    dependence: [Vec<f64>; 2],
+    pub(super) dependence: [Vec<f64>; 2],
     /// Products that carry electricity and water.
-    carriers: [Option<usize>; 2],
+    pub(super) carriers: [Option<usize>; 2],
+    /// Foreign links and the imported inputs above zero by using industry, `(product, coefficient, critical)`; `None` in a package
+    /// without them.
+    pub(super) foreign: Option<Abroad>,
 }
 
 /// Stocks and trade shares while a disturbance lasts.
@@ -132,18 +142,25 @@ pub struct Baseline {
 pub struct ShockState {
     /// Stock (goods) or last delivery (services) of every input of every cell, in the order of `Baseline::inputs`, relative to
     /// the use of an undisturbed week.
-    store: Vec<f64>,
-    trade: Vec<f64>,
+    pub(super) store: Vec<f64>,
+    pub(super) trade: Vec<f64>,
     /// Output of the last week by cell over the undisturbed one.
-    activity: Vec<f64>,
+    pub(super) activity: Vec<f64>,
     /// Share of its orders of product `i` that state `s` did not get from state `r`, summed over the weeks a stock remembers (services:
     /// the last week), `(i * m + r) * m + s`: the cause of a missing input.
     #[serde(default)]
-    missed: Vec<f64>,
+    pub(super) missed: Vec<f64>,
+    /// Stocks of the imported inputs of every cell, in the order of the imported inputs, weeks of use; empty while no import was
+    /// closed.
+    #[serde(default)]
+    pub(super) imported: Vec<f64>,
     /// Direct and total loss since the disturbance began, million EUR of value added.
     pub direct_meur: f64,
     pub total_meur: f64,
 }
+
+/// Foreign links, the imported inputs of every industry as `(product, coefficient, critical)`, and the share replaced.
+type Abroad = (Foreign, Vec<Vec<(usize, f64, bool)>>, f64);
 
 /// Losses of a season.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -156,6 +173,12 @@ pub struct Loss {
     pub parts: Vec<[f64; CAUSES]>,
     /// The part [`INPUT`] by `(cell, supplying cell)`, million EUR.
     pub links: BTreeMap<(usize, usize), f64>,
+    /// The part [`FOREIGN`] by `(cell, imported product)`, million EUR.
+    pub imports: BTreeMap<(usize, usize), f64>,
+    /// Of the part [`INPUT`], what a failed firm did not deliver, by `(cell, node of the network)`, million EUR (`chains.rs`).
+    pub firms: BTreeMap<(usize, usize), f64>,
+    /// Share of the output of the season that a customer with a link to a failed firm loses, by node (`chains.rs`).
+    pub customers: BTreeMap<usize, f64>,
 }
 
 impl Baseline {
@@ -206,7 +229,38 @@ impl Baseline {
                     .collect()
             }),
             carriers: ["D", "E36"].map(|c| products.iter().position(|p| p == c)),
+            foreign: t.foreign.as_ref().map(|f| {
+                let list = (0..n)
+                    .map(|j| {
+                        (0..n)
+                            .filter(|i| f.imports[i * n + j] > 0.0)
+                            .map(|i| {
+                                let a = f.imports[i * n + j];
+                                (i, a, goods[i] && a > rules.critical_share.value)
+                            })
+                            .collect()
+                    })
+                    .collect();
+                (f.clone(), list, rules.foreign_replacement.value)
+            }),
         }
+    }
+
+    /// Some industry stops without the import of this product.
+    pub fn import_is_critical(&self, product: usize) -> bool {
+        self.foreign.as_ref().is_some_and(|f| {
+            f.1.iter()
+                .flatten()
+                .any(|(i, _, critical)| *i == product && *critical)
+        })
+    }
+
+    /// Which products are goods, and the output of every product in a week.
+    pub fn goods_and_output(&self) -> (Vec<bool>, Vec<f64>) {
+        let output = (0..self.n)
+            .map(|i| (0..self.m).map(|s| self.output[s * self.n + i]).sum())
+            .collect();
+        (self.storable.clone(), output)
     }
 
     /// Value added of an undisturbed season, million EUR.
@@ -214,7 +268,7 @@ impl Baseline {
         WEEKS as f64 * self.value_added.iter().sum::<f64>()
     }
 
-    fn undisturbed(&self, rules: &ShockRules) -> ShockState {
+    pub(super) fn undisturbed(&self, rules: &ShockRules) -> ShockState {
         let days = rules.stock_days.value / 7.0;
         let spare = 1.0 + rules.spare_capacity.value;
         ShockState {
@@ -225,6 +279,7 @@ impl Baseline {
             trade: self.trade.clone(),
             activity: vec![1.0; self.n * self.m],
             missed: vec![0.0; self.trade.len()],
+            imported: Vec::new(),
             direct_meur: 0.0,
             total_meur: 0.0,
         }
@@ -279,13 +334,28 @@ impl Baseline {
             .flat_map(|w| w.iter().zip(&self.value_added))
             .map(|((_, c), v)| (WEEKS / weeks.len()) as f64 * c * v)
             .sum();
-        if direct_season <= 0.0 && state.is_none() {
+        // From abroad: share of the imports of every product that arrives, and of the export demand that remains.
+        let abroad =
+            self.foreign
+                .as_ref()
+                .zip(d.foreign.as_ref())
+                .and_then(|((f, _, replacement), c)| {
+                    c.is_active()
+                        .then(|| (f.arriving(c, *replacement), f.ordering(c)))
+                });
+        if direct_season <= 0.0 && state.is_none() && abroad.is_none() {
             return loss;
         }
         let mut s = state.take().unwrap_or_else(|| self.undisturbed(rules));
         s.direct_meur += direct_season;
         // A save from before the causes were kept.
         s.missed.resize(self.trade.len(), 0.0);
+        let days_of_stock = rules.stock_days.value / 7.0;
+        let imported = self.foreign.as_ref().map(|f| &f.1);
+        if let (Some(list), true) = (imported, abroad.is_some() && s.imported.is_empty()) {
+            s.imported = vec![days_of_stock; m * list.iter().map(Vec::len).sum::<usize>()];
+        }
+        let foreign_stocks = imported.filter(|_| !s.imported.is_empty());
         let days = rules.stock_days.value / 7.0;
         let (spare, refill) = (
             1.0 + rules.spare_capacity.value,
@@ -311,6 +381,11 @@ impl Baseline {
                 }
             }
             let mut demand = self.exports.clone();
+            if let Some((_, ordering)) = &abroad {
+                for (c, x) in demand.iter_mut().enumerate() {
+                    *x *= ordering[c % n];
+                }
+            }
             for i in 0..n {
                 for r in 0..m {
                     for st in 0..m {
@@ -321,6 +396,7 @@ impl Baseline {
             }
             // 2. Output.
             let mut k = 0;
+            let mut kf = 0;
             let mut fill = vec![1.0; n * m];
             for st in 0..m {
                 for (j, list) in self.inputs.iter().enumerate() {
@@ -333,6 +409,17 @@ impl Baseline {
                             (limit, scarce) = (s.store[k], *i);
                         }
                         k += 1;
+                    }
+                    // An imported input that is scarcer than every domestic one.
+                    let mut from_abroad = None;
+                    if let Some(lists) = foreign_stocks {
+                        for (i, _, critical) in &lists[j] {
+                            if *critical && s.imported[kf] < limit {
+                                limit = s.imported[kf];
+                                from_abroad = Some(*i);
+                            }
+                            kf += 1;
+                        }
                     }
                     let (causes, c) = &closed[cell];
                     let c = *c;
@@ -364,7 +451,13 @@ impl Baseline {
                         }
                     }
                     let more = lost - direct;
-                    if more > 0.0 && limit * x0 <= demand[cell].min(capacity) {
+                    if let (true, Some(i)) = (
+                        more > 0.0 && limit * x0 <= demand[cell].min(capacity),
+                        from_abroad,
+                    ) {
+                        parts[FOREIGN] += more;
+                        *loss.imports.entry((cell, i)).or_default() += more;
+                    } else if more > 0.0 && limit * x0 <= demand[cell].min(capacity) {
                         parts[INPUT] += more;
                         let at = |r: usize| (scarce * m + r) * m + st;
                         let missed: f64 = (0..m).map(|r| s.missed[at(r)]).sum();
@@ -422,6 +515,23 @@ impl Baseline {
                     }
                 }
             }
+            // Stocks of the imported inputs: what arrives, minus use.
+            if let Some(lists) = foreign_stocks {
+                let mut kf = 0;
+                for st in 0..m {
+                    for (j, list) in lists.iter().enumerate() {
+                        let used = s.activity[st * n + j];
+                        for (i, ..) in list {
+                            let g = abroad.as_ref().map_or(1.0, |a| a.0[*i]);
+                            // What is closed abroad cannot be ordered: the arrivals are at most the open share of the normal flow.
+                            let order = (1.0 + (days - s.imported[kf]) / refill).max(0.0);
+                            let arrives = if g < 1.0 { order.min(g) } else { order };
+                            s.imported[kf] = (s.imported[kf] + arrives - used).max(0.0);
+                            kf += 1;
+                        }
+                    }
+                }
+            }
             // 5. Suppliers.
             let change = rules.supplier_change_per_week.value;
             let back = rules.supplier_return_per_week.value;
@@ -474,7 +584,11 @@ impl Baseline {
                 .iter()
                 .zip(&self.trade)
                 .all(|(a, b)| (a - b).abs() < 0.01);
-        if direct_season > 0.0 || !calm {
+        // The stocks of imports are full again: they are no longer followed.
+        if abroad.is_none() && s.imported.iter().all(|x| (x - days).abs() < 1e-3 * days) {
+            s.imported.clear();
+        }
+        if direct_season > 0.0 || !calm || abroad.is_some() || !s.imported.is_empty() {
             *state = Some(s);
         }
         loss

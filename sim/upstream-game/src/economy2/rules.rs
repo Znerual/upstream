@@ -107,6 +107,22 @@ pub struct CycleRules {
 pub struct SplitRules {
     pub location_quotient_exponent: Sourced<f64>,
     pub distance_exponent: Sourced<f64>,
+    /// What spreads the trade between the states before the fit to supply and use (`trade.rs`).
+    pub trade_prior: Sourced<TradePrior>,
+    /// Exponents `[location quotient, distance]` by product or prefix that replace the two above.
+    pub exponents: Sourced<BTreeMap<String, (f64, f64)>>,
+}
+
+/// Prior of the trade between the states.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TradePrior {
+    /// Supply over a power of the distance.
+    Gravity,
+    /// The shares of `state_trade.csv` of the inputs for the products that it covers, gravity for the others.
+    Table,
+    /// The radiation model.
+    Radiation,
 }
 
 impl SplitRules {
@@ -115,6 +131,22 @@ impl SplitRules {
             delta: self.location_quotient_exponent.get(),
             beta: self.distance_exponent.get(),
         }
+    }
+
+    /// The prior of the rules; `table` is the text of `state_trade.csv`, read only for [`TradePrior::Table`].
+    pub fn prior(
+        &self,
+        table: impl FnOnce() -> Result<String, String>,
+        codes: &[u32],
+    ) -> Result<super::trade::Prior, String> {
+        Ok(super::trade::Prior {
+            exponents: self.exponents.value.clone(),
+            table: match self.trade_prior.value {
+                TradePrior::Table => Some(super::trade::Table::parse(&table()?, codes)?),
+                _ => None,
+            },
+            radiation: self.trade_prior.value == TradePrior::Radiation,
+        })
     }
 }
 
@@ -138,6 +170,8 @@ pub struct ShockRules {
     pub stock_refill_weeks: Sourced<f64>,
     /// Smallest technical coefficient of a critical input.
     pub critical_share: Sourced<f64>,
+    /// Share of a missing import that other sources replace (`foreign.rs`).
+    pub foreign_replacement: Sourced<f64>,
     /// Section letters of products that can be stored.
     pub storable_sections: Sourced<String>,
     /// Products that cannot be stored although their section can.
@@ -306,6 +340,8 @@ pub struct Rules {
     pub jobs: JobRules,
     pub water_costs: WaterCostRules,
     pub work_costs: WorkCostRules,
+    pub foreign: super::foreign::ForeignRules,
+    pub chains: super::chains::ChainRules,
 }
 
 /// Firm demography of a section.
@@ -449,6 +485,11 @@ fn check(r: &Rules) -> Result<(), String> {
         ),
         ("shocks.spare_capacity", s.spare_capacity.value),
         ("shocks.import_replacement", s.import_replacement.value),
+        ("shocks.foreign_replacement", s.foreign_replacement.value),
+        ("foreign.event_share", r.foreign.event_share.value),
+        ("chains.supplier_share", r.chains.supplier_share.value),
+        ("chains.cell_cap", r.chains.cell_cap.value),
+        ("chains.least_closure", r.chains.least_closure.value),
         (
             "shocks.supplier_change_per_week",
             s.supplier_change_per_week.value,

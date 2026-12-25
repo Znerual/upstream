@@ -2144,6 +2144,14 @@ msgid "Missing orders"
 msgstr "Fehlende Aufträge"
 
 #: frontend/scripts/economy.gd
+msgid "Missing imports"
+msgstr "Fehlende Importe"
+
+#: frontend/scripts/economy.gd
+msgid "Failed firms"
+msgstr "Ausgefallene Unternehmen"
+
+#: frontend/scripts/economy.gd
 msgid "Lost output"
 msgstr "Verlust"
 

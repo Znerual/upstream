@@ -8,12 +8,13 @@ use std::path::Path;
 use super::csv::{Csv, quote};
 use super::cycle::{self, Coefficient, Quarter, SHOCKS, Shock, VARIABLES};
 use super::estimate::{self, Record};
+use super::foreign::Foreign;
 use super::partners::{self, Groups, WorldCompany};
 use super::price_fit::{PriceData, PriceRecord, Shares, consumer_weights};
 use super::prices::{self, Costs};
 use super::regional::StateRecord;
 use super::rules::Rules;
-use super::split::{COMPONENTS, National, Regions, Split, SplitSettings, component, split};
+use super::split::{COMPONENTS, National, Regions, Split, SplitSettings, component, split_with};
 
 /// A state of the country.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,6 +86,10 @@ pub struct Tables {
     pub builders: Vec<(String, f64)>,
     /// Workplaces of every unit by state: `(unit, state, workplaces)`.
     pub units: Vec<(usize, usize, f64)>,
+    /// Foreign links by partner and product; `None` in a package made without them.
+    pub foreign: Option<Foreign>,
+    /// Large firms by product: `(product, number, share of the turnover)`; empty in a package without `firm_sizes.csv`.
+    pub sizes: Vec<(usize, f64, f64)>,
 }
 
 /// Files of a package, in the order of [`Tables::parse`].
@@ -235,6 +240,8 @@ pub struct Built {
     pub prices: Costs,
     pub state_shocks: Vec<(i32, Vec<f64>)>,
     pub partners: Option<Groups>,
+    /// Foreign links by partner and product; `None` without their inputs.
+    pub foreign: Option<Foreign>,
 }
 
 /// Reads the inputs in `dir`, splits the table of `year` over the states.
@@ -288,7 +295,8 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
         sectors,
         persons,
     };
-    let cells = split(&national, &regions, s)?;
+    let prior = rules.split.prior(|| read(dir, "state_trade.csv"), &codes)?;
+    let cells = split_with(&national, &regions, s, &prior)?;
     // Employment of the regional accounts by group of sections and state, spread by local employment or value added.
     let (n, m) = (national.n(), regions.m());
     let mut people = vec![0.0; n * m];
@@ -334,7 +342,23 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
     let years: Vec<i32> = (growth.years.0..=growth.years.1)
         .filter(|y| (0..4).all(|q| !record.is_excluded(4 * y + q)))
         .collect();
+    // A country without the imported flows and the imports by partner has no foreign links.
+    let foreign = match (
+        read(dir, "io_imports.csv"),
+        read(dir, "partner_imports.csv"),
+        read(dir, "partner_exports.csv"),
+    ) {
+        (Ok(io), Ok(imports), Ok(exports)) => Some(Foreign::build(
+            &national,
+            &io,
+            &imports,
+            &exports,
+            rules.foreign.share_years.get(),
+        )?),
+        _ => None,
+    };
     Ok(Built {
+        foreign,
         prices,
         state_shocks: growth.rests(&years),
         // A country without partner data keeps the euro area as the only foreign demand.
@@ -497,6 +521,14 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
     if let Some(p) = &b.partners {
         save("partner_growth.csv", &p.write())?;
         save("country_groups.csv", &read(inputs, "country_groups.csv")?)?;
+    }
+    if let Some(f) = &b.foreign {
+        let (coefficients, shares) = f.write(&b.national.products);
+        save("import_coefficients.csv", &coefficients)?;
+        save("partner_shares.csv", &shares)?;
+    }
+    if inputs.join("firm_sizes.csv").exists() {
+        save("firm_sizes.csv", &read(inputs, "firm_sizes.csv")?)?;
     }
     // A region without open award data has no builders.
     if inputs.join("builders.csv").exists() {
@@ -687,6 +719,27 @@ impl Tables {
             partners: match read(dir, "partner_growth.csv") {
                 Ok(text) => Groups::parse(&text)?,
                 Err(_) => Groups::default(),
+            },
+            sizes: match read(dir, "firm_sizes.csv") {
+                Ok(text) => {
+                    let t = Csv::parse("firm_sizes.csv", &text)?;
+                    let p = t.column("product")?;
+                    let (count, share) = (t.numbers("large_firms")?, t.numbers("large_share")?);
+                    (0..t.len())
+                        .filter_map(|r| {
+                            let i = products.iter().position(|x| x == t.text(r, p))?;
+                            Some((i, count[r], share[r]))
+                        })
+                        .collect()
+                }
+                Err(_) => Vec::new(),
+            },
+            foreign: match (
+                read(dir, "import_coefficients.csv"),
+                read(dir, "partner_shares.csv"),
+            ) {
+                (Ok(a), Ok(b)) => Some(Foreign::parse(&a, &b, &products)?),
+                _ => None,
             },
             world: partners::companies(
                 &read(dir, "world_companies.csv")?,

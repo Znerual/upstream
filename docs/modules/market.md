@@ -63,8 +63,8 @@ The last two groups of numbers are **game design**: no data on single shares may
 
 **Names.** Every name comes from `Model::firm_name`, so the switch to generated names (`[firms] names` in `economy2.toml`) covers the market and the news. Real names stay subject to flag 26 of `CREDITS.md`.
 
-**Links between firms.** `market::step` takes a list of `LinkLoss { firm, points }`: what the failure of a counterpart costs a listed firm. It is empty today; the network of the firms can fill it from the
-sales and purchases by counterpart without a change here.
+**Links between firms.** `market::step` takes a list of `LinkLoss { firm, points }`: what the failure of a counterpart costs a listed firm. `turn.rs` fills it with `Model::link_losses` (`economy2/chain_view.rs`): for a named firm that is a customer of a failed firm, 100 times the logarithm of the share of its output of the
+season that is left. The list is empty unless the firm network of the economic model is on (`[chains] enabled`, off; `docs/modules/economy.md`, section 6b), so the market is unchanged by default.
 
 ## 4. Coupling
 
