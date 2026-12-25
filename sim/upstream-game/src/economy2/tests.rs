@@ -1129,3 +1129,60 @@ fn renewal_follows_the_age_of_the_network() {
             .all(|r| r.1 == 0.0)
     );
 }
+
+/// The works of the player follow the drivers of the water costs: a treatment plant, half machines, rises less than a dyke; the
+/// electricity of the energy model counts with its share; what is built does not depend on its price.
+#[test]
+fn works_of_the_player_follow_the_prices() {
+    use super::work_costs::{WorkPrice, WorkPrices, work_price};
+    use crate::projects::{self, BuildOrder};
+    let cfg = config(|_| ());
+    let start = projection(&cfg, 21);
+    // The first season of the forecast still pays the prices of 2020.
+    assert_eq!(work_price(&cfg, &start, "well"), WorkPrice::BASE);
+    let last = play(&cfg, &start, 160).pop().expect("season").state;
+    let p = WorkPrices::new(&cfg, &last).expect("prices");
+    let (dyke, plant) = (p.of("flood_protection"), p.of("treatment_plant"));
+    assert_eq!(dyke.building, p.now.construction);
+    assert!(p.now.materials < 1.0 && dyke.building > 1.05 && plant.building < dyke.building);
+    let middle = (p.now.construction + p.now.materials) / 2.0;
+    assert!((plant.building - middle).abs() < 1e-12);
+    assert_eq!(plant.maintenance, p.now.operation);
+    let mut dear = p;
+    dear.electricity = p.electricity + 1.0;
+    assert!((dear.of("treatment_plant").operation - plant.operation - 0.15).abs() < 1e-12);
+    assert_eq!(dear.of("flood_protection"), dyke);
+
+    // One level a year, the first at the start of the forecast.
+    let costs = &last.economy2.as_ref().expect("state").costs;
+    assert_eq!(costs.history.len(), 40);
+    assert!(costs.history.windows(2).all(|w| w[0].year + 1 == w[1].year));
+
+    // The same order at both prices.
+    let off = config(|r| r.couplings.work_costs.value = false);
+    let season = |cfg: &Config| {
+        let mut st = last.clone();
+        st.projects.clear();
+        for project in ["flood_protection", "treatment_plant"] {
+            let order = BuildOrder {
+                project: project.into(),
+                units: 1.0,
+                length_km: 0.0,
+                site: String::new(),
+            };
+            projects::start(cfg, &mut st, &order).expect("order");
+        }
+        projects::step(cfg, &mut st, false)
+    };
+    let (on, off) = (season(&cfg), season(&off));
+    assert_eq!(on.built_meur, off.built_meur);
+    assert_eq!(off.construction_meur, off.built_meur);
+    assert!(on.construction_meur > off.construction_meur);
+    // Every entry of the table names a work.
+    let rules = &cfg.economy2.as_ref().expect("rules").rules.work_costs;
+    let named = rules
+        .equipment_share
+        .keys()
+        .chain(rules.electricity_share.keys());
+    assert!(named.into_iter().all(|id| cfg.project(id).is_some()));
+}

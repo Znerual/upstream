@@ -699,7 +699,7 @@ pub fn resolve_turn_with(
         &mut st,
         summary,
         // The capital counts what is built, not what it costs.
-        sp.construction_meur + grants.eligible_meur / building_price,
+        ps.built_meur + grants.eligible_meur / building_price,
     );
     for c in ps.completed {
         events.push(Event::ProjectCompleted { project: c });

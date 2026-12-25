@@ -14,7 +14,8 @@ use crate::actions_api::UpstreamActions;
 /// `unemployment` in points against normal, `gdp_factor`, `potential_factor`, losses `shock_direct` and `shock_loss` and
 /// `firm_effect` as shares of output, `water_factor`, `electricity_gwh`, `area_factor`, `jobs` in persons. `water_costs` (after the
 /// record): levels of the cost of the water fund against the prices of 2020, in percent above it: `labour`, `construction`, `materials`,
-/// `operation`, `offices`; `renewal_supply` and `renewal_sewers` in percent of the network a year.
+/// `operation`, `offices`; `electricity` where the works of the player follow the prices;
+/// `renewal_supply` and `renewal_sewers` in percent of the network a year.
 pub(crate) fn report(c: &Campaign, r: &Report) -> VarDictionary {
     let mut d = VarDictionary::new();
     d.set("active", r.active);
@@ -52,6 +53,9 @@ pub(crate) fn report(c: &Campaign, r: &Report) -> VarDictionary {
         let due = economy2::costs::renewal_share(c.config(), c.state().year());
         x.set("renewal_supply", 100.0 * due[0]);
         x.set("renewal_sewers", 100.0 * due[1]);
+        if let Some(p) = economy2::work_costs::WorkPrices::new(c.config(), c.state()) {
+            x.set("electricity", 100.0 * (p.electricity - 1.0));
+        }
         d.set("water_costs", &x);
     }
     d.set("failed_firms", r.failed.len() as i64);

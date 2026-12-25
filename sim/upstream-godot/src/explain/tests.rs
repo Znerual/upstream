@@ -124,6 +124,7 @@ fn every_key_of_the_code_is_in_the_table() {
     let code = [
         include_str!("causes.rs"),
         include_str!("causes/outage.rs"),
+        include_str!("causes/prices.rs"),
         include_str!("balance.rs"),
         include_str!("fog.rs"),
         include_str!("mod.rs"),
@@ -569,4 +570,66 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     }
     // Without the economic model there is no page.
     assert!(cause(&ctx, "loss").is_none() && cause(&ctx, "loss:1").is_none());
+}
+
+/// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.
+#[test]
+fn the_price_of_a_work_leads_to_the_wages() {
+    use upstream_game::economy2::{
+        costs::{CostYear, WaterCosts},
+        work_costs::WorkPrices,
+    };
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let cfg = c.config();
+    let find = |id: &str| cfg.projects.iter().position(|p| p.id == id).unwrap();
+    let k = find("treatment_plant");
+    let years = [2028, 2030, 2040].map(|year| CostYear {
+        year,
+        building: 1.0 + f64::from(year - 2028) / 100.0,
+        operation: 1.0,
+    });
+    let view = causes::prices::PriceView {
+        prices: WorkPrices {
+            rules: &cfg.economy2.as_ref().unwrap().rules.work_costs,
+            now: WaterCosts {
+                labour: 1.3,
+                construction: 1.2,
+                materials: 0.9,
+                operation: 1.1,
+                offices: 1.2,
+            },
+            electricity: 1.5,
+        },
+        works: vec![(k, &cfg.projects[k])],
+        trend: 1.25,
+        years: &years,
+    };
+    let b = |id| causes::Builder { ctx: &ctx, id };
+    let all = b("prices").prices(&view);
+    let values: Vec<_> = all.figures.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(
+        values,
+        ["+30 %", "+20 %", "-10 %", "+50 %", "+10 %", "+2 %", "+12 %"]
+    );
+    assert_eq!(all.links[2].id, format!("price:{k}"));
+    // Productivity raised the building price, the swing of the prices took a part back.
+    assert!(all.links[0].share > Some(0.5) && all.links[1].share < Some(0.0));
+    let plant = b("price").price_of(&view, &cfg.projects[k]);
+    assert!(plant.title.contains("treatment plant"));
+    // Half building work, half machines; electricity is 15 % of the operation, 5 of 8 % of the running cost.
+    assert_eq!(plant.figures[0].value, "+5 %");
+    assert_eq!(plant.figures[1].value, "+14 %");
+    let values: Vec<_> = plant.links.iter().map(|l| l.value.as_str()).collect();
+    assert_eq!(values, ["+20 %", "-10 %", "+10 %", "+50 %"]);
+    assert_eq!(plant.links[0].id, "prices");
+    assert_eq!(plant.links[3].open, "window:energy");
+    for page in [&all, &plant] {
+        for t in texts(page) {
+            assert!(!t.is_empty() || page.rest.is_empty());
+            assert!(!t.contains(['{', '}', '[', ']']), "{t}");
+        }
+    }
+    // Without the model a work costs what the table says.
+    assert!(cause(&ctx, "prices").is_none() && cause(&ctx, "price:0").is_none());
 }
