@@ -594,7 +594,7 @@ These criteria are new and do **not** replace the gate of section 14. They tell 
 - **Record:** a reporting rate by decade from events that are hardly ever missed (deaths, destroyed buildings) against all events, with a published source on the completeness of the same cadastre. If the recorded number divided by the rate falls within the 90 % spread, the record is the cause.
 - **Law:** what is left.
 
-**Addition S3, written after S1 and S2 had been looked at and before the file was opened.** The event cadastre of the canton of Bern (StorMe, open terms, days of the events) against the same law, unchanged, with the stations of the Bernese Alps. Counted are avalanches by
+**Addition S3, written after S1 and S2 had been looked at and before the file was opened. Replaced by section 18.** The event cadastre of the canton of Bern (StorMe, open terms, days of the events) against the same law, unchanged, with the stations of the Bernese Alps. Counted are avalanches by
 winter; criteria 1 and 2 of S1 with the same list of great winters, normalised in the same way. Also given: the area under the curve for days with recorded avalanches, law against three-day sum.
 
 ## 17. Phase 2b: results
@@ -682,3 +682,64 @@ The rule of section 16 for the record (recorded number over the rate of the deca
 **The gate is not met by the independent record either, and the model stays off.**
 
 **What could change this.** A return period of the three-day sum was computed but was not a candidate of section 14; the two storm winters point to it. It would have to be fitted on the Austrian development winters and tested on a record that has not been looked at, such as the canton of Bern or an extract of the SLF database.
+
+## 18. Last refit, frozen before its test
+
+**State.** Fitted and frozen; **not tested**. No file of the cadastre of the canton of Bern was in a working copy of this project when law, predictions, criteria and script were committed (its server did not answer). This section replaces addition S3 of section 16.
+
+**Refit.** The snowfall part of the law with one more feature, the local return period of the three-day sum (`t3`), fitted on the 50 Austrian development winters of section 11. One variant, no choice among several.
+
+| Left-out development winters | Loss (lower is better) | Rank correlation | 1998/99, 2018/19 (record 138, 192) |
+|---|---|---|---|
+| without `t3` (law of S1) | 5313.6 | 0.73 | 156, 125 |
+| with `t3` | 5302.6 | 0.74 | 154, 123 |
+
+- **The gain is small** and the weight of `t3` is low (0.06; the three-day sum itself has 0.58). In the development winters the new feature tells little that the others do not. The refit is therefore unlikely to cure the short storms.
+- The losses use the groups of the EAWS regions and cannot be compared with the table of section 15.
+- The held-out Austrian winters and the Swiss records of section 17 were **not** looked at with this law. A result there would prove nothing, because both suggested the feature.
+- The law has no layers. If it passes, this law is what may go into the game, and not the layered release law, which the test does not touch.
+
+**Frozen files**, `docs/research/avalanche-bern/`: `law.json` (weights, scatter, stations), `winters.csv` and `days.csv` (predictions for the 75 winters 1950/51 to 2024/25, November to April, from 13 SLF stations between 1,190 and 1,970 m in the canton; 4 stations in 1950/51, 7 in 1953/54, 13 since the 1990s). The share of the country in an extreme
+situation uses all Swiss stations. The script checks the hashes of the three files.
+
+**Command**, once the file is there:
+
+```
+uv run --project pipeline python -I pipeline/avalanche_bern.py [file]
+```
+
+Default path: `data/logs/avalanche/raw/bern/ngkatlgt.gpkg.zip`. Source: https://geofiles.be.ch/geoportal/pub/download/NGKATLGT/ngkatlgt.gpkg.zip (event cadastre, light version, canton of Bern, open terms). The names of its columns are not known. If the script does not recognise them, it stops before counting and lists them;
+naming them with `--process`, `--date`, `--event` and `--layer` is allowed, any other change is not.
+
+**Record.** Avalanches dated November to April, one for each event number. Counted are days with an avalanche in a square of 10 km, which is what the law predicts. The first of a month counts for the winter and not for the days. Law and record are divided by the mean of the ordinary winters within 15 years. A great winter
+is judged if its ordinary winters have at least one recorded cell day in the mean.
+
+**Criteria.** Great winters as in section 16: 1950/51, 1953/54, 1967/68, 1969/70, 1974/75, 1983/84, 1998/99, 2017/18, 2018/19.
+
+1. At least two thirds of the judged great winters with law over record between 0.5 and 2.
+2. Rank correlation of the winters above that of the largest three-day sum in at least 90 % of the resampled winters. A tie, as in S1, is not enough.
+3. Days with a recorded avalanche: area under the curve not below that of the three-day sum (larger value of the day and the next morning, for both).
+
+| Outcome | Condition |
+|---|---|
+| **Passed** | all three |
+| **Rejected** | not passed, and fewer than three quarters of the judged great winters in the 90 % spread of the draws, or criterion 2 reversed (law higher in at most 10 %) |
+| **Not passed** | anything else: no evidence for the law, and none that would exclude it |
+| **Undecided** | fewer than six great winters can be judged |
+
+Only "passed" changes anything. After any other outcome the snowfall rule stays and the law is not fitted again.
+
+**What the test can show**, from 300 invented records each, with 5 and 20 recorded cell days in an ordinary winter (criteria 1 and 2 only):
+
+| If in truth | Passed | Rejected |
+|---|---|---|
+| the law is right | 26 %, 39 % | 4 %, 6 % |
+| the law is right, and great winters are recorded twice as completely | 21 %, 25 % | 50 %, 46 % |
+| 1950/51, 1953/54 and 1983/84 have four times the avalanches of the law | 17 %, 18 % | 30 %, 41 % |
+| the record follows the three-day sum (fourth power) | 0 %, 0 % | 74 %, 77 % |
+| winters differ by chance only | 0 %, 0 % | 32 %, 54 % |
+
+- A pass is hard even for a right law, because avalanches cluster and the region is small. Criterion 1 was kept because section 16 had set it; it was not loosened after this calculation.
+- A pass shows that the law is better than the three-day sum. It does **not** show that the short storms are right: a law that is four times too low there still passes in 17 to 18 % of the cases. The table of the single winters has to be read with it.
+
+**Limits of its independence.** The storms are those of the Swiss records of section 17, and some fatal avalanches in them lie in this canton. New is the record, not the weather.
