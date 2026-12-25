@@ -20,6 +20,8 @@ ruggedness_limits = [0.009, 0.016, 0.025, 0.040, 0.059, 0.080, 0.103, 0.132, 0.1
 ruggedness_factors = [0.0, 0.01, 0.02, 0.05, 0.11, 0.28, 0.55, 1.35, 2.20, 5.41]
 # For packages without debris_km: mean factor of the lines that the rule met in June 2013 (981 of 282 km).
 ruggedness_mean = 3.5
+# Mapped avalanche paths above this size are collections of paths, not one (docs/research/avalanche.md, reach and exposure).
+avalanche_path_km2 = 10.0
 status = "estimated"
 source = "0.3 m of water closes a road: Pregnolato et al. 2017. Lorries: 80 km/h limit. Railway freight 51 km/h: LowCarb-RFC working paper 15-2018, table 16. Grades: usual upper limits for main lines, judgement."
 
@@ -79,12 +81,17 @@ motorway_share = { value = 0.8, status = "game design", source = "Class of a lin
 flood_km = { value = 0.2, status = "estimated", source = "Two cells of the 100 m flood maps." }
 # A debris flow in a unit hits a link with the chance 1 - exp(-rate x km in the open of the link in the unit, weighted by the slopes above it).
 debris_per_km = { value = 0.005, status = "estimated", source = "June 2013: the rule was met in 66 units with 282 km of road and railway in the open, 981 km with the factors of the slopes above (paths.ruggedness_factors), and five lines are known to have been hit, 0.0051 per weighted km. 2012 to 2021 without that month: 9.7 hits expected on railways, five dated ones are known, and the rule was met at none of the five places and days (docs/research/transport.md, section 15): the frequency has the right size, the steep places are hit more often, the day of a single hit is chance." }
+# Closed for avalanche danger (not by snow on the line, see [winter]): snowfall of three days, water equivalent, in high units with an exposed line.
 snow_3d_mm = { value = 95.0, status = "estimated", source = "Fitted to the closures of the Arlberg railway in the winters 2017/18 to 2020/21 (docs/research/transport.md, section 10). Held out: 1998/99 found, 2011/12 missed." }
 snow_min_elevation_m = { value = 1200.0, status = "published", source = "Schweizer et al. 2008: avalanches that reach a pass road; mean elevation of the unit." }
 snow_base_mm = { value = 25.0, status = "estimated", source = "Snow on the ground before the fall, water equivalent: on bare ground the first snow of autumn holds to the rough slope. Fitted on 1961 to 1992 to the seasons of the dated avalanches of the control service's cadastre (autumn 2 %), as high as it can be without losing one of the closures found in the winters 2017/18 to 2020/21. The rule has 20 % of its closures in autumn without it and 8 % with it; held out 1993 to 2023: 20 and 13 %, record 2 % (docs/research/transport.md, section 18)." }
 least_open_km = { value = 0.2, status = "game design", source = "A link that has less in the open in a unit is not hit there." }
 # Days: every value has the same chance.
 snow_days = { value = [0.6, 1.1, 2.0, 2.5, 3.2, 4.5, 4.5, 5.0], status = "measured", source = "Eight closures of the Arlberg railway 1999 to 2021, dated from press reports (docs/research/transport.md, section 10)." }
+# Snow on the line closes it only for hours: stuck lorries on a road, fallen trees and points on a railway. Chance per km in the open with more than winter.deep_cm.
+stuck_per_km = { value = 0.003, status = "estimated", source = "No count of such closures is open. Judgement: a main road with 30 km in deep snow is blocked on one such day in eleven. Cases: motorway A13 closed for hours with 70 cm of new snow and 150 lorries to tow; motorway A10 at Pongau; Outer Ring motorway A21 (press)." }
+stuck_hours_road = { value = [2.0, 12.0], status = "estimated", source = "The same reports: hours." }
+stuck_hours_rail = { value = [4.0, 24.0], status = "estimated", source = "Judgement: trees on the overhead line of the Arlberg railway in one night; longer closures of December 2023 (Salzburg to Woergl) are not covered." }
 # Days: between the first two with equal chance on a logarithmic scale, or with the chance `long` between the last two (a destroyed line).
 debris_days = { value = { short = [1.0, 4.0], long = 0.05, long_days = [60.0, 110.0] }, status = "estimated", source = "Dated railway closures: about 2 days (Pettneu, August 2018), 2.7 days (Bad Hofgastein, July 2020), several days (Retznei, April 2018). Long ones: 74 days (Felbertauern 2013, rockslide), 102 days (Arlberg 2005), several weeks (motorway A9 at Uebelbach, June 2024)." }
 flood_days_road = { value = { short = [1.0, 6.0], long = 0.05, long_days = [60.0, 110.0] }, status = "estimated", source = "As debris_days; most reports of June 2013 speak of days." }
@@ -92,6 +99,25 @@ flood_days_rail = { value = { short = [3.0, 14.0], long = 0.1, long_days = [60.0
 flood_days_water = { value = { short = [0.6, 9.5], long = 0.0, long_days = [0.0, 0.0] }, status = "estimated", source = "Range of the closures by section in the lists of the shipping authority and the yearbook of the Danube Commission: 0.6 to 1.1 days in August 2020, 2 to 4.5 in June 2024, 0.8 to 9.8 in September 2024, 9.5 in June 2013. All lengths between the limits are equally likely on a logarithmic scale." }
 # Sets of closed links that are routed in a season; the days of a further set count for the most similar one.
 most_sets = { value = 6, status = "game design", source = "Bounds the run time of a season." }
+
+# Snow on the lines and the winter service (economy2/transport/winter.rs). Lying or expected snow is cleared: a line is slower while it snows and until the next
+# round after it. Pairs are main lines (protection of main_years) and other lines. The railway values are placeholders until delays are fitted to weather.
+[winter]
+cycle_hours = { value = [3.0, 5.0], status = "published", source = "Austrian guideline RVS 12.04.12 (August 2010): round of the winter service below 180 minutes on motorways and 300 minutes on regional roads (Hoffmann et al., World Road Congress Andorra 2014, paper 68). The motorway company names two hours as its rule and 30 minutes when needed (ORF, 2019). Railways: the same, assumed." }
+service = { value = 1.0, status = "game design", source = "Rounds against the standard; a lever of the maintenance budget later." }
+fall_hours = { value = 12.0, status = "estimated", source = "Hours over which the snow of a day falls; the weather is daily." }
+cm_per_mm = { value = 1.0, status = "published", source = "Fresh snow of 100 kg per m3; EWENT deliverable D1 (VTT 2011) uses the same." }
+lapse_c_km = { value = 6.5, status = "published", source = "Standard atmosphere; from the mean height of the unit to the height of the line." }
+least_cm = { value = 1.0, status = "published", source = "EWENT D1: 1 cm in 24 hours, the lower limit of an impact." }
+rate_cm_h = { value = [0.127, 0.254, 1.27], status = "published", source = "Classes of Agarwal, Maze and Souleyrette 2005 (0.05, 0.1 and 0.5 inches per hour)." }
+road_speed = { value = [0.958, 0.918, 0.906, 0.865], status = "measured", source = "Agarwal, Maze and Souleyrette 2005, table 2: motorways of Minneapolis, mean of three groups of stations, with the winter service there." }
+road_capacity = { value = [0.957, 0.913, 0.890, 0.776], status = "measured", source = "As road_speed. Not used for a cost yet." }
+cover_cm = { value = [5.0, 1.0], status = "estimated", source = "Other roads: more than 1 cm in a round cannot be thawed below -3 C with the largest dose of salt (Hoffmann et al. 2014). Main roads: 5 cm in a round of 3 hours are 20 cm in the 12 hours, from which EWENT D1 reports closed roads and stuck lorries." }
+covered = { value = [0.65, 0.70], status = "published", source = "FHWA Road Weather Management: speed 30 to 40 % lower on snowy or slushy arterial roads; capacity 30 % lower in heavy snow." }
+rail_cm_day = { value = [10.0, 20.0], status = "published", source = "EWENT D1: from 10 cm in 24 hours points may get stuck, from 20 cm delays and cancellations." }
+rail_speed = { value = [0.9, 0.75], status = "estimated", source = "Placeholder. In Sweden snow costs punctuality (17.5 points at 5 cm of lying snow, Palmqvist et al. 2017), which gives no speed." }
+rail_capacity = { value = [0.9, 0.7], status = "estimated", source = "Placeholder, as rail_speed." }
+deep_cm = { value = 20.0, status = "published", source = "EWENT D1: from 20 cm in 24 hours roads closed for a time, lorries stuck." }
 
 # How the freight is joined to the industries (economy2/transport/effect.rs). groups: group of goods of the products that are carried; the products are
 # those of the European accounts (CPA 2.1), on which the groups are built. households: industry that pays the detours of the goods that households,

@@ -92,6 +92,8 @@ pub struct Link {
     pub km: f64,
     /// EUR per tonne.
     pub cost: f64,
+    /// Part of the cost that grows with the hours on the way, EUR per tonne.
+    pub time_cost: f64,
     pub abroad: bool,
     pub access: Access,
     /// Return period of the flood that the line withstands, years.
@@ -352,6 +354,7 @@ impl Graph {
                     a: node(t.text(r, from))?,
                     b: node(t.text(r, to))?,
                     km: km[r],
+                    time_cost: vehicle.per_tonne(0.0, hours[r], 0.0, 0.0),
                     cost: vehicle.per_tonne(km[r], hours[r], climb[r], toll[r]) + extra[r],
                     abroad: abroad[r] > 0.0,
                     access: match t.text(r, access) {
@@ -560,6 +563,7 @@ pub(crate) mod tests {
             b,
             km: 10.0 * cost,
             cost,
+            time_cost: 0.5 * cost,
             abroad: false,
             access,
             protection_years: 100.0,

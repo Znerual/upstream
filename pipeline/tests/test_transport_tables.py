@@ -4,9 +4,11 @@ import importlib.util
 import pathlib
 import tomllib
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import pytest
+from shapely.geometry import box
 
 PIPELINE = pathlib.Path(__file__).resolve().parent.parent
 
@@ -94,3 +96,11 @@ def test_ruggedness_is_the_height_above_by_the_size_of_the_circle():
     assert r[4, 4] == 0.0
     assert r[4, 6] == pytest.approx(1000.0 / size)
     assert r[2, 2] == 0.0  # Outside the circle.
+
+
+def test_avalanche_paths_leave_out_collections_and_full_works(tmp_path):
+    square = [box(0, 0, 100, 100), box(200, 0, 300, 100), box(400, 0, 5000, 5000)]
+    file = tmp_path / "paths.gpkg"
+    gpd.GeoDataFrame({"works": [None, "Full (a)", "None"]}, geometry=square, crs=3035).to_file(file)
+    paths = tt.AvalanchePaths(file, {"works_column": "works", "built": "Full"}, 3035, 10.0)
+    assert paths.at(np.array([50.0, 250.0, 1000.0, 150.0]), np.full(4, 50.0)).tolist() == [True, False, False, False]

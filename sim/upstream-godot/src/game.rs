@@ -39,8 +39,10 @@ pub mod fork;
 
 use upstream_sim::basin::{Basin, build_aquifer};
 
+use upstream_game::economy2::transport::Transport;
 use upstream_game::economy2::transport::closures::SnowSum;
 use upstream_game::economy2::transport::rules::ClosureRules;
+use upstream_game::economy2::transport::winter::{Lines, SnowDay};
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
 
 use crate::{
@@ -436,8 +438,11 @@ impl UnusedWater {
 struct SnowWatch {
     rules: ClosureRules,
     sum: SnowSum,
+    lines: Lines,
     day: i32,
+    /// Avalanche danger, and snow on the lines.
     list: Vec<(i32, u32)>,
+    slow: Vec<SnowDay>,
 }
 
 /// The distributed basin run through the forcing series, one season per call.
@@ -1220,6 +1225,10 @@ impl Game {
                 let ground: Vec<f64> = self.model.columns.iter().map(|c| c.snow).collect();
                 let units = w.sum.step(&snow, &elevation, &ground, &w.rules);
                 w.list.extend(units.into_iter().map(|u| (w.day, u)));
+                let slow = w
+                    .lines
+                    .day(w.day, &precip, &air, &elevation, h.params.snow_below_c);
+                w.slow.extend(slow);
                 w.day += 1;
             }
         }
@@ -1278,18 +1287,22 @@ impl Game {
 
     /// Starts the sum of the snowfall that can close a transport link, for the coming season; `None` ends it. The sum starts empty, so a
     /// snowfall over the turn of two seasons (the ends of November and February) counts only from there.
-    pub fn watch_snow(&mut self, rules: Option<&ClosureRules>) {
-        self.snow_watch = rules.map(|r| SnowWatch {
-            rules: r.clone(),
+    pub fn watch_snow(&mut self, transport: Option<&Transport>) {
+        self.snow_watch = transport.map(|t| SnowWatch {
+            rules: t.rules.closures.clone(),
+            lines: Lines::new(t),
+            slow: Vec::new(),
             sum: SnowSum::default(),
             day: 0,
             list: Vec::new(),
         });
     }
 
-    /// Days from the start of the season and units with a snowfall over the threshold.
-    pub fn take_snow_days(&mut self) -> Vec<(i32, u32)> {
-        self.snow_watch.take().map_or(Vec::new(), |w| w.list)
+    /// Days from the start of the season and units with a snowfall over the threshold of the avalanche danger, and the snow on the lines.
+    pub fn take_snow_days(&mut self) -> (Vec<(i32, u32)>, Vec<SnowDay>) {
+        self.snow_watch
+            .take()
+            .map_or_else(Default::default, |w| (w.list, w.slow))
     }
 
     /// Whether the hazard triggers run.

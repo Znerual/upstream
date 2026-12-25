@@ -581,7 +581,7 @@ product and are spread over the products like those of the road. A repair costs 
 **Room for avalanches.** `Triggers::links` closes a single link for a named cause with or without days, and `Cause::Avalanche` exists. An avalanche model can fill it without a new layout of the save.
 
 **Snow rule and avalanche model.** With the avalanche model on, its closures replace the snow rule, also on links without avalanche paths (recommendation; not wired yet). The rule of 95 mm is fitted on closures of the Arlberg
-railway, a line below paths, all of them for avalanches or the danger of them. No dated closure by snow on a link without paths is in the record. Counted over 1960/61 to 2022/23 the rule closes 7.9 links a year, 3.0 of them on ten links
+railway, a line below paths, all of them for avalanches or the danger of them. No dated closure by snow on a link without paths is in the record. Since section 20 the rule closes only links below mapped paths. Counted over 1960/61 to 2022/23 it closed 7.9 links a year, 3.0 of them on ten links
 without mapped paths (Lienz to Spittal by road and rail 0.6 each); those are the part without support. What the model then leaves out is closures by fallen trees and drifts, which have no record here. Three conditions: links with
 `avalanche = 0` (motorways except the open pass section) stay exempt, which `Triggers::links` does not check by itself; five of the 23 links that the paths reach are such motorways. A package without the release tables
 keeps the snow rule. A preview runs no layers of snow and has to keep the snow rule too, or it would show no winter closures.
@@ -764,7 +764,7 @@ Asked after a screenshot of autumn 2028: ten closed lines, seven of them by snow
 | Debris flow | 0 | 0.1, 0, 0, 5 | 0.7, 0, 5, 11 | 0.5, 0, 3, 7 |
 | Flood, Danube included (put on 1 July in this test) | | | 4.2, 1, 16, 44 | |
 
-- **Seven snow closures are one storm.** 1.4 snowfalls a year close lines, 4.5 lines each (median 3, 95 % 14). A snowfall of the south or west covers many units at once, and road and railway of one valley count as two lines. The views now say it: "One snowfall closed 7 lines: one event, several lines."
+- **Seven snow closures are one storm.** 1.4 snowfalls a year close lines, 4.5 lines each (median 3, 95 % 14). A snowfall of the south or west covers many units at once, and road and railway of one valley count as two lines. The views now say it: one event, several lines.
 - **The count in autumn was too high.** 20 % of the closures by snow fell into autumn. Of the dated avalanches of the control service's cadastre since 1961 (3,919) it is 2 %, and the eight dated closures of the Arlberg railway all lie in January and February. On bare ground the first snow holds to the rough slope.
 - **Change:** a fall of 95 mm in three days closes a line only on at least 25 mm water of older snow (`closures.snow_base_mm`; in the game the snow model of the unit). Fitted on 1961 to 1992, as high as possible without losing one of the closures found in the winters 2017/18 to 2020/21.
 
@@ -780,17 +780,58 @@ Asked after a screenshot of autumn 2028: ten closed lines, seven of them by snow
 
 ## 19. Interface for further causes, reduced service and the condition of a line
 
-Prepared for the work on passenger travel and maintenance; no model uses it yet, and results do not change.
+For the work on passenger travel and maintenance. Since section 20 the snow on the lines uses the restrictions and the freight pays for them; heat, cold, wear and the condition are open.
 
 - **Causes.** `Cause` has three new values: `Heat`, `Cold`, `Wear`. A save holds the name of a cause, so further ones change no layout.
 - **Closures from another model:** `LinkTrigger { day, link, cause, days }` in `Triggers::links`, as before.
-- **Reduced service:** `Restriction { link, cause, from, until, speed, capacity }` in `Triggers::restrictions`, days from the start of the season, `speed` and `capacity` as shares of the usual ones. They are kept across seasons in `ClosureState::restrictions`.
+- **Reduced service:** `Restriction { link, cause, from, until, speed, capacity }` in `Triggers::restrictions`, days from the start of the season, `speed` and `capacity` as shares of the usual ones. A season keeps in `ClosureState::restrictions` only what lasts into the next one; what happened is in the report (`TransportReport::slowed`).
 - **Reading a day:** `ClosureState::service(link, day)` gives `Service { speed, capacity }`: 1 and 1 without anything, 0 and 0 when closed, else the strongest restriction. Days count as `season * 91 + day of the season`.
 - **Condition:** `ClosureState::condition(link)`, 1 good to 0 worn out, set by a maintenance model through the field `condition`. It does not act on speed, chance or duration by itself.
 - **Saves:** both lists are absent when empty, so older saves read and saves without them are the same byte for byte.
 
-**What is missing before a restriction can act.** The graph has no capacities (no congestion), and the routes know open and closed only. A lower speed needs the time part of the link cost times `1 / speed` and new routes; that fits into the present search, at the cost of one more set. A lower capacity needs the capacity of every
-link and a rule for what does not fit.
+**What a restriction does.** The freight keeps its way and pays the time part of the link cost times `1 / speed - 1` for the days. That is an upper limit: a lorry with a better way would take it. **A lower capacity costs nothing yet**: it is stored and reported, but the graph has no capacities, and lorries alone do not fill a road. It needs
+the cars of the passenger model.
 
 **Repairs, as booked today: nothing.** A closure costs the longer ways of the freight (paid by the buyers of the goods), the goods that do not arrive, and the output lost by both. No repair is booked for any cause, neither to the federal budget nor to a state or the player. One overlap has to be solved first: the flood damage of the game
 (`regions/common/flood_damage.toml`) already holds a class "roads" for flooded road surface, and the disaster fund pays its share as `flood_repair` in the budget of the player. A repair cost per flooded link would count these roads twice. Railways, debris flows, snow, heat and cold are in no account.
+
+## 20. Snow is cleared: winter service, slow lines and avalanche danger
+
+Correction by the owner: snow that is expected or lies for a while gets cleared; it slows a line and seldom blocks it. The rule until now closed a line for days whenever much snow fell, and called that "heavy snowfall". It stood in for avalanche danger, on which it was fitted. Now there are three things (`economy2/transport/winter.rs`, `closures.rs`):
+
+| What | When | Effect |
+|---|---|---|
+| **Snow on the line** (`Restriction`, cause `Snow`) | from 1 cm of new snow a day at the height of the line | open, slower and with less capacity, until one round of the winter service after the snowfall (15 hours on main lines, 17 on others) |
+| **Short obstruction** (closure, cause `Snow`) | chance per km with more than 20 cm in a day | closed for 2 to 12 hours (road) or 4 to 24 hours (railway); the freight waits, no detour |
+| **Avalanche danger** (closure, cause `AvalancheDanger`) | 95 mm in three days on 25 mm of old snow, unit of 1,200 m or more, as fitted on the Arlberg railway | closed for 0.6 to 5 days, only on lines that a mapped avalanche path reaches |
+
+`Avalanche` stays free for the avalanche model, which can take over the third row.
+
+**Winter service.** The rounds are those of the Austrian guideline RVS 12.04.12: below 180 minutes on motorways, below 300 on regional roads. The snow that falls between two rounds decides:
+
+- Treated road: speed 4 to 14 % and capacity 4 to 22 % lower by the rate of the snowfall (Agarwal et al. 2005, measured on motorways).
+- Covered road: speed 35 % and capacity 30 % lower (FHWA). Reached above 1 cm in a round on other roads (more cannot be thawed below -3 °C, Hoffmann et al. 2014), above 5 cm on main roads.
+- `winter.service` multiplies the rounds. It is 1 now and the place for a maintenance budget.
+- Chains and bans for lorries on passes have no own rule: 35 % off 55 km/h is already slower than a lorry with chains.
+
+**Railway: placeholders.** 10 % slower from 10 cm in a day, 25 % from 20 cm. The literature has thresholds and punctuality, no speed. The fit of delays to weather in `mobility.md` is to replace them.
+
+**Height of the line.** The weather is that of the unit at its mean height. The new column `elevation_m` of `link_units.csv` moves the temperature to the line (6.5 °C per km), or valley roads would have the snow of the slopes. The column `path_km` holds the km below mapped avalanche paths (24 of 135 lines, five of them motorways that stay exempt). Packages without the columns use the height of the unit and count every exposed line.
+
+**Before and after**, weather 1961 to 2023, 20 seeds, 135 lines by road and rail:
+
+| A year, all lines | Snow rule of section 10 | Section 18 | Now |
+|---|---|---|---|
+| Closed for days by snow or avalanche danger | 7.9 lines, 2.9 days each | 6.2, 2.9 | **4.1**, 2.9 |
+| Closed for hours by snow | | | 7.1 lines, 0.3 days |
+| Flood | 2.7, 11.4 | the same | the same |
+| Debris flow | 1.3, 5.3 | the same | the same |
+| Slow by snow, days a line: road | | | 15.3 (on 23 days with snow) |
+| railway | | | 2.2 (on 3.4 days with snow) |
+| Arlberg railway, closed for danger | 0.67 (2.0 days) | 0.56 (1.6) | 0.56 (1.6) |
+
+- Median speed on a slow road 94 % of the usual one, 69 % on the worst twentieth.
+- Slow lines cost about EUR 8.0 M a year in the size of the table, nearly all on roads. That is more than the detours of all closures (about EUR 4 M): snow is frequent and cheap by the day.
+- **Time of a season** with the loss solver: 2.2 ms usual, 12.3 ms in 95 % of the seasons with closures, 23 ms at most; 0.1 ms with slow lines only.
+
+**Not tested against a record:** the days with snow by line, the chance of the short obstructions (a judgement; about one in 19 years and line) and all railway values. The whole time of a snowfall counts with the same speed, although the road improves after the last round, so the cost is rather too high.

@@ -15,6 +15,7 @@ pub struct TransportRules {
     pub freight: FreightRules,
     pub protection: ProtectionRules,
     pub closures: ClosureRules,
+    pub winter: WinterRules,
     pub effect: EffectRules,
 }
 
@@ -35,6 +36,8 @@ pub struct Paths {
     pub ruggedness_factors: Vec<f64>,
     /// Factor of every km in a package without `debris_km`.
     pub ruggedness_mean: f64,
+    /// Largest mapped avalanche path that counts, km2.
+    pub avalanche_path_km2: f64,
     pub status: Status,
     pub source: String,
 }
@@ -69,6 +72,11 @@ pub struct Vehicle {
 }
 
 impl Vehicle {
+    /// EUR per tonne and hour.
+    pub fn per_hour(&self) -> f64 {
+        self.eur_h / self.load_t + self.cargo_eur_t_h
+    }
+
     /// EUR per tonne for `km`, `hours`, `climb_m` and `toll` EUR per vehicle.
     pub fn per_tonne(&self, km: f64, hours: f64, climb_m: f64, toll: f64) -> f64 {
         (km * self.eur_km + hours * self.eur_h + climb_m * self.eur_m_climb + toll) / self.load_t
@@ -117,11 +125,43 @@ pub struct ClosureRules {
     pub snow_base_mm: Sourced<f64>,
     pub least_open_km: Sourced<f64>,
     pub snow_days: Sourced<Vec<f64>>,
+    /// Chance of a short closure by stuck lorries or fallen trees per day and km with deep snow, and its hours by road and railway.
+    pub stuck_per_km: Sourced<f64>,
+    pub stuck_hours_road: Sourced<[f64; 2]>,
+    pub stuck_hours_rail: Sourced<[f64; 2]>,
     pub debris_days: Sourced<Days>,
     pub flood_days_road: Sourced<Days>,
     pub flood_days_rail: Sourced<Days>,
     pub flood_days_water: Sourced<Days>,
     pub most_sets: Sourced<usize>,
+}
+
+/// Snow on the lines and the winter service (`winter.rs`). Pairs: main lines, other lines.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WinterRules {
+    /// Hours between two rounds.
+    pub cycle_hours: Sourced<[f64; 2]>,
+    /// Rounds against those of the standard; more is better.
+    pub service: Sourced<f64>,
+    pub fall_hours: Sourced<f64>,
+    pub cm_per_mm: Sourced<f64>,
+    pub lapse_c_km: Sourced<f64>,
+    /// Least snow of a day that counts, cm.
+    pub least_cm: Sourced<f64>,
+    /// Upper limits of the classes of the snowfall, cm per hour, and shares of speed and capacity in each on a treated road.
+    pub rate_cm_h: Sourced<Vec<f64>>,
+    pub road_speed: Sourced<Vec<f64>>,
+    pub road_capacity: Sourced<Vec<f64>>,
+    /// Snow between two rounds that covers the road, cm, and the shares of speed and capacity then.
+    pub cover_cm: Sourced<[f64; 2]>,
+    pub covered: Sourced<[f64; 2]>,
+    /// Snow of a day from which the railway is slower, cm, and its shares of speed and capacity from there on.
+    pub rail_cm_day: Sourced<Vec<f64>>,
+    pub rail_speed: Sourced<Vec<f64>>,
+    pub rail_capacity: Sourced<Vec<f64>>,
+    /// Snow of a day beyond what the winter service clears, cm.
+    pub deep_cm: Sourced<f64>,
 }
 
 /// How the freight is joined to the industries (`effect.rs`).
@@ -155,7 +195,34 @@ pub fn parse(text: &str) -> Result<TransportRules, String> {
         &c.flood_days_rail,
         &c.flood_days_water,
     ];
+    let w = &r.winter;
+    let share = |v: &[f64]| v.iter().all(|x| 0.0 < *x && *x <= 1.0);
+    let rises = |v: &[f64]| v.windows(2).all(|x| x[0] < x[1]);
     let checks = [
+        (
+            [&w.road_speed, &w.road_capacity]
+                .iter()
+                .all(|v| v.value.len() == w.rate_cm_h.value.len() + 1 && share(&v.value))
+                && [&w.rail_speed, &w.rail_capacity]
+                    .iter()
+                    .all(|v| v.value.len() == w.rail_cm_day.value.len() && share(&v.value))
+                && share(&w.covered.value)
+                && rises(&w.rate_cm_h.value)
+                && rises(&w.rail_cm_day.value),
+            "winter: every class needs a share between 0 and 1",
+        ),
+        (
+            w.service.value > 0.0
+                && w.fall_hours.value > 0.0
+                && w.cycle_hours.value.iter().all(|x| *x > 0.0),
+            "winter: hours and service must be positive",
+        ),
+        (
+            [&c.stuck_hours_road.value, &c.stuck_hours_rail.value]
+                .iter()
+                .all(|h| 0.0 < h[0] && h[0] <= h[1]),
+            "closures: hours must be positive and rise",
+        ),
         (
             r.routes.draws.value > 0,
             "routes.draws must be at least one",

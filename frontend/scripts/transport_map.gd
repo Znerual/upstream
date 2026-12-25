@@ -20,7 +20,7 @@ const RECORD := "This is a year of the record: its output already holds what rea
 const MODE_NAMES := {"road": "Road", "rail": "Railway", "water": "Danube"}
 ## Sentences by mode, with the names of the two places.
 const LINK_NAMES := {"road": "Road %s – %s", "rail": "Railway %s – %s", "water": "Danube %s – %s"}
-const CAUSES := ["flood", "debris flow", "heavy snowfall", "avalanche", "extreme heat", "severe cold", "worn line"]
+const CAUSES := ["flood", "debris flow", "heavy snowfall", "avalanche", "extreme heat", "severe cold", "worn line", "avalanche danger"]
 ## Closures named on the map and in the panel; the others keep their sign.
 const ROWS := 5
 const LABELS := 8
@@ -155,15 +155,15 @@ static func closed_list(data: Dictionary) -> Array:
 	return out
 
 
-## Says that one snowfall closed several lines; "" when it did not.
+## Says that the avalanche danger after one snowfall closed several lines; "" when it did not.
 static func snowfall_text(data: Dictionary) -> String:
 	var lines: int = data.get("snow_lines", 0)
 	var falls: int = data.get("snowfalls", 0)
 	if lines <= falls:
 		return ""
 	if falls == 1:
-		return "One snowfall closed %d lines: one event, several lines." % lines
-	return "%d snowfalls closed %d lines: one event can close several lines." % [falls, lines]
+		return "Avalanche danger after one snowfall closed %d lines: one event, several lines." % lines
+	return "Avalanche danger after %d snowfalls closed %d lines: one event can close several lines." % [falls, lines]
 
 
 ## Tonnes with their unit; `kt` in thousand t.
@@ -357,7 +357,7 @@ static func draw_sign(on: CanvasItem, at: Vector2, cause: String, r: float, ink:
 			for i in 3:
 				var arm := Vector2.from_angle(PI * i / 3.0 + PI / 2.0) * 0.68 * r
 				on.draw_line(at - arm, at + arm, ink, 1.4, true)
-		"avalanche":
+		"avalanche", "avalanche danger":
 			# A slope with the snow that slides off it.
 			on.draw_polyline(PackedVector2Array([at + Vector2(-0.6, -0.5) * r, at + Vector2(0.65, 0.5) * r]), ink, 1.6, true)
 			for p in [Vector2(0.0, -0.35), Vector2(0.4, -0.02)]:

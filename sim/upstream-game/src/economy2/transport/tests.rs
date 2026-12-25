@@ -8,6 +8,7 @@ use super::closures::{Cause, ClosureState, LinkTrigger, Triggers};
 use super::effect::{ClosedLink, Effect, SEASON_DAYS, Season, TransportReport};
 use super::graph::Graph;
 use super::rules::{self, TransportRules};
+use super::winter::SnowDay;
 use super::*;
 use crate::data::Config;
 use crate::economy2::shock::{
@@ -405,10 +406,50 @@ fn one_snowfall_can_close_several_lines() {
     let mut r = TransportReport::default();
     assert_eq!(r.snowfalls(), (0, 0));
     r.closed = vec![
-        closed(4, Cause::Snow, 12.0),
-        closed(1, Cause::Snow, 10.0),
+        closed(4, Cause::AvalancheDanger, 12.0),
+        closed(1, Cause::AvalancheDanger, 10.0),
         closed(2, Cause::DebrisFlow, 30.0),
-        closed(1, Cause::Snow, 40.0),
+        closed(1, Cause::AvalancheDanger, 40.0),
     ];
     assert_eq!(r.snowfalls(), (2, 2));
+}
+
+#[test]
+fn snow_on_a_line_costs_time_and_stops_nothing() {
+    let cfg = connected();
+    let m = model(&cfg).unwrap();
+    let e = m.transport.as_ref().unwrap();
+    let snow = |speed: f64, deep_km: f64| Triggers {
+        winter: vec![SnowDay {
+            day: 10,
+            link: 0,
+            hours: 24.0,
+            speed,
+            capacity: 0.8,
+            deep_km,
+        }],
+        ..Triggers::default()
+    };
+    let season = |t: &Triggers| e.season(&mut ClosureState::new(1), 0, t, 1.0);
+    let s = season(&snow(0.5, 0.0));
+    let r = s.report.as_ref().unwrap();
+    assert!(s.carriage.is_none() && r.closed.is_empty() && r.detour_kt == 0.0);
+    // 1,500 thousand t a year, one day at half the speed: the time of the way once more.
+    let l = &e.transport.graph.links[0];
+    let want = 1500.0 / 365.0 * l.time_cost / 1e3;
+    assert!((r.delay_meur - want).abs() < 1e-9 && r.extra_meur == r.delay_meur);
+    assert!((s.extra.iter().sum::<f64>() - want).abs() < 1e-9);
+    let x = r.slowed[0];
+    assert_eq!((x.cause, x.speed, x.capacity), (Cause::Snow, 0.5, 0.8));
+    assert!((x.days - 1.0).abs() < 1e-9 && (x.extra_meur - want).abs() < 1e-9);
+    // Deep snow over a long way: the line is closed for hours, and the freight waits.
+    let s = season(&snow(0.5, 1e6));
+    let r = s.report.as_ref().unwrap();
+    assert!(s.carriage.is_none() && r.detour_kt == 0.0 && r.closed.len() == 1);
+    assert!(r.closed[0].cause == Cause::Snow && r.closed[0].days <= 0.5);
+    assert!(r.slowed[0].days < 1.0 && r.closed[0].extra_meur > 0.0);
+    // Nothing of a past snowfall stays in the save.
+    let mut state = ClosureState::new(1);
+    e.season(&mut state, 0, &snow(0.5, 0.0), 1.0);
+    assert!(state.restrictions.is_empty());
 }

@@ -23,6 +23,7 @@ import math
 import pathlib
 import tomllib
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
@@ -108,20 +109,38 @@ def ruggedness(z: np.ndarray, cell_m: float, radius_m: float) -> np.ndarray:
 
 
 class Slopes:
-    """Factor of the debris flows from the slopes above a point; `dem` is the elevation model of the country."""
+    """Height of a point and factor of the debris flows from the slopes above it; `dem` is the elevation model of the country."""
 
     def __init__(self, dem: pathlib.Path, paths: dict):
         with rasterio.open(dem) as grid:
             z = grid.read(1).astype(float)
             self.to_cell, cell_m = ~grid.transform, grid.res[0]
             z[~np.isfinite(z) | (z == grid.nodata)] = -1e4
+        self.z = z
         self.factor = np.array(paths["ruggedness_factors"])[
             np.digitize(ruggedness(z, cell_m, paths["ruggedness_radius_m"]), paths["ruggedness_limits"])]
 
-    def at(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    def at(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         col, row = self.to_cell * (x, y)
         rows, cols = self.factor.shape
-        return self.factor[np.clip(np.floor(row).astype(int), 0, rows - 1), np.clip(np.floor(col).astype(int), 0, cols - 1)]
+        cell = np.clip(np.floor(row).astype(int), 0, rows - 1), np.clip(np.floor(col).astype(int), 0, cols - 1)
+        return self.factor[cell], self.z[cell]
+
+
+class AvalanchePaths:
+    """Mapped avalanche paths of the control service (tables of regions/<country>/avalanche.toml) without the fully built ones and the
+    large collections."""
+
+    def __init__(self, file: pathlib.Path, config: dict, crs, largest_km2: float):
+        paths = gpd.read_file(file).to_crs(crs)
+        built = paths[config["works_column"]].fillna("").str.startswith(config["built"])
+        self.shapes = paths[~built & (paths.area <= largest_km2 * 1e6)][["geometry"]]
+
+    def at(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        points = gpd.GeoDataFrame(geometry=gpd.points_from_xy(x, y), crs=self.shapes.crs)
+        out = np.zeros(len(x), bool)
+        out[gpd.sjoin(points, self.shapes, predicate="within").index.unique()] = True
+        return out
 
 
 def great_circle_km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -194,7 +213,9 @@ class Network:
 class Corridors:
     """The links of the settings as paths in the network."""
 
-    def __init__(self, cfg: dict, rules: dict, raw: pathlib.Path, package: pathlib.Path, flood: pathlib.Path, dem: pathlib.Path):
+    def __init__(self, cfg: dict, rules: dict, raw: pathlib.Path, package: pathlib.Path, flood: pathlib.Path, dem: pathlib.Path,
+                 avalanches: AvalanchePaths | None = None):
+        self.avalanches = avalanches
         self.open_points: list[pd.DataFrame] = []
         self.slopes = Slopes(dem, rules["paths"])
         self.cfg, self.rules, self.package = cfg, rules, package
@@ -263,8 +284,15 @@ class Corridors:
         table = {"unit": self.unit_of(x, y), "km": weight, "open_km": np.where(closed[piece], 0.0, weight)}
         for year in self.years:
             table[f"wet{year}"] = table["open_km"] * (self.floods.depth(year, x, y) > self.rules["paths"]["flood_depth_m"])
-        table["debris_km"] = table["open_km"] * self.slopes.at(x, y)
-        return pd.DataFrame(table).groupby("unit").sum()
+        factor, height = self.slopes.at(x, y)
+        table["debris_km"] = table["open_km"] * factor
+        table["elevation_m"] = table["open_km"] * height
+        if self.avalanches is not None:
+            table["path_km"] = table["open_km"] * self.avalanches.at(x, y)
+        out = pd.DataFrame(table).groupby("unit").sum()
+        # Mean over the km in the open; without any the value is not used.
+        out["elevation_m"] = (out["elevation_m"] / out["open_km"].where(out["open_km"] > 0)).fillna(0.0)
+        return out
 
     def river_units(self) -> list[dict]:
         """The unit of the river at the places of every water link: the one with the largest catchment within 3 km. The whole share of
@@ -281,7 +309,7 @@ class Corridors:
                 units.append(max(near, key=lambda u: (catchment[u], -u)))
             for unit in dict.fromkeys(units):
                 share = round(km[name] / len(set(units)), 3)
-                out.append({"link": f"water:{name}", "unit": unit, "km": share, "open_km": share, **{f"wet{y}": share for y in self.years}, "debris_km": 0.0})
+                out.append({"link": f"water:{name}", "unit": unit, "km": share, "open_km": share, **{f"wet{y}": share for y in self.years}, "debris_km": 0.0, "elevation_m": 0.0, **({} if self.avalanches is None else {"path_km": 0.0})})
         return out
 
     def at_home(self) -> tuple[list[dict], list[dict]]:
@@ -356,7 +384,14 @@ def main() -> None:
         table.to_csv(args.out / name, index=False)
         print(f"{name}: {len(table)} rows")
 
-    corridors = Corridors(cfg, rules, args.raw, args.package, args.flood, args.dem or ROOT / "data/processed" / args.country / "dem.tif")
+    # Without the mapped paths the column is missing, and every link counts as reached by avalanches.
+    settings, avalanches = ROOT / "regions" / args.country / "avalanche.toml", None
+    if settings.exists():
+        tables = tomllib.loads(settings.read_text())["tables"]
+        if (args.raw / tables["paths"]).exists():
+            avalanches = AvalanchePaths(args.raw / tables["paths"], tables, 3035, rules["paths"]["avalanche_path_km2"])
+    dem = args.dem or ROOT / "data/processed" / args.country / "dem.tif"
+    corridors = Corridors(cfg, rules, args.raw, args.package, args.flood, dem, avalanches)
     home, units = corridors.at_home()
     save("links.csv", pd.DataFrame(home + corridors.abroad(home)))
     save("link_units.csv", pd.DataFrame(units + corridors.river_units()))

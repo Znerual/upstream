@@ -23,12 +23,12 @@ impl Campaign {
 
     /// Before the season: the game adds up the snowfall that can close a link.
     pub(super) fn watch_snow(&self, game: &mut Game) {
-        game.watch_snow(self.transport().map(|t| &t.transport.rules.closures));
+        game.watch_snow(self.transport().map(|t| &t.transport));
     }
 
     /// Floods with their return period, debris flows and heavy snowfall of the season, on all units of the country.
     pub(super) fn transport_triggers(&self, game: &mut Game, report: &SeasonReport) -> Triggers {
-        let snow = game.take_snow_days();
+        let (snow, winter) = game.take_snow_days();
         let Some(t) = self.transport() else {
             return Triggers::default();
         };
@@ -59,6 +59,7 @@ impl Campaign {
             floods,
             debris,
             snow,
+            winter,
             ..Triggers::default()
         }
     }
@@ -116,5 +117,6 @@ pub(crate) fn closure_word(cause: Cause) -> &'static str {
         Cause::Heat => "extreme heat",
         Cause::Cold => "severe cold",
         Cause::Wear => "worn line",
+        Cause::AvalancheDanger => "avalanche danger",
     }
 }

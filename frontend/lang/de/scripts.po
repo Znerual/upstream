@@ -6412,6 +6412,10 @@ msgid "worn line"
 msgstr "schlechter Zustand der Strecke"
 
 #: frontend/scripts/transport_map.gd
+msgid "avalanche danger"
+msgstr "Lawinengefahr"
+
+#: frontend/scripts/transport_map.gd
 msgid "%s, closed %d day%s this season and %d more"
 msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {4}"
 
@@ -6420,12 +6424,12 @@ msgid "%s, closed %d day%s, open again"
 msgstr "{1}, Tage gesperrt: {2}, wieder offen"
 
 #: frontend/scripts/transport_map.gd
-msgid "One snowfall closed %d lines: one event, several lines."
-msgstr "Ein Schneefall sperrte {1} Strecken: ein Ereignis, mehrere Strecken."
+msgid "Avalanche danger after one snowfall closed %d lines: one event, several lines."
+msgstr "Lawinengefahr nach einem Schneefall sperrte {1} Strecken: ein Ereignis, mehrere Strecken."
 
 #: frontend/scripts/transport_map.gd
-msgid "%d snowfalls closed %d lines: one event can close several lines."
-msgstr "{1} Schneefälle sperrten {2} Strecken: Ein Ereignis kann mehrere Strecken sperren."
+msgid "Avalanche danger after %d snowfalls closed %d lines: one event can close several lines."
+msgstr "Lawinengefahr nach {1} Schneefällen sperrte {2} Strecken: Ein Ereignis kann mehrere Strecken sperren."
 
 #: frontend/scripts/transport_map.gd
 msgid "%.1f million t"

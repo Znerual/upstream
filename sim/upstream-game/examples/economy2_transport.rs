@@ -21,6 +21,7 @@ use upstream_game::economy2::transport::closures::{Cause, ClosureState, SnowSum,
 use upstream_game::economy2::transport::graph::{Flow, Graph, Heap, Layer, LinkSet, Mode};
 use upstream_game::economy2::transport::routes::Routes;
 use upstream_game::economy2::transport::rules::{self, TransportRules};
+use upstream_game::economy2::transport::winter::{Lines, SnowDay};
 use upstream_game::economy2::transport::{Transport, parse_flows, write_flows};
 use upstream_game::state::CountryState;
 use upstream_game::summary::{FloodFrequency, SeasonSummary, gev_shape_from_t3, l_moments};
@@ -531,6 +532,7 @@ fn closures(args: &[String]) -> Result<()> {
     let years = (dates.len() - first) as f64 / 365.25;
     let (mut snow, mut rain) = (SnowSum::default(), vec![[0.0; 3]; n]);
     let mut all = Triggers::default();
+    let lines_open = Lines::new(&t);
     // Snow on the ground by degree-days (4 mm per degree and day), in place of the snow model of the game.
     let mut ground = vec![0.0_f64; n];
     for (day, date) in dates.iter().enumerate() {
@@ -554,6 +556,15 @@ fn closures(args: &[String]) -> Result<()> {
             {
                 all.debris.push((day as i32, u as u32));
             }
+        }
+        if day >= first {
+            let (mut precip, mut air) = (vec![0.0; n], vec![0.0; n]);
+            for u in 0..n {
+                precip[u] = value(day, u, 0);
+                air[u] = (value(day, u, 1) + value(day, u, 2)) / 2.0;
+            }
+            let slow = lines_open.day(day as i32, &precip, &air, &elevation, hazards.snow_below_c);
+            all.winter.extend(slow);
         }
         for u in snow.step(&fall, &elevation, &ground, r) {
             if day >= first {
@@ -696,6 +707,12 @@ fn closures(args: &[String]) -> Result<()> {
                     .filter(|x| inside(&x.0))
                     .collect(),
                 snow: all.snow.iter().copied().filter(|x| inside(&x.0)).collect(),
+                winter: all
+                    .winter
+                    .iter()
+                    .copied()
+                    .filter(|x| inside(&x.day))
+                    .collect(),
                 floods: floods
                     .get(&dates[day].0)
                     .into_iter()
@@ -716,7 +733,12 @@ fn closures(args: &[String]) -> Result<()> {
                 kinds.entry(c.cause).or_default().insert(c.link);
             }
             let quarter = (dates[day].1 % 12 / 3) as usize;
-            for cause in [Cause::Flood, Cause::DebrisFlow, Cause::Snow] {
+            for cause in [
+                Cause::Flood,
+                Cause::DebrisFlow,
+                Cause::AvalancheDanger,
+                Cause::Snow,
+            ] {
                 lines[quarter]
                     .entry(cause)
                     .or_default()
@@ -724,7 +746,7 @@ fn closures(args: &[String]) -> Result<()> {
             }
             let mut starts: Vec<i32> = s.closures[old..]
                 .iter()
-                .filter(|c| c.cause == Cause::Snow)
+                .filter(|c| c.cause == Cause::AvalancheDanger)
                 .map(|c| c.from as i32)
                 .collect();
             starts.sort_unstable();
@@ -743,7 +765,7 @@ fn closures(args: &[String]) -> Result<()> {
                 let e = by_cause.entry(c.cause).or_default();
                 e.0 += 1.0;
                 e.1 += c.until - c.from;
-                if t.graph.links[l].id == "rail:LAN-BLU" && c.cause == Cause::Snow {
+                if t.graph.links[l].id == "rail:LAN-BLU" && c.cause == Cause::AvalancheDanger {
                     arlberg.0 += 1.0;
                     arlberg.1 += c.until - c.from;
                 }
@@ -780,7 +802,7 @@ fn closures(args: &[String]) -> Result<()> {
         );
     }
     println!(
-        "  Arlberg railway by snow: {:.2} closures and {:.1} days a year; Danube sections by flood {:.2} a year",
+        "  Arlberg railway for avalanche danger: {:.2} closures and {:.1} days a year; Danube sections by flood {:.2} a year",
         arlberg.0 / part,
         arlberg.1 / part,
         danube / part
@@ -802,13 +824,75 @@ fn closures(args: &[String]) -> Result<()> {
     let mut size: Vec<usize> = storms.iter().map(|x| x.1).collect();
     size.sort_unstable();
     println!(
-        "  snowfalls that close lines: {:.2} a year; lines in one: mean {:.1}, median {}, 95 % {}, most {}",
+        "  snowfalls with closures for avalanche danger: {:.2} a year; lines in one: mean {:.1}, median {}, 95 % {}, most {}",
         size.len() as f64 / part,
         size.iter().sum::<usize>() as f64 / size.len() as f64,
         size[size.len() / 2],
         size[size.len() * 95 / 100],
         size[size.len() - 1]
     );
+    let load = t.routes.loads(&t.graph, &LinkSet::default());
+    for (name, mode) in [("roads", Mode::Road), ("railways", Mode::Rail)] {
+        let of = |x: &&SnowDay| t.graph.links[usize::from(x.link)].mode == mode;
+        let list: Vec<&SnowDay> = all.winter.iter().filter(of).collect();
+        let k = links
+            .iter()
+            .filter(|l| t.graph.links[**l].mode == mode)
+            .count() as f64;
+        let days: f64 = list.iter().map(|x| x.hours / 24.0).sum();
+        let mut speed: Vec<f64> = list.iter().map(|x| x.speed).collect();
+        speed.sort_by(f64::total_cmp);
+        let cost: f64 = list
+            .iter()
+            .map(|x| {
+                let l = usize::from(x.link);
+                load[l] / 365.0 * x.hours / 24.0
+                    * t.graph.links[l].time_cost
+                    * (1.0 / x.speed - 1.0)
+                    / 1e3
+            })
+            .sum();
+        let deep: f64 = list.iter().map(|x| x.deep_km).sum();
+        println!(
+            "  {name} slowed by snow: {:.1} snow days and {:.1} days a year and line, speed median {:.2}, 5 % {:.2}, least {:.2}; capacity above 0.85 on {:.0} % of them; EUR {:.2} M a year; {:.0} km-days a year in deep snow on {:.1} line-days",
+            list.len() as f64 / years / k,
+            days / years / k,
+            speed[speed.len() / 2],
+            speed[speed.len() / 20],
+            speed[0],
+            100.0 * list.iter().filter(|x| x.capacity > 0.85).count() as f64 / list.len() as f64,
+            cost / years,
+            deep / years,
+            list.iter().filter(|x| x.deep_km > 0.0).count() as f64 / years
+        );
+        // Days with snow by year: the spread.
+        let mut by: BTreeMap<i32, f64> = BTreeMap::new();
+        for x in &list {
+            *by.entry(dates[x.day as usize].0).or_default() += 1.0 / k;
+        }
+        let mut v: Vec<f64> = by.values().copied().collect();
+        v.sort_by(f64::total_cmp);
+        println!(
+            "    snow days by year and line: least {:.1}, median {:.1}, most {:.1}",
+            v[0],
+            v[v.len() / 2],
+            v[v.len() - 1]
+        );
+        let mut top: Vec<(f64, &str)> = links
+            .iter()
+            .filter(|l| t.graph.links[**l].mode == mode)
+            .map(|l| {
+                let n = list.iter().filter(|x| usize::from(x.link) == *l).count();
+                (n as f64 / years, t.graph.links[*l].id.as_str())
+            })
+            .collect();
+        top.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!(
+            "    most: {:?}; least: {:?}",
+            &top[..4],
+            &top[top.len() - 3..]
+        );
+    }
     let with = seasons.iter().filter(|s| s.1 > 0).count();
     let mut time: Vec<f64> = seasons.iter().filter(|s| s.1 > 0).map(|s| s.0).collect();
     time.sort_by(f64::total_cmp);
@@ -891,6 +975,14 @@ fn whole_season(package: &Path, seasons: &[(usize, Triggers)]) -> Result<()> {
                         .map(|(d, u)| (shift(*d), *u))
                         .collect(),
                     snow: trigger.snow.iter().map(|(d, u)| (shift(*d), *u)).collect(),
+                    winter: trigger
+                        .winter
+                        .iter()
+                        .map(|x| SnowDay {
+                            day: shift(x.day),
+                            ..*x
+                        })
+                        .collect(),
                     ..Triggers::default()
                 },
                 ..calm.clone()
