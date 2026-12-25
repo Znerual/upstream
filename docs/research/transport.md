@@ -618,3 +618,24 @@ A season without a closed line costs up to 2 ms when a loss of an earlier season
 ### Campaigns to 2100
 
 Seed 1, passive and with the steady strategy: 52 to 54 % of the seasons have a closed line, the loss is EUR 1.8 to 2.0 M a season and EUR 81 M at most. Points and elections are the same as without the links, and the wall time differs by less than 0.3 %. Table: `docs/validation.md`, entry 2026-12-25-33.
+
+## 14. Freight between the states as a constraint on the trade table
+
+### Protocol, written before the held-out years were opened
+
+Question: how much of the heavy, low-value goods do the states deliver to each other? The trade table of the economic model has a gravity prior without data;
+the national road freight of Eurostat has tonnes by group of goods and distance class (`road_go_na_dctg`), by loading and unloading NUTS 3 region
+(`road_go_na_rl3g`, `road_go_na_ru3g`) and the tonne-kilometres (`road_go_na_tgtt`).
+
+- **Fitted:** one length per group and year, to the share of the tonnes above 50 km, with the tonnes of the regions as margins.
+- **Form of the distance function:** four forms were compared on the years 2022 to 2025 by the share above 150 km and the mean haul, which the fit does not see:
+  exponential, exponential of the square root of the distance, power, lognormal. Error of the share above 150 km 3.2, 2.2, 3.4 and 2.3 points, of the mean haul 8, 8, 22 and
+  12 %. These years chose the form, so they are no test of it.
+- **Held out:** the years 2016 to 2021, not opened for any of this. Form accepted if the square root beats the exponential in both numbers there as well.
+- **Which products:** only goods that go from the producer to the user in one trip. The tonnes of food, machines or chemicals are lifted several times through warehouses, so a
+  trip is not a sale. The rule is the value of the domestic supply per tonne lifted: below 150 EUR/t (stone and gravel 18, glass and cement 89; next comes waste
+  with 270). The limit was set with these values in view; anything between 90 and 260 gives the same two products.
+- **Accepted as default** if the share between states moves by less than 3 points between the years, if the tonnes from the trade table for the two groups come
+  closer to the distance model, and if the errors against the two published trade references (PBL 2013, Rokicki et al. 2021) are reported, whatever they are. The references disagree with each
+  other (self-supply 80 % against 62 to 64 %) and are models themselves, so they do not decide.
+- **Lorry counts** at the passes stay a check only.
