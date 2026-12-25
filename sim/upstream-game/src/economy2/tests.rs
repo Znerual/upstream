@@ -1526,6 +1526,16 @@ fn the_views_of_the_chains_keep_the_sums_of_the_table() {
         assert!(sales.windows(2).all(|w| w[0].meur >= w[1].meur));
     }
     assert_eq!(model.loss_without(s, 0, usize::MAX), 0.0);
+    // A failed counterpart is found while it is closed, and nobody without the firm network.
+    assert!((0..net.nodes.len()).all(|k| model.failed_counterpart(s, k).is_none()));
+    if let Some(link) = net.links.first() {
+        let mut with = s.clone();
+        with.chains.step(&[link.supplier as usize], 0.3, 0.15, 0.05);
+        let found = model.failed_counterpart(&with, link.buyer as usize);
+        assert_eq!(found.map(|f| f.1), Some(true));
+        let back = model.failed_counterpart(&with, link.supplier as usize);
+        assert!(back.is_none_or(|f| f.0 != link.supplier as usize));
+    }
 }
 
 #[test]

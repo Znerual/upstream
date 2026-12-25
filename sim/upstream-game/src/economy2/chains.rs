@@ -94,8 +94,8 @@ pub struct ChainState {
 pub struct Cache(Mutex<Option<(u64, Arc<Network>)>>);
 
 impl std::fmt::Debug for Cache {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Cache")
+    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        Ok(())
     }
 }
 

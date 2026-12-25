@@ -416,6 +416,7 @@ Read-only accessors for a later window (a map of the flows between the states, s
 | `Model::export_shares` | Share of the exports of a product by group of partners |
 | `Model::firm_links(state, firm)` | Customers and main suppliers of a named firm in the network of the campaign: node, name, whether the name is generated, cell, million EUR a year. Every link is synthetic |
 | `Model::link_losses(report)` | For the share market (`market::step`, `LinkLoss`): what the failure of a counterpart costs a named firm in the season, log points; empty with the firm network off |
+| `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news; `None` with the firm network off. The news do not read it yet |
 | `Model::loss_without(state, firm, supplier)` | Share of the output of a season that the firm loses when the supplier is closed for it |
 
 The losses by cell, supplier and failed firm are in `Report::losses` (`Losses::links`, `Losses::firms`) and `view.rs`.

@@ -153,6 +153,27 @@ impl Model {
             .collect()
     }
 
+    /// A failed firm of the network that the named firm `firm` has a link with while it is closed: its node, and true for a
+    /// supplier (false: a customer). For the cause of an insolvency in the news. `None` without the firm network
+    /// (`chains.enabled`) or without such a counterpart; the largest link comes first.
+    pub fn failed_counterpart(&self, s: &State, firm: usize) -> Option<(usize, bool)> {
+        if s.chains.closed.is_empty() {
+            return None;
+        }
+        let net = self.network_of(s);
+        if firm >= net.nodes.len() {
+            return None;
+        }
+        let closed = |node: &usize| s.chains.closed.iter().any(|c| c.0 == *node && c.0 != firm);
+        let suppliers = net.purchases(firm).into_iter().map(|l| (l, true));
+        let customers = net.sales(firm).into_iter().map(|l| (l, false));
+        suppliers
+            .chain(customers)
+            .filter(|((node, _), _)| closed(node))
+            .max_by(|a, b| a.0.1.total_cmp(&b.0.1).then(b.0.0.cmp(&a.0.0)))
+            .map(|((node, _), supplier)| (node, supplier))
+    }
+
     /// Share of the output of a season that the firm `firm` loses when the node `supplier` is closed for that season; 0 without a
     /// link between them.
     pub fn loss_without(&self, s: &State, firm: usize, supplier: usize) -> f64 {
