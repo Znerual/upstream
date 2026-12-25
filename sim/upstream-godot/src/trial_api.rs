@@ -6,10 +6,17 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
+use godot::classes::Os;
 use godot::prelude::*;
 
-use crate::actions::trial::{self, Outcome, Place, Watch};
+use upstream_game::modes::Prediction;
+
+use upstream_sim::observe::{observation::MissingReason, stations::Measurand};
+
+use crate::actions::Action;
+use crate::actions::trial::{self, Outcome, Place, Quantity, Watch};
 use crate::actions_api::{UpstreamActions, action_of};
+use crate::knowledge_state::relative;
 
 /// Newest state of the result, and why there is none.
 #[derive(Default)]
@@ -25,6 +32,9 @@ fn open(m: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 }
 
 struct Job {
+    /// The work, and the unit it is for.
+    action: Action,
+    here: usize,
     watch: Arc<Watch>,
     shared: Arc<Mutex<Shared>>,
     steps: usize,
@@ -58,6 +68,28 @@ impl Drop for Trials {
     }
 }
 
+impl UpstreamActions {
+    /// Whether the player's network and research show a quantity of the preview.
+    fn knows(&self, q: Quantity) -> bool {
+        q.view().is_none_or(|(view, level)| {
+            self.sim.as_ref().is_some_and(|s| {
+                let info = s.bind().view_info(view.into());
+                let has = info.get("level").and_then(|v| v.try_to::<i64>().ok());
+                has.unwrap_or(0) >= i64::from(level)
+            })
+        })
+    }
+
+    /// What the preview expects of a work, when the last one was for exactly this work and has a result.
+    pub(crate) fn expected(&self, kind: &str, params: &VarDictionary) -> Option<Vec<Prediction>> {
+        let job = self.trials.job.as_ref()?;
+        let action = action_of(kind, params, self.campaign.as_ref()?.units()).ok()?;
+        let s = open(&job.shared);
+        let outcome = s.outcome.as_ref().filter(|_| action == job.action)?;
+        Some(outcome.predictions(job.here, |q| self.knows(q)))
+    }
+}
+
 fn numbers(v: &[f64]) -> PackedFloat64Array {
     v.iter().copied().collect()
 }
@@ -71,15 +103,22 @@ impl UpstreamActions {
         self.trials.stop();
         let prepared = self.with(|c, game| {
             let action = action_of(&kind.to_string(), &params, c.units())?;
-            c.trial(game, &action, trial::COURSES)
+            c.trial(game, &action, trial::COURSES).map(|t| (action, t))
         });
-        let trial = match prepared {
+        let (action, trial) = match prepared {
             Some(Ok(t)) => t,
             Some(Err(e)) => return GString::from(&e),
             None => return "not loaded".into(),
         };
+        // -1 or nothing where the system does not tell.
+        let free = Os::singleton()
+            .get_memory_info()
+            .get("available")
+            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| u64::try_from(v).ok());
+        let trial = trial.with_memory(free.unwrap_or(u64::MAX));
         let (watch, shared) = (Arc::new(Watch::default()), Arc::new(Mutex::default()));
-        let steps = trial.steps();
+        let (steps, here) = (trial.steps(), trial.here());
         let (w, s) = (watch.clone(), Arc::clone(&shared));
         let handle = std::thread::Builder::new()
             .name("upstream-trial".into())
@@ -97,6 +136,8 @@ impl UpstreamActions {
         match handle {
             Ok(handle) => {
                 self.trials.job = Some(Job {
+                    action,
+                    here,
                     watch,
                     shared,
                     steps,
@@ -108,11 +149,70 @@ impl UpstreamActions {
         }
     }
 
+    /// What a planned station would tell about the season just played, `params` as for `quote`: `error`, or `wide` (it serves the
+    /// whole country) and `rows` with `name`, `unit` of the uncertainty, `now` and `with` (one sigma at the place, for a wide
+    /// product the middle one of all places; -1: no value), `why` ("" or why it cannot measure there), `first_values` and `better`
+    /// (other places). The values themselves are not given away.
+    #[func]
+    fn station_preview(&mut self, params: VarDictionary) -> VarDictionary {
+        let gains = self.with(|c, game| {
+            let action = action_of("station", &params, c.units())?;
+            Ok::<_, String>((action.site_unit().is_none(), c.station_gain(game, &action)?))
+        });
+        let mut d = VarDictionary::new();
+        let (wide, gains) = match gains {
+            Some(Ok(g)) => g,
+            Some(Err(e)) => {
+                d.set("error", e);
+                return d;
+            }
+            None => {
+                d.set("error", "not loaded");
+                return d;
+            }
+        };
+        let mut rows = Array::<VarDictionary>::new();
+        for g in &gains {
+            let share = relative(g.measurand);
+            let figure = |v: Option<f64>| v.map_or(-1.0, |v| if share { 100.0 * v } else { v });
+            let mut x = VarDictionary::new();
+            x.set("name", crate::actions::measurand_words(g.measurand));
+            x.set(
+                "unit",
+                match g.measurand {
+                    _ if share => "%",
+                    Measurand::GroundwaterHead => "m",
+                    _ => "°C",
+                },
+            );
+            x.set("now", figure(g.now));
+            x.set("with", figure(g.with));
+            x.set(
+                "why",
+                match g.missing {
+                    None if g.none => "there was none in this season",
+                    None => "",
+                    Some(MissingReason::NotPresent) => "there is no such water here",
+                    Some(MissingReason::BelowResolution) => "the area is too small for it",
+                    Some(MissingReason::NoOverpass) => "it passes too rarely",
+                    Some(MissingReason::SensorFailure) => "the sensor failed",
+                },
+            );
+            x.set("first_values", g.first_values as i64);
+            x.set("better", g.better as i64);
+            rows.push(&x);
+        }
+        d.set("error", "");
+        d.set("wide", wide);
+        d.set("rows", &rows);
+        d
+    }
+
     /// The preview now: `running`, `played` of `steps` seasons, `error`, `version` (changes with every new result), and once the first
     /// course of the weather is played `courses` (planned), `done` (played), `season` and `year` (first), `seasons`, `capex_meur`,
     /// `build_seasons`, `running_meur_year`, `state` (index into `states` of `economy_places`, -1: none), `rows` and, for a work that
     /// protects a place, `flood` (`years`, `flow_m3s`, `damage_meur` and `people` as `[without, with]`). A row: `id`, `place` ("here",
-    /// "state", "country"), `purpose` (the work is built for it), `without` and `with`: one value per course. Empty without a preview.
+    /// "state", "country"), `name`, `unit`, `known` (the player can know the values), `purpose` (the work is built for it), `without` and `with`: one value per course. Empty without a preview.
     #[func]
     fn trial_state(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -157,6 +257,10 @@ impl UpstreamActions {
                 },
             );
             x.set("purpose", r.purpose);
+            let (name, unit) = r.quantity.words();
+            x.set("name", name);
+            x.set("unit", unit);
+            x.set("known", self.knows(r.quantity));
             x.set("without", &numbers(&r.without));
             x.set("with", &numbers(&r.with));
             rows.push(&x);

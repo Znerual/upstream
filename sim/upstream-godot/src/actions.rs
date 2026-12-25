@@ -1273,8 +1273,11 @@ impl Campaign {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
         }
-        game.avalanches =
-            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
+        if let Some((model, release)) =
+            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?
+        {
+            (game.avalanches, game.avalanche_release) = (Some(model), release);
+        }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         if let Some(climate) = game.climate.as_mut() {
@@ -3123,6 +3126,7 @@ impl Campaign {
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
+        let playing = self.run.state.phase == upstream_game::modes::Phase::Playing;
         self.record_season(game, date, &mut turn, &summary, &new_uids);
         if self.state.status == GameStatus::Completed {
             messages.push(Message {
@@ -3147,6 +3151,9 @@ impl Campaign {
             summary,
         });
         if !self.trial {
+            if playing {
+                self.compare_trials(game);
+            }
             self.ask_advisors(game);
         }
         Ok(self.last.as_ref().expect("just set"))
@@ -3912,9 +3919,7 @@ impl Campaign {
             | Action::BufferStrip { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
-        let p = self.run_preview(game, (with, extra), without, &action.label())?;
-        self.remember_preview(Self::action_key(action), &p);
-        Ok(p)
+        self.run_preview(game, (with, extra), without, &action.label())
     }
 
     /// Preview of a law: the policy at `level`/`choice` in force from the next season, against
@@ -4504,7 +4509,7 @@ pub mod zoning;
 mod zoning_tests;
 
 /// What a station measures, in the player's words.
-fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
+pub(crate) fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
     use upstream_sim::observe::stations::Measurand as M;
     match m {
         M::Precipitation => "rain and snowfall",

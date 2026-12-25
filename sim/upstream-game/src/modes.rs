@@ -648,7 +648,8 @@ pub struct Prediction {
     pub without_p50: Vec<f64>,
 }
 
-/// The first season after the decision took effect, against the prediction for it.
+/// A season after the decision took effect, against the prediction for it: the first one for a law, those of the first year for a
+/// work.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Outcome {
     pub label: String,
@@ -660,6 +661,22 @@ pub struct Outcome {
     pub p95: f64,
     pub without_p50: f64,
     pub actual: f64,
+}
+
+impl DecisionRecord {
+    /// For every quantity the season in which the decision was expected to change most, the first one when nothing was.
+    pub fn telling_outcomes(&self) -> Vec<&Outcome> {
+        let effect = |o: &Outcome| (o.p50 - o.without_p50).abs();
+        let mut out: Vec<&Outcome> = Vec::new();
+        for o in &self.outcomes {
+            match out.iter_mut().find(|x| x.label == o.label) {
+                Some(best) if effect(o) > effect(best) => *best = o,
+                Some(_) => {}
+                None => out.push(o),
+            }
+        }
+        out
+    }
 }
 
 /// A decision of the player.

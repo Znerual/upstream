@@ -79,17 +79,28 @@ politics and, when it runs, the economic model. The front end (`work_preview.gd`
   quantity is locked (illness: before the health surveillance); the calculated difference stays.
 - **What is left out.** The quality chain runs only for works that act on it, the natural reference of the ecology only for fish
   passes and river restoration. Neither acts on the water balance. Weather maps, facts and advisors are not made.
-- **No preview** for a station: it changes what is known, not the water. The preview ends with the next season, another place, size or
-  tool, or a loaded game.
+- **Memory.** After the first course two or more run at once. With less than 4 GB free in the machine (`Os.get_memory_info`) they run
+  one after the other: the same result, later. Freed memory goes back to the system after the last course (`give_back_memory`).
+- The preview ends with the next season, another place, size or tool, or a loaded game.
 
-The campaign and its save stay as they were, bit for bit (`trial_tests.rs`, `preview_checks.gd`). Times on the Austrian package
-are in `docs/validation/`, entry 2026-12-25-24; `cargo run --release -p upstream-godot --example trial_bench` measures them.
+**A station** changes what is known, not the water, so nothing is played. `Knowledge::station_gain` runs the observation step of the game
+for the season that ended, once with the network as it is and once with the planned station. The panel shows one standard deviation
+today and with the station (percent of the value; degrees or metres for temperatures and the groundwater level), how many other places
+get a first or a clearly better estimate (below 90 % of today's uncertainty), and why a station cannot measure there (a lake gauge
+without a lake). A satellite is shown for its next pass. The measured value itself is not given away.
+
+**The debrief** compares the order with this preview. When the order is given and the last preview was for exactly this work,
+`Campaign::expect` keeps what it expected of the quantities the work is built for, season by season: least, middle and largest value over the
+courses. Quantities the player cannot measure are left out. See `modes.md`, section 4.
+
+The campaign and its save stay as they were, bit for bit (`trial_tests.rs`, `preview_checks.gd`). A copy with the days and the chance
+of the campaign plays the same seasons bit for bit, with and without a climate package. Times on the Austrian package
+are in `docs/validation/`, entries 2026-12-25-24 and 25; `cargo run --release -p upstream-godot --example trial_bench` measures them.
 
 ## Preview ghost
 
 The ensemble below stands behind the button "Range of the river flow" of the comparison and serves the laws. It runs on
-the main thread. Only this one is remembered for the debrief (`actions/debrief.rs`), which compares its bands with what came.
-
+the main thread. Only its previews of laws are remembered for the debrief; those of works come from the comparison above.
 
 `Campaign::preview` runs two ensembles (`observe::ensemble::run_set`, on the GPU path `ensemble::run_batched` with the
 members chosen by the benchmark of `docs/modules/gpu.md`, section 4) from clones of the basin, with and without

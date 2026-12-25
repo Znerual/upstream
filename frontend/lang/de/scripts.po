@@ -5348,8 +5348,12 @@ msgid ". In effect from %s."
 msgstr ". Wirksam ab {1}."
 
 #: frontend/scripts/run_panel.gd
-msgid "%s in %s: expected %s to %s%s, came out at %s%s. %s"
-msgstr "{1} im {2}: erwartet {3} bis {4}{5}, eingetreten {6}{7}. {8}"
+msgid "%s in %s: expected %s (without it %s), came out at %s."
+msgstr "{1} im {2}: erwartet {3} (ohne {4}), eingetreten {5}."
+
+#: frontend/scripts/run_panel.gd
+msgid "%s in %s: expected %s to %s (without it %s), came out at %s. %s"
+msgstr "{1} im {2}: erwartet {3} bis {4} (ohne {5}), eingetreten {6}. {7}"
 
 #: frontend/scripts/run_panel.gd
 msgid "Within the preview."
@@ -6980,86 +6984,6 @@ msgid "%s: %.2f %% of the unit after the order (%+.0f ha)"
 msgstr "{1}: {2} % des Teilgebiets nach dem Auftrag ({3} ha)"
 
 #: frontend/scripts/work_preview.gd
-msgid "Flood damage"
-msgstr "Hochwasserschaden"
-
-#: frontend/scripts/work_preview.gd
-msgid "People hit by floods"
-msgstr "Vom Hochwasser Betroffene"
-
-#: frontend/scripts/work_preview.gd
-msgid "Highest flow of the river"
-msgstr "Höchster Abfluss des Flusses"
-
-#: frontend/scripts/work_preview.gd
-msgid "Lowest flow of the river"
-msgstr "Niedrigster Abfluss des Flusses"
-
-#: frontend/scripts/work_preview.gd
-msgid "Missing water"
-msgstr "Fehlendes Wasser"
-
-#: frontend/scripts/work_preview.gd
-msgid "million m3"
-msgstr "Mio. m3"
-
-#: frontend/scripts/work_preview.gd
-msgid "Illness from the water"
-msgstr "Erkrankungen durch das Wasser"
-
-#: frontend/scripts/work_preview.gd
-msgid "Tap water within the guidelines"
-msgstr "Leitungswasser innerhalb der Richtwerte"
-
-#: frontend/scripts/work_preview.gd
-msgid "% of the days"
-msgstr "% der Tage"
-
-#: frontend/scripts/work_preview.gd
-msgid "Nitrate in the river"
-msgstr "Nitrat im Fluss"
-
-#: frontend/scripts/work_preview.gd
-msgid "mg N/l"
-msgstr "mg N/l"
-
-#: frontend/scripts/work_preview.gd
-msgid "Phosphorus in the river"
-msgstr "Phosphor im Fluss"
-
-#: frontend/scripts/work_preview.gd
-msgid "Warmest river water"
-msgstr "Wärmstes Flusswasser"
-
-#: frontend/scripts/work_preview.gd
-msgid "Suspended soil in the river"
-msgstr "Schwebstoffe im Fluss"
-
-#: frontend/scripts/work_preview.gd
-msgid "Electricity of your plants"
-msgstr "Strom deiner Kraftwerke"
-
-#: frontend/scripts/work_preview.gd
-msgid "Repairs after natural hazards"
-msgstr "Reparaturen nach Naturgefahren"
-
-#: frontend/scripts/work_preview.gd
-msgid "Water fund at the end"
-msgstr "Wasserfonds am Ende"
-
-#: frontend/scripts/work_preview.gd
-msgid "Status class of the river (1 best, 5 worst)"
-msgstr "Zustandsklasse des Flusses (1 beste, 5 schlechteste)"
-
-#: frontend/scripts/work_preview.gd
-msgid "Lost output of the economy"
-msgstr "Verlust der Wirtschaft"
-
-#: frontend/scripts/work_preview.gd
-msgid "Economic output a year"
-msgstr "Wirtschaftsleistung im Jahr"
-
-#: frontend/scripts/work_preview.gd
 msgid "No preview:"
 msgstr "Keine Vorschau:"
 
@@ -7070,6 +6994,42 @@ msgstr "Die Jahreszeit ging weiter, bevor die Vorschau fertig war."
 #: frontend/scripts/work_preview.gd
 msgid "Playing the next seasons with and without the work …"
 msgstr "Die nächsten Jahreszeiten werden mit und ohne das Bauwerk durchgespielt …"
+
+#: frontend/scripts/work_preview.gd
+msgid "A station changes what you know, not the water. Its uncertainty for the season that ended:"
+msgstr "Eine Messstation ändert Ihr Wissen, nicht das Wasser. Ihre Unsicherheit für die vergangene Jahreszeit:"
+
+#: frontend/scripts/work_preview.gd
+msgid "Today"
+msgstr "Heute"
+
+#: frontend/scripts/work_preview.gd
+msgid "With the station"
+msgstr "Mit der Station"
+
+#: frontend/scripts/work_preview.gd
+msgid "%s: no uncertainty, %s."
+msgstr "{1}: keine Angabe zur Unsicherheit, {2}."
+
+#: frontend/scripts/work_preview.gd
+msgid "%s: what you know today is already more certain."
+msgstr "{1}: Ihr heutiges Wissen ist bereits sicherer."
+
+#: frontend/scripts/work_preview.gd
+msgid "%s: a first estimate at %d other places."
+msgstr "{1}: erste Schätzung an {2} weiteren Orten."
+
+#: frontend/scripts/work_preview.gd
+msgid "%s: a more certain estimate at %d other places."
+msgstr "{1}: sicherere Schätzung an {2} weiteren Orten."
+
+#: frontend/scripts/work_preview.gd
+msgid "The figures are the middle ones of all places."
+msgstr "Die Zahlen sind die mittleren aller Orte."
+
+#: frontend/scripts/work_preview.gd
+msgid "Two of three values lie within the uncertainty. It grows without maintenance."
+msgstr "Zwei von drei Werten liegen innerhalb der Unsicherheit. Ohne Wartung wächst sie."
 
 #: frontend/scripts/work_preview.gd
 msgid "A flood as it comes once in %.0f years (%.1f m3/s) costs %.1f million EUR here without the work and %.1f with it; it hits %.0f people without and %.0f with it."

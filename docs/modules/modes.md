@@ -256,8 +256,9 @@ The Run window shows, after the end and as a running record before it:
   the season that cost most;
 - the score, its four parts and the two reference runs; the parts and the approval over time;
 - the events of the run (the largest flood of a season stands for all);
-- the decisions. A decision whose preview was open before the order keeps the preview's range, and the debrief sets
-  the value that came beside it. The actual value contains everything else that happened (other measures, weather,
+- the decisions. A work whose preview was open before the order keeps what the preview expected (`actions.md`, "With and
+  without the work"), and every season of its first year in effect is set beside it. The debrief shows for each quantity the season in
+  which the work was expected to change most. A law keeps the bands of its ensemble, compared with its first season. The actual value contains everything else that happened (other measures, weather,
   growth), so "outside the preview" is not proof of a wrong preview;
 - treaty violations of neighbours that nothing measured.
 

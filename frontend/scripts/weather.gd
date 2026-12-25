@@ -208,7 +208,7 @@ func setup(p_sim, p_camera: Camera3D, p_terrain_material: ShaderMaterial, p_layo
 	terrain_material.set_shader_parameter("weather_wind_ink", Style.WEATHER_WIND)
 	_build_panel()
 	var notes := CanvasLayer.new()
-	notes.layer = Style.LAYER_MAP_NOTES
+	notes.layer = Style.LAYER_MAP_MARKS
 	add_child(notes)
 	_marks = Marks.new()
 	_marks.camera = camera

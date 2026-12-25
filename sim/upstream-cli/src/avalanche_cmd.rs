@@ -1,16 +1,24 @@
 //! `upstream-cli avalanche build <inputs> <out> --region <regions/x> --common <regions/common> --wind <era5land-raw>`: the tables of the
 //! avalanche model for the folder `avalanche/` of a package (`docs/modules/avalanche.md`). `inputs` is written by
-//! `pipeline/avalanche_tables.py`; `--wind` is the folder of the hourly reanalysis of the region (`pipeline/export_era5land.py`).
+//! `pipeline/avalanche_tables.py`.
+//! `avalanche links` writes `link_release.csv` for the points of the transport links in `inputs`, `avalanche extremes` the return periods of the
+//! snowfall of the units from the weather record of the package into `release_units.csv`; both need the tables of `build` in `out`. `--wind` is the folder of the hourly reanalysis of the region (`pipeline/export_era5land.py`).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::Path;
 
-use upstream_sim::avalanche::terrain::{self, CrestWind, Rasters, Rules};
-use upstream_sim::avalanche::{Params, SECTORS, Tables};
+use upstream_sim::avalanche::release::{Gumbel, Release};
+use upstream_sim::avalanche::terrain::{self, CrestWind, LinkPoint, Rasters, Reach, Rules};
+use upstream_sim::avalanche::{
+    Avalanches, DayOf, Params, RegionParams, SECTORS, Tables, WEATHER, Weather,
+};
 
 use crate::Options;
 
-const USAGE: &str = "avalanche build <inputs> <out> --region DIR --common DIR --wind DIR";
+const USAGE: &str = "avalanche build <inputs> <out> --region DIR --common DIR --wind DIR
+avalanche links <inputs> <out> --common DIR
+avalanche extremes <package> <out> --region DIR --common DIR";
 /// Variables per hour in the node files, and the place of the eastward and northward wind.
 const NODE: usize = 7;
 const WIND: [usize; 2] = [4, 5];
@@ -139,10 +147,19 @@ fn roses(
 }
 
 pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
-    let ("build", [inputs, out, options @ ..]) = (step, rest) else {
+    let [inputs, out, options @ ..] = rest else {
         return Err(USAGE.into());
     };
     let o = Options::parse(options)?;
+    match step {
+        "build" => build(inputs, out, &o),
+        "links" => links(inputs, out, &o),
+        "extremes" => extremes(inputs, out, &o),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn build(inputs: &str, out: &str, o: &Options) -> Result<(), String> {
     let option = |name: &str| o.0.get(name).ok_or(format!("{USAGE}: --{name} is missing"));
     let common = Path::new(option("common")?).join("avalanche.toml");
     let region = Path::new(option("region")?).join("avalanche.toml");
@@ -151,33 +168,8 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
     let params: Params = table(&common, "snow")?.try_into().map_err(fail)?;
     let crest: CrestWind = table(&region, "crest_wind")?.try_into().map_err(fail)?;
     let inputs = Path::new(inputs);
-    let grid = json(&inputs.join("grid.json"))?;
-    let size = |k: &str| grid[k].as_f64().ok_or(format!("grid.json: {k}"));
-    let raw = |name: &str| std::fs::read(inputs.join(name)).map_err(|e| format!("{name}: {e}"));
-    let u16s = |name: &str| -> Result<Vec<u16>, String> {
-        Ok(raw(name)?
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| u16::from_le_bytes(*b))
-            .collect())
-    };
-    let height: Vec<f32> = raw("dem.f32")?
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|b| f32::from_le_bytes(*b))
-        .collect();
-    let (units, regions, paths) = (u16s("units.u16")?, u16s("regions.u16")?, u16s("paths.u16")?);
-    let rasters = Rasters {
-        rows: size("rows")? as usize,
-        cols: size("cols")? as usize,
-        cell_m: size("cell_m")?,
-        height_m: &height,
-        units: &units,
-        regions: &regions,
-        paths: &paths,
-    };
+    let grids = Grids::read(inputs)?;
+    let rasters = grids.rasters();
     let [cells, region_cells, path_cells] = terrain::tables(&rasters, &rules, &crest)?;
     let points = text(&inputs.join("unit_points.csv"))?;
     // The threshold is not applied to the rose: the factor only scales all shares alike.
@@ -203,7 +195,7 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
         ("path_cells.csv", path_cells),
     ]) {
         let p = out.join(name);
-        std::fs::write(&p, content).map_err(|e| format!("{}: {e}", p.display()))?;
+        write(&p, &content)?;
     }
     let area: f64 = tables.cells.iter().flat_map(|c| c.release_km2).sum();
     println!(
@@ -212,6 +204,252 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
         tables.regions.len()
     );
     Ok(())
+}
+
+fn write(path: &Path, content: &str) -> Result<(), String> {
+    std::fs::write(path, content).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The rasters that `pipeline/avalanche_tables.py` wrote.
+struct Grids {
+    rows: usize,
+    cols: usize,
+    cell_m: f64,
+    height: Vec<f32>,
+    units: Vec<u16>,
+    regions: Vec<u16>,
+    paths: Vec<u16>,
+}
+
+impl Grids {
+    fn read(inputs: &Path) -> Result<Self, String> {
+        let grid = json(&inputs.join("grid.json"))?;
+        let size = |k: &str| grid[k].as_f64().ok_or(format!("grid.json: {k}"));
+        let raw = |name: &str| std::fs::read(inputs.join(name)).map_err(|e| format!("{name}: {e}"));
+        let u16s = |name: &str| -> Result<Vec<u16>, String> {
+            let bytes = raw(name)?;
+            Ok(bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes(*b))
+                .collect())
+        };
+        Ok(Self {
+            rows: size("rows")? as usize,
+            cols: size("cols")? as usize,
+            cell_m: size("cell_m")?,
+            height: f32s(&raw("dem.f32")?),
+            units: u16s("units.u16")?,
+            regions: u16s("regions.u16")?,
+            paths: u16s("paths.u16")?,
+        })
+    }
+
+    fn rasters(&self) -> Rasters<'_> {
+        Rasters {
+            rows: self.rows,
+            cols: self.cols,
+            cell_m: self.cell_m,
+            height_m: &self.height,
+            units: &self.units,
+            regions: &self.regions,
+            paths: &self.paths,
+        }
+    }
+}
+
+fn f32s(bytes: &[u8]) -> Vec<f32> {
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
+        .collect()
+}
+
+/// Terrain above the transport links from which avalanches reach them.
+fn links(inputs: &str, out: &str, o: &Options) -> Result<(), String> {
+    let common = Path::new(o.0.get("common").ok_or(USAGE)?).join("avalanche.toml");
+    let fail = |e: toml::de::Error| format!("avalanche.toml: {e}");
+    let rules: Rules = table(&common, "terrain")?.try_into().map_err(fail)?;
+    let reach: Reach = table(&common, "reach")?.try_into().map_err(fail)?;
+    let inputs = Path::new(inputs);
+    let grids = Grids::read(inputs)?;
+    let (mut ids, mut points): (Vec<String>, Vec<LinkPoint>) = (Vec::new(), Vec::new());
+    for line in text(&inputs.join("link_points.csv"))?.lines().skip(1) {
+        let v: Vec<&str> = line.split(',').collect();
+        let cell = |k: usize| v.get(k).and_then(|x| x.parse::<usize>().ok());
+        let (Some(row), Some(col)) = (cell(1), cell(2)) else {
+            return Err(format!("link_points.csv: {line}"));
+        };
+        if row >= grids.rows || col >= grids.cols {
+            return Err(format!("link_points.csv: {line}"));
+        }
+        let link = ids.iter().position(|i| i == v[0]).unwrap_or_else(|| {
+            ids.push(v[0].to_string());
+            ids.len() - 1
+        });
+        points.push((link, row, col));
+    }
+    let paths = text(&inputs.join("paths.csv"))?;
+    let built = paths.lines().skip(1).filter(|l| l.ends_with(",1"));
+    let built: Vec<u16> = built
+        .filter_map(|l| l.split(',').next()?.parse().ok())
+        .collect();
+    let content = terrain::link_release(&grids.rasters(), &rules, &reach, &ids, &points, &built);
+    let reached: BTreeSet<&str> = content
+        .lines()
+        .skip(1)
+        .filter_map(|l| l.split(',').next())
+        .collect();
+    println!(
+        "avalanche: {} of {} links are reached, {} built paths left out",
+        reached.len(),
+        ids.len(),
+        built.len()
+    );
+    write(&Path::new(out).join(Release::FILES[1]), &content)
+}
+
+/// Return periods of the snowfall sums of every unit from the weather record of the package.
+fn extremes(package: &str, out: &str, o: &Options) -> Result<(), String> {
+    let option = |name: &str| o.0.get(name).ok_or(format!("{USAGE}: --{name} is missing"));
+    let common = Path::new(option("common")?).join("avalanche.toml");
+    let region = Path::new(option("region")?).join("avalanche.toml");
+    let fail = |e: toml::de::Error| format!("avalanche.toml: {e}");
+    let params: Params = table(&common, "snow")?.try_into().map_err(fail)?;
+    let own: RegionParams = table(&region, "region")?.try_into().map_err(fail)?;
+    let (package, out) = (Path::new(package), Path::new(out));
+    let column = |file: &str, name: &str| -> Result<Vec<f64>, String> {
+        let t = text(&package.join(file))?;
+        let bad = || format!("{file}: {name}");
+        let at = t
+            .lines()
+            .next()
+            .and_then(|h| h.split(',').position(|c| c == name))
+            .ok_or_else(bad)?;
+        t.lines()
+            .skip(1)
+            .map(|l| {
+                l.split(',')
+                    .nth(at)
+                    .and_then(|x| x.parse().ok())
+                    .ok_or_else(bad)
+            })
+            .collect()
+    };
+    let height = column("units.csv", "mean_elevation_m")?;
+    let correction = column("climate/land_params.csv", "snow_correction")?;
+    let units: Vec<(f64, f64)> = height.into_iter().zip(correction).collect();
+    let texts = Tables::FILES.map(|f| text(&out.join(f)));
+    let [a, b, c, d] = texts;
+    let tables = Tables::parse([&a?, &b?, &c?, &d?], units.len())?;
+    let months = params.months.clone();
+    // The latitude does not change the snowfall.
+    let mut model = Avalanches::new(params, own, tables, units.clone(), 47.0, 0)?;
+    let days: Vec<DayOf> = text(&package.join("dates.txt"))?
+        .lines()
+        .map(date)
+        .collect::<Result<_, _>>()?;
+    let bytes =
+        std::fs::read(package.join("forcing.f32")).map_err(|e| format!("forcing.f32: {e}"))?;
+    let forcing = f32s(&bytes);
+    drop(bytes);
+    let n = units.len() * WEATHER;
+    if forcing.len() != days.len() * n {
+        return Err("forcing.f32 does not match dates.txt and units.csv".into());
+    }
+    let weather: Vec<Weather> = forcing
+        .chunks(n)
+        .map(|values| Weather { values, wind: None })
+        .collect();
+    // Release terrain and warning region of the units.
+    let mut km2 = vec![0.0; units.len()];
+    model
+        .cells()
+        .iter()
+        .for_each(|c| km2[c.unit] += c.release_km2.iter().sum::<f64>());
+    let cells: Vec<(usize, f64)> = model
+        .cells()
+        .iter()
+        .map(|c| (c.unit, c.release_km2.iter().sum::<f64>() / km2[c.unit]))
+        .collect();
+    let mut shares: BTreeMap<(usize, String), f64> = BTreeMap::new();
+    for line in text(&out.join(Tables::FILES[2]))?.lines().skip(1) {
+        let v: Vec<f64> = line.split(',').filter_map(|x| x.parse().ok()).collect();
+        let [region, unit, _, area] = v[..] else {
+            return Err(format!("{}: {line}", Tables::FILES[2]));
+        };
+        // Regions of the first two levels, "AT-07-14" of "AT-07-14-05".
+        let id = &model.regions()[region as usize].id;
+        let name = id.split('-').take(3).collect::<Vec<_>>().join("-");
+        *shares.entry((unit as usize, name)).or_default() += area;
+    }
+    let mut group = vec![("none".to_string(), 0.0); units.len()];
+    for ((unit, name), area) in shares {
+        if area > group[unit].1 {
+            group[unit] = (name, area);
+        }
+    }
+    let mut daily: Vec<Vec<f64>> = Vec::with_capacity(days.len());
+    model.run(&days, &weather, |_, day| {
+        let mut snow = vec![0.0; units.len()];
+        for (c, (unit, share)) in day.cells.iter().zip(&cells) {
+            snow[*unit] += share * c.new_snow;
+        }
+        daily.push(snow);
+    });
+    let mut content = format!("{}\n", Release::UNITS);
+    for u in (0..units.len()).filter(|u| km2[*u] > 0.0) {
+        content.push_str(&format!("{u},{}", group[u].0));
+        for length in [15, 30] {
+            let mut largest: BTreeMap<i32, f64> = BTreeMap::new();
+            for (k, day) in days
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| months.contains(&d.month))
+            {
+                let sum: f64 = daily[(k + 1).saturating_sub(length)..=k]
+                    .iter()
+                    .map(|s| s[u])
+                    .sum();
+                let of_winter = largest
+                    .entry(day.year + i32::from(day.month >= 9))
+                    .or_default();
+                *of_winter = of_winter.max(sum);
+            }
+            // The last autumn of the record is no winter.
+            if days.last().is_some_and(|d| d.month >= 9) {
+                largest.pop_last();
+            }
+            let g = Gumbel::fit(&largest.into_values().collect::<Vec<_>>());
+            content.push_str(&format!(",{:.2},{:.3}", g.location, g.scale));
+        }
+        content.push('\n');
+    }
+    write(&out.join(Release::FILES[0]), &content)
+}
+
+/// `YYYY-MM-DD`.
+fn date(line: &str) -> Result<DayOf, String> {
+    let bad = || format!("dates.txt: {line}");
+    let v: Vec<u32> = line
+        .split('-')
+        .map(|x| x.parse().map_err(|_| bad()))
+        .collect::<Result<_, _>>()?;
+    let [year, month, day] = v[..] else {
+        return Err(bad());
+    };
+    let before = months(year as i32, 0)
+        .take(366)
+        .take_while(|m| *m < month)
+        .count() as u32;
+    Ok(DayOf {
+        year: year as i32,
+        month,
+        day_of_year: before + day,
+    })
 }
 
 /// Drops the regions that no row of `cells` names.

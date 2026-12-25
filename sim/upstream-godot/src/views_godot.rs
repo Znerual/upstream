@@ -286,7 +286,7 @@ impl UpstreamSim {
     /// `Runtime::has_layer`), `level_name`, `level_note`, `needs` (what the next level needs,
     /// "needs: ..."), `source`, `unit`, `categorical`.
     #[func]
-    fn view_info(&self, id: GString) -> VarDictionary {
+    pub(crate) fn view_info(&self, id: GString) -> VarDictionary {
         let mut d = VarDictionary::new();
         let Some((game, rt)) = game_runtime(self) else {
             return d;
