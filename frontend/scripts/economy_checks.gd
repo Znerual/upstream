@@ -2,7 +2,8 @@ extends "res://scripts/theme_checks.gd"
 ## Check of the Economy window (docs/modules/economy.md, "Window") in the real game. Prints ECONOMY OK or ECONOMY FAIL.
 ##   godot --headless --path frontend -s res://scripts/economy_checks.gd
 ##
-## With the default regions the model is off: no entry, no window, nothing in a save. With UPSTREAM_ECONOMY_CHECK=on and a
+## With a package without the tables of the model, or with UPSTREAM_ECONOMY=off, the model is off: no entry, no window, nothing in
+## a save, and only the first case gives a note. With UPSTREAM_ECONOMY_CHECK=on and a
 ## game that runs the model (frontend/tools/economy_fixture.py) the window opens from the first season on; every tab fills
 ## from the extension; sorting, folding, search, map and build panel work; its figures agree with each other; nothing is
 ## read twice in a season; opening everything leaves the campaign bit for bit as it was; and the design rules of

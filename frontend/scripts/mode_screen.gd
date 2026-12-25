@@ -9,6 +9,7 @@ extends VBoxContainer
 ##   UPSTREAM_MODE=campaign:YEAR | scenario:ID | sandbox[:key=value,...]  start without asking; the
 ##       keys of the sandbox are those of configure_run (warming_k, demand_factor, emissions_path,
 ##       free_money, free_capital, all_knowledge)
+##   UPSTREAM_ECONOMY=off  a new run without the economic model (read by the extension, `Campaign::load_run`)
 ##   UPSTREAM_MODE=ask[:campaign|scenario|sandbox]  open the start screen at New game, also in automated
 ##       runs; with UPSTREAM_SCREENSHOT the screen is saved and the game quits
 
@@ -18,6 +19,8 @@ const PAGES := [["campaign", "Campaign"], ["scenario", "Scenarios"], ["sandbox",
 const PAGE_SIZE := Vector2(980, 440)
 const SIMPLE_TEXT := "Simple elections"
 const SIMPLE_NOTE := "no political camps, government programmes and coalitions: an election is won or lost"
+const ECONOMY_TEXT := "Economic model"
+const ECONOMY_NOTE := "industries, firms and prices that react to floods and shortages; without it the economy grows on a fixed path"
 const WARMING_STEP := 0.1
 const DEMAND_STEP := 0.25
 
@@ -29,6 +32,7 @@ var _page: VBoxContainer
 var _scenario := ""
 var _levers := {}
 var _simple := false  # simple elections, for campaigns and scenarios
+var _economy := true  # the economic model, for every mode
 
 
 ## The choice of the environment: {} for none or for `ask`.
@@ -93,6 +97,7 @@ func show_page(id: String) -> void:
 
 
 func _choose(setup_dict: Dictionary) -> void:
+	setup_dict["economy"] = _economy
 	chosen.emit(setup_dict)
 
 
@@ -132,22 +137,39 @@ func _campaign() -> void:
 		var year: int = c["end_year"]
 		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year, "simple_elections": _simple}, i == 0)
 	_simple_switch(_page)
+	_economy_switch(_page)
 
 
 ## The switch for simple elections, off by default.
 func _simple_switch(parent: Control) -> void:
+	_switch(parent, "SimpleElections", SIMPLE_TEXT, SIMPLE_NOTE, _simple, func(on): _simple = on)
+
+
+## The switch for the economic model, on by default. Without the tables of the map it is off and says why; a region
+## that does not have the model shows none.
+func _economy_switch(parent: Control) -> void:
+	var offer: Dictionary = _info["economy"]
+	if not offer["offered"]:
+		return
+	var missing: String = offer["missing"]
+	var check := _switch(parent, "EconomicModel", ECONOMY_TEXT, ECONOMY_NOTE if missing == "" else missing, _economy and missing == "", func(on): _economy = on)
+	check.disabled = missing != ""
+
+
+func _switch(parent: Control, id: String, words: String, explained: String, pressed: bool, changed: Callable) -> CheckBox:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Style.SPACE_3)
 	parent.add_child(row)
 	var check := CheckBox.new()
-	check.name = "SimpleElections"
-	check.text = SIMPLE_TEXT
-	check.button_pressed = _simple
-	check.toggled.connect(func(on): _simple = on)
+	check.name = id
+	check.text = words
+	check.button_pressed = pressed
+	check.toggled.connect(changed)
 	row.add_child(check)
-	var note := Style.text(row, SIMPLE_NOTE, "small", true)
+	var note := Style.text(row, explained, "small", true)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return check
 
 
 # ---------------------------------------------------------------------------------------------
@@ -210,6 +232,7 @@ func _scenarios() -> void:
 		Style.text(text, "– " + o, "body", true)
 	Style.text(text, "Sources: " + "; ".join(shown["sources"].map(func(s): return s["text"])) + ".", "caption", true)
 	_simple_switch(side)
+	_economy_switch(side)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", Style.SPACE_3)
 	side.add_child(foot)
@@ -261,6 +284,7 @@ func _sandbox() -> void:
 		Style.text(grid, c[2], "small")
 	if not b["amoc"].is_empty():
 		amoc_lever(_page, grid, b["amoc"], _levers, int(_info["first_year"]), false, func(): pass)
+	_economy_switch(_page)
 	Style.text(_page, b["note"], "caption", true)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_END

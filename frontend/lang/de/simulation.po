@@ -3903,6 +3903,18 @@ msgstr "ein Abkommen dieser Art gibt es schon"
 msgid "no such treaty"
 msgstr "kein solches Abkommen"
 
+#: sim/upstream-game/src/economy2/mod.rs
+msgid "This map has no tables of the economy, so this game runs without the economic model."
+msgstr "Diese Karte hat keine Wirtschaftstabellen, daher läuft dieses Spiel ohne das Wirtschaftsmodell."
+
+#: sim/upstream-game/src/economy2/mod.rs
+msgid "The economy tables of this map cannot be read, so this game runs without the economic model."
+msgstr "Die Wirtschaftstabellen dieser Karte sind nicht lesbar, daher läuft dieses Spiel ohne das Wirtschaftsmodell."
+
+#: sim/upstream-game/src/economy2/mod.rs
+msgid "This map has no tables of roads, railways and rivers for freight, so closed lines cost the economy nothing in this game."
+msgstr "Diese Karte hat keine Tabellen der Straßen, Bahnstrecken und Flüsse für den Güterverkehr. Gesperrte Verbindungen kosten die Wirtschaft in diesem Spiel deshalb nichts."
+
 #: sim/upstream-game/src/flood_maps.rs
 msgid "flood maps: empty table"
 msgstr "Hochwasserkarten: leere Tabelle"

@@ -65,7 +65,8 @@ impl Campaign {
 
     /// One line of the season report: how many lines were closed, the costliest of them, and the cost.
     pub(super) fn transport_message(&self, report: Option<&Report>) -> Option<Message> {
-        let r = report?;
+        // A year of the record: its output holds the closures that really happened, not those of the simulation.
+        let r = report.filter(|r| r.active)?;
         let t = r.transport.as_ref()?;
         let effect = self.transport()?;
         let lost = r

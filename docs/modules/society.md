@@ -423,7 +423,7 @@ mains passes 1.3 % in 2020 and reaches 1.6 % at the end of the century, that of 
 2026-12-23 the mains shrank with the people connected, and returning people were paid for again.
 
 **Unit costs after the record.** The rates of the table are prices of 2020 and stay constant in real terms. Only the economic
-model (opt-in, coupling `water_costs`, `economy.md` section 5b) moves them from 2028 on: operation, offices and grants follow
+model (on by default, coupling `water_costs`, `economy.md` section 5b) moves them from 2028 on: operation, offices and grants follow
 wages, building prices and materials, and so do the works of the player (`work_costs`, section 5c).
 
 **Grants and connection.** The statutory rate is a step function of the country (Austria: 5 % from

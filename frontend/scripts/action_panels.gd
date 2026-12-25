@@ -176,7 +176,7 @@ func _build_bar() -> void:
 	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"], ["politics", "Politics"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(world, entry[1], func(): _toggle_window(id), true)
-	# Only a game with the economic model has the window, from its first season on (`refresh`).
+	# Only a game with the economic model has the entry; it opens with the quarterly accounts (`refresh`).
 	_window_buttons["economy"] = _button(world, "Economy", func(): _toggle_window("economy"), true)
 	_window_buttons["economy"].visible = false
 	world.move_child(_window_buttons["economy"], 0)
@@ -357,7 +357,7 @@ func refresh() -> void:
 		layout.set_figure(_figures["capital"], "%.0f" % t["political_capital"], Style.Level.CAUTION if weak else Style.Level.NOTICE, role if weak and role != "" else "Influence")
 		_figures["capital"].tooltip_text = CAPITAL_TEXT if role == "" else "%s\n%s." % [CAPITAL_TEXT, role]
 		layout.set_figure(_figures["stations"], "%d" % t["stations"], Style.Level.CAUTION if int(t["stations"]) == 0 else Style.Level.NOTICE)
-	_window_buttons["economy"].visible = economy_panel != null and economy_panel.unlocked()
+	economy_entry()
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":
@@ -575,6 +575,14 @@ func _on_order() -> void:
 	refresh()
 
 
+## The entry of the Economy window: only with the economic model, fixed with the reason until the window opens.
+func economy_entry() -> void:
+	var economy: Button = _window_buttons["economy"]
+	economy.visible = economy_panel != null and economy_panel.on()
+	economy.disabled = economy.visible and not economy_panel.unlocked()
+	economy.tooltip_text = economy_panel.entry_tip() if economy.visible else ""
+
+
 ## Runs the preview of the current tool and shows it in the build panel.
 func show_preview() -> void:
 	_on_preview()
@@ -582,7 +590,7 @@ func show_preview() -> void:
 
 ## Opens one of the windows: research, law, supply, budget.
 func open_window(id: String) -> void:
-	if id == "economy" and not (economy_panel != null and economy_panel.on()):
+	if id == "economy" and not (economy_panel != null and economy_panel.unlocked()):
 		return
 	if _open_window != id:
 		_toggle_window(id)

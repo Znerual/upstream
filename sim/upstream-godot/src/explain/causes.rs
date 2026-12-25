@@ -35,6 +35,7 @@ use upstream_game::{
         shock::{CAUSES, ELECTRICITY, FLOOD, SHORTAGE, TRANSPORT},
     },
     groups,
+    state::SEASONS_PER_YEAR,
 };
 use upstream_sim::{
     observe::stations::Measurand,
@@ -296,9 +297,19 @@ pub(super) struct LossView<'a> {
     pub firms: Vec<(usize, String, f64)>,
 }
 
+/// The season lies in the years of the table of the industries; earlier industries are in no table.
+fn has_structure(ctx: &Ctx) -> Option<bool> {
+    let quarter = &ctx.outcome.turn.economy2.as_ref()?.quarter;
+    let year = economy2::cycle::quarter_index(quarter)?.div_euclid(SEASONS_PER_YEAR as i32);
+    Some(ctx.campaign.economy_structure_year()? <= year)
+}
+
 impl<'a> LossView<'a> {
     fn new(ctx: &Ctx<'a>) -> Option<Self> {
         let model = economy2::model(ctx.campaign.config())?;
+        if !has_structure(ctx)? {
+            return None;
+        }
         let report = ctx.outcome.turn.economy2.as_ref()?;
         let losses = report.losses.as_ref()?;
         let size = losses.total_meur.abs().max(losses.direct_meur);

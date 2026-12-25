@@ -3,8 +3,8 @@
 
     uv run -q --no-project python -I frontend/tools/economy_fixture.py PACKAGE OUT
 
-Copies the package PACKAGE to OUT/package and the region tables to OUT/regions, turns the model on there and writes the tables of
-the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
+Copies the package PACKAGE to OUT under its own name (the scenarios go by it) and the region tables to OUT/regions (the model on
+in each), and writes the tables of the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
 record of made-up waves, invented firms. The real tables come with a country package and stay out of git; these exist so that the
 window can be checked with every package. Nothing here is a figure of a real economy.
 """
@@ -95,11 +95,13 @@ def tables(out: Path, units: list[int]) -> None:
 
 def main() -> int:
     package, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
-    shutil.copytree(package, out / "package", symlinks=False)
+    shutil.copytree(package, out / package.name, symlinks=False)
     shutil.copytree(ROOT / "regions", out / "regions")
     for rules in (out / "regions").glob("*/economy2.toml"):
-        rules.write_text(re.sub(r"(?m)^enabled = false$", "enabled = true", rules.read_text()))
-    economy = out / "package/economy"
+        text = re.sub(r"(?m)^enabled = false$", "enabled = true", rules.read_text())
+        # The checks start in 1950, so the invented table counts from then on.
+        rules.write_text(re.sub(r"(\[structure_year\]\nvalue = )\d+", r"\g<1>1950", text))
+    economy = out / package.name / "economy"
     shutil.rmtree(economy, ignore_errors=True)
     economy.mkdir()
     with (package / "units.csv").open() as f:

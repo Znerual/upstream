@@ -257,6 +257,193 @@ fn the_check_names_the_package_and_what_has_changed() {
     assert!(save::path_warning(&header).is_none());
 }
 
+/// Tables of the economic model with two states and three products, as a package holds them.
+fn economy_package(name: &str) -> std::path::PathBuf {
+    use upstream_game::economy2::cycle::{EQUATIONS, NAMES, SHOCKS};
+    let dir = std::env::temp_dir().join(format!("upstream-economy-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("economy")).unwrap();
+    let write = |file: &str, head: &str, rows: Vec<String>| {
+        let text = format!("{head}\n{}\n", rows.join("\n"));
+        std::fs::write(dir.join("economy").join(file), text).unwrap();
+    };
+    let products = ["A01", "C10-12", "F"];
+    write(
+        "states.csv",
+        "code,name",
+        vec!["3,East".into(), "4,Mid".into()],
+    );
+    let (mut cells, mut trade) = (Vec::new(), Vec::new());
+    for s in [3, 4] {
+        for p in products {
+            cells.push(format!("{s},{p},100,60,1000,30,10,10,20,0"));
+            for to in [3, 4] {
+                let share = if s == to { 0.7 } else { 0.3 };
+                trade.push(format!("{p},{s},{to},{share}"));
+            }
+        }
+    }
+    write(
+        "cells.csv",
+        "state,product,output_meur,value_added_meur,persons,consumption,investment,government,exports,other",
+        cells,
+    );
+    write("trade.csv", "product,from,to,share", trade);
+    write(
+        "coefficients.csv",
+        "supplier,buyer,coefficient",
+        vec!["A01,C10-12,0.3".into(), "C10-12,F,0.1".into()],
+    );
+    let mut terms: Vec<String> = Vec::new();
+    for (y, regressors) in &EQUATIONS {
+        for (x, lag) in *regressors {
+            let v = if x == y { 0.5 } else { 0.1 };
+            terms.push(format!("{},{},{lag},{v}", NAMES[*y], NAMES[*x]));
+        }
+    }
+    for c in ["consumption", "investment", "government", "exports"] {
+        terms.push(format!("gdp,{c},0,0.25"));
+    }
+    write("cycle.csv", "equation,regressor,lag,coefficient", terms);
+    let quarters = || (2000..2026).flat_map(|y| (1..=4).map(move |q| (y, q)));
+    let row = |(y, q): (i32, i32), n: usize| {
+        let wave: Vec<String> = (0..n)
+            .map(|k| format!("{:.4}", (f64::from(4 * y + q) + k as f64).cos()))
+            .collect();
+        format!("{y}Q{q},{}", wave.join(","))
+    };
+    write(
+        "residuals.csv",
+        &format!("quarter,{}", NAMES[..SHOCKS].join(",")),
+        quarters().map(|q| row(q, SHOCKS)).collect(),
+    );
+    let mean = format!("mean{}", ",0.4".repeat(NAMES.len()));
+    write(
+        "record.csv",
+        &format!("quarter,{}", NAMES.join(",")),
+        std::iter::once(mean)
+            .chain(quarters().map(|q| row(q, NAMES.len())))
+            .collect(),
+    );
+    write(
+        "trend.csv",
+        "year,potential_growth,population_growth",
+        vec!["2025,0.8,0.2".into(), "2100,0.8,0.0".into()],
+    );
+    let ratios = [
+        "equity,15,35,58",
+        "cash,1,7,20",
+        "operating_result,2,6,15",
+        "bank_debt,0,18,41",
+        "turnover,0.6,1.3,2.1",
+        "material,30,45,58",
+    ];
+    let sections = ["C", "F"].iter();
+    write(
+        "firm_ratios.csv",
+        "section,ratio,lower,median,upper",
+        sections
+            .flat_map(|s| ratios.iter().map(move |r| format!("{s},{r}")))
+            .collect(),
+    );
+    write(
+        "firms.csv",
+        "id,name,product,state,share,basis,flag,revenue_meur,year,parent,source",
+        vec!["T1,Test Foods,C10-12,3,0.2,revenue,,10,2024,,test".into()],
+    );
+    write(
+        "world_companies.csv",
+        "name,country,product,revenue_meur,year",
+        vec!["Test Corp,US,C10-12,1000,2024".into()],
+    );
+    write(
+        "unit_states.csv",
+        "unit,state,persons,workplaces",
+        (0..4)
+            .map(|u| format!("{u},{},100,50", 3 + u / 2))
+            .collect(),
+    );
+    dir
+}
+
+/// The test campaign with the tables of `package`, as `Campaign::load_run` attaches them.
+fn with_economy(package: &std::path::Path) -> (Campaign, Game) {
+    let (mut c, g) = super::tests::campaign();
+    let e = c.cfg.economy2.as_mut().unwrap();
+    e.attach(package).expect("the tables load");
+    c.run.state.setup.economy = c.economy_model();
+    (c, g)
+}
+
+/// A new campaign runs the economic model, its save says so, and the loaded campaign goes on bit for bit.
+#[test]
+fn a_new_campaign_keeps_the_economic_model_in_its_save() {
+    let package = economy_package("new");
+    let (mut c, mut g) = with_economy(&package);
+    assert!(c.economy_model().is_on() && c.economy_note().is_empty());
+    // Also before the first season, when the model has no state yet.
+    let (header, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    assert!(header.run.economy.is_on() && saved.economy_model(&header.run).is_on());
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+    }
+    assert!(c.state().economy2.is_some());
+    let (header, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    assert!(saved.economy_model(&header.run).is_on());
+    // A save made with the model before the setup named it.
+    let older = upstream_game::modes::RunSetup::before_the_modes();
+    assert!(!older.economy.is_on() && saved.economy_model(&older).is_on());
+    let (mut c2, mut g2) = with_economy(&package);
+    saved.restore(&mut c2, &mut g2).unwrap();
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+        c2.advance(&mut g2).unwrap();
+    }
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+    std::fs::remove_dir_all(&package).unwrap();
+}
+
+/// A save of a game without the model has no entry of it, as before the model was the default, and goes on without it.
+#[test]
+fn a_save_without_the_economic_model_goes_on_without_it() {
+    use upstream_game::modes::RunSetup;
+    let (mut c, mut g) = super::tests::campaign();
+    c.advance(&mut g).unwrap();
+    let setup = serde_json::to_value(&c.run().state.setup).unwrap();
+    assert!(setup.get("economy").is_none(), "{setup}");
+    let read: RunSetup = serde_json::from_value(setup).unwrap();
+    assert!(!read.economy.is_on(), "a save without the entry");
+    let (header, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    assert!(!saved.economy_model(&header.run).is_on());
+    // The header of a save from before the modes has no run at all.
+    #[derive(serde::Serialize)]
+    struct Old {
+        label: &'static str,
+    }
+    let bytes = rmp_serde::to_vec_named(&Old { label: "old" }).unwrap();
+    let old: save::SaveHeader = rmp_serde::from_slice(&bytes).unwrap();
+    assert!(!old.run.economy.is_on());
+    // A new run asks for the model without being told to.
+    assert!(RunSetup::default().economy.is_on());
+}
+
+/// A map without the tables plays without the model and says why.
+#[test]
+fn a_map_without_the_tables_plays_without_the_model() {
+    let (mut c, mut g) = super::tests::campaign();
+    let nowhere = std::env::temp_dir().join("upstream-no-such-package");
+    let e = c.cfg.economy2.as_mut().unwrap();
+    let missing = e.attach(&nowhere).unwrap();
+    c.economy_missing = missing;
+    assert!(!c.economy_model().is_on());
+    assert!(c.economy_note().contains("no tables"));
+    c.advance(&mut g).unwrap();
+    assert!(c.state().economy2.is_none());
+    let regions = super::tests::regions();
+    let offer = super::run::economy_offer(&regions, "austria", &nowhere).unwrap();
+    assert_eq!(offer, (true, c.economy_note()));
+}
+
 /// Saves made with the economic model on hold six causes of a loss before "missing imports" and "failed firms", and eight before
 /// "transport interrupted". Both are read with nothing lost by the later causes; more causes than today are refused (`save::load`
 /// turns the error into "made by another version of the game").

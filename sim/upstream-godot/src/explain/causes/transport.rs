@@ -12,13 +12,16 @@ use upstream_game::economy2::{
     },
 };
 
-use super::{Builder, Link, MOST, Page, cause_exists, meur};
+use super::{Builder, Link, MOST, Page, cause_exists, has_structure, meur};
 use crate::actions::closure_word;
 use crate::explain::fog::Source;
 
 /// The page `transport`; `None` without a closed line in the season.
 pub(super) fn page(b: &Builder) -> Option<Page> {
     let model = economy2::model(b.ctx.campaign.config())?;
+    if !has_structure(b.ctx)? {
+        return None;
+    }
     let report = b.ctx.outcome.turn.economy2.as_ref()?;
     let lost = report
         .losses

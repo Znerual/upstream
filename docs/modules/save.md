@@ -22,8 +22,12 @@ record, parameters, demand, rules, the trained weather generator. The save holds
 
 - the campaign: country state with its random generator, works, laws, research, the open plan, the last season's
   outcome, the histories behind the charts and windows;
-- with the opt-in economic model (`docs/modules/economy.md`) its state in the country state: cycle, stocks, firms and random stream. A
-  save without it starts the model fresh, and a game without the model drops it and takes its factors out of the GDP;
+- with the economic model (`docs/modules/economy.md`) its state in the country state: cycle, stocks, firms and random stream.
+  `RunSetup::economy` in the header and in the run says whether the campaign has the model. It is written only when it has: a
+  save without the entry, such as one made before the model became the default (2026-12-25), goes on without the model and
+  has the same bytes as before. A save without the entry that holds a state of the model (made with the model switched on in the region
+  table) goes on with it. When the package has no tables any more, the campaign goes on without the model, its factors leave the GDP and a notice
+  says so; tables that cannot be read stop the load;
 - the basin with all its layers (soil, rivers, lakes and reservoirs, aquifer, karst, snow, glaciers, quality, land cover,
   wetlands, sediment, recharge works, river leakage, hourly step), and the natural reference of the ecology model;
 - the climate of the game (world emissions, the three FaIR runs, summits, pledges, the collapse of the Atlantic circulation with
@@ -114,6 +118,8 @@ The file is written completely under a temporary name beside the target, synchro
 | Seasons computed on the GPU (possible until 2026-12-15) | Notice after the load; the seasons go on on the CPU |
 
 ## 5. Accuracy, size and time
+
+With the economic model the save of Greimpersdorf after 560 seasons has 1.98 instead of 1.71 MB (2026-12-25).
 
 ```
 cargo run --release -p upstream-godot --bin save_check -- compare data/export/ybbs-opponitz 300 20
