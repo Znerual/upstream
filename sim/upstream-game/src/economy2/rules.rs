@@ -385,6 +385,8 @@ pub struct CountryRules {
     /// Rules of the common table that the country replaces (same layout, any part of it).
     #[serde(default)]
     pub replace: toml::Table,
+    /// Year of the accounts behind the tables of industries, states, trade and firms; earlier years show no figures of them.
+    pub structure_year: Sourced<i32>,
     pub sections: Sourced<BTreeMap<String, SectionRules>>,
     /// Growth of the public networks, for their age; without it the renewal keeps its share.
     #[serde(default)]

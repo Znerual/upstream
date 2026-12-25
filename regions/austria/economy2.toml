@@ -13,6 +13,12 @@ enabled = true
 [replace.firms]
 profit_tax = { value = 0.23, status = "published", source = "Corporate income tax of Austria from 2024 (Koerperschaftsteuergesetz 1988, section 22; eco-social tax reform 2022): 23 %. From knowledge, statute not re-read." }
 
+# Year of the accounts behind the tables of industries, states, trade and firms. The game shows no figures of them for earlier years.
+[structure_year]
+value = 2022
+status = "measured"
+source = "Input-output table of Austria (Eurostat naio_10_cp1700) and regional accounts of 2022."
+
 # Million people on the public water supply and on public sewers by year, for the age of the pipes.
 [networks]
 value = [[1870, 0.2, 0.0], [1900, 1.5, 0.4], [1951, 3.34, 1.04], [1971, 5.53, 3.0], [1991, 6.97, 5.81], [2011, 7.83, 7.48], [2020, 8.4, 8.54], [2025, 8.8, 8.86]]

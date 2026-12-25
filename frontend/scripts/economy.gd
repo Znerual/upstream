@@ -11,14 +11,15 @@ const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Market := preload("res://scripts/market.gd")
+const Trade := preload("res://scripts/trade.gd")
 
-## Tabs in their order; `tabs` gives those of the running game. A tab "Trade" (deliveries between the states and with other
-## countries) has its place before the last one (docs/modules/economy.md, "Window").
-const TABS := ["overview", "states", "industries", "firms", "market"]
+## Tabs in their order; `tabs` gives those of the running game.
+const TABS := ["overview", "states", "industries", "trade", "firms", "market"]
 const TEXTS := {
 	"overview": "Overview",
 	"states": "States",
 	"industries": "Industries",
+	"trade": "Trade",
 	"firms": "Firms",
 	"market": "Market",
 }
@@ -84,6 +85,7 @@ var map_shows := ""  # key of MAPS while the map is coloured
 var calls := 0  # calls of the extension so far (checks: none while nothing changes)
 
 var _market := Market.new()
+var _trade := Trade.new()
 var _cache := {}
 var _state := -1  # state the industries and firms are shown for, -1 all
 var _section := ""  # section of the firms, "" all
@@ -119,14 +121,34 @@ func on() -> bool:
 	return api != null and api.economy_on()
 
 
-## The window has something to show: the model runs and a season was played.
+## The window has something to show: the model runs, and the quarterly accounts or the table of the industries have begun.
 func unlocked() -> bool:
-	return on() and not _read("season").is_empty()
+	return on() and not _read("season").is_empty() and (_read("season")["cycle"] or structure())
 
 
-## The tabs of this season: the market joins when it runs and its record has begun.
+## The season lies in the years of the table of the industries (`structure_year`): figures by state, industry and firm, jobs and
+## losses rest on it and are not shown for earlier years.
+func structure() -> bool:
+	var s: Dictionary = _read("season")
+	return not s.is_empty() and s["time"] >= s["structure_from"]
+
+
+## What the entry says: when the window opens, nothing once it has.
+func entry_tip() -> String:
+	if unlocked():
+		return ""
+	var s: Dictionary = _read("season")
+	if s.is_empty():
+		return "The first figures come with the first quarterly accounts of the economy."
+	return "The quarterly accounts of the economy begin in %d. The window opens then." % s["cycle_from"]
+
+
+## The tabs of this season: the market joins when it runs and its record has begun, the others with the table of the industries.
 func tabs() -> Array:
-	return TABS.filter(func(id): return id != "market" or (api.market_on() and not _read("market").is_empty()))
+	return TABS.filter(func(id):
+		if id == "market":
+			return api.market_on() and not _read("market").is_empty()
+		return id == "overview" or structure())
 
 
 ## A season was played: its figures join the history (main.gd, before the refresh).
@@ -190,6 +212,19 @@ func _read(what: String) -> Dictionary:
 			"market_firms":
 				_cache[what] = {"firms": api.market_firms()}
 				Language.add_names(PackedStringArray(_cache[what]["firms"].map(func(f): return f["name"])))
+			"trade":
+				_cache[what] = api.economy_trade()
+			"chain_losses":
+				_cache[what] = api.economy_chain_losses()
+				Language.add_names(PackedStringArray((_cache[what]["firms"] + _cache[what]["closed"]).map(func(f): return f["name"])))
+			_:
+				# "links:<state>:<industry>" and "firm_links:<firm>": one entry for every choice of the player.
+				var parts := what.split(":")
+				if parts[0] == "links":
+					_cache[what] = api.economy_links(int(parts[1]), int(parts[2]))
+				else:
+					_cache[what] = api.economy_firm_links(int(parts[1]))
+					Language.add_names(PackedStringArray((_cache[what]["customers"] + _cache[what]["suppliers"]).map(func(f): return f["name"])))
 	return _cache[what]
 
 
@@ -237,6 +272,8 @@ func fill(p_panels, window: VBoxContainer) -> void:
 			_fill_states(body)
 		"industries":
 			_fill_industries(body)
+		"trade":
+			_trade.fill(self, body)
 		"firms":
 			_fill_firms(body)
 		"market":
@@ -372,18 +409,22 @@ func _fill_overview(body: VBoxContainer) -> void:
 	var s: Dictionary = _read("season")
 	Style.text(body, headline(s), "headline", true)
 	Style.text(body, basis(s), "small", true)
+	if not structure():
+		Style.text(body, "Jobs, losses, states, industries, trade and firms follow in %d, the year of the tables behind them." % s["structure_from"], "small", true)
 	var figures := _line(body, Style.SPACE_5)
 	_figure(figures, "Economic output", "%.0f" % (s["gdp"] / 1000.0), "billion EUR a year", "Everything the country produces in a year, at the prices of 2020: the gross domestic product.")
 	if s["cycle"]:
 		_figure(figures, "Against normal", percent(s["gap"]), "difference", "How far the output of the country is above or below the level at which firms and workers are normally busy (the output gap).")
-	_figure(figures, "Jobs", "%.2f" % (s["jobs"] / 1.0e6), "million", "Employed people. The model takes the jobs of 2022 and moves them with the output, with a delay.")
+	if structure():
+		_figure(figures, "Jobs", "%.2f" % (s["jobs"] / 1.0e6), "million", "Employed people. The model takes the jobs of 2022 and moves them with the output, with a delay.")
 	if s["cycle"] and s.has("inflation"):
 		_figure(figures, "Inflation", "%+.1f" % s["inflation"], "points against normal", "How much faster or slower than normal consumer prices rose in the last four seasons.")
-	_figure(figures, "Lost output", _lost(s["loss"]), "million EUR", "Output lost this season to floods, missing water and power cuts, with the deliveries and orders that then went missing.")
-	if s["loss"] >= LEAST_LOSS:
-		var line := _line(body)
-		_causes(line, s["causes"])
-		_why(line, "loss")
+	if structure():
+		_figure(figures, "Lost output", _lost(s["loss"]), "million EUR", "Output lost this season to floods, missing water and power cuts, with the deliveries and orders that then went missing.")
+		if s["loss"] >= LEAST_LOSS:
+			var line := _line(body)
+			_causes(line, s["causes"])
+			_why(line, "loss")
 	if not s["cycle"]:
 		_size_chart(body)
 		return
@@ -412,8 +453,9 @@ func _fill_overview(body: VBoxContainer) -> void:
 	var rate := _chart(pair, "Interest and unemployment", "Against normal", "points")
 	_add(rate, "interest", Style.SERIES_MODEL, "Interest rate")
 	_add(rate, "unemployment", Style.SERIES_WARM, "Unemployment")
-	var jobs := _chart(pair, "Jobs", "Jobs", "million")
-	_add(jobs, "jobs", Style.SERIES_MODEL, "", 1.0e-6)
+	if structure():
+		var jobs := _chart(pair, "Jobs", "Jobs", "million")
+		_add(jobs, "jobs", Style.SERIES_MODEL, "", 1.0e-6, s["structure_from"])
 
 
 func _figure(row: Control, word: String, value: String, unit: String, tip: String) -> VBoxContainer:
@@ -454,11 +496,11 @@ func _chart(parent: Control, title: String, quantity: String, unit: String, heig
 
 
 ## A line of the history; the years before the quarterly accounts have no swings and stay out.
-func _add(chart: Control, key: String, color: Color, label: String, scale := 1.0) -> void:
+func _add(chart: Control, key: String, color: Color, label: String, scale := 1.0, from := 0.0) -> void:
 	var x := PackedFloat64Array()
 	var y := PackedFloat64Array()
 	for h in history:
-		if h["cycle"] and h.has(key):
+		if h["cycle"] and h.has(key) and h["time"] >= from:
 			x.append(h["time"])
 			y.append(scale * h[key])
 	chart.add_line(x, y, color, label)
@@ -1016,7 +1058,7 @@ class ColourKey:
 func exposure_text(tool: String, units: PackedInt32Array) -> String:
 	var water: bool = tool in WATER_TOOLS
 	var flood: bool = tool in FLOOD_TOOLS
-	if not (water or flood) or units.is_empty() or not unlocked():
+	if not (water or flood) or units.is_empty() or not structure():
 		return ""
 	var key := str(units)
 	if not _cache.has(key):
@@ -1040,7 +1082,7 @@ func exposure_text(tool: String, units: PackedInt32Array) -> String:
 ## The loss by missing water in the Supply window, with its page.
 func add_supply_line(box: Control, p_panels) -> void:
 	panels = p_panels
-	if not unlocked():
+	if not structure():
 		return
 	var causes: PackedFloat64Array = _read("season")["causes"]
 	var lost := causes[1] + causes[3]

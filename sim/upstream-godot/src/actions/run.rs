@@ -317,6 +317,12 @@ impl Campaign {
         EconomyModel::from_on(upstream_game::economy2::model(&self.cfg).is_some())
     }
 
+    /// First year whose figures by industry, state and firm the tables of the economic model cover.
+    pub fn economy_structure_year(&self) -> Option<i32> {
+        let e = self.cfg.economy2.as_ref()?;
+        Some(e.country.structure_year.value)
+    }
+
     /// Why a run that asked for the economic model goes without it, in words for the player; empty when nothing is missing.
     pub fn economy_note(&self) -> &'static str {
         self.economy_missing.map_or("", |m| m.text())

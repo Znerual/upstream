@@ -72,7 +72,7 @@ impl UpstreamActions {
 
     /// The season in single figures, for the overview and the history of the window (`economy.gd` keeps one entry a season): `time`
     /// (year plus quarter / 4), `quarter`, `active` (false: a shadow of the record), `cycle` (false: before the quarterly accounts
-    /// begin, `cycle_from`), `simulated_from`, `crisis`, `gdp` in million EUR a year at the prices of 2020, `gap` and quarterly `growth`
+    /// begin, `cycle_from`), `structure_from` (first year with figures by industry, state and firm), `simulated_from`, `crisis`, `gdp` in million EUR a year at the prices of 2020, `gap` and quarterly `growth`
     /// in percent, `jobs`; `industry` and `consumers` (survey points against the mean), `consumption`, `investment`,
     /// `government`, `exports` in percent against their trends, `interest` and `unemployment` in points against normal; `inflation`
     /// (points above normal), `wage`, `real_wage`, `import_energy` in percent against normal, where the package has prices;
@@ -94,6 +94,13 @@ impl UpstreamActions {
         let first = v.m.tables.record.first().map_or(i32::MIN, |q| q.0);
         d.set("cycle", quarter >= first);
         d.set("cycle_from", i64::from(first.div_euclid(per)));
+        if let Some(year) = self
+            .campaign
+            .as_ref()
+            .and_then(|c| c.economy_structure_year())
+        {
+            d.set("structure_from", i64::from(year));
+        }
         if let Some(g) = v.c.config().gdp.as_ref() {
             d.set("simulated_from", i64::from(g.projection_start_year()));
         }

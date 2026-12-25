@@ -623,6 +623,7 @@ func _build_actions() -> void:
 	add_child(economy)
 	economy.setup(actions.api, layout, views)
 	action_panels.economy_panel = economy
+	action_panels.economy_entry()
 	# Neighbours and treaties: the Diplomacy window.
 	action_panels.diplomacy_panel = Diplomacy.new(actions.api)
 	# Camps, governments and coalitions: the Politics window.
