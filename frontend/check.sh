@@ -101,11 +101,11 @@ step analysis "ANALYSIS OK" "$godot" --headless --path "$here" -s res://scripts/
 step economy_off "ECONOMY OK" "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
 fixture="$(mktemp -d)"
 step economy_fixture "economy fixture" uv run -q --no-project python -I "$here/tools/economy_fixture.py" "$root/data/export/ybbs-opponitz" "$fixture"
-economy_game=(UPSTREAM_DATA="$fixture/package" UPSTREAM_REGIONS="$fixture/regions" UPSTREAM_ECONOMY_CHECK=on UPSTREAM_DEMAND_STRESS=1500)
-step economy_refused "ECONOMY OK" env UPSTREAM_DATA="$fixture/package" UPSTREAM_ECONOMY=off "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
+economy_game=(UPSTREAM_DATA="$fixture/ybbs-opponitz" UPSTREAM_REGIONS="$fixture/regions" UPSTREAM_ECONOMY_CHECK=on UPSTREAM_DEMAND_STRESS=1500)
+step economy_refused "ECONOMY OK" env UPSTREAM_DATA="$fixture/ybbs-opponitz" UPSTREAM_ECONOMY=off "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
 saves="$(mktemp -d)"
-step economy_save_write "SAVE WRITE OK" env UPSTREAM_DATA="$fixture/package" UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=write "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
-step economy_save_continue "SAVE OK" env UPSTREAM_DATA="$fixture/package" UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=continue "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
+step economy_save_write "SAVE WRITE OK" env UPSTREAM_DATA="$fixture/ybbs-opponitz" UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=write "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
+step economy_save_continue "SAVE OK" env UPSTREAM_DATA="$fixture/ybbs-opponitz" UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=continue "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
 rm -rf "$saves"
 step economy "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
 step economy_language "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_language_checks.gd
