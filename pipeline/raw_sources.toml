@@ -920,3 +920,59 @@ files = [
   { url = "https://archive.org/download/blackout_rpt_final/blackout_rpt_final.pdf", name = "us2003.pdf", sha256 = "dea36de2b88ef864794807c0f5a11357208c8b3e9ea5e9db6886b5c3c266b88a" },
   { url = "https://www.energy.gov/sites/prod/files/oeprod/DocumentsandMedia/BlackoutFinal-Web.pdf", name = "usca2003.pdf", sha256 = "118b854a588297c019afc917cddf1c7406be0ce3fdcc3eed412dcea2e51c7397" },
 ]
+
+[[source]]
+folder = "market-eurostat"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-eurostat"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice)"
+notes = "Read by no code yet (docs/research/market-data.md). Stocks and transactions of shares (implicit price index of the listed Austrian shares), profits and distributed income by sector, long-term interest rates."
+
+[[source]]
+folder = "market-epu"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-epu"
+group = "exp"
+licence = "CC BY 4.0 (policyuncertainty.com)"
+notes = "Read by no code yet (docs/research/news-data.md). Monthly Economic Policy Uncertainty, Europe, Germany and others; no index for Austria."
+
+[[source]]
+folder = "market-gpr"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-gpr"
+group = "exp"
+licence = "CC BY (matteoiacoviello.com/gpr.htm)"
+notes = "Read by no code yet (docs/research/news-data.md). Monthly geopolitical risk, world and 44 countries; no index for Austria."
+
+[[source]]
+folder = "market-gdelt"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-gdelt"
+group = "exp"
+licence = "GDELT terms of use: unlimited use, also commercial, with citation and a link to gdeltproject.org"
+notes = "Read by no code yet (docs/research/news-data.md). Streams about 15 GB and keeps sums by day for Austria, Germany and the world; takes one to two hours."
+
+[[source]]
+folder = "market-wikipedia"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-wikipedia"
+group = "exp"
+licence = "CC0 1.0 (Wikimedia Analytics API)"
+notes = "Read by no code yet (docs/research/news-data.md). Daily page views of 17 articles of the German Wikipedia from 2015-07: decay of attention."
+
+[[source]]
+folder = "market-wikidata"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-wikidata"
+group = "exp"
+licence = "CC0 1.0"
+notes = "Read by no code yet (docs/research/market-data.md). Companies listed at the Wiener Boerse with ISIN and LEI."
+
+[[source]]
+folder = "market-hanze"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-hanze"
+group = "exp"
+licence = "CC BY 4.0 (Zenodo 25014146)"
+notes = "Read by no code yet (docs/research/news-data.md). Floods with impacts in Europe 1870 to 2025: dates of the floods in Austria."
