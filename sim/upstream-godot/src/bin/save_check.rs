@@ -11,7 +11,8 @@
 //! `compare` plays a campaign with orders, laws and research, saves it with an open plan, plays
 //! on, then lets a new process (`resume`) load the file and play the same seasons. Per season both
 //! print checksums of the daily outflow of every unit, of the country state, the score and of the
-//! whole state of the campaign; all lines must agree. The computing path is the machine's setting
+//! whole state of the campaign; all lines must agree. The line "simulated economy after the save" says how much of the economic
+//! model the comparison has met (`scripts/gate.sh` reads it). The computing path is the machine's setting
 //! (`UPSTREAM_COMPUTE=cpu|gpu`). With `UPSTREAM_SAVE_DUMP=<folder>` both write their last state
 //! (MessagePack) there.
 
@@ -19,9 +20,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
+use upstream_game::economy2::shock::TRANSPORT;
 use upstream_game::modes::{Mode, RunSetup, SandboxLevers};
 use upstream_godot::{
-    actions::{Action, Campaign},
+    actions::{Action, Campaign, SeasonOutcome},
+    calendar::Season,
     game::Game,
     load_progress::Progress,
     power_parks::ParkKind,
@@ -194,9 +197,58 @@ fn give_orders(c: &mut Campaign, g: &mut Game) -> usize {
     accepted
 }
 
-/// Plays `seasons` seasons and returns a line of checksums for each.
-fn play(c: &mut Campaign, g: &mut Game, seasons: usize, orders_given: bool) -> Vec<String> {
+/// What the seasons met of the economic model in the years it simulates (in the years of the record it changes nothing).
+#[derive(Default)]
+struct Met {
+    seasons: usize,
+    winters: usize,
+    summers: usize,
+    /// Seasons with a closed transport link, and the closures of all seasons.
+    closed_seasons: usize,
+    closures: usize,
+    lost_meur: f64,
+    transport_meur: f64,
+}
+
+impl Met {
+    fn add(&mut self, out: &SeasonOutcome) {
+        let Some(r) = out.turn.economy2.as_ref().filter(|r| r.active) else {
+            return;
+        };
+        self.seasons += 1;
+        self.winters += usize::from(out.season == Season::Winter);
+        self.summers += usize::from(out.season == Season::Summer);
+        let closed = r.transport.as_ref().map_or(0, |t| t.closed.len());
+        self.closed_seasons += usize::from(closed > 0);
+        self.closures += closed;
+        if let Some(l) = &r.losses {
+            self.lost_meur += l.total_meur;
+            self.transport_meur += l.causes()[TRANSPORT];
+        }
+    }
+}
+
+impl std::fmt::Display for Met {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} seasons, {} winters, {} summers, {} transport closures in {} seasons, {:.3} million EUR lost, \
+             {:.3} of it by closed links",
+            self.seasons,
+            self.winters,
+            self.summers,
+            self.closures,
+            self.closed_seasons,
+            self.lost_meur,
+            self.transport_meur
+        )
+    }
+}
+
+/// Plays `seasons` seasons and returns a line of checksums for each, and what they met.
+fn play(c: &mut Campaign, g: &mut Game, seasons: usize, orders_given: bool) -> (Vec<String>, Met) {
     let mut lines = Vec::new();
+    let mut met = Met::default();
     for i in 0..seasons {
         // The open plan of a save is played as it is.
         if i > 0 || !orders_given {
@@ -204,6 +256,7 @@ fn play(c: &mut Campaign, g: &mut Game, seasons: usize, orders_given: bool) -> V
         }
         match c.advance(g) {
             Ok(out) => {
+                met.add(out);
                 let flow = fnv(out
                     .report
                     .daily_unit_outflow_m3s
@@ -228,7 +281,7 @@ fn play(c: &mut Campaign, g: &mut Game, seasons: usize, orders_given: bool) -> V
             }
         }
     }
-    lines
+    (lines, met)
 }
 
 fn pack(c: &Campaign, g: &Game, origin: &save::Origin) -> save::Packed {
@@ -266,7 +319,7 @@ fn resume(package: &Path, file: &Path, after: usize) -> Result<(), String> {
         g.compute.label(),
         t.elapsed().as_secs_f64()
     );
-    for line in play(&mut c, &mut g, after, true) {
+    for line in play(&mut c, &mut g, after, true).0 {
         println!("{line}");
     }
     for line in fixed(&c, &g) {
@@ -364,7 +417,7 @@ fn compare(package: &Path, before: usize, after: usize, run: Option<&str>) -> Re
         packed.state().len() as f64 / 1e6,
         t.elapsed().as_secs_f64()
     );
-    let mut expected = play(&mut c, &mut g, after, true);
+    let (mut expected, met) = play(&mut c, &mut g, after, true);
     expected.extend(fixed(&c, &g));
     dump(&c, &g, "uninterrupted.msgpack");
     let changed: Vec<_> = static_before
@@ -404,6 +457,7 @@ fn compare(package: &Path, before: usize, after: usize, run: Option<&str>) -> Re
     if let Some(last) = expected.get(after.saturating_sub(1)) {
         println!("last season: {last}");
     }
+    println!("simulated economy after the save: {met}");
     println!(
         "{after} seasons after the save: {}",
         if equal { "identical" } else { "DIFFERENT" }
