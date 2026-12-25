@@ -105,7 +105,7 @@ def is_branch(s: str, before: str, after: str) -> bool:
 
 
 def plain(s: str) -> str:
-    """The spelling under which the game looks a text up (language.rs `plain`)."""
+    """The spelling under which the game looks a text up (upstream-language, `plain`)."""
     for a, b in (("\u00a0", " "), ("m³", "m3"), ("m²", "m2"), ("degrees C", "°C"), ("deg C", "°C"), ("degC", "°C"), ("+/-", "±"), ("+-", "±")):
         s = s.replace(a, b)
     return s

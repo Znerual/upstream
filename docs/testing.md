@@ -14,6 +14,25 @@ A change is ready for main only after the merge tier. The rules of `AGENTS.md` s
 or `frontend/` needs `frontend/check.sh` without a failure. The fast tier alone does not build the library of the game unless
 `frontend/` differs, so it does not see a fault between the scripts and a changed Rust interface.
 
+In the fast tier the frontend checks use the library of the debug build, which the Rust tests have compiled already; the release
+library in `frontend/bin/` comes back at the end. The merge tier checks the library with the profile that is shipped. The sound
+check (74 s in real time) runs in the fast tier only when `frontend/assets/audio`, `frontend/assets/music`, `audio.gd`, `music.gd`,
+`audio_checks.gd` or the scripts that make the sounds differ from main, and always in the merge tier.
+
+## A run of its own
+
+A run belongs to its worktree. It is a copy of the script in a process session of its own
+(`data/logs/gate/checks-of-<worktree>`), so it goes on when the shell that started it ends or is killed, and a merge that changes the
+script does not reach it. A second run in the same worktree is refused.
+
+```sh
+scripts/gate.sh status   # stages so far, of the last run when none is going on
+scripts/gate.sh stop     # ends the run of this worktree with everything it started, and nothing else
+```
+
+Never use `pkill` or `killall` with the name of a script or program (`gate.sh`, `check.sh`, `cargo`, `godot`, `save_check`): it ends the
+runs of the other worktrees too. A stage that somebody ended this way says "ended by a signal from outside" and counts as failed.
+
 ## The slow tier
 
 A test belongs to the slow tier when it takes more than about 4 s alone and guards a part that few changes touch. It is marked
@@ -37,11 +56,27 @@ Tests of determinism, saves, the water balance, licences, the language and publi
 (12 and 4 seasons), saves it and lets a new process continue (`docs/modules/save.md`). The resumed run must equal the
 uninterrupted one, and both must equal the runs of main byte by byte. Main is the merge base of the branch with `main`; its
 program and its runs are made once per commit and package and kept in `~/.cache/upstream-gate` (`UPSTREAM_GATE_CACHE`) for all
-worktrees, the last five commits. A branch that is meant to change results uses `--changed-results`: the difference from main is
-then a note, and a resumed run that differs from the uninterrupted one still fails.
+worktrees, the last five commits.
 
-The script compares the defaults of the branch with those of main. A branch with a switch that is off by default has to check the
-state with the switch on itself.
+| Option of `merge` and `identity` | What it adds or changes |
+|---|---|
+| `--changed-results` | a difference from main is a note, not a failure |
+| `--economy off` | the Austria campaign with the economic model refused (`UPSTREAM_ECONOMY=off`) must equal that of main |
+| `--with FILE:KEY=VALUE,...` | the Austria campaign with these values in a copy of `regions/`, e.g. `--with austria/market:enabled=true,common/economy2:chains.enabled=true`: resumed equals uninterrupted. Can be given several times, one campaign each |
+| `--start YEAR` | the campaigns of the two options above, and the defaults against main, from this year on |
+
+What the results prove:
+
+- The default campaigns are short on the country package: 16 seasons from 1950. A model that starts later or an event that did
+  not happen there is not covered. A change of such a part needs `--start`, and its own tests.
+- `--changed-results` turns the comparison with main off, no more. It does not prove that a result changed, that it changed only
+  where it was meant to, or that the new result is right. When the saves equal main all the same, the note "this campaign does not
+  reach the change" says that the campaign tested nothing of it: the package has no tables for the model, the years do not
+  fit, or a switch is off. What still fails with it is a resumed run that differs from the uninterrupted one.
+- `--with` fails when the switches change nothing against the defaults, for the same reasons. It does not compare with main.
+- The hourly electricity balance and the outages read tables of the package (folder `energy`). The Austria package of 2026-12-25 has
+  none, so `--with austria/power_balance:enabled=true,austria/outage:enabled=true` fails as a switch without an effect.
+- `ybbs-greimpersdorf` has no tables of the economic model, so only the Austria campaign plays with it.
 
 ## Tests that need a package
 
@@ -64,12 +99,29 @@ UPSTREAM_DATA=$PWD/data/export/ybbs-opponitz cargo test --release -p upstream-go
 | run of the tests in the default run | 210 to 222 s | 44 to 47 s |
 | slow tier | in the default run | 28 to 30 s |
 | `frontend/check.sh` without its build | 261 s | 93 to 117 s |
-| build of the library, cold / after an edit | 251 s / 133 to 160 s | unchanged |
+| `frontend/check.sh fast` with its build, after an edit | 171 s | 34 s |
+| build of the library, cold / after an edit | 251 s / 127 to 160 s | the same; nothing to build after an edit in `tests.rs` or `*_tests.rs` |
 | save identity, branch | 235 s | 225 s (104 s when the library has not changed since the last run) |
 | save identity, main | built and played by every branch | once per commit of main: 200 to 250 s for the build and 235 s for the runs |
 
 In processor time the same tests fall from 380 s to 158 s (the optimised simulation crate, at the same or a higher load), and the
 default run without the slow tier takes 107 s.
+
+By `GATE_THREADS` (threads of the tests and campaigns, frontend steps at a time), without anything to compile and with main in
+the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
+
+| Stage | 3 threads | 1 thread |
+|---|---|---|
+| tests | 47 s | 107 s |
+| slow tier | 30 s | 85 s |
+| frontend, every step | 103 to 124 s | 338 s |
+| identity (Ybbs and Austria) | 112 to 126 s | about 400 s (489 s measured with one `--with`) |
+| all of the merge tier | about 5 minutes | about 16 minutes |
+
+Add for compiling after an edit about 2 minutes for the library and the tests, 3 to 5 minutes when nobody has built this commit of
+main yet, and about 130 s when the sources of the library changed, for the flood record of the Austria package. Each option of the
+identity costs one Austria campaign more (65 to 200 s), and `--economy off` and `--start` one of main the first time.
+`CARGO_BUILD_JOBS` (4) sets the compiler alone. Beside a long campaign take `GATE_THREADS=1`; the result is the same.
 
 What decides the time:
 
@@ -78,8 +130,9 @@ What decides the time:
 - A new test program costs a link of about 300 MB. Put tests into the crate or into an existing file in `tests/`; a program
   in `src/bin` without tests gets `test = false`.
 - `frontend/build.sh` builds the library optimised, without the incremental cache, which takes longer than all the tests. It is
-  needed after every change to `upstream-sim`, `upstream-game` or `upstream-godot`, also in their tests, because the game
-  compares a fingerprint of all their sources.
+  needed after every change to `upstream-sim`, `upstream-game`, `upstream-godot` or `upstream-language`, because the game compares
+  a fingerprint of their sources. Files named `tests.rs` or `*_tests.rs` do not count, so tests in a file of their own cost
+  no build of the library; tests inside a source file do.
 - The packages hold a fingerprint of the files of their exporters, their tests included (`sim/upstream-godot/build.rs`). An edit in the tests
   of `population_path.rs`, `water.rs`, `export.rs`, `geology.rs`, `package_manifest.rs`, `climate_export.rs`, `landscape_export.rs`,
   `sites_export.rs` or `upstream-sim/src/emissions_data.rs` makes every package stale.
@@ -91,8 +144,9 @@ What decides the time:
 ## Checks that failed without a change in the code
 
 - `audio` (`audio_checks.gd`): 2 of 14 runs beside other steps failed with "thunder: louder than the bed and quieter than the
-  music", neither of the two that ran alone. The level of the river alone is the highest peak of 1.5 s; on a busy machine the window
-  meets a louder place of the recording (-25.4 dB instead of -37.7 dB). `frontend/check.sh` repeats the step alone and counts that result.
+  music". The meter of the master bus shows only the last mix of about 12 ms, and the check read it every 0.1 s: a splash in the
+  recording of the river was met or missed by chance. Corrected: the check takes every sample of a given length of sound and compares
+  the mean level. 14 of 14 runs side by side during a compilation passed, with levels equal to 0.1 dB.
 - `language` (`language_checks.gd`): "the labels did not change back to de". The note "This map has no tables of the economy"
   goes after 4 s by the clock, and in some runs that fell into the 0.2 s in which the check compares the labels. Corrected: the
   check closes the note first, and a failure now names the labels that differ.

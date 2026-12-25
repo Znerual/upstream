@@ -1,3 +1,4 @@
+use super::german::{german_catalogue, german_entries};
 use super::*;
 
 fn german(entries: &[(&str, &str)]) -> Catalogue {
@@ -296,41 +297,6 @@ fn faults_of_an_entry_are_named() {
     assert!(c.add("{} wells", "{1} Brunnen").is_ok());
 }
 
-/// The entries of the German catalogues as they stand in the files.
-pub(crate) fn german_entries() -> Vec<(String, String)> {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../frontend/lang/de/");
-    let mut out = Vec::new();
-    for name in ["patterns", "scripts", "rules", "simulation"] {
-        let po = std::fs::read_to_string(format!("{folder}{name}.po")).unwrap();
-        let field = |line: &str, key: &str| -> Option<String> {
-            let quoted = line.strip_prefix(key)?.trim();
-            let quoted = quoted.strip_prefix('"')?.strip_suffix('"')?;
-            Some(quoted.replace("\\n", "\n").replace("\\\"", "\""))
-        };
-        let mut id = String::new();
-        for line in po.lines() {
-            if let Some(text) = field(line, "msgid ") {
-                id = text;
-            } else if let Some(text) = field(line, "msgstr ")
-                && !id.is_empty()
-            {
-                out.push((id.clone(), text));
-            }
-        }
-    }
-    out
-}
-
-/// The German catalogue of the game, without the names of places.
-pub(crate) fn german_catalogue() -> Catalogue {
-    let mut c = Catalogue::default();
-    for (source, target) in german_entries() {
-        c.add(&source, &target).unwrap();
-    }
-    c.finish();
-    c
-}
-
 /// A headline or an item of a list has lost its full stop; an insert with a number of its own is still read
 /// ("about a 61-year flood" in "Flood at unit 713: ... overtopped the protection").
 #[test]
@@ -409,7 +375,7 @@ fn every_sentence_is_read_in_the_forms_of_the_report() {
 }
 
 /// The texts of the file UPSTREAM_TEXTS through the German catalogue, with the time they take:
-/// `UPSTREAM_TEXTS=texts.txt cargo test --release -p upstream-godot --lib reads_a_file -- --ignored --nocapture`.
+/// `UPSTREAM_TEXTS=texts.txt cargo test --release -p upstream-language reads_a_file -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn reads_a_file() {

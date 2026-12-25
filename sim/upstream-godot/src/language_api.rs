@@ -1,4 +1,4 @@
-//! GDScript face of the translation ([`crate::language`]): a Godot `Translation`, so that every control
+//! GDScript face of the translation ([`upstream_language`]): a Godot `Translation`, so that every control
 //! asks it for its text. `frontend/scripts/language.gd` fills it from the catalogues and registers it.
 
 use std::cell::RefCell;
@@ -8,7 +8,7 @@ use godot::{
     prelude::*,
 };
 
-use crate::language::Catalogue;
+use upstream_language::Catalogue;
 
 #[derive(GodotClass)]
 #[class(base=Translation, init)]

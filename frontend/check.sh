@@ -5,16 +5,19 @@
 # load with progress against the blocking one) pass and the game starts and exits cleanly.
 # Run it after any merge or change that touches sim/, frontend/ or pipeline/ (it also runs scripts/check_pipeline.sh:
 # ruff and the pipeline unit tests).
-# Usage: frontend/check.sh [fast]
-#   fast: the steps for the work on a change (build, import, script and language checks, package, smoke test); without it
-#   every step. The full list is the one of the rule in AGENTS.md: before a commit is merged (docs/testing.md).
+# Usage: frontend/check.sh [fast [audio]]
+#   fast: the steps for the work on a change (build, import, script and language checks, package, smoke test) with the
+#   library of the debug build, which the Rust tests have built already; the library that was in frontend/bin/ comes back
+#   at the end. "audio" adds the sound check. Without "fast" every step runs with the library as it is shipped. The full
+#   list is the one of the rule in AGENTS.md: before a commit is merged (docs/testing.md).
 # UPSTREAM_CHECK_JOBS (default 3): steps that run at the same time; 1 runs them one after the other.
 # (The package is UPSTREAM_DATA or data/export/ybbs-opponitz; the game
 # start needs xvfb-run and is skipped without it; the Greimpersdorf smoke test runs when
 # data/export/ybbs-greimpersdorf exists.)
 set -uo pipefail
 tier="${1:-full}"
-[[ "$tier" == full || "$tier" == fast ]] || { echo "usage: frontend/check.sh [fast]" >&2; exit 2; }
+[[ "$tier" == full || "$tier" == fast ]] && [[ "${2:-}" == "" || "$tier ${2:-}" == "fast audio" ]] ||
+    { echo "usage: frontend/check.sh [fast [audio]]" >&2; exit 2; }
 jobs_max="${UPSTREAM_CHECK_JOBS:-3}"
 # Godot never opens a window on the user's desktop from here: headless runs or xvfb with the x11 driver,
 # and no Wayland display to fall back to.
@@ -33,7 +36,8 @@ status=0
 user_data="$(mktemp -d)"
 failed="$user_data/failed"  # one file per failed step: the steps run in processes of their own
 mkdir "$failed"
-trap 'rm -rf "$user_data"; [[ -n "${UPSTREAM_CHECK_LOGS:-}" ]] || rm -rf "$logs"' EXIT
+clean_up() { rm -rf "$user_data"; [[ -n "${UPSTREAM_CHECK_LOGS:-}" ]] || rm -rf "$logs"; }
+trap clean_up EXIT
 pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # seconds_since START: seconds since a value of EPOCHREALTIME, one decimal.
@@ -72,7 +76,16 @@ finish() {
 }
 
 start="$EPOCHREALTIME"
-"$here/build.sh" > "$logs/build.log" 2>&1 || { echo "FAIL build"; tail -20 "$logs/build.log"; exit 1; }
+build=("$here/build.sh")
+if [[ "$tier" == fast ]]; then
+    build+=(--debug)
+    library="$here/bin/libupstream_godot.so"
+    # A hard link keeps the file: build.sh puts a new one in its place. Without a library before, none stays.
+    if [[ -f "$library" ]]; then ln -f "$library" "$library.kept"; else rm -f "$library.kept"; fi
+    give_back() { if [[ -f "$library.kept" ]]; then mv -f "$library.kept" "$library"; else rm -f "$library"; fi; }
+    trap 'give_back; clean_up' EXIT
+fi
+"${build[@]}" > "$logs/build.log" 2>&1 || { echo "FAIL build"; tail -20 "$logs/build.log"; exit 1; }
 echo "ok   build ($(seconds_since "$start") s)"
 # The validation index (docs/validation.md) is generated from docs/validation/*.md.
 if (cd "$root" && uv run -q --project pipeline python -I pipeline/validation_index.py --check) > "$logs/validation.log" 2>&1; then
@@ -103,6 +116,7 @@ together step charts "CHARTS OK" "${gd[@]}" res://scripts/chart_checks.gd
 together step language_files "LANGUAGE CATALOGUES OK" uv run -q --no-project python -I "$here/tools/language.py" check
 together step package "PACKAGE OK" "${gd[@]}" res://scripts/check_package.gd
 if [[ "$tier" == fast ]]; then
+    if [[ "${2:-}" == audio ]]; then together step audio "AUDIO OK" "${gd[@]}" res://scripts/audio_checks.gd; fi
     finish
     exit $status
 fi
@@ -194,13 +208,5 @@ together step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "${g
 # The continent drawn around the map (docs/modules/views.md, "The land around the map").
 together step continent "CONTINENT OK" env UPSTREAM_BORDER_PACKAGES="$packages" "${gd[@]}" res://scripts/continent_checks.gd
 if command -v xvfb-run > /dev/null; then together game_step; else echo "skip game start (no xvfb-run)"; fi
-wait
-# The sound check measures levels in real time and can lose time beside the other steps: a failure there counts only when
-# it comes again alone.
-if [[ -f "$failed/audio" ]] && ((jobs_max > 1)); then
-    rm "$failed/audio"
-    echo "audio failed beside other steps; again alone:"
-    step audio "AUDIO OK" "${gd[@]}" res://scripts/audio_checks.gd
-fi
 finish
 exit $status

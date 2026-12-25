@@ -324,6 +324,7 @@ func _live() -> void:
 	if audio == null:
 		_fail("the instance was not built with UPSTREAM_AUDIO=1")
 		return
+	audio._rng.seed = 1  # the same places in the recordings in every run
 	audio._music._pause = 1000.0  # the ambience alone; the music follows in _live_music
 	for bus in Audio.BUSES:
 		_expect(AudioServer.get_bus_index(bus) >= 0, "bus " + bus)
@@ -332,10 +333,10 @@ func _live() -> void:
 	var data := {"rain": [14.0], "snow": [0.0], "max": [70.0], "wind": [6.0]}
 	audio.season_played({"season": "Summer", "mean_discharge": 3.0})
 	audio.weather_day(data, 0, true)
-	var peak_storm := await _measure(2.5)
-	print("  storm day: master peak %.1f dB (left), players: %s" % [peak_storm, _playing(audio)])
-	_expect(peak_storm > -60.0, "the storm day is audible on the master bus (%.1f dB)" % peak_storm)
-	_expect(peak_storm < -0.5, "the storm day stays below full scale on the master bus (%.1f dB)" % peak_storm)
+	var storm := await _measure(2.5)
+	print("  storm day: level %.1f dB, peak %.1f dB, players: %s" % [storm["level"], storm["peak"], _playing(audio)])
+	_expect(storm["level"] > -60.0, "the storm day is audible on the master bus (%.1f dB)" % storm["level"])
+	_expect(storm["peak"] < -0.5, "the storm day stays below full scale on the master bus (%.1f dB)" % storm["peak"])
 	_expect(audio._players["rain_heavy"].playing and audio._players["wind"].playing and audio._players["river"].playing, "rain, wind and river play in a storm")
 	audio.weather_end()
 	audio.season_played({"season": "Winter", "mean_discharge": 1.0})
@@ -343,14 +344,14 @@ func _live() -> void:
 	# The recorded rolls take up to 17 s to die away; the winter is measured after them.
 	var waited := 0.0
 	while audio._one_shot.any(func(p): return p.playing) and waited < 20.0:
-		await create_timer(0.25).timeout
+		await _measure(0.25)  # of the sound: the rolls end with it, not with the clock
 		waited += 0.25
 	print("  thunder died away after %.1f s" % waited)
 	_expect(waited < 20.0, "the thunder ends")
 	await create_timer(3.0).timeout
-	var peak_winter := await _measure(2.0)
-	print("  quiet winter: master peak %.1f dB (left), players: %s" % [peak_winter, _playing(audio)])
-	_expect(peak_winter < peak_storm - 3.0, "winter is quieter than a storm (%.1f against %.1f dB)" % [peak_winter, peak_storm])
+	var winter := await _measure(2.0)
+	print("  quiet winter: level %.1f dB, peak %.1f dB, players: %s" % [winter["level"], winter["peak"], _playing(audio)])
+	_expect(winter["level"] < storm["level"] - 3.0, "winter is quieter than a storm (%.1f against %.1f dB)" % [winter["level"], storm["level"]])
 	_expect(not audio._players["rain_heavy"].playing and not audio._players["rain_light"].playing, "no rain players in winter")
 	# Mute and volume reach the buses.
 	audio.apply_settings({"Master": {"volume": 0.8, "mute": true}, "Music": {"volume": 0.8, "mute": true}, "Ambience": {"volume": 0.6, "mute": false}, "Interface": {"volume": 0.7, "mute": false}})
@@ -384,7 +385,7 @@ func _live_music() -> void:
 	music._rng.seed = 1
 	audio._rng.seed = 1
 	music._queue = [FIRST_PIECE] + music.pieces.keys().filter(func(id): return id != FIRST_PIECE)
-	var river := await _measure(1.5)
+	var river: float = (await _measure(1.5))["level"]
 	var box := VBoxContainer.new()
 	root.add_child(box)
 	Audio.settings_into(box)
@@ -403,10 +404,11 @@ func _live_music() -> void:
 	_expect(_shows(box, music.pieces[first]["title"]), "the piece in play is named")
 	for piece in music.pieces.values():
 		_expect(_shows(box, piece["title"]) and _shows(box, piece["performer"]) and _shows(box, piece["licence"]), "credit of %s" % piece["title"])
-	var loud := await _measure(6.0)
-	print("  river alone %.1f dB, with the music %.1f dB (peaks, left)" % [river, loud])
+	var music_on := await _measure(6.0)
+	var loud: float = music_on["level"]
+	print("  river alone %.1f dB, with the music %.1f dB, peak %.1f dB" % [river, loud, music_on["peak"]])
 	_expect(loud > river + 6.0, "the music leads over the river (%.1f against %.1f dB)" % [loud, river])
-	_expect(loud < -1.0, "the music stays below full scale")
+	_expect(music_on["peak"] < -1.0, "the music stays below full scale")
 	button.pressed.emit()
 	await create_timer(Music.FADE_OUT + 0.5).timeout
 	_expect(music.playing == "" or music.playing != first, "a skipped piece ends")
@@ -431,8 +433,8 @@ func _live_music() -> void:
 		audio._retarget()
 		audio._gain.merge(audio._target, true)
 		await create_timer(0.5).timeout
-		var forward := await _measure(2.0)
-		print("  %s: %.1f dB, river under the music %.1f dB (peaks, left)" % [Audio.SCENES[id]["title"], forward, river])
+		var forward: float = (await _measure(2.0))["level"]
+		print("  %s: %.1f dB, river under the music %.1f dB" % [Audio.SCENES[id]["title"], forward, river])
 		_expect(forward > river + 3.0 and forward < loud, "%s: louder than the bed and quieter than the music (%.1f dB)" % [id, forward])
 	music.skip()
 	await create_timer(Audio.LIFT_OUT + 1.0).timeout
@@ -457,12 +459,30 @@ func _playing(audio) -> String:
 	return ", ".join(names)
 
 
-## Highest peak of the master bus (left channel) over `seconds`.
-func _measure(seconds: float) -> float:
-	var best := -200.0
-	var elapsed := 0.0
-	while elapsed < seconds:
-		await create_timer(0.1).timeout
-		elapsed += 0.1
-		best = maxf(best, AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Master"), 0))
-	return best
+## The next `seconds` of sound on the master bus: {"level": mean level (RMS), "peak": highest sample}, dB, after the volume of
+## the bus. Every sample counts and the length is that of the sound, not of the clock: beside other programs the mixer falls
+## behind, and the meter of the bus shows only its last 12 ms, so readings of it depend on the moment.
+func _measure(seconds: float) -> Dictionary:
+	var wanted := int(seconds * AudioServer.get_mix_rate())
+	var taken := 0
+	var sum := 0.0
+	var peak := 0.0
+	var capture := AudioEffectCapture.new()
+	capture.buffer_length = seconds + 5.0
+	var master := AudioServer.get_bus_index("Master")
+	AudioServer.add_bus_effect(master, capture)
+	var started := Time.get_ticks_msec()
+	while taken < wanted:
+		await process_frame
+		var part := capture.get_buffer(mini(capture.get_frames_available(), wanted - taken))
+		taken += part.size()
+		for v in part:
+			sum += v.length_squared() / 2.0
+			peak = maxf(peak, maxf(absf(v.x), absf(v.y)))
+		if Time.get_ticks_msec() - started > 120000:
+			_fail("the mixer stands still: %d of %d samples" % [taken, wanted])
+			break
+	_expect(capture.get_discarded_frames() == 0, "no sample is lost in the measurement")
+	AudioServer.remove_bus_effect(master, AudioServer.get_bus_effect_count(master) - 1)
+	var volume := AudioServer.get_bus_volume_db(master)
+	return {"level": _db(sqrt(sum / maxi(taken, 1))) + volume, "peak": _db(peak) + volume}

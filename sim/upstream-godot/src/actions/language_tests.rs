@@ -10,7 +10,7 @@ use upstream_game::{
 
 use super::tests::regions;
 use super::*;
-use crate::language::tests::german_catalogue;
+use upstream_language::german::german_catalogue;
 
 /// Number of variants of [`Event`].
 const VARIANTS: usize = 43;
