@@ -1,7 +1,7 @@
 # Avalanches from a layered snowpack and wind drift: research, data, design and prototype
 
-State: phase 0 finished 2026-12-25 (research, data, prototype, design). Nothing in the game has changed. Section 1 was
-committed before any model result was compared with a record (commit e080d1f).
+State: phase 0 (sections 1 to 10) and phase 0b (sections 11 and 12) finished 2026-12-25. Section 1 was committed before any
+model result was compared with a record (commit e080d1f), section 11 before the comparisons of phase 0b (7132d73).
 
 ## Summary
 
@@ -18,6 +18,10 @@ committed before any model result was compared with a record (commit e080d1f).
   in a winter season of the 10 km map.
 - The number of avalanches in the great winters is far too low (1998/99: 51 against 138 unit days). The release law
   needs regional clustering.
+- **Phase 0b:** on four held-out winters of bulletins the layers do **not** agree more often than snowfall (58.0 against 59.2 %); only the
+  rank correlation is better (0.55 against 0.50). Clustered draws and a better law are still too low for the great winters: 3 of 7 held-out winters
+  within a factor of 2, 5 were required. **Failed**; the release law stays open for phase 2. The wind factor from terrain passed.
+  Every constant is now checked in its paper or marked as an estimate (section 12).
 
 ## 1. Test protocol, fixed before the comparison
 
@@ -91,7 +95,7 @@ frequencies in the fit winters are right. (4) A yes/no rule cannot fill four lev
 | Drift and slides, few layers | Queno et al. 2024, TC 18, 3533 | abstract, introduction, run times | Drift adds 30 % to the run time at 25 m; the wind field costs more than the snow |
 | Road closures | Schweizer, Mitterer and Stoffel 2008, ISSW Whistler | tables and discussion | Three-day snow finds 75 to 100 % of the avalanches that reached the road, with over 90 % false alarms |
 | Runout by angle | Lied and Bakkehoi 1980; AvaFrame com2AB | search summary | Reach from the slope angle; Austrian calibration exists |
-| Threshold wind, transport rate, shear strength, skier stress, wet snow | Li and Pomeroy 1997; Tabler; Jamieson and Johnston 2001; Foehn 1987; Yamanoi and Endo 2002 | **not read** | Constants taken from memory. They must be checked in the papers before they enter Rust |
+| Threshold wind, transport rate, shear strength, skier stress, wet snow | Li and Pomeroy 1997; Pomeroy 1991; Jamieson and Johnston 1998, 2001; Monti et al. 2016; Yamanoi and Endo 2002 | the equations and tables used (phase 0b) | See section 12. The rate of Tabler used in phase 0 was not found in a source and is replaced |
 
 SNOWPACK and Alpine3D (LGPL), RAMMS (commercial) are references only. No code was copied.
 
@@ -307,3 +311,89 @@ is run again and compared with no drift.
 
 **(d) Level 4.** Limits are measured on the bulletin itself (neighbouring regions, day to day). Two improvements are tested:
 corrected precipitation, and a memory of the model's own danger of the days before. The bulletin of the day before is never an input.
+
+## 12. Phase 0b: results
+
+### Constants
+
+| Quantity | Value | Source |
+|---|---|---|
+| Threshold wind of dry snow, 10 m | 9.43 + 0.18 T + 0.0033 T2 m/s, standard error 1.97 m/s | Li and Pomeroy 1997, J. Appl. Meteorol. 36, eq. (3), p. 211 |
+| Transport rate, 0 to 5 m | u10^4.04 / 458800 kg/m/s | Pomeroy 1991, IAHS Publ. 205, p. 132. For level ground covered with loose snow; the paper says that scoured alpine ground carries orders of magnitude less |
+| Shear strength, new and rounded snow (group I) | 14.5 (rho/917)^1.73 kPa, R2 0.63 | Jamieson and Johnston 2001, Ann. Glaciol. 32, table 8, eq. (9), p. 65 |
+| Shear strength, facets and depth hoar (group II) | 18.5 (rho/917)^2.11 kPa, R2 0.54 | the same, eq. (10), p. 66 |
+| Stress of a skier at 38 degrees | 0.155/h kPa, h in m | Monti et al. 2016, NHESS 16, 775, after eq. (4). Jamieson and Johnston 1998 give 0.14/h |
+| Loss of strength with water | exp(-0.235 theta), theta in % of the volume | Yamanoi and Endo 2002, Seppyo 64, eq. (10) |
+| Compaction, conductivity, new snow, water holding | as in section 5 | Vionnet et al. 2012 |
+
+**Estimates of this project, without a source:** rate of faceting (10 days), decay of facets (30 days, 2 days when wet) and of buried hoar (20 days),
+weakening by hoar (0.6), a full hoar layer of 0.25 kg/m2, lee length 150 m, 15 % sublimation of drifting snow, erodible below
+260 kg/m3, density of drifted snow 180 kg/m3 and more, lapse rate 0.55 K per 100 m.
+
+### Wind: passed
+
+Factor on the wind of ERA5-Land = exp(1.30 + 1.15 h), h the height in km above the mean of the surrounding 4 km. Chosen by leaving out one
+fit station at a time. Held-out stations: error of the 90 % quantile (rms of the logarithm) 0.434, against 0.483 with height alone and 0.583 with
+one constant. Median factor on the crests by band: 4.5, 5.2, 5.6, 6.0; on the slopes 3.67.
+
+| Same danger level, development winters | Tyrol | Other services |
+|---|---|---|
+| Layers, no drift | 0.558 | 0.540 |
+| Drift, old factor by height | 0.580 | 0.575 |
+| Drift, crest wind | 0.574 | 0.547 |
+
+Drift adds 1.6 points (0.5 to 2.6). The crest wind is right at more stations but does **not** improve the danger level (-0.7, -1.7 to 0.6). It is
+kept because it is the wind that was tested.
+
+### Great winters: cause found, criterion failed
+
+- **Precipitation is not the cause.** The game has more snowfall than the gauges (median ratio 1.36 with the snow correction; three-day extremes 87 against 60 mm). 27 January to
+  25 February 1999: 338 against 246 mm. The three-day sums correlate at 0.92.
+- **The law is not too flat.** The best exponent on the sum of a storm is 1. Several-day and regional sums with steeper parts raise the likelihood
+  of left-out winters and 1998/99 from 46 to 66 to 80 expected unit days (record 138).
+- **The records cluster.** Independent draws are the main fault: loss 4970 without, 4584 with shared factors. Variances: winter 0.40, storm over the country 0.59, storm
+  in a region 1.62.
+- **The record changes.** The size "extreme" is given to 0 to 2 % of the records before 2010 and to 37 to 48 % after. Counts of different decades are not fully comparable.
+
+| Held-out winter | Record, unit days | 5, 50, 95 % of the draws | Median within a factor of 2 | In the spread |
+|---|---|---|---|---|
+| 1950/51 | 172 | 12, 48, 138 | no | no |
+| 1953/54 | 58 | 3, 16, 49 | no | no |
+| 1969/70 | 74 | 13, 52, 151 | yes | yes |
+| 1974/75 | 78 | 14, 72, 219 | yes | yes |
+| 1983/84 | 72 | 6, 30, 108 | no | yes |
+| 1987/88 | 63 | 7, 32, 89 | yes | yes |
+| 2008/09 | 143 | 7, 35, 100 | no | no |
+| 1963/64 (ordinary) | 2 | 0, 4, 12 | yes | yes |
+| 1971/72 | 6 | 1, 7, 20 | yes | yes |
+| 1979/80 | 44 | 7, 29, 80 | yes | yes |
+| 1989/90 | 2 | 3, 22, 81 | no | no |
+| 2004/05 | 51 | 4, 18, 52 | no | yes |
+
+**Three of seven (five required) and eight of twelve (ten required): failed.** Of the fitted great winters 1998/99 now lies in the spread (16, 61, 188; record 138),
+2018/19 does not (11, 52, 162; record 192). The law belongs to phase 2, so this does not block the layers and the danger level. These twelve
+winters are now seen and cannot serve as a test again.
+
+### Level 4: limited by the target
+
+- The bulletin of the day before finds only 53 % of the days at level 4, with 48 % false alarms. An average other region of Tyrol has level 4 on 66 % of a region's
+  level 4 days. The model (58 %, 56 %) is already at the level of the day before.
+- Snowfall of the stations as an extra input changes nothing (59 %, 56 %). The precipitation of the game is not the limit.
+- A memory of the model's own danger gives 1.4 points in Tyrol (0.2 to 2.5) but loses 2.3 points at the other services. **Rejected.**
+
+### Held-out bulletins, 2006/07 to 2009/10
+
+Highest level of Tyrol, read from the text of the PDF; 569 days, 16 of them at level 4. The reading agrees with the CAAML files on 85.5 % of the days that
+both have.
+
+| Model | Same level | Within one | Rank correlation | Level 4: hit rate | False alarms |
+|---|---|---|---|---|---|
+| B1 three-day snowfall | 0.561 | 0.958 | 0.491 | 0.50 | 0.85 |
+| B2 snowfall at the bands, season | **0.592** | 0.946 | 0.502 | 0.50 | 0.84 |
+| B3 with memory and rain | 0.582 | 0.946 | 0.502 | 0.50 | 0.86 |
+| Layers, no drift | 0.564 | 0.956 | 0.512 | 0.50 | 0.83 |
+| Layers and drift, old wind | 0.587 | 0.958 | **0.556** | 0.38 | 0.87 |
+| Layers and drift, crest wind | 0.580 | **0.968** | 0.549 | 0.38 | 0.85 |
+
+**On data never seen, layers and drift do not agree more often than snowfall.** They order the days better. The 16 days at level 4 are too few for a verdict
+on it. The gain of section 6 (3.9 points over B2) rests on the development winters and on single regions; this test has one value for all of Tyrol.
