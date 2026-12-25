@@ -18,7 +18,7 @@
 //! `UPSTREAM_RUNS_FLOODPLAIN`, `_MAINTENANCE`, `_APPROVAL`, `_CARBON`, `_STEP`, `_CAUTION`;
 //! `UPSTREAM_RUNS_WITHOUT=fish_pass,river_restoration,floodplain_restoration` leaves river works out.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions
-//! and the summits, `UPSTREAM_RUNS_REACHES=1` what sets the class of every reach at the end.
+//! and the summits, `UPSTREAM_RUNS_NEWS=1` the headlines of the newspaper, `UPSTREAM_RUNS_REACHES=1` what sets the class of every reach at the end.
 //! `UPSTREAM_RUNS_SERIES=PATH` writes one CSV line per season to `PATH-SEED.csv`: output, potential output,
 //! household water requested and delivered, the household demand multiplier, the electricity consumption and
 //! the food price indices of the last harvest year (the record-period comparison of the society links).
@@ -714,6 +714,13 @@ fn main() {
         }
         if let Some((path, out)) = &series {
             std::fs::write(path, out).expect("writes the series");
+        }
+        if std::env::var_os("UPSTREAM_RUNS_NEWS").is_some() {
+            for p in c.news_pages() {
+                for h in p.ids.iter().filter_map(|id| c.news_headline(id)) {
+                    println!("  {} {}: {h}", p.year, p.season.name());
+                }
+            }
         }
         if std::env::var_os("UPSTREAM_RUNS_REACHES").is_some() {
             print_reaches(&c, &g);

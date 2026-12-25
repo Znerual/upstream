@@ -12,7 +12,7 @@ translator edits without touching code.
 | `frontend/lang/not-text.txt` | Strings that the search of `language.py` finds and no player reads |
 | `frontend/lang/english.txt` | Texts on the screen that stay English (names, paths), as patterns |
 | `docs/glossary-de.md` | One German term per thing. Change it first |
-| `sim/upstream-godot/src/language.rs` | The catalogue and the matching, with tests |
+| `sim/upstream-language/src/lib.rs` | The catalogue and the matching, with tests |
 | `sim/upstream-godot/src/language_api.rs` | `UpstreamLanguage`, a Godot `Translation` |
 | `frontend/scripts/language.gd` | Which language, loading of the catalogues, the choice on the start screen and in About |
 | `frontend/tools/language.py` | Finds the text in the sources and compares it with the catalogues |
@@ -76,7 +76,7 @@ to `NAME.misses` beside each picture; `UPSTREAM_LANG_MISSES=FILE` does this for 
 ## 4. To add a language
 
 Add it to `LANGUAGES` in `language.gd`, copy the folder `frontend/lang/de`, translate. The form of numbers, dates and quotation marks is
-German in `language.rs` (`german_numbers`) and needs a switch for a language with other rules.
+German in `upstream-language` (`german_numbers`) and needs a switch for a language with other rules.
 
 ## 5. Checks
 
@@ -88,7 +88,7 @@ German in `language.rs` (`german_numbers`) and needs a switch for a language wit
   neighbour and treaty, in the three forms of the season report: whole, without its full stop, and before "; and 12 more in
   All messages below.". A new event does not compile there until it has a sample. Also every objective of a scenario with every
   word for its state, and the motions in the record of a run.
-- `language/tests.rs` (Rust): every sentence of the catalogues with inserts, in the same three forms.
+- `upstream-language/src/tests.rs` (Rust): every sentence of the catalogues with inserts, in the same three forms.
 - `language_checks.gd` (step `language`): opens every view, window and report in German. It fails on a text that was not
   translated in full, on a cut-off text, on a text wider than its panel and on a scroll bar from side to side.
   At the end it changes the running game to English and back, the names on the map too.

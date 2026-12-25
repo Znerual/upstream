@@ -2,7 +2,7 @@
 //!
 //! The English text is the key. The simulation, the tables and the scripts write finished English
 //! sentences, saves keep them, and a translation happens once, at the moment of display
-//! (`language_api.rs`: a Godot `Translation` that every control asks for its text). A catalogue entry
+//! (`upstream-godot/src/language_api.rs`: a Godot `Translation` that every control asks for its text). A catalogue entry
 //! is the English source text with its placeholders, as it stands in the code (`{}`, `{:.1}`, `{unit}`,
 //! `%d`, `%.1f`, `%s`) or in a table (`{place}`), and the target text with `{1}`, `{2}`, ... for the
 //! placeholders in the order of the source.
@@ -13,6 +13,9 @@
 //! inserted part that contains the words of a template does no harm. Numbers take the decimal comma
 //! and the point as thousands separator. What stays untranslated is recorded ([`Catalogue::misses`]),
 //! which is how `frontend/scripts/language_checks.gd` finds text without an entry.
+
+#[cfg(any(test, feature = "testing"))]
+pub mod german;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -60,6 +63,30 @@ struct Template {
     has_small: bool,
 }
 
+/// The pairs of neighbouring bytes of a text, each as one of 256 bits. A text that contains another has all its bits, so
+/// most templates are ruled out without a search for their words.
+#[derive(Debug, Clone, Copy, Default)]
+struct Pairs([u64; 4]);
+
+impl Pairs {
+    fn add(&mut self, s: &str) {
+        for pair in s.as_bytes().windows(2) {
+            let bit = (u32::from(pair[0]) * 31 + u32::from(pair[1]) * 7) % 256;
+            self.0[bit as usize / 64] |= 1 << (bit % 64);
+        }
+    }
+
+    fn of<'a>(parts: impl IntoIterator<Item = &'a str>) -> Pairs {
+        let mut out = Pairs::default();
+        parts.into_iter().for_each(|p| out.add(p));
+        out
+    }
+
+    fn within(&self, text: &Pairs) -> bool {
+        self.0.iter().zip(&text.0).all(|(own, all)| own & !all == 0)
+    }
+}
+
 /// A catalogue entry without placeholders.
 #[derive(Debug)]
 struct Entry {
@@ -92,9 +119,10 @@ pub struct Catalogue {
     templates: Vec<Template>,
     /// Sentences and brackets of the entries, for texts that show them alone.
     derived: Vec<(String, String)>,
-    /// Templates by the first two bytes of their text, and those that begin with a placeholder.
-    begins: HashMap<[u8; 2], Vec<usize>>,
-    open: Vec<usize>,
+    /// Templates by the first two bytes of their text, and those that begin with a placeholder, each with the pairs of its
+    /// fixed parts: a text without one of them cannot match.
+    begins: HashMap<[u8; 2], Vec<(Pairs, usize)>>,
+    open: Vec<(Pairs, usize)>,
     sorted: bool,
     /// Proper names (places, rivers), in lower case: the same in every language.
     names: HashSet<String>,
@@ -578,9 +606,10 @@ impl Catalogue {
         self.begins.clear();
         self.open.clear();
         for (i, t) in self.templates.iter().enumerate() {
+            let entry = (Pairs::of(t.fixed.iter().map(String::as_str)), i);
             match t.fixed[0].as_bytes() {
-                [a, b, ..] => self.begins.entry([*a, *b]).or_default().push(i),
-                _ => self.open.push(i),
+                [a, b, ..] => self.begins.entry([*a, *b]).or_default().push(entry),
+                _ => self.open.push(entry),
             }
         }
         self.sorted = true;
@@ -670,6 +699,11 @@ impl Catalogue {
     }
 
     fn read_body(&self, text: &str, depth: usize) -> Reading {
+        // Only texts that none of the rules below knows are kept, so the order makes no difference.
+        let known = self.parts.borrow().get(text).cloned();
+        if let Some((_, reading)) = known.filter(|(d, r)| *d <= depth || r.1 == 0) {
+            return reading;
+        }
         let small = lower(text);
         if let Some(hit) = self.exact_entry(text, &small) {
             return (hit, 0);
@@ -705,10 +739,6 @@ impl Catalogue {
             {
                 return (hit.trim_end_matches(sign).to_string(), 0);
             }
-        }
-        let known = self.parts.borrow().get(text).cloned();
-        if let Some((_, reading)) = known.filter(|(d, r)| *d <= depth || r.1 == 0) {
-            return reading;
         }
         let reading = self.read_new(text, &small, depth);
         let mut parts = self.parts.borrow_mut();
@@ -760,7 +790,10 @@ impl Catalogue {
             [a, b, ..] => self.begins.get(&[*a, *b]).map_or(&[][..], Vec::as_slice),
             _ => &[],
         };
-        for t in begins.iter().chain(&self.open).map(|&i| &self.templates[i]) {
+        let pairs = Pairs::of([small]);
+        let fitting = begins.iter().chain(&self.open);
+        for (_, i) in fitting.filter(|(own, _)| own.within(&pairs)) {
+            let t = &self.templates[*i];
             if !small.ends_with(t.fixed[t.kinds.len()].as_str()) {
                 continue;
             }
@@ -1094,5 +1127,4 @@ impl Catalogue {
 }
 
 #[cfg(test)]
-#[path = "language/tests.rs"]
-pub(crate) mod tests;
+mod tests;

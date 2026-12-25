@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["sim/upstream-sim", "sim/upstream-cli", "sim/upstream-godot", "sim/upstream-game", "sim/upstream-gpu"]
+members = ["sim/upstream-sim", "sim/upstream-cli", "sim/upstream-godot", "sim/upstream-game", "sim/upstream-gpu", "sim/upstream-language"]
 
 [workspace.package]
 edition = "2024"
@@ -21,3 +21,7 @@ debug = false
 # because a rebuild of them after a small change would take seven times the processor time (docs/testing.md).
 [profile.dev.package.upstream-sim]
 opt-level = 1
+
+# The matching of sentences, small and seldom changed.
+[profile.dev.package.upstream-language]
+opt-level = 3

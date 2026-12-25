@@ -437,7 +437,7 @@ func _effects(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 		box.add_child(gap)
 
 
-## The link of a simulated item to what explains it, when that exists this season (`NewsStory::link`).
+## The link of a simulated story to what explains it, when that exists this season (`NewsStory::link`).
 func _link(parent: Control, link: String) -> void:
 	if link == "" or explain == null:
 		return
@@ -452,6 +452,12 @@ func _link(parent: Control, link: String) -> void:
 		go = economy.show_tab.bind(target)
 	elif kind == "window":
 		text = {"law": "To the laws", "food": "To the food supply"}[target]
+		go = explain.open_target.bind(link)
+	elif kind == "transport":
+		# The name of the line holds a ":" itself.
+		if explain.transport == null or not explain.transport.available():
+			return
+		text = "Show on the map"
 		go = explain.open_target.bind(link)
 	elif not explain.has_cause(link):
 		return
