@@ -15,6 +15,35 @@ winter day, and the transport links that avalanches close (`SeasonReport::avalan
 | `regions/common/avalanche.toml`, `regions/austria/avalanche.toml` | Physics and terrain rules; switch, wind factors, sources, fitted law |
 | `sim/upstream-godot/examples/avalanche_hindcast.rs` | Cost, comparison with the prototype and with recorded danger levels |
 
+## 0. What the game should use for what
+
+**Present state.** Plain snowfall ranks the winters and dates the closures at least as well as this model. What the layers add is the order of the days in the danger level.
+
+| Task | Record | Snowfall | This model | Better |
+|---|---|---|---|---|
+| Rank of winters, 75 Swiss winters, fatal avalanches onto buildings and roads | rank correlation | **0.44** (three-day sum) | 0.41 (snowfall part of the release law; layers not tested here) | none |
+| the same, 20 winters, avalanches with damage | rank correlation | 0.61 | 0.62 (the same part) | none |
+| the same, Davos, 21 winters; weak record | rank correlation | **0.30** | 0.12 and -0.17 (with layers, station snow and reanalysis) | snowfall |
+| Dates of closures, Arlberg railway | found of 8; false alarms in six winters | 4; **1** (95 mm in three days) | 4; 3 to 4 at the same frequency | snowfall |
+| Danger level, Tyrol, development winters, by region | same level | 48.5 % (three-day sum), 53.3 % (release bands and season) | **57.0 %** | layers |
+| Danger level, Tyrol, four winters **never seen**, one value a day | same level | 56.1 % and **59.2 %** | 58.0 % | none |
+| the same | rank correlation | 0.49 and 0.50 | **0.55** | layers |
+| the same, level 4 (16 days) | found; false alarms | 50 %; 84 to 85 % | 38 %; 85 % | too few days |
+
+The gain from 48 to 57 % is thus against the simplest rule and in winters that were used to develop the model. Against the better snowfall rule it is 3.7 points there, and it was gone in the winters never seen.
+
+**Proposal, until the release law passes a fresh test** (section 18 of the research):
+
+| Part of the game | Use | Reason |
+|---|---|---|
+| When a link closes in winter | the snow rule of the transport model, 95 mm in three days | same dates found, fewer false alarms, no layers needed, works in previews |
+| Which links can close | links that avalanches reach (`link_release.csv`: mapped paths, or tracks from the terrain in a country without them) **and** that the transport tables do not exempt | all eight dated closures are on a line below paths. Of 7.9 closures by snow a year, the 3.0 on ten links without mapped paths would go. This is a judgement: only one railway has a record |
+| Danger level on the map | this model, for display only, named as simulated | it orders the days better and can name a cause (new snow, drift, weak layer, wet snow). It must not be presented as more accurate than snowfall, and level 4 not as a warning to rely on |
+| Release law and its closures | off | gate of the great winters not met, no better than snowfall on independent records |
+| Damages of the game | the present rule of `hazards.toml` | not compared with this model |
+
+Two things are missing for this: the display needs a switch of its own, because `enabled` now turns on the danger level and, with the release tables, the closures; and the transport model has to read the list of reached links.
+
 ## 1. Model
 
 - **Cell:** the release terrain (28 to 55 degrees, above 1,000 m) of a unit in one of four elevation bands, with four slopes of 38 degrees facing north, east,
@@ -87,6 +116,7 @@ basin is identical with and without the model. Release: the return period of a G
 - Levels 4 and 5 are one level. Level 4 is found on 58 % of its days, with 55 % false alarms, about as well as by the bulletin of the day before.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
 - The release law gives 2 of 7 held-out great winters within a factor of 2 (5 were required): winters without a long accumulation of snow come out 3 to 6 times too small.
+- A last refit of the release law without layers is frozen and waits for the event cadastre of the canton of Bern (`pipeline/avalanche_bern.py`, section 18 of the research). It is not in the region table.
 - On a Swiss record with measured snow the law is no better than the three-day sum of new snow, and it misses short storms on little old snow (1953/54, 1983/84). Before 1961 the weather of the game is reanalysis and too weak in storms (section 17 of the research).
 - The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
 - No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game.
