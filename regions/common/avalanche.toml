@@ -1,0 +1,27 @@
+# Avalanche danger from a layered snow cover with wind drift (sim/upstream-sim/src/avalanche/, docs/modules/avalanche.md). The switch, the
+# wind factors and the fitted law are in regions/<region>/avalanche.toml. The physics of the layers is in column.rs with its sources.
+
+[snow]
+# Fall of the air temperature with height, K per m (estimate: mean winter value of the Alps), and relative fall of the vapour pressure per m (estimate).
+lapse_k_m = 0.0055
+vapour_lapse_m = 0.0004
+# Rain and snow mix between 0 degrees C and this temperature (estimate; at the time step of half a day).
+rain_above_c = 1.5
+# Drift: length of the lee slope that takes the snow, m, and share that sublimates (estimates).
+lee_length_m = 150.0
+drift_loss = 0.15
+# Days of the year without a snow cover (1 July to 30 August); the slopes start bare on the last.
+summer = [182, 244]
+# Months with a danger level: the season of the bulletins to which the law is fitted.
+months = [11, 12, 1, 2, 3, 4]
+
+# Release terrain, used when the tables of a package are built (upstream-cli avalanche build).
+[terrain]
+band_from_m = [1000.0, 1500.0, 2000.0, 2500.0]
+band_height_m = [1250.0, 1750.0, 2250.0, 2700.0]
+# Slopes of 28 to 55 degrees (common range of release areas).
+slope_deg = [28.0, 55.0]
+min_release_km2 = 0.2
+# Height above the mean of a square of 4.2 km; its 90 % quantile in a cell stands for the crests.
+surroundings_m = 4200.0
+crest_quantile = 0.9

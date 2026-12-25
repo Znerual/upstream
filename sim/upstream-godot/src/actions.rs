@@ -1273,6 +1273,8 @@ impl Campaign {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
         }
+        game.avalanches =
+            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         if let Some(climate) = game.climate.as_mut() {

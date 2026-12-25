@@ -172,6 +172,9 @@ impl Game {
             hazards: self.hazards.clone(),
             hazard_season: Default::default(),
             snow_watch: None,
+            // A preview never runs the layers of snow: nothing in it reads them.
+            avalanches: None,
+            avalanche_weather: Vec::new(),
             household_heat: None,
             last_heat: None,
             trial: true,

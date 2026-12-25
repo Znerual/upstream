@@ -367,7 +367,7 @@ Eight closures of the Arlberg railway could be dated from press reports. The sea
   a year. The rule fits a frequency, not a date. Windows of one and five days did no better in 2011/12.
 - **Avalanche danger as a trigger of its own:** not possible with the data of the game. It would need wind and the layers of the snow cover, which neither the weather nor the snow
   model has. The game already has an avalanche trigger (50 mm in three days, `regions/common/hazards.toml`); it uses the same information and
-  fires far more often. The daily bulletins of Tyrol since 1960 could serve as a record of the danger; no licence was found, so they were not used.
+  fires far more often. The daily bulletins of Tyrol since 1960 are a record of the danger. They are licensed CC BY 4.0 (Avalanche Warning Service of the Province of Tyrol; `avalanche.md`, section 4). They were not used here.
 - Other links get the same threshold unverified, for example 0.76 days a year on the Tauern motorway. Motorways should be exempt except for the open pass sections.
 
 ### Flood and debris flow

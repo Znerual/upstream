@@ -258,12 +258,15 @@ noted in the use column.
 | 77 | Graphenintegrations-Plattform (GIP), routing export of Austria (Intermodales Verkehrsreferenzsystem Oesterreich) | `transport/links.csv`, `transport/link_units.csv` (length, hours, tunnels and place of the main roads and railways between 59 nodes) | CC BY 4.0 (data.gv.at) | "Datenquelle: gip.gv.at, CC BY 4.0; modified" | packages with `transport/` | read 2026-12-25 |
 | 78 | Eurostat: road freight `road_go_na_rl3g`, `road_go_na_ru3g`, `road_go_na_dctg`, railway freight `rail_go_grpgood`, `rail_go_intcmgn`, `rail_go_intgong`, `rail_go_trsorde`, `rail_go_total`; Comext `DS-045409`; regional accounts `nama_10r_2gdp` | `transport/flows.csv` (modelled tonnes between the nodes), shares of the places abroad in `regions/austria/transport.toml` | CC BY 4.0 (Eurostat copyright notice) | "Source: Eurostat; modified" | packages with `transport/`; the region table is in the repository | read 2026-12-25 |
 | 79 | Statistik Austria: Gueterverkehr auf Oesterreichs Strassen 2024, Schienengueterverkehr 2024, Verkehrsstatistik 2023 | totals, tonnes by state, partner and country pair in `regions/austria/transport.toml`; `transport/flows.csv` | published single figures; general terms allow use with the source named and edits marked | "Source: STATISTIK AUSTRIA; edited" | packages with `transport/`; the region table is in the repository | read 2026-12-25 |
-| 80 | Closures of the Danube: statistical yearbooks 2013 to 2019 of the Danube Commission; lists of closed sections of the Austrian shipping authority (DORIS), August 2020, September 2024 | `closures.flood_days_water` and `protection.water_years` in `regions/common/transport.toml` (single figures) | no licence stated; verdict: single facts used, **open** (flag 27) | "Source: Danube Commission; DORIS, Oberste Schifffahrtsbehoerde" | the parameters only | read 2026-12-25 |
-| 81 | Events of debris flows and closed lines: Ereignisdokumentation 2013, 2017, 2019, 2023, 2024 of the Austrian torrent and avalanche control (BOKU, Federal Ministry); investigation report of the train accident of 17 June 2012 (Sicherheitsuntersuchungsstelle des Bundes); situation report of the State of Styria of 22 July 2012; press reports (vol.at, salzburg24.at, ORF, wetter.at) | `closures.debris_per_km`, `debris_days`, `flood_days_*` and `snow_days` in `regions/common/transport.toml` (dates and days of single closures) | no licence for reuse found; verdict: single facts used, **open** (flag 27) | "Sources: WLV/BMLUK; BOKU; SUB; Land Steiermark; press" | the parameters only | read 2026-12-25 |
+| 80 | EAWS micro regions of Austria (European Avalanche Warning Services, `gitlab.com/eaws/eaws-regions`) | `avalanche/regions.csv`, `avalanche/region_cells.csv` (release terrain of a warning region by unit and band) | CC0 1.0 | none required; proposed: "Warning regions: EAWS" | opt-in packages, none yet | read 2026-12-25 |
+| 81 | Austrian torrent and avalanche control service (WLV), avalanche catchments `WLV_EZG_LA`, state 2026-12-18 | `avalanche/paths.csv`, `avalanche/path_cells.csv` (name and release terrain of 8,527 mapped paths by unit, band and aspect) | INSPIRE field "noConditionsApply" (data.gv.at) | proposed: "Datenquelle: Forsttechnischer Dienst fuer Wildbach- und Lawinenverbauung; modified" | opt-in packages, none yet | **open**, flag 27 |
+| 82 | Avalanche Warning Service of the Province of Tyrol, danger levels 1993 to 2011 (avalanche.report) | weights and limits of the law of the danger level in `regions/austria/avalanche.toml` (fitted numbers) | CC BY 4.0 (open data page) | "Avalanche Warning Service of the Province of Tyrol, CC BY 4.0; modified". Adapted versions must not look official | the region table is in the repository | read 2026-12-25 |
+| 83 | Closures of the Danube: statistical yearbooks 2013 to 2019 of the Danube Commission; lists of closed sections of the Austrian shipping authority (DORIS), August 2020, September 2024 | `closures.flood_days_water` and `protection.water_years` in `regions/common/transport.toml` (single figures) | no licence stated; verdict: single facts used, **open** (flag 29) | "Source: Danube Commission; DORIS, Oberste Schifffahrtsbehoerde" | the parameters only | read 2026-12-25 |
+| 84 | Events of debris flows and closed lines: Ereignisdokumentation 2013, 2017, 2019, 2023, 2024 of the Austrian torrent and avalanche control (BOKU, Federal Ministry); investigation report of the train accident of 17 June 2012 (Sicherheitsuntersuchungsstelle des Bundes); situation report of the State of Styria of 22 July 2012; press reports (vol.at, salzburg24.at, ORF, wetter.at) | `closures.debris_per_km`, `debris_days`, `flood_days_*` and `snow_days` in `regions/common/transport.toml` (dates and days of single closures) | no licence for reuse found; verdict: single facts used, **open** (flag 29) | "Sources: WLV/BMLUK; BOKU; SUB; Land Steiermark; press" | the parameters only | read 2026-12-25 |
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
 "unverified (stated only)". The number of distinct shipped data sources is 47 (rows 52 to 58 belong to the opt-in hourly electricity balance,
-rows 59 to 63 and 67 to 81 to the economic model, on by default since 2026-12-25 on packages with `economy/`, rows 64 to 66 to the opt-in outage model; they are not counted).
+rows 59 to 63, 67 to 79, 83 and 84 to the economic model, on by default since 2026-12-25 on packages with `economy/`, rows 64 to 66 to the opt-in outage model; they are not counted).
 
 ### Used offline only, not shipped
 
@@ -299,6 +302,11 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Landsat and Sentinel-2 scenes, ERA5-Land soil temperature, DWD soil data (`soil-temperature`, `satellite-albedo`) | validation and the albedo fit; only the derived `ice-albedo.csv` ships (row 31) |
 | UTrack monthly files | deleted after extraction; only the aggregated links ship (row 16) |
 | Raw eHYD, SPARTACUS, ERA5-Land, HYRAS files | the packages hold per-unit series only (the repository does not say whether per-unit aggregated series are "derived"; see flag 11) |
+| Danger ratings of the services besides Tyrol per micro region (avalanche.report, `eaws-ratings`) | the open data page excludes them from its CC BY licence: **not to be shipped or used for a fit** |
+| Highest danger levels and warning regions of the Alps (EnviDat 53, Techel et al. 2018, ODbL) | only the check of the danger level; use in a package would need the ODbL for the derived database (flag 28) |
+| Event cadastre of the control service (`WLV_Ereignisse`), avalanches | only research (`docs/research/avalanche.md`); a fitted release law may use it (flag 27) |
+| Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
+| Protection forest map, protected forests | not downloaded: the licence field is empty |
 
 ### Flags for a public release
 
@@ -410,7 +418,12 @@ fallback removal is needed. Keep the written consent with the release records.
     legal check is needed before a release, because the simulation can let a real company fail. The interface must label
     the future as simulated and give no invented reason. Fallback: `firms.names = "generated"` in
     `regions/common/economy2.toml`.
-27. Closures of transport links (rows 80 and 81; B). Parameters rest on single facts from reports, official lists and press pages without a stated licence. The project
+27. Data of the torrent and avalanche control service (row 81; also the event cadastre and the hazard zones once they are used). **Open.** The records on
+    data.gv.at say "no conditions apply"; nothing was asked. The user decided on 2026-12-25 to use the data now and to settle the licences at the end of the
+    project. Minimal action: ask the control service for a confirmation and the wording of the credit. Fallback: leave out the two path tables; the
+    model runs on the release terrain from the terrain model.
+28. EnviDat 53 (ODbL). **Open only if it is ever shipped.** Nothing derived from it is in a package or a region table.
+29. Closures of transport links (rows 83 and 84; B). Parameters rest on single facts from reports, official lists and press pages without a stated licence. The project
     owner decided on 2026-12-25 to use such sources now and to clear their terms before a release. Fallback: the values stay as estimates without the named source.
 
 ### Unresolved shipped-or-offline decisions

@@ -53,6 +53,7 @@
 mod albedo_cmd;
 mod amoc_cmd;
 mod assemble_cmd;
+mod avalanche_cmd;
 mod climate_cmd;
 mod co2_pet;
 mod country_cmd;
@@ -2774,6 +2775,7 @@ fn main() {
         (Some("assemble"), Some(spec)) => assemble_cmd::run(spec),
         (Some("country"), Some(step)) => country_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("economy"), Some(step)) => economy_cmd::run(step, args.get(3..).unwrap_or(&[])),
+        (Some("avalanche"), Some(step)) => avalanche_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("transport"), Some(step)) => transport_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
