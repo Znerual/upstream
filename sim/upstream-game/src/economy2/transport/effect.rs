@@ -96,7 +96,7 @@ pub struct TransportReport {
     /// Links that were slowed, by falling extra cost.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slowed: Vec<SlowedLink>,
-    /// Part of `extra_meur` by slow lines and by waiting for closures of some hours.
+    /// Part of `extra_meur` by slow lines.
     #[serde(default)]
     pub delay_meur: f64,
     /// Extra cost of the detours and delays, million EUR in the size of the economy of the season: paid at home, and by the transit.
@@ -406,22 +406,25 @@ impl Effect {
             for (payer, kt) in load[..transit].iter().enumerate() {
                 pay[payer / (GROUPS * m)][payer % (GROUPS * m)] += kt * d.meur_kt;
             }
-            report.delay_meur += (all - load[transit]) * d.meur_kt;
+            let home = (all - load[transit]) * d.meur_kt;
+            report.extra_meur += home;
             report.transit_meur += load[transit] * d.meur_kt;
             let extra_meur = scale * all * d.meur_kt;
             match d.slow {
-                Some((cause, days, speed, capacity)) => report.slowed.push(SlowedLink {
-                    link: d.link as u16,
-                    cause,
-                    days,
-                    speed,
-                    capacity,
-                    extra_meur,
-                }),
+                Some((cause, days, speed, capacity)) => {
+                    report.delay_meur += home;
+                    report.slowed.push(SlowedLink {
+                        link: d.link as u16,
+                        cause,
+                        days,
+                        speed,
+                        capacity,
+                        extra_meur,
+                    })
+                }
                 None => *waits.entry(d.link).or_insert(0.0) += extra_meur,
             }
         }
-        report.extra_meur += report.delay_meur;
         for (pay, who) in pay.iter().zip([&self.buyers, &self.sellers]) {
             for (meur, cells) in pay.iter().zip(who) {
                 for (c, share) in cells {

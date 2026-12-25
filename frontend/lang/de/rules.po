@@ -1624,8 +1624,8 @@ msgid "Closed because the waterworks failed"
 msgstr "Durch Ausfall der Wasserwerke stillgelegt"
 
 #: regions/common/explain.toml
-msgid "Closed roads, railways and rivers"
-msgstr "Gesperrte Straßen, Bahnstrecken und Flüsse"
+msgid "Closed and slow roads, railways and rivers"
+msgstr "Gesperrte und langsame Straßen, Bahnstrecken und Flüsse"
 
 #: regions/common/explain.toml
 msgid "No deliveries from: {industry}, {state}"
@@ -1650,6 +1650,14 @@ msgstr "Der Wassermangel"
 #: regions/common/explain.toml
 msgid "The power cut"
 msgstr "Der Stromausfall"
+
+#: regions/common/explain.toml
+msgid "Closed and slow roads, railways and river sections"
+msgstr "Gesperrte und langsame Straßen, Bahnstrecken und Flussabschnitte"
+
+#: regions/common/explain.toml
+msgid "Slow lines, by snow (not in the sum above)"
+msgstr "Langsame Strecken durch Schnee (nicht in der Summe oben)"
 
 #: regions/common/explain.toml
 msgid "Closed roads, railways and river sections"

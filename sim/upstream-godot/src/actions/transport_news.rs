@@ -34,11 +34,15 @@ struct Closure {
     link: String,
 }
 
-const CAUSES: [(Cause, &str); 4] = [
+const CAUSES: [(Cause, &str); 8] = [
     (Cause::Flood, "flood"),
     (Cause::DebrisFlow, "debris"),
     (Cause::Snow, "snow"),
     (Cause::Avalanche, "avalanche"),
+    (Cause::AvalancheDanger, "danger"),
+    (Cause::Heat, "heat"),
+    (Cause::Cold, "cold"),
+    (Cause::Wear, "wear"),
 ];
 
 impl Closure {
@@ -80,6 +84,10 @@ fn deck(mode: Mode, cause: Cause) -> &'static str {
         (_, Cause::DebrisFlow) => "A debris flow has closed the line",
         (_, Cause::Snow) => "Heavy snowfall has closed the line",
         (_, Cause::Avalanche) => "An avalanche has closed the line",
+        (_, Cause::AvalancheDanger) => "The line is closed because of avalanche danger",
+        (_, Cause::Heat) => "The heat has closed the line",
+        (_, Cause::Cold) => "The cold has closed the line",
+        (_, Cause::Wear) => "The line is in too bad a condition",
     }
 }
 
@@ -88,8 +96,11 @@ impl Campaign {
     pub(super) fn closure_news(&self, report: Option<&Report>) -> Option<String> {
         // A year of the record: its output holds the closures that really happened, not those of the simulation.
         let r = report.filter(|r| r.active)?;
-        let cost_meur = r.losses.as_ref()?.causes()[economy2::shock::TRANSPORT];
-        let closed = &r.transport.as_ref()?.closed;
+        let transport = r.transport.as_ref()?;
+        // Without the slow lines: the story is about closed ones.
+        let cost_meur =
+            r.losses.as_ref()?.causes()[economy2::shock::TRANSPORT] - transport.delay_meur;
+        let closed = &transport.closed;
         let first = closed.first()?;
         if cost_meur < LEAST_COST_MEUR {
             return None;

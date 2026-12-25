@@ -73,7 +73,8 @@ impl Campaign {
         let lost = r
             .losses
             .as_ref()
-            .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
+            .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT])
+            - t.delay_meur;
         let first = t.closed.first()?;
         if lost < LEAST_COST_MEUR {
             return None;

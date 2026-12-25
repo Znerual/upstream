@@ -66,7 +66,7 @@ that every node named by an effect exists in `regions/common/knowledge_tree.toml
 
 ## Closed transport links
 
-A season of the simulated years whose closed links cost the economy at least EUR 5 M gives a story of weight 2 (`actions/transport_news.rs`): the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
+A season of the simulated years whose closed links cost the economy at least EUR 5 M (without lines that are only slow) gives a story of weight 2 (`actions/transport_news.rs`): the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
 In campaigns from 1950 to 2100 without decisions, Austria, the 73 simulated years give 18 stories with seed 1, 19 with seed 2 and 12 with seed 3: 2.5, 2.6 and 1.6 in ten years.
 A closure that goes on from the season before is told once. The link "Show on the map" leads to the line in the layer "Transport" (`views.md`) as long as the season is the last one played.
 
