@@ -1155,18 +1155,26 @@ pub fn step(
             }
         })
         .collect();
-    let q = model
-        .firms
-        .step(&mut s.firms, &conditions, s.active, &r.firms);
+    // Without the capacity bound every failed firm loses what no competitor takes over at once. With it a failed named firm is
+    // continued or closed as a whole: the firm layer counts all of a closed one and nothing of a continued one, and the solver
+    // follows the closed one.
+    let bound = r.chains.enabled.get() && r.chains.capacity_bound.get();
+    let lost = 1.0 - r.firms.takeover_share.get();
+    let seed = s.names_seed;
+    let whole =
+        move |firm: usize, generation: u16| chains::liquidated(seed, firm, generation, lost);
+    let q = model.firms.step_with(
+        &mut s.firms,
+        &conditions,
+        s.active,
+        &r.firms,
+        bound.then_some(&whole as &dyn Fn(usize, u16) -> bool),
+    );
     if r.chains.enabled.get() {
-        // Without the capacity bound every failed firm loses what no competitor takes over at once. With it a failed firm is
-        // continued or closed as a whole, and only a closed one is followed; the firm layer counts the mean of both.
-        let bound = r.chains.capacity_bound.get();
-        let lost = 1.0 - r.firms.takeover_share.get();
         let failed: Vec<usize> = q
             .failures
             .iter()
-            .filter(|f| !bound || chains::liquidated(s.names_seed, f.named, f.generation, lost))
+            .filter(|f| !bound || whole(f.named, f.generation))
             .map(|f| f.named)
             .collect();
         s.chains.step(

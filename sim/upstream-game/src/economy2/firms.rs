@@ -54,7 +54,7 @@ pub struct Firms {
     pub named_group: Vec<Option<usize>>,
     /// Share of a named firm in its cell and in its group.
     pub named_share: Vec<f64>,
-    named_weight: Vec<f64>,
+    pub(super) named_weight: Vec<f64>,
     /// Weight of a sample firm in its group.
     sample_weight: Vec<f64>,
     sample: usize,
@@ -287,6 +287,23 @@ impl Firms {
         named_may_fail: bool,
         rules: &FirmRules,
     ) -> Quarter {
+        self.step_with(s, conditions, named_may_fail, rules, None)
+    }
+
+    /// [`Self::step`] with the fate of every failed named firm: `whole(firm, generation)` is true for one that closes as a
+    /// whole and false for one that is continued (`chains.capacity_bound`). The group then loses all of the first and
+    /// nothing of the second, in place of `1 - takeover_share` of both. `None`: the mean for all, as for the firms of the sample.
+    pub fn step_with(
+        &self,
+        s: &mut FirmState,
+        conditions: &[Conditions],
+        named_may_fail: bool,
+        rules: &FirmRules,
+        whole: Option<&dyn Fn(usize, u16) -> bool>,
+    ) -> Quarter {
+        // Share of every group in failed named firms with a known fate, and of those that close as a whole.
+        let mut known = vec![0.0; self.groups.len()];
+        let mut closed = vec![0.0; self.groups.len()];
         let mut out = Quarter {
             failed_share: vec![0.0; self.groups.len()],
             rate: vec![0.0; self.groups.len()],
@@ -351,6 +368,12 @@ impl Firms {
                     share: self.named_share[f],
                     generation: s.generation[f],
                 });
+                if let Some(whole) = whole {
+                    known[k] += w;
+                    if whole(f, s.generation[f]) {
+                        closed[k] += w;
+                    }
+                }
             }
             s.generation[f] = s.generation[f].saturating_add(1);
             out.failed_share[k] += w;
@@ -358,7 +381,7 @@ impl Firms {
         for (k, g) in self.groups.iter().enumerate() {
             let lost = 1.0 - rules.takeover_share.value;
             // Failures and births of normal times are part of the trend; only the difference counts.
-            let excess = out.failed_share[k] - g.rules.insolvency_rate / 400.0;
+            let excess = out.failed_share[k] - known[k] - g.rules.insolvency_rate / 400.0;
             let margin = if margins[k].1 > 0.0 {
                 margins[k].0 / margins[k].1
             } else {
@@ -368,7 +391,7 @@ impl Firms {
                 + rules.entry_per_margin.value * margin)
                 / 400.0;
             s.capacity[k] = (s.capacity[k] * (1.0 - rules.recovery_per_quarter.value)
-                - lost * excess
+                - (lost * excess + closed[k])
                 + rules.entrant_size.value * births)
                 .clamp(-0.5, 0.5);
             s.count[k] = (s.count[k]

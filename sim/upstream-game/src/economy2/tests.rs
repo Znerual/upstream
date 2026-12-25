@@ -563,6 +563,76 @@ fn large_outages_close_cells_and_spread() {
     assert!(hit.state.gdp_meur_year < quiet.state.gdp_meur_year);
 }
 
+/// With the fate of a failed named firm known, its group loses all of a firm that closes and nothing of one that is continued.
+#[test]
+fn a_closed_firm_costs_its_group_all_of_it_and_a_continued_one_nothing() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let rules = &model.rules.firms;
+    let lost = 1.0 - rules.takeover_share.get();
+    let slump = Conditions {
+        demand: -0.3,
+        ..Conditions::default()
+    };
+    let conditions = vec![slump; model.firms.groups.len()];
+    let all: &dyn Fn(usize, u16) -> bool = &|_, _| true;
+    let none: &dyn Fn(usize, u16) -> bool = &|_, _| false;
+    let (mut seen, mut failures) = (0, 0);
+    for seed in 0..5 {
+        let mut s = model.firms.start(seed, rules);
+        for _ in 0..40 {
+            // The same quarter from the same state, with the three rules.
+            let (mut mean, mut closed, mut kept) = (s.clone(), s.clone(), s.clone());
+            let q = model.firms.step(&mut mean, &conditions, true, rules);
+            failures += q.failures.len();
+            let same = model
+                .firms
+                .step_with(&mut s.clone(), &conditions, true, rules, None);
+            assert_eq!(q, same);
+            assert_eq!(
+                model
+                    .firms
+                    .step_with(&mut closed, &conditions, true, rules, Some(all)),
+                q
+            );
+            assert_eq!(
+                model
+                    .firms
+                    .step_with(&mut kept, &conditions, true, rules, Some(none)),
+                q
+            );
+            // Nothing but the capacity of the groups differs.
+            for k in 0..model.firms.groups.len() {
+                let named: f64 = q
+                    .failures
+                    .iter()
+                    .filter(|f| model.firms.named_group[f.named] == Some(k))
+                    .map(|f| model.firms.named_weight[f.named])
+                    .sum();
+                let free = |c: f64| c.abs() < 0.5;
+                let (a, b, c) = (kept.capacity[k], mean.capacity[k], closed.capacity[k]);
+                if named == 0.0 {
+                    assert!(a == b && b == c);
+                    continue;
+                }
+                // The capacity of a group stays within a half; inside it the differences are the shares of the firms.
+                assert!(a >= b && b >= c && a > c, "{a} {b} {c}");
+                seen += 1;
+                if free(a) && free(b) {
+                    assert!((a - b - lost * named).abs() < 1e-12);
+                }
+                if free(b) && free(c) {
+                    assert!((b - c - (1.0 - lost) * named).abs() < 1e-12);
+                }
+            }
+            closed.capacity.clone_from(&mean.capacity);
+            assert_eq!(closed, mean);
+            s = mean;
+        }
+    }
+    assert!(seen > 0, "a named firm failed: {failures}");
+}
+
 #[test]
 fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
     let cfg = config(|_| ());
