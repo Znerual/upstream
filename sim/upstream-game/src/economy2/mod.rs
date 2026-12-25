@@ -282,8 +282,9 @@ pub struct Losses {
     /// Share of the output of the season that a customer with a link to a failed firm loses: `(node, share)` (`chains.rs`).
     #[serde(default)]
     pub customers: Vec<(usize, f64)>,
-    /// Loss of a cell by imports that did not arrive, `(cell, product, million EUR)`, by falling loss (`foreign.rs`).
-    #[serde(default)]
+    /// Loss of a cell by imports that did not arrive, `(cell, product, million EUR)`, by falling loss (`foreign.rs`). Not
+    /// written when empty, so a save without closed imports is that of before the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imports: Vec<(usize, usize, f64)>,
 }
 

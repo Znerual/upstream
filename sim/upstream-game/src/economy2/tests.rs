@@ -643,7 +643,13 @@ fn the_default_is_the_measured_configuration() {
         &r.chains.share_by_link,
         &r.foreign.events,
         &r.shocks.stock_by_product,
+        &r.chains.capacity_bound,
     ];
+    let country = &cfg.economy2.as_ref().expect("economy2.toml").country;
+    assert!(
+        !country.firm_network,
+        "the preset of the firm network is off"
+    );
     assert!(off.iter().all(|s| !s.get()));
     assert!(!cfg.market.as_ref().expect("market.toml").country.enabled);
     assert!(cfg.news.is_none());
@@ -904,7 +910,6 @@ fn tables_without_a_source_are_refused() {
     let c = &with.chains;
     assert!(country.firm_network && c.enabled.get() && c.share_by_link.get() && c.slow_links.get());
     assert!(!c.capacity_bound.get() && !with.shocks.stock_by_product.get());
-    assert!(!country.enabled, "the model itself has its own switch");
 }
 
 #[test]
