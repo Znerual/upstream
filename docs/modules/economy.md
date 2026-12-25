@@ -175,7 +175,7 @@ Thirteen weekly steps after Hallegatte (2014) and Pichler et al. (2022, arXiv 21
 part of what is missing, stocks, and a slow change of suppliers. The equations are in the head of the file.
 
 - Input: closed share of every cell. A flood damages a unit; its damage goes to the states of the unit's workplaces, and `rules.flood.output_loss_per_damage` turns it into lost
-  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
+  output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector. Demand below a part in 10^12 of all water (`summary::rounding_m3`) is a rounding residue and no shortage.
 - **Farming.** The water of the sector agriculture is irrigation. Its shortage closes only the irrigated part of the farming of a state, `sensitivity x irrigated share x unserved share`; rain-fed fields go on. The shares are in `[irrigated_farming]` of
   `regions/austria/economy2.toml`: 2.3 % of the farmland of the country (published), spread over the states like the irrigated fields of the package, from 0.06 % in Salzburg to 3.8 % in Niederösterreich, 4.9 % in Burgenland and 8.5 % in Wien. They are shares of area:
   irrigated vegetables and potatoes earn more per hectare than grassland, so the loss is rather too small. The law for an irrigation programme does not raise them. Until 2026-12-25 the whole farming of a state closed. A state without a share is an error.

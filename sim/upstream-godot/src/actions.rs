@@ -3526,8 +3526,10 @@ impl Campaign {
             });
         }
         // Shortages and their causes.
+        let requested = supply.sectors.iter().map(|s| s.requested_m3).sum();
+        let rounding = upstream_game::summary::rounding_m3(requested);
         for s in &supply.sectors {
-            if s.reliability() < 0.99 && s.requested_m3 > 0.0 {
+            if s.reliability() < 0.99 && s.requested_m3 > rounding {
                 let why = s
                     .reasons
                     .first()

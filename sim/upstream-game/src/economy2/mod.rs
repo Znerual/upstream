@@ -825,8 +825,10 @@ impl Model {
                     continue;
                 };
                 let (asked, got) = volume[st][sector as usize];
-                let unserved = if asked > 0.0 {
+                let unserved = if asked > s.rounding_m3() {
                     (1.0 - got / asked).clamp(0.0, 1.0)
+                } else if asked > 0.0 {
+                    0.0
                 } else {
                     s.shortage_frac(sector)
                 };
