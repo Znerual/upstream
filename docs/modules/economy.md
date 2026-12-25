@@ -131,6 +131,9 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
 
 - Input: closed share of every cell. A flood damages a unit; its damage goes to the states of the unit's workplaces, and `rules.flood.output_loss_per_damage` turns it into lost
   output. An unserved share of the water of a state closes `sector sensitivity x unserved share` of the industries of that water sector.
+- **Farming.** The water of the sector agriculture is irrigation. Its shortage closes only the irrigated part of the farming of a state, `sensitivity x irrigated share x unserved share`; rain-fed fields go on. The shares are in `[irrigated_farming]` of
+  `regions/austria/economy2.toml`: 2.3 % of the farmland of the country (published), spread over the states like the irrigated fields of the package, from 0.06 % in Salzburg to 3.8 % in Niederösterreich, 4.9 % in Burgenland and 8.5 % in Wien. They are shares of area:
+  irrigated vegetables and potatoes earn more per hectare than grassland, so the loss is rather too small. The law for an irrigation programme does not raise them. Until 2026-12-25 the whole farming of a state closed. A state without a share is an error.
 - Goods can be stored (30 days), services cannot; electricity (`D`) and water (`E36`) stop their users in the same week. Users cover a shortage below the spare capacity by saving.
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
 - Buyers move away from a supplier that delivers less and return to it as far as it delivers again; the share comes from the suppliers above their normal part. The return does not wait for a season without any loss, because outages by weather close a little somewhere in nearly every season
@@ -346,7 +349,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 - **Map.** Value added, jobs and loss by state through `views.set_find`, as in a search for regions. A unit belongs to the state with most of its workplaces. The last one to colour the map wins: a search ends the colours of the window and the other way round.
 
 **Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
-This is the rule of the loss model (section 5), not the effect of the work. That effect needs the next season computed with and without the work, water supply included. The Supply window says what missing water cost, with links to the causes and the states.
+This is the rule of the loss model (section 5), not the effect of the work. That effect needs the next season computed with and without the work, water supply included; it is planned after the supply chains (decision of 2026-12-25). The Supply window says what missing water cost, with links to the causes and the states.
 
 **Room for more.** `TABS` in `economy.gd` takes a tab "Trade" (deliveries between the states and with other countries, trade partners) and a tab "Market". A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
@@ -368,6 +371,8 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - Trade between the states, the sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
 - The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
+- Named real firms can fail in the simulation, for example Österreichische Post in 2068 in a campaign with seed 1. The interface marks every real name "(simulated)" and gives no reason for the failure, but the sentence still names a real company. This belongs to flag 26 of
+  `CREDITS.md`: before a public release the owner decides between real and generated names (`firms.names = "generated"`).
 - Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).
 
 ## 11. Decisions of 2026-12-23 and phase 2
