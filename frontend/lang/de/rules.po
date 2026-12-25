@@ -916,10 +916,6 @@ msgid "How much each condition adds is not known. The list does not claim shares
 msgstr "Wie viel jeder Umstand beiträgt, ist nicht bekannt. Die Liste nennt daher keine Anteile."
 
 #: regions/common/explain.toml
-msgid "none"
-msgstr "keine"
-
-#: regions/common/explain.toml
 msgid "basic"
 msgstr "einfach"
 

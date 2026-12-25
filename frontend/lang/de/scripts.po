@@ -1824,6 +1824,10 @@ msgid "%.0f of 100"
 msgstr "{1} von 100"
 
 #: frontend/scripts/diplomacy.gd
+msgid "none"
+msgstr "keine"
+
+#: frontend/scripts/diplomacy.gd
 msgid "sanctions on you"
 msgstr "verhängt Sanktionen"
 
@@ -1834,6 +1838,10 @@ msgstr "unter eigenen Sanktionen"
 #: frontend/scripts/diplomacy.gd
 msgid "breaks a treaty"
 msgstr "bricht ein Abkommen"
+
+#: frontend/scripts/diplomacy.gd
+msgid "hostile"
+msgstr "feindselig"
 
 #: frontend/scripts/diplomacy.gd
 msgid "Its trade sanctions against you last %d more seasons."
@@ -4100,6 +4108,10 @@ msgid "%d unit catchments, weather %s to %s"
 msgstr "{1} Teilgebiete, Wetter {2} bis {3}"
 
 #: frontend/scripts/loading.gd
+msgid "done"
+msgstr "erledigt"
+
+#: frontend/scripts/loading.gd
 msgid "terrain, rivers, towns and the panels"
 msgstr "Gelände, Flüsse, Orte und Fenster"
 
@@ -4450,6 +4462,10 @@ msgstr "% Änderung"
 #: frontend/scripts/market.gd
 msgid "The share is worthless. After some years a new firm takes its place on the list."
 msgstr "Die Aktie ist wertlos. Nach einigen Jahren tritt ein neues Unternehmen an ihre Stelle."
+
+#: frontend/scripts/market.gd
+msgid "new"
+msgstr "neu"
 
 #: frontend/scripts/market.gd
 msgid "Click: enlarge"
@@ -5012,10 +5028,6 @@ msgid "ordered"
 msgstr "beauftragt"
 
 #: frontend/scripts/politics.gd
-msgid "done"
-msgstr "erledigt"
-
-#: frontend/scripts/politics.gd
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -5160,8 +5172,20 @@ msgid "to the end of the run."
 msgstr "bis zum Ende des Laufs."
 
 #: frontend/scripts/run_panel.gd
+msgid "met"
+msgstr "geschafft"
+
+#: frontend/scripts/run_panel.gd
+msgid "missed"
+msgstr "verfehlt"
+
+#: frontend/scripts/run_panel.gd
 msgid "on track"
 msgstr "auf Kurs"
+
+#: frontend/scripts/run_panel.gd
+msgid "behind"
+msgstr "im Rückstand"
 
 #: frontend/scripts/run_panel.gd
 msgid "not counted yet"
@@ -5422,6 +5446,14 @@ msgstr ", beendet"
 #: frontend/scripts/save_store.gd
 msgid ", %d %s planned"
 msgstr ", {1} {2} geplant"
+
+#: frontend/scripts/save_store.gd
+msgid "order"
+msgstr "Auftrag"
+
+#: frontend/scripts/save_store.gd
+msgid "orders"
+msgstr "Aufträge"
 
 #: frontend/scripts/save_store.gd
 msgid ". Saved %s."
@@ -6190,6 +6222,14 @@ msgstr "Hydraulische Leitfähigkeit (wie schnell Wasser bei einem Gefälle von 1
 #: frontend/scripts/views.gd
 msgid "Season mean nitrate-N and total phosphorus against the good/moderate boundaries."
 msgstr "Mittleres Nitrat (als Stickstoff) und Gesamtphosphor der Jahreszeit gegenüber den Grenzen zwischen gut und mäßig."
+
+#: frontend/scripts/views.gd
+msgid "thousands"
+msgstr "Tausend"
+
+#: frontend/scripts/views.gd
+msgid "people"
+msgstr "Menschen"
 
 #: frontend/scripts/views.gd
 msgid "map %d"

@@ -89,6 +89,21 @@ def is_text(s: str) -> bool:
     return bool(re.fullmatch(r"[A-ZÄÖÜ][a-zäöüß\-]+[.:?!]?|\W*[A-ZÄÖÜ][a-z\-]+\W*", s.strip()))
 
 
+#: A single word in small letters, with a space or a sign around it.
+SMALL_WORD = re.compile(r"[ (,;:.]*[a-zäöü][a-zäöüß\-]+[ ),;:.]*")
+
+
+def is_branch(s: str, before: str, after: str) -> bool:
+    """A small word as one of two answers: `"met" if done else "missed"`, `if done { "met" } else { "missed" }`, or given to a variable
+    for a text (`var word := "hostile"`). Such a word goes into a sentence; elsewhere a word in small letters is mostly a name of the code. Those that are names here too stand in
+    not-text.txt."""
+    if not SMALL_WORD.fullmatch(s) or s.strip(" (),;:.") in ("s", "es", "ies"):
+        return False
+    script = re.match(r"\s+if\b(?!.*:\s*$)", after) or re.search(r"\belse \(?\s*$|\b(word|text|line|label)\s*:?=\s*$", before)
+    rust = re.search(r"\{\s*$", before) and re.match(r"\s*\}", after) and re.search(r"\bif [^;]*\{\s*$|\belse\s*\{\s*$", before)
+    return bool(script or rust)
+
+
 def plain(s: str) -> str:
     """The spelling under which the game looks a text up (language.rs `plain`)."""
     for a, b in (("\u00a0", " "), ("m³", "m3"), ("m²", "m2"), ("degrees C", "°C"), ("deg C", "°C"), ("degC", "°C"), ("+/-", "±"), ("+-", "±")):
@@ -122,7 +137,7 @@ def script_texts():
                 if re.search(r"(\.get|has|get_node|find_children|is_action|contains|begins_with|ends_with|trim_\w+|_override)\(\s*$|[\w\])]\[\s*$", before):
                     continue
                 word = table and re.search(r":\s*$", before) and re.search(r"[a-z]{2}", text)
-                if word or is_text(text):
+                if word or is_text(text) or is_branch(text, before, after):
                     yield text, f"frontend/scripts/{path.name}:{number}"
     for section, fields in (
         (ROOT / "frontend/assets/news/credits.cfg", "title|caption|credit"),
@@ -217,7 +232,7 @@ def rust_texts():
             if re.search(r"(expect|panic!|unreachable!|assert\w*!|debug_assert\w*!|eprintln!|println!|var|var_os|\.set|\.get|alias|rename|include_str!|class)\(?\s*$"
                          r"|\bassert\w*!\([^;]*$|eprintln!\($|#\[[^\]]*$|(expect|panic!|unreachable!)\(\s*(&?format!\(\s*)?$", before):
                 continue
-            if is_text(text):
+            if is_text(text) or is_branch(text, before, after):
                 yield text, f"sim/{name}:{number}"
 
 
@@ -276,6 +291,11 @@ def write_po(path: Path, language: str, entries: dict, references: dict, comment
 def collect() -> tuple[dict, dict]:
     """Catalogue -> texts in source order, and text -> references."""
     skip = {unquote(x) for x in NOT_TEXT.read_text().splitlines() if x and not x.startswith("# ")} if NOT_TEXT.exists() else set()
+    # An option of a sentence ("{1|won=gewonnen|lost=verloren}") needs no entry of its own.
+    for path in LANG.glob("*/*.po"):
+        for target in read_po(path).values():
+            for options in re.findall(r"\{\d+#?\|([^}]*)\}", target):
+                skip |= {k for o in options.split("|") if "=" in o and SMALL_WORD.fullmatch(k := o.split("=")[0])}
     texts, references, seen = {}, {}, set()
     for name in CATALOGUES:
         texts[name] = []

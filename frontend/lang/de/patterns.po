@@ -325,6 +325,9 @@ msgstr "Krankheit"
 msgid "day zero"
 msgstr "Tag Null"
 
+msgid "blackout"
+msgstr "Stromausfall"
+
 msgid "flash flood"
 msgstr "Sturzflut"
 
@@ -723,3 +726,12 @@ msgstr "Abweichung"
 
 msgid "persons"
 msgstr "Personen"
+
+msgid "Motion adopted, {}"
+msgstr "Antrag angenommen, {1}"
+
+msgid "Now a reserve of %s"
+msgstr "Jetzt eine Rücklage von {1}"
+
+msgid "Reached a reserve of %s"
+msgstr "Erreicht: eine Rücklage von {1}"
