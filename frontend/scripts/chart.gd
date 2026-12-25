@@ -539,8 +539,9 @@ func _draw() -> void:
 				_draw_line(s)
 			"boxes":
 				_draw_boxes(s)
+	var written: Array[Rect2] = []
 	for m in markers:
-		_draw_marker(font, m)
+		_draw_marker(font, m, written)
 	if end_labels:
 		_draw_end_labels(font)
 	if _hover_fraction >= 0.0:
@@ -701,7 +702,8 @@ func _draw_boxes(s: Dictionary) -> void:
 		draw_circle(Vector2(x, _px(0, b["p50"]).y), 2.5, c)
 
 
-func _draw_marker(font: Font, m: Dictionary) -> void:
+## `written` holds the places of the labels drawn so far: a label that would cover one stands a line lower.
+func _draw_marker(font: Font, m: Dictionary, written: Array[Rect2]) -> void:
 	if zoomed() and (m["x"] < _x_range.x or m["x"] > _x_range.y):
 		return
 	var t: float = clampf(m["x"], _x_range.x, _x_range.y)
@@ -711,7 +713,11 @@ func _draw_marker(font: Font, m: Dictionary) -> void:
 		var name := Language.text(m["label"])
 		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
 		var px := x + 4.0 if x + 4.0 + w <= _plot.end.x else x - 4.0 - w
-		draw_string(font, Vector2(px, _plot.position.y + TICK_FONT), name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, m["color"])
+		var place := Rect2(px, _plot.position.y, w, TICK_FONT + 2.0)
+		while written.any(func(r): return r.intersects(place)):
+			place.position.y += place.size.y
+		written.append(place)
+		draw_string(font, Vector2(px, place.position.y + TICK_FONT), name, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, m["color"])
 
 
 func _draw_end_labels(font: Font) -> void:

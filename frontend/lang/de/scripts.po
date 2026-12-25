@@ -4388,6 +4388,10 @@ msgid "The bands show 200 possible paths from today on: a spread, not a forecast
 msgstr "Die Bänder zeigen 200 mögliche Verläufe ab heute: eine Spannweite, keine Prognose."
 
 #: frontend/scripts/market.gd
+msgid "economic crisis"
+msgstr "Wirtschaftskrise"
+
+#: frontend/scripts/market.gd
 msgid "What moved it this season"
 msgstr "Was ihn in dieser Jahreszeit bewegte"
 

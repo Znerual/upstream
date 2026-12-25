@@ -131,7 +131,10 @@ func _with_model() -> void:
 ## because a check does not play to 2028; market_checks.gd fills the same tab from the extension.
 func _market(economy, panels) -> void:
 	var kept: Dictionary = economy._cache.duplicate()
+	var history: Array = economy.history
 	for kind in ["record", "simulated", "crash"]:
+		# A crisis soon after the start of the simulated years: its word must not cover the one there.
+		economy.history = [] if kind != "crash" else [{"time": 2027.0, "crisis": false}, {"time": 2028.0, "crisis": true}, {"time": 2028.25, "crisis": true}]
 		var simulated: bool = kind != "record"
 		var n := 100 if kind == "record" else 160
 		var past := {"time": PackedFloat64Array(), "quarter": PackedStringArray(), "index": PackedFloat64Array(), "simulated_from": 107 if simulated else n}
@@ -172,6 +175,10 @@ func _market(economy, panels) -> void:
 			var index: Control = charts[0]
 			_check(index.log_y and index.has_data(), "market, %s: the chart of the index" % kind)
 			_check(index.series.any(func(x): return x["kind"] == "band") == (simulated and not sectors), "market, %s: the fan" % kind)
+			var marks: Array = index.markers.map(func(m): return m["label"])
+			_check(("economic crisis" in marks) == (kind == "crash"), "market, %s: the crisis in the chart" % kind)
+			for mark in marks:
+				_check(mark == "" or economy.Language.current() != "de" or economy.Language.text(mark) != mark, "market, %s: \"%s\" is not German" % [kind, mark])
 			var units := found.filter(func(c): return c.has_meta("figures")).map(func(c): return c.get_meta("figures"))
 			_check(units == ([1, 2] if simulated else []), "market, %s: units %s" % [kind, units])
 			var rows := found.filter(func(c): return c.has_meta("firm"))
@@ -186,6 +193,7 @@ func _market(economy, panels) -> void:
 			panels._close_window()
 	economy._open.erase("sectors")
 	economy._cache = kept
+	economy.history = history
 	economy.tab = "overview"
 
 

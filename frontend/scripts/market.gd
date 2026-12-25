@@ -146,7 +146,7 @@ func _crises(chart: Control, from: float) -> void:
 			starts.append(h["time"])
 		before = now
 	for i in starts.size():
-		chart.add_marker(starts[i], "crisis" if i == starts.size() - 1 else "", Style.SERIES_WARM)
+		chart.add_marker(starts[i], "economic crisis" if i == starts.size() - 1 else "", Style.SERIES_WARM)
 
 
 ## What moved the index this season, and the way of the index within it.
