@@ -4,7 +4,7 @@ The layer "Transport", the section "Transport this season" and the links from th
 
 **Places.** The accessor turns longitude and latitude into ETRS89-LAEA (EPSG:3035). The example of the EPSG guidance note 7-2 and the centre of the projection agree within 0.1 m. On the map of Austria the places lie on their towns.
 
-**Detours.** The tonnes that a link carries more come from the routes of the model with the closed links less those without. `Routes::shift` walks only the routes that meet a closed link; it agrees with the difference of two full computations within 1e-9 thousand t (test in `routes.rs`). Links with less than 5 thousand t more in the season are not marked: with a limit of 0.5 thousand t nearly every link of the graph was marked in a season with 17 closed lines.
+**Detours.** The tonnes that a link carries more come from the routes of the model with the closed links less those without. `Routes::shift` walks only the routes that meet a closed link; it agrees with the difference of two full computations within 1e-9 thousand t (test in `routes.rs`). Links with less than 5 thousand t more in the season are not marked: with a limit of 0.5 thousand t most links of the graph were marked in a season with 17 closed lines.
 
 **Seasons played for the views.** Austria, start 2022, seed 1, the first 27 seasons to autumn 2028: 13 had a closed line, one to ten at a time. The loss was EUR 0 to 1.1 M a season.
 
