@@ -2011,6 +2011,10 @@ msgstr "Renaturierbarer Fluss"
 msgid "Straightened or walled river that could get a natural bed again."
 msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
 
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "{}: enabled must be true or false"
+msgstr "{1}: enabled muss true oder false sein"
+
 #: sim/upstream-godot/src/calendar.rs
 msgid "Spring"
 msgstr "Frühling"
@@ -4294,7 +4298,3 @@ msgstr "retention.cost_cut muss in [0, 1) liegen"
 #: sim/upstream-sim/src/observe/knowledge.rs
 msgid "Tier {tier}"
 msgstr "Stufe {1}"
-
-#: sim/upstream-godot/src/avalanche_game.rs
-msgid "{}: enabled must be true or false"
-msgstr "{1}: enabled muss true oder false sein"

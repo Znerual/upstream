@@ -7,6 +7,7 @@ extends Node
 ## UPSTREAM_PANEL=run opens the window in a screenshot run, UPSTREAM_PANEL=run_end scrolled to the end.
 
 const Style := preload("res://scripts/style.gd")
+const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
 const ModeScreen := preload("res://scripts/mode_screen.gd")
 
@@ -336,13 +337,15 @@ func _decisions(list: Array) -> void:
 		var cost := ", %.1f million EUR" % x["cost_meur"] if x["cost_meur"] >= 0.05 else ""
 		_dated(x["when"], x["text"] + cost + (". In effect from %s." % x["in_effect"] if x["in_effect"] != "" else "."))
 		for o in x["outcomes"]:
-			var unit: String = " " + o["unit"] if o["unit"] != "" else ""
+			# Figure and unit are one insert of the sentence; two side by side could not be told apart in the translation.
+			var unit: String = " " + Language.text(o["unit"]) if o["unit"] != "" else ""
+			var came := _num(o["actual"]) + unit
 			var without := _num(o["without"])
 			if _num(o["p05"]) == _num(o["p95"]):
-				_dated("", "%s in %s: expected %s%s (without it %s), came out at %s%s." % [o["label"], o["when"], _num(o["p50"]), unit, without, _num(o["actual"]), unit])
+				_dated("", "%s in %s: expected %s (without it %s), came out at %s." % [o["label"], o["when"], _num(o["p50"]) + unit, without, came])
 				continue
-			_dated("", "%s in %s: expected %s to %s%s (without it %s), came out at %s%s. %s" % [
-				o["label"], o["when"], _num(o["p05"]), _num(o["p95"]), unit, without, _num(o["actual"]), unit,
+			_dated("", "%s in %s: expected %s to %s (without it %s), came out at %s. %s" % [
+				o["label"], o["when"], _num(o["p05"]), _num(o["p95"]) + unit, without, came,
 				"Within the preview." if o["inside"] else "Outside the preview."])
 	if sorted.size() > count:
 		var more := Button.new()
