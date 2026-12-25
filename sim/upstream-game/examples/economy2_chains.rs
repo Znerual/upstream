@@ -376,6 +376,101 @@ fn main() -> Result<(), Failure> {
             &r,
         )?;
     }
+    // 4f. Where the loss of the cells sits under these rules: by cause and by losing industry, summed over the same firms
+    // (closure of the share of the firm in its cell, no network).
+    println!(
+        "## Loss of the cells by cause and losing industry, million EUR over four seasons and the firms; only stops: every stock of the rule (30 days) but the industries named"
+    );
+    let n = model.tables.products.len();
+    let breakdown = |label: &str, r: &economy2::rules::Rules| -> Result<(), Failure> {
+        let other = Model::new(r, &eco_country(&cfg)?, model.tables.clone())?;
+        let net = other.network(seed);
+        let (mut causes, mut by) = ([0.0; economy2::shock::CAUSES], vec![0.0; n]);
+        for node in order.iter().filter(|k| !net.sales(**k).is_empty()).take(40) {
+            let x = net.nodes[*node];
+            for l in cell_level(&other, x.cell, x.share) {
+                for (cell, parts) in l.parts.iter().enumerate() {
+                    for (c, v) in parts.iter().enumerate() {
+                        causes[c] += v;
+                        by[cell % n] += v;
+                    }
+                }
+            }
+        }
+        let mut top: Vec<usize> = (0..n).collect();
+        top.sort_by(|a, b| by[*b].total_cmp(&by[*a]));
+        let list: Vec<String> = top
+            .iter()
+            .take(8)
+            .map(|k| format!("{} {:.0}", model.tables.products[*k], by[*k]))
+            .collect();
+        println!(
+            "{label}: total {:.0}; causes {}; industries {}",
+            by.iter().sum::<f64>(),
+            causes
+                .iter()
+                .map(|v| format!("{v:.0}"))
+                .collect::<Vec<_>>()
+                .join(" "),
+            list.join(", ")
+        );
+        Ok(())
+    };
+    let days = model.rules.shocks.stock_days_by_product.value.clone();
+    for (label, stocks, rating, keep) in [
+        ("rule", false, None, ""),
+        ("stocks by product", true, None, ""),
+        ("stocks by product, rated", true, Some(1.0), ""),
+        (
+            "stocks by product, rated, important too",
+            true,
+            Some(0.5),
+            "",
+        ),
+        (
+            "stocks by product of goods and energy only (B to F)",
+            true,
+            None,
+            "BCDEF",
+        ),
+        (
+            "stocks by product of goods only (B, C, F)",
+            true,
+            None,
+            "BCF",
+        ),
+        (
+            "stocks by product of services only (G to T)",
+            true,
+            None,
+            "GHIJKLMNOPQRST",
+        ),
+        (
+            "stocks by product of services only, rated",
+            true,
+            Some(1.0),
+            "GHIJKLMNOPQRST",
+        ),
+        ("stocks by product of D and E only", true, None, "DE"),
+        (
+            "stocks by product of D and E only, rated",
+            true,
+            Some(1.0),
+            "DE",
+        ),
+    ] {
+        let mut r = variant(true, stocks, true, None);
+        r.shocks.critical_by_rating.value = rating.is_some();
+        r.shocks.critical_rating.value = rating.unwrap_or(1.0);
+        if !keep.is_empty() {
+            r.shocks.stock_days_by_product.value = days
+                .iter()
+                .filter(|(k, _)| keep.contains(&k[..1]))
+                .map(|(k, v)| (k.clone(), *v))
+                .collect();
+        }
+        breakdown(label, &r)?;
+    }
     for stocks in [false, true] {
         for mean in [0.05, 0.1, 0.22, 0.35, 0.5, 0.65, 0.8, 0.9] {
             report(

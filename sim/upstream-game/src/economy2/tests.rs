@@ -2022,6 +2022,25 @@ fn rated_inputs_and_materials_stocks_narrow_the_rules_of_the_solver() {
     assert!(b[1] == 1.0 && b[2] == 3.0 && b[0] == rule);
     let p = days(false, true);
     assert!(p[1] == 2.0 && p[2] == 3.0);
+    // A stock below a week counts as a week: the solver steps in weeks, and less would stop an industry whose deliveries
+    // all come.
+    let all: BTreeMap<String, f64> = plain
+        .tables
+        .products
+        .iter()
+        .map(|p| (p.clone(), 0.5))
+        .collect();
+    let short = config(move |r| {
+        r.shocks.stock_by_product.value = true;
+        r.shocks.stock_days_by_product.value = all.clone();
+    });
+    let short = model(&short).expect("model");
+    assert!(short.baseline.stock.iter().all(|w| *w == 1.0));
+    let week = config(|r| r.shocks.stock_days.value = 7.0);
+    assert_eq!(
+        four_seasons(short, &d),
+        four_seasons(model(&week).expect("model"), &d)
+    );
 }
 
 #[test]

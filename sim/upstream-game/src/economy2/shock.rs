@@ -251,21 +251,22 @@ impl Baseline {
                     on.then(|| rules::by_prefix_ref(table, p).copied())
                         .flatten()
                 };
+                // The solver steps in weeks and an industry makes at most what its stock holds at the start of a week, so a
+                // stock below a week would stop it with every delivery on time: it counts as one week.
                 products
                     .iter()
                     .map(|p| {
-                        of(
+                        let materials = of(
                             rules.stock_by_materials.value,
                             &rules.materials_days_by_product.value,
                             p,
-                        )
-                        .or(of(
+                        );
+                        let own = of(
                             rules.stock_by_product.value,
                             &rules.stock_days_by_product.value,
                             p,
-                        ))
-                        .unwrap_or(all)
-                            / 7.0
+                        );
+                        (materials.or(own).unwrap_or(all) / 7.0).max(1.0)
                     })
                     .collect()
             } else {
@@ -319,7 +320,7 @@ impl Baseline {
 
     /// Stock of the inputs of the industry of every product, weeks of use.
     pub(super) fn stocks(&self, rules: &ShockRules) -> Vec<f64> {
-        let days = rules.stock_days.value / 7.0;
+        let days = (rules.stock_days.value / 7.0).max(1.0);
         (0..self.n)
             .map(|j| self.stock.get(j).copied().unwrap_or(days))
             .collect()
