@@ -3123,7 +3123,8 @@ impl Campaign {
                 _ => None,
             })
             .collect();
-        fired.extend(self.closure_news(turn.economy2.as_ref()));
+        let output = turn.economy.gdp_meur_year / 4.0;
+        fired.extend(self.closure_news(turn.economy2.as_ref(), output));
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
