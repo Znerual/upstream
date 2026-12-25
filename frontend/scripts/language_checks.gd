@@ -20,6 +20,7 @@ const ENGLISH := "res://lang/english.txt"
 
 var _misses := {}
 var _allowed := []
+var _seen := []
 
 
 func _initialize() -> void:
@@ -133,13 +134,14 @@ func _collect(state: String) -> void:
 			_misses[miss] = state
 
 
-## Widths of the visible labels of one line, after the layout of the present language.
+## Widths of the visible labels of one line, after the layout of the present language; their names and texts go to `_seen`.
 func _widths() -> Array:
 	for i in 3:
 		await process_frame
-	return root.find_children("*", "Label", true, false) \
-		.filter(func(c): return c.is_visible_in_tree() and c.autowrap_mode == TextServer.AUTOWRAP_OFF) \
-		.map(func(c): return c.get_minimum_size().x)
+	var labels := root.find_children("*", "Label", true, false) \
+		.filter(func(c): return c.is_visible_in_tree() and c.autowrap_mode == TextServer.AUTOWRAP_OFF)
+	_seen = labels.map(func(c): return "%s '%s' %.0f px" % [_short_path(c), c.text, c.get_minimum_size().x])
+	return labels.map(func(c): return c.get_minimum_size().x)
 
 
 func _check_switch() -> void:
@@ -148,10 +150,11 @@ func _check_switch() -> void:
 	for main in root.get_children():
 		if main.get("weather") != null:
 			main.weather.stop()
-		# A notice on the map ends after a few seconds and would be missing in the second count.
+		# A note on the map ("no tables of the economy") goes by the clock after some seconds, also between two measures.
 		if main.get("saves") != null:
 			main.saves._notice.visible = false
 	var before: Array = await _widths()
+	var seen_before := _seen
 	Language._apply(Language.SOURCE)
 	var english: Array = await _widths()
 	_check_places()
@@ -161,7 +164,9 @@ func _check_switch() -> void:
 	if english == before:
 		failures.append("the labels did not change to English in the running game")
 	if after != before:
-		failures.append("the labels did not change back to %s in the running game" % language)
+		var gone := seen_before.filter(func(l): return l not in _seen)
+		var new := _seen.filter(func(l): return l not in seen_before)
+		failures.append("the labels did not change back to %s in the running game: before %s, after %s" % [language, gone, new])
 
 
 ## The names on the map: the continent around it follows the language, and a town of the package that has a German name of its

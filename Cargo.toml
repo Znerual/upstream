@@ -8,9 +8,16 @@ license = "UNLICENSED"
 publish = false
 
 # Debug builds: line tables instead of full debug information (smaller, faster to link; backtraces keep file and line),
-# dependencies optimised once so that debug tests run faster. Results are the same: no fast-math at any level.
+# dependencies optimised once so that debug tests run faster, and without line tables (their frames in a backtrace have the
+# name of the function only). Results are the same: no fast-math at any level.
 [profile.dev]
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+# The simulation itself: most of the time of the tests is spent in its loops. The other workspace crates stay unoptimised,
+# because a rebuild of them after a small change would take seven times the processor time (docs/testing.md).
+[profile.dev.package.upstream-sim]
 opt-level = 1
