@@ -628,6 +628,7 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
         to: place("East"),
         km: 50.0,
         abroad: false,
+        snow: true,
         kt_year: None,
         closures: vec![ClosureView {
             cause,
