@@ -178,3 +178,31 @@ are of this kind (more than three times the car time, or no way at all), so ever
 
 **What stays open.** The size of the long-distance market is a rule, and it carries most of the line. The rise within the first year is slower than in the record (+4 % against +40 %). The figures of the record are press figures of the operator, and a passenger group names up to 15,000 on single days. An independent test needs another new line with counts before and after: the western line of 2012 or a Swiss one. It should come before phase 2 shows the player
 a number of passengers; until then effects of new lines are shown as uncertain.
+
+## 8. Growth of travel: protocol (written before the runs)
+
+The game grows about half as fast as the record (section 6). **The level comes from the record of 2024, so the growth is what the model must get right.** The yearly series were seen before this protocol was written; the split into periods is therefore a check for overfitting and not a blind test.
+
+**Record.** Car person-km: Eurostat `road_pa_mov`, 1990 to 2007 and 2012 to 2017 (years between are missing); 2019 and 2024 from the modal split `tran_hv_psmod` (marked as estimated by Eurostat). Railway person-km: `rail_pa_typepas`, 2004 to 2024. It jumps by 13.8 % from 2007 to 2008, in domestic travel by the same share, while train-km grow by 3 %: probably a change of the survey, so no comparison goes across 2007/2008.
+
+**Input for this check.** Recorded people, real GDP per head, prices and train-km (Eurostat, ÖAMTC), not the values of the game, so that an error of the model of travel is not mixed with one of the economy. The game's own path is compared with the recorded input separately.
+
+**Terms, looked at one by one** (each switched off alone, and alone on): people, income, fuel price, fares, train-km, opened lines, density of the traffic. **Candidates for a repair, each with a source before it is used:** (a) elasticity of railway travel to train-km; (b) elasticity to income by market; (c) cars per head (`road_eqs_carhab`), which the model lacks; (d) lines opened before 2024 that are missing in `openings.csv`; (e) trains inside a node, which have no waiting time so far; (f) the train-km before 2004, which have no record and stand still.
+
+**Periods.** Fit: car 1996 to 2007, railway 2008 to 2015. Test: car 2012 to 2017 and 2017 to 2024, railway 2015 to 2019 and 2019 to 2024 (2020 to 2022 left out: pandemic). A constant that the literature fixes stays there; at most one constant for each mode is fitted, inside the range of its sources.
+
+**Criterion.** In each test period the growth in percent is between half and one and a half times the record, and the mean yearly error is below 0.7 percentage points. The four natural experiments of section 2 except Koralm are run again and must still pass.
+
+## 9. Second test of a new line: protocol (written before the counts were looked up)
+
+| | Chosen | Count | Reason |
+|---|---|---|---|
+| N1 | New western line Vienna to St. Pölten with the Lainz tunnel, December 2012 | railway passengers over the limit of Vienna by corridor, cordon surveys of 2010 and 2014 (Planungsgemeinschaft Ost) | the only new line in the tables with a survey before and after by corridor; the other corridors serve as control |
+| N2 | Unterinntal, Kundl to Baumkirchen, December 2012 | railway passengers at a section or stations between Wörgl and Innsbruck before and after, if published | a line on an existing corridor: tests the change of time and trains only |
+| N3 | First-year response | passengers in the first, second and third year after the opening: station Tullnerfeld (2012) and the Lötschberg base tunnel (2007) | shares of the settled figure; no use of Koralm |
+
+The files of the cordon surveys were used before for the total of all corridors in 2022; the figures by corridor of 2010 and 2014 were not compared. Nothing is known yet about N2 and N3.
+
+**Model.** N1: persons a day on the railway lines between Vienna and St. Pölten and Tulln, with the line and without it, two years after the opening, all other input as in 2014. N2: the same for Wörgl to Innsbruck, with the published change of travel time. N3: share of the settled reaction reached after one, two and three years.
+
+**Criterion.** N1 and N2: right sign, and the additional passengers between half and twice the record (record: change of the corridor less the change of the others). N3: the share after one year within 15 percentage points of the record. If a count cannot be found, that is reported as such, and no other line is put in its place after the fact without saying so.
