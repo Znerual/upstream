@@ -16,3 +16,5 @@ states, so this is a constraint, not a measurement.
 Only a quarter of the excess in tonnes is gone (80 to 66 million t; distance model 27). The rest comes from where the model places supply and use. A second form of the distance function (exponential of the root) failed the held-out years on the mean haul (9.7 against 9.5 %) and was not adopted.
 
 **Regional tables of Rokicki et al.:** no change (sales 17.0 points, by state 2.7). **Loss propagation of entry 2026-12-25-02:** flood 0.74 to 0.87, unchanged; manufacturing of one state closed unchanged within 0.01, except Tyrol 1.16 to 1.49.
+
+**Campaigns to 2100, seed 1** (passive and steady, Austria): GDP differs by at most 0.01 % in any season, the loss by closed lines (sum EUR 662 M and 684 M) is the same to 0.1 M, the scores are equal (48.5 and 58.9). The states share the inputs of the country's industries differently; the sum hardly moves.

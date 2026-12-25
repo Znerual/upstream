@@ -13,4 +13,6 @@ Weather 1961 to 2023, 20 seeds, 135 lines by road and rail:
 
 Slow lines cost about EUR 7.9 M a year, the detours of all closures about EUR 4 M. A season takes 2.2 ms in the middle and 23 ms at most.
 
+**Campaign to 2100, seed 1, without decisions:** the loss by transport goes from EUR 7.1 M to 11.3 M a year (2027 to 2100), 4.3 M of it by slow lines. Seasons with EUR 5 M or more lost by closed lines fall from 23 to 20. GDP changes by at most 0.01 %, the score stays at 48.5.
+
 **No test against a record:** days with snow by line, short obstructions (judgement). **Railway values are provisional**: Swiss passenger trains 2018 to 2021 lose 0.9, 1.2 and 2.9 minutes from 5, 15 and 30 cm of new snow, but only about 0.25 minutes in the test years 2022 to 2024 (`docs/research/mobility.md`). Freight trains and Austrian lines are in no record. A lower capacity is stored and costs nothing yet.

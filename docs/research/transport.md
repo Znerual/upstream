@@ -844,3 +844,22 @@ sections. The record has passenger trains only, and none in Austria. The final v
 - **Time of a season** with the loss solver: 2.2 ms usual, 12 ms in 95 % of the seasons with closures, 23 ms at most; 0.1 ms with slow lines only.
 
 **Not tested against a record:** the days with snow by line, the chance of the short obstructions (a judgement; about one in 27 years and line) and the railway values for freight trains. The whole time of a snowfall counts with the same speed, although the road improves after the last round, so the cost is rather too high.
+
+**Campaigns to 2100**, Austria, seed 1, no decisions, the 74 simulated years from 2027 (section 18 with the slopes and the new trade table, against now):
+
+| A year | Section 18 | Now |
+|---|---|---|
+| Closed lines: flood, debris flow | 6.8, 2.5 | the same |
+| Closed for days by snow or avalanche danger | 4.9 | 3.4 |
+| Closed for hours by snow | | 3.8 |
+| Slow by snow, days over all lines | | 943 (7.0 a line) |
+| Lost by transport, million EUR | 7.1 | **11.3**, of it 4.3 by slow lines |
+| Seasons that lose EUR 5 M or more by closed lines | 23 | 20 |
+
+| Lines closed for days in a season: mean, median, 95 %, most | Winter | Spring | Summer | Autumn |
+|---|---|---|---|---|
+| All causes, now | 3.1, 1, 11, 35 | 1.9, 0, 9, 27 | 2.5, 0, 8, 33 | 5.1, 1, 19, 68 |
+| Avalanche danger | 2.0, 0, 9, 27 | 0.5, 0, 3, 11 | 0 | 0.9, 0, 6, 12 |
+
+- The loss grows although fewer lines close: slow lines are a small cost on many days. GDP changes by at most 0.01 % in a season without decisions. In the campaign with decisions the loss goes from 8.0 to 11.9 million EUR a year; GDP drifts by up to 0.18 %, because small differences change what is decided later. The scores stay (48.5 and 58.9).
+- **Autumn is the season with most closures**, by floods. It still has too much avalanche danger against the cadastre (section 18). One seed is one course of the weather: the largest seasons are single floods.
