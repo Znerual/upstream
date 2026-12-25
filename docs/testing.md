@@ -93,8 +93,8 @@ What decides the time:
 - `audio` (`audio_checks.gd`): 2 of 14 runs beside other steps failed with "thunder: louder than the bed and quieter than the
   music", neither of the two that ran alone. The level of the river alone is the highest peak of 1.5 s; on a busy machine the window
   meets a louder place of the recording (-25.4 dB instead of -37.7 dB). `frontend/check.sh` repeats the step alone and counts that result.
-- `language` (`language_checks.gd`): "the labels did not change back to de", seen once by another branch; not reproduced in 16
-  runs side by side. The check compares the widths of all visible labels before and after the change, so a label that changes
-  by itself in between fails it.
+- `language` (`language_checks.gd`): "the labels did not change back to de". The note "This map has no tables of the economy"
+  goes after 4 s by the clock, and in some runs that fell into the 0.2 s in which the check compares the labels. Corrected: the
+  check closes the note first, and a failure now names the labels that differ.
 - `analysis` (a measure below 500 ms) and `preview` (a frame below 400 ms) hold limits in real time. Both passed 16 of 16 runs
   side by side.
