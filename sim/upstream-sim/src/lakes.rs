@@ -1223,12 +1223,22 @@ mod tests {
 
     #[test]
     fn full_reservoir_spills_the_volume_lost_to_sediment() {
+        let loss = 0.0075 / 365.0 * 50.0e6;
+        // Without outlets all of it goes over the spillway.
+        let mut res = reservoir(rule(1.0));
+        res.params.min_release_m3s = 0.0;
+        res.params.max_release_m3s = 0.0;
+        res.storage_m3 = res.capacity_m3();
+        let o = res.step(&Forcing::default(), 1);
+        assert!((o.spill_m3 - loss).abs() < 1e-3, "{o:?}");
+        assert_eq!(o.release_m3, 0.0);
+        assert!((res.storage_m3 - res.capacity_m3()).abs() < 1e-3);
+        // The least release of a day is more than the loss and takes its place.
         let mut res = reservoir(rule(1.0));
         res.storage_m3 = res.capacity_m3();
         let o = res.step(&Forcing::default(), 1);
-        let loss = 0.0075 / 365.0 * 50.0e6;
-        assert!((o.spill_m3 + o.release_m3 - loss).abs() < 1e-3 || o.release_m3 >= 0.5 * DAY_S);
-        assert!(res.storage_m3 <= res.capacity_m3() + 1e-9);
+        assert_eq!((o.release_m3, o.spill_m3), (0.5 * DAY_S, 0.0));
+        assert!(res.storage_m3 <= res.capacity_m3());
     }
 
     #[test]

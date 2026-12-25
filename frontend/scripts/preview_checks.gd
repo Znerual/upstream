@@ -6,6 +6,7 @@ extends "res://scripts/theme_checks.gd"
 ## and the words "not a forecast"; the save is bit for bit the one before; another place, another tool and the next season end
 ## it; a station has none. The panel is walked by the design rules of theme_checks.gd. With UPSTREAM_LANG=de in German.
 
+const Language := preload("res://scripts/language.gd")
 const WorkPreview := preload("res://scripts/work_preview.gd")
 ## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
 const HEADER_AT := 12
@@ -132,7 +133,46 @@ func _cases() -> void:
 			for part in ["seasons from", "Without", "With", "Difference", "building cost"]:
 				_expect(text.contains(part), "%s: '%s' is missing in: %s" % [tool, part, text])
 		await _walk(main, "preview " + tool)
+		if api.economy_on():
+			await _closed_lines(tool, s)
 	await _ends()
+
+
+## The interface in a year of the simulated economy, with or without transport links: the short game of this check does not reach it.
+class LaterYear:
+	extends RefCounted
+
+	var api
+	var links := true
+
+	func economy_season() -> Dictionary:
+		var s: Dictionary = api.economy_season()
+		s["time"] = s["structure_from"]
+		return s
+
+	func economy_transport_on() -> bool:
+		return links
+
+	func economy_places() -> Dictionary:
+		return api.economy_places()
+
+
+## With the lost output in the table the panel says that chance closes roads and railways in these courses; without links it does not.
+func _closed_lines(tool: String, state: Dictionary) -> void:
+	var preview = main.action_panels.work_preview
+	var later := LaterYear.new()
+	later.api = preview.api
+	preview.api = later
+	var note: String = Language.text(WorkPreview.CHANCE_CLOSES)
+	for links in [true, false]:
+		later.links = links
+		preview._fill(state)
+		await _frames(2)
+		var text := _text()
+		_expect(text.contains("follows in" if not _german else "folgt ab") == false, "%s: the economy is still to follow: %s" % [tool, text])
+		_expect(text.contains(note) == links, "%s: the note on closed roads and railways with links %s: %s" % [tool, links, text])
+	preview.api = later.api
+	preview._fill(state)
 
 
 ## What ends a preview, and what has none.

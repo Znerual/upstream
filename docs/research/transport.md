@@ -561,6 +561,8 @@ Built on `game/transport-4`. The switch is `couplings.transport` in `regions/com
 | Deliveries that do not arrive, cause "transport interrupted" (8) | `economy2/shock.rs` (`Carriage`, `Loss::charge`), `chains.rs` |
 | Tonnes by product and state, who pays for a detour | `economy2/transport/effect.rs` |
 | Read-only views for a map layer and the window | `economy2/transport/view.rs`, `Model::transport_links(&Report)` |
+| Detours by link for the map layer | `economy2/transport/detour_view.rs`, `Model::transport_detours(&Report)` |
+| Map layer, section in the tab Trade | `upstream-godot/src/transport_api.rs`, `frontend/scripts/transport_map.gd`, `trade_transport.gd` |
 | What the weather may close: floods with return period, debris flows, snowfall | `upstream-godot/src/actions/transport.rs`, `game.rs` (`SnowWatch`) |
 | Page Why `transport`, line in the season report | `explain/causes/transport.rs`, `actions/transport.rs` |
 | Causes in saves | `economy2/causes.rs` |
@@ -578,10 +580,10 @@ product and are spread over the products like those of the road. A repair costs 
 
 **Room for avalanches.** `Triggers::links` closes a single link for a named cause with or without days, and `Cause::Avalanche` exists. An avalanche model can fill it without a new layout of the save.
 
-**Snow rule and avalanche model.** With the avalanche model on, its closures replace the snow rule, also on links without avalanche paths (recommendation; not wired yet). The rule of 95 mm is fitted on closures of the Arlberg
+**Snow rule and avalanche model.** By default the snow rule closes the links. With the switch `release` of `avalanche.toml` on (default off, `docs/modules/avalanche.md`, section 4), the closures of the avalanche model replace it, also on links without avalanche paths. The rule of 95 mm is fitted on closures of the Arlberg
 railway, a line below paths, all of them for avalanches or the danger of them. No dated closure by snow on a link without paths is in the record. Counted over 1960/61 to 2022/23 the rule closes 7.9 links a year, 3.0 of them on ten links
 without mapped paths (Lienz to Spittal by road and rail 0.6 each); those are the part without support. What the model then leaves out is closures by fallen trees and drifts, which have no record here. Three conditions: links with
-`avalanche = 0` (motorways except the open pass section) stay exempt, which `Triggers::links` does not check by itself; five of the 23 links that the paths reach are such motorways. A package without the release tables
+`avalanche = 0` (motorways except the open pass section) stay exempt, which `actions/transport.rs` checks because `Triggers::links` does not; five of the 23 links that the paths reach are such motorways. A package without the release tables
 keeps the snow rule. A preview runs no layers of snow and has to keep the snow rule too, or it would show no winter closures.
 
 **Saves.** A list of causes is written with at least eight values and up to the last one that is not zero; six and eight are read, more than nine are refused. A save made before the links goes on with them from its next season.

@@ -79,6 +79,7 @@ var views  # views.gd
 var explain  # explain.gd, for the links to causes
 var analysis  # analysis.gd: its search gives way to the colours of this window
 var panels  # action_panels.gd
+var transport  # transport_map.gd: the closed roads, railways and river sections on the map
 var tab := "overview"
 var history: Array = []  # one entry of economy_season per season
 var failures: Array = []  # [time, name, fictional, product name, state]
@@ -174,6 +175,9 @@ func refresh() -> void:
 		record_season()
 	if map_shows != "":
 		show_map(map_shows)
+	if transport != null:
+		transport.highlighted = ""
+		transport.refresh()
 
 
 ## Part of a save, empty without the model (the save then stays as it was).
@@ -215,6 +219,14 @@ func _read(what: String) -> Dictionary:
 				Language.add_names(PackedStringArray(_cache[what]["firms"].map(func(f): return f["name"])))
 			"trade":
 				_cache[what] = api.economy_trade()
+			"transport":
+				_cache[what] = api.economy_transport()
+				var places := PackedStringArray()
+				for l in _cache[what].get("links", []):
+					places.append_array([l["from"], l["to"]])
+				Language.add_names(places)
+			"transport_detours":
+				_cache[what] = api.economy_transport_detours()
 			"chain_losses":
 				_cache[what] = api.economy_chain_losses()
 				Language.add_names(PackedStringArray((_cache[what]["firms"] + _cache[what]["closed"]).map(func(f): return f["name"])))

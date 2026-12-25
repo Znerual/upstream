@@ -29,3 +29,8 @@ def test_points_of_links_become_cells_once() -> None:
     points = pd.DataFrame({"link": ["a", "a", "b", "b"], "x": [10.0, 60.0, 150.0, 500.0], "y": [190.0, 150.0, 20.0, 20.0]})
     cells = at.link_points(points, Affine(100, 0, 0, 0, -100, 200), (2, 2))
     assert cells.to_numpy().tolist() == [["a", 0, 0], ["b", 1, 1]]
+
+
+def test_names_of_regions_are_one_field() -> None:
+    names = at.region_names(pd.Series(["AT-1", "AT-2", "AT-3"]), {"AT-1": 'Berge, "West"', "AT-2": "Ötscher"})
+    assert names.to_numpy().tolist() == [["AT-1", "Berge West"], ["AT-2", "Ötscher"]]

@@ -225,7 +225,12 @@ func _process(_delta: float) -> void:
 	if _folded == null or not _folded.visible or layout == null:
 		return
 	var free: Rect2 = layout.free_rect()
-	_folded.position = Vector2(free.position.x + 18.0, free.end.y - _folded.size.y - 22.0)
+	var at := Vector2(free.position.x + 18.0, free.end.y - _folded.size.y - 22.0)
+	# It lies above a panel at the bottom of the map (the key of a view or a layer), not on it.
+	for r in layout.covered_rects():
+		if r.end.y > free.get_center().y and r.intersects(Rect2(at, _folded.size)):
+			at.y = maxf(r.position.y - _folded.size.y - 14.0, free.position.y)
+	_folded.position = at
 
 
 func _dismiss() -> void:
@@ -432,7 +437,7 @@ func _effects(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 		box.add_child(gap)
 
 
-## The link of a simulated item to what explains it, when that exists this season (`NewsStory::link`).
+## The link of a simulated story to what explains it, when that exists this season (`NewsStory::link`).
 func _link(parent: Control, link: String) -> void:
 	if link == "" or explain == null:
 		return
@@ -447,6 +452,12 @@ func _link(parent: Control, link: String) -> void:
 		go = economy.show_tab.bind(target)
 	elif kind == "window":
 		text = {"law": "To the laws", "food": "To the food supply"}[target]
+		go = explain.open_target.bind(link)
+	elif kind == "transport":
+		# The name of the line holds a ":" itself.
+		if explain.transport == null or not explain.transport.available():
+			return
+		text = "Show on the map"
 		go = explain.open_target.bind(link)
 	elif not explain.has_cause(link):
 		return

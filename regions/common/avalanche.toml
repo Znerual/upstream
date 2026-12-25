@@ -15,6 +15,15 @@ summer = [182, 244]
 # Months with a danger level: the season of the bulletins to which the law is fitted.
 months = [11, 12, 1, 2, 3, 4]
 
+# Main avalanche problem shown beside the level (problem.rs), checked in this order: wet snow, large snowfall, wind slab, new snow, else old snow.
+# Fitted to the first problem of Tyrolean bulletins of two winters, checked on the next (docs/research/avalanche.md, section 19).
+[snow.problem]
+wet = 0.01
+drift_mm = 0.05
+snow_mm = 10.0
+large_snow_mm = 20.0
+over_drift = 8.0
+
 # Release terrain, used when the tables of a package are built (upstream-cli avalanche build).
 [terrain]
 band_from_m = [1000.0, 1500.0, 2000.0, 2500.0]

@@ -1799,6 +1799,150 @@ msgstr "Wie das eigene Land zählt"
 msgid "Your country emits about %.2f %% of the world's greenhouse gases. In this game its emissions count %.0fx (a leading bloc that follows you), because at the real size nothing you do could be seen in the global climate. Effect on the global temperature so far: %+.3f °C with this weight and the other countries' reactions; %+.4f °C for your emissions alone at the real size."
 msgstr "Das eigene Land stößt etwa {1} % der Treibhausgase der Welt aus. In diesem Spiel zählen seine Emissionen {2}-fach (eine führende Gruppe, die ihm folgt), denn in wahrer Größe wäre von den eigenen Entscheidungen im Weltklima nichts zu sehen. Wirkung auf die globale Temperatur bisher: {3} °C mit diesem Gewicht und den Reaktionen der anderen Länder; {4} °C für die eigenen Emissionen allein in wahrer Größe."
 
+#: frontend/scripts/danger_map.gd
+msgid "Avalanche danger"
+msgstr "Lawinengefahr"
+
+#: frontend/scripts/danger_map.gd
+msgid "Simulated danger level of every warning region on a day of the last winter season, with the reasons, and the roads and railways below avalanche paths. Not an official bulletin."
+msgstr "Simulierte Gefahrenstufe jeder Warnregion an einem Tag des letzten Winters, mit den Gründen, und die Straßen und Bahnstrecken unter Lawinenstrichen. Kein amtlicher Lagebericht."
+
+#: frontend/scripts/danger_panel.gd
+msgid "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
+msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
+
+#: frontend/scripts/danger_panel.gd
+msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
+msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
+
+#: frontend/scripts/danger_panel.gd
+msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
+msgstr "Problem und Hangrichtung sind unsicher. Das Problem steht an etwa 69 % der Tage auch in den amtlichen Lageberichten, und immer Triebschnee zu nennen käme auf 83 %; die Richtung ist kaum besser als Zufall."
+
+#: frontend/scripts/danger_panel.gd
+msgid "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
+msgstr "Diesem Spielstand fehlt die Vorgeschichte des Schnees, deshalb hat die gespielte Jahreszeit keine Gefahrenstufen. Sie kommen mit der nächsten Jahreszeit zwischen November und April zurück."
+
+#: frontend/scripts/danger_panel.gd
+msgid "This saved game held no snow history: the levels of the first two to three weeks of the season are too low."
+msgstr "Diesem Spielstand fehlte die Vorgeschichte des Schnees: Die Stufen der ersten zwei bis drei Wochen der Jahreszeit sind zu niedrig."
+
+#: frontend/scripts/danger_panel.gd
+msgid "No danger levels in this season. The simulation gives them from November to April."
+msgstr "Keine Gefahrenstufen in dieser Jahreszeit. Die Simulation gibt sie von November bis April."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Roads and railways below avalanche paths: %d"
+msgstr "Straßen und Bahnstrecken unter Lawinenstrichen: {1}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Avalanche danger, simulated"
+msgstr "Lawinengefahr, simuliert"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The day before"
+msgstr "Der Tag davor"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The day after"
+msgstr "Der Tag danach"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Day with the highest danger"
+msgstr "Tag mit der höchsten Gefahr"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The whole country"
+msgstr "Das ganze Land"
+
+#: frontend/scripts/danger_panel.gd
+msgid "No danger level on this day. The simulation gives them from November to April."
+msgstr "Keine Gefahrenstufe an diesem Tag. Die Simulation gibt sie von November bis April."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Regions at the highest level of the day, %d: %d of %d"
+msgstr "Regionen mit der höchsten Stufe des Tages, {1}: {2} von {3}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "A click on the map or on a name opens the bulletin of a region."
+msgstr "Ein Klick auf die Karte oder auf einen Namen öffnet den Lagebericht einer Region."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Likely problem in the simulation: %s"
+msgstr "Wahrscheinliches Problem in der Simulation: {1}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Likely slope direction in the simulation: %s"
+msgstr "Wahrscheinliche Hangrichtung in der Simulation: {1}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The weather and the snow behind it, simulated"
+msgstr "Wetter und Schnee dahinter, simuliert"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Largest above %s"
+msgstr "Am größten über {1}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Largest between %s and %s"
+msgstr "Am größten zwischen {1} und {2}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "New snow of the day, as water"
+msgstr "Neuschnee des Tages, als Wasser"
+
+#: frontend/scripts/danger_panel.gd
+msgid "%.0f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/danger_panel.gd
+msgid "New snow of three days, as water"
+msgstr "Neuschnee von drei Tagen, als Wasser"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Drifted snow of three days, as water"
+msgstr "Verfrachteter Schnee von drei Tagen, als Wasser"
+
+#: frontend/scripts/danger_panel.gd
+msgid "%.1f mm"
+msgstr "{1} mm"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Rain on the snow"
+msgstr "Regen auf den Schnee"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Air temperature"
+msgstr "Lufttemperatur"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Wind on the ridges"
+msgstr "Wind an den Kämmen"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Depth of the snow"
+msgstr "Schneehöhe"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Liquid water in the snow"
+msgstr "Flüssiges Wasser im Schnee"
+
+#: frontend/scripts/danger_panel.gd
+msgid "%d day%s"
+msgstr "{1} {1|Tag|Tage}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "A click or a drag chooses the day"
+msgstr "Klicken oder Ziehen wählt den Tag"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Share of the regions at each level, day by day. A click or a drag chooses the day"
+msgstr "Anteil der Regionen je Stufe, Tag für Tag. Klicken oder Ziehen wählt den Tag"
+
 #: frontend/scripts/diplomacy.gd
 msgid "This country has no neighbours in the game."
 msgstr "Dieses Land hat im Spiel keine Nachbarn."
@@ -3892,10 +4036,6 @@ msgid "Snow and ice melt"
 msgstr "Schnee- und Eisschmelze"
 
 #: frontend/scripts/hud.gd
-msgid "%.0f mm"
-msgstr "{1} mm"
-
-#: frontend/scripts/hud.gd
 msgid "%.1f m3/s (%.0f mm)"
 msgstr "{1} m³/s ({2} mm)"
 
@@ -5392,10 +5532,6 @@ msgid "Nothing flowed."
 msgstr "Nichts floss."
 
 #: frontend/scripts/sankey.gd
-msgid "%.1f mm"
-msgstr "{1} mm"
-
-#: frontend/scripts/sankey.gd
 msgid "%.2f mm"
 msgstr "{1} mm"
 
@@ -6136,6 +6272,10 @@ msgid "%d more industries lost %s million EUR in all."
 msgstr "{1} weitere Branchen verloren zusammen {2} Mio. EUR."
 
 #: frontend/scripts/trade.gd
+msgid "No imports of: %s"
+msgstr "Keine Importe von: {1}"
+
+#: frontend/scripts/trade.gd
 msgid "Supplier %s failed"
 msgstr "Lieferant {1} ist ausgefallen"
 
@@ -6258,6 +6398,234 @@ msgstr "{1} % der Importe seiner Branchen"
 #: frontend/scripts/trade_map.gd
 msgid "%.0f %% of its exports"
 msgstr "{1} % seiner Exporte"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Transport this season"
+msgstr "Verkehrswege in dieser Jahreszeit"
+
+#: frontend/scripts/trade_transport.gd
+msgid "All roads, railways and river sections of the model were open."
+msgstr "Alle Straßen, Bahnstrecken und Flussabschnitte des Modells waren offen."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Closed lines"
+msgstr "Gesperrte Strecken"
+
+#: frontend/scripts/trade_transport.gd
+msgid "this season"
+msgstr "in dieser Jahreszeit"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Links of the graph that were closed for a part of the season at least."
+msgstr "Verbindungen des Netzmodells, die mindestens einen Teil der Jahreszeit gesperrt waren."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Detours"
+msgstr "Umwege"
+
+#: frontend/scripts/trade_transport.gd
+msgid "thousand t"
+msgstr "Tsd. t"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that took a longer way around the closed lines, without the transit through the country."
+msgstr "Fracht, die einen längeren Weg um die gesperrten Strecken nahm, ohne den Transit durch das Land."
+
+#: frontend/scripts/trade_transport.gd
+msgid "No way left"
+msgstr "Kein Weg mehr"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that had no other way on its road, railway or river and did not arrive in these weeks."
+msgstr "Fracht, die auf Straße, Bahn oder Fluss keinen anderen Weg hatte und in diesen Wochen nicht ankam."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Cost of the detours"
+msgstr "Kosten der Umwege"
+
+#: frontend/scripts/trade_transport.gd
+msgid "The longer ways cost the buyers of the goods this much more."
+msgstr "So viel mehr kosteten die längeren Wege die Käufer der Waren."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Output lost through closed lines: the cost of the detours and the goods that did not arrive."
+msgstr "Durch gesperrte Strecken entgangene Leistung: die Kosten der Umwege und die Waren, die nicht ankamen."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that only crosses the country paid %s million EUR more for its detours. This is not part of the loss."
+msgstr "Fracht, die das Land nur durchquert, zahlte für ihre Umwege {1} Mio. EUR mehr. Das zählt nicht zum Verlust."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Closed line"
+msgstr "Gesperrte Strecke"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Cause and days"
+msgstr "Ursache und Tage"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Its freight in this time"
+msgstr "Ihre Fracht in dieser Zeit"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that would have used the line on these days. Only for main lines: on small passes the model is too uncertain."
+msgstr "Fracht, die an diesen Tagen über die Strecke gegangen wäre. Nur für Hauptstrecken: Für kleine Pässe ist das Modell zu unsicher."
+
+#: frontend/scripts/trade_transport.gd
+msgid "too uncertain"
+msgstr "zu unsicher"
+
+#: frontend/scripts/trade_transport.gd
+msgid "More closures on the map: %d"
+msgstr "Weitere Sperren auf der Karte: {1}"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Click: show it on the map"
+msgstr "Klick: auf der Karte zeigen"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Closed lines, above all: %s"
+msgstr "Gesperrte Strecken, vor allem: {1}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Transport"
+msgstr "Verkehr"
+
+#: frontend/scripts/transport_map.gd
+msgid "Roads, railways and the Danube as lines between places, the lines closed this season with cause and days, and the detours of the freight."
+msgstr "Straßen, Bahnstrecken und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten Strecken mit Ursache und Tagen und die Umwege der Fracht."
+
+#: frontend/scripts/transport_map.gd
+msgid "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
+msgstr "Ein Modell der Korridore, nicht das wirkliche Netz. Sperren fallen nach Zufall, Wetter und Gefährdung: keine Aussage, dass ein Unwetter eine bestimmte Strecke sperrt."
+
+#: frontend/scripts/transport_map.gd
+msgid "This is a year of the record: its output already holds what really happened, and these closures change nothing."
+msgstr "Dieses Jahr gehört zu den Aufzeichnungen: Seine Wirtschaftsleistung enthält schon, was wirklich geschah, und diese Sperren ändern nichts."
+
+#: frontend/scripts/transport_map.gd
+msgid "Road"
+msgstr "Straße"
+
+#: frontend/scripts/transport_map.gd
+msgid "Railway"
+msgstr "Bahn"
+
+#: frontend/scripts/transport_map.gd
+msgid "Danube"
+msgstr "Donau"
+
+#: frontend/scripts/transport_map.gd
+msgid "Road %s – %s"
+msgstr "Straße {1} – {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Railway %s – %s"
+msgstr "Bahn {1} – {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Danube %s – %s"
+msgstr "Donau {1} – {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "debris flow"
+msgstr "Mure"
+
+#: frontend/scripts/transport_map.gd
+msgid "heavy snowfall"
+msgstr "starker Schneefall"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s, closed %d day%s this season and %d more"
+msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {4}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s, closed %d day%s, open again"
+msgstr "{1}, Tage gesperrt: {2}, wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "%.1f million t"
+msgstr "{1} Mio. t"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s thousand t"
+msgstr "{1} Tsd. t"
+
+#: frontend/scripts/transport_map.gd
+msgid "The roads and railways join in %d"
+msgstr "Straßen und Bahnen kommen {1} dazu"
+
+#: frontend/scripts/transport_map.gd
+msgid "Their freight is known for recent years only."
+msgstr "Ihre Fracht ist nur für die letzten Jahre bekannt."
+
+#: frontend/scripts/transport_map.gd
+msgid "List the closed lines"
+msgstr "Gesperrte Strecken auflisten"
+
+#: frontend/scripts/transport_map.gd
+msgid "Why, and what it cost"
+msgstr "Warum, und was es kostete"
+
+#: frontend/scripts/transport_map.gd
+msgid "below avalanche paths"
+msgstr "unter Lawinenstrichen"
+
+#: frontend/scripts/transport_map.gd
+msgid "still closed"
+msgstr "noch gesperrt"
+
+#: frontend/scripts/transport_map.gd
+msgid "open again"
+msgstr "wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "more freight through detours"
+msgstr "mehr Fracht durch Umwege"
+
+#: frontend/scripts/transport_map.gd
+msgid "All lines open this season"
+msgstr "Alle Strecken in dieser Jahreszeit offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Lines closed this season: %d, all open again"
+msgstr "Gesperrte Strecken: {1}, alle wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Lines closed this season: %d, still closed: %d"
+msgstr "Gesperrte Strecken: {1}, noch gesperrt: {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%.0f km"
+msgstr "{1} km"
+
+#: frontend/scripts/transport_map.gd
+msgid "Freight in a year without closures: about %s"
+msgstr "Fracht in einem Jahr ohne Sperren: etwa {1}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Freight: too uncertain to be shown"
+msgstr "Fracht: zu unsicher, um sie zu zeigen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Snow can close it"
+msgstr "Schnee kann sie sperren"
+
+#: frontend/scripts/transport_map.gd
+msgid "Lies below avalanche paths"
+msgstr "Liegt unter Lawinenstrichen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Detours this season: about %s more"
+msgstr "Umwege in dieser Jahreszeit: etwa {1} mehr"
+
+#: frontend/scripts/transport_map.gd
+msgid "Carries detours this season"
+msgstr "Trägt in dieser Jahreszeit Umwege"
+
+#: frontend/scripts/transport_map.gd
+msgid "%d day%s left"
+msgstr "noch {1} {1|Tag|Tage}"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"
@@ -6982,6 +7350,10 @@ msgstr "Entwässern"
 #: frontend/scripts/wetland_tool.gd
 msgid "%s: %.2f %% of the unit after the order (%+.0f ha)"
 msgstr "{1}: {2} % des Teilgebiets nach dem Auftrag ({3} ha)"
+
+#: frontend/scripts/work_preview.gd
+msgid "Lost output holds roads and railways that chance closes in these courses. It is one possible course, no forecast."
+msgstr "Der Verlust enthält Straßen und Bahnen, die in diesen Verläufen der Zufall sperrt. Das ist ein möglicher Verlauf, keine Vorhersage."
 
 #: frontend/scripts/work_preview.gd
 msgid "No preview:"

@@ -14,6 +14,7 @@
 
 pub mod build;
 pub mod closures;
+pub mod detour_view;
 pub mod effect;
 pub mod graph;
 pub mod routes;

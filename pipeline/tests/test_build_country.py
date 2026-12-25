@@ -92,6 +92,24 @@ def test_the_region_decides_on_the_economy_tables(tmp_path, monkeypatch):
     assert country.with_economy()
 
 
+def test_the_avalanche_tables_follow_the_switch(tmp_path, monkeypatch):
+    monkeypatch.setattr(bc, "ROOT", tmp_path)
+    region = tmp_path / "regions/a"
+    region.mkdir(parents=True)
+    country = object.__new__(bc.Country)
+    country.dir, country.config, country.region = tmp_path / "data/processed/a", {"country": "a"}, {"sources": {}}
+    assert not country.with_avalanche()  # no rules of the region
+    (region / "avalanche.toml").write_text("[switches]\ndanger = true\nrelease = false\n")
+    assert not country.with_avalanche()  # no data
+    (tmp_path / "data/raw/eaws-regions").mkdir(parents=True)
+    (country.dir / "era5land-raw").mkdir(parents=True)
+    assert country.with_avalanche()
+    (region / "avalanche.toml").write_text("[switches]\ndanger = false\nrelease = false\n")
+    assert not country.with_avalanche()
+    country.region["sources"]["avalanche"] = "eaws-wlv"
+    assert country.with_avalanche()
+
+
 def test_the_transport_links_come_with_the_economic_model(tmp_path, monkeypatch):
     monkeypatch.setattr(bc, "ROOT", tmp_path)
     region, common = tmp_path / "regions/a", tmp_path / "regions/common"

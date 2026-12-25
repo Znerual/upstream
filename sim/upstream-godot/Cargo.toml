@@ -49,6 +49,10 @@ zstd = { version = "0.14", default-features = false }
 upstream-sim = { path = "../upstream-sim" }
 upstream-gpu = { path = "../upstream-gpu" }
 upstream-game = { path = "../upstream-game" }
+upstream-language = { path = "../upstream-language" }
+
+[dev-dependencies]
+upstream-language = { path = "../upstream-language", features = ["testing"] }
 
 [build-dependencies]
 sha2 = "0.10"

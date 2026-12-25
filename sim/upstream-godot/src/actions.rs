@@ -1273,11 +1273,10 @@ impl Campaign {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
         }
-        if let Some((model, release)) =
-            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?
-        {
-            (game.avalanches, game.avalanche_release) = (Some(model), release);
-        }
+        let avalanches =
+            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
+        (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
+        game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         if let Some(climate) = game.climate.as_mut() {
@@ -3092,6 +3091,13 @@ impl Campaign {
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
         messages.extend(self.transport_message(turn.economy2.as_ref()));
+        let danger = report.avalanches.as_ref();
+        if let Some(text) = danger.and_then(|a| a.message(&game.avalanche_facts.names)) {
+            messages.push(Message {
+                kind: "avalanche".into(),
+                text,
+            });
+        }
         messages.extend(removed.iter().map(|(_, action, operating)| Message {
             kind: "finished".into(),
             text: if *operating {
@@ -3115,7 +3121,7 @@ impl Campaign {
             }
         }
         self.finish_research(game, &mut messages);
-        let fired: Vec<String> = turn
+        let mut fired: Vec<String> = turn
             .events
             .iter()
             .filter_map(|e| match e {
@@ -3123,6 +3129,8 @@ impl Campaign {
                 _ => None,
             })
             .collect();
+        let output = turn.economy.gdp_meur_year / 4.0;
+        fired.extend(self.closure_news(turn.economy2.as_ref(), output));
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
@@ -4244,7 +4252,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "flood",
             format!(
-                "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs.",
+                "Flood at unit {unit}: {} overtopped the protection. {}",
                 {
                     let cap = cfg.rules.flood.max_shown_return_years;
                     if return_years.is_finite() && *return_years <= cap {
@@ -4252,7 +4260,8 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
                     } else {
                         format!("a flood beyond the record (more than {cap:.0} years)")
                     }
-                }
+                },
+                flood_text::damage(*damage_meur, *fund_meur)
             ),
         ),
         Event::DayZero => (
@@ -4456,6 +4465,7 @@ mod flood_land_tests;
 pub mod flood_maps;
 #[cfg(test)]
 mod flood_maps_tests;
+mod flood_text;
 pub mod hazards;
 mod health;
 pub mod land_levers;
@@ -4499,6 +4509,7 @@ mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 mod transport;
+mod transport_news;
 pub(crate) use transport::closure_word;
 pub mod trial;
 #[cfg(test)]

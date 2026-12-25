@@ -66,7 +66,8 @@ A page has an id (`shortage:12`, `flow:12`); the trail of the player is a list o
 | `disease`, `disease:u` | where people fall sick | |
 | `flood`, `flood:u` | which places were flooded | |
 | `loss`, `loss:c` | what floods, shortages and outages cost the economy, and why industry and state `c` lost output (only with the economic model, `docs/modules/economy.md`, section 5) | million EUR |
-| `transport` | closed roads, railways and river sections of the season with their days and cost (`docs/research/transport.md`, section 13); says that the simulation draws them | million EUR, days |
+| `transport` | closed roads, railways and river sections of the season with their days and cost (`docs/research/transport.md`, section 13); says that the simulation draws them; every line leads to the map layer "Transport" (target `transport:<link>`) | million EUR, days |
+| `avalanche` | a season with danger level 4 of the snow model (`avalanche.md`): the day with most regions at it, and their new snow; says that it is simulated and without effect in the game; every region leads to the map layer "Avalanche danger" (target `danger:<region>:<day>`) | mm |
 | `outage`, `outage:n` | what set a large power cut off, and why load stayed without supply (`outage.md`) | missing electricity |
 | `outage_where:n`, `outage_who:n`, `outage_water:n`, `outage_start:n` | how it came back by state, who bore the damage, whose water failed, which plants started | electricity, damage |
 

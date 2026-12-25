@@ -515,6 +515,26 @@ msgstr "Bezahlt die Landwirte von Teilgebiet {1} dafür, {2} m breite Streifen a
 msgid "not a floodplain, storm-water or soil order"
 msgstr "kein Auftrag für Auen, Regenwasser oder Boden"
 
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "{meur:.0} million EUR"
+msgstr "{1} Mio. EUR"
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "{:.0} thousand EUR"
+msgstr "{1} Tsd. EUR"
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "No damage arose."
+msgstr "Es entstand kein Schaden."
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "Damage {damage} across the region; nothing of it falls to the water fund."
+msgstr "Schaden in der Region {1}; nichts davon trägt der Wasserfonds."
+
+#: sim/upstream-godot/src/actions/flood_text.rs
+msgid "Damage {damage} across the region; the water fund pays {fund} for repairs."
+msgstr "Schaden in der Region {1}; der Wasserfonds zahlt {2} für Reparaturen."
+
 #: sim/upstream-godot/src/actions/hazards.rs
 msgid "ice jams"
 msgstr "Eisstöße"
@@ -991,13 +1011,77 @@ msgstr "Fluss zwischen {1} und {2} für Schiffe gesperrt (Tage: {3}, Ursache: {4
 msgid "Closed lines in the simulation this season: {}. Cost to the economy: about {lost:.1} million EUR."
 msgstr "Gesperrte Verbindungen in der Simulation in dieser Jahreszeit: {1}. Kosten für die Wirtschaft: rund {2} Millionen EUR."
 
-#: sim/upstream-godot/src/actions/transport.rs
-msgid "debris flow"
-msgstr "Mure"
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Road closed between {from} and {to}"
+msgstr "Straße zwischen {1} und {2} gesperrt"
 
-#: sim/upstream-godot/src/actions/transport.rs
-msgid "heavy snowfall"
-msgstr "starker Schneefall"
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "No trains between {from} and {to}"
+msgstr "Keine Züge zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "No ships between {from} and {to}"
+msgstr "Keine Schiffe zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Road still closed between {from} and {to}"
+msgstr "Straße zwischen {1} und {2} noch gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Still no trains between {from} and {to}"
+msgstr "Noch immer keine Züge zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Still no ships between {from} and {to}"
+msgstr "Noch immer keine Schiffe zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Road open again between {from} and {to}"
+msgstr "Straße zwischen {1} und {2} wieder offen"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Trains run again between {from} and {to}"
+msgstr "Wieder Züge zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Ships pass again between {from} and {to}"
+msgstr "Wieder Schiffe zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The water is too high for ships"
+msgstr "Das Wasser steht zu hoch für Schiffe"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "A flood has closed the line"
+msgstr "Ein Hochwasser hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "A debris flow has closed the line"
+msgstr "Eine Mure hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Heavy snowfall has closed the line"
+msgstr "Starker Schneefall hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "An avalanche has closed the line"
+msgstr "Eine Lawine hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR."
+msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR."
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before."
+msgstr "Die Strecke bleibt gesperrt (Tage insgesamt: {1}). Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR, mindestens doppelt so viel wie zuletzt berichtet."
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line was closed over more than one season (days in all: {days}). In these seasons all closed lines together cost the economy about {cost:.0} million EUR."
+msgstr "Die Strecke war über mehr als eine Jahreszeit gesperrt (Tage insgesamt: {1}). In diesen Jahreszeiten kosteten alle gesperrten Strecken zusammen die Wirtschaft etwa {2} Mio. EUR."
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The long closure is over"
+msgstr "Die lange Sperre ist zu Ende"
 
 #: sim/upstream-godot/src/actions/trial.rs
 msgid "Flood damage"
@@ -1656,8 +1740,8 @@ msgid "Day Zero countdown: {days:.0} days of stored water left."
 msgstr "Countdown zum Tag Null: gespeichertes Wasser für {1} Tage."
 
 #: sim/upstream-godot/src/actions.rs
-msgid "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs."
-msgstr "Hochwasser in Teilgebiet {1}: {2} überströmte den Schutz. Schaden in der Region {3} Mio. EUR; der Wasserfonds zahlt {4} Mio. EUR für Reparaturen."
+msgid "Flood at unit {unit}: {} overtopped the protection. {}"
+msgstr "Hochwasser in Teilgebiet {1}: {2} überströmte den Schutz. {3}"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "about a {return_years:.0}-year flood"
@@ -2036,8 +2120,92 @@ msgid "Straightened or walled river that could get a natural bed again."
 msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
 
 #: sim/upstream-godot/src/avalanche_game.rs
-msgid "{}: enabled must be true or false"
-msgstr "{1}: enabled muss true oder false sein"
+msgid "Simulated by the game, not an official avalanche bulletin."
+msgstr "Vom Spiel simuliert, kein amtlicher Lawinenlagebericht."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "Avalanche danger reached level 4 in {n} of {all} warning regions, first on {date} ({first})."
+msgstr "Die Lawinengefahr erreichte Stufe 4 in {1} von {2} Warnregionen, zuerst am {3} ({4})."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "This map has no avalanche tables, so this game shows no avalanche danger."
+msgstr "Diese Karte hat keine Lawinentabellen, deshalb zeigt dieses Spiel keine Lawinengefahr."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "The avalanche tables of this map cannot be read, so this game shows no avalanche danger."
+msgstr "Die Lawinentabellen dieser Karte sind nicht lesbar, deshalb zeigt dieses Spiel keine Lawinengefahr."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Low danger"
+msgstr "Geringe Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Moderate danger"
+msgstr "Mäßige Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Considerable danger"
+msgstr "Erhebliche Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "High danger"
+msgstr "Große Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "No main problem"
+msgstr "Kein Hauptproblem"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "The snow holds well on most steep slopes."
+msgstr "Der Schnee hält an den meisten steilen Hängen gut."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "New snow"
+msgstr "Neuschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Much snow fell in a short time and has not yet bonded with the snow below."
+msgstr "In kurzer Zeit fiel viel Schnee, der sich noch nicht mit dem Schnee darunter verbunden hat."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Wind slab"
+msgstr "Triebschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Wind moved loose snow over the ridges and laid it down as a slab on the sheltered slopes."
+msgstr "Wind trug lockeren Schnee über die Kämme und lagerte ihn als Schneebrett an den windgeschützten Hängen ab."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Old snow"
+msgstr "Altschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "A weak layer inside the older snow can still break."
+msgstr "Eine schwache Schicht im älteren Schnee kann noch brechen."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Wet snow"
+msgstr "Nassschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Melt or rain made the snow wet, and it loses its strength."
+msgstr "Schmelze oder Regen machte den Schnee nass, und er verliert seine Festigkeit."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "North"
+msgstr "Nord"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "East"
+msgstr "Ost"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "South"
+msgstr "Süd"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "West"
+msgstr "West"
 
 #: sim/upstream-godot/src/calendar.rs
 msgid "Spring"

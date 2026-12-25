@@ -332,6 +332,18 @@ fn the_views_say_what_is_closed_and_hide_uncertain_tonnes() {
     // Below the limit no tonnes are shown.
     assert!(v[3].kt_year.is_none() && v[3].closures[0].kt.is_none());
     assert_eq!(v[0].kt_year, Some(1500.0));
+    // The freight of the closed link goes over the others.
+    let d = m.transport_detours(r);
+    assert!(!d.is_empty() && d.iter().all(|d| d.link != 0));
+    assert!(
+        d.iter()
+            .all(|d| d.kt.is_some() == v[d.link].kt_year.is_some())
+    );
+    let calm = play_with(&cfg, &projection(&cfg, 7), 0..1, &|_| closing(&[]));
+    assert!(
+        m.transport_detours(calm[0].economy2.as_ref().unwrap())
+            .is_empty()
+    );
 }
 
 /// Saves with six causes (before the imports and the firms) and with eight (before the transport) are read; with nothing lost by

@@ -1,6 +1,6 @@
 //! The avalanche model over the weather record of a package: its cost, and the agreement with a record of danger levels.
 //!
-//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--cells FILE] [--release FILE] [--from YEAR]`
+//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--problems FILE] [--cells FILE] [--release FILE] [--from YEAR]`
 //!
 //! - `tables`: a folder with the files of `avalanche/`; `--region`: the folder with `avalanche.toml` (default `regions/austria`).
 //! - `--wind`: wind at 10 m of the two steps instead of the daily wind of the package, float32, days x units x 2 x (speed, direction).
@@ -10,6 +10,7 @@
 //! - `--cells`: writes the ten numbers of every cell ([`prototype_features`]), float32, days x cells x 10 (zero in summer), for fits.
 //! - `--release`: writes the chance of a closure without clusters, float32, days x links, and beside it `<FILE>.csv` with the drawn closures of
 //!   20 seeds (`seed,day,link`); the time then includes one seed.
+//! - `--problems`: writes problem, band and aspect behind the level, bytes, days x regions x 3, from the first day played.
 //! - `--dump`: writes the features of the law, float32, days x regions x 17 (zero in summer), and beside it `<FILE>.levels`, bytes, days x regions.
 
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ use std::time::Instant;
 use upstream_godot::avalanche_game::day_of;
 use upstream_godot::package::{Package, VARIABLES};
 use upstream_sim::avalanche::danger::{FEATURES, RegionMeans, RegionSnow};
+use upstream_sim::avalanche::problem::Behind;
 use upstream_sim::avalanche::release::{Release, ReleaseParams};
 use upstream_sim::avalanche::{
     Avalanches, CellDay, Day, DayOf, Params, RegionParams, Tables, Weather,
@@ -159,6 +161,7 @@ fn main() {
         releases.push(new(&plain, 0));
         releases.extend((1..=20).map(|seed| new(&p, seed)));
     }
+    let mut problems: Vec<u8> = Vec::new();
     let mut chances: Vec<u8> = Vec::new();
     let mut closures = String::from("seed,day,link\n");
     let mut memory = vec![RegionSnow::default(); model.regions().len()];
@@ -251,6 +254,10 @@ fn main() {
                     }
                 }
             }
+            if options.contains_key("--problems") {
+                let of_region = |b: &Behind| [b.problem as u8, b.band as u8, b.aspect as u8];
+                problems.extend(out.regions.iter().flat_map(|r| of_region(&r.behind)));
+            }
             if options.contains_key("--dump") {
                 for (r, m) in out.regions.iter().zip(&mut memory) {
                     if dates[k].day_of_year == model.first_day() {
@@ -336,6 +343,9 @@ fn main() {
         for l in releases[0].links() {
             println!("link {}", l.id);
         }
+    }
+    if let Some(p) = options.get("--problems") {
+        std::fs::write(p, problems).unwrap();
     }
     if let Some(p) = options.get("--dump") {
         std::fs::write(p, dump).unwrap();

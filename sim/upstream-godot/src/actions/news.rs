@@ -3,7 +3,8 @@
 //! their firing and their effects are in the game crate (`upstream_game::world_events`,
 //! `docs/modules/events.md`); this module chooses the events of a season from its calendar
 //! dates and keeps the archive. The strongest items of the simulated news (`upstream_game::news`,
-//! off by default) go on the same page, with ids that start with `item:`.
+//! off by default) go on the same page, with ids that start with `item:`, and so do large closures of transport links
+//! (`transport_news.rs`, ids that start with `closure:`).
 
 use upstream_game::news;
 use upstream_game::world_events::{self, Ymd};
@@ -39,7 +40,7 @@ pub struct NewsStory {
     /// when it has none).
     pub effects: Vec<String>,
     pub source: String,
-    /// Simulated items of the last season: what explains it (see [`item_link`]), else empty.
+    /// Simulated stories of the last season: what explains it (see [`item_link`]; `transport:<link>` for a closed line), else empty.
     pub link: String,
 }
 
@@ -92,7 +93,7 @@ pub(super) fn season_window(date: Date) -> (Ymd, Ymd) {
 const ITEM: &str = "item:";
 
 /// Calendar date of a day of a season, `YYYY-MM-DD`; the winter starts in the December before.
-fn item_date(year: i32, season: Season, day: u32) -> String {
+pub(super) fn item_date(year: i32, season: Season, day: u32) -> String {
     let month = (season.first_month() + day.min(90) / 31 - 1) % 12 + 1;
     let year = if month == 12 { year - 1 } else { year };
     format!("{year:04}-{month:02}-{:02}", day.min(90) % 31 % 28 + 1)
@@ -110,7 +111,9 @@ impl Campaign {
     pub fn news_headline(&self, id: &str) -> Option<String> {
         match self.cfg.world_events.get(id) {
             Some(e) => Some(e.headline.clone()),
-            None => self.news_item(id).map(|(_, s)| s.headline),
+            None => {
+                (self.news_item(id).map(|(_, s)| s.headline)).or_else(|| self.closure_headline(id))
+            }
         }
     }
 
@@ -144,7 +147,14 @@ impl Campaign {
                 },
             });
         }
-        let ev = self.cfg.world_events.get(id)?;
+        let Some(ev) = self.cfg.world_events.get(id) else {
+            let holds = |p: &FrontPage| p.ids.iter().any(|x| x == id);
+            let page = self.news.iter().rfind(|p| holds(p))?;
+            let last = self.last().map(|o| o.report.start);
+            let latest =
+                last.is_some_and(|d| (d.season_year(), d.season()) == (page.year, page.season));
+            return self.closure_story(id, page, latest);
+        };
         let tree = &game.knowledge.tree;
         let name = |n: &str| tree.node(n).map_or(n.to_string(), |x| x.name.clone());
         let mut effects = world_events::effect_lines(&self.cfg, ev, &name);
@@ -188,9 +198,10 @@ impl Campaign {
         let key = |id: &String| match self.cfg.world_events.get(id) {
             Some(e) => (e.weight, e.ymd()),
             // After the historic events of the same weight, the strongest first.
-            None => self.news_item(id).map_or((0, (0, 0, 0)), |(i, s)| {
-                (s.weight, (i32::MAX, 0, (100.0 * (1.0 - i.peak)) as u32))
-            }),
+            None => match self.news_item(id) {
+                Some((i, s)) => (s.weight, (i32::MAX, 0, (100.0 * (1.0 - i.peak)) as u32)),
+                None => (super::transport_news::WEIGHT, (i32::MAX, 0, 0)),
+            },
         };
         ids.sort_by(|a, b| {
             let (wa, da) = key(a);

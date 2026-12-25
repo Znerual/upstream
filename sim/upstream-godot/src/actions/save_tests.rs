@@ -475,6 +475,7 @@ fn a_flood_closes_a_road_and_the_save_goes_on() {
         }
     }
     assert!(closed > 0, "no flood closed the road");
+    closed_road_in_the_newspaper(&c, &g, &package);
     let (_, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
     let (mut c2, mut g2) = play();
     saved.restore(&mut c2, &mut g2).unwrap();
@@ -484,6 +485,72 @@ fn a_flood_closes_a_road_and_the_save_goes_on() {
     }
     assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
     std::fs::remove_dir_all(&package).unwrap();
+}
+
+/// The newspaper tells of the season just played when its closures cost much, and only in the years of the simulation.
+fn closed_road_in_the_newspaper(c: &Campaign, g: &Game, package: &std::path::Path) {
+    let o = c.last().unwrap();
+    let mut report = o.turn.economy2.clone().unwrap();
+    // The output of a season of 2028, which the threshold was set with.
+    let output = 105_000.0;
+    let news = |c: &Campaign, r: &upstream_game::economy2::Report| c.closure_news(Some(r), output);
+    assert!(news(c, &report).is_empty(), "a year of the record");
+    report.active = true;
+    let mut losses = upstream_game::economy2::Losses::default();
+    let mut cost = |r: &mut upstream_game::economy2::Report, meur| {
+        losses.rest[upstream_game::economy2::shock::TRANSPORT] = meur;
+        r.losses = Some(losses.clone());
+    };
+    cost(&mut report, 4.9);
+    assert!(news(c, &report).is_empty(), "a small closure");
+    cost(&mut report, 9.0);
+    assert!(
+        c.closure_news(Some(&report), 2.0 * output).is_empty(),
+        "small in a larger economy"
+    );
+    cost(&mut report, 17.2);
+    let ids = news(c, &report);
+    assert_eq!(ids.len(), 1, "a large closure: {ids:?}");
+    let id = ids[0].clone();
+    let page = super::news::FrontPage {
+        year: o.report.start.season_year(),
+        season: o.report.start.season(),
+        ids: vec![id.clone()],
+    };
+    let story = c.closure_story(&id, &page, true).unwrap();
+    assert!(story.headline.starts_with("Road closed between "));
+    assert!(story.story.contains("about 17 million EUR") && story.deck.contains("flood"));
+    assert!(story.link.starts_with("transport:road:"), "{}", story.link);
+    assert_eq!(c.closure_headline(&id).unwrap(), story.headline);
+    assert_eq!(c.closure_story(&id, &page, false).unwrap().link, "");
+    // A page of the archive finds it by its id.
+    let mut c2 = with_transport(package).0;
+    c2.news.push(page);
+    c2.last = c.last.clone();
+    assert_eq!(c2.news_story(g, &id).unwrap().headline, story.headline);
+    // The season after: told again only when it costs twice as much, and once more when the line is open again.
+    let mut told = |c: &Campaign, days: f64, meur: f64| {
+        let line = &mut report.transport.as_mut().unwrap().closed[0];
+        (line.from, line.days) = (-20.0, days);
+        cost(&mut report, meur);
+        let ids = news(c, &report);
+        assert!(ids.len() < 2, "{ids:?}");
+        ids.first()
+            .map(|id| c.closure_story(id, &c2.news[0], true).unwrap())
+    };
+    assert!(told(&c2, 200.0, 30.0).is_none());
+    let on = told(&c2, 200.0, 34.4).unwrap();
+    assert!(on.headline.starts_with("Road still closed") && on.story.contains("about 34 million"));
+    let end = told(&c2, 40.0, 1.0).unwrap();
+    assert!(end.headline.starts_with("Road open again") && end.story.contains("about 18 million"));
+    // A line that no story told of closes in the newspaper with its first costly season.
+    assert!(told(c, 40.0, 1.0).is_none());
+    assert!(
+        told(c, 40.0, 9.0)
+            .unwrap()
+            .headline
+            .starts_with("Road closed")
+    );
 }
 
 /// A save of a game without the model has no entry of it, as before the model was the default, and goes on without it.
