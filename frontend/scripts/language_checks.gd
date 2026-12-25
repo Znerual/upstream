@@ -148,6 +148,9 @@ func _check_switch() -> void:
 	for main in root.get_children():
 		if main.get("weather") != null:
 			main.weather.stop()
+		# A notice on the map ends after a few seconds and would be missing in the second count.
+		if main.get("saves") != null:
+			main.saves._notice.visible = false
 	var before: Array = await _widths()
 	Language._apply(Language.SOURCE)
 	var english: Array = await _widths()
