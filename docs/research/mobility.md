@@ -48,3 +48,19 @@ of the median; new line: the right sign and between half and twice the measured 
 Austrian count of the years 2016 to 2019 (ERA safety indicators); the years 2020 to 2023 are held out. Before 2016 the Austrian count of buckles is four times higher,
 probably another definition, so it is not used. Then 2041 to 2060 and 2081 to 2100 with the monthly patterns of the
 package and SSP2-4.5.
+
+### Protocol of the delay record (owner request: snow is cleared, a line runs slower or is obstructed for a short time)
+
+Written before the first look at delays together with weather. Records: Swiss actual data (every train and stop, 2018 to 2026), daily weather of
+MeteoSwiss; German arrivals 2024 to 2026 (community archive of the DB interface) with weather of the DWD.
+
+- **Unit:** a day and a section between two stops. Measures: delay at arrival, share of trains 3 and 5 minutes late (Swiss and Austrian definitions), running time on the
+  section against the plan, cancelled share, hours in which trains were planned and none ran.
+- **Obstruction:** at least three hours in a row with planned trains and none running, or a whole day with 90 % of the trains cancelled.
+- **Weather:** nearest station within 25 km and 400 m of height: new snow (rise of snow depth), snow depth, daily extremes of temperature, gusts, precipitation.
+- **Method:** each section against its own mean in the same month of the same year and kind of day (working day, Saturday, Sunday), so that lines, growth and timetables drop out. Effects by class of weather; uncertainty by
+  resampling whole weeks. Duration by days 0 to 5 after the event.
+- **Split:** Swiss days of 2018 to 2021 fit the effect by class, 2022 to 2026 test them. Germany is a second test: nothing is fitted there.
+- **Classes:** new snow of a day 0, 1 to 5, 5 to 15, 15 to 30, 30 to 50, over 50 cm; daily minimum below -5, -10, -15 °C; daily maximum over 28, 30, 32, 34 °C; gusts over 75, 90, 110 km/h;
+  rain over 30, 50, 80 mm a day. Lines are split at 700 m of height.
+- **Success:** the effect of a class in the test years within the 90 % interval of the fit or within a factor of 1.5.
