@@ -563,6 +563,12 @@ def transport_enabled(region: pathlib.Path) -> bool:
     return tomllib.loads(rules.read_text()).get("couplings", {}).get("transport", {}).get("value", False)
 
 
+def avalanche_enabled(region: pathlib.Path) -> bool:
+    """Whether a region computes the danger levels of the avalanche model (`switches.danger` in avalanche.toml)."""
+    file = region / "avalanche.toml"
+    return file.exists() and tomllib.loads(file.read_text()).get("switches", {}).get("danger", False)
+
+
 TRANSPORT_CODE = ["pipeline/transport_tables.py", "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs",
                   "sim/upstream-game/src/economy2/transport/graph.rs"]
 
@@ -598,7 +604,7 @@ AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "sim/upstream-cli/src/avalanch
 
 def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, wind: pathlib.Path, work: pathlib.Path) -> None:
     """Writes the tables of the avalanche model (docs/modules/avalanche.md) into the package as `avalanche/` and records the section
-    `avalanche` of the manifest. Only for a region that opted in (`[sources] avalanche` or `--avalanche`): the callers check that. The
+    `avalanche` of the manifest. Whether a package gets them, the callers check. The
     flood record stays valid, its key leaves `avalanche/` out. `labels`: folder of the units; `wind`: hourly reanalysis; `work`: rasters.
     With the transport links of the country (install_transport, before this) also the terrain that threatens them."""
     region, common, target = ROOT / "regions" / country, ROOT / "regions/common", out / "avalanche"
@@ -607,6 +613,8 @@ def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, win
     run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/avalanche_tables.py", country,
         "--labels", labels, "--out", work, *(["--links", points] if links else []))
     run(CLI, "avalanche", "build", work, target, "--region", region, "--common", common, "--wind", wind)
+    if (work / "region_names.csv").exists():
+        shutil.copyfile(work / "region_names.csv", target / "region_names.csv")
     if links:
         run(CLI, "avalanche", "links", work, target, "--common", common)
         run(CLI, "avalanche", "extremes", out, target, "--region", region, "--common", common)

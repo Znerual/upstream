@@ -19,6 +19,7 @@
 pub mod column;
 pub mod danger;
 mod fast;
+pub mod problem;
 pub mod release;
 pub mod sun;
 pub mod terrain;
@@ -27,6 +28,7 @@ use std::collections::BTreeMap;
 
 use column::{Slope, Stability, Step};
 use danger::{Law, RegionMeans, RegionSnow};
+use problem::{Behind, ProblemParams};
 use rayon::prelude::*;
 
 /// Values per unit in the weather of a day: precipitation (mm), minimum and maximum temperature (degrees C), vapour pressure (kPa),
@@ -62,6 +64,7 @@ pub struct Params {
     pub summer: [u32; 2],
     /// Months with a danger level.
     pub months: Vec<u32>,
+    pub problem: ProblemParams,
 }
 
 /// What a region adds: the wind over open slopes against the wind of the weather at 10 m, the difference of the solar time, the law.
@@ -92,6 +95,8 @@ pub struct Cell {
 pub struct Region {
     pub id: String,
     pub cells: Vec<(usize, f64)>,
+    /// Release terrain, km2.
+    pub km2: f64,
 }
 
 /// Tables of a package (folder `avalanche/`).
@@ -182,6 +187,7 @@ impl Tables {
                 Some((k, id)) if k.parse() == Ok(regions.len()) => regions.push(Region {
                     id: id.to_string(),
                     cells: Vec::new(),
+                    km2: 0.0,
                 }),
                 _ => return Err(format!("{region_file}: {line}")),
             }
@@ -208,6 +214,7 @@ impl Tables {
                 ));
             }
             r.cells.iter_mut().for_each(|c| c.1 /= sum);
+            r.km2 = sum;
         }
         let mut rose = Vec::new();
         for v in rows(texts[3], rose_file, Self::ROSE)? {
@@ -267,6 +274,9 @@ pub struct CellDay {
     /// Snowfall and rain of the day, mm.
     pub new_snow: f64,
     pub rain: f64,
+    /// Mean temperature of the air, degrees C, and wind on the crests, m s-1.
+    pub air_c: f64,
+    pub crest_wind: f64,
     /// Slopes facing north, east, south and west.
     pub slopes: [SlopeDay; 4],
     /// Water that left the four slopes and snow that sublimated in the drift, mm, sums over the slopes.
@@ -285,6 +295,7 @@ pub struct RegionDay {
     pub means: RegionMeans,
     /// Snowfall of three days, mm.
     pub snow_3d: f64,
+    pub behind: Behind,
 }
 
 /// What a day gives.
@@ -381,9 +392,38 @@ impl Avalanches {
         &self.tables.regions
     }
 
+    /// For every unit the region with most of its release terrain.
+    pub fn unit_regions(&self, units: usize) -> Vec<Option<usize>> {
+        let mut best: Vec<(f64, Option<usize>)> = vec![(0.0, None); units];
+        for (r, region) in self.tables.regions.iter().enumerate() {
+            let mut own: BTreeMap<usize, f64> = BTreeMap::new();
+            for &(c, w) in &region.cells {
+                *own.entry(self.tables.cells[c].unit).or_default() += w * region.km2;
+            }
+            for (u, km2) in own {
+                if km2 > best[u].0 {
+                    best[u] = (km2, Some(r));
+                }
+            }
+        }
+        best.into_iter().map(|b| b.1).collect()
+    }
+
     /// Snow of the slopes of every cell.
     pub fn snow(&self) -> &[[Slope; 4]] {
         &self.snow
+    }
+
+    /// Starts in the middle of a winter whose weather is not known any more: every slope gets the snow of its unit, mm water, as a plain pack
+    /// ([`Slope::lay_settled`]). What the snow remembers of this winter (weak layers, the snowfall of the last days) is missing until new snow brings it.
+    pub fn lay_snow(&mut self, swe_mm: &[f64], day: DayOf) {
+        let bare = self.is_summer(day.day_of_year);
+        for (snow, cell) in self.snow.iter_mut().zip(&self.tables.cells) {
+            let swe = if bare { 0.0 } else { swe_mm[cell.unit] };
+            snow.iter_mut().for_each(|s| s.lay_settled(swe));
+        }
+        self.memory.fill(RegionSnow::default());
+        self.last = Some(day);
     }
 
     /// The last day that was stepped.
@@ -501,9 +541,15 @@ impl Avalanches {
                         .map(|&(c, weight)| (weight, &cells[c].means)),
                 );
                 let snow_3d = means.new_snow + memory.earlier_snow();
+                let before = *memory;
                 let score = self.law.score(&memory.features(day.day_of_year, &means));
+                let level = winter.then(|| self.law.level(score));
                 RegionDay {
-                    level: winter.then(|| self.law.level(score)),
+                    level,
+                    behind: level.map_or(Behind::default(), |level| {
+                        let days = (&self.tables.cells[..], &cells[..]);
+                        problem::behind(&self.params.problem, &region.cells, days, &before, level)
+                    }),
                     score,
                     means,
                     snow_3d,
@@ -539,7 +585,11 @@ fn step_cell(
     let swing = 0.55 * 0.8 * 0.5 * (high - low);
     let clear = (solar / (0.75 * w.sun.flat_mj).max(0.5)).min(1.0);
     let cloud = 1.0 - clear;
-    let mut out = CellDay::default();
+    let mut out = CellDay {
+        air_c: mean,
+        crest_wind: w.wind.iter().map(|w| w.0).sum::<f64>() / STEPS as f64 * cell.crest_wind,
+        ..CellDay::default()
+    };
     for step in 0..STEPS {
         let air_c = mean + if step == 0 { -swing } else { swing };
         let p_step = precipitation / STEPS as f64;

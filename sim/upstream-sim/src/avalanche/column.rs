@@ -43,6 +43,10 @@ pub struct Layer {
     pub age: f64,
 }
 
+/// A plain pack of the middle of a winter ([`Slope::lay_settled`]): share of the water, density, kg m-3, and facets of its layers, from the top. Estimates;
+/// of ten packs this one came back fastest to the danger levels of a winter that was played from its start (docs/research/avalanche.md, section 19).
+const SETTLED: [[f64; 3]; 3] = [[0.3, 220.0, 0.0], [0.4, 280.0, 0.0], [0.3, 300.0, 0.5]];
+
 /// Heat conductivity of snow, W m-1 K-1, from its density.
 #[inline(always)]
 fn conductivity(density: f64) -> f64 {
@@ -155,6 +159,25 @@ impl Slope {
 
     pub fn clear(&mut self) {
         *self = Self::default();
+    }
+
+    /// Replaces the snow by a plain pack for a day in the middle of a winter, topmost layer first: share of the water, density and facets of
+    /// [`SETTLED`], at -2 degrees C and 30 days old; bare below 1 mm.
+    pub fn lay_settled(&mut self, swe: f64) {
+        self.clear();
+        if swe >= 1.0 {
+            for (layer, [share, density, facets]) in self.layers.iter_mut().zip(SETTLED) {
+                *layer = Layer {
+                    swe: swe * share,
+                    density,
+                    facets,
+                    temperature_c: -2.0,
+                    age: 30.0,
+                    ..Layer::default()
+                };
+            }
+            self.count = SETTLED.len();
+        }
     }
 
     /// Joins the two neighbours that differ least; differences deep in the pack count less.
