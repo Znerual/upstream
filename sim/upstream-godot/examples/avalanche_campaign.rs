@@ -113,10 +113,7 @@ fn main() {
     text.push('\n');
     let mut weeks = [Weeks::default(), Weeks::default()];
     let whole = Instant::now();
-    loop {
-        let Some(start) = g.current_date().filter(|d| d.year < end) else {
-            break;
-        };
+    while let Some(start) = g.current_date().filter(|d| d.year < end) {
         let resumed = (late.first().is_some_and(|y| start.year >= *y)
             && matches!(start.month, 12 | 3))
         .then(|| resume(&g))

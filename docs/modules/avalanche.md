@@ -168,6 +168,9 @@ basin is identical with and without the model. Release: the return period of a G
 ## 7. Limits
 
 - The level is a simulation and must be named so; it is not a bulletin.
+- **To 2100** the level falls (days at level 3 and 4 from 69 to 41 per region and winter between 1991 to 2020 and 2081 to 2100), dry problems halve and wet snow moves into the winter. The direction agrees with studies of the Alps. Below 2,000 m the model keeps its wet-snow days, where a Swiss study expects 15 to 20 % fewer, and the rise higher up is too strong
+  (section 19 of the research). The law was fitted on 1993 to 2011.
+- The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
 - Levels 4 and 5 are one level. Level 4 is found on 58 % of its days, with 55 % false alarms, about as well as by the bulletin of the day before.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
@@ -179,5 +182,5 @@ basin is identical with and without the model. Release: the return period of a G
 
 ## 8. Cost
 
-With the release and eight threads, the reference of a normal player machine: 0.11 to 0.13 s for a winter season of 90 days on the 10 km map of Austria (load 13 to 19 on 16 cores), 0.17 to 0.27 s at load 19 to 31. Earlier, without the release: 0.43 s of one core; 0.14 s with all sixteen threads and 0.19 to 0.33 s with three, measured on an overloaded
-machine (load above 20 on 16 cores). Budget: 0.2 s. A save in winter grows from 20.1 to 21.4 MB.
+Austria on the 10 km map, 8 threads: 0.11 to 0.13 s for a winter season of 90 days at load 13 to 19 on 16 cores, 0.22 s at load 32 (once 0.42 s); 0.43 s of one core. Budget: 0.2 s, kept on a machine that is not overloaded. A passive campaign to 2100 takes 2.9 % longer (3,064 against 2,978 s, both at load 30 to 45).
+A save after a winter grows from 20.1 to 21.5 MB, 0.1 MB more with the release.

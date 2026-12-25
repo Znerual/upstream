@@ -767,3 +767,51 @@ The rule tells the problems apart better than chance, but a constant answer agre
 A save keeps two days of generated weather. The start from the snow store was tried with ten packs in the winters 1950 to 1975. One uniform layer gave levels that were 1.3 too low in the first week of March and still 0.5 too low at the end of April, because a pack without a layer boundary has no weak place. Three layers with a faceted base came back
 fastest. Checked on 1976 to 2000: the same level on 47 % of the region days in the first week of December, 83 % in the fourth; 61 % in the first week of March and 79 % in the fourth. The first weeks are too low (0.7 and 0.3 of a level).
 
+### Warming to 2100
+
+One passive campaign on the 10 km map of Austria, seed 1, world path SSP2-4.5 of the game, played from 1950 to 2100 (`examples/avalanche_campaign.rs`). Days from November to April per region and winter; "dry" is new snow, wind slab and old snow, "wet" is wet snow, both as the main problem at level 2 or more.
+
+| Winters | Level 3 and 4 | Level 4 | Dry | Wet | Snow depth December to February, m | Air at the slopes, degrees C |
+|---|---|---|---|---|---|---|
+| 1961 to 1990 | 87.7 | 11.4 | 111 | 30 | 1.06 | -5.4 |
+| 1991 to 2020 | 69.0 | 8.4 | 89 | 35 | 0.91 | -4.3 |
+| 2021 to 2040 | 60.5 | 7.4 | 78 | 38 | 0.89 | -2.9 |
+| 2041 to 2060 | 54.2 | 6.1 | 61 | 40 | 0.76 | -2.3 |
+| 2061 to 2080 | 46.7 | 5.6 | 53 | 38 | 0.73 | -2.5 |
+| 2081 to 2100 | 41.2 | 5.1 | 44 | 39 | 0.66 | -1.6 |
+
+| 1991 to 2020 against 2081 to 2100 | Dry | Wet | Level 3 and 4 |
+|---|---|---|---|
+| 116 regions with a mean height of the release terrain below 2,000 m | 78 to 33 (-57 %) | 38 to 40 (+6 %) | 62 to 35 |
+| 24 regions above | 143 to 96 (-33 %) | 20 to 35 (+73 %) | 104 to 70 |
+
+Wet-snow days move into the winter: December to February from 8 to 21, March and April from 22 to 16. The winter line of 0 degrees C, from the mean air at the slopes (1,650 m) and the lapse rate of the model, rises from about 870 to 1,350 m. The danger already falls within the record, by a fifth between the first two periods.
+
+**Against the literature** (read: Mayer et al. 2024, The Cryosphere 18, 5495; abstract and parts of Castebrunet et al. 2014, The Cryosphere 8, 1673; Eckert et al. 2024, Nat. Rev. Earth Environ. 5, 369, only in its summary for the ISSW 2024):
+
+| Statement of the source | Model | Agreement |
+|---|---|---|
+| Swiss Alps, December to May: days with dry-snow avalanches fall at all heights, 45 to 65 % by the end of the century under RCP8.5 | -51 % on the path of the game, which is milder | direction yes; the size is at the upper end |
+| Days with wet-snow avalanches rise above 2,300 m, 5 to 20 % under RCP2.6 and RCP4.5, 10 to 30 % at the peak under RCP8.5 | +73 % in the high regions | direction yes, **much too strong** |
+| They **fall** below 2,300 m, 15 to 20 % (RCP2.6 and RCP4.5), 50 to 60 % (RCP8.5) | +6 % below 2,000 m, with a peak around 2040 to 2060 | **no** |
+| Wet-snow avalanches come earlier in the winter | yes | yes |
+| All avalanche days: less than 10 % to 60 % fewer | level 3 and 4: -40 % | within the range |
+| French Alps: 20 to 30 % less activity, most in spring and at low altitude; in winter more at high altitude by wet snow | the same order by height; spring falls | direction |
+
+- More wet-snow avalanches at **middle** heights are thus not what the Swiss study expects; it expects them above 2,300 m.
+- The numbers do not count the same thing: a level and a main problem of a region are not avalanche days at a station, and this is one campaign with one seed, not an ensemble.
+- The law of the level was fitted on 1993 to 2011. In a warmer climate it works outside the weather it was fitted to; the fall in the level is a result of the model, not a checked forecast.
+- The model names wet snow from a mean liquid water of 1 % and has no check of the wet snow at low heights. It probably gives too many wet days there.
+
+### Cost and saves
+
+| Quantity | Result |
+|---|---|
+| Season of 90 winter days, 8 threads | 0.11 to 0.13 s at load 13 to 19; 0.22, 0.22 and 0.42 s at load 32 on 16 cores |
+| Campaign 1950 to 2100, 8 threads, both runs at the same time, load 30 to 45 | 3,064 s with and 2,978 s without: +86 s, 2.9 %; processor time 2,159 against 1,971 s |
+| Median winter season in it | 4.85 s with, 4.65 s without; paired difference 0.15 s (noise of the pairs: 0.1 s in summer, when the model hardly works) |
+| Save after a winter, Austria | 21.49 MB against 20.09 MB |
+
+So the budget of 0.2 s for a winter season holds on a machine that is not overloaded, and narrowly misses it at load 32.
+
+**Nothing else changes.** Two saved campaigns with the same package, once with and once without the danger level, hold the same bytes in everything but the state of the model, the levels in the report of the last season and one line of the season report (Austria 12 and 4 seasons, Ybbs 560 and 30).
