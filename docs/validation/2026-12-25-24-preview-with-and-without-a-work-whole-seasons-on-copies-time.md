@@ -26,7 +26,7 @@ The copy without the quality chain gives the same figures as the complete copy. 
 In summer 2022, after 289 seasons and with the tables of the economy in force, on a machine with more to do than it has threads (load 21 to 25): first result 4.3 s for wells and reservoir, 3.5 s for levees, 7.3 s for the plant, 8.5 s for fish passes; three courses 7 to 9 s, 16 s and 19 s. The machine was never free, so the times of an idle one are not known.
 
 The budget was 3 s. The first course keeps it for works on the water, and misses it by up to 1 s for river works. Three quarters of a season is the basin step, which gains nothing from more threads here. The ensemble it replaces took 9.1 to 9.4 s on the main thread.
-The main thread is busy for the copies only, about 0.1 s; after that the longest frame on Austria was 16 ms (headless). Peak memory of the process rises from 2.4 to 4.0 GB while three courses are played.
+The main thread is busy for the copies only, about 0.1 s; after that the longest frame on Austria was 16 ms (headless). With the map drawn in software on the overloaded machine (load 28) the longest frame was 0.8 s without a preview and 0.9 to 1.4 s with one; the first result then took 8 to 10 s. Peak memory of the process rises from 2.4 to 4.0 GB while three courses are played.
 
 **Results** at unit 200 (1,255 people, Niederösterreich) from winter 1950/51, three courses:
 
