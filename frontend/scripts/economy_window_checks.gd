@@ -234,6 +234,8 @@ func _tables(economy, panels) -> void:
 func _firms(economy, panels) -> void:
 	economy.tab = "firms"
 	economy.failures = [[2030.0, "Musterwerk 1 GmbH", false, "Chemicals", "Tirol"], [2031.0, "Alfels Werke GmbH", true, "Chemicals", "Tirol"]]
+	for i in 12:
+		economy.failures.append([2032.0 + i, "Alfels Werke GmbH", true, "Chemicals", "Tirol"])
 	economy._open["failures"] = true
 	economy.Language.add_names(PackedStringArray(["Alfels Werke GmbH"]))
 	economy._cache["season"]["time"] += 100.0

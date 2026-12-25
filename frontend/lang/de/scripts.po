@@ -2468,6 +2468,10 @@ msgid "Earlier failures (%d)"
 msgstr "Frühere Insolvenzen ({1})"
 
 #: frontend/scripts/economy.gd
+msgid "The latest %d:"
+msgstr "Die letzten {1}:"
+
+#: frontend/scripts/economy.gd
 msgid "Insolvent and founded"
 msgstr "Insolvent und gegründet"
 

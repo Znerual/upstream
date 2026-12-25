@@ -61,6 +61,7 @@ const MAPS := {
 const WATER_TOOLS := ["reservoir", "wells", "pipeline", "treatment", "desalination", "emergency_power", "elevated_storage", "infiltration_basin", "injection_well", "bank_filtration"]
 const FLOOD_TOOLS := ["flood_protection", "floodplain", "storm_water", "reservoir"]
 const FIRM_ROWS := 25
+const FAILURE_ROWS := 12
 ## Least loss worth a mention, million EUR (the pages of the chain of causes begin at a loss of 1 million).
 const LEAST_LOSS := 0.05
 ## Years of the fan.
@@ -804,7 +805,9 @@ func _fill_failures(box: Control, f: Dictionary) -> void:
 	if list == null:
 		return
 	before.reverse()
-	for e in before.slice(0, 30):
+	if before.size() > FAILURE_ROWS:
+		Style.text(list, "The latest %d:" % FAILURE_ROWS, "small", true)
+	for e in before.slice(0, FAILURE_ROWS):
 		Style.text(list, "%d: %s" % [int(e[0]), firm_name(e[1], e[2])], "label", true)
 		Style.text(list, "%s, %s" % [e[3], e[4]], "small", true)
 
