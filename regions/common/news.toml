@@ -204,6 +204,8 @@ story = "Trains stood still, pumps stopped and factories sent their workers home
 [[kind]]
 id = "failure"
 label = "Insolvency"
+after_supplier = "It had lost deliveries after its supplier {cause} failed."
+after_customer = "It had lost orders after its customer {cause} failed."
 tone = -0.6
 weight = 2
 threshold = 0.0

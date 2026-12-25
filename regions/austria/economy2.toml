@@ -4,6 +4,11 @@
 # Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
 enabled = false
 
+# The synthetic firm network (docs/modules/economy.md, section 6b) as one switch: failures of named firms pass to their customers
+# over links with shares of their own, and the customers leave a failed supplier slowly (chains.enabled, chains.share_by_link and
+# chains.slow_links of the common table). Illustrative, not calibrated: no source names the suppliers of Austrian firms.
+firm_network = false
+
 # Replaces rules of the common table, same layout, e.g.
 # [replace.trend_source]
 # value = "ageing_report"

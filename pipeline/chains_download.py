@@ -11,6 +11,10 @@ Folders (each with a SOURCE.txt: address, date, licence sentence and checksum of
   Austria declares at eight digits).
 - economy-stocks: Annual Business Survey of the United Kingdom, sections A to S (Office for National Statistics; Open Government
   Licence v3.0): turnover and stocks at the beginning and the end of the year by division, 2008 to 2024.
+- economy-criticality: reproduction package of Pichler, Pangallo, del Rio-Chanona, Lafond and Farmer (2022), Forecasting the
+  propagation of pandemic shocks with a dynamic input-output model (Zenodo 7113762, CC BY 4.0), 560 MB: the ratings of every input
+  of every industry as critical, important or not (survey of IHS Markit analysts) and the stocks by industry. Only on request
+  (`--folders economy-criticality`).
 - economy-ted: award notices of the Tenders Electronic Daily of the European Union, yearly files (free reuse for commercial and
   non-commercial purposes, legal notice of ted.europa.eu); only with --ted, 90 to 110 MB a year.
 
@@ -57,6 +61,24 @@ SOURCES: dict[str, tuple[str, dict[str, str]]] = {
         {
             "abssectionsas.xlsx": "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/business/businessservices/datasets/"
             "uknonfinancialbusinesseconomyannualbusinesssurveysectionsas/current/abssectionsas.xlsx",
+        },
+    ),
+}
+# Large, and read by no step of the package: only with --folders.
+ON_REQUEST: dict[str, tuple[str, dict[str, str]]] = {
+    "economy-criticality": (
+        ("Pichler, Pangallo, del Rio-Chanona, Lafond and Farmer 2022, reproduction code and data for 'Forecasting the propagation of "
+        "pandemic shocks with a dynamic input-output model', Zenodo record 7113762; licence field of the record: Creative Commons "
+        "Attribution 4.0 International."),
+        {"covid19inputoutput.zip": "https://zenodo.org/api/records/7113762/files/covid19inputoutput.zip/content"},
+    ),
+    "economy-materials": (
+        ("U.S. Census Bureau, Annual Survey of Manufactures 2021, tables AM1831BASIC01 and AM1831IVAL (inventories by stage of "
+        "fabrication and cost of materials by NAICS industry); a work of the United States government, in the public domain "
+        "(17 U.S.C. 105)."),
+        {
+            "AM1831BASIC01.zip": "https://www2.census.gov/programs-surveys/asm/data/2021/AM1831BASIC01.zip",
+            "AM1831IVAL.zip": "https://www2.census.gov/programs-surveys/asm/data/2021/AM1831IVAL.zip",
         },
     ),
 }
@@ -122,7 +144,7 @@ def main() -> None:
     if args.out.resolve() != args.out.absolute() and args.out == RAW:
         sys.exit(f"{RAW} is a link: give --out, so that nothing is written through it")
     for name in (args.folders.split(",") if args.folders else SOURCES):
-        licence, files = SOURCES[name]
+        licence, files = (SOURCES | ON_REQUEST)[name]
         print(name, flush=True)
         fetch(args.out / name, licence, files)
     if args.ted:

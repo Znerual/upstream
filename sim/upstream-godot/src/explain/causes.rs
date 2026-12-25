@@ -610,6 +610,23 @@ impl Builder<'_, '_> {
                 open: String::new(),
             });
         }
+        // The products whose imports did not arrive (`foreign.rs`).
+        let imports = v.losses.imports.iter().filter(|i| i.0 == cell);
+        for (_, product, x) in imports.take(MOST) {
+            let Some(code) = v.products.get(*product) else {
+                continue;
+            };
+            let industry = self.ctx.text(&format!("industry.{code}"), &[]);
+            page.links.push(Link {
+                id: String::new(),
+                text: self.ctx.text("link.import", &[("industry", &industry)]),
+                value: self.ctx.text("meur", &[("n", &meur(*x))]),
+                share: Some(x / all.max(1e-9)),
+                source: Source::Estimated,
+                units: Vec::new(),
+                open: String::new(),
+            });
+        }
         if rest >= 0.05 {
             page.rest = self.ctx.text("loss_of.others", &[("n", &meur(rest))]);
         }

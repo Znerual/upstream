@@ -257,6 +257,9 @@ pub struct Losses {
     /// Share of the output of the season that a customer with a link to a failed firm loses: `(node, share)` (`chains.rs`).
     #[serde(default)]
     pub customers: Vec<(usize, f64)>,
+    /// Loss of a cell by imports that did not arrive, `(cell, product, million EUR)`, by falling loss (`foreign.rs`).
+    #[serde(default)]
+    pub imports: Vec<(usize, usize, f64)>,
 }
 
 /// Cells and links that [`Losses`] names, and the least part of the sum of all losses that is worth a name.
@@ -305,6 +308,15 @@ impl Losses {
             .map(|((c, node), x)| (*c, *node, x * scale))
             .collect();
         out.customers = loss.customers.iter().map(|(k, x)| (*k, *x)).collect();
+        out.imports = loss
+            .imports
+            .iter()
+            .filter(|x| *x.1 >= LOSS_SHARE * all)
+            .map(|((c, i), x)| (*c, *i, x * scale))
+            .collect();
+        out.imports
+            .sort_by(|a, b| b.2.total_cmp(&a.2).then((a.0, a.1).cmp(&(b.0, b.1))));
+        out.imports.truncate(LOSS_LINKS);
         out.direct_meur *= scale;
         out.total_meur *= scale;
         let parts = out.cells.iter_mut().flat_map(|c| c.1.iter_mut());
@@ -1111,10 +1123,19 @@ pub fn step(
         .firms
         .step(&mut s.firms, &conditions, s.active, &r.firms);
     if r.chains.enabled.get() {
-        let failed: Vec<usize> = q.failures.iter().map(|f| f.named).collect();
+        // Without the capacity bound every failed firm loses what no competitor takes over at once. With it a failed firm is
+        // continued or closed as a whole, and only a closed one is followed; the firm layer counts the mean of both.
+        let bound = r.chains.capacity_bound.get();
+        let lost = 1.0 - r.firms.takeover_share.get();
+        let failed: Vec<usize> = q
+            .failures
+            .iter()
+            .filter(|f| !bound || chains::liquidated(s.names_seed, f.named, f.generation, lost))
+            .map(|f| f.named)
+            .collect();
         s.chains.step(
             &failed,
-            1.0 - r.firms.takeover_share.get(),
+            if bound { 1.0 } else { lost },
             r.firms.recovery_per_quarter.get(),
             r.chains.least_closure.get(),
         );

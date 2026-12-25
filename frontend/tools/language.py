@@ -57,7 +57,7 @@ TABLES = {
     "common/stations.toml": {"name"},
     "common/treaties.toml": {"name", "explain"},
     "common/views.toml": {"name", "description", "note"},
-    "common/news.toml": {"label", "headline", "deck", "story"},
+    "common/news.toml": {"label", "headline", "deck", "story", "after_supplier", "after_customer"},
     "common/world_events.toml": {"label", "headline", "deck", "story", "reason"},
     "austria/catchment_titles.toml": {"*"},
     "austria/market.toml": {"index_name"},
