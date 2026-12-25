@@ -133,7 +133,8 @@ build_main() {
     source="$cache/source"
     rm -rf "$source"
     mkdir -p "$source" "$to"
-    git archive "$base" | tar -x -C "$source"
+    # With the time of now: an archive has the time of the commit, and after a build of an older main cargo would take the new sources as built.
+    git archive "$base" | tar -xm -C "$source"
     CARGO_TARGET_DIR="$cache/target" cargo build --release --manifest-path "$source/Cargo.toml" -p upstream-godot --bin save_check || return 1
     rm -rf "$to/regions"
     cp -r "$source/regions" "$to/regions"
