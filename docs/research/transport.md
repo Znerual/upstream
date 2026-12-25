@@ -332,7 +332,7 @@ The same national tonnes (326 million t in 13 groups) were split once by the val
   product also holds dear minerals that do travel far.
 - The comparison of phase 0 was also unfair: it set all trade between states against trips above 50 km, but trips between Vienna and Lower Austria are shorter.
 - The distance model is no measurement. It puts only 1 % of the stone above 50 km, against 10 % in the statistics, so the truth lies between the two.
-- As decided, the trade table stays. The transport tonnes use the distance model.
+- As decided, the trade table stays. The transport tonnes use the distance model. (Since section 14 the tonnes are the prior of the trade in these two groups.)
 
 ### Closures
 
@@ -640,6 +640,37 @@ the national road freight of Eurostat has tonnes by group of goods and distance 
   other (self-supply 80 % against 62 to 64 %) and are models themselves, so they do not decide.
 - **Lorry counts** at the passes stay a check only.
 
+### Result
+
+**The form of the distance function: not adopted.** In 2016 to 2021 the square root has the share above 150 km better (error 1.8 against 2.9 points), but not the mean haul (9.7 against 9.5 %). The protocol asked for both, so the freight model keeps
+the exponential. For the two groups in question the choice does not matter: 12.4 % between states with either form for stone, 23 and 22 % for glass and cement.
+
+**The tonnes between states are stable over ten years:**
+
+| Share of the tonnes at home that goes to another state, % (exponential) | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Stone, gravel | 12.8 | 11.8 | 12.6 | 11.8 | 12.9 | 12.8 | 12.3 | 11.3 | 11.7 | 11.4 |
+| Glass, cement | 21.6 | 22.3 | 23.0 | 23.6 | 19.8 | 21.8 | 21.6 | 22.6 | 20.6 | 19.6 |
+
+Stone meets the mark of 3 points between the years (1.6). **Glass and cement miss it** (4.0 points). They are adopted all the same, against the letter of the protocol: the mark was set without a look at the size of the change, and the
+old table is 20 points away from every one of the ten years. Whoever wants the strict reading removes `C23` from `split.freight`.
+
+**What changes in the trade table** (`split.freight` in `regions/common/economy2.toml`; the tonnes by road between the states replace the gravity prior, then the usual fit to supply and use):
+
+| Sold to other states, % of the domestic supply | Gravity | Tonnes as prior | Tonnes alone | Least possible with the supply and use of the model |
+|---|---|---|---|---|
+| Stone, gravel, ores, oil and gas (B) | 45.1 | 37.2 | about 12 | 28 |
+| Glass, cement (C23) | 42.0 | 36.2 | about 22 | 14 |
+
+- **The rest of the gap does not lie in the prior.** The model places the supply of B by jobs and value added and its use by the industries that buy it. With these two margins at least 28 % must cross a border, whatever the prior. The
+  product also holds oil, gas, salt and ores, which do travel far and hardly by lorry. In tonnes the table still gives about 66 million t for the two groups, against 80 before and 27 in the distance model: about a quarter of the excess is gone. So the
+  transport tonnes keep coming from the distance model.
+- **References.** Against the regional tables (Rokicki et al.) nothing moves: sales error 17.0 points before and after, inputs 6.8 and 6.8, by state 2.7 and 2.7 (3.5 to 3.4 for inputs). The two products are 1 % of the domestic sales.
+- **Loss propagation** (entry 2026-12-25-02, total over direct loss): a flood that closes a fifth of a state 0.74 to 0.87, unchanged. Manufacturing of one state closed: unchanged within 0.01 in eight states, **Tyrol 1.16 to 1.49**. Its buyers of glass and
+  cement now depend more on their own state, and a missing critical input stops them.
+- **Other goods.** For food the distances say 49 to 53 % between states against 41 % in the table, for metals 28 to 32 against 27. They are not used: these goods are lifted several times, and a trip from a warehouse is no sale.
+
+
 ## 15. Place and day of debris flows on the lines
 
 ### Protocol, written before the test
@@ -656,3 +687,66 @@ of the area, the usual first number to tell torrents with debris flows from othe
   B178 Erpfendorf to Lofer). Measure: factor at the place (mean of the line within 2 km) over the mean factor of all kilometres of that mode.
 - **Adopted** if both groups have a mean ratio of at least 1.5, and random places on the lines reach the mean of all places in less than 5 % of 10,000 draws.
 - **The day** is not tested again: hourly windows of the rain cascade were tested on 2026-12-18 and found fewer events than daily sums, because the cascade draws the hours at random.
+
+### Result
+
+| Test | Result | Mark |
+|---|---|---|
+| Events 1993 to 2023 in the steepest fifth of the area | 82 % (938 events, fit on 1,676) | reported |
+| Mean factor at the five dated hits over the lines | 2.2 (Pettneu 4.1, Bad Hofgastein 4.1, Rottenmann 2.0, Wartberg 0.7, Retznei 0.0) | 1.5, met |
+| Mean factor at the sections of June 2013 | 3.2 (six of seven; the line at Obertraun is not in the graph) | 1.5, met |
+| Random places that reach the mean of the eleven | none of 10,000 draws | below 5 %, met |
+
+**Adopted.** `debris_km` in `transport/link_units.csv` is the km in the open times the factor (`paths.ruggedness_factors`); a package without the column counts every km the same. The rate is set again on June 2013: 5 hits on 981 weighted km,
+0.005 per weighted km. It gives 0.0099 closures a year and link (0.011 before) and 9.7 hits on railways in 2012 to 2021 without June 2013, against five known ones.
+
+**The gain is smaller than the table says.** The rule only acts on units of at least 700 m, and most of the difference between lowland and mountains is in that limit already. Among the lines on these units the ten places in them have 1.4 times the mean
+factor, the six of June 2013 1.5 times. Retznei lies below 700 m and cannot be hit at all.
+
+**The day stays chance.** At none of the five places was the rule met on the day of the hit or the two days before. What the hazards module would need:
+
+1. **Rain by the hour from observations**, not from the cascade: the storms that release a torrent last one to three hours over a few km2. The analysis INCA of GeoSphere has such a resolution (from knowledge); its archive and licence were not checked. In the forecast part
+   of a campaign no such rain exists, so there a rate per season (from days with strong convection) is the honest form, not a day.
+2. **The catchments of the torrents** (1 to 10 km2) with their outlets on the lines instead of units of about 100 km2. The control service publishes catchments (those of avalanches are in use, CREDITS row 81); its torrent layer and the terms were not checked. A catchment from the 200 m elevation model
+   is too coarse; the 10 m model of the states would do.
+3. **Loose material by geology** in each catchment, and the works in it (check dams, basins), which decide whether an event reaches the line. The factor here has the slope only.
+
+## 16. Small passes and the Tauern, one more look
+
+The lorry counts and pass tonnes were used as a check only; nothing was fitted to them.
+
+- **Reschen (4 times the record).** 2.0 of the 2.4 million t are trade between Verona and four places: Landeck 0.86, Bludenz 0.42, Dornbirn 0.41, Feldkirch 0.26. The border trade is known by state and by country, but not by pair. The model spreads
+  it by distance, so the nearest places get the most. Landeck to Verona alone is more than the whole record of the pass. Only a table of loading and unloading by region and foreign region would settle it (the open tables of Eurostat have none for Austria).
+- **Felbertauern (2 times).** Half of the tonnes start or end at the single node Lienz. The survey is thin there: the tonnes loaded in East Tyrol are 2.7 million t in 2023 and 4.1 in 2024. Not to be fixed with a route cost.
+- **Tauern (0.69) and Brenner (0.79).** The Swiss passes carry 34 % of the road freight between Germany and Italy in the model, against 16 % (2004). Tested as a cause: Swiss tolls times 1.5 and 2.5.
+
+| Swiss toll times | Swiss share, % | Brenner | Tauern | Reschen | Felbertauern |
+|---|---|---|---|---|---|
+| 1 | 34 | 0.79 | 0.69 | 3.78 | 1.98 |
+| 1.5 | 29 | 0.85 | 0.69 | 3.87 | 1.99 |
+| 2.5 | 18 | 0.97 | 0.68 | 4.23 | 1.99 |
+
+A dearer Switzerland repairs the Brenner and leaves the Tauern as it is. The Tauern therefore lacks trade between Germany and the south-east, not a better route. The factor of 2.5 has no source and was not adopted. **The views keep hiding the tonnes of small passes.**
+
+## 17. Plan for the real network (roadmap item 28), not built
+
+**What it would improve.** Detours inside a corridor: today a closed link is closed for its whole length, although a parallel state road often passes the spot. Places of closures: a flood closes a road section between two junctions, not a
+corridor. Costs of closures on small passes per lorry. **What it would not improve:** the tonnes on the Reschen, Felbertauern and Tauern (section 16), which fail for lack of pairs, not of roads. That was the first reason to want the network, and it does not hold.
+
+**Data.** The network is here: GIP routing export, CC BY 4.0, functional classes 0 to 2 and railways (`data/raw/transport-gip`), 124,559 links. Missing: class 3 roads, which many real detours use (same source); limits of weight, height and hazardous goods (the GIP
+export has access by vehicle class only); roads abroad (OpenStreetMap, ODbL, would put its share-alike on the tables; the great circles stay otherwise).
+
+**Contraction, measured.** The part open to lorries has 74,696 nodes and 78,525 edges. Without dead ends and with chains joined, **5,491 junctions and 8,380 edges** remain, 14 times fewer nodes. Sixty origins then cost 29 ms per draw (SciPy, shared processor, direction and tolls left out)
+against 182 ms before. Sixteen draws cost about 0.5 s: still ten times the budget of 35 ms.
+
+**Precomputed routes.** All sets of closed links cannot be computed in advance; single closures can.
+
+1. In the pipeline: the routes of all pairs and draws without a closure, and for each edge the pairs whose route uses it.
+2. For each group of edges that the triggers can close together (a corridor in a unit, 809 in `link_units.csv`), the new routes of the affected pairs only, stored as the change of cost and tonnes by corridor. Computing: 809 times at most 0.5 s, some seven minutes on one core.
+3. In the game: a season with one closed group reads its row. With several groups that share no pair the rows add up. When pairs are shared, a search runs for these pairs alone; its time is the open question and needs a prototype before the decision to build.
+
+**Steps:** (1) contraction and tables in the pipeline, with the present corridor results as a test: same national tonne-kilometres within 5 %; (2) prototype of the search for shared pairs, stop if the worst season is above 35 ms; (3) closures by section from the flood maps, slopes and snow; (4) loads
+back onto the corridors, so that views and saves keep their links; (5) counting stations as a held-out check.
+
+**Recommendation: later, and only for the closures.** The step pays when works of the player on single sections (galleries, raised roads) come, because these need places. For the national economy it changes little: closures cost about EUR 1 M a season in the mean, and the
+uncertain parts are the days and lengths of the closures. The better investment before it is the STATcube table of road freight by pair of states and the closure logs, both with the owner.

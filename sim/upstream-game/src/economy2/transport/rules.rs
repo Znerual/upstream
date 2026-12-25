@@ -29,6 +29,10 @@ pub struct Paths {
     pub water_kmh: f64,
     pub tunnel_grade: ByLand,
     pub tunnel_cover_m: f64,
+    /// Radius of the ruggedness of the slopes above a line, m; upper limits of its classes and the factor of the debris flows in each.
+    pub ruggedness_radius_m: f64,
+    pub ruggedness_limits: Vec<f64>,
+    pub ruggedness_factors: Vec<f64>,
     pub status: Status,
     pub source: String,
 }
@@ -161,6 +165,10 @@ pub fn parse(text: &str) -> Result<TransportRules, String> {
             r.paths.return_periods.windows(2).all(|w| w[0] < w[1])
                 && r.paths.return_periods.first().is_some_and(|x| *x > 0.0),
             "paths.return_periods must rise",
+        ),
+        (
+            r.paths.ruggedness_factors.len() == r.paths.ruggedness_limits.len() + 1,
+            "paths.ruggedness_factors must have one value more than the limits",
         ),
         (
             !c.snow_days.value.is_empty(),

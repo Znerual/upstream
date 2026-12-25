@@ -91,6 +91,10 @@ No measured table of the trade between the states is open to a program (the frei
 - `[split] trade_prior` (`gravity`, `table`, `radiation`) and `exponents` (by product or prefix) choose another prior when the package is built; `table` reads `state_trade.csv` of the inputs. With the table of PBL the loss of a flood in one state is 0.84 to 0.91 times
   the direct loss instead of 0.74 to 0.87, because the other states replace less.
 
+- **Heavy goods follow the tonnes** (`[split] freight`, since 2026-12-25-61): stone, gravel and ores (B) and glass and cement (C23) take the tonnes by road between the states (`state_road.csv` of the inputs, `upstream-cli transport states`) as the
+  prior; the fit to supply and use follows as for the others. They sell 37 and 36 % to other states instead of 45 and 42 %. In tonnes it would be 12 and 22 %; the rest comes from the place of supply and use in the model. Without the transport data the gravity prior
+  stays (`docs/research/transport.md`, section 14).
+
 ## 3. Business cycle (`cycle.rs`, `estimate.rs`)
 
 One step per quarter, deviations from the means of the record, estimated by least squares on 1995Q4 to 2026Q3 without 2020 and 2021:

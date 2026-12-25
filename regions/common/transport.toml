@@ -12,6 +12,12 @@ rail_kmh = 51.0
 water_kmh = 10.0
 tunnel_grade = { road = 0.06, rail = 0.035 }
 tunnel_cover_m = 30.0
+# Slopes above a line: height of the highest cell within the radius over the cell of the line, by the root of the area of the circle (after
+# Melton 1965). Factor of the debris flows by class, mean of the country 1: density of the dated debris flows of the torrent cadastre
+# (BFW / WLV) 1961 to 1992 in ten classes of equal area; 1993 to 2023 held out (docs/research/transport.md, section 15).
+ruggedness_radius_m = 3000.0
+ruggedness_limits = [0.009, 0.016, 0.025, 0.040, 0.059, 0.080, 0.103, 0.132, 0.172]
+ruggedness_factors = [0.0, 0.01, 0.02, 0.05, 0.11, 0.28, 0.55, 1.35, 2.20, 5.41]
 status = "estimated"
 source = "0.3 m of water closes a road: Pregnolato et al. 2017. Lorries: 80 km/h limit. Railway freight 51 km/h: LowCarb-RFC working paper 15-2018, table 16. Grades: usual upper limits for main lines, judgement."
 
@@ -69,8 +75,8 @@ motorway_share = { value = 0.8, status = "game design", source = "Class of a lin
 [closures]
 # A flood closes a link when more than this many km in the open are under water beyond its protection.
 flood_km = { value = 0.2, status = "estimated", source = "Two cells of the 100 m flood maps." }
-# A debris flow in a unit hits a link with the chance 1 - exp(-rate x km in the open of the link in the unit).
-debris_per_km = { value = 0.02, status = "estimated", source = "June 2013: the rule was met in 66 units with 282 km of road and railway in the open, and five lines are known to have been hit, 0.018 per km. 2012 to 2021 without that month: 8.5 hits expected on railways, five dated ones are known, and the rule was met at none of the five places and days (docs/research/transport.md, section 13): the frequency has the right size, the place and day of a single hit are chance." }
+# A debris flow in a unit hits a link with the chance 1 - exp(-rate x km in the open of the link in the unit, weighted by the slopes above it).
+debris_per_km = { value = 0.005, status = "estimated", source = "June 2013: the rule was met in 66 units with 282 km of road and railway in the open, 981 km with the factors of the slopes above (paths.ruggedness_factors), and five lines are known to have been hit, 0.0051 per weighted km. 2012 to 2021 without that month: 9.7 hits expected on railways, five dated ones are known, and the rule was met at none of the five places and days (docs/research/transport.md, section 15): the frequency has the right size, the steep places are hit more often, the day of a single hit is chance." }
 snow_3d_mm = { value = 95.0, status = "estimated", source = "Fitted to the closures of the Arlberg railway in the winters 2017/18 to 2020/21 (docs/research/transport.md, section 10). Held out: 1998/99 found, 2011/12 missed." }
 snow_min_elevation_m = { value = 1200.0, status = "published", source = "Schweizer et al. 2008: avalanches that reach a pass road; mean elevation of the unit." }
 least_open_km = { value = 0.2, status = "game design", source = "A link that has less in the open in a unit is not hit there." }

@@ -513,7 +513,8 @@ def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> 
 ECONOMY_CODE = ["pipeline/economy_tables.py", "pipeline/chains_tables.py", "pipeline/economy_firms.py", "sim/upstream-cli/src/economy_cmd.rs",
                 "sim/upstream-game/src/economy2/tables.rs", "sim/upstream-game/src/economy2/split.rs",
                 "sim/upstream-game/src/economy2/estimate.rs", "sim/upstream-game/src/economy2/foreign.rs",
-                "sim/upstream-game/src/economy2/partners.rs"]
+                "sim/upstream-game/src/economy2/partners.rs", "sim/upstream-game/src/economy2/trade.rs", "pipeline/transport_tables.py",
+                "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs"]
 
 
 def economy_enabled(region: pathlib.Path) -> bool:
@@ -541,9 +542,19 @@ def install_economy(out: pathlib.Path, country: str, force: bool = False) -> Non
             print("economy: no tables of the imports by product (pipeline/chains_download.py), so the package has no trade with other countries")
     units = ROOT / "data/processed" / country / "economy" / f"units-{out.name}.csv"
     run(*script, "--package", out, "--units", units)
+    # Tonnes by road between the states: the trade of the heavy goods (`split.freight` of economy2.toml).
+    region, freight = tables.parent, ROOT / "data/processed" / country / "economy/road"
+    if (region / "transport.toml").exists() and all((ROOT / f"data/raw/transport-{k}").exists() for k in ("gip", "eurostat", "comext")):
+        run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/transport_tables.py", country,
+            "--package", out, "--out", freight)
+        run(CLI, "transport", "states", freight, inputs / "state_road.csv", "--region", region, "--common", ROOT / "regions/common")
+    else:
+        (inputs / "state_road.csv").unlink(missing_ok=True)
+        print("economy: no data/raw/transport-*, the trade between the states has no tonnes (pipeline/transport_download.py)")
     run(CLI, "economy", "build", inputs, target, "--region", tables.parent, "--common", ROOT / "regions/common",
         "--year", tomllib.loads(tables.read_text())["year"], "--units", units)
     read = [tables, tables.with_name("economy2.toml"), ROOT / "regions/common/economy2.toml", units, *sorted(inputs.glob("*.csv"))]
+    read += [p for p in (region / "transport.toml", ROOT / "regions/common/transport.toml") if (inputs / "state_road.csv").exists()]
     file = out / MANIFEST
     manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
     manifest.setdefault("exporters", {})["economy"] = {

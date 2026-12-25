@@ -576,9 +576,10 @@ fn closures(args: &[String]) -> Result<()> {
         "link_units.csv",
         &read(&Path::new(dir).join("link_units.csv"))?,
     )?;
-    let (unit, km, link) = (
+    let (unit, km, weighted, link) = (
         table.numbers("unit")?,
         table.numbers("open_km")?,
+        table.numbers("debris_km")?,
         table.column("link")?,
     );
     for row in 0..table.len() {
@@ -590,6 +591,15 @@ fn closures(args: &[String]) -> Result<()> {
             }
         }
     }
+    let sum: f64 = (0..table.len())
+        .filter(|r_| of_june.contains(&(unit[*r_] as u32)) && km[*r_] > r.least_open_km.value)
+        .filter(|r_| !table.text(*r_, link).starts_with("water"))
+        .map(|r_| weighted[r_])
+        .sum();
+    println!(
+        "June 2013: {sum:.0} km weighted by the slopes above, {:.4} hits per weighted km",
+        5.0 / sum
+    );
     println!(
         "June 2013: debris-flow rule met in {} units with {:.0} km of road and {:.0} km of railway in the open; the five lines known to be \
          hit give {:.3} hits per km",
@@ -605,7 +615,7 @@ fn closures(args: &[String]) -> Result<()> {
         let l = t.graph.link(table.text(row, link))?;
         if t.graph.links[l].mode == Mode::Rail && km[row] > r.least_open_km.value {
             for (day, _) in all.debris.iter().filter(|x| x.1 == unit[row] as u32) {
-                met.entry(l).or_default().push((*day, km[row]));
+                met.entry(l).or_default().push((*day, weighted[row]));
             }
         }
     }
@@ -621,8 +631,8 @@ fn closures(args: &[String]) -> Result<()> {
         let km: f64 = near
             .filter(|x| (day - 2..=day).contains(&x.0))
             .map(|x| x.1)
-            .sum();
-        println!("  {name} hit on {date:?}: the rule was met on {km:.1} km of it");
+            .fold(0.0, |a, b| a + b);
+        println!("  {name} hit on {date:?}: the rule was met on {km:.1} weighted km of it");
     }
     let expected = |from: i32, to: i32| -> f64 {
         met.values()

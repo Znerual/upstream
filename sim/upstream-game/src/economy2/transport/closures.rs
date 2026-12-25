@@ -56,6 +56,8 @@ struct Part {
     link: usize,
     unit: u32,
     open_km: f64,
+    /// Km in the open times the factor of the slopes above for debris flows.
+    debris_km: f64,
     /// Km under water by return period.
     wet: Vec<f64>,
 }
@@ -116,6 +118,8 @@ impl Exposure {
         let t = Csv::parse("link_units.csv", text)?;
         let link = t.column("link")?;
         let (unit, open) = (t.numbers("unit")?, t.numbers("open_km")?);
+        // Packages of before 2026-12-25 have no terrain above the lines: every km counts the same.
+        let debris = t.numbers("debris_km").unwrap_or_else(|_| open.clone());
         let years = &rules.paths.return_periods;
         let wet = years
             .iter()
@@ -127,6 +131,7 @@ impl Exposure {
                     link: graph.link(t.text(r, link))?,
                     unit: unit[r] as u32,
                     open_km: open[r],
+                    debris_km: debris[r],
                     wet: wet.iter().map(|w| w[r]).collect(),
                 })
             })
@@ -192,7 +197,7 @@ impl Exposure {
             .collect()
     }
 
-    /// Links in the open in a unit, with their km there.
+    /// Links in the open in a unit, with their km there weighted for debris flows.
     fn open_in<'a>(
         &'a self,
         unit: u32,
@@ -202,7 +207,7 @@ impl Exposure {
         parts
             .map(|i| &self.parts[*i])
             .filter(|p| p.open_km > rules.least_open_km.value)
-            .map(|p| (p.link, p.open_km))
+            .map(|p| (p.link, p.debris_km))
     }
 }
 
@@ -488,6 +493,17 @@ mod tests {
                 "{h}"
             );
         }
+    }
+
+    #[test]
+    fn slopes_above_the_line_raise_the_hits() {
+        let (g, _, r) = setup();
+        let text = "link,unit,km,open_km,wet10,wet20,wet50,wet100,wet200,wet500,debris_km\n\
+            road:N0-N1,7,10,8,0,0,0,0,0,0,0\nrail:N0-N1,7,8,8,0,0,0,0,0,0,40\n";
+        let rules = rules::parse(rules::tests::TEXT).unwrap();
+        let x = Exposure::parse(&g, text, &rules).unwrap();
+        let open: Vec<f64> = x.open_in(7, &r).map(|p| p.1).collect();
+        assert_eq!(open, [0.0, 40.0]);
     }
 
     #[test]

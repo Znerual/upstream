@@ -84,3 +84,13 @@ def test_settings_name_known_nodes_and_links():
 def test_requests_name_no_project():
     assert "upstream" not in td.USER_AGENT
     assert set(td.SOURCES) <= {"transport-eurostat", "transport-comext"}
+
+
+def test_ruggedness_is_the_height_above_by_the_size_of_the_circle():
+    z = np.zeros((9, 9))
+    z[4, 4] = 1000.0
+    r = tt.ruggedness(z, 200.0, 400.0)
+    size = np.sqrt(np.pi * 400.0**2)
+    assert r[4, 4] == 0.0
+    assert r[4, 6] == pytest.approx(1000.0 / size)
+    assert r[2, 2] == 0.0  # Outside the circle.

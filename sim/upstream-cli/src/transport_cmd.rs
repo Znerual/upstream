@@ -1,22 +1,25 @@
 //! `upstream-cli transport build <inputs> <out> --region <regions/x> --common <regions/common> --cells <economy/cells.csv>`: the
 //! tables of the transport links for the folder `transport/` of a package (`docs/research/transport.md`). `inputs` is written by
 //! `pipeline/transport_tables.py`; `--cells` is the output by state and product of the economic tables.
+//!
+//! `upstream-cli transport states <inputs> <file> --region <regions/x> --common <regions/common>`: the tonnes by road between the states
+//! (`state_road.csv`), which the economic tables take before the transport links exist.
 
 use std::path::Path;
 
-use upstream_game::economy2::transport::build::{Settings, Statistics, freight};
+use upstream_game::economy2::transport::build::{Settings, Statistics, freight, state_tonnes};
 use upstream_game::economy2::transport::{Transport, graph::Graph, rules, write_flows};
 
 use crate::Options;
 
-const USAGE: &str = "transport build <inputs> <out> --region DIR --common DIR --cells CSV";
+const USAGE: &str = "transport build|states <inputs> <out> --region DIR --common DIR [--cells CSV]";
 
 fn text(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
-    let ("build", [inputs, out, options @ ..]) = (step, rest) else {
+    let ("build" | "states", [inputs, out, options @ ..]) = (step, rest) else {
         return Err(USAGE.into());
     };
     let o = Options::parse(options)?;
@@ -28,6 +31,11 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
     let links = settings.links(&input("links.csv")?, &rules)?;
     let nodes = input("nodes.csv")?;
     let graph = Graph::parse(&nodes, &links, &rules)?;
+    if step == "states" {
+        let statistics = Statistics::parse(input, "state,product,output_meur\n")?;
+        let table = state_tonnes(&graph, &settings, &statistics, &rules)?;
+        return std::fs::write(out, table).map_err(|e| format!("{out}: {e}"));
+    }
     let statistics = Statistics::parse(input, &text(Path::new(option("cells")?))?)?;
     let (flows, fit) = freight(&graph, &settings, &statistics, &rules)?;
     let out = Path::new(out);
