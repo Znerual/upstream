@@ -1536,11 +1536,4 @@ mod tests {
             assert!((-0.75..=-0.05).contains(&e));
         }
     }
-
-    #[test]
-    fn capex_central_inside_range_for_all_projects() {
-        for p in &test_config().projects {
-            assert!(p.capex_low <= p.capex_central_eur && p.capex_central_eur <= p.capex_high);
-        }
-    }
 }

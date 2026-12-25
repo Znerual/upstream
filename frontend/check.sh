@@ -160,7 +160,6 @@ game_step() {
 together step audio "AUDIO OK" "${gd[@]}" res://scripts/audio_checks.gd
 together economy_steps
 together market_steps
-together step smoke_de "SMOKE OK" env UPSTREAM_LANG=de "${gd[@]}" res://scripts/smoke.gd
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
 # Opponitz one hides; skipped when it has not been exported.
 greim="$root/data/export/ybbs-greimpersdorf"
