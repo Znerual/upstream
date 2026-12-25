@@ -68,7 +68,7 @@ impl UpstreamActions {
     /// arrive), `meur` (part of the extra cost); `slowed`: open but slower, `cause`, `days` in the season, `speed` and `capacity` (shares of the
     /// usual ones), `meur` (cost of the longer time). For the season: `extra_meur` (cost of the detours and delays), `delay_meur` (the part of the slow lines) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
-    /// (lost value added by closed links), `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
+    /// (lost value added by closed and slow links), `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
     #[func]
     fn economy_transport(&self) -> VarDictionary {
         let mut d = VarDictionary::new();

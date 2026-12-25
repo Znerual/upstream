@@ -28,7 +28,7 @@ impl Campaign {
 
     /// Floods with their return period, debris flows and heavy snowfall of the season, on all units of the country.
     pub(super) fn transport_triggers(&self, game: &mut Game, report: &SeasonReport) -> Triggers {
-        let (snow, winter) = game.take_snow_days();
+        let weather = game.take_line_weather();
         let Some(t) = self.transport() else {
             return Triggers::default();
         };
@@ -65,10 +65,14 @@ impl Campaign {
         Triggers {
             floods,
             debris,
-            snow: if links.is_some() { Vec::new() } else { snow },
+            snow: if links.is_some() {
+                Vec::new()
+            } else {
+                weather.snow
+            },
             links: links.unwrap_or_default(),
-            winter,
-            ..Triggers::default()
+            winter: weather.winter,
+            restrictions: weather.restrictions,
         }
     }
 

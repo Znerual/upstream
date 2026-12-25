@@ -1576,6 +1576,10 @@ msgid "Nothing stands still any more, but the losses of the last seasons still a
 msgstr "Nichts steht mehr still, aber die Verluste der letzten Saisonen wirken nach: {1} Mio. EUR an Wertschöpfung in dieser Saison, weil die Lager leer sind und Kunden den Lieferanten gewechselt haben."
 
 #: regions/common/explain.toml
+msgid "{n} million EUR of output more than usual this season. Companies fill up stocks that shrank in the losses of earlier seasons, and producers that took over orders still have some of them. Such a gain is smaller than the losses before it."
+msgstr "{1} Millionen EUR mehr Produktion als üblich in dieser Saison. Betriebe füllen Lager auf, die in den Ausfällen früherer Saisonen kleiner wurden, und Hersteller, die Aufträge übernommen haben, behalten einen Teil davon noch. Ein solcher Gewinn ist kleiner als die Verluste davor."
+
+#: regions/common/explain.toml
 msgid "The recorded output of this year already contains such losses. This page is an estimate and changes nothing."
 msgstr "Die aufgezeichnete Wirtschaftsleistung dieses Jahres enthält solche Verluste bereits. Diese Seite ist eine Schätzung und ändert nichts."
 
@@ -1648,8 +1652,20 @@ msgid "Closed and slow roads, railways and river sections"
 msgstr "Gesperrte und langsame Straßen, Bahnstrecken und Flussabschnitte"
 
 #: regions/common/explain.toml
-msgid "Slow lines, by snow (not in the sum above)"
-msgstr "Langsame Strecken durch Schnee (nicht in der Summe oben)"
+msgid "Snow on roads, not in the sum above (main roads measured in Finland; other roads and deep snow: literature and estimate)"
+msgstr "Schnee auf Straßen, nicht in der Summe oben (Hauptstraßen in Finnland gemessen; andere Straßen und hoher Schnee: Literatur und Schätzung)"
+
+#: regions/common/explain.toml
+msgid "Snow on railways, not in the sum above (measured on freight trains in Finland; from 15 cm on an estimate)"
+msgstr "Schnee auf Bahnstrecken, nicht in der Summe oben (an Güterzügen in Finnland gemessen; ab 15 cm eine Schätzung)"
+
+#: regions/common/explain.toml
+msgid "Heat on railways, not in the sum above (an estimate)"
+msgstr "Hitze auf Bahnstrecken, nicht in der Summe oben (eine Schätzung)"
+
+#: regions/common/explain.toml
+msgid "Cold on railways, not in the sum above (measured in Finland and Switzerland)"
+msgstr "Kälte auf Bahnstrecken, nicht in der Summe oben (in Finnland und der Schweiz gemessen)"
 
 #: regions/common/explain.toml
 msgid "Closed roads, railways and river sections"

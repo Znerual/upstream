@@ -6,6 +6,7 @@ use upstream_game::economy2::{
     self,
     shock::TRANSPORT,
     transport::{
+        closures::Cause,
         effect::TransportReport,
         graph::Mode,
         view::{ClosureView, LinkView},
@@ -46,6 +47,32 @@ pub(in crate::explain) struct TransportView<'a> {
     pub active: bool,
 }
 
+/// The cost of the slow lines by what slowed them: the parts of the country follow those with the transit.
+fn slow_figures(links: &[LinkView], slow: f64) -> Vec<(&'static str, f64)> {
+    let mut sums = [
+        ("figure.slow_road_snow", 0.0),
+        ("figure.slow_rail_snow", 0.0),
+        ("figure.slow_rail_heat", 0.0),
+        ("figure.slow_rail_cold", 0.0),
+    ];
+    for l in links {
+        for s in &l.slowed {
+            let k = match (s.cause, l.mode) {
+                (Cause::Heat, _) => 2,
+                (Cause::Cold, _) => 3,
+                (_, Mode::Rail) => 1,
+                _ => 0,
+            };
+            sums[k].1 += s.extra_meur;
+        }
+    }
+    let all: f64 = sums.iter().map(|s| s.1).sum();
+    sums.iter()
+        .filter(|s| s.1 > 0.0)
+        .map(|s| (s.0, slow * s.1 / all))
+        .collect()
+}
+
 impl Builder<'_, '_> {
     pub(in crate::explain) fn transport(&self, v: &TransportView) -> Option<Page> {
         let mut closed: Vec<(&LinkView, &ClosureView)> = v
@@ -75,8 +102,10 @@ impl Builder<'_, '_> {
         for (key, x) in [
             ("figure.detours", detours),
             ("figure.not_arrived", lost - detours),
-            ("figure.slow_lines", slow),
-        ] {
+        ]
+        .into_iter()
+        .chain(slow_figures(&v.links, slow))
+        {
             if x >= 0.05 {
                 let value = self.ctx.text("meur", &[("n", &meur(x))]);
                 page.figures

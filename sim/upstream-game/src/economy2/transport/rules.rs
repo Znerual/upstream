@@ -125,8 +125,7 @@ pub struct ClosureRules {
     pub snow_base_mm: Sourced<f64>,
     pub least_open_km: Sourced<f64>,
     pub snow_days: Sourced<Vec<f64>>,
-    /// Chance of a short closure by stuck lorries or fallen trees per day and km with deep snow, and its hours by road and railway.
-    pub stuck_per_km: Sourced<f64>,
+    /// Hours of a short closure by stuck lorries or fallen trees, road and railway; the chances are in [`WinterRules`].
     pub stuck_hours_road: Sourced<[f64; 2]>,
     pub stuck_hours_rail: Sourced<[f64; 2]>,
     pub debris_days: Sourced<Days>,
@@ -136,32 +135,53 @@ pub struct ClosureRules {
     pub most_sets: Sourced<usize>,
 }
 
-/// Snow on the lines and the winter service (`winter.rs`). Pairs: main lines, other lines.
+/// Snow, heat and cold on the lines and the winter service (`winter.rs`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WinterRules {
-    /// Hours between two rounds.
-    pub cycle_hours: Sourced<[f64; 2]>,
     /// Rounds against those of the standard; more is better.
     pub service: Sourced<f64>,
-    pub fall_hours: Sourced<f64>,
     pub cm_per_mm: Sourced<f64>,
     pub lapse_c_km: Sourced<f64>,
     /// Least snow of a day that counts, cm.
     pub least_cm: Sourced<f64>,
+    /// Roads without a record: hours between two rounds, and hours over which the snow of a day falls.
+    pub cycle_hours: Sourced<f64>,
+    pub fall_hours: Sourced<f64>,
     /// Upper limits of the classes of the snowfall, cm per hour, and shares of speed and capacity in each on a treated road.
     pub rate_cm_h: Sourced<Vec<f64>>,
     pub road_speed: Sourced<Vec<f64>>,
     pub road_capacity: Sourced<Vec<f64>>,
     /// Snow between two rounds that covers the road, cm, and the shares of speed and capacity then.
-    pub cover_cm: Sourced<[f64; 2]>,
+    pub cover_cm: Sourced<f64>,
     pub covered: Sourced<[f64; 2]>,
-    /// Snow of a day from which the railway is slower, cm, and its shares of speed and capacity from there on.
-    pub rail_cm_day: Sourced<Vec<f64>>,
-    pub rail_speed: Sourced<Vec<f64>>,
-    pub rail_capacity: Sourced<Vec<f64>>,
-    /// Snow of a day beyond what the winter service clears, cm: road, railway.
-    pub deep_cm: Sourced<[f64; 2]>,
+    /// Snow of a day beyond what the winter service clears on these roads, cm, and the chance of a short closure for a day and km with it.
+    pub deep_cm: Sourced<f64>,
+    pub stuck_per_km: Sourced<f64>,
+    /// Classes of the snow of a day, cm, on main roads and railways.
+    pub main_road: Vec<DayClass>,
+    pub rail: Vec<DayClass>,
+    /// Classes of the daily mean temperature at the line, on railways: from the limit up, and from the limit down.
+    pub heat: Vec<DayClass>,
+    pub cold: Vec<DayClass>,
+}
+
+/// What a day of weather does to a line, by a record of whole days.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DayClass {
+    /// Limit of the class; the last one that is reached counts.
+    pub from: f64,
+    /// Shares of the usual speed and capacity, for the hours from the start of the day.
+    pub speed: f64,
+    pub capacity: f64,
+    pub hours: f64,
+    /// Chance of a short closure for a km in the open.
+    #[serde(default)]
+    pub stuck_per_km: f64,
+    /// Kind of evidence for the speed.
+    pub status: Status,
+    pub source: String,
 }
 
 /// How the freight is joined to the industries (`effect.rs`).
@@ -198,24 +218,30 @@ pub fn parse(text: &str) -> Result<TransportRules, String> {
     let w = &r.winter;
     let share = |v: &[f64]| v.iter().all(|x| 0.0 < *x && *x <= 1.0);
     let rises = |v: &[f64]| v.windows(2).all(|x| x[0] < x[1]);
+    let ordered = |v: &[DayClass], sign: f64| {
+        v.windows(2).all(|x| sign * x[0].from < sign * x[1].from)
+            && v.iter()
+                .all(|c| share(&[c.speed, c.capacity]) && c.hours > 0.0 && c.stuck_per_km >= 0.0)
+    };
     let checks = [
         (
             [&w.road_speed, &w.road_capacity]
                 .iter()
                 .all(|v| v.value.len() == w.rate_cm_h.value.len() + 1 && share(&v.value))
-                && [&w.rail_speed, &w.rail_capacity]
-                    .iter()
-                    .all(|v| v.value.len() == w.rail_cm_day.value.len() && share(&v.value))
                 && share(&w.covered.value)
-                && rises(&w.rate_cm_h.value)
-                && rises(&w.rail_cm_day.value),
+                && rises(&w.rate_cm_h.value),
             "winter: every class needs a share between 0 and 1",
         ),
         (
-            w.service.value > 0.0
-                && w.fall_hours.value > 0.0
-                && w.cycle_hours.value.iter().all(|x| *x > 0.0),
+            w.service.value > 0.0 && w.fall_hours.value > 0.0 && w.cycle_hours.value > 0.0,
             "winter: hours and service must be positive",
+        ),
+        (
+            [&w.main_road, &w.rail, &w.heat]
+                .iter()
+                .all(|v| ordered(v, 1.0))
+                && ordered(&w.cold, -1.0),
+            "winter: classes must go to more extreme days, with shares between 0 and 1",
         ),
         (
             [&c.stuck_hours_road.value, &c.stuck_hours_rail.value]
