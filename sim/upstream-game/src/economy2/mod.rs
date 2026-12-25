@@ -28,7 +28,7 @@ pub mod shock;
 pub mod split;
 pub mod tables;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod water;
 pub mod work_costs;
 

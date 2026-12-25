@@ -171,7 +171,7 @@ fn tables() -> Tables {
     }
 }
 
-fn config(change: impl Fn(&mut Rules)) -> Config {
+pub(crate) fn config(change: impl Fn(&mut Rules)) -> Config {
     let mut cfg = test_config();
     let e = cfg.economy2.as_mut().expect("economy2.toml");
     // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
@@ -183,7 +183,7 @@ fn config(change: impl Fn(&mut Rules)) -> Config {
     cfg
 }
 
-fn projection(cfg: &Config, seed: u64) -> CountryState {
+pub(crate) fn projection(cfg: &Config, seed: u64) -> CountryState {
     let mut st = CountryState::new(cfg, seed);
     let start = cfg.gdp.as_ref().expect("series").projection_start_year();
     st.next_election_season = u32::MAX;
@@ -191,7 +191,7 @@ fn projection(cfg: &Config, seed: u64) -> CountryState {
     st
 }
 
-fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
+pub(crate) fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
     let mut out: Vec<TurnResult> = Vec::new();
     for _ in 0..seasons {
         let now = out.last().map_or(st, |r| &r.state).clone();

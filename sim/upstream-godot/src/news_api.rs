@@ -86,8 +86,8 @@ impl UpstreamActions {
                 let heads: PackedStringArray = p
                     .ids
                     .iter()
-                    .filter_map(|id| c.config().world_events.get(id))
-                    .map(|e| g(&e.headline))
+                    .filter_map(|id| c.news_headline(id))
+                    .map(|h| g(&h))
                     .collect();
                 d.set("headlines", &heads);
                 d.to_variant()

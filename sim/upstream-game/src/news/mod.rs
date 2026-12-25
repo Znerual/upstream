@@ -1,0 +1,419 @@
+//! Simulated news of the campaign (`docs/modules/news.md`): what happens in a season becomes items, whose attention falls at the
+//! measured rate. The historic events of the newspaper are another module (`world_events.rs`).
+//!
+//! **Opt-in** (`regions/<region>/news.toml`). An item reports and changes nothing. One coupling, off by default, lets the news of
+//! a season move the confidence of the households in the economic model ([`feedback`]). The day of an item comes from a random
+//! stream of its own.
+
+pub mod rules;
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+
+use crate::data::Config;
+use crate::economy2::{self, cycle};
+use crate::market;
+use crate::rng;
+use crate::state::CountryState;
+use crate::summary::SeasonSummary;
+use crate::turn::Event;
+use rules::{AttentionRules, Kind, Rules};
+use upstream_sim::water_use::allocate::Sector;
+
+/// Mixed into the seed of the campaign.
+const STREAM: u64 = 0x4E45_5753_2026_1225;
+/// The kinds of news that the code can write; the table has the texts of each.
+pub const KINDS: [&str; 16] = [
+    "flood",
+    "shortage",
+    "drought",
+    "outage",
+    "failure",
+    "entry",
+    "election_won",
+    "election_lost",
+    "law",
+    "repeal",
+    "crisis",
+    "prices",
+    "food",
+    "epidemic",
+    "crash",
+    "high",
+];
+pub const WEEKS: usize = 13;
+const DAYS: f64 = 91.0;
+
+/// One item. The text is put together from the template of its kind ([`story`]).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Item {
+    pub id: u32,
+    pub kind: String,
+    /// Season of the campaign, as `CountryState::season`.
+    pub season: u32,
+    /// Day of the season with the peak of attention.
+    pub day: u32,
+    /// Attention at the peak, 0 to 1.
+    pub peak: f64,
+    /// In the unit of the template.
+    pub size: f64,
+    pub count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The newspaper printed it.
+    pub printed: bool,
+}
+
+/// What persists between seasons (`CountryState::news`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct State {
+    rng: u64,
+    next_id: u32,
+    /// Oldest first.
+    pub items: Vec<Item>,
+    /// Usual index of a season.
+    normal: f64,
+    /// Season of the last item, for the kinds with a pause.
+    last: BTreeMap<String, u32>,
+    crisis: bool,
+}
+
+/// Results of a season.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Report {
+    /// Attention to bad news less that to good news, mean of the season, -1 to 1.
+    pub index: f64,
+    /// The index against the usual one, in standard deviations.
+    pub unusual: f64,
+    /// Items of the season.
+    pub items: u32,
+}
+
+/// The finished English texts of an item.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Story {
+    pub label: String,
+    pub headline: String,
+    pub deck: String,
+    pub story: String,
+    pub weight: u32,
+}
+
+/// What a season has to report before the day is drawn.
+struct Fact {
+    kind: &'static str,
+    size: f64,
+    count: u32,
+    unit: Option<u32>,
+    name: Option<String>,
+}
+
+fn fact(kind: &'static str, size: f64) -> Fact {
+    Fact {
+        kind,
+        size,
+        count: 1,
+        unit: None,
+        name: None,
+    }
+}
+
+fn named(kind: &'static str, size: f64, count: usize, name: String) -> Fact {
+    Fact {
+        count: count as u32,
+        name: Some(name),
+        ..fact(kind, size)
+    }
+}
+
+/// Attention `days` after the peak, share of the peak; 0 before it.
+pub fn attention(r: &AttentionRules, days: f64) -> f64 {
+    if days < 0.0 {
+        return 0.0;
+    }
+    let w = r.fast_weight.get();
+    w * 0.5f64.powf(days / r.fast_half_life_days.get())
+        + (1.0 - w) * 0.5f64.powf(days / r.slow_half_life_days.get())
+}
+
+/// Mean of [`attention`] between two days after the peak (the days before the peak count as 0).
+fn mean_attention(r: &AttentionRules, from: f64, to: f64) -> f64 {
+    let part = |half: f64| {
+        let k = std::f64::consts::LN_2 / half;
+        ((-k * from.max(0.0)).exp() - (-k * to.max(0.0)).exp()) / k
+    };
+    let w = r.fast_weight.get();
+    (w * part(r.fast_half_life_days.get()) + (1.0 - w) * part(r.slow_half_life_days.get()))
+        / (to - from)
+}
+
+impl Rules {
+    pub fn kind(&self, id: &str) -> Option<&Kind> {
+        self.kind.iter().find(|k| k.id == id)
+    }
+
+    /// Attention to `items` in the weeks of `season`: a row per item. The items share the attention of a week when together
+    /// they ask for more than all of it.
+    pub fn weekly(&self, items: &[Item], season: u32) -> Vec<[f64; WEEKS]> {
+        let week = DAYS / WEEKS as f64;
+        let mut rows: Vec<[f64; WEEKS]> = items
+            .iter()
+            .map(|i| {
+                let age = f64::from(season) - f64::from(i.season);
+                std::array::from_fn(|w| {
+                    let from = age * DAYS + w as f64 * week - f64::from(i.day);
+                    // Two seasons later nothing is left.
+                    if (0.0..=2.0).contains(&age) && from + week > 0.0 {
+                        i.peak * mean_attention(&self.attention, from, from + week)
+                    } else {
+                        0.0
+                    }
+                })
+            })
+            .collect();
+        for w in 0..WEEKS {
+            let all: f64 = rows.iter().map(|r| r[w]).sum();
+            if all > 1.0 {
+                rows.iter_mut().for_each(|r| r[w] /= all);
+            }
+        }
+        rows
+    }
+}
+
+/// The texts of an item; `None` for a kind that the table does not have.
+pub fn story(rules: &Rules, item: &Item) -> Option<Story> {
+    let k = rules.kind(&item.kind)?;
+    let size = if item.size >= 10.0 {
+        format!("{:.0}", item.size)
+    } else {
+        format!("{:.1}", item.size)
+    };
+    let fill = |t: &str| {
+        t.replace("{size}", &size)
+            .replace("{count}", &item.count.to_string())
+            .replace(
+                "{unit}",
+                &item.unit.map_or(String::new(), |u| u.to_string()),
+            )
+            .replace("{name}", item.name.as_deref().unwrap_or_default())
+    };
+    Some(Story {
+        label: k.label.clone(),
+        headline: fill(&k.headline),
+        deck: fill(&k.deck),
+        story: fill(&k.story),
+        weight: k.weight,
+    })
+}
+
+/// The facts of the season.
+fn facts(
+    cfg: &Config,
+    st: &CountryState,
+    summary: &SeasonSummary,
+    events: &[Event],
+    economy: Option<&economy2::Report>,
+    market: Option<&market::Report>,
+    was_crisis: bool,
+) -> Vec<Fact> {
+    let mut out = Vec::new();
+    let mut flood: Option<(f64, usize, f64, u32)> = None;
+    let (mut laws, mut repeals) = (Vec::new(), Vec::new());
+    let law = |id: &String| cfg.policy(id).map_or(id.clone(), |p| p.name.clone());
+    for e in events {
+        match e {
+            Event::Flood {
+                unit, damage_meur, ..
+            } => {
+                let f = flood.get_or_insert((0.0, *unit, 0.0, 0));
+                if *damage_meur > f.2 {
+                    (f.1, f.2) = (*unit, *damage_meur);
+                }
+                f.0 += damage_meur;
+                f.3 += 1;
+            }
+            Event::UseRestrictions { saving } => out.push(fact("drought", 100.0 * saving)),
+            Event::PolicyInForce { id } => laws.push(law(id)),
+            Event::PolicyRepealed { id, .. } => repeals.push(law(id)),
+            Event::Election { won, approval, .. } => {
+                let kind = if *won {
+                    "election_won"
+                } else {
+                    "election_lost"
+                };
+                out.push(fact(kind, *approval));
+            }
+            Event::FoodPriceSpike { price_index, .. } => {
+                out.push(fact("food", 100.0 * (price_index - 1.0)));
+            }
+            Event::EpidemicStart {
+                deaths_per_100k, ..
+            } => out.push(fact("epidemic", *deaths_per_100k)),
+            _ => {}
+        }
+    }
+    if let Some((damage, unit, _, count)) = flood {
+        out.push(Fact {
+            count,
+            unit: Some(unit as u32),
+            ..fact("flood", damage)
+        });
+    }
+    for (kind, list) in [("law", laws), ("repeal", repeals)] {
+        if let Some(name) = list.first() {
+            out.push(named(kind, list.len() as f64, list.len(), name.clone()));
+        }
+    }
+    out.push(fact(
+        "shortage",
+        100.0 * summary.shortage_frac(Sector::Household),
+    ));
+    if let Some(m) = economy2::model(cfg) {
+        let closed = summary.power_closed.iter().zip(&m.weight);
+        out.push(fact(
+            "outage",
+            100.0 * closed.map(|(c, w)| c * w).sum::<f64>(),
+        ));
+        // In the years of the record the model is a shadow, no news of the game.
+        if let Some(r) = economy.filter(|r| r.active) {
+            if r.crisis && !was_crisis {
+                out.push(fact("crisis", (-r.gap).max(0.0)));
+            }
+            if let Some(p) = &r.prices {
+                out.push(fact("prices", p.inflation));
+            }
+            if let Some(f) = r.failed.iter().max_by(|a, b| a.share.total_cmp(&b.share)) {
+                out.push(named(
+                    "failure",
+                    100.0 * f.share,
+                    r.failed.len(),
+                    f.name.clone(),
+                ));
+                if let Some(name) = successor(m, st, &f.name) {
+                    out.push(named("entry", 100.0 * f.share, r.failed.len(), name));
+                }
+            }
+        }
+    }
+    if let (Some(r), Some(m)) = (market.filter(|r| r.simulated), &cfg.market) {
+        let percent = 100.0 * ((r.change.total / 100.0).exp() - 1.0);
+        if r.change.total <= m.rules.display.crash.get() {
+            out.push(fact("crash", -percent));
+        } else if r.high {
+            out.push(fact("high", percent));
+        }
+    }
+    out
+}
+
+/// Name of the firm that took the place of the failed firm `name`.
+fn successor(m: &economy2::Model, st: &CountryState, name: &str) -> Option<String> {
+    let generation = &st.economy2.as_ref()?.firms.generation;
+    let i = (0..generation.len())
+        .find(|&i| generation[i] > 0 && m.firm_name(i, generation[i] - 1).0 == name)?;
+    Some(m.firm_name(i, generation[i]).0)
+}
+
+/// Writes the news of `season`, at the end of its turn: changes only `st.news`. `None` when the game does not run the news.
+pub fn step(
+    cfg: &Config,
+    st: &mut CountryState,
+    season: u32,
+    summary: &SeasonSummary,
+    events: &[Event],
+    economy: Option<&economy2::Report>,
+    market: Option<&market::Report>,
+) -> Option<Report> {
+    let Some(rules) = &cfg.news else {
+        st.news = None;
+        return None;
+    };
+    let mut s = st.news.take().unwrap_or_else(|| {
+        let mut seed = st.rng ^ STREAM;
+        Box::new(State {
+            rng: rng::next_u64(&mut seed),
+            next_id: 0,
+            items: Vec::new(),
+            normal: 0.0,
+            last: BTreeMap::new(),
+            crisis: false,
+        })
+    });
+    let keep = rules.display.keep_seasons.get();
+    s.items.retain(|i| i.printed || i.season + keep > season);
+    let first = s.items.len();
+    for f in facts(cfg, st, summary, events, economy, market, s.crisis) {
+        let Some(k) = rules.kind(f.kind) else {
+            continue;
+        };
+        let early = s.last.get(f.kind).is_some_and(|l| l + k.pause >= season);
+        if f.size < k.threshold || f.size.is_nan() || (k.threshold > 0.0 && f.size <= 0.0) {
+            continue;
+        }
+        if k.pause > 0 {
+            if early {
+                continue;
+            }
+            s.last.insert(f.kind.into(), season);
+        }
+        // The root lets small events be seen beside large ones.
+        let peak = (f.size.max(0.0) / k.full).min(1.0).sqrt() * f64::from(k.weight) / 3.0;
+        let item = Item {
+            id: s.next_id,
+            kind: f.kind.into(),
+            season,
+            day: (rng::next_f64(&mut s.rng) * DAYS) as u32,
+            peak,
+            size: f.size,
+            count: f.count,
+            unit: f.unit,
+            name: f.name,
+            printed: false,
+        };
+        s.next_id += 1;
+        s.items.push(item);
+    }
+    // The strongest items go to print.
+    let mut order: Vec<usize> = (first..s.items.len()).collect();
+    order.sort_by(|a, b| s.items[*b].peak.total_cmp(&s.items[*a].peak));
+    for i in order.into_iter().take(rules.display.front_page_items.get()) {
+        s.items[i].printed = true;
+    }
+    s.crisis = economy.is_some_and(|r| r.active && r.crisis);
+    let recent = s.items.partition_point(|i| i.season + 2 < season);
+    let recent = &s.items[recent..];
+    let index = rules
+        .weekly(recent, season)
+        .iter()
+        .zip(recent)
+        .map(|(w, i)| {
+            let tone = rules.kind(&i.kind).map_or(0.0, |k| k.tone);
+            -tone * w.iter().sum::<f64>() / WEEKS as f64
+        })
+        .sum::<f64>();
+    let report = Report {
+        index,
+        unusual: ((index - s.normal) / rules.effect.index_deviation.get()).clamp(-3.0, 3.0),
+        items: (s.items.len() - first) as u32,
+    };
+    let memory = rules.effect.normal_memory.get();
+    s.normal = memory * s.normal + (1.0 - memory) * index;
+    st.news = Some(s);
+    Some(report)
+}
+
+/// The effect of the news on the confidence of the households, from where the cycle goes on in the next season; nothing with the
+/// coupling off, and nothing in the years of the record.
+pub fn feedback(cfg: &Config, st: &mut CountryState, report: Option<&Report>) {
+    let (Some(rules), Some(r)) = (&cfg.news, report) else {
+        return;
+    };
+    let on = rules.couplings.confidence.get();
+    if let Some(e) = st.economy2.as_mut().filter(|e| on && e.active) {
+        e.cycle.now[cycle::CONSUMERS] += rules.effect.confidence_on_news.get() * r.unusual;
+    }
+}

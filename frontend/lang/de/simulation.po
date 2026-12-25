@@ -120,10 +120,6 @@ msgid "{text} The season that cost most was {}: {}."
 msgstr "{1} Am meisten kostete der {2}: {3}."
 
 #: sim/upstream-godot/src/actions/debrief.rs
-msgid "Election"
-msgstr "Wahl"
-
-#: sim/upstream-godot/src/actions/debrief.rs
 msgid "in {}"
 msgstr "im Jahr {1#}"
 
@@ -570,6 +566,14 @@ msgstr "Das Teilgebiet hat {1} ha entwässerten Moorboden; dieser Auftrag änder
 #: sim/upstream-godot/src/actions/land_levers.rs
 msgid "On peat soil: {:.0} ha of the unit's peat are then drained and {:.0} ha rewetted, which changes the emissions of the peat by {d_co2:+.0} t CO2 equivalent a year (IPCC 2013 Wetlands Supplement; they count in the country's emissions) and its nitrate by {d_n:+.0} kg N a year."
 msgstr "Auf Moorboden: Dann sind {1} ha des Moors entwässert und {2} ha wiedervernässt. Das ändert die Emissionen des Moors um {3} t CO2-Äquivalent pro Jahr (IPCC 2013 Wetlands Supplement; sie zählen zu den Emissionen des Landes) und das Nitrat um {4} kg N pro Jahr."
+
+#: sim/upstream-godot/src/actions/news.rs
+msgid "The report itself changes nothing; what happened is already counted."
+msgstr "Der Bericht selbst ändert nichts; das Ereignis ist schon eingerechnet."
+
+#: sim/upstream-godot/src/actions/news.rs
+msgid "events of this campaign, simulated"
+msgstr "Ereignisse dieser Kampagne, simuliert"
 
 #: sim/upstream-godot/src/actions/news.rs
 msgid "No direct effect on the game."
@@ -2590,10 +2594,6 @@ msgstr "Andere Todesfälle durch Durchfall"
 #: sim/upstream-godot/src/health_view.rs
 msgid "{other:.2} per 100,000 last season (death registry)"
 msgstr "{1} pro 100.000 in der letzten Jahreszeit (Sterberegister)"
-
-#: sim/upstream-godot/src/health_view.rs
-msgid "Epidemic"
-msgstr "Epidemie"
 
 #: sim/upstream-godot/src/health_view.rs
 msgid "above the declaration threshold: treat or chlorinate the supply, order boil-water notices"

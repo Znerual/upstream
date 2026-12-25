@@ -2,8 +2,10 @@
 //! front pages of the seasons with news and the stories with their effects in words. The events,
 //! their firing and their effects are in the game crate (`upstream_game::world_events`,
 //! `docs/modules/events.md`); this module chooses the events of a season from its calendar
-//! dates and keeps the archive.
+//! dates and keeps the archive. The strongest items of the simulated news (`upstream_game::news`,
+//! off by default) go on the same page, with ids that start with `item:`.
 
+use upstream_game::news;
 use upstream_game::world_events::{self, Ymd};
 
 use super::Campaign;
@@ -55,7 +57,32 @@ pub(super) fn season_window(date: Date) -> (Ymd, Ymd) {
     ((date.year, date.month, date.day), (y, m, 1))
 }
 
+/// Start of the id of a simulated item on a front page.
+const ITEM: &str = "item:";
+
+/// Calendar date of a day of a season (0 winter), `YYYY-MM-DD`; the winter starts in the December before.
+fn item_date(year: i32, season: u32, day: u32) -> String {
+    let month = (season * 3 + day.min(90) / 31 + 11) % 12 + 1;
+    let year = if month == 12 { year - 1 } else { year };
+    format!("{year:04}-{month:02}-{:02}", day.min(90) % 31 % 28 + 1)
+}
+
 impl Campaign {
+    /// The simulated item behind the id of a story, and its texts.
+    fn news_item(&self, id: &str) -> Option<(&news::Item, news::Story)> {
+        let id: u32 = id.strip_prefix(ITEM)?.parse().ok()?;
+        let item = self.state.news.as_ref()?.items.iter().find(|i| i.id == id);
+        item.and_then(|i| Some((i, news::story(self.cfg.news.as_ref()?, i)?)))
+    }
+
+    /// Headline of a story for the archive.
+    pub fn news_headline(&self, id: &str) -> Option<String> {
+        match self.cfg.world_events.get(id) {
+            Some(e) => Some(e.headline.clone()),
+            None => self.news_item(id).map(|(_, s)| s.headline),
+        }
+    }
+
     /// Front pages of the seasons played so far, oldest first.
     pub fn news_pages(&self) -> &[FrontPage] {
         &self.news
@@ -63,6 +90,22 @@ impl Campaign {
 
     /// The story `id` with its effects in words.
     pub fn news_story(&self, game: &Game, id: &str) -> Option<NewsStory> {
+        if let Some((item, s)) = self.news_item(id) {
+            let year = self.state.start_year + (item.season / 4) as i32;
+            return Some(NewsStory {
+                id: id.into(),
+                label: s.label,
+                headline: s.headline,
+                deck: s.deck,
+                story: s.story,
+                date: item_date(year, item.season % 4, item.day),
+                weight: s.weight,
+                effects: vec![
+                    "The report itself changes nothing; what happened is already counted.".into(),
+                ],
+                source: "events of this campaign, simulated".into(),
+            });
+        }
         let ev = self.cfg.world_events.get(id)?;
         let tree = &game.knowledge.tree;
         let name = |n: &str| tree.node(n).map_or(n.to_string(), |x| x.name.clone());
@@ -93,16 +136,22 @@ impl Campaign {
     }
 
     /// Adds the front page of a season from the events the turn fired.
-    pub(super) fn add_front_page(&mut self, date: Date, fired: Vec<String>) {
+    pub(super) fn add_front_page(&mut self, date: Date, mut fired: Vec<String>) {
+        if let Some(n) = &self.state.news {
+            let now = self.state.season.saturating_sub(1);
+            let printed = n.items.iter().filter(|i| i.printed && i.season == now);
+            fired.extend(printed.map(|i| format!("{ITEM}{}", i.id)));
+        }
         if fired.is_empty() {
             return;
         }
         let mut ids = fired;
-        let key = |id: &String| {
-            self.cfg
-                .world_events
-                .get(id)
-                .map_or((0, (0, 0, 0)), |e| (e.weight, e.ymd()))
+        let key = |id: &String| match self.cfg.world_events.get(id) {
+            Some(e) => (e.weight, e.ymd()),
+            // After the historic events of the same weight, the strongest first.
+            None => self.news_item(id).map_or((0, (0, 0, 0)), |(i, s)| {
+                (s.weight, (i32::MAX, 0, (100.0 * (1.0 - i.peak)) as u32))
+            }),
         };
         ids.sort_by(|a, b| {
             let (wa, da) = key(a);
@@ -123,6 +172,13 @@ mod tests {
 
     fn d(year: i32, month: u32, day: u32) -> Date {
         Date { year, month, day }
+    }
+
+    #[test]
+    fn items_get_a_day_of_their_season() {
+        assert_eq!(item_date(2030, 0, 0), "2029-12-01");
+        assert_eq!(item_date(2030, 0, 90), "2030-02-01");
+        assert_eq!(item_date(2030, 3, 40), "2030-10-10");
     }
 
     #[test]
