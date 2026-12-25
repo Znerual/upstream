@@ -351,6 +351,31 @@ fn main() -> Result<(), Failure> {
             )?;
         }
     }
+    // 4e. Which inputs stop an industry (`shocks.critical_by_rating`) and the stocks of materials of manufacturing
+    // (`shocks.stock_by_materials`), alone and with the stocks by product; shares by link and slow links on.
+    println!(
+        "## Rated inputs and materials stocks, shares by link and slow links: the same columns; the sum of the losses in million EUR shows what the rules do to every loss"
+    );
+    for (stocks, materials, rating) in [
+        (false, false, None),
+        (false, false, Some(1.0)),
+        (false, true, None),
+        (false, true, Some(1.0)),
+        (true, false, None),
+        (true, false, Some(1.0)),
+        (true, true, None),
+        (true, true, Some(1.0)),
+        (true, true, Some(0.5)),
+    ] {
+        let mut r = variant(true, stocks, true, None);
+        r.shocks.stock_by_materials.value = materials;
+        r.shocks.critical_by_rating.value = rating.is_some();
+        r.shocks.critical_rating.value = rating.unwrap_or(1.0);
+        report(
+            &format!("stocks by product {stocks}, materials {materials}, rating {rating:?}"),
+            &r,
+        )?;
+    }
     for stocks in [false, true] {
         for mean in [0.05, 0.1, 0.22, 0.35, 0.5, 0.65, 0.8, 0.9] {
             report(

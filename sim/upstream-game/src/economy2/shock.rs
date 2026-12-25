@@ -205,13 +205,30 @@ impl Baseline {
             .zip(&storable)
             .map(|(p, s)| *s || rules.not_storable.value.contains(p))
             .collect();
+        // With the ratings an input stops an industry only where it is rated so; an industry without ratings keeps the share.
+        let rated: Vec<bool> = (0..n * n)
+            .map(|k| {
+                let (i, j) = (k / n, k % n);
+                if !rules.critical_by_rating.value {
+                    return true;
+                }
+                let Some(of) = rules::by_prefix_ref(&rules.input_ratings.value, &products[j])
+                else {
+                    return true;
+                };
+                rules::by_prefix(of, &products[i]) >= rules.critical_rating.value
+            })
+            .collect();
+        let critical = |i: usize, j: usize, a: f64| {
+            goods[i] && a > rules.critical_share.value && rated[i * n + j]
+        };
         let inputs = (0..n)
             .map(|j| {
                 (0..n)
                     .filter(|i| coefficients[i * n + j] > 0.0)
                     .map(|i| {
                         let a = coefficients[i * n + j];
-                        (i, a, goods[i] && a > rules.critical_share.value)
+                        (i, a, critical(i, j, a))
                     })
                     .collect()
             })
@@ -228,14 +245,26 @@ impl Baseline {
             trade: c.trade.clone(),
             storable,
             change: Vec::new(),
-            stock: if rules.stock_by_product.value {
+            stock: if rules.stock_by_product.value || rules.stock_by_materials.value {
                 let all = rules.stock_days.value;
+                let of = |on: bool, table: &BTreeMap<String, f64>, p: &str| {
+                    on.then(|| rules::by_prefix_ref(table, p).copied())
+                        .flatten()
+                };
                 products
                     .iter()
                     .map(|p| {
-                        rules::by_prefix_ref(&rules.stock_days_by_product.value, p)
-                            .copied()
-                            .unwrap_or(all)
+                        of(
+                            rules.stock_by_materials.value,
+                            &rules.materials_days_by_product.value,
+                            p,
+                        )
+                        .or(of(
+                            rules.stock_by_product.value,
+                            &rules.stock_days_by_product.value,
+                            p,
+                        ))
+                        .unwrap_or(all)
                             / 7.0
                     })
                     .collect()
@@ -256,7 +285,7 @@ impl Baseline {
                             .filter(|i| f.imports[i * n + j] > 0.0)
                             .map(|i| {
                                 let a = f.imports[i * n + j];
-                                (i, a, goods[i] && a > rules.critical_share.value)
+                                (i, a, critical(i, j, a))
                             })
                             .collect()
                     })

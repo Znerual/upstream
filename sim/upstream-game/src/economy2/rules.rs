@@ -167,6 +167,11 @@ pub struct ShockRules {
     pub stock_by_product: Sourced<bool>,
     /// Days of stock of the inputs by prefix of the product of the industry ([`by_prefix`]); `stock_days` where none fits.
     pub stock_days_by_product: Sourced<BTreeMap<String, f64>>,
+    /// The stock of a manufacturing industry is its stock of materials (`materials_days_by_product`); it goes before
+    /// `stock_days_by_product`, and an industry without a figure keeps what the other rules give.
+    pub stock_by_materials: Sourced<bool>,
+    /// Days that the materials of an industry last, by prefix of its product ([`by_prefix`]).
+    pub materials_days_by_product: Sourced<BTreeMap<String, f64>>,
     pub spare_capacity: Sourced<f64>,
     pub import_replacement: Sourced<f64>,
     pub supplier_change_per_week: Sourced<f64>,
@@ -174,6 +179,14 @@ pub struct ShockRules {
     pub stock_refill_weeks: Sourced<f64>,
     /// Smallest technical coefficient of a critical input.
     pub critical_share: Sourced<f64>,
+    /// An input is critical for an industry only where analysts rate it so (`input_ratings`, at least `critical_rating`); an
+    /// industry without ratings keeps the rule of the share alone.
+    pub critical_by_rating: Sourced<bool>,
+    /// Least rating of a critical input: 1 critical, 0.5 important.
+    pub critical_rating: Sourced<f64>,
+    /// Rating of the inputs of an industry, both by prefix of the product code: industry, then input. An input without a
+    /// rating is not critical.
+    pub input_ratings: Sourced<BTreeMap<String, BTreeMap<String, f64>>>,
     /// Share of a missing import that other sources replace (`foreign.rs`).
     pub foreign_replacement: Sourced<f64>,
     /// Section letters of products that can be stored.
@@ -557,6 +570,14 @@ fn check(r: &Rules) -> Result<(), String> {
     if s.stock_days.value < 0.0
         || s.stock_refill_weeks.value < 1.0
         || s.stock_days_by_product.value.values().any(|x| *x < 0.0)
+        || s.materials_days_by_product.value.values().any(|x| *x < 0.0)
+        || !(0.0..=1.0).contains(&s.critical_rating.value)
+        || s.critical_rating.value == 0.0
+        || s.input_ratings
+            .value
+            .values()
+            .flat_map(BTreeMap::values)
+            .any(|x| !(0.0..=1.0).contains(x))
     {
         return bad("shocks");
     }

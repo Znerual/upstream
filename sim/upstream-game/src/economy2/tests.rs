@@ -1931,6 +1931,100 @@ fn stocks_by_product_follow_the_industry_that_holds_them() {
 }
 
 #[test]
+fn rated_inputs_and_materials_stocks_narrow_the_rules_of_the_solver() {
+    use std::collections::BTreeMap;
+    let off = config(|_| ());
+    let plain = model(&off).expect("model");
+    let r = &plain.rules.shocks;
+    assert!(
+        !r.critical_by_rating.get() && !r.stock_by_materials.get(),
+        "off in the rules"
+    );
+    // The tables of the rules: goods, energy and water as inputs, ratings of a half and of one.
+    let ratings = &r.input_ratings.value;
+    assert!(ratings.len() > 40);
+    assert!(
+        ratings
+            .values()
+            .flatten()
+            .all(|(k, x)| "ABCDE".contains(&k[..1]) && (*x == 0.5 || *x == 1.0))
+    );
+    assert_eq!(ratings["C29"]["C24"], 1.0);
+    assert!(!ratings["K64"].contains_key("C24"));
+    assert!(
+        r.materials_days_by_product
+            .value
+            .keys()
+            .all(|k| k.starts_with('C'))
+    );
+    let products = plain.tables.products.clone();
+    let critical =
+        |m: &Model| -> usize { m.baseline.inputs.iter().flatten().filter(|x| x.2).count() };
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    // Every input rated critical for every industry: the solver of before, to the last bit.
+    let rated = |rating: f64, least: f64| {
+        let inner: BTreeMap<String, f64> = products.iter().map(|p| (p.clone(), rating)).collect();
+        let map: BTreeMap<String, BTreeMap<String, f64>> = products
+            .iter()
+            .map(|p| (p.clone(), inner.clone()))
+            .collect();
+        config(move |r| {
+            r.shocks.critical_by_rating.value = true;
+            r.shocks.critical_rating.value = least;
+            r.shocks.input_ratings.value = map.clone();
+        })
+    };
+    let all = rated(1.0, 1.0);
+    let all = model(&all).expect("model");
+    assert_eq!(critical(all), critical(plain));
+    assert_eq!(four_seasons(all, &d), four_seasons(plain, &d));
+    // An industry without ratings keeps the share alone.
+    let none = config(|r| {
+        r.shocks.critical_by_rating.value = true;
+        r.shocks.input_ratings.value.clear();
+    });
+    assert_eq!(
+        four_seasons(model(&none).expect("model"), &d),
+        four_seasons(plain, &d)
+    );
+    // Rated important only: critical at a least rating of a half, not at one; then no input stops anything and the loss is
+    // no larger.
+    let half = rated(0.5, 0.5);
+    assert_eq!(critical(model(&half).expect("model")), critical(plain));
+    let low = rated(0.5, 1.0);
+    let low = model(&low).expect("model");
+    assert_eq!(critical(low), 0);
+    assert!(total(&four_seasons(low, &d)) <= total(&four_seasons(plain, &d)) + 1e-9);
+    for l in &four_seasons(low, &d) {
+        let sum: f64 = l.parts.iter().flatten().sum();
+        assert!((sum - l.total_meur).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+        assert!(l.parts.iter().all(|p| p[INPUT].abs() < 1e-12));
+    }
+    // Materials stocks go before the stocks by product, and only where they have a figure.
+    let days = |materials: bool, both: bool| {
+        let (first, second) = (products[1].clone(), products[2].clone());
+        let cfg = config(move |r| {
+            r.shocks.stock_by_materials.value = materials;
+            r.shocks.stock_by_product.value = both;
+            r.shocks.materials_days_by_product.value = [(first.clone(), 7.0)].into();
+            r.shocks.stock_days_by_product.value =
+                [(first.clone(), 14.0), (second.clone(), 21.0)].into();
+        });
+        model(&cfg).expect("model").baseline.stock.clone()
+    };
+    let rule = r.stock_days.get() / 7.0;
+    assert!(days(false, false).is_empty());
+    let m = days(true, false);
+    assert!(m[1] == 1.0 && m[2] == rule && m[0] == rule);
+    let b = days(true, true);
+    assert!(b[1] == 1.0 && b[2] == 3.0 && b[0] == rule);
+    let p = days(false, true);
+    assert!(p[1] == 2.0 && p[2] == 3.0);
+}
+
+#[test]
 fn the_views_of_the_chains_keep_the_sums_of_the_table() {
     let cfg = config(|_| ());
     let small = model(&cfg).expect("model");
