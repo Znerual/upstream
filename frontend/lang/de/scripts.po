@@ -1816,6 +1816,10 @@ msgid "For information only: the level closes no road or railway and causes no d
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
+msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 57 % of days."
+msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 57 % der Tage mit amtlichen Lageberichten überein."
+
+#: frontend/scripts/danger_panel.gd
 msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
 msgstr "Problem und Hangrichtung sind unsicher. Das Problem steht an etwa 69 % der Tage auch in den amtlichen Lageberichten, und immer Triebschnee zu nennen käme auf 83 %; die Richtung ist kaum besser als Zufall."
 
@@ -1840,24 +1844,12 @@ msgid "Avalanche danger, simulated"
 msgstr "Lawinengefahr, simuliert"
 
 #: frontend/scripts/danger_panel.gd
-msgid "Hide"
-msgstr "Ausblenden"
-
-#: frontend/scripts/danger_panel.gd
 msgid "The day before"
 msgstr "Der Tag davor"
 
 #: frontend/scripts/danger_panel.gd
 msgid "The day after"
 msgstr "Der Tag danach"
-
-#: frontend/scripts/danger_panel.gd
-msgid "Day with the highest danger"
-msgstr "Tag mit der höchsten Gefahr"
-
-#: frontend/scripts/danger_panel.gd
-msgid "The whole country"
-msgstr "Das ganze Land"
 
 #: frontend/scripts/danger_panel.gd
 msgid "No danger level on this day. The simulation gives them from November to April."
@@ -1934,6 +1926,26 @@ msgstr "Flüssiges Wasser im Schnee"
 #: frontend/scripts/danger_panel.gd
 msgid "%d day%s"
 msgstr "{1} {1|Tag|Tage}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Day with the highest danger"
+msgstr "Tag mit der höchsten Gefahr"
+
+#: frontend/scripts/danger_panel.gd
+msgid "The whole country"
+msgstr "Das ganze Land"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Fewer details"
+msgstr "Weniger Einzelheiten"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Details"
+msgstr "Einzelheiten"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Hide"
+msgstr "Ausblenden"
 
 #: frontend/scripts/danger_panel.gd
 msgid "A click or a drag chooses the day"
@@ -5326,10 +5338,6 @@ msgstr "Kampagne bis {1}"
 #: frontend/scripts/run_panel.gd
 msgid "Debrief"
 msgstr "Bilanz"
-
-#: frontend/scripts/run_panel.gd
-msgid "Details"
-msgstr "Einzelheiten"
 
 #: frontend/scripts/run_panel.gd
 msgid "The run is over."

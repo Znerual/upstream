@@ -7,6 +7,8 @@ const DangerMap := preload("res://scripts/danger_map.gd")
 const DangerPanel := preload("res://scripts/danger_panel.gd")
 const Language := preload("res://scripts/language.gd")
 
+const LOW := 230.0  # greatest height of the folded panel, px
+
 var cases  # economy_window_checks.gd
 var main: Node
 
@@ -39,6 +41,15 @@ func run(p_cases) -> void:
 	layer.set_enabled(true)
 	_check(layer._drawing.links.size() == 2, "danger: %d lines below avalanche paths" % layer._drawing.links.size())
 	_check(not main.transport.enabled, "danger: the layer Transport stays on")
+	# The panel opens low, so that the country below it stays in sight; the details are one click away.
+	for r in [-1, 0, 1]:
+		layer.select(r)
+		await cases._walk(main, "danger, folded, region %d" % r)
+		_check(layer._panel.size.y <= LOW, "danger: the folded panel of region %d is %.0f px high" % [r, layer._panel.size.y])
+		_check(_has(_words(layer), DangerPanel.IN_SHORT) and _has(_words(layer), made.avalanche_disclaimer()), "danger: the folded panel of region %d does not say what the level is" % r)
+	layer.select(-1)
+	_button(layer, "Details").pressed.emit()
+	await main.get_tree().process_frame
 	await cases._walk(main, "danger, country")
 	_look(layer, "country")
 	_check(layer.day == MadeLevels.WORST, "danger: opens on day %d" % layer.day)
