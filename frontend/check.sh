@@ -18,7 +18,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -93,6 +93,9 @@ step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res:
 step explain "EXPLAIN OK" "$godot" --headless --path "$here" -s res://scripts/explain_checks.gd
 step explain_stress "EXPLAIN OK" env UPSTREAM_DEMAND_STRESS=1500 UPSTREAM_DEV_PRESET=gauges,weather,groundwater_model \
     "$godot" --headless --path "$here" -s res://scripts/explain_checks.gd
+# The preview "with and without the work" (docs/modules/actions.md): beside the running game, and it leaves the save as it was.
+step preview "PREVIEW OK" "$godot" --headless --path "$here" -s res://scripts/preview_checks.gd
+step preview_de "PREVIEW OK" env UPSTREAM_LANG=de "$godot" --headless --path "$here" -s res://scripts/preview_checks.gd
 # The search for regions and the first goals (docs/modules/analysis.md).
 step analysis "ANALYSIS OK" "$godot" --headless --path "$here" -s res://scripts/analysis_checks.gd
 # The Economy window (docs/modules/economy.md, "Window"): absent, with a note, on a package without the tables of the economic
@@ -108,6 +111,7 @@ step economy_save_write "SAVE WRITE OK" env UPSTREAM_DATA="$fixture/ybbs-opponit
 step economy_save_continue "SAVE OK" env UPSTREAM_DATA="$fixture/ybbs-opponitz" UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=continue "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
 rm -rf "$saves"
 step economy "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
+step preview_economy "PREVIEW OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/preview_checks.gd
 step economy_language "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_language_checks.gd
 # The accessors of the share market and of the simulated news (docs/modules/market.md) in the same game with both on.
 step market_fixture "market fixture" uv run -q --no-project python -I "$here/tools/market_fixture.py" "$fixture"

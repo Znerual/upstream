@@ -406,12 +406,9 @@ fn a_new_campaign_keeps_the_economic_model_in_its_save() {
     std::fs::remove_dir_all(&package).unwrap();
 }
 
-/// A river that floods the road between the two states: the season hands the flood over, the road closes, and a save in
-/// the middle of it goes on bit for bit. The page and the line of the report wait for the years of the simulation.
-#[test]
-fn a_flood_closes_a_road_and_the_save_goes_on() {
-    use upstream_game::summary::FloodFrequency;
-    let package = economy_package("transport");
+/// The tables of `economy_package` with a road between the two states that runs along the rivers of units 0 and 1.
+pub(super) fn transport_package(name: &str) -> std::path::PathBuf {
+    let package = economy_package(name);
     let links = package.join("transport");
     std::fs::create_dir_all(&links).unwrap();
     for (file, text) in [
@@ -436,19 +433,29 @@ fn a_flood_closes_a_road_and_the_save_goes_on() {
     ] {
         std::fs::write(links.join(file), text).unwrap();
     }
-    // Every flow of the calm test country is a large flood.
-    let play = || {
-        let (mut c, g) = with_economy(&package);
-        c.flood_stats = vec![
-            Some(FloodFrequency {
-                loc: 1e-9,
-                scale: 1e-9,
-                shape: 0.0
-            });
-            c.units()
-        ];
-        (c, g)
-    };
+    package
+}
+
+/// The campaign on `transport_package`: every flow of the calm test country is a large flood.
+pub(super) fn with_transport(package: &std::path::Path) -> (Campaign, Game) {
+    let (mut c, g) = with_economy(package);
+    c.flood_stats = vec![
+        Some(upstream_game::summary::FloodFrequency {
+            loc: 1e-9,
+            scale: 1e-9,
+            shape: 0.0
+        });
+        c.units()
+    ];
+    (c, g)
+}
+
+/// A river that floods the road between the two states: the season hands the flood over, the road closes, and a save in
+/// the middle of it goes on bit for bit. The page and the line of the report wait for the years of the simulation.
+#[test]
+fn a_flood_closes_a_road_and_the_save_goes_on() {
+    let package = transport_package("transport");
+    let play = || with_transport(&package);
     let (mut c, mut g) = play();
     let mut closed = 0;
     for _ in 0..12 {

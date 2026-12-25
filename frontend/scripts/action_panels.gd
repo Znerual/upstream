@@ -12,6 +12,7 @@ const Chart := preload("res://scripts/chart.gd")
 const Orders := preload("res://scripts/orders.gd")
 const Enforcement := preload("res://scripts/enforcement.gd")
 const Politics := preload("res://scripts/politics.gd")
+const WorkPreview := preload("res://scripts/work_preview.gd")
 
 const PANEL_BG := Style.PAPER_PANEL
 const TEXT := Style.INK
@@ -57,6 +58,8 @@ var _price_page := ""
 var _hover_label: Label
 var _order_button: Button
 var _preview_box: VBoxContainer
+var work_preview  # the comparison with and without the work (work_preview.gd)
+var _flow_box: VBoxContainer
 var _capacity_label: Label
 var _queue_box: VBoxContainer
 var hud  # hud.gd: its season summary gives way to the windows (set by main.gd)
@@ -488,12 +491,12 @@ func _rebuild_tool() -> void:
 	# What the economy has to lose stands above the preview, which fills its own box (`_clear`).
 	_economy_label = _label(_preview_col, "", 12, DIM_TEXT, true)
 	_economy_label.visible = false
-	_economy_label.tooltip_text = "What closes when water is missing, by the rules of the economy. The effect of this work itself is not computed: Preview effect shows what it does for the water."
+	_economy_label.tooltip_text = "What closes when water is missing, by the rules of the economy. Preview effect shows what this work changes in it."
 	_economy_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	_preview_box = VBoxContainer.new()
 	_preview_box.add_theme_constant_override("separation", 2)
 	_preview_col.add_child(_preview_box)
-	_label(_preview_box, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
+	_label(_preview_box, "Preview effect plays the next seasons with and without the work and compares them.", 12, DIM_TEXT, true)
 	_update_quote()
 
 
@@ -523,6 +526,9 @@ func _treatment_text(level: String) -> String:
 
 
 func _update_quote() -> void:
+	# A comparison for another place or size is out of date.
+	if work_preview != null and is_instance_valid(work_preview) and work_preview.about != [controller.kind(), controller.params()]:
+		_clear(_preview_box)
 	if controller == null or controller.tool == "" or _quote_label == null or not is_instance_valid(_quote_label):
 		return
 	if _capacity_label != null and is_instance_valid(_capacity_label):
@@ -610,11 +616,31 @@ func _on_preview() -> void:
 	if _tool_collapsed:
 		_set_tool_collapsed(false)
 	_clear(_preview_box)
+	work_preview = WorkPreview.new(controller)
+	if controller.tool != "station":
+		work_preview.more = _on_flow_range
+	_preview_box.add_child(work_preview)
+	work_preview.start()
+
+
+## The range of the river flow over many courses of the weather, below the comparison.
+func _on_flow_range() -> void:
+	if _flow_box != null and is_instance_valid(_flow_box):
+		return
+	_flow_box = VBoxContainer.new()
+	_flow_box.add_theme_constant_override("separation", 2)
+	_preview_box.add_child(_flow_box)
+	var wait := _label(_flow_box, "Computing the range of the river flow …", 12, DIM_TEXT, true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(wait):
+		return
+	wait.queue_free()
 	var result: Dictionary = controller.preview()
 	if not result["ok"]:
-		_label(_preview_box, "Preview: " + result["error"], 12, BAD, true)
+		_label(_flow_box, "Preview: " + result["error"], 12, BAD, true)
 		return
-	_draw_preview(_preview_box, result, true)
+	_draw_preview(_flow_box, result, true)
 
 
 ## Charts of a preview with the notes on the bands. `compact` (build panel): shorter charts and

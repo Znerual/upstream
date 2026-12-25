@@ -268,6 +268,11 @@ impl ClosureState {
         }
     }
 
+    /// Draws of the next closures from another stream; the links that are closed stay as they are.
+    pub fn reseed(&mut self, seed: u64) {
+        self.seed = seed;
+    }
+
     /// Random numbers of a link, a day and a cause.
     fn stream(&self, link: usize, day: i32, cause: Cause, unit: u32) -> u64 {
         let mut s = self.seed;

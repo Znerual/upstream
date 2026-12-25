@@ -270,6 +270,18 @@ pub struct Report {
     pub water_costs: Option<costs::WaterCosts>,
 }
 
+impl State {
+    /// Draws of the cycle from here on from another stream (a trial run must not show the luck of the campaign).
+    /// Transport links that are closed now stay closed as long as they do in the campaign; the next ones are drawn anew.
+    pub fn reseed(&mut self, seed: u64) {
+        self.rng = seed ^ STREAM;
+        // Without the links in the game the next season takes the empty state out again.
+        self.transport
+            .get_or_insert_default()
+            .reseed(seed ^ STREAM.rotate_left(41));
+    }
+}
+
 /// Prices of a season against a path with normal inflation, percent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PriceReport {

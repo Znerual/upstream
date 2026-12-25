@@ -317,7 +317,7 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Inspector | Kicker, place headline, figure with badge, ruled table, caption source; town inspector the same with its population chart |
 | Legend | Kicker (map view, detail level), Kalam title, the design ramps, swatches in pen outlines |
 | Map | Section 4.7 |
-| Build panel | Kalam header, controls and the preview charts in ink; the picked unit in the model blue |
+| Build panel | Kalam header, controls and the comparison without / with / difference as a table in ink, worse differences in the alert colour; the charts of the flow range on demand; the picked unit in the model blue |
 | Law, Budget, Research, Supply, Health, Climate windows | Paper window with a pen outline over the scrim; Kalam titles, sans tables; research nodes as washed cards with a pen line in ink (owned), model blue (open) or rule (locked); supply meters as ink washes; climate figures in the figure face; all graphs on the shared chart |
 | Newspaper | Its printed faces (Fraktur masthead, Old Standard), in the paper and ink tokens, with pen rules, a pen-drawn frame, the effects in a story box and the archive as links; toolbar buttons of the interface |
 | Folded newspaper | Paper and ink tokens |
