@@ -1,0 +1,50 @@
+# Passenger travel, public transport, condition of the lines: data, design, prototype
+
+Phase 0 of the passenger model (owner request of 2026-12-25). It is a study with a Python prototype in the working copy
+(`data/logs/mobility/`, not versioned). Nothing in the game uses it yet.
+
+## 1. Protocol of the prototype
+
+Written and committed before the first comparison of the model with a record. Changes after it are listed in section 7 with their reason.
+
+**Model.** Trips of a mean day between the 2,114 municipalities (districts in Vienna), five purposes: work, business, education, private
+(shopping, errands, bringing), leisure (with visits). Production: national trips per person and purpose of "Österreich unterwegs" 2013/14
+(work by the employed at the residence, business by workplaces, the others by people). Destinations: work and business by workplaces, education and the
+others by people plus twice the workplaces. Work is held to the workplaces at both ends. Deterrence `C^-a exp(-b C)` on the generalised
+minutes of the best modes (logsum). Modes: walking, cycling, car, public transport (the better of local transport and railway, with access).
+Car times: GIP main roads. Railway times: ÖBB GeoNetz 2024 with a speed class per line and waiting from the train counts of Eurostat. Money at the
+time values of RVS 02.01.22 (2021): business 38, commuting 14, other 10 EUR per hour.
+
+**Fixed before (estimates, not fitted):** 0.035 per minute as weight of the generalised time in the choice of mode; car 0.11 EUR/km fuel per
+vehicle; public transport 0.09 EUR/km; walking 4.5 km/h and cycling 14 km/h.
+
+**Fitted, on Austria as a whole and the city classes only:**
+
+| Parameter | Record |
+|---|---|
+| `a`, `b` by purpose | trip lengths by purpose, eight classes, Austria |
+| constant by purpose of walking, cycling, public transport | trips by mode and purpose, Austria |
+| weight of the density of the place (parking, service of public transport) | public transport and car share of Vienna and of the other large cities |
+
+**Held out, reported whatever they are:**
+
+1. Kilometres per person and modal split of the eight states without Vienna; kilometres by mode nationally (the fit uses shares of trips and lengths
+   by purpose, not lengths by mode).
+2. Commuters between the states and between the municipalities (Statistik Austria 2024).
+3. Light vehicles per day at the ASFINAG stations 2024, without any factor. The count has vans and foreign cars, the model has none, so
+   a ratio below 1 is expected; stations within 20 km of the border are listed apart.
+4. Railway: passengers of the country and kilometres (Eurostat), railway kilometres by state (ÖBB 2025), persons in public transport over the city
+   limit of Vienna by corridor (Kordonerhebung 2022).
+5. **Natural experiment:** new line Vienna to St. Pölten of December 2012. Record: persons in public transport over the city limit in the corridor St. Pölten,
+   2008 to 2010 against 2014, with the corridors Klosterneuburg, Stockerau and Mistelbach as control.
+6. Elasticities of the model (fuel price, fare, travel time, frequency) against the literature.
+
+**Success** (stated before): states within 20 % in car kilometres and within 5 points in the share of public transport; correlation of the logarithms
+of the commuter flows between states above 0.9; median ratio of the counts away from the border 0.7 to 1.0 and half of the stations within 30 %
+of the median; new line: the right sign and between half and twice the measured change less the control.
+
+**Heat and cold.** Triggers from the daily extremes of the game weather in the units along each line. Shapes from abroad, not fitted: odds of a broken rail
++13 % per K colder daily minimum, odds of a buckle +38 % per K warmer daily maximum (Czech Republic 2002 to 2022). One level each is fitted to the
+Austrian count of the years 2016 to 2019 (ERA safety indicators); the years 2020 to 2023 are held out. Before 2016 the Austrian count of buckles is four times higher,
+probably another definition, so it is not used. Then 2041 to 2060 and 2081 to 2100 with the monthly patterns of the
+package and SSP2-4.5.
