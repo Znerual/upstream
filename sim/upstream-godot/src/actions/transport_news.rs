@@ -11,8 +11,8 @@ use upstream_game::economy2::{self, Report};
 use super::Campaign;
 use super::news::{FrontPage, NewsStory, item_date};
 
-/// Least cost of the closed links of a season that the newspaper reports, million EUR. With seed 1 this gives about three stories in ten
-/// simulated years (`docs/modules/events.md`).
+/// Least cost of the closed links of a season that the newspaper reports, million EUR. This gives about two stories in ten simulated
+/// years (`docs/modules/events.md`).
 const LEAST_COST_MEUR: f64 = 5.0;
 
 /// Start of the id of a story on a closed link.
