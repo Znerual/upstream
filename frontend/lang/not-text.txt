@@ -108,6 +108,17 @@ outage: the package has no wind record in the years of [storm]
 Units
 Sectors
 Link
+transport: {} links and {} nodes are too many
+transport: link {} has the cost {}
+routes.draws must be at least one
+routes.spread must not be negative
+paths.return_periods must rise
+closures.snow_days must not be empty
+closures: days must be positive and rise
+closures.most_sets must be at least one
+cost: load_t and eur_km must be positive
+short = [2.0, 4.5]
+short = [5.0, 4.5]
 # Small words that are names of the code (views, sounds, styles, tabs, keys of a table) or parts of a sentence with an entry of its own.
 austria
 and
