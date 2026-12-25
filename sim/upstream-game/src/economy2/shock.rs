@@ -138,6 +138,8 @@ pub struct Baseline {
     /// Buyers that change suppliers at a speed of their own, `(product, buying state, share per week)`: the customers of a
     /// failed firm on the table of the firm network. Empty on the table of the states.
     pub(super) change: Vec<(usize, usize, f64)>,
+    /// Stock of the inputs that the industry of every product holds, weeks of use; empty: `shocks.stock_days` for all.
+    pub(super) stock: Vec<f64>,
 }
 
 /// Stocks and trade shares while a disturbance lasts.
@@ -226,6 +228,20 @@ impl Baseline {
             trade: c.trade.clone(),
             storable,
             change: Vec::new(),
+            stock: if rules.stock_by_product.value {
+                let all = rules.stock_days.value;
+                products
+                    .iter()
+                    .map(|p| {
+                        rules::by_prefix_ref(&rules.stock_days_by_product.value, p)
+                            .copied()
+                            .unwrap_or(all)
+                            / 7.0
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
             dependence: [&rules.electricity_dependence, &rules.water_dependence].map(|d| {
                 products
                     .iter()
@@ -272,13 +288,22 @@ impl Baseline {
         WEEKS as f64 * self.value_added.iter().sum::<f64>()
     }
 
-    pub(super) fn undisturbed(&self, rules: &ShockRules) -> ShockState {
+    /// Stock of the inputs of the industry of every product, weeks of use.
+    pub(super) fn stocks(&self, rules: &ShockRules) -> Vec<f64> {
         let days = rules.stock_days.value / 7.0;
+        (0..self.n)
+            .map(|j| self.stock.get(j).copied().unwrap_or(days))
+            .collect()
+    }
+
+    pub(super) fn undisturbed(&self, rules: &ShockRules) -> ShockState {
+        let stock = self.stocks(rules);
         let spare = 1.0 + rules.spare_capacity.value;
         ShockState {
             store: (0..self.m)
-                .flat_map(|_| self.inputs.iter().flatten())
-                .map(|(i, ..)| if self.storable[*i] { days } else { spare })
+                .flat_map(|_| self.inputs.iter().enumerate())
+                .flat_map(|(j, list)| list.iter().map(move |x| (j, x.0)))
+                .map(|(j, i)| if self.storable[i] { stock[j] } else { spare })
                 .collect(),
             trade: self.trade.clone(),
             activity: vec![1.0; self.n * self.m],
@@ -354,13 +379,20 @@ impl Baseline {
         s.direct_meur += direct_season;
         // A save from before the causes were kept.
         s.missed.resize(self.trade.len(), 0.0);
-        let days_of_stock = rules.stock_days.value / 7.0;
+        let stock = self.stocks(rules);
         let imported = self.foreign.as_ref().map(|f| &f.1);
+        // The stock of every imported input, in the order of `ShockState::imported`.
+        let full = |list: &Vec<Vec<(usize, f64, bool)>>| -> Vec<f64> {
+            (0..m)
+                .flat_map(|_| list.iter().enumerate())
+                .flat_map(|(j, l)| l.iter().map(move |_| j))
+                .map(|j| stock[j])
+                .collect()
+        };
         if let (Some(list), true) = (imported, abroad.is_some() && s.imported.is_empty()) {
-            s.imported = vec![days_of_stock; m * list.iter().map(Vec::len).sum::<usize>()];
+            s.imported = full(list);
         }
         let foreign_stocks = imported.filter(|_| !s.imported.is_empty());
-        let days = rules.stock_days.value / 7.0;
         let (spare, refill) = (
             1.0 + rules.spare_capacity.value,
             rules.stock_refill_weeks.value,
@@ -375,7 +407,7 @@ impl Baseline {
                     let x0 = self.output[st * n + j];
                     for (i, a, _) in list {
                         let more = if self.storable[*i] {
-                            (days - s.store[k]) / refill
+                            (stock[j] - s.store[k]) / refill
                         } else {
                             0.0
                         };
@@ -507,7 +539,7 @@ impl Baseline {
                     for (i, ..) in list {
                         let g = got[st * n + i];
                         s.store[k] = if self.storable[*i] {
-                            let order = (1.0 + (days - s.store[k]) / refill).max(0.0);
+                            let order = (1.0 + (stock[j] - s.store[k]) / refill).max(0.0);
                             (s.store[k] + order * g - used).max(0.0)
                         } else {
                             // Used in the week in which it comes. Users save as much of it as a producer can do more: a shortage below
@@ -528,7 +560,7 @@ impl Baseline {
                         for (i, ..) in list {
                             let g = abroad.as_ref().map_or(1.0, |a| a.0[*i]);
                             // What is closed abroad cannot be ordered: the arrivals are at most the open share of the normal flow.
-                            let order = (1.0 + (days - s.imported[kf]) / refill).max(0.0);
+                            let order = (1.0 + (stock[j] - s.imported[kf]) / refill).max(0.0);
                             let arrives = if g < 1.0 { order.min(g) } else { order };
                             s.imported[kf] = (s.imported[kf] + arrives - used).max(0.0);
                             kf += 1;
@@ -594,7 +626,14 @@ impl Baseline {
                 .zip(&self.trade)
                 .all(|(a, b)| (a - b).abs() < 0.01);
         // The stocks of imports are full again: they are no longer followed.
-        if abroad.is_none() && s.imported.iter().all(|x| (x - days).abs() < 1e-3 * days) {
+        if abroad.is_none()
+            && imported.is_some_and(|list| {
+                s.imported
+                    .iter()
+                    .zip(full(list))
+                    .all(|(x, days)| (x - days).abs() < 1e-3 * days)
+            })
+        {
             s.imported.clear();
         }
         if direct_season > 0.0 || !calm || abroad.is_some() || !s.imported.is_empty() {

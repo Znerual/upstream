@@ -288,6 +288,77 @@ fn main() -> Result<(), Failure> {
             );
         }
     }
+    // 4c. Every link with a share of its own (`chains.share_by_link`) and stocks by product (`shocks.stock_by_product`).
+    println!(
+        "## Shares by link and stocks by product: total loss over the cell level of the 40 largest named firms with customers: mean, median, 10th and 90th percentile, least to most"
+    );
+    let variant = |by_link: bool, stocks: bool, slow: bool, mean: Option<f64>| {
+        let mut r = model.rules.clone();
+        r.chains.share_by_link.value = by_link;
+        r.shocks.stock_by_product.value = stocks;
+        r.chains.slow_links.value = slow;
+        if let Some(mean) = mean {
+            let sum = r.chains.share_alpha.value + r.chains.share_beta.value;
+            r.chains.share_alpha.value = mean * sum;
+            r.chains.share_beta.value = (1.0 - mean) * sum;
+        }
+        r
+    };
+    let report = |label: &str, r: &economy2::rules::Rules| -> Result<(), Failure> {
+        let other = Model::new(r, &eco_country(&cfg)?, model.tables.clone())?;
+        let net = other.network(seed);
+        let top: Vec<usize> = order
+            .iter()
+            .copied()
+            .filter(|k| !net.sales(*k).is_empty())
+            .take(40)
+            .collect();
+        let (mut t, ..) = factors(&other, &net, &top, 1.0);
+        // The losses themselves, million EUR over the four seasons, summed over the firms.
+        let (mut on_net, mut on_cells) = (0.0, 0.0);
+        for node in &top {
+            let x = net.nodes[*node];
+            let (firm, _) =
+                chains::failure(&net, &other.baseline, &other.rules.shocks, *node, 1.0, 4);
+            on_net += summary(&firm, x.cell).0;
+            on_cells += summary(&cell_level(&other, x.cell, x.share), x.cell).0;
+        }
+        let mut shares: Vec<f64> = net.links.iter().map(|l| l.share).collect();
+        let weighted = net.links.iter().map(|l| l.share * l.meur).sum::<f64>()
+            / net.links.iter().map(|l| l.meur).sum::<f64>();
+        println!(
+            "{label}: {:.3}, {:.3}, {:.3}, {:.3}, {:.3} to {:.3}; sum of the losses {on_net:.0} over {on_cells:.0} million EUR = {:.3}; {} links, share of a link: mean {:.3}, median {:.3}, by value {:.3}, above 0.7: {:.3}",
+            t.iter().sum::<f64>() / t.len() as f64,
+            quantile(&mut t, 0.5),
+            quantile(&mut t, 0.1),
+            quantile(&mut t, 0.9),
+            quantile(&mut t, 0.0),
+            quantile(&mut t, 1.0),
+            on_net / on_cells,
+            shares.len(),
+            shares.iter().sum::<f64>() / shares.len() as f64,
+            quantile(&mut shares, 0.5),
+            weighted,
+            shares.iter().filter(|x| **x > 0.7).count() as f64 / shares.len() as f64
+        );
+        Ok(())
+    };
+    for (by_link, stocks) in [(false, false), (true, false), (false, true), (true, true)] {
+        for slow in [false, true] {
+            report(
+                &format!("links {by_link}, stocks {stocks}, slow {slow}"),
+                &variant(by_link, stocks, slow, None),
+            )?;
+        }
+    }
+    for stocks in [false, true] {
+        for mean in [0.05, 0.1, 0.22, 0.35, 0.5, 0.65, 0.8, 0.9] {
+            report(
+                &format!("mean share {mean}, stocks {stocks}, slow true"),
+                &variant(true, stocks, true, Some(mean)),
+            )?;
+        }
+    }
     println!(
         "Diem et al. (2024, PNAS Nexus 3): the same shock costs 11.9 % of output on the firm network and 9.6 % on the sectors (factor 1.24); single shocks up to 37 % more."
     );
@@ -380,6 +451,49 @@ fn main() -> Result<(), Failure> {
                 let mut c = chain.clone();
                 c.season(&net, base, &mut None, &d, rules, count);
             })
+        );
+    }
+    // With every switch of the chains on.
+    let all = Model::new(
+        &variant(true, true, true, None),
+        &eco_country(&cfg)?,
+        model.tables.clone(),
+    )?;
+    let net = all.network(seed);
+    let top: Vec<usize> = order
+        .iter()
+        .copied()
+        .filter(|k| !net.sales(*k).is_empty())
+        .take(40)
+        .collect();
+    println!(
+        "all switches on, a loss season on the cells: {:.2} ms",
+        time(&mut || {
+            all.baseline.season(&mut None, &d, &all.rules.shocks);
+        })
+    );
+    for count in [1, 2] {
+        let mut worst = (0.0f64, 0);
+        let mut sum = 0.0;
+        for first in 0..10 {
+            let mut chain = ChainState::default();
+            let failed: Vec<usize> = top.iter().skip(first).take(count).copied().collect();
+            chain.step(&failed, 1.0, 0.0, 0.05);
+            let states = net.expand(&all.baseline, &failed).customers.len();
+            let ms = time(&mut || {
+                let mut c = chain.clone();
+                c.season(&net, &all.baseline, &mut None, &d, &all.rules.shocks, count);
+            });
+            sum += ms;
+            if ms > worst.0 {
+                worst = (ms, states);
+            }
+        }
+        println!(
+            "all switches on, a loss season with {count} failed firms followed (ten sets of the largest): mean {:.2} ms, most {:.2} ms ({} customers with a link)",
+            sum / 10.0,
+            worst.0,
+            worst.1
         );
     }
     Ok(())

@@ -1571,6 +1571,142 @@ fn a_saved_state_continues_with_slow_links() {
 }
 
 #[test]
+fn links_with_shares_of_their_own_keep_the_table() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    assert!(!model.rules.chains.share_by_link.get(), "off in the rules");
+    let with = |classes: usize, seed: u64| {
+        let mut r = model.rules.chains.clone();
+        r.share_by_link.value = true;
+        r.share_classes.value = classes;
+        let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+        chains::Network::new(base, &named, &[(1, 8.0, 0.9), (3, 8.0, 0.9)], &r, seed)
+    };
+    // The draws follow the distribution of the rules: median 0.028 and mean 0.22.
+    let shape = (
+        model.rules.chains.share_alpha.get(),
+        model.rules.chains.share_beta.get(),
+    );
+    let mut rng = 11;
+    let mut draws: Vec<f64> = (0..20_000).map(|_| chains::beta(&mut rng, shape)).collect();
+    draws.sort_by(f64::total_cmp);
+    let mean = draws.iter().sum::<f64>() / draws.len() as f64;
+    assert!((mean - 0.22).abs() < 0.01, "{mean}");
+    assert!((draws[draws.len() / 2] - 0.028).abs() < 0.006);
+    assert!(draws[0] >= 0.0 && draws[draws.len() - 1] <= 1.0);
+    // The links carry them, and differ.
+    let shares: Vec<f64> = with(4, 0).links.iter().map(|l| l.share).collect();
+    assert!(shares.len() > 3 && shares.iter().all(|x| (0.0..=1.0).contains(x)));
+    assert!(shares.iter().any(|x| *x != shares[0]));
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    let mut differ = false;
+    for seed in 0..6 {
+        let net = with(4, seed);
+        assert_eq!(net, with(4, seed), "a seed gives one network");
+        let node = (0..net.nodes.len())
+            .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+            .expect("nodes");
+        // Nothing closed: the table with the customers in groups loses nothing.
+        let e = net.expand(base, &[node]);
+        let still = e.base.season(&mut None, &e.disturb(&calm, &[]), rules);
+        assert!(still.parts.iter().flatten().all(|x| x.abs() < 1e-9));
+        // Closed: the firm's own loss is that of its cell, and the parts add up.
+        let x = net.nodes[node];
+        let (losses, _) = chains::failure(&net, base, rules, node, 1.0, 4);
+        let mut closed = vec![0.0; 15];
+        closed[x.cell] = x.share;
+        let cell = four_seasons(model, &Disturbance::flood(closed));
+        let own: f64 = losses
+            .iter()
+            .map(|l| l.parts[x.cell][super::shock::FIRM])
+            .sum();
+        assert!((own / cell[0].direct_meur - 1.0).abs() < 1e-9);
+        for l in &losses {
+            let sum: f64 = l.parts.iter().flatten().sum();
+            assert!((sum - l.total_meur).abs() < 1e-9 * own);
+        }
+        // One group holds the customers with their mean share: another table, the same closed capacity.
+        let one = with(1, seed);
+        assert_eq!(one.links, net.links);
+        differ |= total(&chains::failure(&one, base, rules, node, 1.0, 4).0) != total(&losses);
+        // A failure that begins under a flood and ends: the state moves to the larger table and back.
+        let mut chain = chains::ChainState::default();
+        let mut d = Disturbance::flood(vec![0.0; 15]);
+        d.flood[2] = 0.3;
+        let mut state = None;
+        chain.season(&net, base, &mut state, &d, rules, 2);
+        chain.step(&[node], 0.3, 0.15, 0.05);
+        let mut seasons = 0;
+        while (state.is_some() || !chain.closed.is_empty()) && seasons < 80 {
+            let l = chain.season(&net, base, &mut state, &calm, rules, 2);
+            assert!(l.total_meur.is_finite());
+            chain.step(&[], 0.3, 0.15, 0.05);
+            seasons += 1;
+        }
+        assert!(chain.closed.is_empty() && state.is_none(), "it ends");
+    }
+    assert!(differ, "the groups matter");
+}
+
+#[test]
+fn stocks_by_product_follow_the_industry_that_holds_them() {
+    let off = config(|_| ());
+    let plain = model(&off).expect("model");
+    assert!(
+        !plain.rules.shocks.stock_by_product.get(),
+        "off in the rules"
+    );
+    assert!(plain.baseline.stock.is_empty());
+    let products = plain.tables.products.clone();
+    let with = |days: &dyn Fn(usize) -> f64| {
+        let map: std::collections::BTreeMap<String, f64> = products
+            .iter()
+            .enumerate()
+            .map(|(k, p)| (p.clone(), days(k)))
+            .collect();
+        config(move |r| {
+            r.shocks.stock_by_product.value = true;
+            r.shocks.stock_days_by_product.value = map.clone();
+        })
+    };
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    let all = plain.rules.shocks.stock_days.get();
+    // The stock of the rule for every product: the same seasons to the last bit.
+    let same = with(&|_| all);
+    let same = model(&same).expect("model");
+    assert_eq!(same.baseline.stock.len(), products.len());
+    assert_eq!(four_seasons(same, &d), four_seasons(plain, &d));
+    // A product without a figure keeps the stock of the rule.
+    let none = config(|r| {
+        r.shocks.stock_by_product.value = true;
+        r.shocks.stock_days_by_product.value.clear();
+    });
+    assert_eq!(
+        four_seasons(model(&none).expect("model"), &d),
+        four_seasons(plain, &d)
+    );
+    // Smaller stocks of some industries: nothing is lost in a calm season, and more under the flood.
+    let small = with(&|k| if k % 2 == 0 { 3.0 } else { all });
+    let small = model(&small).expect("model");
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    assert!(
+        four_seasons(small, &calm)
+            .iter()
+            .all(|l| l.total_meur.abs() < 1e-9)
+    );
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    let lost = four_seasons(small, &d);
+    assert!(total(&lost) > total(&four_seasons(plain, &d)));
+    for l in &lost {
+        let sum: f64 = l.parts.iter().flatten().sum();
+        assert!((sum - l.total_meur).abs() < 1e-9 * total(&lost));
+    }
+}
+
+#[test]
 fn the_views_of_the_chains_keep_the_sums_of_the_table() {
     let cfg = config(|_| ());
     let small = model(&cfg).expect("model");

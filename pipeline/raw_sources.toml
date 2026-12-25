@@ -806,6 +806,14 @@ licence = "CC BY 4.0 (licence field of Zenodo record 7765776, Huang and Koutroum
 notes = "Read by chains_tables.py: trade between the NUTS 2 regions of 2013 (PBL) as state_trade.csv, used only with split.trade_prior = table; the regional tables of Austria in the archive come from third parties and stay offline (inputs/offline). The step also adds imports-AT.csv to economy-world."
 
 [[source]]
+folder = "economy-stocks"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/chains_download.py --folders economy-stocks"
+group = "exp"
+licence = "Open Government Licence v3.0 (footer of ons.gov.uk)"
+notes = "Read by chains_tables.py (stock_days.csv): turnover and stocks by division of the Annual Business Survey of the United Kingdom; source of shocks.stock_days_by_product in regions/common/economy2.toml, which is off."
+
+[[source]]
 folder = "economy-regional"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"

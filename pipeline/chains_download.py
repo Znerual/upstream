@@ -9,6 +9,8 @@ Folders (each with a SOURCE.txt: address, date, licence sentence and checksum of
 - economy-world (additions): imports of goods that Austria reports, by partner and two-digit product, by year and, for the
   partners of MONTHLY_PARTNERS, by month (Eurostat Comext DS-059366; CC BY 4.0, the copyright notice excludes only the data that
   Austria declares at eight digits).
+- economy-stocks: Annual Business Survey of the United Kingdom, sections A to S (Office for National Statistics; Open Government
+  Licence v3.0): turnover and stocks at the beginning and the end of the year by division, 2008 to 2024.
 - economy-ted: award notices of the Tenders Electronic Daily of the European Union, yearly files (free reuse for commercial and
   non-commercial purposes, legal notice of ted.europa.eu); only with --ted, 90 to 110 MB a year.
 
@@ -47,6 +49,14 @@ SOURCES: dict[str, tuple[str, dict[str, str]]] = {
         {
             "imports-AT.csv": f"{COMEXT}/DS-059366/A.AT..{CPA_GOODS}.1.VALUE_EUR?format=SDMX-CSV",
             "imports-AT-monthly.csv": f"{COMEXT}/DS-059366/M.AT.{MONTHLY_PARTNERS}.{CPA_GOODS}.1.VALUE_EUR?format=SDMX-CSV",
+        },
+    ),
+    "economy-stocks": (
+        ("Office for National Statistics, Annual Business Survey, UK non-financial business economy, sections A to S; footer of "
+        "ons.gov.uk: 'All content is available under the Open Government Licence v3.0, except where otherwise stated.'"),
+        {
+            "abssectionsas.xlsx": "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/business/businessservices/datasets/"
+            "uknonfinancialbusinesseconomyannualbusinesssurveysectionsas/current/abssectionsas.xlsx",
         },
     ),
 }
