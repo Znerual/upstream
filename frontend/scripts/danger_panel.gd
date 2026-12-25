@@ -9,6 +9,7 @@ extends RefCounted
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 
 const SKILL := "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
@@ -42,14 +43,14 @@ func build() -> void:
 	_clear(_body)
 	_date = null
 	var row := _row(_body, Style.SPACE_2)
-	var title := Style.text(row, "Avalanche danger, simulated" if map.region < 0 else map.regions[map.region]["name"], "title", true)
+	var title := Style.text(row, "Avalanche danger (simulated)" if map.region < 0 else map.regions[map.region]["name"], "title", true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if map.has_levels():
-		_button(row, "‹", func(): map.set_day(map.day - 1)).tooltip_text = "The day before"
+		Parts.button(row, "‹", func(): map.set_day(map.day - 1)).tooltip_text = "The day before"
 		_date = Style.text(row, "", "data")
 		_date.custom_minimum_size = Vector2(96, 0)
 		_date.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_button(row, "›", func(): map.set_day(map.day + 1)).tooltip_text = "The day after"
+		Parts.button(row, "›", func(): map.set_day(map.day + 1)).tooltip_text = "The day after"
 		_strip = Strip.new(map)
 		_body.add_child(_strip)
 		_key()
@@ -97,14 +98,12 @@ func _country() -> void:
 	Style.text(_detail, "Regions at the highest level of the day, %d: %d of %d" % [top, levels.count(top), levels.size()], "data", true)
 	if not detailed:
 		return
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_detail.add_child(flow)
+	var flow := Parts.actions(_detail)
 	var named := 0
 	for r in levels.size():
 		if levels[r] == top and named < NAMED:
 			named += 1
-			_button(flow, map.regions[r]["name"], func(): map.show_target(str(r))).set_meta("region", r)
+			Parts.button(flow, map.regions[r]["name"], func(): map.show_target(str(r))).set_meta("region", r)
 	Style.text(_detail, "A click on the map or on a name opens the bulletin of a region.", "small", true)
 
 
@@ -133,10 +132,10 @@ func _bulletin() -> void:
 		c.add_theme_constant_override("separation", 3)
 		columns.add_child(c)
 	if level > 1:
-		Style.text(left, "Likely problem in the simulation: %s" % why["problem_name"], "label", true)
-		Style.text(left, "Likely slope direction in the simulation: %s" % FACING[why["aspect"]], "label", true)
+		Style.text(left, "Likely problem (simulated): %s" % why["problem_name"], "label", true)
+		Style.text(left, "Likely slope direction (simulated): %s" % FACING[why["aspect"]], "label", true)
 		Style.text(left, PROBLEM_SKILL, "small", true)
-	Style.text(right, "The weather and the snow behind it, simulated", "kicker")
+	Style.text(right, "The weather and the snow behind it (simulated)", "kicker")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", Style.SPACE_3)
@@ -179,14 +178,10 @@ static func inputs(why: Dictionary) -> Array:
 
 ## The four levels; for a region with its days at each of them in the season.
 func _key() -> void:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_body.add_child(row)
+	var row := Parts.key(_body)
 	var names: PackedStringArray = map.api.avalanche_level_names()
 	for l in names.size():
-		var box := _row(row, 4)
-		box.add_child(Badge.new(l + 1, 14.0))
-		Style.text(box, names[l], "small")
+		var box := Parts.entry(row, Badge.new(l + 1, 14.0), names[l])
 		if map.region >= 0:
 			var days: int = map.season["level_days"][map.region * map.LEVELS + l]
 			Style.text(box, "%d day%s" % [days, "" if days == 1 else "s"], "data")
@@ -206,18 +201,16 @@ func _foot() -> void:
 
 
 func _actions() -> void:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_body.add_child(row)
+	var row := Parts.actions(_body)
 	if map.has_levels():
-		_button(row, "Day with the highest danger", func(): map.set_day(_highest())).name = "Highest"
+		Parts.button(row, "Day with the highest danger", func(): map.set_day(_highest())).name = "Highest"
 		if map.region >= 0:
-			_button(row, "The whole country", func(): map.select(-1)).name = "Whole"
-	_button(row, "Fewer details" if detailed else "Details", func():
+			Parts.button(row, "The whole country", func(): map.select(-1)).name = "Whole"
+	Parts.button(row, "Fewer details" if detailed else "Details", func():
 		detailed = not detailed
 		build()
 		show_day()).name = "Details"
-	_button(row, "Hide", func(): map.set_enabled(false))
+	Parts.hide(row, func(): map.set_enabled(false))
 
 
 func _row(parent: Control, gap: int) -> HBoxContainer:
@@ -225,18 +218,6 @@ func _row(parent: Control, gap: int) -> HBoxContainer:
 	row.add_theme_constant_override("separation", gap)
 	parent.add_child(row)
 	return row
-
-
-func _button(parent: Control, text: String, callback: Callable) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = "LinkLikeButton"
-	b.text = Style.units(text)
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(func(): callback.call_deferred())
-	parent.add_child(b)
-	return b
 
 
 static func _clear(box: Control) -> void:

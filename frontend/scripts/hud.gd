@@ -1114,14 +1114,17 @@ func _summary_buttons() -> void:
 	var dismiss := Button.new()
 	dismiss.theme_type_variation = "LinkLikeButton"
 	dismiss.text = "Dismiss"
-	dismiss.pressed.connect(func():
-		hide_summary()
-		focus_requested.emit(PackedInt32Array(), "", ""))
+	dismiss.pressed.connect(dismiss_summary)
 	row.add_child(dismiss)
 
 
 func hide_summary() -> void:
 	_summary_panel.visible = false
+
+
+func dismiss_summary() -> void:
+	hide_summary()
+	focus_requested.emit(PackedInt32Array(), "", "")
 
 
 func summary_visible() -> bool:

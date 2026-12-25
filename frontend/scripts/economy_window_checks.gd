@@ -9,6 +9,7 @@ const DataPaths := preload("res://scripts/data_paths.gd")
 const ModeScreen := preload("res://scripts/mode_screen.gd")
 const Views := preload("res://scripts/views.gd")
 const DangerCases := preload("res://scripts/danger_window_checks.gd")
+const PanelCases := preload("res://scripts/panel_checks.gd")
 const TransportCases := preload("res://scripts/transport_window_checks.gd")
 const SEASONS := 4
 ## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
@@ -148,6 +149,7 @@ func _with_model() -> void:
 	await _build_panel(economy)
 	await TransportCases.new().run(self)
 	await DangerCases.new().run(self)
+	await PanelCases.new().run(self)
 	if api.market_on():
 		await _news(economy, panels)
 		await _market(economy, panels)

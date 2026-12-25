@@ -24,6 +24,9 @@ extends Node
 
 ## The unit under the mouse changed (-1: none); hud.gd shows it in the status line.
 signal hover_changed(unit: int)
+## Order of the layers under "Over the map": the weather, what follows from it, then the lines of the country.
+const OVERLAYS := ["Weather of the season", "Avalanche danger", "Transport"]
+
 ## The regions in colour (`set_find`) changed; `by`: who colours the map ("search", "Economy").
 signal find_changed(by: String)
 
@@ -555,6 +558,7 @@ func _refresh_selector() -> void:
 ## `toggled(bool)`); `extra(row)` may add controls to its row.
 func add_overlay(name: String, tooltip: String, is_on: Callable, toggled: Callable, extra := Callable()) -> void:
 	_overlays.append({"name": name, "tooltip": tooltip, "is_on": is_on, "toggled": toggled, "extra": extra})
+	_overlays.sort_custom(func(a, b): return OVERLAYS.find(a["name"]) < OVERLAYS.find(b["name"]))
 	_refresh_selector()
 
 

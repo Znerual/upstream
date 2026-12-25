@@ -1840,8 +1840,8 @@ msgid "Roads and railways below avalanche paths: %d"
 msgstr "Straßen und Bahnstrecken unter Lawinenstrichen: {1}"
 
 #: frontend/scripts/danger_panel.gd
-msgid "Avalanche danger, simulated"
-msgstr "Lawinengefahr, simuliert"
+msgid "Avalanche danger (simulated)"
+msgstr "Lawinengefahr (simuliert)"
 
 #: frontend/scripts/danger_panel.gd
 msgid "The day before"
@@ -1864,16 +1864,16 @@ msgid "A click on the map or on a name opens the bulletin of a region."
 msgstr "Ein Klick auf die Karte oder auf einen Namen öffnet den Lagebericht einer Region."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Likely problem in the simulation: %s"
-msgstr "Wahrscheinliches Problem in der Simulation: {1}"
+msgid "Likely problem (simulated): %s"
+msgstr "Wahrscheinliches Problem (simuliert): {1}"
 
 #: frontend/scripts/danger_panel.gd
-msgid "Likely slope direction in the simulation: %s"
-msgstr "Wahrscheinliche Hangrichtung in der Simulation: {1}"
+msgid "Likely slope direction (simulated): %s"
+msgstr "Wahrscheinliche Hangrichtung (simuliert): {1}"
 
 #: frontend/scripts/danger_panel.gd
-msgid "The weather and the snow behind it, simulated"
-msgstr "Wetter und Schnee dahinter, simuliert"
+msgid "The weather and the snow behind it (simulated)"
+msgstr "Wetter und Schnee dahinter (simuliert)"
 
 #: frontend/scripts/danger_panel.gd
 msgid "Largest above %s"
@@ -1942,10 +1942,6 @@ msgstr "Weniger Einzelheiten"
 #: frontend/scripts/danger_panel.gd
 msgid "Details"
 msgstr "Einzelheiten"
-
-#: frontend/scripts/danger_panel.gd
-msgid "Hide"
-msgstr "Ausblenden"
 
 #: frontend/scripts/danger_panel.gd
 msgid "A click or a drag chooses the day"
@@ -2324,24 +2320,24 @@ msgid "Lost output"
 msgstr "Verlust"
 
 #: frontend/scripts/economy.gd
-msgid "Map shows: lost output by state"
-msgstr "Karte zeigt: Verlust je Bundesland"
+msgid "Lost output by state"
+msgstr "Verlust je Bundesland"
 
 #: frontend/scripts/economy.gd
 msgid "Value added"
 msgstr "Wertschöpfung"
 
 #: frontend/scripts/economy.gd
-msgid "Map shows: value added by state"
-msgstr "Karte zeigt: Wertschöpfung je Bundesland"
+msgid "Value added by state"
+msgstr "Wertschöpfung je Bundesland"
 
 #: frontend/scripts/economy.gd
 msgid "Jobs"
 msgstr "Arbeitsplätze"
 
 #: frontend/scripts/economy.gd
-msgid "Map shows: jobs by state"
-msgstr "Karte zeigt: Arbeitsplätze je Bundesland"
+msgid "Jobs by state"
+msgstr "Arbeitsplätze je Bundesland"
 
 #: frontend/scripts/economy.gd
 msgid "The first figures come with the first quarterly accounts of the economy."
@@ -2742,10 +2738,6 @@ msgstr "{1} Arbeitsplätze"
 #: frontend/scripts/economy.gd
 msgid "Back to the table"
 msgstr "Zur Tabelle"
-
-#: frontend/scripts/economy.gd
-msgid "Normal map"
-msgstr "Normale Karte"
 
 #: frontend/scripts/economy.gd
 msgid "%s: each percent of missing water stops %s million EUR of output a season, most in %s."
@@ -5075,6 +5067,14 @@ msgstr "Am Ende der Jahreszeit entfernen"
 msgid "Keep it"
 msgstr "Doch behalten"
 
+#: frontend/scripts/panel_parts.gd
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: frontend/scripts/panel_parts.gd
+msgid "The Escape key does the same."
+msgstr "Die Taste Esc bewirkt dasselbe."
+
 #: frontend/scripts/politics.gd
 msgid "This run has simple elections: no camps, no programmes and no coalitions. After a lost election laws pass only by motions (window Law)."
 msgstr "Dieser Lauf hat einfache Wahlen: keine Lager, keine Programme und keine Koalitionen. Nach einer verlorenen Wahl gibt es Gesetze nur über Anträge (Fenster Gesetze)."
@@ -6544,6 +6544,22 @@ msgid "heavy snowfall"
 msgstr "starker Schneefall"
 
 #: frontend/scripts/transport_map.gd
+msgid "Flood"
+msgstr "Hochwasser"
+
+#: frontend/scripts/transport_map.gd
+msgid "Debris flow"
+msgstr "Mure"
+
+#: frontend/scripts/transport_map.gd
+msgid "Heavy snowfall"
+msgstr "Starker Schneefall"
+
+#: frontend/scripts/transport_map.gd
+msgid "Avalanche"
+msgstr "Lawine"
+
+#: frontend/scripts/transport_map.gd
 msgid "%s, closed %d day%s this season and %d more"
 msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {4}"
 
@@ -6576,20 +6592,20 @@ msgid "Why, and what it cost"
 msgstr "Warum, und was es kostete"
 
 #: frontend/scripts/transport_map.gd
-msgid "below avalanche paths"
-msgstr "unter Lawinenstrichen"
+msgid "Below avalanche paths"
+msgstr "Unter Lawinenstrichen"
 
 #: frontend/scripts/transport_map.gd
-msgid "still closed"
-msgstr "noch gesperrt"
+msgid "Still closed"
+msgstr "Noch gesperrt"
 
 #: frontend/scripts/transport_map.gd
-msgid "open again"
-msgstr "wieder offen"
+msgid "Open again"
+msgstr "Wieder offen"
 
 #: frontend/scripts/transport_map.gd
-msgid "more freight through detours"
-msgstr "mehr Fracht durch Umwege"
+msgid "More freight through detours"
+msgstr "Mehr Fracht durch Umwege"
 
 #: frontend/scripts/transport_map.gd
 msgid "All lines open this season"
@@ -6912,6 +6928,10 @@ msgid "Inspector"
 msgstr "Auskunft"
 
 #: frontend/scripts/views.gd
+msgid "Weather of the season"
+msgstr "Wetter der Jahreszeit"
+
+#: frontend/scripts/views.gd
 msgid "model estimate"
 msgstr "Modellschätzung"
 
@@ -7204,20 +7224,12 @@ msgid "Flash flood"
 msgstr "Sturzflut"
 
 #: frontend/scripts/weather.gd
-msgid "Debris flow"
-msgstr "Mure"
-
-#: frontend/scripts/weather.gd
-msgid "Avalanche"
-msgstr "Lawine"
-
-#: frontend/scripts/weather.gd
 msgid "Ice jam"
 msgstr "Eisstoß"
 
 #: frontend/scripts/weather.gd
-msgid "Weather of the season"
-msgstr "Wetter der Jahreszeit"
+msgid "Skip to the season report"
+msgstr "Zum Bericht springen"
 
 #: frontend/scripts/weather.gd
 msgid "Plays the weather of each season on the map after Next season: rain, snowfall, clouds and strong wind, storms hour by hour, flash floods where they happen. Drawn from the weather of the simulation; the wind direction is drawn from the prevailing winds, not measured."
@@ -7236,16 +7248,24 @@ msgid "%s, %02d:00 · the storm hour by hour"
 msgstr "{1}, {2}:00 Uhr · das Gewitter Stunde für Stunde"
 
 #: frontend/scripts/weather.gd
-msgid "heavy rain"
+msgid "Rain"
+msgstr "Regen"
+
+#: frontend/scripts/weather.gd
+msgid "Heavy rain"
 msgstr "Starkregen"
 
 #: frontend/scripts/weather.gd
-msgid "strong wind"
-msgstr "starker Wind"
+msgid "Snowfall"
+msgstr "Schneefall"
 
 #: frontend/scripts/weather.gd
-msgid "Skip to the season report"
-msgstr "Zum Bericht springen"
+msgid "Cloud"
+msgstr "Wolken"
+
+#: frontend/scripts/weather.gd
+msgid "Strong wind"
+msgstr "Starker Wind"
 
 #: frontend/scripts/weather.gd
 msgid "Ends the weather of the season; the weather layer can be switched off in the view list."
@@ -7290,10 +7310,6 @@ msgstr "Örtlich starker Schneefall"
 #: frontend/scripts/weather.gd
 msgid "Storm: heavy rain in places"
 msgstr "Gewitter: örtlich Starkregen"
-
-#: frontend/scripts/weather.gd
-msgid "Snowfall"
-msgstr "Schneefall"
 
 #: frontend/scripts/weather.gd
 msgid "Rain across the land"

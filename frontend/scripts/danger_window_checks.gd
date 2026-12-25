@@ -76,7 +76,7 @@ func run(p_cases) -> void:
 			var why: Dictionary = made.avalanche_why(r, d)
 			_check(_has(words, "No danger level on this day. The simulation gives them from November to April.") == why.is_empty(), "danger: region %d, day %d without a level" % [r, d])
 			if not why.is_empty():
-				_check(_has(words, why["level_name"]) and _has(words, "Likely problem in the simulation: %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
+				_check(_has(words, why["level_name"]) and _has(words, "Likely problem (simulated): %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
 				_check(_has(words, DangerPanel.where_text(why)) == (why["level"] > 1), "danger: where, region %d, day %d" % [r, d])
 			_look(layer, "region %d, day %d" % [r, d])
 	layer.select(1)
