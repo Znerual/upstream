@@ -23,10 +23,11 @@ const NOTE := "The deliveries are those of a normal year, from the tables of 202
 const FIRM_NOTE := "The links between firms are invented: no open source names the suppliers of Austrian firms. The names of large firms may be real, their links and their fate are not."
 ## Places of the causes in the order of the model that come over the supply chain: missing deliveries, orders and imports.
 const PASSED := [4, 5, 6]
+const FINAL := "Households and public sector"
 const LOSS_ROWS := 10
 const FIRM_ROWS := 8
 const CLOSED_ROWS := 3
-const MAP_HEIGHT := 400.0
+const MAP_HEIGHT := 370.0
 
 var economy  # economy.gd
 var _product := -1  # index of the industry, -1: the one that lost most, or the largest
@@ -48,7 +49,7 @@ static func headline(s: Dictionary, least: float) -> String:
 	var on := passed(s["causes"])
 	if on < least:
 		return "The losses of this season did not spread along the supply chains"
-	return "Missing deliveries and orders cost %s million EUR this season" % ("%.1f" % on if on < 10.0 else Style.grouped(on))
+	return "Missing deliveries, imports and orders cost %s million EUR this season" % ("%.1f" % on if on < 10.0 else Style.grouped(on))
 
 
 ## Totals of the flows, million EUR a year: `own` (bought in the own state), `between`, `imports`, `exports`.
@@ -116,7 +117,10 @@ func _choice(row: Control, name: String, items: Array, at: int, chosen: Callable
 
 func _flows(body: Control, trade: Dictionary, places: Dictionary) -> void:
 	var states: Array = places["states"].map(func(s): return s["name"])
-	var row: Control = economy._line(body)
+	# The key of the map goes to a line of its own where the words are long.
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", Style.SPACE_2)
+	body.add_child(row)
 	Style.text(row, "Deliveries of", "label").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var names := ["All products"]
 	for id in trade["sections"]:
@@ -313,7 +317,7 @@ func _losses(body: Control, losses: Dictionary, places: Dictionary) -> void:
 		var b: Button = economy._button(row, _cell_name(places, c["cell"]), _select.bind(c["cell"], n), "LinkLikeButton")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(80, 0)
 		b.tooltip_text = "Click: its suppliers and buyers"
 		economy._cell(row, economy.meur(c["loss"]), 90)
@@ -460,7 +464,7 @@ func partner(x: Dictionary, places: Dictionary, buyer: bool) -> String:
 		"cell":
 			return "%s, %s" % [places["industries"][x["product"]]["name"], state]
 		"final":
-			return "Households and public sector, %s" % state
+			return "%s, %s" % [FINAL, state]
 	var groups: PackedStringArray = economy._read("trade")["groups"]
 	var place := group_name(groups[x["place"]]) if x["place"] >= 0 else "Other countries"
 	return place if buyer else "%s, %s" % [places["industries"][x["product"]]["name"], place]
@@ -515,7 +519,7 @@ func _firms(body: Control, losses: Dictionary, places: Dictionary) -> void:
 			var line: Control = economy._line(box)
 			line.set_meta("firm", f["name"])
 			economy._cell(line, economy.firm_name(f["name"], f["fictional"]), 0, "label", "%s, %s" % [places["industries"][f["product"]]["name"], places["states"][f["state"]]["name"]])
-			economy._cell(line, economy.meur(f["meur"]), 84)
+			economy._cell(line, economy.meur(f["meur"]) if f["meur"] >= 0.05 else "<0.1", 84)
 			Style.rule(box, Style.HAIRLINE, Style.RULE)
 		if list.size() > FIRM_ROWS:
 			Style.text(box, "%d more, each smaller" % (list.size() - FIRM_ROWS), "small")

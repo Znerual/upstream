@@ -180,7 +180,7 @@ func _draw() -> void:
 		draw_arc(_state_at[i], RADIUS, 0.0, TAU, 32, Style.INK, 2.4 if i == selected else 1.2, true)
 		_label(_state_at[i] + Vector2(0, -RADIUS - 5), Language.text(states[i]), bold, 13, Style.INK, 0)
 		if hit:
-			_label(_state_at[i] + Vector2(0, RADIUS + 13), "−" + Language.text("%.1f" % lost if lost < 10.0 else Style.grouped(lost)), Style.font("sans"), 12, Style.ALERT, 0)
+			_label(_state_at[i] + Vector2(0, RADIUS + 13), "−" + Language.text("%.1f" % lost if lost < 10.0 else Style.grouped(lost)), bold, 13, Style.ALERT, 0)
 	for g in _group_at.size():
 		var left := _group_at[g].x < size.x * 0.5
 		var box := Rect2(_group_at[g] - Vector2(5, 13), Vector2(10, 26))
@@ -194,7 +194,7 @@ func _label(at: Vector2, content: String, f: Font, px: int, color: Color, side: 
 	var width := f.get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var x := at.x - (width / 2.0 if side == 0 else (width if side < 0 else 0.0))
 	var p := Vector2(clampf(x, 0.0, maxf(size.x - width, 0.0)), clampf(at.y, px, size.y - 3.0))
-	draw_string_outline(f, p, content, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Style.PAPER)
+	draw_string_outline(f, p, content, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 7, Style.PAPER)
 	draw_string(f, p, content, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 
@@ -274,4 +274,4 @@ func describe(f: Dictionary) -> PackedStringArray:
 	var from: String = groups[f["from"]][1] if f["kind"] == INTO else states[f["from"]]
 	var to: String = groups[f["to"]][1] if f["kind"] == OUT else states[f["to"]]
 	var share: String = ["%.0f %% of what the buyer buys in Austria", "%.0f %% of the imports of its industries", "%.0f %% of its exports"][f["kind"]] % (100.0 * f["share"])
-	return PackedStringArray(["%s › %s" % [from, to], "%s million EUR a year" % (Style.grouped(f["meur"]) if f["meur"] >= 10.0 else "%.1f" % f["meur"]), share])
+	return PackedStringArray(["%s › %s" % [Language.text(from), Language.text(to)], "%s million EUR a year" % (Style.grouped(f["meur"]) if f["meur"] >= 10.0 else "%.1f" % f["meur"]), share])

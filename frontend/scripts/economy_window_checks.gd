@@ -448,7 +448,11 @@ func _trade(economy, panels) -> void:
 		map = panels._window_body.find_children("Flows", "Control", true, false)[0]
 	_check(map._bands.size() > 10 and map._bands.all(func(b): return b["width"] <= map.WIDEST + 0.01), "trade: %d flows on the map" % map._bands.size())
 	for b in map._bands:
-		_check(map.describe(b).size() == 3, "trade: a flow without its value")
+		var words: PackedStringArray = map.describe(b)
+		_check(words.size() == 3, "trade: a flow without its value")
+		if economy.Language.current() == "de":
+			for i in 3:
+				_check(not "Euro area" in words[0] and (i == 0 or economy.Language.text(words[i]) != words[i]), "trade: \"%s\" is not German" % words[i])
 	panels._close_window()
 	economy._cache = kept
 	economy._trade._group = 0

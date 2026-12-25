@@ -115,7 +115,7 @@ Data: GDP per head of Austria and 15 countries, Maddison Project Database 2023, 
 Foreign demand stays the output of the euro area, a variable of the quarterly equations. The package table `partner_growth.csv` holds the growth of four groups of partners against it by year (other Europe, North America, East Asia, others; weighted by the exports of Austria).
 In a season every group takes the growth of the year whose quarter was drawn, so that shock, exports and partners belong together; the difference returns with `structure_return`. The groups change nothing at home, because the residuals of the exports already contain them.
 
-`Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end. No screen shows them: they explain no decision about water. They belong to a later tab for trade (section 8a).
+`Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end. No screen shows them: they explain no decision about water. The tab Trade shows the groups of partners, not these companies.
 A split of the export demand by partner and product was tested and not adopted: validation entry "trade partners and companies of the world".
 
 ## 3c. Foreign links by partner and product (`foreign.rs`)
@@ -399,6 +399,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 | Overview | State in one line, economic output, output gap, jobs, inflation, lost output with its causes; charts of the output gap with the fan, confidence and demand; folded: inflation, wages, interest and unemployment, jobs | `economy_season()` once a season, `economy_fan(15)` from 2027 on |
 | States | Sortable table: value added, jobs, output against its trend, loss with main cause and Why; colours for the map; a click on a state opens its industries | `economy_places()`, `economy_unit_states()` |
 | Industries | Largest losses with Why (`loss:<cell>`), table by section with its industries, share of the industrial water | `economy_places()` |
+| Trade | Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
 | Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
 | Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, valuation, dividends, sectors, listed firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)` |
 
@@ -410,16 +411,25 @@ record; the first line says that they change nothing in the game. From 2028 on i
 - **Real firms** always carry "(simulated)", a note above the list says that their fate is drawn, and no equity or cash of a real firm is shown (the API does not give them). Invented firms show both in the tooltip.
 - **Map.** Value added, jobs and loss by state through `views.set_find`, as in a search for regions. A unit belongs to the state with most of its workplaces. The last one to colour the map wins: a search ends the colours of the window and the other way round.
 
+**Tab Trade.**
+
+- **What the bands are.** Deliveries of the undisturbed year of the table in million EUR a year, as wide as their value, with the head at the buyer. They do not change with the season; the losses are those of the season. For all states together the map draws the
+  largest flows only and says which share that is; a click on a state draws all of its own. States stand at the middle of their units when the package has units in all of them (the whole country), otherwise on a circle.
+- **Honesty.** One line says that nobody measures the trade between the states and that two published estimates disagree (section 2a: 80 % and about 63 % from the own state), beside the value of the game (60 %). Another one says that the imports of final demand are in no table.
+- **Causes.** A missing delivery names the supplier with the largest part of it; when a failed firm carries at least half of that part, the cell says "Supplier ... (simulated) failed". With the present takeover of 70 % this hardly ever happens (entry 2026-12-25-23). Why opens `loss:<cell>` where the page exists.
+- **Firms.** The links are synthetic (section 6b), so the part appears only when failures pass through them, under "(simulated)" and a note. A linked firm has its name of today, a failed one the name before its successor; the switch `firms.names` holds here too.
+
 **Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
 This is the rule of the loss model (section 5), not the effect of the work. That effect needs the next season computed with and without the work, water supply included; it is planned after the supply chains (decision of 2026-12-25). The Supply window says what missing water cost, with links to the causes and the states.
 
-**Room for more.** `TABS` in `economy.gd` takes a tab "Trade" (deliveries between the states and with other countries, trade partners). The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
+**Room for more.** `TABS` in `economy.gd` takes further tabs. The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
 Checks: `economy_checks.gd` (off and on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, without and with the share market (`UPSTREAM_MARKET_CHECK=on`, after `market_fixture.py`), on the invented tables of `frontend/tools/economy_fixture.py`.
 
-## 8b. Views of the supply chains (`chain_view.rs`)
+## 8b. Views of the supply chains (`chain_view.rs`, `trade_view.rs`)
 
-Read-only accessors for a later window (a map of the flows between the states, suppliers and buyers of an industry with the losses, the links of a firm). No window and no Godot API reads them yet.
+Read-only accessors. The tab Trade reads `product_sections`, `state_flows`, `partner_groups`, `foreign_flows`, `suppliers_of`, `buyers_of` and `firm_links` through
+`sim/upstream-godot/src/economy2_trade_api.rs`; the share market reads `link_losses`. The others have no screen yet.
 
 | Accessor | Content |
 |---|---|
@@ -430,6 +440,9 @@ Read-only accessors for a later window (a map of the flows between the states, s
 | `Model::link_losses(report)` | For the share market (`market::step`, `LinkLoss`): what the failure of a counterpart costs a named firm in the season, log points; empty with the firm network off |
 | `Model::failed_counterpart(state, firm)` | A failed supplier or customer of a named firm that is still closed, for the cause of an insolvency in the news; `None` with the firm network off. The news do not read it yet |
 | `Model::loss_without(state, firm, supplier)` | Share of the output of a season that the firm loses when the supplier is closed for it |
+
+| `Model::foreign_flows(section)` | Imports that the industries of a state use by group of partners, and exports by state and group, million EUR a year |
+| `Model::suppliers_of(state, product)`, `buyers_of(state, product)` | Every supplier and buyer of an industry of a state or of all states: an industry of a state, a product or a sale abroad by group of partners, final demand of a state; million EUR a year, and for a supplier whether the industry stops without it |
 
 The losses by cell, supplier and failed firm are in `Report::losses` (`Losses::links`, `Losses::firms`) and `view.rs`.
 

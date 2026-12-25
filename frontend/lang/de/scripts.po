@@ -5924,6 +5924,10 @@ msgid "The links between firms are invented: no open source names the suppliers 
 msgstr "Die Verbindungen zwischen den Unternehmen sind erfunden: Keine offene Quelle nennt die Lieferanten österreichischer Unternehmen. Die Namen großer Unternehmen können echt sein, ihre Verbindungen und ihr Schicksal sind es nicht."
 
 #: frontend/scripts/trade.gd
+msgid "Households and public sector"
+msgstr "Haushalte und öffentliche Hand"
+
+#: frontend/scripts/trade.gd
 msgid "The supply chains ran without a loss this season"
 msgstr "Die Lieferketten liefen in dieser Jahreszeit ohne Verlust"
 
@@ -5932,8 +5936,8 @@ msgid "The losses of this season did not spread along the supply chains"
 msgstr "Die Verluste dieser Jahreszeit breiteten sich nicht über die Lieferketten aus"
 
 #: frontend/scripts/trade.gd
-msgid "Missing deliveries and orders cost %s million EUR this season"
-msgstr "Fehlende Lieferungen und Aufträge kosteten in dieser Jahreszeit {1} Mio. EUR"
+msgid "Missing deliveries, imports and orders cost %s million EUR this season"
+msgstr "Fehlende Lieferungen, Importe und Aufträge kosteten in dieser Jahreszeit {1} Mio. EUR"
 
 #: frontend/scripts/trade.gd
 msgid "How much the states sell to each other is an estimate, nobody measures it. Two published estimates disagree: in one a state buys %d %% of its Austrian goods and services from itself, in the other about %d %%. Here it is %.0f %%."
@@ -6150,10 +6154,6 @@ msgstr "Verlust in dieser Jahreszeit {1} Mio. EUR: {2}"
 #: frontend/scripts/trade.gd
 msgid "Its missing deliveries cost this industry %s million EUR."
 msgstr "Seine fehlenden Lieferungen kosteten diese Branche {1} Mio. EUR."
-
-#: frontend/scripts/trade.gd
-msgid "Households and public sector, %s"
-msgstr "Haushalte und öffentliche Hand, {1}"
 
 #: frontend/scripts/trade.gd
 msgid "Links between firms (simulated)"
