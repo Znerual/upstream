@@ -999,7 +999,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/transport_download.py --folders transport-gip"
 group = "exp"
 licence = "CC BY 4.0, name \"Datenquelle: gip.gv.at\" (data.gv.at, Intermodales Verkehrsreferenzsystem Oesterreich)"
-notes = "Read by transport_tables.py (opt-in step transport). Main roads and railways of the GIP routing export with their nodes, cut out of an archive of 5.5 GB by HTTP range."
+notes = "Read by transport_tables.py (step transport). Main roads and railways of the GIP routing export with their nodes, cut out of an archive of 5.5 GB by HTTP range."
 
 [[source]]
 folder = "transport-eurostat"
@@ -1007,7 +1007,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/transport_download.py --folders transport-eurostat"
 group = "exp"
 licence = "CC BY 4.0 (Eurostat copyright notice)"
-notes = "Read by transport_tables.py (opt-in step transport). Road freight by region, goods and distance class; railway freight by goods, partner and country pair in transit."
+notes = "Read by transport_tables.py (step transport). Road freight by region, goods and distance class; railway freight by goods, partner and country pair in transit."
 
 [[source]]
 folder = "transport-comext"
@@ -1015,4 +1015,4 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/transport_download.py --folders transport-comext"
 group = "exp"
 licence = "CC BY 4.0 (Eurostat copyright notice; the exception for eight-digit data declared by Austria does not apply)"
-notes = "Read by transport_tables.py (opt-in step transport). Tonnes traded between other countries in 2022, for the transit through Austria."
+notes = "Read by transport_tables.py (step transport). Tonnes traded between other countries in 2022, for the transit through Austria."

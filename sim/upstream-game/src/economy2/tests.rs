@@ -635,6 +635,7 @@ fn the_default_is_the_measured_configuration() {
         &c.prices,
         &c.migration,
         &c.employment,
+        &c.transport,
     ];
     assert!(on.iter().all(|s| s.get()));
     let off = [

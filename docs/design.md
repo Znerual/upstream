@@ -551,7 +551,7 @@ then 19-22):
     the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
     (flag 26 of `CREDITS.md`).
 
-28. Transport links (research done 2026-12-25, `docs/research/transport.md`, validation 2026-12-25-30 and 2026-12-25-31; nothing in the game yet): rail, road and Danube
+28. Transport links (`docs/research/transport.md`, validation 2026-12-25-30 to 2026-12-25-33; phase 1 built 2026-12-25, in the economic model): rail, road and Danube
     corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
     model and on by default with it. Phase 1 core, phase 2 hazards, phase 3 views and works of the player (galleries, raised lines, second routes).
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which

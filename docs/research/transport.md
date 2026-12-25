@@ -1,13 +1,13 @@
 # Transport links and closures: data, literature, design
 
 Phase 0 of the transport model (owner request of 2026-12-25: logistics by rail and road in the economic model, with
-floods and debris flows that interrupt the paths). Nothing of it is in the game yet. The prototype is a set of Python
+floods and debris flows that interrupt the paths). Since section 13 it is part of the economic model. The prototype is a set of Python
 scripts in the working copy (`data/logs/transport/`, not versioned); this page holds every parameter and result.
 
 ## Summary
 
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
-section 12 what of it is built (tables, graph, routes, closures; not used by the game yet) and three corrections of section 10.
+section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -551,3 +551,60 @@ The extra cost of a season is EUR 1.3 M in the mean, EUR 4 M or less in 95 % of 
 | Longest of about 5,000 seasons, at most six sets of closed links | 16.0 ms | 35 ms with the solver of the losses |
 
 The solver of the losses is not in these times. A set of closed links that was routed before costs nothing. Routes per closure set are not stored in the package: there are too many sets, and the search is fast enough.
+
+## 13. Phase 1, part 3: the effect on the economy
+
+Built on `game/transport-4`. The switch is `couplings.transport` in `regions/common/economy2.toml`, on. It acts only with the economic model and with the folder `transport/` of the package; a package without it plays as before and says so.
+
+| Part | File |
+|---|---|
+| Deliveries that do not arrive, cause "transport interrupted" (8) | `economy2/shock.rs` (`Carriage`, `Loss::charge`), `chains.rs` |
+| Tonnes by product and state, who pays for a detour | `economy2/transport/effect.rs` |
+| Read-only views for a map layer and the window | `economy2/transport/view.rs`, `Model::transport_links(&Report)` |
+| What the weather may close: floods with return period, debris flows, snowfall | `upstream-godot/src/actions/transport.rs`, `game.rs` (`SnowWatch`) |
+| Page Why `transport`, line in the season report | `explain/causes/transport.rs`, `actions/transport.rs` |
+| Causes in saves | `economy2/causes.rs` |
+
+**What a closure does.**
+
+1. Goods that have another way take it. The extra cost lowers the value added of those who buy the goods: industries by their use of the products, the retail trade for households. For exports the makers pay.
+2. Goods without a way left on their mode do not arrive in these weeks. In the solver this is a delivery that is missing, with stocks, other suppliers and the slow change of suppliers as for any other. The part of the missing input that comes from the closure is the cause 8.
+3. The detours of the transit are reported and act on nothing.
+
+**Simplifications.** Freight within a state always arrives (no local roads in the graph). Exports wait and leave later, without a loss. Goods do not change from the railway or the ship to the lorry, so a long stop of these is too large. Tonnes of the railway and the border have no
+product and are spread over the products like those of the road. A repair costs the state nothing yet; the decision for later is that the federal budget pays for federal roads and railways, the states for state roads, and the player only for own works.
+
+**Time.** A season has 91 days in the closures, whatever the calendar says; a closure may last into later seasons. The three-day sum of the snowfall starts empty in every season, so a snowfall over the turn of a season can be missed.
+
+**Room for avalanches.** `Triggers::links` closes a single link for a named cause with or without days, and `Cause::Avalanche` exists. An avalanche model can fill it without a new layout of the save.
+
+**Saves.** A list of causes is written with at least eight values and up to the last one that is not zero; six and eight are read, more than nine are refused. A save made before the links goes on with them from its next season.
+
+**Corrections of sections 11 and 12.** `transport.toml` was not in the list of tables that the key of the flood record leaves out, so parts 1 and 2 had changed the key of every shipped flood record: the game computed it again at the start. Corrected.
+
+### Sources of the durations and chances
+
+- **Danube.** The yearbooks of the Danube Commission list closures of more than a day by country. 2013: Austria from the border to km 2,201 closed from 2 to 11 June, 9.5 days. 2014 to 2019: none in Austria. DORIS, August 2020: 0.6 to 1.1 days by section; September 2024: 0.8 to 9.8 days.
+  So `flood_days_water` is now 0.6 to 9.5 days (before 2.0 to 4.5), and `water_years` is 3 years instead of 2. The closures of the Danube sections fall from 2.1 to 1.5 a year in all. Closures by ice are not in the model: none is listed in Austria for 2013 to 2019.
+- **Debris flows.** Dated hits on railways outside June 2013: Rottenmann to Trieben 17 June 2012 (train derailed), Wartberg 2 or 3 July 2016, Retznei 17 April 2018, Pettneu 1 August 2018 (about two days), Bad Hofgastein 3 July 2020 (2.7 days). The rule expects 8.5 hits on railways in 2012 to 2021 without June 2013.
+  The five are what a search found, so the size agrees and nothing more. **Negative result:** at none of the five places was the rule met on the day or the two days before. Local storms are not in daily rain on units of this size. The events of the torrent
+  service (617 in 2013, 272 in 2017) hold the damage to roads of every kind and cannot be compared with the main lines. June 2024: motorway A9 at Übelbach closed for several weeks.
+- All remain marked as estimates.
+- The figures of the transalpine observatory and the lorry counts of ASFINAG may be used since the decision on licences of 2026-12-25. They stay a check: fitting the tonnes to them would leave no independent record.
+
+### Size and run time
+
+Weather 1961 to 2023, played from 2030 on, five seeds, 1,260 seasons, economy of 2022 (`economy2_transport closures`):
+
+| Million EUR a season | Mean | Median | 95 % | 99 % | Largest |
+|---|---|---|---|---|---|
+| Lost by closed lines | 1.0 | 0.0 | 3.7 | 16 | 49 |
+
+Nearly all of it is the cost of detours: 197 thousand t a season take another way, 20 thousand t have none. The transit pays another EUR 0.3 M. Closed lines are a small cost for the country: about EUR 4 M a year against a value added of some EUR 400,000 M. The worst season costs EUR 49 M.
+
+| ms, one thread, shared processor | Median | 95 % | 99 % | Longest | Budget |
+|---|---|---|---|---|---|
+| Season without a closed line | 0.04 | 2.1 | 2.2 | 2.2 | 0 |
+| Season with closed lines: closures, routes, effect and loss solver | 2.3 | 12.1 | 16.1 | 21.8 | about 10 usual, 35 at worst |
+
+A season without a closed line costs up to 2 ms when a loss of an earlier season still acts in the solver.

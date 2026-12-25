@@ -370,6 +370,9 @@ fn economy_package(name: &str) -> std::path::PathBuf {
 fn with_economy(package: &std::path::Path) -> (Campaign, Game) {
     let (mut c, g) = super::tests::campaign();
     let e = c.cfg.economy2.as_mut().unwrap();
+    // The small tables have no retail trade: farming pays for what the households buy.
+    let rules = e.transport.as_mut().unwrap();
+    rules.effect.households.value = "A01".into();
     e.attach(package).expect("the tables load");
     c.run.state.setup.economy = c.economy_model();
     (c, g)
@@ -394,6 +397,79 @@ fn a_new_campaign_keeps_the_economic_model_in_its_save() {
     let older = upstream_game::modes::RunSetup::before_the_modes();
     assert!(!older.economy.is_on() && saved.economy_model(&older).is_on());
     let (mut c2, mut g2) = with_economy(&package);
+    saved.restore(&mut c2, &mut g2).unwrap();
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+        c2.advance(&mut g2).unwrap();
+    }
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+    std::fs::remove_dir_all(&package).unwrap();
+}
+
+/// A river that floods the road between the two states: the season hands the flood over, the road closes, and a save in
+/// the middle of it goes on bit for bit. The page and the line of the report wait for the years of the simulation.
+#[test]
+fn a_flood_closes_a_road_and_the_save_goes_on() {
+    use upstream_game::summary::FloodFrequency;
+    let package = economy_package("transport");
+    let links = package.join("transport");
+    std::fs::create_dir_all(&links).unwrap();
+    for (file, text) in [
+        (
+            "nodes.csv",
+            "node,lon,lat,state,country,name\nA,14,48,3,AT,Atown\nB,15,48,4,AT,Btown\n",
+        ),
+        (
+            "links.csv",
+            "link,mode,from,to,km,hours,toll_eur,climb_m,extra_eur_t,abroad,access,protection_years,avalanche\n\
+             road:A-B,road,A,B,100,1.25,0,0,0,0,all,1.01,0\nroad:A-B:slow,road,A,B,200,4,0,0,0,0,all,1000,0\n",
+        ),
+        (
+            "link_units.csv",
+            "link,unit,km,open_km,wet10,wet20,wet50,wet100,wet200,wet500\n\
+             road:A-B,0,20,20,20,20,20,20,20,20\nroad:A-B,1,20,20,20,20,20,20,20,20\n",
+        ),
+        (
+            "flows.csv",
+            "layer,group,from,to,kt\nroad,4,A,B,900\nroad,4,B,A,900\n",
+        ),
+    ] {
+        std::fs::write(links.join(file), text).unwrap();
+    }
+    // Every flow of the calm test country is a large flood.
+    let play = || {
+        let (mut c, g) = with_economy(&package);
+        c.flood_stats = vec![
+            Some(FloodFrequency {
+                loc: 1e-9,
+                scale: 1e-9,
+                shape: 0.0
+            });
+            c.units()
+        ];
+        (c, g)
+    };
+    let (mut c, mut g) = play();
+    let mut closed = 0;
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+        let report = c.last().unwrap().turn.economy2.as_ref().unwrap();
+        let transport = report.transport.as_ref();
+        closed += transport.map_or(0, |t| t.closed.len());
+        assert!(
+            c.last()
+                .unwrap()
+                .messages
+                .iter()
+                .all(|m| m.kind != "transport")
+        );
+        if closed > 0 {
+            break;
+        }
+    }
+    assert!(closed > 0, "no flood closed the road");
+    let (_, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    let (mut c2, mut g2) = play();
     saved.restore(&mut c2, &mut g2).unwrap();
     for _ in 0..3 {
         c.advance(&mut g).unwrap();
