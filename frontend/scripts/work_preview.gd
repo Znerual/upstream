@@ -145,7 +145,7 @@ func _fill(s: Dictionary) -> void:
 	if s.has("flood"):
 		_draw_flood(s["flood"])
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5  # the last one keeps the figures clear of the scroll bar
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 2)
 	_table.add_child(grid)
@@ -153,6 +153,7 @@ func _fill(s: Dictionary) -> void:
 		var l := _label(grid, title, 11, Style.INK_2)
 		if title != "":
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	grid.add_child(Control.new())
 	var hidden := false
 	var shown := 0
 	for r in s["rows"]:
@@ -202,6 +203,7 @@ func _row(grid: GridContainer, r: Dictionary, s: Dictionary) -> bool:
 	if signed(d[1], q[2]) != signed(d[2], q[2]):
 		text += " (%s … %s)" % [signed(d[1], q[2]), signed(d[2], q[2])]
 	_number(grid, text, color)
+	grid.add_child(Control.new())
 	return secret
 
 
