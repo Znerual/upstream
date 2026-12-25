@@ -295,6 +295,8 @@ func _ready() -> void:
 		# A game that asked for the economic model and goes without it says so (docs/modules/economy.md, section 1).
 		if actions.api.economy_note() != "":
 			saves.notice(actions.api.economy_note())
+		elif actions.api.avalanche_note() != "":
+			saves.notice(actions.api.avalanche_note())
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame

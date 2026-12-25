@@ -49,6 +49,12 @@ def burn(shapes: gpd.GeoSeries, size: tuple[int, int], transform: Affine) -> np.
     return rasterize(((g, i) for i, g in enumerate(shapes)), size, fill=NONE, transform=transform, dtype="uint16").astype("<u2")
 
 
+def region_names(ids: pd.Series, names: dict[str, str]) -> pd.DataFrame:
+    """`id,name` of the regions that have a name; the reader splits at the first comma, so a name stands without quotes."""
+    found = [(i, " ".join(names[i].replace('"', "").replace(",", " ").split())) for i in ids if i in names]
+    return pd.DataFrame(found, columns=["id", "name"])
+
+
 def link_points(points: pd.DataFrame, grid: Affine, size: tuple[int, int]) -> pd.DataFrame:
     """Cells of the grid that hold a point of a link."""
     cells = pd.DataFrame({"link": points.link, "row": np.floor((grid.f - points.y) / CELL_M).astype(int),
@@ -102,6 +108,9 @@ def main() -> None:
     burn(regions.geometry, size, grid).tofile(args.out / "regions.u16")
     burn(paths.geometry, size, grid).tofile(args.out / "paths.u16")
     pd.DataFrame({"region": regions.index, "id": regions["id"]}).to_csv(args.out / "regions.csv", index=False)
+    names = args.raw / config.get("region_names", "")
+    if names.is_file():
+        region_names(regions["id"], json.loads(names.read_text())).to_csv(args.out / "region_names.csv", index=False)
     built = paths[config["works_column"]].fillna("").str.startswith(config["built"]).astype(int) if len(paths) else []
     pd.DataFrame({"path": paths.index, "id": paths[config["path_id"]], "built": built}).to_csv(args.out / "paths.csv", index=False)
     if args.links:

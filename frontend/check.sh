@@ -147,6 +147,15 @@ market_steps() {
     step market "MARKET OK" env "${economy_game[@]}" "${gd[@]}" res://scripts/market_checks.gd
     rm -rf "$fixture"
 }
+# The accessors of the avalanche danger (docs/modules/avalanche.md): a note on a package without its tables, and levels with invented ones.
+avalanche_steps() {
+    local fixture
+    fixture="$(mktemp -d)"
+    step avalanche_off "AVALANCHE OK" "${gd[@]}" res://scripts/avalanche_checks.gd
+    step avalanche_fixture "avalanche fixture" uv run -q --no-project python -I "$here/tools/avalanche_fixture.py" "$root/data/export/ybbs-opponitz" "$fixture"
+    step avalanche "AVALANCHE OK" env UPSTREAM_DATA="$fixture/ybbs-opponitz" "${gd[@]}" res://scripts/avalanche_checks.gd
+    rm -rf "$fixture"
+}
 # The start of the game with a window under xvfb.
 game_step() {
     local runtime
@@ -161,6 +170,7 @@ game_step() {
 together step audio "AUDIO OK" "${gd[@]}" res://scripts/audio_checks.gd
 together economy_steps
 together market_steps
+together avalanche_steps
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
 # Opponitz one hides; skipped when it has not been exported.
 greim="$root/data/export/ybbs-greimpersdorf"

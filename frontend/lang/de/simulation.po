@@ -2036,8 +2036,92 @@ msgid "Straightened or walled river that could get a natural bed again."
 msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
 
 #: sim/upstream-godot/src/avalanche_game.rs
-msgid "{}: enabled must be true or false"
-msgstr "{1}: enabled muss true oder false sein"
+msgid "Simulated by the game, not an official avalanche bulletin."
+msgstr "Vom Spiel simuliert, kein amtlicher Lawinenlagebericht."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "Avalanche danger reached level 4 in {n} of {all} warning regions, first on {date} ({first})."
+msgstr "Die Lawinengefahr erreichte Stufe 4 in {1} von {2} Warnregionen, zuerst am {3} ({4})."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "This map has no avalanche tables, so this game shows no avalanche danger."
+msgstr "Diese Karte hat keine Lawinentabellen, deshalb zeigt dieses Spiel keine Lawinengefahr."
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "The avalanche tables of this map cannot be read, so this game shows no avalanche danger."
+msgstr "Die Lawinentabellen dieser Karte sind nicht lesbar, deshalb zeigt dieses Spiel keine Lawinengefahr."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Low danger"
+msgstr "Geringe Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Moderate danger"
+msgstr "Mäßige Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Considerable danger"
+msgstr "Erhebliche Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "High danger"
+msgstr "Große Gefahr"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "No main problem"
+msgstr "Kein Hauptproblem"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "The snow holds well on most steep slopes."
+msgstr "Der Schnee hält an den meisten steilen Hängen gut."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "New snow"
+msgstr "Neuschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Much snow fell in a short time and has not yet bonded with the snow below."
+msgstr "In kurzer Zeit fiel viel Schnee, der sich noch nicht mit dem Schnee darunter verbunden hat."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Wind slab"
+msgstr "Triebschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Wind moved loose snow over the ridges and laid it down as a slab on the sheltered slopes."
+msgstr "Wind trug lockeren Schnee über die Kämme und lagerte ihn als Schneebrett an den windgeschützten Hängen ab."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Old snow"
+msgstr "Altschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "A weak layer inside the older snow can still break."
+msgstr "Eine schwache Schicht im älteren Schnee kann noch brechen."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Wet snow"
+msgstr "Nassschnee"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "Melt or rain made the snow wet, and it loses its strength."
+msgstr "Schmelze oder Regen machte den Schnee nass, und er verliert seine Festigkeit."
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "North"
+msgstr "Nord"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "East"
+msgstr "Ost"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "South"
+msgstr "Süd"
+
+#: sim/upstream-godot/src/avalanche_view_api.rs
+msgid "West"
+msgstr "West"
 
 #: sim/upstream-godot/src/calendar.rs
 msgid "Spring"

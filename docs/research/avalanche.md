@@ -24,7 +24,7 @@ model result was compared with a record (commit e080d1f), section 11 before the 
   Every constant is now checked in its paper or marked as an estimate (section 12).
 - **Phase 2:** the snowfall of the game is not too low in the great winters since 1961, so the input is not their cause; in 1950/51 it is too weak (section 17). A release law with local return periods
   over 15 and 30 days brings 1998/99 into place when that winter is left out (155 against 138 unit days), but only 2 of 7 held-out great winters are within a factor
-  of 2. **Failed**; the model stays off. On an independent Swiss record with measured snow the law is no better than the three-day sum of new snow (section 17). A last refit is frozen and waits for a record not seen before (section 18). Closures of the Arlberg railway come with the right frequency, which was set, but not on better dates than with the snow rule (section 15).
+  of 2. **Failed**; the model stays off. On an independent Swiss record with measured snow the law is no better than the three-day sum of new snow (section 17). A last refit is frozen and waits for a record not seen before (section 18). Since 2026-12-25 the danger level is on by default for display and the release law off (section 19). Closures of the Arlberg railway come with the right frequency, which was set, but not on better dates than with the snow rule (section 15).
 
 ## 1. Test protocol, fixed before the comparison
 

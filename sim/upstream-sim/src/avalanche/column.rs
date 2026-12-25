@@ -157,6 +157,21 @@ impl Slope {
         *self = Self::default();
     }
 
+    /// Replaces the snow by one settled layer of rounded grains without a weak layer, 300 kg m-3 at -2 degrees C (estimates); bare below 1 mm.
+    pub fn lay_settled(&mut self, swe: f64) {
+        self.clear();
+        if swe >= 1.0 {
+            self.layers[0] = Layer {
+                swe,
+                density: 300.0,
+                temperature_c: -2.0,
+                age: 30.0,
+                ..Layer::default()
+            };
+            self.count = 1;
+        }
+    }
+
     /// Joins the two neighbours that differ least; differences deep in the pack count less.
     fn merge(&mut self) {
         let (mut best, mut at, mut z) = (f64::INFINITY, 0, 0.0);

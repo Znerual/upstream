@@ -234,3 +234,56 @@ fn wrong_tables_are_refused() {
     assert!(parse(&good.replace("\n0,", "\n1,"), &link("0,0,1,1")).is_err());
     assert!(parse(&good.replace("5,1", "x,1"), &link("0,0,1,1")).is_err());
 }
+
+#[test]
+fn names_the_problem_and_where_the_snow_is_weakest() {
+    use problem::Problem;
+    let run = |p: f32, t: f32, wind: f32, from: u32, days: u32| {
+        let mut m = model(5.0);
+        let mut last = RegionDay::default();
+        for k in from..from + days {
+            let one = [p, t - 2.0, t + 2.0, 0.3, 4.0, wind];
+            let values = [one, one].concat();
+            last = m
+                .step(
+                    day(k),
+                    Weather {
+                        values: &values,
+                        wind: None,
+                    },
+                )
+                .regions[0];
+        }
+        last
+    };
+    // December: heavy snowfall without wind, then with storm (from the west: the snow lies in the east), then warm rain on it.
+    let calm = run(30.0, -4.0, 0.1, 70, 4);
+    assert_eq!(calm.behind.problem, Problem::NewSnow);
+    assert!((calm.behind.snow_3d - 3.0 * 30.0 * 1.2).abs() < 1e-9);
+    let storm = run(16.0, -4.0, 3.0, 70, 4);
+    assert_eq!(
+        (storm.behind.problem, storm.behind.aspect),
+        (Problem::WindSlab, 1),
+        "{storm:?}"
+    );
+    assert!((storm.behind.wind - 3.0 / WIND_2M * 5.0).abs() < 1e-5);
+    let mut m = model(5.0);
+    m.lay_snow(&[400.0, 300.0], day(120));
+    assert!((m.snow()[0][2].water_mm() - 400.0).abs() < 1e-9 && m.last() == Some(day(120)));
+    let one = [40.0, 9.0, 13.0, 1.2, 8.0, 1.0];
+    let values = [one, one].concat();
+    let weather = Weather {
+        values: &values,
+        wind: None,
+    };
+    let wet = m.step(day(121), weather).regions[0];
+    assert!(wet.behind.wet > 0.0 && wet.behind.rain > 0.0);
+    // Level 1 has no problem; in summer there is no snow to lay.
+    let quiet = run(0.0, -4.0, 0.1, 70, 4);
+    assert_eq!(
+        (quiet.level, quiet.behind.problem),
+        (Some(1), Problem::None)
+    );
+    m.lay_snow(&[400.0, 300.0], day(300));
+    assert!(m.snow()[0][0].layers().is_empty());
+}

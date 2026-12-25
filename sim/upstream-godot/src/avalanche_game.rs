@@ -1,11 +1,15 @@
-//! The avalanche model in the game (`upstream_sim::avalanche`, `docs/modules/avalanche.md`): the switch, the tables of the package, the weather
-//! of every day and the danger levels of the season.
+//! The avalanche model in the game (`upstream_sim::avalanche`, `docs/modules/avalanche.md`): the two switches, the tables of the package, the
+//! weather of every day and the danger levels of the season.
 //!
-//! It runs beside the basin and nothing reads it back, so discharge does not depend on it. Previews step copies of the basin only and never
-//! this model. With the switch off, `Game::avalanches` is `None`, and a save holds no trace of it.
+//! - `danger` (on): layers of snow, drift and the danger level of the warning regions, for display.
+//! - `release` (off, needs `danger`): avalanches close transport links in place of the snow rule.
+//!
+//! It runs beside the basin and nothing reads the levels back, so discharge does not depend on them. Previews step copies of the basin only and
+//! never this model. With the switches off, `Game::avalanches` is `None`, and a save holds no trace of it.
 
 use std::path::Path;
 
+use upstream_sim::avalanche::problem::{Behind, Problem};
 use upstream_sim::avalanche::release::{LinkClosure, Release, ReleaseParams};
 use upstream_sim::avalanche::{
     Avalanches, CellDay, DayOf, Params, RegionParams, Tables, WEATHER, Weather,
@@ -17,6 +21,47 @@ use crate::package::{LocalAdjust, VARIABLES};
 
 const _: () = assert!(WEATHER == VARIABLES);
 
+/// What every text and view of the levels has to say.
+pub const NOT_OFFICIAL: &str = "Simulated by the game, not an official avalanche bulletin.";
+
+/// What lies behind a level, in whole numbers for the save: problem, band, aspect, then [`SCALES`] of the rest of [`Behind`].
+pub type Reason = [i16; 11];
+/// Parts of a mm (snowfall of one and three days, drifted snow, rain), of a degree, of a m/s, of a m of depth and of the share of water.
+const SCALES: [f64; 8] = [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 100.0, 1e4];
+
+fn pack(b: &Behind) -> Reason {
+    let values = [
+        b.snow_1d, b.snow_3d, b.drift_3d, b.rain, b.air_c, b.wind, b.depth_m, b.wet,
+    ];
+    let mut r = [0; 11];
+    r[..3].copy_from_slice(&[b.problem as i16, b.band as i16, b.aspect as i16]);
+    for ((r, x), scale) in r[3..].iter_mut().zip(values).zip(SCALES) {
+        *r = (x * scale).round() as i16;
+    }
+    r
+}
+
+/// The reason as numbers with units.
+pub fn unpack(r: &Reason) -> Behind {
+    let v = |k: usize| f64::from(r[k + 3]) / SCALES[k];
+    Behind {
+        problem: Problem::ALL
+            .get(r[0].max(0) as usize)
+            .copied()
+            .unwrap_or_default(),
+        band: r[1].max(0) as usize,
+        aspect: r[2].clamp(0, 3) as usize,
+        snow_1d: v(0),
+        snow_3d: v(1),
+        drift_3d: v(2),
+        rain: v(3),
+        air_c: v(4),
+        wind: v(5),
+        depth_m: v(6),
+        wet: v(7),
+    }
+}
+
 /// Danger levels of a season.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeasonDanger {
@@ -24,48 +69,189 @@ pub struct SeasonDanger {
     pub start: Option<Date>,
     /// Level by day and region ([`Avalanches::regions`]); 0: none, outside the winter months.
     pub levels: Vec<Vec<u8>>,
+    /// Behind the levels, by day and region; a day without levels is empty.
+    #[serde(default)]
+    pub reasons: Vec<Vec<Reason>>,
     /// Transport links that avalanches close: day after `start`, name of the link.
     #[serde(default)]
     pub closures: Vec<(u32, String)>,
 }
 
+impl SeasonDanger {
+    /// Days of a region at the levels 1 to 4.
+    pub fn days_by_level(&self, region: usize) -> [u32; 4] {
+        let mut out = [0; 4];
+        for day in &self.levels {
+            if let Some(l @ 1..=4) = day.get(region) {
+                out[usize::from(*l) - 1] += 1;
+            }
+        }
+        out
+    }
+
+    pub fn reason(&self, region: usize, day: usize) -> Option<Behind> {
+        self.reasons.get(day)?.get(region).map(unpack)
+    }
+
+    /// The line of the season report when a region reached level 4.
+    pub fn message(&self, names: &[String]) -> Option<String> {
+        let n = (0..names.len())
+            .filter(|r| self.days_by_level(*r)[3] > 0)
+            .count();
+        let (day, levels) = self
+            .levels
+            .iter()
+            .enumerate()
+            .find(|(_, l)| l.contains(&4))?;
+        let first = names.get(levels.iter().position(|l| *l == 4)?)?;
+        let date = (0..day).fold(self.start?, |d, _| d.next_day());
+        let all = names.len();
+        let line = format!(
+            "Avalanche danger reached level 4 in {n} of {all} warning regions, first on {date} ({first})."
+        );
+        Some(format!("{line} {NOT_OFFICIAL}"))
+    }
+}
+
+/// A transport link that lies under avalanche paths, for the views only: its name, and by unit the release terrain above it, km2.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExposedLink {
+    pub id: String,
+    pub units: Vec<(usize, f64)>,
+}
+
+/// What keeps the danger levels out of a game that has them switched on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// The package has no folder `avalanche/` (a lowland, an older package).
+    NoTables,
+    /// The tables do not fit the package or the rules.
+    Unreadable,
+}
+
+impl Missing {
+    /// One sentence for the player.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::NoTables => {
+                "This map has no avalanche tables, so this game shows no avalanche danger."
+            }
+            Self::Unreadable => {
+                "The avalanche tables of this map cannot be read, so this game shows no avalanche danger."
+            }
+        }
+    }
+}
+
+/// What the views need besides the levels; read again at every load.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facts {
+    /// Names of the warning regions, or their codes in a package without names.
+    pub names: Vec<String>,
+    /// Lower edges of the elevation bands, m.
+    pub band_from_m: Vec<f64>,
+    pub links: Vec<ExposedLink>,
+    pub missing: Option<Missing>,
+}
+
 /// Folder of the tables in a package.
 pub const FOLDER: &str = "avalanche";
+/// Names of the warning regions in it: `id,name`.
+pub const NAMES: &str = "region_names.csv";
 
-/// The model of a package and, where the package has tables of the transport links, the release onto them. `None` when `regions/<region>/avalanche.toml` is missing or off or the package has no tables.
+/// The parts of the model that a game runs.
+#[derive(Default)]
+pub struct Loaded {
+    pub danger: Option<Avalanches>,
+    pub release: Option<Release>,
+    pub facts: Facts,
+}
+
+/// `[switches]` of `regions/<region>/avalanche.toml`.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Switches {
+    danger: bool,
+    release: bool,
+}
+
+fn read(p: &Path) -> Result<String, String> {
+    std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn table(p: &Path) -> Result<toml::Table, String> {
+    read(p)?
+        .parse()
+        .map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn part<T: serde::de::DeserializeOwned>(t: &toml::Table, key: &str) -> Result<T, String> {
+    t.get(key)
+        .cloned()
+        .ok_or(format!("avalanche.toml: no [{key}]"))?
+        .try_into()
+        .map_err(|e| format!("avalanche.toml: {e}"))
+}
+
+/// The model of a package. Nothing when `regions/<region>/avalanche.toml` is missing or `danger` is off; a reason in [`Facts::missing`] when the
+/// package has no tables or wrong ones. The release needs tables of the transport links; without them the snow rule of the links stays.
 pub fn load(
     package_dir: &Path,
     regions_dir: &Path,
     region: &str,
     game: &Game,
     seed: u64,
-) -> Result<Option<(Avalanches, Option<Release>)>, String> {
+) -> Result<Loaded, String> {
     let file = regions_dir.join(region).join("avalanche.toml");
-    let folder = package_dir.join(FOLDER);
-    if !file.exists() || !folder.join(Tables::FILES[0]).exists() {
-        return Ok(None);
+    if !file.exists() {
+        return Ok(Loaded::default());
     }
-    let read = |p: &Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
-    let table = |p: &Path| -> Result<toml::Table, String> {
-        read(p)?
-            .parse()
-            .map_err(|e| format!("{}: {e}", p.display()))
-    };
     let own = table(&file)?;
-    match own.get("enabled").and_then(toml::Value::as_bool) {
-        Some(true) => {}
-        Some(false) => return Ok(None),
-        None => return Err(format!("{}: enabled must be true or false", file.display())),
+    let on: Switches = part(&own, "switches")?;
+    if on.release && !on.danger {
+        return Err("avalanche.toml: release needs danger".into());
     }
-    let part = |t: &toml::Table, key: &str| {
-        t.get(key)
-            .cloned()
-            .ok_or(format!("avalanche.toml: no [{key}]"))
-    };
-    let fail = |e: toml::de::Error| format!("avalanche.toml: {e}");
+    if !on.danger {
+        return Ok(Loaded::default());
+    }
     let common = table(&regions_dir.join("common/avalanche.toml"))?;
-    let params: Params = part(&common, "snow")?.try_into().map_err(fail)?;
-    let region: RegionParams = part(&own, "region")?.try_into().map_err(fail)?;
+    let params: Params = part(&common, "snow")?;
+    let rules: RegionParams = part(&own, "region")?;
+    let release = on
+        .release
+        .then(|| part::<ReleaseParams>(&own, "release"))
+        .transpose()?;
+    let terrain: toml::Table = part(&common, "terrain")?;
+    let band_from_m = part(&terrain, "band_from_m")?;
+    let without = |missing| Loaded {
+        facts: Facts {
+            missing: Some(missing),
+            ..Facts::default()
+        },
+        ..Loaded::default()
+    };
+    let folder = package_dir.join(FOLDER);
+    if !folder.join(Tables::FILES[0]).exists() {
+        return Ok(without(Missing::NoTables));
+    }
+    match with_tables(&folder, game, seed, (params, rules, release)) {
+        Ok(mut loaded) => {
+            loaded.facts.band_from_m = band_from_m;
+            Ok(loaded)
+        }
+        Err(e) => {
+            eprintln!("avalanche tables: {e}");
+            Ok(without(Missing::Unreadable))
+        }
+    }
+}
+
+fn with_tables(
+    folder: &Path,
+    game: &Game,
+    seed: u64,
+    (params, rules, release): (Params, RegionParams, Option<ReleaseParams>),
+) -> Result<Loaded, String> {
     let [a, b, c, d] = Tables::FILES.map(|f| read(&folder.join(f)));
     let package = game.package();
     let tables = Tables::parse([&a?, &b?, &c?, &d?], package.units())?;
@@ -83,15 +269,77 @@ pub fn load(
         .sum::<f64>()
         / tables.cells.len().max(1) as f64;
     let months = params.months.clone();
-    let model = Avalanches::new(params, region, tables, units, latitude, seed)?;
-    let files = Release::FILES.map(|f| folder.join(f));
-    if !own.contains_key("release") || !files.iter().all(|f| f.exists()) {
-        return Ok(Some((model, None)));
+    let model = Avalanches::new(params, rules, tables, units, latitude, seed)?;
+    let names = folder.join(NAMES);
+    let names = if names.exists() {
+        read(&names)?
+    } else {
+        String::new()
+    };
+    let links = folder.join(Release::FILES[1]);
+    let mut facts = Facts {
+        names: region_names(&model, &names),
+        ..Facts::default()
+    };
+    let mut drawn = None;
+    if links.exists() {
+        let links = read(&links)?;
+        facts.links = exposed(&model, &links)?;
+        let units = folder.join(Release::FILES[0]);
+        if let Some(p) = release.filter(|_| units.exists()) {
+            let texts = [&read(&units)?[..], &links];
+            drawn = Some(Release::new(p, &months, model.cells(), texts, seed)?);
+        }
     }
-    let params: ReleaseParams = part(&own, "release")?.try_into().map_err(fail)?;
-    let [a, b] = files.map(|f| read(&f));
-    let release = Release::new(params, &months, model.cells(), [&a?, &b?], seed)?;
-    Ok(Some((model, Some(release))))
+    Ok(Loaded {
+        danger: Some(model),
+        release: drawn,
+        facts,
+    })
+}
+
+/// Names of the regions from `id,name` lines, else their codes.
+fn region_names(model: &Avalanches, text: &str) -> Vec<String> {
+    let names: std::collections::BTreeMap<&str, &str> =
+        text.lines().filter_map(|l| l.split_once(',')).collect();
+    model
+        .regions()
+        .iter()
+        .map(|r| {
+            names
+                .get(r.id.as_str())
+                .unwrap_or(&r.id.as_str())
+                .to_string()
+        })
+        .collect()
+}
+
+/// The links of `link_release.csv` ([`Release::LINKS`]) with the release terrain above them.
+fn exposed(model: &Avalanches, text: &str) -> Result<Vec<ExposedLink>, String> {
+    let mut out: Vec<ExposedLink> = Vec::new();
+    for line in text.lines().skip(1) {
+        let wrong = || format!("{}: {line}", Release::FILES[1]);
+        let [id, unit, share] = line.split(',').collect::<Vec<_>>()[..] else {
+            return Err(wrong());
+        };
+        let unit: usize = unit.parse().map_err(|_| wrong())?;
+        let share: f64 = share.parse().map_err(|_| wrong())?;
+        let terrain: f64 = model
+            .cells()
+            .iter()
+            .filter(|c| c.unit == unit)
+            .map(|c| c.release_km2.iter().sum::<f64>())
+            .sum();
+        if out.last().is_none_or(|l| l.id != id) {
+            out.push(ExposedLink {
+                id: id.to_string(),
+                units: Vec::new(),
+            });
+        }
+        let last = out.last_mut().expect("pushed");
+        last.units.push((unit, share * terrain));
+    }
+    Ok(out)
 }
 
 /// The day of the model for a date.
@@ -107,6 +355,11 @@ impl Game {
     /// The avalanche model, `None` while it is off.
     pub fn avalanches(&self) -> Option<&Avalanches> {
         self.avalanches.as_ref()
+    }
+
+    /// Whether avalanches close transport links in place of the snow rule.
+    pub fn has_avalanche_release(&self) -> bool {
+        self.avalanche_release.is_some()
     }
 
     /// Keeps the weather of a day of the season for [`Game::run_avalanches`]; `adjust` holds the effects of the land use on it, as in
@@ -129,6 +382,38 @@ impl Game {
         self.avalanche_weather.push((day, values));
     }
 
+    /// Before the first day of a season: brings a new model, or one that the save did not hold, to the evening before.
+    ///
+    /// 1. The winter so far is played from the last bare day (31 August) on, while its weather is known. The slopes are then those of a game that
+    ///    always had the model, but for effects of the land use on the weather.
+    /// 2. A save keeps no generated weather of earlier days. Then every slope starts with the snow store of its unit ([`Avalanches::lay_snow`]).
+    pub(crate) fn catch_up_avalanches(&mut self, first: usize) {
+        let Some(mut model) = self.avalanches.take() else {
+            return;
+        };
+        let mut release = self.avalanche_release.take();
+        let dates = &self.package().dates;
+        let date = |d: usize| day_of(dates[d]);
+        if let Some(before) = first.checked_sub(1)
+            && model.last() != Some(date(before))
+        {
+            let earlier: Vec<usize> = (self.first_day_of_snow(&model, first)..first).collect();
+            let weather: Vec<&[f32]> = earlier.iter().map(|d| self.weather_values(*d)).collect();
+            if weather.iter().all(|v| v[0].is_finite()) {
+                let days: Vec<DayOf> = earlier.iter().map(|d| date(*d)).collect();
+                let weather: Vec<Weather> = weather.into_iter().map(plain).collect();
+                model.run(&days, &weather, |k, day| {
+                    closed(release.as_mut(), days[k], &day.cells);
+                });
+            } else {
+                let swe: Vec<f64> = self.basin().columns.iter().map(|c| c.snow).collect();
+                model.lay_snow(&swe, date(before));
+            }
+        }
+        self.avalanches = Some(model);
+        self.avalanche_release = release;
+    }
+
     /// Steps the avalanche model through the days of the season and returns their danger levels; `None` while it is off. The season runs in one
     /// piece, because nothing in the basin waits for it and the threads then meet less often.
     pub(crate) fn run_avalanches(&mut self) -> Option<SeasonDanger> {
@@ -138,20 +423,7 @@ impl Game {
         let mut out = SeasonDanger::default();
         if let Some(&(first, _)) = season.first() {
             let dates = &self.package().dates;
-            let date = |d: usize| day_of(dates[d]);
-            // A new game, or a save from before the model was on: the winter so far first, from the last bare day on.
-            if model.last() != first.checked_sub(1).map(date) {
-                let earlier: Vec<usize> = (self.first_day_of_snow(&model, first)..first).collect();
-                let days: Vec<DayOf> = earlier.iter().map(|d| date(*d)).collect();
-                let weather: Vec<Weather> = earlier
-                    .iter()
-                    .map(|d| plain(self.weather_values(*d)))
-                    .collect();
-                model.run(&days, &weather, |k, day| {
-                    closed(release.as_mut(), days[k], &day.cells);
-                });
-            }
-            let days: Vec<DayOf> = season.iter().map(|(d, _)| date(*d)).collect();
+            let days: Vec<DayOf> = season.iter().map(|(d, _)| day_of(dates[*d])).collect();
             let weather: Vec<Weather> = season.iter().map(|(_, v)| plain(v)).collect();
             out.start = Some(dates[first]);
             model.run(&days, &weather, |k, day| {
@@ -160,6 +432,9 @@ impl Game {
                     .extend(links.into_iter().map(|l| (k as u32, l)));
                 out.levels
                     .push(day.regions.iter().map(|r| r.level.unwrap_or(0)).collect());
+                let winter = day.regions.iter().any(|r| r.level.is_some());
+                let reasons = day.regions.iter().filter(|_| winter);
+                out.reasons.push(reasons.map(|r| pack(&r.behind)).collect());
             });
         }
         self.avalanches = Some(model);
@@ -197,4 +472,47 @@ fn closed(release: Option<&mut Release>, day: DayOf, cells: &[CellDay]) -> Vec<S
 
 fn plain(values: &[f32]) -> Weather<'_> {
     Weather { values, wind: None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reason_keeps_its_numbers() {
+        let b = Behind {
+            problem: Problem::WindSlab,
+            band: 3,
+            aspect: 1,
+            snow_1d: 12.3,
+            snow_3d: 45.6,
+            drift_3d: 7.8,
+            rain: 0.4,
+            air_c: -11.2,
+            wind: 14.5,
+            depth_m: 1.87,
+            wet: 0.0123,
+        };
+        assert_eq!(unpack(&pack(&b)), b);
+        // A season of a save from before the reasons.
+        let old = rmp_serde::to_vec_named(&std::collections::BTreeMap::from([(
+            "levels",
+            vec![vec![2, 4]],
+        )]));
+        let old: SeasonDanger = rmp_serde::from_slice(&old.unwrap()).unwrap();
+        assert_eq!(
+            (old.days_by_level(1), old.reason(1, 0)),
+            ([0, 0, 0, 1], None)
+        );
+    }
+
+    #[test]
+    fn the_switches_of_the_shipped_tables() {
+        let text = include_str!("../../../regions/austria/avalanche.toml");
+        let own: toml::Table = text.parse().unwrap();
+        let on: Switches = part(&own, "switches").unwrap();
+        assert!(on.danger && !on.release);
+        part::<RegionParams>(&own, "region").unwrap();
+        part::<ReleaseParams>(&own, "release").unwrap();
+    }
 }
