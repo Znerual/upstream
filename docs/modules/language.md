@@ -92,7 +92,6 @@ German in `language.rs` (`german_numbers`) and needs a switch for a language wit
 - `language_checks.gd` (step `language`): opens every view, window and report in German. It fails on a text that was not
   translated in full, on a cut-off text, on a text wider than its panel and on a scroll bar from side to side.
   At the end it changes the running game to English and back, the names on the map too.
-- The smoke test runs once more in German (step `smoke_de`).
 
 ## 6. Limits
 
