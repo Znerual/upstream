@@ -169,3 +169,7 @@ country
 transport
 Links
 List
+Levels
+Highest
+Strip
+Whole

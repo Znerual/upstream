@@ -9,6 +9,8 @@ extends Node
 ## chance, and tonnes of small passes are not known well enough to be shown (docs/research/transport.md); the panel says both.
 
 signal fly_requested(point: Vector3)
+## The layer was switched, or has new figures.
+signal shown_changed
 
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
@@ -47,6 +49,7 @@ var _drawing: Drawing
 var _panel: PanelContainer
 var _body: VBoxContainer
 var _quiet := false  # a build tool is open: the panel makes room
+var _below := {}  # id of a link -> true: it lies below avalanche paths; read once a game
 var _listed := false  # the closures are listed in the panel
 var _mouse := Vector2(-1, -1)
 
@@ -117,6 +120,7 @@ func refresh() -> void:
 		return
 	_drawing.visible = enabled
 	_panel.visible = enabled and not _quiet
+	shown_changed.emit()
 	if not enabled:
 		_drawing.links = []
 		return
@@ -128,6 +132,21 @@ func refresh() -> void:
 	_drawing.highlighted = highlighted
 	_drawing.queue_redraw()
 	_fill(data, detours)
+
+
+## The links below avalanche paths (docs/modules/avalanche.md); none without the avalanche model.
+func _below_paths() -> Dictionary:
+	if _below.is_empty():
+		for l in economy.api.avalanche_links():
+			_below[l["link"]] = true
+	return _below
+
+
+## The course of some links over the ground (`ids`: id -> true), for the layer "Avalanche danger".
+func lines_of(ids: Dictionary) -> Array:
+	if not available() or ids.is_empty():
+		return []
+	return _placed({"links": economy._read("transport").get("links", []).filter(func(l): return ids.has(l["id"]))}, {})
 
 
 static func link_name(l: Dictionary) -> String:
@@ -193,6 +212,7 @@ func _placed(data: Dictionary, detours: Dictionary) -> Array:
 			points.append(Vector3(p.x, _height(p), p.y))
 		l["points"] = points
 		l["detour"] = detours.get(i, 0.0)
+		l["below"] = _below_paths().has(l["id"])
 		out.append(l)
 	return out
 
@@ -245,6 +265,8 @@ func _keys(closed: Array, detours: Dictionary) -> void:
 	_body.add_child(key)
 	for mode in MODE_NAMES:
 		_key(key, mode, MODE_NAMES[mode])
+	if not _below_paths().is_empty():
+		_key(key, "below", "below avalanche paths")
 	if closed.any(func(x): return x[0]["closed"]):
 		_key(key, "closed", "still closed")
 	if closed.any(func(x): return not x[0]["closed"]):
@@ -329,6 +351,8 @@ static func describe(l: Dictionary) -> PackedStringArray:
 		out.append(Language.text("Freight: too uncertain to be shown"))
 	if l["snow"]:
 		out.append(Language.text("Snow can close it"))
+	if l["below"]:
+		out.append(Language.text("Lies below avalanche paths"))
 	for c in l["closures"]:
 		out.append(Language.text(closure_text(c)))
 	if l["detour"] > 0.0:
@@ -459,6 +483,8 @@ class Drawing:
 		for i in links.size():
 			if not _lines[i].is_empty():
 				Map.draw_line_of(self, _lines[i], links[i]["mode"], 0.45 if links[i]["abroad"] else 1.0)
+				if links[i]["below"]:
+					Map.draw_below_paths(self, _lines[i])
 		_draw_places()
 		var signs := []
 		for i in links.size():
@@ -558,6 +584,20 @@ static func draw_line_of(on: CanvasItem, line: PackedVector2Array, mode: String,
 			on.draw_polyline(line, Color(Style.RIVER_HIGH, 0.6 * strength), 5.0, true)
 
 
+## A link below avalanche paths: short strokes on one side, as a map draws the foot of a slope. It says nothing on closures.
+static func draw_below_paths(on: CanvasItem, line: PackedVector2Array) -> void:
+	var rest := 6.0
+	for i in line.size() - 1:
+		var d := line[i + 1] - line[i]
+		var length := d.length()
+		var up := d.normalized().orthogonal() * 7.0
+		while rest < length:
+			var p := line[i] + d * rest / length
+			on.draw_line(p + up * 0.35, p + up, Style.INK, 1.4, true)
+			rest += 6.0
+		rest -= length
+
+
 ## A closed link: a red stroke, broken where the link is open again.
 static func draw_closed(on: CanvasItem, line: PackedVector2Array, still: bool) -> void:
 	if still:
@@ -588,6 +628,9 @@ class KeySwatch:
 		elif kind == "detour":
 			draw_polyline(line, Color(Style.CAUTION, 0.42), 9.0, true)
 			Map.draw_line_of(self, line, "road", 1.0)
+		elif kind == "below":
+			Map.draw_line_of(self, line, "road", 1.0)
+			Map.draw_below_paths(self, line)
 		elif kind in ["closed", "open"]:
 			Map.draw_closed(self, line, kind == "closed")
 		else:

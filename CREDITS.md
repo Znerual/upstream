@@ -280,6 +280,9 @@ These feed fits, calibration, validation or the build and leave only derived num
 | OpenStreetMap, Geofabrik Austria (`osm`, ODbL 1.0) | docs say road length per unit is "derived offline, not shipped"; the current packages nevertheless contain `landscape/quality/roads-units.csv` (flag 3) |
 | GLHYMPS 2.0 (`glhymps`, CC BY 4.0) | `aquifer = "lithology-table"`, GLHYMPS rasters kept for comparison only; no `glhymps` file in the packages |
 | Farinotti et al. 2019 ice thickness (CC BY-NC-SA 4.0) | not downloaded; thickness is computed in Rust at run start, for the country from the volume-area scaling of Chen and Ohmura 1990 and the profile of row 30a |
+| Passenger travel study (`docs/research/mobility.md`), open licences: Eurostat passenger tables, ÖBB-Infrastruktur GeoNetz 2024 (CC BY 3.0 AT, "Datenquelle: OeBB-Infrastruktur AG"), Statistik Austria open data, GeoSphere Austria `klima-v2-1d` (CC BY 4.0), MeteoSwiss SMN and NIME (CC BY), DWD daily stations (GeoNutzV, CC BY 4.0), deutsche-bahn-data archive (piebro, CC BY 4.0), Fintraffic road stations and trains (CC BY 4.0, "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY"), Finnish Meteorological Institute (CC BY 4.0, page not re-read) | prototype and fits only; no package holds anything of them yet. Fitted numbers taken over by `transport.toml` need these credits |
+| Passenger travel study, terms unclear: OeBB punctuality and annual reports, Schienen-Control reports, passenger rights agency (apf), ASFINAG counts, "Oesterreich unterwegs" 2013/14, Kordonerhebung Wien, commuter sheets of Statistik Austria, OeAMTC prices, press reports of closed lines, Swiss actual data (opentransportdata.swiss terms: results may be published with the source; raw data only if kept current) | single facts and comparisons; **open**, flag 30 |
+| Railway station places of trainline-eu/stations (ODbL) | join of the German record only; must not ship |
 | ESDAC RUSLE2015 layers (JRC) | not used: terms forbid passing the data to third parties |
 | GISCO LAU 2021 (`gisco-lau-2021`, "no commercial use") | group `unused`, not used (licence policy) |
 | WGMS Fluctuations of Glaciers (`wgms`, open access with citation), WGMS PANGAEA balance (`wgms-pangaea`, CC BY 3.0), PANGAEA Rofental totalizers (CC BY 3.0), PANGAEA Vernagtbach and Hintereis radiation (CC BY 3.0) | validation and calibration of mass balance, precipitation gradient and albedo; not shipped (`snow-glacier.md`). The averages in `regions/austria/glacier_accumulation.csv` (WGMS winter balances, cited in its header) belong to an option that is off |
@@ -427,6 +430,10 @@ fallback removal is needed. Keep the written consent with the release records.
 28. EnviDat 53 (ODbL). **Open only if it is ever shipped.** Nothing derived from it is in a package or a region table.
 29. Closures of transport links (rows 83 and 84; B). Parameters rest on single facts from reports, official lists and press pages without a stated licence. The project
     owner decided on 2026-12-25 to use such sources now and to clear their terms before a release. Fallback: the values stay as estimates without the named source.
+
+30. Passenger travel study (table "Used offline only"). Several sources state no licence for reuse; single facts are used in the research page. The owner decided on
+    2026-12-25 to use such sources now and to clear their terms before a release. Sources that exclude automated use (OTS, ORF, vol.at) are not used.
+    Fallback: Eurostat and Statistik Austria totals, and the fitted values of the openly licensed records.
 
 ### Unresolved shipped-or-offline decisions
 

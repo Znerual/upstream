@@ -646,7 +646,8 @@ func _why_link(parent: Control, story: Dictionary) -> void:
 		hide_summary()
 		explain.open(id))
 	parent.add_child(link)
-	if id == "transport":
+	var target: String = {"transport": "transport:", "avalanche": "danger:"}.get(id, "")
+	if target != "":
 		var map := Button.new()
 		map.name = "ToMap"
 		map.theme_type_variation = "LinkLikeButton"
@@ -654,7 +655,7 @@ func _why_link(parent: Control, story: Dictionary) -> void:
 		map.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		map.pressed.connect(func():
 			hide_summary()
-			explain.open_target("transport:"))
+			explain.open_target(target))
 		parent.add_child(map)
 
 
@@ -908,7 +909,7 @@ func season_stories() -> Array:
 			order.append(kind)
 		by_kind[kind].append(str(m["text"]))
 	for kind in order:
-		var cause: String = {"flood": "flood", "health": "disease", "blackout": "outage", "transport": "transport"}.get(kind, "")
+		var cause: String = {"flood": "flood", "health": "disease", "blackout": "outage", "transport": "transport", "avalanche": "avalanche"}.get(kind, "")
 		var level := Style.Level.NOTE
 		if kind in ["day_zero", "health"]:
 			level = Style.Level.CRITICAL

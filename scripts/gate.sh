@@ -12,17 +12,23 @@
 #        scripts/gate.sh status                     the stages of the run of this worktree so far
 #        scripts/gate.sh stop                       ends the run of this worktree and nothing else
 #
-# Save identity: `save_check compare` plays a campaign on the Ybbs and on the Austria package, saves it and lets a new process
-# load it. The resumed run must equal the uninterrupted one, and both must equal those of main byte by byte. "Main" is the
-# commit of main the branch contains (the merge base), so merge main first. Main is built once per commit and its runs are
-# kept in $UPSTREAM_GATE_CACHE (default ~/.cache/upstream-gate) for all worktrees; a lock lets a second worktree wait
-# instead of building the same again. Options of merge and identity:
-#   --changed-results   a difference from main is reported and does not fail: for a branch that is meant to change results
-#   --economy off       also the Austria campaign with the economic model refused: equal to main with it refused
-#   --with SWITCHES     also the Austria campaign with switches set, e.g. austria/market:enabled=true,austria/news:enabled=true
-#                       (scripts/region_switches.py): the resumed run equals the uninterrupted one, and both differ from the
+# Save identity: `save_check compare` plays a campaign, saves it and lets a new process load it. The resumed run must equal the
+# uninterrupted one, and both must equal those of main byte by byte. Three campaigns: the Ybbs, Austria from 1950, and Austria
+# from 2023 into the years in which the economic model acts on the game (from 2028). The last one must have met a closed transport
+# link, an economic loss, two winters and a summer after its save, else it fails, because it would prove nothing.
+# "Main" is the commit of main the branch contains (the merge base), so merge main first. Main is built once per commit and its
+# runs are kept in $UPSTREAM_GATE_CACHE (default ~/.cache/upstream-gate) for all worktrees; a lock lets a second worktree
+# wait instead of building the same again. Options of merge and identity:
+#   --changed-results   for a branch that is meant to change results: a difference from main is reported and does not fail, but a
+#                       campaign that reaches the simulated economy and equals main does
+#   --economy off       also Austria from 2023 with the economic model refused: equal to main with it refused
+#   --with SWITCHES     also Austria from 2023 with switches set, e.g. austria/market:enabled=true,austria/news:enabled=true
+#                       (scripts/region_switches.py): the resumed run equals the uninterrupted one, and it differs from the
 #                       defaults, else the switches did nothing. Can be given several times
-#   --start YEAR        the campaigns of the two options above start in this year, e.g. 1995 for models without earlier years
+#   --start YEAR, --seasons N
+#                       one more Austria campaign against main, and the two options above on it: from this year (default 2023, not
+#                       after the last year of the record of the package) and this long (default 28, at least 7), the last 6 seasons
+#                       after the save. 28 seasons from 2023 end in winter 2029/30; the simulated economy begins in spring 2028
 #
 # A run has a process group of its own and goes on when the shell that started it ends; Ctrl-C ends it. One run per worktree.
 # Environment: GATE_THREADS (3) threads of the tests and the campaigns and steps of the frontend check at a time,
@@ -51,6 +57,7 @@ changed_results=0
 economy_off=0
 switches=()
 first_year=""
+length=""
 while (($#)); do
     [[ $tier != fast ]] || usage
     case "$1" in
@@ -58,10 +65,22 @@ while (($#)); do
         --economy) [[ "${2:-}" == off ]] || usage; economy_off=1; shift ;;
         --with) [[ -n "${2:-}" ]] || usage; switches+=("$2"); shift ;;
         --start) [[ "${2:-}" =~ ^[0-9]{4}$ ]] || usage; first_year="$2"; shift ;;
+        --seasons) [[ "${2:-}" =~ ^[0-9]+$ && "$2" -ge 7 ]] || usage; length="$2"; shift ;;
         *) usage ;;
     esac
     shift
 done
+if [[ -n "$first_year" ]]; then
+    dates="$root/data/export/austria/dates.txt"
+    [[ -f "$dates" ]] || { echo "no package at $(dirname "$dates")" >&2; exit 2; }
+    from="$(head -c 4 "$dates")"
+    to="$(tail -n 1 "$dates" | head -c 4)"
+    if ((first_year < from || first_year > to)); then
+        echo "--start $first_year: the record of the Austria package covers $from to $to, and a campaign starts in one of these years." \
+            "For later years play longer from $to: --start $to --seasons N (4 a year)" >&2
+        exit 2
+    fi
+fi
 # The run is a copy of this script in a session of its own: a merge that changes the script does not reach it, and neither does
 # the end of the calling shell. Its name says whose run it is.
 if [[ -z "${UPSTREAM_GATE_ROOT:-}" ]]; then
@@ -147,9 +166,14 @@ play() {
     shift 7
     mkdir -p "$to"
     rm -f "$to"/*.msgpack
+    # The flood record of a package (over 2 minutes for Austria) is kept beside the program. In the common folder of the user there
+    # is one file per package, and programs of different source, as main and the branch are, overwrite that of each other.
     env UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu RAYON_NUM_THREADS="$threads" UPSTREAM_REGIONS="$regions" UPSTREAM_SAVE_DUMP="$to" \
-        "$@" "$program" compare "$package" "$before" "$after" "$run"
+        UPSTREAM_CACHE_DIR="$(dirname "$program")/records" "$@" "$program" compare "$package" "$before" "$after" "$run" | tee "$to/run.log"
 }
+# met FOLDER NUMBER: from the line "simulated economy after the save" of a run its seasons (1), winters (2), summers (3),
+# transport closures (4) and the loss in million EUR (6).
+met() { sed -n 's/^simulated economy after the save: //p' "$1/run.log" | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | sed -n "$2p"; }
 # Content of a package without its caches, for the key of the runs of main.
 package_key() { (cd "$1" && find -L . -path ./cache -prune -o -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16); }
 # resumes NAME FOLDER: the resumed run equals the uninterrupted one.
@@ -163,7 +187,7 @@ as_main() {
     local name="$1" package="$root/data/export/$2" before="$3" after="$4" run="$5" main_runs mine status=0 k
     shift 5
     [[ -f "$package/manifest.json" ]] || { echo "FAIL $name: no package at $package"; return 1; }
-    main_runs="$cache/$base/$name-$(package_key "$package")"
+    main_runs="$cache/$base/$name-$before-$after-$(package_key "$package")"
     mine="$logs/identity-$name"
     ( flock 9
       [[ -f "$main_runs/done" ]] || { play "$cache/$base/save_check" "$cache/$base/regions" "$package" "$before" "$after" "$main_runs" "$run" "$@" && touch "$main_runs/done"; }
@@ -173,7 +197,11 @@ as_main() {
     for k in uninterrupted resumed; do
         if cmp "$main_runs/$k.msgpack" "$mine/$k.msgpack"; then
             echo "ok   $name $k = main ${base:0:7}"
-            [[ $changed_results == 0 ]] || echo "note $name $k: no changed results here; this campaign does not reach the change"
+            if [[ $changed_results == 1 && "$(met "$mine" 1)" -gt 0 ]]; then
+                echo "FAIL $name $k: --changed-results, but it equals main in the years of the simulated economy"; status=1
+            elif [[ $changed_results == 1 ]]; then
+                echo "note $name $k: no changed results here; this campaign does not reach the change"
+            fi
         elif [[ $changed_results == 1 ]]; then
             echo "note $name $k differs from main ${base:0:7}"
         else
@@ -182,20 +210,34 @@ as_main() {
     done
     return $status
 }
-# switched NAME SWITCHES RUN DEFAULTS: a campaign of the branch with switches set, against the one with the defaults in DEFAULTS.
+# reaches NAME: the campaign met what it is there for, after its save.
+reaches() {
+    local mine="$logs/identity-$1"
+    if [[ "$(met "$mine" 2)" -ge 2 && "$(met "$mine" 3)" -ge 1 && "$(met "$mine" 4)" -ge 1 ]] &&
+        awk -v lost="$(met "$mine" 6)" 'BEGIN { exit !(lost > 0) }'; then
+        echo "ok   $1 met $(sed -n 's/^simulated economy after the save: //p' "$mine/run.log")"
+        return
+    fi
+    echo "FAIL $1 needs 2 winters, a summer, a transport closure and a loss in the simulated economy after the save, to prove anything;" \
+        "it met: $(sed -n 's/^simulated economy after the save: //p' "$mine/run.log"). Other seasons in identity() of scripts/gate.sh?"
+    return 1
+}
+# switched NAME SWITCHES BEFORE AFTER RUN DEFAULTS: a campaign of the branch with switches set, against the one with the defaults.
 switched() {
     local mine="$logs/identity-$1" status=0
     rm -rf "$mine"
     uv run -q --no-project python -I "$root/scripts/region_switches.py" "$root/regions" "$mine/regions" "$2" || { echo "FAIL $1: switches $2"; return 1; }
-    play "$program" "$mine/regions" "$root/data/export/austria" 12 4 "$mine" "$3" || { echo "FAIL $1: the resumed run differs"; status=1; }
+    play "$program" "$mine/regions" "$root/data/export/austria" "$3" "$4" "$mine" "$5" || { echo "FAIL $1: the resumed run differs"; status=1; }
     resumes "$1 ($2)" "$mine" || status=1
-    if cmp -s "$mine/uninterrupted.msgpack" "$4/uninterrupted.msgpack"; then
-        echo "FAIL $1: $2 changes nothing in this campaign, so it proves nothing (--start YEAR?)"; status=1
+    if cmp -s "$mine/uninterrupted.msgpack" "$logs/identity-$6/uninterrupted.msgpack"; then
+        echo "FAIL $1: $2 changes nothing in this campaign, so it proves nothing (tables missing in the package? other years: --start, --seasons)"; status=1
     fi
     return $status
 }
 identity() {
-    local status=0 late="campaign:${first_year:+$first_year-}2100" defaults="$logs/identity-austria" i program="$logs/save_check"
+    # Austria from 2023, the latest start the record allows: 22 seasons to the summer of 2028, then 6 to the winter of 2029/30.
+    # The closures of the autumn of 2028 are the first after the save.
+    local status=0 i program="$logs/save_check" late="austria-2023" seasons=(22 6 campaign:2023-2100)
     cargo build --release -p upstream-godot --bin save_check || return 1
     # A copy, so that a build beside the run does not change the program.
     cp "$root/target/release/save_check" "$program"
@@ -203,12 +245,18 @@ identity() {
     (flock 9; build_main) 9> "$cache/lock" || return 1
     as_main ybbs ybbs-greimpersdorf 560 30 campaign:2100 || status=1
     as_main austria austria 12 4 campaign:2100 || status=1
-    if [[ -n "$first_year" ]]; then
-        as_main "austria-$first_year" austria 12 4 "$late" || status=1
-        defaults="$logs/identity-austria-$first_year"
+    as_main "$late" austria "${seasons[@]}" || status=1
+    reaches "$late" || status=1
+    if [[ -n "$first_year$length" ]]; then
+        first_year="${first_year:-2023}"
+        length="${length:-28}"
+        late="austria-$first_year-$length"
+        seasons=($((length - 6)) 6 "campaign:$first_year-2100")
+        as_main "$late" austria "${seasons[@]}" || status=1
+        echo "note $late met $(sed -n 's/^simulated economy after the save: //p' "$logs/identity-$late/run.log")"
     fi
-    if [[ $economy_off == 1 ]]; then as_main "austria${first_year:+-$first_year}-economy-off" austria 12 4 "$late" UPSTREAM_ECONOMY=off || status=1; fi
-    for i in "${!switches[@]}"; do switched "with-$((i + 1))" "${switches[i]}" "$late" "$defaults" || status=1; done
+    if [[ $economy_off == 1 ]]; then as_main "$late-economy-off" austria "${seasons[@]}" UPSTREAM_ECONOMY=off || status=1; fi
+    for i in "${!switches[@]}"; do switched "with-$((i + 1))" "${switches[i]}" "${seasons[@]}" "$late" || status=1; done
     return $status
 }
 

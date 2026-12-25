@@ -49,7 +49,7 @@
 //
 // Find regions (analysis.gd): `find_units` has one texel per unit, R the severity (0 no match, else 0.1 to 1) and G = 1
 // where the player does not know the value. With `has_find` the matching units take the wash from `find_low` to
-// `find_high` with an ink outline around each group, the others fade to the paper, unknown ones under hatching.
+// `find_high` (with `find_steps` one of four colours to `find_top`) with an ink outline around each group, the others fade to the paper, unknown ones under hatching.
 shader_type spatial;
 
 uniform sampler2D view_cells : filter_nearest, repeat_disable;
@@ -74,6 +74,8 @@ uniform bool has_find = false;
 uniform vec3 find_low : source_color = vec3(0.95, 0.81, 0.29);
 uniform vec3 find_mid : source_color = vec3(0.85, 0.55, 0.20);
 uniform vec3 find_high : source_color = vec3(0.70, 0.19, 0.12);
+uniform vec3 find_top : source_color = vec3(1.0, 0.0, 0.0);
+uniform bool find_steps = false;
 uniform float wash = 0.0;
 uniform sampler2D ice_cells : filter_nearest, repeat_disable;
 uniform bool has_ice = false;
@@ -276,6 +278,9 @@ void fragment() {
 		if (found.r > 0.0) {
 			float x = clamp((found.r - 0.1) / 0.9, 0.0, 1.0);
 			vec3 fc = x < 0.5 ? mix(find_low, find_mid, x * 2.0) : mix(find_mid, find_high, x * 2.0 - 1.0);
+			if (find_steps) {
+				fc = x < 0.17 ? find_low : (x < 0.5 ? find_mid : (x < 0.83 ? find_high : find_top));
+			}
 			// The relief stays readable under the wash.
 			col = fc * (0.82 + 0.36 * clamp(luma(base) * 2.0, 0.0, 0.5)) * (1.0 + wash * 0.14 * (vnoise(v_cell * 0.35) - 0.5));
 		} else if (found.g > 0.5) {

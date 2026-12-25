@@ -6,7 +6,7 @@ states, so this is a constraint, not a measurement.
 | Tonnes at home to another state, % | 2016 to 2021 (held out) | 2022 to 2025 | Mark: range below 3 points |
 |---|---|---|---|
 | Stone, gravel | 11.8 to 12.9 | 11.3 to 12.3 | met (1.6) |
-| Glass, cement | 19.8 to 23.6 | 19.6 to 22.6 | **missed (4.0)**, adopted all the same: the old table gives 42 |
+| Glass, cement | 19.8 to 23.6 | 19.6 to 22.6 | **missed (4.0)**; the mark stays at 3 points. Adopted all the same, because the old table gives 42 |
 
 | Sold to other states, % of the domestic supply | Before | After | Least possible with the model's supply and use |
 |---|---|---|---|

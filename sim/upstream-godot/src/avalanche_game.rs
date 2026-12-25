@@ -72,6 +72,10 @@ pub struct SeasonDanger {
     /// Behind the levels, by day and region; a day without levels is empty.
     #[serde(default)]
     pub reasons: Vec<Vec<Reason>>,
+    /// The game was loaded from a save without layers and without the weather behind them: the slopes began this season with the snow store of
+    /// their unit as one settled layer, so the levels of its first two to three weeks are too low.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub short_history: bool,
     /// Transport links that avalanches close: day after `start`, name of the link.
     #[serde(default)]
     pub closures: Vec<(u32, String)>,
@@ -151,6 +155,8 @@ pub struct Facts {
     /// Lower edges of the elevation bands, m.
     pub band_from_m: Vec<f64>,
     pub links: Vec<ExposedLink>,
+    /// The slopes of the next season begin with the snow store of their unit ([`SeasonDanger::short_history`]).
+    pub laid: bool,
     pub missing: Option<Missing>,
 }
 
@@ -408,6 +414,7 @@ impl Game {
             } else {
                 let swe: Vec<f64> = self.basin().columns.iter().map(|c| c.snow).collect();
                 model.lay_snow(&swe, date(before));
+                self.avalanche_facts.laid = true;
             }
         }
         self.avalanches = Some(model);
@@ -420,7 +427,10 @@ impl Game {
         let season = std::mem::take(&mut self.avalanche_weather);
         let mut model = self.avalanches.take()?;
         let mut release = self.avalanche_release.take();
-        let mut out = SeasonDanger::default();
+        let mut out = SeasonDanger {
+            short_history: std::mem::take(&mut self.avalanche_facts.laid),
+            ..SeasonDanger::default()
+        };
         if let Some(&(first, _)) = season.first() {
             let dates = &self.package().dates;
             let days: Vec<DayOf> = season.iter().map(|(d, _)| day_of(dates[*d])).collect();
