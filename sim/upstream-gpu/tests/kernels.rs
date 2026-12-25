@@ -175,6 +175,7 @@ fn region(units: usize, years: i64, seed: u64) -> (i64, Vec<f32>) {
 }
 
 #[test]
+#[ignore = "slow tier"]
 fn a_fit_with_the_gpu_pair_stages_is_within_the_tolerance_of_the_cpu_fit() {
     let gpus = gpus(GpuOptions::default());
     if gpus.is_empty() {

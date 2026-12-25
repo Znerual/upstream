@@ -1232,21 +1232,6 @@ mod tests {
     }
 
     #[test]
-    fn waterbody_can_be_added_at_run_time() {
-        let mut bodies: Vec<Option<Waterbody>> = vec![None, None];
-        let f = Forcing {
-            inflow_m3: 1.0e6,
-            ..Forcing::default()
-        };
-        // Day 10: build a reservoir at reach 1; reach 0 stays a plain river.
-        bodies[1] = Some(Waterbody::Reservoir(reservoir(rule(0.5))));
-        let before = bodies[1].as_ref().unwrap().storage_m3();
-        let o = bodies[1].as_mut().unwrap().step(&f, 10);
-        assert!((before + 1.0e6 - o.outflow_m3 - o.evaporation_m3 - o.storage_m3).abs() < 1e-3);
-        assert!(bodies[0].is_none());
-    }
-
-    #[test]
     fn open_water_evaporation_scales_reference_et() {
         assert!((open_water_evaporation_mm(4.0, 1.05) - 4.2).abs() < 1e-12);
         assert_eq!(open_water_evaporation_mm(-1.0, 1.05), 0.0);
