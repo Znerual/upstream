@@ -639,3 +639,20 @@ the national road freight of Eurostat has tonnes by group of goods and distance 
   closer to the distance model, and if the errors against the two published trade references (PBL 2013, Rokicki et al. 2021) are reported, whatever they are. The references disagree with each
   other (self-supply 80 % against 62 to 64 %) and are models themselves, so they do not decide.
 - **Lorry counts** at the passes stay a check only.
+
+## 15. Place and day of debris flows on the lines
+
+### Protocol, written before the test
+
+The rule of the hazards module (rain of one to three days over a threshold, units of at least 700 m) gives a plausible number of hits, but none of the five dated hits on railways falls on
+a day and unit where it was met. One sourced improvement of the place is tested: the **ruggedness of the slope above the line**, after Melton (1965), relief divided by the root
+of the area, the usual first number to tell torrents with debris flows from others.
+
+- **Number:** for every cell of the elevation model (200 m) the highest cell within 3 km minus the cell itself, over the root of the area of the circle (5.3 km).
+- **Fitted:** density of the debris flows of the torrent cadastre 1961 to 1992 in ten classes of this number with equal areas. The cadastre is not shipped, a table of ten factors would be.
+- **Held out 1:** the debris flows of the cadastre 1993 to 2023. Measure: share of the events in the fifth of the area with the highest density.
+- **Held out 2, the places:** the five dated railway hits (Rottenmann to Trieben 2012, Wartberg 2016, Retznei 2018, Pettneu 2018, Bad Hofgastein 2020) and the sections reported closed or on one
+  track by debris flows and floods in the mountains in June 2013 (railway: Hochfilzen to Saalfelden, Lend to Taxenbach, Golling to Werfen, Obertraun to Bad Aussee; road: B311 Taxenbach to St. Georgen, B159 Pass Lueg,
+  B178 Erpfendorf to Lofer). Measure: factor at the place (mean of the line within 2 km) over the mean factor of all kilometres of that mode.
+- **Adopted** if both groups have a mean ratio of at least 1.5, and random places on the lines reach the mean of all places in less than 5 % of 10,000 draws.
+- **The day** is not tested again: hourly windows of the rain cascade were tested on 2026-12-18 and found fewer events than daily sums, because the cascade draws the hours at random.
