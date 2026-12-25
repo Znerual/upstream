@@ -419,7 +419,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 **Tab Trade.**
 
 - **From which year.** The value added and the losses of a season are at the level of the year of the game, the deliveries are the table of 2022 in every year. A campaign from 1950 therefore showed 273 billion EUR of deliveries between the states beside an economy that
-  was a small part of that and had other partners. The tab appears with the quarterly accounts (1995, the year Austria joined the European Union); its figures say "in 2022". The losses of earlier years are in the tabs States and Industries.
+  was a small part of that and had other partners. The tab appears with the first quarter of the record of the cycle (fourth quarter of 1995; Austria joined the European Union in that year); its figures say "in 2022". The losses of earlier years are in the tabs States and Industries.
 - **The two losses.** The headline gives the lost output of the country through all causes and the part of it that the supply chains passed on (missing deliveries, imports and orders). The red figures on the map are the first one by state.
 - **What the bands are.** Deliveries of the undisturbed year of the table in million EUR a year, as wide as their value, with the head at the buyer. They do not change with the season; the losses are those of the season. For all states together the map draws the
   largest flows only and says which share that is; a click on a state draws all of its own. States stand at the middle of their units when the package has units in all of them (the whole country), otherwise on a circle.
