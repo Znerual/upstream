@@ -68,6 +68,7 @@ pub struct FaultRules {
     pub buckles_per_k: Sourced<f64>,
     pub breaks_per_k: Sourced<f64>,
     pub hours: Sourced<[f64; 2]>,
+    pub wait_most: Sourced<f64>,
     pub cost_eur: Sourced<f64>,
 }
 

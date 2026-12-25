@@ -42,6 +42,7 @@ buckles = { value = [0.0, 0.001, 0.0075, 0.0005], status = "measured", source = 
 buckles_per_k = { value = 0.38, status = "published", source = "Czech record 2002 to 2022: odds +38 % for a K of warmer maximum; used on the warming of the hot days against the base period." }
 breaks_per_k = { value = 0.13, status = "published", source = "The same record: +13 % for a K of colder minimum." }
 hours = { value = [3.0, 16.0], status = "estimated", source = "Length of the closure by a broken or buckled rail; taken from the short obstructions of Swiss lines, not found for faults." }
+wait_most = { value = 1.5, status = "estimated", source = "Hours after which a traveller has another way: a bus in place of the train, the car, another line. No figure found." }
 cost_eur = { value = 20000.0, status = "estimated", source = "Repair of one broken or buckled rail; no Austrian figure found." }
 
 # Extreme days on a railway: limit of the daily maximum or minimum, share of the speed and of the capacity left.

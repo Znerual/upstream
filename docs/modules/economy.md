@@ -312,6 +312,21 @@ The closed lines show as the map layer "Transport" (`views.md`, "Transport links
 
 Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 13.
 
+## 5e. Passenger travel (`passengers/`)
+
+Trips by car, railway and other public transport between the nodes of the transport links, on the lines that freight uses. Off (`couplings.passengers`), and it needs the folder `transport/passengers/` of the package
+(`pipeline/passenger_tables.py`, called by the step `transport`). Rules and their sources: `regions/common/passengers.toml`. Method, tables, comparison with the record, limits and run time: `docs/research/mobility-model.md`.
+
+| File | Content |
+|---|---|
+| `network.rs` | lines, ways, time under load, sets of lines closed together |
+| `demand.rs` | markets, growth with people, jobs and income, generalised cost, change of mode |
+| `condition.rs` | condition of the lines, broken and buckled rails, extreme days, repair cost |
+| `mod.rs` | one season: `Passengers::season(State, Input) -> Report` |
+
+`Economy2` runs it once a season after the closures of the freight model are known (`Model::travel`). Input: people, jobs and income of the game, closed lines, slow lines, extreme days (`LineWeather`, collected by the daily run). Output: `Report::passengers`. Nothing in the game depends on it, except output by the reach of a state when `[productivity] enabled` is also set (off as well). `State::passengers` is absent from a save without the coupling.
+
+
 ## 6. Firms (`firms.rs`)
 
 Every state and section with balance-sheet data (C, F, G, H, I, J, L, M, N) has 40 sample firms, plus the named ones. In percent of the balance sheet and per quarter:
@@ -408,6 +423,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `work_costs` | the player's own works follow the same prices (section 5c; needs `water_costs`) |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
 | `transport` | closed roads, railways and river sections (section 5d) |
+| `passengers` | travel of people on the same lines (section 5e); **off** |
 
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
 The balance without the levers of the player uses the same demand, so the emission change that the climate layer sees remains that of the levers. With either model off nothing changes.

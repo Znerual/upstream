@@ -666,13 +666,14 @@ impl Passengers {
         }
     }
 
-    /// Who comes while a broken or buckled rail closes the line waits half of that time in the mean.
+    /// Who comes while a broken or buckled rail closes the line waits until it opens, but not longer than `wait_most`.
     fn faults(&self, f: &Flow, faults: &[Fault], r: &mut Report, hours_by: &mut [f64]) {
         for x in faults {
             let l = usize::from(x.line);
             r.faults[usize::from(x.buckle)] += 1;
             r.money.repair_faults += self.rules.faults.cost_eur.get() / 1e6;
-            let hours = f.use_of[l].persons / 24.0 * x.hours * x.hours / 2.0 / 1e6;
+            let wait = x.hours.min(self.rules.faults.wait_most.get());
+            let hours = f.use_of[l].persons / 24.0 * wait * (x.hours - wait / 2.0) / 1e6;
             r.fault_hours += hours;
             r.cost_meur += hours * self.mean_value_of_time();
             hours_by[l] += hours;

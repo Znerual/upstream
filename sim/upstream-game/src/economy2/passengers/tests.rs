@@ -270,6 +270,26 @@ fn lines_wear_without_money_and_then_break_more() {
 }
 
 #[test]
+fn nobody_waits_longer_for_a_broken_rail_than_it_takes_to_find_another_way() {
+    let p = country();
+    let calm = LineWeather::default();
+    let mut s = State::default();
+    let mut seen = [0; 2];
+    for n in 0..200 {
+        let mut x = input(2025, 2, &calm);
+        x.number = n;
+        let r = p.season(&mut s, &x);
+        seen = [seen[0] + r.faults[0], seen[1] + r.faults[1]];
+        let most = 1.5 * f64::from(r.faults[0] + r.faults[1]);
+        let persons = s.load[2].max(s.load[3]).max(s.load[5]);
+        // At most 24 hours of a day come into the closure of 16 hours and the factor of a worn line.
+        assert!(r.fault_hours <= most * persons * 2.0 / 1e6);
+        assert!(close(r.money.repair_faults, most / 1.5 * 0.02));
+    }
+    assert!(seen[1] > 50, "{seen:?}");
+}
+
+#[test]
 fn output_follows_the_reach_only_weakly_and_from_its_first_season() {
     let p = country();
     let mut s = State::default();
