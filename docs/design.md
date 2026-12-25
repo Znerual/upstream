@@ -560,9 +560,9 @@ then 19-22):
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
     it needs contraction to junctions and routes computed ahead.
 
-29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -55): phases 1 and 2 are built and **switched off**:
-    snow layers per unit, band and aspect beside the present snow store, drift, danger level by region, release with regional clusters, reach onto transport links. The release law failed the test of the great winters twice (2 of 7,
-    5 required) and is no better than plain snowfall on a Swiss record, so the model is not the default. Open: closures into the transport model, settlements, power lines, intakes; phase 3 views and works of the player.
+29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -57), split in two by the owner on 2026-12-25. The **danger level** (snow layers per unit, band and aspect beside the
+    present snow store, drift, level 1 to 4 by warning region, main problem) is **on**, for display only. **Release and closures** (regional clusters, reach onto transport links) are built and **off**: the release law failed the test of the great winters twice (2 of 7, 5 required) and is no better than plain
+    snowfall on a Swiss record; closures follow the snow rule. Open: views of the danger level, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
     Later, only if discharge is matched as well: the layered snow in place of the snow store.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.

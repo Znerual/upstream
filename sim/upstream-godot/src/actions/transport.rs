@@ -4,9 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use upstream_game::economy2::transport::closures::{Cause, Triggers};
+use upstream_game::economy2::transport::closures::{Cause, LinkTrigger, Triggers};
 use upstream_game::economy2::transport::effect::Effect;
-use upstream_game::economy2::transport::graph::Mode;
+use upstream_game::economy2::transport::graph::{Graph, Mode};
 use upstream_game::economy2::{self, Report};
 use upstream_sim::hazards::HazardKind;
 
@@ -55,10 +55,18 @@ impl Campaign {
             .filter(|(_, e)| e.kind == HazardKind::DebrisFlow)
             .map(|(date, e)| (index(*date) - start, e.unit as u32))
             .collect();
+        // With the release of avalanches on, its closures stand in for the rule of the avalanche danger on all links; snow on the lines stays (docs/research/transport.md, section 13).
+        // Without it, or without its tables, the snow rule stays.
+        let links = report
+            .avalanches
+            .as_ref()
+            .filter(|_| game.has_avalanche_release())
+            .map(|a| avalanche_triggers(&t.transport.graph, &a.closures));
         Triggers {
             floods,
             debris,
-            snow,
+            snow: if links.is_some() { Vec::new() } else { snow },
+            links: links.unwrap_or_default(),
             winter,
             ..Triggers::default()
         }
@@ -106,6 +114,22 @@ impl Campaign {
             text: format!("{what} {cost}"),
         })
     }
+}
+
+/// Closures by avalanches for the transport model, which draws how long they last. Links that snow cannot close (protected motorways) stay open.
+fn avalanche_triggers(graph: &Graph, closures: &[(u32, String)]) -> Vec<LinkTrigger> {
+    closures
+        .iter()
+        .filter_map(|(day, id)| {
+            let link = graph.link(id).ok()?;
+            graph.links[link].avalanche.then_some(LinkTrigger {
+                day: *day as i32,
+                link: link as u16,
+                cause: Cause::Avalanche,
+                days: None,
+            })
+        })
+        .collect()
 }
 
 /// Word for a cause in a message; every word has a German entry.

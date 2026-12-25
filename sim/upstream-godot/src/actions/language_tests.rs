@@ -377,6 +377,7 @@ fn every_message_of_an_event_is_german() {
     );
     // Kinds of the messages that other modules write.
     for kind in [
+        "avalanche",
         "blackout",
         "climate",
         "finished",
@@ -450,6 +451,47 @@ fn the_cause_of_an_insolvency_is_german() {
     // The link of the page Why to the missing imports of a product.
     let out = german.translate("No imports of: Chemicals");
     assert!(out.starts_with("Keine Importe von: "), "{out}");
+}
+
+/// The line of the season report on avalanche danger, and what the accessors of the views give.
+#[test]
+fn the_avalanche_danger_is_german() {
+    use crate::avalanche_game::{Missing, NOT_OFFICIAL, SeasonDanger};
+    use crate::avalanche_view_api::{ASPECTS, LEVELS, problem_text};
+    use upstream_sim::avalanche::problem::Problem;
+    let names = ["Westliche Lechtaler Alpen", "Ötscher"].map(String::from);
+    let season = SeasonDanger {
+        start: Some(crate::calendar::Date::new(2030, 12, 1)),
+        levels: vec![vec![3, 3], vec![1, 4]],
+        ..SeasonDanger::default()
+    };
+    let line = season.message(&names).unwrap();
+    assert_eq!(
+        line,
+        format!(
+            "Avalanche danger reached level 4 in 1 of 2 warning regions, first on 2030-12-02 (Ötscher). {NOT_OFFICIAL}"
+        )
+    );
+    let mut german = german_catalogue();
+    german.add_names(names.iter().map(String::as_str));
+    let out = german.translate(&line);
+    assert!(
+        out.contains("kein amtlicher Lawinenlagebericht") && out.contains("(Ötscher)"),
+        "{out}"
+    );
+    let problems = Problem::ALL.iter().flat_map(|p| problem_text(*p));
+    let notes = [Missing::NoTables, Missing::Unreadable].map(Missing::text);
+    for text in LEVELS
+        .into_iter()
+        .chain(ASPECTS)
+        .chain(notes)
+        .chain(problems)
+    {
+        // "West" is the same word.
+        assert!(german.translate(text) != text || text == "West", "{text}");
+    }
+    let left = german.take_misses();
+    assert!(left.is_empty(), "texts stay English: {left:?}");
 }
 
 /// Where an objective of a scenario stands (run_panel.gd), with every quantity and every word for it, and the motions in the

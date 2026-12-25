@@ -505,6 +505,8 @@ pub struct Game {
     /// Avalanches onto the transport links, `None` while the model is off or the package has no tables of them.
     pub(crate) avalanche_release: Option<upstream_sim::avalanche::release::Release>,
     pub(crate) avalanche_weather: Vec<(usize, Vec<f32>)>,
+    /// Names, bands and exposed links for the views (`crate::avalanche_game::Facts`).
+    pub avalanche_facts: crate::avalanche_game::Facts,
     /// Heat response of the household demand that the campaign orders for the coming season,
     /// applied once its weather is known (`weather_links.rs`), and what it gave.
     pub household_heat: Option<crate::weather_links::HeatOrder>,
@@ -962,6 +964,7 @@ impl Game {
             avalanches: None,
             avalanche_release: None,
             avalanche_weather: Vec::new(),
+            avalanche_facts: Default::default(),
             household_heat: None,
             last_heat: None,
             trial: false,
@@ -1118,6 +1121,9 @@ impl Game {
         // of the player are not natural) and the calendar day of the model (which
         // `Landscape::before_day` sets from the date, so a leap year does not shift it). The two
         // basins share nothing, so on a large package they step at the same time.
+        if self.avalanche_weather.is_empty() {
+            self.catch_up_avalanches(day);
+        }
         let weather = self.begin_model_day(day);
         let Some(mut natural) = self.natural.take() else {
             return self.step_model_day(day, weather);
@@ -1764,7 +1770,7 @@ upstream_sim::snapshot! { Game {
         avalanches: upstream_sim::avalanche::Avalanches,
         avalanche_release: upstream_sim::avalanche::release::Release,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, avalanche_weather, household_heat, last_heat, trial }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, avalanche_weather, avalanche_facts, household_heat, last_heat, trial }
 } }
 
 #[cfg(test)]
@@ -2001,6 +2007,38 @@ mod tests {
             "{levels:?}"
         );
         assert!(closures > 0);
+    }
+
+    /// A save from before the model, loaded in a year of generated weather: the winter so far is not known any more, so the snow starts from the
+    /// snow store of the units and nothing of the model is undefined.
+    #[test]
+    fn a_winter_without_its_weather_starts_from_the_snow_store() {
+        let mut g = Game::new(package(4, 6.0, false), 1).unwrap();
+        // To the first of March, with the snow of the winter on the units.
+        for _ in 0..4 {
+            g.advance_season().unwrap();
+        }
+        let start = g.current_date().unwrap();
+        assert_eq!((start.month, start.day), (3, 1));
+        // What `Package::restore` leaves of the days before the save.
+        let known = (g.cursor - 2) * g.package.units() * crate::package::VARIABLES;
+        g.package.forcing[..known].fill(f32::NAN);
+        g.model.columns[0].snow = 250.0;
+        g.avalanches = Some(avalanches());
+        g.catch_up_avalanches(g.cursor);
+        let model = g.avalanches().unwrap();
+        assert!(model.last().is_some());
+        for slope in &model.snow()[0] {
+            assert!((slope.water_mm() - 250.0).abs() < 1e-9 && slope.layers().len() == 3);
+        }
+        let danger = g.advance_season().unwrap().avalanches.unwrap();
+        // March and April have levels, May has none.
+        assert!(danger.levels[..61].iter().all(|l| l[0] > 0) && danger.levels[61][0] == 0);
+        for (levels, reasons) in danger.levels.iter().zip(&danger.reasons) {
+            assert_eq!(reasons.len(), usize::from(levels[0] > 0));
+        }
+        let snow = g.avalanches().unwrap().snow()[0][0].water_mm();
+        assert!(snow.is_finite());
     }
 
     #[test]
