@@ -340,12 +340,12 @@ msgid "Why this price?"
 msgstr "Warum dieser Preis?"
 
 #: frontend/scripts/action_panels.gd
-msgid "What closes when water is missing, by the rules of the economy. The effect of this work itself is not computed: Preview effect shows what it does for the water."
-msgstr "Was stillsteht, wenn Wasser fehlt, nach den Regeln der Wirtschaft. Die Wirkung dieses Vorhabens selbst wird nicht berechnet: „Wirkung zeigen“ zeigt, was es für das Wasser bringt."
+msgid "What closes when water is missing, by the rules of the economy. Preview effect shows what this work changes in it."
+msgstr "Was bei Wassermangel schließt, nach den Regeln der Wirtschaft. „Wirkung zeigen“ zeigt, was dieses Bauwerk daran ändert."
 
 #: frontend/scripts/action_panels.gd
-msgid "Preview effect shows the expected effect with and without the action."
-msgstr "„Wirkung zeigen“ zeigt die erwartete Wirkung mit und ohne die Maßnahme."
+msgid "Preview effect plays the next seasons with and without the work and compares them."
+msgstr "„Wirkung zeigen“ spielt die nächsten Jahreszeiten mit und ohne das Bauwerk durch und vergleicht sie."
 
 #: frontend/scripts/action_panels.gd
 msgid "Unit %d belongs to %s: simulated, not governed (%.0f people, demand %.0f m3/d, flow %.2f m3/s)"
@@ -382,6 +382,10 @@ msgstr "Hinweis:"
 #: frontend/scripts/action_panels.gd
 msgid "Cannot place:"
 msgstr "Hier nicht möglich:"
+
+#: frontend/scripts/action_panels.gd
+msgid "Computing the range of the river flow …"
+msgstr "Die Spanne des Abflusses wird berechnet …"
 
 #: frontend/scripts/action_panels.gd
 msgid "Preview:"
@@ -6396,8 +6400,8 @@ msgid "Look before you pay"
 msgstr "Erst schauen, dann zahlen"
 
 #: frontend/scripts/tutorial.gd
-msgid "Grey is the future without the wells, blue with them."
-msgstr "Grau ist die Zukunft ohne die Brunnen, blau die mit ihnen."
+msgid "The table compares the next seasons with and without the wells."
+msgstr "Die Tabelle vergleicht die nächsten Jahreszeiten mit und ohne die Brunnen."
 
 #: frontend/scripts/tutorial.gd
 msgid "Press Preview effect."
@@ -6950,6 +6954,146 @@ msgstr "Entwässern"
 #: frontend/scripts/wetland_tool.gd
 msgid "%s: %.2f %% of the unit after the order (%+.0f ha)"
 msgstr "{1}: {2} % des Teilgebiets nach dem Auftrag ({3} ha)"
+
+#: frontend/scripts/work_preview.gd
+msgid "Flood damage"
+msgstr "Hochwasserschaden"
+
+#: frontend/scripts/work_preview.gd
+msgid "People hit by floods"
+msgstr "Vom Hochwasser Betroffene"
+
+#: frontend/scripts/work_preview.gd
+msgid "Highest flow of the river"
+msgstr "Höchster Abfluss des Flusses"
+
+#: frontend/scripts/work_preview.gd
+msgid "Lowest flow of the river"
+msgstr "Niedrigster Abfluss des Flusses"
+
+#: frontend/scripts/work_preview.gd
+msgid "Missing water"
+msgstr "Fehlendes Wasser"
+
+#: frontend/scripts/work_preview.gd
+msgid "million m3"
+msgstr "Mio. m3"
+
+#: frontend/scripts/work_preview.gd
+msgid "Illness from the water"
+msgstr "Erkrankungen durch das Wasser"
+
+#: frontend/scripts/work_preview.gd
+msgid "Nitrate in the river"
+msgstr "Nitrat im Fluss"
+
+#: frontend/scripts/work_preview.gd
+msgid "mg N/l"
+msgstr "mg N/l"
+
+#: frontend/scripts/work_preview.gd
+msgid "Phosphorus in the river"
+msgstr "Phosphor im Fluss"
+
+#: frontend/scripts/work_preview.gd
+msgid "Warmest river water"
+msgstr "Wärmstes Flusswasser"
+
+#: frontend/scripts/work_preview.gd
+msgid "Suspended soil in the river"
+msgstr "Schwebstoffe im Fluss"
+
+#: frontend/scripts/work_preview.gd
+msgid "Electricity of your plants"
+msgstr "Strom deiner Kraftwerke"
+
+#: frontend/scripts/work_preview.gd
+msgid "Repairs after natural hazards"
+msgstr "Reparaturen nach Naturgefahren"
+
+#: frontend/scripts/work_preview.gd
+msgid "Water fund at the end"
+msgstr "Wasserfonds am Ende"
+
+#: frontend/scripts/work_preview.gd
+msgid "Status class of the river (1 best, 5 worst)"
+msgstr "Zustandsklasse des Flusses (1 beste, 5 schlechteste)"
+
+#: frontend/scripts/work_preview.gd
+msgid "Lost output of the economy"
+msgstr "Verlust der Wirtschaft"
+
+#: frontend/scripts/work_preview.gd
+msgid "Economic output a year"
+msgstr "Wirtschaftsleistung im Jahr"
+
+#: frontend/scripts/work_preview.gd
+msgid "No preview:"
+msgstr "Keine Vorschau:"
+
+#: frontend/scripts/work_preview.gd
+msgid "The season went on before the preview was ready."
+msgstr "Die Jahreszeit ging weiter, bevor die Vorschau fertig war."
+
+#: frontend/scripts/work_preview.gd
+msgid "Playing the next seasons with and without the work …"
+msgstr "Die nächsten Jahreszeiten werden mit und ohne das Bauwerk durchgespielt …"
+
+#: frontend/scripts/work_preview.gd
+msgid "A flood as it comes once in %.0f years (%.1f m3/s) costs %.1f million EUR here without the work and %.1f with it; it hits %.0f people without and %.0f with it."
+msgstr "Ein Hochwasser, wie es alle {1} Jahre vorkommt ({2} m3/s), kostet hier ohne das Bauwerk {3} Mio. EUR und mit ihm {4}; es trifft ohne {5} und mit ihm {6} Menschen."
+
+#: frontend/scripts/work_preview.gd
+msgid "%d seasons from %s %d, as if the work were finished."
+msgstr "{1} Jahreszeiten ab {2} {3}, als wäre das Bauwerk schon fertig."
+
+#: frontend/scripts/work_preview.gd
+msgid "One possible course of the weather, not a forecast."
+msgstr "Ein möglicher Verlauf des Wetters, keine Prognose."
+
+#: frontend/scripts/work_preview.gd
+msgid "Mean of %d possible courses of the weather, in brackets the range. Not a forecast."
+msgstr "Mittel aus {1} möglichen Verläufen des Wetters, in Klammern die Spanne. Keine Prognose."
+
+#: frontend/scripts/work_preview.gd
+msgid "%d more follow."
+msgstr "{1} weitere folgen."
+
+#: frontend/scripts/work_preview.gd
+msgid "With"
+msgstr "Mit"
+
+#: frontend/scripts/work_preview.gd
+msgid "Without measurements only the calculated difference is shown."
+msgstr "Ohne Messungen wird nur der berechnete Unterschied gezeigt."
+
+#: frontend/scripts/work_preview.gd
+msgid "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build."
+msgstr "Was hier fehlt, ändert sich kaum oder gar nicht. Die Baukosten von {1} kommen dazu, der Bau dauert {2}."
+
+#: frontend/scripts/work_preview.gd
+msgid "one season"
+msgstr "eine Jahreszeit"
+
+#: frontend/scripts/work_preview.gd
+msgid "%d seasons"
+msgstr "{1} Jahreszeiten"
+
+#: frontend/scripts/work_preview.gd
+msgid "Range of the river flow (takes longer)"
+msgstr "Spanne des Abflusses (dauert länger)"
+
+#: frontend/scripts/work_preview.gd
+msgid "24 courses of the weather for the water alone, without the economy. The game stands still meanwhile."
+msgstr "24 Verläufe des Wetters nur für das Wasser, ohne die Wirtschaft. Das Spiel steht währenddessen still."
+
+#: frontend/scripts/work_preview.gd
+msgid "here"
+msgstr "hier"
+
+#: frontend/scripts/work_preview.gd
+msgid "whole country"
+msgstr "ganzes Land"
 
 #: frontend/assets/news/credits.cfg
 msgid "Sputnik 1 (replica)"
