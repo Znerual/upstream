@@ -1011,6 +1011,42 @@ msgstr "Fluss zwischen {1} und {2} für Schiffe gesperrt (Tage: {3}, Ursache: {4
 msgid "Closed lines in the simulation this season: {}. Cost to the economy: about {lost:.1} million EUR."
 msgstr "Gesperrte Verbindungen in der Simulation in dieser Jahreszeit: {1}. Kosten für die Wirtschaft: rund {2} Millionen EUR."
 
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Road closed between {from} and {to}"
+msgstr "Straße zwischen {1} und {2} gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "No trains between {from} and {to}"
+msgstr "Keine Züge zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "No ships between {from} and {to}"
+msgstr "Keine Schiffe zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The water is too high for ships"
+msgstr "Das Wasser steht zu hoch für Schiffe"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "A flood has closed the line"
+msgstr "Ein Hochwasser hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "A debris flow has closed the line"
+msgstr "Eine Mure hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "Heavy snowfall has closed the line"
+msgstr "Starker Schneefall hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "An avalanche has closed the line"
+msgstr "Eine Lawine hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line stays closed (days: {}). Goods take other routes or wait. Closed lines in the country this season: {}. All of them cost the economy about {:.0} million EUR."
+msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR."
+
 #: sim/upstream-godot/src/actions/trial.rs
 msgid "Flood damage"
 msgstr "Hochwasserschaden"
