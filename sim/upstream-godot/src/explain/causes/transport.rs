@@ -107,7 +107,7 @@ impl Builder<'_, '_> {
                 share: None,
                 source: Source::Estimated,
                 units: Vec::new(),
-                open: String::new(),
+                open: format!("transport:{}", l.id),
             });
         }
         let more = closed.len().saturating_sub(MOST);

@@ -156,6 +156,20 @@ in the simulation reads it.
   height of the view. Beyond 2.6 times the first view (`FAR_ZOOM`) the names of the basin disappear, and a catchment gets
   its own name in red at its place in the continent.
 
+## Transport links
+
+The layer "Transport" stands under "Over the map" in Map views, in games that run the economic model with a package that has the folder `transport/` (`docs/research/transport.md`). Files: `frontend/scripts/transport_map.gd` (layer), `sim/upstream-godot/src/transport_api.rs` (accessors), `sim/upstream-game/src/economy2/transport/view.rs` and `detour_view.rs`.
+
+- **Lines.** Corridors between places: a road is a full stroke, a railway a thin stroke with sleepers, the Danube a wash of water. Links abroad are paler. The places come as longitude and latitude; the accessor turns them into ETRS89-LAEA (EPSG:3035), so the layer needs a package in this reference system. The lines are drawn over the map at the same width at every scale.
+- **Closed links.** Red, broken when the link is open again at the end of the season. A sign in the middle names the cause (flood, debris flow, heavy snowfall; the sign for avalanches is there and no model gives them yet), and beside it stand the days left, or the days that it was closed.
+- **Detours.** An ochre band under every link that carried at least 5 thousand t more than without the closures. It is wider from 50 and from 200 thousand t. A link whose tonnes are too uncertain has the narrow band whatever the model says.
+- **Panel.** Number of closed lines, key, the list of closures on demand, a link to the page Why, and the line that this is a graph and that closures are drawn by chance. It gives way to the build panel.
+- **Under the mouse** a link names its places, length, freight and closures. Links with less than `effect.shown_kt` a year say that their freight is too uncertain to be shown. A link that snow can close says so (`snow`, from the column `avalanche` of `links.csv`); a mark on the line for links below avalanche paths can follow from the same field.
+
+The freight is that of recent years, so nothing is drawn before the year of the table of the industries (`structure_year`). In a year of the record the panel says that the closures change nothing.
+
+The layer reads its data through the cache of the Economy window, once a season and only while it is on. Nothing in a save depends on it.
+
 ## Charts
 
 Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so all look and behave the same

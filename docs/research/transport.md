@@ -561,6 +561,8 @@ Built on `game/transport-4`. The switch is `couplings.transport` in `regions/com
 | Deliveries that do not arrive, cause "transport interrupted" (8) | `economy2/shock.rs` (`Carriage`, `Loss::charge`), `chains.rs` |
 | Tonnes by product and state, who pays for a detour | `economy2/transport/effect.rs` |
 | Read-only views for a map layer and the window | `economy2/transport/view.rs`, `Model::transport_links(&Report)` |
+| Detours by link for the map layer | `economy2/transport/detour_view.rs`, `Model::transport_detours(&Report)` |
+| Map layer, section in the tab Trade | `upstream-godot/src/transport_api.rs`, `frontend/scripts/transport_map.gd`, `trade_transport.gd` |
 | What the weather may close: floods with return period, debris flows, snowfall | `upstream-godot/src/actions/transport.rs`, `game.rs` (`SnowWatch`) |
 | Page Why `transport`, line in the season report | `explain/causes/transport.rs`, `actions/transport.rs` |
 | Causes in saves | `economy2/causes.rs` |
