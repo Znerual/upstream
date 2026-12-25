@@ -112,7 +112,7 @@ impl Model {
 
     /// Customers and main suppliers of a named firm in the network of the campaign, the largest first.
     pub fn firm_links(&self, s: &State, firm: usize) -> (Vec<LinkView>, Vec<LinkView>) {
-        let net = self.network(s.firms.seed);
+        let net = self.network_of(s);
         if firm >= net.nodes.len() {
             return (Vec::new(), Vec::new());
         }
@@ -156,7 +156,7 @@ impl Model {
     /// Share of the output of a season that the firm `firm` loses when the node `supplier` is closed for that season; 0 without a
     /// link between them.
     pub fn loss_without(&self, s: &State, firm: usize, supplier: usize) -> f64 {
-        let net = self.network(s.firms.seed);
+        let net = self.network_of(s);
         if supplier >= net.nodes.len() {
             return 0.0;
         }

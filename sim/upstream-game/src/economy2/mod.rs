@@ -756,6 +756,11 @@ impl Model {
         self.weight[state * n..(state + 1) * n].iter().sum()
     }
 
+    /// The firm network of a campaign: that of a seed which stays the same in all its seasons.
+    pub fn network_of(&self, s: &State) -> Arc<chains::Network> {
+        self.network(s.names_seed)
+    }
+
     /// The firm network of a seed (`chains.rs`): the named firms first, then synthetic ones.
     pub fn network(&self, seed: u64) -> Arc<chains::Network> {
         self.network.get(seed, || {
@@ -1041,7 +1046,7 @@ pub fn step(
         closed.foreign = s.foreign.step(f, &r.foreign, &goods, &output, s.names_seed);
     }
     let loss = if r.chains.enabled.get() {
-        let net = model.network(s.firms.seed);
+        let net = model.network_of(&s);
         let most = r.chains.firms_at_once.get();
         let mut chain = std::mem::take(&mut s.chains);
         let loss = chain.season(

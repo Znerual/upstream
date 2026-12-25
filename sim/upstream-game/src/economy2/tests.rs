@@ -1505,7 +1505,11 @@ fn the_views_of_the_chains_keep_the_sums_of_the_table() {
     // The links of a firm are those of the network, with names.
     let played = play(&cfg, &projection(&cfg, 7), 1);
     let s = played[0].state.economy2.as_deref().expect("state");
-    let net = model.network(s.firms.seed);
+    let net = model.network_of(s);
+    // One network for the whole campaign.
+    let later = play(&cfg, &played[0].state, 12);
+    let then = later[11].state.economy2.as_deref().expect("state");
+    assert!(Arc::ptr_eq(&net, &model.network_of(then)));
     for firm in 0..net.nodes.len() {
         let (sales, purchases) = model.firm_links(s, firm);
         assert_eq!(sales.len(), net.sales(firm).len());
