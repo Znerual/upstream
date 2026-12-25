@@ -2136,16 +2136,16 @@ msgid "Lost output"
 msgstr "Verlust"
 
 #: frontend/scripts/economy.gd
-msgid "Map shows: output lost this season by state"
-msgstr "Karte zeigt: Verlust an Wertschöpfung in dieser Jahreszeit je Bundesland"
+msgid "Map shows: lost output by state"
+msgstr "Karte zeigt: Verlust je Bundesland"
 
 #: frontend/scripts/economy.gd
 msgid "Value added"
 msgstr "Wertschöpfung"
 
 #: frontend/scripts/economy.gd
-msgid "Map shows: value added a year by state"
-msgstr "Karte zeigt: Wertschöpfung im Jahr je Bundesland"
+msgid "Map shows: value added by state"
+msgstr "Karte zeigt: Wertschöpfung je Bundesland"
 
 #: frontend/scripts/economy.gd
 msgid "Jobs"
@@ -2468,7 +2468,7 @@ msgid "Earlier failures (%d)"
 msgstr "Frühere Insolvenzen ({1})"
 
 #: frontend/scripts/economy.gd
-msgid "Closed and founded"
+msgid "Insolvent and founded"
 msgstr "Insolvent und gegründet"
 
 #: frontend/scripts/economy.gd
@@ -2496,8 +2496,8 @@ msgid "Share"
 msgstr "Anteil"
 
 #: frontend/scripts/economy.gd
-msgid "Share of the firm in the output of its industry in its state."
-msgstr "Anteil des Unternehmens an der Wertschöpfung seiner Branche im Bundesland."
+msgid "Share of the firm in the output of its industry in its state, 60 % at most: large firms also report what they make elsewhere."
+msgstr "Anteil des Unternehmens an der Wertschöpfung seiner Branche im Bundesland, höchstens 60 %: Große Unternehmen melden auch, was sie anderswo erzeugen."
 
 #: frontend/scripts/economy.gd
 msgid "Its industry"
@@ -2520,8 +2520,12 @@ msgid "%s jobs"
 msgstr "{1} Arbeitsplätze"
 
 #: frontend/scripts/economy.gd
-msgid "Back to the states"
-msgstr "Zurück zu den Bundesländern"
+msgid "Back to the table"
+msgstr "Zur Tabelle"
+
+#: frontend/scripts/economy.gd
+msgid "Normal map"
+msgstr "Normale Karte"
 
 #: frontend/scripts/economy.gd
 msgid "%s: each percent of missing water stops %s million EUR of output a season, most in %s."

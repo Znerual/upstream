@@ -717,3 +717,6 @@ msgstr "insolvent"
 
 msgid "founded"
 msgstr "gegründet"
+
+msgid "difference"
+msgstr "Abweichung"

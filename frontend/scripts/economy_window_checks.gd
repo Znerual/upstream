@@ -268,6 +268,9 @@ func _map(economy, panels) -> void:
 		economy.show_map(key)
 		_check(main.views.finding and economy._chip.visible, "map %s: no colours" % key)
 		await _walk(main, "map of " + key)
+		var free: Rect2 = main.layout.region.get_global_rect().grow(3.0)
+		var chip: Rect2 = economy._chip.get_global_rect()
+		_check(chip.position.x >= free.position.x and chip.end.x <= free.end.x, "map %s: the note is wider than the free map (%s in %s)" % [key, chip, free])
 	# A search takes the map over, and the window takes it back.
 	main.analysis._start("", [["people", 500.0]], true)
 	_check(main.views.finding and not economy._chip.visible and economy.map_shows == "", "map: the search does not take over")

@@ -484,11 +484,15 @@ func _rebuild_tool() -> void:
 			explain.open(_price_page))
 	_price_button.theme_type_variation = "LinkLikeButton"
 	_price_button.visible = false
-	_economy_label = _label(_tool_box, "", 12, DIM_TEXT, true)
+	# What the economy has to lose stands above the preview, which fills its own box (`_clear`).
+	_economy_label = _label(_preview_col, "", 12, DIM_TEXT, true)
 	_economy_label.visible = false
 	_economy_label.tooltip_text = "What closes when water is missing, by the rules of the economy. The effect of this work itself is not computed: Preview effect shows what it does for the water."
 	_economy_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_label(_preview_col, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
+	_preview_box = VBoxContainer.new()
+	_preview_box.add_theme_constant_override("separation", 2)
+	_preview_col.add_child(_preview_box)
+	_label(_preview_box, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
 	_update_quote()
 
 

@@ -53,8 +53,8 @@ const CAUSE_NAMES := {
 }
 ## What the map can show by state: key of `economy_places` -> [button, line on the map, ramp].
 const MAPS := {
-	"loss": ["Lost output", "Map shows: output lost this season by state", Style.RAMP_FIND],
-	"value_added": ["Value added", "Map shows: value added a year by state", Style.RAMP_USE],
+	"loss": ["Lost output", "Map shows: lost output by state", Style.RAMP_FIND],
+	"value_added": ["Value added", "Map shows: value added by state", Style.RAMP_USE],
 	"jobs": ["Jobs", "Map shows: jobs by state", Style.RAMP_USE],
 }
 ## Tools whose place the exposure line of the build panel speaks about: against missing water, against floods.
@@ -342,7 +342,7 @@ func _fill_overview(body: VBoxContainer) -> void:
 	var figures := _line(body, Style.SPACE_5)
 	_figure(figures, "Economic output", "%.0f" % (s["gdp"] / 1000.0), "billion EUR a year", "Everything the country produces in a year, at the prices of 2020: the gross domestic product.")
 	if s["cycle"]:
-		_figure(figures, "Against normal", percent(s["gap"]), "output", "How far the output of the country is above or below the level at which firms and workers are normally busy (the output gap).")
+		_figure(figures, "Against normal", percent(s["gap"]), "difference", "How far the output of the country is above or below the level at which firms and workers are normally busy (the output gap).")
 	_figure(figures, "Jobs", "%.2f" % (s["jobs"] / 1.0e6), "million", "Employed people. The model takes the jobs of 2022 and moves them with the output, with a delay.")
 	if s["cycle"] and s.has("inflation"):
 		_figure(figures, "Inflation", "%+.1f" % s["inflation"], "points against normal", "How much faster or slower than normal consumer prices rose in the last four seasons.")
@@ -453,13 +453,14 @@ func _gap_chart(body: VBoxContainer, s: Dictionary) -> void:
 	if not ahead:
 		return
 	var fan: Dictionary = _read("fan")
+	# The bands open at the present state.
 	var share := func(key: String) -> PackedFloat64Array:
-		var out := PackedFloat64Array()
+		var out := PackedFloat64Array([s["gap"]])
 		for v in fan[key]:
 			out.append(100.0 * (v - 1.0))
 		return out
 	# A value of the fan is the mean of its year.
-	var middle := PackedFloat64Array()
+	var middle := PackedFloat64Array([s["time"]])
 	for y in fan["year"]:
 		middle.append(y + 0.5)
 	c.add_band(middle, share.call("p05"), share.call("p95"), Style.SERIES_COMPARE, "9 of 10 possible paths")
@@ -583,16 +584,16 @@ func _fill_states(body: VBoxContainer) -> void:
 	_values(row, all)
 	_cell(row, _cause(season["causes"]), 130, "small").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_why(row, "loss" if _country_loss() >= LEAST_LOSS else "")
-	_unnamed(body)
+	_unnamed(body, states)
 	Style.text(body, "Why? opens the industry of the state that lost most. Click a state to see all its industries.", "small", true)
 
 
 ## What the loss of the country has beside the cells: the model names no cell with a very small loss, and firms elsewhere that
 ## took over orders gain.
-func _unnamed(body: Control) -> void:
+func _unnamed(body: Control, rows: Array) -> void:
 	var named := 0.0
-	for s in _read("places")["states"]:
-		named += s["loss"]
+	for r in rows:
+		named += maxf(r["loss"], 0.0)
 	var rest := _country_loss() - named
 	if rest >= LEAST_LOSS:
 		Style.text(body, "Another %s million EUR were lost in many places, each too small to name." % meur(rest), "small", true)
@@ -712,7 +713,7 @@ func _fill_industries(body: VBoxContainer) -> void:
 				_why(inner, _page(i["cell"]) if i["loss"] >= LEAST_LOSS else "")
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if _state < 0:
-		_unnamed(body)
+		_unnamed(body, sections)
 	var asked: float = _read("places")["industrial_water_m3"]
 	if asked > 0.0:
 		Style.text(body, "Industry asked for %.1f million m3 of water this season. The column Water shows who uses it in the whole country: output times the water each product needs." % (asked / 1.0e6), "small", true)
@@ -747,6 +748,8 @@ func _fill_firms(body: VBoxContainer) -> void:
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.size_flags_stretch_ratio = 1.0
 		pair.add_child(box)
+	Style.gap(left, Style.SPACE_1)
+	Style.gap(right, Style.SPACE_1)
 	_fill_failures(left, f)
 	_fill_rates(right)
 	Style.text(body, "Named firms", "title")
@@ -808,7 +811,7 @@ func _fill_failures(box: Control, f: Dictionary) -> void:
 
 func _fill_rates(box: Control) -> void:
 	var d: Dictionary = _read("detail")
-	Style.text(box, "Closed and founded", "title")
+	Style.text(box, "Insolvent and founded", "title")
 	var ids: Array = d["insolvencies"].keys()
 	ids.sort_custom(func(a, b): return d["insolvencies"][a] > d["insolvencies"][b])
 	var list := _line(box)
@@ -846,7 +849,7 @@ func _fill_firm_rows() -> void:
 	_cell(head, "Firm", 0, "small")
 	_cell(head, "Industry", 0, "small")
 	_cell(head, "State", 112, "small").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_cell(head, "Share", 56, "small", "Share of the firm in the output of its industry in its state.")
+	_cell(head, "Share", 56, "small", "Share of the firm in the output of its industry in its state, 60 % at most: large firms also report what they make elsewhere.")
 	_cell(head, "Its industry", 86, "small", "Output of its industry in its state against the long-term trend. The accounts of the firm itself are not known.")
 	Style.rule(_firm_rows, Style.HAIRLINE, Style.INK)
 	var places: Dictionary = _read("places")
@@ -926,11 +929,11 @@ func _build_chip() -> void:
 	_chip_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_chip_key)
 	_chip_high = Style.text(row, "", "small")
-	_button(row, "Back to the states", func():
+	_button(row, "Back to the table", func():
 		tab = "states"
 		if panels != null:
 			panels.open_window("economy"), "LinkLikeButton")
-	_button(row, "Show the normal map", clear_map, "LinkLikeButton")
+	_button(row, "Normal map", clear_map, "LinkLikeButton")
 
 
 ## The colours of the map from none to the largest value.
