@@ -7004,8 +7004,8 @@ msgid "With the station"
 msgstr "Mit der Station"
 
 #: frontend/scripts/work_preview.gd
-msgid "%s: not measured, %s."
-msgstr "{1}: keine Messung, {2}."
+msgid "%s: no uncertainty, %s."
+msgstr "{1}: keine Angabe zur Unsicherheit, {2}."
 
 #: frontend/scripts/work_preview.gd
 msgid "%s: what you know today is already more certain."

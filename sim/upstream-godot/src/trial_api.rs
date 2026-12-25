@@ -190,6 +190,7 @@ impl UpstreamActions {
             x.set(
                 "why",
                 match g.missing {
+                    None if g.none => "there was none in this season",
                     None => "",
                     Some(MissingReason::NotPresent) => "there is no such water here",
                     Some(MissingReason::BelowResolution) => "the area is too small for it",

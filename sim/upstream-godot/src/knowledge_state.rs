@@ -53,6 +53,8 @@ pub struct StationGain {
     pub now: Option<f64>,
     pub with: Option<f64>,
     pub missing: Option<MissingReason>,
+    /// The quantity was zero there in this season: a share of it says nothing.
+    pub none: bool,
     /// Other places that get a first value, and those whose value becomes clearly more certain.
     pub first_values: usize,
     pub better: usize,
@@ -151,6 +153,8 @@ impl Knowledge {
                         ReadingKind::Missing(why) if with.is_none() => Some(why),
                         _ => None,
                     });
+                let none =
+                    with.is_none() && after.readings.iter().filter(own).any(|r| r.value.is_some());
                 let (a, b) = (known(&before, m), known(&after, m));
                 let here = match location {
                     Location::Unit(i) => Some(i),
@@ -176,6 +180,7 @@ impl Knowledge {
                     now,
                     with,
                     missing,
+                    none,
                     first_values,
                     better,
                 }

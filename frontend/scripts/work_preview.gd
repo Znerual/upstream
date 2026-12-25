@@ -150,7 +150,7 @@ func _station(s: Dictionary) -> void:
 			_number(grid, uncertainty(v, r["unit"]), Style.INK)
 		grid.add_child(Control.new())
 		if r["why"] != "":
-			notes.append("%s: not measured, %s." % [name, r["why"]])
+			notes.append("%s: no uncertainty, %s." % [name, r["why"]])
 		elif r["now"] >= 0.0 and r["with"] >= r["now"]:
 			notes.append("%s: what you know today is already more certain." % name)
 		if r["first_values"] > 0:
@@ -170,7 +170,7 @@ static func _capital(t: String) -> String:
 
 static func uncertainty(v: float, unit: String) -> String:
 	if v < 0.0:
-		return "no value"
+		return "not known"
 	return "± %s %s" % [figure(v, 0 if unit == "%" and v >= 1.0 else 1), unit]
 
 

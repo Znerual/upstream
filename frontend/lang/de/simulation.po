@@ -3588,6 +3588,10 @@ msgid "cannot start the preview: {e}"
 msgstr "die Vorschau lässt sich nicht starten: {1}"
 
 #: sim/upstream-godot/src/trial_api.rs
+msgid "there was none in this season"
+msgstr "in dieser Jahreszeit gab es keine"
+
+#: sim/upstream-godot/src/trial_api.rs
 msgid "there is no such water here"
 msgstr "solches Wasser gibt es hier nicht"
 
