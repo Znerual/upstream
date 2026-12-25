@@ -564,6 +564,7 @@ impl Model {
             firms: Firms::new(
                 &tables.products,
                 &c.output,
+                &c.value_added,
                 &tables.firms,
                 &tables.ratios,
                 &country.sections.value,

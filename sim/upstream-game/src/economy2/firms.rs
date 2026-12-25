@@ -55,6 +55,9 @@ pub struct Firms {
     /// Share of a named firm in its cell and in its group.
     pub named_share: Vec<f64>,
     pub(super) named_weight: Vec<f64>,
+    /// Value added of every named firm over that of the cells of its group: what the group loses when the firm closes as a
+    /// whole.
+    pub(super) named_value: Vec<f64>,
     /// Weight of a sample firm in its group.
     sample_weight: Vec<f64>,
     sample: usize,
@@ -115,10 +118,13 @@ pub struct Quarter {
 
 impl Firms {
     /// `sectors` gives ratios and demography by section letter; sections without ratios have no firms. `cells[state * n +
-    /// product]` is the output, `national[product]` its sum, `energy[product]` the electricity cost per output.
+    /// product]` is the output, `value` the value added likewise, `national[product]` its sum, `energy[product]` the
+    /// electricity cost per output.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         products: &[String],
         cells: &[f64],
+        value: &[f64],
         named: &[NamedFirm],
         ratios: &[(char, Ratios)],
         demography: &std::collections::BTreeMap<String, SectionRules>,
@@ -196,6 +202,19 @@ impl Firms {
                 })
             })
             .collect();
+        // The value added of a named firm over that of the cells of its group. The capacity of a group acts on the value
+        // added of its cells, and the value added per output differs between them.
+        let named_value: Vec<f64> = named
+            .iter()
+            .zip(&named_group)
+            .zip(&named_share)
+            .map(|((f, g), s)| {
+                g.map_or(0.0, |g| {
+                    let all: f64 = groups[g].cells.iter().map(|c| value[c.0]).sum();
+                    s * value[f.state * n + f.product] / all.max(1e-12)
+                })
+            })
+            .collect();
         let sample = rules.sample_per_group.value;
         let sample_weight = (0..groups.len())
             .map(|k| {
@@ -213,6 +232,7 @@ impl Firms {
             named_group,
             named_share,
             named_weight,
+            named_value,
             sample_weight,
             sample,
         }
@@ -371,7 +391,7 @@ impl Firms {
                 if let Some(whole) = whole {
                     known[k] += w;
                     if whole(f, s.generation[f]) {
-                        closed[k] += w;
+                        closed[k] += self.named_value[f];
                     }
                 }
             }

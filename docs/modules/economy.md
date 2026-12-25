@@ -39,8 +39,8 @@ player's works, prices, migration and employment, with the trend of the Ageing R
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
 **Firm network.** `firm_network = true` in the same file of the region turns on the synthetic links between firms (section 6b) as one
-set: `chains.enabled`, `chains.share_by_link` and `chains.slow_links`. It is off, it needs the model, and it is illustrative, not
-calibrated. `chains.capacity_bound` and `shocks.stock_by_product` are not part of it; a `[replace]` table of the region sets them.
+set: `chains.enabled`, `chains.share_by_link`, `chains.slow_links` and `chains.capacity_bound`. It is off, it needs the model, and it is illustrative, not
+calibrated. The rules of the solver (`shocks.critical_by_rating`, `shocks.stock_by_materials`, `shocks.stock_by_product`) are not part of it; a `[replace]` table of the region sets them.
 
 | Table | Content | Made by |
 |---|---|---|

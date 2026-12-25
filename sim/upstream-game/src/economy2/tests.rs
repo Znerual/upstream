@@ -603,12 +603,15 @@ fn a_closed_firm_costs_its_group_all_of_it_and_a_continued_one_nothing() {
             );
             // Nothing but the capacity of the groups differs.
             for k in 0..model.firms.groups.len() {
-                let named: f64 = q
-                    .failures
-                    .iter()
-                    .filter(|f| model.firms.named_group[f.named] == Some(k))
-                    .map(|f| model.firms.named_weight[f.named])
-                    .sum();
+                let of = |v: &[f64]| -> f64 {
+                    q.failures
+                        .iter()
+                        .filter(|f| model.firms.named_group[f.named] == Some(k))
+                        .map(|f| v[f.named])
+                        .sum()
+                };
+                // The mean is counted on output, a whole firm on its value added (`Firms::named_value`).
+                let (named, value) = (of(&model.firms.named_weight), of(&model.firms.named_value));
                 let free = |c: f64| c.abs() < 0.5;
                 let (a, b, c) = (kept.capacity[k], mean.capacity[k], closed.capacity[k]);
                 if named == 0.0 {
@@ -616,13 +619,35 @@ fn a_closed_firm_costs_its_group_all_of_it_and_a_continued_one_nothing() {
                     continue;
                 }
                 // The capacity of a group stays within a half; inside it the differences are the shares of the firms.
-                assert!(a >= b && b >= c && a > c, "{a} {b} {c}");
+                assert!(a >= b && a > c, "{a} {b} {c}");
                 seen += 1;
                 if free(a) && free(b) {
                     assert!((a - b - lost * named).abs() < 1e-12);
+                    // The group effect of a closed firm is its own value added.
+                    let group: f64 = model.firms.groups[k]
+                        .cells
+                        .iter()
+                        .map(|c| model.weight[c.0])
+                        .sum();
+                    let f = q
+                        .failures
+                        .iter()
+                        .find(|f| model.firms.named_group[f.named] == Some(k))
+                        .expect("one");
+                    let x = &model.tables.firms[f.named];
+                    let cell = x.state * model.tables.products.len() + x.product;
+                    if q.failures
+                        .iter()
+                        .filter(|f| model.firms.named_group[f.named] == Some(k))
+                        .count()
+                        == 1
+                        && free(c)
+                    {
+                        assert!(((a - c) * group - f.share * model.weight[cell]).abs() < 1e-12);
+                    }
                 }
                 if free(b) && free(c) {
-                    assert!((b - c - (1.0 - lost) * named).abs() < 1e-12);
+                    assert!((b - c - (value - lost * named)).abs() < 1e-12);
                 }
             }
             closed.capacity.clone_from(&mean.capacity);
@@ -715,6 +740,8 @@ fn the_default_is_the_measured_configuration() {
         &r.foreign.events,
         &r.shocks.stock_by_product,
         &r.chains.capacity_bound,
+        &r.shocks.stock_by_materials,
+        &r.shocks.critical_by_rating,
     ];
     let country = &cfg.economy2.as_ref().expect("economy2.toml").country;
     assert!(
@@ -971,7 +998,7 @@ fn tables_without_a_source_are_refused() {
     );
     assert!(rules::parse(&bad, &region).is_err());
     assert_eq!(rules::parse("", "").expect("absent"), None);
-    // The firm network is off, and one switch of the region turns its three rules on.
+    // The firm network is off, and one switch of the region turns its four rules on.
     let c = &rules.chains;
     assert!(!c.enabled.get() && !c.share_by_link.get() && !c.slow_links.get());
     assert!(!c.capacity_bound.get() && !rules.shocks.stock_by_product.get());
@@ -980,7 +1007,8 @@ fn tables_without_a_source_are_refused() {
     let (with, country) = rules::parse(&common, &on).expect("valid").expect("present");
     let c = &with.chains;
     assert!(country.firm_network && c.enabled.get() && c.share_by_link.get() && c.slow_links.get());
-    assert!(!c.capacity_bound.get() && !with.shocks.stock_by_product.get());
+    assert!(c.capacity_bound.get() && !with.shocks.stock_by_product.get());
+    assert!(!with.shocks.stock_by_materials.get() && !with.shocks.critical_by_rating.get());
 }
 
 #[test]

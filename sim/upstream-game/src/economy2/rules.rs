@@ -465,7 +465,12 @@ pub fn parse(common: &str, region: &str) -> Result<Option<(Rules, CountryRules)>
         .map_err(|e| format!("economy2.toml: {e}"))?;
     if country.firm_network {
         let c = &mut rules.chains;
-        for switch in [&mut c.enabled, &mut c.share_by_link, &mut c.slow_links] {
+        for switch in [
+            &mut c.enabled,
+            &mut c.share_by_link,
+            &mut c.slow_links,
+            &mut c.capacity_bound,
+        ] {
             switch.value = true;
         }
     }
