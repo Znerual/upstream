@@ -47,6 +47,10 @@ pub struct ChainRules {
     pub firms_at_once: Sourced<usize>,
     /// A failed firm is followed while this share of it is closed.
     pub least_closure: Sourced<f64>,
+    /// The customers of a failed firm leave it at `link_change_per_week` and not at the speed of the states.
+    pub slow_links: Sourced<bool>,
+    /// Share of a link to a supplier that does not deliver that its customer moves to other suppliers in a week.
+    pub link_change_per_week: Sourced<f64>,
 }
 
 /// A firm of the network.
@@ -78,6 +82,8 @@ pub struct Network {
     /// Links of every supplier.
     sold: Vec<Vec<u32>>,
     share: f64,
+    /// Speed at which the customers of a failed firm change suppliers; `None`: that of the states.
+    change: Option<f64>,
     n: usize,
 }
 
@@ -275,6 +281,10 @@ impl Network {
             links,
             sold,
             share,
+            change: rules
+                .slow_links
+                .get()
+                .then(|| rules.link_change_per_week.get()),
             n,
         }
     }
@@ -319,6 +329,7 @@ impl Network {
         let mut changes: Vec<Change> = Vec::new();
         let mut products = BTreeSet::new();
         let mut nodes = Vec::new();
+        let mut change = Vec::new();
         for node in key {
             let x = self.nodes[*node];
             let (i, r) = (x.cell % n, x.cell / n);
@@ -374,6 +385,9 @@ impl Network {
                     customers.push((buyer, state * n + j));
                 }
                 shares.push((state, share, others));
+                if let Some(c) = self.change {
+                    change.push((i, state, c));
+                }
             }
             changes.push((own, i, shares));
             nodes.push(*node);
@@ -424,6 +438,7 @@ impl Network {
                 value_added: cell(&base.value_added),
                 home,
                 trade,
+                change,
                 ..base.clone()
             },
             real: m,

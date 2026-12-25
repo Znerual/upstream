@@ -135,6 +135,9 @@ pub struct Baseline {
     /// Foreign links and the imported inputs above zero by using industry, `(product, coefficient, critical)`; `None` in a package
     /// without them.
     pub(super) foreign: Option<Abroad>,
+    /// Buyers that change suppliers at a speed of their own, `(product, buying state, share per week)`: the customers of a
+    /// failed firm on the table of the firm network. Empty on the table of the states.
+    pub(super) change: Vec<(usize, usize, f64)>,
 }
 
 /// Stocks and trade shares while a disturbance lasts.
@@ -222,6 +225,7 @@ impl Baseline {
             value_added: week(&c.value_added),
             trade: c.trade.clone(),
             storable,
+            change: Vec::new(),
             dependence: [&rules.electricity_dependence, &rules.water_dependence].map(|d| {
                 products
                     .iter()
@@ -539,6 +543,11 @@ impl Baseline {
                 for st in 0..m {
                     let at = |r: usize| (i * m + r) * m + st;
                     let mut sum = 0.0;
+                    let change = self
+                        .change
+                        .iter()
+                        .find(|x| x.0 == i && x.1 == st)
+                        .map_or(change, |x| x.2);
                     for r in 0..m {
                         let t = &mut s.trade[at(r)];
                         *t *= 1.0 + change * (fill[r * n + i] - 1.0);

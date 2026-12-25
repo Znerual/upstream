@@ -86,6 +86,9 @@ No open data name the suppliers of private Austrian firms. The network is theref
 - Diem, Borsos, Reisch, Kertesz and Thurner (2022, Scientific Reports 12, 7719; read): 32 of 91,595 Hungarian firms each put about 23 % of the output of the network at risk; Diem et al. (2024, PNAS Nexus; read): the same
   shocks cost 11.9 % at firm level and 9.6 % in the table by sector, an underestimate of 18.7 % on average and up to 37.1 %.
 - Ialongo et al. (2022, Scientific Reports; read, eq. 9): probability of a link `p = z s_out s_in / (1 + z s_out s_in)` with the purchases of the buyer from the sector of the supplier.
+- Reisch, Borsos and Thurner (2026, PNAS Nexus 5(4), pgag091; arXiv:2503.20594; abstract and results read): in the value added tax records of Hungary 2014 to 2022 half of the supply links are gone after 13 months, 55 % of the links of
+  a year are not present in the next, and links with a larger volume last longer. Monarch (2022, Review of Economics and Statistics 104; abstract read): 45 % of U.S. importers keep their Chinese supplier from one year to the next. Both are
+  the turnover in normal times. No reviewed source was found for the time to replace a supplier that failed; a vendor survey gives 25 days (Ivalua 2026, press coverage). Used for `chains.link_change_per_week`; result in entry 2026-12-25-05.
 
 Plan:
 

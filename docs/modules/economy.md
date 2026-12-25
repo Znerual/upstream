@@ -324,6 +324,10 @@ A **synthetic** network of the large firms, drawn from the seed of the campaign;
   customer loses), `Model::node_name`. The switch `firms.names = "generated"` covers the named firms here as everywhere.
 - **Result**: with the stocks and the change of suppliers of the solver the failure of a firm costs what the same closure of its cell costs while its customers buy less than about four fifths of an input from it; above that the loss
   rises steeply (factor 1.3 at 0.85, 3.5 at 1.0; Diem et al. 2024 find 1.24). The share is not measured, so the coupling is off.
+- **Speed of the links** (`chains.slow_links`, off): the customers with a link to the failed firm move orders away from it at `chains.link_change_per_week` (0.0122: half of the supply links between firms are gone after 13 months,
+  Reisch et al. 2026) and not at `shocks.supplier_change_per_week`; all other buyers and the return to a supplier keep the speed of the states (`Baseline::change`, empty on the table of the states). Result (entry 2026-12-25-05):
+  the factor stays 0.99 up to a share of 0.65 at every speed; the steep rise only moves from a share of about 0.8 to about 0.7 (1.09 at 0.7, 1.43 at 0.75, 2.20 at 0.85). Its place is set by the stock of the input
+  (`shocks.stock_days`): with 15 days it lies below a share of 0.5, with 60 days above 0.95. A single share and a single stock for all links make the result a step, so both switches stay off.
 
 ## 6a. Industrial water (`water.rs`)
 
@@ -440,7 +444,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - Named real firms can fail in the simulation, for example Österreichische Post in 2068 in a campaign with seed 1. The interface marks every real name "(simulated)" and gives no reason for the failure, but the sentence still names a real company. This belongs to flag 26 of
   `CREDITS.md`: before a public release the owner decides between real and generated names (`firms.names = "generated"`).
 - A closure of imports hits every user of the product alike and after the stocks at once; the record of 2021 (vehicles down, electronics up) is not reproduced, and the size and frequency of closures are not estimated (section 3c). Imports for final demand do not fall with a closure. The partner shares of imports and exports are those of the country in every state.
-- Firm-to-firm links are synthetic and off (section 6b): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths. One failed firm per product is followed.
+- Firm-to-firm links are synthetic and off (section 6b): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths, and with a change of suppliers as slow as the turnover of links between firms above about two thirds (`chains.slow_links`, off). The time a firm needs to replace a failed supplier has no reviewed source, and the stock of an input is one value for all goods. One failed firm per product is followed.
 
 ## 11. Decisions of 2026-12-23 and phase 2
 

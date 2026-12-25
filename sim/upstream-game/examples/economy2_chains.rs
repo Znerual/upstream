@@ -252,6 +252,42 @@ fn main() -> Result<(), Failure> {
         let net = other.network(seed);
         line(&format!("supplier share {share}"), &other, &net, 1.0);
     }
+    // 4b. The customers of the failed firm change suppliers at a speed of their own (`chains.slow_links`).
+    println!(
+        "## The same with the speed of the links (share of a link moved in a week; none: the speed of the states, {}): mean of the total loss over the cell level, median, least to most",
+        model.rules.shocks.supplier_change_per_week.get()
+    );
+    let speeds = [
+        None,
+        Some(0.28),
+        Some(0.1),
+        Some(0.05),
+        Some(0.0154),
+        Some(0.0122),
+        Some(0.0048),
+        Some(0.0),
+    ];
+    for share in [0.25, 0.5, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0] {
+        for speed in speeds {
+            let mut r = model.rules.clone();
+            r.chains.supplier_share.value = share;
+            if let Some(c) = speed {
+                r.chains.slow_links.value = true;
+                r.chains.link_change_per_week.value = c;
+            }
+            let other = Model::new(&r, &eco_country(&cfg)?, model.tables.clone())?;
+            let net = other.network(seed);
+            let (mut t, ..) = factors(&other, &net, &top, 1.0);
+            println!(
+                "supplier share {share}, speed {}: {:.2}, {:.2}, {:.2} to {:.2}",
+                speed.map_or("none".into(), |c| format!("{c}")),
+                t.iter().sum::<f64>() / t.len() as f64,
+                quantile(&mut t, 0.5),
+                quantile(&mut t, 0.0),
+                quantile(&mut t, 1.0)
+            );
+        }
+    }
     println!(
         "Diem et al. (2024, PNAS Nexus 3): the same shock costs 11.9 % of output on the firm network and 9.6 % on the sectors (factor 1.24); single shocks up to 37 % more."
     );

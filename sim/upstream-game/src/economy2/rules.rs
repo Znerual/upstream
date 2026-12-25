@@ -491,6 +491,10 @@ fn check(r: &Rules) -> Result<(), String> {
         ("chains.cell_cap", r.chains.cell_cap.value),
         ("chains.least_closure", r.chains.least_closure.value),
         (
+            "chains.link_change_per_week",
+            r.chains.link_change_per_week.value,
+        ),
+        (
             "shocks.supplier_change_per_week",
             s.supplier_change_per_week.value,
         ),

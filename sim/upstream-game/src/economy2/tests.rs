@@ -1397,6 +1397,60 @@ fn the_firm_network_keeps_the_table_and_names_the_failed_supplier() {
 }
 
 #[test]
+fn customers_of_a_failed_firm_change_suppliers_at_their_own_speed() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let with = |change: Option<f64>| {
+        let mut r = model.rules.chains.clone();
+        r.supplier_share.value = 0.7;
+        if let Some(c) = change {
+            r.slow_links.value = true;
+            r.link_change_per_week.value = c;
+        }
+        let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+        chains::Network::new(base, &named, &[(1, 8.0, 0.9)], &r, 3)
+    };
+    let net = with(None);
+    assert!(!model.rules.chains.slow_links.get(), "off in the rules");
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    assert!(net.expand(base, &[node]).base.change.is_empty());
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    let state_speed = chains::failure(&net, base, rules, node, 1.0, 4);
+    // The speed of the states on the links: the same loss to the last bit.
+    let same = with(Some(rules.supplier_change_per_week.get()));
+    assert!(!same.expand(base, &[node]).base.change.is_empty());
+    assert_eq!(
+        chains::failure(&same, base, rules, node, 1.0, 4),
+        state_speed
+    );
+    // Slower: the customers stay with the firm that does not deliver, and lose more.
+    let mut last = state_speed.1.clone();
+    let mut slowest = 0.0;
+    for change in [0.05, 0.0122, 0.0] {
+        let slow = with(Some(change));
+        let e = slow.expand(base, &[node]);
+        let calm = Disturbance::flood(vec![0.0; 15]);
+        let still = e.base.season(&mut None, &e.disturb(&calm, &[]), rules);
+        assert!(still.parts.iter().flatten().all(|x| x.abs() < 1e-9));
+        let (losses, customers) = chains::failure(&slow, base, rules, node, 1.0, 4);
+        for l in &losses {
+            let sum: f64 = l.parts.iter().flatten().sum();
+            assert!((sum - l.total_meur).abs() < 1e-9 * total(&losses));
+            assert!(l.parts.iter().flatten().all(|x| x.is_finite()));
+        }
+        assert!(customers.values().any(|x| *x > 0.0) || change > 0.02);
+        assert!(customers.iter().all(|(k, x)| *x >= last[k]));
+        assert_ne!(customers, last);
+        last = customers;
+        slowest = total(&losses);
+    }
+    assert!(slowest > total(&state_speed.0));
+}
+
+#[test]
 fn failed_firms_are_followed_until_they_are_open_again() {
     let cfg = config(|_| ());
     let model = model(&cfg).expect("model");
@@ -1476,6 +1530,44 @@ fn a_saved_state_continues_with_closed_imports_and_the_firm_network() {
             .iter()
             .all(|r| foreign(r) == 0.0)
     );
+}
+
+#[test]
+fn a_saved_state_continues_with_slow_links() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let with = |slow: bool| {
+        let mut r = model.rules.chains.clone();
+        r.supplier_share.value = 0.9;
+        r.slow_links.value = slow;
+        let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+        chains::Network::new(base, &named, &[(1, 8.0, 0.9)], &r, 3)
+    };
+    let net = with(true);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let run = |net: &chains::Network, cut: bool| {
+        let mut chain = chains::ChainState::default();
+        chain.step(&[node], 0.3, 0.15, 0.05);
+        let mut state = None;
+        let mut losses = Vec::new();
+        // After a load the network is built again from the rules and the seed; the state holds no speed of a link.
+        let again = with(!net.expand(base, &[node]).base.change.is_empty());
+        for k in 0..12 {
+            let net = if cut && k >= 2 { &again } else { net };
+            losses.push(chain.season(net, base, &mut state, &calm, rules, 2));
+            chain.step(&[], 0.3, 0.15, 0.05);
+        }
+        (losses, state, chain)
+    };
+    let whole = run(&net, false);
+    assert!(whole.0.iter().any(|l| l.total_meur != 0.0));
+    assert_eq!(run(&net, true), whole);
+    // The rule acts: with the speed of the states the seasons are others.
+    assert_ne!(run(&with(false), false).0, whole.0);
 }
 
 #[test]
