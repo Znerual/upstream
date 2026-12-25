@@ -1,6 +1,6 @@
 # News and the share market: review, prototype and recommended architecture
 
-Research date: 2026-12-25. Branch `game/market-1`, phase 0. Nothing here is wired into the game. Data and licences: [news-data.md](news-data.md), [market-data.md](market-data.md); the economy they build on: [economy-model.md](economy-model.md), `docs/modules/economy.md`.
+Research date: 2026-12-25. Branch `game/market-1`, phase 0. Built since then, off by default: `docs/modules/market.md`, `docs/modules/news.md`. Data and licences: [news-data.md](news-data.md), [market-data.md](market-data.md); the economy they build on: [economy-model.md](economy-model.md), `docs/modules/economy.md`.
 Every number is marked as in the economic note: **measured** (computed from published statistics), **published** (paper read), **estimated** (a regression of this study), **design** (chosen, no evidence). "Abstract" or "summary" after a paper means that only that was seen.
 
 ## 1. Result in short
@@ -335,6 +335,26 @@ With 5 cents per euro the largest crash in the fan moves GDP by less than 0.2 % 
 11. **How strong are crashes?** Recommended: as in the record (falls of 40 % and more: 4 a century in the model, 2.8 in the record; depth of the worst about 70 %), no cap.
 12. **Uncertainty shown to the player?** Recommended: one seeded path and the fan of 200, as for GDP.
 13. **Growth of shares.** Recommended: tied to the profits of the simulated economy, about 0.8 % a year above inflation plus dividends. The higher returns of the past would contradict the Ageing Report used for GDP.
+
+### Decisions of 2026-12-25
+
+Answers to the questions above, status **game design**, taken by the coordinator to whom the owner had delegated them.
+
+1. News do not move the economy by default. The coupling is a switch, off.
+2. Own templates; no real media texts and no names of media.
+3. The player does not influence the news now.
+4. The index has a name of its own, never "ATX" or another trademark.
+5. Record before 2026: the index derived from Eurostat from 1999 on, labelled as computed from accounts, with its known shortfall stated.
+6. Listed firms: index with base 100, marked "(simulated)", behind the existing switch to generated names, which covers everything. Real names stay subject to flag 26 of `CREDITS.md`, a legal check by the owner before a release.
+7. The player cannot buy shares.
+8. Feedbacks into the economy are off. The wealth effect is a switch with the size measured here, documented as not significant.
+9. The market sees no future season.
+10. One step is a season; weekly points are for the display only.
+11. Crashes as strong as in the record, no cap.
+12. One path and the fan.
+13. Growth tied to the simulated profits, plus dividends.
+
+Data marked "offline only" or "blocked" ship in no form, also not as fitted constants that reproduce a series. The parameters of the game are therefore fitted on Eurostat data alone; `docs/modules/market.md`, section 6, says what that costs.
 
 ## 9. What is uncertain
 

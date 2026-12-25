@@ -543,6 +543,11 @@ then 19-22):
     choices are values in `regions/common/economy2.toml`. Open: a window for the economy, supplier names from procurement notices, equity of real firms from the company register,
     the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
 
+27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
+    measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves
+    the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
+    (flag 26 of `CREDITS.md`).
+
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads
