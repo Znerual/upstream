@@ -94,8 +94,8 @@ func _with_model() -> void:
 	_check(economy.history.size() == SEASONS, "history: %d seasons" % economy.history.size())
 	_figures(api)
 	var before := _campaign()
-	# The market joins with its record in 1999; without the switch it never does.
-	_check(economy.tabs() == Economy.TABS.slice(0, 5), "tabs: %s" % [economy.tabs()])
+	# The trade joins with the quarterly accounts (1995), the market with its record (1999); without its switch the market never does.
+	_check(economy.tabs() == Economy.TABS.filter(func(id): return not id in ["trade", "market"]), "tabs: %s" % [economy.tabs()])
 	_check(api.market_on() == (OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"), "market: the switch")
 	for id in economy.tabs():
 		economy.tab = id
@@ -390,6 +390,10 @@ func _trade(economy, panels) -> void:
 	_check(api.economy_firm_links(0).is_empty() != linked, "trade: links of a firm")
 	var kept: Dictionary = economy._cache.duplicate()
 	var season: Dictionary = economy._read("season").duplicate(true)
+	_check(not season["cycle"], "trade: the checks play before the accounts")
+	season["cycle"] = true
+	economy._cache["season"] = season
+	_check("trade" in economy.tabs(), "trade: no tab once the accounts have begun")
 	var cell := 2 * n + 5
 	var supplier: Dictionary = api.economy_links(2, 5)["suppliers"]["rows"].filter(func(x): return x["kind"] == "cell")[0]
 	var from: int = supplier["place"] * n + supplier["product"]
@@ -417,7 +421,9 @@ func _trade(economy, panels) -> void:
 		season["loss"] = causes[1] + causes[4]
 		economy._cache.merge({"season": season, "chain_losses": losses}, true)
 		var line: String = Economy.Trade.headline(season, Economy.LEAST_LOSS)
-		_check(line.contains("6.0 million") == (kind in ["passed", "firm"]) and line.contains("without a loss") == (kind == "calm"), "trade, %s: headline %s" % [kind, line])
+		# The whole loss and the part that was passed on, each by its name.
+		var words: String = {"calm": "without a loss", "direct": "40 million EUR of output lost this season, nothing"}.get(kind, "46 million EUR of output lost this season, 6.0 of it")
+		_check(line.contains(words), "trade, %s: headline %s" % [kind, line])
 		for state in [-1, 2]:
 			for group in [0, 3]:
 				economy._state = state

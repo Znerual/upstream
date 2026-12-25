@@ -126,9 +126,17 @@ func unlocked() -> bool:
 	return on() and not _read("season").is_empty()
 
 
-## The tabs of this season: the market joins when it runs and its record has begun.
+## The tabs of this season: the market joins when it runs and its record has begun, the trade with the quarterly accounts (1995).
+## Its deliveries are those of 2022: beside the economy of 1950, which was a small part of it and traded with other partners, they
+## would be wrong.
 func tabs() -> Array:
-	return TABS.filter(func(id): return id != "market" or (api.market_on() and not _read("market").is_empty()))
+	return TABS.filter(func(id):
+		match id:
+			"market":
+				return api.market_on() and not _read("market").is_empty()
+			"trade":
+				return _read("season").get("cycle", false)
+		return true)
 
 
 ## A season was played: its figures join the history (main.gd, before the refresh).

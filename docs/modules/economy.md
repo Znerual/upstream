@@ -399,7 +399,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 | Overview | State in one line, economic output, output gap, jobs, inflation, lost output with its causes; charts of the output gap with the fan, confidence and demand; folded: inflation, wages, interest and unemployment, jobs | `economy_season()` once a season, `economy_fan(15)` from 2027 on |
 | States | Sortable table: value added, jobs, output against its trend, loss with main cause and Why; colours for the map; a click on a state opens its industries | `economy_places()`, `economy_unit_states()` |
 | Industries | Largest losses with Why (`loss:<cell>`), table by section with its industries, share of the industrial water | `economy_places()` |
-| Trade | Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
+| Trade | From the first quarter of the quarterly accounts on (1995). Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
 | Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
 | Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, valuation, dividends, sectors, listed firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)` |
 
@@ -413,6 +413,9 @@ record; the first line says that they change nothing in the game. From 2028 on i
 
 **Tab Trade.**
 
+- **From which year.** The value added and the losses of a season are at the level of the year of the game, the deliveries are the table of 2022 in every year. A campaign from 1950 therefore showed 273 billion EUR of deliveries between the states beside an economy that
+  was a small part of that and had other partners. The tab appears with the quarterly accounts (1995, the year Austria joined the European Union); its figures say "in 2022". The losses of earlier years are in the tabs States and Industries.
+- **The two losses.** The headline gives the lost output of the country through all causes and the part of it that the supply chains passed on (missing deliveries, imports and orders). The red figures on the map are the first one by state.
 - **What the bands are.** Deliveries of the undisturbed year of the table in million EUR a year, as wide as their value, with the head at the buyer. They do not change with the season; the losses are those of the season. For all states together the map draws the
   largest flows only and says which share that is; a click on a state draws all of its own. States stand at the middle of their units when the package has units in all of them (the whole country), otherwise on a circle.
 - **Honesty.** One line says that nobody measures the trade between the states and that two published estimates disagree (section 2a: 80 % and about 63 % from the own state), beside the value of the game (60 %). Another one says that the imports of final demand are in no table.
