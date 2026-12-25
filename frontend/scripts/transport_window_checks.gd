@@ -89,7 +89,7 @@ func _look(layer, kind: String) -> void:
 	_check(layer._body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("link")).size() == TransportMap.ROWS, "transport: closures in the list")
 	var link: Dictionary = layer._drawing.links[1]
 	var tip := TransportMap.describe(link)
-	_check(tip.size() == 5 and not "".join(tip).contains("340"), "transport: tonnes of a small pass: %s" % [tip])
+	_check(tip.size() == 5 + int(link["snow"]) and not "".join(tip).contains("340"), "transport: tonnes of a small pass: %s" % [tip])
 	_check("".join(TransportMap.describe(layer._drawing.links[0])).contains("12"), "transport: tonnes of a main line")
 	# The mouse finds a link where it is drawn.
 	var drawn: Array = layer._drawing._lines

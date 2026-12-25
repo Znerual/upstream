@@ -33,7 +33,7 @@ Commands: `cargo run --release -p upstream-game --example economy2_transport -- 
 Closures halve over the century in this run, all of it in autumn (13 a year in the 2030s, 2 in the 2090s); those in winter rise from 3 to 5. The run does not record the causes and is one draw of the weather, so this is no statement about the climate. The costliest season is autumn 2055: 75 closures, EUR 80 M.
 
 **Defect found outside the links.** In the passive runs the output differs by 0.7 % from autumn 2087 to 2089. The floods are the same. The run with the links has an irrigation demand of 1.6e-13 m3 in this season, a rounding residue, of which nothing is delivered; `SeasonSummary::shortage_frac` counts it as a complete
-shortage of farming, and the lasting loss of `links.rs` rises from 0.5 to 1.2 % of the output, with 4 points of approval. Any small change of a campaign can set this off. Corrected afterwards, entry 2026-12-25-55; the figures of this entry are from before.
+shortage of farming, and the lasting loss of `links.rs` rises from 0.5 to 1.2 % of the output, with 4 points of approval. Any small change of a campaign can set this off. Corrected afterwards, entry 2026-12-25-60; the figures of this entry are from before.
 
 **Gates.** Economic model refused: saves byte-identical to main 7d0571d (Greimpersdorf 560 + 30 seasons, Austria 12 + 4). Model on, links off: byte-identical to main's default. Links on: the resumed campaign is identical to the uninterrupted one, also with a closure across the save. Saves with six and eight causes are read.
 

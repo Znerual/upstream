@@ -313,6 +313,8 @@ static func describe(l: Dictionary) -> PackedStringArray:
 		out.append(Language.text("Freight in a year without closures: about %s" % tonnes(l["kt_year"])))
 	else:
 		out.append(Language.text("Freight: too uncertain to be shown"))
+	if l["snow"]:
+		out.append(Language.text("Snow can close it"))
 	for c in l["closures"]:
 		out.append(Language.text(closure_text(c)))
 	if l["detour"] > 0.0:

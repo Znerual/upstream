@@ -45,6 +45,8 @@ pub struct LinkView<'a> {
     pub km: f64,
     /// Outside the country: never closed by the simulation.
     pub abroad: bool,
+    /// Snow can close it.
+    pub snow: bool,
     /// Thousand t a year without closures.
     pub kt_year: Option<f64>,
     /// Closures of the last season, the first one first.
@@ -110,6 +112,7 @@ impl Model {
                     to,
                     km: links[l].km,
                     abroad: links[l].abroad,
+                    snow: links[l].avalanche,
                     kt_year: t.shown(l, t.load[l]),
                     closures: now
                         .iter()

@@ -164,7 +164,7 @@ The layer "Transport" stands under "Over the map" in Map views, in games that ru
 - **Closed links.** Red, broken when the link is open again at the end of the season. A sign in the middle names the cause (flood, debris flow, heavy snowfall; the sign for avalanches is there and no model gives them yet), and beside it stand the days left, or the days that it was closed.
 - **Detours.** An ochre band under every link that carried at least 5 thousand t more than without the closures. It is wider from 50 and from 200 thousand t. A link whose tonnes are too uncertain has the narrow band whatever the model says.
 - **Panel.** Number of closed lines, key, the list of closures on demand, a link to the page Why, and the line that this is a graph and that closures are drawn by chance. It gives way to the build panel.
-- **Under the mouse** a link names its places, length, freight and closures. Links with less than `effect.shown_kt` a year say that their freight is too uncertain to be shown.
+- **Under the mouse** a link names its places, length, freight and closures. Links with less than `effect.shown_kt` a year say that their freight is too uncertain to be shown. A link that snow can close says so (`snow`, from the column `avalanche` of `links.csv`); a mark on the line for links below avalanche paths can follow from the same field.
 
 The freight is that of recent years, so nothing is drawn before the year of the table of the industries (`structure_year`). In a year of the record the panel says that the closures change nothing.
 

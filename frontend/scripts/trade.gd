@@ -355,6 +355,12 @@ static func main_cause(parts: PackedFloat64Array) -> int:
 func cause(c: Dictionary, losses: Dictionary, places: Dictionary) -> String:
 	var most := main_cause(c["causes"])
 	var word: String = economy.CAUSE_NAMES[most]
+	if most == 6:
+		var missing := {}
+		for i in losses.get("imports", []):
+			if i["cell"] == c["cell"] and (missing.is_empty() or i["meur"] > missing["meur"]):
+				missing = i
+		return word if missing.is_empty() else "No imports of: %s" % places["industries"][missing["product"]]["name"]
 	if most != 4:
 		return word
 	var firm := {}

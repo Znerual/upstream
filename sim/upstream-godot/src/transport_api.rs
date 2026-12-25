@@ -63,7 +63,7 @@ impl UpstreamActions {
 
     /// The links of the graph of corridors and their closures in the last season. `crs` of the positions; `active` (false: a year of the
     /// record, whose output does not change); `links`: `id`, `mode` ("road", "rail", "water"), `from`, `to` (names), `a`, `b` (km east and
-    /// north), `km`, `abroad`, `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
+    /// north), `km`, `abroad`, `snow` (snow can close it), `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
     /// `cause`, `days` in all, `days_now` in the season, `days_left` after it, `kt` (thousand t that took another way or did not
     /// arrive), `meur` (part of the extra cost). For the season: `extra_meur` (cost of the detours) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
@@ -96,6 +96,7 @@ impl UpstreamActions {
             x.set("b", at(&l.to));
             x.set("km", l.km);
             x.set("abroad", l.abroad);
+            x.set("snow", l.snow);
             x.set("kt_year", l.kt_year.unwrap_or(-1.0));
             x.set("closed", l.is_closed());
             let mut closures: Array<VarDictionary> = Array::new();

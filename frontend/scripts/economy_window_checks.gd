@@ -458,7 +458,7 @@ func _trade(economy, panels) -> void:
 	for kind in ["calm", "direct", "passed", "firm"]:
 		# The figures of the seasons are made up, because a check does not play to a failure.
 		var causes := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0])
-		var losses := {"cells": [], "links": [], "firms": [], "closed": []}
+		var losses := {"cells": [], "links": [], "firms": [], "closed": [], "imports": []}
 		if kind != "calm":
 			causes[1] = 40.0
 			losses["cells"].append({"cell": from, "loss": 40.0, "causes": causes.duplicate()})
@@ -466,6 +466,7 @@ func _trade(economy, panels) -> void:
 				var c := (from + 1 + k) % (n * m)
 				if c != cell:
 					losses["cells"].append({"cell": c, "loss": 1.0, "causes": PackedFloat64Array([0, 0, 0, 0, 0, 0, 1, 0])})
+					losses["imports"].append({"cell": c, "product": 5, "meur": 1.0})
 		if kind in ["passed", "firm"]:
 			causes[4] = 6.0
 			losses["cells"].append({"cell": cell, "loss": 6.0, "causes": PackedFloat64Array([0, 0, 0, 0, 6, 0, 0, 0])})

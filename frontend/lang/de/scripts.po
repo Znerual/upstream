@@ -6136,6 +6136,10 @@ msgid "%d more industries lost %s million EUR in all."
 msgstr "{1} weitere Branchen verloren zusammen {2} Mio. EUR."
 
 #: frontend/scripts/trade.gd
+msgid "No imports of: %s"
+msgstr "Keine Importe von: {1}"
+
+#: frontend/scripts/trade.gd
 msgid "Supplier %s failed"
 msgstr "Lieferant {1} ist ausgefallen"
 
@@ -6466,6 +6470,10 @@ msgstr "Fracht in einem Jahr ohne Sperren: etwa {1}"
 #: frontend/scripts/transport_map.gd
 msgid "Freight: too uncertain to be shown"
 msgstr "Fracht: zu unsicher, um sie zu zeigen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Snow can close it"
+msgstr "Schnee kann sie sperren"
 
 #: frontend/scripts/transport_map.gd
 msgid "Detours this season: about %s more"
@@ -7286,6 +7294,10 @@ msgstr "Mit"
 #: frontend/scripts/work_preview.gd
 msgid "What it changes for the economy follows in %d, the year of the tables behind it."
 msgstr "Die Wirkung auf die Wirtschaft folgt ab {1}, dem Jahr der Tabellen dahinter."
+
+#: frontend/scripts/work_preview.gd
+msgid "Lost output holds roads and railways that chance closes in these courses. It is one possible course, no forecast."
+msgstr "Der Verlust enthält Straßen und Bahnen, die in diesen Verläufen der Zufall sperrt. Das ist ein möglicher Verlauf, keine Vorhersage."
 
 #: frontend/scripts/work_preview.gd
 msgid "Without measurements only the calculated difference is shown."

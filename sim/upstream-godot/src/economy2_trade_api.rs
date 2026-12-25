@@ -135,7 +135,7 @@ impl UpstreamActions {
 
     /// The losses of the season along the supply chains: `cells`, the industries that lost output by falling loss, with `cell` (`state * industries +
     /// industry`), `loss` in million EUR, `causes` as in `economy_season`; `links`: `cell`, `supplier` (a cell) and `meur` lost by its
-    /// missing deliveries; `firms`: `cell`, the failed firm (`name`, `fictional`, `product`, `state`) and `meur`; `closed`: failed firms
+    /// missing deliveries; `imports`: `cell`, the `product` that did not come from abroad and `meur`; `firms`: `cell`, the failed firm (`name`, `fictional`, `product`, `state`) and `meur`; `closed`: failed firms
     /// that are followed, with the `share` of them that is still closed. The last two are empty without the firm network.
     #[func]
     fn economy_chain_losses(&self) -> VarDictionary {
@@ -149,6 +149,7 @@ impl UpstreamActions {
         let mut cells: Array<VarDictionary> = Array::new();
         let mut links: Array<VarDictionary> = Array::new();
         let mut firms: Array<VarDictionary> = Array::new();
+        let mut imports: Array<VarDictionary> = Array::new();
         if let Some(l) = &r.losses {
             for (cell, parts) in &l.cells {
                 let sum: f64 = parts.iter().sum();
@@ -167,6 +168,13 @@ impl UpstreamActions {
                 x.set("meur", *meur);
                 links.push(&x);
             }
+            for (cell, product, meur) in &l.imports {
+                let mut x = VarDictionary::new();
+                x.set("cell", *cell as i64);
+                x.set("product", *product as i64);
+                x.set("meur", *meur);
+                imports.push(&x);
+            }
             let net = m.network_of(s);
             for (cell, node, meur) in &l.firms {
                 let mut x = firm(m, s, &net, *node, true);
@@ -178,6 +186,7 @@ impl UpstreamActions {
         d.set("cells", &cells);
         d.set("links", &links);
         d.set("firms", &firms);
+        d.set("imports", &imports);
         let mut closed: Array<VarDictionary> = Array::new();
         if m.rules.chains.enabled.value {
             let net = m.network_of(s);
