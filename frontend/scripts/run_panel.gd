@@ -337,11 +337,12 @@ func _decisions(list: Array) -> void:
 		_dated(x["when"], x["text"] + cost + (". In effect from %s." % x["in_effect"] if x["in_effect"] != "" else "."))
 		for o in x["outcomes"]:
 			var unit: String = " " + o["unit"] if o["unit"] != "" else ""
-			if is_equal_approx(o["p05"], o["p95"]):
-				_dated("", "%s in %s: expected %s%s, came out at %s%s." % [o["label"], o["when"], _num(o["p50"]), unit, _num(o["actual"]), unit])
+			var without := _num(o["without"])
+			if _num(o["p05"]) == _num(o["p95"]):
+				_dated("", "%s in %s: expected %s%s (without it %s), came out at %s%s." % [o["label"], o["when"], _num(o["p50"]), unit, without, _num(o["actual"]), unit])
 				continue
-			_dated("", "%s in %s: expected %s to %s%s, came out at %s%s. %s" % [
-				o["label"], o["when"], _num(o["p05"]), _num(o["p95"]), unit, _num(o["actual"]), unit,
+			_dated("", "%s in %s: expected %s to %s%s (without it %s), came out at %s%s. %s" % [
+				o["label"], o["when"], _num(o["p05"]), _num(o["p95"]), unit, without, _num(o["actual"]), unit,
 				"Within the preview." if o["inside"] else "Outside the preview."])
 	if sorted.size() > count:
 		var more := Button.new()
@@ -356,6 +357,8 @@ func _decisions(list: Array) -> void:
 static func _num(v: float) -> String:
 	if absf(v) >= 100.0:
 		return Style.grouped(v)
+	if absf(v) >= 0.0001 and absf(v) < 0.1:
+		return "%.4f" % v
 	return "%.1f" % v if absf(v) >= 10.0 else "%.2f" % v
 
 

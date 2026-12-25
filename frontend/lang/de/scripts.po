@@ -5344,12 +5344,12 @@ msgid ". In effect from %s."
 msgstr ". Wirksam ab {1}."
 
 #: frontend/scripts/run_panel.gd
-msgid "%s in %s: expected %s%s, came out at %s%s."
-msgstr "{1} im {2}: erwartet {3}{4}, eingetreten {5}{6}."
+msgid "%s in %s: expected %s%s (without it %s), came out at %s%s."
+msgstr "{1} im {2}: erwartet {3}{4} (ohne {5}), eingetreten {6}{7}."
 
 #: frontend/scripts/run_panel.gd
-msgid "%s in %s: expected %s to %s%s, came out at %s%s. %s"
-msgstr "{1} im {2}: erwartet {3} bis {4}{5}, eingetreten {6}{7}. {8}"
+msgid "%s in %s: expected %s to %s%s (without it %s), came out at %s%s. %s"
+msgstr "{1} im {2}: erwartet {3} bis {4}{5} (ohne {6}), eingetreten {7}{8}. {9}"
 
 #: frontend/scripts/run_panel.gd
 msgid "Within the preview."
