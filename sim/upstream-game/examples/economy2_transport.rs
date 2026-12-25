@@ -685,7 +685,7 @@ fn closures(args: &[String]) -> Result<()> {
         let mut day = first;
         // Calendar seasons.
         while let Some(next) =
-            (day + 80..dates.len()).find(|d| dates[*d].2 == 1 && dates[*d].1 % 3 == 0)
+            (day + 80..dates.len()).find(|d| dates[*d].2 == 1 && dates[*d].1.is_multiple_of(3))
         {
             let inside = |d: &i32| (day..next).contains(&(*d as usize));
             let trigger = Triggers {
