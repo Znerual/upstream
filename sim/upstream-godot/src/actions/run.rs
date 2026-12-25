@@ -171,6 +171,23 @@ pub fn scenario_blocked(scenario: &Scenario, dir: &Path) -> String {
     }
 }
 
+/// Whether the region offers the economic model to a new run, and why the package in `dir` cannot run it (empty: it can).
+pub fn economy_offer(
+    regions_dir: &Path,
+    region: &str,
+    dir: &Path,
+) -> Result<(bool, &'static str), String> {
+    let read = |folder: &str| {
+        std::fs::read_to_string(regions_dir.join(folder).join("economy2.toml")).unwrap_or_default()
+    };
+    let rules = upstream_game::economy2::rules::parse(&read("common"), &read(region))?;
+    let offered = rules.is_some_and(|(_, country)| country.enabled);
+    Ok(match offered && !dir.join("economy").is_dir() {
+        true => (true, upstream_game::economy2::Missing::NoTables.text()),
+        false => (offered, ""),
+    })
+}
+
 /// `setup` checked against the tables and completed with the years of its scenario.
 pub fn resolve_setup(
     tables: &ModeTables,
@@ -230,6 +247,9 @@ impl Campaign {
         let tables = ModeTables::load(&regions_dir.join("common"), &regions_dir.join(region))?;
         let mut setup = resolve_setup(&tables, package_dir, setup)?;
         setup.seed = seed;
+        if std::env::var("UPSTREAM_ECONOMY").is_ok_and(|v| v == "off") {
+            setup.economy = EconomyModel::Off;
+        }
         let start = setup.start_year.map(|year| StartAt {
             year,
             lead_years: tables.rules.start.lead_years,
@@ -242,9 +262,11 @@ impl Campaign {
             region,
             seed,
             (start, baseline),
+            setup.economy,
             None,
             progress,
         )?;
+        setup.economy = campaign.economy_model();
         campaign.run = Run {
             package: package_id(package_dir),
             state: RunState::new(setup),
@@ -273,18 +295,37 @@ impl Campaign {
             lead_years: tables.rules.start.lead_years,
         });
         let path = &setup.levers.emissions_path;
+        let economy = saved.economy_model(setup);
         let (mut campaign, game) = Self::load_from(
             package_dir,
             regions_dir,
             region,
             seed,
             (start, (!path.is_empty()).then_some(path.as_str())),
+            economy,
             Some(saved),
             progress,
         )?;
         campaign.run.tables = tables;
         campaign.run.package = package_id(package_dir);
+        campaign.run.state.setup.economy = campaign.economy_model();
         Ok((campaign, game))
+    }
+
+    /// Whether this campaign runs the economic model.
+    pub fn economy_model(&self) -> EconomyModel {
+        EconomyModel::from_on(upstream_game::economy2::model(&self.cfg).is_some())
+    }
+
+    /// First year whose figures by industry, state and firm the tables of the economic model cover.
+    pub fn economy_structure_year(&self) -> Option<i32> {
+        let e = self.cfg.economy2.as_ref()?;
+        Some(e.country.structure_year.value)
+    }
+
+    /// Why a run that asked for the economic model goes without it, in words for the player; empty when nothing is missing.
+    pub fn economy_note(&self) -> &'static str {
+        self.economy_missing.map_or("", |m| m.text())
     }
 
     /// Starting conditions of the scenario, knowledge of the start year, levers of the sandbox.

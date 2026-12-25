@@ -291,6 +291,9 @@ func _ready() -> void:
 		saves.load_requested.connect(load_save)
 		_build_menu()
 		_restore_interface()
+		# A game that asked for the economic model and goes without it says so (docs/modules/economy.md, section 1).
+		if actions.api.economy_note() != "":
+			saves.notice(actions.api.economy_note())
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame
@@ -620,6 +623,7 @@ func _build_actions() -> void:
 	add_child(economy)
 	economy.setup(actions.api, layout, views)
 	action_panels.economy_panel = economy
+	action_panels.economy_entry()
 	# Neighbours and treaties: the Diplomacy window.
 	action_panels.diplomacy_panel = Diplomacy.new(actions.api)
 	# Camps, governments and coalitions: the Politics window.

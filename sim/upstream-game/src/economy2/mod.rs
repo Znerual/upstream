@@ -1,8 +1,8 @@
 //! Economy of the country and its cycle: 64 products in the federal states, demand driven by confidence and the euro area, supply
 //! shocks, firms with balance sheets (`docs/modules/economy.md`).
 //!
-//! **Opt-in.** The model runs only when `regions/<region>/economy2.toml` enables it and the package has the folder `economy/`.
-//! Without it nothing of the game changes. In the years of the record and of the official forecast it runs as a shadow: it is computed and
+//! **When it runs.** In every new run of a region whose `economy2.toml` enables it, unless the player switched it off
+//! (`modes::RunSetup::economy`) or the package has no folder `economy/`. Without it nothing of the game changes. In the years of the record and of the official forecast it runs as a shadow: it is computed and
 //! reported, the game keeps the GDP series. From the first year of the projection of `gdp.csv` on, the couplings of the rules
 //! table apply, each with its own switch.
 //!
@@ -69,8 +69,31 @@ pub struct Economy2 {
     pub country: CountryRules,
     /// Need for renewal of the public networks by year, also used without the model.
     pub renewal: costs::Renewal,
-    /// `None` until a package with `economy/` is loaded, and always when the region does not enable the model.
+    /// `None` until a package with `economy/` is loaded, and always when the region or the run does not want the model.
     pub model: Option<Arc<Model>>,
+}
+
+/// What keeps the model out of a run that asked for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// The package has no folder `economy/` (a small catchment, an older package).
+    NoTables,
+    /// The tables of the package do not fit the rules.
+    Unreadable,
+}
+
+impl Missing {
+    /// One sentence for the player.
+    pub fn text(&self) -> &'static str {
+        match self {
+            Self::NoTables => {
+                "This map has no tables of the economy, so this game runs without the economic model."
+            }
+            Self::Unreadable => {
+                "The economy tables of this map cannot be read, so this game runs without the economic model."
+            }
+        }
+    }
 }
 
 /// Rules, tables and everything derived from them once.
@@ -378,19 +401,22 @@ impl Economy2 {
         }))
     }
 
-    /// Loads the tables of a package when the region enables the model and the package has them.
-    pub fn attach(&mut self, package_dir: &Path) -> Result<(), String> {
+    /// Loads the tables of a package when the region enables the model. Gives the reason when the package has none; tables that
+    /// do not fit are an error.
+    pub fn attach(&mut self, package_dir: &Path) -> Result<Option<Missing>, String> {
+        self.model = None;
         let dir = package_dir.join("economy");
-        self.model = if self.country.enabled && dir.is_dir() {
-            Some(Arc::new(Model::new(
-                &self.rules,
-                &self.country,
-                Tables::load(&dir).map_err(|e| format!("economy: {e}"))?,
-            )?))
-        } else {
-            None
-        };
-        Ok(())
+        if !self.country.enabled {
+            return Ok(None);
+        }
+        if !dir.is_dir() {
+            return Ok(Some(Missing::NoTables));
+        }
+        let model = Tables::load(&dir)
+            .and_then(|t| Model::new(&self.rules, &self.country, t))
+            .map_err(|e| format!("economy: {e}"))?;
+        self.model = Some(Arc::new(model));
+        Ok(None)
     }
 }
 

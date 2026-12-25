@@ -86,6 +86,7 @@ pub struct SaveHeader {
     pub seed: u64,
     /// Mode, years and levers of the run: the start year and the emissions path decide how the
     /// campaign is built. The default is the standard campaign (saves older than the modes).
+    #[serde(default = "upstream_game::modes::RunSetup::before_the_modes")]
     pub run: upstream_game::modes::RunSetup,
     /// Name of the run for the player ("Scenario: The dry years").
     pub run_name: String,
@@ -118,6 +119,16 @@ pub struct SavedCampaign {
 }
 
 impl SavedCampaign {
+    /// Whether the campaign of the save goes on with the economic model: when its setup names it. A save made with the model
+    /// before the setup named it holds the state of the model.
+    pub(crate) fn economy_model(
+        &self,
+        setup: &upstream_game::modes::RunSetup,
+    ) -> upstream_game::modes::EconomyModel {
+        let on = setup.economy.is_on() || crate::actions::saved_economy(&self.campaign);
+        upstream_game::modes::EconomyModel::from_on(on)
+    }
+
     /// Puts the state into a campaign built from the same package and tables without simulation.
     pub(crate) fn restore(self, campaign: &mut Campaign, game: &mut Game) -> Result<(), String> {
         let own = (game.package().units(), network_fingerprint(game.package()));

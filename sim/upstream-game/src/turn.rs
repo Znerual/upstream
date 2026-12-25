@@ -733,7 +733,7 @@ pub fn resolve_turn_with(
             output_share: crate::links::output_share_of_capital(cfg, lost, potential_base),
         });
     }
-    // The economic model (`economy2`), off by default: business cycle, losses in the supply chains, firms.
+    // The economic model (`economy2`), when the run has it: business cycle, losses in the supply chains, firms.
     let before = st.gdp_meur_year;
     let price = energy_mix.as_ref().map_or(1.0, |m| m.price_index);
     let cycle_before = crate::market::before(cfg, &st);
