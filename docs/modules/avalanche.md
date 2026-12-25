@@ -148,7 +148,7 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 | `avalanche_level_names()` | names of the levels 1 to 4 |
 | `avalanche_regions()` | list of regions: `id`, `name`, `units`, `share` of the release terrain by unit |
 | `avalanche_unit_regions()` | region of every unit, -1 without release terrain: a map by units |
-| `avalanche_season()` | `year`, `season`, `start`, `days`, `highest` level and `level_days` (days at levels 1 to 4) by region |
+| `avalanche_season()` | `year`, `season`, `start`, `days`, `short_history` (section 2, rule 2: the levels of the first weeks are too low), `highest` level and `level_days` (days at levels 1 to 4) by region |
 | `avalanche_levels(day)`, `avalanche_region_levels(region)` | levels of all regions on a day; of a region on all days |
 | `avalanche_why(region, day)` | level, main problem with its text, elevation band and aspect where it is largest, snowfall of one and three days, drifted snow, rain, air temperature, wind, depth and wetness of the snow: the inputs for the page Why |
 | `avalanche_links()` | transport links under avalanche paths with the release terrain above them. Information only |

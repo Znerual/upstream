@@ -172,7 +172,7 @@ impl UpstreamActions {
     }
 
     /// The last season: `year`, `season` (0 winter to 3 autumn), `days`, `start` (year-month-day), `highest` (level by region), `level_days` (days
-    /// at the levels 1 to 4 for every region, four numbers each). Empty without levels. Danger levels exist from November to April.
+    /// at the levels 1 to 4 for every region, four numbers each), `short_history` (a loaded save had no snow layers: too low levels at first). Empty without levels. Danger levels exist from November to April.
     #[func]
     fn avalanche_season(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -183,6 +183,7 @@ impl UpstreamActions {
             d.set("year", i64::from(start.season_year()));
             d.set("season", start.season().index() as i64);
             d.set("days", a.levels.len() as i64);
+            d.set("short_history", a.short_history);
             d.set("start", start.to_string().as_str());
             let counts: Vec<[u32; 4]> =
                 (0..facts.names.len()).map(|r| a.days_by_level(r)).collect();

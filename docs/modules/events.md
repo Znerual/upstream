@@ -66,11 +66,18 @@ that every node named by an effect exists in `regions/common/knowledge_tree.toml
 
 ## Closed transport links
 
-A season of the simulated years whose closed links cost the economy at least EUR 5 M gives a story of weight 2 (`actions/transport_news.rs`): the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
-In campaigns from 1950 to 2100 without decisions, Austria, the 73 simulated years give 18 stories with seed 1, 19 with seed 2 and 12 with seed 3: 2.5, 2.6 and 1.6 in ten years.
-A closure that goes on from the season before is told once. The link "Show on the map" leads to the line in the layer "Transport" (`views.md`) as long as the season is the last one played.
+A season of the simulated years whose closed links cost the economy enough gives a story of weight 2 (`actions/transport_news.rs`). The least cost is a share of the output of the country in the season (`LEAST_SHARE`): EUR 5 M in 2028, 9.6 M in 2100 with the growth of a campaign without decisions. The story names the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
 
-The page keeps the id of a story only. The id of a closure holds its figures (`closure:<cause>:<first day>:<days>:<closed links>:<cost>:<link>`), so a save has no new field, and an older build leaves the story out. When the package changes and has no such link any more, the story is missing on its page.
+A line that stays closed into the next season comes back:
+
+- "still closed", when its new season costs at least twice what was told and the line does not open in it;
+- "open again", in the season in which it opens, with the cost of all closed lines over the seasons since the first story. The model knows no cost of a single line in the economy, so the story does not claim one.
+
+In campaigns from 1950 to 2100 without decisions, Austria, 73 simulated years, seeds 1, 2 and 3 give 15, 13 and 10 stories on a closed line (2.1, 1.8 and 1.4 in ten years) and 5, 8 and 6 on an open one, on 19, 20 and 15 front pages. "Still closed" did not occur: the longest closures of the rules last 110 days, so nearly all end in their second season.
+
+The link "Show on the map" leads to the line in the layer "Transport" (`views.md`) as long as the season is the last one played.
+
+The page keeps the id of a story only. The id of a closure holds its figures (`closure:<cause>:<first day>:<days>:<closed links>:<cost>:<link>`, with `closure-on:` and `closure-end:` for a line that comes back), so a save has no new field, and an older build leaves the story out. When the package changes and has no such link any more, the story is missing on its page.
 
 ## Newspaper
 
