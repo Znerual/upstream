@@ -197,7 +197,7 @@ All prices are over the price of GDP, because the money of the game is real; the
   standard deviation of 30 %: mains 1.3 % in 2027, 1.6 % at the end of the century; sewers 0.7 % and 1.3 %. The 1.3 % of `[grants]` is therefore about the need of a grown-up network. It stays the lower bound, because the investment survey of 2026
   plans 6.9 bn EUR of renovation for 2027 to 2033 (about 980 million EUR a year at current prices, about 780 at prices of 2020), more than 1.3 % of the value of the networks of the game (about 670).
 - **Grants** are committed at the price of construction of their season and paid over 25 years, so the budget follows late. The water capital of `links.rs` counts what is built, not its price.
-- Not covered: flood repair (paid back by the disaster fund), and what the player builds and runs (`project_opex`, `maintenance`, `construction`), whose prices stay at 2020.
+- Not covered: flood repair (paid back by the disaster fund). What the player builds and runs follows the same drivers (section 5c).
 
 **Evidence** (`examples/economy2_water_costs.rs`; Eurostat, Austria; estimates 1996 to 2010, test 2011 to 2025). Real growth, percent a year:
 
@@ -228,6 +228,26 @@ Root mean square error of the level 2011 to 2025, percent, every path set to the
 - The consumer prices also contain capital cost, falling subsidies and the policy of the municipalities; the fund pays only a part of the cost.
 - Sources of the shares and lives: `[water_costs]` in `regions/common/economy2.toml`. The price index of civil engineering of Statistik Austria rose more slowly than the price of GDP (1996 to 2025 by 0.6 % a year), the cost index of water supply and sewerage faster
   (2015 to 2025 by 0.7 %); the price of construction output rose faster than both (1.0 % a year above the price of GDP).
+
+## 5c. Prices of the player's works (`work_costs.rs`)
+
+`projects.toml` holds the costs of the works at the prices of 2020. With the coupling `work_costs` (it needs `water_costs`) they follow the levels of section 5b from 2028 on:
+
+| Cost | Rule |
+|---|---|
+| construction | `(1 - e)` construction `+ e` materials, `e` = share of machines and equipment |
+| operation | `(1 - k)` operation `+ k` price index of electricity of the energy model, `k` = share of electricity |
+| maintenance | operation (staff, contractors, materials, less the efficiency) |
+
+- The shares are in `[work_costs]` of `regions/common/economy2.toml`, one row a kind of work with its status and source. A kind without a row is building work only: dykes, sewers, reservoirs, basins, river works. Six of the 20 rows are published (waste water plant with both
+  shares, hydropower, pumped storage, wind, sun), the others are estimates by analogy, because no source was found.
+- A work under construction pays the price of each season; the water capital of `links.rs` counts what is built, not its price. Also at today's prices: the quote, the list of works, the prices of stations and the value of a removed work.
+- The price index of electricity is 1 without a carbon price or a changed mix of plants, so this part moves with the policy of the player, not with time.
+- Not covered: the investment in research, the cost of new laws and of their enforcement. The learning of wind and solar plants, whose prices fell much faster than those of other goods, is not in the model either; both parks are therefore too dear late in the century.
+- **Size** (`examples/work_prices.rs`, Ybbs, seed 1, no decisions; autumn, cost of building against 2020): a dyke +2 % in 2030, +9 % in 2040, +33 % in 2060 and +96 % in 2099; a treatment plant 0, +3, +11 and +38 %; a wind park -1, -1, +1 and +10 %.
+  Operation and maintenance: +44 % in 2099 without electricity. Nearly all of it is the growth of output per person, on which the wages rest.
+- **For the player**: the quote names the cost at the prices of 2020 and the change since, with a link to the page `price:<kind>` (parts of the cost), which leads to `prices` (wages, prices, the building price of every tenth year, and how much of it comes from
+  the output per person). The budget window has the same link and tooltips. `CostState::history` keeps the levels of every year.
 
 ## 6. Firms (`firms.rs`)
 
@@ -286,7 +306,8 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `electricity` | the hourly electricity balance, when it runs, takes `electricity_gwh`: demand of the energy step x output index of the using cells and consumption; without that balance the figure is only reported |
 | `prices` | cost not covered by prices acts on the firms, inflation on the interest rate |
 | `water_fund` | the levy follows the simulated GDP |
-| `water_costs` | the unit costs of the water fund follow wages, prices and the age of the networks (section 5b) |
+| `water_costs` | the unit costs of the water fund follow wages and prices (section 5b) |
+| `work_costs` | the player's own works follow the same prices (section 5c; needs `water_costs`) |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
 
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).

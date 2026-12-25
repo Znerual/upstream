@@ -13,6 +13,7 @@
 //! | `rain:u`, `snow:u`, `evap:u`, `ground:u` | one term of that balance | |
 //! | `warming:u` | what the warming adds | |
 //! | `disease`, `disease:u`, `flood`, `flood:u` | sick people, a flooded town | |
+//! | `prices`, `price:k` | why works cost more or less than at the prices of 2020, by kind `k` of `projects.toml` | percent |
 //! | `loss`, `loss:c` | output that the economy lost, by cell `c` of the economic model (state and industry) | million EUR |
 //!
 //! The parts of `flow` follow from the closed water balance ([`upstream_sim::water_balance`]): the
@@ -22,6 +23,7 @@
 //! for disease, where the simulation gives no split, the page lists conditions and says so.
 
 mod outage;
+pub(super) mod prices;
 
 use std::collections::BTreeMap;
 
@@ -108,6 +110,9 @@ pub struct Page {
 pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
     if id.starts_with("outage") {
         return outage::page(ctx, id);
+    }
+    if id == "prices" || id.starts_with("price:") {
+        return prices::page(ctx, id);
     }
     let (kind, unit) = match id.split_once(':') {
         Some((k, u)) => (k, Some(u.parse::<usize>().ok()?)),

@@ -31,6 +31,7 @@ pub mod trade;
 #[cfg(test)]
 mod tests;
 pub mod water;
+pub mod work_costs;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -1061,6 +1062,7 @@ pub fn step(
             &r.water_costs,
             potential - people,
             priced.then_some((&s.prices, model.tables.products.as_slice())),
+            st.year(),
         );
     }
 

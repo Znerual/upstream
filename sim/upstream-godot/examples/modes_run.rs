@@ -709,6 +709,23 @@ fn main() {
                 println!("    to {}: {:.1} points", c.end_year, x.points);
             }
         }
+        // Orders by kind: number and cost at the prices of the order, million EUR.
+        for (from, to) in [(1950, 2027), (2028, 2050), (2051, 2075), (2076, 2100)] {
+            let mut by = std::collections::BTreeMap::<&str, (usize, f64)>::new();
+            for d in s.decisions.iter().filter(|d| d.kind == "build") {
+                if (from..=to).contains(&d.year) {
+                    let e = by.entry(d.id.as_str()).or_default();
+                    *e = (e.0 + 1, e.1 + d.cost_meur);
+                }
+            }
+            if !by.is_empty() {
+                let v: Vec<_> = by
+                    .iter()
+                    .map(|(k, (n, x))| format!("{k} {n} {x:.0}"))
+                    .collect();
+                println!("    works {from}-{to}: {}", v.join(", "));
+            }
+        }
         let defeats: Vec<i32> = s
             .log
             .iter()
