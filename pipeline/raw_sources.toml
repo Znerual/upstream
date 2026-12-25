@@ -761,25 +761,25 @@ notes = "Writes regions/austria/population_projection.csv (committed; population
 folder = "economy-eurostat"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-eurostat"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (Eurostat copyright notice); data of countries outside the EU, EFTA and the candidate countries not for commercial reuse: the non-European cells of the figaro-* files stay offline"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Austrian and euro-area tables of docs/research/economy-data.md (input-output, quarterly and regional accounts, surveys, business demography, FIGARO)."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). Austrian and euro-area tables of docs/research/economy-data.md (input-output, quarterly and regional accounts, surveys, business demography, FIGARO)."
 
 [[source]]
 folder = "economy-prices"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-prices"
-group = "exp"
+group = "country"
 licence = "Eurostat: CC BY 4.0 (copyright notice); European Central Bank: free of charge with the source named, but a sold product must tell its buyers that the data are free on the website of the ECB (ecb.europa.eu/services/disclaimer): nothing from the ECB files ships"
-notes = "Read by economy_tables.py (prices.csv; opt-in step economy). Producer, import and consumer prices, labour cost index, energy prices of firms and households; negotiated wages, deposit rate and Brent price of the ECB for checks."
+notes = "Read by economy_tables.py (prices.csv; step economy of build_country.py). Producer, import and consumer prices, labour cost index, energy prices of firms and households; negotiated wages, deposit rate and Brent price of the ECB for checks."
 
 [[source]]
 folder = "economy-maddison"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-maddison"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0"
-notes = "Read by economy_tables.py (long_gdp.csv; opt-in step economy). GDP and population of countries back to the 19th century: test of long cycles and waiting times between crises."
+notes = "Read by economy_tables.py (long_gdp.csv; step economy of build_country.py). GDP and population of countries back to the 19th century: test of long cycles and waiting times between crises."
 
 [[source]]
 folder = "economy-firmenbuch"
@@ -793,17 +793,17 @@ notes = "Not fetched yet: needs the key of JustizOnline. Read by nothing yet. Fi
 folder = "economy-world"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-world"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (Eurostat copyright notice; World Bank World Development Indicators)"
-notes = "Read by economy_tables.py (partner_exports.csv, partner_growth.csv, country_groups.csv; opt-in step economy). Exports of goods of Austria by partner and product, growth of GDP by country."
+notes = "Read by economy_tables.py (partner_exports.csv, partner_growth.csv, country_groups.csv; step economy of build_country.py). Exports of goods of Austria by partner and product, growth of GDP by country."
 
 [[source]]
 folder = "economy-regional-trade"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/chains_download.py --folders economy-regional-trade"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (licence field of Zenodo record 7765776, Huang and Koutroumpis 2023)"
-notes = "Read by chains_tables.py: trade between the NUTS 2 regions of 2013 (PBL) as state_trade.csv, used only with split.trade_prior = table; the regional tables of Austria in the archive come from third parties and stay offline (inputs/offline). The step also adds imports-AT.csv to economy-world."
+notes = "Read by chains_tables.py (step economy of build_country.py): trade between the NUTS 2 regions of 2013 (PBL) as state_trade.csv, used only with split.trade_prior = table; the regional tables of Austria in the archive come from third parties and stay offline (inputs/offline). The step also adds imports-AT.csv to economy-world."
 
 [[source]]
 folder = "economy-stocks"
@@ -817,49 +817,49 @@ notes = "Read by chains_tables.py (stock_days.csv): turnover and stocks by divis
 folder = "economy-regional"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (Eurostat copyright notice)"
-notes = "Read by economy_tables.py (state_nights.csv; opt-in step economy). Nights in tourist accommodation by federal state."
+notes = "Read by economy_tables.py (state_nights.csv; step economy of build_country.py). Nights in tourist accommodation by federal state."
 
 [[source]]
 folder = "economy-water"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-water"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (Eurostat copyright notice)"
-notes = "Read by economy_tables.py (industry_water.csv; opt-in step economy). Water use and value added of manufacturing by branch in 15 countries."
+notes = "Read by economy_tables.py (industry_water.csv; step economy of build_country.py). Water use and value added of manufacturing by branch in 15 countries."
 
 [[source]]
 folder = "economy-watercosts"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-watercosts"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (Eurostat copyright notice); Statistik Austria: any use with the source named; reports without an open licence, cited only"
-notes = "The two Eurostat tables are read by economy_tables.py (water_prices.csv; opt-in step economy, not shipped). Reports of OeVGW, OeWAV, BMLUK and BMF on the cost of water supply and sewerage: read for single cited figures of regions/common/economy2.toml; nothing of them is redistributed."
+notes = "The two Eurostat tables are read by economy_tables.py (water_prices.csv; step economy of build_country.py, not shipped). Reports of OeVGW, OeWAV, BMLUK and BMF on the cost of water supply and sewerage: read for single cited figures of regions/common/economy2.toml; nothing of them is redistributed."
 
 [[source]]
 folder = "economy-statistik-austria"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-statistik-austria"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (Statistik Austria open data)"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Workplaces by municipality, activity codes of the register numbers, national and regional accounts."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). Workplaces by municipality, activity codes of the register numbers, national and regional accounts."
 
 [[source]]
 folder = "economy-oenb"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-oenb"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (OeNB on data.gv.at)"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Quartiles of balance-sheet ratios by activity and size class, 2020-2024."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). Quartiles of balance-sheet ratios by activity and size class, 2020-2024."
 
 [[source]]
 folder = "economy-outlook"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-outlook"
-group = "exp"
+group = "country"
 licence = "OECD data terms (any use with attribution); European Commission CC BY 4.0"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). OECD long-term scenarios and leading indicators, Ageing Reports 2024 and 2027."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). OECD long-term scenarios and leading indicators, Ageing Reports 2024 and 2027."
 
 [[source]]
 folder = "economy-pwt"
@@ -873,17 +873,17 @@ notes = "Annual national accounts 1950-2023 for the long history."
 folder = "economy-gleif"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-gleif"
-group = "exp"
+group = "country"
 licence = "CC0 1.0 (GLEIF)"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). About 540 MB: all legal entities and parent relations of the publication of the day (the content changes daily)."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). About 540 MB: all legal entities and parent relations of the publication of the day (the content changes daily)."
 
 [[source]]
 folder = "economy-wikidata"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-wikidata"
-group = "exp"
+group = "country"
 licence = "CC0 1.0 (Wikidata)"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Firms with revenue or employees and Austrian firms, from the QLever mirror (600 s of query time an hour)."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). Firms with revenue or employees and Austrian firms, from the QLever mirror (600 s of query time an hour)."
 
 [[source]]
 folder = "economy-esef"
@@ -897,15 +897,15 @@ notes = "Selected group totals of the latest annual report of every listed Europ
 folder = "economy-sec"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-sec"
-group = "exp"
+group = "country"
 licence = "Public domain (US SEC, XBRL frames API)"
-notes = "Read by economy_tables.py (opt-in step economy; what ships: CREDITS.md). Annual revenue of the US filers 2019-2025."
+notes = "Read by economy_tables.py (step economy of build_country.py; what ships: CREDITS.md). Annual revenue of the US filers 2019-2025."
 
 [[source]]
 folder = "economy-links"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-links --links-hours 1"
-group = "exp"
+group = "country"
 licence = "CC BY 4.0 (CERTH, doi:10.5281/zenodo.2561880; core data under the BVergG 2018, data.gv.at)"
 notes = "Named supplier links; the procurement notices are a time-limited sample in a fixed pseudo-random order. Contractors with neither a register number nor a legal form in the name are left out (possible natural persons)."
 
@@ -992,3 +992,27 @@ by = "uv run --project pipeline python -I pipeline/market_download.py --folders 
 group = "exp"
 licence = "CC BY 4.0 (Zenodo 25014146)"
 notes = "Read by no code yet (docs/research/news-data.md). Floods with impacts in Europe 1870 to 2025: dates of the floods in Austria."
+
+[[source]]
+folder = "transport-gip"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/transport_download.py --folders transport-gip"
+group = "exp"
+licence = "CC BY 4.0, name \"Datenquelle: gip.gv.at\" (data.gv.at, Intermodales Verkehrsreferenzsystem Oesterreich)"
+notes = "Read by transport_tables.py (opt-in step transport). Main roads and railways of the GIP routing export with their nodes, cut out of an archive of 5.5 GB by HTTP range."
+
+[[source]]
+folder = "transport-eurostat"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/transport_download.py --folders transport-eurostat"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice)"
+notes = "Read by transport_tables.py (opt-in step transport). Road freight by region, goods and distance class; railway freight by goods, partner and country pair in transit."
+
+[[source]]
+folder = "transport-comext"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/transport_download.py --folders transport-comext"
+group = "exp"
+licence = "CC BY 4.0 (Eurostat copyright notice; the exception for eight-digit data declared by Austria does not apply)"
+notes = "Read by transport_tables.py (opt-in step transport). Tonnes traded between other countries in 2022, for the transit through Austria."

@@ -510,21 +510,35 @@ def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> 
     print(f"flood: {target} ({target.stat().st_size // 1024} KB)")
 
 
-ECONOMY_CODE = ["pipeline/economy_tables.py", "pipeline/economy_firms.py", "sim/upstream-cli/src/economy_cmd.rs",
+ECONOMY_CODE = ["pipeline/economy_tables.py", "pipeline/chains_tables.py", "pipeline/economy_firms.py", "sim/upstream-cli/src/economy_cmd.rs",
                 "sim/upstream-game/src/economy2/tables.rs", "sim/upstream-game/src/economy2/split.rs",
-                "sim/upstream-game/src/economy2/estimate.rs", "sim/upstream-game/src/economy2/partners.rs"]
+                "sim/upstream-game/src/economy2/estimate.rs", "sim/upstream-game/src/economy2/foreign.rs",
+                "sim/upstream-game/src/economy2/partners.rs"]
+
+
+def economy_enabled(region: pathlib.Path) -> bool:
+    """Whether the rules of a region switch the economic model on (`enabled` in economy2.toml)."""
+    rules = region / "economy2.toml"
+    return rules.exists() and tomllib.loads(rules.read_text()).get("enabled", False)
 
 
 def install_economy(out: pathlib.Path, country: str, force: bool = False) -> None:
     """Writes the tables of the economic model (docs/modules/economy.md) into the package as `economy/` and records the
-    section `economy` of the manifest. Only for a region that opted in (`[sources] economy` or `--economy`): the callers
-    check that. The flood record stays valid, its key leaves `economy/` out."""
+    section `economy` of the manifest. A country package has them when economy2.toml enables the model, the package of a
+    catchment only with `[sources] economy`: the callers check that. The flood record stays valid, its key leaves `economy/` out."""
     tables = ROOT / "regions" / country / "economy_tables.toml"
     inputs, target = ROOT / "data/processed" / country / "economy/inputs", out / "economy"
     script = ["uv", "run", "-q", "--project", ROOT / "pipeline", "--with", "openpyxl", "python", "-I",
               ROOT / "pipeline/economy_tables.py", country]
     if force or not (inputs / "firms.csv").exists():
         run(*script)
+    # Imports by product and group of partners, and the large firms: the foreign part of the tab Trade and of the firm network.
+    trade = [ROOT / "data/raw/economy-regional-trade/compress.zip", ROOT / "data/raw/economy-world/imports-AT.csv"]
+    if force or not (inputs / "partner_imports.csv").exists():
+        if all(p.exists() for p in trade):
+            run(*script[:-2], ROOT / "pipeline/chains_tables.py", country)
+        else:
+            print("economy: no tables of the imports by product (pipeline/chains_download.py), so the package has no trade with other countries")
     units = ROOT / "data/processed" / country / "economy" / f"units-{out.name}.csv"
     run(*script, "--package", out, "--units", units)
     run(CLI, "economy", "build", inputs, target, "--region", tables.parent, "--common", ROOT / "regions/common",
@@ -539,6 +553,34 @@ def install_economy(out: pathlib.Path, country: str, force: bool = False) -> Non
     }
     file.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"economy: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
+
+
+TRANSPORT_CODE = ["pipeline/transport_tables.py", "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs",
+                  "sim/upstream-game/src/economy2/transport/graph.rs"]
+
+
+def install_transport(out: pathlib.Path, country: str) -> None:
+    """Writes the tables of the transport links (docs/research/transport.md) into the package as `transport/` and records the section
+    `transport` of the manifest. Only for a region that opted in (`[sources] transport` or `--transport`): the callers check that. Needs
+    `economy/` of the package. The flood record stays valid, its key leaves `transport/` out."""
+    cells = out / "economy/cells.csv"
+    if not cells.exists():
+        raise SystemExit(f"transport: {cells} is missing, build the step economy first")
+    region, common = ROOT / "regions" / country, ROOT / "regions/common"
+    inputs, target = ROOT / "data/processed" / country / "transport/inputs", out / "transport"
+    run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/transport_tables.py", country,
+        "--package", out, "--out", inputs)
+    run(CLI, "transport", "build", inputs, target, "--region", region, "--common", common, "--cells", cells)
+    read = [region / "transport.toml", common / "transport.toml", cells, *sorted(inputs.glob("*.csv"))]
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest.setdefault("exporters", {})["transport"] = {
+        "code": {c: sha256(ROOT / c) for c in TRANSPORT_CODE},
+        "inputs": {repo_path(p): sha256(p) for p in read},
+        "outputs": {f"transport/{p.name}": sha256(p) for p in sorted(target.glob("*.csv"))},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"transport: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
 
 
 def ship_flood_record(out: pathlib.Path, country: str) -> None:
@@ -1416,6 +1458,8 @@ class Catchment:
             install_flood_maps(out, table, self.config["country"])
         if "economy" in self.country["sources"]:
             install_economy(out, self.config["country"])
+        if "transport" in self.country["sources"]:
+            install_transport(out, self.config["country"])
         # The flood record ships with the package, written last: its key covers the size and
         # modification time of every package file (sim/upstream-godot/src/flood_cache.rs). The game
         # only reads it; with another library build it keeps its own record in the user cache.

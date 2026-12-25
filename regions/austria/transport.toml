@@ -1,0 +1,288 @@
+# Corridor graph and freight of Austria for the transport links of the economic model (docs/research/transport.md, sections 9 to 11).
+# Read by pipeline/transport_tables.py (paths, regions) and by `upstream-cli transport build` (costs, tonnes). Every table names its
+# source; `status` is measured, published, estimated or game design as in economy2.toml. The rules that hold for every country are in
+# regions/common/transport.toml.
+
+country = "AT"
+year = 2024
+
+# Nodes: id, longitude, latitude, state (code of the economic model; 0: junction or border), region of the freight statistics (NUTS 3; "": none)
+# and share of the freight of that region at the node.
+[nodes]
+status = "estimated"
+source = "Positions: junctions and towns read from maps by this project, WGS84. Regions: NUTS 2021. Shares of regions with two nodes: judgement by the size of the towns."
+value = [
+  ["OPU", 16.50, 47.51, 1, "AT111", 1.0],
+  ["EIS", 16.52, 47.83, 1, "AT112", 1.0],
+  ["OWA", 16.20, 47.29, 1, "AT113", 1.0],
+  ["AMS", 14.87, 48.11, 3, "AT121", 1.0],
+  ["WRN", 16.24, 47.80, 3, "AT122", 1.0],
+  ["STP", 15.63, 48.18, 3, "AT123", 1.0],
+  ["HOR", 15.66, 48.66, 3, "AT124", 1.0],
+  ["MIS", 16.55, 48.55, 3, "AT125", 1.0],
+  ["KOR", 16.28, 48.36, 3, "AT126", 1.0],
+  ["MOD", 16.31, 48.08, 3, "AT127", 1.0],
+  ["WIE", 16.37, 48.17, 9, "AT130", 1.0],
+  ["KLU", 14.31, 46.65, 2, "AT211", 0.55],
+  ["VIL", 13.85, 46.63, 2, "AT211", 0.45],
+  ["SPI", 13.50, 46.80, 2, "AT212", 1.0],
+  ["WOB", 14.85, 46.83, 2, "AT213", 1.0],
+  ["GRZ", 15.42, 47.02, 6, "AT221", 1.0],
+  ["SEL", 14.31, 47.55, 6, "AT222", 1.0],
+  ["LEO", 15.00, 47.34, 6, "AT223", 0.6],
+  ["BRU", 15.27, 47.41, 6, "AT223", 0.4],
+  ["GLE", 15.71, 47.10, 6, "AT224", 1.0],
+  ["LEI", 15.55, 46.78, 6, "AT225", 1.0],
+  ["JUD", 14.68, 47.18, 6, "AT226", 1.0],
+  ["RIE", 13.49, 48.26, 4, "AT311", 1.0],
+  ["LNZ", 14.31, 48.27, 4, "AT312", 0.6],
+  ["WEL", 14.02, 48.13, 4, "AT312", 0.4],
+  ["FRE", 14.50, 48.50, 4, "AT313", 1.0],
+  ["KID", 14.12, 47.93, 4, "AT314", 1.0],
+  ["VOB", 13.68, 47.98, 4, "AT315", 1.0],
+  ["MUR", 13.63, 47.10, 5, "AT321", 1.0],
+  ["BHF", 13.22, 47.42, 5, "AT322", 0.5],
+  ["ZEL", 12.80, 47.32, 5, "AT322", 0.5],
+  ["SBG", 13.02, 47.81, 5, "AT323", 1.0],
+  ["FUS", 10.67, 47.55, 7, "AT331", 1.0],
+  ["IBK", 11.39, 47.26, 7, "AT332", 1.0],
+  ["LIE", 12.77, 46.83, 7, "AT333", 1.0],
+  ["LAN", 10.57, 47.14, 7, "AT334", 1.0],
+  ["WGL", 12.07, 47.49, 7, "AT335", 1.0],
+  ["BLU", 9.81, 47.16, 8, "AT341", 1.0],
+  ["FKB", 9.60, 47.24, 8, "AT342", 0.35],
+  ["DOR", 9.73, 47.42, 8, "AT342", 0.65],
+  ["MIT", 12.48, 47.28, 0, "", 0.0],
+  ["SCW", 16.50, 48.13, 0, "", 0.0],
+  ["BRL", 16.84, 47.99, 0, "", 0.0],
+  ["KUF", 12.17, 47.60, 0, "", 0.0],
+  ["PAS", 13.44, 48.41, 0, "", 0.0],
+  ["WUL", 14.47, 48.64, 0, "", 0.0],
+  ["DRA", 16.65, 48.75, 0, "", 0.0],
+  ["HAU", 16.05, 48.74, 0, "", 0.0],
+  ["NIC", 17.07, 47.94, 0, "", 0.0],
+  ["KIT", 17.05, 48.09, 0, "", 0.0],
+  ["SPF", 15.64, 46.71, 0, "", 0.0],
+  ["KAR", 14.02, 46.48, 0, "", 0.0],
+  ["TAR", 13.70, 46.55, 0, "", 0.0],
+  ["BRE", 11.50, 47.00, 0, "", 0.0],
+  ["RES", 10.50, 46.86, 0, "", 0.0],
+  ["BUX", 9.53, 47.17, 0, "", 0.0],
+  ["LIN", 9.74, 47.55, 0, "", 0.0],
+  ["SIL", 12.36, 46.74, 0, "", 0.0],
+  ["HEI", 16.26, 46.98, 0, "", 0.0],
+]
+
+# Places of the railway that differ from the node of the road.
+[rail_places]
+PAS = [13.45, 48.56]
+WUL = [14.47, 48.63]
+DRA = [16.87, 48.69]
+KIT = [16.91, 48.27]
+STP = [15.62, 48.21]
+SEL = [14.31, 47.55]
+WEL = [14.03, 48.17]
+MIS = [16.57, 48.57]
+
+# Nodes abroad: longitude, latitude, country.
+[abroad]
+ROS = [12.13, 47.85, "DE"]
+MUC = [11.58, 48.14, "DE"]
+NUR = [11.08, 49.45, "DE"]
+ULM = [9.99, 48.4, "DE"]
+ZUR = [8.54, 47.37, "CH"]
+BEL = [9.02, 46.2, "CH"]
+MIL = [9.19, 45.46, "IT"]
+VER = [10.99, 45.44, "IT"]
+UDI = [13.24, 46.06, "IT"]
+LJU = [14.51, 46.06, "SI"]
+MAR = [15.65, 46.55, "SI"]
+BUD = [19.04, 47.5, "HU"]
+BTS = [17.11, 48.15, "SK"]
+BRN = [16.61, 49.19, "CZ"]
+PRG = [14.42, 50.08, "CZ"]
+
+# Links between the nodes. A railway link may name a line and a place that it passes ("STP-WIE:new:16.00,48.29"). Links abroad have no path:
+# great circle times the detour factor of the links at home. The Danube: km between the river km of the places.
+[links]
+# Junctions at home; all other nodes without a region lie at the border.
+junctions = ["MIT", "SCW", "BRL"]
+road = [
+  "DOR-LIN", "FKB-DOR", "FKB-BUX", "BLU-FKB", "LAN-BLU", "LAN-RES", "IBK-LAN", "IBK-FUS", "LAN-FUS",
+  "IBK-BRE", "IBK-WGL", "WGL-KUF", "WGL-ZEL", "WGL-SBG", "WGL-MIT", "MIT-LIE", "MIT-ZEL", "ZEL-BHF",
+  "LIE-SPI", "LIE-SIL", "SBG-BHF", "BHF-MUR", "MUR-SPI", "BHF-SEL", "SPI-VIL", "VIL-TAR", "VIL-KAR",
+  "VIL-KLU", "KLU-WOB", "WOB-GRZ", "KLU-JUD", "WOB-JUD", "JUD-LEO", "LEO-GRZ", "LEO-SEL", "SEL-KID",
+  "KID-WEL", "LEO-BRU", "BRU-GRZ", "BRU-WRN", "GRZ-GLE", "GLE-WRN", "GLE-HEI", "OWA-WRN", "OWA-GLE",
+  "OWA-HEI", "OPU-EIS", "OPU-OWA", "GRZ-LEI", "LEI-SPF", "MOD-WRN", "MOD-WIE", "MOD-SCW", "WIE-SCW",
+  "SCW-BRL", "BRL-NIC", "BRL-KIT", "EIS-BRL", "EIS-WRN", "EIS-MOD", "WIE-KOR", "WIE-MIS", "KOR-MIS",
+  "MIS-DRA", "KOR-HOR", "KOR-HAU", "KOR-STP", "STP-WIE", "STP-MOD", "STP-AMS", "AMS-LNZ", "AMS-WEL",
+  "LNZ-FRE", "FRE-WUL", "LNZ-WEL", "WEL-VOB", "VOB-SBG", "WEL-RIE", "RIE-PAS", "VOB-RIE",
+]
+rail = [
+  "DOR-LIN", "FKB-DOR", "FKB-BUX", "BLU-FKB", "LAN-BLU", "IBK-LAN", "IBK-BRE", "IBK-WGL", "WGL-KUF",
+  "WGL-ZEL", "ZEL-BHF", "SBG-BHF", "BHF-SPI", "SPI-VIL", "LIE-SPI", "LIE-SIL", "VIL-TAR", "VIL-KAR",
+  "VIL-KLU", "KLU-WOB", "KLU-JUD", "JUD-LEO", "GRZ-LEI", "LEI-SPF", "GRZ-GLE", "GLE-HEI", "BRU-GRZ",
+  "LEO-BRU", "LEO-SEL", "SEL-BHF", "SEL-KID", "KID-LNZ", "BRU-WRN", "MOD-WRN", "MOD-WIE", "WRN-EIS",
+  "EIS-BRL", "WIE-BRL", "BRL-NIC", "WIE-KIT", "WIE-KOR", "KOR-HOR", "WIE-DRA", "WIE-MIS", "LNZ-WEL",
+  "WEL-VOB", "VOB-SBG", "WEL-RIE", "WEL-PAS", "LNZ-FRE", "FRE-WUL", "AMS-LNZ", "STP-AMS", "STP-WIE:new:16.00,48.29",
+  "STP-WIE:old:15.95,48.18",
+]
+road_abroad = [
+  "KUF-ROS", "SBG-ROS", "ROS-MUC", "MUC-NUR", "MUC-ULM", "ULM-NUR", "LIN-ULM", "LIN-MUC", "FUS-ULM",
+  "FUS-MUC", "PAS-MUC", "PAS-NUR", "WUL-PRG", "DRA-BRN", "HAU-PRG", "HAU-BRN", "NIC-BUD", "NIC-BTS",
+  "KIT-BTS", "BTS-BRN", "BTS-BUD", "SPF-MAR", "MAR-LJU", "MAR-BUD", "KAR-LJU", "TAR-UDI", "UDI-LJU",
+  "UDI-VER", "VER-MIL", "BRE-VER", "RES-VER", "RES-ZUR", "BUX-ZUR", "LIN-ZUR", "BUX-BEL", "ZUR-BEL",
+  "BEL-MIL", "ZUR-ULM", "SIL-BRE", "PRG-NUR", "PRG-BRN", "HEI-BUD", "LJU-BUD",
+]
+rail_abroad = [
+  "KUF-ROS", "SBG-ROS", "ROS-MUC", "MUC-NUR", "MUC-ULM", "ULM-NUR", "LIN-ULM", "LIN-MUC", "PAS-NUR",
+  "PAS-MUC", "WUL-PRG", "DRA-BRN", "NIC-BUD", "NIC-BTS", "KIT-BTS", "BTS-BRN", "BTS-BUD", "SPF-MAR",
+  "MAR-LJU", "MAR-BUD", "KAR-LJU", "TAR-UDI", "UDI-LJU", "UDI-VER", "VER-MIL", "BRE-VER", "BUX-ZUR",
+  "ZUR-BEL", "BEL-MIL", "ZUR-ULM", "SIL-BRE", "PRG-NUR", "PRG-BRN", "LJU-BUD", "HEI-BUD",
+]
+# From, to, km, abroad.
+water = [["NUR", "PAS", 185, true], ["PAS", "LNZ", 95, false], ["LNZ", "STP", 131, false], ["STP", "WIE", 79, false], ["WIE", "BTS", 52, false], ["BTS", "BUD", 222, true]]
+# Places on the river by link at home; the unit of the river there gives its floods.
+water_places = { "PAS-LNZ" = [[13.73, 48.50], [14.02, 48.37], [14.30, 48.31]], "LNZ-STP" = [[14.53, 48.24], [14.85, 48.225], [15.08, 48.18], [15.33, 48.235], [15.61, 48.40]], "STP-WIE" = [[16.05, 48.335], [16.38, 48.24]], "WIE-BTS" = [[16.61, 48.125], [16.94, 48.15]] }
+# Links abroad without a motorway.
+slow_abroad = ["HAU-PRG", "HAU-BRN", "WUL-PRG", "SIL-BRE", "RES-VER", "RES-ZUR", "HEI-BUD"]
+
+# Lorry tolls. special: EUR for the section and km of motorway that it replaces. abroad: EUR per km.
+[tolls]
+status = "published"
+source = "ASFINAG tariff 2024 for four and more axles, EURO VI (EUR 0.473 per km; lower Inn valley 0.570), special sections of 2023 times 1.074 for 2024; Felbertauernstrasse AG (EUR 80); Germany: BFStrMG 2024 (EUR 0.348). Italy, Czechia, Slovakia, Hungary and Slovenia approximate, not from a tariff table; Switzerland: LSVA for 40 t, about CHF 0.9 per km."
+motorway_eur_km = 0.473
+higher_eur_km = 0.57
+higher = ["road:IBK-WGL", "road:WGL-KUF"]
+special = { "road:BHF-MUR" = [22.5, 23.5], "road:MUR-SPI" = [22.5, 23.5], "road:IBK-BRE" = [52.5, 999], "road:LAN-BLU" = [19.8, 16], "road:VIL-KAR" = [19.9, 10], "road:SEL-KID" = [10.5, 10], "road:LEO-GRZ" = [25.6, 25], "road:MIT-LIE" = [80, 0] }
+abroad_eur_km = { DE = 0.348, IT = 0.2, CH = 0.95, CZ = 0.2, SK = 0.22, HU = 0.35, SI = 0.43 }
+
+# closed: no lorries between regions. no_through: closed to lorries in transit, open to those with a stop in the country.
+[bans]
+status = "published"
+source = "Lorry bans above 7.5 t for through traffic (WKO overview of driving bans; B320 Ennstal and B317 in force in 2024, struck down by the Constitutional Court in August 2025). A1 Pressbaum to Vienna: inferred from a counting station with 440 lorries a day. Pass Thurn, Lofer, Fernpass: not checked against the regulation."
+closed = ["road:STP-WIE"]
+no_through = [
+  "road:MIT-LIE", "road:WGL-MIT", "road:MIT-ZEL", "road:LAN-RES", "road:IBK-FUS", "road:LAN-FUS",
+  "road:WGL-SBG", "road:WGL-ZEL", "road:BHF-SEL", "road:KLU-JUD", "road:WOB-JUD",
+]
+
+# EUR per tonne that a link costs beyond its length, time, climb and toll.
+[extra_cost]
+status = "estimated"
+source = "Fitted to the road tonnes of the Semmering in 2024 (six values tried); the cause is not known (docs/research/transport.md, section 10)."
+value = { "road:BRU-WRN" = 3.0 }
+
+# Railways with the protection of a main line (regions/common/transport.toml, protection), and motorways with open sections below avalanche
+# slopes (all other motorways are taken as protected).
+[protection]
+status = "estimated"
+source = "Main lines: judgement by the class of the line; no open list of design levels was found. Arlberg: the S16 was closed on 8 and 9 January 2012 (press)."
+main_rail = [
+  "rail:IBK-BRE", "rail:IBK-WGL", "rail:WGL-KUF", "rail:IBK-LAN", "rail:LAN-BLU", "rail:BLU-FKB", "rail:SBG-BHF", "rail:BHF-SPI", "rail:SPI-VIL",
+  "rail:VIL-TAR", "rail:VIL-KLU", "rail:JUD-LEO", "rail:LEO-BRU", "rail:BRU-GRZ", "rail:BRU-WRN", "rail:MOD-WRN", "rail:MOD-WIE", "rail:STP-WIE:new",
+  "rail:STP-AMS", "rail:AMS-LNZ", "rail:LNZ-WEL", "rail:WEL-VOB", "rail:VOB-SBG", "rail:WEL-PAS", "rail:WIE-DRA", "rail:WIE-BRL", "rail:BRL-NIC",
+  "rail:LEO-SEL", "rail:SEL-KID", "rail:KID-LNZ",
+]
+avalanche_motorways = ["road:LAN-BLU"]
+
+# Trade by road over the border in 2024, thousand t: total, by state in the order of the codes, by partner country.
+[road_trade]
+status = "published"
+source = "STATISTIK AUSTRIA, Gueterverkehr auf Oesterreichs Strassen 2024 (all lorries; totals and states), edited: the tonnes without a state are spread over the states; partner countries from Verkehrsstatistik 2023, groups of countries split by estimate."
+inbound_total = 65354.267
+outbound_total = 61722.579
+inbound_states = [2523.976, 3047.816, 12062.598, 15604.348, 4946.82, 7690.63, 7613.022, 3875.105, 4709.322]
+outbound_states = [1721.102, 3556.598, 11129.218, 14677.875, 4599.08, 7686.158, 6677.327, 4606.745, 3589.314]
+inbound = { DE = 27426, IT = 8689, HU = 6366, CZ = 4801, SK = 3767, SI = 3376, NL = 3130, RO = 2715, PL = 2103, FR = 1639, CH = 1000, HR = 782, SE = 379, LT = 257, GR = 88, TR = 1831 }
+outbound = { DE = 21757, IT = 9839, HU = 7587, SI = 3541, SK = 3053, CZ = 2797, FR = 2309, PL = 2264, CH = 2186, RO = 2092, NL = 1787, HR = 992, SE = 354, LT = 261, GR = 172, TR = 1781 }
+national_total = 349296.0
+national_total_residents = 341219.0
+tkm_million = 17320.0
+
+# Where the freight of a partner country enters the graph: node abroad and share.
+[partners]
+status = "estimated"
+source = "Germany, Italy, Czechia and Poland: regional GDP 2022 (Eurostat nama_10r_2gdp) by the nearest node; the others by geography. Chosen after the first comparison with the passes (docs/research/transport.md, section 10)."
+[partners.value]
+DE = { MUC = 0.12, ULM = 0.32, NUR = 0.56 }
+IT = { VER = 0.617, MIL = 0.33, UDI = 0.053 }
+CZ = { PRG = 0.675, BRN = 0.325 }
+SK = { BTS = 1 }
+HU = { BUD = 1 }
+SI = { LJU = 0.5, MAR = 0.5 }
+CH = { ZUR = 1 }
+PL = { BRN = 0.62, PRG = 0.38 }
+HR = { MAR = 0.7, LJU = 0.3 }
+RO = { BUD = 1 }
+BG = { BUD = 1 }
+BA = { MAR = 1 }
+XS = { BUD = 1 }
+ME = { BUD = 1 }
+TR = { BUD = 0.6, UDI = 0.4 }
+GR = { BUD = 0.6, UDI = 0.4 }
+UA = { BTS = 1 }
+LT = { BRN = 1 }
+FR = { ULM = 0.8, MIL = 0.2 }
+ES = { MIL = 1 }
+PT = { MIL = 1 }
+NL = { NUR = 1 }
+BE = { NUR = 1 }
+LU = { NUR = 1 }
+GB = { NUR = 1 }
+IE = { NUR = 1 }
+DK = { NUR = 1 }
+SE = { NUR = 1 }
+NO = { NUR = 1 }
+FI = { NUR = 1 }
+
+# Transit by road, thousand t. The trade between two countries (Comext 2022) times the share of the routes through the country gives the pattern;
+# `pairs` are published values, `groups` the published sums of the pairs not named before (first group that fits; "*": all).
+[road_transit]
+status = "published"
+source = "STATISTIK AUSTRIA, Verkehrsstatistik 2023 (country pairs and sums of the transit), scaled to the total of 2024 (Gueterverkehr auf Oesterreichs Strassen 2024)."
+total = 76356.0
+pairs = [["IT", "DE", 13300], ["IT", "PL", 5200], ["IT", "CZ", 2500], ["DE", "IT", 12000], ["DE", "HU", 2500], ["DE", "SI", 1500]]
+least_share = 0.05
+groups = [
+  { from = ["DE"], to = ["RO", "BG"], kt = 1400 },
+  { from = ["IT"], to = ["*"], kt = 3900 },
+  { from = ["DE"], to = ["*"], kt = 2400 },
+  { from = ["PL", "CZ", "SK", "HU", "RO", "BG"], to = ["IT"], kt = 8200 },
+  { from = ["PL", "CZ", "SK", "HU", "RO", "BG"], to = ["DE"], kt = 6800 },
+  { from = ["PL", "CZ", "SK", "HU", "RO", "BG"], to = ["*"], kt = 8400 },
+  { from = ["*"], to = ["*"], kt = 15436 },
+]
+
+# Railway, thousand t of 2024. `states`: share of one state in the trade over the border; the others follow their heavy industry.
+[rail]
+status = "published"
+source = "Eurostat rail_go_total and Statistik Austria, Schienengueterverkehr 2024 (totals, mean distance); share of Styria from the railway report of the state. The four nodes without rail freight: judgement."
+national_total = 27513.0
+national_mean_km = 154.4
+inbound_total = 20928.0
+outbound_total = 16762.0
+transit_total = 29201.0
+known_state = 6
+known_inbound = 0.198
+known_outbound = 0.152
+border_decay_km = 300.0
+without = ["OPU", "MUR", "OWA", "FUS"]
+# Codes of the statistics that stand for another country here.
+aliases = { RS = "XS", NO = "SE", LV = "LT", EE = "LT", MK = "GR", AL = "GR", MD = "RO", RU = "UA", BY = "PL", UK = "GB", LI = "CH" }
+# Industries that load and unload railway freight, and their group of goods (NST 2007).
+products = { "A01" = 1, "A02" = 1, "B" = 3, "C16" = 6, "C17" = 6, "C19" = 7, "C20" = 8, "C23" = 9, "C24" = 10, "C28" = 11, "C29" = 12, "E37-39" = 14 }
+
+# Danube, thousand t of 2023: from and to the east and the west, transit, within the country; share of the ports by node.
+[water]
+status = "published"
+source = "STATISTIK AUSTRIA, Verkehrsstatistik 2023: overview 12 (types of traffic), text on the directions, tonnes by port. Edited: Enns counted at Linz, Krems at St. Poelten, the other places in proportion."
+inbound_east = 2100.0
+inbound_west = 600.0
+outbound_east = 1500.0
+outbound_west = 500.0
+transit = 925.0
+national = 363.0
+east = "BUD"
+west = "NUR"
+ports = { LNZ = 0.739, WIE = 0.219, STP = 0.042 }

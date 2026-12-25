@@ -1,8 +1,9 @@
 # Economic model with products, states and firms for Austria (docs/modules/economy.md). The rules are in
 # regions/common/economy2.toml; the tables come with a package that has the folder economy/ (pipeline step `economy`).
 
-# Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
-enabled = false
+# On: every new run has the model when its package has the tables; the player can switch it off on the page New game, and a save
+# keeps what it was made with. Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
+enabled = true
 
 # The synthetic firm network (docs/modules/economy.md, section 6b) as one switch: failures of named firms pass to their customers
 # over links with shares of their own, and the customers leave a failed supplier slowly (chains.enabled, chains.share_by_link and
@@ -16,6 +17,12 @@ firm_network = false
 # source = "..."
 [replace.firms]
 profit_tax = { value = 0.23, status = "published", source = "Corporate income tax of Austria from 2024 (Koerperschaftsteuergesetz 1988, section 22; eco-social tax reform 2022): 23 %. From knowledge, statute not re-read." }
+
+# Year of the accounts behind the tables of industries, states, trade and firms. The game shows no figures of them for earlier years.
+[structure_year]
+value = 2022
+status = "measured"
+source = "Input-output table of Austria (Eurostat naio_10_cp1700) and regional accounts of 2022."
 
 # Million people on the public water supply and on public sewers by year, for the age of the pipes.
 [networks]

@@ -3,8 +3,8 @@
 
     uv run -q --no-project python -I frontend/tools/economy_fixture.py PACKAGE OUT
 
-Copies the package PACKAGE to OUT/package and the region tables to OUT/regions, turns the model on there and writes the tables of
-the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
+Copies the package PACKAGE to OUT under its own name (the scenarios go by it) and the region tables to OUT/regions (the model on
+in each), and writes the tables of the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
 record of made-up waves, invented firms. The real tables come with a country package and stay out of git; these exist so that the
 window can be checked with every package. Nothing here is a figure of a real economy.
 """
@@ -70,6 +70,12 @@ def tables(out: Path, units: list[int]) -> None:
             cells.append((code[s], p, f"{x[s][i]:.3f}", f"{added:.3f}", f"{12 * added:.1f}", *(f"{v:.3f}" for v in demand[s][i])))
     write("cells.csv", "state,product,output_meur,value_added_meur,persons,consumption,investment,government,exports,other", cells)
     write("trade.csv", "product,from,to,share", [(p, code[a], code[b], f"{trade[a][b]:.6f}") for p in products for a in range(m) for b in range(m)])
+    # Every industry imports three products, everyone trades with the five groups of partners; three products have large firms.
+    imports = [{i: r.uniform(0.01, 0.05) for i in r.sample(range(n), 3)} for _ in range(n)]
+    write("import_coefficients.csv", "supplier,buyer,coefficient", [(products[i], products[j], f"{a:.6f}") for j, b in enumerate(imports) for i, a in b.items()])
+    shares = {"east_asia": (0.1, 0.05), "euro_area": (0.5, 0.6), "europe": (0.2, 0.2), "north_america": (0.1, 0.1), "others": (0.1, 0.05)}
+    write("partner_shares.csv", "product,group,imports,exports", [(p, g, *v) for p in products for g, v in shares.items()])
+    write("firm_sizes.csv", "product,large_firms,large_share", [(p, 20, 0.4) for p in products if p[0] == "C"])
     write("cycle.csv", "equation,regressor,lag,coefficient", [e.split() for e in re.split(r"[|\n]", EQUATIONS)])
     write("residuals.csv", ",".join(["quarter", *SHOCKS]), [(q, *(f"{r.gauss(0, 0.5):.4f}" for _ in SHOCKS)) for q in QUARTERS])
     wave = [[f"{0.8 * math.sin(k / 6 + v):.4f}" for v in range(len(VARIABLES))] for k in range(len(QUARTERS))]
@@ -89,11 +95,13 @@ def tables(out: Path, units: list[int]) -> None:
 
 def main() -> int:
     package, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
-    shutil.copytree(package, out / "package", symlinks=False)
+    shutil.copytree(package, out / package.name, symlinks=False)
     shutil.copytree(ROOT / "regions", out / "regions")
     for rules in (out / "regions").glob("*/economy2.toml"):
-        rules.write_text(re.sub(r"(?m)^enabled = false$", "enabled = true", rules.read_text()))
-    economy = out / "package/economy"
+        text = re.sub(r"(?m)^enabled = false$", "enabled = true", rules.read_text())
+        # The checks start in 1950, so the invented table counts from then on.
+        rules.write_text(re.sub(r"(\[structure_year\]\nvalue = )\d+", r"\g<1>1950", text))
+    economy = out / package.name / "economy"
     shutil.rmtree(economy, ignore_errors=True)
     economy.mkdir()
     with (package / "units.csv").open() as f:

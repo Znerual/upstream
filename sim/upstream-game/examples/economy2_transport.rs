@@ -1,0 +1,730 @@
+//! Transport links against the record and the prototype (`docs/research/transport.md`, sections 10 and 11), and their run time.
+//!
+//! ```text
+//! cargo run --release -p upstream-game --example economy2_transport -- loads INPUTS CELLS RECORDS [REFERENCE]
+//! cargo run --release -p upstream-game --example economy2_transport -- draws INPUTS CELLS
+//! cargo run --release -p upstream-game --example economy2_transport -- time PACKAGE_TRANSPORT
+//! cargo run --release -p upstream-game --example economy2_transport -- closures PACKAGE PACKAGE_TRANSPORT
+//! ```
+//! INPUTS: output of `pipeline/transport_tables.py`. CELLS: `economy/cells.csv`. RECORDS: a table `kind,name,links,value` of published tonnes
+//! (`road_kt`, `rail_kt`) and counts (`lorries_day`); the counts are not shipped. REFERENCE: a folder with the random numbers of the prototype
+//! (`draws.csv`) and its tonnes by link (`base.csv` and one file per closure); with it Rust must give the same tonnes.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::time::Instant;
+
+use upstream_game::economy2::csv::Csv;
+use upstream_game::economy2::transport::build::{Settings, Statistics, freight};
+use upstream_game::economy2::transport::closures::{Cause, ClosureState, SnowSum, Triggers};
+use upstream_game::economy2::transport::graph::{Flow, Graph, Heap, Layer, LinkSet, Mode};
+use upstream_game::economy2::transport::routes::Routes;
+use upstream_game::economy2::transport::rules::{self, TransportRules};
+use upstream_game::economy2::transport::{Transport, parse_flows, write_flows};
+use upstream_game::summary::{FloodFrequency, gev_shape_from_t3, l_moments};
+
+type Result<T> = std::result::Result<T, String>;
+
+const LORRY_T: f64 = 12.0;
+
+fn read(path: &Path) -> Result<String> {
+    std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn rules_and_region() -> Result<(TransportRules, Settings)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    Ok((
+        rules::parse(&read(&root.join("common/transport.toml"))?)?,
+        Settings::parse(&read(&root.join("austria/transport.toml"))?)?,
+    ))
+}
+
+struct Setup {
+    rules: TransportRules,
+    settings: Settings,
+    nodes: String,
+    links: String,
+    statistics: Statistics,
+}
+
+impl Setup {
+    fn new(inputs: &Path, cells: &Path) -> Result<Self> {
+        let (rules, settings) = rules_and_region()?;
+        let input = |name: &str| read(&inputs.join(name));
+        Ok(Self {
+            nodes: input("nodes.csv")?,
+            links: input("links.csv")?,
+            statistics: Statistics::parse(input, &read(cells)?)?,
+            rules,
+            settings,
+        })
+    }
+
+    fn graph(&self, settings: &Settings, draws: Option<&Csv>) -> Result<Graph> {
+        let links = settings.links(&self.links, &self.rules)?;
+        let mut g = Graph::parse(&self.nodes, &links, &self.rules)?;
+        if let Some(t) = draws {
+            // The prototype has no waterways; their factor is one.
+            let mut z = vec![0.0; t.len() * g.links.len()];
+            for name in t.header() {
+                let l = g.link(name)?;
+                for (k, x) in t.numbers(name)?.into_iter().enumerate() {
+                    z[k * g.links.len() + l] = x;
+                }
+            }
+            g.set_draws(&z, self.rules.routes.spread.value);
+        }
+        Ok(g)
+    }
+}
+
+struct Record {
+    kind: String,
+    name: String,
+    links: Vec<usize>,
+    value: f64,
+}
+
+fn records(g: &Graph, path: &Path) -> Result<Vec<Record>> {
+    let t = Csv::parse("records", &read(path)?)?;
+    let (kind, name, links, value) = (
+        t.column("kind")?,
+        t.column("name")?,
+        t.column("links")?,
+        t.numbers("value")?,
+    );
+    (0..t.len())
+        .map(|r| {
+            Ok(Record {
+                kind: t.text(r, kind).into(),
+                name: t.text(r, name).into(),
+                links: t
+                    .text(r, links)
+                    .split('+')
+                    .map(|l| g.link(l))
+                    .collect::<Result<_>>()?,
+                value: value[r],
+            })
+        })
+        .collect()
+}
+
+fn median(mut x: Vec<f64>) -> f64 {
+    x.sort_by(f64::total_cmp);
+    let n = x.len();
+    (x[(n - 1) / 2] + x[n / 2]) / 2.0
+}
+
+fn against_records(load: &[f64], records: &[Record]) {
+    let of = |r: &Record| r.links.iter().map(|l| load[*l]).sum::<f64>();
+    println!("published tonnes, Mt a year: name, record, model, ratio");
+    for r in records.iter().filter(|r| r.kind != "lorries_day") {
+        println!(
+            "  {:<8} {:<13} {:>6.2} {:>6.2} {:>5.2}",
+            r.kind,
+            r.name,
+            r.value / 1e3,
+            of(r) / 1e3,
+            of(r) / r.value
+        );
+    }
+    let ratio: Vec<f64> = records
+        .iter()
+        .filter(|r| r.kind == "lorries_day")
+        .map(|r| of(r) * 1e3 / 366.0 / LORRY_T / r.value)
+        .collect();
+    let within = |f: &dyn Fn(f64) -> bool| {
+        100.0 * ratio.iter().filter(|x| f(**x)).count() as f64 / ratio.len().max(1) as f64
+    };
+    println!(
+        "counts on {} roads: median ratio {:.2}, median deviation factor {:.2}, within 30 % {:.0} %, within a factor of 2 {:.0} %",
+        ratio.len(),
+        median(ratio.clone()),
+        median(ratio.iter().map(|x| x.max(1.0 / x)).collect()),
+        within(&|x| (x - 1.0).abs() < 0.3),
+        within(&|x| x.max(1.0 / x) < 2.0)
+    );
+}
+
+/// Largest deviation from the tonnes of the prototype on links with at least 100 thousand t, and the deviation of all tonnes.
+fn against_prototype(g: &Graph, load: &[f64], file: &Path, columns: &[&str]) -> Result<f64> {
+    let t = Csv::parse("reference", &read(file)?)?;
+    let link = t.column("link")?;
+    let mut worst = (0.0, String::new());
+    let (mut off, mut all) = (0.0, 0.0);
+    let columns: Vec<Vec<f64>> = columns
+        .iter()
+        .map(|c| t.numbers(c))
+        .collect::<Result<_>>()?;
+    let road_only = columns.len() == 1;
+    for r in 0..t.len() {
+        let l = g.link(t.text(r, link))?;
+        // Transit that never enters the country is not on the links abroad of the prototype.
+        if g.links[l].abroad || road_only && g.links[l].mode != Mode::Road {
+            continue;
+        }
+        let want: f64 = columns.iter().map(|c| c[r]).sum();
+        off += (load[l] - want).abs();
+        all += want;
+        let e = (load[l] / want - 1.0).abs();
+        if want > 100.0 && e > worst.0 {
+            worst = (e, g.links[l].id.clone());
+        }
+    }
+    println!(
+        "against the prototype: largest deviation on a link {:.2} % ({}), all links {:.2} %",
+        100.0 * worst.0,
+        worst.1,
+        100.0 * off / all
+    );
+    Ok(worst.0)
+}
+
+/// Flows whose transit has the share through the country of another graph (other tolls).
+fn with_transit_of(flows: &[Flow], old: &Graph, new: &Graph) -> Vec<Flow> {
+    let n = old.nodes.len();
+    let (_, a) = old.pairs(Layer::RoadTransit);
+    let (_, b) = new.pairs(Layer::RoadTransit);
+    let scale = |f: &Flow| {
+        let p = f.from * n + f.to;
+        if b[p] > 0.02 { a[p] / b[p] } else { 0.0 }
+    };
+    flows
+        .iter()
+        .filter(|f| f.layer.mode() == Mode::Road)
+        .map(|f| Flow {
+            kt: if f.layer == Layer::RoadTransit {
+                f.kt * scale(f)
+            } else {
+                f.kt
+            },
+            ..*f
+        })
+        .collect()
+}
+
+fn closed(g: &Graph, title: &str, link: &str, days: f64, flows: &[Flow]) -> Result<Vec<f64>> {
+    let r = Routes::new(g, flows);
+    let l = g.link(link)?;
+    let set = LinkSet::of(&[l]);
+    let (before, after) = (r.loads(g, &LinkSet::default()), r.loads(g, &set));
+    let (meur, cut) = r.detours(g, &set).total(&r.pairs);
+    println!(
+        "\n{title}: {:.2} Mt a year, extra cost EUR {:.1} per t diverted, EUR {:.1} M in {days:.0} days, without a route {:.0} kt a year",
+        before[l] / 1e3,
+        meur * 1e3 / before[l],
+        meur * days / 365.0,
+        cut
+    );
+    let mut change: Vec<(f64, usize)> = (0..g.links.len())
+        .filter(|i| *i != l && g.links[*i].mode == g.links[l].mode)
+        .map(|i| (after[i] - before[i], i))
+        .collect();
+    change.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
+    for (kt, i) in change.iter().take(10) {
+        println!(
+            "  {:<13} {:>+7.2} Mt {:>+4.0} % {:>+6.0} lorries a day",
+            g.links[*i].id,
+            kt / 1e3,
+            100.0 * kt / before[l],
+            kt * 1e3 / 366.0 / LORRY_T
+        );
+    }
+    Ok(after)
+}
+
+fn loads(args: &[String]) -> Result<()> {
+    let [inputs, cells, table, rest @ ..] = args else {
+        return Err("loads INPUTS CELLS RECORDS [REFERENCE]".into());
+    };
+    let mut s = Setup::new(Path::new(inputs), Path::new(cells))?;
+    let reference = rest.first().map(Path::new);
+    if reference.is_some() {
+        // The prototype keeps the smallest flows.
+        s.rules.freight.least_kt.value = 0.0;
+    }
+    let draws = match reference {
+        Some(d) => Some(Csv::parse("draws.csv", &read(&d.join("draws.csv"))?)?),
+        None => None,
+    };
+    let g = s.graph(&s.settings, draws.as_ref())?;
+    let (flows, fit) = freight(&g, &s.settings, &s.statistics, &s.rules)?;
+    println!("{fit:?}");
+    let load = Routes::new(&g, &flows).loads(&g, &LinkSet::default());
+    against_records(&load, &records(&g, Path::new(table))?);
+    let water: f64 = g
+        .links
+        .iter()
+        .zip(&load)
+        .filter(|(l, _)| l.mode == Mode::Water && !l.abroad)
+        .map(|(l, kt)| l.km * kt / 1e3)
+        .sum();
+    println!("Danube at home: {water:.0} million tkm");
+    let mut worst: f64 = 0.0;
+    if let Some(d) = reference {
+        worst = against_prototype(&g, &load, &d.join("base.csv"), &["road", "rail"])?;
+    }
+    let mut old = s.settings.clone();
+    old.tolls.motorway_eur_km = 0.0;
+    old.tolls.higher_eur_km = 0.0;
+    old.tolls.abroad_eur_km.values_mut().for_each(|x| *x = 0.0);
+    let free = s.graph(&old, draws.as_ref())?;
+    let before = with_transit_of(&flows, &g, &free);
+    let cases = [
+        (
+            "Gleinalm tunnel, June 2024",
+            "road:LEO-GRZ",
+            30.0,
+            "Gleinalm_tunnel.csv",
+            &g,
+            &flows,
+        ),
+        (
+            "Arlberg road tunnel 2024",
+            "road:LAN-BLU",
+            221.0,
+            "Arlberg_road_tunnel_2024.csv",
+            &g,
+            &flows,
+        ),
+        (
+            "Tauern motorway 1999, no toll per km then",
+            "road:BHF-MUR",
+            92.0,
+            "Tauern_motorway_1999.csv",
+            &free,
+            &before,
+        ),
+        (
+            "Felbertauern 2013",
+            "road:MIT-LIE",
+            77.0,
+            "Felbertauern_2013.csv",
+            &g,
+            &flows,
+        ),
+    ];
+    for (title, link, days, file, g, flows) in cases {
+        let after = closed(g, title, link, days, flows)?;
+        if let Some(d) = reference {
+            worst = worst.max(against_prototype(g, &after, &d.join(file), &["after"])?);
+        }
+    }
+    if worst > 0.01 {
+        return Err(format!("{:.1} % from the prototype", 100.0 * worst));
+    }
+    Ok(())
+}
+
+/// Error of the results by number of draws, against many draws.
+fn draws(args: &[String]) -> Result<()> {
+    let [inputs, cells] = args else {
+        return Err("draws INPUTS CELLS".into());
+    };
+    let s = Setup::new(Path::new(inputs), Path::new(cells))?;
+    let g = s.graph(&s.settings, None)?;
+    // The tonnes are fixed: only the routes change with the draws.
+    let (flows, _) = freight(&g, &s.settings, &s.statistics, &s.rules)?;
+    let run = |draws: usize, seed: u64| -> Result<Vec<Vec<f64>>> {
+        let mut rules = s.rules.clone();
+        rules.routes.draws.value = draws;
+        rules.routes.seed.value = seed;
+        let g = Graph::parse(&s.nodes, &s.settings.links(&s.links, &rules)?, &rules)?;
+        let r = Routes::new(&g, &flows);
+        let mut out = vec![r.loads(&g, &LinkSet::default())];
+        let mut cost = Vec::new();
+        for (l, link) in g.links.iter().enumerate() {
+            if !link.abroad && link.mode != Mode::Water {
+                cost.push(r.compute(&g, &LinkSet::of(&[l])).total(&r.pairs).0);
+            }
+        }
+        out.push(cost);
+        Ok(out)
+    };
+    let truth = run(4000, 1)?;
+    println!(
+        "draws: median and 90 % error of the tonnes of links from 1 Mt a year, and of the cost of closing one link (from EUR 10 M a year), %"
+    );
+    for n in [10, 20, 30, 50, 100, 200] {
+        let mut errors = [Vec::new(), Vec::new()];
+        for seed in 0..5 {
+            let x = run(n, 1000 + seed)?;
+            for k in 0..2 {
+                let least = [1000.0, 10.0][k];
+                errors[k].extend(
+                    x[k].iter()
+                        .zip(&truth[k])
+                        .filter(|(_, t)| **t > least)
+                        .map(|(x, t)| 100.0 * (x / t - 1.0).abs()),
+                );
+            }
+        }
+        let q = |v: &mut Vec<f64>, p: f64| {
+            v.sort_by(f64::total_cmp);
+            v[(p * (v.len() - 1) as f64) as usize]
+        };
+        let [a, b] = &mut errors;
+        println!(
+            "{n:>4}: {:>5.1} {:>5.1} | {:>5.1} {:>5.1}",
+            q(a, 0.5),
+            q(a, 0.9),
+            q(b, 0.5),
+            q(b, 0.9)
+        );
+    }
+    Ok(())
+}
+
+fn ms(t: Instant) -> f64 {
+    t.elapsed().as_secs_f64() * 1e3
+}
+
+/// Run time on one thread.
+fn time(args: &[String]) -> Result<()> {
+    let [dir] = args else {
+        return Err("time PACKAGE_TRANSPORT".into());
+    };
+    let (rules, _) = rules_and_region()?;
+    let t0 = Instant::now();
+    let t = Transport::load(Path::new(dir), rules)?;
+    println!(
+        "load with the routes without closures: {:.1} ms; {} draws, {} pairs",
+        ms(t0),
+        t.graph.draws,
+        t.routes.pairs.len()
+    );
+    let origins: std::collections::BTreeSet<(Layer, usize)> =
+        t.routes.pairs.iter().map(|p| (p.layer, p.source)).collect();
+    let mut heap = Heap::default();
+    let t0 = Instant::now();
+    for k in 0..t.graph.draws {
+        for (layer, s) in &origins {
+            std::hint::black_box(t.graph.tree(*layer, k, *s, &LinkSet::default(), &mut heap));
+        }
+    }
+    println!(
+        "{} origins and layers: {:.3} ms per draw for all",
+        origins.len(),
+        ms(t0) / t.graph.draws as f64
+    );
+    let home: Vec<usize> = (0..t.graph.links.len())
+        .filter(|l| !t.graph.links[*l].abroad)
+        .collect();
+    let mut one: Vec<(f64, usize, usize)> = home
+        .iter()
+        .map(|l| {
+            let t0 = Instant::now();
+            let d = t.routes.compute(&t.graph, &LinkSet::of(&[*l]));
+            (ms(t0), d.routed, *l)
+        })
+        .collect();
+    one.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let last = one[one.len() - 1];
+    println!(
+        "one closed link: median {:.2} ms, 90 % {:.2} ms, longest {:.2} ms ({}, {} trees)",
+        one[one.len() / 2].0,
+        one[one.len() * 9 / 10].0,
+        last.0,
+        t.graph.links[last.2].id,
+        last.1
+    );
+    // Sets of links in a fixed mixed order.
+    for size in [3, 10, 30] {
+        let sets: Vec<LinkSet> = (0..20)
+            .map(|k| {
+                let pick: Vec<usize> = (0..size)
+                    .map(|i| home[(k * 7919 + i * 104_729 + k * i * 31) % home.len()])
+                    .collect();
+                LinkSet::of(&pick)
+            })
+            .collect();
+        let t0 = Instant::now();
+        for s in &sets {
+            std::hint::black_box(t.routes.compute(&t.graph, s));
+        }
+        println!(
+            "{size} closed links: mean {:.2} ms",
+            ms(t0) / sets.len() as f64
+        );
+    }
+    let set = LinkSet::of(&home[..3]);
+    t.routes.detours(&t.graph, &set);
+    let t0 = Instant::now();
+    for _ in 0..1000 {
+        std::hint::black_box(t.routes.detours(&t.graph, &set));
+    }
+    println!("a set from the store: {:.5} ms", ms(t0) / 1000.0);
+    let again = parse_flows(&t.graph, &write_flows(&t.graph, &t.flows))?;
+    if again.len() != t.flows.len() {
+        return Err("flows are lost in writing".into());
+    }
+    Ok(())
+}
+
+/// Annual maxima by unit from the record of floods of the package.
+fn flood_record(path: &Path) -> Result<Vec<Vec<f64>>> {
+    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let short = "flood_record.bin: too short";
+    let mut at = 0;
+    for _ in 0..2 {
+        at += b[at..].iter().position(|x| *x == b'\n').ok_or(short)? + 1;
+    }
+    let mut take = |n: usize| {
+        at += n;
+        b.get(at - n..at).ok_or(short)
+    };
+    let word = |x: &[u8]| x.iter().rev().fold(0usize, |s, b| s << 8 | usize::from(*b));
+    let units = word(take(4)?);
+    (0..units)
+        .map(|_| {
+            let n = word(take(4)?);
+            Ok(take(8 * n)?
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|c| f64::from_le_bytes(*c))
+                .collect())
+        })
+        .collect()
+}
+
+/// Triggers and closures of the record of weather, by season.
+fn closures(args: &[String]) -> Result<()> {
+    let [package, dir] = args else {
+        return Err("closures PACKAGE PACKAGE_TRANSPORT".into());
+    };
+    let package = Path::new(package);
+    let (rules, _) = rules_and_region()?;
+    let t = Transport::load(Path::new(dir), rules)?;
+    let r = &t.rules.closures;
+    let units = Csv::parse("units.csv", &read(&package.join("units.csv"))?)?;
+    let (elevation, area) = (
+        units.numbers("mean_elevation_m")?,
+        units.numbers("area_km2")?,
+    );
+    let n = units.len();
+    let hazards = upstream_sim::hazards::HazardParams::from_toml(&read(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions/common/hazards.toml"),
+    )?)?;
+    let dates = read(&package.join("dates.txt"))?;
+    let dates: Vec<(i32, u32, u32)> = dates
+        .split_whitespace()
+        .map(|d| {
+            let p: Vec<i32> = d.split('-').map(|x| x.parse().unwrap_or(0)).collect();
+            (p[0], p[1] as u32, p[2] as u32)
+        })
+        .collect();
+    let forcing = std::fs::read(package.join("forcing.f32")).map_err(|e| e.to_string())?;
+    let columns = forcing.len() / 4 / dates.len() / n;
+    let value = |day: usize, u: usize, c: usize| {
+        let i = 4 * ((day * n + u) * columns + c);
+        f64::from(f32::from_le_bytes(std::array::from_fn(|k| forcing[i + k])))
+    };
+    let first = dates
+        .iter()
+        .position(|d| d.0 >= 1961)
+        .ok_or("no days from 1961 on")?;
+    let years = (dates.len() - first) as f64 / 365.25;
+    let (mut snow, mut rain) = (SnowSum::default(), vec![[0.0; 3]; n]);
+    let mut all = Triggers::default();
+    for (day, date) in dates.iter().enumerate() {
+        let mut fall = vec![0.0; n];
+        for u in 0..n {
+            let (mm, air) = (
+                value(day, u, 0),
+                (value(day, u, 1) + value(day, u, 2)) / 2.0,
+            );
+            let frozen = air < hazards.snow_below_c;
+            fall[u] = if frozen { mm } else { 0.0 };
+            rain[u].rotate_left(1);
+            rain[u][2] = if frozen { 0.0 } else { mm };
+            if day >= first
+                && !frozen
+                && mm > 0.0
+                && hazards.debris_months.contains(&date.1)
+                && elevation[u] >= hazards.debris_min_elevation_m
+                && upstream_sim::hazards::debris_rain(&rain[u], area[u], &hazards).is_some()
+            {
+                all.debris.push((day as i32, u as u32));
+            }
+        }
+        for u in snow.step(&fall, &elevation, r) {
+            if day >= first {
+                all.snow.push((day as i32, u));
+            }
+        }
+    }
+    let links: Vec<usize> = (0..t.graph.links.len())
+        .filter(|l| !t.graph.links[*l].abroad && t.graph.links[*l].mode != Mode::Water)
+        .collect();
+    // Open km that the debris flows of June 2013 met: every unit once.
+    let of_june: std::collections::BTreeSet<u32> = all
+        .debris
+        .iter()
+        .filter(|(d, _)| {
+            let (y, m, k) = dates[*d as usize];
+            y == 2013 && (m == 5 && k == 31 || m == 6 && k <= 4)
+        })
+        .map(|x| x.1)
+        .collect();
+    let mut open = [0.0; 2];
+    let table = Csv::parse(
+        "link_units.csv",
+        &read(&Path::new(dir).join("link_units.csv"))?,
+    )?;
+    let (unit, km, link) = (
+        table.numbers("unit")?,
+        table.numbers("open_km")?,
+        table.column("link")?,
+    );
+    for row in 0..table.len() {
+        if of_june.contains(&(unit[row] as u32)) && km[row] > r.least_open_km.value {
+            match t.graph.links[t.graph.link(table.text(row, link))?].mode {
+                Mode::Road => open[0] += km[row],
+                Mode::Rail => open[1] += km[row],
+                Mode::Water => {}
+            }
+        }
+    }
+    println!(
+        "June 2013: debris-flow rule met in {} units with {:.0} km of road and {:.0} km of railway in the open; the five lines known to be \
+         hit give {:.3} hits per km",
+        of_june.len(),
+        open[0],
+        open[1],
+        5.0 / (open[0] + open[1])
+    );
+    // Floods: the largest flow of the year, on 1 July.
+    let record = flood_record(&package.join("cache/flood_record.bin"))?;
+    let last_year = dates[dates.len() - 1].0;
+    let mut floods: BTreeMap<i32, BTreeMap<u32, (f64, f64)>> = BTreeMap::new();
+    for (u, maxima) in record.iter().enumerate() {
+        let fit = l_moments(maxima)
+            .and_then(|m| FloodFrequency::fit_l_moments(maxima, gev_shape_from_t3(m.2)));
+        let Some(fit) = fit else { continue };
+        for (i, q) in maxima.iter().enumerate() {
+            let year = last_year - (maxima.len() - 1 - i) as i32;
+            if year >= 1961
+                && let Some(day) = dates.iter().position(|d| *d == (year, 7, 1))
+            {
+                floods
+                    .entry(year)
+                    .or_default()
+                    .insert(u as u32, (fit.return_period(*q), day as f64));
+            }
+        }
+    }
+    let seeds = 20;
+    let mut by_cause: BTreeMap<Cause, (f64, f64)> = BTreeMap::new();
+    let mut arlberg = (0.0, 0.0);
+    let mut danube = 0.0;
+    let mut seasons: Vec<(f64, usize, f64)> = Vec::new();
+    for seed in 0..seeds {
+        let mut s = ClosureState::new(seed);
+        let mut day = first;
+        while day + 91 <= dates.len() {
+            let inside = |d: &i32| (day..day + 91).contains(&(*d as usize));
+            let trigger = Triggers {
+                debris: all
+                    .debris
+                    .iter()
+                    .copied()
+                    .filter(|x| inside(&x.0))
+                    .collect(),
+                snow: all.snow.iter().copied().filter(|x| inside(&x.0)).collect(),
+                floods: floods
+                    .get(&dates[day].0)
+                    .into_iter()
+                    .chain(floods.get(&dates[day + 90].0))
+                    .flatten()
+                    .filter(|(_, (_, d))| inside(&(*d as i32)))
+                    .map(|(u, x)| (*u, *x))
+                    .collect(),
+            };
+            let old = s.closures.len();
+            s.add(&t.graph, &t.exposure, &trigger, r);
+            for c in &s.closures[old..] {
+                let l = usize::from(c.link);
+                if t.graph.links[l].mode == Mode::Water {
+                    danube += 1.0;
+                    continue;
+                }
+                let e = by_cause.entry(c.cause).or_default();
+                e.0 += 1.0;
+                e.1 += c.until - c.from;
+                if t.graph.links[l].id == "rail:LAN-BLU" && c.cause == Cause::Snow {
+                    arlberg.0 += 1.0;
+                    arlberg.1 += c.until - c.from;
+                }
+            }
+            let sets = s.sets(day as f64, r.most_sets.value);
+            let t0 = Instant::now();
+            let mut meur = 0.0;
+            for set in &sets {
+                meur += t
+                    .routes
+                    .compute(&t.graph, &set.links)
+                    .total(&t.routes.pairs)
+                    .0
+                    * set.days()
+                    / 365.0;
+            }
+            seasons.push((ms(t0), sets.len(), meur));
+            day += 91;
+            s.forget(day as f64);
+        }
+    }
+    let part = seeds as f64 * years;
+    println!(
+        "closures {:.0} years, {seeds} seeds, {} links by road and rail",
+        years,
+        links.len()
+    );
+    for (cause, (count, days)) in &by_cause {
+        println!(
+            "  {cause:?}: {:.4} a year and link, {:.2} in the country, mean {:.1} days",
+            count / part / links.len() as f64,
+            count / part,
+            days / count
+        );
+    }
+    println!(
+        "  Arlberg railway by snow: {:.2} closures and {:.1} days a year; Danube sections by flood {:.2} a year",
+        arlberg.0 / part,
+        arlberg.1 / part,
+        danube / part
+    );
+    let with = seasons.iter().filter(|s| s.1 > 0).count();
+    let mut time: Vec<f64> = seasons.iter().filter(|s| s.1 > 0).map(|s| s.0).collect();
+    time.sort_by(f64::total_cmp);
+    let mut cost: Vec<f64> = seasons.iter().map(|s| s.2).collect();
+    cost.sort_by(f64::total_cmp);
+    let q = |v: &[f64], p: f64| v[(p * (v.len() - 1) as f64) as usize];
+    println!(
+        "seasons with closures {:.0} %; routing in these: median {:.1} ms, 95 % {:.1} ms, longest {:.1} ms",
+        100.0 * with as f64 / seasons.len() as f64,
+        q(&time, 0.5),
+        q(&time, 0.95),
+        q(&time, 1.0)
+    );
+    println!(
+        "extra cost of a season: mean EUR {:.2} M, median {:.2}, 95 % {:.1}, 99 % {:.1}, largest {:.1}",
+        cost.iter().sum::<f64>() / cost.len() as f64,
+        q(&cost, 0.5),
+        q(&cost, 0.95),
+        q(&cost, 0.99),
+        q(&cost, 1.0)
+    );
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.split_first() {
+        Some((a, rest)) if a == "loads" => loads(rest),
+        Some((a, rest)) if a == "draws" => draws(rest),
+        Some((a, rest)) if a == "time" => time(rest),
+        Some((a, rest)) if a == "closures" => closures(rest),
+        _ => Err("loads, draws, time or closures".into()),
+    }
+}

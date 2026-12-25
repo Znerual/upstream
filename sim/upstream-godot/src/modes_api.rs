@@ -6,7 +6,7 @@ use std::path::Path;
 
 use godot::prelude::*;
 use upstream_game::modes::{
-    self, Mode, ModeTables, ObjectiveState, Phase, RunSetup, SandboxLevers,
+    self, EconomyModel, Mode, ModeTables, ObjectiveState, Phase, RunSetup, SandboxLevers,
 };
 use upstream_sim::amoc::Collapse;
 
@@ -140,7 +140,8 @@ impl UpstreamActions {
     /// What the start screen offers for the package in `dir`: `campaigns` (`end_year`, `name`,
     /// `note`), `scenarios` (`id`, `title`, `start_year`, `end_year`, `briefing`, `task`,
     /// `objectives`, `sources` with `text` and `url`, `blocked`: empty or why not), `sandbox`
-    /// (ranges, `paths`, `note`), `first_year` and `available` (false for a
+    /// (ranges, `paths`, `note`), `economy` (`offered`: the region has the economic model; `missing`: empty or why this
+    /// package cannot run it), `first_year` and `available` (false for a
     /// landscape package without people). `error` is set when the tables cannot be read.
     #[func]
     fn modes_info(&self, dir: GString, regions_dir: GString, region: GString) -> VarDictionary {
@@ -247,6 +248,15 @@ impl UpstreamActions {
             .collect();
         s.set("paths", &paths);
         d.set("sandbox", &s);
+        match run::economy_offer(regions, &region.to_string(), dir) {
+            Ok((offered, missing)) => {
+                let mut e = VarDictionary::new();
+                e.set("offered", offered);
+                e.set("missing", &g(missing));
+                d.set("economy", &e);
+            }
+            Err(e) => d.set("error", &g(&e)),
+        }
         d
     }
 
@@ -254,7 +264,7 @@ impl UpstreamActions {
     /// `end_year` (campaign, 0: the longest), `scenario` (id), and for the sandbox `warming_k`,
     /// `emissions_path`, `demand_factor`, `free_money`, `free_capital`, `all_knowledge`, `amoc`
     /// (a collapse of the Atlantic circulation), `amoc_year`, `amoc_strength` (share lost, 0 to 1).
-    /// `simple_elections`: no camps, programmes and coalitions.
+    /// `simple_elections`: no camps, programmes and coalitions. `economy`: the economic model, on when missing.
     /// Returns "" or why the choice is not valid; the load checks it against the package.
     #[func]
     fn configure_run(&mut self, d: VarDictionary) -> GString {
@@ -272,6 +282,7 @@ impl UpstreamActions {
             seed: 0,
             levers: levers_of(&d),
             simple_elections: flag(&d, "simple_elections"),
+            economy: EconomyModel::from_on(!d.contains_key("economy") || flag(&d, "economy")),
         };
         GString::new()
     }

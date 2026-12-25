@@ -49,6 +49,8 @@ const HEADER: &str = "upstream flood record 1\n";
 const DIR: &str = "cache";
 /// Optional folder of the economic model (`upstream_game::economy2`).
 const ECONOMY: &str = "economy";
+/// Optional folder of the transport links (`upstream_game::economy2::transport`).
+const TRANSPORT: &str = "transport";
 const FILE: &str = "flood_record.bin";
 /// The usual water of the units from the same run ([`crate::explain::normals`]), same key and format:
 /// the rows of [`crate::explain::normals::Normals::to_rows`] in the place of the maxima.
@@ -179,8 +181,8 @@ fn files(dir: &Path) -> Option<Vec<(String, u64, u128)>> {
                 .ok()?
                 .to_string_lossy()
                 .replace('\\', "/");
-            // The tables of the economic model cannot change the water of the record.
-            if rel == DIR || rel == ECONOMY {
+            // The tables of the economic model and of the transport links cannot change the water of the record.
+            if rel == DIR || rel == ECONOMY || rel == TRANSPORT {
                 continue;
             }
             let meta = fs::metadata(&p).ok()?;

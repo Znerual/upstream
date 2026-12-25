@@ -10,6 +10,10 @@ const Audio := preload("res://scripts/audio.gd")
 const Music := preload("res://scripts/music.gd")
 ## Licences a recording may have (no share-alike, non-commercial or no-derivatives terms).
 const LICENCES := ["CC0 1.0", "Public domain", "CC BY 3.0", "CC BY 4.0"]
+## The piece that the levels are compared with, of middle loudness. The first seconds of the quietest pieces (dvorak-romanza,
+## grieg-morning: peaks of -18 to -23 dB) are no louder than the interlude "the river" (-19 to -22 dB) and quieter than the
+## height of "wind in the trees" (-16 dB), so no interlude is quieter than every passage of the music.
+const FIRST_PIECE := "bach-prelude-c"
 
 var _failed := 0
 
@@ -376,6 +380,10 @@ func _live_music() -> void:
 	var music = audio._music
 	audio.apply_settings(Audio.load_settings("user://does_not_exist.cfg"))
 	_expect(music.playing == "" and music._pause > 0.0, "the game starts with a silence")
+	# The same piece and the same places in the recordings in every run: the levels below must not depend on chance.
+	music._rng.seed = 1
+	audio._rng.seed = 1
+	music._queue = [FIRST_PIECE] + music.pieces.keys().filter(func(id): return id != FIRST_PIECE)
 	var river := await _measure(1.5)
 	var box := VBoxContainer.new()
 	root.add_child(box)
@@ -390,7 +398,7 @@ func _live_music() -> void:
 	await process_frame
 	await process_frame
 	var first: String = music.playing
-	_expect(first != "", "skip in a silence starts a piece")
+	_expect(first == FIRST_PIECE, "skip in a silence starts the next piece")
 	print("  start of %s: %.0f ms" % [first, (Time.get_ticks_usec() - before) / 1000.0])
 	_expect(_shows(box, music.pieces[first]["title"]), "the piece in play is named")
 	for piece in music.pieces.values():
@@ -413,9 +421,19 @@ func _live_music() -> void:
 	_expect(music._pause >= Music.REST[0] and audio._resting, "a rest follows a set")
 	_expect(_shows(box, music.rest_title), "the rest is named")
 	await create_timer(Audio.LIFT_IN + 1.0).timeout
-	var forward := await _measure(2.0)
-	print("  %s: %.1f dB, river under the music %.1f dB (peaks, left)" % [music.rest_title, forward, river])
-	_expect(forward > river + 3.0 and forward < loud, "the rest is louder than the bed and quieter than the music")
+	_expect(audio._lift == 1.0, "the layers of the rest have come forward")
+	# Every interlude, not only the one that was drawn, each with its full weather and without the single rolls of thunder.
+	audio._far_thunder.clear()
+	for id in Audio.SCENES:
+		audio._scene = id
+		audio._rest_time = 0.5 * audio._rest_length
+		audio._scene_weather = 1.0
+		audio._retarget()
+		audio._gain.merge(audio._target, true)
+		await create_timer(0.5).timeout
+		var forward := await _measure(2.0)
+		print("  %s: %.1f dB, river under the music %.1f dB (peaks, left)" % [Audio.SCENES[id]["title"], forward, river])
+		_expect(forward > river + 3.0 and forward < loud, "%s: louder than the bed and quieter than the music (%.1f dB)" % [id, forward])
 	music.skip()
 	await create_timer(Audio.LIFT_OUT + 1.0).timeout
 	_expect(audio._scene == "" and audio._target["river"] < -9.0, "the river goes back under the next piece")
