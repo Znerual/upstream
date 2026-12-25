@@ -53,9 +53,25 @@ National table: `x_i = sum_j a_ij x_j + sum_k d_ik` with domestic coefficients `
 - Output of product `i` in state `s`: national output times local employment; where that is secret, the national remainder is spread by the value added of the section. Every
   group of sections is then scaled to the value added of the regional accounts.
 - Self-supply: augmented Flegg location quotient, `FLQ = CILQ * lambda`, `lambda = [log2(1 + size_s / size)]^delta`, `delta = 0.3` (Flegg et al.; a usual value, not tested for Austria).
-- Trade between states: gravity prior with the distance to the power of -1, fitted to supply and use by RAS.
+- Trade between states: gravity prior with the distance to the power of -1, fitted to supply and use by RAS (other priors: section 2a).
 
-There is no survey of the trade between the states, so this part is an estimate without a check. The largest imbalance of the national table is 0.08 million EUR.
+The largest imbalance of the national table is 0.08 million EUR.
+
+## 2a. Trade between the states against published tables (`trade.rs`)
+
+No measured table of the trade between the states is open to a program (the freight tables of Statistik Austria by state of loading and unloading are in the interactive database only). The estimate was compared with two published estimates
+(validation entry "trade between the states against published tables", `examples/economy2_trade.rs`):
+
+| Target | Present method | Best other candidate |
+|---|---|---|
+| Trade between the NUTS 2 regions of 2013 (PBL; ten groups, from freight statistics): purchases given to another origin | 23.1 % | 9.8 % held out, with exponents fitted by group (delta 0 to 0.4, distance 0.25 to 1.25) |
+| Regional tables of the nine states (Rokicki et al. 2021; offline): share of the domestic sales to other states, error by state | 2.7 points (mean 40.3 against 37.6 %) | 17.2 points with those fitted exponents; 5.1 with the radiation model |
+| The same tables, share of the domestic inputs from other states, error by state | 3.5 points (39.2 against 35.6 %) | 2.9 with the distance to the power -2 |
+
+- The two targets disagree on the self-supply of a state (80 % in the first, about 63 % in the second). The Austrian tables decide: **delta 0.3 and the distance exponent 1 stay**, now with a check of the level by state.
+- By product the estimate is weak in every variant: the sales of a product of a state to the other states correlate with the Austrian tables with 0.2 to 0.3. The model knows how much a state trades with the others, not which product.
+- `[split] trade_prior` (`gravity`, `table`, `radiation`) and `exponents` (by product or prefix) choose another prior when the package is built; `table` reads `state_trade.csv` of the inputs. With the table of PBL the loss of a flood in one state is 0.84 to 0.91 times
+  the direct loss instead of 0.74 to 0.87, because the other states replace less.
 
 ## 3. Business cycle (`cycle.rs`, `estimate.rs`)
 
@@ -333,7 +349,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 
 ## 10. Limits
 
-- Trade between the states, the sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
+- The trade between the states is checked against two published estimates that disagree, not against a measurement; by product it is weak (section 2a). The sizes of most foreign subsidiaries and the behaviour of named firms have no check against data.
 - The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
 - Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).

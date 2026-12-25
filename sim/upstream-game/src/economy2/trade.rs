@@ -44,13 +44,10 @@ impl Table {
         let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
         for r in 0..t.len() {
             let name = t.text(r, g);
-            let k = groups
-                .iter()
-                .position(|x| x.0 == name)
-                .unwrap_or_else(|| {
-                    groups.push((name.to_string(), vec![0.0; m * m]));
-                    groups.len() - 1
-                });
+            let k = groups.iter().position(|x| x.0 == name).unwrap_or_else(|| {
+                groups.push((name.to_string(), vec![0.0; m * m]));
+                groups.len() - 1
+            });
             groups[k].1[state(from[r])? * m + state(to[r])?] += v[r];
         }
         Ok(Self { groups })
@@ -141,7 +138,10 @@ impl Split {
         let mut used: Vec<f64> = (0..m)
             .map(|s| {
                 let inter: f64 = (0..n).map(|j| a[i * n + j] * self.output[s * n + j]).sum();
-                let home: f64 = [0, 1, 2, 4].iter().map(|k| self.demand[*k][s * n + i]).sum();
+                let home: f64 = [0, 1, 2, 4]
+                    .iter()
+                    .map(|k| self.demand[*k][s * n + i])
+                    .sum();
                 (inter + home).max(0.0)
             })
             .collect();
@@ -185,7 +185,9 @@ mod tests {
         };
         p.replace("C24", &position, &supply, &demand, &mut k);
         // Purchases of the first state by the shares of the table; a state without a column keeps the prior.
-        assert!((k[0] - 12.0).abs() < 1e-12 && (k[3] - 6.0).abs() < 1e-12 && (k[6] - 2.0).abs() < 1e-12);
+        assert!(
+            (k[0] - 12.0).abs() < 1e-12 && (k[3] - 6.0).abs() < 1e-12 && (k[6] - 2.0).abs() < 1e-12
+        );
         assert!((k[2] - 1.0).abs() < 1e-12);
         p.replace("F", &position, &supply, &demand, &mut k);
         assert!((k[0] - 12.0).abs() < 1e-12);

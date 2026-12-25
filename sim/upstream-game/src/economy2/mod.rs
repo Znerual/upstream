@@ -27,9 +27,9 @@ pub mod rules;
 pub mod shock;
 pub mod split;
 pub mod tables;
-pub mod trade;
 #[cfg(test)]
 mod tests;
+pub mod trade;
 pub mod water;
 pub mod work_costs;
 

@@ -106,6 +106,22 @@ pub struct CycleRules {
 pub struct SplitRules {
     pub location_quotient_exponent: Sourced<f64>,
     pub distance_exponent: Sourced<f64>,
+    /// What spreads the trade between the states before the fit to supply and use (`trade.rs`).
+    pub trade_prior: Sourced<TradePrior>,
+    /// Exponents `[location quotient, distance]` by product or prefix that replace the two above.
+    pub exponents: Sourced<BTreeMap<String, (f64, f64)>>,
+}
+
+/// Prior of the trade between the states.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TradePrior {
+    /// Supply over a power of the distance.
+    Gravity,
+    /// The shares of `state_trade.csv` of the inputs for the products that it covers, gravity for the others.
+    Table,
+    /// The radiation model.
+    Radiation,
 }
 
 impl SplitRules {
@@ -114,6 +130,22 @@ impl SplitRules {
             delta: self.location_quotient_exponent.get(),
             beta: self.distance_exponent.get(),
         }
+    }
+
+    /// The prior of the rules; `table` is the text of `state_trade.csv`, read only for [`TradePrior::Table`].
+    pub fn prior(
+        &self,
+        table: impl FnOnce() -> Result<String, String>,
+        codes: &[u32],
+    ) -> Result<super::trade::Prior, String> {
+        Ok(super::trade::Prior {
+            exponents: self.exponents.value.clone(),
+            table: match self.trade_prior.value {
+                TradePrior::Table => Some(super::trade::Table::parse(&table()?, codes)?),
+                _ => None,
+            },
+            radiation: self.trade_prior.value == TradePrior::Radiation,
+        })
     }
 }
 

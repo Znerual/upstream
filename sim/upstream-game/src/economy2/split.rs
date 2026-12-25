@@ -344,10 +344,7 @@ pub fn split_with(
                     if o == st {
                         0.0
                     } else {
-                        supply[o]
-                            / distance(r.position[o], r.position[st])
-                                .max(30.0)
-                                .powf(beta)
+                        supply[o] / distance(r.position[o], r.position[st]).max(30.0).powf(beta)
                     }
                 })
                 .collect();

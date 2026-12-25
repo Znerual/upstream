@@ -35,8 +35,10 @@ fan_paths = { value = 200, status = "game design", source = "Number of paths of 
 
 # Used only when the tables of a package are built (upstream-cli economy build).
 [split]
-location_quotient_exponent = { value = 0.3, status = "estimated", source = "Delta of the Flegg location quotient, a usual value of the literature; the multiplier inside a state is 1.31 with 0.3, 1.38 with 0.2 and 1.25 with 0.4 (docs/research/economy-model.md). No Austrian table by states exists to test it." }
+location_quotient_exponent = { value = 0.3, status = "estimated", source = "Delta of the Flegg location quotient, a usual value of the literature; the multiplier inside a state is 1.31 with 0.3, 1.38 with 0.2 and 1.25 with 0.4 (docs/research/economy-model.md). Checked on 2026-12-25 against the regional tables of the nine states (Rokicki et al. 2021, offline): share of the domestic sales to other states 40.3 against 37.6 %, error by state 2.7 points; 6.0 with 0.2 and 10.9 with 0.4 (examples/economy2_trade.rs)." }
 distance_exponent = { value = 1.0, status = "estimated", source = "Exponent of the distance in the gravity prior of the trade between states; no survey of the trade between the states exists." }
+trade_prior = { value = "gravity", status = "estimated", source = "gravity, table (state_trade.csv: trade between the NUTS 2 regions of 2013, PBL) or radiation (Simini et al. 2012). Against the regional tables of the nine states (Rokicki et al. 2021, offline) the gravity prior with the two exponents above gives the share of the domestic sales that goes to other states with an error of 2.7 points by state; the table of PBL and the exponents fitted to it give 17 points, the radiation model 5 (examples/economy2_trade.rs, docs/modules/economy.md, section 2a)." }
+exponents = { value = {}, status = "estimated", source = "Exponents [location quotient, distance] by product or prefix that replace the two above. Empty: the values fitted to the table of PBL (0.0 to 0.4 and 0.25 to 1.25) fail against the regional tables of the states (economy2_trade)." }
 
 [states]
 growth_deviation = { value = 1.5, status = "measured", source = "Only for a package without state_shocks.csv: standard deviation of the yearly growth of a state against the country that its structure does not explain, 2001 to 2024 without 2020 to 2022 (examples/economy2_states.rs)." }

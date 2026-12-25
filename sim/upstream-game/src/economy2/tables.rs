@@ -13,7 +13,7 @@ use super::price_fit::{PriceData, PriceRecord, Shares, consumer_weights};
 use super::prices::{self, Costs};
 use super::regional::StateRecord;
 use super::rules::Rules;
-use super::split::{COMPONENTS, National, Regions, Split, SplitSettings, component, split};
+use super::split::{COMPONENTS, National, Regions, Split, SplitSettings, component, split_with};
 
 /// A state of the country.
 #[derive(Clone, Debug, PartialEq)]
@@ -288,7 +288,8 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
         sectors,
         persons,
     };
-    let cells = split(&national, &regions, s)?;
+    let prior = rules.split.prior(|| read(dir, "state_trade.csv"), &codes)?;
+    let cells = split_with(&national, &regions, s, &prior)?;
     // Employment of the regional accounts by group of sections and state, spread by local employment or value added.
     let (n, m) = (national.n(), regions.m());
     let mut people = vec![0.0; n * m];
