@@ -75,7 +75,10 @@ of the weather or of the draws leaves the campaign without a closure, choose oth
 | `--changed-results` | a difference from main is a note, not a failure. The Austria campaign from 2023 must then differ from main |
 | `--economy off` | Austria from 2023 with the economic model refused (`UPSTREAM_ECONOMY=off`) must equal that of main |
 | `--with FILE:KEY=VALUE,...` | Austria from 2023 with these values in a copy of `regions/`, e.g. `--with austria/market:enabled=true,common/economy2:chains.enabled=true`: resumed equals uninterrupted. Can be given several times, one campaign each |
-| `--start YEAR` | the campaigns of the two options above from this year (1950 to 2023), 16 seasons, with the defaults of the same years against main |
+| `--start YEAR`, `--seasons N` | one more Austria campaign against main, and the two options above on it. Default: from 2023, 28 seasons; the last 6 come after the save. Example: `--seasons 32` ends in winter 2030/31 |
+
+`--start` takes the years of the record of the package (1950 to 2023); the script refuses others at once. The simulated economy begins
+in spring 2028, so 16 seasons from 2023 meet nothing of it, and 28 are the least with two winters.
 
 What the results prove:
 

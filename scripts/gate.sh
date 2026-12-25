@@ -25,7 +25,10 @@
 #   --with SWITCHES     also Austria from 2023 with switches set, e.g. austria/market:enabled=true,austria/news:enabled=true
 #                       (scripts/region_switches.py): the resumed run equals the uninterrupted one, and it differs from the
 #                       defaults, else the switches did nothing. Can be given several times
-#   --start YEAR        the campaigns of the two options above from this year (1950 to 2023) for 16 seasons instead
+#   --start YEAR, --seasons N
+#                       one more Austria campaign against main, and the two options above on it: from this year (default 2023, not
+#                       after the last year of the record of the package) and this long (default 28, at least 7), the last 6 seasons
+#                       after the save. 28 seasons from 2023 end in winter 2029/30; the simulated economy begins in spring 2028
 #
 # A run has a process group of its own and goes on when the shell that started it ends; Ctrl-C ends it. One run per worktree.
 # Environment: GATE_THREADS (3) threads of the tests and the campaigns and steps of the frontend check at a time,
@@ -54,6 +57,7 @@ changed_results=0
 economy_off=0
 switches=()
 first_year=""
+length=""
 while (($#)); do
     [[ $tier != fast ]] || usage
     case "$1" in
@@ -61,10 +65,22 @@ while (($#)); do
         --economy) [[ "${2:-}" == off ]] || usage; economy_off=1; shift ;;
         --with) [[ -n "${2:-}" ]] || usage; switches+=("$2"); shift ;;
         --start) [[ "${2:-}" =~ ^[0-9]{4}$ ]] || usage; first_year="$2"; shift ;;
+        --seasons) [[ "${2:-}" =~ ^[0-9]+$ && "$2" -ge 7 ]] || usage; length="$2"; shift ;;
         *) usage ;;
     esac
     shift
 done
+if [[ -n "$first_year" ]]; then
+    dates="$root/data/export/austria/dates.txt"
+    [[ -f "$dates" ]] || { echo "no package at $(dirname "$dates")" >&2; exit 2; }
+    from="$(head -c 4 "$dates")"
+    to="$(tail -n 1 "$dates" | head -c 4)"
+    if ((first_year < from || first_year > to)); then
+        echo "--start $first_year: the record of the Austria package covers $from to $to, and a campaign starts in one of these years." \
+            "For later years play longer from $to: --start $to --seasons N (4 a year)" >&2
+        exit 2
+    fi
+fi
 # The run is a copy of this script in a session of its own: a merge that changes the script does not reach it, and neither does
 # the end of the calling shell. Its name says whose run it is.
 if [[ -z "${UPSTREAM_GATE_ROOT:-}" ]]; then
@@ -212,7 +228,7 @@ switched() {
     play "$program" "$mine/regions" "$root/data/export/austria" "$3" "$4" "$mine" "$5" || { echo "FAIL $1: the resumed run differs"; status=1; }
     resumes "$1 ($2)" "$mine" || status=1
     if cmp -s "$mine/uninterrupted.msgpack" "$logs/identity-$6/uninterrupted.msgpack"; then
-        echo "FAIL $1: $2 changes nothing in this campaign, so it proves nothing (tables missing in the package? --start YEAR?)"; status=1
+        echo "FAIL $1: $2 changes nothing in this campaign, so it proves nothing (tables missing in the package? other years: --start, --seasons)"; status=1
     fi
     return $status
 }
@@ -229,10 +245,13 @@ identity() {
     as_main austria austria 12 4 campaign:2100 || status=1
     as_main "$late" austria "${seasons[@]}" || status=1
     reaches "$late" || status=1
-    if [[ -n "$first_year" ]] && ((economy_off + ${#switches[@]})); then
-        late="austria-from-$first_year"
-        seasons=(12 4 "campaign:$first_year-2100")
+    if [[ -n "$first_year$length" ]]; then
+        first_year="${first_year:-2023}"
+        length="${length:-28}"
+        late="austria-$first_year-$length"
+        seasons=($((length - 6)) 6 "campaign:$first_year-2100")
         as_main "$late" austria "${seasons[@]}" || status=1
+        echo "note $late met $(sed -n 's/^simulated economy after the save: //p' "$logs/identity-$late/run.log")"
     fi
     if [[ $economy_off == 1 ]]; then as_main "$late-economy-off" austria "${seasons[@]}" UPSTREAM_ECONOMY=off || status=1; fi
     for i in "${!switches[@]}"; do switched "with-$((i + 1))" "${switches[i]}" "${seasons[@]}" "$late" || status=1; done
