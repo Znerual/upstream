@@ -163,6 +163,10 @@ pub struct StateRules {
 #[serde(deny_unknown_fields)]
 pub struct ShockRules {
     pub stock_days: Sourced<f64>,
+    /// The stock follows the industry that holds it (`stock_days_by_product`), not `stock_days` for all.
+    pub stock_by_product: Sourced<bool>,
+    /// Days of stock of the inputs by prefix of the product of the industry ([`by_prefix`]); `stock_days` where none fits.
+    pub stock_days_by_product: Sourced<BTreeMap<String, f64>>,
     pub spare_capacity: Sourced<f64>,
     pub import_replacement: Sourced<f64>,
     pub supplier_change_per_week: Sourced<f64>,
@@ -490,6 +494,8 @@ fn check(r: &Rules) -> Result<(), String> {
         ("chains.supplier_share", r.chains.supplier_share.value),
         ("chains.cell_cap", r.chains.cell_cap.value),
         ("chains.least_closure", r.chains.least_closure.value),
+        ("chains.share_alpha", r.chains.share_alpha.value),
+        ("chains.share_beta", r.chains.share_beta.value),
         (
             "chains.link_change_per_week",
             r.chains.link_change_per_week.value,
@@ -537,7 +543,10 @@ fn check(r: &Rules) -> Result<(), String> {
     {
         return bad("cycle.excluded_quarters");
     }
-    if s.stock_days.value < 0.0 || s.stock_refill_weeks.value < 1.0 {
+    if s.stock_days.value < 0.0
+        || s.stock_refill_weeks.value < 1.0
+        || s.stock_days_by_product.value.values().any(|x| *x < 0.0)
+    {
         return bad("shocks");
     }
     if [&s.electricity_dependence, &s.water_dependence]

@@ -152,6 +152,51 @@ def firm_sizes(file: pathlib.Path, year: int) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["product", "large_firms", "large_share"])
 
 
+def stock_days(file: pathlib.Path, years: tuple[int, int]) -> pd.DataFrame:
+    """Days of turnover that an industry holds as stocks, by product: 365 times the mean of the stocks at the beginning and the end
+    of the year over the turnover, summed over `years` (Annual Business Survey of the United Kingdom). This is the measure of
+    Pichler et al. (2022, Journal of Economic Dynamics and Control 144, appendix B). Column `from`: all divisions of the product,
+    those with figures in every year, the section of the product, or, for a service that the survey does not cover, all services
+    it covers (as in the paper). Agriculture is not covered and left out."""
+    import openpyxl
+
+    sums: dict[str, list[float]] = {}
+    book = openpyxl.load_workbook(file, read_only=True, data_only=True)
+    for sheet in book.worksheets:
+        if not sheet.title.startswith("Section "):
+            continue
+        letter = sheet.title.split()[1]
+        for code, _, year, _, turnover, *_, end, begin in sheet.iter_rows(min_row=9, max_col=12, values_only=True):
+            code = str(code).strip().removesuffix(" (part)")
+            key = letter + code if len(code) == 2 and code.isdigit() else code if code == letter else None
+            numbers = all(isinstance(x, (int, float)) for x in (turnover, end, begin))
+            if key and numbers and years[0] <= int(year) <= years[1]:
+                total = sums.setdefault(key, [0.0, 0.0, 0])
+                total[0] += turnover
+                total[1] += (end + begin) / 2
+                total[2] += 1
+    count = years[1] - years[0] + 1
+    whole = {k: v for k, v in sums.items() if v[2] == count and v[0] > 0}
+
+    def days(parts: list[list[float]]) -> float:
+        return round(365 * sum(v[1] for v in parts) / sum(v[0] for v in parts), 1)
+
+    services = [v for k, v in whole.items() if len(k) == 1 and k >= "H"]
+    rows = []
+    for product in et.PRODUCTS:
+        own = divisions(product)
+        parts = [whole[d] for d in own if d in whole]
+        if product[0] == "A":
+            continue
+        if parts:
+            rows.append((product, days(parts), "divisions" if len(parts) == len(own) else "part of the divisions"))
+        elif product[0] in whole:
+            rows.append((product, days([whole[product[0]]]), "section"))
+        elif product[0] >= "H":
+            rows.append((product, days(services), "all services"))
+    return pd.DataFrame(rows, columns=["product", "days", "from"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("country")
@@ -176,6 +221,9 @@ def main() -> None:
     if not imports.exists():
         imports = (args.raw or ROOT / "data/logs/chains/raw") / "economy-world" / "imports-AT.csv"
     write("partner_imports.csv", partner_imports(imports, pd.read_csv(inputs / "country_groups.csv")))
+    stocks = cd.raw_folder("economy-stocks", args.raw) / "abssectionsas.xlsx"
+    if stocks.exists():
+        write("stock_days.csv", stock_days(stocks, (2015, 2019)))
     write("firm_sizes.csv", firm_sizes(eurostat / f"sbs_sc_ovw-{settings['country']}.csv", 2022))
     write("industry_output.csv", industry_output(eurostat / f"sts_inpr_q-{settings['country']}.csv"))
     write("io_imports.csv", io_imports(eurostat / f"naio_10_cp1700-{settings['country']}.csv", settings["year"]))

@@ -51,6 +51,13 @@ pub struct ChainRules {
     pub slow_links: Sourced<bool>,
     /// Share of a link to a supplier that does not deliver that its customer moves to other suppliers in a week.
     pub link_change_per_week: Sourced<f64>,
+    /// Every link has a share of its own, drawn from a beta distribution, in place of `supplier_share`.
+    pub share_by_link: Sourced<bool>,
+    /// The two parameters of that distribution; both at most one.
+    pub share_alpha: Sourced<f64>,
+    pub share_beta: Sourced<f64>,
+    /// The customers of a failed firm in a state are followed in this many groups by the share of their link.
+    pub share_classes: Sourced<usize>,
 }
 
 /// A firm of the network.
@@ -71,6 +78,8 @@ pub struct Link {
     pub supplier: u32,
     /// Million EUR a year.
     pub meur: f64,
+    /// Share of the input that the buyer gets from this supplier.
+    pub share: f64,
 }
 
 /// The synthetic network of a seed.
@@ -84,6 +93,8 @@ pub struct Network {
     share: f64,
     /// Speed at which the customers of a failed firm change suppliers; `None`: that of the states.
     change: Option<f64>,
+    /// Groups of customers by the share of their link; one while all links have the same share.
+    classes: usize,
     n: usize,
 }
 
@@ -234,6 +245,11 @@ impl Network {
             *w += (1.0 - held[c]).max(0.0).powf(power);
         }
         let share = rules.supplier_share.get();
+        let by_link = rules.share_by_link.get();
+        let shape = (rules.share_alpha.get(), rules.share_beta.get());
+        // The shares have a stream of their own: the links of a seed do not depend on the order of the draws.
+        let mut draw = seed ^ STREAM.rotate_left(17);
+        rng::next_u64(&mut draw);
         // What a supplier can still sell to the buyers of a state, a week.
         let mut free: Vec<f64> = Vec::with_capacity(nodes.len() * m);
         for x in &nodes {
@@ -250,7 +266,12 @@ impl Network {
                 if !critical || !base.storable[*i] {
                     continue;
                 }
-                let want = share * a * buyer.share * base.output[buyer.cell];
+                let part = if by_link {
+                    beta(&mut draw, shape)
+                } else {
+                    share
+                };
+                let want = part * a * buyer.share * base.output[buyer.cell];
                 let mut at = rng::next_f64(&mut rng);
                 let chosen = makers[*i].iter().find(|k| {
                     let x = &nodes[**k as usize];
@@ -268,6 +289,7 @@ impl Network {
                         buyer: b as u32,
                         supplier: *k,
                         meur: 52.0 * want,
+                        share: part,
                     });
                 }
             }
@@ -285,6 +307,11 @@ impl Network {
                 .slow_links
                 .get()
                 .then(|| rules.link_change_per_week.get()),
+            classes: if by_link {
+                rules.share_classes.get().max(1)
+            } else {
+                1
+            },
             n,
         }
     }
@@ -348,45 +375,88 @@ impl Network {
             part[r][i] -= sigma;
             part.push(fractions);
             let mut shares = Vec::new();
+            let mut by_buyer: BTreeMap<usize, f64> = BTreeMap::new();
+            for l in &self.sold[*node] {
+                let link = &self.links[*l as usize];
+                by_buyer.insert(link.buyer as usize, link.share);
+            }
             for s in 0..m {
                 let sold = sigma * base.trade[(i * m + r) * m + s] * need[s * n + i];
-                let mut fractions = vec![0.0; n];
-                let mut found = Vec::new();
+                // By group of the share of the link: fractions of the cells, customers, purchases of the input and the part
+                // of them on the links.
+                let mut groups: Vec<Group> = (0..self.classes).map(|c| Group::new(n, c)).collect();
+                let mut used = vec![0.0; n];
                 for (buyer, _) in self.sales(*node) {
                     let b = self.nodes[buyer];
                     if b.cell / n == s && !taken.contains(&buyer) {
                         let j = b.cell % n;
-                        let f = b.share.min(0.98 * part[s][j] - fractions[j]);
+                        let f = b.share.min(0.98 * part[s][j] - used[j]);
+                        let a = base.inputs[j]
+                            .iter()
+                            .find(|x| x.0 == i)
+                            .map_or(0.0, |x| x.1);
                         if f > 0.0 {
-                            fractions[j] += f;
-                            found.push((buyer, j));
+                            let link = by_buyer.get(&buyer).copied().unwrap_or(self.share);
+                            let class =
+                                ((link * self.classes as f64) as usize).min(self.classes - 1);
+                            let g = &mut groups[class];
+                            used[j] += f;
+                            g.fractions[j] += f;
+                            g.found.push((buyer, j));
+                            g.linked += link * a * f * base.output[s * n + j];
                         }
                     }
                 }
-                let wanted: f64 = base.inputs.iter().enumerate().fold(0.0, |sum, (j, list)| {
-                    let a = list.iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
-                    sum + a * fractions[j] * base.output[s * n + j]
-                });
-                if wanted <= 0.0 || sold <= 0.0 {
+                for g in &mut groups {
+                    g.wanted = base.inputs.iter().enumerate().fold(0.0, |sum, (j, list)| {
+                        let a = list.iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
+                        sum + a * g.fractions[j] * base.output[s * n + j]
+                    });
+                }
+                groups.retain(|g| g.wanted > 0.0);
+                if groups.is_empty() || sold <= 0.0 {
                     continue;
                 }
-                // The customers buy the share of the link, or all the firm sells there; the others the rest of its sales.
-                let share = self.share.min(sold / wanted);
-                let others = (sold - share * wanted) / (need[s * n + i] - wanted).max(1e-12);
-                let state = parent.len();
-                parent.push(s);
-                id.push(Some((*node, Some(s))));
-                for (j, f) in fractions.iter().enumerate() {
-                    part[s][j] -= f;
+                // The customers buy the share of their links, or all the firm sells there; the others the rest of its sales.
+                let single = groups.len() == 1;
+                let all: f64 = groups.iter().map(|g| g.wanted).sum();
+                let on_links: f64 = if self.classes == 1 {
+                    self.share * all
+                } else {
+                    groups.iter().map(|g| g.linked).sum()
+                };
+                let mut bought = 0.0;
+                for g in &mut groups {
+                    let own = if self.classes == 1 {
+                        self.share
+                    } else {
+                        g.linked / g.wanted
+                    };
+                    g.share = if single {
+                        own.min(sold / g.wanted)
+                    } else {
+                        own * (sold / on_links).min(1.0)
+                    };
+                    bought += g.share * g.wanted;
                 }
-                part.push(fractions);
-                for (buyer, j) in found {
-                    taken.insert(buyer);
-                    customers.push((buyer, state * n + j));
-                }
-                shares.push((state, share, others));
-                if let Some(c) = self.change {
-                    change.push((i, state, c));
+                let others = (sold - bought) / (need[s * n + i] - all).max(1e-12);
+                for g in groups {
+                    let state = parent.len();
+                    parent.push(s);
+                    // The first group has the number of the state, as when all links have one share.
+                    id.push(Some((*node, Some(s + g.class * m))));
+                    for (j, f) in g.fractions.iter().enumerate() {
+                        part[s][j] -= f;
+                    }
+                    part.push(g.fractions);
+                    for (buyer, j) in g.found {
+                        taken.insert(buyer);
+                        customers.push((buyer, state * n + j));
+                    }
+                    shares.push((state, g.share, others));
+                    if let Some(c) = self.change {
+                        change.push((i, state, c));
+                    }
                 }
             }
             changes.push((own, i, shares));
@@ -413,16 +483,11 @@ impl Network {
         }
         for (own, i, shares) in &changes {
             for d in 0..big {
-                let Some((_, share, others)) = shares.iter().find(|x| parent[x.0] == parent[d])
-                else {
+                let Some((_, _, others)) = shares.iter().find(|x| parent[x.0] == parent[d]) else {
                     continue;
                 };
                 let old = trade[(i * big + own) * big + d];
-                let new = if shares.iter().any(|x| x.0 == d) {
-                    *share
-                } else {
-                    *others
-                };
+                let new = shares.iter().find(|x| x.0 == d).map_or(*others, |x| x.1);
                 let scale = (1.0 - new) / (1.0 - old).max(1e-12);
                 for o in 0..big {
                     trade[(i * big + o) * big + d] *= scale;
@@ -451,13 +516,50 @@ impl Network {
     }
 }
 
+/// Customers of a failed firm in one state with links of about the same share.
+#[derive(Clone)]
+struct Group {
+    class: usize,
+    fractions: Vec<f64>,
+    found: Vec<(usize, usize)>,
+    /// Purchases of the input a week, and the part of them on the links.
+    wanted: f64,
+    linked: f64,
+    share: f64,
+}
+
+impl Group {
+    fn new(n: usize, class: usize) -> Self {
+        Self {
+            class,
+            fractions: vec![0.0; n],
+            found: Vec::new(),
+            wanted: 0.0,
+            linked: 0.0,
+            share: 0.0,
+        }
+    }
+}
+
+/// A draw from the beta distribution with the parameters `shape`, both at most one (Jöhnk 1964).
+pub(super) fn beta(rng: &mut u64, shape: (f64, f64)) -> f64 {
+    loop {
+        let x = rng::next_f64(rng).powf(1.0 / shape.0);
+        let y = rng::next_f64(rng).powf(1.0 / shape.1);
+        if x + y <= 1.0 && x + y > 0.0 {
+            return x / (x + y);
+        }
+    }
+}
+
 /// A regional table with failed firms and their customers as states of their own.
 #[derive(Clone, Debug)]
 pub struct Expansion {
     pub base: Baseline,
     real: usize,
     parent: Vec<usize>,
-    /// `None`: a real state; the failed node, and the state of its customers or `None` for the firm itself.
+    /// `None`: a real state; the failed node, and the state of its customers (plus the states times their group) or `None` for
+    /// the firm itself.
     id: Vec<Option<(usize, Option<usize>)>>,
     /// The failed nodes that are states.
     pub nodes: Vec<usize>,

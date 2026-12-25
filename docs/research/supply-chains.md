@@ -89,6 +89,12 @@ No open data name the suppliers of private Austrian firms. The network is theref
 - Reisch, Borsos and Thurner (2026, PNAS Nexus 5(4), pgag091; arXiv:2503.20594; abstract and results read): in the value added tax records of Hungary 2014 to 2022 half of the supply links are gone after 13 months, 55 % of the links of
   a year are not present in the next, and links with a larger volume last longer. Monarch (2022, Review of Economics and Statistics 104; abstract read): 45 % of U.S. importers keep their Chinese supplier from one year to the next. Both are
   the turnover in normal times. No reviewed source was found for the time to replace a supplier that failed; a vendor survey gives 25 days (Ivalua 2026, press coverage). Used for `chains.link_change_per_week`; result in entry 2026-12-25-05.
+- Dhyne, Kikkawa and Magerman (2022, Journal of the European Economic Association 20(5), 1933 to 1970; sections 1 and 2 read): the share of a supplier in the purchases of its buyer from the supplier's two-digit sector, Belgian firms 2012,
+  has a median of 2.8 % and a mean of 22 % with a mass at 1, and is nearly unrelated to the size of the supplier. Used for `chains.share_alpha` and `share_beta`. Dhyne, Kikkawa, Mogstad and Tintelnot (slides of 2018, read): for most Belgian
+  firms the largest supplier accounts for 27 % or more of all purchases.
+- Pichler, Pangallo, del Rio-Chanona, Lafond and Farmer (2022, Journal of Economic Dynamics and Control 144, 104527; preprint arXiv:2102.09608 read, appendix B): stocks of inputs by industry as stocks over turnover from the Annual
+  Business Survey of the United Kingdom, used together with a rating of every input as critical or not. The survey (Office for National Statistics, Open Government Licence v3.0) is the source of `shocks.stock_days_by_product`;
+  the rating is from a private survey of analysts and was not looked for. Result in entry 2026-12-25-06.
 
 Plan:
 
