@@ -1,11 +1,11 @@
 //! Plays a passive campaign with the danger levels of the avalanche model as the regions folder sets them, and writes what they cost and
 //! show: `docs/research/avalanche.md`, section 19.
 //!
-//! Usage: avalanche_campaign PACKAGE REGIONS END_YEAR SEED OUT.csv [late]
+//! Usage: avalanche_campaign PACKAGE REGIONS END_YEAR SEED OUT.csv [FROM]
 //!
 //! One line per season: date, seconds, and the region days at the levels 1 to 4 and with the problems new snow, wind slab, old snow and wet snow,
 //! with the means of snow depth, m, air temperature, degrees C, and rain, mm a day; for all regions, and for those whose release terrain lies in the
-//! mean below and above 2,000 m. With `late` it also starts a second model from the snow store of the units on every 1 December and 1 March, as
+//! mean below and above 2,000 m. With `FROM` it also starts a second model from the snow store of the units on every 1 December and 1 March from that year on, as
 //! an older save does, and prints how fast its levels come back to those of the campaign.
 
 use std::fmt::Write;
@@ -86,9 +86,10 @@ impl Weeks {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, package, regions, end, seed, out, late @ ..] = &args[..] else {
-        panic!("usage: avalanche_campaign PACKAGE REGIONS END_YEAR SEED OUT.csv [late]");
+        panic!("usage: avalanche_campaign PACKAGE REGIONS END_YEAR SEED OUT.csv [FROM]");
     };
     let end: i32 = end.parse().expect("END_YEAR");
+    let late: Vec<i32> = late.iter().map(|y| y.parse().expect("FROM")).collect();
     let (package, regions) = (Path::new(package), Path::new(regions));
     let (mut c, mut g) =
         Campaign::load(package, regions, "austria", seed.parse().expect("SEED")).expect("load");
@@ -113,13 +114,13 @@ fn main() {
     let mut weeks = [Weeks::default(), Weeks::default()];
     let whole = Instant::now();
     loop {
-        let start = g.current_date().expect("a date");
-        if start.year >= end {
+        let Some(start) = g.current_date().filter(|d| d.year < end) else {
             break;
-        }
-        let resumed = (!late.is_empty() && matches!(start.month, 12 | 3))
-            .then(|| resume(&g))
-            .flatten();
+        };
+        let resumed = (late.first().is_some_and(|y| start.year >= *y)
+            && matches!(start.month, 12 | 3))
+        .then(|| resume(&g))
+        .flatten();
         let t = Instant::now();
         c.advance(&mut g).expect("season");
         write!(text, "{start},{:.4}", t.elapsed().as_secs_f64()).unwrap();
@@ -156,6 +157,7 @@ fn main() {
             }
         }
         text.push('\n');
+        std::fs::write(out, &text).expect("the table");
     }
     println!(
         "{} units, {} regions ({} high), {:.1} s",
@@ -167,5 +169,4 @@ fn main() {
     for (name, w) in ["1 December", "1 March"].iter().zip(&weeks) {
         w.print(name);
     }
-    std::fs::write(out, text).expect("the table");
 }

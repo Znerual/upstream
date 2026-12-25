@@ -77,10 +77,17 @@ season in one piece, because then the threads meet only every 16 days. The resul
 **A save made without the model** (before 2026-12-25, or from a package without tables) loads and gets the model. `Game::catch_up_avalanches` brings the snow to the day before the next season by the first rule that applies:
 
 1. The weather since the last 31 August is known: the winter so far is played, and the slopes are those of a game that always had the model. This holds in the years of the weather record. Changes of the weather by the player's land use are left out.
-2. It is not known, because a save keeps only the last two days of generated weather: every slope starts with the **snow store of its unit** (water equivalent of the basin's snow store) as one settled layer of rounded grains, 300 kg/m3 at -2 degrees C, without a weak layer. The store is that of the mean height of the unit, so high
-   slopes start with too little snow and low ones with too much. The snow remembers nothing of the winter so far.
+2. It is not known, because a save keeps only the last two days of generated weather: every slope starts with the **snow store of its unit** (water equivalent of the basin's snow store) as a plain pack of three layers, the lowest half faceted (`SETTLED` in `column.rs`, estimates).
+   The store is that of the mean height of the unit, so high slopes start with too little snow and low ones with too much. The snow remembers nothing else of the winter so far.
 
-What the player sees: no levels for the season played before the save was made, because its report does not hold them; from the next season on levels as always, after rule 2 with the errors LATE. The first start on 1 September is bare in both cases.
+What the player sees in such a save: no levels for the season played before it was made, because its report does not hold them. From the next season on there are levels, after rule 2 with these errors against a game that always had the model (winters 1976 to 2000, all regions):
+
+| Saved before | Week 1 | Week 2 | Week 4 | Week 8 |
+|---|---|---|---|---|
+| 1 December: same level; mean error | 47 %; -0.7 | 61 %; -0.4 | 83 %; -0.1 | 90 %; 0.0 |
+| 1 March | 61 %; -0.3 | 69 %; -0.1 | 79 %; 0.0 | 82 %; -0.1 |
+
+So the danger is **too low in the first two to three weeks**. From the next autumn on the start does not matter, because the slopes are bare on 31 August.
 
 A save made with the model loads with the switch off and loses the layers.
 

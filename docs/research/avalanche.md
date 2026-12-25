@@ -743,3 +743,27 @@ Only "passed" changes anything. After any other outcome the snowfall rule stays 
 - A pass shows that the law is better than the three-day sum. It does **not** show that the short storms are right: a law that is four times too low there still passes in 17 to 18 % of the cases. The table of the single winters has to be read with it.
 
 **Limits of its independence.** The storms are those of the Swiss records of section 17, and some fatal avalanches in them lie in this canton. New is the record, not the weather.
+
+## 19. Danger level on by default: problem, loaded games, warming
+
+**Decision of the owner, 2026-12-25.** The danger level is on by default, for display. The release law and its closures stay off until the law passes a fresh test. Nothing in this section is such a test.
+
+### Main problem
+
+The rule (module document, section 5) follows the order of Reuter et al. 2022 (Cold Reg. Sci. Technol. 194, 103462): drifted snow makes a wind slab and not new snow, and wet snow starts at a limit of the liquid water. The limits were chosen on the first problem of the Tyrolean bulletins of 2018/19 and 2019/20 and
+checked on 2020/21 and December 2021, region days with a level of 2 or more. The Rust model on 6,252 of these region days:
+
+| Measure | Rule | Compared with |
+|---|---|---|
+| Named problem is among those of the bulletin | 69 % | 83 % for "always wind slab" |
+| Same first problem | 48 % | |
+| Recall of the four problems, mean | 0.53 | 0.25 by chance |
+| Named aspect is among those of the same problem | 90 % | 87 % for the same aspects on other days |
+
+The rule tells the problems apart better than chance, but a constant answer agrees more often with the list of the bulletin, because wind slab is nearly always in it. The aspect holds almost no information beyond "north is always listed". Bulletins also use observations that a daily simulation has not.
+
+### Games loaded without the model
+
+A save keeps two days of generated weather. The start from the snow store was tried with ten packs in the winters 1950 to 1975. One uniform layer gave levels that were 1.3 too low in the first week of March and still 0.5 too low at the end of April, because a pack without a layer boundary has no weak place. Three layers with a faceted base came back
+fastest. Checked on 1976 to 2000: the same level on 47 % of the region days in the first week of December, 83 % in the fourth; 61 % in the first week of March and 79 % in the fourth. The first weeks are too low (0.7 and 0.3 of a level).
+

@@ -2015,7 +2015,7 @@ mod tests {
         let model = g.avalanches().unwrap();
         assert!(model.last().is_some());
         for slope in &model.snow()[0] {
-            assert!((slope.water_mm() - 250.0).abs() < 1e-9 && slope.layers().len() == 1);
+            assert!((slope.water_mm() - 250.0).abs() < 1e-9 && slope.layers().len() == 3);
         }
         let danger = g.advance_season().unwrap().avalanches.unwrap();
         // March and April have levels, May has none.

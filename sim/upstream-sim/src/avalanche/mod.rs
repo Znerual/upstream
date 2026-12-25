@@ -414,8 +414,8 @@ impl Avalanches {
         &self.snow
     }
 
-    /// Starts in the middle of a winter whose weather is not known any more: every slope gets the snow of its unit, mm water, as one settled layer
-    /// ([`Slope::lay_settled`]). What the snow remembers (weak layers, the snowfall of the last days) is missing until new snow brings it.
+    /// Starts in the middle of a winter whose weather is not known any more: every slope gets the snow of its unit, mm water, as a plain pack
+    /// ([`Slope::lay_settled`]). What the snow remembers of this winter (weak layers, the snowfall of the last days) is missing until new snow brings it.
     pub fn lay_snow(&mut self, swe_mm: &[f64], day: DayOf) {
         let bare = self.is_summer(day.day_of_year);
         for (snow, cell) in self.snow.iter_mut().zip(&self.tables.cells) {
