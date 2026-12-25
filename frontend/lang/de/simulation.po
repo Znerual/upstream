@@ -1920,10 +1920,6 @@ msgid "Straightened or walled river that could get a natural bed again."
 msgstr "Begradigter oder verbauter Fluss, der wieder ein natürliches Bett bekommen könnte."
 
 #: sim/upstream-godot/src/calendar.rs
-msgid "Winter"
-msgstr "Winter"
-
-#: sim/upstream-godot/src/calendar.rs
 msgid "Spring"
 msgstr "Frühling"
 

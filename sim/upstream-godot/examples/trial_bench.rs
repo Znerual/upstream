@@ -47,6 +47,10 @@ fn main() {
             barriers: 0.0,
         },
     ];
+    if std::env::var("BENCH_SAME").is_ok() {
+        same_weather(&c, &mut g);
+        return;
+    }
     for kind in kinds {
         let Some(action) = units
             .iter()
@@ -94,5 +98,50 @@ fn main() {
         .and_then(|t| t.lines().find(|l| l.starts_with("VmHWM")).map(String::from))
     {
         println!("peak memory {line}");
+    }
+}
+
+/// Plays four seasons of the campaign and of copies with the same days, complete and without the quality chain.
+fn same_weather(c: &Campaign, g: &mut upstream_godot::game::Game) {
+    use upstream_godot::game::fork::{Parts, Stretch};
+    let now = g.current_date().unwrap();
+    let first = g.package().dates.iter().position(|d| *d == now).unwrap();
+    let own = Stretch {
+        first,
+        year: now.year,
+    };
+    let parts = |quality| Parts {
+        quality,
+        natural: false,
+    };
+    let mut runs = vec![
+        (
+            "complete copy",
+            c.clone(),
+            g.fork(own, 4, parts(true)).unwrap(),
+        ),
+        (
+            "without quality",
+            c.clone(),
+            g.fork(own, 4, parts(false)).unwrap(),
+        ),
+    ];
+    let mut real = c.clone();
+    let tell = |name: &str, o: &upstream_godot::actions::SeasonOutcome| {
+        let flow: f64 = o.report.daily_unit_outflow_m3s.iter().flatten().sum();
+        println!(
+            "{name:16} {:?} {}: delivered {:.4} %, sum of the flows {flow:.4}, damage {:.5}",
+            o.season,
+            o.year,
+            100.0 * o.summary.delivered_m3.iter().sum::<f64>()
+                / o.summary.requested_m3.iter().sum::<f64>(),
+            o.turn.floods.iter().map(|f| f.damage_meur).sum::<f64>()
+        );
+    };
+    for _ in 0..4 {
+        tell("campaign", real.advance(g).unwrap());
+        for (name, c, g) in &mut runs {
+            tell(name, c.advance(g).unwrap());
+        }
     }
 }

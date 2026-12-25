@@ -433,7 +433,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 
 `scripts/actions.gd` (controller), `build_mode.gd` (unit picking, hover highlight, markers, lakes) and
 `action_panels.gd` (action bar, build panel with the preview ghost: a header with Preview, Order and a fold button, the
-controls and compact preview charts with folded notes below it; project queue, windows for
+controls and the comparison with and without the work beside them, `work_preview.gd`, with the charts of the flow range on demand; project queue, windows for
 research (nodes by tier with their prerequisites and unlocks, `UpstreamSim.research_info`), law (every law with its
 explanation and the setting of the slider or the choice in words, from `[policy.display]` of
 `regions/common/policies.toml` through `UpstreamActions.policy_level_text`), supply with the

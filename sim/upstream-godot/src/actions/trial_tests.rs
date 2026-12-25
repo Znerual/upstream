@@ -199,3 +199,62 @@ fn a_trial_can_be_stopped_and_refuses_what_it_cannot_show() {
     };
     assert!(c.trial(&g, &too_small, 1).is_err());
 }
+
+/// With the days that really come the copy plays what the game plays: nothing is lost in the copying.
+#[test]
+fn a_copy_with_the_same_weather_plays_the_same_seasons() {
+    let fixture = Fixture::new(
+        "trial-same",
+        &[
+            "landcover",
+            "wetlands",
+            "quality",
+            "irrigation",
+            "boundaries",
+            "glaciers",
+        ],
+    );
+    let (mut c, mut g) = campaign_with_package(&fixture, 1.5, package(8));
+    for _ in 0..5 {
+        c.advance(&mut g).unwrap();
+    }
+    let now = g.current_date().unwrap();
+    let own = crate::game::fork::Stretch {
+        first: g.package().dates.iter().position(|d| *d == now).unwrap(),
+        year: now.year,
+    };
+    for quality in [true, false] {
+        let parts = crate::game::fork::Parts {
+            quality,
+            natural: false,
+        };
+        let (mut a, mut ga) = (c.clone(), g.fork(own, SEASONS, parts).unwrap());
+        a.trial = true;
+        let (mut b, mut gb) = (c.clone(), g.fork(own, SEASONS, parts).unwrap().copy());
+        b.trial = true;
+        for _ in 0..SEASONS {
+            let x = a.advance(&mut ga).unwrap();
+            let y = b.advance(&mut gb).unwrap();
+            assert_eq!(
+                x.report.daily_unit_outflow_m3s,
+                y.report.daily_unit_outflow_m3s
+            );
+        }
+        if quality {
+            let (mut real, mut game) = campaign_with_package(&fixture, 1.5, package(8));
+            for _ in 0..5 {
+                real.advance(&mut game).unwrap();
+            }
+            for _ in 0..SEASONS {
+                real.advance(&mut game).unwrap();
+            }
+            let (x, y) = (real.last().unwrap(), a.last().unwrap());
+            assert_eq!(
+                x.report.daily_unit_outflow_m3s,
+                y.report.daily_unit_outflow_m3s
+            );
+            assert_eq!(x.supply.delivered_m3(), y.supply.delivered_m3());
+            assert_eq!(x.report.unit_nitrate_n_mg_l, y.report.unit_nitrate_n_mg_l);
+        }
+    }
+}

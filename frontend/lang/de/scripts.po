@@ -7044,8 +7044,12 @@ msgid "A flood as it comes once in %.0f years (%.1f m3/s) costs %.1f million EUR
 msgstr "Ein Hochwasser, wie es alle {1} Jahre vorkommt ({2} m3/s), kostet hier ohne das Bauwerk {3} Mio. EUR und mit ihm {4}; es trifft ohne {5} und mit ihm {6} Menschen."
 
 #: frontend/scripts/work_preview.gd
-msgid "%d seasons from %s %d, as if the work were finished."
-msgstr "{1} Jahreszeiten ab {2} {3}, als wäre das Bauwerk schon fertig."
+msgid "Winter"
+msgstr "Winter"
+
+#: frontend/scripts/work_preview.gd
+msgid "%d seasons from %s, as if the work were finished."
+msgstr "{1} Jahreszeiten ab {2}, als wäre das Bauwerk schon fertig."
 
 #: frontend/scripts/work_preview.gd
 msgid "One possible course of the weather, not a forecast."

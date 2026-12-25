@@ -7,6 +7,7 @@ extends VBoxContainer
 ## the campaign changes. It names what the result is not: a forecast.
 
 const Style := preload("res://scripts/style.gd")
+const Layout := preload("res://scripts/layout.gd")
 
 ## Quantity id of the API -> [name, unit, digits after the point, better: 1 more, -1 less, 0 neither,
 ## view that must be open to see the values themselves ("": always seen)].
@@ -132,7 +133,8 @@ func _fill(s: Dictionary) -> void:
 		c.queue_free()
 	var done := int(s["done"])
 	var left := int(s["courses"]) - done
-	_status.text = "%d seasons from %s %d, as if the work were finished." % [s["seasons"], String(s["season"]).to_lower(), s["year"]]
+	var from := Layout.season_name(s["season"], s["year"], "%d-12-01" % (s["year"] - 1) if s["season"] == "Winter" else "")
+	_status.text = "%d seasons from %s, as if the work were finished." % [s["seasons"], from]
 	if done == 1:
 		_label(_table, "One possible course of the weather, not a forecast.", 12, Style.INK_2, true)
 	else:

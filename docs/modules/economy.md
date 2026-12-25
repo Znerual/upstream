@@ -423,7 +423,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 - **Firms.** The links are synthetic (section 6b), so the part appears only when failures pass through them, under "(simulated)" and a note. A linked firm has its name of today, a failed one the name before its successor; the switch `firms.names` holds here too.
 
 **Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
-This is the rule of the loss model (section 5), not the effect of the work. That effect needs the next season computed with and without the work, water supply included; it is planned after the supply chains (decision of 2026-12-25). The Supply window says what missing water cost, with links to the causes and the states.
+This is the rule of the loss model (section 5), not the effect of the work. That effect is in the preview, which plays the next four seasons with and without the work and shows lost output and value added of the state and of the country (`actions.md`, "With and without the work"). The Supply window says what missing water cost, with links to the causes and the states.
 
 **Room for more.** `TABS` in `economy.gd` takes further tabs. The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
