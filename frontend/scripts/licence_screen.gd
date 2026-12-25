@@ -8,6 +8,7 @@ signal accepted
 
 const Style := preload("res://scripts/style.gd")
 const Licence := preload("res://scripts/licence.gd")
+const InkBox := preload("res://scripts/ink_box.gd")
 const WIDTH := 620
 
 var _field: TextEdit
@@ -39,6 +40,13 @@ func setup(stored: Dictionary) -> void:
 	_field.custom_minimum_size = Vector2(WIDTH, 120)
 	_field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_field.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	# The theme has no text area: the box of its one-line field (style.gd, LineEdit) and the text font.
+	for box in ["normal", "focus", "read_only"]:
+		_field.add_theme_stylebox_override(box, Style.ink_box(Style.PAPER, Style.INK if box == "focus" else Style.INK_3, 1.2 if box == "focus" else 0.9, InkBox.Edge.ALL, 6))
+	_field.add_theme_font_override("font", Style.font("sans"))
+	_field.add_theme_font_size_override("font_size", 14)
+	for colour in ["font_color", "caret_color"]:
+		_field.add_theme_color_override(colour, Style.INK)
 	page.add_child(_field)
 	_note = Style.text(page, Licence.message(stored), "small", true, Style.ALERT)
 	var row := HBoxContainer.new()
