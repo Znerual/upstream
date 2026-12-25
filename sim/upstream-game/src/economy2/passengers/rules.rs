@@ -30,6 +30,8 @@ pub struct DemandRules {
     pub occupants: Sourced<[f64; 3]>,
     pub car_eur_km: Sourced<f64>,
     pub fare_eur_km: Sourced<f64>,
+    pub usable: Sourced<f64>,
+    pub elsewhere: Sourced<f64>,
     pub adjust_per_year: Sourced<f64>,
 }
 
@@ -118,6 +120,10 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
         (
             (0.0..1.0).contains(&d.adjust_per_year.get()),
             "demand.adjust_per_year must be from 0 to below 1",
+        ),
+        (
+            0.0 < d.usable.get() && d.usable.get() <= d.elsewhere.get(),
+            "demand: elsewhere must not lie below usable",
         ),
         (
             s.seats.get() > 0.0 && (0.0..1.0).contains(&s.crowding.value[0]),

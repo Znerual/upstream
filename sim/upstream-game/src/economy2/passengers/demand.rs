@@ -142,12 +142,13 @@ pub fn cost(cell: &Cell, inside: bool, o: &Offer, p: Prices, r: &DemandRules) ->
     ]
 }
 
-/// Trips after a change of the cost, and `sum s w` of the pair, 1 without a change. A mode without a way before keeps its trips, one that
-/// loses its way loses them.
+/// Trips after a change of the cost, and `sum s w` of the pair, 1 without a change. A mode that loses its way loses its trips. Where a first
+/// railway comes, its share follows from the cars: `first` times the weight of its cost against the car ([`first_railway`]).
 pub fn respond(
     trips: &[f64; 3],
     before: &[f64; 3],
     now: &[f64; 3],
+    first: f64,
     r: &DemandRules,
 ) -> ([f64; 3], f64) {
     let all: f64 = trips.iter().sum();
@@ -155,6 +156,9 @@ pub fn respond(
         return (*trips, 1.0);
     }
     let part: [f64; 3] = std::array::from_fn(|m| {
+        if m == TRAIN && !before[m].is_finite() && now[m].is_finite() {
+            return trips[CAR] / all * first * (now[m] / before[CAR]).powf(-r.elasticity.get());
+        }
         let w = if !before[m].is_finite() || before[m] == now[m] {
             1.0
         } else if now[m].is_finite() {
@@ -170,6 +174,52 @@ pub fn respond(
     }
     let total = all * x.powf(r.new_trips.get());
     (part.map(|p| total * p / x), x)
+}
+
+/// Railway trips for a car trip at equal cost, by market: from the pairs between nodes whose railway takes at most `usable` times the car time.
+/// `hours` by cell: car and railway.
+pub fn first_railway(
+    cells: &[Cell],
+    cost: &[[f64; 3]],
+    hours: &[[f64; 2]],
+    r: &DemandRules,
+) -> [f64; 3] {
+    let mut sums = [[0.0; 2]; 3];
+    for ((c, g), h) in cells.iter().zip(cost).zip(hours) {
+        if h[0] > 0.0 && h[1] <= r.usable.get() * h[0] {
+            sums[c.market][0] += c.trips[TRAIN];
+            sums[c.market][1] += c.trips[CAR] * (g[TRAIN] / g[CAR]).powf(-r.elasticity.get());
+        }
+    }
+    sums.map(|s| if s[1] > 0.0 { s[0] / s[1] } else { 0.0 })
+}
+
+/// Railway trips of a pair whose way in the network takes more than `elsewhere` times the car time, or that has none, ride on lines that are
+/// not in the network (a node stands for a whole region). They count as other public transport; what the network may carry is the share by its cost.
+pub fn ride_elsewhere(
+    cells: &mut [Cell],
+    cost: &[[f64; 3]],
+    hours: &[[f64; 2]],
+    first: [f64; 3],
+    r: &DemandRules,
+) {
+    for ((c, g), h) in cells.iter_mut().zip(cost).zip(hours) {
+        if h[0] <= 0.0 || h[1] <= r.elsewhere.get() * h[0] {
+            continue;
+        }
+        let by_cost = if g[TRAIN].is_finite() {
+            c.trips[CAR] * first[c.market] * (g[TRAIN] / g[CAR]).powf(-r.elasticity.get())
+        } else {
+            0.0
+        };
+        let moved = (c.trips[TRAIN] - by_cost).max(0.0);
+        let all = c.trips[TRANSIT] + moved;
+        if moved > 0.0 {
+            c.km[TRANSIT] = (c.trips[TRANSIT] * c.km[TRANSIT] + moved * c.km[TRAIN]) / all;
+            c.trips[TRANSIT] = all;
+            c.trips[TRAIN] -= moved;
+        }
+    }
 }
 
 /// Growth of the trips of a cell: people and jobs at both ends against the base year, and income per head.

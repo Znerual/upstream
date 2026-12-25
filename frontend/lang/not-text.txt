@@ -179,3 +179,4 @@ supply.rounds must be at least one
 condition: life_years must be positive and start a share
 faults.hours must be positive and rise
 weather: the limits must become stronger and the shares lie above 0 and up to 1
+demand: elsewhere must not lie below usable

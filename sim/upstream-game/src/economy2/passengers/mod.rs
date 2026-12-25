@@ -27,7 +27,7 @@ use super::csv::Csv;
 use super::transport::graph::Graph;
 use condition::{Damage, Fault, LineWeather, Money, Slow};
 use demand::{CAR, Matrix, Offer, Prices, TRAIN};
-use network::{Network, RAIL, ROAD, Use, Ways};
+use network::{Line, Network, RAIL, ROAD, Use, Ways};
 use rules::PassengerRules;
 use upstream_sim::population::interpolate;
 
@@ -53,6 +53,8 @@ pub struct Passengers {
     base_cost: Vec<[f64; 3]>,
     /// Persons a day of the matrix on the lines in the base year.
     pub base_load: Vec<f64>,
+    /// Railway trips for a car trip at equal cost, by market ([`demand::first_railway`]).
+    first: [f64; 3],
 }
 
 /// What the game gives a season. Factors are against the base year.
@@ -207,6 +209,7 @@ impl Passengers {
         let mut p = Self {
             base_cost: Vec::new(),
             base_load: Vec::new(),
+            first: [0.0; 3],
             rules,
             network,
             matrix,
@@ -219,6 +222,19 @@ impl Passengers {
         let hours: Vec<f64> = p.network.lines.iter().map(|l| l.hours).collect();
         let ways = p.ways(&hours, &open);
         p.base_cost = p.costs(&ways, &hours, Prices::default(), 1.0);
+        let between = p.matrix.cells.iter().map(|c| {
+            let (a, b) = p.matrix.pairs[c.pair];
+            let of = |m: usize| ways[m].timed(c.pair, &hours);
+            if a == b {
+                [0.0; 2]
+            } else {
+                [of(ROAD), of(RAIL)]
+            }
+        });
+        let between: Vec<[f64; 2]> = between.collect();
+        let d = &p.rules.demand;
+        p.first = demand::first_railway(&p.matrix.cells, &p.base_cost, &between, d);
+        demand::ride_elsewhere(&mut p.matrix.cells, &p.base_cost, &between, p.first, d);
         let trips: Vec<_> = p.matrix.cells.iter().map(|c| c.trips).collect();
         p.base_load = p.persons(&ways, &trips);
         Ok(p)
@@ -372,7 +388,7 @@ impl Passengers {
                 s.condition[i] = if first { c.start.value[l.class] } else { 1.0 };
             }
         }
-        // A new line is known at first as the way that was there before it.
+        // For the amount of travel a new line begins as the way that was there before it.
         for (i, l) in lines.iter().enumerate() {
             if open[i] && s.felt[i] <= 0.0 {
                 let known: Vec<bool> = s.felt.iter().map(|h| *h > 0.0).collect();
@@ -463,12 +479,29 @@ impl Passengers {
         r
     }
 
-    /// Travel without closures: ways by the times that people know, then rounds of choice and of road times on these ways.
+    /// Travel without closures: ways, then rounds of choice and of road times on these ways.
     fn flow(&self, s: &State, x: &Input, open: &[bool], trains: f64, heavy: f64) -> Flow {
         let d = &self.rules.demand;
         let people: Vec<f64> = self.state.iter().map(|c| (x.people)(*c)).collect();
         let jobs: Vec<f64> = self.state.iter().map(|c| (x.jobs)(*c)).collect();
-        let ways = self.ways(&s.felt, open);
+        // How much people travel follows the times they know. Who travels takes the way that is the fastest now: a timetable and a new line are
+        // known at once, dense roads by their usual time.
+        let known = self.ways(&s.felt, open);
+        let lines = self.network.lines.iter().zip(&s.felt);
+        let at_once = |(l, felt): (&Line, &f64)| match l.mode == RAIL || l.opens.is_some() {
+            true => l.hours,
+            false => *felt,
+        };
+        let now: Vec<f64> = lines.map(at_once).collect();
+        let ways = [ROAD, RAIL].map(|m| {
+            let lines = self.network.lines.iter().zip(s.felt.iter().zip(&now));
+            let same = lines.filter(|x| x.0.mode == m).all(|(_, t)| t.0 == t.1);
+            if same {
+                known[m].clone()
+            } else {
+                self.network.ways(m, &self.matrix.pairs, &now, open)
+            }
+        });
         let base = self.uses(&self.base_load, 1.0, 1.0, 1.0);
         let grown: Vec<[f64; 3]> = self
             .matrix
@@ -483,11 +516,12 @@ impl Passengers {
         let mut felt = s.felt.clone();
         let mut out = None;
         for _ in 0..self.rules.supply.rounds.get() {
-            let cost = self.costs(&ways, &felt, s.prices, s.trains);
+            let cost = self.costs(&known, &felt, s.prices, s.trains);
             let mut trips = Vec::with_capacity(cost.len());
             let mut reach = Vec::with_capacity(cost.len());
-            for ((t, before), now) in grown.iter().zip(&self.base_cost).zip(&cost) {
-                let (t, x) = demand::respond(t, before, now, d);
+            let cells = self.matrix.cells.iter().zip(&self.base_cost);
+            for ((t, (c, before)), now) in grown.iter().zip(cells).zip(&cost) {
+                let (t, x) = demand::respond(t, before, now, self.first[c.market], d);
                 trips.push(t);
                 reach.push(x);
             }
@@ -623,7 +657,7 @@ impl Passengers {
                 let (before, after) = (offer(&f.ways, c.pair), offer(&ways, k));
                 let old = demand::cost(c, a == b, &before, s.prices, d);
                 let new = demand::cost(c, a == b, &after, s.prices, d);
-                let (trips, _) = demand::respond(&f.trips[i], &old, &new, d);
+                let (trips, _) = demand::respond(&f.trips[i], &old, &new, 0.0, d);
                 let fewer: f64 = f.trips[i].iter().sum::<f64>() - trips.iter().sum::<f64>();
                 r.lost += fewer * days / 1e3;
                 let more = (0..3).map(|m| (trips[m] - f.trips[i][m]).max(0.0));

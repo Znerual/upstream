@@ -153,6 +153,56 @@ fn a_new_line_wins_its_riders_over_the_years_and_shows_in_the_reach() {
     assert_eq!(s.load[5] > 0.0, s.load[3] < 1e-9);
 }
 
+/// Two towns with roads to each other and to a third; the recorded railway trips of the first pair ride on lines that the network lacks.
+#[test]
+fn railway_trips_without_a_way_in_the_network_do_not_multiply_with_a_new_line() {
+    let build = |detour: bool| {
+        let mut lines = vec![
+            line("road:0-1", ROAD, 0, 1, 80.0, 0.9),
+            line("road:1-2", ROAD, 1, 2, 120.0, 1.2),
+            line("rail:1-2", RAIL, 1, 2, 120.0, 1.5),
+            line("rail:0-1:new", RAIL, 0, 1, 80.0, 0.5),
+        ];
+        lines[3].opens = Some((2026, 0));
+        if detour {
+            lines.push(line("rail:0-2", RAIL, 0, 2, 300.0, 4.0));
+        }
+        let rows = vec![
+            ((0, 1), 0, [4_000.0, 800.0, 200.0], [80.0; 3]),
+            ((1, 2), 0, [3_000.0, 600.0, 100.0], [120.0; 3]),
+        ];
+        Passengers::new(
+            some_rules(),
+            Network::new(3, lines).unwrap(),
+            Matrix::new(rows),
+            vec![(2024.0, [1.0; 3])],
+            Vec::new(),
+            vec![1, 1, 2],
+        )
+        .unwrap()
+    };
+    let calm = LineWeather::default();
+    for detour in [false, true] {
+        let mut p = build(detour);
+        let c = p.matrix.cells[0];
+        // The trips stay, as other public transport, but for the few that would take the detour.
+        assert!(close(c.trips.iter().sum::<f64>(), 5_000.0) && c.trips[CAR] == 4_000.0);
+        assert!(if detour {
+            (1.0..200.0).contains(&c.trips[TRAIN])
+        } else {
+            c.trips[TRAIN] == 0.0
+        });
+        assert_eq!(p.matrix.cells[1].trips, [3_000.0, 600.0, 100.0]);
+        p.rules.demand.adjust_per_year.value = 1.0 - 1e-12;
+        let mut s = State::default();
+        for n in 0..16 {
+            p.season(&mut s, &input(2025 + n / 4, n as u32 % 4, &calm));
+        }
+        // The share of the new line follows from the cost, whatever way there was before: 0.2 for a car trip on the other pair.
+        assert!((800.0..2_000.0).contains(&s.load[3]), "{}", s.load[3]);
+    }
+}
+
 #[test]
 fn a_closed_line_costs_time_trips_and_moves_people_to_the_other_mode() {
     let (p, calm) = (country(), LineWeather::default());
