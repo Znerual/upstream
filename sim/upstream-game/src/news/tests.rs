@@ -13,6 +13,29 @@ fn rules() -> Rules {
         .expect("enabled")
 }
 
+/// The texts of an item, with the ids of the products as names.
+fn told(cfg: &Config, item: &Item) -> Story {
+    story(cfg, item, &str::to_string).expect("story")
+}
+
+fn item_of(size: f64) -> Item {
+    Item {
+        id: 0,
+        kind: "flood".into(),
+        season: 4,
+        day: 0,
+        peak: 1.0,
+        size,
+        count: 2,
+        unit: Some(3),
+        name: None,
+        firm: None,
+        run: 1,
+        text: 0,
+        printed: true,
+    }
+}
+
 fn with_news(mut cfg: Config) -> Config {
     cfg.news = Some(rules());
     cfg
@@ -44,19 +67,7 @@ fn attention_falls_at_the_measured_rate() {
 #[test]
 fn items_share_the_attention_of_a_week() {
     let r = rules();
-    let item = Item {
-        id: 0,
-        kind: "flood".into(),
-        season: 4,
-        day: 0,
-        peak: 1.0,
-        size: 700.0,
-        count: 2,
-        unit: Some(3),
-        name: None,
-        firm: None,
-        printed: true,
-    };
+    let item = item_of(700.0);
     let one = r.weekly(std::slice::from_ref(&item), 4)[0];
     let many = r.weekly(&vec![item.clone(); 5], 4);
     assert!(one[0] > one[1] && one[12] < 0.05);
@@ -64,9 +75,9 @@ fn items_share_the_attention_of_a_week() {
     // Something is left in the next season, nothing after three.
     assert!(r.weekly(std::slice::from_ref(&item), 5)[0][0] > 0.0);
     assert_eq!(r.weekly(std::slice::from_ref(&item), 7)[0], [0.0; WEEKS]);
-    let s = story(&with_news(test_config()), &item).expect("story");
-    assert_eq!(s.headline, "Flood hits unit 3");
-    assert!(s.deck.contains("700 million") && !s.story.contains('{'));
+    let s = told(&with_news(test_config()), &item);
+    assert_eq!(s.headline, "Flood hits <u3>");
+    assert!(format!("{s:?}").contains("700 million") && !s.story.contains('{'));
 }
 
 /// News of laws and shortages; without the coupling nothing else of the turn changes, with or without the economic model.
@@ -112,7 +123,7 @@ fn news_report_and_change_nothing() {
         let s = st.news.as_ref().expect("state");
         assert!(s.items.iter().any(|i| i.kind == "shortage" && i.printed));
         for i in &s.items {
-            let text = story(&on, i).expect("story");
+            let text = told(&on, i);
             assert!(!format!("{text:?}").contains("{size}"));
         }
     }
@@ -132,29 +143,21 @@ fn a_saved_state_continues_the_news() {
 fn names_of_firms_follow_the_switch() {
     use crate::economy2::rules::FirmNames;
     let item = Item {
-        id: 0,
         kind: "failure".into(),
-        season: 0,
-        day: 0,
-        peak: 1.0,
-        size: 5.0,
-        count: 1,
-        unit: None,
-        name: None,
         firm: Some((0, 0)),
-        printed: true,
+        ..item_of(5.0)
     };
     let headline = |names| {
         let cfg = with_news(config(|r| r.firms.names.value = names));
         let real = economy2::model(&cfg).expect("model").tables.firms[0]
             .name
             .clone();
-        (story(&cfg, &item).expect("story").headline, real)
+        (told(&cfg, &item).headline, real)
     };
     let (shown, real) = headline(FirmNames::Real);
-    assert!(shown.contains(&real));
+    assert!(shown.contains(&format!("{real} (simulated)")));
     let (shown, real) = headline(FirmNames::Generated);
-    assert!(!shown.contains(&real) && !shown.contains('{'));
+    assert!(!shown.contains(&real) && !shown.contains('{') && !shown.contains("(simulated)"));
 }
 
 #[test]
@@ -186,4 +189,72 @@ fn incomplete_tables_are_refused() {
             .is_none()
     );
     assert!(rules::parse(COMMON, "").expect("none").is_none());
+}
+
+/// Seasons with the household shortages of `list`, percent: the shortage items, and those the newspaper printed.
+fn shortages(list: &[f64]) -> Vec<(u32, Item)> {
+    let cfg = with_news(test_config());
+    let mut st = CountryState::new(&cfg, 3);
+    for (t, short) in list.iter().enumerate() {
+        let mut summary = SeasonSummary::calm(8.0e6);
+        summary.delivered_m3[Sector::Household as usize] *= 1.0 - short / 100.0;
+        step(&cfg, &mut st, t as u32, &summary, &[], None, None).expect("report");
+    }
+    let items = &st.news.as_ref().expect("state").items;
+    items.iter().map(|i| (i.season, i.clone())).collect()
+}
+
+#[test]
+fn an_event_that_goes_on_is_not_printed_every_season() {
+    let items = shortages(&[12.0, 12.0, 20.0, 21.0, 12.0, 12.0, 12.0, 12.0, 0.0]);
+    let printed: Vec<_> = items
+        .iter()
+        .filter(|i| i.1.printed)
+        .map(|i| (i.0, i.1.kind.as_str(), i.1.run))
+        .collect();
+    // New, worse, a year later, and the end; the seasons between them count for the attention only.
+    let shortage = [(0, 1), (2, 3), (6, 7)].map(|(t, run)| (t, "shortage", run));
+    assert_eq!(printed[..3], shortage);
+    assert_eq!(printed[3..], [(8, "shortage_end", 1)]);
+    assert_eq!(items.len(), 9);
+    assert_eq!(items[8].1.count, 8);
+}
+
+#[test]
+fn texts_take_turns() {
+    let r = rules();
+    for k in &r.kind {
+        for (size, goes_on) in [(1.0, false), (50.0, false), (5000.0, false), (50.0, true)] {
+            let fits = k.text.iter().filter(|t| t.fits(size, goes_on)).count();
+            let mut items: Vec<Item> = Vec::new();
+            for _ in 0..2 * fits {
+                let text = choose(k, &items, size, goes_on);
+                let seen = items.iter().rev().take(fits - 1);
+                assert!(k.text[text as usize].fits(size, goes_on));
+                assert!(seen.into_iter().all(|i| i.text != text), "{}", k.id);
+                items.push(Item {
+                    kind: k.id.clone(),
+                    text,
+                    printed: true,
+                    ..item_of(size)
+                });
+            }
+        }
+    }
+}
+
+/// An insolvency tells its successor, so the newspaper does not print both; a small one is not printed.
+#[test]
+fn a_failure_names_its_successor() {
+    let cfg = with_news(config(|_| ()));
+    let failure = rules().kind("failure").cloned().expect("kind");
+    assert!(failure.print_from > 0.0 && !rules().kind("entry").expect("kind").prints);
+    let next = economy2::model(&cfg).expect("model").firm_name(0, 1).0;
+    for text in 0..failure.text.len() {
+        let mut item = item_of(30.0);
+        (item.kind, item.firm, item.text) = ("failure".into(), Some((0, 0)), text as u32);
+        let s = told(&cfg, &item);
+        assert!(s.story.contains(&next) && !(s.headline + &s.deck + &s.story).contains('{'));
+        assert!(cell(&cfg, &item).is_some());
+    }
 }

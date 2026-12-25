@@ -3,6 +3,7 @@ extends RefCounted
 ## English) and economy_language_checks.gd (German). `tree` is that script: its `_walk` looks at every state.
 
 const Economy := preload("res://scripts/economy.gd")
+const Style := preload("res://scripts/style.gd")
 const Views := preload("res://scripts/views.gd")
 const SEASONS := 4
 ## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
@@ -70,6 +71,7 @@ func _without_model() -> void:
 	_check(not api.economy_on(), "off: the default regions run the model")
 	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0]))]:
 		_check(d.is_empty(), "off: a figure without the model")
+	_check(not api.market_on() and api.market_season().is_empty() and api.news_items().is_empty(), "off: a share market or news")
 	_check(api.economy_unit_states().is_empty(), "off: states without the model")
 	_check(not _entry().visible, "off: the entry shows")
 	main.action_panels.open_window("economy")
@@ -92,7 +94,10 @@ func _with_model() -> void:
 	_check(economy.history.size() == SEASONS, "history: %d seasons" % economy.history.size())
 	_figures(api)
 	var before := _campaign()
-	for id in Economy.TABS:
+	# The market joins with its record in 1999; without the switch it never does.
+	_check(economy.tabs() == Economy.TABS.slice(0, 4), "tabs: %s" % [economy.tabs()])
+	_check(api.market_on() == (OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"), "market: the switch")
+	for id in economy.tabs():
 		economy.tab = id
 		panels.open_window("economy")
 		await _walk(main, "tab " + id)
@@ -104,9 +109,12 @@ func _with_model() -> void:
 	await _firms(economy, panels)
 	await _map(economy, panels)
 	await _build_panel(economy)
+	if api.market_on():
+		await _news(economy, panels)
+		await _market(economy, panels)
 	# Every result was read once for this season; opening again reads nothing.
 	var calls: int = economy.calls
-	for id in Economy.TABS:
+	for id in economy.tabs():
 		economy.tab = id
 		panels.open_window("economy")
 		await tree.process_frame
@@ -117,6 +125,110 @@ func _with_model() -> void:
 	economy.history = []
 	economy.restore_state(state)
 	_check(economy.history.size() == SEASONS, "the history is not in the save")
+
+
+## The tab of the share market: a quarter of the record, a simulated one, a crash with failed firms. The figures are made up here,
+## because a check does not play to 2028; market_checks.gd fills the same tab from the extension.
+func _market(economy, panels) -> void:
+	var kept: Dictionary = economy._cache.duplicate()
+	var history: Array = economy.history
+	for kind in ["record", "simulated", "crash"]:
+		# A crisis soon after the start of the simulated years: its word must not cover the one there.
+		economy.history = [] if kind != "crash" else [{"time": 2027.0, "crisis": false}, {"time": 2028.0, "crisis": true}, {"time": 2028.25, "crisis": true}]
+		var simulated: bool = kind != "record"
+		var n := 100 if kind == "record" else 160
+		var past := {"time": PackedFloat64Array(), "quarter": PackedStringArray(), "index": PackedFloat64Array(), "simulated_from": 107 if simulated else n}
+		for k in n:
+			past["time"].append(1999.25 + k / 4.0)
+			past["quarter"].append("%dQ%d" % [1999 + (k + 1) / 4, (k + 1) % 4 + 1])
+			past["index"].append(120.0 + 60.0 * sin(k / 9.0))
+		for key in ["financials", "others", "valuation", "dividend_yield"]:
+			past[key] = past["index"]
+		past["weeks"] = past["index"].slice(0, 13)
+		var firms := []
+		if simulated:
+			for k in 13:
+				var failed: bool = kind == "crash" and k % 5 == 0
+				var h := PackedFloat32Array()
+				for t in 50:
+					h.append(0.0 if failed and t > 40 else 100.0 + 5.0 * k * sin(t / 5.0))
+				firms.append({"name": "Musterwerk %d GmbH" % k, "fictional": k > 6, "label": "(simulated)", "industry": "Chemicals", "state": "Tirol",
+					"financial": k == 1, "index": h[-1], "failed": failed, "from": 2026.0, "history": h})
+		economy.Language.add_names(PackedStringArray(firms.map(func(f): return f["name"])))
+		var fan := {"year": PackedFloat64Array([2039, 2040, 2041])}
+		for q in [["p05", 60.0], ["p25", 90.0], ["p50", 110.0], ["p75", 140.0], ["p95", 200.0]]:
+			fan[q[0]] = PackedFloat64Array([q[1], q[1], q[1]])
+		var change := -22.9 if kind == "crash" else 2.4
+		economy._cache.merge({"market": {"name": "Upstream Share Index", "time": past["time"][-1], "quarter": past["quarter"][-1], "simulated": simulated,
+			"index": past["index"][-1], "change": change, "profits": 0.7, "reversion": 0.4, "surprises": 1.2 if change > 0.0 else -5.4,
+			"unexplained": 0.1 if change > 0.0 else -21.7, "valuation": -27.9, "dividend_yield": 5.4, "stress": kind == "crash", "crisis": false},
+			"market_past": past, "market_firms": {"firms": firms}, "market_fan": fan}, true)
+		_check("market" in economy.tabs(), "market, %s: no tab" % kind)
+		for sectors in [false, true]:
+			economy._open["sectors"] = sectors
+			economy.tab = "market"
+			panels.open_window("economy")
+			await _walk(main, "market, %s%s" % [kind, ", sectors" if sectors else ""])
+			var found: Array = panels._window_body.find_children("*", "Control", true, false)
+			var charts := found.filter(func(c): return c.has_method("label_problems"))
+			_check(charts.size() == (4 if simulated else 3), "market, %s: %d charts" % [kind, charts.size()])
+			var index: Control = charts[0]
+			_check(index.log_y and index.has_data(), "market, %s: the chart of the index" % kind)
+			_check(index.series.any(func(x): return x["kind"] == "band") == (simulated and not sectors), "market, %s: the fan" % kind)
+			var marks: Array = index.markers.map(func(m): return m["label"])
+			_check(("economic crisis" in marks) == (kind == "crash"), "market, %s: the crisis in the chart" % kind)
+			for mark in marks:
+				_check(mark == "" or economy.Language.current() != "de" or economy.Language.text(mark) != mark, "market, %s: \"%s\" is not German" % [kind, mark])
+			var units := found.filter(func(c): return c.has_meta("figures")).map(func(c): return c.get_meta("figures"))
+			_check(units == ([1, 2] if simulated else []), "market, %s: units %s" % [kind, units])
+			var rows := found.filter(func(c): return c.has_meta("firm"))
+			_check(rows.size() == firms.size(), "market, %s: %d firms" % [kind, rows.size()])
+			for f in firms:
+				var shown := found.filter(func(c): return c is Label and c.text == Economy.firm_name(f["name"], f["fictional"]))
+				_check(shown.size() == 1, "market, %s: %s" % [kind, f["name"]])
+			var texts := found.filter(func(c): return c is Label and c.text == Style.units(Economy.Market.NOTE))
+			_check(texts.size() == 1, "market, %s: the note that there is no lever" % kind)
+			for button in found.filter(func(c): return c is Button):
+				_check(button.name.begins_with("Tab_") or button.name in ["Index", "Sectors"], "market, %s: a button %s" % [kind, button.text])
+			panels._close_window()
+	economy._open.erase("sectors")
+	economy._cache = kept
+	economy.history = history
+	economy.tab = "overview"
+
+
+## The simulated news of the season lead to what explains them.
+func _news(economy, panels) -> void:
+	var news = main.news
+	var item := {}
+	for s in news.page_of(-1).get("stories", []):
+		if s["link"] != "":
+			item = s
+	_check(not item.is_empty(), "news: no item with a link after %d seasons" % SEASONS)
+	if item.is_empty():
+		return
+	news.open_page(-1)
+	await _walk(main, "newspaper")
+	var links: Array = news._body.find_children("Link*", "Button", true, false)
+	_check(links.any(func(b): return b.get_meta("link") == item["link"]), "news: %s has no link" % item["headline"])
+	# Every kind of link leads where it says; a page without an answer has none.
+	for case in [[item["link"], true], ["economy:overview", true], ["window:law", true], ["window:food", true], ["loss:999999", false], ["economy:market", false], ["", false]]:
+		var box := VBoxContainer.new()
+		main.add_child(box)
+		news._link(box, case[0])
+		_check(box.get_child_count() == int(case[1]), "news: link %s" % case[0])
+		if box.get_child_count() == 1:
+			await _press(box.get_child(0))
+			var kind: String = case[0].get_slice(":", 0)
+			_check(not news.is_open(), "news: the paper stays open over " + case[0])
+			if kind == "economy" or kind == "window":
+				_check(panels._open_window == ("economy" if kind == "economy" else case[0].get_slice(":", 1)), "news: %s opens %s" % [case[0], panels._open_window])
+			else:
+				_check(main.explain.is_open() and main.explain.trail == PackedStringArray([case[0]]), "news: %s opens %s" % [case[0], main.explain.trail])
+			panels._close_window()
+			main.explain.close()
+		box.queue_free()
+	_check(not "<u" in str(news.page_of(-1)), "news: a place without its name")
 
 
 ## The campaign as a save holds it: the state of the file. Its header has the time of the save, and the checksum at the end

@@ -388,6 +388,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 | States | Sortable table: value added, jobs, output against its trend, loss with main cause and Why; colours for the map; a click on a state opens its industries | `economy_places()`, `economy_unit_states()` |
 | Industries | Largest losses with Why (`loss:<cell>`), table by section with its industries, share of the industrial water | `economy_places()` |
 | Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
+| Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, valuation, dividends, sectors, listed firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)` |
 
 - **History.** The front end keeps `economy_season()` and the failed firms of every season and saves them in its part of the save, only with the model on. A campaign that is loaded from an older save starts its history anew.
 - **Cost.** Each result is read once a season and kept. The fan is computed only when the overview is opened.
@@ -400,9 +401,9 @@ record; the first line says that they change nothing in the game. From 2028 on i
 **Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
 This is the rule of the loss model (section 5), not the effect of the work. That effect needs the next season computed with and without the work, water supply included; it is planned after the supply chains (decision of 2026-12-25). The Supply window says what missing water cost, with links to the causes and the states.
 
-**Room for more.** `TABS` in `economy.gd` takes a tab "Trade" (deliveries between the states and with other countries, trade partners) and a tab "Market". A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
+**Room for more.** `TABS` in `economy.gd` takes a tab "Trade" (deliveries between the states and with other countries, trade partners). The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
-Checks: `economy_checks.gd` (off and on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, on the invented tables of `frontend/tools/economy_fixture.py`.
+Checks: `economy_checks.gd` (off and on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, without and with the share market (`UPSTREAM_MARKET_CHECK=on`, after `market_fixture.py`), on the invented tables of `frontend/tools/economy_fixture.py`.
 
 ## 8b. Views of the supply chains (`chain_view.rs`)
 

@@ -178,6 +178,8 @@ Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so
   least doubles); otherwise the axis spans only the data, so a town that grows from 21,000 to 25,000 people shows
   its growth instead of a flat line. Such an axis carries a break mark at its foot (two
   slanted strokes), and the hover box says "The axis does not start at zero". A zero line is drawn stronger.
+- **Logarithmic axis.** `log_y` draws positive values so that equal heights are equal changes in percent (the index of the
+  share market); the text beside the chart has to say so.
 - **Reading values.** Hover shows a guide and a box with the time (or the season name) and the value of every
   series; markers label a year (the year of the map, the end of the weather record); end labels give the last
   value; two or more named series get a legend row (the preview stack names its two colours once in its heading).

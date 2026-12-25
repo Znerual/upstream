@@ -1,7 +1,7 @@
 # Share market: index, sectors and listed firms
 
 Status (2026-12-25): core and API built, **off by default** (`enabled = false` in `regions/austria/market.toml`). It needs the economic model
-(`economy.md`). With the switch off no output and no saved state of the game changes. It has no tab in the Economy window yet; section 5 describes one.
+(`economy.md`). With the switch off no output and no saved state of the game changes. The Economy window shows it in the tab "Market" (section 5).
 
 The share market is a mirror of the simulated economy. A real price index of the listed shares follows the profits, and its valuation moves with the surprises of the
 business cycle. Research, prototype and the decisions behind it: `docs/research/market-model.md`; data and licences: `docs/research/market-data.md`.
@@ -11,7 +11,7 @@ record is simulated, and so is the share of every named firm, its past included.
 
 Code: `sim/upstream-game/src/market/` (`mod.rs` season, history, fan, coupling; `process.rs` index; `listed.rs` firms; `rules.rs`), `sim/upstream-godot/src/market_api.rs`,
 `pipeline/market_tables.py`. Rules: `regions/common/market.toml`, with status and source per value. Tests: `market/tests.rs`, `pipeline/tests/test_market_tables.py`.
-Checks: `examples/market_check.rs`, `frontend/scripts/market_checks.gd` (accessors in Godot).
+Checks: `examples/market_check.rs`, `frontend/scripts/market_checks.gd` (accessors in Godot, and the tab filled from them), `economy_window_checks.gd` (the tab in the game).
 
 ## 1. Switching it on
 
@@ -74,26 +74,30 @@ season that is left. The list is empty unless the firm network of the economic m
 
 The size is the estimate for Austria, 1999 to 2012 (error 0.0103): **not significant**, without gain in the held-out years. No effect on investment or on the equity of firms is offered, since none was found.
 
-## 5. API and the recommended tab
+## 5. API and the tab "Market"
 
 | Call | Content |
 |---|---|
-| `market_on()` | whether the tab exists |
+| `market_on()` | whether the game runs the market |
 | `market_season()` | last season: index, sectors, change and its parts, valuation, dividend yield, stress, failed and new listed firms |
 | `market_history()` | all quarters, `simulated_from`, weekly points of the last quarter |
 | `market_firms()` | listed firms with `fictional`, `label`, index and history |
 | `market_fan(years)` | quantiles 5, 25, 50, 75, 95 % by year |
 | `news_items()` | news with attention (`news.md`) |
 
-The accessors follow `economy2_view_api.rs` (`time` = year plus quarter / 4, packed arrays), so that a tab "Market" can join the list `TABS` of `frontend/scripts/economy.gd`. Recommended content, from top to bottom:
+`frontend/scripts/market.gd` fills the last tab of the Economy window (`economy.md`, section 8a). The tab exists from the first quarter of the record on (1999), only in a game that runs the market. From top to bottom:
 
-1. One sentence: the index, its change, and the largest part of the change ("mostly the surprise in the euro area").
-2. Chart of the index on a logarithmic scale: record in grey with the note "computed from accounts, not an official index", simulated years in ink, fan behind them. Markers for the crises and the printed news.
-3. Small charts of the valuation and the dividend yield; a switch for the two sectors.
-4. Table of the listed firms: name, "(simulated)", industry, index, small curve. Failed firms stay in the list, struck out.
-5. Last line: "One possible path, not a forecast. Shares cannot be bought."
+1. The change of the season in one sentence, in simulated seasons with the largest part of it: surprises of the euro area, profits, the return of the valuation, or a mood without a known cause.
+2. The note that the market only mirrors the economy, moves nothing, that shares cannot be bought and that this is one possible path.
+3. Index, change, valuation and dividend yield as figures.
+4. The index on a logarithmic axis (`log_y` of `chart.gd`): the record in grey, simulated quarters in ink, the fan of 15 years behind them, crises as thin lines. Under it: computed from accounts, not an official index. A switch shows the two sectors instead, without the fan.
+5. In simulated seasons the four parts of the change in percent of the index (they add up to the change) and the 13 weekly points as a small chart.
+6. Valuation and dividend yield over all quarters.
+7. The listed firms, the dearest first: name with "(simulated)" unless it is generated, industry, share price, change of the season, a small curve that a click enlarges. A failed firm stays, struck out and marked insolvent, until its successor is listed; the curve of the successor begins with its own listing.
 
-The weekly points are for a small moving curve while a season runs, not for the chart.
+It differs from the first proposal in three points. The note on shares stands at the top, where a player would look for a lever, and not in the last line. The chart marks no printed news: the only ones on shares are crashes and record highs, which the line shows itself. The weekly points do not move, because a season is played in one step.
+
+The extension is read once a season for the tab (five calls).
 
 ## 6. Checks
 

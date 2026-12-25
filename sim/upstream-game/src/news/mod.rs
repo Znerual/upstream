@@ -24,9 +24,10 @@ use upstream_sim::water_use::allocate::Sector;
 /// Mixed into the seed of the campaign.
 const STREAM: u64 = 0x4E45_5753_2026_1225;
 /// The kinds of news that the code can write; the table has the texts of each.
-pub const KINDS: [&str; 16] = [
+pub const KINDS: [&str; 18] = [
     "flood",
     "shortage",
+    "shortage_end",
     "drought",
     "outage",
     "failure",
@@ -36,6 +37,7 @@ pub const KINDS: [&str; 16] = [
     "law",
     "repeal",
     "crisis",
+    "crisis_end",
     "prices",
     "food",
     "epidemic",
@@ -67,8 +69,25 @@ pub struct Item {
     /// generated names also covers old saves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firm: Option<(u32, u16)>,
+    /// Seasons in a row with this event, this one included (kinds with `repeat`).
+    #[serde(default)]
+    pub run: u32,
+    /// Its text in the list of the kind.
+    #[serde(default)]
+    pub text: u32,
     /// The newspaper printed it.
     pub printed: bool,
+}
+
+/// An event that goes on over seasons (kinds with `repeat`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Run {
+    /// Last season with the event, and the seasons in a row up to it.
+    last: u32,
+    length: u32,
+    /// Season of the last report in print, and the largest size printed in this run.
+    printed: u32,
+    worst: f64,
 }
 
 /// What persists between seasons (`CountryState::news`).
@@ -83,6 +102,8 @@ pub struct State {
     /// Season of the last item, for the kinds with a pause.
     last: BTreeMap<String, u32>,
     crisis: bool,
+    #[serde(default)]
+    runs: BTreeMap<String, Run>,
 }
 
 /// Results of a season.
@@ -190,34 +211,59 @@ impl Rules {
     }
 }
 
-/// The texts of an item; `None` for a kind that the table does not have, and for a firm without the economic model.
-pub fn story(cfg: &Config, item: &Item) -> Option<Story> {
+/// The texts of an item; `None` for a kind that the table does not have, and for a firm without the economic model. A place
+/// stands as `<u12>` for the front end, as in the pages of the chain of causes. A real firm always has the word "(simulated)" behind
+/// its name. `industry` gives the name of a product of the economic model.
+pub fn story(cfg: &Config, item: &Item, industry: &dyn Fn(&str) -> String) -> Option<Story> {
     let k = cfg.news.as_ref()?.kind(&item.kind)?;
-    let name = match item.firm {
-        Some((firm, generation)) => economy2::model(cfg)?.firm_name(firm as usize, generation).0,
-        None => item.name.clone().unwrap_or_default(),
-    };
+    let t = k.text.get(item.text as usize).or(k.text.first())?;
+    let mut name = item.name.clone().unwrap_or_default();
+    let (mut next, mut product, mut state) = Default::default();
+    if let Some((firm, generation)) = item.firm {
+        let m = economy2::model(cfg)?;
+        let f = m.tables.firms.get(firm as usize)?;
+        let (own, fictional) = m.firm_name(firm as usize, generation);
+        name = if fictional {
+            own
+        } else {
+            format!("{own} (simulated)")
+        };
+        next = m.firm_name(firm as usize, generation + 1).0;
+        product = industry(&m.tables.products[f.product]);
+        state = m.tables.states[f.state].name.clone();
+    }
     let size = if item.size >= 10.0 {
         format!("{:.0}", item.size)
     } else {
         format!("{:.1}", item.size)
     };
+    let place = item.unit.map_or(String::new(), |u| format!("<u{u}>"));
     let fill = |t: &str| {
         t.replace("{size}", &size)
             .replace("{count}", &item.count.to_string())
-            .replace(
-                "{unit}",
-                &item.unit.map_or(String::new(), |u| u.to_string()),
-            )
+            .replace("{place}", &place)
+            .replace("{next}", &next)
+            .replace("{industry}", &product)
+            .replace("{state}", &state)
             .replace("{name}", &name)
     };
     Some(Story {
         label: k.label.clone(),
-        headline: fill(&k.headline),
-        deck: fill(&k.deck),
-        story: fill(&k.story),
-        weight: k.weight,
+        headline: fill(&t.headline),
+        deck: fill(&t.deck),
+        story: fill(&t.story),
+        weight: t.weight.unwrap_or(k.weight),
     })
+}
+
+/// The text for an item of `size`: of those that fit, the one that the newspaper used longest ago.
+fn choose(k: &Kind, items: &[Item], size: f64, goes_on: bool) -> u32 {
+    let used = |i: usize| {
+        let mine = |x: &Item| x.printed && x.kind == k.id && x.text as usize == i;
+        items.iter().rposition(mine).map_or(0, |at| at + 1)
+    };
+    let fitting = (0..k.text.len()).filter(|i| k.text[*i].fits(size, goes_on));
+    fitting.min_by_key(|i| used(*i)).unwrap_or(0) as u32
 }
 
 /// The facts of the season.
@@ -228,7 +274,7 @@ fn facts(
     events: &[Event],
     economy: Option<&economy2::Report>,
     market: Option<&market::Report>,
-    was_crisis: bool,
+    (before, season): (&State, u32),
 ) -> Vec<Fact> {
     let mut out = Vec::new();
     let mut flood: Option<(f64, usize, f64, u32)> = None;
@@ -278,10 +324,19 @@ fn facts(
             out.push(named(kind, list.len() as f64, list.len(), name.clone()));
         }
     }
-    out.push(fact(
-        "shortage",
-        100.0 * summary.shortage_frac(Sector::Household),
-    ));
+    let short = 100.0 * summary.shortage_frac(Sector::Household);
+    out.push(fact("shortage", short));
+    let news = |kind: &str, size: f64| {
+        let k = cfg.news.as_ref().and_then(|r| r.kind(kind));
+        k.is_some_and(|k| size >= k.threshold)
+    };
+    let run = before.runs.get("shortage").filter(|r| r.last + 1 == season);
+    if let Some(r) = run.filter(|_| !news("shortage", short)) {
+        out.push(Fact {
+            count: r.length,
+            ..fact("shortage_end", f64::from(r.length))
+        });
+    }
     if let Some(m) = economy2::model(cfg) {
         let closed = summary.power_closed.iter().zip(&m.weight);
         out.push(fact(
@@ -290,8 +345,10 @@ fn facts(
         ));
         // In the years of the record the model is a shadow, no news of the game.
         if let Some(r) = economy.filter(|r| r.active) {
-            if r.crisis && !was_crisis {
+            if r.crisis && !before.crisis {
                 out.push(fact("crisis", (-r.gap).max(0.0)));
+            } else if before.crisis && !r.crisis {
+                out.push(fact("crisis_end", 1.0));
             }
             if let Some(p) = &r.prices {
                 out.push(fact("prices", p.inflation));
@@ -352,12 +409,13 @@ pub fn step(
             normal: 0.0,
             last: BTreeMap::new(),
             crisis: false,
+            runs: BTreeMap::new(),
         })
     });
     let keep = rules.display.keep_seasons.get();
     s.items.retain(|i| i.printed || i.season + keep > season);
     let first = s.items.len();
-    for f in facts(cfg, st, summary, events, economy, market, s.crisis) {
+    for f in facts(cfg, st, summary, events, economy, market, (&s, season)) {
         let Some(k) = rules.kind(f.kind) else {
             continue;
         };
@@ -371,8 +429,29 @@ pub fn step(
             }
             s.last.insert(f.kind.into(), season);
         }
+        let mut run = Run {
+            length: 1,
+            ..Run::default()
+        };
+        let mut prints = k.prints && f.size >= k.print_from;
+        if k.repeat > 0 {
+            let old = s.runs.get(f.kind).copied().unwrap_or_default();
+            if old.length > 0 && old.last + 1 == season {
+                run = old;
+                run.length += 1;
+                // More of the same is news when it is worse than all that was printed, or after a while.
+                let worse = f.size >= run.worst * rules.display.worse.get();
+                prints &= run.worst == 0.0 || worse || season >= run.printed + k.repeat;
+            }
+            run.last = season;
+            if prints {
+                (run.printed, run.worst) = (season, run.worst.max(f.size));
+            }
+            s.runs.insert(f.kind.into(), run);
+        }
         // The root lets small events be seen beside large ones.
         let peak = (f.size.max(0.0) / k.full).min(1.0).sqrt() * f64::from(k.weight) / 3.0;
+        let text = choose(k, &s.items, f.size, run.length > 1);
         let item = Item {
             id: s.next_id,
             kind: f.kind.into(),
@@ -384,16 +463,20 @@ pub fn step(
             unit: f.unit,
             name: f.name,
             firm: f.firm,
-            printed: false,
+            run: run.length,
+            text,
+            // For now: whether it may be printed.
+            printed: prints,
         };
         s.next_id += 1;
         s.items.push(item);
     }
     // The strongest items go to print.
-    let mut order: Vec<usize> = (first..s.items.len()).collect();
+    let new = first..s.items.len();
+    let mut order: Vec<usize> = new.filter(|i| s.items[*i].printed).collect();
     order.sort_by(|a, b| s.items[*b].peak.total_cmp(&s.items[*a].peak));
-    for i in order.into_iter().take(rules.display.front_page_items.get()) {
-        s.items[i].printed = true;
+    for i in order.into_iter().skip(rules.display.front_page_items.get()) {
+        s.items[i].printed = false;
     }
     s.crisis = economy.is_some_and(|r| r.active && r.crisis);
     let recent = s.items.partition_point(|i| i.season + 2 < season);
@@ -428,4 +511,11 @@ pub fn feedback(cfg: &Config, st: &mut CountryState, report: Option<&Report>) {
     if let Some(e) = st.economy2.as_mut().filter(|e| on && e.active) {
         e.cycle.now[cycle::CONSUMERS] += rules.effect.confidence_on_news.get() * r.unusual;
     }
+}
+
+/// Cell of the economic model (industry and state) of the firm of an item.
+pub fn cell(cfg: &Config, item: &Item) -> Option<usize> {
+    let m = economy2::model(cfg)?;
+    let f = m.tables.firms.get(item.firm?.0 as usize)?;
+    Some(f.state * m.tables.products.len() + f.product)
 }

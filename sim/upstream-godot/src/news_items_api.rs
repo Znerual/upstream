@@ -4,8 +4,7 @@
 
 use godot::prelude::*;
 
-use upstream_game::news;
-
+use crate::actions::news::item_story;
 use crate::actions_api::UpstreamActions;
 
 fn s(text: &str) -> GString {
@@ -35,7 +34,7 @@ impl UpstreamActions {
         let weekly = rules.weekly(&state.items, season);
         let mut items: Array<VarDictionary> = Array::new();
         for (i, w) in state.items.iter().zip(&weekly).rev() {
-            let Some(t) = news::story(c.config(), i) else {
+            let Some(t) = item_story(c.config(), i) else {
                 continue;
             };
             let mut x = VarDictionary::new();

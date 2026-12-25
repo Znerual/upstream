@@ -2032,6 +2032,10 @@ msgid "Firms"
 msgstr "Unternehmen"
 
 #: frontend/scripts/economy.gd
+msgid "Market"
+msgstr "Aktienmarkt"
+
+#: frontend/scripts/economy.gd
 msgid "Farming, forestry and fishing"
 msgstr "Land- und Forstwirtschaft, Fischerei"
 
@@ -2890,6 +2894,10 @@ msgstr "Teilgebiet {1}"
 #: frontend/scripts/explain_words.gd
 msgid "unit %d %s"
 msgstr "Teilgebiet {1} {2}"
+
+#: frontend/scripts/explain_words.gd
+msgid "the area of %s"
+msgstr "die Gegend um {1}"
 
 #: frontend/scripts/flood_tool.gd
 msgid "Reconnect floodplain"
@@ -4219,6 +4227,242 @@ msgstr "Spielen"
 msgid "Remember my choice (change it later in About this map)"
 msgstr "Wahl merken (später änderbar unter „Über diese Karte“)"
 
+#: frontend/scripts/market.gd
+msgid "The market only mirrors the economy: it moves nothing in the game, and shares cannot be bought. It shows one possible path, not a forecast."
+msgstr "Der Aktienmarkt spiegelt nur die Wirtschaft: Er bewegt nichts im Spiel, und Aktien kann man nicht kaufen. Er zeigt einen möglichen Verlauf, keine Prognose."
+
+#: frontend/scripts/market.gd
+msgid "News from the economy abroad"
+msgstr "Nachrichten aus der Wirtschaft im Ausland"
+
+#: frontend/scripts/market.gd
+msgid "the economy abroad did better than expected"
+msgstr "die Wirtschaft im Ausland besser lief als erwartet"
+
+#: frontend/scripts/market.gd
+msgid "the economy abroad did worse than expected"
+msgstr "die Wirtschaft im Ausland schlechter lief als erwartet"
+
+#: frontend/scripts/market.gd
+msgid "Growth and confidence in the euro area against what was expected of them."
+msgstr "Wachstum und Vertrauen im Euroraum gegen das, was erwartet wurde."
+
+#: frontend/scripts/market.gd
+msgid "Profits of the firms"
+msgstr "Gewinne der Unternehmen"
+
+#: frontend/scripts/market.gd
+msgid "the profits of the firms grew"
+msgstr "die Gewinne der Unternehmen stiegen"
+
+#: frontend/scripts/market.gd
+msgid "the profits of the firms fell"
+msgstr "die Gewinne der Unternehmen sanken"
+
+#: frontend/scripts/market.gd
+msgid "Profits follow the output of the country, those of the season before included."
+msgstr "Die Gewinne folgen der Wirtschaftsleistung des Landes, auch der vorigen Jahreszeit."
+
+#: frontend/scripts/market.gd
+msgid "Return to the usual price"
+msgstr "Rückkehr zum üblichen Preis"
+
+#: frontend/scripts/market.gd
+msgid "shares had been cheap"
+msgstr "Aktien billig gewesen waren"
+
+#: frontend/scripts/market.gd
+msgid "shares had been dear"
+msgstr "Aktien teuer gewesen waren"
+
+#: frontend/scripts/market.gd
+msgid "Shares that are dear for their profits lose a part of that every season, cheap ones gain it back."
+msgstr "Aktien, die für ihre Gewinne teuer sind, verlieren davon jede Jahreszeit einen Teil, billige holen auf."
+
+#: frontend/scripts/market.gd
+msgid "Moods without a known cause"
+msgstr "Stimmungen ohne bekannte Ursache"
+
+#: frontend/scripts/market.gd
+msgid "the mood of the investors rose without a known cause"
+msgstr "die Stimmung der Anleger ohne bekannte Ursache stieg"
+
+#: frontend/scripts/market.gd
+msgid "the mood of the investors fell without a known cause"
+msgstr "die Stimmung der Anleger ohne bekannte Ursache sank"
+
+#: frontend/scripts/market.gd
+msgid "In the real record too, most of the ups and downs cannot be explained by the economy."
+msgstr "Auch in den echten Daten lässt sich das meiste Auf und Ab nicht aus der Wirtschaft erklären."
+
+#: frontend/scripts/market.gd
+msgid "Share prices hardly moved this season"
+msgstr "Die Aktienkurse bewegten sich in dieser Jahreszeit kaum"
+
+#: frontend/scripts/market.gd
+msgid "Share prices rose by %.1f %% this season"
+msgstr "Die Aktienkurse stiegen in dieser Jahreszeit um {1} %"
+
+#: frontend/scripts/market.gd
+msgid "Share prices fell by %.1f %% this season"
+msgstr "Die Aktienkurse fielen in dieser Jahreszeit um {1} %"
+
+#: frontend/scripts/market.gd
+msgid "Share prices rose by %.1f %%, mostly because %s"
+msgstr "Die Aktienkurse stiegen um {1} %, vor allem weil {2}"
+
+#: frontend/scripts/market.gd
+msgid "Share prices fell by %.1f %%, mostly because %s"
+msgstr "Die Aktienkurse fielen um {1} %, vor allem weil {2}"
+
+#: frontend/scripts/market.gd
+msgid "All listed firms together, after inflation. 100 points are the start of the record."
+msgstr "Alle börsennotierten Unternehmen zusammen, nach Abzug der Inflation. 100 Punkte sind der Beginn der Daten."
+
+#: frontend/scripts/market.gd
+msgid "This season"
+msgstr "Diese Jahreszeit"
+
+#: frontend/scripts/market.gd
+msgid "against the last one"
+msgstr "gegen die letzte"
+
+#: frontend/scripts/market.gd
+msgid "Change of the index since the last season, after inflation."
+msgstr "Änderung des Index seit der letzten Jahreszeit, nach Abzug der Inflation."
+
+#: frontend/scripts/market.gd
+msgid "Price for the profits"
+msgstr "Preis für die Gewinne"
+
+#: frontend/scripts/market.gd
+msgid "against the mean"
+msgstr "gegen den Mittelwert"
+
+#: frontend/scripts/market.gd
+msgid "How dear shares are for the profits behind them, against the long-term mean."
+msgstr "Wie teuer Aktien für die Gewinne dahinter sind, gegen den langjährigen Mittelwert."
+
+#: frontend/scripts/market.gd
+msgid "Dividends"
+msgstr "Dividenden"
+
+#: frontend/scripts/market.gd
+msgid "% of the price a year"
+msgstr "% des Kurses im Jahr"
+
+#: frontend/scripts/market.gd
+msgid "What the firms pay out to their owners in a year. Estimated from all firms of the country."
+msgstr "Was die Unternehmen im Jahr an ihre Eigentümer ausschütten. Geschätzt aus allen Unternehmen des Landes."
+
+#: frontend/scripts/market.gd
+msgid "The market is nervous: large moves in both directions are likelier than usual."
+msgstr "Der Markt ist nervös: Große Ausschläge nach oben und unten sind wahrscheinlicher als sonst."
+
+#: frontend/scripts/market.gd
+msgid "Against the mean"
+msgstr "Gegen den Mittelwert"
+
+#: frontend/scripts/market.gd
+msgid "Record"
+msgstr "Aufzeichnung"
+
+#: frontend/scripts/market.gd
+msgid "All shares"
+msgstr "Alle Aktien"
+
+#: frontend/scripts/market.gd
+msgid "Banks and other firms"
+msgstr "Banken und andere Unternehmen"
+
+#: frontend/scripts/market.gd
+msgid "Index"
+msgstr "Index"
+
+#: frontend/scripts/market.gd
+msgid "Other firms"
+msgstr "Andere Unternehmen"
+
+#: frontend/scripts/market.gd
+msgid "Banks and insurers"
+msgstr "Banken und Versicherungen"
+
+#: frontend/scripts/market.gd
+msgid "The record is computed from the financial accounts of the country. It is not an official index. Equal steps in height are equal changes in percent."
+msgstr "Die Aufzeichnung ist aus den Finanzkonten des Landes berechnet. Sie ist kein offizieller Index. Gleiche Höhenschritte sind gleiche Änderungen in Prozent."
+
+#: frontend/scripts/market.gd
+msgid "The bands show 200 possible paths from today on: a spread, not a forecast."
+msgstr "Die Bänder zeigen 200 mögliche Verläufe ab heute: eine Spannweite, keine Prognose."
+
+#: frontend/scripts/market.gd
+msgid "economic crisis"
+msgstr "Wirtschaftskrise"
+
+#: frontend/scripts/market.gd
+msgid "What moved it this season"
+msgstr "Was ihn in dieser Jahreszeit bewegte"
+
+#: frontend/scripts/market.gd
+msgid "% of the index"
+msgstr "% des Index"
+
+#: frontend/scripts/market.gd
+msgid "Together"
+msgstr "Zusammen"
+
+#: frontend/scripts/market.gd
+msgid "Week of the season"
+msgstr "Woche der Jahreszeit"
+
+#: frontend/scripts/market.gd
+msgid "Within the season"
+msgstr "Innerhalb der Jahreszeit"
+
+#: frontend/scripts/market.gd
+msgid "Only the first and the last point are results. The way between them is drawn by chance."
+msgstr "Nur der erste und der letzte Punkt sind Ergebnisse. Der Weg dazwischen ist ausgelost."
+
+#: frontend/scripts/market.gd
+msgid "Listed firms"
+msgstr "Börsennotierte Unternehmen"
+
+#: frontend/scripts/market.gd
+msgid "Single firms are shown from the simulated years on. Real prices of single shares are not used."
+msgstr "Einzelne Unternehmen erscheinen erst in den simulierten Jahren. Echte Kurse einzelner Aktien werden nicht verwendet."
+
+#: frontend/scripts/market.gd
+msgid "The names are real, the prices are not: every firm starts at 100 with the simulated years, and what follows is drawn by the game. It says nothing about the real share."
+msgstr "Die Namen sind echt, die Kurse nicht: Jedes Unternehmen beginnt mit den simulierten Jahren bei 100, und was folgt, lost das Spiel aus. Über die echte Aktie sagt das nichts."
+
+#: frontend/scripts/market.gd
+msgid "Share price"
+msgstr "Aktienkurs"
+
+#: frontend/scripts/market.gd
+msgid "100 is the price at the start of the simulated years, or at the listing of a new firm. After inflation."
+msgstr "100 ist der Kurs zu Beginn der simulierten Jahre oder beim Börsengang eines neuen Unternehmens. Nach Abzug der Inflation."
+
+#: frontend/scripts/market.gd
+msgid "The course since the start. Click a curve to enlarge it."
+msgstr "Der Verlauf seit dem Beginn. Ein Klick auf eine Kurve vergrößert sie."
+
+#: frontend/scripts/market.gd
+msgid "100 at the start"
+msgstr "100 am Beginn"
+
+#: frontend/scripts/market.gd
+msgid "% change"
+msgstr "% Änderung"
+
+#: frontend/scripts/market.gd
+msgid "The share is worthless. After some years a new firm takes its place on the list."
+msgstr "Die Aktie ist wertlos. Nach einigen Jahren tritt ein neues Unternehmen an ihre Stelle."
+
+#: frontend/scripts/market.gd
+msgid "Click: enlarge"
+msgstr "Klick: vergrößern"
+
 #: frontend/scripts/mode_screen.gd
 msgid "Campaign"
 msgstr "Kampagne"
@@ -4510,6 +4754,26 @@ msgstr "WAS DAS FÜR DIE AMTSZEIT BEDEUTET"
 #: frontend/scripts/news.gd
 msgid "IN THE GAME"
 msgstr "IM SPIEL"
+
+#: frontend/scripts/news.gd
+msgid "To the share market"
+msgstr "Zum Aktienmarkt"
+
+#: frontend/scripts/news.gd
+msgid "To the economy"
+msgstr "Zur Wirtschaft"
+
+#: frontend/scripts/news.gd
+msgid "To the laws"
+msgstr "Zu den Gesetzen"
+
+#: frontend/scripts/news.gd
+msgid "To the food supply"
+msgstr "Zur Lebensmittelversorgung"
+
+#: frontend/scripts/news.gd
+msgid "What its industry lost"
+msgstr "Was die Branche verlor"
 
 #: frontend/scripts/news.gd
 msgid "Winter %d/%02d"
@@ -4990,10 +5254,6 @@ msgstr "Anteil der Menschen"
 #: frontend/scripts/run_panel.gd
 msgid "Ecology index of the rivers"
 msgstr "Ökologie-Index der Flüsse"
-
-#: frontend/scripts/run_panel.gd
-msgid "Index"
-msgstr "Index"
 
 #: frontend/scripts/run_panel.gd
 msgid "0 bad to 1 high"
