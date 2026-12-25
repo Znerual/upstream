@@ -43,7 +43,6 @@ pub mod landscape_actions;
 mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
-pub mod language;
 mod language_api;
 mod levers_api;
 pub mod load_progress;

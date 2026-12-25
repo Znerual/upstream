@@ -18,7 +18,12 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 /// Crates whose sources end up in the GDExtension library.
-const CRATES: [&str; 3] = ["upstream-godot", "upstream-sim", "upstream-game"];
+const CRATES: [&str; 4] = [
+    "upstream-godot",
+    "upstream-sim",
+    "upstream-game",
+    "upstream-language",
+];
 
 /// Source files (relative to `sim/`) that decide what each exporter binary writes into a package:
 /// the binary, its export module and the manifest module. Library functions of `upstream-sim` that
