@@ -120,6 +120,8 @@ def main() -> int:
     shutil.copytree(ROOT / "regions", out / "regions")
     for rules in (out / "regions").glob("*/economy2.toml"):
         text = re.sub(r"(?m)^enabled = false$", "enabled = true", rules.read_text())
+        # The window without the firm network; market_fixture.py turns it on for the window with it.
+        text = re.sub(r"(?m)^firm_network = true$", "firm_network = false", text)
         # The checks start in 1950, so the invented table counts from then on.
         rules.write_text(re.sub(r"(\[structure_year\]\nvalue = )\d+", r"\g<1>1950", text))
     economy = out / package.name / "economy"

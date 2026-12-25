@@ -8,7 +8,7 @@ enabled = true
 # The synthetic firm network (docs/modules/economy.md, section 6b) as one switch: failures of named firms pass to their customers
 # over links with shares of their own, the customers leave a failed supplier slowly, and a failed firm is continued or closed as a
 # whole (chains.enabled, chains.share_by_link, chains.slow_links and chains.capacity_bound of the common table). Illustrative, not calibrated: no source names the suppliers of Austrian firms.
-firm_network = false
+firm_network = true
 
 # Replaces rules of the common table, same layout, e.g.
 # [replace.trend_source]
