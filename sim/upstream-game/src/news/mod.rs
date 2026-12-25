@@ -274,8 +274,7 @@ fn facts(
     events: &[Event],
     economy: Option<&economy2::Report>,
     market: Option<&market::Report>,
-    before: &State,
-    season: u32,
+    (before, season): (&State, u32),
 ) -> Vec<Fact> {
     let mut out = Vec::new();
     let mut flood: Option<(f64, usize, f64, u32)> = None;
@@ -416,7 +415,7 @@ pub fn step(
     let keep = rules.display.keep_seasons.get();
     s.items.retain(|i| i.printed || i.season + keep > season);
     let first = s.items.len();
-    for f in facts(cfg, st, summary, events, economy, market, &s, season) {
+    for f in facts(cfg, st, summary, events, economy, market, (&s, season)) {
         let Some(k) = rules.kind(f.kind) else {
             continue;
         };
