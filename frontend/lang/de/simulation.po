@@ -1084,12 +1084,12 @@ msgid "The line is in too bad a condition"
 msgstr "Die Strecke ist in zu schlechtem Zustand"
 
 #: sim/upstream-godot/src/actions/transport_news.rs
-msgid "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR."
-msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR."
+msgid "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR; lines that were only slow are not counted."
+msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR; nur verlangsamte Strecken sind nicht mitgezählt."
 
 #: sim/upstream-godot/src/actions/transport_news.rs
-msgid "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before."
-msgstr "Die Strecke bleibt gesperrt (Tage insgesamt: {1}). Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR, mindestens doppelt so viel wie zuletzt berichtet."
+msgid "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before. Lines that were only slow are not counted."
+msgstr "Die Strecke bleibt gesperrt (Tage insgesamt: {1}). Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR, mindestens doppelt so viel wie zuletzt berichtet. Nur verlangsamte Strecken sind nicht mitgezählt."
 
 #: sim/upstream-godot/src/actions/transport_news.rs
 msgid "The line was closed over more than one season (days in all: {days}). In these seasons all closed lines together cost the economy about {cost:.0} million EUR."

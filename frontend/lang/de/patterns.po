@@ -274,6 +274,9 @@ msgstr "Suchen"
 msgid "flood"
 msgstr "Hochwasser"
 
+msgid "snow"
+msgstr "Schnee"
+
 msgid "wetland"
 msgstr "Feuchtgebiet"
 

@@ -1816,6 +1816,14 @@ msgid "For information only: the level closes no road or railway and causes no d
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
+msgid "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
+
+#: frontend/scripts/danger_panel.gd
+msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 57 % of days."
+msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 57 % der Tage mit amtlichen Lageberichten überein."
+
+#: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 57 % of days."
 msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 57 % der Tage mit amtlichen Lageberichten überein."
 
@@ -3038,6 +3046,10 @@ msgstr "Noch gibt es nichts zu erklären. „Nächste Jahreszeit“ drücken."
 #: frontend/scripts/explain.gd
 msgid "This question has no answer this season."
 msgstr "Auf diese Frage gibt es in dieser Jahreszeit keine Antwort."
+
+#: frontend/scripts/explain.gd
+msgid "What the rules rest on"
+msgstr "Worauf die Regeln beruhen"
 
 #: frontend/scripts/explain.gd
 msgid "What remains"
@@ -6416,6 +6428,10 @@ msgid "All roads, railways and river sections of the model were open."
 msgstr "Alle Straßen, Bahnstrecken und Flussabschnitte des Modells waren offen."
 
 #: frontend/scripts/trade_transport.gd
+msgid "No line was closed for a day or longer."
+msgstr "Keine Strecke war einen Tag oder länger gesperrt."
+
+#: frontend/scripts/trade_transport.gd
 msgid "Closed lines"
 msgstr "Gesperrte Strecken"
 
@@ -6424,8 +6440,8 @@ msgid "this season"
 msgstr "in dieser Jahreszeit"
 
 #: frontend/scripts/trade_transport.gd
-msgid "Links of the graph that were closed for a part of the season at least."
-msgstr "Verbindungen des Netzmodells, die mindestens einen Teil der Jahreszeit gesperrt waren."
+msgid "Links of the graph that were closed for a part of the season, without those that snow blocked for some hours only."
+msgstr "Verbindungen des Modells, die einen Teil der Jahreszeit gesperrt waren, ohne jene, die Schnee nur einige Stunden blockierte."
 
 #: frontend/scripts/trade_transport.gd
 msgid "Detours"
@@ -6452,8 +6468,8 @@ msgid "Cost of the detours"
 msgstr "Kosten der Umwege"
 
 #: frontend/scripts/trade_transport.gd
-msgid "The longer ways cost the buyers of the goods this much more."
-msgstr "So viel mehr kosteten die längeren Wege die Käufer der Waren."
+msgid "The longer ways, and the waiting at lines that were blocked for hours, cost the buyers of the goods this much more."
+msgstr "So viel mehr zahlen die Käufer der Güter für die längeren Wege und das Warten an Strecken, die einige Stunden blockiert waren."
 
 #: frontend/scripts/trade_transport.gd
 msgid "Cost of slow lines"
@@ -6496,6 +6512,34 @@ msgid "More closures on the map: %d"
 msgstr "Weitere Sperren auf der Karte: {1}"
 
 #: frontend/scripts/trade_transport.gd
+msgid "Slow line"
+msgstr "Langsame Strecke"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Usual speed"
+msgstr "Tempo"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Mean share of the usual speed on these days."
+msgstr "Mittlerer Anteil des üblichen Tempos an diesen Tagen."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Usual capacity"
+msgstr "Kapazität"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Least share of the usual capacity on these days. It costs nothing in the model yet."
+msgstr "Kleinster Anteil der üblichen Kapazität an diesen Tagen. Sie kostet im Modell noch nichts."
+
+#: frontend/scripts/trade_transport.gd
+msgid "%s, slower on %d day%s"
+msgstr "{1}, langsamer an {2} {2|Tag|Tagen}"
+
+#: frontend/scripts/trade_transport.gd
+msgid "More slow lines on the map: %d"
+msgstr "Weitere langsame Strecken auf der Karte: {1}"
+
+#: frontend/scripts/trade_transport.gd
 msgid "Click: show it on the map"
 msgstr "Klick: auf der Karte zeigen"
 
@@ -6508,8 +6552,8 @@ msgid "Transport"
 msgstr "Verkehr"
 
 #: frontend/scripts/transport_map.gd
-msgid "Roads, railways and the Danube as lines between places, the lines closed this season with cause and days, and the detours of the freight."
-msgstr "Straßen, Bahnstrecken und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten Strecken mit Ursache und Tagen und die Umwege der Fracht."
+msgid "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight."
+msgstr "Straßen, Bahnstrecken und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten oder verlangsamten Strecken mit Ursache und Tagen und die Umwege der Fracht."
 
 #: frontend/scripts/transport_map.gd
 msgid "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
@@ -6604,6 +6648,22 @@ msgid "%s, closed %d day%s, open again"
 msgstr "{1}, Tage gesperrt: {2}, wieder offen"
 
 #: frontend/scripts/transport_map.gd
+msgid "%s, blocked for %d hour%s"
+msgstr "{1}, {2} {2|Stunde|Stunden} blockiert"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s, slower on %d day%s: %.0f %% of the speed, %.0f %% of the capacity"
+msgstr "{1}, langsamer an {2} {2|Tag|Tagen}: {4} % des Tempos, {5} % der Kapazität"
+
+#: frontend/scripts/transport_map.gd
+msgid "Open but slower for a time: %d lines, at %.0f to %.0f %% of the usual speed."
+msgstr "Offen, aber zeitweise langsamer: {1} Strecken, mit {2} bis {3} % des üblichen Tempos."
+
+#: frontend/scripts/transport_map.gd
+msgid "Lines blocked by snow for some hours: %d"
+msgstr "Durch Schnee einige Stunden blockierte Strecken: {1}"
+
+#: frontend/scripts/transport_map.gd
 msgid "Avalanche danger after one snowfall closed %d lines: one event, several lines."
 msgstr "Lawinengefahr nach einem Schneefall sperrte {1} Strecken: ein Ereignis, mehrere Strecken."
 
@@ -6628,8 +6688,8 @@ msgid "Their freight is known for recent years only."
 msgstr "Ihre Fracht ist nur für die letzten Jahre bekannt."
 
 #: frontend/scripts/transport_map.gd
-msgid "List the closed lines"
-msgstr "Gesperrte Strecken auflisten"
+msgid "List the lines"
+msgstr "Strecken auflisten"
 
 #: frontend/scripts/transport_map.gd
 msgid "Why, and what it cost"
@@ -6648,12 +6708,20 @@ msgid "Open again"
 msgstr "Wieder offen"
 
 #: frontend/scripts/transport_map.gd
+msgid "Slower for some days"
+msgstr "Einige Tage langsamer"
+
+#: frontend/scripts/transport_map.gd
 msgid "More freight through detours"
 msgstr "Mehr Fracht durch Umwege"
 
 #: frontend/scripts/transport_map.gd
 msgid "All lines open this season"
 msgstr "Alle Strecken in dieser Jahreszeit offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "No closed lines this season"
+msgstr "Keine gesperrten Strecken in dieser Jahreszeit"
 
 #: frontend/scripts/transport_map.gd
 msgid "Lines closed this season: %d, all open again"
@@ -6676,8 +6744,8 @@ msgid "Freight: too uncertain to be shown"
 msgstr "Fracht: zu unsicher, um sie zu zeigen"
 
 #: frontend/scripts/transport_map.gd
-msgid "Snow can close it"
-msgstr "Schnee kann sie sperren"
+msgid "Avalanche danger can close it"
+msgstr "Kann wegen Lawinengefahr gesperrt werden"
 
 #: frontend/scripts/transport_map.gd
 msgid "Lies below avalanche paths"
@@ -6692,8 +6760,16 @@ msgid "Carries detours this season"
 msgstr "Trägt in dieser Jahreszeit Umwege"
 
 #: frontend/scripts/transport_map.gd
+msgid "%d hour%s"
+msgstr "{1} {1|Stunde|Stunden}"
+
+#: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
 msgstr "noch {1} {1|Tag|Tage}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%d day%s at %.0f %%"
+msgstr "{1} {1|Tag|Tage}, Tempo {3} %"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"

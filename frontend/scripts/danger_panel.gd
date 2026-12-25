@@ -13,6 +13,9 @@ const Parts := preload("res://scripts/panel_parts.gd")
 
 const SKILL := "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
+## With the switch `release` of the snow model (off by default) its avalanches close lines; the level itself still does nothing.
+const NO_EFFECT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 57 % of days."
 ## Both in one line, while the details are folded.
 const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 57 % of days."
 ## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
@@ -188,14 +191,15 @@ func _key() -> void:
 
 
 func _foot() -> void:
+	var release: bool = map.api.avalanches_close_lines()
 	Style.text(_body, map.api.avalanche_disclaimer(), "data", true)
 	if map.season.get("short_history", false) and Array(map.levels[0]).max() > 0:
 		Style.text(_body, SHORT_HISTORY, "small", true)
 	if not detailed:
-		Style.text(_body, IN_SHORT, "small", true)
+		Style.text(_body, IN_SHORT_RELEASE if release else IN_SHORT, "small", true)
 		return
 	Style.text(_body, SKILL, "small", true)
-	Style.text(_body, NO_EFFECT, "small", true)
+	Style.text(_body, NO_EFFECT_RELEASE if release else NO_EFFECT, "small", true)
 	if map.region < 0 and not map.links.is_empty():
 		Style.text(_body, LINES % map.links.size(), "small", true)
 

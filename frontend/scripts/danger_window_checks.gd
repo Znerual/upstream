@@ -108,6 +108,13 @@ func run(p_cases) -> void:
 	layer.refresh()
 	_check(_has(_words(layer), DangerPanel.SHORT_HISTORY), "danger: a season that begins without its snow")
 	await cases._walk(main, "danger, short history")
+	# With avalanches that close lines the panel no longer says that the model closes none.
+	made.release = true
+	layer.refresh()
+	await cases._walk(main, "danger, release")
+	_check(_has(_words(layer), DangerPanel.NO_EFFECT_RELEASE) and not _has(_words(layer), DangerPanel.NO_EFFECT), "danger: the panel in a game whose avalanches close lines")
+	made.release = false
+	layer.refresh()
 	layer.set_quiet(true)
 	_check(not layer._panel.visible, "danger: the panel stays while something is built")
 	layer.set_quiet(false)
@@ -163,6 +170,7 @@ class MadeLevels:
 	var summer := false
 	var empty := false
 	var short := false
+	var release := false
 	var read := 0
 	var _units := 0
 	var _links := []
@@ -179,6 +187,9 @@ class MadeLevels:
 
 	func outcome() -> Dictionary:
 		return {"season": "Winter"}
+
+	func avalanches_close_lines() -> bool:
+		return release
 
 	func avalanche_on() -> bool:
 		return true
