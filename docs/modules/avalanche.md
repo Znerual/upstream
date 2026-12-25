@@ -92,5 +92,5 @@ basin is identical with and without the model. Release: the return period of a G
 
 ## 7. Cost
 
-Austria on the 10 km map, a winter season of 90 days: 0.43 s of one core; 0.14 s with all sixteen threads and 0.19 to 0.33 s with three, measured on an overloaded
+With the release and eight threads, the reference of a normal player machine: 0.11 to 0.13 s for a winter season of 90 days on the 10 km map of Austria (load 13 to 19 on 16 cores), 0.17 to 0.27 s at load 19 to 31. Earlier, without the release: 0.43 s of one core; 0.14 s with all sixteen threads and 0.19 to 0.33 s with three, measured on an overloaded
 machine (load above 20 on 16 cores). Budget: 0.2 s. A save in winter grows from 20.1 to 21.4 MB.
