@@ -1,0 +1,41 @@
+# Rules of the simulated share market (docs/modules/market.md), region-independent defaults. A region switches it on in its own
+# market.toml; it needs the economic model (economy2.toml) of the same region.
+# status: measured (computed from published statistics), published (cited publication), estimated (own regression or calibration),
+# game design (chosen, no evidence). All estimates use data that may ship: Eurostat, financial and non-financial accounts by quarter
+# (nasq_10_f_bs, nasq_10_f_tr, nasq_10_nf_tr), CC BY 4.0. "To 2012" is the estimate used for the held-out test.
+
+# Effects of the market on the economy. Off: the market is computed and shown only.
+[couplings]
+wealth = { value = false, status = "game design", source = "Decision of 2026-12-25: off. No effect was found in Austrian data (docs/research/market-model.md, section 6)." }
+
+[process]
+profit_on_growth = { value = [0.61, 0.90], status = "estimated", source = "Growth of the entrepreneurial income of corporations (Eurostat, B4G, four-quarter sum, real) per % of GDP growth in the same quarter (error 0.32) and the quarter before (0.22), 1999 to 2012; held-out error 1.79 against 1.97 without." }
+return_on_growth_surprise = { value = 7.42, status = "estimated", source = "Real quarterly change of the implicit index of the Austrian shares, log points, per point of unexpected euro-area growth, 94 quarters 2000 to 2025, error 2.36; to 2012 8.56 (2.16)." }
+return_on_confidence_surprise = { value = 18.77, status = "estimated", source = "The same regression, per 10 points of unexpected industry confidence of the euro area, error 5.64; to 2012 22.49 (8.48). R2 0.24. Loading not stable over time." }
+valuation_persistence = { value = 0.94, status = "measured", source = "Autocorrelation after a quarter of the stock of listed shares over gross profits, 1999 to 2026 (0.941). Known only to about 0.92 to 0.98." }
+calm_deviation = { value = 8.4, status = "estimated", source = "Two regimes of the quarterly change of the implicit index with a common mean, 1999 to 2025, log points. Only the ratio to the next value is used." }
+stress_deviation = { value = 21.8, status = "estimated", source = "As calm_deviation. The model gained 0.09 (error 0.02) in the held-out log score over a constant deviation." }
+stress_start = { value = 0.071, status = "estimated", source = "Chance of a quarter of stress after a calm one, same estimate." }
+stress_end = { value = 0.404, status = "estimated", source = "Chance of a calm quarter after one of stress, same estimate." }
+
+[sectors]
+extra_beta = { value = 0.33, status = "estimated", source = "Change of the shares of financial corporations over that of the others per change of the index, 1999 to 2025, error 0.09." }
+persistence = { value = 0.94, status = "measured", source = "Autocorrelation of the sum of the part that the index does not explain (0.942)." }
+
+[dividends]
+yield_percent = { value = 3.9, status = "estimated", source = "Distributed income of all corporations (Eurostat D42) over all their equity, listed or not (F51), last four quarters 3.6 %, moved to the mean valuation. No open data give the yield of the listed shares alone." }
+
+# Shares of the named firms of the economic model. No data on single shares may be used, so the own part of a share is a choice.
+[listed]
+own_deviation = { value = 8.0, status = "game design", source = "Standard deviation of the own part of a share in a quarter, log points. About the size of the movement of the whole index in a calm quarter." }
+own_persistence = { value = 0.94, status = "game design", source = "As valuation_persistence." }
+output_loading = { value = 1.51, status = "game design", source = "Log points per percent of the output of its industry and state against the whole economy: the sum of profit_on_growth, applied to an industry." }
+equity_loading = { value = 0.5, status = "game design", source = "Log points per log point of the simulated equity of the firm against its start." }
+return_seasons = { value = 20, status = "game design", source = "Seasons after a failure until the successor, always with a generated name, is listed." }
+
+[wealth]
+consumption_on_return = { value = 0.0072, status = "estimated", source = "Growth of real consumption, percent, per log point of the mean quarterly return of the last four quarters, Austria 1999 to 2012: 0.0072, error 0.0103. NOT SIGNIFICANT and without gain in the held-out years." }
+
+[display]
+fan_paths = { value = 200, status = "game design", source = "As the fan of GDP." }
+crash = { value = -20.0, status = "game design", source = "Change of the index in a season, log points, from which it is news." }

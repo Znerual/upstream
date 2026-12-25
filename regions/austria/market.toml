@@ -1,0 +1,33 @@
+# Share market of Austria (docs/modules/market.md). Rules: regions/common/market.toml. Record: market_record.csv, computed by
+# pipeline/market_tables.py from the financial accounts of Eurostat (CC BY 4.0); not an official index.
+
+# Off: nothing of the market is computed or saved. It needs the economic model (enabled in economy2.toml).
+enabled = false
+
+# A name of the game's own; it must not be a name of an exchange or a provider of indices.
+index_name = "Upstream Share Index"
+
+[weight_financials]
+value = 0.45
+status = "measured"
+source = "Share of financial corporations in the stock of listed shares, mean of the four quarters to 2026-Q2 (Eurostat nasq_10_f_bs)."
+
+# Named firms of the economic model that are listed, by their id in firms.csv.
+[listed]
+status = "published"
+source = "Wikidata (CC0 1.0), read 2026-12-25: companies listed at the exchange of the country with a national ISIN. Not checked against the exchange."
+value = [
+    "549300V62YJ9HTLRI486", # OMV
+    "529900KCNFQU5OJH7L33", # A1 Telekom Austria Group
+    "529900MVUWACNUTK8467", # Österreichische Post
+    "529900VXIFBHO0SW2I31", # Wienerberger
+    "529900ZAXBMQDIWPNB72", # Voestalpine
+    "549300JCRU23I1THU176", # Vienna Insurance Group
+    "PQOH26KWDF7CG10L6792", # Erste Group
+    "529900TYYSRJH2VJSP60", # Strabag
+    "529900DS2PAVS3K9RV51", # Rosenbauer
+    "5299006UDSEJCTTEJS30", # Verbund
+    "549300FQ2ILBH7DJ6I45", # Flughafen Wien AG
+    "5299000DUMZ99SBBX121", # CPI Europe
+    "5493000FHOCPRAERG577", # Josef Manner & Comp AG
+]

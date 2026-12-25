@@ -1,0 +1,4 @@
+# Simulated news of the campaign (docs/modules/news.md). Rules and texts: regions/common/news.toml.
+
+# Off: no item is written or saved. The news run without the economic model too, then only on water, politics and laws.
+enabled = false

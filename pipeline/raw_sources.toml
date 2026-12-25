@@ -927,7 +927,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-eurostat"
 group = "exp"
 licence = "CC BY 4.0 (Eurostat copyright notice)"
-notes = "Read by no code yet (docs/research/market-data.md). Stocks and transactions of shares (implicit price index of the listed Austrian shares), profits and distributed income by sector, long-term interest rates."
+notes = "Read by `pipeline/market_tables.py` (record of the share market, `docs/modules/market.md`). Stocks and transactions of shares (implicit price index of the listed Austrian shares), profits and distributed income by sector, long-term interest rates."
 
 [[source]]
 folder = "market-epu"
@@ -967,7 +967,7 @@ how = "script"
 by = "uv run --project pipeline python -I pipeline/market_download.py --folders market-wikidata"
 group = "exp"
 licence = "CC0 1.0"
-notes = "Read by no code yet (docs/research/market-data.md). Companies listed at the Wiener Boerse with ISIN and LEI."
+notes = "Source of the list of the listed firms in `regions/austria/market.toml` (docs/research/market-data.md). Companies listed at the Wiener Boerse with ISIN and LEI."
 
 [[source]]
 folder = "market-hanze"
