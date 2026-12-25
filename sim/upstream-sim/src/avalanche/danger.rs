@@ -128,6 +128,11 @@ impl RegionSnow {
         self.new_snow.iter().sum()
     }
 
+    /// Drifted snow of the two days before, mm.
+    pub fn earlier_drift(&self) -> f64 {
+        self.drift.iter().sum()
+    }
+
     /// Features of a day; the day becomes the day before.
     pub fn features(&mut self, day_of_year: u32, m: &RegionMeans) -> [f64; FEATURES.len()] {
         let angle = std::f64::consts::TAU * f64::from(day_of_year) / 365.0;

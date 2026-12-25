@@ -1,19 +1,54 @@
 # Avalanche danger, release and closed links from a layered snow cover (roadmap item 29, phases 1 and 2)
 
-State: built, **switched off** (`enabled = false` in `regions/austria/avalanche.toml`). It gives a danger level for every warning region and
-winter day, and the transport links that avalanches close (`SeasonReport::avalanches`). The transport model does not read them yet; no damage, no view. It stays off because the release law failed the test of the great winters. Research, sources and tests: `docs/research/avalanche.md`.
+State: two switches in `regions/austria/avalanche.toml`, decided by the owner on 2026-12-25.
+
+| Switch | Default | What it does |
+|---|---|---|
+| `danger` | **on** | layers of snow and drift, danger level 1 to 4 for every warning region and winter day, main problem and its place, a line in the season report at level 4. For display: nothing in the game reads the level |
+| `release` | **off**, needs `danger` | the release law draws avalanches and closes transport links in place of the snow rule. Off until the law passes a fresh test (section 18 of the research) |
+
+Every text and view of a level has to say that it is simulated and not an official bulletin (`avalanche_disclaimer`). Research, sources and tests: `docs/research/avalanche.md`.
 
 | Path | Content |
 |---|---|
 | `sim/upstream-sim/src/avalanche/mod.rs` | Cells, weather on slopes, drift, regions, `Avalanches::run`, snapshot |
 | `avalanche/column.rs`, `sun.rs`, `fast.rs` | Snow of one slope and its stability; sun on slopes; exponential and logarithm with the same bits everywhere |
-| `avalanche/danger.rs` | Features and the fitted law of the danger level |
+| `avalanche/danger.rs`, `problem.rs` | Features and the fitted law of the danger level; main problem, its place and the weather behind it |
 | `avalanche/release.rs` | Release law, clusters, events on transport links |
 | `avalanche/terrain.rs`, `sim/upstream-cli/src/avalanche_cmd.rs` | Offline: tables of a package from rasters |
 | `pipeline/avalanche_tables.py` | Offline: brings terrain, units, warning regions and mapped paths onto one grid |
-| `sim/upstream-godot/src/avalanche_game.rs` | Switch, tables, weather of the season, `SeasonReport::avalanches` |
+| `sim/upstream-godot/src/avalanche_game.rs` | Switches, tables, weather of the season, start of a loaded game, `SeasonReport::avalanches` |
+| `sim/upstream-godot/src/avalanche_view_api.rs` | Read-only accessors for the views (section 5) |
 | `regions/common/avalanche.toml`, `regions/austria/avalanche.toml` | Physics and terrain rules; switch, wind factors, sources, fitted law |
 | `sim/upstream-godot/examples/avalanche_hindcast.rs` | Cost, comparison with the prototype and with recorded danger levels |
+| `sim/upstream-godot/examples/avalanche_campaign.rs` | Cost and danger levels of a campaign to 2100; how a loaded game comes back to them |
+
+## 0. What the game should use for what
+
+**Present state.** Plain snowfall ranks the winters and dates the closures at least as well as this model. What the layers add is the order of the days in the danger level.
+
+| Task | Record | Snowfall | This model | Better |
+|---|---|---|---|---|
+| Rank of winters, 75 Swiss winters, fatal avalanches onto buildings and roads | rank correlation | **0.44** (three-day sum) | 0.41 (snowfall part of the release law; layers not tested here) | none |
+| the same, 20 winters, avalanches with damage | rank correlation | 0.61 | 0.62 (the same part) | none |
+| the same, Davos, 21 winters; weak record | rank correlation | **0.30** | 0.12 and -0.17 (with layers, station snow and reanalysis) | snowfall |
+| Dates of closures, Arlberg railway | found of 8; false alarms in six winters | 4; **1** (95 mm in three days) | 4; 3 to 4 at the same frequency | snowfall |
+| Danger level, Tyrol, development winters, by region | same level | 48.5 % (three-day sum), 53.3 % (release bands and season) | **57.0 %** | layers |
+| Danger level, Tyrol, four winters **never seen**, one value a day | same level | 56.1 % and **59.2 %** | 58.0 % | none |
+| the same | rank correlation | 0.49 and 0.50 | **0.55** | layers |
+| the same, level 4 (16 days) | found; false alarms | 50 %; 84 to 85 % | 38 %; 85 % | too few days |
+
+The gain from 48 to 57 % is thus against the simplest rule and in winters that were used to develop the model. Against the better snowfall rule it is 3.7 points there, and it was gone in the winters never seen.
+
+**Use, until the release law passes a fresh test** (section 18 of the research):
+
+| Part of the game | Use | Reason |
+|---|---|---|
+| When a link closes in winter | the snow rule of the transport model, 95 mm in three days | same dates found, fewer false alarms, no layers needed, works in previews |
+| Which links lie under avalanche paths | `link_release.csv`, as information for the views (`avalanche_links`) | the snow rule of the transport model stays as it is on all links with the mark `avalanche`; no closure depends on the paths |
+| Danger level on the map | this model, for display only, named as simulated | it orders the days better and can name a cause (new snow, drift, weak layer, wet snow). It must not be presented as more accurate than snowfall, and level 4 not as a warning to rely on |
+| Release law and its closures | off | gate of the great winters not met, no better than snowfall on independent records |
+| Damages of the game | the present rule of `hazards.toml` | not compared with this model |
 
 ## 1. Model
 
@@ -35,25 +70,51 @@ grew instead. Snow that the wind takes keeps its account: what is too little for
 ## 2. Beside the snow store
 
 The model reads the weather only. The basin, the snow store and the discharge do not depend on it. The weather of a season is kept and the model runs at the end of the
-season in one piece, because then the threads meet only every 16 days. The result has the same bits with any number of threads. Previews never run it.
+season in one piece, because then the threads meet only every 16 days. The result has the same bits with any number of threads. **Previews and trial runs leave it out**: their copies of the basin have no layers of snow and show no danger level.
 
-**Save.** The layers are in the group `optional` of the game's snapshot (`snapshot.rs`): with the switch off, a save has the same bytes as before. A save made
-without the model loads with the switch on; the winter so far is then computed first. A save made with the model loads with the switch off and loses the layers.
+**Save.** The layers are in the group `optional` of the game's snapshot (`snapshot.rs`); the levels of the last season and what is behind them are in its report. With `danger` off, a save has the same bytes as before the model.
+
+**A save made without the model** (before 2026-12-25, or from a package without tables) loads and gets the model. `Game::catch_up_avalanches` brings the snow to the day before the next season by the first rule that applies:
+
+1. The weather since the last 31 August is known: the winter so far is played, and the slopes are those of a game that always had the model. This holds in the years of the weather record. Changes of the weather by the player's land use are left out.
+2. It is not known, because a save keeps only the last two days of generated weather: every slope starts with the **snow store of its unit** (water equivalent of the basin's snow store) as a plain pack of three layers, the lowest half faceted (`SETTLED` in `column.rs`, estimates).
+   The store is that of the mean height of the unit, so high slopes start with too little snow and low ones with too much. The snow remembers nothing else of the winter so far.
+
+What the player sees in such a save: no levels for the season played before it was made, because its report does not hold them. From the next season on there are levels, after rule 2 with these errors against a game that always had the model (winters 1976 to 2000, all regions):
+
+| Saved before | Week 1 | Week 2 | Week 4 | Week 8 |
+|---|---|---|---|---|
+| 1 December: same level; mean error | 47 %; -0.7 | 61 %; -0.4 | 83 %; -0.1 | 90 %; 0.0 |
+| 1 March | 61 %; -0.3 | 69 %; -0.1 | 79 %; 0.0 | 82 %; -0.1 |
+
+So the danger is **too low in the first two to three weeks**. From the next autumn on the start does not matter, because the slopes are bare on 31 August.
+
+A save made with the model loads with the switch off and loses the layers.
+
+**A package without the folder `avalanche/`** plays without the part and says so once at the start (`avalanche_note`), as does a package with tables that cannot be read.
 
 ## 3. Tables of a package
 
-`uv run --project pipeline python -I pipeline/build_country.py <config> --steps avalanche --avalanche eaws-wlv` writes `avalanche/` into an existing package:
+The country build writes them after the transport links when `danger` is on and the raw folders exist. Into an existing package:
+
+```
+curl -fsS -o data/raw/eaws-regions/names-de.json https://gitlab.com/eaws/eaws-regions/-/raw/master/public/micro-regions_names/de.json
+uv run --project pipeline python -I pipeline/build_country.py regions/austria/country.toml --steps avalanche
+```
+
+`--avalanche eaws-wlv` builds them with the switch off. The flood record of the package stays valid.
 
 | File | Content |
 |---|---|
 | `cells.csv` | unit, band, height, wind factor of the crest, release terrain by aspect |
 | `regions.csv`, `region_cells.csv` | warning regions (EAWS micro regions, 140 with release terrain) and their release terrain by cell |
+| `region_names.csv` | German names of the regions; without the raw file the game shows the codes |
 | `release_units.csv` | warning region group of the unit and the Gumbel law of its largest snowfall sums of 15 and 30 days (`upstream-cli avalanche extremes`, from the weather record of the package) |
 | `link_release.csv` | share of the release terrain of a unit from which avalanches reach a link (`upstream-cli avalanche links`) |
 | `wind_rose.csv` | share of the snow transport by the direction the wind comes from |
 | `paths.csv`, `path_cells.csv` | mapped avalanche paths of the control service and the release terrain inside each, by cell and aspect. Not read by the game |
 
-The two release tables need the transport step before (`transport/inputs/link_points.csv`). Without them the model gives danger levels only.
+The two release tables need the transport step before: it writes `data/processed/<country>/transport/inputs/link_points.csv`, which is an intermediate file and not in the package. Without it the model gives danger levels only, and `avalanche_links` is empty.
 
 The raw folders are `data/raw/eaws-regions/` and `data/raw/wlv-avalanche/` (names in `regions/austria/avalanche.toml`), besides the surface model and ERA5-Land. Without the file of
 the paths the two path tables are empty and everything else stays the same: release terrain always comes from the terrain, so a country without mapped paths works.
@@ -71,27 +132,55 @@ the paths the two path tables are empty and everything else stays the same: rele
 Draws depend on the seed, the date, the group and the name of the link only: the number of threads, the order of links and further links change none of them. The state is the snowfall of 30 days by unit; it is in the optional group
 `avalanche_release` of a save.
 
-**Into the transport model.** `SeasonDanger::closures` holds (day of the season, name of the link). On the branch game/transport-4 (not merged) each becomes a `LinkTrigger { day, link, cause: Avalanche, days: None }`; `None` lets the transport model draw the duration
-from its recorded list. While this model is on it replaces the snow rule of the links, because the record does not support two causes (`docs/research/avalanche.md`, section 15).
+**Into the transport model** (`actions/transport.rs`), only with `release` on: each closure of `SeasonDanger::closures` becomes a `LinkTrigger { day, link, cause: Avalanche, days: None }`; `None` lets the transport model draw the duration from its recorded list. Three conditions:
 
-## 5. Tests
+1. Links without the mark `avalanche` stay open: five of the 23 links under paths are protected motorways.
+2. The closures replace the snow rule on **all** links, because the record does not support two causes and no dated closure lies on a link without paths (`docs/research/transport.md`, section 13).
+3. Without the release tables, in previews and with `release` off, the snow rule stays.
+
+## 5. Accessors for the views
+
+`UpstreamActions` in Godot, read-only, all about the last season played (`avalanche_view_api.rs`):
+
+| Function | Gives |
+|---|---|
+| `avalanche_on()`, `avalanche_note()`, `avalanche_disclaimer()` | whether the model runs; why not, as text; the sentence every view must show |
+| `avalanche_level_names()` | names of the levels 1 to 4 |
+| `avalanche_regions()` | list of regions: `id`, `name`, `units`, `share` of the release terrain by unit |
+| `avalanche_unit_regions()` | region of every unit, -1 without release terrain: a map by units |
+| `avalanche_season()` | `year`, `season`, `start`, `days`, `highest` level and `level_days` (days at levels 1 to 4) by region |
+| `avalanche_levels(day)`, `avalanche_region_levels(region)` | levels of all regions on a day; of a region on all days |
+| `avalanche_why(region, day)` | level, main problem with its text, elevation band and aspect where it is largest, snowfall of one and three days, drifted snow, rain, air temperature, wind, depth and wetness of the snow: the inputs for the page Why |
+| `avalanche_links()` | transport links under avalanche paths with the release terrain above them. Information only |
+
+`season` counts from winter (0) to autumn (3). Texts come in English and pass the translation like all others. The message of the season report has the kind `avalanche`.
+
+**Main problem** (`problem.rs`, limits in `[snow.problem]`), for levels from 2, the first that applies: wet snow (1 % liquid water in the mean), new snow (20 mm in three days and more than eight times the drifted snow), wind slab (0.05 mm of drifted snow in three days), new snow (10 mm), old snow. It is a rule of its own beside the level and
+**has modest skill**: against the bulletins of Tyrol of 2020/21 and December 2021 the named problem is among those of the bulletin on 69 % of the region days (always "wind slab": 83 %) and equal to the first on 48 %. The aspect is one of those listed on 90 % of the days; with the same aspects in a random order it would be 87 %.
+Views should show it as "main problem in the simulation", not as advice.
+
+## 6. Tests
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and
 Yamanoi and Endo (2002); radiation against example 8 of FAO-56; a season in one call and in single days, and a restored model, give the same bits; the
 basin is identical with and without the model. Release: the return period of a Gumbel law, mean and variance of the gamma draws, frequency and clustering of closures, a restored release draws the same, reach of a slope by hand.
 
-## 6. Limits
+## 7. Limits
 
 - The level is a simulation and must be named so; it is not a bulletin.
+- **To 2100** the level falls (days at level 3 and 4 from 69 to 41 per region and winter between 1991 to 2020 and 2081 to 2100), dry problems halve and wet snow moves into the winter. The direction agrees with studies of the Alps. Below 2,000 m the model keeps its wet-snow days, where a Swiss study expects 15 to 20 % fewer, and the rise higher up is too strong
+  (section 19 of the research). The law was fitted on 1993 to 2011.
+- The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
 - Levels 4 and 5 are one level. Level 4 is found on 58 % of its days, with 55 % false alarms, about as well as by the bulletin of the day before.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
 - The release law gives 2 of 7 held-out great winters within a factor of 2 (5 were required): winters without a long accumulation of snow come out 3 to 6 times too small.
+- A last refit of the release law without layers is frozen and waits for the event cadastre of the canton of Bern (`pipeline/avalanche_bern.py`, section 18 of the research). It is not in the region table.
 - On a Swiss record with measured snow the law is no better than the three-day sum of new snow, and it misses short storms on little old snow (1953/54, 1983/84). Before 1961 the weather of the game is reanalysis and too weak in storms (section 17 of the research).
 - The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
 - No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game.
 
-## 7. Cost
+## 8. Cost
 
-With the release and eight threads, the reference of a normal player machine: 0.11 to 0.13 s for a winter season of 90 days on the 10 km map of Austria (load 13 to 19 on 16 cores), 0.17 to 0.27 s at load 19 to 31. Earlier, without the release: 0.43 s of one core; 0.14 s with all sixteen threads and 0.19 to 0.33 s with three, measured on an overloaded
-machine (load above 20 on 16 cores). Budget: 0.2 s. A save in winter grows from 20.1 to 21.4 MB.
+Austria on the 10 km map, 8 threads: 0.11 to 0.13 s for a winter season of 90 days at load 13 to 19 on 16 cores, 0.22 s at load 32 (once 0.42 s); 0.43 s of one core. Budget: 0.2 s, kept on a machine that is not overloaded. A passive campaign to 2100 takes 2.9 % longer (3,064 against 2,978 s, both at load 30 to 45).
+A save after a winter grows from 20.1 to 21.5 MB, 0.1 MB more with the release.

@@ -24,7 +24,7 @@ model result was compared with a record (commit e080d1f), section 11 before the 
   Every constant is now checked in its paper or marked as an estimate (section 12).
 - **Phase 2:** the snowfall of the game is not too low in the great winters since 1961, so the input is not their cause; in 1950/51 it is too weak (section 17). A release law with local return periods
   over 15 and 30 days brings 1998/99 into place when that winter is left out (155 against 138 unit days), but only 2 of 7 held-out great winters are within a factor
-  of 2. **Failed**; the model stays off. On an independent Swiss record with measured snow the law is no better than the three-day sum of new snow (section 17). Closures of the Arlberg railway come with the right frequency, which was set, but not on better dates than with the snow rule (section 15).
+  of 2. **Failed**; the model stays off. On an independent Swiss record with measured snow the law is no better than the three-day sum of new snow (section 17). A last refit is frozen and waits for a record not seen before (section 18). Since 2026-12-25 the danger level is on by default for display and the release law off (section 19). Closures of the Arlberg railway come with the right frequency, which was set, but not on better dates than with the snow rule (section 15).
 
 ## 1. Test protocol, fixed before the comparison
 
@@ -594,7 +594,7 @@ These criteria are new and do **not** replace the gate of section 14. They tell 
 - **Record:** a reporting rate by decade from events that are hardly ever missed (deaths, destroyed buildings) against all events, with a published source on the completeness of the same cadastre. If the recorded number divided by the rate falls within the 90 % spread, the record is the cause.
 - **Law:** what is left.
 
-**Addition S3, written after S1 and S2 had been looked at and before the file was opened.** The event cadastre of the canton of Bern (StorMe, open terms, days of the events) against the same law, unchanged, with the stations of the Bernese Alps. Counted are avalanches by
+**Addition S3, written after S1 and S2 had been looked at and before the file was opened. Replaced by section 18.** The event cadastre of the canton of Bern (StorMe, open terms, days of the events) against the same law, unchanged, with the stations of the Bernese Alps. Counted are avalanches by
 winter; criteria 1 and 2 of S1 with the same list of great winters, normalised in the same way. Also given: the area under the curve for days with recorded avalanches, law against three-day sum.
 
 ## 17. Phase 2b: results
@@ -682,3 +682,136 @@ The rule of section 16 for the record (recorded number over the rate of the deca
 **The gate is not met by the independent record either, and the model stays off.**
 
 **What could change this.** A return period of the three-day sum was computed but was not a candidate of section 14; the two storm winters point to it. It would have to be fitted on the Austrian development winters and tested on a record that has not been looked at, such as the canton of Bern or an extract of the SLF database.
+
+## 18. Last refit, frozen before its test
+
+**State.** Fitted and frozen; **not tested**. No file of the cadastre of the canton of Bern was in a working copy of this project when law, predictions, criteria and script were committed (its server did not answer). This section replaces addition S3 of section 16.
+
+**Refit.** The snowfall part of the law with one more feature, the local return period of the three-day sum (`t3`), fitted on the 50 Austrian development winters of section 11. One variant, no choice among several.
+
+| Left-out development winters | Loss (lower is better) | Rank correlation | 1998/99, 2018/19 (record 138, 192) |
+|---|---|---|---|
+| without `t3` (law of S1) | 5313.6 | 0.73 | 156, 125 |
+| with `t3` | 5302.6 | 0.74 | 154, 123 |
+
+- **The gain is small** and the weight of `t3` is low (0.06; the three-day sum itself has 0.58). In the development winters the new feature tells little that the others do not. The refit is therefore unlikely to cure the short storms.
+- The losses use the groups of the EAWS regions and cannot be compared with the table of section 15.
+- The held-out Austrian winters and the Swiss records of section 17 were **not** looked at with this law. A result there would prove nothing, because both suggested the feature.
+- The law has no layers. If it passes, this law is what may go into the game, and not the layered release law, which the test does not touch.
+
+**Frozen files**, `docs/research/avalanche-bern/`: `law.json` (weights, scatter, stations), `winters.csv` and `days.csv` (predictions for the 75 winters 1950/51 to 2024/25, November to April, from 13 SLF stations between 1,190 and 1,970 m in the canton; 4 stations in 1950/51, 7 in 1953/54, 13 since the 1990s). The share of the country in an extreme
+situation uses all Swiss stations. The script checks the hashes of the three files.
+
+**Command**, once the file is there:
+
+```
+uv run --project pipeline python -I pipeline/avalanche_bern.py [file]
+```
+
+Default path: `data/logs/avalanche/raw/bern/ngkatlgt.gpkg.zip`. Source: https://geofiles.be.ch/geoportal/pub/download/NGKATLGT/ngkatlgt.gpkg.zip (event cadastre, light version, canton of Bern, open terms). The names of its columns are not known. If the script does not recognise them, it stops before counting and lists them;
+naming them with `--process`, `--date`, `--event` and `--layer` is allowed, any other change is not.
+
+**Record.** Avalanches dated November to April, one for each event number. Counted are days with an avalanche in a square of 10 km, which is what the law predicts. The first of a month counts for the winter and not for the days. Law and record are divided by the mean of the ordinary winters within 15 years. A great winter
+is judged if its ordinary winters have at least one recorded cell day in the mean.
+
+**Criteria.** Great winters as in section 16: 1950/51, 1953/54, 1967/68, 1969/70, 1974/75, 1983/84, 1998/99, 2017/18, 2018/19.
+
+1. At least two thirds of the judged great winters with law over record between 0.5 and 2.
+2. Rank correlation of the winters above that of the largest three-day sum in at least 90 % of the resampled winters. A tie, as in S1, is not enough.
+3. Days with a recorded avalanche: area under the curve not below that of the three-day sum (larger value of the day and the next morning, for both).
+
+| Outcome | Condition |
+|---|---|
+| **Passed** | all three |
+| **Rejected** | not passed, and fewer than three quarters of the judged great winters in the 90 % spread of the draws, or criterion 2 reversed (law higher in at most 10 %) |
+| **Not passed** | anything else: no evidence for the law, and none that would exclude it |
+| **Undecided** | fewer than six great winters can be judged |
+
+Only "passed" changes anything. After any other outcome the snowfall rule stays and the law is not fitted again.
+
+**What the test can show**, from 300 invented records each, with 5 and 20 recorded cell days in an ordinary winter (criteria 1 and 2 only):
+
+| If in truth | Passed | Rejected |
+|---|---|---|
+| the law is right | 26 %, 39 % | 4 %, 6 % |
+| the law is right, and great winters are recorded twice as completely | 21 %, 25 % | 50 %, 46 % |
+| 1950/51, 1953/54 and 1983/84 have four times the avalanches of the law | 17 %, 18 % | 30 %, 41 % |
+| the record follows the three-day sum (fourth power) | 0 %, 0 % | 74 %, 77 % |
+| winters differ by chance only | 0 %, 0 % | 32 %, 54 % |
+
+- A pass is hard even for a right law, because avalanches cluster and the region is small. Criterion 1 was kept because section 16 had set it; it was not loosened after this calculation.
+- A pass shows that the law is better than the three-day sum. It does **not** show that the short storms are right: a law that is four times too low there still passes in 17 to 18 % of the cases. The table of the single winters has to be read with it.
+
+**Limits of its independence.** The storms are those of the Swiss records of section 17, and some fatal avalanches in them lie in this canton. New is the record, not the weather.
+
+## 19. Danger level on by default: problem, loaded games, warming
+
+**Decision of the owner, 2026-12-25.** The danger level is on by default, for display. The release law and its closures stay off until the law passes a fresh test. Nothing in this section is such a test.
+
+### Main problem
+
+The rule (module document, section 5) follows the order of Reuter et al. 2022 (Cold Reg. Sci. Technol. 194, 103462): drifted snow makes a wind slab and not new snow, and wet snow starts at a limit of the liquid water. The limits were chosen on the first problem of the Tyrolean bulletins of 2018/19 and 2019/20 and
+checked on 2020/21 and December 2021, region days with a level of 2 or more. The Rust model on 6,252 of these region days:
+
+| Measure | Rule | Compared with |
+|---|---|---|
+| Named problem is among those of the bulletin | 69 % | 83 % for "always wind slab" |
+| Same first problem | 48 % | |
+| Recall of the four problems, mean | 0.53 | 0.25 by chance |
+| Named aspect is among those of the same problem | 90 % | 87 % for the same aspects on other days |
+
+The rule tells the problems apart better than chance, but a constant answer agrees more often with the list of the bulletin, because wind slab is nearly always in it. The aspect holds almost no information beyond "north is always listed". Bulletins also use observations that a daily simulation has not.
+
+### Games loaded without the model
+
+A save keeps two days of generated weather. The start from the snow store was tried with ten packs in the winters 1950 to 1975. One uniform layer gave levels that were 1.3 too low in the first week of March and still 0.5 too low at the end of April, because a pack without a layer boundary has no weak place. Three layers with a faceted base came back
+fastest. Checked on 1976 to 2000: the same level on 47 % of the region days in the first week of December, 83 % in the fourth; 61 % in the first week of March and 79 % in the fourth. The first weeks are too low (0.7 and 0.3 of a level).
+
+### Warming to 2100
+
+One passive campaign on the 10 km map of Austria, seed 1, world path SSP2-4.5 of the game, played from 1950 to 2100 (`examples/avalanche_campaign.rs`). Days from November to April per region and winter; "dry" is new snow, wind slab and old snow, "wet" is wet snow, both as the main problem at level 2 or more.
+
+| Winters | Level 3 and 4 | Level 4 | Dry | Wet | Snow depth December to February, m | Air at the slopes, degrees C |
+|---|---|---|---|---|---|---|
+| 1961 to 1990 | 87.7 | 11.4 | 111 | 30 | 1.06 | -5.4 |
+| 1991 to 2020 | 69.0 | 8.4 | 89 | 35 | 0.91 | -4.3 |
+| 2021 to 2040 | 60.5 | 7.4 | 78 | 38 | 0.89 | -2.9 |
+| 2041 to 2060 | 54.2 | 6.1 | 61 | 40 | 0.76 | -2.3 |
+| 2061 to 2080 | 46.7 | 5.6 | 53 | 38 | 0.73 | -2.5 |
+| 2081 to 2100 | 41.2 | 5.1 | 44 | 39 | 0.66 | -1.6 |
+
+| 1991 to 2020 against 2081 to 2100 | Dry | Wet | Level 3 and 4 |
+|---|---|---|---|
+| 116 regions with a mean height of the release terrain below 2,000 m | 78 to 33 (-57 %) | 38 to 40 (+6 %) | 62 to 35 |
+| 24 regions above | 143 to 96 (-33 %) | 20 to 35 (+73 %) | 104 to 70 |
+
+Wet-snow days move into the winter: December to February from 8 to 21, March and April from 22 to 16. The winter line of 0 degrees C, from the mean air at the slopes (1,650 m) and the lapse rate of the model, rises from about 870 to 1,350 m. The danger already falls within the record, by a fifth between the first two periods.
+
+**Against the literature** (read: Mayer et al. 2024, The Cryosphere 18, 5495; abstract and parts of Castebrunet et al. 2014, The Cryosphere 8, 1673; Eckert et al. 2024, Nat. Rev. Earth Environ. 5, 369, only in its summary for the ISSW 2024):
+
+| Statement of the source | Model | Agreement |
+|---|---|---|
+| Swiss Alps, December to May: days with dry-snow avalanches fall at all heights, 45 to 65 % by the end of the century under RCP8.5 | -51 % on the path of the game, which is milder | direction yes; the size is at the upper end |
+| Days with wet-snow avalanches rise above 2,300 m, 5 to 20 % under RCP2.6 and RCP4.5, 10 to 30 % at the peak under RCP8.5 | +73 % in the high regions | direction yes, **much too strong** |
+| They **fall** below 2,300 m, 15 to 20 % (RCP2.6 and RCP4.5), 50 to 60 % (RCP8.5) | +6 % below 2,000 m, with a peak around 2040 to 2060 | **no** |
+| Wet-snow avalanches come earlier in the winter | yes | yes |
+| All avalanche days: less than 10 % to 60 % fewer | level 3 and 4: -40 % | within the range |
+| French Alps: 20 to 30 % less activity, most in spring and at low altitude; in winter more at high altitude by wet snow | the same order by height; spring falls | direction |
+
+- More wet-snow avalanches at **middle** heights are thus not what the Swiss study expects; it expects them above 2,300 m.
+- The numbers do not count the same thing: a level and a main problem of a region are not avalanche days at a station, and this is one campaign with one seed, not an ensemble.
+- The law of the level was fitted on 1993 to 2011. In a warmer climate it works outside the weather it was fitted to; the fall in the level is a result of the model, not a checked forecast.
+- The model names wet snow from a mean liquid water of 1 % and has no check of the wet snow at low heights. It probably gives too many wet days there.
+
+### Cost and saves
+
+| Quantity | Result |
+|---|---|
+| Season of 90 winter days, 8 threads | 0.11 to 0.13 s at load 13 to 19; 0.22, 0.22 and 0.42 s at load 32 on 16 cores |
+| Campaign 1950 to 2100, 8 threads, both runs at the same time, load 30 to 45 | 3,064 s with and 2,978 s without: +86 s, 2.9 %; processor time 2,159 against 1,971 s |
+| Median winter season in it | 4.85 s with, 4.65 s without; paired difference 0.15 s (noise of the pairs: 0.1 s in summer, when the model hardly works) |
+| Save after a winter, Austria | 21.49 MB against 20.09 MB |
+
+So the budget of 0.2 s for a winter season holds on a machine that is not overloaded, and narrowly misses it at load 32.
+
+**Nothing else changes.** Two saved campaigns with the same package, once with and once without the danger level, hold the same bytes in everything but the state of the model, the levels in the report of the last season and one line of the season report (Austria 12 and 4 seasons, Ybbs 560 and 30).

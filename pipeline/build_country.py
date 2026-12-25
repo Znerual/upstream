@@ -23,8 +23,8 @@ climate_patterns (the pattern scaling of the climate layer fitted over the count
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), economy (the tables of the economic model in economy/ of the package, when economy2.toml of the region enables it or with
 `--economy SOURCE`; build_region.install_economy), transport (the transport links in transport/ of the package, when the
-package has economy/ and the rules want them, or with `--transport SOURCE`; build_region.install_transport), avalanche (the tables of the avalanche model in avalanche/ of the package; only
-with `[sources] avalanche` or `--avalanche SOURCE`; build_region.install_avalanche), display (the game package in data/export/<name>/ or --out: 1 km display
+package has economy/ and the rules want them, or with `--transport SOURCE`; build_region.install_transport), avalanche (the tables of the avalanche model in avalanche/ of the package, when
+avalanche.toml of the region switches the danger levels on, or with `--avalanche SOURCE`; after transport, whose link points it reads; build_region.install_avalanche), display (the game package in data/export/<name>/ or --out: 1 km display
 terrain, national borders, units with their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
@@ -1172,7 +1172,7 @@ class Country:
             br.install_transport(out, self.config["country"])
 
     def avalanche(self):
-        """Tables of the avalanche model (build_region.install_avalanche, opt-in), put into an existing package."""
+        """Tables of the avalanche model (build_region.install_avalanche), put into an existing package."""
         out = self.out or ROOT / "data/export" / self.name
         if self.with_avalanche() and (out / br.MANIFEST).exists():
             self.install_avalanche(out)
@@ -1181,8 +1181,16 @@ class Country:
         br.install_avalanche(out, self.config["country"], self.units(), self.dir / "era5land-raw", self.dir / "avalanche")
 
     def with_avalanche(self) -> bool:
-        """Whether the country opted in to the avalanche model (`[sources] avalanche` in region.toml or `--avalanche`)."""
-        return "avalanche" in self.region["sources"]
+        """Whether the package gets the tables of the avalanche model: when the danger levels are switched on (`avalanche.toml` of the region) and
+        the raw data are there, or when asked for (`[sources] avalanche` in region.toml, `--avalanche`)."""
+        if "avalanche" in self.region["sources"]:
+            return True
+        if not br.avalanche_enabled(ROOT / "regions" / self.config["country"]):
+            return False
+        if (ROOT / "data/raw/eaws-regions").exists() and (self.dir / "era5land-raw").exists():
+            return True
+        print("avalanche: no data/raw/eaws-regions or no hourly reanalysis, the package gets no danger levels (docs/modules/avalanche.md)")
+        return False
 
     def with_transport(self) -> bool:
         """Whether the package gets the transport links: with the economic model, when its rules want them (`couplings.transport`), the
@@ -1448,8 +1456,8 @@ def main() -> None:
                         help="opt in to the tables of the transport links (gip-eurostat) without [sources] transport in "
                              "region.toml: steps transport and display")
     parser.add_argument("--avalanche", metavar="SOURCE",
-                        help="opt in to the tables of the avalanche model (eaws-wlv) without [sources] avalanche in "
-                             "region.toml: steps avalanche and display")
+                        help="build the tables of the avalanche model (eaws-wlv) even when regions/<region>/avalanche.toml "
+                             "has the danger levels off: steps avalanche and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     if args.energy:

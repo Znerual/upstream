@@ -1,8 +1,11 @@
 # Avalanche danger of Austria (docs/modules/avalanche.md). The physics is in regions/common/avalanche.toml; the tables come with a package that
 # has the folder avalanche/ (pipeline step `avalanche`).
 
-# Off: nothing of the model is computed or saved.
-enabled = false
+# `danger`: layers of snow and the danger level of the warning regions, for display. `release`: avalanches close transport links in place of the
+# snow rule; needs `danger`. Off, because the release law failed its test (docs/research/avalanche.md, sections 15 and 17).
+[switches]
+danger = true
+release = false
 
 # Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
 # quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).
@@ -14,6 +17,8 @@ max_km = 0.7
 # Sources of the tables (pipeline/avalanche_tables.py): warning regions in force on this day, folders below data/raw.
 [tables]
 regions = "eaws-regions"
+# Names of the regions for the player; without the file the game shows their codes.
+region_names = "eaws-regions/names-de.json"
 regions_on = "2026-10-01"
 paths = "wlv-avalanche/WLV_EZG_LA_GPKG.gpkg"
 path_id = "WLK-ID"

@@ -177,6 +177,7 @@ impl Game {
             avalanches: None,
             avalanche_release: None,
             avalanche_weather: Vec::new(),
+            avalanche_facts: Default::default(),
             household_heat: None,
             last_heat: None,
             trial: true,

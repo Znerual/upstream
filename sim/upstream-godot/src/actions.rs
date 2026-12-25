@@ -1273,11 +1273,10 @@ impl Campaign {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
         }
-        if let Some((model, release)) =
-            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?
-        {
-            (game.avalanches, game.avalanche_release) = (Some(model), release);
-        }
+        let avalanches =
+            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
+        (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
+        game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         if let Some(climate) = game.climate.as_mut() {
@@ -3092,6 +3091,13 @@ impl Campaign {
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
         messages.extend(self.transport_message(turn.economy2.as_ref()));
+        let danger = report.avalanches.as_ref();
+        if let Some(text) = danger.and_then(|a| a.message(&game.avalanche_facts.names)) {
+            messages.push(Message {
+                kind: "avalanche".into(),
+                text,
+            });
+        }
         messages.extend(removed.iter().map(|(_, action, operating)| Message {
             kind: "finished".into(),
             text: if *operating {
