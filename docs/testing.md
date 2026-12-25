@@ -74,7 +74,7 @@ What the results prove:
   reach the change" says that the campaign tested nothing of it: the package has no tables for the model, the years do not
   fit, or a switch is off. What still fails with it is a resumed run that differs from the uninterrupted one.
 - `--with` fails when the switches change nothing against the defaults, for the same reasons. It does not compare with main.
-- The hourly electricity balance and the outages read tables of the package (folder `power`). The Austria package of 2026-12-25 has
+- The hourly electricity balance and the outages read tables of the package (folder `energy`). The Austria package of 2026-12-25 has
   none, so `--with austria/power_balance:enabled=true,austria/outage:enabled=true` fails as a switch without an effect.
 - `ybbs-greimpersdorf` has no tables of the economic model, so only the Austria campaign plays with it.
 
@@ -115,7 +115,7 @@ the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
 | tests | 47 s | 107 s |
 | slow tier | 30 s | 85 s |
 | frontend, every step | 103 to 124 s | 338 s |
-| identity (Ybbs and Austria) | 112 to 126 s | about 400 s |
+| identity (Ybbs and Austria) | 112 to 126 s | about 400 s (489 s measured with one `--with`) |
 | all of the merge tier | about 5 minutes | about 16 minutes |
 
 Add for compiling after an edit about 2 minutes for the library and the tests, 3 to 5 minutes when nobody has built this commit of
