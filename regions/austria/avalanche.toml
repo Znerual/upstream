@@ -17,6 +17,9 @@ regions = "eaws-regions"
 regions_on = "2026-10-01"
 paths = "wlv-avalanche/WLV_EZG_LA_GPKG.gpkg"
 path_id = "WLK-ID"
+# Paths with this text in the column are fully built up: nothing reaches a link from them.
+works_column = "Verbauungsgrad"
+built = "Vollverbaut"
 
 [region]
 # Wind over open slopes against ERA5-Land at 10 m (exp(1.30), the crest factor at the height of the surroundings).
@@ -46,3 +49,45 @@ natural_worst_exp = [0.560259, 0.192783, -0.3574]
 rain_root = [0.105193, 0.208834, -0.12778]
 drift_1d_root = [0.104096, 0.189864, -0.046151]
 drift_3d_root = [0.163347, 0.209719, 0.40386]
+
+# Release of avalanches onto transport links (docs/research/avalanche.md, sections 14 and 15). Rate of days with a recorded avalanche in a unit, fitted
+# to the event cadastre of the torrent and avalanche control service (50 development winters) with the features of this model.
+[release]
+base = -13.0752
+area_exponent = 1.2503
+min_unit_km2 = 2.0
+extent_years = 5.0
+# Scatter of the record against the law, from left-out winters.
+winter_variance = 0.24
+storm_variance = 0.96
+group_variance = 0.88
+# Closures of a line for every avalanche that reaches it: set so that the Arlberg railway has 0.7 closures a winter, as its record.
+closures_per_release = 4.5
+
+# Differences of the record between provinces, by the start of the name of a warning region.
+[release.provinces]
+AT-02 = -1.064
+AT-03 = 0.244
+AT-04 = 0.103
+AT-05 = -0.563
+AT-06 = 0.467
+AT-07 = -0.304
+AT-08 = 1.004
+
+[release.features]
+snow_1d = [0.181297, 0.329228, 0.182362]
+snow_3d = [0.439138, 0.538783, 0.656241]
+snow_30d = [0.87652, 0.453464, -0.203929]
+depth = [1.64669, 0.63001, 0.511289]
+season_sin = [0.318353, 0.629192, 0.373272]
+season_cos = [0.559558, 0.435503, 0.36838]
+rain_root = [0.378705, 0.801335, 0.140198]
+wet = [0.00757071, 0.00912766, -0.780447]
+natural_mean = [-1.13264, 0.770605, 0.549482]
+skier_mean = [-0.580333, 0.819186, -0.632671]
+skier_worst = [-0.315726, 0.791515, 0.490066]
+persistent = [-1.44117, 1.12609, 0.219896]
+period_15d = [0.088644, 0.331946, 0.0980537]
+period_30d = [0.14664, 0.408502, 0.235766]
+load = [0.120956, 0.567063, -0.171222]
+extent_load = [0.0140892, 0.0890158, 0.0788844]

@@ -546,10 +546,11 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
             [0.0, 0.0, 0.0, 0.0, 14.0, 0.0, 0.0, 0.0, 0.0],
             [0.0; shock::CAUSES],
             [40.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
-            [0.0; shock::CAUSES],
+            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0],
             [0.0; shock::CAUSES],
         ],
         links: [((1, 3), 13.0), ((1, 0), 1.0)].into(),
+        imports: [((4, 0), 6.0)].into(),
         ..shock::Loss::default()
     };
     let losses = Losses::new(&loss, 1.0).unwrap();
@@ -574,6 +575,21 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     assert!(printers.links[0].text.contains("Paper and cardboard, East"));
     // A failed firm among the suppliers is named.
     assert!(printers.links.iter().any(|l| l.text.contains("Papier AG")));
+    // Missing imports name their product.
+    let shops = b("loss:4").loss_of(&view(true), 4).unwrap();
+    let link = shops
+        .links
+        .iter()
+        .find(|l| l.text.starts_with("No imports of: "));
+    let link = link.expect("the product of the missing imports");
+    assert_eq!(link.text, "No imports of: Paper and cardboard");
+    assert!(link.id.is_empty() && link.value.contains("6.0"));
+    assert!(
+        printers
+            .links
+            .iter()
+            .all(|l| !l.text.starts_with("No imports"))
+    );
     let gain = b("loss:0").loss_of(&view(true), 0).unwrap();
     assert!(gain.text.contains("3.0") && gain.links.is_empty());
     assert!(b("loss:5").loss_of(&view(true), 5).is_none());

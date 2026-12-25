@@ -87,6 +87,11 @@ pub struct Kind {
     /// Seasons after which an event that goes on is printed again; 0: every season is an event of its own.
     #[serde(default)]
     pub repeat: u32,
+    /// Sentences behind the story of a firm with a failed supplier or customer in the firm network; `{cause}` is its name.
+    #[serde(default)]
+    pub after_supplier: Option<String>,
+    #[serde(default)]
+    pub after_customer: Option<String>,
     pub text: Vec<Text>,
 }
 

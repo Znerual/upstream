@@ -4,7 +4,7 @@ Brings the 90 m surface model, the units of a region, the warning regions (EAWS 
 control service onto one grid of 100 m in the projection of the unit labels.
 
 Output (OUT/): grid.json, dem.f32 (NaN: no height), units.u16, regions.u16, paths.u16 (65535: none), regions.csv (region,id),
-paths.csv (path,id), unit_points.csv (unit,latitude,longitude of the centre).
+paths.csv (path,id,built), unit_points.csv (unit,latitude,longitude of the centre).
 
 Usage: uv run --project pipeline python -I pipeline/avalanche_tables.py COUNTRY --labels PREFIX --out DIR [--raw DIR]
 (--labels: labels.json and labels.bin of the units; --raw: root of the folders named in regions/COUNTRY/avalanche.toml and of
@@ -49,11 +49,20 @@ def burn(shapes: gpd.GeoSeries, size: tuple[int, int], transform: Affine) -> np.
     return rasterize(((g, i) for i, g in enumerate(shapes)), size, fill=NONE, transform=transform, dtype="uint16").astype("<u2")
 
 
+def link_points(points: pd.DataFrame, grid: Affine, size: tuple[int, int]) -> pd.DataFrame:
+    """Cells of the grid that hold a point of a link."""
+    cells = pd.DataFrame({"link": points.link, "row": np.floor((grid.f - points.y) / CELL_M).astype(int),
+                          "col": np.floor((points.x - grid.c) / CELL_M).astype(int)})
+    inside = cells.row.between(0, size[0] - 1) & cells.col.between(0, size[1] - 1)
+    return cells[inside].drop_duplicates()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("country")
     parser.add_argument("--labels", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--links", type=pathlib.Path, help="points of the transport links in the open: link,x,y in the CRS of the labels")
     parser.add_argument("--raw", type=pathlib.Path, default=ROOT / "data/raw")
     args = parser.parse_args()
     config = tomllib.loads((ROOT / "regions" / args.country / "avalanche.toml").read_text())["tables"]
@@ -93,7 +102,10 @@ def main() -> None:
     burn(regions.geometry, size, grid).tofile(args.out / "regions.u16")
     burn(paths.geometry, size, grid).tofile(args.out / "paths.u16")
     pd.DataFrame({"region": regions.index, "id": regions["id"]}).to_csv(args.out / "regions.csv", index=False)
-    pd.DataFrame({"path": paths.index, "id": paths[config["path_id"]]}).to_csv(args.out / "paths.csv", index=False)
+    built = paths[config["works_column"]].fillna("").str.startswith(config["built"]).astype(int) if len(paths) else []
+    pd.DataFrame({"path": paths.index, "id": paths[config["path_id"]], "built": built}).to_csv(args.out / "paths.csv", index=False)
+    if args.links:
+        link_points(pd.read_csv(args.links), grid, size).to_csv(args.out / "link_points.csv", index=False)
     r, c = np.nonzero(inside)
     count = np.maximum(np.bincount(labels[inside], minlength=units), 1)
     east = t.c + (np.bincount(labels[inside], c, units) / count + 0.5) * t.a

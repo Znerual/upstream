@@ -30,6 +30,7 @@ fn item_of(size: f64) -> Item {
         unit: Some(3),
         name: None,
         firm: None,
+        cause: None,
         run: 1,
         text: 0,
         printed: true,
@@ -158,6 +159,45 @@ fn names_of_firms_follow_the_switch() {
     assert!(shown.contains(&format!("{real} (simulated)")));
     let (shown, real) = headline(FirmNames::Generated);
     assert!(!shown.contains(&real) && !shown.contains('{') && !shown.contains("(simulated)"));
+}
+
+#[test]
+fn an_insolvency_names_the_failed_supplier() {
+    use crate::economy2::rules::FirmNames;
+    let item = |cause| Item {
+        kind: "failure".into(),
+        firm: Some((0, 0)),
+        cause,
+        ..item_of(5.0)
+    };
+    let supplier = Some(Cause {
+        supplier: true,
+        firm: (1, 0),
+    });
+    let customer = Some(Cause {
+        supplier: false,
+        firm: (1, 0),
+    });
+    let cfg = with_news(config(|r| r.firms.names.value = FirmNames::Real));
+    let real = economy2::model(&cfg).expect("model").tables.firms[1]
+        .name
+        .clone();
+    // Without a cause the story is as before; with one it ends with the sentence, and a real name is marked.
+    let plain = told(&cfg, &item(None)).story;
+    let after = told(&cfg, &item(supplier)).story;
+    assert!(after.starts_with(&plain) && after.len() > plain.len());
+    assert!(after.ends_with(&format!("after its supplier {real} (simulated) failed.")));
+    let lost = told(&cfg, &item(customer)).story;
+    assert!(lost.ends_with(&format!("after its customer {real} (simulated) failed.")));
+    assert_eq!(
+        told(&cfg, &item(supplier)).headline,
+        told(&cfg, &item(None)).headline
+    );
+    // Generated names: no real name, no mark.
+    let cfg = with_news(config(|r| r.firms.names.value = FirmNames::Generated));
+    let after = told(&cfg, &item(supplier)).story;
+    assert!(after.contains("after its supplier ") && !after.contains(&real));
+    assert!(!after.contains("(simulated)") && !after.contains('{'));
 }
 
 #[test]

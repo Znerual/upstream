@@ -69,6 +69,9 @@ pub struct Item {
     /// generated names also covers old saves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firm: Option<(u32, u16)>,
+    /// A failed firm of the firm network that the firm of the item had a link with (`economy2/chain_view.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<Cause>,
     /// Seasons in a row with this event, this one included (kinds with `repeat`).
     #[serde(default)]
     pub run: u32,
@@ -77,6 +80,13 @@ pub struct Item {
     pub text: u32,
     /// The newspaper printed it.
     pub printed: bool,
+}
+
+/// The failed supplier (or customer) of a firm: a named firm and its generation, looked up when it is shown as [`Item::firm`].
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Cause {
+    pub supplier: bool,
+    pub firm: (u32, u16),
 }
 
 /// An event that goes on over seasons (kinds with `repeat`).
@@ -135,6 +145,7 @@ struct Fact {
     unit: Option<u32>,
     name: Option<String>,
     firm: Option<(u32, u16)>,
+    cause: Option<Cause>,
 }
 
 fn fact(kind: &'static str, size: f64) -> Fact {
@@ -145,6 +156,7 @@ fn fact(kind: &'static str, size: f64) -> Fact {
         unit: None,
         name: None,
         firm: None,
+        cause: None,
     }
 }
 
@@ -238,6 +250,23 @@ pub fn story(cfg: &Config, item: &Item, industry: &dyn Fn(&str) -> String) -> Op
         format!("{:.1}", item.size)
     };
     let place = item.unit.map_or(String::new(), |u| format!("<u{u}>"));
+    // The failed supplier or customer of the firm, in a sentence behind the story.
+    let after = item.cause.and_then(|c| {
+        let m = economy2::model(cfg)?;
+        m.tables.firms.get(c.firm.0 as usize)?;
+        let (own, fictional) = m.firm_name(c.firm.0 as usize, c.firm.1);
+        let cause = if fictional {
+            own
+        } else {
+            format!("{own} (simulated)")
+        };
+        let t = if c.supplier {
+            &k.after_supplier
+        } else {
+            &k.after_customer
+        };
+        Some(t.as_ref()?.replace("{cause}", &cause))
+    });
     let fill = |t: &str| {
         t.replace("{size}", &size)
             .replace("{count}", &item.count.to_string())
@@ -251,7 +280,10 @@ pub fn story(cfg: &Config, item: &Item, industry: &dyn Fn(&str) -> String) -> Op
         label: k.label.clone(),
         headline: fill(&t.headline),
         deck: fill(&t.deck),
-        story: fill(&t.story),
+        story: match after {
+            Some(after) => format!("{} {after}", fill(&t.story)),
+            None => fill(&t.story),
+        },
         weight: t.weight.unwrap_or(k.weight),
     })
 }
@@ -361,6 +393,9 @@ fn facts(
                     out.push(Fact {
                         count: r.failed.len() as u32,
                         firm: Some((i as u32, generation)),
+                        cause: (kind == "failure")
+                            .then(|| counterpart(m, st, r, i))
+                            .flatten(),
                         ..fact(kind, 100.0 * f.share)
                     });
                 }
@@ -376,6 +411,44 @@ fn facts(
         }
     }
     out
+}
+
+/// Least share of the output of a firm, lost over the link to a failed counterpart, that the story of its insolvency names.
+const CAUSE_SHARE: f64 = 0.01;
+
+/// A supplier or customer of the named firm `firm` that failed in an earlier season and is still closed in the firm network
+/// (`chains.enabled`): what the story of an insolvency names as "after its supplier failed". Only when the firm lost at least
+/// [`CAUSE_SHARE`] of its output over the link: in this season by deliveries of the supplier that did not arrive
+/// (`Losses::customers`), or by the orders of the closed part of the customer. The firm layer does not say why a firm fails.
+fn counterpart(
+    m: &economy2::Model,
+    st: &CountryState,
+    r: &economy2::Report,
+    firm: usize,
+) -> Option<Cause> {
+    let eco = st.economy2.as_ref()?;
+    let (node, supplier) = m.failed_counterpart(eco, firm)?;
+    let generation = eco.firms.generation.get(node)?.checked_sub(1)?;
+    let name = m.firm_name(node, generation).0;
+    // One that failed in this very season is no cause.
+    if r.failed.iter().any(|f| f.name == name) {
+        return None;
+    }
+    let lost = if supplier {
+        let losses = r.losses.as_ref();
+        losses
+            .and_then(|l| l.customers.iter().find(|c| c.0 == firm))
+            .map_or(0.0, |c| c.1)
+    } else {
+        m.lost_orders(eco, firm, node)
+    };
+    if lost < CAUSE_SHARE {
+        return None;
+    }
+    Some(Cause {
+        supplier,
+        firm: (node as u32, generation),
+    })
 }
 
 /// Index of the failed firm `name` in the table of the named firms, and the generation that took its place.
@@ -463,6 +536,7 @@ pub fn step(
             unit: f.unit,
             name: f.name,
             firm: f.firm,
+            cause: f.cause,
             run: run.length,
             text,
             // For now: whether it may be printed.
