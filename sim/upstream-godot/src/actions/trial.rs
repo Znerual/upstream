@@ -1,0 +1,621 @@
+//! What a planned work changes: the next seasons played twice from the state of now, without the work and with the work as if it
+//! were finished today, under the same weather and the same chance (`docs/modules/actions.md`, "With and without the work").
+//!
+//! Both runs are copies ([`Campaign::fork`], `game/fork.rs`): nothing of the campaign changes. They are the whole game, water,
+//! society and economy, not only the basin like the ensembles of the preview ghost ([`Campaign::preview`]).
+//!
+//! The course of the weather is a stretch of the record, never the one the campaign will get, and all draws of chance come from
+//! streams of the trial. Every season starts the streams anew, so a draw more in one run cannot shift the chance of the
+//! seasons after it: a difference between the runs is an effect of the work.
+
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use upstream_game::rng;
+
+use super::*;
+use crate::game::fork::{Parts, Stretch};
+
+/// Seasons of a trial: a year, so that every season of the weather is in it once.
+pub const SEASONS: usize = 4;
+/// Courses of the weather a trial plays at most.
+pub const COURSES: usize = 3;
+
+/// What a quantity belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// The unit the work is for.
+    Here,
+    /// The federal state around it (index into the tables of the economic model).
+    State(usize),
+    Country,
+}
+
+/// A quantity of the trial.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quantity {
+    /// Direct damage of floods, million EUR.
+    FloodDamage,
+    /// People reached by a flood.
+    FloodPeople,
+    /// Highest and lowest daily flow of the river, m3/s.
+    HighFlow,
+    LowFlow,
+    /// Share of the demand that was delivered, percent, and the water that was not, million m3.
+    Delivered,
+    Missing,
+    /// Cases of waterborne illness; people with safe drinking water, percent.
+    Illness,
+    SafeWater,
+    /// Mean nitrate-N and phosphorus of the river, mg/L, and its highest temperature, degrees C.
+    Nitrate,
+    Phosphorus,
+    Warmest,
+    /// Suspended sediment, mg/L.
+    Silt,
+    /// Electricity of the player's plants, GWh.
+    Electricity,
+    /// Repair of waterworks after ice jams, debris flows and avalanches, million EUR.
+    HazardRepair,
+    /// What the water fund has at the end of the trial, million EUR.
+    Fund,
+    /// Ecological status of the river, class 1 (high) to 5 (bad).
+    RiverStatus,
+    /// Output lost through floods, shortages and outages, million EUR; GDP or value added, million EUR a year.
+    LostOutput,
+    Gdp,
+}
+
+impl Quantity {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::FloodDamage => "flood_damage",
+            Self::FloodPeople => "flood_people",
+            Self::HighFlow => "high_flow",
+            Self::LowFlow => "low_flow",
+            Self::Delivered => "delivered",
+            Self::Missing => "missing",
+            Self::Illness => "illness",
+            Self::SafeWater => "safe_water",
+            Self::Nitrate => "nitrate",
+            Self::Phosphorus => "phosphorus",
+            Self::Warmest => "warmest",
+            Self::Silt => "silt",
+            Self::Electricity => "electricity",
+            Self::HazardRepair => "hazard_repair",
+            Self::Fund => "fund",
+            Self::RiverStatus => "river_status",
+            Self::LostOutput => "lost_output",
+            Self::Gdp => "gdp",
+        }
+    }
+}
+
+/// A quantity without and with the work, one value per course of the weather.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub quantity: Quantity,
+    pub place: Place,
+    /// Whether the work is built for it.
+    pub purpose: bool,
+    pub without: Vec<f64>,
+    pub with: Vec<f64>,
+}
+
+/// The flood of the design return period at the place of the work, computed from the damage rule alone (no run): what
+/// protection is built for, which hardly ever comes in the seasons of a trial.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DesignFlood {
+    pub years: f64,
+    pub flow_m3s: f64,
+    /// Damage, million EUR, and people reached: `[without, with]`.
+    pub damage_meur: [f64; 2],
+    pub people: [f64; 2],
+}
+
+/// The result of a trial.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outcome {
+    /// First season played and the number of seasons.
+    pub from: (Season, i32),
+    pub seasons: usize,
+    pub courses: usize,
+    /// Construction, million EUR, its seasons, and the running cost, million EUR a year (`Quote`).
+    pub capex_meur: f64,
+    pub build_seasons: u32,
+    pub running_meur_year: f64,
+    pub rows: Vec<Row>,
+    pub design_flood: Option<DesignFlood>,
+    /// The state around the place, for its name.
+    pub state: Option<usize>,
+}
+
+/// Both runs of a trial, ready to be played on another thread.
+pub struct Trial {
+    plan: Plan,
+    campaign: Campaign,
+    /// The copies of the game, one per course of the weather.
+    games: Vec<Game>,
+    quote: (f64, u32, f64),
+}
+
+/// What all runs of a trial share.
+struct Plan {
+    action: Action,
+    here: usize,
+    state: Option<usize>,
+    seasons: usize,
+    seed: u64,
+}
+
+/// What the player sees of a trial while it runs.
+#[derive(Debug, Default)]
+pub struct Watch {
+    pub stop: AtomicBool,
+    /// Seasons played, of all runs.
+    pub played: AtomicUsize,
+}
+
+/// Quantities of one run at its end.
+type Values = Vec<(Quantity, Place, f64)>;
+
+/// Sums of one run.
+#[derive(Clone, Debug, Default)]
+struct Tally {
+    seasons: f64,
+    /// `[country, here]`.
+    damage: [f64; 2],
+    people: [f64; 2],
+    asked: [f64; 2],
+    given: [f64; 2],
+    high: f64,
+    low: Option<f64>,
+    illness: f64,
+    safe: f64,
+    nitrate: f64,
+    phosphorus: f64,
+    warmest: Option<f64>,
+    silt: Option<f64>,
+    electricity: f64,
+    hazard: f64,
+    /// `[country, state]`, only with the economic model.
+    lost: Option<[f64; 2]>,
+    added: Option<[f64; 2]>,
+}
+
+impl Tally {
+    fn add(&mut self, o: &SeasonOutcome, c: &Campaign, here: usize, state: Option<usize>) {
+        self.seasons += 1.0;
+        for f in &o.turn.floods {
+            for k in 0..=usize::from(f.unit == here) {
+                self.damage[k] += f.damage_meur;
+                self.people[k] += f.people;
+            }
+        }
+        self.asked[0] += o.summary.requested_m3.iter().sum::<f64>();
+        self.given[0] += o.summary.delivered_m3.iter().sum::<f64>();
+        if let Some(u) = o.supply.unit(here) {
+            self.asked[1] += u.requested_m3;
+            self.given[1] += u.delivered_m3;
+        }
+        for q in o
+            .report
+            .daily_unit_outflow_m3s
+            .iter()
+            .filter_map(|d| d.get(here))
+        {
+            self.high = self.high.max(*q);
+            self.low = Some(self.low.map_or(*q, |l| l.min(*q)));
+        }
+        self.illness += o.summary.health.cases;
+        self.safe += o.summary.health.safe_share;
+        let at = |v: &[f64]| v.get(here).copied();
+        self.nitrate += at(&o.report.unit_nitrate_n_mg_l).unwrap_or(0.0);
+        self.phosphorus += at(&o.report.unit_phosphorus_mg_l).unwrap_or(0.0);
+        if let Some(t) = at(&o.report.unit_temp_max_c) {
+            self.warmest = Some(self.warmest.map_or(t, |w| w.max(t)));
+        }
+        if let Some(s) = at(&o.report.unit_ssc_mg_l) {
+            self.silt = Some(self.silt.unwrap_or(0.0) + s);
+        }
+        self.electricity += o.summary.energy.player_plants_gwh;
+        self.hazard += o
+            .summary
+            .costs
+            .hazards
+            .iter()
+            .map(|h| h.repair_meur)
+            .sum::<f64>();
+        if let Some(r) = &o.turn.economy2 {
+            let products = r.cells.len() / r.state_value_added.len().max(1);
+            let lost = self.lost.get_or_insert_default();
+            if let Some(l) = &r.losses {
+                lost[0] += l.total_meur;
+                lost[1] += l
+                    .cells
+                    .iter()
+                    .filter(|(cell, _)| Some(cell / products.max(1)) == state)
+                    .map(|(_, causes)| causes.iter().sum::<f64>())
+                    .sum::<f64>();
+            }
+            let added = self.added.get_or_insert_default();
+            added[0] += c.state.gdp_meur_year;
+            added[1] += state
+                .and_then(|s| r.state_value_added.get(s))
+                .copied()
+                .unwrap_or(0.0);
+        }
+    }
+
+    fn values(&self, c: &Campaign, here: usize, state: Option<usize>, quality: bool) -> Values {
+        use Place::{Country, Here, State};
+        use Quantity as Q;
+        let n = self.seasons.max(1.0);
+        let share = |k: usize| {
+            if self.asked[k] > 0.0 {
+                100.0 * self.given[k] / self.asked[k]
+            } else {
+                100.0
+            }
+        };
+        let mut v = vec![
+            (Q::FloodDamage, Here, self.damage[1]),
+            (Q::FloodDamage, Country, self.damage[0]),
+            (Q::FloodPeople, Here, self.people[1]),
+            (Q::FloodPeople, Country, self.people[0]),
+            (Q::HighFlow, Here, self.high),
+            (Q::LowFlow, Here, self.low.unwrap_or(0.0)),
+            (Q::Delivered, Here, share(1)),
+            (Q::Delivered, Country, share(0)),
+            (Q::Missing, Here, (self.asked[1] - self.given[1]) / 1.0e6),
+            (Q::Missing, Country, (self.asked[0] - self.given[0]) / 1.0e6),
+        ];
+        if quality {
+            v.extend([
+                (Q::Illness, Country, self.illness),
+                (Q::SafeWater, Country, 100.0 * self.safe / n),
+                (Q::Nitrate, Here, self.nitrate / n),
+                (Q::Phosphorus, Here, self.phosphorus / n),
+            ]);
+            v.extend(self.warmest.map(|t| (Q::Warmest, Here, t)));
+        }
+        v.extend(self.silt.map(|s| (Q::Silt, Here, s / n)));
+        if let Some(class) = c.reach_class(here) {
+            v.push((Q::RiverStatus, Here, f64::from(class)));
+        }
+        v.push((Q::Electricity, Country, self.electricity));
+        v.push((Q::HazardRepair, Country, self.hazard));
+        v.push((Q::Fund, Country, -c.state.debt_meur));
+        if let Some(lost) = self.lost {
+            v.extend(state.map(|s| (Q::LostOutput, State(s), lost[1])));
+            v.push((Q::LostOutput, Country, lost[0]));
+        }
+        if let Some(added) = self.added {
+            v.extend(state.map(|s| (Q::Gdp, State(s), added[1] / n)));
+            v.push((Q::Gdp, Country, added[0] / n));
+        }
+        v
+    }
+}
+
+/// The quantities a work is built for, the first the most important.
+fn purpose(action: &Action) -> &'static [(Quantity, bool)] {
+    use Quantity as Q;
+    // `true`: at the place of the work, `false`: in the country.
+    match action {
+        Action::Reservoir { .. }
+        | Action::Wells { .. }
+        | Action::Pipeline { .. }
+        | Action::Desalination { .. }
+        | Action::Recharge { .. }
+        | Action::EmergencyPower { .. }
+        | Action::ElevatedStorage { .. } => &[
+            (Q::Delivered, true),
+            (Q::Missing, true),
+            (Q::Missing, false),
+        ],
+        Action::FloodProtection { .. } => &[(Q::FloodDamage, true), (Q::FloodPeople, true)],
+        Action::Floodplain { .. } | Action::StormWater { .. } | Action::Wetland { .. } => &[
+            (Q::FloodDamage, false),
+            (Q::HighFlow, true),
+            (Q::LowFlow, true),
+        ],
+        Action::SoilCare { .. } => &[(Q::HighFlow, true), (Q::Silt, true)],
+        Action::Treatment { .. } => &[(Q::SafeWater, false), (Q::Illness, false)],
+        Action::LandUse { .. } => &[(Q::HighFlow, true), (Q::LowFlow, true), (Q::Nitrate, true)],
+        Action::Wastewater { .. } | Action::BufferStrip { .. } => {
+            &[(Q::Phosphorus, true), (Q::Nitrate, true)]
+        }
+        Action::Hydropower { .. } | Action::PowerPark { .. } | Action::PumpedStorage { .. } => {
+            &[(Q::Electricity, false)]
+        }
+        Action::HazardProtection { .. } => &[(Q::HazardRepair, false)],
+        Action::FishPass { .. } | Action::RiverRestoration { .. } => &[(Q::RiverStatus, true)],
+        Action::Station { .. } => &[],
+    }
+}
+
+/// The parts of the game a work acts on beside the water balance.
+fn parts(action: &Action) -> Parts {
+    let river = matches!(
+        action,
+        Action::FishPass { .. } | Action::RiverRestoration { .. }
+    );
+    Parts {
+        quality: river
+            || matches!(
+                action,
+                Action::Treatment { .. }
+                    | Action::Wastewater { .. }
+                    | Action::BufferStrip { .. }
+                    | Action::LandUse { .. }
+            ),
+        natural: river,
+    }
+}
+
+impl Campaign {
+    /// A copy for a trial run: no orders of the open plan, no explanations.
+    fn fork(&self) -> Self {
+        let mut c = self.clone();
+        c.trial = true;
+        c.plan_builds.clear();
+        c.plan_policies.clear();
+        c.plan_politics.clear();
+        c.plan_research.clear();
+        c.plan_maintenance = None;
+        c.plan_diplomacy.clear();
+        c.plan_removals.clear();
+        c.history = None;
+        c.preview_base = PreviewBase::default();
+        c
+    }
+
+    /// Puts the work into the country as if its construction had just ended.
+    fn finish_now(&mut self, game: &Game, action: &Action) -> Result<(), String> {
+        self.plan(game, action.clone())?;
+        let action = self.plan_builds.pop().expect("just planned");
+        let length = match &action {
+            Action::Pipeline { from, to, .. } => self.pipeline_length_km(*from, *to),
+            _ => 0.0,
+        };
+        let mut order = action.build_order(&self.cfg, &self.params, length)?;
+        order.units = self.retention_priced(&action, order.units);
+        let uid = projects::start(&self.cfg, &mut self.state, &order)?;
+        for p in self.state.projects.iter_mut().filter(|p| p.uid == uid) {
+            p.phase = ProjectPhase::Operating;
+        }
+        let ordered_season = self.state.season;
+        self.meta.insert(
+            uid,
+            ProjectMeta {
+                action,
+                ordered_season,
+            },
+        );
+        Ok(())
+    }
+
+    /// The chance of a season of a trial: the same in both runs, whatever happened before.
+    fn reseed(&mut self, seed: u64) {
+        let mut s = seed ^ u64::from(self.state.season).rotate_left(32);
+        self.state.rng = rng::next_u64(&mut s);
+        self.state.politics.rng = rng::next_u64(&mut s);
+        if let Some(e) = self.state.economy2.as_mut() {
+            e.reseed(rng::next_u64(&mut s));
+        }
+    }
+
+    /// Status class of the reach of a unit in the last season (1 high to 5 bad).
+    fn reach_class(&self, unit: usize) -> Option<u8> {
+        self.ecology
+            .as_ref()?
+            .classes
+            .get(unit)?
+            .map(|c| c.number())
+    }
+
+    /// The flood of the design return period at `unit` in the state of now, by the damage rule.
+    fn design_flood(&self, game: &Game, unit: usize) -> Option<(f64, f64, f64, f64)> {
+        let years = self.cfg.rules.flood.design_return_years;
+        // A hair below, so that levees built for it hold.
+        let flow = self.flood_statistics(unit)?.quantile(years * 0.999);
+        let rows = self.demand_now(game);
+        let mut peaks = vec![0.0; self.units];
+        peaks[unit] = flow;
+        let sites = self.flood_sites(&rows, &peaks, self.scale(&rows), self.game_year(game));
+        let site = sites.iter().find(|s| s.unit == unit)?;
+        let d = upstream_game::mandatory::flood_damage(&self.cfg, site, self.state.gdp_meur_year);
+        Some((years, flow, d.damage_meur, d.people))
+    }
+
+    /// Prepares the trial of `action` with up to `courses` courses of the weather. Reads the campaign and the game only.
+    pub fn trial(&self, game: &Game, action: &Action, courses: usize) -> Result<Trial, String> {
+        if matches!(action, Action::Station { .. }) {
+            return Err(
+                "A station changes what you know about the water, not the water itself.".into(),
+            );
+        }
+        let quote = self.quote(game, action)?;
+        let last = game.climate.as_ref().map(|c| c.last_playable_year());
+        let now = game.current_date().ok_or("the forcing series has ended")?;
+        let seasons = (1..=SEASONS)
+            .rev()
+            .find(|n| {
+                let d = crate::game::fork::seasons_after(now, n - 1);
+                last.is_none_or(|y| d.season_year() <= y)
+            })
+            .ok_or("the simulated climate ends here")?;
+        let mut seed = self.params.preview.seed ^ self.state.rng ^ TRIAL_STREAM;
+        let mut free = game.stretches(seasons);
+        let mut chosen: Vec<Stretch> = Vec::new();
+        while chosen.len() < courses && !free.is_empty() {
+            let k = (rng::next_f64(&mut seed) * free.len() as f64) as usize;
+            chosen.push(free.swap_remove(k.min(free.len() - 1)));
+        }
+        if chosen.is_empty() {
+            return Err("the weather record is too short for a preview".into());
+        }
+        let games = chosen
+            .into_iter()
+            .map(|s| game.fork(s, seasons, parts(action)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let here = match action {
+            Action::Pipeline { to, .. } => *to,
+            a => a.site_unit().ok_or("the work has no place")?,
+        };
+        let state = upstream_game::economy2::model(&self.cfg)
+            .and_then(|m| m.unit_states(self.units).get(here).copied().flatten());
+        Ok(Trial {
+            plan: Plan {
+                action: action.clone(),
+                here,
+                state,
+                seasons,
+                seed,
+            },
+            campaign: {
+                let mut c = self.fork();
+                // Without its reference the status of the rivers cannot be scored.
+                c.ecology = c.ecology.filter(|_| parts(action).natural);
+                c
+            },
+            games,
+            quote: (
+                quote.capex_meur,
+                quote.build_seasons,
+                quote.running_meur_year,
+            ),
+        })
+    }
+}
+
+/// Stream of the random numbers of the trials.
+const TRIAL_STREAM: u64 = 0x7472_6961_6C00_0001;
+
+impl Trial {
+    /// Runs and seasons in all, for the progress.
+    pub fn steps(&self) -> usize {
+        2 * self.games.len() * self.plan.seasons
+    }
+
+    /// Plays both runs of every course, each on a thread of its own, and hands every new state of the result to `show`: after the
+    /// first course, which has the machine for itself, and after the others.
+    pub fn play(
+        mut self,
+        watch: &Watch,
+        mut show: impl FnMut(&Outcome),
+    ) -> Result<Outcome, String> {
+        let first = self.games[0].current_date().ok_or("no weather")?;
+        let courses = self.games.len();
+        let wanted = purpose(&self.plan.action);
+        let rank = |r: &Row| {
+            wanted
+                .iter()
+                .position(|w| *w == (r.quantity, r.place == Place::Here))
+                .unwrap_or(wanted.len())
+        };
+        let mut out = Outcome {
+            from: (first.season(), first.season_year()),
+            seasons: self.plan.seasons,
+            courses,
+            capex_meur: self.quote.0,
+            build_seasons: self.quote.1,
+            running_meur_year: self.quote.2,
+            rows: Vec::new(),
+            design_flood: self.design_floods()?,
+            state: self.plan.state,
+        };
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let mut next = 0;
+        while next < courses {
+            let batch = if next == 0 { 1 } else { (cores / 4).max(1) };
+            let end = (next + batch).min(courses);
+            let games: Vec<Game> = self.games.drain(..batch.min(courses - next)).collect();
+            let results: Vec<Result<Values, String>> = std::thread::scope(|s| {
+                let mut hands = Vec::new();
+                for (k, g) in (next..end).zip(games) {
+                    let (plan, copy) = (&self.plan, g.copy());
+                    let (a, b) = (self.campaign.clone(), self.campaign.clone());
+                    hands.push(s.spawn(move || plan.run(copy, a, k, false, watch)));
+                    hands.push(s.spawn(move || plan.run(g, b, k, true, watch)));
+                }
+                let stopped = |_| Err("the preview stopped with an internal error".to_string());
+                hands
+                    .into_iter()
+                    .map(|h| h.join().unwrap_or_else(stopped))
+                    .collect()
+            });
+            let results = results.into_iter().collect::<Result<Vec<_>, _>>()?;
+            for pair in results.chunks(2) {
+                for (i, (quantity, place, value)) in pair[0].iter().enumerate() {
+                    if out.rows.len() == i {
+                        out.rows.push(Row {
+                            quantity: *quantity,
+                            place: *place,
+                            purpose: wanted.contains(&(*quantity, *place == Place::Here)),
+                            without: Vec::new(),
+                            with: Vec::new(),
+                        });
+                    }
+                    out.rows[i].without.push(*value);
+                    out.rows[i].with.push(pair[1][i].2);
+                }
+            }
+            next = end;
+            let mut shown = out.clone();
+            shown.rows.sort_by_key(rank);
+            show(&shown);
+        }
+        out.rows.sort_by_key(rank);
+        Ok(out)
+    }
+
+    /// The design flood without and with the work, only for works that protect a place.
+    fn design_floods(&self) -> Result<Option<DesignFlood>, String> {
+        if !matches!(self.plan.action, Action::FloodProtection { .. }) {
+            return Ok(None);
+        }
+        let g = &self.games[0];
+        let mut with = self.campaign.clone();
+        with.finish_now(g, &self.plan.action)?;
+        Ok(self
+            .campaign
+            .design_flood(g, self.plan.here)
+            .zip(with.design_flood(g, self.plan.here))
+            .map(|((years, flow_m3s, d0, p0), (_, _, d1, p1))| DesignFlood {
+                years,
+                flow_m3s,
+                damage_meur: [d0, d1],
+                people: [p0, p1],
+            }))
+    }
+}
+
+impl Plan {
+    /// The seasons of course `k`, with the work or without it.
+    fn run(
+        &self,
+        mut g: Game,
+        mut c: Campaign,
+        k: usize,
+        work: bool,
+        watch: &Watch,
+    ) -> Result<Values, String> {
+        if work {
+            c.finish_now(&g, &self.action)?;
+        }
+        let mut t = Tally::default();
+        for _ in 0..self.seasons {
+            if watch.stop.load(Ordering::Relaxed) {
+                return Err("stopped".into());
+            }
+            c.reseed(self.seed ^ (k as u64).rotate_left(48));
+            c.advance(&mut g)?;
+            let o = c.last.take().expect("a season was played");
+            t.add(&o, &c, self.here, self.state);
+            c.last = Some(o);
+            watch.played.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(t.values(&c, self.here, self.state, parts(&self.action).quality))
+    }
+}

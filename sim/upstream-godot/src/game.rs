@@ -35,6 +35,8 @@
 //! state and would otherwise hide changes of a few millimetres in a total of several hundred;
 //! the library applies the same rule.
 
+pub mod fork;
+
 use upstream_sim::basin::{Basin, build_aquifer};
 
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
@@ -481,6 +483,8 @@ pub struct Game {
     /// applied once its weather is known (`weather_links.rs`), and what it gave.
     pub household_heat: Option<crate::weather_links::HeatOrder>,
     pub last_heat: Option<crate::weather_links::HeatApplied>,
+    /// A copy for a trial run (`game/fork.rs`): it keeps no books for the player (map weather, observations, water ledger).
+    trial: bool,
 }
 
 /// Weather of a day for the game's basin, with the land-use effects the landscape added to it.
@@ -930,6 +934,7 @@ impl Game {
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
             household_heat: None,
             last_heat: None,
+            trial: false,
         };
         game.model.water = water;
         if simulate
@@ -1490,9 +1495,11 @@ impl Game {
         // Water that weights the season's nitrate and phosphorus, m3/s summed over the days.
         let mut quality_flow: Vec<f64> = Vec::new();
         let m3_per_mm = self.package.area_km2() * 1000.0;
-        self.recorder = Some(SeasonRecorder::new(units));
+        self.recorder = (!self.trial).then(|| SeasonRecorder::new(units));
         self.subdaily.begin_season(units);
-        self.weather.begin(&self.package, self.cursor);
+        if !self.trial {
+            self.weather.begin(&self.package, self.cursor);
+        }
         if let Some(l) = self.landscape.as_mut() {
             l.take_added_m3();
         }
@@ -1503,8 +1510,9 @@ impl Game {
         if let Some(layer) = self.natural.as_mut().and_then(|n| n.sediment.as_mut()) {
             layer.take_season();
         }
-        self.model.record_units = true;
-        self.season_water = Some(crate::explain::record::SeasonRecord::open(&self.model));
+        self.model.record_units = !self.trial;
+        self.season_water =
+            (!self.trial).then(|| crate::explain::record::SeasonRecord::open(&self.model));
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
@@ -1516,7 +1524,9 @@ impl Game {
             self.cursor += 1;
             report.end = self.package.dates[day];
             self.subdaily.record_day(&d, self.package.dates[day]);
-            self.weather.record_day(&self.package, day, &d);
+            if !self.trial {
+                self.weather.record_day(&self.package, day, &d);
+            }
             report.days += 1;
             report.precipitation_mm += d.precipitation;
             report.rain_mm += d.rain;
@@ -1681,7 +1691,7 @@ upstream_sim::snapshot! { Game {
         weather: crate::weather_map::SeasonWeather,
         hazards: Option<upstream_sim::hazards::Hazards>,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, household_heat, last_heat }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, household_heat, last_heat, trial }
 } }
 
 #[cfg(test)]

@@ -725,6 +725,7 @@ pub fn centroids_km(unit: &[u16], width: usize, cell_m: f64, units: usize) -> Ve
 /// are the whole country and the national figures take the package's own people (`k = 1`).
 pub const COUNTRY_COVER: f64 = 0.9;
 
+#[derive(Clone)]
 pub struct Campaign {
     cfg: Config,
     params: ActionParams,
@@ -817,6 +818,8 @@ pub struct Campaign {
     /// What the zoning laws have done: growth kept out of the flood zones, people moved, the
     /// abstraction of the intakes (`actions/zoning.rs`).
     zoning: zoning::ZoningState,
+    /// A copy for a trial run (`actions/trial.rs`): it cannot lose, and tells the player nothing.
+    trial: bool,
 }
 
 impl Campaign {
@@ -1029,6 +1032,7 @@ impl Campaign {
             weather_normals: None,
             population_zones: Vec::new(),
             zoning: zoning::ZoningState::default(),
+            trial: false,
         };
         let mut campaign = campaign;
         // Before a save can put offsets into the record days (`ClimateGame::restore_offsets`).
@@ -2947,7 +2951,7 @@ impl Campaign {
         }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
         let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
-        if self.owners.has_foreign() {
+        if self.owners.has_foreign() && !self.trial {
             supply.sectors = SupplyReport::from_allocations(
                 &self.own_allocations(&report.allocations),
                 &self.model,
@@ -3004,7 +3008,8 @@ impl Campaign {
         decisions.no_loss = self.run.state.no_loss();
         // Development lever: automated runs through decades without decisions stay in office and
         // go on after a loss.
-        decisions.keep_office = std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some();
+        decisions.keep_office =
+            self.trial || std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some();
         let keep_office = decisions.keep_office;
         let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
         decisions.pledge = climate_pledge;
@@ -3101,7 +3106,9 @@ impl Campaign {
             });
         }
         self.reserve_prev_m3 = capital.reserve_m3;
-        self.publish_facts(game);
+        if !self.trial {
+            self.publish_facts(game);
+        }
         self.last = Some(SeasonOutcome {
             year: date.season_year(),
             season: date.season(),
@@ -3114,7 +3121,9 @@ impl Campaign {
             safe_share,
             summary,
         });
-        self.ask_advisors(game);
+        if !self.trial {
+            self.ask_advisors(game);
+        }
         Ok(self.last.as_ref().expect("just set"))
     }
 
@@ -4457,6 +4466,9 @@ mod subdaily_tests;
 mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+pub mod trial;
+#[cfg(test)]
+mod trial_tests;
 mod weather;
 pub mod zoning;
 #[cfg(test)]
@@ -4530,5 +4542,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones, power, outages }
+    runtime { history, preview_base, weather_normals, population_zones, power, outages, trial }
 } }

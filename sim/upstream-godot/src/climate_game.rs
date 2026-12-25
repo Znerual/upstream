@@ -429,6 +429,9 @@ pub struct ClimateGame {
     /// Sandbox lever: a collapse of the Atlantic circulation, with its tables (`amoc.rs`).
     amoc_model: Option<amoc::AmocModel>,
     amoc: amoc::AmocState,
+    /// The copy of a trial run (`game/fork.rs`): its days are already those of the climate it runs in, and come from the
+    /// record this many years later (or earlier, negative).
+    lent_years: Option<i32>,
 }
 
 /// What the preview weather was formed for: the game year and the package index of the next day
@@ -595,6 +598,7 @@ impl ClimateGame {
             applied_offsets: Vec::new(),
             amoc_model: None,
             amoc: amoc::AmocState::default(),
+            lent_years: None,
             cfg,
         })
     }
@@ -711,7 +715,7 @@ impl ClimateGame {
     /// Warms the record days of the coming season (package days `from` to the day before
     /// `end_exclusive`) by the sandbox offset; generated days get it in [`ClimateGame::extend`].
     pub fn warm_record_days(&mut self, package: &mut Package, from: usize, end_exclusive: Date) {
-        if self.warming_offset_k == 0.0 {
+        if self.warming_offset_k == 0.0 || self.lent_years.is_some() {
             return;
         }
         let end = end_exclusive.min(self.record_end.next_day());
@@ -948,7 +952,10 @@ impl ClimateGame {
     pub fn co2_rise_series(&self) -> Vec<(i32, f64)> {
         self.records
             .iter()
-            .map(|r| (r.year, r.co2_ppm - self.weather_co2_ppm(r.year)))
+            .map(|r| {
+                let weather = r.year + self.lent_years.unwrap_or(0);
+                (r.year, r.co2_ppm - self.weather_co2_ppm(weather))
+            })
             .collect()
     }
 
@@ -1056,6 +1063,78 @@ impl ClimateGame {
         let view = years.view(package, &self.perturbation, self.amoc_model.as_ref());
         *self.history_cache.borrow_mut() = Some((key, years));
         Ok(view)
+    }
+
+    // ----- trial runs (`game/fork.rs`) ----------------------------------------------------------
+
+    /// The copy for a trial run. It has no weather generator: its days are given.
+    pub(crate) fn fork(&self) -> Self {
+        Self {
+            cfg: self.cfg.clone(),
+            weight: self.weight,
+            start_year: self.start_year,
+            record_end: self.record_end,
+            bau: self.bau.clone(),
+            observed: self.observed.clone(),
+            co2_observed: self.co2_observed.clone(),
+            warming: self.warming.clone(),
+            params: self.params.clone(),
+            engine: self.engine.clone(),
+            base: self.base.clone(),
+            real: self.real.clone(),
+            player: self.player,
+            real_player: self.real_player,
+            ai: self.ai.clone(),
+            perturbation: self.perturbation.clone(),
+            corrected: self.corrected,
+            multiplier: self.multiplier,
+            land_mt: self.land_mt,
+            records: self.records.clone(),
+            summit_open: self.summit_open,
+            pledge_plan: self.pledge_plan,
+            summits: self.summits.clone(),
+            weather: None,
+            history_cache: RefCell::new(None),
+            last_playable: self.last_playable,
+            warming_offset_k: self.warming_offset_k,
+            applied_offsets: self.applied_offsets.clone(),
+            amoc_model: self.amoc_model.clone(),
+            amoc: self.amoc.clone(),
+            lent_years: None,
+        }
+    }
+
+    /// Brings the stored weather of record day `d` (its index and date) to the climate of `game_year`, like the previews
+    /// ([`ClimateGame::warmed_record_years`]).
+    pub(crate) fn borrow_day(&self, values: &mut [f32], (d, date): (usize, Date), game_year: i32) {
+        let warming = self
+            .warming
+            .warming_for_day(date.year, game_year)
+            .unwrap_or(0.0)
+            + self.warming_offset_k;
+        let month = date.month as u8;
+        time::warm_values(
+            values,
+            month,
+            &self.perturbation,
+            warming - self.offset_in(d),
+        );
+        if let Some(m) = &self.amoc_model {
+            let extra = self.amoc_extra(game_year, warming) - self.amoc_in(d);
+            m.perturb_day(values, month, extra, &self.perturbation);
+        }
+    }
+
+    /// The package of this copy now holds days of the record `years` later than their dates, in the climate of their dates.
+    pub(crate) fn lend(&mut self, years: i32) {
+        self.lent_years = Some(years);
+        self.applied_offsets.clear();
+        self.amoc.applied.clear();
+    }
+
+    /// The weather of a copy of `other`, itself a copy for a trial run.
+    pub(crate) fn lent(&mut self, other: &Self) {
+        self.lent_years = other.lent_years;
     }
 
     /// Drops the kept preview weather, so that the next preview forms it again.
@@ -1346,7 +1425,7 @@ upstream_sim::snapshot! { ClimateGame {
     }
     nested { weather: Option<Continuation> }
     fixed { cfg, start_year, record_end, observed, co2_observed, params, perturbation, amoc_model }
-    runtime { history_cache }
+    runtime { history_cache, lent_years }
 } }
 
 #[cfg(test)]
