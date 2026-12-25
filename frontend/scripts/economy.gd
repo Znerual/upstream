@@ -10,15 +10,17 @@ extends Node
 const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Market := preload("res://scripts/market.gd")
 
-## Tabs in their order. A tab "Trade" (deliveries between the states and with other countries) and a tab "Market" have their place
-## at the end of this list (docs/modules/economy.md, "Window").
-const TABS := ["overview", "states", "industries", "firms"]
+## Tabs in their order; `tabs` gives those of the running game. A tab "Trade" (deliveries between the states and with other
+## countries) has its place before the last one (docs/modules/economy.md, "Window").
+const TABS := ["overview", "states", "industries", "firms", "market"]
 const TEXTS := {
 	"overview": "Overview",
 	"states": "States",
 	"industries": "Industries",
 	"firms": "Firms",
+	"market": "Market",
 }
 const SECTION_NAMES := {
 	"A": "Farming, forestry and fishing",
@@ -79,6 +81,7 @@ var failures: Array = []  # [time, name, fictional, product name, state]
 var map_shows := ""  # key of MAPS while the map is coloured
 var calls := 0  # calls of the extension so far (checks: none while nothing changes)
 
+var _market := Market.new()
 var _cache := {}
 var _state := -1  # state the industries and firms are shown for, -1 all
 var _section := ""  # section of the firms, "" all
@@ -117,6 +120,11 @@ func on() -> bool:
 ## The window has something to show: the model runs and a season was played.
 func unlocked() -> bool:
 	return on() and not _read("season").is_empty()
+
+
+## The tabs of this season: the market joins when it runs and its record has begun.
+func tabs() -> Array:
+	return TABS.filter(func(id): return id != "market" or (api.market_on() and not _read("market").is_empty()))
 
 
 ## A season was played: its figures join the history (main.gd, before the refresh).
@@ -171,6 +179,15 @@ func _read(what: String) -> Dictionary:
 				Language.add_names(PackedStringArray(_cache[what].get("firms", []).map(func(f): return f["name"])))
 			"fan":
 				_cache[what] = api.economy_fan(FAN_YEARS)
+			"market":
+				_cache[what] = api.market_season()
+			"market_past":
+				_cache[what] = api.market_history()
+			"market_fan":
+				_cache[what] = api.market_fan(FAN_YEARS)
+			"market_firms":
+				_cache[what] = {"firms": api.market_firms()}
+				Language.add_names(PackedStringArray(_cache[what]["firms"].map(func(f): return f["name"])))
 	return _cache[what]
 
 
@@ -202,7 +219,10 @@ func fill(p_panels, window: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Style.SPACE_1)
 	body.add_child(row)
-	for id in TABS:
+	var shown := tabs()
+	if not tab in shown:
+		tab = shown[0]
+	for id in shown:
 		var b := _button(row, TEXTS[id], func(): open_tab(id))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(id == tab)
@@ -217,6 +237,16 @@ func fill(p_panels, window: VBoxContainer) -> void:
 			_fill_industries(body)
 		"firms":
 			_fill_firms(body)
+		"market":
+			_market.fill(self, body)
+
+
+## Opens the window on the tab `id` (links from elsewhere).
+func show_tab(id: String) -> void:
+	tab = id
+	if explain != null:
+		explain.action_panels.open_window("economy")
+		explain.action_panels.refill(false)
 
 
 func open_tab(id: String) -> void:

@@ -10,6 +10,7 @@ use upstream_game::world_events::{self, Ymd};
 
 use super::Campaign;
 use crate::calendar::{Date, Season};
+use crate::explain::Words;
 use crate::game::Game;
 
 /// The front page of one season: the events of the season, the lead story first.
@@ -38,6 +39,36 @@ pub struct NewsStory {
     /// when it has none).
     pub effects: Vec<String>,
     pub source: String,
+    /// Simulated items of the last season: what explains it (see [`item_link`]), else empty.
+    pub link: String,
+}
+
+/// The texts of a simulated item.
+pub fn item_story(cfg: &upstream_game::Config, item: &news::Item) -> Option<news::Story> {
+    news::story(cfg, item, &|product| {
+        Words::table().text(&format!("industry.{product}"), &[])
+    })
+}
+
+/// Where the player finds the cause of an item: a page of the chain of causes (`flood`, `loss:<cell>`), or a window where the
+/// chain has none (`window:<name>`, a tab of the Economy window as `economy:<tab>`). Empty when nothing explains it. A page may be
+/// missing in a season; the front end asks for it.
+fn item_link(cfg: &upstream_game::Config, item: &news::Item) -> String {
+    match item.kind.as_str() {
+        "flood" => "flood".into(),
+        "shortage" | "drought" => "shortage".into(),
+        "outage" => "outage".into(),
+        "epidemic" => "disease".into(),
+        "prices" => "prices".into(),
+        "election_won" | "election_lost" => "approval".into(),
+        "failure" => news::cell(cfg, item).map_or(String::new(), |c| format!("loss:{c}")),
+        // The cycle comes from abroad: no loss of the season explains it.
+        "crisis" | "crisis_end" => "economy:overview".into(),
+        "crash" | "high" => "economy:market".into(),
+        "law" | "repeal" => "window:law".into(),
+        "food" => "window:food".into(),
+        _ => String::new(),
+    }
 }
 
 /// Calendar window `[start, end)` of the season that starts on `date` (the first day of a
@@ -72,7 +103,7 @@ impl Campaign {
     fn news_item(&self, id: &str) -> Option<(&news::Item, news::Story)> {
         let id: u32 = id.strip_prefix(ITEM)?.parse().ok()?;
         let item = self.state.news.as_ref()?.items.iter().find(|i| i.id == id);
-        item.and_then(|i| Some((i, news::story(&self.cfg, i)?)))
+        item.and_then(|i| Some((i, item_story(&self.cfg, i)?)))
     }
 
     /// Headline of a story for the archive.
@@ -105,6 +136,12 @@ impl Campaign {
                     "The report itself changes nothing; what happened is already counted.".into(),
                 ],
                 source: "events of this campaign, simulated".into(),
+                // The pages explain the last season only.
+                link: if item.season + 1 == self.state.season {
+                    item_link(&self.cfg, item)
+                } else {
+                    String::new()
+                },
             });
         }
         let ev = self.cfg.world_events.get(id)?;
@@ -124,6 +161,7 @@ impl Campaign {
             weight: ev.weight,
             effects,
             source: ev.source.clone(),
+            link: String::new(),
         })
     }
 

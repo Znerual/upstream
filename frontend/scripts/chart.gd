@@ -15,6 +15,8 @@ extends Control
 ##   largest and the smallest); otherwise it spans only the data, so changes in a narrow band show,
 ##   and the foot of the y-axis carries a break mark (two short slanted strokes) and the tooltip says
 ##   "the axis does not start at zero". `y_include` forces values into the range.
+##   `log_y` draws positive values on a logarithmic axis (long series that grow by percentages): equal
+##   heights are equal changes in percent, the ticks are 1, 2, 5 times a power of ten or finer.
 ## - Hover: a vertical guide and a box with the time and the value of every series there; markers
 ##   (`add_marker`) draw a labelled vertical line; `end_labels` writes the last value of each line at
 ##   its end. Several named series get a legend row under the title.
@@ -80,6 +82,8 @@ var x_axis_shared := false
 ## Legend row for two or more named series (off where the panel names the series once for a
 ## stack of charts).
 var show_legend := true
+## Logarithmic y-axis; all values are above zero.
+var log_y := false
 ## Fewer y ticks for a short chart.
 var max_y_ticks := 5
 ## {kind: line|band|boxes, name, color, x, y | low, high | boxes, width, dots, offset}
@@ -229,6 +233,31 @@ static func value_range(low: float, high: float, ticks := 5) -> Dictionary:
 	return {"low": lo, "high": hi, "step": step, "zero": lo <= 0.0 and hi >= 0.0}
 
 
+## Y range of a logarithmic axis: as `value_range`, with the values of its ticks as `ticks`. It has no zero to start from, so
+## `zero` is true (no break mark).
+static func log_range(low: float, high: float, ticks := 5) -> Dictionary:
+	if low > high or low <= 0.0:
+		low = 1.0
+		high = maxf(high, 10.0)
+	var air := maxf(0.04 * log(high / low), 0.02)
+	var lo := low * exp(-air)
+	var hi := high * exp(air)
+	var best := PackedFloat64Array()
+	for set in [[1.0], [1.0, 3.0], [1.0, 2.0, 5.0], [1.0, 1.5, 2.0, 3.0, 5.0, 7.0], [1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]]:
+		var found := PackedFloat64Array()
+		for k in range(int(floor(log(lo) / log(10.0))), int(ceil(log(hi) / log(10.0))) + 1):
+			for f in set:
+				if f * pow(10.0, k) >= lo and f * pow(10.0, k) <= hi:
+					found.append(f * pow(10.0, k))
+		if found.size() <= ticks or best.is_empty():
+			best = found
+	if best.size() < 3:
+		# A narrow range: evenly spaced ticks, as on a linear axis.
+		var step := nice_step(hi - lo, maxi(ticks - 1, 1))
+		return {"low": lo, "high": hi, "step": 10.0 * step, "zero": true, "ticks": tick_values({"low": lo, "high": hi, "step": step})}
+	return {"low": lo, "high": hi, "step": pow(10.0, floor(log(lo) / log(10.0) + 1e-9)), "zero": true, "ticks": best}
+
+
 ## Number of multiples of `step` from `lo` to `hi`.
 static func tick_count(lo: float, hi: float, step: float) -> int:
 	return int(floor(hi / step + 1e-9) - ceil(lo / step - 1e-9)) + 1
@@ -249,6 +278,8 @@ static func smaller_step(step: float) -> float:
 
 ## Values of the ticks of a y range.
 static func tick_values(r: Dictionary) -> PackedFloat64Array:
+	if r.has("ticks"):
+		return r["ticks"]
 	var out := PackedFloat64Array()
 	var step: float = r["step"]
 	var k: float = ceil(r["low"] / step - 1e-9)
@@ -422,12 +453,19 @@ func has_data() -> bool:
 func y_range() -> Dictionary:
 	var e := _y_extent()
 	var ticks := clampi(int((_plot.size.y if _plot.size.y > 0.0 else size.y * 0.6) / 22.0) + 1, 2, max_y_ticks)
-	return value_range(e.x, e.y, ticks)
+	return _range_of(e, ticks)
+
+
+func _range_of(e: Vector2, ticks: int) -> Dictionary:
+	return log_range(e.x, e.y, ticks) if log_y else value_range(e.x, e.y, ticks)
 
 
 func _px(t: float, v: float) -> Vector2:
 	var x := _plot.position.x + _plot.size.x * (t - _x_range.x) / (_x_range.y - _x_range.x)
-	var y: float = _plot.end.y - _plot.size.y * (v - _y["low"]) / (_y["high"] - _y["low"])
+	var share: float = (v - _y["low"]) / (_y["high"] - _y["low"])
+	if log_y:
+		share = log(maxf(v, 1e-9) / _y["low"]) / log(_y["high"] / _y["low"])
+	var y: float = _plot.end.y - _plot.size.y * share
 	return Vector2(x, y)
 
 
@@ -462,11 +500,11 @@ func _draw() -> void:
 	var e := _y_extent()
 	var plot_h := maxf(size.y - top - bottom, 10.0)
 	var ticks := clampi(int(plot_h / 22.0) + 1, 2, max_y_ticks)
-	_y = value_range(e.x, e.y, ticks)
+	_y = _range_of(e, ticks)
 	var left := 6.0
 	var tick_ys := tick_values(_y)
 	for v in tick_ys:
-		left = maxf(left, font.get_string_size(Language.text(format_value(v, _y["step"])), HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x + 8.0)
+		left = maxf(left, font.get_string_size(Language.text(format_value(v, _y["step"] / (10.0 if log_y else 1.0))), HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x + 8.0)
 	var right := 8.0
 	if end_labels:
 		right = 52.0
@@ -477,7 +515,7 @@ func _draw() -> void:
 		var y := _px(_x_range.x, v).y
 		var strong: bool = absf(v) < _y["step"] * 1e-6
 		draw_line(Vector2(_plot.position.x, y), Vector2(_plot.end.x, y), AXIS if strong else GRID, 1.0)
-		draw_string(font, Vector2(2, y + TICK_FONT * 0.35), Language.text(format_value(v, _y["step"])), HORIZONTAL_ALIGNMENT_RIGHT, left - 6.0, TICK_FONT, DIM)
+		draw_string(font, Vector2(2, y + TICK_FONT * 0.35), Language.text(format_value(v, _y["step"] / (10.0 if log_y else 1.0))), HORIZONTAL_ALIGNMENT_RIGHT, left - 6.0, TICK_FONT, DIM)
 	draw_line(_plot.position, Vector2(_plot.position.x, _plot.end.y), AXIS, 1.0)
 	draw_line(Vector2(_plot.position.x, _plot.end.y), _plot.end, AXIS, 1.0)
 	if not _y["zero"]:
@@ -803,6 +841,7 @@ func copy(height: float) -> Control:
 	c.min_x_span = min_x_span
 	c.y_include = y_include
 	c.end_labels = end_labels
+	c.log_y = log_y
 	c.whole_years = whole_years
 	c.show_legend = true
 	c.max_y_ticks = 9

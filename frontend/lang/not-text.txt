@@ -104,3 +104,5 @@ product {p} in no group of sections
 outage: the balance was run without keep_hours
 outage: the package has no wind record in the years of [storm]
 Units
+Sectors
+Link

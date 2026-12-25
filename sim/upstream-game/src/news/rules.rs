@@ -31,7 +31,40 @@ pub struct EffectRules {
 #[serde(deny_unknown_fields)]
 pub struct DisplayRules {
     pub front_page_items: Sourced<usize>,
+    pub worse: Sourced<f64>,
     pub keep_seasons: Sourced<u32>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn endless() -> f64 {
+    f64::INFINITY
+}
+
+/// One way to tell a kind of news. Without conditions it fits every item of the kind.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Text {
+    /// Sizes it fits: from (included) and below.
+    #[serde(default)]
+    pub from: f64,
+    #[serde(default = "endless")]
+    pub below: f64,
+    /// Only for an event that goes on (true) or that is new (false).
+    pub goes_on: Option<bool>,
+    /// Weight in print instead of that of the kind.
+    pub weight: Option<u32>,
+    pub headline: String,
+    pub deck: String,
+    pub story: String,
+}
+
+impl Text {
+    pub fn fits(&self, size: f64, goes_on: bool) -> bool {
+        size >= self.from && size < self.below && self.goes_on.is_none_or(|g| g == goes_on)
+    }
 }
 
 /// A kind of news and its texts; see the comments of the table.
@@ -45,9 +78,16 @@ pub struct Kind {
     pub threshold: f64,
     pub full: f64,
     pub pause: u32,
-    pub headline: String,
-    pub deck: String,
-    pub story: String,
+    /// Smallest size that the newspaper prints.
+    #[serde(default)]
+    pub print_from: f64,
+    /// False: the item counts, but the story of another kind tells it.
+    #[serde(default = "yes")]
+    pub prints: bool,
+    /// Seasons after which an event that goes on is printed again; 0: every season is an event of its own.
+    #[serde(default)]
+    pub repeat: u32,
+    pub text: Vec<Text>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -84,6 +124,7 @@ fn check(r: &Rules) -> Result<(), String> {
         || a.slow_half_life_days.value <= 0.0
         || !(0.0..=1.0).contains(&a.fast_weight.value)
         || r.effect.index_deviation.value <= 0.0
+        || r.display.worse.value < 1.0
         || !(0.0..1.0).contains(&r.effect.normal_memory.value)
     {
         return Err("news.toml: bad value of attention or effect".into());
@@ -97,8 +138,17 @@ fn check(r: &Rules) -> Result<(), String> {
         if !super::KINDS.contains(&k.id.as_str()) {
             return Err(format!("news.toml: unknown kind {}", k.id));
         }
-        let texts = [&k.label, &k.headline, &k.deck, &k.story];
-        if texts.iter().any(|t| t.trim().is_empty())
+        let mut texts = k.text.iter().flat_map(|t| [&t.headline, &t.deck, &t.story]);
+        // Every item finds a text: the conditions change only at these sizes.
+        let sizes = k.text.iter().flat_map(|t| [t.from, t.below]);
+        let mut sizes = sizes.filter(|x| x.is_finite()).chain([0.0]);
+        let fits = |x: f64, g: bool| k.text.iter().any(|t| t.fits(x, g));
+        if k.label.trim().is_empty()
+            || texts.any(|t| t.trim().is_empty())
+            || !sizes.all(|x| fits(x, false) && fits(x, true))
+            || k.text
+                .iter()
+                .any(|t| !(1..=3).contains(&t.weight.unwrap_or(1)))
             || !(-1.0..=1.0).contains(&k.tone)
             || !(1..=3).contains(&k.weight)
             || k.full <= 0.0
@@ -115,6 +165,7 @@ fn check(r: &Rules) -> Result<(), String> {
         &r.effect.index_deviation.source,
         &r.effect.normal_memory.source,
         &r.display.front_page_items.source,
+        &r.display.worse.source,
         &r.display.keep_seasons.source,
     ];
     if sources.iter().any(|s| s.trim().is_empty()) {

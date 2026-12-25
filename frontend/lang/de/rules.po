@@ -3732,32 +3732,200 @@ msgid "Laboratory-confirmed cholera cases per 100,000 per unit in the season the
 msgstr "Im Labor bestätigte Cholerafälle pro 100.000 in jedem Teilgebiet noch in derselben Jahreszeit, dazu die Toten."
 
 #: regions/common/news.toml
-msgid "Flood hits unit {unit}"
-msgstr "Hochwasser trifft Teilgebiet {1}"
+msgid "Flood hits {place}"
+msgstr "Hochwasser trifft {1}"
 
 #: regions/common/news.toml
-msgid "Damage across the region is put at {size} million EUR"
-msgstr "Der Schaden in der ganzen Region wird auf {1} Millionen EUR geschätzt"
+msgid "Damage across the country is put at {size} million EUR"
+msgstr "Die Schäden im ganzen Land werden auf {1} Mio. EUR geschätzt"
 
 #: regions/common/news.toml
-msgid "Rivers rose above the protection in {count} units. The worst damage is in unit {unit}."
-msgstr "In {1} Teilgebieten stiegen die Flüsse über den Schutz. Den größten Schaden hat das Teilgebiet {2}."
+msgid "Rivers rose above the protection in {count} units. {place} suffered most. Cellars are being pumped out and roads cleared of mud."
+msgstr "In {1} Teilgebieten stiegen die Flüsse über den Schutz. Am schwersten getroffen: {2}. Keller werden ausgepumpt, Straßen vom Schlamm befreit."
+
+#: regions/common/news.toml
+msgid "High water: {place} counts the damage"
+msgstr "Hochwasser: {1} zählt die Schäden"
+
+#: regions/common/news.toml
+msgid "Flooded units across the country: {count}"
+msgstr "Überflutete Teilgebiete im ganzen Land: {1}"
+
+#: regions/common/news.toml
+msgid "The water is falling again. The damage is put at {size} million EUR in all, the largest part of it here."
+msgstr "Das Wasser geht zurück. Der Schaden wird insgesamt auf {1} Mio. EUR geschätzt, der größte Teil davon hier."
+
+#: regions/common/news.toml
+msgid "River over its banks: {place}"
+msgstr "Fluss über den Ufern: {1}"
+
+#: regions/common/news.toml
+msgid "The protection was too low for the water of this season"
+msgstr "Der Schutz war zu niedrig für das Wasser dieser Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Damage of {size} million EUR is reported from {count} units. Those who live by the river ask for higher levees."
+msgstr "Aus {2} Teilgebieten wird ein Schaden von {1} Mio. EUR gemeldet. Wer am Fluss wohnt, verlangt höhere Dämme."
+
+#: regions/common/news.toml
+msgid "Severe flood: {place} worst hit"
+msgstr "Schweres Hochwasser: {1} am stärksten betroffen"
+
+#: regions/common/news.toml
+msgid "Damage of {size} million EUR across the country"
+msgstr "Schäden von {1} Mio. EUR im ganzen Land"
+
+#: regions/common/news.toml
+msgid "Rivers broke through or rose above the protection in {count} units. Helpers are clearing houses, roads and fields."
+msgstr "In {1} Teilgebieten durchbrachen oder überstiegen die Flüsse den Schutz. Helfer räumen Häuser, Straßen und Felder."
+
+#: regions/common/news.toml
+msgid "Towns under water"
+msgstr "Orte unter Wasser"
+
+#: regions/common/news.toml
+msgid "Flooded units: {count}. Damage: {size} million EUR"
+msgstr "Überflutete Teilgebiete: {1}. Schaden: {2} Mio. EUR"
+
+#: regions/common/news.toml
+msgid "The worst reports come from here: {place}. The country will repair houses and roads for months."
+msgstr "Die schlimmsten Meldungen kommen von hier: {1}. Das Land wird noch Monate an Häusern und Straßen reparieren."
+
+#: regions/common/news.toml
+msgid "Flood disaster across the country"
+msgstr "Hochwasserkatastrophe im ganzen Land"
+
+#: regions/common/news.toml
+msgid "Damage of {size} million EUR, {count} units flooded"
+msgstr "Schäden von {1} Mio. EUR, {2} Teilgebiete überflutet"
+
+#: regions/common/news.toml
+msgid "River after river rose above its protection. {place} suffered most. The country asks how it can protect itself better next time."
+msgstr "Ein Fluss nach dem anderen stieg über den Schutz. Am schwersten getroffen: {1}. Das Land fragt, wie es sich beim nächsten Mal besser schützt."
+
+#: regions/common/news.toml
+msgid "Great flood devastates river valleys"
+msgstr "Großes Hochwasser verwüstet Flusstäler"
+
+#: regions/common/news.toml
+msgid "{count} units under water, damage of {size} million EUR"
+msgstr "{1} Teilgebiete unter Wasser, Schäden von {2} Mio. EUR"
+
+#: regions/common/news.toml
+msgid "Bridges, houses and harvests are lost. The worst damage is reported from here: {place}."
+msgstr "Brücken, Häuser und Ernten sind verloren. Der größte Schaden wird von hier gemeldet: {1}."
 
 #: regions/common/news.toml
 msgid "Water shortage"
 msgstr "Wassermangel"
 
 #: regions/common/news.toml
-msgid "Households run short of water"
-msgstr "Haushalten geht das Wasser aus"
+msgid "Taps run dry in some places"
+msgstr "Mancherorts bleiben die Wasserhähne trocken"
 
 #: regions/common/news.toml
-msgid "{size} % of the household demand was not met this season"
-msgstr "{1} % des Bedarfs der Haushalte blieben in dieser Jahreszeit ungedeckt"
+msgid "Households went without {size} % of the water they needed"
+msgstr "Den Haushalten fehlten {1} % des Wassers, das sie brauchten"
 
 #: regions/common/news.toml
-msgid "The public supply could not deliver all the water that households asked for."
-msgstr "Die öffentliche Versorgung konnte nicht das ganze Wasser liefern, das die Haushalte brauchten."
+msgid "The public supply could not deliver everywhere. Some homes got water for a few hours a day only."
+msgstr "Die öffentliche Versorgung konnte nicht überall liefern. Manche Haushalte hatten nur wenige Stunden am Tag Wasser."
+
+#: regions/common/news.toml
+msgid "Not enough water for every home"
+msgstr "Nicht genug Wasser für alle Haushalte"
+
+#: regions/common/news.toml
+msgid "The supply fell short by {size} % this season"
+msgstr "Der Versorgung fehlten in dieser Jahreszeit {1} %"
+
+#: regions/common/news.toml
+msgid "Wells and springs gave less than the towns asked for. The waterworks promise to look for new sources."
+msgstr "Brunnen und Quellen gaben weniger, als die Orte brauchten. Die Wasserwerke wollen nach neuen Quellen suchen."
+
+#: regions/common/news.toml
+msgid "Water emergency in the towns"
+msgstr "Wassernot in den Städten"
+
+#: regions/common/news.toml
+msgid "{size} % of the water that households need is missing"
+msgstr "{1} % des Wassers, das Haushalte brauchen, fehlen"
+
+#: regions/common/news.toml
+msgid "Tank lorries stand in the squares and people queue with buckets. Nobody can say yet when it will end."
+msgstr "Auf den Plätzen stehen Tankwagen, die Menschen warten mit Eimern. Noch kann niemand sagen, wann das endet."
+
+#: regions/common/news.toml
+msgid "Still no relief for thirsty towns"
+msgstr "Noch immer keine Hilfe für durstige Städte"
+
+#: regions/common/news.toml
+msgid "{size} % of the water that households need was missing again"
+msgstr "Wieder fehlten {1} % des Wassers, das Haushalte brauchen"
+
+#: regions/common/news.toml
+msgid "People have learned to live with buckets and tank lorries. They ask how long it will last."
+msgstr "Die Menschen haben gelernt, mit Eimern und Tankwagen zu leben. Sie fragen, wie lange das noch dauert."
+
+#: regions/common/news.toml
+msgid "Water shortage drags on"
+msgstr "Der Wassermangel zieht sich hin"
+
+#: regions/common/news.toml
+msgid "The supply falls short again, this time by {size} %"
+msgstr "Wieder reicht die Versorgung nicht, diesmal fehlen {1} %"
+
+#: regions/common/news.toml
+msgid "Mayors call for new wells and pipelines. Dry taps have become part of everyday life."
+msgstr "Bürgermeister fordern neue Brunnen und Leitungen. Trockene Wasserhähne gehören inzwischen zum Alltag."
+
+#: regions/common/news.toml
+msgid "\"When will the water come back?\""
+msgstr "„Wann kommt das Wasser zurück?“"
+
+#: regions/common/news.toml
+msgid "Households are {size} % short, and the shortage goes on"
+msgstr "Den Haushalten fehlen {1} %, und der Mangel hält an"
+
+#: regions/common/news.toml
+msgid "The question is heard in every town. New sources and pipelines would take years to build."
+msgstr "Diese Frage hört man in jeder Stadt. Neue Quellen und Leitungen brauchen Jahre, bis sie fertig sind."
+
+#: regions/common/news.toml
+msgid "Towns ration water again"
+msgstr "Städte teilen das Wasser wieder ein"
+
+#: regions/common/news.toml
+msgid "Supply {size} % below the need of the households"
+msgstr "Versorgung {1} % unter dem Bedarf der Haushalte"
+
+#: regions/common/news.toml
+msgid "Some districts get water by the hour. The end of the shortage is not in sight."
+msgstr "Manche Viertel bekommen Wasser nur stundenweise. Ein Ende des Mangels ist nicht in Sicht."
+
+#: regions/common/news.toml
+msgid "Water flows again"
+msgstr "Das Wasser fließt wieder"
+
+#: regions/common/news.toml
+msgid "The shortage ends after {count} seasons"
+msgstr "Der Mangel endet nach {1} Jahreszeiten"
+
+#: regions/common/news.toml
+msgid "The public supply met the need of the households again. The tank lorries have gone."
+msgstr "Die öffentliche Versorgung hat den Bedarf der Haushalte wieder gedeckt. Die Tankwagen sind abgezogen."
+
+#: regions/common/news.toml
+msgid "The taps run again"
+msgstr "Die Wasserhähne laufen wieder"
+
+#: regions/common/news.toml
+msgid "Homes have enough water for the first time in {count} seasons"
+msgstr "Die Haushalte haben erstmals seit {1} Jahreszeiten genug Wasser"
+
+#: regions/common/news.toml
+msgid "Relief in the towns: the supply kept up with demand this season."
+msgstr "Erleichterung in den Städten: Die Versorgung hielt in dieser Jahreszeit mit dem Bedarf Schritt."
 
 #: regions/common/news.toml
 msgid "Drought"
@@ -3765,15 +3933,27 @@ msgstr "Dürre"
 
 #: regions/common/news.toml
 msgid "Drought brings limits on water use"
-msgstr "Dürre: Wasser darf nur begrenzt genutzt werden"
+msgstr "Dürre: Wasser wird eingeschränkt"
 
 #: regions/common/news.toml
 msgid "Households are to save {size} % of their water next season"
-msgstr "Haushalte sollen in der nächsten Jahreszeit {1} % ihres Wassers sparen"
+msgstr "Haushalte sollen in der nächsten Jahreszeit {1} % Wasser sparen"
 
 #: regions/common/news.toml
 msgid "After weeks without enough rain the authorities restrict watering, washing and pools."
-msgstr "Nach Wochen mit zu wenig Regen beschränken die Behörden das Gießen, das Waschen und das Füllen von Becken."
+msgstr "Nach Wochen mit zu wenig Regen schränken die Behörden Gießen, Waschen und Poolfüllen ein."
+
+#: regions/common/news.toml
+msgid "Lawns must stay brown"
+msgstr "Der Rasen muss braun bleiben"
+
+#: regions/common/news.toml
+msgid "New limits are to save {size} % of the household water"
+msgstr "Neue Einschränkungen sollen {1} % des Haushaltswassers sparen"
+
+#: regions/common/news.toml
+msgid "No sprinklers and no full pools: rivers and wells are low, and the towns save what they can."
+msgstr "Keine Rasensprenger, keine vollen Pools: Flüsse und Brunnen stehen niedrig, und die Städte sparen, wo sie können."
 
 #: regions/common/news.toml
 msgid "Power outage"
@@ -3785,11 +3965,23 @@ msgstr "Großer Stromausfall legt Betriebe still"
 
 #: regions/common/news.toml
 msgid "Closed industry cost {size} % of the season's production"
-msgstr "Geschlossene Betriebe kosten {1} % der Produktion der Jahreszeit"
+msgstr "Stillstehende Betriebe kosteten {1} % der Produktion dieser Jahreszeit"
 
 #: regions/common/news.toml
 msgid "The grid failed over a wide area. Factories and shops had to close until supply returned."
-msgstr "Das Netz fiel in einem großen Gebiet aus. Fabriken und Geschäfte mussten schließen, bis der Strom zurückkam."
+msgstr "Das Netz fiel großflächig aus. Fabriken und Geschäfte mussten schließen, bis der Strom wieder da war."
+
+#: regions/common/news.toml
+msgid "Lights out"
+msgstr "Licht aus"
+
+#: regions/common/news.toml
+msgid "A failure of the grid costs {size} % of the season's production"
+msgstr "Ein Ausfall des Netzes kostet {1} % der Produktion dieser Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Trains stood still, pumps stopped and factories sent their workers home."
+msgstr "Züge standen, Pumpen fielen aus, und Fabriken schickten ihre Leute nach Hause."
 
 #: regions/common/news.toml
 msgid "Insolvency"
@@ -3800,12 +3992,60 @@ msgid "{name} is insolvent"
 msgstr "{1} ist insolvent"
 
 #: regions/common/news.toml
-msgid "The company made {size} % of the output of its industry in its state"
-msgstr "Das Unternehmen erzeugte {1} % der Produktion seiner Branche in seinem Bundesland"
+msgid "{industry}, {state}: the company can no longer pay its debts"
+msgstr "{1}, {2}: Das Unternehmen kann seine Schulden nicht mehr zahlen"
 
 #: regions/common/news.toml
-msgid "Insolvencies of large companies this season: {count}. The company and its failure are part of the simulation."
-msgstr "Insolvenzen großer Unternehmen in dieser Jahreszeit: {1}. Das Unternehmen und seine Insolvenz sind Teil der Simulation."
+msgid "It made {size} % of the output of its industry in its state. {next}, newly founded, takes over its market."
+msgstr "Es lieferte {1} % der Produktion seiner Branche im Bundesland. {2}, neu gegründet, übernimmt den Markt."
+
+#: regions/common/news.toml
+msgid "End of the road for {name}"
+msgstr "Aus für {1}"
+
+#: regions/common/news.toml
+msgid "The company from this state files for insolvency: {state}"
+msgstr "Das Unternehmen aus diesem Bundesland meldet Insolvenz an: {1}"
+
+#: regions/common/news.toml
+msgid "Industry: {industry}. {next}, a new company, takes its customers."
+msgstr "Branche: {1}. {2}, ein neues Unternehmen, übernimmt die Kunden."
+
+#: regions/common/news.toml
+msgid "{name} files for insolvency"
+msgstr "{1} meldet Insolvenz an"
+
+#: regions/common/news.toml
+msgid "Creditors wait for their money ({industry}, {state})"
+msgstr "Gläubiger warten auf ihr Geld ({1}, {2})"
+
+#: regions/common/news.toml
+msgid "Talks with the banks failed. The orders go to a newcomer: {next}."
+msgstr "Gespräche mit den Banken scheiterten. Die Aufträge gehen an einen Neuling: {1}."
+
+#: regions/common/news.toml
+msgid "{name} collapses"
+msgstr "{1} bricht zusammen"
+
+#: regions/common/news.toml
+msgid "A heavyweight of its industry is gone ({industry}, {state})"
+msgstr "Ein Schwergewicht der Branche ist weg ({1}, {2})"
+
+#: regions/common/news.toml
+msgid "The company made {size} % of the output of its industry in its state. {next}, newly founded, is to fill the gap."
+msgstr "Das Unternehmen lieferte {1} % der Produktion seiner Branche im Bundesland. {2}, neu gegründet, soll die Lücke füllen."
+
+#: regions/common/news.toml
+msgid "Shock in {state}: {name} is insolvent"
+msgstr "Schock im Bundesland {1}: {2} ist insolvent"
+
+#: regions/common/news.toml
+msgid "The industry loses one of its largest names: {industry}"
+msgstr "Die Branche verliert einen ihrer größten Namen: {1}"
+
+#: regions/common/news.toml
+msgid "{size} % of the output of the industry there came from this company. Suppliers fear for their money. {next} is founded as successor."
+msgstr "{1} % der Produktion der Branche dort kamen von diesem Unternehmen. Zulieferer bangen um ihr Geld. {2} wird als Nachfolger gegründet."
 
 #: regions/common/news.toml
 msgid "New company"
@@ -3821,7 +4061,7 @@ msgstr "Ein neues Unternehmen tritt an die Stelle eines insolventen"
 
 #: regions/common/news.toml
 msgid "The new company starts with fresh capital. Its name is invented."
-msgstr "Das neue Unternehmen beginnt mit frischem Kapital. Sein Name ist erfunden."
+msgstr "Das neue Unternehmen startet mit frischem Kapital. Sein Name ist erfunden."
 
 #: regions/common/news.toml
 msgid "Election"
@@ -3840,32 +4080,72 @@ msgid "The voters decided on the record of the last years, water supply included
 msgstr "Die Wähler urteilten über die Bilanz der letzten Jahre, auch über die Wasserversorgung."
 
 #: regions/common/news.toml
-msgid "Election ends in defeat"
-msgstr "Wahl endet mit einer Niederlage"
+msgid "Voters give the government another term"
+msgstr "Wähler geben der Regierung eine weitere Amtszeit"
+
+#: regions/common/news.toml
+msgid "The government stays in office and can go on with its plans for rivers, wells and levees."
+msgstr "Die Regierung bleibt im Amt und kann ihre Pläne für Flüsse, Brunnen und Dämme fortsetzen."
+
+#: regions/common/news.toml
+msgid "Government voted out"
+msgstr "Regierung abgewählt"
+
+#: regions/common/news.toml
+msgid "Voters want a change"
+msgstr "Wähler wollen den Wechsel"
+
+#: regions/common/news.toml
+msgid "The government loses the election. Others now decide on laws and money."
+msgstr "Die Regierung verliert die Wahl. Über Gesetze und Geld entscheiden nun andere."
 
 #: regions/common/news.toml
 msgid "In force: {name}"
 msgstr "In Kraft: {1}"
 
 #: regions/common/news.toml
-msgid "New laws this season: {count}"
-msgstr "Neue Gesetze in dieser Jahreszeit: {1}"
+msgid "The new law applies from this season on"
+msgstr "Das neue Gesetz gilt ab dieser Jahreszeit"
 
 #: regions/common/news.toml
 msgid "Offices and companies now have to apply the new rules."
-msgstr "Ämter und Unternehmen müssen die neuen Regeln nun anwenden."
+msgstr "Behörden und Betriebe müssen die neuen Regeln nun anwenden."
+
+#: regions/common/news.toml
+msgid "New law: {name}"
+msgstr "Neues Gesetz: {1}"
+
+#: regions/common/news.toml
+msgid "What was passed in the capital now reaches farms, offices and factories"
+msgstr "Was in der Hauptstadt beschlossen wurde, erreicht nun Höfe, Ämter und Fabriken"
+
+#: regions/common/news.toml
+msgid "Critics ask who is to check it, supporters call it overdue."
+msgstr "Kritiker fragen, wer das prüfen soll, Befürworter halten es für überfällig."
+
+#: regions/common/news.toml
+msgid "{count} new laws in force"
+msgstr "{1} neue Gesetze in Kraft"
+
+#: regions/common/news.toml
+msgid "Among them: {name}"
+msgstr "Darunter: {1}"
 
 #: regions/common/news.toml
 msgid "Repealed: {name}"
 msgstr "Aufgehoben: {1}"
 
 #: regions/common/news.toml
-msgid "Laws repealed this season: {count}"
-msgstr "Aufgehobene Gesetze in dieser Jahreszeit: {1}"
+msgid "The law no longer applies"
+msgstr "Das Gesetz gilt nicht mehr"
 
 #: regions/common/news.toml
-msgid "The rules no longer apply."
-msgstr "Die Regeln gelten nicht mehr."
+msgid "Offices and companies no longer have to follow its rules."
+msgstr "Behörden und Betriebe müssen sich nicht mehr an die Regeln halten."
+
+#: regions/common/news.toml
+msgid "{count} laws repealed"
+msgstr "{1} Gesetze aufgehoben"
 
 #: regions/common/news.toml
 msgid "Economic crisis"
@@ -3873,7 +4153,7 @@ msgstr "Wirtschaftskrise"
 
 #: regions/common/news.toml
 msgid "Economy slides into a crisis"
-msgstr "Wirtschaft gerät in eine Krise"
+msgstr "Wirtschaft rutscht in die Krise"
 
 #: regions/common/news.toml
 msgid "Output is {size} % below normal"
@@ -3881,7 +4161,31 @@ msgstr "Die Produktion liegt {1} % unter dem Normalwert"
 
 #: regions/common/news.toml
 msgid "Demand from abroad breaks away and companies cut their orders."
-msgstr "Die Nachfrage aus dem Ausland bricht weg, und die Unternehmen kürzen ihre Bestellungen."
+msgstr "Die Nachfrage aus dem Ausland bricht weg, und Unternehmen streichen Aufträge."
+
+#: regions/common/news.toml
+msgid "Order books are empty"
+msgstr "Die Auftragsbücher sind leer"
+
+#: regions/common/news.toml
+msgid "The economy falls {size} % below its normal level"
+msgstr "Die Wirtschaft fällt {1} % unter ihr normales Niveau"
+
+#: regions/common/news.toml
+msgid "Factories go over to short-time work. Buyers abroad hold back."
+msgstr "Fabriken gehen zur Kurzarbeit über. Käufer im Ausland halten sich zurück."
+
+#: regions/common/news.toml
+msgid "The worst of the crisis is over"
+msgstr "Das Schlimmste der Krise ist vorbei"
+
+#: regions/common/news.toml
+msgid "The economic crisis has ended"
+msgstr "Die Wirtschaftskrise ist zu Ende"
+
+#: regions/common/news.toml
+msgid "The economy needs time to recover what it has lost, but companies dare to plan again."
+msgstr "Die Wirtschaft braucht Zeit, um das Verlorene aufzuholen, doch die Unternehmen planen wieder."
 
 #: regions/common/news.toml
 msgid "Prices jump"
@@ -3893,7 +4197,19 @@ msgstr "Die Inflation liegt {1} Punkte über dem Normalwert"
 
 #: regions/common/news.toml
 msgid "Energy, imports and wages push up what households pay."
-msgstr "Energie, Importe und Löhne verteuern das Leben der Haushalte."
+msgstr "Energie, Importe und Löhne treiben hinauf, was Haushalte bezahlen."
+
+#: regions/common/news.toml
+msgid "Everything costs more"
+msgstr "Alles wird teurer"
+
+#: regions/common/news.toml
+msgid "Inflation runs {size} points above its usual level"
+msgstr "Die Inflation liegt {1} Punkte über ihrem üblichen Wert"
+
+#: regions/common/news.toml
+msgid "Wages follow later. Building works cost more too, those on rivers and pipes included."
+msgstr "Die Löhne ziehen erst später nach. Auch Bauarbeiten werden teurer, die an Flüssen und Leitungen eingeschlossen."
 
 #: regions/common/news.toml
 msgid "Food prices"
@@ -3905,11 +4221,23 @@ msgstr "Lebensmittel werden teuer"
 
 #: regions/common/news.toml
 msgid "Import prices are {size} % above normal"
-msgstr "Die Importpreise liegen {1} % über dem Normalwert"
+msgstr "Importpreise liegen {1} % über dem Normalwert"
 
 #: regions/common/news.toml
 msgid "Poor harvests or crises in the exporting countries raise the price of imported food."
 msgstr "Schlechte Ernten oder Krisen in den Exportländern verteuern importierte Lebensmittel."
+
+#: regions/common/news.toml
+msgid "Bread and oil cost more"
+msgstr "Brot und Öl kosten mehr"
+
+#: regions/common/news.toml
+msgid "Food from abroad is {size} % dearer than usual"
+msgstr "Lebensmittel aus dem Ausland sind {1} % teurer als üblich"
+
+#: regions/common/news.toml
+msgid "Households with little money feel it first."
+msgstr "Haushalte mit wenig Geld spüren es zuerst."
 
 #: regions/common/news.toml
 msgid "Epidemic"
@@ -3921,7 +4249,7 @@ msgstr "Cholera-Epidemie ausgerufen"
 
 #: regions/common/news.toml
 msgid "{size} deaths per 100,000 people so far"
-msgstr "Bisher {1} Tote je 100.000 Menschen"
+msgstr "Bisher {1} Tote je 100.000 Einwohner"
 
 #: regions/common/news.toml
 msgid "The authorities ask people to boil water and to report every case."
@@ -3933,15 +4261,27 @@ msgstr "Aktienmarkt"
 
 #: regions/common/news.toml
 msgid "Share prices tumble"
-msgstr "Aktienkurse brechen ein"
+msgstr "Aktienkurse stürzen ab"
 
 #: regions/common/news.toml
 msgid "The index lost {size} % in one season"
-msgstr "Der Index verlor in einer Jahreszeit {1} %"
+msgstr "Der Index verlor {1} % in einer Jahreszeit"
 
 #: regions/common/news.toml
 msgid "Listed companies lost value across all industries. The share market is part of the simulation."
-msgstr "Börsennotierte Unternehmen aller Branchen verloren an Wert. Der Aktienmarkt ist Teil der Simulation."
+msgstr "Börsennotierte Unternehmen verloren in allen Branchen an Wert. Der Aktienmarkt ist Teil der Simulation."
+
+#: regions/common/news.toml
+msgid "Black season for shares"
+msgstr "Schwarze Jahreszeit für Aktien"
+
+#: regions/common/news.toml
+msgid "A loss of {size} % since the last season"
+msgstr "Ein Verlust von {1} % seit der letzten Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Investors sold what they could. The share market is part of the simulation."
+msgstr "Anleger verkauften, was sie konnten. Der Aktienmarkt ist Teil der Simulation."
 
 #: regions/common/news.toml
 msgid "Shares at a record high"
@@ -3949,7 +4289,7 @@ msgstr "Aktien auf Rekordhoch"
 
 #: regions/common/news.toml
 msgid "The index gained {size} % in one season"
-msgstr "Der Index gewann in einer Jahreszeit {1} %"
+msgstr "Der Index gewann {1} % in einer Jahreszeit"
 
 #: regions/common/news.toml
 msgid "Never before were the listed companies worth more. The share market is part of the simulation."

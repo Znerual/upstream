@@ -276,6 +276,8 @@ func _ready() -> void:
 		_build_explanations()
 		news = News.new()
 		add_child(news)
+		news.explain = explain
+		news.economy = economy
 		news.setup(actions.api, layout)
 		run_panel = RunPanel.new()
 		add_child(run_panel)
@@ -536,6 +538,8 @@ func _build_explanations() -> void:
 	explain = Explain.new()
 	add_child(explain)
 	explain.setup(actions, layout, sites)
+	if sites != null:
+		sites.anchors = build_mode.anchors
 	explain.focus_requested.connect(func(units: PackedInt32Array, kicker: String, line: String): views.set_focus(units, kicker, line))
 	balance = WaterBalance.new()
 	add_child(balance)

@@ -19,11 +19,16 @@ normal_memory = { value = 0.95, status = "game design", source = "The normal ind
 
 [display]
 front_page_items = { value = 3, status = "game design", source = "Items of a season that the newspaper prints." }
+worse = { value = 1.25, status = "game design", source = "An event that goes on is printed again when it is this many times larger than all that was printed of it." }
 keep_seasons = { value = 8, status = "game design", source = "Seasons for which items that were not printed stay in the archive." }
 
-# A kind of news. tone: -1 bad, 1 good. weight: 1 short item, 2 story, 3 lead story. threshold: smallest size that is news. full: size
-# that gets full attention. pause: seasons without another item of the kind. All of it is game design.
-# Placeholders: {size}, {count}, {unit}, {name}.
+# A kind of news. tone: -1 bad, 1 good. weight: 1 short item, 2 story, 3 lead story. threshold: smallest size that counts. full: size
+# that gets full attention. pause: seasons without another item of the kind. What only concerns the newspaper: print_from, the smallest
+# size in print; repeat, for an event that goes on from season to season: after how many seasons it is printed again (or when it is
+# worse, see display.worse); prints = false: another kind tells it. All of it is game design.
+# kind.text: ways to tell it. from, below: the sizes it fits; goes_on: only for an event that goes on (true) or a new one (false);
+# weight: its place on the page instead of that of the kind. Of the texts that fit, the one used longest ago is printed.
+# Placeholders: {size}; {count} (units, laws, or seasons of a shortage that ended); {place}: a town or "the area of" one; {name} of a law or firm, a real firm with "(simulated)"; {next} its successor; {industry}; {state}.
 
 [[kind]]
 id = "flood"
@@ -33,9 +38,54 @@ weight = 3
 threshold = 5.0
 full = 500.0
 pause = 0
-headline = "Flood hits unit {unit}"
-deck = "Damage across the region is put at {size} million EUR"
-story = "Rivers rose above the protection in {count} units. The worst damage is in unit {unit}."
+print_from = 20.0
+
+[[kind.text]]
+below = 100.0
+weight = 2
+headline = "Flood hits {place}"
+deck = "Damage across the country is put at {size} million EUR"
+story = "Rivers rose above the protection in {count} units. {place} suffered most. Cellars are being pumped out and roads cleared of mud."
+
+[[kind.text]]
+below = 100.0
+weight = 2
+headline = "High water: {place} counts the damage"
+deck = "Flooded units across the country: {count}"
+story = "The water is falling again. The damage is put at {size} million EUR in all, the largest part of it here."
+
+[[kind.text]]
+below = 100.0
+weight = 2
+headline = "River over its banks: {place}"
+deck = "The protection was too low for the water of this season"
+story = "Damage of {size} million EUR is reported from {count} units. Those who live by the river ask for higher levees."
+
+[[kind.text]]
+from = 100.0
+below = 1000.0
+headline = "Severe flood: {place} worst hit"
+deck = "Damage of {size} million EUR across the country"
+story = "Rivers broke through or rose above the protection in {count} units. Helpers are clearing houses, roads and fields."
+
+[[kind.text]]
+from = 100.0
+below = 1000.0
+headline = "Towns under water"
+deck = "Flooded units: {count}. Damage: {size} million EUR"
+story = "The worst reports come from here: {place}. The country will repair houses and roads for months."
+
+[[kind.text]]
+from = 1000.0
+headline = "Flood disaster across the country"
+deck = "Damage of {size} million EUR, {count} units flooded"
+story = "River after river rose above its protection. {place} suffered most. The country asks how it can protect itself better next time."
+
+[[kind.text]]
+from = 1000.0
+headline = "Great flood devastates river valleys"
+deck = "{count} units under water, damage of {size} million EUR"
+story = "Bridges, houses and harvests are lost. The worst damage is reported from here: {place}."
 
 [[kind]]
 id = "shortage"
@@ -45,9 +95,71 @@ weight = 3
 threshold = 2.0
 full = 20.0
 pause = 0
-headline = "Households run short of water"
-deck = "{size} % of the household demand was not met this season"
-story = "The public supply could not deliver all the water that households asked for."
+repeat = 4
+
+[[kind.text]]
+goes_on = false
+below = 10.0
+headline = "Taps run dry in some places"
+deck = "Households went without {size} % of the water they needed"
+story = "The public supply could not deliver everywhere. Some homes got water for a few hours a day only."
+
+[[kind.text]]
+goes_on = false
+below = 10.0
+headline = "Not enough water for every home"
+deck = "The supply fell short by {size} % this season"
+story = "Wells and springs gave less than the towns asked for. The waterworks promise to look for new sources."
+
+[[kind.text]]
+goes_on = false
+from = 10.0
+headline = "Water emergency in the towns"
+deck = "{size} % of the water that households need is missing"
+story = "Tank lorries stand in the squares and people queue with buckets. Nobody can say yet when it will end."
+
+[[kind.text]]
+goes_on = true
+headline = "Still no relief for thirsty towns"
+deck = "{size} % of the water that households need was missing again"
+story = "People have learned to live with buckets and tank lorries. They ask how long it will last."
+
+[[kind.text]]
+goes_on = true
+headline = "Water shortage drags on"
+deck = "The supply falls short again, this time by {size} %"
+story = "Mayors call for new wells and pipelines. Dry taps have become part of everyday life."
+
+[[kind.text]]
+goes_on = true
+headline = "\"When will the water come back?\""
+deck = "Households are {size} % short, and the shortage goes on"
+story = "The question is heard in every town. New sources and pipelines would take years to build."
+
+[[kind.text]]
+goes_on = true
+headline = "Towns ration water again"
+deck = "Supply {size} % below the need of the households"
+story = "Some districts get water by the hour. The end of the shortage is not in sight."
+
+[[kind]]
+id = "shortage_end"
+label = "Water supply"
+tone = 0.4
+weight = 2
+threshold = 3.0
+full = 20.0
+pause = 0
+
+[[kind.text]]
+headline = "Water flows again"
+deck = "The shortage ends after {count} seasons"
+story = "The public supply met the need of the households again. The tank lorries have gone."
+
+[[kind.text]]
+headline = "The taps run again"
+deck = "Homes have enough water for the first time in {count} seasons"
+story = "Relief in the towns: the supply kept up with demand this season."
 
 [[kind]]
 id = "drought"
@@ -57,9 +169,18 @@ weight = 2
 threshold = 0.5
 full = 15.0
 pause = 0
+print_from = 2.0
+repeat = 4
+
+[[kind.text]]
 headline = "Drought brings limits on water use"
 deck = "Households are to save {size} % of their water next season"
 story = "After weeks without enough rain the authorities restrict watering, washing and pools."
+
+[[kind.text]]
+headline = "Lawns must stay brown"
+deck = "New limits are to save {size} % of the household water"
+story = "No sprinklers and no full pools: rivers and wells are low, and the towns save what they can."
 
 [[kind]]
 id = "outage"
@@ -69,9 +190,16 @@ weight = 3
 threshold = 0.01
 full = 1.0
 pause = 0
+
+[[kind.text]]
 headline = "Large power outage stops plants"
 deck = "Closed industry cost {size} % of the season's production"
 story = "The grid failed over a wide area. Factories and shops had to close until supply returned."
+
+[[kind.text]]
+headline = "Lights out"
+deck = "A failure of the grid costs {size} % of the season's production"
+story = "Trains stood still, pumps stopped and factories sent their workers home."
 
 [[kind]]
 id = "failure"
@@ -81,9 +209,40 @@ weight = 2
 threshold = 0.0
 full = 60.0
 pause = 0
+print_from = 2.0
+
+[[kind.text]]
+below = 20.0
+weight = 1
 headline = "{name} is insolvent"
-deck = "The company made {size} % of the output of its industry in its state"
-story = "Insolvencies of large companies this season: {count}. The company and its failure are part of the simulation."
+deck = "{industry}, {state}: the company can no longer pay its debts"
+story = "It made {size} % of the output of its industry in its state. {next}, newly founded, takes over its market."
+
+[[kind.text]]
+below = 20.0
+weight = 1
+headline = "End of the road for {name}"
+deck = "The company from this state files for insolvency: {state}"
+story = "Industry: {industry}. {next}, a new company, takes its customers."
+
+[[kind.text]]
+below = 20.0
+weight = 1
+headline = "{name} files for insolvency"
+deck = "Creditors wait for their money ({industry}, {state})"
+story = "Talks with the banks failed. The orders go to a newcomer: {next}."
+
+[[kind.text]]
+from = 20.0
+headline = "{name} collapses"
+deck = "A heavyweight of its industry is gone ({industry}, {state})"
+story = "The company made {size} % of the output of its industry in its state. {next}, newly founded, is to fill the gap."
+
+[[kind.text]]
+from = 20.0
+headline = "Shock in {state}: {name} is insolvent"
+deck = "The industry loses one of its largest names: {industry}"
+story = "{size} % of the output of the industry there came from this company. Suppliers fear for their money. {next} is founded as successor."
 
 [[kind]]
 id = "entry"
@@ -93,6 +252,10 @@ weight = 1
 threshold = 0.0
 full = 100.0
 pause = 0
+# The story of the failure names the successor.
+prints = false
+
+[[kind.text]]
 headline = "{name} takes over a market"
 deck = "A new company fills the place of an insolvent one"
 story = "The new company starts with fresh capital. Its name is invented."
@@ -105,9 +268,16 @@ weight = 3
 threshold = 0.0
 full = 100.0
 pause = 0
+
+[[kind.text]]
 headline = "Election confirms the government"
 deck = "Mean approval before the vote was {size} %"
 story = "The voters decided on the record of the last years, water supply included."
+
+[[kind.text]]
+headline = "Voters give the government another term"
+deck = "Mean approval before the vote was {size} %"
+story = "The government stays in office and can go on with its plans for rivers, wells and levees."
 
 [[kind]]
 id = "election_lost"
@@ -117,9 +287,16 @@ weight = 3
 threshold = 0.0
 full = 60.0
 pause = 0
-headline = "Election ends in defeat"
+
+[[kind.text]]
+headline = "Government voted out"
 deck = "Mean approval before the vote was {size} %"
 story = "The voters decided on the record of the last years, water supply included."
+
+[[kind.text]]
+headline = "Voters want a change"
+deck = "Mean approval before the vote was {size} %"
+story = "The government loses the election. Others now decide on laws and money."
 
 [[kind]]
 id = "law"
@@ -129,8 +306,23 @@ weight = 1
 threshold = 0.0
 full = 3.0
 pause = 0
+
+[[kind.text]]
+below = 2.0
 headline = "In force: {name}"
-deck = "New laws this season: {count}"
+deck = "The new law applies from this season on"
+story = "Offices and companies now have to apply the new rules."
+
+[[kind.text]]
+below = 2.0
+headline = "New law: {name}"
+deck = "What was passed in the capital now reaches farms, offices and factories"
+story = "Critics ask who is to check it, supporters call it overdue."
+
+[[kind.text]]
+from = 2.0
+headline = "{count} new laws in force"
+deck = "Among them: {name}"
 story = "Offices and companies now have to apply the new rules."
 
 [[kind]]
@@ -141,9 +333,18 @@ weight = 1
 threshold = 0.0
 full = 3.0
 pause = 0
+
+[[kind.text]]
+below = 2.0
 headline = "Repealed: {name}"
-deck = "Laws repealed this season: {count}"
-story = "The rules no longer apply."
+deck = "The law no longer applies"
+story = "Offices and companies no longer have to follow its rules."
+
+[[kind.text]]
+from = 2.0
+headline = "{count} laws repealed"
+deck = "Among them: {name}"
+story = "Offices and companies no longer have to follow its rules."
 
 [[kind]]
 id = "crisis"
@@ -153,9 +354,30 @@ weight = 3
 threshold = 0.0
 full = 3.0
 pause = 8
+
+[[kind.text]]
 headline = "Economy slides into a crisis"
 deck = "Output is {size} % below normal"
 story = "Demand from abroad breaks away and companies cut their orders."
+
+[[kind.text]]
+headline = "Order books are empty"
+deck = "The economy falls {size} % below its normal level"
+story = "Factories go over to short-time work. Buyers abroad hold back."
+
+[[kind]]
+id = "crisis_end"
+label = "Economy"
+tone = 0.4
+weight = 2
+threshold = 0.0
+full = 3.0
+pause = 0
+
+[[kind.text]]
+headline = "The worst of the crisis is over"
+deck = "The economic crisis has ended"
+story = "The economy needs time to recover what it has lost, but companies dare to plan again."
 
 [[kind]]
 id = "prices"
@@ -165,9 +387,16 @@ weight = 2
 threshold = 2.0
 full = 8.0
 pause = 4
+
+[[kind.text]]
 headline = "Prices jump"
 deck = "Inflation is {size} points above normal"
 story = "Energy, imports and wages push up what households pay."
+
+[[kind.text]]
+headline = "Everything costs more"
+deck = "Inflation runs {size} points above its usual level"
+story = "Wages follow later. Building works cost more too, those on rivers and pipes included."
 
 [[kind]]
 id = "food"
@@ -177,9 +406,17 @@ weight = 2
 threshold = 0.0
 full = 100.0
 pause = 0
+repeat = 4
+
+[[kind.text]]
 headline = "Food becomes expensive"
 deck = "Import prices are {size} % above normal"
 story = "Poor harvests or crises in the exporting countries raise the price of imported food."
+
+[[kind.text]]
+headline = "Bread and oil cost more"
+deck = "Food from abroad is {size} % dearer than usual"
+story = "Households with little money feel it first."
 
 [[kind]]
 id = "epidemic"
@@ -189,6 +426,8 @@ weight = 3
 threshold = 0.0
 full = 10.0
 pause = 0
+
+[[kind.text]]
 headline = "Cholera epidemic declared"
 deck = "{size} deaths per 100,000 people so far"
 story = "The authorities ask people to boil water and to report every case."
@@ -201,9 +440,16 @@ weight = 2
 threshold = 0.0
 full = 45.0
 pause = 0
+
+[[kind.text]]
 headline = "Share prices tumble"
 deck = "The index lost {size} % in one season"
 story = "Listed companies lost value across all industries. The share market is part of the simulation."
+
+[[kind.text]]
+headline = "Black season for shares"
+deck = "A loss of {size} % since the last season"
+story = "Investors sold what they could. The share market is part of the simulation."
 
 [[kind]]
 id = "high"
@@ -213,6 +459,8 @@ weight = 1
 threshold = 0.0
 full = 60.0
 pause = 12
+
+[[kind.text]]
 headline = "Shares at a record high"
 deck = "The index gained {size} % in one season"
 story = "Never before were the listed companies worth more. The share market is part of the simulation."

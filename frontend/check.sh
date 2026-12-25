@@ -105,6 +105,8 @@ step economy "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$
 step economy_language "ECONOMY OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/economy_language_checks.gd
 # The accessors of the share market and of the simulated news (docs/modules/market.md) in the same game with both on.
 step market_fixture "market fixture" uv run -q --no-project python -I "$here/tools/market_fixture.py" "$fixture"
+step economy_market "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MARKET_CHECK=on "$godot" --headless --path "$here" -s res://scripts/economy_checks.gd
+step economy_market_language "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MARKET_CHECK=on "$godot" --headless --path "$here" -s res://scripts/economy_language_checks.gd
 step market "MARKET OK" env "${economy_game[@]}" "$godot" --headless --path "$here" -s res://scripts/market_checks.gd
 rm -rf "$fixture"
 # Modes: a scenario from its start year to its end with the debrief, free play, the sandbox.

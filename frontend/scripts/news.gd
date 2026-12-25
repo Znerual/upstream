@@ -12,6 +12,9 @@ extends Node
 ## `assets/news/CREDITS.md`), printed in newsprint by `shaders/newsprint.gdshader`. Fonts: Old
 ## Standard TT and UnifrakturMaguntia (SIL OFL, `assets/fonts/`). The masthead is fictional.
 ##
+## The strongest items of the simulated news (docs/modules/news.md) stand on the same pages. Those of the last season have a link
+## to what explains them: a page Why, the Economy window or another window.
+##
 ## Automated runs (UPSTREAM_SEASONS) show no paper unless UPSTREAM_NEWS asks for it:
 ##   UPSTREAM_NEWS=paper     the folded paper on the map
 ##   UPSTREAM_NEWS=1         the latest front page
@@ -21,6 +24,7 @@ extends Node
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Audio := preload("res://scripts/audio.gd")
+const Words := preload("res://scripts/explain_words.gd")
 # The paper keeps its printed faces, in the colours and pen lines of the interface (style.gd).
 const PAPER := Style.PAPER
 const PAPER_DARK := Style.PAPER_SUNK
@@ -37,6 +41,8 @@ const ARCHIVE := -2
 
 var api  # UpstreamActions
 var layout  # layout.gd
+var explain  # explain.gd, for the links of the simulated news and the names of places
+var economy  # economy.gd
 var fonts := {}
 var _credits := ConfigFile.new()
 var _shader: Shader
@@ -159,12 +165,25 @@ func _load_fonts() -> void:
 			fonts[pair[0]] = font
 
 
+## Front page `index` with the names of its places.
+func page_of(index: int) -> Dictionary:
+	var page: Dictionary = api.news_page(index)
+	for s in page.get("stories", []):
+		for key in ["headline", "deck", "story"]:
+			s[key] = _places(s[key])
+	return page
+
+
+func _places(text: String) -> String:
+	return Words.places(text, explain.sites if explain != null else null, true) if "<u" in text else text
+
+
 ## Called after every season: a new front page puts the folded paper on the map.
 func refresh() -> void:
 	var count: int = api.news_count()
 	_top_button.disabled = count == 0
 	if count > _seen and (not _automated or OS.get_environment("UPSTREAM_NEWS") != ""):
-		var page: Dictionary = api.news_page(-1)
+		var page: Dictionary = page_of(-1)
 		var stories: Array = page.get("stories", [])
 		if not stories.is_empty():
 			_folded.set_news(stories[0]["headline"], _season_name(page), stories.size() - 1)
@@ -316,7 +335,7 @@ func open_page(index: int) -> void:
 	if index < 0:
 		index += count
 	index = clampi(index, 0, count - 1)
-	var page: Dictionary = api.news_page(index)
+	var page: Dictionary = page_of(index)
 	if page.is_empty():
 		return
 	_page = index
@@ -400,10 +419,38 @@ func _effects(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 	_text(lines, "WHAT IT MEANS FOR YOUR TERM" if lead else "IN THE GAME", "bold", 12, ACCENT)
 	for line in s["effects"]:
 		_text(lines, "\u2022 " + line, "regular", 15 if lead else 13)
+	_link(lines, s.get("link", ""))
 	if lead:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 4)
 		box.add_child(gap)
+
+
+## The link of a simulated item to what explains it, when that exists this season (`NewsStory::link`).
+func _link(parent: Control, link: String) -> void:
+	if link == "" or explain == null:
+		return
+	var kind := link.get_slice(":", 0)
+	var target := link.get_slice(":", 1)
+	var text := "Why?"
+	var go: Callable = explain.open.bind(link)
+	if kind == "economy":
+		if economy == null or not economy.unlocked() or not target in economy.tabs():
+			return
+		text = "To the share market" if target == "market" else "To the economy"
+		go = economy.show_tab.bind(target)
+	elif kind == "window":
+		text = {"law": "To the laws", "food": "To the food supply"}[target]
+		go = explain.open_target.bind(link)
+	elif not explain.has_cause(link):
+		return
+	var b := _paper_button(parent, text, func():
+		close()
+		go.call())
+	b.name = "Link"
+	b.set_meta("link", link)
+	b.theme_type_variation = "LinkLikeButton"
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
 ## The picture of an event, printed in newsprint, with caption and credit; nothing (false) when
@@ -487,7 +534,7 @@ func _archive_entry(parent: Control, entry: Dictionary, font_size: int) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for h in heads:
-		_text(box, h, "bold", font_size)
+		_text(box, _places(h), "bold", font_size)
 
 
 ## The archive: every front page so far, newest first.

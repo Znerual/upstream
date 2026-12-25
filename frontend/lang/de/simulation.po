@@ -3943,6 +3943,10 @@ msgstr "ein verlorener Lauf kann nicht weitergehen"
 msgid "the run has not ended"
 msgstr "der Lauf ist nicht zu Ende"
 
+#: sim/upstream-game/src/news/mod.rs
+msgid "{own} (simulated)"
+msgstr "{1} (simuliert)"
+
 #: sim/upstream-game/src/opposition.rs
 msgid "policy is not in force"
 msgstr "das Gesetz ist nicht in Kraft"

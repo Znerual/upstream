@@ -24,7 +24,9 @@ impl UpstreamActions {
     /// Front page `index` (0 = oldest, -1 = newest): `index`, `year`, `season` (name), `code`
     /// (DJF ...) and `stories`, an array with the lead story first; each story has `id`, `label`,
     /// `headline`, `deck`, `story`, `date` (YYYY-MM-DD), `weight` (3 lead, 2 story, 1 short),
-    /// `effects` (lines in words) and `source`. Empty when there is no such page.
+    /// `effects` (lines in words), `source` and `link` (what explains a simulated item of the last
+    /// season: a page of the chain of causes, `window:<name>` or `economy:<tab>`; else empty).
+    /// Places stand as `<u12>`. Empty when there is no such page.
     #[func]
     fn news_page(&self, index: i64) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -62,6 +64,7 @@ impl UpstreamActions {
                 let lines: PackedStringArray = s.effects.iter().map(|l| g(l)).collect();
                 e.set("effects", &lines);
                 e.set("source", &g(&s.source));
+                e.set("link", &g(&s.link));
                 e.to_variant()
             })
             .collect();

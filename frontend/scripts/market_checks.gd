@@ -5,6 +5,7 @@ extends SceneTree
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Native := preload("res://scripts/native.gd")
+const Economy := preload("res://scripts/economy.gd")
 ## From 1950 into the first simulated years.
 const SEASONS := 325
 
@@ -53,6 +54,7 @@ func _run(actions) -> void:
 		_check(f["name"] != "" and f["industry"] != "" and f["label"] == "(simulated)" and f["history"].size() > 1, "firm: " + str(f))
 	var fan: Dictionary = actions.market_fan(20)
 	_check(fan["year"].size() == 20 and fan["p05"][19] < fan["p95"][19], "fan")
+	_tab(actions, now)
 	var news: Dictionary = actions.news_items()
 	_check(news.has("index") and not news["items"].is_empty(), "no news")
 	for x in news["items"]:
@@ -60,7 +62,32 @@ func _run(actions) -> void:
 	var printed := 0
 	for i in actions.news_count():
 		for s in actions.news_page(i)["stories"]:
-			printed += int(str(s["id"]).begins_with("item:"))
+			var item: bool = str(s["id"]).begins_with("item:")
+			printed += int(item)
+			_check(s["link"] == "" or (item and i == actions.news_count() - 1), "a link of an old page: " + str(s))
+			_check(not "{" in s["headline"] + s["deck"] + s["story"], "a gap in a text: " + str(s))
 	_check(printed > 0, "no simulated item in the newspaper")
 	_check(actions.news_archive().size() == actions.news_count(), "archive")
 	print("market: %d quarters, index %.0f, %d items, %d printed" % [n, now["index"], news["items"].size(), printed])
+
+
+## The tab "Market" of the Economy window from the figures of the extension; economy_window_checks.gd looks at its design.
+func _tab(actions, now: Dictionary) -> void:
+	var economy := Economy.new()
+	economy.api = actions
+	economy.tab = "market"
+	_check("market" in economy.tabs(), "no tab")
+	var parts: PackedFloat64Array = Economy.Market.parts(now)
+	var sum := 0.0
+	for p in parts:
+		sum += p
+	_check(absf(sum - now["change"]) < 1e-6, "the parts add up to %f of %f" % [sum, now["change"]])
+	for turn in 2:
+		var window := VBoxContainer.new()
+		economy.fill(null, window)
+		var found := window.find_children("*", "Control", true, false)
+		_check(found.filter(func(c): return c.has_method("label_problems") and c.has_data()).size() == 4, "tab: charts")
+		_check(found.filter(func(c): return c.has_meta("firm")).size() == 3, "tab: firms")
+		window.free()
+	_check(economy.calls == 5, "tab: %d calls of the extension" % economy.calls)
+	economy.free()
