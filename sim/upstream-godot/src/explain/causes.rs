@@ -22,6 +22,7 @@
 //! difference is named as not explained, with what would measure it. Nothing else is called a cause:
 //! for disease, where the simulation gives no split, the page lists conditions and says so.
 
+pub(super) mod avalanche;
 mod outage;
 pub(super) mod prices;
 pub(super) mod transport;
@@ -146,6 +147,7 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         ("loss", None) => b.loss(&LossView::new(ctx)?),
         ("loss", Some(c)) => b.loss_of(&LossView::new(ctx)?, c),
         ("transport", None) => transport::page(&b),
+        ("avalanche", None) => avalanche::page(&b),
         _ => None,
     }?;
     // A law against it that a government without the player gave up.
@@ -168,7 +170,7 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
     Some(page)
 }
 
-/// The pages that start a chain this season: shortage, large outages, floods, disease, losses of the economy, closed transport links, approval.
+/// The pages that start a chain this season: shortage, large outages, floods, disease, losses of the economy, closed transport links, avalanche danger, approval.
 pub fn roots(ctx: &Ctx) -> Vec<Page> {
     [
         "shortage",
@@ -177,6 +179,7 @@ pub fn roots(ctx: &Ctx) -> Vec<Page> {
         "disease",
         "loss",
         "transport",
+        "avalanche",
         "approval",
     ]
     .iter()

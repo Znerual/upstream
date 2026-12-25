@@ -39,6 +39,7 @@ var climate_panel
 var views
 var balance  # water_balance.gd
 var transport  # transport_map.gd
+var danger  # danger_map.gd
 var trail := PackedStringArray()  # ids of the pages from the question to the one shown
 
 var _page: VBoxContainer
@@ -356,6 +357,9 @@ func open_target(target: String, units := PackedInt32Array()) -> void:
 			# The rest of the target is the id of a link, which holds a ":" itself.
 			action_panels._close_window()
 			transport.show_link(id)
+		"danger":
+			action_panels._close_window()
+			danger.show_target(id)
 		"diagram":
 			balance.open("above:" + id)
 
