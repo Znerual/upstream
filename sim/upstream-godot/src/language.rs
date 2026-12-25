@@ -621,16 +621,21 @@ impl Catalogue {
         let source = plain(text);
         let (out, cost) = self.read(&source, 0);
         if cost > 0 {
-            // Only the sentences at fault.
+            // Only the sentences at fault; the whole text where every sentence is read alone but not together.
+            let mut found = false;
             for part in source.split('\n').filter(|l| self.read(l, 0).1 > 0) {
                 for part in part.split_inclusive(". ") {
                     let (out, cost) = self.read(part.trim(), 0);
                     if cost > 0 {
+                        found = true;
                         self.misses
                             .borrow_mut()
                             .insert(part.trim().to_string(), out);
                     }
                 }
+            }
+            if !found {
+                self.misses.borrow_mut().insert(source.clone(), out.clone());
             }
         }
         let out = display_units(&out);
@@ -808,10 +813,11 @@ impl Catalogue {
         if best.1 > 0
             && depth <= 3
             && text.contains(' ')
-            && text.ends_with(|c: char| c.is_alphanumeric() || c == ')')
+            && text.ends_with(|c: char| c.is_alphanumeric() || ")\"'”%".contains(c))
         {
+            // Two levels are left: the sentence and an insert with a number of its own ("about a 61-year flood").
             let (out, cost) =
-                self.read_new(&format!("{text}."), &format!("{small}."), MAX_DEPTH - 1);
+                self.read_new(&format!("{text}."), &format!("{small}."), MAX_DEPTH - 2);
             if cost < best.1 {
                 best = (out.trim_end_matches('.').to_string(), cost);
             }
@@ -1089,4 +1095,4 @@ impl Catalogue {
 
 #[cfg(test)]
 #[path = "language/tests.rs"]
-mod tests;
+pub(crate) mod tests;

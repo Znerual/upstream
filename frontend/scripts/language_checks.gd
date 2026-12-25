@@ -12,6 +12,7 @@ extends "res://scripts/theme_checks.gd"
 ## UPSTREAM_LANG_REPORT=FILE writes the whole list to a file.
 
 const Language := preload("res://scripts/language.gd")
+const Continent := preload("res://scripts/continent.gd")
 ## Pixels by which a text may pass its place (rounding, the outline of the hand-drawn boxes).
 const SLACK := 3.0
 ## Texts that are English on purpose: proper names of data sets, people and works, and technical paths.
@@ -150,12 +151,28 @@ func _check_switch() -> void:
 	var before: Array = await _widths()
 	Language._apply(Language.SOURCE)
 	var english: Array = await _widths()
+	_check_places()
 	Language._apply(language)
 	var after: Array = await _widths()
+	_check_places()
 	if english == before:
 		failures.append("the labels did not change to English in the running game")
 	if after != before:
 		failures.append("the labels did not change back to %s in the running game" % language)
+
+
+## The names on the map: the continent around it follows the language, and a town of the package that has a German name of its
+## own there (Munich, München) has an entry.
+func _check_places() -> void:
+	for node in root.find_children("*", "Node3D", true, false):
+		if node.get_script() != Continent:
+			continue
+		for n in node.names:
+			var entry: Dictionary = n["entry"]
+			if n["label"].text != node._text(entry):
+				failures.append("the map keeps the name %s in %s" % [n["label"].text, Language.current()])
+			if Language.current() == "de" and entry["kind"] == "city" and entry["en"] != entry["de"] and Language._names.has(entry["en"]) and Language.text(entry["en"]) == entry["en"]:
+				failures.append("the town %s has no entry (%s)" % [entry["en"], entry["de"]])
 
 
 func _finish(problem: String) -> void:
