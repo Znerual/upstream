@@ -2376,10 +2376,6 @@ msgid "% of the water of industry"
 msgstr "% des Wassers der Industrie"
 
 #: frontend/scripts/economy.gd
-msgid "Units"
-msgstr ""
-
-#: frontend/scripts/economy.gd
 msgid "Show on the map:"
 msgstr "Auf der Karte zeigen:"
 
