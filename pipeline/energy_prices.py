@@ -36,7 +36,7 @@ EMBER = ("https://files.ember-energy.org/public-downloads/price/outputs/"
          "european_wholesale_electricity_price_data_monthly.csv")
 FILES = {"CMO-Historical-Data-Annual.xlsx": PINK_SHEET, "ert_bil_eur_a-USD.json": EXCHANGE,
          "ember-wholesale-monthly.csv": EMBER}
-USER_AGENT = "upstream-pipeline/0.1 (reproducible data fetch)"
+USER_AGENT = "generic-data-fetch/0.1"
 SOURCE = "World Bank Pink Sheet; Eurostat ert_bil_eur_a; Ember wholesale prices (all CC BY 4.0)"
 
 MWH_PER_MMBTU = 0.293071
