@@ -50,6 +50,7 @@
 // Find regions (analysis.gd): `find_units` has one texel per unit, R the severity (0 no match, else 0.1 to 1) and G = 1
 // where the player does not know the value. With `has_find` the matching units take the wash from `find_low` to
 // `find_high` (with `find_steps` one of four colours to `find_top`) with an ink outline around each group, the others fade to the paper, unknown ones under hatching.
+// B is the region a unit counts to (0 none): a thin line runs between matching units of different regions (danger_map.gd).
 shader_type spatial;
 
 uniform sampler2D view_cells : filter_nearest, repeat_disable;
@@ -142,12 +143,12 @@ bool in_focus(int u) {
 	return u < sz.x && texelFetch(focus_units, ivec2(u, 0), 0).r > 0.5;
 }
 
-// Severity (R) and gap (G) of a unit in the search; zero outside.
-vec2 find_of(int u) {
+// Severity (R), gap (G) and region (B) of a unit in the search; zero outside.
+vec3 find_of(int u) {
 	if (u < 0 || u >= textureSize(find_units, 0).x) {
-		return vec2(0.0);
+		return vec3(0.0);
 	}
-	return texelFetch(find_units, ivec2(u, 0), 0).rg;
+	return texelFetch(find_units, ivec2(u, 0), 0).rgb;
 }
 
 float luma(vec3 c) {
@@ -273,7 +274,7 @@ void fragment() {
 	}
 	int me = v_unit > -0.5 ? int(v_unit + 0.5) : -1;
 	if (has_find && me >= 0) {
-		vec2 found = find_of(me);
+		vec3 found = find_of(me);
 		vec3 quiet = mix(vec3(luma(col)), paper_color, 0.62);
 		if (found.r > 0.0) {
 			float x = clamp((found.r - 0.1) / 0.9, 0.0, 1.0);
@@ -293,13 +294,22 @@ void fragment() {
 			// The outline runs around a group of matching units, not around each one.
 			vec2 f = fract(v_cell);
 			ivec2 cell = ivec2(floor(v_cell));
-			vec2 w = vec2(fwidth(v_cell.x), fwidth(v_cell.y)) * 1.5;
-			bool edge = (f.x < w.x && find_of(unit_of(cell + ivec2(-1, 0))).r <= 0.0)
-				|| (f.x > 1.0 - w.x && find_of(unit_of(cell + ivec2(1, 0))).r <= 0.0)
-				|| (f.y < w.y && find_of(unit_of(cell + ivec2(0, -1))).r <= 0.0)
-				|| (f.y > 1.0 - w.y && find_of(unit_of(cell + ivec2(0, 1))).r <= 0.0);
+			vec2 px = vec2(fwidth(v_cell.x), fwidth(v_cell.y));
+			vec4 d = vec4(f.x, 1.0 - f.x, f.y, 1.0 - f.y) / px.xxyy;  // distance to the four sides, px
+			ivec2 side[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
+			bool edge = false;
+			bool between = false;
+			for (int i = 0; i < 4; i++) {
+				if (d[i] < 1.5) {
+					vec3 next = find_of(unit_of(cell + side[i]));
+					edge = edge || next.r <= 0.0;
+					between = between || (d[i] < 0.75 && found.b > 0.0 && next.b != found.b);
+				}
+			}
 			if (edge) {
 				col = outline_color;
+			} else if (between) {
+				col = mix(col, outline_color, 0.7);
 			}
 		}
 	}

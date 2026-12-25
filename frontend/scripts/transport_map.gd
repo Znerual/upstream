@@ -14,6 +14,7 @@ signal shown_changed
 
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 
 const TITLE := "Transport"
 const TOOLTIP := "Roads, railways and the Danube as lines between places, the lines closed this season with cause and days, and the detours of the freight."
@@ -23,6 +24,7 @@ const MODE_NAMES := {"road": "Road", "rail": "Railway", "water": "Danube"}
 ## Sentences by mode, with the names of the two places.
 const LINK_NAMES := {"road": "Road %s – %s", "rail": "Railway %s – %s", "water": "Danube %s – %s"}
 const CAUSES := ["flood", "debris flow", "heavy snowfall", "avalanche", "extreme heat", "severe cold", "worn line", "avalanche danger"]
+const CAUSE_NAMES := {"flood": "Flood", "debris flow": "Debris flow", "heavy snowfall": "Heavy snowfall", "avalanche": "Avalanche", "extreme heat": "Extreme heat", "severe cold": "Severe cold", "worn line": "Worn line", "avalanche danger": "Avalanche danger"}
 ## Closures named on the map and in the panel; the others keep their sign.
 const ROWS := 5
 const LABELS := 8
@@ -246,36 +248,31 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 		if not closed.is_empty() and not data["active"]:
 			Style.text(_body, RECORD, "small", true)
 		Style.text(_body, NOTE, "small", true)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_body.add_child(row)
+	var row := Parts.actions(_body)
 	if not closed.is_empty():
-		_button(row, "Hide the list" if _listed else "List the closed lines", func():
+		Parts.button(row, "Hide the list" if _listed else "List the closed lines", func():
 			_listed = not _listed
 			refresh()).name = "List"
 	if explain != null and explain.has_cause("transport"):
-		_button(row, "Why, and what it cost", func(): explain.open("transport"))
-	_button(row, "Hide", set_enabled.bind(false))
+		Parts.button(row, "Why, and what it cost", func(): explain.open("transport"))
+	Parts.hide(row, set_enabled.bind(false))
 
 
 func _keys(closed: Array, detours: Dictionary) -> void:
-	var key := HFlowContainer.new()
-	key.add_theme_constant_override("h_separation", 6)
-	key.add_theme_constant_override("v_separation", 2)
-	_body.add_child(key)
+	var key := Parts.key(_body)
 	for mode in MODE_NAMES:
-		_key(key, mode, MODE_NAMES[mode])
+		Parts.entry(key, KeySwatch.new(mode), MODE_NAMES[mode])
 	if not _below_paths().is_empty():
-		_key(key, "below", "below avalanche paths")
+		Parts.entry(key, KeySwatch.new("below"), "Below avalanche paths")
 	if closed.any(func(x): return x[0]["closed"]):
-		_key(key, "closed", "still closed")
+		Parts.entry(key, KeySwatch.new("closed"), "Still closed")
 	if closed.any(func(x): return not x[0]["closed"]):
-		_key(key, "open", "open again")
+		Parts.entry(key, KeySwatch.new("open"), "Open again")
 	if not detours.is_empty():
-		_key(key, "detour", "more freight through detours")
+		Parts.entry(key, KeySwatch.new("detour"), "More freight through detours")
 	for cause in CAUSES:
 		if closed.any(func(x): return x[1]["cause"] == cause):
-			_key(key, cause, cause)
+			Parts.entry(key, KeySwatch.new(cause), CAUSE_NAMES[cause])
 
 
 func _list(closed: Array) -> void:
@@ -284,7 +281,7 @@ func _list(closed: Array) -> void:
 		var row := HBoxContainer.new()
 		row.set_meta("link", l["id"])
 		_body.add_child(row)
-		_button(row, link_name(l), show_link.bind(l["id"]))
+		Parts.button(row, link_name(l), show_link.bind(l["id"]))
 		var what := Style.text(row, closure_text(x[1]), "small", true)
 		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -303,26 +300,6 @@ static func headline(data: Dictionary) -> String:
 	if still == 0:
 		return "Lines closed this season: %d, all open again" % lines
 	return "Lines closed this season: %d, still closed: %d" % [lines, still]
-
-
-func _key(row: Control, kind: String, word: String) -> void:
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	row.add_child(box)
-	box.add_child(KeySwatch.new(kind))
-	Style.text(box, word, "small")
-
-
-func _button(parent: Control, text: String, callback: Callable) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = "LinkLikeButton"
-	b.text = Style.units(text)
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(func(): callback.call_deferred())
-	parent.add_child(b)
-	return b
 
 
 # ---------------------------------------------------------------------------------------------
