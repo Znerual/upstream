@@ -536,12 +536,12 @@ then 19-22):
     The reference campaign scores were measured again on 2026-12-23 (validation entry 2026-12-23-06), the post-2028 GDP
     path included; the scenario targets still hold.
 
-26. Economic model with products, states and firms (core done 2026-12-23, `docs/modules/economy.md`; opt-in, off): a seeded business cycle driven by the
+26. Economic model with products, states and firms (core done 2026-12-23, `docs/modules/economy.md`; on by default since 2026-12-25 on packages with its tables): a seeded business cycle driven by the
     euro area and confidence, demand through 64 products in nine states, a weekly solver for seasons with floods and shortages, firms with balance sheets that fail and
     are founded, employment, industrial water and electricity. In the record it is a shadow; from 2028 each coupling has its switch.
     The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
     choices are values in `regions/common/economy2.toml`. The Economy window (overview, states, industries, firms; `economy.md`, section 8a) shows it in games that run it. Open: the effect of a planned work on the economy (a second run of the season), supplier names from procurement notices, equity of real firms from the company register,
-    the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
+    the join with the hourly electricity balance, and new reference campaigns with the model on.
     Supply chains (2026-12-25, `docs/research/supply-chains.md`, validation 2026-12-25-02 to -04): the trade between the states is checked against two published tables and kept
     (switch `split.trade_prior`); imports by product and group of partners can be closed in the solver, seeded closures are built and off (`foreign.events`); a synthetic network of
     1,233 large firms follows the failure of a named firm, off (`chains.enabled`), because its effect rests on an unmeasured share. No open source names supplier links of Austrian firms.

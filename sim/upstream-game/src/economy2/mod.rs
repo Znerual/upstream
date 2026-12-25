@@ -69,17 +69,15 @@ pub struct Economy2 {
     pub renewal: costs::Renewal,
     /// `None` until a package with `economy/` is loaded, and always when the region or the run does not want the model.
     pub model: Option<Arc<Model>>,
-    /// Why a run that asked for the model does not have it.
-    pub missing: Option<Missing>,
 }
 
 /// What keeps the model out of a run that asked for it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Missing {
     /// The package has no folder `economy/` (a small catchment, an older package).
     NoTables,
-    /// The tables of the package do not fit the rules, with the error.
-    Unreadable(String),
+    /// The tables of the package do not fit the rules.
+    Unreadable,
 }
 
 impl Missing {
@@ -89,7 +87,7 @@ impl Missing {
             Self::NoTables => {
                 "This map has no tables of the economy, so this game runs without the economic model."
             }
-            Self::Unreadable(_) => {
+            Self::Unreadable => {
                 "The economy tables of this map cannot be read, so this game runs without the economic model."
             }
         }
@@ -397,40 +395,26 @@ impl Economy2 {
                 country,
                 renewal,
                 model: None,
-                missing: None,
             }
         }))
     }
 
-    /// Loads the tables of a package when the region enables the model and the package has them.
-    pub fn attach(&mut self, package_dir: &Path) -> Result<(), String> {
-        (self.model, self.missing) = (None, None);
-        if !self.country.enabled {
-            return Ok(());
-        }
+    /// Loads the tables of a package when the region enables the model. Gives the reason when the package has none; tables that
+    /// do not fit are an error.
+    pub fn attach(&mut self, package_dir: &Path) -> Result<Option<Missing>, String> {
+        self.model = None;
         let dir = package_dir.join("economy");
+        if !self.country.enabled {
+            return Ok(None);
+        }
         if !dir.is_dir() {
-            self.missing = Some(Missing::NoTables);
-            return Ok(());
+            return Ok(Some(Missing::NoTables));
         }
         let model = Tables::load(&dir)
             .and_then(|t| Model::new(&self.rules, &self.country, t))
-            .map_err(|e| format!("economy: {e}"));
-        match model {
-            Ok(m) => {
-                self.model = Some(Arc::new(m));
-                Ok(())
-            }
-            Err(e) => {
-                self.missing = Some(Missing::Unreadable(e.clone()));
-                Err(e)
-            }
-        }
-    }
-
-    /// Takes the model out of a run that does not want it.
-    pub fn detach(&mut self) {
-        (self.model, self.missing) = (None, None);
+            .map_err(|e| format!("economy: {e}"))?;
+        self.model = Some(Arc::new(model));
+        Ok(None)
     }
 }
 

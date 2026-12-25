@@ -656,20 +656,17 @@ fn a_package_without_usable_tables_leaves_the_model_off() {
     let mut e = test_config().economy2.expect("economy2.toml");
     let dir = std::env::temp_dir().join(format!("upstream-economy-off-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    e.attach(&dir).expect("no tables are no error");
-    assert_eq!(
-        (e.model.is_none(), &e.missing),
-        (true, &Some(Missing::NoTables))
-    );
+    assert_eq!(e.attach(&dir), Ok(Some(Missing::NoTables)));
+    assert!(e.model.is_none());
     std::fs::create_dir_all(dir.join("economy")).expect("folder");
     let error = e.attach(&dir).expect_err("an empty folder");
     assert!(error.contains("states.csv"), "{error}");
     std::fs::write(dir.join("economy/states.csv"), "code,name\n1,West\n").expect("table");
     let error = e.attach(&dir).expect_err("an older package");
     assert!(error.contains("cells.csv"), "{error}");
-    assert!(e.model.is_none() && matches!(e.missing, Some(Missing::Unreadable(_))));
-    e.detach();
-    assert!(e.model.is_none() && e.missing.is_none());
+    assert!(e.model.is_none());
+    e.country.enabled = false;
+    assert_eq!(e.attach(&dir), Ok(None));
     std::fs::remove_dir_all(&dir).expect("clean");
 }
 

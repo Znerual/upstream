@@ -319,8 +319,7 @@ impl Campaign {
 
     /// Why a run that asked for the economic model goes without it, in words for the player; empty when nothing is missing.
     pub fn economy_note(&self) -> &'static str {
-        let e = self.cfg.economy2.as_ref();
-        e.and_then(|e| e.missing.as_ref()).map_or("", |m| m.text())
+        self.economy_missing.map_or("", |m| m.text())
     }
 
     /// Starting conditions of the scenario, knowledge of the start year, levers of the sandbox.

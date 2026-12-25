@@ -432,7 +432,9 @@ fn a_save_without_the_economic_model_goes_on_without_it() {
 fn a_map_without_the_tables_plays_without_the_model() {
     let (mut c, mut g) = super::tests::campaign();
     let nowhere = std::env::temp_dir().join("upstream-no-such-package");
-    c.cfg.economy2.as_mut().unwrap().attach(&nowhere).unwrap();
+    let e = c.cfg.economy2.as_mut().unwrap();
+    let missing = e.attach(&nowhere).unwrap();
+    c.economy_missing = missing;
     assert!(!c.economy_model().is_on());
     assert!(c.economy_note().contains("no tables"));
     c.advance(&mut g).unwrap();
