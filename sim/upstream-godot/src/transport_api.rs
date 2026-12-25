@@ -54,7 +54,10 @@ impl UpstreamActions {
     /// Whether the game moves freight over the links of its package (the layer and its entry exist only then).
     #[func]
     fn economy_transport_on(&self) -> bool {
-        let model = self.campaign.as_ref().and_then(|c| economy2::model(c.config()));
+        let model = self
+            .campaign
+            .as_ref()
+            .and_then(|c| economy2::model(c.config()));
         model.is_some_and(|m| m.transport.is_some())
     }
 
