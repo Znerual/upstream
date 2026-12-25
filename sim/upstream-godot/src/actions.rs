@@ -4157,7 +4157,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "hazard",
             format!(
-                "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR.",
+                "Damage to the water supply works of unit {unit} (cause: {}); repairs cost {repair_meur:.1} million EUR.",
                 kind.replace('_', " ")
             ),
         ),
