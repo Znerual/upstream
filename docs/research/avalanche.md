@@ -963,3 +963,48 @@ Against the 910 unit days with a dated avalanche in the event cadastre, 1993 to 
 Reported besides: the same by state, and the share of triggers of both rules by danger level.
 
 **Effect on campaigns**, reported and not a criterion: seeds 1 to 3, passive, to 2100, with the switch off and on: triggers on the player's units, damages, repair cost, by period.
+
+### Results
+
+Not confirmed. The first criterion holds, the second does not.
+
+| Winters 1961/62 to 1991/92, 985 dated unit days | Present trigger | Common trigger |
+|---|---|---|
+| Recorded events found | 36.9 % | **39.3 %** (difference 2.4 points, above zero in 100 % of the samples, 5 to 95 %: 1.3 to 3.8) |
+| Triggers a year, November to April | 475 | 560 (**+18 %**, 10 % allowed) |
+| Found events per trigger | **0.0246** | 0.0223 |
+| Triggers a year, whole year | 544 | 560 (+3 %) |
+| Triggers at level 3 or more, November to April | 98.1 % | 100 % |
+
+- **Error in section 20:** "triggers as often" (409 against 406) set winter triggers of the common rule against those of the whole year of the present one. From November to April the common rule fired 16 % more often in 1993/94 to 2022/23 as well (395 against 341), with the same number of found events per trigger. The protocol above speaks of triggers without naming the months; the strict reading, November to April, is taken.
+- The gain lies in the low states: Upper Austria 8 of 15 events against none, Lower Austria 3 of 8 against none, Styria 8.5 against 2.4 %, Carinthia 12 of 21 against 10. In Tyrol and Vorarlberg, with 70 % of the events, there is no difference (43.6 and 52.0 % for both).
+- What is left for the rule is consistency: no damage at a low level or without release terrain, and none from May to October.
+
+The rule is built behind the switch `damage`, which stays off. Its effect on campaigns is in section 23.
+
+## 22. Upper and Lower Austria, days after a storm, Tyrol's level 4: protocol, fixed before the test
+
+**What was looked at.** Tyrol 1994 to 2020, with five groups of winters or three of twelve regions left out in turn, and the highest levels of the other services 2011/12 to 2014/15 (used to look, never to fit). About 35 variants. The winters from November 2021 to December 2023 have been compared twice before (section 20), so their results by state are known for the two earlier laws; no variant of this section was compared with them.
+
+**Findings on these data**
+
+1. *Precipitation at the northern rim:* not shown to be the cause. Yearly largest three-day snowfall of the package against the rise of the depth at stations: 1.19 at Feuerkogel and 0.77 at Krippenstein in Upper Austria (mm per cm), median 0.77 at nine stations in Tyrol, 1.09 at three in Vorarlberg. Two stations are too few to say more, and there is none in the mountains of Lower Austria.
+2. *Little release terrain:* no. The share of false level 4 does not depend on the area (rank correlation 0.00), and hardly on the height (-0.24).
+3. *Drift:* yes, in part. The reanalysis has far more wind in the east: the median of the drift feature on days with much snow is 1.26 in Lower and 0.83 in Upper Austria, 0.19 in Tyrol. The law was fitted on the small values and goes on in a straight line. On the false alarms in Upper Austria drift adds 1.35 to the score, on the right days in Tyrol 0.61.
+4. *Snow climate:* yes, in part. Level 4 is too frequent where the yearly largest snowfall is large, also within Tyrol (rank correlation 0.61 over all old regions). The bulletins judge a snowfall against what the region is used to.
+5. *After a storm:* the sum of three days counts snow of the day before yesterday like snow of today and then drops at once.
+6. All but 17 of 238 false alarms in Upper Austria are days at level 3 in the bulletin.
+
+**Three steps, each on top of the last one that passes.** Weights from Tyrol 1994 to 2020, limits from Tyrol 2006 to 2020, as before.
+
+1. *Rim:* both drift features x become x / (1 + x) (an estimate: more wind adds less and less); two more features, the snowfall of three days divided by its mean yearly maximum in the region (winters 1994 to 2020), and the root of it.
+2. *Storm:* three more features, the roots of the snowfall of today, of yesterday and of the day before.
+3. *Tyrol:* a logistic law of its own for level 4 with the same features (penalty 100), its limit set by the share of level 4 in Tyrol 2006 to 2020.
+
+**Test**, once for all three, on the ratings from November 2021 to December 2023. Kept out of every fit: all these winters, and Upper and Lower Austria in all years. A step passes when all of its criteria hold against the law before it:
+
+1. Upper and Lower Austria together: the share of region days at level 4 above the share of the bulletin falls by at least a third, and at least 80 % of the bulletin's days at level 4 are found. Same level over all regions at most 0.5 points lower.
+2. On the first day on which the bulletin leaves level 4, the share of regions that the model keeps at 4 falls by at least 3 points. Over all regions, found days at level 4 fall by at most 3 points and the same level by at most 0.5.
+3. Tyrol: at least 1 point more of the days at level 4 found, with a share of false alarms over all regions that is not higher.
+
+If step 1 fails, steps 2 and 3 are tested without its features. The final law is also set against the present one for Tyrol's found days (59 %).
