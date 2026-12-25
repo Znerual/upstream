@@ -551,6 +551,14 @@ then 19-22):
     the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
     (flag 26 of `CREDITS.md`).
 
+28. Transport links (research done 2026-12-25, `docs/research/transport.md`, validation 2026-12-25-30; nothing in the game yet): rail, road and Danube
+    corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
+    model and on by default with it. Phase 1 core, phase 2 hazards, phase 3 views and works of the player (galleries, raised lines, second routes).
+    Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
+    ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
+    the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
+    it needs contraction to junctions and routes computed ahead.
+
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads
