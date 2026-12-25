@@ -608,3 +608,7 @@ Nearly all of it is the cost of detours: 197 thousand t a season take another wa
 | Season with closed lines: closures, routes, effect and loss solver | 2.3 | 12.1 | 16.1 | 21.8 | about 10 usual, 35 at worst |
 
 A season without a closed line costs up to 2 ms when a loss of an earlier season still acts in the solver.
+
+### Campaigns to 2100
+
+Seed 1, passive and with the steady strategy: 52 to 54 % of the seasons have a closed line, the loss is EUR 1.8 to 2.0 M a season and EUR 81 M at most. Points and elections are the same as without the links, and the wall time differs by less than 0.3 %. Table: `docs/validation.md`, entry 2026-12-25-33.
