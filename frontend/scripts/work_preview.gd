@@ -10,6 +10,8 @@ const Style := preload("res://scripts/style.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Language := preload("res://scripts/language.gd")
 
+## Under the lost output while the game has transport links: the preview draws its closures from its own seed.
+const CHANCE_CLOSES := "Lost output holds roads and railways that chance closes in these courses. It is one possible course, no forecast."
 ## Quantity id of the API -> [digits after the point, better: 1 more, -1 less, 0 neither].
 const QUANTITIES := {
 	"flood_damage": [2, -1],
@@ -227,7 +229,7 @@ func _fill(s: Dictionary) -> void:
 	if not economy.is_empty() and economy["time"] < economy["structure_from"]:
 		_label(_table, "What it changes for the economy follows in %d, the year of the tables behind it." % economy["structure_from"], 11, Style.INK_2, true)
 	if output and api.economy_transport_on():
-		_label(_table, "Lost output holds roads and railways that chance closes in these courses. It is one possible course, no forecast.", 11, Style.INK_2, true)
+		_label(_table, CHANCE_CLOSES, 11, Style.INK_2, true)
 	if hidden:
 		_label(_table, "Without measurements only the calculated difference is shown.", 11, Style.INK_2, true)
 	_label(_table, "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build." % [
