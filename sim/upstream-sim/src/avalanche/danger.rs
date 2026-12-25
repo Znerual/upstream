@@ -1,0 +1,210 @@
+//! Danger level of a region: an ordered logistic law on the snow and the stability of its slopes.
+//!
+//! `score = sum(weight (x - mean) / sd)`; the level is one more than the number of limits that the score reaches. The law is fitted offline to
+//! the levels of a warning service (`docs/research/avalanche.md`) and read from the region's table. The level is a simulation, not a bulletin.
+
+use std::collections::BTreeMap;
+
+/// Features of the law, in the order in which [`RegionSnow::features`] gives them.
+pub const FEATURES: [&str; 17] = [
+    "new_snow_1d",
+    "new_snow_3d",
+    "new_snow_3d_root",
+    "season_sin",
+    "season_cos",
+    "natural_mean",
+    "natural_worst",
+    "skier_mean",
+    "skier_worst",
+    "persistent",
+    "wet",
+    "wetting",
+    "depth",
+    "natural_worst_exp",
+    "rain_root",
+    "drift_1d_root",
+    "drift_3d_root",
+];
+
+/// The fitted law.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Law {
+    /// Mean, standard deviation and weight of every feature.
+    pub terms: [[f64; 3]; FEATURES.len()],
+    /// Limits of the score between the levels, rising.
+    pub cuts: Vec<f64>,
+}
+
+impl Law {
+    /// The law from the tables `features` (name to mean, deviation, weight) and `cuts`.
+    pub fn new(features: &BTreeMap<String, [f64; 3]>, cuts: &[f64]) -> Result<Self, String> {
+        if let Some(name) = features.keys().find(|k| !FEATURES.contains(&k.as_str())) {
+            return Err(format!("unknown feature {name}"));
+        }
+        let mut terms = [[0.0; 3]; FEATURES.len()];
+        for (term, name) in terms.iter_mut().zip(FEATURES) {
+            *term = *features
+                .get(name)
+                .ok_or(format!("feature {name} is missing"))?;
+            if term[1] <= 0.0 {
+                return Err(format!("feature {name}: the deviation must be positive"));
+            }
+        }
+        if cuts.is_empty() || cuts.windows(2).any(|w| w[0] >= w[1]) {
+            return Err("cuts must rise".into());
+        }
+        Ok(Self {
+            terms,
+            cuts: cuts.to_vec(),
+        })
+    }
+
+    pub fn score(&self, features: &[f64; FEATURES.len()]) -> f64 {
+        self.terms
+            .iter()
+            .zip(features)
+            .map(|([mean, sd, weight], x)| weight * (x - mean) / sd)
+            .sum()
+    }
+
+    /// Level from 1.
+    pub fn level(&self, score: f64) -> u8 {
+        1 + self.cuts.iter().filter(|c| score >= **c).count() as u8
+    }
+}
+
+/// Means over the slopes of a region on one day, weighted with their release terrain.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RegionMeans {
+    /// New snow, rain and drifted snow on the most loaded aspect, mm.
+    pub new_snow: f64,
+    pub rain: f64,
+    pub drift: f64,
+    /// Logarithms of the stability ratios: mean over the aspects and the worst aspect.
+    pub natural_mean: f64,
+    pub natural_worst: f64,
+    pub skier_mean: f64,
+    pub skier_worst: f64,
+    pub persistent: f64,
+    /// Mean of `exp(min(natural_worst, 1.5))`.
+    pub natural_exp: f64,
+    /// Liquid share of the volume and depth in m.
+    pub wet: f64,
+    pub depth: f64,
+}
+
+impl RegionMeans {
+    /// Sum of weighted parts.
+    pub fn mix<'a>(parts: impl Iterator<Item = (f64, &'a Self)>) -> Self {
+        let mut m = Self::default();
+        for (w, p) in parts {
+            m.new_snow += w * p.new_snow;
+            m.rain += w * p.rain;
+            m.drift += w * p.drift;
+            m.natural_mean += w * p.natural_mean;
+            m.natural_worst += w * p.natural_worst;
+            m.skier_mean += w * p.skier_mean;
+            m.skier_worst += w * p.skier_worst;
+            m.persistent += w * p.persistent;
+            m.natural_exp += w * p.natural_exp;
+            m.wet += w * p.wet;
+            m.depth += w * p.depth;
+        }
+        m
+    }
+}
+
+/// What the law remembers of a region: snow and drift of the two days before, the oldest first, and the wetness of the day before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RegionSnow {
+    new_snow: [f64; 2],
+    drift: [f64; 2],
+    wet: f64,
+}
+
+impl RegionSnow {
+    /// Snowfall of the two days before, mm.
+    pub fn earlier_snow(&self) -> f64 {
+        self.new_snow.iter().sum()
+    }
+
+    /// Features of a day; the day becomes the day before.
+    pub fn features(&mut self, day_of_year: u32, m: &RegionMeans) -> [f64; FEATURES.len()] {
+        let angle = std::f64::consts::TAU * f64::from(day_of_year) / 365.0;
+        let three = (m.new_snow + self.earlier_snow()) / 40.0;
+        let drift = m.drift + self.drift.iter().sum::<f64>();
+        let wetting = (m.wet - self.wet).max(0.0) * 50.0;
+        self.new_snow = [self.new_snow[1], m.new_snow];
+        self.drift = [self.drift[1], m.drift];
+        self.wet = m.wet;
+        [
+            m.new_snow / 20.0,
+            three,
+            three.sqrt(),
+            angle.sin(),
+            angle.cos(),
+            m.natural_mean,
+            m.natural_worst,
+            m.skier_mean,
+            m.skier_worst,
+            m.persistent,
+            m.wet,
+            wetting,
+            m.depth,
+            m.natural_exp,
+            (m.rain / 10.0).sqrt(),
+            (m.drift / 10.0).sqrt(),
+            (drift / 20.0).sqrt(),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn levels_follow_the_limits_and_a_law_must_be_complete() {
+        let mut f: BTreeMap<String, [f64; 3]> = FEATURES
+            .iter()
+            .map(|n| (n.to_string(), [0.0, 1.0, 0.0]))
+            .collect();
+        f.insert("new_snow_1d".into(), [1.0, 2.0, 4.0]);
+        let law = Law::new(&f, &[-1.0, 0.5, 3.0]).unwrap();
+        let score = |mm: f64| {
+            law.score(&RegionSnow::default().features(
+                1,
+                &RegionMeans {
+                    new_snow: mm,
+                    ..Default::default()
+                },
+            ))
+        };
+        assert_eq!(score(20.0), 0.0);
+        assert_eq!(score(60.0), 4.0);
+        assert_eq!([-2.0, -1.0, 0.0, 3.0].map(|s| law.level(s)), [1, 2, 2, 4]);
+        assert!(Law::new(&f, &[1.0, 0.0]).is_err());
+        f.remove("wet");
+        assert!(Law::new(&f, &[0.0]).unwrap_err().contains("wet"));
+    }
+
+    #[test]
+    fn remembers_three_days() {
+        let mut r = RegionSnow::default();
+        let day = |mm: f64| RegionMeans {
+            new_snow: mm,
+            drift: mm / 2.0,
+            wet: mm / 1000.0,
+            ..Default::default()
+        };
+        r.features(1, &day(10.0));
+        r.features(2, &day(20.0));
+        let f = r.features(3, &day(30.0));
+        assert!(
+            (f[1] - 1.5).abs() < 1e-12
+                && (f[16] - 1.5_f64.sqrt()).abs() < 1e-12
+                && (f[11] - 0.5).abs() < 1e-12
+        );
+        assert!((r.features(4, &day(0.0))[1] - 1.25).abs() < 1e-12);
+    }
+}

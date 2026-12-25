@@ -41,6 +41,7 @@
 //! - [`glacier_albedo`]: glacier surface albedo from satellite reflectance, observed ice albedo as model input.
 //! - [`glacier_batch`]: the temperature-index glaciers of a basin day as flat arrays (GPU).
 //! - [`glacier_layer`]: glaciers coupled into the basin (per-unit state, year-end update, band tables).
+//! - [`avalanche`]: layered snow with wind drift on slopes, avalanche danger level of regions (beside the snow store).
 //! - [`fair`]: FaIR simple climate model (emissions to global mean temperature).
 //! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
 //! - [`pattern_fit`]: CMIP6 pattern scaling coefficients per month (offline derivation).
@@ -58,6 +59,7 @@
 pub mod amoc;
 pub mod areal_rain;
 pub mod assembly;
+pub mod avalanche;
 pub mod basin;
 pub mod border_diversion;
 pub mod boundary;

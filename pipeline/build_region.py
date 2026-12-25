@@ -583,6 +583,29 @@ def install_transport(out: pathlib.Path, country: str) -> None:
     print(f"transport: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
 
 
+AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "sim/upstream-cli/src/avalanche_cmd.rs", "sim/upstream-sim/src/avalanche/terrain.rs"]
+
+
+def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, wind: pathlib.Path, work: pathlib.Path) -> None:
+    """Writes the tables of the avalanche model (docs/modules/avalanche.md) into the package as `avalanche/` and records the section
+    `avalanche` of the manifest. Only for a region that opted in (`[sources] avalanche` or `--avalanche`): the callers check that. The
+    flood record stays valid, its key leaves `avalanche/` out. `labels`: folder of the units; `wind`: hourly reanalysis; `work`: rasters."""
+    region, common, target = ROOT / "regions" / country, ROOT / "regions/common", out / "avalanche"
+    run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/avalanche_tables.py", country,
+        "--labels", labels, "--out", work)
+    run(CLI, "avalanche", "build", work, target, "--region", region, "--common", common, "--wind", wind)
+    read = [region / "avalanche.toml", common / "avalanche.toml", labels / "labels.bin", wind / "era5land.json", *sorted(work.glob("*.csv"))]
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest.setdefault("exporters", {})["avalanche"] = {
+        "code": {c: sha256(ROOT / c) for c in AVALANCHE_CODE},
+        "inputs": {repo_path(p): sha256(p) for p in read},
+        "outputs": {f"avalanche/{p.name}": sha256(p) for p in sorted(target.glob("*.csv"))},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"avalanche: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
+
+
 def ship_flood_record(out: pathlib.Path, country: str) -> None:
     """The flood record of the package, written last: its key covers every package file (flood_cache.rs)."""
     if (out / "demand").exists():
@@ -1460,6 +1483,8 @@ class Catchment:
             install_economy(out, self.config["country"])
         if "transport" in self.country["sources"]:
             install_transport(out, self.config["country"])
+        if "avalanche" in self.country["sources"]:
+            install_avalanche(out, self.config["country"], self.dir / f"units-{units}", self.dir / "era5land-raw", self.dir / "avalanche")
         # The flood record ships with the package, written last: its key covers the size and
         # modification time of every package file (sim/upstream-godot/src/flood_cache.rs). The game
         # only reads it; with another library build it keeps its own record in the user cache.

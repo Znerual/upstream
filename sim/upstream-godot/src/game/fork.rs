@@ -172,6 +172,9 @@ impl Game {
             weather: crate::weather_map::SeasonWeather::default(),
             hazards: self.hazards.clone(),
             hazard_season: Default::default(),
+            // A preview never runs the layers of snow: nothing in it reads them.
+            avalanches: None,
+            avalanche_weather: Vec::new(),
             household_heat: None,
             last_heat: None,
             trial: true,

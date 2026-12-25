@@ -8,13 +8,14 @@
 //! - Plain state types derive `serde::Serialize` and `serde::Deserialize`. A new field is saved
 //!   without further work, or fails to compile when its type cannot be saved.
 //! - A type that also holds static data implements [`Snapshot`] with the macro
-//!   [`snapshot!`](crate::snapshot!), which names every field once, in one of four groups. The
+//!   [`snapshot!`](crate::snapshot!), which names every field once, in one of five groups. The
 //!   macro takes the value apart without `..`, so a field in no group does not compile.
 //!
 //! | Group | Saved | Restored | Meaning |
 //! |---|---|---|---|
 //! | `saved` | whole value | replaced | state, and parameters that the run changes |
 //! | `nested` | by its own [`Snapshot`] | in place | a part that itself holds static data |
+//! | `optional` | the same, left out while `None` | in place | a part of a model that can be switched off: a save without it leaves the fresh part, a part that only the save has is dropped |
 //! | `fixed` | no | kept | static data; must not change while the model runs ([`Snapshot::fixed`]) |
 //! | `runtime` | no | kept | caches, handles of devices; the caller sets them after a restore |
 //!
@@ -144,6 +145,7 @@ macro_rules! snapshot {
     ($t:ident {
         $(saved { $($(#[$sm:meta])* $s:ident : $st:ty),* $(,)? })?
         $(nested { $($(#[$nm:meta])* $n:ident : $nt:ty),* $(,)? })?
+        $(optional { $($o:ident : $ot:ty),* $(,)? })?
         $(fixed { $($f:ident),* $(,)? })?
         $(runtime { $($r:ident),* $(,)? })?
     }) => {
@@ -152,12 +154,20 @@ macro_rules! snapshot {
             pub struct Ref<'a> {
                 $($($s: &'a $st,)*)?
                 $($($n: <$nt as $crate::snapshot::Snapshot>::Ref<'a>,)*)?
+                $($(
+                    #[serde(skip_serializing_if = "Option::is_none")]
+                    $o: Option<<$ot as $crate::snapshot::Snapshot>::Ref<'a>>,
+                )*)?
             }
 
             #[derive(::serde::Deserialize)]
             pub struct Owned {
                 $($($(#[$sm])* $s: $st,)*)?
                 $($($(#[$nm])* $n: <$nt as $crate::snapshot::Snapshot>::Owned,)*)?
+                $($(
+                    #[serde(default = "Option::default")]
+                    $o: Option<<$ot as $crate::snapshot::Snapshot>::Owned>,
+                )*)?
             }
 
             impl $crate::snapshot::Snapshot for $t {
@@ -169,12 +179,14 @@ macro_rules! snapshot {
                     let Self {
                         $($($s,)*)?
                         $($($n,)*)?
+                        $($($o,)*)?
                         $($($f: _,)*)?
                         $($($r: _,)*)?
                     } = self;
                     Ref {
                         $($($s,)*)?
                         $($($n: $crate::snapshot::Snapshot::capture($n),)*)?
+                        $($($o: $crate::snapshot::Snapshot::capture($o),)*)?
                     }
                 }
 
@@ -182,6 +194,12 @@ macro_rules! snapshot {
                     $($(
                         $crate::snapshot::Snapshot::restore(&mut self.$n, saved.$n)
                             .map_err(|e| format!("{}: {e}", stringify!($n)))?;
+                    )*)?
+                    $($(
+                        if let (Some(part), Some(s)) = (self.$o.as_mut(), saved.$o) {
+                            $crate::snapshot::Snapshot::restore(part, s)
+                                .map_err(|e| format!("{}: {e}", stringify!($o)))?;
+                        }
                     )*)?
                     $($(self.$s = saved.$s;)*)?
                     Ok(())
@@ -199,6 +217,13 @@ macro_rules! snapshot {
                         $crate::snapshot::Snapshot::fixed(
                             &self.$n,
                             &format!("{path}.{}", stringify!($n)),
+                            out,
+                        );
+                    )*)?
+                    $($(
+                        $crate::snapshot::Snapshot::fixed(
+                            &self.$o,
+                            &format!("{path}.{}", stringify!($o)),
                             out,
                         );
                     )*)?
@@ -280,6 +305,46 @@ mod tests {
         };
         new.restore(rmp_serde::from_slice(&bytes).unwrap()).unwrap();
         assert_eq!((new.day, new.mode), (7, vec![]));
+    }
+
+    #[test]
+    fn an_optional_part_leaves_no_trace_while_it_is_off() {
+        struct Plain {
+            day: u32,
+        }
+        crate::snapshot! { Plain { saved { day: u32 } } }
+        struct Switched {
+            day: u32,
+            part: Option<Inner>,
+        }
+        crate::snapshot! { Switched { saved { day: u32 } optional { part: Inner } } }
+        let inner = |level: f64| {
+            Some(Inner {
+                level,
+                table: vec![2.0],
+            })
+        };
+        let off = Switched { day: 3, part: None };
+        let on = Switched {
+            day: 4,
+            part: inner(1.5),
+        };
+        assert_eq!(pack(&off.capture()), pack(&Plain { day: 3 }.capture()));
+        let read = |x: &Switched, to: &mut Switched| {
+            to.restore(rmp_serde::from_slice(&pack(&x.capture())).unwrap())
+                .unwrap();
+        };
+        let mut fresh = Switched {
+            day: 0,
+            part: inner(9.0),
+        };
+        read(&off, &mut fresh);
+        assert_eq!((fresh.day, fresh.part.as_ref().unwrap().level), (3, 9.0));
+        read(&on, &mut fresh);
+        assert_eq!(fresh.part.as_ref().unwrap().level, 1.5);
+        let mut without = Switched { day: 0, part: None };
+        read(&on, &mut without);
+        assert!(without.day == 4 && without.part.is_none());
     }
 
     #[test]

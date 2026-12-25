@@ -181,8 +181,8 @@ fn files(dir: &Path) -> Option<Vec<(String, u64, u128)>> {
                 .ok()?
                 .to_string_lossy()
                 .replace('\\', "/");
-            // The tables of the economic model and of the transport links cannot change the water of the record.
-            if rel == DIR || rel == ECONOMY || rel == TRANSPORT {
+            // The tables of the economic model, the transport links and the avalanches cannot change the water of the record.
+            if [DIR, ECONOMY, TRANSPORT, crate::avalanche_game::FOLDER].contains(&rel.as_str()) {
                 continue;
             }
             let meta = fs::metadata(&p).ok()?;
@@ -223,9 +223,10 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
 }
 
 /// Region tables that cannot change the hydrology of the record (score, grades, scenario texts and targets,
-/// the political camps, the advisors, the texts of the explanations, the economic model, the share market, the simulated news, the hourly electricity balance and large outages, the sandbox collapse of the Atlantic circulation):
+/// the political camps, the advisors, the texts of the explanations, the economic model, the share market, the simulated news, the hourly electricity balance and large outages, the avalanches, the sandbox collapse of the Atlantic circulation):
 /// left out of the key, so that a new scenario does not cost a new record.
-const NOT_HYDROLOGY: [&str; 21] = [
+const NOT_HYDROLOGY: [&str; 22] = [
+    "avalanche.toml",
     "outage.toml",
     "outage_sectors.csv",
     "outage_services.csv",

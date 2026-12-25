@@ -57,6 +57,7 @@ field once in `snapshot!`:
 upstream_sim::snapshot! { Hydro {
     saved { fleet: Fleet, last: Option<HydroSeason>, ... }
     nested { ... }            // parts that have a snapshot! of their own
+    optional { ... }          // Option of such a part behind a switch: while it is None, it is not in the save
     fixed { defaults, rules } // static data, kept from the package
     runtime { ... }           // caches and handles, kept as they are
 } }
@@ -70,6 +71,9 @@ units and the sinking surface of the glacier bands while the module was written)
 `nested` lists are put back by position. Where the game reorders a list, its static data would end at the wrong part: the
 bands of two glaciers in one unit change places when one sinks below the other. `Glacier` therefore has a hand-written
 `Snapshot` that finds the terrain factor of a band by its content.
+
+A part in `optional` leaves no trace while it is off, so the save has the same bytes as before the part existed. A save without it loads into a
+game that has it (the fresh part stays), and a save with it loads into a game that has not (the part is dropped). First user: `docs/modules/avalanche.md`.
 
 ### How to add a field
 
