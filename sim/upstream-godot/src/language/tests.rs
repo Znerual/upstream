@@ -296,29 +296,124 @@ fn faults_of_an_entry_are_named() {
     assert!(c.add("{} wells", "{1} Brunnen").is_ok());
 }
 
-/// The texts of the file UPSTREAM_TEXTS through the German catalogue, with the time they take:
-/// `UPSTREAM_TEXTS=texts.txt cargo test --release -p upstream-godot --lib reads_a_file -- --ignored --nocapture`.
-#[test]
-#[ignore]
-fn reads_a_file() {
-    let mut c = Catalogue::default();
+/// The entries of the German catalogues as they stand in the files.
+pub(crate) fn german_entries() -> Vec<(String, String)> {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../frontend/lang/de/");
+    let mut out = Vec::new();
     for name in ["patterns", "scripts", "rules", "simulation"] {
         let po = std::fs::read_to_string(format!("{folder}{name}.po")).unwrap();
         let field = |line: &str, key: &str| -> Option<String> {
-            let quoted = line.strip_prefix(key)?.trim().trim_matches('"');
+            let quoted = line.strip_prefix(key)?.trim();
+            let quoted = quoted.strip_prefix('"')?.strip_suffix('"')?;
             Some(quoted.replace("\\n", "\n").replace("\\\"", "\""))
         };
         let mut id = String::new();
         for line in po.lines() {
             if let Some(text) = field(line, "msgid ") {
                 id = text;
-            } else if let Some(text) = field(line, "msgstr ") {
-                c.add(&id, &text).unwrap();
+            } else if let Some(text) = field(line, "msgstr ")
+                && !id.is_empty()
+            {
+                out.push((id.clone(), text));
             }
         }
     }
+    out
+}
+
+/// The German catalogue of the game, without the names of places.
+pub(crate) fn german_catalogue() -> Catalogue {
+    let mut c = Catalogue::default();
+    for (source, target) in german_entries() {
+        c.add(&source, &target).unwrap();
+    }
     c.finish();
+    c
+}
+
+/// A headline or an item of a list has lost its full stop; an insert with a number of its own is still read
+/// ("about a 61-year flood" in "Flood at unit 713: ... overtopped the protection").
+#[test]
+fn an_insert_with_a_number_in_a_message_without_its_full_stop() {
+    let c = german_catalogue();
+    assert_eq!(
+        c.translate(
+            "Flood at unit 713: about a 61-year flood overtopped the protection. Damage 5 million EUR across the region; the water fund pays 1 million EUR for repairs; and 12 more in All messages below."
+        ),
+        "Hochwasser in Teilgebiet 713: etwa ein 61-jährliches Hochwasser überströmte den Schutz. Schaden in der Region 5 Mio. EUR; der Wasserfonds zahlt 1 Mio. EUR für Reparaturen; und 12 weitere unten in „Alle Meldungen“."
+    );
+    assert!(c.take_misses().is_empty());
+}
+
+/// Every sentence of the catalogues with inserts, a number or a text with a number of its own in each, is read in full in
+/// the forms of the season report: as it is, without its full stop, and as the first of many messages.
+#[test]
+fn every_sentence_is_read_in_the_forms_of_the_report() {
+    let mut c = german_catalogue();
+    let mut faults = Vec::new();
+    for (source, target) in german_entries() {
+        let (fixed, kinds) = parse_source(&plain(&source));
+        // A sentence with words of its own; a few letters fit too many other entries.
+        if kinds.is_empty()
+            || !source.ends_with('.')
+            || source.contains('\n')
+            || letters(&fixed.concat()) < 12
+        {
+            continue;
+        }
+        let mut text = fixed[0].clone();
+        for (i, kind) in kinds.iter().enumerate() {
+            let mark = format!("{{{}", i + 1);
+            let option = target
+                .split_once(&format!("{mark}|"))
+                .and_then(|(_, rest)| rest.split_once('}'))
+                .and_then(|(options, _)| options.split_once('='))
+                .map(|(key, _)| key);
+            // The ending of a plural ("season{}") does not stand in the German sentence.
+            let ending = !target.contains(&mark);
+            text += match (option, kind) {
+                (Some(key), _) => key,
+                _ if ending => "",
+                (None, Kind::Text)
+                    if !target.contains(&format!("{mark}#"))
+                        && !target.contains(&format!("{mark}|")) =>
+                {
+                    "about a 61-year flood"
+                }
+                _ => "12",
+            };
+            text += &fixed[i + 1];
+        }
+        let bare = text.trim_end_matches('.');
+        for shown in [
+            text.clone(),
+            bare.to_string(),
+            format!("{bare}; and 12 more in All messages below."),
+        ] {
+            // Without the parts that an earlier text left behind: in the game it may be the first.
+            c.add_names([]);
+            c.translate(&shown);
+            faults.extend(
+                c.take_misses()
+                    .into_iter()
+                    .map(|(part, out)| format!("{part}  =>  {out}")),
+            );
+        }
+    }
+    assert!(
+        faults.is_empty(),
+        "{} texts stay English:\n{}",
+        faults.len(),
+        faults.join("\n")
+    );
+}
+
+/// The texts of the file UPSTREAM_TEXTS through the German catalogue, with the time they take:
+/// `UPSTREAM_TEXTS=texts.txt cargo test --release -p upstream-godot --lib reads_a_file -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn reads_a_file() {
+    let c = german_catalogue();
     let texts = std::fs::read_to_string(std::env::var("UPSTREAM_TEXTS").unwrap()).unwrap();
     for text in texts.lines() {
         let start = std::time::Instant::now();

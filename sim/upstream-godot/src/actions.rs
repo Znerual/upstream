@@ -4423,6 +4423,8 @@ mod land_levers_tests;
 #[cfg(test)]
 mod landscape_tests;
 #[cfg(test)]
+mod language_tests;
+#[cfg(test)]
 mod levers_tests;
 pub mod news;
 pub mod orders;
