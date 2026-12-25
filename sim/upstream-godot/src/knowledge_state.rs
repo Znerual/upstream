@@ -15,8 +15,8 @@ use std::collections::BTreeSet;
 
 use upstream_sim::observe::{
     knowledge::KnowledgeTree,
-    observation::{Observation, ObserveConfig},
-    stations::{Location, Network, StationTypes},
+    observation::{MissingReason, Observation, ObserveConfig, Reading, ReadingKind},
+    stations::{Location, Measurand, Network, StationTypes},
     truth::SeasonTruth,
 };
 
@@ -42,7 +42,147 @@ pub struct Knowledge {
     pub observation: Option<Observation>,
 }
 
+/// What a planned station would tell about one quantity. Uncertainties are one sigma, relative to the value or, for temperatures
+/// and the groundwater level, in the unit of the quantity ([`relative`]). The values themselves are not in it: who wants them has
+/// to build the station.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StationGain {
+    pub measurand: Measurand,
+    /// At the place of the station, or the middle one of all places of a wide-area product: today, `None` when nothing is known,
+    /// and with the station, `None` when it cannot measure there.
+    pub now: Option<f64>,
+    pub with: Option<f64>,
+    pub missing: Option<MissingReason>,
+    /// Other places that get a first value, and those whose value becomes clearly more certain.
+    pub first_values: usize,
+    pub better: usize,
+}
+
+/// Whether the uncertainty of a quantity is given as a share of its value.
+pub fn relative(m: Measurand) -> bool {
+    !matches!(
+        m,
+        Measurand::Temperature | Measurand::WaterTemperature | Measurand::GroundwaterHead
+    )
+}
+
+fn uncertainty(r: &Reading) -> Option<f64> {
+    let value = r.value?;
+    if !relative(r.measurand) {
+        return Some(r.sigma);
+    }
+    (value.abs() > 0.0).then(|| r.sigma / value.abs())
+}
+
+/// Seasons a satellite may need for its next pass at most.
+const LONGEST_WAIT: u64 = 16;
+/// A value counts as more certain when its uncertainty falls below this share of the present one.
+const CLEARLY: f64 = 0.9;
+
 impl Knowledge {
+    /// What one more station would add to the observation of the season `truth`. Changes nothing.
+    pub fn station_gain(
+        &self,
+        truth: &SeasonTruth,
+        type_id: &str,
+        location: Location,
+        reference: Option<f64>,
+    ) -> Result<Vec<StationGain>, String> {
+        let mut old = self.network.clone();
+        for t in old.types.types.values_mut() {
+            t.failure_prob = 0.0;
+        }
+        let mut new = old.clone();
+        let id = new.add(type_id, location, reference)?;
+        let channels: Vec<Measurand> = new
+            .types
+            .get(type_id)
+            .map(|t| t.channels.iter().map(|c| c.measurand).collect())
+            .unwrap_or_default();
+        let mut season = self.season.saturating_sub(1);
+        let last = season + LONGEST_WAIT;
+        // The season of the first pass, for products that do not come every season.
+        let (before, after) = loop {
+            let cfg = ObserveConfig::new(self.seed, season);
+            let after = new.clone().observe(truth, &cfg);
+            let waits = after.readings.iter().any(|r| {
+                r.station == Some(id) && r.kind == ReadingKind::Missing(MissingReason::NoOverpass)
+            });
+            if !waits || season == last {
+                break (old.clone().observe(truth, &cfg), after);
+            }
+            season += 1;
+        };
+        let known = |o: &Observation, m: Measurand| {
+            let mut best: std::collections::BTreeMap<Option<usize>, f64> = Default::default();
+            for r in o.readings.iter().filter(|r| r.measurand == m) {
+                let place = match r.location {
+                    Location::Unit(i) => Some(i),
+                    Location::Basin => None,
+                };
+                if let Some(u) = uncertainty(r) {
+                    let b = best.entry(place).or_insert(u);
+                    *b = b.min(u);
+                }
+            }
+            best
+        };
+        let middle = |mut v: Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            v.get(v.len() / 2).copied()
+        };
+        Ok(channels
+            .into_iter()
+            .map(|m| {
+                let own = |r: &&Reading| r.measurand == m && r.station == Some(id);
+                let with = middle(
+                    after
+                        .readings
+                        .iter()
+                        .filter(own)
+                        .filter_map(uncertainty)
+                        .collect(),
+                );
+                let missing = after
+                    .readings
+                    .iter()
+                    .filter(own)
+                    .find_map(|r| match r.kind {
+                        ReadingKind::Missing(why) if with.is_none() => Some(why),
+                        _ => None,
+                    });
+                let (a, b) = (known(&before, m), known(&after, m));
+                let here = match location {
+                    Location::Unit(i) => Some(i),
+                    Location::Basin => None,
+                };
+                let now = match location {
+                    Location::Unit(i) => a.get(&Some(i)).or_else(|| a.get(&None)).copied(),
+                    Location::Basin => middle(a.values().copied().collect()),
+                };
+                let others = b
+                    .iter()
+                    .filter(|(place, _)| here.is_none() || **place != here);
+                let (mut first_values, mut better) = (0, 0);
+                for (place, u) in others {
+                    match a.get(place) {
+                        None => first_values += 1,
+                        Some(old) if *u < CLEARLY * old => better += 1,
+                        Some(_) => {}
+                    }
+                }
+                StationGain {
+                    measurand: m,
+                    now,
+                    with,
+                    missing,
+                    first_values,
+                    better,
+                }
+            })
+            .collect())
+    }
+
     /// Default tables, the start node, an empty network.
     pub fn new(seed: u64) -> Self {
         Self::with_tables(
@@ -189,6 +329,100 @@ upstream_sim::snapshot! { Knowledge {
 mod tests {
     use super::*;
     use crate::views::table::ViewTable;
+
+    fn truth() -> SeasonTruth {
+        SeasonTruth {
+            days: 91,
+            discharge_m3s: vec![1.0, 2.5, 3.0, 4.5],
+            area_km2: vec![100.0; 4],
+            upstream_area_km2: vec![100.0, 200.0, 300.0, 400.0],
+            downstream: vec![Some(1), Some(2), Some(3), None],
+            waterbody_storage_m3: vec![None, None, Some(5.0e6), None],
+            precipitation_mm: vec![300.0; 4],
+            temperature_c: vec![8.0; 4],
+            ..SeasonTruth::default()
+        }
+    }
+
+    /// Id of a type at a unit that measures the river flow.
+    fn gauge(k: &Knowledge) -> String {
+        let measures = |t: &&upstream_sim::observe::stations::StationType| {
+            !t.wide_area
+                && t.min_area_km2 == 0.0
+                && t.channels
+                    .iter()
+                    .any(|c| c.measurand == Measurand::Discharge)
+        };
+        k.network
+            .types
+            .types
+            .values()
+            .find(measures)
+            .unwrap()
+            .id
+            .clone()
+    }
+
+    #[test]
+    fn a_station_makes_its_place_certain_and_the_others_less_uncertain() {
+        let mut k = Knowledge::new(7);
+        let id = gauge(&k);
+        let flow = |k: &Knowledge, unit| {
+            let all = k
+                .station_gain(&truth(), &id, Location::Unit(unit), Some(1.0))
+                .unwrap();
+            all.into_iter()
+                .find(|g| g.measurand == Measurand::Discharge)
+                .unwrap()
+        };
+        let first = flow(&k, 0);
+        assert_eq!(
+            (first.now, first.first_values, first.better),
+            (None, 3, 0),
+            "{first:?}"
+        );
+        assert!(first.with.unwrap() < 0.5);
+        k.network.add(&id, Location::Unit(0), Some(1.0)).unwrap();
+        let before = format!("{:?}", k.network);
+        let second = flow(&k, 3);
+        assert!(second.with.unwrap() < second.now.unwrap(), "{second:?}");
+        assert_eq!(second.first_values, 0);
+        assert_eq!(
+            before,
+            format!("{:?}", k.network),
+            "the network is as it was"
+        );
+    }
+
+    #[test]
+    fn a_lake_gauge_without_a_lake_says_so() {
+        let k = Knowledge::new(7);
+        let lake = |t: &&upstream_sim::observe::stations::StationType| {
+            !t.wide_area
+                && t.channels
+                    .iter()
+                    .any(|c| c.measurand == Measurand::WaterbodyStorage)
+        };
+        let id = k
+            .network
+            .types
+            .types
+            .values()
+            .find(lake)
+            .unwrap()
+            .id
+            .clone();
+        let at = |unit| {
+            k.station_gain(&truth(), &id, Location::Unit(unit), None)
+                .unwrap()[0]
+                .clone()
+        };
+        assert_eq!(
+            (at(0).with, at(0).missing),
+            (None, Some(MissingReason::NotPresent))
+        );
+        assert!(at(2).with.is_some());
+    }
 
     #[test]
     fn starts_with_the_anecdote_node_and_no_stations() {

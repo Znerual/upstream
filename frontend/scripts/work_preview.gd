@@ -8,6 +8,7 @@ extends VBoxContainer
 
 const Style := preload("res://scripts/style.gd")
 const Layout := preload("res://scripts/layout.gd")
+const Language := preload("res://scripts/language.gd")
 
 ## Quantity id of the API -> [digits after the point, better: 1 more, -1 less, 0 neither].
 const QUANTITIES := {
@@ -68,6 +69,10 @@ func start() -> void:
 	_table.add_theme_constant_override("separation", 3)
 	add_child(_table)
 	about = [controller.kind(), controller.params()]
+	if controller.tool == "station":
+		_progress.visible = false
+		_station(controller.station_preview())
+		return
 	var err: String = controller.start_trial()
 	if err != "":
 		_progress.visible = false
@@ -84,7 +89,9 @@ func running() -> bool:
 
 
 func _process(_delta: float) -> void:
-	_poll()
+	# The engine switches the processing on when the node is ready, also after a refusal.
+	if _running:
+		_poll()
 
 
 func _exit_tree() -> void:
@@ -116,6 +123,55 @@ func _poll() -> void:
 		_status.text = "Playing the next seasons with and without the work …"
 	if not s["running"]:
 		_end()
+
+
+## A station changes nothing in the water: what it takes away is uncertainty.
+func _station(s: Dictionary) -> void:
+	if s["error"] != "":
+		_status.text = Style.units("No preview: " + s["error"])
+		_status.add_theme_color_override("font_color", Style.ALERT)
+		return
+	_status.text = "A station changes what you know, not the water. Its uncertainty for the season that ended:"
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 2)
+	_table.add_child(grid)
+	for title in ["", "Today", "With the station", ""]:
+		var l := _label(grid, title, 11, Style.INK_2)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var notes := PackedStringArray()
+	for r in s["rows"]:
+		var name := _capital(Language.text(r["name"]))
+		var title := _label(grid, name, 12, Style.INK, true)
+		title.custom_minimum_size = Vector2(150, 0)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for v in [r["now"], r["with"]]:
+			_number(grid, uncertainty(v, r["unit"]), Style.INK)
+		grid.add_child(Control.new())
+		if r["why"] != "":
+			notes.append("%s: not measured, %s." % [name, r["why"]])
+		elif r["now"] >= 0.0 and r["with"] >= r["now"]:
+			notes.append("%s: what you know today is already more certain." % name)
+		if r["first_values"] > 0:
+			notes.append("%s: a first estimate at %d other places." % [name, r["first_values"]])
+		if r["better"] > 0:
+			notes.append("%s: a more certain estimate at %d other places." % [name, r["better"]])
+	for n in notes:
+		_label(_table, n, 11, Style.INK_2, true)
+	if s["wide"]:
+		_label(_table, "The figures are the middle ones of all places.", 11, Style.INK_2, true)
+	_label(_table, "Two of three values lie within the uncertainty. It grows without maintenance.", 11, Style.INK_2, true)
+
+
+static func _capital(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+
+static func uncertainty(v: float, unit: String) -> String:
+	if v < 0.0:
+		return "no value"
+	return "± %s %s" % [figure(v, 0 if unit == "%" and v >= 1.0 else 1), unit]
 
 
 func _end() -> void:

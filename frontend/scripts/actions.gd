@@ -286,6 +286,12 @@ func start_trial() -> String:
 	return api.start_trial(kind(), params())
 
 
+## What the planned station would tell (work_preview.gd).
+func station_preview() -> Dictionary:
+	previews += 1
+	return api.station_preview(params())
+
+
 ## The slower preview of the water alone: the range of the river flow over 24 courses of the weather.
 func preview() -> Dictionary:
 	previews += 1

@@ -29,7 +29,7 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	for f in Style.all_fonts():
 		_fonts[_font_key(f)] = true
-	for pair in [["UPSTREAM_THEME_CHECK", "1"], ["UPSTREAM_INTRO", "0"], ["UPSTREAM_AUTOSAVE", "0"], ["UPSTREAM_DEV_KEEP_OFFICE", "1"]]:
+	for pair in [["UPSTREAM_THEME_CHECK", "1"], ["UPSTREAM_INTRO", "0"], ["UPSTREAM_AUTOSAVE", "0"], ["UPSTREAM_DEV_KEEP_OFFICE", "1"], ["UPSTREAM_DEV_PRESET", "gauges,weather"]]:
 		OS.set_environment(pair[0], pair[1])
 	_german = OS.get_environment("UPSTREAM_LANG") == "de"
 	root.size = Vector2i(1440, 810)
@@ -161,3 +161,32 @@ func _ends() -> void:
 	main.actions.select_tool("")
 	_expect(api.start_trial("station", {"type": "rain_gauge", "unit": 0}) != "", "a station has a preview of the water")
 	_expect(api.trial_state().is_empty(), "a refused preview left something behind")
+	# A refusal stays readable: no place is chosen.
+	main.actions.select_tool("wells")
+	panels.show_preview()
+	await _frames(4)
+	_expect(("Keine Vorschau" if _german else "No preview") in _text(), "the reason of a refusal is gone: " + _text())
+	main.actions.select_tool("")
+	_expect(_place("station") >= 0, "no place for a station")
+	var saved := _state()
+	var sure := 0
+	for type in api.buildable_stations():
+		main.actions.set_station_type(type["id"])
+		panels.show_preview()
+		await _frames(3)
+		var s: Dictionary = main.actions.station_preview()
+		if s["error"] != "":
+			_expect(s["error"] in _text() or _german, "%s: the reason is not shown: %s" % [type["id"], s["error"]])
+			continue
+		var values := 0
+		for r in s["rows"]:
+			_expect(r["with"] >= 0.0 or r["why"] != "", "%s, %s: neither an uncertainty nor a reason" % [type["id"], r["name"]])
+			if not _german:
+				var worse: bool = r["now"] >= 0.0 and r["with"] >= r["now"]
+				_expect(("already more certain" in _text()) == worse, "%s, %s: whether the station adds anything" % [type["id"], r["name"]])
+			values += int(r["with"] >= 0.0)
+		_expect(("±" in _text()) == (values > 0), "%s: the uncertainty is not shown: %s" % [type["id"], _text()])
+		sure += values
+	_expect(sure > 0, "no station has an uncertainty to show")
+	_expect(saved == _state(), "the preview of a station changed the campaign")
+	await _walk(main, "preview station")

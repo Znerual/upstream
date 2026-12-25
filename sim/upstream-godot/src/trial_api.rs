@@ -11,9 +11,12 @@ use godot::prelude::*;
 
 use upstream_game::modes::Prediction;
 
+use upstream_sim::observe::{observation::MissingReason, stations::Measurand};
+
 use crate::actions::Action;
 use crate::actions::trial::{self, Outcome, Place, Quantity, Watch};
 use crate::actions_api::{UpstreamActions, action_of};
+use crate::knowledge_state::relative;
 
 /// Newest state of the result, and why there is none.
 #[derive(Default)]
@@ -144,6 +147,64 @@ impl UpstreamActions {
             }
             Err(e) => GString::from(&format!("cannot start the preview: {e}")),
         }
+    }
+
+    /// What a planned station would tell about the season just played, `params` as for `quote`: `error`, or `wide` (it serves the
+    /// whole country) and `rows` with `name`, `unit` of the uncertainty, `now` and `with` (one sigma at the place, for a wide
+    /// product the middle one of all places; -1: no value), `why` ("" or why it cannot measure there), `first_values` and `better`
+    /// (other places). The values themselves are not given away.
+    #[func]
+    fn station_preview(&mut self, params: VarDictionary) -> VarDictionary {
+        let gains = self.with(|c, game| {
+            let action = action_of("station", &params, c.units())?;
+            Ok::<_, String>((action.site_unit().is_none(), c.station_gain(game, &action)?))
+        });
+        let mut d = VarDictionary::new();
+        let (wide, gains) = match gains {
+            Some(Ok(g)) => g,
+            Some(Err(e)) => {
+                d.set("error", e);
+                return d;
+            }
+            None => {
+                d.set("error", "not loaded");
+                return d;
+            }
+        };
+        let mut rows = Array::<VarDictionary>::new();
+        for g in &gains {
+            let share = relative(g.measurand);
+            let figure = |v: Option<f64>| v.map_or(-1.0, |v| if share { 100.0 * v } else { v });
+            let mut x = VarDictionary::new();
+            x.set("name", crate::actions::measurand_words(g.measurand));
+            x.set(
+                "unit",
+                match g.measurand {
+                    _ if share => "%",
+                    Measurand::GroundwaterHead => "m",
+                    _ => "°C",
+                },
+            );
+            x.set("now", figure(g.now));
+            x.set("with", figure(g.with));
+            x.set(
+                "why",
+                match g.missing {
+                    None => "",
+                    Some(MissingReason::NotPresent) => "there is no such water here",
+                    Some(MissingReason::BelowResolution) => "the area is too small for it",
+                    Some(MissingReason::NoOverpass) => "it passes too rarely",
+                    Some(MissingReason::SensorFailure) => "the sensor failed",
+                },
+            );
+            x.set("first_values", g.first_values as i64);
+            x.set("better", g.better as i64);
+            rows.push(&x);
+        }
+        d.set("error", "");
+        d.set("wide", wide);
+        d.set("rows", &rows);
+        d
     }
 
     /// The preview now: `running`, `played` of `steps` seasons, `error`, `version` (changes with every new result), and once the first

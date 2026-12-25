@@ -14,6 +14,7 @@ use upstream_game::{modes::Prediction, rng};
 
 use super::*;
 use crate::game::fork::{Parts, Stretch};
+use crate::knowledge_state::StationGain;
 
 /// Seasons of a trial: a year, so that every season of the weather is in it once.
 pub const SEASONS: usize = 4;
@@ -604,6 +605,21 @@ impl Campaign {
         Some((years, flow, d.damage_meur, d.people))
     }
 
+    /// What a planned station would tell about the season just played.
+    pub fn station_gain(&self, game: &Game, action: &Action) -> Result<Vec<StationGain>, String> {
+        let Action::Station { type_id, unit } = action else {
+            return Err("not a station".into());
+        };
+        self.quote(game, action)?;
+        let truth = game
+            .last_truth()
+            .ok_or("play a season first: the station is compared with what was measured in it")?;
+        let place = unit.map_or(Location::Basin, Location::Unit);
+        let reference = unit.map(|u| self.mean_outflow_m3s[u]);
+        game.knowledge
+            .station_gain(truth, type_id, place, reference)
+    }
+
     /// What the season just played (`last`) made of a prediction of a trial; `None` for another target.
     pub(super) fn trial_target(&self, game: &Game, target: &str, here: usize) -> Option<f64> {
         let mut words = target.split(' ');
@@ -625,7 +641,7 @@ impl Campaign {
     pub fn trial(&self, game: &Game, action: &Action, courses: usize) -> Result<Trial, String> {
         if matches!(action, Action::Station { .. }) {
             return Err(
-                "A station changes what you know about the water, not the water itself.".into(),
+                "a station changes what you know about the water, not the water itself".into(),
             );
         }
         let quote = self.quote(game, action)?;

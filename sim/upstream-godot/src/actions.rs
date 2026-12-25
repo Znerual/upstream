@@ -4497,7 +4497,7 @@ pub mod zoning;
 mod zoning_tests;
 
 /// What a station measures, in the player's words.
-fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
+pub(crate) fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
     use upstream_sim::observe::stations::Measurand as M;
     match m {
         M::Precipitation => "rain and snowfall",
