@@ -9,6 +9,35 @@ description = "Godot 4 GDExtension: adapts upstream-sim and the exported terrain
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# The programs have no tests of their own: without this each is linked once more as an empty test program.
+[[bin]]
+name = "export_climate"
+test = false
+
+[[bin]]
+name = "export_demand"
+test = false
+
+[[bin]]
+name = "export_flood_cache"
+test = false
+
+[[bin]]
+name = "export_landscape"
+test = false
+
+[[bin]]
+name = "export_package"
+test = false
+
+[[bin]]
+name = "export_sites"
+test = false
+
+[[bin]]
+name = "save_check"
+test = false
+
 [dependencies]
 godot = "0.5"
 rmp-serde = "1.3"

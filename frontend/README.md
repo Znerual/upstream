@@ -258,6 +258,8 @@ against 373 mm observed; spring 1951 337 against 360 mm.
 
 ## Checks
 
+`scripts/gate.sh fast` and `scripts/gate.sh merge` run the checks of a change (`docs/testing.md`). By hand:
+
 ```sh
 cargo test && cargo clippy --all-targets && cargo fmt --check
 

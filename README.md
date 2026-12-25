@@ -45,6 +45,9 @@ cargo test
 cargo run -p upstream-cli -- column <forcing.csv> <latitude_deg>
 ```
 
+`scripts/gate.sh fast` runs the checks for the work on a change, `scripts/gate.sh merge` those before a merge into main
+(`docs/testing.md`).
+
 The forcing CSV has the header `date,precipitation_mm,t_min_c,t_max_c`.
 
 ## Reproduce
