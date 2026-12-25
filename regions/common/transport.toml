@@ -18,6 +18,8 @@ tunnel_cover_m = 30.0
 ruggedness_radius_m = 3000.0
 ruggedness_limits = [0.009, 0.016, 0.025, 0.040, 0.059, 0.080, 0.103, 0.132, 0.172]
 ruggedness_factors = [0.0, 0.01, 0.02, 0.05, 0.11, 0.28, 0.55, 1.35, 2.20, 5.41]
+# For packages without debris_km: mean factor of the lines that the rule met in June 2013 (981 of 282 km).
+ruggedness_mean = 3.5
 status = "estimated"
 source = "0.3 m of water closes a road: Pregnolato et al. 2017. Lorries: 80 km/h limit. Railway freight 51 km/h: LowCarb-RFC working paper 15-2018, table 16. Grades: usual upper limits for main lines, judgement."
 

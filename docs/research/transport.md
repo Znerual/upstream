@@ -697,7 +697,7 @@ of the area, the usual first number to tell torrents with debris flows from othe
 | Mean factor at the sections of June 2013 | 3.2 (six of seven; the line at Obertraun is not in the graph) | 1.5, met |
 | Random places that reach the mean of the eleven | none of 10,000 draws | below 5 %, met |
 
-**Adopted.** `debris_km` in `transport/link_units.csv` is the km in the open times the factor (`paths.ruggedness_factors`); a package without the column counts every km the same. The rate is set again on June 2013: 5 hits on 981 weighted km,
+**Adopted.** `debris_km` in `transport/link_units.csv` is the km in the open times the factor (`paths.ruggedness_factors`); a package without the column counts every km with the mean factor 3.5 (`paths.ruggedness_mean`). The rate is set again on June 2013: 5 hits on 981 weighted km,
 0.005 per weighted km. It gives 0.0099 closures a year and link (0.011 before) and 9.7 hits on railways in 2012 to 2021 without June 2013, against five known ones.
 
 **The gain is smaller than the table says.** The rule only acts on units of at least 700 m, and most of the difference between lowland and mountains is in that limit already. Among the lines on these units the ten places in them have 1.4 times the mean

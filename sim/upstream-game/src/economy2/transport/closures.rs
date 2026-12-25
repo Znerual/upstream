@@ -119,7 +119,10 @@ impl Exposure {
         let link = t.column("link")?;
         let (unit, open) = (t.numbers("unit")?, t.numbers("open_km")?);
         // Packages of before 2026-12-25 have no terrain above the lines: every km counts the same.
-        let debris = t.numbers("debris_km").unwrap_or_else(|_| open.clone());
+        let debris = t.numbers("debris_km").unwrap_or_else(|_| {
+            let mean = rules.paths.ruggedness_mean;
+            open.iter().map(|km| km * mean).collect()
+        });
         let years = &rules.paths.return_periods;
         let wet = years
             .iter()
@@ -469,6 +472,10 @@ mod tests {
     #[test]
     fn debris_hits_as_often_as_its_rate_says() {
         let (g, x, r) = setup();
+        let mean = rules::parse(rules::tests::TEXT)
+            .unwrap()
+            .paths
+            .ruggedness_mean;
         let t = Triggers {
             debris: vec![(0, 7)],
             ..Default::default()
@@ -485,7 +492,8 @@ mod tests {
                 hits[usize::from(g.links[usize::from(c.link)].mode == Mode::Rail)] += 1;
             }
         }
-        let want = |km: f64| f64::from(n as u32) * (1.0 - (-r.debris_per_km.value * km).exp());
+        let want =
+            |km: f64| f64::from(n as u32) * (1.0 - (-r.debris_per_km.value * mean * km).exp());
         // Four standard deviations; the road with 0.1 km in the open is never hit.
         for (h, km) in hits.iter().zip([8.0, 5.0]) {
             assert!(

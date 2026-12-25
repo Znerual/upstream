@@ -33,6 +33,8 @@ pub struct Paths {
     pub ruggedness_radius_m: f64,
     pub ruggedness_limits: Vec<f64>,
     pub ruggedness_factors: Vec<f64>,
+    /// Factor of every km in a package without `debris_km`.
+    pub ruggedness_mean: f64,
     pub status: Status,
     pub source: String,
 }
