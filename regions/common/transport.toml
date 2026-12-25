@@ -1,0 +1,85 @@
+# Rules of the transport links of the economic model (docs/research/transport.md; sim/upstream-game/src/economy2/transport/). Every value has a
+# status (measured, published, estimated, game design) and a source, as in economy2.toml. The graph and the freight of a country are in
+# regions/<country>/transport.toml and in the folder transport/ of its package.
+
+# How the paths are measured (pipeline/transport_tables.py). Grade and cover: a stretch where a line of this grade lies deeper than the
+# cover below the ground is a tunnel, also where the network data do not mark it.
+[paths]
+return_periods = [10, 20, 50, 100, 200, 500]
+flood_depth_m = 0.3
+road_kmh_limits = [20, 80]
+rail_kmh = 51.0
+water_kmh = 10.0
+tunnel_grade = { road = 0.06, rail = 0.035 }
+tunnel_cover_m = 30.0
+status = "estimated"
+source = "0.3 m of water closes a road: Pregnolato et al. 2017. Lorries: 80 km/h limit. Railway freight 51 km/h: LowCarb-RFC working paper 15-2018, table 16. Grades: usual upper limits for main lines, judgement."
+
+# Cost of a lorry, a train and a ship by km and hour, EUR; value of time of the goods, EUR per t and h; climb, EUR per m; load, t.
+[cost.road]
+eur_km = 0.87
+eur_h = 35.4
+load_t = 15.0
+cargo_eur_t_h = 1.0
+eur_m_climb = 0.02
+status = "published"
+source = "LowCarb-RFC working paper 15-2018 (Fraunhofer ISI), table 16; value of time: de Jong et al. 2014. Climb: own estimate from 40 t, 42 % efficiency, 40 % of the energy not recovered downhill."
+[cost.rail]
+eur_km = 8.0
+eur_h = 316.2
+load_t = 500.0
+cargo_eur_t_h = 0.24
+eur_m_climb = 0.4
+status = "published"
+source = "As for the road; climb: own estimate."
+[cost.water]
+eur_km = 22.6
+eur_h = 0.0
+load_t = 1000.0
+cargo_eur_t_h = 0.0
+eur_m_climb = 0.0
+status = "published"
+source = "As for the road (cost per km only)."
+
+# Choice of routes: the cost of every link is multiplied by a lognormal factor with mean one and the spread `spread`, drawn `draws` times; the tonnes
+# of a pair go over the best route of every draw. other_kmh: speed of lorries on roads that are no motorway.
+[routes]
+spread = { value = 0.15, status = "estimated", source = "Set before the comparison and confirmed by the fit to the Brenner and the Schoberpass (docs/research/transport.md, section 10)." }
+draws = { value = 30, status = "game design", source = "Example economy2_transport: with 30 draws from a Latin hypercube the cost of closing a link is within 5.4 % of that with 4,000 draws for 90 % of the links (100 independent draws: 8.7 %); far below the error of the model, and 50 draws would take 5/3 of the time." }
+seed = { value = 20261225, status = "game design", source = "Fixed, so that the routes are the same in every campaign." }
+other_kmh = { value = 55.0, status = "estimated", source = "Mean speed of lorries off the motorway; set after the first comparison (section 10)." }
+motorway_kmh = { value = 80.0, status = "published", source = "Speed limit for lorries on motorways." }
+
+# Freight model (`upstream-cli transport build`): tonnes between regions fall with exp(-km / b), b fitted to the distance classes of the statistics.
+[freight]
+road_decay_km = { value = [5, 8, 12, 16, 20, 25, 30, 40, 50, 65, 80, 100, 130, 170, 250, 400, 1000], status = "game design", source = "Values of b that are tried for every group of goods." }
+rail_decay_km = { value = [20, 30, 40, 50, 60, 80, 100, 130, 170, 250, 400, 1000], status = "game design", source = "As road_decay_km, fitted to the mean distance." }
+border_decay_km = { value = [100, 150, 200, 300, 500, 1000], status = "game design", source = "As road_decay_km for the trade over the border, fitted to the tonne-kilometres at home." }
+distance_spread = { value = 0.25, status = "estimated", source = "Spread of the trip lengths of a pair around the distance of its nodes, for the shares of the distance classes." }
+inside_km = { value = [15.0, 40.0], status = "estimated", source = "Trip length within a node by road and by railway." }
+least_kt = { value = 0.1, status = "game design", source = "Smaller flows of a pair and group are left out of the package." }
+
+# What a line withstands. water_years: flood that stops the ships. motorway_share: a road with at least this share of motorway counts as a motorway.
+[protection]
+main_years = { value = 100.0, status = "estimated", source = "Judgement: design level of motorways and main railways. No open list found." }
+other_years = { value = 30.0, status = "estimated", source = "Judgement: other roads and railways." }
+water_years = { value = 2.0, status = "estimated", source = "Shipping stops at the highest navigable water level, which by the definition of the Danube Commission is exceeded on 1 % of the ice-free days, about every year or two (from knowledge)." }
+motorway_share = { value = 0.8, status = "game design", source = "Class of a link of mixed roads." }
+
+[closures]
+# A flood closes a link when more than this many km in the open are under water beyond its protection.
+flood_km = { value = 0.2, status = "estimated", source = "Two cells of the 100 m flood maps." }
+# A debris flow in a unit hits a link with the chance 1 - exp(-rate x km in the open of the link in the unit).
+debris_per_km = { value = 0.02, status = "estimated", source = "June 2013: the rule was met in 66 units with 282 km of road and railway in the open, and five lines are known to have been hit, 0.018 per km (example economy2_transport). One event, and hits without a report are missing." }
+snow_3d_mm = { value = 95.0, status = "estimated", source = "Fitted to the closures of the Arlberg railway in the winters 2017/18 to 2020/21 (docs/research/transport.md, section 10). Held out: 1998/99 found, 2011/12 missed." }
+snow_min_elevation_m = { value = 1200.0, status = "published", source = "Schweizer et al. 2008: avalanches that reach a pass road; mean elevation of the unit." }
+least_open_km = { value = 0.2, status = "game design", source = "A link that has less in the open in a unit is not hit there." }
+# Days: every value has the same chance.
+snow_days = { value = [0.6, 1.1, 2.0, 2.5, 3.2, 4.5, 4.5, 5.0], status = "measured", source = "Eight closures of the Arlberg railway 1999 to 2021, dated from press reports (docs/research/transport.md, section 10)." }
+# Days: between the first two with equal chance on a logarithmic scale, or with the chance `long` between the last two (a destroyed line).
+debris_days = { value = { short = [1.0, 4.0], long = 0.05, long_days = [60.0, 110.0] }, status = "estimated", source = "No series of durations found. Known: 74 days (Felbertauern 2013, rockslide) and 102 days (Arlberg 2005)." }
+flood_days_road = { value = { short = [1.0, 6.0], long = 0.05, long_days = [60.0, 110.0] }, status = "estimated", source = "As debris_days; most reports of June 2013 speak of days." }
+flood_days_rail = { value = { short = [3.0, 14.0], long = 0.1, long_days = [60.0, 110.0] }, status = "estimated", source = "As debris_days; the line Kufstein to Salzburg was planned open after 10 days in June 2013." }
+flood_days_water = { value = { short = [2.0, 4.5], long = 0.0, long_days = [0.0, 0.0] }, status = "published", source = "DORIS list of closures: sections of the Danube closed for 2 to 4.5 days in June 2024." }
+# Sets of closed links that are routed in a season; the days of a further set count for the most similar one.
+most_sets = { value = 6, status = "game design", source = "Bounds the run time of a season." }

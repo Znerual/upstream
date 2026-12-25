@@ -22,7 +22,8 @@ or `--energy SOURCE`; build_region.energy_tables, install_energy), wetlands (pre
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
 fit), economy (the tables of the economic model in economy/ of the package; only with `[sources] economy` in region.toml or
-`--economy SOURCE`; build_region.install_economy), display (the game package in data/export/<name>/ or --out: 1 km display
+`--economy SOURCE`; build_region.install_economy), transport (the transport links in transport/ of the package; only with
+`[sources] transport` or `--transport SOURCE`; build_region.install_transport), display (the game package in data/export/<name>/ or --out: 1 km display
 terrain, national borders, units with their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
@@ -54,7 +55,8 @@ STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homoge
          "glacier_balance", "zones",
          "seeds", "sets", "validate", "population", "energy",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
-         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "display"]
+         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "transport",
+         "display"]
 
 
 def merged(base: dict, over: dict) -> dict:
@@ -1146,6 +1148,8 @@ class Country:
             br.install_energy(out, self.dir)
         if self.with_economy():
             br.install_economy(out, self.config["country"])
+        if self.with_transport():
+            br.install_transport(out, self.config["country"])
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
@@ -1157,6 +1161,16 @@ class Country:
         out = self.out or ROOT / "data/export" / self.name
         if self.with_economy() and (out / br.MANIFEST).exists():
             br.install_economy(out, self.config["country"], self.force)
+
+    def transport(self):
+        """Tables of the transport links (build_region.install_transport, opt-in), put into an existing package."""
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_transport() and (out / br.MANIFEST).exists():
+            br.install_transport(out, self.config["country"])
+
+    def with_transport(self) -> bool:
+        """Whether the country opted in to the transport links (`[sources] transport` in region.toml or `--transport`)."""
+        return "transport" in self.region["sources"]
 
     def with_economy(self) -> bool:
         """Whether the country opted in to the economic model (`[sources] economy` in region.toml or `--economy`)."""
@@ -1396,12 +1410,17 @@ def main() -> None:
     parser.add_argument("--economy", metavar="SOURCE",
                         help="opt in to the tables of the economic model (eurostat-figaro) without [sources] economy in "
                              "region.toml: steps economy and display")
+    parser.add_argument("--transport", metavar="SOURCE",
+                        help="opt in to the tables of the transport links (gip-eurostat) without [sources] transport in "
+                             "region.toml: steps transport and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     if args.energy:
         country.region["sources"]["energy"] = args.energy
     if args.economy:
         country.region["sources"]["economy"] = args.economy
+    if args.transport:
+        country.region["sources"]["transport"] = args.transport
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     country.threads, country.batch = args.threads, args.batch
     if args.validation_folder:

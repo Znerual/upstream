@@ -286,6 +286,11 @@ Root mean square error of the level 2011 to 2025, percent, every path set to the
 - **For the player**: the quote names the cost at the prices of 2020 and the change since, with a link to the page `price:<kind>` (parts of the cost), which leads to `prices` (wages, prices, the building price of every tenth year, and how much of it comes from
   the output per person). The budget window has the same link and tooltips. `CostState::history` keeps the levels of every year.
 
+## 5d. Transport links (`transport/`, not used yet)
+
+Corridors of road, railway and Danube, the freight on them, and closures by floods, debris flows and snow. The code and the opt-in step `transport` of the pipeline exist; nothing calls them in a season.
+Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 12.
+
 ## 6. Firms (`firms.rs`)
 
 Every state and section with balance-sheet data (C, F, G, H, I, J, L, M, N) has 40 sample firms, plus the named ones. In percent of the balance sheet and per quarter:
