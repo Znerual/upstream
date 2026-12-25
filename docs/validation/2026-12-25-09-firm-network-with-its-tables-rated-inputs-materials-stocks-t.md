@@ -47,8 +47,36 @@ In the passive campaigns of entry 2026-12-25-07 potential output with the firm n
 
 The size is that of one rule. A shortage of the water of a sector gives an output gap of `gdp_share x sensitivity x unserved share` (`economy::output_gap`); for agriculture that is 0.10 x 0.7 = 0.07 when the whole demand is unserved. A gap above `shortage_threshold` (0.001) leaves `shortage_scar_share` (0.1) of its excess as a scar on potential output (`links::step_capital`): 0.1 x (0.07 - 0.001) = 0.0069. The scar fades by 95 % in two years, that is by a factor of 0.05^(1/8) = 0.69 a season. Both figures are what the campaigns show. A whole season of irrigation unserved in autumn, when there is almost no irrigation, is the defect that the transport work found: `SeasonSummary::shortage_frac` took a rounding residue of the demand, which no source can serve, for a demand unserved in full (fixed on main in 739e188, entry 2026-12-25-60: demand up to 1e-12 of all water requested, at least a millilitre, is no demand). Whether an autumn has a residue depends on the course of the campaign, so the firm network moved the autumn and did not cause it.
 
-Not a threshold in the water or population coupling of the economic model, and nothing to fix on this branch. The campaigns of section 3 run on main with the fix: RESIDUE.
+Not a threshold in the water or population coupling of the economic model, and nothing to fix on this branch. The campaigns of section 3 ran on main with the fix: in all six pairs potential output with the firm network stays within 0.009 % of the default in every season, and no season differs by 0.3 % or more.
 
 ## 3. Campaigns
 
-CAMPAIGNS
+Six pairs to 2100 on main 00c2399 with the Austria package of main (transport links on): the default against `net`, that is `firm_network = true` (now with `chains.capacity_bound`), `shocks.critical_by_rating` and `shocks.stock_by_materials`. 291 seasons of the economic model each.
+
+| | passive 1 | passive 2 | passive 3 | steady 1 | steady 2 | steady 3 |
+|---|---|---|---|---|---|---|
+| Score 2050 and 2100, default and `net` | 48.6, 48.5 both | 50.6, 49.8 both | 49.3, 48.9 both | 57.5, 58.9 both | 57.3, 58.7 both | 57.6, 58.6 both |
+| GDP of `net` over the default, mean of the seasons | +0.010 % | +0.013 % | +0.006 % | +0.011 % | +0.011 % | +0.006 % |
+| Worst and best season | -0.01 %, +0.18 % | -0.37 %, +0.20 % | -0.11 %, +0.17 % | -0.01 %, +0.18 % | -0.37 %, +0.20 % | -0.10 %, +0.17 % |
+| Named firms failed, default and `net` | 65, 65 | 96, 95 | 84, 83 | 67, 67 | 93, 93 | 84, 84 |
+| Of them closed as a whole (rises of the closed share) | 13 | 30 | 31 | 14 | 29 | 32 |
+| Most closed output of followed firms over that of the country | 0.008 % | 0.73 % | 0.13 % | 0.008 % | 0.73 % | 0.13 % |
+| Seasons with deliveries lost to a failed firm | 0 | 3 | 2 | 0 | 3 | 2 |
+| Most that a customer loses of a season | 0 | 22.0 % | 10.3 % | 0 | 22.0 % | 10.3 % |
+| Sum of these losses over the run, share of one season of the country | 0 | 0.0045 % | 0.0016 % | 0 | 0.0045 % | 0.0016 % |
+
+**What a firm case looks like now.** The largest case is a firm with 0.73 % of the output of the country that closes as a whole in spring 2040 (seed 2). Against the default, where the same failure costs its group the mean of 30 %, GDP is 0.37 % lower in that season and 0.30 % in the next, level in the third, and 0.02 to 0.06 % higher for two years after. The firm layer takes the value added of the firm from its group (0.36 % of the value added of the country) and gives it back at `recovery_per_quarter`. In the solver the customers live on their stocks for two seasons; from the third season the competitors deliver more than the firm still misses, 0.24 to 0.26 % of the value added of the country, which is the firm's part and the refill of the stocks of its customers. That the later surplus is the refill is read from the code of the orders (`(stock - store) / refill`), not measured apart. Over the eleven seasons the case costs 0.42 % of the output of a season. A failed firm that is continued costs nothing, where the default books 30 % of it: this is the +0.17 to +0.20 % of the best seasons. Before this branch the firm layer weighed a firm by output; it now takes the value added (`Firms::named_value`), which moved the case by 0.01 points.
+
+**Rated inputs and materials stocks in a campaign.** In the seasons with a direct loss above 0.1 % of output the whole loss is 0.989 to 0.994 times the direct one in the default and 0.992 to 0.999 with the rules: floods and droughts of a season do not exhaust stocks of 8 to 67 days either. The rules matter for the firm cases and for long closures, not for the usual season.
+
+**Run time.** The solver takes 1.35 ms a season without a followed firm and 3.0 or 5.4 ms with one or two (entry 2026-12-25-07). In the three passive runs that shared the machine, the season took 2,919 ms on average in the default and 2,928 ms with the firm network (seed 1); the other pairs ran under different load and their times, 2.3 to 4.5 s, say nothing. A campaign to 2100 gains at most about 2 s.
+
+## 4. Recommendation
+
+Make the firm network (`firm_network = true` with `chains.capacity_bound`), `shocks.critical_by_rating` and `shocks.stock_by_materials` default content of the economic model for Austria; leave `shocks.stock_by_product` off.
+
+- Realism. A failed large firm is a case, closed or continued, and no longer 30 % of every failure; the Why page and the news can name it. Which inputs stop an industry comes from published ratings in place of "every good above 0.1 % of the cost", and the stock of a manufacturing industry from a measurement in place of one figure. None of this is tuned to a target; the factor of Diem et al. (1.24) was not used.
+- What it is not. The links between the firms are synthetic and their shares are drawn, not measured; the ratings are for the United Kingdom and the stocks for the United States. A customer misses deliveries in 0 to 3 of 291 seasons, so the network shows cases and does not move the country: the mean GDP differs by 0.006 to 0.013 %.
+- Scores are unchanged to the first decimal in all six pairs. Run time: about 3 ms of 2.9 s a season.
+
+The default flip is the last commit of the branch and can be reverted alone.
