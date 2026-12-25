@@ -35,7 +35,7 @@ impl UpstreamActions {
         let weekly = rules.weekly(&state.items, season);
         let mut items: Array<VarDictionary> = Array::new();
         for (i, w) in state.items.iter().zip(&weekly).rev() {
-            let Some(t) = news::story(rules, i) else {
+            let Some(t) = news::story(c.config(), i) else {
                 continue;
             };
             let mut x = VarDictionary::new();

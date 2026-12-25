@@ -1210,6 +1210,30 @@ fn historic_news_fire_by_season_and_gate_and_discount_research() {
     );
 }
 
+/// With the simulated news on, the strongest items of a season stand on the front page, with their texts and a date.
+#[test]
+fn simulated_news_are_printed_beside_the_historic_ones() {
+    let (mut c, mut g) = campaign();
+    let table = include_str!("../../../../regions/common/news.toml");
+    c.cfg.news = upstream_game::news::rules::parse(table, "enabled = true").unwrap();
+    c.state.next_election_season = c.state.season + 2;
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+    }
+    let page = c.news_pages().iter().find(|p| {
+        let mut stories = p.ids.iter().filter_map(|id| c.news_story(&g, id));
+        stories.any(|s| s.label == "Election")
+    });
+    let page = page.expect("page of the election");
+    for id in &page.ids {
+        let s = c.news_story(&g, id).unwrap();
+        assert_eq!(c.news_headline(id).as_deref(), Some(s.headline.as_str()));
+        assert!(!s.effects.is_empty() && !s.deck.contains('{'));
+        let year: i32 = s.date[..4].parse().unwrap();
+        assert!((page.year - 1..=page.year).contains(&year), "{}", s.date);
+    }
+}
+
 /// Passive player on a package, reported per decade: budget and debt, supply (served share,
 /// public and total delivery), health (cases, deaths per 100,000), ecology index, energy (demand,
 /// hydropower against its reference, thermal, imports), the Day Zero countdown, the highest

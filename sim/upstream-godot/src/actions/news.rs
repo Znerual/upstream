@@ -72,7 +72,7 @@ impl Campaign {
     fn news_item(&self, id: &str) -> Option<(&news::Item, news::Story)> {
         let id: u32 = id.strip_prefix(ITEM)?.parse().ok()?;
         let item = self.state.news.as_ref()?.items.iter().find(|i| i.id == id);
-        item.and_then(|i| Some((i, news::story(self.cfg.news.as_ref()?, i)?)))
+        item.and_then(|i| Some((i, news::story(&self.cfg, i)?)))
     }
 
     /// Headline of a story for the archive.

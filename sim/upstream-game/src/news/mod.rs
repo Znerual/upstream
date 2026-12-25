@@ -63,6 +63,10 @@ pub struct Item {
     pub unit: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Named firm (index in its table) and its generation. The name is looked up when it is shown, so that the switch to
+    /// generated names also covers old saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firm: Option<(u32, u16)>,
     /// The newspaper printed it.
     pub printed: bool,
 }
@@ -109,6 +113,7 @@ struct Fact {
     count: u32,
     unit: Option<u32>,
     name: Option<String>,
+    firm: Option<(u32, u16)>,
 }
 
 fn fact(kind: &'static str, size: f64) -> Fact {
@@ -118,6 +123,7 @@ fn fact(kind: &'static str, size: f64) -> Fact {
         count: 1,
         unit: None,
         name: None,
+        firm: None,
     }
 }
 
@@ -184,9 +190,13 @@ impl Rules {
     }
 }
 
-/// The texts of an item; `None` for a kind that the table does not have.
-pub fn story(rules: &Rules, item: &Item) -> Option<Story> {
-    let k = rules.kind(&item.kind)?;
+/// The texts of an item; `None` for a kind that the table does not have, and for a firm without the economic model.
+pub fn story(cfg: &Config, item: &Item) -> Option<Story> {
+    let k = cfg.news.as_ref()?.kind(&item.kind)?;
+    let name = match item.firm {
+        Some((firm, generation)) => economy2::model(cfg)?.firm_name(firm as usize, generation).0,
+        None => item.name.clone().unwrap_or_default(),
+    };
     let size = if item.size >= 10.0 {
         format!("{:.0}", item.size)
     } else {
@@ -199,7 +209,7 @@ pub fn story(rules: &Rules, item: &Item) -> Option<Story> {
                 "{unit}",
                 &item.unit.map_or(String::new(), |u| u.to_string()),
             )
-            .replace("{name}", item.name.as_deref().unwrap_or_default())
+            .replace("{name}", &name)
     };
     Some(Story {
         label: k.label.clone(),
@@ -286,15 +296,16 @@ fn facts(
             if let Some(p) = &r.prices {
                 out.push(fact("prices", p.inflation));
             }
-            if let Some(f) = r.failed.iter().max_by(|a, b| a.share.total_cmp(&b.share)) {
-                out.push(named(
-                    "failure",
-                    100.0 * f.share,
-                    r.failed.len(),
-                    f.name.clone(),
-                ));
-                if let Some(name) = successor(m, st, &f.name) {
-                    out.push(named("entry", 100.0 * f.share, r.failed.len(), name));
+            let largest = r.failed.iter().max_by(|a, b| a.share.total_cmp(&b.share));
+            if let Some((f, (i, next))) =
+                largest.and_then(|f| Some((f, successor(m, st, &f.name)?)))
+            {
+                for (kind, generation) in [("failure", next - 1), ("entry", next)] {
+                    out.push(Fact {
+                        count: r.failed.len() as u32,
+                        firm: Some((i as u32, generation)),
+                        ..fact(kind, 100.0 * f.share)
+                    });
                 }
             }
         }
@@ -310,12 +321,12 @@ fn facts(
     out
 }
 
-/// Name of the firm that took the place of the failed firm `name`.
-fn successor(m: &economy2::Model, st: &CountryState, name: &str) -> Option<String> {
+/// Index of the failed firm `name` in the table of the named firms, and the generation that took its place.
+fn successor(m: &economy2::Model, st: &CountryState, name: &str) -> Option<(usize, u16)> {
     let generation = &st.economy2.as_ref()?.firms.generation;
     let i = (0..generation.len())
         .find(|&i| generation[i] > 0 && m.firm_name(i, generation[i] - 1).0 == name)?;
-    Some(m.firm_name(i, generation[i]).0)
+    Some((i, generation[i]))
 }
 
 /// Writes the news of `season`, at the end of its turn: changes only `st.news`. `None` when the game does not run the news.
@@ -372,6 +383,7 @@ pub fn step(
             count: f.count,
             unit: f.unit,
             name: f.name,
+            firm: f.firm,
             printed: false,
         };
         s.next_id += 1;

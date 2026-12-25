@@ -54,6 +54,7 @@ fn items_share_the_attention_of_a_week() {
         count: 2,
         unit: Some(3),
         name: None,
+        firm: None,
         printed: true,
     };
     let one = r.weekly(std::slice::from_ref(&item), 4)[0];
@@ -63,7 +64,7 @@ fn items_share_the_attention_of_a_week() {
     // Something is left in the next season, nothing after three.
     assert!(r.weekly(std::slice::from_ref(&item), 5)[0][0] > 0.0);
     assert_eq!(r.weekly(std::slice::from_ref(&item), 7)[0], [0.0; WEEKS]);
-    let s = story(&r, &item).expect("story");
+    let s = story(&with_news(test_config()), &item).expect("story");
     assert_eq!(s.headline, "Flood hits unit 3");
     assert!(s.deck.contains("700 million") && !s.story.contains('{'));
 }
@@ -111,7 +112,7 @@ fn news_report_and_change_nothing() {
         let s = st.news.as_ref().expect("state");
         assert!(s.items.iter().any(|i| i.kind == "shortage" && i.printed));
         for i in &s.items {
-            let text = story(on.news.as_ref().expect("rules"), i).expect("story");
+            let text = story(&on, i).expect("story");
             assert!(!format!("{text:?}").contains("{size}"));
         }
     }
@@ -124,6 +125,36 @@ fn a_saved_state_continues_the_news() {
     for (a, b) in play(&cfg, &long[19].state, 20).iter().zip(&long[20..]) {
         assert_eq!((&a.state, &a.news), (&b.state, &b.news));
     }
+}
+
+/// The switch to generated names covers items that are already in a save.
+#[test]
+fn names_of_firms_follow_the_switch() {
+    use crate::economy2::rules::FirmNames;
+    let item = Item {
+        id: 0,
+        kind: "failure".into(),
+        season: 0,
+        day: 0,
+        peak: 1.0,
+        size: 5.0,
+        count: 1,
+        unit: None,
+        name: None,
+        firm: Some((0, 0)),
+        printed: true,
+    };
+    let headline = |names| {
+        let cfg = with_news(config(|r| r.firms.names.value = names));
+        let real = economy2::model(&cfg).expect("model").tables.firms[0]
+            .name
+            .clone();
+        (story(&cfg, &item).expect("story").headline, real)
+    };
+    let (shown, real) = headline(FirmNames::Real);
+    assert!(shown.contains(&real));
+    let (shown, real) = headline(FirmNames::Generated);
+    assert!(!shown.contains(&real) && !shown.contains('{'));
 }
 
 #[test]
