@@ -861,5 +861,5 @@ sections. The record has passenger trains only, and none in Austria. The final v
 | All causes, now | 3.1, 1, 11, 35 | 1.9, 0, 9, 27 | 2.5, 0, 8, 33 | 5.1, 1, 19, 68 |
 | Avalanche danger | 2.0, 0, 9, 27 | 0.5, 0, 3, 11 | 0 | 0.9, 0, 6, 12 |
 
-- The loss grows although fewer lines close: slow lines are a small cost on many days. GDP changes by at most 0.01 % in a season without decisions. In the campaign with decisions the loss goes from 8.0 to 11.9 million EUR a year; GDP drifts by up to 0.18 %, because small differences change what is decided later. The scores stay (48.5 and 58.9).
+- The loss grows although fewer lines close: slow lines are a small cost on many days. GDP changes by at most 0.01 % in a season without decisions. In the campaign with decisions the loss goes from 7.7 to 11.9 million EUR a year; GDP drifts by up to 0.18 %, because small differences change what is decided later. The scores stay (48.5 and 58.9).
 - **Autumn is the season with most closures**, by floods. It still has too much avalanche danger against the cadastre (section 18). One seed is one course of the weather: the largest seasons are single floods.
