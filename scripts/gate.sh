@@ -3,8 +3,9 @@
 # the result of each, and the exit code is 0 only when all passed. Logs: data/logs/gate/<stage>.log.
 # Usage: scripts/gate.sh fast                       while working on a change: format, clippy, the Rust tests without the slow
 #                                                   tier; the pipeline checks only if pipeline/ differs from main, the quick
-#                                                   frontend checks (frontend/check.sh fast) only if frontend/ does, the slow
-#                                                   tier only if sim/upstream-gpu/ does
+#                                                   frontend checks (frontend/check.sh fast) only if frontend/ does, with the
+#                                                   sound check only if the sounds or their code do, the slow tier only if
+#                                                   sim/upstream-gpu/ does
 #        scripts/gate.sh merge [--changed-results]  before a merge into main: the same for everything, the slow tier, every
 #                                                   step of frontend/check.sh, and the save identity against main
 #        scripts/gate.sh identity [--changed-results]   the save identity alone
@@ -45,6 +46,10 @@ stage() {
 }
 # Whether the branch or the working tree differs from main in one of the folders.
 touches() { [[ -n "$(git diff --name-only "$base" -- "$@")$(git ls-files --others --exclude-standard -- "$@")" ]]; }
+
+# What the sound check (74 s in real time) depends on.
+sound=(frontend/assets/audio frontend/assets/music frontend/scripts/audio.gd frontend/scripts/music.gd
+    frontend/scripts/audio_checks.gd scripts/fetch_audio.py scripts/make_sounds.py scripts/ambience_sources.cfg)
 
 # The library, the program and the integration tests; not the examples, which clippy checks.
 tests() { cargo test --workspace --tests -- --test-threads="$threads"; }
@@ -125,7 +130,11 @@ if [[ $tier != identity ]]; then
 fi
 if [[ $tier == fast ]]; then
     if touches pipeline; then stage pipeline scripts/check_pipeline.sh; fi
-    if touches frontend; then stage frontend frontend/check.sh fast; fi
+    if touches "${sound[@]}"; then
+        stage frontend frontend/check.sh fast audio
+    elif touches frontend; then
+        stage frontend frontend/check.sh fast
+    fi
     if touches sim/upstream-gpu; then stage slow slow_tests; fi
 elif [[ $tier == merge ]]; then
     stage slow slow_tests
