@@ -1,13 +1,14 @@
-# Avalanche danger from a layered snow cover (roadmap item 29, phase 1)
+# Avalanche danger, release and closed links from a layered snow cover (roadmap item 29, phases 1 and 2)
 
 State: built, **switched off** (`enabled = false` in `regions/austria/avalanche.toml`). It gives a danger level for every warning region and
-winter day. Nothing in the game reads it yet: no damage, no closure, no view. Research, sources and tests: `docs/research/avalanche.md`.
+winter day, and the transport links that avalanches close (`SeasonReport::avalanches`). The transport model does not read them yet; no damage, no view. It stays off because the release law failed the test of the great winters. Research, sources and tests: `docs/research/avalanche.md`.
 
 | Path | Content |
 |---|---|
 | `sim/upstream-sim/src/avalanche/mod.rs` | Cells, weather on slopes, drift, regions, `Avalanches::run`, snapshot |
 | `avalanche/column.rs`, `sun.rs`, `fast.rs` | Snow of one slope and its stability; sun on slopes; exponential and logarithm with the same bits everywhere |
 | `avalanche/danger.rs` | Features and the fitted law of the danger level |
+| `avalanche/release.rs` | Release law, clusters, events on transport links |
 | `avalanche/terrain.rs`, `sim/upstream-cli/src/avalanche_cmd.rs` | Offline: tables of a package from rasters |
 | `pipeline/avalanche_tables.py` | Offline: brings terrain, units, warning regions and mapped paths onto one grid |
 | `sim/upstream-godot/src/avalanche_game.rs` | Switch, tables, weather of the season, `SeasonReport::avalanches` |
@@ -47,28 +48,37 @@ without the model loads with the switch on; the winter so far is then computed f
 |---|---|
 | `cells.csv` | unit, band, height, wind factor of the crest, release terrain by aspect |
 | `regions.csv`, `region_cells.csv` | warning regions (EAWS micro regions, 140 with release terrain) and their release terrain by cell |
+| `release_units.csv` | warning region group of the unit and the Gumbel law of its largest snowfall sums of 15 and 30 days (`upstream-cli avalanche extremes`, from the weather record of the package) |
+| `link_release.csv` | share of the release terrain of a unit from which avalanches reach a link (`upstream-cli avalanche links`) |
 | `wind_rose.csv` | share of the snow transport by the direction the wind comes from |
-| `paths.csv`, `path_cells.csv` | mapped avalanche paths of the control service and the release terrain inside each, by cell and aspect. **For phase 2; not read yet** |
+| `paths.csv`, `path_cells.csv` | mapped avalanche paths of the control service and the release terrain inside each, by cell and aspect. Not read by the game |
+
+The two release tables need the transport step before (`transport/inputs/link_points.csv`). Without them the model gives danger levels only.
 
 The raw folders are `data/raw/eaws-regions/` and `data/raw/wlv-avalanche/` (names in `regions/austria/avalanche.toml`), besides the surface model and ERA5-Land. Without the file of
 the paths the two path tables are empty and everything else stays the same: release terrain always comes from the terrain, so a country without mapped paths works.
 
-## 4. Interface for phase 2 (release and reach)
+## 4. Release and reach
 
-`Avalanches::run` hands over a `Day` per day: `regions` (level, score, means, three-day snowfall) and `cells` in the order of
-`Avalanches::cells()`. A `CellDay` has the new snow, the rain and, by aspect, the drift deposit and the stability (natural, with a skier, persistent
-layer, wetness, depth). `path_cells.csv` ties a mapped path to cells and aspects.
+`Release::step` takes the cells of a day (`CellDay::means`) and returns the links that avalanches close.
 
-The transport links take events, not probabilities. On the branch game/transport-4 (read on 2026-12-25, not merged) `economy2/transport/closures.rs` has the cause
-`Avalanche` and `LinkTrigger { day, link, cause, days: Option<f64> }`. Phase 2 therefore has to give **one event for every link and day with a release that reaches it**; `days` is the
-duration if the size is known, `None` lets the transport model draw it as for snow. The draws belong to the avalanche model (winter, storm and region factors
-are shared between links).
+1. **Rate** of a unit with more than 2 km2 of release terrain, November to April: log-linear in 16 features (snowfall of 1, 3 and 30 days, depth, season, rain, wetness, stability, persistent layers, local return periods of 15 and 30 days,
+   their product with the new snow, share of the country in an extreme situation), the area and the province.
+2. **Clusters:** gamma factors with mean 1 for the winter, for five days in the country and for five days in a group of warning regions.
+3. **Reach:** share of the release terrain inside the mapped paths that the link crosses in the open. In paths above 10 km2, and without mapped paths, tracks down the steepest way to the angle alpha = 0.946 beta - 0.83 degrees (Lied et al. 1995).
+4. **Closure:** 4.5 for each avalanche that reaches the line, set on the Arlberg railway.
+
+Draws depend on the seed, the date, the group and the name of the link only: the number of threads, the order of links and further links change none of them. The state is the snowfall of 30 days by unit; it is in the optional group
+`avalanche_release` of a save.
+
+**Into the transport model.** `SeasonDanger::closures` holds (day of the season, name of the link). On the branch game/transport-4 (not merged) each becomes a `LinkTrigger { day, link, cause: Avalanche, days: None }`; `None` lets the transport model draw the duration
+from its recorded list. While this model is on it replaces the snow rule of the links, because the record does not support two causes (`docs/research/avalanche.md`, section 15).
 
 ## 5. Tests
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and
 Yamanoi and Endo (2002); radiation against example 8 of FAO-56; a season in one call and in single days, and a restored model, give the same bits; the
-basin is identical with and without the model.
+basin is identical with and without the model. Release: the return period of a Gumbel law, mean and variance of the gamma draws, frequency and clustering of closures, a restored release draws the same, reach of a slope by hand.
 
 ## 6. Limits
 
@@ -76,7 +86,9 @@ basin is identical with and without the model.
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
 - Levels 4 and 5 are one level. Level 4 is found on 58 % of its days, with 55 % false alarms, about as well as by the bulletin of the day before.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
-- No release, size, reach, forest or defence structures. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game.
+- The release law gives 2 of 7 held-out great winters within a factor of 2 (5 were required): winters without a long accumulation of snow come out 3 to 6 times too small.
+- The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
+- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game.
 
 ## 7. Cost
 

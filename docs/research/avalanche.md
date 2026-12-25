@@ -1,6 +1,6 @@
 # Avalanches from a layered snowpack and wind drift: research, data, design and prototype
 
-State: phase 0 (sections 1 to 10), phase 0b (sections 11 and 12) and the Rust core of phase 1 (section 13) finished 2026-12-25. Section 1 was committed before any
+State: phase 0 (sections 1 to 10), phase 0b (sections 11 and 12) and the Rust core of phase 1 (section 13) finished 2026-12-25; phase 2 (sections 14 and 15): release and reach built, the test of the great winters **failed again**. Section 1 was committed before any
 model result was compared with a record (commit e080d1f), section 11 before the comparisons of phase 0b (7132d73).
 
 ## Summary
@@ -22,6 +22,9 @@ model result was compared with a record (commit e080d1f), section 11 before the 
   rank correlation is better (0.55 against 0.50). Clustered draws and a better law are still too low for the great winters: 3 of 7 held-out winters
   within a factor of 2, 5 were required. **Failed**; the release law stays open for phase 2. The wind factor from terrain passed.
   Every constant is now checked in its paper or marked as an estimate (section 12).
+- **Phase 2:** the snowfall of the game is not too low in the great winters, so the input is not the cause. A release law with local return periods
+  over 15 and 30 days brings 1998/99 into place when that winter is left out (155 against 138 unit days), but only 2 of 7 held-out great winters are within a factor
+  of 2. **Failed**; the model stays off. Closures of the Arlberg railway come with the right frequency, which was set, but not on better dates than with the snow rule (section 15).
 
 ## 1. Test protocol, fixed before the comparison
 
@@ -96,6 +99,11 @@ frequencies in the fit winters are right. (4) A yes/no rule cannot fill four lev
 | Road closures | Schweizer, Mitterer and Stoffel 2008, ISSW Whistler | tables and discussion | Three-day snow finds 75 to 100 % of the avalanches that reached the road, with over 90 % false alarms |
 | Runout by angle | Lied and Bakkehoi 1980; AvaFrame com2AB | search summary | Reach from the slope angle; Austrian calibration exists |
 | Threshold wind, transport rate, shear strength, skier stress, wet snow | Li and Pomeroy 1997; Pomeroy 1991; Jamieson and Johnston 1998, 2001; Monti et al. 2016; Yamanoi and Endo 2002 | the equations and tables used (phase 0b) | See section 12. The rate of Tabler used in phase 0 was not found in a source and is replaced |
+| Predictor of extreme avalanches | Schweizer et al. 2009, Cold Reg. Sci. Technol. 59, 234 | sections 3 to 5 | February 1999: three-day sums below 10 years, avalanches about 100 years; critical snowfall is 2 to 5 times more frequent than the avalanche |
+| Winter 1998/99 | Bruendl et al. 2019, WSL Berichte 76 | p. 34 ff. | Sum of 30 days 5.5 to 7.5 m of new snow, 80 to 100 years |
+| January 2019 in Austria | Control service, event documentation 2019 | section 2.3 | Three-day sums not remarkable, sum of the whole period extraordinary; the record is not complete |
+| Share of active release areas | Hafner et al. 2024, ISSW | results | Grisons: 19 % in 1999, 16 % in 2018, 8 % in 2019 |
+| Reach by angle in the Austrian Alps | Lied et al. 1995, in Oller et al. 2021, J. Glaciol. 67 | table 1 | alpha = 0.946 beta - 0.83 degrees, deviation 1.5 degrees, 80 paths |
 
 SNOWPACK and Alpine3D (LGPL), RAMMS (commercial) are references only. No code was copied.
 
@@ -460,3 +468,96 @@ Also given, for information: the same for the four great development winters whe
 
 **Closures.** The Arlberg record (eight closures, all seen) is compared with (a) the snow rule of 95 mm, (b) avalanches alone, (c) both. The snow rule stays only if it adds closures that (b)
 misses without more false alarms.
+
+## 15. Phase 2: results
+
+### Input: not too low
+
+Cells above 1,500 m, by elevation band. The first number of the game is the raw snowfall, the second with the snowfall correction of the package.
+
+| Period | Reference | Reference, mm | Game, mm | Correlation |
+|---|---|---|---|---|
+| 20 January to 28 February 1999 | SNOWGRID-CL, gain of snow | 204, 223, 195 | 207, 221, 216; 265, 284, 277 | 0.92 |
+| the same, largest tenth | | 488 | 440; 565 | |
+| 25 December 2018 to 20 January 2019 | SNOWGRID-CL | 163, 166, 137 | 164, 160, 152; 211, 206, 195 | 0.91 |
+| the same, largest tenth | | 362 | 316; 405 | |
+| 1999, 25 stations | gauges | 246 | 338 | |
+| 2019, 25 stations | gauges | 158 | 248 | |
+
+At the stations the game has 1.36 times the snowfall of the gauges with the correction and 1.06 times without; gauges catch too little snow in wind. The extremes of three days are 87 against 60 mm. Against new snow
+read on the board the game has 0.93 mm of water per cm, a usual density. **The forcing does not explain the missing avalanches, and no correction was made.**
+
+### Release law
+
+Loss of the left-out development winters with the clustering; lower is better. "Complete" means that the completeness of the record by decade and province is fitted, and that winters in which 40 % of
+the release terrain has a 30-day sum above 10 years count as fully recorded.
+
+| Law | Plain | Complete |
+|---|---|---|
+| snowfall | 4492.7 | 4409.6 |
+| + layers of this model | 4492.9 | 4389.8 |
+| + local return periods of 15 and 30 days | 4439.7 | 4365.0 |
+| + new snow on a filled terrain | 4440.8 | 4358.0 |
+| + extent (chosen) | 4438.5 | **4355.7** |
+| the chosen one without the layers | | 4367.4 |
+
+The local return periods are the largest gain. The layers now add something, which they did not in phase 0. The limit of 40 % was set after its table had been seen, and its gain rests on two winters.
+
+**Second look at the 12 held-out winters, once** (median and 90 % spread of the draws, unit days):
+
+| Great winter | Record | Law | Within a factor of 2 | In the spread |
+|---|---|---|---|---|
+| 1950/51 | 172 | 31 (10 to 84) | no | no |
+| 1953/54 | 58 | 14 (4 to 38) | no | no |
+| 1969/70 | 74 | 146 (50 to 403) | yes | yes |
+| 1974/75 | 78 | 120 (43 to 296) | yes | yes |
+| 1983/84 | 72 | 22 (6 to 52) | no | no |
+| 1987/88 | 63 | 22 (7 to 57) | no | no |
+| 2008/09 | 143 | 37 (12 to 89) | no | no |
+
+| Test | Required | Phase 0b | Phase 2 | Outcome |
+|---|---|---|---|---|
+| great winters within a factor of 2 | 5 of 7 | 3 | **2** | **failed** |
+| all twelve in the 90 % spread | 10 of 12 | 8 | **7** | **failed** |
+
+Development winters when left out: 1998/99 155 against 138 (45 to 435), 2018/19 86 against 192 (28 to 247), 2005/06 18 against 68 and 2011/12 15 against 38, both outside the spread.
+
+**Reading.**
+
+- This is not bad luck. With the scatter of this law a true law would pass the first line with a chance of 70 % and the second with 89 %; two or fewer of seven come with 2 %.
+- There are two kinds of great winters. In 1969/70, 1974/75, 1998/99 and 2018/19 snow piled up over a month in much of the country, and the law gives large numbers. In 1950/51, 1953/54, 1983/84, 1987/88 and 2008/09 the snowfall of
+  the game over 30 days is not exceptional in more than a fifth of the terrain (0 to 19 %), and the record has 3 to 6 times what the law gives. Single storms of a few days, wind, a weak layer that this model does not have, or
+  a better record of those winters can be the reason; the data here do not tell them apart.
+- The completeness of the cadastre changes by decade: 29 to 66 unit days in an ordinary winter of the 1960s to 1980s, 1 to 20 since the 1990s. A law that is fitted to this record learns the record.
+- **The evidence is thin.** There are 11 great winters in 73 years, all seen by now. Four of them went into the fit. Further rounds on the same winters would fit the test, so none was made.
+  Only new winters, or an independent record (the Swiss one, or closures of roads), can decide.
+
+The law that ships in the region table is fitted on all development winters, uses the EAWS warning regions in place of the ODbL ones, and leaves out three features of small weight.
+
+### Reach and exposure
+
+A link in the open every 50 m (tunnels taken out) against 8,527 mapped paths. The rate of a unit counts with the share of its release terrain inside the paths that the link crosses. 71 fully built paths are left out.
+
+- **Mapped paths larger than 10 km2 are collections** (the largest, 37 km2, runs along the Karawanken and "threatened" the whole tunnel road there). In them, and in countries without mapped paths, tracks from the release terrain count: down the steepest way until the line back to the
+  start is flatter than alpha.
+- 23 of 135 links are reached: release terrain above the Felbertauern road 23.7 km2, Arlberg road 14.6, Arlberg railway 13.6, Fern pass roads 9.5 each, Murau road 8.9, Tauern railway 7.1.
+- **Tracks against mapped paths:** 42 links and 277 km2 against 23 links and 105 km2; rank correlation 0.75. Without mapped paths the exposure is about 2.7 times too high, because the track knows no forest, no size and no small avalanches that stop
+  early. A country that needs the fallback must set its own ratio of closures.
+- Hardly any path states how far it is built up (23 partly, 1 fully among those at the links), and galleries are in the network data only as pieces below ground. Protection is therefore in the ratio below, not per path.
+
+### Closures of the Arlberg railway
+
+Eight dated closures (1999, three in 2011/12, two in 2017/18, 2019, 2021).
+
+| Rule | Found of 8 | of 3 in 2011/12 | False alarms in the six winters | Closures a winter | Days a winter |
+|---|---|---|---|---|---|
+| snow, 95 mm in three days | 4 | 0 | 1 | 0.65 | 1.9 |
+| avalanche rate above a limit, same frequency | 4 | 0 | 3 to 4 | 0.7 | 1.5 to 1.6 |
+| either of both | 4 | 0 | more | 0.95 | |
+| avalanche rate, limit at 1.3 a winter | 6 | 2 | 9 | 1.3 | |
+
+- By the protocol **the record does not support two causes**: together they find no further closure and give more false alarms. While the avalanche model is on, it replaces the snow rule of the links; while it is off, the snow rule stays.
+- The avalanche rate is **not better at the dates** than the snow rule. What it adds is a cause, a place (only links under slopes) and clusters, not skill.
+- The law expects 0.19 avalanches a winter onto the line. The railway is closed on a warning more often than it is hit, so the ratio is set to **4.5 closures for each avalanche**, which gives 0.73 closures a winter in 20 draws of 63 winters. With the recorded mean duration of 2.9 days
+  that is about 2 days a winter. The frequency is thus a calibration and no test. Most closures fall in 1981/82, 1998/99, 1991/92 and 1967/68 (2.4 to 1.8 in the mean).
+- The same ratio on the other links, with no record to check it: Arlberg road 0.73 closures a winter, Felbertauern road 0.49, the rest 0.15 and less.
