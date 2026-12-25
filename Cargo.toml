@@ -14,3 +14,8 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# The simulation itself: most of the time of the tests is spent in its loops. The other workspace crates stay unoptimised,
+# because a rebuild of them after a small change would take seven times the processor time (docs/testing.md).
+[profile.dev.package.upstream-sim]
+opt-level = 1
