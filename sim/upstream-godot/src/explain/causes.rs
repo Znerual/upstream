@@ -24,6 +24,7 @@
 
 mod outage;
 pub(super) mod prices;
+pub(super) mod transport;
 
 use std::collections::BTreeMap;
 
@@ -31,7 +32,7 @@ use upstream_game::{
     data::Driver,
     economy2::{
         self, Losses,
-        shock::{CAUSES, ELECTRICITY, FLOOD, SHORTAGE},
+        shock::{CAUSES, ELECTRICITY, FLOOD, SHORTAGE, TRANSPORT},
     },
     groups,
 };
@@ -143,6 +144,7 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         ("flood", Some(u)) => b.flood_of(u),
         ("loss", None) => b.loss(&LossView::new(ctx)?),
         ("loss", Some(c)) => b.loss_of(&LossView::new(ctx)?, c),
+        ("transport", None) => transport::page(&b),
         _ => None,
     }?;
     // A law against it that a government without the player gave up.
@@ -165,12 +167,20 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
     Some(page)
 }
 
-/// The pages that start a chain this season: shortage, large outages, floods, disease, losses of the economy, approval.
+/// The pages that start a chain this season: shortage, large outages, floods, disease, losses of the economy, closed transport links, approval.
 pub fn roots(ctx: &Ctx) -> Vec<Page> {
-    ["shortage", "outage", "flood", "disease", "loss", "approval"]
-        .iter()
-        .filter_map(|id| cause(ctx, id))
-        .collect()
+    [
+        "shortage",
+        "outage",
+        "flood",
+        "disease",
+        "loss",
+        "transport",
+        "approval",
+    ]
+    .iter()
+    .filter_map(|id| cause(ctx, id))
+    .collect()
 }
 
 /// The id of the page behind a driver or event of the approval, with the window that shows it when
@@ -333,6 +343,7 @@ const LOSS_FIGURES: [&str; CAUSES] = [
     "figure.loss_orders",
     "figure.loss_foreign",
     "figure.loss_firm",
+    "figure.loss_transport",
 ];
 
 pub(super) struct Builder<'a, 'b> {
@@ -577,6 +588,7 @@ impl Builder<'_, '_> {
             (FLOOD, "flood", "link.loss_flood"),
             (SHORTAGE, "shortage", "link.loss_shortage"),
             (ELECTRICITY, "outage", "link.loss_outage"),
+            (TRANSPORT, "transport", "link.loss_transport"),
         ] {
             if parts[cause] >= 0.05 && cause_exists(self.ctx, id) {
                 page.links.push(Link {

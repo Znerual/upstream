@@ -5,6 +5,7 @@
 //! to roles (capital, rural) through [`NodeRoles`].
 
 use crate::data::PerSector;
+use crate::economy2::transport::closures::Triggers;
 use upstream_sim::quality::health::Outcome;
 use upstream_sim::water_use::allocate::{Allocation, Sector, ShortageReason};
 
@@ -492,6 +493,10 @@ pub struct SeasonSummary {
     /// tells the economic model in which weeks the capacity of `power_closed` is lost; empty: spread over the season.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub power_served: Vec<f64>,
+    /// What may close transport links in the season, with days from its start (`economy2::transport`); empty, and absent from the save,
+    /// without the links.
+    #[serde(default, skip_serializing_if = "Triggers::is_empty")]
+    pub transport: Triggers,
 }
 
 impl SeasonSummary {
@@ -527,6 +532,7 @@ impl SeasonSummary {
             unit_supply: Vec::new(),
             power_closed: Vec::new(),
             power_served: Vec::new(),
+            transport: Triggers::default(),
         }
     }
 
@@ -762,6 +768,7 @@ impl SummaryBuilder {
             food: crate::food::FoodSummary::default(),
             power_closed: Vec::new(),
             power_served: Vec::new(),
+            transport: Triggers::default(),
             unit_supply: self
                 .units
                 .unwrap_or_default()

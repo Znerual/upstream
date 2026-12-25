@@ -1133,6 +1133,7 @@ impl Config {
             &optional(common.join("economy2.toml"))?,
             &optional(region.join("economy2.toml"))?,
         )?
+        .with_transport(&optional(common.join("transport.toml"))?)?
         .with_market(
             &optional(common.join("market.toml"))?,
             &optional(region.join("market.toml"))?,
@@ -1165,6 +1166,15 @@ impl Config {
     /// runs only with the tables of a package (`Economy2::attach`).
     pub fn with_economy2(mut self, common: &str, region: &str) -> Result<Config, String> {
         self.economy2 = crate::economy2::Economy2::parse(common, region)?;
+        Ok(self)
+    }
+
+    /// Adds the rules of the transport links to the economic model (text of the common `transport.toml`; empty = none).
+    pub fn with_transport(mut self, common: &str) -> Result<Config, String> {
+        self.economy2 = match self.economy2 {
+            Some(e) => Some(e.with_transport(common)?),
+            None => None,
+        };
         Ok(self)
     }
 

@@ -55,6 +55,7 @@ const CAUSE_NAMES := {
 	5: "Missing orders",
 	6: "Missing imports",
 	7: "Failed firms",
+	8: "Interrupted transport",
 }
 ## What the map can show by state: key of `economy_places` -> [button, line on the map, ramp].
 const MAPS := {

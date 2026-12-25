@@ -37,6 +37,8 @@
 
 use upstream_sim::basin::{Basin, build_aquifer};
 
+use upstream_game::economy2::transport::closures::SnowSum;
+use upstream_game::economy2::transport::rules::ClosureRules;
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
 
 use crate::{
@@ -425,6 +427,14 @@ impl UnusedWater {
     }
 }
 
+/// Snowfall of the running season for the transport links.
+struct SnowWatch {
+    rules: ClosureRules,
+    sum: SnowSum,
+    day: i32,
+    list: Vec<(i32, u32)>,
+}
+
 /// The distributed basin run through the forcing series, one season per call.
 pub struct Game {
     model: Basin,
@@ -477,6 +487,8 @@ pub struct Game {
         Vec<f64>,
         Vec<u32>,
     ),
+    /// Snowfall that can close a transport link in the season so far ([`Game::watch_snow`]).
+    snow_watch: Option<SnowWatch>,
     /// Heat response of the household demand that the campaign orders for the coming season,
     /// applied once its weather is known (`weather_links.rs`), and what it gave.
     pub household_heat: Option<crate::weather_links::HeatOrder>,
@@ -928,6 +940,7 @@ impl Game {
             weather: crate::weather_map::SeasonWeather::default(),
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
+            snow_watch: None,
             household_heat: None,
             last_heat: None,
         };
@@ -1180,6 +1193,17 @@ impl Game {
                 }
             }
             list.extend(events.into_iter().map(|e| (date, e)));
+            if let Some(w) = self.snow_watch.as_mut() {
+                let snow: Vec<f64> = precip
+                    .iter()
+                    .zip(&air)
+                    .map(|(mm, c)| if *c < h.params.snow_below_c { *mm } else { 0.0 })
+                    .collect();
+                let elevation: Vec<f64> = h.terrain.iter().map(|t| t.mean_elevation_m).collect();
+                let units = w.sum.step(&snow, &elevation, &w.rules);
+                w.list.extend(units.into_iter().map(|u| (w.day, u)));
+                w.day += 1;
+            }
         }
         result
     }
@@ -1231,6 +1255,22 @@ impl Game {
             })
             .collect();
         self.hazards = Some(upstream_sim::hazards::Hazards::new(params, terrain));
+    }
+
+    /// Starts the sum of the snowfall that can close a transport link, for the coming season; `None` ends it. The sum starts empty, so a
+    /// snowfall over the turn of two seasons (the ends of November and February) counts only from there.
+    pub fn watch_snow(&mut self, rules: Option<&ClosureRules>) {
+        self.snow_watch = rules.map(|r| SnowWatch {
+            rules: r.clone(),
+            sum: SnowSum::default(),
+            day: 0,
+            list: Vec::new(),
+        });
+    }
+
+    /// Days from the start of the season and units with a snowfall over the threshold.
+    pub fn take_snow_days(&mut self) -> Vec<(i32, u32)> {
+        self.snow_watch.take().map_or(Vec::new(), |w| w.list)
     }
 
     /// Whether the hazard triggers run.
@@ -1659,7 +1699,7 @@ impl Game {
     }
 }
 
-// The parts of a running season (`recorder`, `natural_day`, `hazard_season`) are empty between
+// The parts of a running season (`recorder`, `natural_day`, `hazard_season`, `snow_watch`) are empty between
 // seasons, the only time a campaign is saved (`crate::save`).
 upstream_sim::snapshot! { Game {
     saved {
@@ -1681,7 +1721,7 @@ upstream_sim::snapshot! { Game {
         weather: crate::weather_map::SeasonWeather,
         hazards: Option<upstream_sim::hazards::Hazards>,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, household_heat, last_heat }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, household_heat, last_heat }
 } }
 
 #[cfg(test)]

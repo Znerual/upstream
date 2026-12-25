@@ -257,11 +257,11 @@ fn the_check_names_the_package_and_what_has_changed() {
     assert!(save::path_warning(&header).is_none());
 }
 
-/// Saves made with the economic model on before the causes "missing imports" and "failed firms" hold six causes of a loss. Their
-/// state is refused when it is read (`save::load` turns the error into "made by another version of the game"); it is never read
-/// into the eight causes of today.
+/// Saves made with the economic model on hold six causes of a loss before "missing imports" and "failed firms", and eight before
+/// "transport interrupted". Both are read with nothing lost by the later causes; more causes than today are refused (`save::load`
+/// turns the error into "made by another version of the game").
 #[test]
-fn losses_with_the_six_causes_of_older_saves_are_refused() {
+fn losses_with_the_fewer_causes_of_older_saves_are_read() {
     use upstream_game::economy2::Losses;
     // An array is written as a list of its values.
     #[derive(serde::Serialize)]
@@ -285,7 +285,11 @@ fn losses_with_the_six_causes_of_older_saves_are_refused() {
         rmp_serde::to_vec_named(&payload).expect("payload")
     }
     for cells in [0, 3] {
-        let error = rmp_serde::from_slice::<Losses>(&old(6, cells)).expect_err("six causes");
+        let six: Losses = rmp_serde::from_slice(&old(6, cells)).expect("six causes");
+        let lost: f64 = six.causes().iter().sum();
+        assert!((lost - 6.0 * (cells as f64 + 0.5)).abs() < 1e-9 && six.causes()[6..] == [0.0; 3]);
+        let more = upstream_game::economy2::shock::CAUSES + 1;
+        let error = rmp_serde::from_slice::<Losses>(&old(more, cells)).expect_err("ten causes");
         assert!(error.to_string().contains("length"), "{error}");
     }
     // The layout of today without the fields that came later is read, with nothing in them.

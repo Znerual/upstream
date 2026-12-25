@@ -25,7 +25,20 @@ pub const WEEKS: usize = 13;
 pub enum Cause {
     Flood,
     DebrisFlow,
+    /// Snowfall over the threshold.
     Snow,
+    /// An avalanche of a snow model ([`LinkTrigger`]); no model gives it yet. A save names the cause, so using it changes no layout.
+    Avalanche,
+}
+
+/// A closure that a model outside this module has decided for one link.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LinkTrigger {
+    pub day: i32,
+    pub link: u16,
+    pub cause: Cause,
+    /// Days that the link stays closed; `None`: drawn like the closures by snow.
+    pub days: Option<f64>,
 }
 
 /// A closed link; days count from any fixed day.
@@ -58,13 +71,44 @@ pub struct Exposure {
 }
 
 /// Triggers of a stretch of time.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Triggers {
     /// Return period of the largest flow by unit, years, and its day.
     pub floods: BTreeMap<u32, (f64, f64)>,
     /// Day and unit.
     pub debris: Vec<(i32, u32)>,
     pub snow: Vec<(i32, u32)>,
+    /// Links that another model closes.
+    pub links: Vec<LinkTrigger>,
+}
+
+impl Triggers {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The same with all days counted from `day` days earlier.
+    pub fn after(&self, day: i32) -> Self {
+        let later = |list: &[(i32, u32)]| list.iter().map(|(d, u)| (d + day, *u)).collect();
+        Self {
+            floods: self
+                .floods
+                .iter()
+                .map(|(u, (years, d))| (*u, (*years, d + f64::from(day))))
+                .collect(),
+            debris: later(&self.debris),
+            snow: later(&self.snow),
+            links: self
+                .links
+                .iter()
+                .map(|t| LinkTrigger {
+                    day: t.day + day,
+                    ..*t
+                })
+                .collect(),
+        }
+    }
 }
 
 impl Exposure {
@@ -291,16 +335,29 @@ impl ClosureState {
             if goes_on || self.closed_on(link, Cause::Snow, f64::from(day)) {
                 continue;
             }
-            let mut s = self.stream(link, day, Cause::Snow, 0);
-            let list = &rules.snow_days.value;
-            let k = (rng::next_f64(&mut s) * list.len() as f64) as usize;
-            self.close(
-                link,
-                Cause::Snow,
-                f64::from(day),
-                list[k.min(list.len() - 1)],
-            );
+            let days = self.snow_days(link, day, Cause::Snow, rules);
+            self.close(link, Cause::Snow, f64::from(day), days);
         }
+        let mut links = t.links.clone();
+        links.sort_by_key(|x| (x.day, x.link, x.cause));
+        for x in links {
+            let link = usize::from(x.link);
+            if link >= graph.links.len() || self.closed_on(link, x.cause, f64::from(x.day)) {
+                continue;
+            }
+            let days = x
+                .days
+                .unwrap_or_else(|| self.snow_days(link, x.day, x.cause, rules));
+            self.close(link, x.cause, f64::from(x.day), days);
+        }
+    }
+
+    /// One of the recorded durations of closures by snow.
+    fn snow_days(&self, link: usize, day: i32, cause: Cause, rules: &ClosureRules) -> f64 {
+        let mut s = self.stream(link, day, cause, 0);
+        let list = &rules.snow_days.value;
+        let k = (rng::next_f64(&mut s) * list.len() as f64) as usize;
+        list[k.min(list.len() - 1)]
     }
 
     fn close(&mut self, link: usize, cause: Cause, from: f64, days: f64) {

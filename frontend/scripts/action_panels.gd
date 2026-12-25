@@ -31,6 +31,7 @@ const KIND_COLORS := {
 	"flood": Style.CAUTION,
 	"flash_flood": Style.CAUTION,
 	"blackout": Style.CAUTION,
+	"transport": Style.CAUTION,
 	"diplomacy": Style.INK,
 }
 ## Short state after the figures of the top line, by role (politics.gd).

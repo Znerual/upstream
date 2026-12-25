@@ -594,6 +594,46 @@ fn closures(args: &[String]) -> Result<()> {
         open[1],
         5.0 / (open[0] + open[1])
     );
+    // Railways hit by debris flows that a report or the press dates, from 2012 to 2021 without June 2013 (section 13): does the rule fire there on
+    // the day or the two before, and how many hits does it expect in these years on all railways?
+    let mut met: BTreeMap<usize, Vec<(i32, f64)>> = BTreeMap::new();
+    for row in 0..table.len() {
+        let l = t.graph.link(table.text(row, link))?;
+        if t.graph.links[l].mode == Mode::Rail && km[row] > r.least_open_km.value {
+            for (day, _) in all.debris.iter().filter(|x| x.1 == unit[row] as u32) {
+                met.entry(l).or_default().push((*day, km[row]));
+            }
+        }
+    }
+    for (name, date) in [
+        ("rail:LEO-SEL", (2012, 6, 17)),
+        ("rail:BRU-WRN", (2016, 7, 2)),
+        ("rail:GRZ-LEI", (2018, 4, 17)),
+        ("rail:LAN-BLU", (2018, 8, 1)),
+        ("rail:BHF-SPI", (2020, 7, 3)),
+    ] {
+        let day = dates.iter().position(|d| *d == date).ok_or("no such day")? as i32;
+        let near = met.get(&t.graph.link(name)?).into_iter().flatten();
+        let km: f64 = near
+            .filter(|x| (day - 2..=day).contains(&x.0))
+            .map(|x| x.1)
+            .sum();
+        println!("  {name} hit on {date:?}: the rule was met on {km:.1} km of it");
+    }
+    let expected = |from: i32, to: i32| -> f64 {
+        met.values()
+            .flatten()
+            .filter(|x| {
+                let (y, m, _) = dates[x.0 as usize];
+                (from..=to).contains(&y) && (y, m) != (2013, 6)
+            })
+            .map(|x| 1.0 - (-r.debris_per_km.value * x.1).exp())
+            .sum()
+    };
+    println!(
+        "  hits expected on railways 2012 to 2021 without June 2013: {:.1}",
+        expected(2012, 2021)
+    );
     // Floods: the largest flow of the year, on 1 July.
     let record = flood_record(&package.join("cache/flood_record.bin"))?;
     let last_year = dates[dates.len() - 1].0;
@@ -640,6 +680,7 @@ fn closures(args: &[String]) -> Result<()> {
                     .filter(|(_, (_, d))| inside(&(*d as i32)))
                     .map(|(u, x)| (*u, *x))
                     .collect(),
+                links: Vec::new(),
             };
             let old = s.closures.len();
             s.add(&t.graph, &t.exposure, &trigger, r);
