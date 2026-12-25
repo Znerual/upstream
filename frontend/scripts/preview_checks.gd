@@ -126,6 +126,7 @@ func _cases() -> void:
 			_expect(WorkPreview.QUANTITIES.has(id), "%s: no name for the quantity %s" % [tool, id])
 		_expect(ids.has("gdp") == api.economy_on() and ids.has("lost_output") == api.economy_on(), "%s: the figures of the economy" % tool)
 		var text := _text()
+		_expect(text.contains("follows in" if not _german else "folgt ab") == (api.economy_on() and not main.economy.structure()), "%s: the years of the economy: %s" % [tool, text])
 		_expect(text.contains("Prognose" if _german else "ot a forecast"), "%s: does not say that it is no forecast: %s" % [tool, text])
 		if not _german:
 			for part in ["seasons from", "Without", "With", "Difference", "building cost"]:

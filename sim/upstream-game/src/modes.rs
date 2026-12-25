@@ -527,6 +527,34 @@ impl Default for SandboxLevers {
     }
 }
 
+/// Whether a run plays with the economic model (`economy2`). A new run asks for it by default; after the load the setup says
+/// whether the model runs, and the save keeps that. A save names it only when it is on, so that a save of a game without the
+/// model has the same bytes as before the model was the default, and a save without the entry goes on without the model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EconomyModel {
+    #[default]
+    On,
+    Off,
+}
+
+impl EconomyModel {
+    pub fn from_on(on: bool) -> Self {
+        if on { Self::On } else { Self::Off }
+    }
+
+    pub fn is_on(&self) -> bool {
+        *self == Self::On
+    }
+
+    fn off() -> Self {
+        Self::Off
+    }
+
+    fn is_off(&self) -> bool {
+        !self.is_on()
+    }
+}
+
 /// What was chosen on the start screen.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RunSetup {
@@ -544,6 +572,21 @@ pub struct RunSetup {
     /// Elections without camps, government programmes and coalitions (`politics`).
     #[serde(default)]
     pub simple_elections: bool,
+    #[serde(
+        default = "EconomyModel::off",
+        skip_serializing_if = "EconomyModel::is_off"
+    )]
+    pub economy: EconomyModel,
+}
+
+impl RunSetup {
+    /// The run of a save made before the modes existed: the standard campaign without the economic model.
+    pub fn before_the_modes() -> Self {
+        Self {
+            economy: EconomyModel::Off,
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

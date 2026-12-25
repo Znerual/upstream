@@ -2184,6 +2184,14 @@ msgid "Map shows: jobs by state"
 msgstr "Karte zeigt: Arbeitsplätze je Bundesland"
 
 #: frontend/scripts/economy.gd
+msgid "The first figures come with the first quarterly accounts of the economy."
+msgstr "Die ersten Zahlen kommen mit der ersten vierteljährlichen Rechnung der Wirtschaft."
+
+#: frontend/scripts/economy.gd
+msgid "The quarterly accounts of the economy begin in %d. The window opens then."
+msgstr "Vierteljährliche Zahlen der Wirtschaft gibt es ab {1#}. Dann öffnet sich das Fenster."
+
+#: frontend/scripts/economy.gd
 msgid "The first figures come with the first season."
 msgstr "Die ersten Zahlen kommen mit der ersten Jahreszeit."
 
@@ -2218,6 +2226,10 @@ msgstr "Bis {1#} folgt die Wirtschaftsleistung der Aufzeichnung und der amtliche
 #: frontend/scripts/economy.gd
 msgid "Since %d the economy is simulated. It is one of many possible paths, drawn for this campaign, and it acts on money, jobs and water use."
 msgstr "Seit {1#} wird die Wirtschaft simuliert. Sie nimmt einen von vielen möglichen Wegen, gezogen für diese Kampagne, und wirkt auf Geld, Arbeitsplätze und Wasserverbrauch."
+
+#: frontend/scripts/economy.gd
+msgid "Jobs, losses, states, industries, trade and firms follow in %d, the year of the tables behind them."
+msgstr "Arbeitsplätze, Verluste, Bundesländer, Branchen, Handel und Unternehmen folgen ab {1#}, dem Jahr der Tabellen dahinter."
 
 #: frontend/scripts/economy.gd
 msgid "Economic output"
@@ -4502,6 +4514,14 @@ msgstr "Einfache Wahlen"
 #: frontend/scripts/mode_screen.gd
 msgid "no political camps, government programmes and coalitions: an election is won or lost"
 msgstr "keine politischen Lager, Regierungsprogramme und Koalitionen: Eine Wahl wird gewonnen oder verloren"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Economic model"
+msgstr "Wirtschaftsmodell"
+
+#: frontend/scripts/mode_screen.gd
+msgid "industries, firms and prices that react to floods and shortages; without it the economy grows on a fixed path"
+msgstr "Branchen, Firmen und Preise, die auf Hochwasser und Mangel reagieren; ohne das Modell wächst die Wirtschaft auf einem festen Pfad"
 
 #: frontend/scripts/mode_screen.gd
 msgid "Run the water administration from %d on. At the end you get a score for safe drinking water, living rivers, sound finances and standing abroad, and a debrief of what happened and why. You can lose office on the way; after a completed campaign you may play on without a score."
@@ -7074,6 +7094,10 @@ msgstr "{1} weitere folgen."
 #: frontend/scripts/work_preview.gd
 msgid "With"
 msgstr "Mit"
+
+#: frontend/scripts/work_preview.gd
+msgid "What it changes for the economy follows in %d, the year of the tables behind it."
+msgstr "Die Wirkung auf die Wirtschaft folgt ab {1}, dem Jahr der Tabellen dahinter."
 
 #: frontend/scripts/work_preview.gd
 msgid "Without measurements only the calculated difference is shown."

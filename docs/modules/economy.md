@@ -1,7 +1,7 @@
 # Economic model: products, states and firms
 
-Status (2026-12-23): model core built, **off by default** (`enabled = false` in `regions/austria/economy2.toml`). With the switch off no
-output and no saved state of the game changes. Games that run the model have a window for it (section 8a).
+Status (2026-12-25): **on by default** (decision of the project owner, 2026-12-25; `enabled = true` in `regions/austria/economy2.toml`) in every new run
+on a package that has the tables. With the model off no output and no saved state of the game changes. Games that run the model have a window for it (section 8a).
 
 The model replaces the smooth GDP path after the record by a simulated economy: confidence and demand move with the euro area, demand runs
 through 64 products in nine states, floods and shortages stop deliveries, and firms fail and are founded. Research and prototype:
@@ -15,14 +15,28 @@ Code: `sim/upstream-game/src/economy2/` (`mod.rs` season and couplings, `cycle.r
 `tables.rs`, `trade.rs`, `foreign.rs`, `chains.rs`, `chain_view.rs`), `upstream-cli economy build`, `sim/upstream-godot/src/economy2_api.rs`, `pipeline/economy_tables.py`, `economy_firms.py` and `chains_tables.py`. Tests:
 `economy2/tests.rs`, `pipeline/tests/test_economy_tables.py`. Checks: `examples/economy2_check.rs`, `economy2_trade.rs`, `economy2_foreign.rs`, `economy2_chains.rs`.
 
-## 1. Switching it on
+## 1. When it runs
 
-1. Raw data: `pipeline/economy_download.py` (folders `economy-*`, `pipeline/raw_sources.toml`).
-2. Tables of the package: `pipeline/build_country.py regions/austria/country.toml --steps economy --economy eurostat-figaro` writes `economy/` into an
-   existing package; `[sources] economy` in `region.toml` does the same in every build. The flood record stays valid, its key leaves `economy/` out.
-3. `enabled = true` in `regions/austria/economy2.toml`.
+A new run has the model when all three hold:
 
-A region without the table, or a package without `economy/`, runs without the model.
+1. **Region**: `enabled = true` in `regions/<region>/economy2.toml`. This is the one place of the default.
+2. **Player**: the switch "Economic model" of the page New game (campaign, scenario and sandbox), on by default (`RunSetup::economy`). `UPSTREAM_ECONOMY=off` switches it off in automated runs.
+3. **Package**: it has the folder `economy/`. Without it the model stays off; the page New game and a notice on the map say so (`economy2::Missing`). Tables that cannot be read
+   do the same in a new run, with the error in the log. The packages of the small catchments have no tables.
+
+**What the default turns on**: all eleven couplings of section 8, that is GDP, losses in the supply chains, firms, industrial water, electricity, the levy, the costs of the water fund and of the
+player's works, prices, migration and employment, with the trend of the Ageing Report and crises. This is the configuration "economy" of the campaigns of the validation entries 2026-12-23-19 and 2026-12-25-01, with the irrigated farming of entry
+2026-12-25-20. `electricity` changes nothing without the hourly balance. **Off** stay the hourly balance, outages, the share market, the news, `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `foreign.events` and
+`shocks.stock_by_product` (test `the_default_is_the_measured_configuration`).
+
+**Saves** keep what they were made with: section 8, "Save".
+
+**Tables of a package**:
+
+1. Raw data: `pipeline/economy_download.py` (folders `economy-*`, `pipeline/raw_sources.toml`). The imports by product come with
+   `pipeline/chains_download.py --folders economy-regional-trade`; without them the package has no trade with other countries in the tab Trade, and the model computes the same.
+2. `pipeline/build_country.py regions/austria/country.toml` writes `economy/` into a country package when the region enables the model and the raw data are there; `--steps economy` adds it to an
+   existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
 | Table | Content | Made by |
 |---|---|---|
@@ -382,21 +396,26 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
 The balance without the levers of the player uses the same demand, so the emission change that the climate layer sees remains that of the levers. With either model off nothing changes.
 
-**Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"`, the default when the model is on, takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
+**Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"`, the default, takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
 in the population link.
 
 **API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)` (`economy2_api.rs`) and the views of the window, `economy_on()`, `economy_season()`, `economy_places()`, `economy_unit_states()`, `economy_exposure(units)` (`economy2_view_api.rs`, from `economy2/view.rs`); all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
 
 **Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
+`RunSetup::economy` says whether the run has the model. It is written only when it has, so a save without the entry, such as every save made before 2026-12-25 without the model, goes on without it (`save.md`, section 1).
 
 ## 8a. Window
 
 `frontend/scripts/economy.gd`, opened by **Economy** in the tray World. It reads; it has no lever and changes nothing in the campaign.
 
-**When it shows.** Only in a game that runs the model, and from the first played season on, because the report of a season fills it. There is no other lock: the model is opt-in, so whoever
-switched it on wants to see it.
+**When it shows.** Only in a game that runs the model, and only for years that its data cover:
 
-**On the record.** Before the quarterly accounts begin (1995 with the Austrian tables) the window shows sizes and losses, and says that there are no ups and downs yet. From then to 2027 the swings are an estimate beside the
+- **From 1995 (Austria), the first quarterly accounts** (`cycle_from`): the window opens with the overview: output, output gap, inflation, confidence, demand. Before that the entry in the tray World is grey and its tooltip says why.
+- **From 2022, the year of the accounts behind the tables** (`structure_year` in `regions/<region>/economy2.toml`): jobs, losses, the tabs States, Industries, Trade and Firms, the lines on the economy in the build panel and the Supply window, and the
+  pages `loss`. The model computes them for earlier years too, with the industries of 2022 scaled to the output of the year; as figures of 1950 they would be wrong (4.7 million jobs).
+- Trade keeps the deliveries of 2022 in every later year and says so.
+
+**On the record.** From 1995 to 2027 the swings are an estimate beside the
 record; the first line says that they change nothing in the game. From 2028 on it says that the economy is simulated.
 
 | Tab | Content | Source |
@@ -404,7 +423,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 | Overview | State in one line, economic output, output gap, jobs, inflation, lost output with its causes; charts of the output gap with the fan, confidence and demand; folded: inflation, wages, interest and unemployment, jobs | `economy_season()` once a season, `economy_fan(15)` from 2027 on |
 | States | Sortable table: value added, jobs, output against its trend, loss with main cause and Why; colours for the map; a click on a state opens its industries | `economy_places()`, `economy_unit_states()` |
 | Industries | Largest losses with Why (`loss:<cell>`), table by section with its industries, share of the industrial water | `economy_places()` |
-| Trade | From the first quarter of the quarterly accounts on (1995). Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
+| Trade | Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
 | Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
 | Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, valuation, dividends, sectors, listed firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)` |
 
@@ -412,14 +431,13 @@ record; the first line says that they change nothing in the game. From 2028 on i
 - **Cost.** Each result is read once a season and kept. The fan is computed only when the overview is opened.
 - **Fan.** 200 paths from today on, as a band of 9 in 10 and one of half of the paths. The text beside it says that it is a spread and that decisions, floods and shortages of the player are not in it.
 - **Losses.** The model names no cell with a very small loss, and firms elsewhere can gain orders. The tables name that rest in a line, so that the sum is the loss of the country.
-- **Jobs** are those of 2022 moved with the output, in every year (section 10); the tooltip says so.
+- **Jobs** are those of 2022 moved with the output (section 10); the tooltip says so.
 - **Real firms** always carry "(simulated)", a note above the list says that their fate is drawn, and no equity or cash of a real firm is shown (the API does not give them). Invented firms show both in the tooltip.
 - **Map.** Value added, jobs and loss by state through `views.set_find`, as in a search for regions. A unit belongs to the state with most of its workplaces. The last one to colour the map wins: a search ends the colours of the window and the other way round.
 
 **Tab Trade.**
 
-- **From which year.** The value added and the losses of a season are at the level of the year of the game, the deliveries are the table of 2022 in every year. A campaign from 1950 therefore showed 273 billion EUR of deliveries between the states beside an economy that
-  was a small part of that and had other partners. The tab appears with the first quarter of the record of the cycle (fourth quarter of 1995; Austria joined the European Union in that year); its figures say "in 2022". The losses of earlier years are in the tabs States and Industries.
+- **Years.** The deliveries are the table of 2022 in every year, and the figures say so; value added and losses of a season are at the level of the year of the game.
 - **The two losses.** The headline gives the lost output of the country through all causes and the part of it that the supply chains passed on (missing deliveries, imports and orders). The red figures on the map are the first one by state.
 - **What the bands are.** Deliveries of the undisturbed year of the table in million EUR a year, as wide as their value, with the head at the buyer. They do not change with the season; the losses are those of the season. For all states together the map draws the
   largest flows only and says which share that is; a click on a state draws all of its own. States stand at the middle of their units when the package has units in all of them (the whole country), otherwise on a circle.
@@ -432,7 +450,7 @@ This is the rule of the loss model (section 5), not the effect of the work. That
 
 **Room for more.** `TABS` in `economy.gd` takes further tabs. The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
-Checks: `economy_checks.gd` (off and on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, without and with the share market (`UPSTREAM_MARKET_CHECK=on`, after `market_fixture.py`), on the invented tables of `frontend/tools/economy_fixture.py`.
+Checks: `economy_checks.gd` (package without tables, refused by the player, on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, without and with the share market (`UPSTREAM_MARKET_CHECK=on`, after `market_fixture.py`), on the invented tables of `frontend/tools/economy_fixture.py`.
 
 ## 8b. Views of the supply chains (`chain_view.rs`, `trade_view.rs`)
 

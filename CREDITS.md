@@ -261,7 +261,7 @@ noted in the use column.
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
 "unverified (stated only)". The number of distinct shipped data sources is 47 (rows 52 to 58 belong to the opt-in hourly electricity balance,
-rows 59 to 63 and 67 to 74 to the opt-in economic model, rows 64 to 66 to the opt-in outage model; they are not counted).
+rows 59 to 63 and 67 to 75 to the economic model, on by default since 2026-12-25 on packages with `economy/`, rows 64 to 66 to the opt-in outage model; they are not counted).
 
 ### Used offline only, not shipped
 
@@ -404,7 +404,7 @@ fallback removal is needed. Keep the written consent with the release records.
 25. Wind turbines of OpenStreetMap (opt-in packages). `energy/units-energy.csv` is a derived database under the ODbL: it must be offered
     under the ODbL with the attribution when a package with it is published. The PV column of the same file (CC BY 4.0) comes under
     the same licence. Minimal action: name the licence of this file in the release and decide together with flag 3.
-26. Names of real companies with simulated futures (A, only with the economic model switched on; rows 59 to 63). Open: a
+26. Names of real companies with simulated futures (A, with the economic model, which is on by default since 2026-12-25; rows 59 to 63, 72). Open: a
     legal check is needed before a release, because the simulation can let a real company fail. The interface must label
     the future as simulated and give no invented reason. Fallback: `firms.names = "generated"` in
     `regions/common/economy2.toml`.

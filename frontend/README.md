@@ -443,7 +443,7 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Mode of the run (`scripts/mode_screen.gd`, `docs/modules/modes.md`): an interactive start asks for it; `UPSTREAM_MODE=campaign:YEAR`,
 `scenario:ID` or `sandbox[:warming_k=2,demand_factor=3,emissions_path=ssp370,free_money=1,free_capital=1,all_knowledge=1,amoc=1,amoc_year=2030,amoc_strength=0.8]` sets it, `ask[:campaign|scenario|sandbox]`
-opens the start screen also in a screenshot run. Automated runs without it play the campaign to 2100. `UPSTREAM_PANEL=run` (or `run_end`,
+opens the start screen also in a screenshot run. `UPSTREAM_ECONOMY=off` starts a new run without the economic model (`docs/modules/economy.md`, section 1). Automated runs without it play the campaign to 2100. `UPSTREAM_PANEL=run` (or `run_end`,
 scrolled down) opens the Run window, `UPSTREAM_PLAY_ON=1` continues a completed run as free play, `UPSTREAM_SEED=N` sets the seed
 (1 in automated runs, a new one in every interactive game).
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,

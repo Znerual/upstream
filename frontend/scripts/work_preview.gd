@@ -32,6 +32,8 @@ const QUANTITIES := {
 	"lost_output": ["Lost output of the economy", "million EUR", 2, -1, ""],
 	"gdp": ["Economic output a year", "million EUR", 1, 1, ""],
 }
+## Rows of the economic model: shown for the years that its data cover, like the Economy window (docs/modules/economy.md, 8a).
+const ECONOMY := ["lost_output", "gdp"]
 ## A difference below this share of the value is not shown for what the work is not built for.
 const LEAST_SHARE := 0.001
 
@@ -157,10 +159,15 @@ func _fill(s: Dictionary) -> void:
 	var hidden := false
 	var shown := 0
 	for r in s["rows"]:
+		if r["id"] in ECONOMY and not _economy_known(r):
+			continue
 		if r["purpose"] or differs(r):
 			hidden = _row(grid, r, s) or hidden
 			shown += 1
 	grid.visible = shown > 0
+	var economy: Dictionary = api.economy_season()
+	if not economy.is_empty() and economy["time"] < economy["structure_from"]:
+		_label(_table, "What it changes for the economy follows in %d, the year of the tables behind it." % economy["structure_from"], 11, Style.INK_2, true)
 	if hidden:
 		_label(_table, "Without measurements only the calculated difference is shown.", 11, Style.INK_2, true)
 	_label(_table, "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build." % [
@@ -205,6 +212,14 @@ func _row(grid: GridContainer, r: Dictionary, s: Dictionary) -> bool:
 	_number(grid, text, color)
 	grid.add_child(Control.new())
 	return secret
+
+
+## Losses and states rest on the table of the industries, the output of the country on the quarterly accounts.
+func _economy_known(r: Dictionary) -> bool:
+	var s: Dictionary = api.economy_season()
+	if s.is_empty():
+		return false
+	return s["time"] >= s["structure_from"] or (r["id"] == "gdp" and r["place"] == "country" and s["cycle"])
 
 
 func _place(place: String, state: int) -> String:

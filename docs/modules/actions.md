@@ -68,7 +68,8 @@ politics and, when it runs, the economic model. The front end (`work_preview.gd`
 - **What is shown.** First what the work is built for (`purpose`), then every other quantity that changes by more than 0.1 %. Water
   supply: delivered and missing water. Levees: damage and people. Retention: damage in the country, highest and lowest
   flow. Treatment: days with tap water within the guidelines and illness of the place. Wastewater and strips: phosphorus, nitrate. Rivers: status class. Plants:
-  electricity. With the economic model also the lost output and the output of the state and of the country.
+  electricity. With the economic model also the lost output and the output of the state and of the country,
+  for the years that its data cover (`economy.md`, 8a): from 2022, the output of the country from 1995. Before that one line says so.
 - **Floods are rare**, and four seasons mostly hold none. For levees the panel therefore adds the flood of the design return
   period from the damage rule: damage and people without and with the work.
 - **Knowledge.** Nitrate, phosphorus, water temperature, silt, river status, tap water and illness show "?" for both values while the map view of the

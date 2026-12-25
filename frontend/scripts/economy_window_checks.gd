@@ -4,6 +4,9 @@ extends RefCounted
 
 const Economy := preload("res://scripts/economy.gd")
 const Style := preload("res://scripts/style.gd")
+const Actions := preload("res://scripts/actions.gd")
+const DataPaths := preload("res://scripts/data_paths.gd")
+const ModeScreen := preload("res://scripts/mode_screen.gd")
 const Views := preload("res://scripts/views.gd")
 const SEASONS := 4
 ## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
@@ -65,10 +68,38 @@ func _entry() -> Button:
 	return main.action_panels._window_buttons["economy"]
 
 
+## The switch of the page New game, on every tab: on where the map has the tables, else off, fixed and with the reason. The
+## choice goes to the load.
+func _new_game(has_tables: bool) -> void:
+	var info: Dictionary = main.actions.api.modes_info(DataPaths.package_dir(), Actions.regions_dir(), Actions.region())
+	_check(info["economy"]["offered"] and (info["economy"]["missing"] == "") == has_tables, "new game: %s" % [info["economy"]])
+	var screen = ModeScreen.new()
+	tree.root.add_child(screen)
+	screen.setup(info)
+	for page in ["campaign", "scenario", "sandbox"]:
+		screen.show_page(page)
+		var found: Array = screen.find_children("EconomicModel", "CheckBox", true, false)
+		_check(found.size() == 1, "new game: no switch on the page " + page)
+		if found.size() == 1:
+			_check(found[0].button_pressed == has_tables and found[0].disabled != has_tables, "new game: the switch on the page " + page)
+	var chosen := []
+	screen.chosen.connect(func(d): chosen.append(d["economy"]))
+	screen._choose({"mode": "campaign"})
+	screen._economy = false
+	screen._choose({"mode": "campaign"})
+	_check(chosen == [true, false], "new game: the choice %s" % [chosen])
+	screen.free()
+
+
 func _without_model() -> void:
 	main._advance()
 	var api = main.actions.api
-	_check(not api.economy_on(), "off: the default regions run the model")
+	_check(not api.economy_on(), "off: the model runs")
+	# Refused by the player (UPSTREAM_ECONOMY=off) or not possible with this package, which the game says.
+	var refused := OS.get_environment("UPSTREAM_ECONOMY") == "off"
+	_check((api.economy_note() == "") == refused, "off: the note is \"%s\"" % api.economy_note())
+	_check(refused or main.saves._notice_label.text == api.economy_note(), "off: the note is not on the screen")
+	_new_game(refused)
 	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0)]:
 		_check(d.is_empty(), "off: a figure without the model")
 	_check(not api.market_on() and api.market_season().is_empty() and api.news_items().is_empty(), "off: a share market or news")
@@ -83,19 +114,21 @@ func _with_model() -> void:
 	var api = main.actions.api
 	var economy = main.economy
 	var panels = main.action_panels
-	_check(api.economy_on(), "on: the model does not run (UPSTREAM_REGIONS, UPSTREAM_DATA)")
+	_check(api.economy_on() and api.economy_note() == "", "on: the model does not run (UPSTREAM_REGIONS, UPSTREAM_DATA)")
+	_new_game(true)
 	if not tree.failures.is_empty():
 		return
-	_check(not _entry().visible, "on: the entry shows before the first season")
+	_check(_entry().visible and _entry().disabled and _entry().tooltip_text != "", "on: the entry before the first season")
 	for i in SEASONS:
 		main._advance()
 	main.hud.hide_summary()
-	_check(_entry().visible, "on: no entry after a season")
+	_check(_entry().visible and not _entry().disabled, "on: no entry after a season")
+	_years(economy, panels)
 	_check(economy.history.size() == SEASONS, "history: %d seasons" % economy.history.size())
 	_figures(api)
 	var before := _campaign()
 	# The trade joins with the quarterly accounts (1995), the market with its record (1999); without its switch the market never does.
-	_check(economy.tabs() == Economy.TABS.filter(func(id): return not id in ["trade", "market"]), "tabs: %s" % [economy.tabs()])
+	_check(economy.tabs() == Economy.TABS.filter(func(id): return id != "market"), "tabs: %s" % [economy.tabs()])
 	_check(api.market_on() == (OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"), "market: the switch")
 	for id in economy.tabs():
 		economy.tab = id
@@ -126,6 +159,30 @@ func _with_model() -> void:
 	economy.history = []
 	economy.restore_state(state)
 	_check(economy.history.size() == SEASONS, "the history is not in the save")
+
+
+## Nothing shows figures of years without data: the window opens with the quarterly accounts, what rests on the table of the
+## industries with the year of that table.
+func _years(economy, panels) -> void:
+	var season: Dictionary = economy._read("season")
+	var kept := season.duplicate()
+	for case in [[1994.75, false, false, 0], [1995.75, true, true, 1], [2021.75, true, true, 1], [2022.0, true, true, 5]]:
+		season.merge({"time": case[0], "cycle": case[1], "cycle_from": 1995, "opens": 1995, "structure_from": 2022, "loss": 50.0, "causes": PackedFloat64Array([50.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])}, true)
+		_check(economy.unlocked() == case[2], "%s: the window" % case[0])
+		_check(not economy.unlocked() or economy.tabs().filter(func(id): return id != "market").size() == case[3], "%s: tabs %s" % [case[0], economy.tabs()])
+		panels.refresh()
+		_check(_entry().disabled != case[2], "%s: the entry" % case[0])
+		panels.open_window("economy")
+		_check((panels._open_window == "economy") == case[2], "%s: open" % case[0])
+		if case[2]:
+			var words: Array = panels._window_body.find_children("*", "Label", true, false).map(func(l): return l.text)
+			for word in ["Jobs", "Lost output"]:
+				_check((word.to_upper() in words or Economy.Language.text(word.to_upper()) in words or Economy.Language.text(word).to_upper() in words) == (case[3] == 5), "%s: %s" % [case[0], word])
+			_check((economy.exposure_text("wells", PackedInt32Array([0])) != "") == (case[3] == 5), "%s: the build panel" % case[0])
+			panels._close_window()
+	season.clear()
+	season.merge(kept)
+	panels.refresh()
 
 
 ## The tab of the share market: a quarter of the record, a simulated one, a crash with failed firms. The figures are made up here,
@@ -390,10 +447,8 @@ func _trade(economy, panels) -> void:
 	_check(api.economy_firm_links(0).is_empty() != linked, "trade: links of a firm")
 	var kept: Dictionary = economy._cache.duplicate()
 	var season: Dictionary = economy._read("season").duplicate(true)
-	_check(not season["cycle"], "trade: the checks play before the accounts")
-	season["cycle"] = true
 	economy._cache["season"] = season
-	_check("trade" in economy.tabs(), "trade: no tab once the accounts have begun")
+	_check("trade" in economy.tabs(), "trade: no tab")
 	var cell := 2 * n + 5
 	var supplier: Dictionary = api.economy_links(2, 5)["suppliers"]["rows"].filter(func(x): return x["kind"] == "cell")[0]
 	var from: int = supplier["place"] * n + supplier["product"]

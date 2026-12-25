@@ -73,3 +73,20 @@ def test_a_tributary_is_taken_off_a_gauge_on_the_common_days(tmp_path):
     (tmp_path / "b.csv").write_text("date,q_m3s\n2000-01-02,2.5\n2000-01-03,1.0\n2000-01-04,\n")
     out = bc.difference(tmp_path / "a.csv", tmp_path / "b.csv", tmp_path / "derived/c.csv")
     assert out.read_text() == "date,q_m3s\n2000-01-02,10.000\n"
+
+
+def test_the_region_decides_on_the_economy_tables(tmp_path, monkeypatch):
+    monkeypatch.setattr(bc, "ROOT", tmp_path)
+    region, raw = tmp_path / "regions/a", tmp_path / "data/raw/economy-eurostat"
+    region.mkdir(parents=True)
+    country = object.__new__(bc.Country)
+    country.config, country.region = {"country": "a"}, {"sources": {}}
+    assert not country.with_economy()  # no rules
+    (region / "economy2.toml").write_text("enabled = true\n")
+    assert not country.with_economy()  # no data
+    raw.mkdir(parents=True)
+    assert country.with_economy()
+    (region / "economy2.toml").write_text("enabled = false\n")
+    assert not country.with_economy()
+    country.region["sources"]["economy"] = "eurostat-figaro"
+    assert country.with_economy()
