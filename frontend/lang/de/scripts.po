@@ -6984,6 +6984,14 @@ msgid "Illness from the water"
 msgstr "Erkrankungen durch das Wasser"
 
 #: frontend/scripts/work_preview.gd
+msgid "Tap water within the guidelines"
+msgstr "Leitungswasser innerhalb der Richtwerte"
+
+#: frontend/scripts/work_preview.gd
+msgid "% of the days"
+msgstr "% der Tage"
+
+#: frontend/scripts/work_preview.gd
 msgid "Nitrate in the river"
 msgstr "Nitrat im Fluss"
 

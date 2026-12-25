@@ -46,6 +46,8 @@ pub enum Quantity {
     /// Cases of waterborne illness; people with safe drinking water, percent.
     Illness,
     SafeWater,
+    /// Share of the days on which the tap water met the guidelines, %.
+    CleanDays,
     /// Mean nitrate-N and phosphorus of the river, mg/L, and its highest temperature, degrees C.
     Nitrate,
     Phosphorus,
@@ -76,6 +78,7 @@ impl Quantity {
             Self::Missing => "missing",
             Self::Illness => "illness",
             Self::SafeWater => "safe_water",
+            Self::CleanDays => "clean_days",
             Self::Nitrate => "nitrate",
             Self::Phosphorus => "phosphorus",
             Self::Warmest => "warmest",
@@ -169,7 +172,10 @@ struct Tally {
     given: [f64; 2],
     high: f64,
     low: Option<f64>,
-    illness: f64,
+    /// `[country, here]`.
+    illness: [f64; 2],
+    /// Days with and without compliant tap water here.
+    days: [f64; 2],
     safe: f64,
     nitrate: f64,
     phosphorus: f64,
@@ -183,7 +189,14 @@ struct Tally {
 }
 
 impl Tally {
-    fn add(&mut self, o: &SeasonOutcome, c: &Campaign, here: usize, state: Option<usize>) {
+    fn add(
+        &mut self,
+        o: &SeasonOutcome,
+        g: &Game,
+        c: &Campaign,
+        here: usize,
+        state: Option<usize>,
+    ) {
         self.seasons += 1.0;
         for f in &o.turn.floods {
             for k in 0..=usize::from(f.unit == here) {
@@ -206,7 +219,13 @@ impl Tally {
             self.high = self.high.max(*q);
             self.low = Some(self.low.map_or(*q, |l| l.min(*q)));
         }
-        self.illness += o.summary.health.cases;
+        self.illness[0] += o.summary.health.cases;
+        let nodes = g.landscape.as_ref().map(|l| &l.last_nodes);
+        if let Some(n) = nodes.and_then(|n| n.get(here)) {
+            self.illness[1] += n.cases;
+            self.days[0] += f64::from(n.days_compliant);
+            self.days[1] += f64::from(n.days);
+        }
         self.safe += o.summary.health.safe_share;
         let at = |v: &[f64]| v.get(here).copied();
         self.nitrate += at(&o.report.unit_nitrate_n_mg_l).unwrap_or(0.0);
@@ -271,11 +290,15 @@ impl Tally {
         ];
         if quality {
             v.extend([
-                (Q::Illness, Country, self.illness),
+                (Q::Illness, Here, self.illness[1]),
+                (Q::Illness, Country, self.illness[0]),
                 (Q::SafeWater, Country, 100.0 * self.safe / n),
                 (Q::Nitrate, Here, self.nitrate / n),
                 (Q::Phosphorus, Here, self.phosphorus / n),
             ]);
+            if self.days[1] > 0.0 {
+                v.push((Q::CleanDays, Here, 100.0 * self.days[0] / self.days[1]));
+            }
             v.extend(self.warmest.map(|t| (Q::Warmest, Here, t)));
         }
         v.extend(self.silt.map(|s| (Q::Silt, Here, s / n)));
@@ -320,7 +343,7 @@ fn purpose(action: &Action) -> &'static [(Quantity, bool)] {
             (Q::LowFlow, true),
         ],
         Action::SoilCare { .. } => &[(Q::HighFlow, true), (Q::Silt, true)],
-        Action::Treatment { .. } => &[(Q::SafeWater, false), (Q::Illness, false)],
+        Action::Treatment { .. } => &[(Q::CleanDays, true), (Q::Illness, true)],
         Action::LandUse { .. } => &[(Q::HighFlow, true), (Q::LowFlow, true), (Q::Nitrate, true)],
         Action::Wastewater { .. } | Action::BufferStrip { .. } => {
             &[(Q::Phosphorus, true), (Q::Nitrate, true)]
@@ -612,7 +635,7 @@ impl Plan {
             c.reseed(self.seed ^ (k as u64).rotate_left(48));
             c.advance(&mut g)?;
             let o = c.last.take().expect("a season was played");
-            t.add(&o, &c, self.here, self.state);
+            t.add(&o, &g, &c, self.here, self.state);
             c.last = Some(o);
             watch.played.fetch_add(1, Ordering::Relaxed);
         }

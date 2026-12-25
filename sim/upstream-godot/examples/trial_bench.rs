@@ -40,7 +40,7 @@ fn main() {
         |unit| Action::Treatment {
             unit,
             capacity_m3d: 5000.0,
-            train: "surface".into(),
+            train: String::new(),
         },
         |unit| Action::FishPass {
             unit,
@@ -57,7 +57,11 @@ fn main() {
             .map(|u| kind(*u))
             .find(|a| c.quote(&g, a).is_ok())
         else {
-            println!("no place for {}", kind(0).project_id());
+            println!(
+                "no place for {}: {:?}",
+                kind(0).project_id(),
+                c.quote(&g, &kind(units[0])).err()
+            );
             continue;
         };
         let t = Instant::now();

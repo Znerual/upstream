@@ -58,7 +58,7 @@ threads, once with the work and once without it. These are whole seasons of the 
 politics and, when it runs, the economic model. The front end (`work_preview.gd`) polls `trial_state` and goes on drawing.
 
 - **The work counts as finished** on the first day (phase `Operating`). Its building cost and building time are named beside
-  the table; the fund row holds its running cost only. The open plan of the player is not part of either run.
+  the table; the fund row holds its running cost only. A reservoir starts empty. The open plan of the player is not part of either run.
 - **Weather.** A course is one contiguous stretch of the weather record from the same day of the year, warmed to the climate
   of the game years. Years next to the present one are left out: the campaign itself plays the record, and the preview would
   show the weather that really comes. Three courses are played, the first alone and shown at once, the others after it; the
@@ -67,12 +67,12 @@ politics and, when it runs, the economic model. The front end (`work_preview.gd`
   can still part once the work has changed what happens, so small differences of events are not always an effect of the work.
 - **What is shown.** First what the work is built for (`purpose`), then every other quantity that changes by more than 0.1 %. Water
   supply: delivered and missing water. Levees: damage and people. Retention: damage in the country, highest and lowest
-  flow. Treatment: safe water and illness. Wastewater and strips: phosphorus, nitrate. Rivers: status class. Plants:
+  flow. Treatment: days with tap water within the guidelines and illness of the place. Wastewater and strips: phosphorus, nitrate. Rivers: status class. Plants:
   electricity. With the economic model also the lost output and the output of the state and of the country.
 - **Floods are rare**, and four seasons mostly hold none. For levees the panel therefore adds the flood of the design return
   period from the damage rule: damage and people without and with the work.
-- **Knowledge.** Nitrate, phosphorus, water temperature, silt and river status show "?" for both values while the map view of the
-  quantity is locked; the calculated difference stays.
+- **Knowledge.** Nitrate, phosphorus, water temperature, silt, river status, tap water and illness show "?" for both values while the map view of the
+  quantity is locked (illness: before the health surveillance); the calculated difference stays.
 - **What is left out.** The quality chain runs only for works that act on it, the natural reference of the ecology only for fish
   passes and river restoration. Neither acts on the water balance. Weather maps, facts and advisors are not made.
 - **No preview** for a station: it changes what is known, not the water. The preview ends with the next season, another place, size or

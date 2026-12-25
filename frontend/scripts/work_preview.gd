@@ -10,7 +10,7 @@ const Style := preload("res://scripts/style.gd")
 const Layout := preload("res://scripts/layout.gd")
 
 ## Quantity id of the API -> [name, unit, digits after the point, better: 1 more, -1 less, 0 neither,
-## view that must be open to see the values themselves ("": always seen)].
+## view that must be open to see the values themselves ("": always seen), its least level (1 if not named)].
 const QUANTITIES := {
 	"flood_damage": ["Flood damage", "million EUR", 2, -1, ""],
 	"flood_people": ["People hit by floods", "", 0, -1, ""],
@@ -18,7 +18,8 @@ const QUANTITIES := {
 	"low_flow": ["Lowest flow of the river", "m3/s", 2, 1, ""],
 	"delivered": ["Water delivered", "% of the demand", 1, 1, ""],
 	"missing": ["Missing water", "million m3", 3, -1, ""],
-	"illness": ["Illness from the water", "cases", 0, -1, ""],
+	"illness": ["Illness from the water", "cases", 0, -1, "health", 2],
+	"clean_days": ["Tap water within the guidelines", "% of the days", 1, 1, "quality"],
 	"safe_water": ["Safe drinking water", "% of the people", 1, 1, ""],
 	"nitrate": ["Nitrate in the river", "mg N/l", 2, -1, "nitrate"],
 	"phosphorus": ["Phosphorus in the river", "mg/l", 3, -1, "quality"],
@@ -188,7 +189,7 @@ func _row(grid: GridContainer, r: Dictionary, s: Dictionary) -> bool:
 	_label(where, _place(r["place"], int(s["state"])), 11, Style.INK_2)
 	if q[1] != "":
 		_label(where, q[1], 11, Style.INK_2)
-	var secret: bool = q[4] != "" and controller.sim.view_info(q[4]).get("locked", false)
+	var secret: bool = q[4] != "" and controller.sim.view_info(q[4]).get("level", 0) < (q[5] if q.size() > 5 else 1)
 	var without := mean(r["without"])
 	var with := mean(r["with"])
 	for v in [without, with]:
