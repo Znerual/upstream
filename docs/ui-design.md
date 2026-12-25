@@ -264,7 +264,7 @@ hatching; foreign units; land outside the catchment; focus dimming; focus outlin
 build pick and hover tint; paper grain; national borders (drawn last in the terrain shader, so they
 stay readable over a dimmed map); then the separate geometry: rivers and lakes, catchment outline,
 settlements and industry, station markers, map labels (Kalam Bold on a paper halo); the callout on
-canvas layer 3. Canvas layers: docks, legend and bars 2; callout and folded newspaper 3; windows and
+canvas layer 3. Canvas layers: marks of the weather replay 1 (under every panel); docks, legend and bars 2; callout and folded newspaper 3; windows and
 their scrim 4; enlarged charts 6; loading screen 100.
 
 ## 5. Attention

@@ -554,7 +554,8 @@ impl Campaign {
         }
     }
 
-    /// Sets the season just played (`last`) beside what the trials of the works in effect during it expected.
+    /// Sets the season just played (`last`) beside what the trials of the works in effect during it expected,
+    /// in the first year of each work: every season once.
     pub(super) fn compare_trials(&mut self, game: &Game) {
         let Some(o) = self.last.as_ref() else {
             return;
@@ -567,7 +568,7 @@ impl Campaign {
         for (k, d) in self.run.state.decisions.iter().enumerate() {
             if d.in_effect.is_empty()
                 || Some(&d.in_effect) == next.as_ref()
-                || !d.outcomes.is_empty()
+                || d.outcomes.iter().any(|x| x.season == season)
             {
                 continue;
             }

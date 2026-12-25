@@ -221,11 +221,21 @@ fn the_debrief_compares_the_preview_with_what_came() {
     }
     c.plan(&g, WELLS).unwrap();
     c.expect(&WELLS, all);
-    for _ in 0..4 {
+    for _ in 0..8 {
         c.advance(&mut g).unwrap();
     }
     let d = &c.run().state.decisions[0];
-    assert_eq!(d.outcomes.len(), 3, "{d:?}");
+    assert_eq!(
+        d.outcomes.len(),
+        3 * SEASONS,
+        "every season of the first year once: {d:?}"
+    );
+    let told = d.telling_outcomes();
+    assert_eq!(told.len(), 3);
+    for o in &d.outcomes {
+        let t = told.iter().find(|t| t.label == o.label).unwrap();
+        assert!((t.p50 - t.without_p50).abs() >= (o.p50 - o.without_p50).abs());
+    }
     let first = &d.outcomes[0];
     assert_eq!(first.label, "Water delivered");
     assert_eq!(

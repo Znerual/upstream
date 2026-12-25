@@ -378,7 +378,7 @@ impl UpstreamActions {
     /// `series` (per season: `t`, `safe_percent`, `ecology`, `debt_percent`, `standing`,
     /// `approval`), `decisions` (`when`, `kind`, `text`, `cost_meur`, `in_effect`, `previewed`,
     /// `outcomes` with `label`, `unit`, `when`, `p05`, `p50`, `p95`, `without`, `actual`,
-    /// `inside`), `violations` (lines), `objectives`.
+    /// `inside`: per quantity the season in which the most was expected), `violations` (lines), `objectives`.
     #[func]
     fn debrief(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -514,8 +514,8 @@ impl UpstreamActions {
                 e.set("in_effect", &g(&effect));
                 e.set("previewed", !x.predictions.is_empty());
                 let outcomes: VarArray = x
-                    .outcomes
-                    .iter()
+                    .telling_outcomes()
+                    .into_iter()
                     .map(|o| {
                         let mut y = VarDictionary::new();
                         y.set("label", &g(&o.label));
