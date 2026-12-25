@@ -83,7 +83,7 @@ impl Effect {
     }
 
     /// Tonnes on a link that agree well enough with the record to be shown.
-    fn shown(&self, link: usize, kt: f64) -> Option<f64> {
+    pub(super) fn shown(&self, link: usize, kt: f64) -> Option<f64> {
         (self.load[link] >= self.transport.rules.effect.shown_kt.value).then_some(kt)
     }
 }

@@ -8,6 +8,7 @@ extends RefCounted
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const TradeMap := preload("res://scripts/trade_map.gd")
+const TradeTransport := preload("res://scripts/trade_transport.gd")
 
 ## Names of the groups of partners of the package.
 const GROUPS := {
@@ -89,6 +90,7 @@ func fill(p_economy, body: VBoxContainer) -> void:
 	economy._figure(figures, "Passed on", economy._lost(passed(season["causes"])), "million EUR of it", "The part lost to missing deliveries, orders and imports, far from the flood, the shortage or the power cut that began it.")
 	_flows(body, trade, places)
 	_losses(body, losses, places)
+	TradeTransport.fill(economy, body)
 	_industry(body, places, losses)
 	if trade["linked"]:
 		_firms(body, losses, places)
@@ -326,7 +328,10 @@ func _losses(body: Control, losses: Dictionary, places: Dictionary) -> void:
 		b.custom_minimum_size = Vector2(80, 0)
 		b.tooltip_text = "Click: its suppliers and buyers"
 		economy._cell(row, economy.meur(c["loss"]), 90)
-		economy._cell(row, cause(c, losses, places), 0, "small")
+		if main_cause(c["causes"]) == TradeTransport.CAUSE:
+			TradeTransport.cause_cell(economy, row)
+		else:
+			economy._cell(row, cause(c, losses, places), 0, "small")
 		economy._why(row, economy._page(c["cell"]))
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if list.size() > LOSS_ROWS:
@@ -338,13 +343,17 @@ func _losses(body: Control, losses: Dictionary, places: Dictionary) -> void:
 		economy._unnamed(body, losses["cells"])
 
 
-## The largest cause of the loss of an industry; for missing deliveries the supplier that failed them, a single firm where one did.
-func cause(c: Dictionary, losses: Dictionary, places: Dictionary) -> String:
-	var parts: PackedFloat64Array = c["causes"]
+static func main_cause(parts: PackedFloat64Array) -> int:
 	var most := 0
 	for k in parts.size():
 		if parts[k] > parts[most]:
 			most = k
+	return most
+
+
+## The largest cause of the loss of an industry; for missing deliveries the supplier that failed them, a single firm where one did.
+func cause(c: Dictionary, losses: Dictionary, places: Dictionary) -> String:
+	var most := main_cause(c["causes"])
 	var word: String = economy.CAUSE_NAMES[most]
 	if most != 4:
 		return word

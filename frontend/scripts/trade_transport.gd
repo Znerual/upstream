@@ -1,0 +1,110 @@
+extends RefCounted
+## Section "Transport this season" of the tab "Trade" (trade.gd; docs/modules/economy.md, "Window"): the roads, railways and river
+## sections that the simulated weather closed, the freight that took another way or found none, and what it cost. It reads
+## `UpstreamActions.economy_transport` through the cache of economy.gd and changes nothing; the lines lead to the map layer
+## (transport_map.gd). Nothing is shown in a game without the links.
+
+const Style := preload("res://scripts/style.gd")
+const TransportMap := preload("res://scripts/transport_map.gd")
+
+const ROWS := 6
+## Place of the cause "Interrupted transport" in the order of the model.
+const CAUSE := 8
+
+
+static func fill(economy, body: Control) -> void:
+	var data: Dictionary = economy._read("transport")
+	if data.is_empty():
+		return
+	Style.gap(body, Style.SPACE_1)
+	Style.text(body, "Transport this season", "title")
+	var closed := TransportMap.closed_list(data)
+	if closed.is_empty():
+		Style.text(body, "All roads, railways and river sections of the model were open.", "body", true)
+	else:
+		_figures(economy, body, data)
+		_table(economy, body, closed)
+	Style.text(body, TransportMap.NOTE, "small", true)
+	var row: Control = economy._line(body, Style.SPACE_3)
+	if economy.transport != null:
+		var b: Button = economy._button(row, "Show on the map", _to_map.bind(economy, ""), "LinkLikeButton")
+		b.name = "ToMap"
+	economy._why(row, "transport" if not closed.is_empty() else "")
+
+
+static func _to_map(economy, id: String) -> void:
+	if economy.panels != null:
+		economy.panels._close_window()
+	economy.transport.show_link(id)
+
+
+static func _figures(economy, body: Control, data: Dictionary) -> void:
+	var lines: int = data["links"].filter(func(l): return not l["closures"].is_empty()).size()
+	var figures: Control = economy._line(body, Style.SPACE_5)
+	economy._figure(figures, "Closed lines", str(lines), "this season", "Links of the graph that were closed for a part of the season at least.")
+	economy._figure(figures, "Detours", _thousand(data["detour_kt"]), "thousand t", "Freight that took a longer way around the closed lines, without the transit through the country.")
+	economy._figure(figures, "No way left", _thousand(data["stopped_kt"]), "thousand t", "Freight that had no other way on its road, railway or river and did not arrive in these weeks.")
+	economy._figure(figures, "Cost of the detours", economy._lost(data["extra_meur"]), "million EUR", "The longer ways cost the buyers of the goods this much more.")
+	economy._figure(figures, "Lost output", economy._lost(data["lost_meur"]), "million EUR", "Output lost through closed lines: the cost of the detours and the goods that did not arrive.")
+	if data["transit_meur"] >= economy.LEAST_LOSS:
+		Style.text(body, "Freight that only crosses the country paid %s million EUR more for its detours. This is not part of the loss." % economy.meur(data["transit_meur"]), "small", true)
+	if not data["active"]:
+		Style.text(body, TransportMap.RECORD, "small", true)
+
+
+static func _thousand(kt: float) -> String:
+	return "-" if kt < 0.5 else Style.grouped(kt)
+
+
+static func _table(economy, body: Control, closed: Array) -> void:
+	var head: Control = economy._line(body)
+	economy._cell(head, "Closed line", 0, "small")
+	economy._cell(head, "Cause and days", 0, "small")
+	economy._cell(head, "Its freight in this time", 150, "small", "Freight that would have used the line on these days. Only for main lines: on small passes the model is too uncertain.")
+	Style.rule(body, Style.HAIRLINE, Style.INK)
+	for x in closed.slice(0, ROWS):
+		var l: Dictionary = x[0]
+		var row: Control = economy._line(body)
+		row.set_meta("closed", l["id"])
+		_link(economy, row, TransportMap.link_name(l), l["id"])
+		economy._cell(row, TransportMap.closure_text(x[1]), 0, "small").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		economy._cell(row, TransportMap.tonnes(x[1]["kt"]) if x[1]["kt"] >= 0.0 else "too uncertain", 150, "small")
+		Style.rule(body, Style.HAIRLINE, Style.RULE)
+	if closed.size() > ROWS:
+		Style.text(body, "%d more closures on the map" % (closed.size() - ROWS), "small")
+
+
+## A name that leads to its place on the map.
+static func _link(economy, row: Control, text: String, id: String) -> void:
+	if economy.transport == null:
+		economy._cell(row, text, 0)
+		return
+	var b: Button = economy._button(row, text, _to_map.bind(economy, id), "LinkLikeButton")
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(80, 0)
+	b.tooltip_text = "Click: show it on the map"
+
+
+## The costliest closed line of the season, {} without one.
+static func costliest(economy) -> Dictionary:
+	var best := {}
+	var most := -1.0
+	for l in economy._read("transport").get("links", []):
+		var cost := 0.0
+		for c in l["closures"]:
+			cost += c["meur"]
+		if not l["closures"].is_empty() and cost > most:
+			most = cost
+			best = l
+	return best
+
+
+## Cell "Main cause" of an industry that lost most through closed lines: the costliest of them, which leads to the map.
+static func cause_cell(economy, row: Control) -> void:
+	var l := costliest(economy)
+	if l.is_empty():
+		economy._cell(row, economy.CAUSE_NAMES[CAUSE], 0, "small")
+		return
+	_link(economy, row, "Closed lines, above all: %s" % TransportMap.link_name(l), l["id"])

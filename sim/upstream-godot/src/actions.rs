@@ -4241,7 +4241,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "flood",
             format!(
-                "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs.",
+                "Flood at unit {unit}: {} overtopped the protection. {}",
                 {
                     let cap = cfg.rules.flood.max_shown_return_years;
                     if return_years.is_finite() && *return_years <= cap {
@@ -4249,7 +4249,8 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
                     } else {
                         format!("a flood beyond the record (more than {cap:.0} years)")
                     }
-                }
+                },
+                flood_text::damage(*damage_meur, *fund_meur)
             ),
         ),
         Event::DayZero => (
@@ -4453,6 +4454,7 @@ mod flood_land_tests;
 pub mod flood_maps;
 #[cfg(test)]
 mod flood_maps_tests;
+mod flood_text;
 pub mod hazards;
 mod health;
 pub mod land_levers;

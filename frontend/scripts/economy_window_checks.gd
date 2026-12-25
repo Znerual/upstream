@@ -8,6 +8,7 @@ const Actions := preload("res://scripts/actions.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 const ModeScreen := preload("res://scripts/mode_screen.gd")
 const Views := preload("res://scripts/views.gd")
+const TransportCases := preload("res://scripts/transport_window_checks.gd")
 const SEASONS := 4
 ## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
 const HEADER_AT := 12
@@ -100,11 +101,12 @@ func _without_model() -> void:
 	_check((api.economy_note() == "") == refused, "off: the note is \"%s\"" % api.economy_note())
 	_check(refused or main.saves._notice_label.text == api.economy_note(), "off: the note is not on the screen")
 	_new_game(refused)
-	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0)]:
+	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0), api.economy_transport(), api.economy_transport_detours()]:
 		_check(d.is_empty(), "off: a figure without the model")
 	_check(not api.market_on() and api.market_season().is_empty() and api.news_items().is_empty(), "off: a share market or news")
 	_check(api.economy_unit_states().is_empty(), "off: states without the model")
 	_check(not _entry().visible, "off: the entry shows")
+	_check(not api.economy_transport_on() and main.transport._drawing == null, "off: the layer of the transport links")
 	main.action_panels.open_window("economy")
 	_check(main.action_panels._open_window == "", "off: the window opens")
 	_check(not main.interface_state().has("economy"), "off: the save has a part of the window")
@@ -143,6 +145,7 @@ func _with_model() -> void:
 	await _firms(economy, panels)
 	await _map(economy, panels)
 	await _build_panel(economy)
+	await TransportCases.new().run(self)
 	if api.market_on():
 		await _news(economy, panels)
 		await _market(economy, panels)

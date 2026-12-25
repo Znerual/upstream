@@ -222,6 +222,26 @@ impl Routes {
         }
         out
     }
+
+    /// [`Self::loads`] with the closed links less those without: only the routes that meet a closed link are walked.
+    pub fn shift(&self, graph: &Graph, closed: &LinkSet) -> Vec<f64> {
+        let mut out = vec![0.0; graph.links.len()];
+        let mut heap = Heap::default();
+        for o in &self.origins {
+            for (k, b) in o.base.iter().enumerate() {
+                if !b.used.meets(closed) {
+                    continue;
+                }
+                let new = graph.tree(o.layer, k, o.source, closed, &mut heap);
+                for p in &self.pairs[o.pairs.clone()] {
+                    let kt = p.kt / graph.draws as f64;
+                    graph.route(&b.tree, p.target).for_each(|l| out[l] -= kt);
+                    graph.route(&new, p.target).for_each(|l| out[l] += kt);
+                }
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]
@@ -275,6 +295,11 @@ mod tests {
             // Everything by road leaves node 0 over three links.
             assert!((x[0] + x[2] + x[4] - 21.0).abs() < 1e-9);
             assert!((x[5] - 2.0).abs() < 1e-9);
+            let base = r.loads(&g, &LinkSet::default());
+            let shift = r.shift(&g, &LinkSet::of(&closed));
+            for (l, s) in shift.iter().enumerate() {
+                assert!((base[l] + s - x[l]).abs() < 1e-9);
+            }
             closed.iter().for_each(|l| assert_eq!(x[*l], 0.0));
         }
     }

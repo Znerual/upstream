@@ -1228,10 +1228,6 @@ msgid "Water and waste"
 msgstr "Wasser und Abfall"
 
 #: regions/common/explain.toml
-msgid "Transport"
-msgstr "Verkehr"
-
-#: regions/common/explain.toml
 msgid "Media and telecommunication"
 msgstr "Medien und Telekommunikation"
 
@@ -1670,10 +1666,6 @@ msgstr "noch gesperrt"
 #: regions/common/explain.toml
 msgid "Other closures, each with a smaller cost: {n}."
 msgstr "Weitere Sperren mit jeweils geringeren Kosten: {1}."
-
-#: regions/common/explain.toml
-msgid "Cost of the detours"
-msgstr "Kosten der Umwege"
 
 #: regions/common/explain.toml
 msgid "Goods that arrived too late"
@@ -5206,10 +5198,6 @@ msgstr "Wien"
 #: regions/austria/society.toml
 msgid "Germany"
 msgstr "Deutschland"
-
-#: regions/austria/society.toml
-msgid "Danube"
-msgstr "Donau"
 
 #: regions/austria/society.toml
 msgid "Inn"

@@ -6259,6 +6259,226 @@ msgstr "{1} % der Importe seiner Branchen"
 msgid "%.0f %% of its exports"
 msgstr "{1} % seiner Exporte"
 
+#: frontend/scripts/trade_transport.gd
+msgid "Transport this season"
+msgstr "Verkehrswege in dieser Jahreszeit"
+
+#: frontend/scripts/trade_transport.gd
+msgid "All roads, railways and river sections of the model were open."
+msgstr "Alle Straßen, Bahnstrecken und Flussabschnitte des Modells waren offen."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Closed lines"
+msgstr "Gesperrte Strecken"
+
+#: frontend/scripts/trade_transport.gd
+msgid "this season"
+msgstr "in dieser Jahreszeit"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Links of the graph that were closed for a part of the season at least."
+msgstr "Verbindungen des Netzmodells, die mindestens einen Teil der Jahreszeit gesperrt waren."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Detours"
+msgstr "Umwege"
+
+#: frontend/scripts/trade_transport.gd
+msgid "thousand t"
+msgstr "Tsd. t"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that took a longer way around the closed lines, without the transit through the country."
+msgstr "Fracht, die einen längeren Weg um die gesperrten Strecken nahm, ohne den Transit durch das Land."
+
+#: frontend/scripts/trade_transport.gd
+msgid "No way left"
+msgstr "Kein Weg mehr"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that had no other way on its road, railway or river and did not arrive in these weeks."
+msgstr "Fracht, die auf Straße, Bahn oder Fluss keinen anderen Weg hatte und in diesen Wochen nicht ankam."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Cost of the detours"
+msgstr "Kosten der Umwege"
+
+#: frontend/scripts/trade_transport.gd
+msgid "The longer ways cost the buyers of the goods this much more."
+msgstr "So viel mehr kosteten die längeren Wege die Käufer der Waren."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Output lost through closed lines: the cost of the detours and the goods that did not arrive."
+msgstr "Durch gesperrte Strecken entgangene Leistung: die Kosten der Umwege und die Waren, die nicht ankamen."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that only crosses the country paid %s million EUR more for its detours. This is not part of the loss."
+msgstr "Fracht, die das Land nur durchquert, zahlte für ihre Umwege {1} Mio. EUR mehr. Das zählt nicht zum Verlust."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Closed line"
+msgstr "Gesperrte Strecke"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Cause and days"
+msgstr "Ursache und Tage"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Its freight in this time"
+msgstr "Ihre Fracht in dieser Zeit"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Freight that would have used the line on these days. Only for main lines: on small passes the model is too uncertain."
+msgstr "Fracht, die an diesen Tagen über die Strecke gegangen wäre. Nur für Hauptstrecken: Für kleine Pässe ist das Modell zu unsicher."
+
+#: frontend/scripts/trade_transport.gd
+msgid "too uncertain"
+msgstr "zu unsicher"
+
+#: frontend/scripts/trade_transport.gd
+msgid "%d more closures on the map"
+msgstr "{1} weitere Sperren auf der Karte"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Click: show it on the map"
+msgstr "Klick: auf der Karte zeigen"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Closed lines, above all: %s"
+msgstr "Gesperrte Strecken, vor allem: {1}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Transport"
+msgstr "Verkehr"
+
+#: frontend/scripts/transport_map.gd
+msgid "Roads, railways and the Danube as lines between places, the lines closed this season with cause and days, and the detours of the freight."
+msgstr "Straßen, Bahnstrecken und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten Strecken mit Ursache und Tagen und die Umwege der Fracht."
+
+#: frontend/scripts/transport_map.gd
+msgid "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
+msgstr "Ein Modell der Korridore, nicht das wirkliche Netz. Welche Strecke gesperrt wird, entscheidet der Zufall nach Wetter und Gefährdung: keine Aussage, dass ein bestimmtes Unwetter eine bestimmte Strecke sperrt."
+
+#: frontend/scripts/transport_map.gd
+msgid "This is a year of the record: its output already holds what really happened, and these closures change nothing."
+msgstr "Dieses Jahr gehört zu den Aufzeichnungen: Seine Wirtschaftsleistung enthält schon, was wirklich geschah, und diese Sperren ändern nichts."
+
+#: frontend/scripts/transport_map.gd
+msgid "Road"
+msgstr "Straße"
+
+#: frontend/scripts/transport_map.gd
+msgid "Railway"
+msgstr "Bahn"
+
+#: frontend/scripts/transport_map.gd
+msgid "Danube"
+msgstr "Donau"
+
+#: frontend/scripts/transport_map.gd
+msgid "Road %s – %s"
+msgstr "Straße {1} – {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Railway %s – %s"
+msgstr "Bahn {1} – {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Danube %s – %s"
+msgstr "Donau {1} – {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "debris flow"
+msgstr "Mure"
+
+#: frontend/scripts/transport_map.gd
+msgid "heavy snowfall"
+msgstr "starker Schneefall"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s, closed %d days this season and %d more"
+msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {3}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s, closed %d days, open again"
+msgstr "{1}, Tage gesperrt: {2}, wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "%.1f million t"
+msgstr "{1} Mio. t"
+
+#: frontend/scripts/transport_map.gd
+msgid "%s thousand t"
+msgstr "{1} Tsd. t"
+
+#: frontend/scripts/transport_map.gd
+msgid "The roads and railways join in %d"
+msgstr "Straßen und Bahnen kommen {1} dazu"
+
+#: frontend/scripts/transport_map.gd
+msgid "Their freight is known for recent years only."
+msgstr "Ihre Fracht ist nur für die letzten Jahre bekannt."
+
+#: frontend/scripts/transport_map.gd
+msgid "List the closed lines"
+msgstr "Gesperrte Strecken auflisten"
+
+#: frontend/scripts/transport_map.gd
+msgid "Why, and what it cost"
+msgstr "Warum, und was es kostete"
+
+#: frontend/scripts/transport_map.gd
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: frontend/scripts/transport_map.gd
+msgid "open again"
+msgstr "wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "more freight through detours"
+msgstr "mehr Fracht durch Umwege"
+
+#: frontend/scripts/transport_map.gd
+msgid "All lines open this season"
+msgstr "Alle Strecken in dieser Jahreszeit offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Lines closed this season: %d, all open again"
+msgstr "Gesperrte Strecken in dieser Jahreszeit: {1}, alle wieder offen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Lines closed this season: %d, still closed: %d"
+msgstr "Gesperrte Strecken in dieser Jahreszeit: {1}, noch gesperrt: {2}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%.0f km"
+msgstr "{1} km"
+
+#: frontend/scripts/transport_map.gd
+msgid "Freight in a year without closures: about %s"
+msgstr "Fracht in einem Jahr ohne Sperren: etwa {1}"
+
+#: frontend/scripts/transport_map.gd
+msgid "Freight: too uncertain to be shown"
+msgstr "Fracht: zu unsicher, um sie zu zeigen"
+
+#: frontend/scripts/transport_map.gd
+msgid "Detours this season: about %s more"
+msgstr "Umwege in dieser Jahreszeit: etwa {1} mehr"
+
+#: frontend/scripts/transport_map.gd
+msgid "Carries detours this season"
+msgstr "Trägt in dieser Jahreszeit Umwege"
+
+#: frontend/scripts/transport_map.gd
+msgid "%d days left"
+msgstr "noch {1} T."
+
+#: frontend/scripts/transport_map.gd
+msgid "%d days"
+msgstr "{1} T."
+
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"
 msgstr "{1} · Schritt {2} von {3}"
