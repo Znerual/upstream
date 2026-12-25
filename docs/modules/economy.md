@@ -1,7 +1,7 @@
 # Economic model: products, states and firms
 
 Status (2026-12-23): model core built, **off by default** (`enabled = false` in `regions/austria/economy2.toml`). With the switch off no
-output and no saved state of the game changes. There is no window yet; the figures are in the API (section 8).
+output and no saved state of the game changes. Games that run the model have a window for it (section 8a).
 
 The model replaces the smooth GDP path after the record by a simulated economy: confidence and demand move with the euro area, demand runs
 through 64 products in nine states, floods and shortages stop deliveries, and firms fail and are founded. Research and prototype:
@@ -99,7 +99,7 @@ Data: GDP per head of Austria and 15 countries, Maddison Project Database 2023, 
 Foreign demand stays the output of the euro area, a variable of the quarterly equations. The package table `partner_growth.csv` holds the growth of four groups of partners against it by year (other Europe, North America, East Asia, others; weighted by the exports of Austria).
 In a season every group takes the growth of the year whose quarter was drawn, so that shock, exports and partners belong together; the difference returns with `structure_return`. The groups change nothing at home, because the residuals of the exports already contain them.
 
-`Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end; no screen shows them yet.
+`Tables::world` holds the companies above 1 billion USD that the open sources name, with their published revenue (`world_companies.csv`) and the group of their country (`country_groups.csv`). Their revenue index is the output of the group. `economy_world(count)` gives both to the front end. No screen shows them: they explain no decision about water. They belong to a later tab for trade (section 8a).
 A split of the export demand by partner and product was tested and not adopted: validation entry "trade partners and companies of the world".
 
 ## 4. From demand to the cells
@@ -316,9 +316,41 @@ The balance without the levers of the player uses the same demand, so the emissi
 **Trend.** `trend_source = "gdp_series"` keeps the 1.24 % a year of `gdp.csv`. `"ageing_report"`, the default when the model is on, takes the potential growth of the Ageing Report 2027 (0.66 % in 2026, 0.86 % in 2080); the fall of the population that the report already contains is then not counted a second time
 in the population link.
 
-**API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)`; all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
+**API**: `treasury()["economy"]`, `economy_detail()`, `economy_firms()`, `economy_world(count)`, `economy_fan(years)` (`economy2_api.rs`) and the views of the window, `economy_on()`, `economy_season()`, `economy_places()`, `economy_unit_states()`, `economy_exposure(units)` (`economy2_view_api.rs`, from `economy2/view.rs`); all empty with the model off. The fan shows 200 paths from the present state with seeds of their own and changes nothing of the campaign.
 
 **Save**: `CountryState::economy2` holds the cycle, levels, cost levels, stocks, firms and the stream of random numbers; a loaded campaign continues bit for bit. The field is absent with the model off.
+
+## 8a. Window
+
+`frontend/scripts/economy.gd`, opened by **Economy** in the tray World. It reads; it has no lever and changes nothing in the campaign.
+
+**When it shows.** Only in a game that runs the model, and from the first played season on, because the report of a season fills it. There is no other lock: the model is opt-in, so whoever
+switched it on wants to see it.
+
+**On the record.** Before the quarterly accounts begin (1995 with the Austrian tables) the window shows sizes and losses, and says that there are no ups and downs yet. From then to 2027 the swings are an estimate beside the
+record; the first line says that they change nothing in the game. From 2028 on it says that the economy is simulated.
+
+| Tab | Content | Source |
+|---|---|---|
+| Overview | State in one line, economic output, output gap, jobs, inflation, lost output with its causes; charts of the output gap with the fan, confidence and demand; folded: inflation, wages, interest and unemployment, jobs | `economy_season()` once a season, `economy_fan(15)` from 2027 on |
+| States | Sortable table: value added, jobs, output against its trend, loss with main cause and Why; colours for the map; a click on a state opens its industries | `economy_places()`, `economy_unit_states()` |
+| Industries | Largest losses with Why (`loss:<cell>`), table by section with its industries, share of the industrial water | `economy_places()` |
+| Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
+
+- **History.** The front end keeps `economy_season()` and the failed firms of every season and saves them in its part of the save, only with the model on. A campaign that is loaded from an older save starts its history anew.
+- **Cost.** Each result is read once a season and kept. The fan is computed only when the overview is opened.
+- **Fan.** 200 paths from today on, as a band of 9 in 10 and one of half of the paths. The text beside it says that it is a spread and that decisions, floods and shortages of the player are not in it.
+- **Losses.** The model names no cell with a very small loss, and firms elsewhere can gain orders. The tables name that rest in a line, so that the sum is the loss of the country.
+- **Jobs** are those of 2022 moved with the output, in every year (section 10); the tooltip says so.
+- **Real firms** always carry "(simulated)", a note above the list says that their fate is drawn, and no equity or cash of a real firm is shown (the API does not give them). Invented firms show both in the tooltip.
+- **Map.** Value added, jobs and loss by state through `views.set_find`, as in a search for regions. A unit belongs to the state with most of its workplaces. The last one to colour the map wins: a search ends the colours of the window and the other way round.
+
+**Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
+This is the rule of the loss model (section 5), not the effect of the work. That effect needs the next season computed with and without the work, water supply included. The Supply window says what missing water cost, with links to the causes and the states.
+
+**Room for more.** `TABS` in `economy.gd` takes a tab "Trade" (deliveries between the states and with other countries, trade partners) and a tab "Market". A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
+
+Checks: `economy_checks.gd` (off and on) and `economy_language_checks.gd` with the cases in `economy_window_checks.gd`, on the invented tables of `frontend/tools/economy_fixture.py`.
 
 ## 9. Parameters
 

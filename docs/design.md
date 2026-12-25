@@ -540,7 +540,7 @@ then 19-22):
     euro area and confidence, demand through 64 products in nine states, a weekly solver for seasons with floods and shortages, firms with balance sheets that fail and
     are founded, employment, industrial water and electricity. In the record it is a shadow; from 2028 each coupling has its switch.
     The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
-    choices are values in `regions/common/economy2.toml`. Open: a window for the economy, supplier names from procurement notices, equity of real firms from the company register,
+    choices are values in `regions/common/economy2.toml`. The Economy window (overview, states, industries, firms; `economy.md`, section 8a) shows it in games that run it. Open: the effect of a planned work on the economy (a second run of the season), supplier names from procurement notices, equity of real firms from the company register,
     the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.

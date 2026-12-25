@@ -21,7 +21,7 @@ extends Node3D
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
 ##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
 ##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
-##                          Energy and Food windows)
+##                          Energy and Food windows); economy: the Economy window (only with the economic model on)
 ##                          diplomacy, politics: the windows of these names;
 ##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
 ##                          balance[:country|above:N|unit:N][,year][,m3]: the water balance (water_balance.gd);

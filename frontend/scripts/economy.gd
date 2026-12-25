@@ -293,7 +293,7 @@ static func percent(v: float) -> String:
 
 
 static func _lost(v: float) -> String:
-	return meur(v) if absf(v) >= LEAST_LOSS else "-"
+	return meur(v) if v >= LEAST_LOSS else "-"
 
 
 ## The largest cause of a loss, "" without one.
@@ -352,6 +352,7 @@ func _fill_overview(body: VBoxContainer) -> void:
 		_causes(line, s["causes"])
 		_why(line, "loss")
 	if not s["cycle"]:
+		_size_chart(body)
 		return
 	_gap_chart(body, s)
 	var pair := _pair(body)
@@ -428,6 +429,17 @@ func _add(chart: Control, key: String, color: Color, label: String, scale := 1.0
 			x.append(h["time"])
 			y.append(scale * h[key])
 	chart.add_line(x, y, color, label)
+
+
+## Economic output of every season so far, before the accounts by quarter begin.
+func _size_chart(body: VBoxContainer) -> void:
+	var c := _chart(body, "Economic output", "Economic output", "billion EUR a year", 200.0)
+	var x := PackedFloat64Array()
+	var y := PackedFloat64Array()
+	for h in history:
+		x.append(h["time"])
+		y.append(h["gdp"] / 1000.0)
+	c.add_line(x, y, Style.SERIES_PLAYER)
 
 
 ## Output against its normal level so far, and from the end of the record on the fan of possible paths.
@@ -566,10 +578,26 @@ func _fill_states(body: VBoxContainer) -> void:
 	var season: Dictionary = _read("season")
 	var row := _line(body)
 	_cell(row, "All states", 0)
-	_values(row, _sum(states))
+	var all := _sum(states)
+	all["loss"] = _country_loss()
+	_values(row, all)
 	_cell(row, _cause(season["causes"]), 130, "small").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_why(row, "loss" if _country_loss() >= LEAST_LOSS else "")
+	_unnamed(body)
 	Style.text(body, "Why? opens the industry of the state that lost most. Click a state to see all its industries.", "small", true)
+
+
+## What the loss of the country has beside the cells: the model names no cell with a very small loss, and firms elsewhere that
+## took over orders gain.
+func _unnamed(body: Control) -> void:
+	var named := 0.0
+	for s in _read("places")["states"]:
+		named += s["loss"]
+	var rest := _country_loss() - named
+	if rest >= LEAST_LOSS:
+		Style.text(body, "Another %s million EUR were lost in many places, each too small to name." % meur(rest), "small", true)
+	elif rest <= -LEAST_LOSS:
+		Style.text(body, "Firms elsewhere gained %s million EUR in all from orders that others could not fill." % meur(-rest), "small", true)
 
 
 func _largest(key: String) -> float:
@@ -683,6 +711,8 @@ func _fill_industries(body: VBoxContainer) -> void:
 				_water(inner, i, "label")
 				_why(inner, _page(i["cell"]) if i["loss"] >= LEAST_LOSS else "")
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
+	if _state < 0:
+		_unnamed(body)
 	var asked: float = _read("places")["industrial_water_m3"]
 	if asked > 0.0:
 		Style.text(body, "Industry asked for %.1f million m3 of water this season. The column Water shows who uses it in the whole country: output times the water each product needs." % (asked / 1.0e6), "small", true)

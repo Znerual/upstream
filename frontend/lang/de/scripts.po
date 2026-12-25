@@ -2392,6 +2392,14 @@ msgid "Why? opens the industry of the state that lost most. Click a state to see
 msgstr "„Warum?“ öffnet die Branche des Bundeslandes, die am meisten verlor. Ein Klick auf ein Bundesland zeigt alle seine Branchen."
 
 #: frontend/scripts/economy.gd
+msgid "Another %s million EUR were lost in many places, each too small to name."
+msgstr "Weitere {1} Mio. EUR gingen an vielen Stellen verloren, jede zu klein, um sie zu nennen."
+
+#: frontend/scripts/economy.gd
+msgid "Firms elsewhere gained %s million EUR in all from orders that others could not fill."
+msgstr "Unternehmen anderswo gewannen zusammen {1} Mio. EUR durch Aufträge, die andere nicht erfüllen konnten."
+
+#: frontend/scripts/economy.gd
 msgid "Industries of"
 msgstr "Branchen in"
 
