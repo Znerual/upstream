@@ -896,6 +896,30 @@ Regions at level 4 on single days:
 
 **In the game**, record 1994 to 2023, days per region and winter at levels 1 to 4: 54, 70, 55, 5.0 with the new law against 60, 55, 60, 8.1. The level changes on 19 % of the region days. On average 101 regions reach level 4 in a winter, before 120. The Rust model gives the same levels as the script on all but 12 of 769,720 region days.
 
+### Warming to 2100 with the new law
+
+The campaign of section 19 again (seed 1, passive, to 2100). Days per region and winter; the weather and the snow are the same, only the levels and with them the days with a problem at level 2 or more change.
+
+| Winters | Level 3 and 4, before | New | Level 4, before | New | Dry, new | Wet, new |
+|---|---|---|---|---|---|---|
+| 1961 to 1990 | 87.7 | 75.6 | 11.4 | 7.1 | 114 | 31 |
+| 1991 to 2020 | 69.0 | 60.0 | 8.4 | 5.2 | 93 | 37 |
+| 2021 to 2040 | 60.5 | 49.1 | 7.4 | 4.1 | 79 | 39 |
+| 2041 to 2060 | 54.2 | 45.0 | 6.1 | 3.0 | 63 | 43 |
+| 2061 to 2080 | 46.7 | 39.8 | 5.6 | 3.3 | 56 | 41 |
+| 2081 to 2100 | 41.2 | 34.6 | 5.1 | 2.8 | 46 | 42 |
+
+Level 3 and 4 fall by 42 % between 1991 to 2020 and 2081 to 2100, before by 40 %. Below 2,000 m wet days rise by 3 %, above by 92 %: the disagreement with the Swiss study stays, and in the high regions it is larger.
+
+### Regions, units and height bands
+
+The level of a region is computed from **its own** release terrain: the cells (unit and height band) with a weight by the area of the region in each. The assignment of a unit to one region is not used. It does not touch the levels, the fit or the comparisons above, which are all by region. It matters in two places:
+
+- **Trigger of damages** (below): the level on the day was read in the main region of the unit. By the shares of the release terrain instead, the figures are 69, 28, 2.2 and 0.5 % for the levels 4 to 1, the same.
+- **A map coloured by units:** 359 of 475 units touch more than one region, and 70 % of the release terrain lies in the region of its unit. On 94 % of terrain and winter days the colour is still the level of the right region, because neighbours mostly have the same level. But 9 of 140 regions own no unit and never appear. The outlines of the regions are now in the package step (`region_lines.json`).
+
+A real limit stands behind it: regions that share a cell share its snow. 867 of 1,246 cells lie in more than one region, and only 16 % of the release terrain is in cells of one region. Neighbours therefore differ by their mix of cells, not by weather of their own, and the model shows borders between regions less sharply than a bulletin can.
+
 ### The older trigger of damages (`hazards.toml`)
 
 It fires on units with a mean height of at least 1,200 m and 50 mm of snowfall in three days, does not know the danger level, and damages the supply works with a chance of 0.5 %. Weather of 1993 to 2023, all units (a game counts only the player's units with connected people), new law:

@@ -243,6 +243,28 @@ impl UpstreamActions {
         d
     }
 
+    /// Outlines of the warning regions, every line once: `a` and `b` (positions in `avalanche_regions` of the regions beside it; -1 outside, or for a
+    /// region without danger levels), `outer` (outer edge of all regions, near the national border) and `points` (display-grid cells, x east, y south, as
+    /// `border_lines`). Empty in a package from before the outlines.
+    #[func]
+    fn avalanche_region_lines(&self) -> VarArray {
+        let mut out = VarArray::new();
+        self.avalanche_view(|facts, _| {
+            for l in &facts.outlines {
+                let mut d = VarDictionary::new();
+                let [a, b] = l.regions.map(|r| r.map_or(-1, |r| r as i64));
+                d.set("a", a);
+                d.set("b", b);
+                d.set("outer", l.outer);
+                let points: PackedVector2Array =
+                    l.points.iter().map(|p| Vector2::new(p[0], p[1])).collect();
+                d.set("points", &points);
+                out.push(&d.to_variant());
+            }
+        });
+        out
+    }
+
     /// Transport links under avalanche paths, for information only (they close by the snow rule): `link` (name in the transport tables), `units` and the
     /// release terrain above the link in each, `km2`. Protected motorways are in the list, although snow does not close them.
     #[func]

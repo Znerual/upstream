@@ -598,8 +598,8 @@ def install_transport(out: pathlib.Path, country: str) -> None:
     print(f"transport: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
 
 
-AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "sim/upstream-cli/src/avalanche_cmd.rs", "sim/upstream-sim/src/avalanche/terrain.rs",
-                  "sim/upstream-sim/src/avalanche/release.rs"]
+AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "pipeline/avalanche_region_lines.py", "sim/upstream-cli/src/avalanche_cmd.rs",
+                  "sim/upstream-sim/src/avalanche/terrain.rs", "sim/upstream-sim/src/avalanche/release.rs"]
 
 
 def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, wind: pathlib.Path, work: pathlib.Path) -> None:
@@ -611,10 +611,11 @@ def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, win
     points = ROOT / "data/processed" / country / "transport/inputs/link_points.csv"
     links = points.exists() and (out / "transport").exists()
     run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/avalanche_tables.py", country,
-        "--labels", labels, "--out", work, *(["--links", points] if links else []))
+        "--labels", labels, "--out", work, "--terrain", out / "terrain.json", *(["--links", points] if links else []))
     run(CLI, "avalanche", "build", work, target, "--region", region, "--common", common, "--wind", wind)
-    if (work / "region_names.csv").exists():
-        shutil.copyfile(work / "region_names.csv", target / "region_names.csv")
+    for name in ("region_names.csv", "region_lines.json"):
+        if (work / name).exists():
+            shutil.copyfile(work / name, target / name)
     if links:
         run(CLI, "avalanche", "links", work, target, "--common", common)
         run(CLI, "avalanche", "extremes", out, target, "--region", region, "--common", common)
@@ -625,10 +626,10 @@ def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, win
     manifest.setdefault("exporters", {})["avalanche"] = {
         "code": {c: sha256(ROOT / c) for c in AVALANCHE_CODE},
         "inputs": {repo_path(p): sha256(p) for p in read},
-        "outputs": {f"avalanche/{p.name}": sha256(p) for p in sorted(target.glob("*.csv"))},
+        "outputs": {f"avalanche/{p.name}": sha256(p) for p in sorted(target.glob("*.*"))},
     }
     file.write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"avalanche: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
+    print(f"avalanche: {target} ({sum(p.stat().st_size for p in target.glob('*.*')) // 1024} KB)")
 
 
 def ship_flood_record(out: pathlib.Path, country: str) -> None:

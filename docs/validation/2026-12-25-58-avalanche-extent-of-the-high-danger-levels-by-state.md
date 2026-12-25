@@ -24,6 +24,10 @@ Command: `avalanche_hindcast PACKAGE TABLES --from 1993 --dump FILE` (example of
 
 **Older trigger of damages.** The avalanche rule of `hazards.toml` fires at level 3 or 4 on 97 % of its winter days, but 43 % of the region days at level 4 have no trigger. A common rule is proposed and not built.
 
+**To 2100** (seed 1, passive): days at level 3 or 4 per region and winter from 60 (1991 to 2020) to 35 (2081 to 2100), before 69 to 41.
+
+**Units and regions.** The level uses the release terrain of the region itself, not the region that a unit is assigned to (which holds 70 % of the terrain). No figure of this entry depends on the assignment. The package step now writes the outlines of the regions (`avalanche/region_lines.json`, 174 KB); a package needs the step `avalanche` again to have them, the new law works without.
+
 **Canton of Bern.** The download failed again (time out after 100 s), so the frozen test of 2026-12-25-57 is still open.
 
-**Decision.** The three criteria of the protocol hold, the new law is in the region table. The levels stay for display only; no other result of the game changes. The message on damaged supply works has a new wording, because it said "A avalanche".
+**Decision.** The three criteria of the protocol hold, the new law is in the region table. The levels stay for display only; the state of the game outside the avalanche part is the same as before, but for one line of the season report. The message on damaged supply works has a new wording, because it said "A avalanche".

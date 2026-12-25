@@ -155,6 +155,8 @@ pub struct Facts {
     /// Lower edges of the elevation bands, m.
     pub band_from_m: Vec<f64>,
     pub links: Vec<ExposedLink>,
+    /// Lines between the regions for the map; empty in a package without them.
+    pub outlines: Vec<crate::avalanche_outlines::Outline>,
     /// The slopes of the next season begin with the snow store of their unit ([`SeasonDanger::short_history`]).
     pub laid: bool,
     pub missing: Option<Missing>,
@@ -283,7 +285,9 @@ fn with_tables(
         String::new()
     };
     let links = folder.join(Release::FILES[1]);
+    let ids: Vec<&str> = model.regions().iter().map(|r| r.id.as_str()).collect();
     let mut facts = Facts {
+        outlines: crate::avalanche_outlines::load(folder, &ids),
         names: region_names(&model, &names),
         ..Facts::default()
     };
