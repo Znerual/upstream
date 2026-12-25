@@ -561,3 +561,35 @@ Eight dated closures (1999, three in 2011/12, two in 2017/18, 2019, 2021).
 - The law expects 0.19 avalanches a winter onto the line. The railway is closed on a warning more often than it is hit, so the ratio is set to **4.5 closures for each avalanche**, which gives 0.73 closures a winter in 20 draws of 63 winters. With the recorded mean duration of 2.9 days
   that is about 2 days a winter. The frequency is thus a calibration and no test. Most closures fall in 1981/82, 1998/99, 1991/92 and 1967/68 (2.4 to 1.8 in the mean).
 - The same ratio on the other links, with no record to check it: Arlberg road 0.73 closures a winter, Felbertauern road 0.49, the rest 0.15 and less.
+
+## 16. Phase 2b: protocol for an independent record, fixed before the comparison
+
+**What had been seen when this was written.** The downloads and their column names; from search results and page heads the Swiss number of avalanches with damage in four winters (133 in 1999/2000, 413 in 2011/12, 151 in
+2016/17, 384 in 2018/19) and means of 181 and 214 a winter; the well-known list of Swiss avalanche winters. No other number of the Swiss records, and no comparison with the law.
+
+**Nothing is fitted on Swiss data**, except one scale for the number of recorded avalanches, set on the ordinary winters.
+
+| Test | Law | Snow and weather | Record | Winters |
+|---|---|---|---|---|
+| S1, Swiss Alps | the snowfall part of the law (no layers), fitted on the 50 Austrian development winters | measured new snow and depth of the manual SLF stations (CC BY 4.0) | dated fatal avalanches onto buildings and roads (SLF, CC BY 4.0) and, where a table is published, avalanches with damage by winter | all with stations |
+| S2, Davos | the shipped law with its layers, unchanged | reanalysis node 46.8 N, 9.9 E that the game already has; snowfall once from it and once from the stations | mapped avalanches by day (SLF, ODbL: offline check only) | 1998/99 to 2018/19 |
+
+The game's map ends at the Austrian border in the west (Davos, the Engadin and Livigno have no units), so both tests run beside the game with the same code or the same law.
+
+**Great winters of S1**, by the published list and not by the result: 1950/51, 1953/54, 1967/68, 1969/70, 1974/75, 1983/84, 1998/99, 2017/18 and 2018/19. **Ordinary winters:** all others. Defences and roads change over 70 years, so the record is divided by
+the mean of the ordinary winters within 15 years.
+
+**Criteria.**
+
+1. Great winters with a ratio (record against its ordinary winters, over law against its ordinary winters) between 0.5 and 2: at least two thirds.
+2. Rank correlation of all winters: higher than with the largest three-day sum of new snow.
+3. S2: rank correlation of the 21 winters above that of the three-day sum, and winters 1998/99 and 2018/19 within a factor of 2 (scale from the others).
+
+These criteria are new and do **not** replace the gate of section 14. They tell whether the law or the Austrian record is at fault.
+
+**Why 1951, 1954, 1984, 1988 and 2009 fail.** Three causes are told apart by rules set now:
+
+- **Forcing:** return periods of the 3-, 15- and 30-day snowfall of the winter at Austrian stations that exist in GeoSphere's archive, against those of the game at the same place. If the law with the station snow reaches half the recorded number and with
+  the game's does not, the forcing is the cause. The gridded observations of the game start in 1961; 1950/51 and 1953/54 run on scaled reanalysis.
+- **Record:** a reporting rate by decade from events that are hardly ever missed (deaths, destroyed buildings) against all events, with a published source on the completeness of the same cadastre. If the recorded number divided by the rate falls within the 90 % spread, the record is the cause.
+- **Law:** what is left.
