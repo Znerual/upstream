@@ -113,7 +113,7 @@ impl TryFrom<Vec<f64>> for Slope {
         if rest.len() % 7 != 0 || s.count > LAYERS {
             return Err(format!("slope with {} values", v.len()));
         }
-        for (l, x) in s.layers.iter_mut().zip(rest.chunks_exact(7)) {
+        for (l, x) in s.layers.iter_mut().zip(rest.as_chunks::<7>().0) {
             *l = Layer {
                 swe: x[0],
                 density: x[1],

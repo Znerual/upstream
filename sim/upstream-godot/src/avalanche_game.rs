@@ -102,7 +102,9 @@ impl Game {
         }
         let mut values = self.weather_values(day).to_vec();
         for (v, a) in values
-            .chunks_exact_mut(VARIABLES)
+            .as_chunks_mut::<VARIABLES>()
+            .0
+            .iter_mut()
             .zip(adjust.unwrap_or_default())
         {
             v[0] = (f64::from(v[0]) * a.p_scale).max(0.0) as f32;

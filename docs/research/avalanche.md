@@ -399,3 +399,35 @@ both have.
 
 **On data never seen, layers and drift do not agree more often than snowfall.** They order the days better. The 16 days at level 4 are too few for a verdict
 on it. The gain of section 6 (3.9 points over B2) rests on the development winters and on single regions; this test has one value for all of Tyrol.
+
+## 13. Phase 1: the model in Rust
+
+Module: `docs/modules/avalanche.md`. Switched off. Validation: 2026-12-25-52.
+
+**Reproduction.** With the terrain classes, the half-day wind and the law of the prototype, the last 20 years:
+
+| Feature of a cell | Correlation | Mean, prototype and Rust |
+|---|---|---|
+| New snow, rain | 1.0000 | equal |
+| Snow depth, m | 0.9998 | 0.748, 0.735 |
+| Drift deposit, mm | 0.987 | 0.684, 0.669 |
+| Stability ratios (logarithm), natural and skier | 0.980 to 0.993 | lower by 0.03 |
+| Persistent layers | 0.980 | -2.06, -2.08 |
+
+The differences come mainly from one deliberate change: refrozen water now fills the pores instead of thickening the layer.
+
+**Danger level** (same level / level 4 hit rate / false alarms). The development winters were seen before.
+
+| Variant | Tyrol, development | Tyrol, fit | Other services |
+|---|---|---|---|
+| Python prototype, crest wind | 0.574 / 0.58 / 0.56 | 0.605 / 0.46 / 0.54 | 0.547 / 0.59 / 0.72 |
+| Rust, inputs and law of the prototype | 0.577 / 0.57 / 0.54 | 0.598 / 0.44 / 0.53 | 0.548 / 0.56 / 0.71 |
+| Rust, daily wind of the game, drawn direction, same law | 0.581 / 0.57 / 0.55 | 0.598 / 0.45 / 0.54 | 0.558 / 0.57 / 0.72 |
+| **Rust, weather of the game, law fitted on it (shipped)** | **0.574 / 0.58 / 0.55** | 0.599 / 0.46 / 0.54 | 0.553 / 0.57 / 0.72 |
+| The same on the 140 EAWS regions, averaged back to the regions of the record | 0.570 / 0.57 / 0.56 | 0.592 / 0.46 / 0.55 | 0.551 / 0.57 / 0.72 |
+
+The wind of the game needs no factor of its own: brought to 10 m it has the mean of the hourly reanalysis (ratio 1.00, 5 to 95 % of the units 0.96 to 1.05) and
+its days (correlation 0.998). The law moves from the 46 old regions to the 140 smaller ones without a new fit.
+
+**Mapped paths.** `path_cells.csv` holds the release terrain inside the mapped paths of the control service (1,892 km2 in 6,233 of the 8,527 paths, 15 % of all release terrain). The danger level does not use it, because the
+bulletin speaks of all slopes. It is meant for the release onto objects in phase 2; release terrain from the terrain model stays the base everywhere.

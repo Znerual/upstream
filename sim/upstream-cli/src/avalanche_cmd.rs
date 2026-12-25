@@ -156,13 +156,17 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
     let raw = |name: &str| std::fs::read(inputs.join(name)).map_err(|e| format!("{name}: {e}"));
     let u16s = |name: &str| -> Result<Vec<u16>, String> {
         Ok(raw(name)?
-            .chunks_exact(2)
-            .map(|b| u16::from_le_bytes([b[0], b[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| u16::from_le_bytes(*b))
             .collect())
     };
     let height: Vec<f32> = raw("dem.f32")?
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
         .collect();
     let (units, regions, paths) = (u16s("units.u16")?, u16s("regions.u16")?, u16s("paths.u16")?);
     let rasters = Rasters {

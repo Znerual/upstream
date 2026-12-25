@@ -27,8 +27,10 @@ fn read(p: &Path) -> String {
 fn f32s(p: &str) -> Vec<f32> {
     let bytes = std::fs::read(p).unwrap_or_else(|e| panic!("{p}: {e}"));
     bytes
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
         .collect()
 }
 
@@ -78,7 +80,9 @@ impl Pair {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let options: BTreeMap<&str, &str> = args[2..]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|p| (p[0].as_str(), p[1].as_str()))
         .collect();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
@@ -145,7 +149,9 @@ fn main() {
         let dates: Vec<DayOf> = package.dates[d0..d1].iter().map(|d| day_of(*d)).collect();
         let given: Vec<Vec<[(f64, f64); 2]>> = wind.as_ref().map_or(Vec::new(), |w| {
             w[d0 * units * 4..d1 * units * 4]
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|v| {
                     [
                         (f64::from(v[0]), f64::from(v[1])),
