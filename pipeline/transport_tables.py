@@ -2,7 +2,7 @@
 
 Paths: every link of `regions/<country>/transport.toml` at home is the fastest (road) or shortest (railway) path between two nodes in the
 main network of the GIP (CC BY 4.0, Datenquelle: gip.gv.at). A path gives km, hours, climb, km of motorway and, by unit of the game
-package, the km in the open and the km in the flood maps by return period. Tunnels are the parts marked as below ground and those where
+package, the km in the open, the same weighted by the slopes above for debris flows, and the km in the flood maps by return period. Tunnels are the parts marked as below ground and those where
 a line of the steepest usual grade lies deeper than the cover. Links abroad are great circles times the median detour factor of the links at home.
 The tonnes of the statistics are only selected and renamed here; the freight model is in Rust (sim/upstream-game/src/economy2/transport/build.rs).
 
@@ -10,9 +10,10 @@ Output (OUT/): nodes.csv, links.csv, link_units.csv, road_regions.csv, road_dist
 rail_transit.csv, trade.csv.
 
 Usage:
-  uv run --project pipeline python -I pipeline/transport_tables.py COUNTRY --package DIR --out DIR [--raw DIR] [--flood DIR]
+  uv run --project pipeline python -I pipeline/transport_tables.py COUNTRY --package DIR --out DIR [--raw DIR] [--flood DIR] [--dem FILE]
 (--package: the game package with terrain.json and unit.u16; --raw: root of the folders of transport_download.py, default data/raw;
---flood: the JRC flood maps, default data/raw/jrc-flood-hazard.)
+--flood: the JRC flood maps, default data/raw/jrc-flood-hazard; --dem: elevation model in ETRS89-LAEA,
+default data/processed/COUNTRY/dem.tif.)
 """
 
 import argparse
@@ -22,10 +23,12 @@ import math
 import pathlib
 import tomllib
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
 from pyproj import Transformer
+from scipy.ndimage import maximum_filter
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 
@@ -98,6 +101,48 @@ def tunnels(z: np.ndarray, km: np.ndarray, below: np.ndarray, grade: float, cove
     return below | deep[:-1] | deep[1:], line
 
 
+def ruggedness(z: np.ndarray, cell_m: float, radius_m: float) -> np.ndarray:
+    """Height of the highest cell within the radius over each cell, by the root of the area of the circle (after Melton 1965)."""
+    r = round(radius_m / cell_m)
+    y, x = np.mgrid[-r:r + 1, -r:r + 1]
+    return (maximum_filter(z, footprint=y**2 + x**2 <= r * r) - z) / math.sqrt(math.pi * radius_m**2)
+
+
+class Slopes:
+    """Height of a point and factor of the debris flows from the slopes above it; `dem` is the elevation model of the country."""
+
+    def __init__(self, dem: pathlib.Path, paths: dict):
+        with rasterio.open(dem) as grid:
+            z = grid.read(1).astype(float)
+            self.to_cell, cell_m = ~grid.transform, grid.res[0]
+            z[~np.isfinite(z) | (z == grid.nodata)] = -1e4
+        self.z = z
+        self.factor = np.array(paths["ruggedness_factors"])[
+            np.digitize(ruggedness(z, cell_m, paths["ruggedness_radius_m"]), paths["ruggedness_limits"])]
+
+    def at(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        col, row = self.to_cell * (x, y)
+        rows, cols = self.factor.shape
+        cell = np.clip(np.floor(row).astype(int), 0, rows - 1), np.clip(np.floor(col).astype(int), 0, cols - 1)
+        return self.factor[cell], self.z[cell]
+
+
+class AvalanchePaths:
+    """Mapped avalanche paths of the control service (tables of regions/<country>/avalanche.toml) without the fully built ones and the
+    large collections."""
+
+    def __init__(self, file: pathlib.Path, config: dict, crs, largest_km2: float):
+        paths = gpd.read_file(file).to_crs(crs)
+        built = paths[config["works_column"]].fillna("").str.startswith(config["built"])
+        self.shapes = paths[~built & (paths.area <= largest_km2 * 1e6)][["geometry"]]
+
+    def at(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        points = gpd.GeoDataFrame(geometry=gpd.points_from_xy(x, y), crs=self.shapes.crs)
+        out = np.zeros(len(x), bool)
+        out[gpd.sjoin(points, self.shapes, predicate="within").index.unique()] = True
+        return out
+
+
 def great_circle_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     (la, pa), (lb, pb) = (tuple(map(math.radians, p)) for p in (a, b))
     return 6371.0 * math.acos(min(1.0, math.sin(pa) * math.sin(pb) + math.cos(pa) * math.cos(pb) * math.cos(la - lb)))
@@ -168,8 +213,11 @@ class Network:
 class Corridors:
     """The links of the settings as paths in the network."""
 
-    def __init__(self, cfg: dict, rules: dict, raw: pathlib.Path, package: pathlib.Path, flood: pathlib.Path):
+    def __init__(self, cfg: dict, rules: dict, raw: pathlib.Path, package: pathlib.Path, flood: pathlib.Path, dem: pathlib.Path,
+                 avalanches: AvalanchePaths | None = None):
+        self.avalanches = avalanches
         self.open_points: list[pd.DataFrame] = []
+        self.slopes = Slopes(dem, rules["paths"])
         self.cfg, self.rules, self.package = cfg, rules, package
         self.nodes = {n[0]: n for n in cfg["nodes"]["value"]}
         points = pd.read_csv(raw / "transport-gip/nodes.csv.gz").set_index("id")
@@ -236,7 +284,15 @@ class Corridors:
         table = {"unit": self.unit_of(x, y), "km": weight, "open_km": np.where(closed[piece], 0.0, weight)}
         for year in self.years:
             table[f"wet{year}"] = table["open_km"] * (self.floods.depth(year, x, y) > self.rules["paths"]["flood_depth_m"])
-        return pd.DataFrame(table).groupby("unit").sum()
+        factor, height = self.slopes.at(x, y)
+        table["debris_km"] = table["open_km"] * factor
+        table["elevation_m"] = table["open_km"] * height
+        if self.avalanches is not None:
+            table["path_km"] = table["open_km"] * self.avalanches.at(x, y)
+        out = pd.DataFrame(table).groupby("unit").sum()
+        # Mean over the km in the open; without any the value is not used.
+        out["elevation_m"] = (out["elevation_m"] / out["open_km"].where(out["open_km"] > 0)).fillna(0.0)
+        return out
 
     def river_units(self) -> list[dict]:
         """The unit of the river at the places of every water link: the one with the largest catchment within 3 km. The whole share of
@@ -253,7 +309,7 @@ class Corridors:
                 units.append(max(near, key=lambda u: (catchment[u], -u)))
             for unit in dict.fromkeys(units):
                 share = round(km[name] / len(set(units)), 3)
-                out.append({"link": f"water:{name}", "unit": unit, "km": share, "open_km": share, **{f"wet{y}": share for y in self.years}})
+                out.append({"link": f"water:{name}", "unit": unit, "km": share, "open_km": share, **{f"wet{y}": share for y in self.years}, "debris_km": 0.0, "elevation_m": 0.0, **({} if self.avalanches is None else {"path_km": 0.0})})
         return out
 
     def at_home(self) -> tuple[list[dict], list[dict]]:
@@ -318,6 +374,7 @@ def main() -> None:
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--raw", type=pathlib.Path, default=RAW)
     parser.add_argument("--flood", type=pathlib.Path, default=RAW / "jrc-flood-hazard")
+    parser.add_argument("--dem", type=pathlib.Path)
     args = parser.parse_args()
     cfg = tomllib.loads((ROOT / "regions" / args.country / "transport.toml").read_text())
     rules = tomllib.loads((ROOT / "regions/common/transport.toml").read_text())
@@ -327,7 +384,14 @@ def main() -> None:
         table.to_csv(args.out / name, index=False)
         print(f"{name}: {len(table)} rows")
 
-    corridors = Corridors(cfg, rules, args.raw, args.package, args.flood)
+    # Without the mapped paths the column is missing, and every link counts as reached by avalanches.
+    settings, avalanches = ROOT / "regions" / args.country / "avalanche.toml", None
+    if settings.exists():
+        tables = tomllib.loads(settings.read_text())["tables"]
+        if (args.raw / tables["paths"]).exists():
+            avalanches = AvalanchePaths(args.raw / tables["paths"], tables, 3035, rules["paths"]["avalanche_path_km2"])
+    dem = args.dem or ROOT / "data/processed" / args.country / "dem.tif"
+    corridors = Corridors(cfg, rules, args.raw, args.package, args.flood, dem, avalanches)
     home, units = corridors.at_home()
     save("links.csv", pd.DataFrame(home + corridors.abroad(home)))
     save("link_units.csv", pd.DataFrame(units + corridors.river_units()))

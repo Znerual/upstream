@@ -9,6 +9,10 @@
 //!
 //! with the masses `m`, `n` of origin and destination and the mass `s_rs` nearer to the origin than the destination. The masses are
 //! the uses of the product here. In every case the iterative fit to the supply and the use of every state follows.
+//!
+//! Heavy goods of low value go from the producer to the user in one trip, so the tonnes between the states ([`tonnes`]) replace every
+//! other prior for them. The fit to supply and use keeps the cross ratios of a table and only scales its rows and columns: the value per tonne of a
+//! state does not matter, a difference of it between near and far buyers does (`docs/research/transport.md`, section 14).
 
 use std::collections::BTreeMap;
 
@@ -60,6 +64,40 @@ impl Table {
     }
 }
 
+/// Tonnes between the states (`group,from,to,kt`) for the products of `groups`, as `[r * m + s]` from `r` to `s`.
+pub fn tonnes(
+    text: &str,
+    codes: &[u32],
+    groups: &BTreeMap<String, u8>,
+) -> Result<BTreeMap<String, Vec<f64>>, String> {
+    let t = Csv::parse("state_road.csv", text)?;
+    let (g, from, to, kt) = (
+        t.numbers("group")?,
+        t.numbers("from")?,
+        t.numbers("to")?,
+        t.numbers("kt")?,
+    );
+    let m = codes.len();
+    let state = |code: f64| {
+        codes
+            .iter()
+            .position(|c| f64::from(*c) == code)
+            .ok_or(format!("state_road.csv: unknown state {code}"))
+    };
+    let mut out = BTreeMap::new();
+    for (product, group) in groups {
+        let mut flows = vec![0.0; m * m];
+        for r in (0..t.len()).filter(|r| g[*r] == f64::from(*group)) {
+            flows[state(from[r])? * m + state(to[r])?] += kt[r];
+        }
+        if flows.iter().sum::<f64>() <= 0.0 {
+            return Err(format!("state_road.csv: no tonnes of group {group}"));
+        }
+        out.insert(product.clone(), flows);
+    }
+    Ok(out)
+}
+
 /// What replaces the gravity prior of a product.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Prior {
@@ -69,6 +107,8 @@ pub struct Prior {
     pub table: Option<Table>,
     /// The radiation model spreads what a state does not supply itself.
     pub radiation: bool,
+    /// Tonnes between the states by product ([`tonnes`]); they go before the table and the radiation model.
+    pub freight: BTreeMap<String, Vec<f64>>,
 }
 
 impl Prior {
@@ -89,11 +129,11 @@ impl Prior {
         k: &mut [f64],
     ) {
         let m = supply.len();
-        if let Some(flows) = self
-            .table
-            .as_ref()
-            .and_then(|t| t.group(product).map(|g| &t.groups[g].1))
-        {
+        let published = || {
+            let t = self.table.as_ref()?;
+            t.group(product).map(|g| &t.groups[g].1)
+        };
+        if let Some(flows) = self.freight.get(product).or_else(published) {
             for s in 0..m {
                 let sum: f64 = (0..m).map(|r| flows[r * m + s]).sum();
                 if sum > 0.0 {
@@ -191,6 +231,20 @@ mod tests {
         assert!((k[2] - 1.0).abs() < 1e-12);
         p.replace("F", &position, &supply, &demand, &mut k);
         assert!((k[0] - 12.0).abs() < 1e-12);
+        // Tonnes go before the table, for their products only.
+        let text = "group,from,to,kt\n3,1,1,90\n3,2,1,10\n3,2,2,5\n3,3,3,5\n9,1,1,1\n";
+        let groups = BTreeMap::from([("C24".to_string(), 3)]);
+        let p = Prior {
+            freight: tonnes(text, &[1, 2, 3], &groups).expect("tonnes"),
+            ..p
+        };
+        p.replace("C24", &position, &supply, &demand, &mut k);
+        assert!((k[0] - 18.0).abs() < 1e-12 && (k[3] - 2.0).abs() < 1e-12);
+        p.replace("C25", &position, &supply, &demand, &mut k);
+        assert!((k[0] - 12.0).abs() < 1e-12);
+        let none = BTreeMap::from([("C24".to_string(), 4)]);
+        assert!(tonnes(text, &[1, 2, 3], &none).is_err());
+        assert!(tonnes(text, &[1, 2], &groups).is_err());
         let mut k = vec![1.0; 9];
         let p = Prior {
             radiation: true,

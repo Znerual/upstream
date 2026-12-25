@@ -514,8 +514,8 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
 
 /// Columns of `UPSTREAM_RUNS_ECONOMY`: money in million EUR, energy in GWh, prices in EUR/MWh; the figures from `active` on belong to the
 /// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year; the `transport` figures are the lost value added,
-/// the closures, and the thousand t with a detour and without a way.
-const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt,followed,followed_closed,followed_output,input_loss,named_loss,customer_most,turn_ms";
+/// the closures, the thousand t with a detour and without a way, the closures by cause, the snowfalls behind those for avalanche danger, the days of slow lines, and their cost in million EUR.
+const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt,transport_flood,transport_debris,transport_snow,transport_danger,transport_snowfalls,transport_slow_days,transport_delay,followed,followed_closed,followed_output,input_loss,named_loss,customer_most,turn_ms";
 
 /// The firm network of a season (`economy2/chains.rs`): failed firms followed, the sum of their closed shares, their closed output
 /// over that of the country, the loss by missing deliveries and the part of it named to a failed firm (both over the value added of
@@ -610,6 +610,21 @@ fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
             t.map_or(0.0, |t| t.detour_kt),
             t.map_or(0.0, |t| t.stopped_kt),
         ]);
+        use upstream_game::economy2::transport::closures::Cause;
+        for cause in [
+            Cause::Flood,
+            Cause::DebrisFlow,
+            Cause::Snow,
+            Cause::AvalancheDanger,
+        ] {
+            let of = |t: &upstream_game::economy2::transport::effect::TransportReport| {
+                t.closed.iter().filter(|c| c.cause == cause).count()
+            };
+            x.push(t.map_or(0.0, |t| of(t) as f64));
+        }
+        x.push(t.map_or(0.0, |t| t.snowfalls().1 as f64));
+        x.push(t.map_or(0.0, |t| t.slowed.iter().map(|s| s.days).sum()));
+        x.push(t.map_or(0.0, |t| t.delay_meur));
     }
     let cells: Vec<String> = x.iter().map(|v| format!("{v:.6}")).collect();
     format!("{},{},{}", o.year, o.season.index(), cells.join(","))

@@ -15,7 +15,7 @@ use upstream_game::economy2::rules;
 use upstream_game::economy2::shock::{Baseline, Disturbance};
 use upstream_game::economy2::split::{National, Prior, Split, SplitSettings, split_with};
 use upstream_game::economy2::tables::{self, Built};
-use upstream_game::economy2::trade::Table;
+use upstream_game::economy2::trade::{self, Table};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -198,6 +198,28 @@ fn main() -> Result<(), Failure> {
     let all: Vec<usize> = (0..m).collect();
     let none = Prior::default();
     let present = run(&s, &none)?;
+    // Tonnes by road for the products of the rules.
+    let heavy = Prior {
+        freight: trade::tonnes(
+            &read(inputs, "state_road.csv")?,
+            &codes,
+            &r.split.freight.value,
+        )?,
+        ..Prior::default()
+    };
+    let by_road = run(&s, &heavy)?;
+    println!(
+        "## Share of the domestic supply sold to other states, percent: gravity prior, tonnes by road"
+    );
+    for (i, product) in t.products.iter().enumerate() {
+        let shares = [&present, &by_road].map(|x| {
+            let f = x.flows(t, i);
+            100.0 * (1.0 - (0..m).map(|k| f[k * m + k]).sum::<f64>() / f.iter().sum::<f64>())
+        });
+        if heavy.freight.contains_key(product) {
+            println!("{product:<6} {:5.1} {:5.1}", shares[0], shares[1]);
+        }
+    }
 
     // 1. Exponents on a grid, by group; fitted on the purchases of half of the states, tested on the other half.
     let deltas: Vec<f64> = (0..=12).map(|k| 0.05 * f64::from(k)).collect();
@@ -365,6 +387,7 @@ fn main() -> Result<(), Failure> {
         "## Against the regional tables of the states (percent of domestic sales and of domestic inputs; error in points, weighted)"
     );
     against_tables("present", &present, t, &tables, m);
+    against_tables("tonnes by road", &by_road, t, &tables, m);
     against_tables("fitted exponents", &with_fit, t, &tables, m);
     against_tables("table of 2013 as prior", &with_table, t, &tables, m);
     against_tables("radiation", &radiation, t, &tables, m);
@@ -409,6 +432,7 @@ fn main() -> Result<(), Failure> {
         );
         for (name, x) in [
             ("present", &present),
+            ("tonnes by road", &by_road),
             ("fitted exponents", &with_fit),
             ("table of 2013 as prior", &with_table),
             ("radiation", &radiation),

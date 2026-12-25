@@ -3,8 +3,10 @@
 //! - **Flood**: a unit of the link has a flood above the protection of the link, and the flood maps show more than a set length of the
 //!   link in the open under water at that return period. The length between the mapped return periods is interpolated over their logarithm.
 //! - **Debris flow**: every trigger in a unit hits the link with the chance `1 - exp(-rate * km in the open)`.
-//! - **Snow**: the snowfall of three days in a high unit reaches the threshold ([`SnowSum`]), on that day and the day after.
-//!   A snowfall closes a link once. Only links with an avalanche risk ([`super::graph::Link::avalanche`]).
+//! - **Avalanche danger**: the snowfall of three days in a high unit reaches the threshold ([`SnowSum`]), on that day and the day after.
+//!   A snowfall closes a link once. Only links with an avalanche risk ([`super::graph::Link::avalanche`])
+//!   that a mapped avalanche path reaches.
+//! - **Snow** on the line slows it down ([`super::winter`], [`Restriction`]). A closure by snow is rare and lasts hours: stuck lorries, fallen trees.
 //!
 //! The durations are drawn. Every draw depends only on the seed, the link, the day and the cause, so the order of the events
 //! does not matter. Lines are closed as a whole and in both directions.
@@ -16,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use super::super::csv::Csv;
 use super::graph::{Graph, LinkSet, Mode};
 use super::rules::{ClosureRules, Days, TransportRules};
+use super::winter::SnowDay;
 use crate::rng;
 
 /// Weeks of a season.
@@ -25,10 +28,18 @@ pub const WEEKS: usize = 13;
 pub enum Cause {
     Flood,
     DebrisFlow,
-    /// Snowfall over the threshold.
+    /// Snow on the line: a [`Restriction`], or a closure of some hours. In saves of before 2026-12-26 the closures for avalanche danger.
     Snow,
     /// An avalanche of a snow model ([`LinkTrigger`]); no model gives it yet. A save names the cause, so using it changes no layout.
     Avalanche,
+    /// Buckled rails, soft pavement. No model gives this and the next two yet.
+    Heat,
+    /// Broken rails, frozen points, frost damage of the pavement.
+    Cold,
+    /// The bad condition of the line itself.
+    Wear,
+    /// Closed as a precaution, by the snowfall of three days.
+    AvalancheDanger,
 }
 
 /// A closure that a model outside this module has decided for one link.
@@ -50,12 +61,38 @@ pub struct Closure {
     pub until: f64,
 }
 
+/// An open link that carries less or is slower for some days, by snow, heat, cold, damage or works. The freight on it takes
+/// its usual way and pays for the longer time (`effect.rs`); the capacity costs nothing yet.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Restriction {
+    pub link: u16,
+    pub cause: Cause,
+    pub from: f64,
+    pub until: f64,
+    /// Shares of the usual speed and capacity that are left, 0 to 1.
+    pub speed: f64,
+    pub capacity: f64,
+}
+
+/// What a link offers on a day, as shares of the usual speed and capacity; both 0 when it is closed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Service {
+    pub speed: f64,
+    pub capacity: f64,
+}
+
 /// A link in a unit.
 #[derive(Clone, Debug, PartialEq)]
 struct Part {
     link: usize,
     unit: u32,
     open_km: f64,
+    /// Km in the open times the factor of the slopes above for debris flows.
+    debris_km: f64,
+    /// Mean height of the line in the open; `None` in a package without it.
+    elevation_m: Option<f64>,
+    /// Km in the open below mapped avalanche paths; `None` in a package without them.
+    path_km: Option<f64>,
     /// Km under water by return period.
     wet: Vec<f64>,
 }
@@ -78,9 +115,16 @@ pub struct Triggers {
     pub floods: BTreeMap<u32, (f64, f64)>,
     /// Day and unit.
     pub debris: Vec<(i32, u32)>,
+    /// Snowfall of three days over the threshold of the avalanche danger.
     pub snow: Vec<(i32, u32)>,
+    /// Snow on the lines.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub winter: Vec<SnowDay>,
     /// Links that another model closes.
     pub links: Vec<LinkTrigger>,
+    /// Links that another model slows down or narrows.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub restrictions: Vec<Restriction>,
 }
 
 impl Triggers {
@@ -99,12 +143,29 @@ impl Triggers {
                 .collect(),
             debris: later(&self.debris),
             snow: later(&self.snow),
+            winter: self
+                .winter
+                .iter()
+                .map(|x| SnowDay {
+                    day: x.day + day,
+                    ..*x
+                })
+                .collect(),
             links: self
                 .links
                 .iter()
                 .map(|t| LinkTrigger {
                     day: t.day + day,
                     ..*t
+                })
+                .collect(),
+            restrictions: self
+                .restrictions
+                .iter()
+                .map(|x| Restriction {
+                    from: x.from + f64::from(day),
+                    until: x.until + f64::from(day),
+                    ..*x
                 })
                 .collect(),
         }
@@ -116,6 +177,13 @@ impl Exposure {
         let t = Csv::parse("link_units.csv", text)?;
         let link = t.column("link")?;
         let (unit, open) = (t.numbers("unit")?, t.numbers("open_km")?);
+        // Packages of before 2026-12-25 have no terrain above the lines: every km counts the same.
+        let debris = t.numbers("debris_km").unwrap_or_else(|_| {
+            let mean = rules.paths.ruggedness_mean;
+            open.iter().map(|km| km * mean).collect()
+        });
+        let height = t.numbers("elevation_m").ok();
+        let paths = t.numbers("path_km").ok();
         let years = &rules.paths.return_periods;
         let wet = years
             .iter()
@@ -127,6 +195,9 @@ impl Exposure {
                     link: graph.link(t.text(r, link))?,
                     unit: unit[r] as u32,
                     open_km: open[r],
+                    debris_km: debris[r],
+                    elevation_m: height.as_ref().map(|h| h[r]),
+                    path_km: paths.as_ref().map(|p| p[r]),
                     wet: wet.iter().map(|w| w[r]).collect(),
                 })
             })
@@ -192,7 +263,22 @@ impl Exposure {
             .collect()
     }
 
-    /// Links in the open in a unit, with their km there.
+    /// Whether a mapped avalanche path reaches a link; without a map every link counts as reached.
+    fn below_paths(&self, link: usize) -> bool {
+        let mut parts = self.parts.iter().filter(|p| p.link == link);
+        parts.any(|p| p.path_km.is_none_or(|km| km > 0.0))
+    }
+
+    /// Link, unit, km in the open and height of every part with more than `least_km` in the open, by link.
+    pub fn in_the_open(
+        &self,
+        least_km: f64,
+    ) -> impl Iterator<Item = (usize, u32, f64, Option<f64>)> + '_ {
+        let parts = self.parts.iter().filter(move |p| p.open_km > least_km);
+        parts.map(|p| (p.link, p.unit, p.open_km, p.elevation_m))
+    }
+
+    /// Links in the open in a unit, with their km there weighted for debris flows.
     fn open_in<'a>(
         &'a self,
         unit: u32,
@@ -202,7 +288,7 @@ impl Exposure {
         parts
             .map(|i| &self.parts[*i])
             .filter(|p| p.open_km > rules.least_open_km.value)
-            .map(|p| (p.link, p.open_km))
+            .map(|p| (p.link, p.debris_km))
     }
 }
 
@@ -215,16 +301,24 @@ pub struct SnowSum {
 }
 
 impl SnowSum {
-    /// One day: `snow_mm` by unit (water equivalent), `elevation_m` of the units. The units where the snow can close a link.
-    pub fn step(&mut self, snow_mm: &[f64], elevation_m: &[f64], rules: &ClosureRules) -> Vec<u32> {
+    /// One day: `snow_mm` by unit (water equivalent), `elevation_m` of the units, `ground_mm` the snow on the ground after the day.
+    /// The units where the snow can close a link: the fall of three days reaches the threshold on snow that lay there before.
+    pub fn step(
+        &mut self,
+        snow_mm: &[f64],
+        elevation_m: &[f64],
+        ground_mm: &[f64],
+        rules: &ClosureRules,
+    ) -> Vec<u32> {
         self.last.resize(snow_mm.len(), [0.0; 2]);
         self.over.resize(snow_mm.len(), false);
         let mut out = Vec::new();
         for (u, mm) in snow_mm.iter().enumerate() {
             let sum = self.last[u][0] + self.last[u][1] + mm;
             self.last[u] = [self.last[u][1], *mm];
-            let over =
-                sum >= rules.snow_3d_mm.value && elevation_m[u] >= rules.snow_min_elevation_m.value;
+            let over = sum >= rules.snow_3d_mm.value
+                && elevation_m[u] >= rules.snow_min_elevation_m.value
+                && ground_mm[u] - sum >= rules.snow_base_mm.value;
             if over || self.over[u] {
                 out.push(u as u32);
             }
@@ -239,6 +333,12 @@ impl SnowSum {
 pub struct ClosureState {
     seed: u64,
     pub closures: Vec<Closure>,
+    /// Absent from a save without any, as the condition: older saves read the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub restrictions: Vec<Restriction>,
+    /// Condition by link, 1 good to 0 worn out; empty: all good. For the model of the maintenance.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub condition: Vec<f64>,
 }
 
 /// A set of closed links and the share of every week that it holds.
@@ -264,7 +364,7 @@ impl ClosureState {
     pub fn new(seed: u64) -> Self {
         Self {
             seed,
-            closures: Vec::new(),
+            ..Self::default()
         }
     }
 
@@ -292,6 +392,36 @@ impl ClosureState {
         self.closures.iter().any(|c| {
             usize::from(c.link) == link && c.cause == cause && c.from <= day && day < c.until
         })
+    }
+
+    /// Condition of a link, 1 good to 0 worn out.
+    pub fn condition(&self, link: usize) -> f64 {
+        self.condition.get(link).copied().unwrap_or(1.0)
+    }
+
+    /// Speed and capacity that a link has left on a day; of several restrictions the strongest one counts.
+    pub fn service(&self, link: usize, day: f64) -> Service {
+        let mut out = Service {
+            speed: 1.0,
+            capacity: 1.0,
+        };
+        let now =
+            |l: u16, from: f64, until: f64| usize::from(l) == link && from <= day && day < until;
+        if self.closures.iter().any(|c| now(c.link, c.from, c.until)) {
+            return Service {
+                speed: 0.0,
+                capacity: 0.0,
+            };
+        }
+        for r in self
+            .restrictions
+            .iter()
+            .filter(|r| now(r.link, r.from, r.until))
+        {
+            out.speed = out.speed.min(r.speed.clamp(0.0, 1.0));
+            out.capacity = out.capacity.min(r.capacity.clamp(0.0, 1.0));
+        }
+        out
     }
 
     /// Adds the closures of the triggers. A trigger on a link that is closed for the same cause adds none.
@@ -330,18 +460,43 @@ impl ClosureState {
             .snow
             .iter()
             .flat_map(|(day, unit)| x.open_in(*unit, rules).map(|(l, _)| (*day, l)))
-            .filter(|(_, l)| graph.links[*l].avalanche)
+            .filter(|(_, l)| graph.links[*l].avalanche && x.below_paths(*l))
             .collect();
         snow.sort_unstable();
         snow.dedup();
         for (i, (day, link)) in snow.iter().copied().enumerate() {
             // The recorded durations hold for the whole snowfall: only its first day closes the link.
             let goes_on = snow[..i].binary_search(&(day - 1, link)).is_ok();
-            if goes_on || self.closed_on(link, Cause::Snow, f64::from(day)) {
+            if goes_on || self.closed_on(link, Cause::AvalancheDanger, f64::from(day)) {
                 continue;
             }
-            let days = self.snow_days(link, day, Cause::Snow, rules);
-            self.close(link, Cause::Snow, f64::from(day), days);
+            let days = self.snow_days(link, day, Cause::AvalancheDanger, rules);
+            self.close(link, Cause::AvalancheDanger, f64::from(day), days);
+        }
+        for x in &t.winter {
+            let link = usize::from(x.link);
+            if link >= graph.links.len() {
+                continue;
+            }
+            let from = f64::from(x.day);
+            self.restrictions.push(Restriction {
+                link: x.link,
+                cause: Cause::Snow,
+                from,
+                until: from + x.hours / 24.0,
+                speed: x.speed,
+                capacity: x.capacity,
+            });
+            let mut s = self.stream(link, x.day, Cause::Snow, 0);
+            let stuck = 1.0 - (-rules.stuck_per_km.value * x.deep_km).exp();
+            if rng::next_f64(&mut s) < stuck && !self.closed_on(link, Cause::Snow, from) {
+                let [low, high] = match graph.links[link].mode {
+                    Mode::Rail => rules.stuck_hours_rail.value,
+                    _ => rules.stuck_hours_road.value,
+                };
+                let hours = low * (high / low).powf(rng::next_f64(&mut s));
+                self.close(link, Cause::Snow, from, hours / 24.0);
+            }
         }
         let mut links = t.links.clone();
         links.sort_by_key(|x| (x.day, x.link, x.cause));
@@ -355,6 +510,9 @@ impl ClosureState {
                 .unwrap_or_else(|| self.snow_days(link, x.day, x.cause, rules));
             self.close(link, x.cause, f64::from(x.day), days);
         }
+        let known = |r: &&Restriction| usize::from(r.link) < graph.links.len() && r.until > r.from;
+        self.restrictions
+            .extend(t.restrictions.iter().filter(known));
     }
 
     /// One of the recorded durations of closures by snow.
@@ -374,19 +532,20 @@ impl ClosureState {
         });
     }
 
-    /// Forgets the closures that ended before `day`.
+    /// Forgets the closures and restrictions that ended before `day`.
     pub fn forget(&mut self, day: f64) {
         self.closures.retain(|c| c.until > day);
+        self.restrictions.retain(|r| r.until > day);
     }
 
     /// The sets of closed links in the season that starts on `start`, the longest first, at most `most`; the time of a further set
-    /// goes to the most similar one that is kept.
+    /// goes to the most similar one that is kept. Closures of some hours by snow are left out: the freight waits.
     pub fn sets(&self, start: f64, most: usize) -> Vec<ClosedSet> {
         let end = start + 7.0 * WEEKS as f64;
         let inside: Vec<&Closure> = self
             .closures
             .iter()
-            .filter(|c| c.from < end && c.until > start)
+            .filter(|c| c.from < end && c.until > start && c.cause != Cause::Snow)
             .collect();
         let mut cuts: Vec<f64> = (0..=WEEKS).map(|w| start + 7.0 * w as f64).collect();
         cuts.extend(
@@ -462,8 +621,40 @@ mod tests {
     }
 
     #[test]
+    fn avalanche_danger_needs_a_path_above_the_link() {
+        let (g, x, r) = setup();
+        let t = Triggers {
+            snow: vec![(5, 7)],
+            ..Default::default()
+        };
+        let closed = |x: &Exposure| {
+            let mut s = ClosureState::new(1);
+            s.add(&g, x, &t, &r);
+            let links = s
+                .closures
+                .iter()
+                .map(|c| g.links[usize::from(c.link)].id.clone());
+            links.collect::<Vec<_>>()
+        };
+        let all = closed(&x);
+        assert_eq!(all.len(), 2);
+        let rows: Vec<String> = UNITS
+            .lines()
+            .enumerate()
+            .map(|(i, l)| format!("{l},{}", ["path_km", "0", "0", "0", "0.3"][i]))
+            .collect();
+        let rules = rules::parse(rules::tests::TEXT).unwrap();
+        let mapped = Exposure::parse(&g, &rows.join("\n"), &rules).unwrap();
+        assert_eq!(closed(&mapped), ["rail:N0-N1"]);
+    }
+
+    #[test]
     fn debris_hits_as_often_as_its_rate_says() {
         let (g, x, r) = setup();
+        let mean = rules::parse(rules::tests::TEXT)
+            .unwrap()
+            .paths
+            .ruggedness_mean;
         let t = Triggers {
             debris: vec![(0, 7)],
             ..Default::default()
@@ -480,7 +671,8 @@ mod tests {
                 hits[usize::from(g.links[usize::from(c.link)].mode == Mode::Rail)] += 1;
             }
         }
-        let want = |km: f64| f64::from(n as u32) * (1.0 - (-r.debris_per_km.value * km).exp());
+        let want =
+            |km: f64| f64::from(n as u32) * (1.0 - (-r.debris_per_km.value * mean * km).exp());
         // Four standard deviations; the road with 0.1 km in the open is never hit.
         for (h, km) in hits.iter().zip([8.0, 5.0]) {
             assert!(
@@ -491,11 +683,85 @@ mod tests {
     }
 
     #[test]
+    fn an_open_link_can_be_slow_and_old_saves_stay_the_same() {
+        let (g, x, r) = setup();
+        let mut s = ClosureState::new(3);
+        #[derive(serde::Serialize)]
+        struct Old {
+            seed: u64,
+            closures: Vec<Closure>,
+        }
+        let old = rmp_serde::to_vec_named(&Old {
+            seed: 3,
+            closures: Vec::new(),
+        })
+        .unwrap();
+        assert_eq!(rmp_serde::to_vec_named(&s).unwrap(), old);
+        assert_eq!(rmp_serde::from_slice::<ClosureState>(&old).unwrap(), s);
+        let slow = |link, from, until, speed, capacity| Restriction {
+            link,
+            cause: Cause::Heat,
+            from,
+            until,
+            speed,
+            capacity,
+        };
+        let t = Triggers {
+            links: vec![LinkTrigger {
+                day: 8,
+                link: 1,
+                cause: Cause::Wear,
+                days: Some(1.0),
+            }],
+            restrictions: vec![
+                slow(1, 2.0, 9.0, 0.6, 1.0),
+                slow(1, 4.0, 5.0, 0.8, 0.5),
+                slow(9999, 2.0, 9.0, 0.1, 0.1),
+            ],
+            ..Default::default()
+        };
+        s.add(&g, &x, &t.after(100), &r);
+        s.condition = vec![1.0, 0.4];
+        let at = |day: f64| {
+            let y = s.service(1, 100.0 + day);
+            (y.speed, y.capacity)
+        };
+        assert_eq!(at(1.0), (1.0, 1.0));
+        assert_eq!(at(3.0), (0.6, 1.0));
+        assert_eq!(at(4.0), (0.6, 0.5));
+        assert_eq!(at(8.5), (0.0, 0.0));
+        assert_eq!((s.condition(1), s.condition(7)), (0.4, 1.0));
+        let bytes = rmp_serde::to_vec_named(&s).unwrap();
+        assert_eq!(rmp_serde::from_slice::<ClosureState>(&bytes).unwrap(), s);
+        assert_eq!(s.restrictions.len(), 2);
+        s.forget(200.0);
+        assert!(s.restrictions.is_empty() && s.closures.is_empty());
+    }
+
+    #[test]
+    fn slopes_above_the_line_raise_the_hits() {
+        let (g, _, r) = setup();
+        let text = "link,unit,km,open_km,wet10,wet20,wet50,wet100,wet200,wet500,debris_km\n\
+            road:N0-N1,7,10,8,0,0,0,0,0,0,0\nrail:N0-N1,7,8,8,0,0,0,0,0,0,40\n";
+        let rules = rules::parse(rules::tests::TEXT).unwrap();
+        let x = Exposure::parse(&g, text, &rules).unwrap();
+        let open: Vec<f64> = x.open_in(7, &r).map(|p| p.1).collect();
+        assert_eq!(open, [0.0, 40.0]);
+    }
+
+    #[test]
     fn snow_needs_height_three_days_and_an_exposed_link() {
         let (mut g, x, r) = setup();
         let high = r.snow_min_elevation_m.value + 100.0;
         let mut sum = SnowSum::default();
-        let mut step = |mm: f64| sum.step(&[mm, mm], &[high, 500.0], &r);
+        // On bare ground the same fall closes nothing.
+        let mut bare = SnowSum::default();
+        assert!((1..4).all(|k| {
+            let ground = [40.0 * f64::from(k); 2];
+            bare.step(&[40.0; 2], &[high, 500.0], &ground, &r)
+                .is_empty()
+        }));
+        let mut step = |mm: f64| sum.step(&[mm, mm], &[high, 500.0], &[500.0; 2], &r);
         assert!(step(40.0).is_empty() && step(40.0).is_empty());
         assert_eq!(step(40.0), [0]);
         // Still open to avalanches on the day after, and closed no more after that.
@@ -530,8 +796,8 @@ mod tests {
     fn sets_split_the_season_and_keep_all_days() {
         let mut s = ClosureState::new(1);
         s.close(1, Cause::Flood, 95.0, 10.0);
-        s.close(2, Cause::Snow, 100.0, 3.0);
-        s.close(3, Cause::Snow, 180.0, 60.0);
+        s.close(2, Cause::AvalancheDanger, 100.0, 3.0);
+        s.close(3, Cause::AvalancheDanger, 180.0, 60.0);
         let sets = s.sets(100.0, 6);
         let find = |links: &[usize]| {
             let l = LinkSet::of(links);

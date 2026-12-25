@@ -1068,6 +1068,22 @@ msgid "An avalanche has closed the line"
 msgstr "Eine Lawine hat die Strecke gesperrt"
 
 #: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line is closed because of avalanche danger"
+msgstr "Die Strecke ist wegen Lawinengefahr gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The heat has closed the line"
+msgstr "Die Hitze hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The cold has closed the line"
+msgstr "Die Kälte hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line is in too bad a condition"
+msgstr "Die Strecke ist in zu schlechtem Zustand"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
 msgid "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR."
 msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR."
 

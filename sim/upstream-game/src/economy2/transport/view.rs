@@ -6,7 +6,7 @@
 //! claim that a given storm closes a given line.
 
 use super::closures::Cause;
-use super::effect::{ClosedLink, Effect, SEASON_DAYS, TransportReport};
+use super::effect::{ClosedLink, Effect, SEASON_DAYS, SlowedLink, TransportReport};
 use super::graph::Mode;
 use crate::economy2::{Model, Report};
 
@@ -45,12 +45,14 @@ pub struct LinkView<'a> {
     pub km: f64,
     /// Outside the country: never closed by the simulation.
     pub abroad: bool,
-    /// Snow can close it.
+    /// Avalanche danger can close it.
     pub snow: bool,
     /// Thousand t a year without closures.
     pub kt_year: Option<f64>,
     /// Closures of the last season, the first one first.
     pub closures: Vec<ClosureView>,
+    /// Times of the last season in which the line was open and slower, by cause.
+    pub slowed: Vec<SlowedLink>,
 }
 
 impl LinkView<'_> {
@@ -97,7 +99,8 @@ impl Model {
             return Vec::new();
         };
         let none = TransportReport::default();
-        let closed = &r.transport.as_ref().unwrap_or(&none).closed;
+        let report = r.transport.as_ref().unwrap_or(&none);
+        let closed = &report.closed;
         let links = &t.transport.graph.links;
         (0..links.len())
             .filter_map(|l| {
@@ -105,7 +108,9 @@ impl Model {
                 let mut now: Vec<&ClosedLink> =
                     closed.iter().filter(|c| usize::from(c.link) == l).collect();
                 now.sort_by(|a, b| a.from.total_cmp(&b.from));
+                let slowed = report.slowed.iter().filter(|x| usize::from(x.link) == l);
                 Some(LinkView {
+                    slowed: slowed.copied().collect(),
                     id: &links[l].id,
                     mode: links[l].mode,
                     from,

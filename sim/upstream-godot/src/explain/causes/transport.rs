@@ -40,7 +40,7 @@ pub(super) fn page(b: &Builder) -> Option<Page> {
 pub(in crate::explain) struct TransportView<'a> {
     pub links: Vec<LinkView<'a>>,
     pub report: &'a TransportReport,
-    /// Lost value added by closed lines, million EUR.
+    /// Lost value added by closed and slow lines, million EUR.
     pub lost: f64,
     /// False: a year of the record, whose output does not change.
     pub active: bool,
@@ -63,16 +63,19 @@ impl Builder<'_, '_> {
             y.total_cmp(&x).then(e.total_cmp(&d))
         });
         let lines = v.links.iter().filter(|l| !l.closures.is_empty()).count();
-        let (n, total) = (lines.to_string(), meur(v.lost));
+        let slow = v.report.delay_meur.min(v.lost);
+        let lost = v.lost - slow;
+        let (n, total) = (lines.to_string(), meur(lost));
         let values = [("n", n.as_str()), ("total", total.as_str())];
         let mut page = self.page("transport", &values, Vec::new());
         if !v.active {
             page.text = format!("{} {}", page.text, self.ctx.text("loss.shadow", &[]));
         }
-        let detours = v.report.extra_meur.min(v.lost);
+        let detours = (v.report.extra_meur - slow).clamp(0.0, lost);
         for (key, x) in [
             ("figure.detours", detours),
-            ("figure.not_arrived", v.lost - detours),
+            ("figure.not_arrived", lost - detours),
+            ("figure.slow_lines", slow),
         ] {
             if x >= 0.05 {
                 let value = self.ctx.text("meur", &[("n", &meur(x))]);

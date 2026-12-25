@@ -23,12 +23,12 @@ impl Campaign {
 
     /// Before the season: the game adds up the snowfall that can close a link.
     pub(super) fn watch_snow(&self, game: &mut Game) {
-        game.watch_snow(self.transport().map(|t| &t.transport.rules.closures));
+        game.watch_snow(self.transport().map(|t| &t.transport));
     }
 
     /// Floods with their return period, debris flows and heavy snowfall of the season, on all units of the country.
     pub(super) fn transport_triggers(&self, game: &mut Game, report: &SeasonReport) -> Triggers {
-        let snow = game.take_snow_days();
+        let (snow, winter) = game.take_snow_days();
         let Some(t) = self.transport() else {
             return Triggers::default();
         };
@@ -55,7 +55,7 @@ impl Campaign {
             .filter(|(_, e)| e.kind == HazardKind::DebrisFlow)
             .map(|(date, e)| (index(*date) - start, e.unit as u32))
             .collect();
-        // With the release of avalanches on, its closures stand in for the snow rule on all links (docs/research/transport.md, section 13).
+        // With the release of avalanches on, its closures stand in for the rule of the avalanche danger on all links; snow on the lines stays (docs/research/transport.md, section 13).
         // Without it, or without its tables, the snow rule stays.
         let links = report
             .avalanches
@@ -67,6 +67,8 @@ impl Campaign {
             debris,
             snow: if links.is_some() { Vec::new() } else { snow },
             links: links.unwrap_or_default(),
+            winter,
+            ..Triggers::default()
         }
     }
 
@@ -79,7 +81,8 @@ impl Campaign {
         let lost = r
             .losses
             .as_ref()
-            .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
+            .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT])
+            - t.delay_meur;
         let first = t.closed.first()?;
         if lost < LEAST_COST_MEUR {
             return None;
@@ -136,5 +139,9 @@ pub(crate) fn closure_word(cause: Cause) -> &'static str {
         Cause::DebrisFlow => "debris flow",
         Cause::Snow => "heavy snowfall",
         Cause::Avalanche => "avalanche",
+        Cause::Heat => "extreme heat",
+        Cause::Cold => "severe cold",
+        Cause::Wear => "worn line",
+        Cause::AvalancheDanger => "avalanche danger",
     }
 }
