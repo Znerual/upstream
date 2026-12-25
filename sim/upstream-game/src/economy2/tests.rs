@@ -174,7 +174,7 @@ fn tables() -> Tables {
     }
 }
 
-fn config(change: impl Fn(&mut Rules)) -> Config {
+pub(super) fn config(change: impl Fn(&mut Rules)) -> Config {
     let mut cfg = test_config();
     let e = cfg.economy2.as_mut().expect("economy2.toml");
     // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
@@ -498,6 +498,27 @@ fn floods_hit_the_states_of_the_workplaces() {
     let loss: f64 = closed.iter().zip(&model.weight).map(|(c, w)| c * w).sum();
     let national = cfg.rules.flood.output_loss_per_damage * 5_000.0 / 4.0e5;
     assert!((loss - national).abs() < 1e-9);
+}
+
+/// Without any irrigation water a state loses at most the irrigated share of its farming; rain-fed fields go on. The other
+/// industries, whose water is their own, are closed as before.
+#[test]
+fn missing_irrigation_closes_only_irrigated_farming() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let sensitivity = cfg.sector_sensitivity();
+    let share = [0.0485, 0.0113, 0.0382];
+    let mut s = SeasonSummary::calm(8.0e6);
+    s.requested_m3 = [100.0; 5];
+    s.delivered_m3 = [0.0; 5];
+    let d = model.closed_capacity(&cfg, &s, &[], 4.0e5);
+    for (state, share) in share.iter().enumerate() {
+        let farming = d.shortage[state * 5];
+        assert!(farming > 0.0 && farming <= *share);
+        assert!((farming - sensitivity[Sector::Agriculture as usize] * share).abs() < 1e-12);
+        let food = d.shortage[state * 5 + 1];
+        assert!((food - sensitivity[Sector::Industry as usize]).abs() < 1e-12);
+    }
 }
 
 /// What a large outage closes (`outage::EconomyOutage::closed_cells`, written into the summary by the adapter) reaches the
@@ -1455,4 +1476,47 @@ fn a_saved_state_continues_with_closed_imports_and_the_firm_network() {
             .iter()
             .all(|r| foreign(r) == 0.0)
     );
+}
+
+#[test]
+fn the_views_of_the_chains_keep_the_sums_of_the_table() {
+    let cfg = config(|_| ());
+    let small = model(&cfg).expect("model");
+    let (tables, _) = with_imports(small);
+    let e = cfg.economy2.as_ref().expect("rules");
+    let model = Model::new(&e.rules, &e.country, tables).expect("model");
+    // All flows into a state are what its industries and buyers take from the country.
+    let all = model.state_flows(None);
+    let by_section: f64 = model
+        .product_sections()
+        .iter()
+        .flat_map(|c| model.state_flows(Some(*c)))
+        .sum();
+    assert!((all.iter().sum::<f64>() / by_section - 1.0).abs() < 1e-12);
+    let sold: f64 = model.tables.cells.output.iter().sum::<f64>()
+        - model.tables.cells.demand[3].iter().sum::<f64>();
+    assert!((all.iter().sum::<f64>() / sold - 1.0).abs() < 1e-6);
+    // Imports: one product, critical, half from each group.
+    let imports = model.import_dependence();
+    assert_eq!(model.partner_groups(), ["near", "far"]);
+    assert_eq!(imports.len(), 1);
+    assert!(imports[0].critical && imports[0].product == 1 && imports[0].groups == [0.5, 0.5]);
+    assert!(imports[0].imported > 0.0 && imports[0].imported < 1.0);
+    // The links of a firm are those of the network, with names.
+    let played = play(&cfg, &projection(&cfg, 7), 1);
+    let s = played[0].state.economy2.as_deref().expect("state");
+    let net = model.network(s.firms.seed);
+    for firm in 0..net.nodes.len() {
+        let (sales, purchases) = model.firm_links(s, firm);
+        assert_eq!(sales.len(), net.sales(firm).len());
+        assert_eq!(purchases.len(), net.purchases(firm).len());
+        assert!(
+            sales
+                .iter()
+                .chain(&purchases)
+                .all(|l| !l.name.is_empty() && l.meur > 0.0)
+        );
+        assert!(sales.windows(2).all(|w| w[0].meur >= w[1].meur));
+    }
+    assert_eq!(model.loss_without(s, 0, usize::MAX), 0.0);
 }

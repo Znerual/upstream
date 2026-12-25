@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::cycle::quarter_index;
+use super::tables::StateInfo;
 
 /// How a value is known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -384,7 +385,29 @@ pub struct CountryRules {
     /// Growth of the public networks, for their age; without it the renewal keeps its share.
     #[serde(default)]
     pub networks: Option<Sourced<Vec<NetworkRow>>>,
+    /// Irrigated share of the farming by code of the state: what a shortage of irrigation water can close.
+    pub irrigated_farming: Sourced<BTreeMap<String, f64>>,
     pub names: NameParts,
+}
+
+impl CountryRules {
+    /// [`Self::irrigated_farming`] in the order of the states.
+    pub fn irrigated(&self, states: &[StateInfo]) -> Result<Vec<f64>, String> {
+        states
+            .iter()
+            .map(|s| {
+                self.irrigated_farming
+                    .value
+                    .get(&s.code.to_string())
+                    .copied()
+                    .filter(|x| (0.0..=1.0).contains(x))
+                    .ok_or(format!(
+                        "economy2.toml: irrigated_farming needs a share from 0 to 1 for {} ({})",
+                        s.name, s.code
+                    ))
+            })
+            .collect()
+    }
 }
 
 fn merge(base: &mut toml::Table, layer: &toml::Table) {
@@ -417,6 +440,9 @@ pub fn parse(common: &str, region: &str) -> Result<Option<(Rules, CountryRules)>
         .map_err(|e| format!("economy2.toml: {e}"))?;
     if country.sections.source.trim().is_empty() {
         return Err("economy2.toml: sections without a source".into());
+    }
+    if country.irrigated_farming.source.trim().is_empty() {
+        return Err("economy2.toml: irrigated_farming without a source".into());
     }
     check(&rules)?;
     if let Some(n) = &country.networks

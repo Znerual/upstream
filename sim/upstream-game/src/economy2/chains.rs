@@ -115,7 +115,7 @@ impl Cache {
 type Change = (usize, usize, Vec<(usize, f64, f64)>);
 
 /// Need of every state for every product in a week: inputs of its industries and its final demand, `state * n + product`.
-fn needs(base: &Baseline) -> Vec<f64> {
+pub(super) fn needs(base: &Baseline) -> Vec<f64> {
     let (n, m) = (base.n, base.m);
     let mut need = base.home.clone();
     for s in 0..m {

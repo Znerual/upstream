@@ -928,10 +928,6 @@ msgid "advanced"
 msgstr "weitgehend"
 
 #: regions/common/explain.toml
-msgid "Power cuts"
-msgstr "Stromausfälle"
-
-#: regions/common/explain.toml
 msgid "Power cuts this season"
 msgstr "Stromausfälle dieser Jahreszeit"
 
@@ -1128,10 +1124,6 @@ msgid "in {n} states"
 msgstr "in {1} Bundesländern"
 
 #: regions/common/explain.toml
-msgid "Water"
-msgstr "Wasser"
-
-#: regions/common/explain.toml
 msgid "Tanks and pumps without electricity"
 msgstr "Behälter und Pumpen ohne Strom"
 
@@ -1196,10 +1188,6 @@ msgid "Agriculture"
 msgstr "Landwirtschaft"
 
 #: regions/common/explain.toml
-msgid "Mining"
-msgstr "Bergbau"
-
-#: regions/common/explain.toml
 msgid "Food industry"
 msgstr "Lebensmittelindustrie"
 
@@ -1256,20 +1244,8 @@ msgid "Transport"
 msgstr "Verkehr"
 
 #: regions/common/explain.toml
-msgid "Hotels and restaurants"
-msgstr "Hotels und Gaststätten"
-
-#: regions/common/explain.toml
 msgid "Media and telecommunication"
 msgstr "Medien und Telekommunikation"
-
-#: regions/common/explain.toml
-msgid "Banks and insurance"
-msgstr "Banken und Versicherungen"
-
-#: regions/common/explain.toml
-msgid "Real estate"
-msgstr "Immobilien"
 
 #: regions/common/explain.toml
 msgid "Offices and research"
@@ -1560,10 +1536,6 @@ msgid "The parts of the cost move with different prices. The amounts are in the 
 msgstr "Die Teile der Kosten folgen verschiedenen Preisen. Die Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Solange gebaut wird, gelten die Preise der jeweiligen Saison."
 
 #: regions/common/explain.toml
-msgid "Wages"
-msgstr "Löhne"
-
-#: regions/common/explain.toml
 msgid "Building work"
 msgstr "Bauarbeiten"
 
@@ -1616,10 +1588,6 @@ msgid "Electricity, {share} of the running cost"
 msgstr "Strom, {1} der Betriebskosten"
 
 #: regions/common/explain.toml
-msgid "Economy"
-msgstr "Wirtschaft"
-
-#: regions/common/explain.toml
 msgid "What floods and shortages cost the economy"
 msgstr "Was Überflutungen und Engpässe die Wirtschaft kosten"
 
@@ -1670,22 +1638,6 @@ msgstr "Durch Stromausfall stillgelegt"
 #: regions/common/explain.toml
 msgid "Closed because the waterworks failed"
 msgstr "Durch Ausfall der Wasserwerke stillgelegt"
-
-#: regions/common/explain.toml
-msgid "Missing deliveries"
-msgstr "Fehlende Lieferungen"
-
-#: regions/common/explain.toml
-msgid "Missing orders"
-msgstr "Fehlende Aufträge"
-
-#: regions/common/explain.toml
-msgid "Missing imports"
-msgstr "Fehlende Importe"
-
-#: regions/common/explain.toml
-msgid "Failed firms"
-msgstr "Ausgefallene Unternehmen"
 
 #: regions/common/explain.toml
 msgid "No deliveries from: {industry}, {state}"
@@ -1908,14 +1860,6 @@ msgid "Security, cleaning and office services"
 msgstr "Sicherheits-, Reinigungs- und Bürodienste"
 
 #: regions/common/explain.toml
-msgid "Public administration"
-msgstr "Öffentliche Verwaltung"
-
-#: regions/common/explain.toml
-msgid "Schools and universities"
-msgstr "Schulen und Hochschulen"
-
-#: regions/common/explain.toml
 msgid "Health care"
 msgstr "Gesundheitswesen"
 
@@ -1942,10 +1886,6 @@ msgstr "Reparatur von Gebrauchsgütern"
 #: regions/common/explain.toml
 msgid "Other personal services"
 msgstr "Sonstige persönliche Dienste"
-
-#: regions/common/explain.toml
-msgid "Household staff"
-msgstr "Hauspersonal"
 
 #: regions/common/food.toml
 msgid "Cereals"

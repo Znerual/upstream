@@ -244,6 +244,15 @@ impl Baseline {
         }
     }
 
+    /// Some industry stops without the import of this product.
+    pub fn import_is_critical(&self, product: usize) -> bool {
+        self.foreign.as_ref().is_some_and(|f| {
+            f.1.iter()
+                .flatten()
+                .any(|(i, _, critical)| *i == product && *critical)
+        })
+    }
+
     /// Which products are goods, and the output of every product in a week.
     pub fn goods_and_output(&self) -> (Vec<bool>, Vec<f64>) {
         let output = (0..self.n)

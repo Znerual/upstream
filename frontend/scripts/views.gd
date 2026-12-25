@@ -24,6 +24,8 @@ extends Node
 
 ## The unit under the mouse changed (-1: none); hud.gd shows it in the status line.
 signal hover_changed(unit: int)
+## The regions in colour (`set_find`) changed; `by`: who colours the map ("search", "Economy").
+signal find_changed(by: String)
 
 const Style := preload("res://scripts/style.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
@@ -109,6 +111,7 @@ var _new_views := {}  # views opened by research during the game, not looked at 
 var _legend_hidden := false
 var glance := Callable()  # (box, unit): adds the state of a region to its inspector (analysis.gd)
 var finding := false  # a search for regions colours the map (set_find)
+var _find_by := "search"  # who colours it
 var _legend_wanted := false
 var _hover_position := Vector2(-1, -1)
 var _hover_dirty := false
@@ -1076,10 +1079,17 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 
 ## The search for regions (analysis.gd) colours the map: `severity` per unit (0: no match, else to 1) and
 ## `unknown` 1 where the value is not known. While it is on, a selected unit gets its outline only, so the
-## found regions stay in colour, and the legend of the view gives way.
-func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool) -> void:
+## found regions stay in colour, and the legend of the view gives way. The Economy window (economy.gd) colours the
+## states in the same way: `by` names who colours the map, with a `ramp` of its own; the last one wins, and only
+## that one can end it (`find_changed` tells the others).
+func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND) -> void:
+	if not on and by != _find_by:
+		return
 	var was := finding
 	finding = on
+	_find_by = by
+	for i in 3:
+		terrain_material.set_shader_parameter(["find_low", "find_mid", "find_high"][i], ramp[i])
 	terrain_material.set_shader_parameter("has_find", on)
 	if on:
 		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGF)
@@ -1089,6 +1099,7 @@ func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool) 
 	if was != on:
 		_focus_selection()
 		_legend_panel.visible = _legend_wanted and not _legend_hidden and not finding
+	find_changed.emit(by)
 
 
 func clear_focus() -> void:

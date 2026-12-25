@@ -326,6 +326,7 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Loading screen | Paper, the catchment in the display role, ink progress bar and stage list |
 | Start screen | Paper, the game's name in the display role over a heavy pen line; Continue, New game and Load as cards in pen outlines, the likeliest one with the ink button |
 | Page Why (`explain.gd`) | Tab of the right dock, so the map keeps its focus; the trail as links, the question in the display face, each part as a row with its value and a thin bar of its share (ink for more, rust for less), the source of a number as a caption |
+| Economy (`economy.gd`, only with the economic model) | Tabs as toggle buttons; the overview leads with one line and at most five figures, then the chart of the output gap; tables sort by their heads; a line under the heads names the unit of every column of figures; ink alone, series colours only in charts and on the map |
 | Water balance (`water_balance.gd`, `sankey.gd`) | Paper window; ink boxes, streams as washes between two pen lines, hatched where nobody measured |
 | Advisors (`advisors.gd`) | Section of the season report: name as a kicker, the sentence in the story face behind a pen line at the left |
 | Guided tour (`tutorial.gd`) | Paper card in the top slot, at most four lines of text, the task of the step in a story box; a pen frame around the part of the screen and an arrow to it |
@@ -411,7 +412,7 @@ the start, the summary and several views on the country package (`frontend/tools
   wastewater, Groundwater recharge, Hydropower; a theme shows only the tools the package allows. A tool
   chosen elsewhere (a link, a story) opens its theme.
 - **Windows.** Research, Law, Supply and Budget stand in the top bar; Climate, Energy, Food, Health,
-  Neighbours, Politics and Water balance stand in the tray "World" (section 10).
+  Neighbours, Politics and Water balance stand in the tray "World" (section 10), and Economy before them in a game that runs the economic model.
 - **Laws.** The water rules are open, the other sections folded (Towns and buildings, Public health,
   Land, Energy and hydropower, Food and trade).
 - **Report.** A lead, four figures, at most six briefs, then folds.
