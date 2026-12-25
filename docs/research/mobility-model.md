@@ -84,7 +84,8 @@ Elasticities of the finished model, from its constants: fuel price on car-km -0.
 
 Off by default: `couplings.passengers` in `regions/common/economy2.toml`. Rules with sources: `regions/common/passengers.toml`. One call a season, after the closures of the freight model are known.
 
-**Demand.** The trips of the base year (`pairs.csv`: 1,694 combinations of pair and market) grow with people and jobs of the state at both ends and with real GDP per head (up to 1.5 times the base year), and change with the cost by the formula of section 1. People know the time of the past: half of the remaining difference between the known and the present time, price and number of trains disappears in a year. A line that opens is known at first as the way that existed before it.
+**Demand.** The trips of the base year (`pairs.csv`: 1,694 combinations of pair and market) grow with people and jobs of the state at both ends and with real GDP per head (up to 1.5 times the base year), and change with the cost by the formula of section 1. How much people travel, and by which mode, follows the times they know: half of the remaining difference between the known and the present time, price and number of trains disappears in a year, and a new line begins as the way that existed before it. Those who travel take the way that is fastest now: a timetable and a new line are known at once, dense roads by their usual time.
+Railway trips of the base year on a pair whose way in the network takes more than three times the car time, or that has none, ride on lines that the network does not have. They count as other public transport; the network carries the share that follows from the cost (section 7).
 
 **Supply.** `links.csv` gives for each road and railway line its time, load and capacity.
 
@@ -125,15 +126,14 @@ Example `economy2_passengers` on the tables of the package.
 
 | | Record | Prototype | Rust |
 |---|---|---|---|
-| Base year, car / railway / other, bn person-km | 86.3 / 13.0 / 11.3 (scaled to it) | 86.3 / 13.0 / 11.3 | 86.8 / 13.0 / 11.3 (settled) |
+| Base year, car / railway / other, bn person-km | 86.3 / 13.0 / 11.3 (scaled to it) | 86.3 / 13.0 / 11.3 | 86.8 / 12.8 / 11.5 (settled) |
 | E1 Arlberg, trips of the matrix | | -15.9 % | -16.0 % |
 | E1 Arlberg, all counted persons | -17.9 points | | -9.5 % |
 | E2 car person-km 2012 to 2014 / 2016 | +3.3 / +8.5 % | +4.0 / +12.6 % | +4.2 / +10.6 % |
-| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | +12.1 % |
-| E4 Koralm after full adjustment | 7,000, later 10,000 a day | 16,900 | 16,169 (**fails** as before) |
+| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | +12.2 % |
+| E4 Koralm after full adjustment | 7,000, later 10,000 a day | 16,900 (**failed**) | 16,169 (**failed**); 11,207 after the repair of section 7, which is no test any more |
 
 - E1: the matrix holds 60 % of the counted persons at the Arlberg; the game leaves the rest where it is. The stations of the record count everybody, so the fair figure for the game is -9.5 %. It meets the criterion (right sign, within 10 points), but it is little more than half of the record.
-- E4 with the delay of the game: 2,000 a day in the first season, 3,000 after a year, 6,700 after two and 11,600 after three. The record had 7,000 at once. The level after three years is near the record; **the first year is too slow and the end too high.** Nothing was changed because of it.
 
 **Campaign from 1995, coupling on, against Eurostat** (no protocol was written for this comparison; it is a description, not a test).
 
@@ -144,3 +144,37 @@ Example `economy2_passengers` on the tables of the package.
 
 The game grows about half as fast as the record. Before 2024 it knows only prices, train-km, people and income; faster trains, new stations and the new western line in detail are missing. So the history before 2024 is a rough background, and growth of the railway after 2024 without new lines is probably too low rather than too high.
 
+**Years 2029 to 2036 of that campaign:** 16 to 32 broken and 19 to 42 buckled rails, 0.2 to 0.3 M hours lost by them, up to 0.7 M by closures (2036, 144 line-days of floods and debris flows), 0.1 to 0.7 M on slow lines, 6 to 24 MEUR in all, repair up to 39 MEUR a year. The fullest road is Korneuburg to St. Pölten, at 1.4 to 1.5 of its estimated capacity: no station stands there, so its load is a rule and probably too high.
+
+**Run time of a season** (release, other work on the machine): median 1.2 ms without closures (budget 1 ms, slightly over), 3.5 ms with 4 closures (5 ms), 6.9 ms with 40 (20 ms).
+
+## 7. Why the Koralm line was too full
+
+The error was looked for with the result known. The repairs below follow from errors in the model and none of their constants was set by the Koralm figure, but **the Koralm line cannot count as a test after this.** Script `base/koralm.py`.
+
+**Where the 16,938 passengers of the prototype came from.**
+
+| Part | Before the line | After it |
+|---|---|---|
+| Daily trips Wolfsberg to Graz | 922 | 7,372 |
+| Long trips Graz to Klagenfurt | 372 | 1,366 |
+| Long trips Vienna to Klagenfurt | 1,078 | 1,254 |
+| All others | 5,245 | 6,946 |
+
+**Cause 1, the level: a wrong base trip.** A node stands for a region. The base year put 922 railway trips a day on Wolfsberg to Graz, where the railway of the network took 276 minutes against 53 by car. Nobody rides that way; the trips belong to lines that the network lacks. When the new line cut the way to 25 minutes, the model multiplied them by eight. In all of Austria 8,731 of 291,547 railway trips a day between nodes
+are of this kind (more than three times the car time, or no way at all), so every new line of the player between two such nodes would have had the same error.
+*Repair:* these trips count as other public transport, and the railway share of such a pair follows from its cost, with the share at equal cost taken from the pairs whose railway takes at most 1.5 times the car time. A first railway between two nodes gets its riders by the same rule; before, it would have had none. The limit of three does not matter: with two and four the result is 11,191 and 11,207.
+
+**Cause 2, the first months: the delay acted on the way.** The new line was "known" as slowly as a new price, so even those who already travelled from Graz to Klagenfurt kept to the old way. With cause 1 repaired the line had 407 passengers in its first season. *Repair:* travellers take the fastest way at once, and only the amount of travel is delayed.
+
+| Passengers a day | First season | After 1 year | After 2 | After 3 | Settled |
+|---|---|---|---|---|---|
+| Before | 1,987 | 2,980 | 6,667 | 11,592 | 16,169 |
+| Cause 1 repaired | 407 | 642 | 3,305 | 7,408 | 11,207 |
+| **Both repaired** | **7,067** | 7,324 | 8,647 | 9,630 | 11,207 |
+| Record | about 7,000 (first half year) | about 10,000 | | | |
+
+**What was looked at and is not the cause** (prototype, one change each): no new trips at all 13,190; access longer by 15 and 30 minutes 15,770 and 14,871; the trains stop everywhere and take 60 minutes 15,066; elasticity 1.2 for 1.6 13,204; half of the long-distance market 12,207. Each lowers the figure, but none has a reason of its own, so none was changed.
+
+**What stays open.** The size of the long-distance market is a rule, and it carries most of the line. The rise within the first year is slower than in the record (+4 % against +40 %). The figures of the record are press figures of the operator, and a passenger group names up to 15,000 on single days. An independent test needs another new line with counts before and after: the western line of 2012 or a Swiss one. It should come before phase 2 shows the player
+a number of passengers; until then effects of new lines are shown as uncertain.
