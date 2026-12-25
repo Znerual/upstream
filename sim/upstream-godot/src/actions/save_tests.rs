@@ -511,6 +511,16 @@ fn closed_road_in_the_newspaper(c: &Campaign, g: &Game, package: &std::path::Pat
     cost(&mut report, 17.2);
     let ids = news(c, &report);
     assert_eq!(ids.len(), 1, "a large closure: {ids:?}");
+    // Snow that blocked a line for hours is neither told nor counted.
+    let closed = &mut report.transport.as_mut().unwrap().closed;
+    let mut brief = closed[0].clone();
+    (brief.cause, brief.days) = (
+        upstream_game::economy2::transport::closures::Cause::Snow,
+        0.3,
+    );
+    closed.insert(0, brief);
+    assert_eq!(news(c, &report), ids);
+    report.transport.as_mut().unwrap().closed.remove(0);
     let id = ids[0].clone();
     let page = super::news::FrontPage {
         year: o.report.start.season_year(),
