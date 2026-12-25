@@ -79,3 +79,68 @@ Elasticities of the finished model, from its constants: fuel price on car-km -0.
 - E4: the model gives the state after full adjustment, and it starts from a railway share on Klagenfurt to Graz that is a rule, not a record. The factor is too high by 1.7 against the later figure. No constant was changed because of it.
 
 **Use in the game.** Changes of cost act with a delay (half of the remaining reaction in a year, own estimate) in place of at once; this was not used in the table above. Effects of new lines are shown as uncertain, with the Koralm result named as the reason.
+
+## 4. The model in the game (`sim/upstream-game/src/economy2/passengers/`)
+
+Off by default: `couplings.passengers` in `regions/common/economy2.toml`. Rules with sources: `regions/common/passengers.toml`. One call a season, after the closures of the freight model are known.
+
+**Demand.** The trips of the base year (`pairs.csv`: 1,694 combinations of pair and market) grow with people and jobs of the state at both ends and with real GDP per head (up to 1.5 times the base year), and change with the cost by the formula of section 1. People know the time of the past: half of the remaining difference between the known and the present time, price and number of trains disappears in a year. A line that opens is known at first as the way that existed before it.
+
+**Supply.** `links.csv` gives for each road and railway line its time, load and capacity.
+
+| | Road | Railway |
+|---|---|---|
+| Unit of the capacity | cars a day, both directions together; a lorry counts as two cars | train paths a day in one direction |
+| Load in 2024 | count of the station on motorways and expressways (102 of the 213 lines have a count, roads and railways together), else the rule | passenger trains and goods trains of the tables |
+| Change of the load | trips of the matrix on this line; the counted cars that the matrix does not hold (short trips, transit, foreigners) follow all car trips | passenger trains by the timetable, goods trains with GDP |
+| Time under load | BPR, 0.27 and 2.45 | longer by 0.02 u / (1 - u), and a full train feels longer from 60 % of its seats |
+
+The capacities are estimates by class of line (lanes; single, double or new track), raised where the count is higher. They are not records.
+
+**Agreement with the freight model.** The passenger table owns the capacity of a line in the two units above. Both models use the same line identifiers, and the freight model keeps its own tonnes. In a season the order is: the freight model finds the closures; passengers travel with them; goods trains without a path are reported (`freight_without_path`) and do not yet change the freight. The restrictions (slow lines) of the branch `game/transport-5` have a ready input (`Input::slow`), which stays empty until that branch is on main.
+
+**Closures.** Each set of lines closed on the same days is routed once (at most 12 sets a season). Pairs whose way uses a closed line take another way, another mode, or stay at home. Counted are lost trips, changed trips, extra hours and their value.
+
+## 5. Condition, faults and repair
+
+| Part | Rule | Basis |
+|---|---|---|
+| Condition of a line, 1 new to 0 worn out | falls by `(1 - paid) / life` a year; at full payment it stays. Start 0.73 railway, 0.70 motorway, 0.60 other roads; a new line starts at 1 | railway: condition grade and life from reports; roads: **estimate** |
+| Need for money | railway 1,780, motorways 874, state roads 320 MEUR a year | annual reports |
+| Backlog | replacement value times the condition missing to 1 | railway value reported; roads **estimate** |
+| Broken and buckled rails | random by line and season, from about 60 breaks and 45 buckles a year; more by warming (+38 % a K for buckles, -13 % a K for breaks) and by poor condition | counts of Austria, Czech record; the effect of the condition is an **estimate** without a source |
+| Time lost at a fault | 3 h (break) or 16 h (buckle) closed; a traveller waits at most 1.5 h | **estimates** |
+| Hot and cold days | 1 to 3 % less speed, 1 to 8 % less capacity on railways | Swiss, German and Finnish records, brought to a middle value |
+| Repair | flooded railway 0.4, debris flow 0.2 MEUR for a day of closure; a fault 20,000 EUR | first two from single events; the last an **estimate** |
+
+A line paid at 70 % loses 0.086 of its condition in ten years on the railway (test `lines_wear_without_money_and_then_break_more`).
+
+**Flooded roads are not paid here.** The game already pays them in the damage class `roads`, partly from the disaster fund. The report therefore holds repair only for flooded railways, for debris flows on railways and motorways, and for faults. All amounts are reported; no budget pays them before phase 2. Phase 2 needs only to set `paid` and to add lines.
+
+**Not covered:** potholes from frost and rutting from heat on roads (no usable record found), snow clearing (branch `game/transport-5`).
+
+## 6. Results of the Rust model
+
+Example `economy2_passengers` on the tables of the package.
+
+| | Record | Prototype | Rust |
+|---|---|---|---|
+| Base year, car / railway / other, bn person-km | 86.3 / 13.0 / 11.3 (scaled to it) | 86.3 / 13.0 / 11.3 | 86.8 / 13.0 / 11.3 (settled) |
+| E1 Arlberg, trips of the matrix | | -15.9 % | -16.0 % |
+| E1 Arlberg, all counted persons | -17.9 points | | -9.5 % |
+| E2 car person-km 2012 to 2014 / 2016 | +3.3 / +8.5 % | +4.0 / +12.6 % | +4.2 / +10.6 % |
+| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | +12.1 % |
+| E4 Koralm after full adjustment | 7,000, later 10,000 a day | 16,900 | 16,169 (**fails** as before) |
+
+- E1: the matrix holds 60 % of the counted persons at the Arlberg; the game leaves the rest where it is. The stations of the record count everybody, so the fair figure for the game is -9.5 %. It meets the criterion (right sign, within 10 points), but it is little more than half of the record.
+- E4 with the delay of the game: 2,000 a day in the first season, 3,000 after a year, 6,700 after two and 11,600 after three. The record had 7,000 at once. The level after three years is near the record; **the first year is too slow and the end too high.** Nothing was changed because of it.
+
+**Campaign from 1995, coupling on, against Eurostat** (no protocol was written for this comparison; it is a description, not a test).
+
+| | Record | Game |
+|---|---|---|
+| Car person-km, 1996 to 2015 | +24 % | +14 % |
+| Railway person-km, 2005 to 2024 | +78 % | +37 % |
+
+The game grows about half as fast as the record. Before 2024 it knows only prices, train-km, people and income; faster trains, new stations and the new western line in detail are missing. So the history before 2024 is a rough background, and growth of the railway after 2024 without new lines is probably too low rather than too high.
+

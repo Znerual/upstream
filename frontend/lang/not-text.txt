@@ -169,3 +169,13 @@ Levels
 Highest
 Strip
 Whole
+passengers: too many lines
+passengers: line {} has bad numbers
+demand: value_of_time and occupants must be positive
+demand.base_people must be positive
+demand.adjust_per_year must be from 0 to below 1
+supply: seats and crowding
+supply.rounds must be at least one
+condition: life_years must be positive and start a share
+faults.hours must be positive and rise
+weather: the limits must become stronger and the shares lie above 0 and up to 1
