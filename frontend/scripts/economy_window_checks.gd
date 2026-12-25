@@ -69,7 +69,7 @@ func _without_model() -> void:
 	main._advance()
 	var api = main.actions.api
 	_check(not api.economy_on(), "off: the default regions run the model")
-	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0]))]:
+	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0)]:
 		_check(d.is_empty(), "off: a figure without the model")
 	_check(not api.market_on() and api.market_season().is_empty() and api.news_items().is_empty(), "off: a share market or news")
 	_check(api.economy_unit_states().is_empty(), "off: states without the model")
@@ -95,7 +95,7 @@ func _with_model() -> void:
 	_figures(api)
 	var before := _campaign()
 	# The market joins with its record in 1999; without the switch it never does.
-	_check(economy.tabs() == Economy.TABS.slice(0, 4), "tabs: %s" % [economy.tabs()])
+	_check(economy.tabs() == Economy.TABS.slice(0, 5), "tabs: %s" % [economy.tabs()])
 	_check(api.market_on() == (OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"), "market: the switch")
 	for id in economy.tabs():
 		economy.tab = id
@@ -106,6 +106,7 @@ func _with_model() -> void:
 		panels._close_window()
 	await _overviews(economy, panels)
 	await _tables(economy, panels)
+	await _trade(economy, panels)
 	await _firms(economy, panels)
 	await _map(economy, panels)
 	await _build_panel(economy)
@@ -244,8 +245,10 @@ func _campaign() -> PackedByteArray:
 	return bytes.slice(HEADER_AT + 4 + header, bytes.size() - 32)
 
 
-## Every table names the unit of its columns of figures under their heads.
+## Every table names the unit of its columns of figures under their heads (the tables of the tab Trade: `_trade_tables`).
 func _units_named(panels, id: String) -> void:
+	if id == "trade":
+		return
 	var columns: int = {"states": 4, "industries": 5, "firms": 2}.get(id, 0)
 	var rows: Array = panels._window_body.find_children("Units", "HBoxContainer", true, false)
 	_check(rows.size() == (1 if columns > 0 else 0), "tab %s: %d lines with units" % [id, rows.size()])
@@ -351,6 +354,135 @@ func _tables(economy, panels) -> void:
 			if i["loss"] >= 1.0:
 				_check(main.explain.has_cause(economy._page(i["cell"])), "loss of %s: no page" % i["name"])
 	panels._close_window()
+
+
+## The deliveries of all states, of one state and of a group of products; a season without a loss and one with losses along the chain; the
+## links of firms only in a game where failures pass through them.
+func _trade(economy, panels) -> void:
+	var api = main.actions.api
+	var trade: Dictionary = economy._read("trade")
+	var places: Dictionary = economy._read("places")
+	var n: int = places["industries"].size()
+	var m: int = places["states"].size()
+	var linked: bool = OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"
+	_check(trade["linked"] == linked, "trade: the switch of the firm network")
+	_check(trade["flows"].size() == trade["sections"].size() + 1 and trade["groups"].size() == Economy.Trade.GROUPS.size(), "trade: sizes")
+	for g in trade["groups"]:
+		_check(Economy.Trade.GROUPS.has(g), "trade: the partners %s have no name" % g)
+	# The groups of products add up to all of them.
+	for key in ["states", "imports", "exports"]:
+		var sum := 0.0
+		for x in trade["flows"].slice(1):
+			for v in x[key]:
+				sum += v
+		var all := 0.0
+		for v in trade["flows"][0][key]:
+			all += v
+		_check(all > 0.0 and absf(sum - all) < 1e-6 * all, "trade: %s add up to %f of %f" % [key, sum, all])
+	# Both lists of an industry add up to their totals.
+	for side in ["suppliers", "buyers"]:
+		var list: Dictionary = api.economy_links(2, 5)[side]
+		var sum: float = list["rest"]
+		for x in list["rows"]:
+			sum += x["meur"]
+		_check(absf(sum - list["total"]) < 1e-6 * maxf(list["total"], 1.0), "trade: the %s add up to %f of %f" % [side, sum, list["total"]])
+	_check(api.economy_links(m, 0).is_empty() and api.economy_links(0, n).is_empty() and api.economy_links(0, -1).is_empty(), "trade: a list of no industry")
+	_check(api.economy_firm_links(0).is_empty() != linked, "trade: links of a firm")
+	var kept: Dictionary = economy._cache.duplicate()
+	var season: Dictionary = economy._read("season").duplicate(true)
+	var cell := 2 * n + 5
+	var supplier: Dictionary = api.economy_links(2, 5)["suppliers"]["rows"].filter(func(x): return x["kind"] == "cell")[0]
+	var from: int = supplier["place"] * n + supplier["product"]
+	for kind in ["calm", "direct", "passed", "firm"]:
+		# The figures of the seasons are made up, because a check does not play to a failure.
+		var causes := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0])
+		var losses := {"cells": [], "links": [], "firms": [], "closed": []}
+		if kind != "calm":
+			causes[1] = 40.0
+			losses["cells"].append({"cell": from, "loss": 40.0, "causes": causes.duplicate()})
+			for k in 14:
+				var c := (from + 1 + k) % (n * m)
+				if c != cell:
+					losses["cells"].append({"cell": c, "loss": 1.0, "causes": PackedFloat64Array([0, 0, 0, 0, 0, 0, 1, 0])})
+		if kind in ["passed", "firm"]:
+			causes[4] = 6.0
+			losses["cells"].append({"cell": cell, "loss": 6.0, "causes": PackedFloat64Array([0, 0, 0, 0, 6, 0, 0, 0])})
+			losses["links"].append({"cell": cell, "supplier": from, "meur": 6.0})
+		if kind == "firm":
+			var failed := {"name": "Musterwerk 1 GmbH", "fictional": false, "product": supplier["product"], "state": supplier["place"]}
+			losses["firms"].append(failed.merged({"cell": cell, "meur": 5.0}))
+			losses["closed"].append(failed.merged({"share": 0.4}))
+		losses["cells"].sort_custom(func(a, b): return a["loss"] > b["loss"])
+		season["causes"] = causes
+		season["loss"] = causes[1] + causes[4]
+		economy._cache.merge({"season": season, "chain_losses": losses}, true)
+		var line: String = Economy.Trade.headline(season, Economy.LEAST_LOSS)
+		_check(line.contains("6.0 million") == (kind in ["passed", "firm"]) and line.contains("without a loss") == (kind == "calm"), "trade, %s: headline %s" % [kind, line])
+		for state in [-1, 2]:
+			for group in [0, 3]:
+				economy._state = state
+				economy._trade._group = group
+				economy._trade._product = 5
+				economy.tab = "trade"
+				panels.open_window("economy")
+				await _walk(main, "trade, %s, state %d, products %d" % [kind, state, group])
+				await _trade_tables(economy, panels, "trade, %s, state %d" % [kind, state], kind, linked, m)
+				panels._close_window()
+	# A click on a state of the map shows its deliveries, a second one all again; so do the links of the table.
+	economy._state = -1
+	economy._trade._product = -1
+	panels.open_window("economy")
+	for i in 4:
+		await tree.process_frame
+	var map: Control = panels._window_body.find_children("Flows", "Control", true, false)[0]
+	for want in [1, -1]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = map._state_at[1]
+		_check(map._get_tooltip(click.position) != "", "trade: a state without a tooltip")
+		map._gui_input(click)
+		for i in 4:
+			await tree.process_frame
+		_check(economy._state == want, "trade: a click on a state chooses %d" % economy._state)
+		map = panels._window_body.find_children("Flows", "Control", true, false)[0]
+	_check(map._bands.size() > 10 and map._bands.all(func(b): return b["width"] <= map.WIDEST + 0.01), "trade: %d flows on the map" % map._bands.size())
+	for b in map._bands:
+		_check(map.describe(b).size() == 3, "trade: a flow without its value")
+	panels._close_window()
+	economy._cache = kept
+	economy._trade._group = 0
+	economy.tab = "overview"
+
+
+func _trade_tables(economy, panels, where: String, kind: String, linked: bool, m: int) -> void:
+	var found: Array = panels._window_body.find_children("*", "Control", true, false)
+	var labels: Array = found.filter(func(c): return c is Label).map(func(l): return l.text)
+	_check(labels.any(func(t): return t.contains("nobody measures it")), where + ": the line that the trade is an estimate")
+	_check(labels.has(Style.units(Economy.Trade.NOTE)), where + ": the line about the year of the deliveries")
+	var count := func(key: String) -> int: return found.filter(func(c): return c.has_meta(key)).size()
+	_check(count.call("state") == (m if economy._state < 0 else 0), where + ": the table of the states")
+	_check(count.call("partner") == (m + Economy.Trade.GROUPS.size() if economy._state >= 0 else 0), where + ": the table of the partners")
+	var losers: int = count.call("loser")
+	_check(losers == 0 if kind == "calm" else (losers == 10 or economy._state >= 0), "%s: %d industries with a loss" % [where, losers])
+	_check(count.call("side") > 12, where + ": the suppliers and buyers")
+	# Four or five tables, each with the units of its columns.
+	_check(found.filter(func(c): return c.has_meta("figures")).size() >= 3, where + ": tables without units")
+	for r in found.filter(func(c): return c.has_meta("figures")):
+		_check(r.get_meta("figures") >= 1, where + ": a table without units")
+	if economy._state == 2 and kind in ["passed", "firm"]:
+		var cause := "Supplier Musterwerk 1 GmbH (simulated) failed" if kind == "firm" else "Missing deliveries from "
+		_check(labels.any(func(t): return t.begins_with(cause)), "%s: the cause \"%s\"" % [where, cause])
+		_check(count.call("overlay") >= 1, where + ": the loss of the supplier in the list")
+	# Links of firms: only where failures pass through them, with their note, and a real name never without its mark.
+	_check(labels.has(Style.units(Economy.Trade.FIRM_NOTE)) == linked, where + ": the links of firms")
+	_check(count.call("closed") == int(linked and kind == "firm"), where + ": the failed firm")
+	var real := {}
+	for f in economy._read("firms")["firms"]:
+		if not f["fictional"]:
+			real[f["name"]] = true
+	for t in labels:
+		_check(not real.has(t), "%s: %s stands without its mark" % [where, t])
 
 
 func _firms(economy, panels) -> void:

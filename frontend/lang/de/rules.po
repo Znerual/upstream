@@ -203,10 +203,6 @@ msgstr "Nachbarländer"
 msgid "Major economies"
 msgstr "Große Volkswirtschaften"
 
-#: regions/common/climate_game.toml
-msgid "Rest of the world"
-msgstr "Übrige Welt"
-
 #: regions/common/explain.toml
 msgid "{now} (usual {usual})"
 msgstr "{1} (üblich {2})"
@@ -1230,10 +1226,6 @@ msgstr "Energiewirtschaft"
 #: regions/common/explain.toml
 msgid "Water and waste"
 msgstr "Wasser und Abfall"
-
-#: regions/common/explain.toml
-msgid "Trade"
-msgstr "Handel"
 
 #: regions/common/explain.toml
 msgid "Transport"

@@ -33,6 +33,7 @@ pub mod tables;
 #[cfg(test)]
 pub(crate) mod tests;
 pub mod trade;
+pub mod trade_view;
 pub mod view;
 pub mod water;
 pub mod work_costs;

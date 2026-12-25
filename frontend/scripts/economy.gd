@@ -11,14 +11,15 @@ const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Market := preload("res://scripts/market.gd")
+const Trade := preload("res://scripts/trade.gd")
 
-## Tabs in their order; `tabs` gives those of the running game. A tab "Trade" (deliveries between the states and with other
-## countries) has its place before the last one (docs/modules/economy.md, "Window").
-const TABS := ["overview", "states", "industries", "firms", "market"]
+## Tabs in their order; `tabs` gives those of the running game.
+const TABS := ["overview", "states", "industries", "trade", "firms", "market"]
 const TEXTS := {
 	"overview": "Overview",
 	"states": "States",
 	"industries": "Industries",
+	"trade": "Trade",
 	"firms": "Firms",
 	"market": "Market",
 }
@@ -84,6 +85,7 @@ var map_shows := ""  # key of MAPS while the map is coloured
 var calls := 0  # calls of the extension so far (checks: none while nothing changes)
 
 var _market := Market.new()
+var _trade := Trade.new()
 var _cache := {}
 var _state := -1  # state the industries and firms are shown for, -1 all
 var _section := ""  # section of the firms, "" all
@@ -190,6 +192,19 @@ func _read(what: String) -> Dictionary:
 			"market_firms":
 				_cache[what] = {"firms": api.market_firms()}
 				Language.add_names(PackedStringArray(_cache[what]["firms"].map(func(f): return f["name"])))
+			"trade":
+				_cache[what] = api.economy_trade()
+			"chain_losses":
+				_cache[what] = api.economy_chain_losses()
+				Language.add_names(PackedStringArray((_cache[what]["firms"] + _cache[what]["closed"]).map(func(f): return f["name"])))
+			_:
+				# "links:<state>:<industry>" and "firm_links:<firm>": one entry for every choice of the player.
+				var parts := what.split(":")
+				if parts[0] == "links":
+					_cache[what] = api.economy_links(int(parts[1]), int(parts[2]))
+				else:
+					_cache[what] = api.economy_firm_links(int(parts[1]))
+					Language.add_names(PackedStringArray((_cache[what]["customers"] + _cache[what]["suppliers"]).map(func(f): return f["name"])))
 	return _cache[what]
 
 
@@ -237,6 +252,8 @@ func fill(p_panels, window: VBoxContainer) -> void:
 			_fill_states(body)
 		"industries":
 			_fill_industries(body)
+		"trade":
+			_trade.fill(self, body)
 		"firms":
 			_fill_firms(body)
 		"market":

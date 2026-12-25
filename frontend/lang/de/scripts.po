@@ -2036,6 +2036,10 @@ msgid "Industries"
 msgstr "Branchen"
 
 #: frontend/scripts/economy.gd
+msgid "Trade"
+msgstr "Handel"
+
+#: frontend/scripts/economy.gd
 msgid "Firms"
 msgstr "Unternehmen"
 
@@ -5890,6 +5894,326 @@ msgstr "Beschriftung"
 #: frontend/scripts/style.gd
 msgid "Button"
 msgstr "Knopf"
+
+#: frontend/scripts/trade.gd
+msgid "Euro area"
+msgstr "Euroraum"
+
+#: frontend/scripts/trade.gd
+msgid "Other Europe"
+msgstr "Übriges Europa"
+
+#: frontend/scripts/trade.gd
+msgid "North America"
+msgstr "Nordamerika"
+
+#: frontend/scripts/trade.gd
+msgid "East Asia"
+msgstr "Ostasien"
+
+#: frontend/scripts/trade.gd
+msgid "Rest of the world"
+msgstr "Übrige Welt"
+
+#: frontend/scripts/trade.gd
+msgid "The deliveries are those of a normal year, from the tables of 2022. What households, investors and the public sector buy abroad is not in these tables."
+msgstr "Die Lieferungen sind die eines normalen Jahres, aus den Tabellen von 2022. Was Haushalte, Investoren und die öffentliche Hand im Ausland kaufen, steht nicht in diesen Tabellen."
+
+#: frontend/scripts/trade.gd
+msgid "The links between firms are invented: no open source names the suppliers of Austrian firms. The names of large firms may be real, their links and their fate are not."
+msgstr "Die Verbindungen zwischen den Unternehmen sind erfunden: Keine offene Quelle nennt die Lieferanten österreichischer Unternehmen. Die Namen großer Unternehmen können echt sein, ihre Verbindungen und ihr Schicksal sind es nicht."
+
+#: frontend/scripts/trade.gd
+msgid "The supply chains ran without a loss this season"
+msgstr "Die Lieferketten liefen in dieser Jahreszeit ohne Verlust"
+
+#: frontend/scripts/trade.gd
+msgid "The losses of this season did not spread along the supply chains"
+msgstr "Die Verluste dieser Jahreszeit breiteten sich nicht über die Lieferketten aus"
+
+#: frontend/scripts/trade.gd
+msgid "Missing deliveries and orders cost %s million EUR this season"
+msgstr "Fehlende Lieferungen und Aufträge kosteten in dieser Jahreszeit {1} Mio. EUR"
+
+#: frontend/scripts/trade.gd
+msgid "How much the states sell to each other is an estimate, nobody measures it. Two published estimates disagree: in one a state buys %d %% of its Austrian goods and services from itself, in the other about %d %%. Here it is %.0f %%."
+msgstr "Wie viel die Bundesländer einander verkaufen, ist geschätzt, niemand misst es. Zwei veröffentlichte Schätzungen widersprechen sich: In einer kauft ein Bundesland {1} % seiner österreichischen Waren und Dienste bei sich selbst, in der anderen etwa {2} %. Hier sind es {3} %."
+
+#: frontend/scripts/trade.gd
+msgid "Between the states"
+msgstr "Zwischen den Bundesländern"
+
+#: frontend/scripts/trade.gd
+msgid "What the firms, households and public offices of a state buy from firms of the other states."
+msgstr "Was Unternehmen, Haushalte und Ämter eines Bundeslandes bei Unternehmen der anderen Bundesländer kaufen."
+
+#: frontend/scripts/trade.gd
+msgid "Within a state"
+msgstr "Im selben Bundesland"
+
+#: frontend/scripts/trade.gd
+msgid "What they buy from firms of their own state."
+msgstr "Was sie bei Unternehmen des eigenen Bundeslandes kaufen."
+
+#: frontend/scripts/trade.gd
+msgid "What the industries buy in other countries."
+msgstr "Was die Branchen in anderen Ländern kaufen."
+
+#: frontend/scripts/trade.gd
+msgid "What the industries sell to other countries."
+msgstr "Was die Branchen in andere Länder verkaufen."
+
+#: frontend/scripts/trade.gd
+msgid "Passed on"
+msgstr "Weitergegeben"
+
+#: frontend/scripts/trade.gd
+msgid "million EUR this season"
+msgstr "Mio. EUR in dieser Jahreszeit"
+
+#: frontend/scripts/trade.gd
+msgid "Output lost to missing deliveries, orders and imports, far from the flood, the shortage or the power cut that began it."
+msgstr "Wertschöpfung, die durch fehlende Lieferungen, Aufträge und Importe verloren ging, fern vom Hochwasser, vom Wassermangel oder vom Stromausfall, mit dem es begann."
+
+#: frontend/scripts/trade.gd
+msgid "Deliveries of"
+msgstr "Lieferungen:"
+
+#: frontend/scripts/trade.gd
+msgid "All products"
+msgstr "Alle Produkte"
+
+#: frontend/scripts/trade.gd
+msgid "Lost output, million EUR"
+msgstr "Verlust, Mio. EUR"
+
+#: frontend/scripts/trade.gd
+msgid "The map draws the largest flows only: %.0f %% of the deliveries between the states. Click a state to see all of its own."
+msgstr "Die Karte zeichnet nur die größten Ströme: {1} % der Lieferungen zwischen den Bundesländern. Ein Klick auf ein Bundesland zeigt alle seine Ströme."
+
+#: frontend/scripts/trade.gd
+msgid "From itself"
+msgstr "Von sich selbst"
+
+#: frontend/scripts/trade.gd
+msgid "Share of its purchases in Austria that a state makes from its own firms."
+msgstr "Anteil seiner Einkäufe in Österreich, die ein Bundesland bei eigenen Unternehmen macht."
+
+#: frontend/scripts/trade.gd
+msgid "From others"
+msgstr "Von anderen"
+
+#: frontend/scripts/trade.gd
+msgid "Bought from firms of the other states."
+msgstr "Bei Unternehmen der anderen Bundesländer gekauft."
+
+#: frontend/scripts/trade.gd
+msgid "To others"
+msgstr "An andere"
+
+#: frontend/scripts/trade.gd
+msgid "Sold to the other states."
+msgstr "An die anderen Bundesländer verkauft."
+
+#: frontend/scripts/trade.gd
+msgid "Bought abroad by the industries of the state."
+msgstr "Von den Branchen des Bundeslandes im Ausland gekauft."
+
+#: frontend/scripts/trade.gd
+msgid "Sold abroad."
+msgstr "Ins Ausland verkauft."
+
+#: frontend/scripts/trade.gd
+msgid "Output lost this season, by every cause."
+msgstr "In dieser Jahreszeit verlorene Wertschöpfung, aus allen Ursachen."
+
+#: frontend/scripts/trade.gd
+msgid "Click: only the deliveries of this state"
+msgstr "Klick: nur die Lieferungen dieses Bundeslandes"
+
+#: frontend/scripts/trade.gd
+msgid "The state itself"
+msgstr "Das Bundesland selbst"
+
+#: frontend/scripts/trade.gd
+msgid "Bought from"
+msgstr "Gekauft von"
+
+#: frontend/scripts/trade.gd
+msgid "What the state buys there."
+msgstr "Was das Bundesland dort kauft."
+
+#: frontend/scripts/trade.gd
+msgid "% of the purchases"
+msgstr "% der Einkäufe"
+
+#: frontend/scripts/trade.gd
+msgid "Sold to"
+msgstr "Verkauft an"
+
+#: frontend/scripts/trade.gd
+msgid "What the state sells there."
+msgstr "Was das Bundesland dorthin verkauft."
+
+#: frontend/scripts/trade.gd
+msgid "% of the sales"
+msgstr "% der Verkäufe"
+
+#: frontend/scripts/trade.gd
+msgid "Partner"
+msgstr "Partner"
+
+#: frontend/scripts/trade.gd
+msgid "Who lost output this season"
+msgstr "Wer in dieser Jahreszeit Verluste hatte"
+
+#: frontend/scripts/trade.gd
+msgid "No industry lost output this season."
+msgstr "Keine Branche hatte in dieser Jahreszeit Verluste."
+
+#: frontend/scripts/trade.gd
+msgid "No industry of this state lost output this season."
+msgstr "Keine Branche dieses Bundeslandes hatte in dieser Jahreszeit Verluste."
+
+#: frontend/scripts/trade.gd
+msgid "Output lost this season."
+msgstr "In dieser Jahreszeit verlorene Wertschöpfung."
+
+#: frontend/scripts/trade.gd
+msgid "Click: its suppliers and buyers"
+msgstr "Klick: ihre Lieferanten und Käufer"
+
+#: frontend/scripts/trade.gd
+msgid "%d more industries lost %s million EUR in all."
+msgstr "{1} weitere Branchen verloren zusammen {2} Mio. EUR."
+
+#: frontend/scripts/trade.gd
+msgid "Supplier %s failed"
+msgstr "Lieferant {1} ist ausgefallen"
+
+#: frontend/scripts/trade.gd
+msgid "Missing deliveries from %s"
+msgstr "Fehlende Lieferungen von {1}"
+
+#: frontend/scripts/trade.gd
+msgid "Suppliers and buyers of an industry"
+msgstr "Lieferanten und Käufer einer Branche"
+
+#: frontend/scripts/trade.gd
+msgid "It lost %s million EUR this season."
+msgstr "Sie verlor in dieser Jahreszeit {1} Mio. EUR."
+
+#: frontend/scripts/trade.gd
+msgid "This state has no such industry."
+msgstr "Dieses Bundesland hat keine solche Branche."
+
+#: frontend/scripts/trade.gd
+msgid "Buys from"
+msgstr "Kauft bei"
+
+#: frontend/scripts/trade.gd
+msgid "Sells to"
+msgstr "Verkauft an"
+
+#: frontend/scripts/trade.gd
+msgid "Supplier"
+msgstr "Lieferant"
+
+#: frontend/scripts/trade.gd
+msgid "Buyer"
+msgstr "Käufer"
+
+#: frontend/scripts/trade.gd
+msgid "Part of all purchases of the industry, wages and taxes not counted."
+msgstr "Teil aller Einkäufe der Branche, ohne Löhne und Steuern."
+
+#: frontend/scripts/trade.gd
+msgid "Part of all sales of the industry."
+msgstr "Teil aller Verkäufe der Branche."
+
+#: frontend/scripts/trade.gd
+msgid "%s million EUR a year"
+msgstr "{1} Mio. EUR im Jahr"
+
+#: frontend/scripts/trade.gd
+msgid "The industry stops without it."
+msgstr "Ohne diese Lieferung steht die Branche still."
+
+#: frontend/scripts/trade.gd
+msgid "%d more, each smaller"
+msgstr "{1} weitere, alle kleiner"
+
+#: frontend/scripts/trade.gd
+msgid "Lost %s million EUR this season: %s"
+msgstr "Verlust in dieser Jahreszeit {1} Mio. EUR: {2}"
+
+#: frontend/scripts/trade.gd
+msgid "Its missing deliveries cost this industry %s million EUR."
+msgstr "Seine fehlenden Lieferungen kosteten diese Branche {1} Mio. EUR."
+
+#: frontend/scripts/trade.gd
+msgid "Households and public sector, %s"
+msgstr "Haushalte und öffentliche Hand, {1}"
+
+#: frontend/scripts/trade.gd
+msgid "Links between firms (simulated)"
+msgstr "Verbindungen zwischen Unternehmen (simuliert)"
+
+#: frontend/scripts/trade.gd
+msgid "%s failed. %.0f %% of its output is still missing."
+msgstr "{1} ist ausgefallen. {2} % der Produktion fehlen noch."
+
+#: frontend/scripts/trade.gd
+msgid "%d more firms are recovering from a failure."
+msgstr "{1} weitere Unternehmen erholen sich von einem Ausfall."
+
+#: frontend/scripts/trade.gd
+msgid "No large firm of this industry is named here. Choose another industry above."
+msgstr "Kein großes Unternehmen dieser Branche ist hier genannt. Oben lässt sich eine andere Branche wählen."
+
+#: frontend/scripts/trade.gd
+msgid "Links of"
+msgstr "Verbindungen von"
+
+#: frontend/scripts/trade.gd
+msgid "Main suppliers"
+msgstr "Hauptlieferanten"
+
+#: frontend/scripts/trade.gd
+msgid "Customers"
+msgstr "Kunden"
+
+#: frontend/scripts/trade.gd
+msgid "None among the large firms."
+msgstr "Keine unter den großen Unternehmen."
+
+#: frontend/scripts/trade_map.gd
+msgid "From abroad"
+msgstr "Aus dem Ausland"
+
+#: frontend/scripts/trade_map.gd
+msgid "To other countries"
+msgstr "In andere Länder"
+
+#: frontend/scripts/trade_map.gd
+msgid "= %s million EUR a year"
+msgstr "= {1} Mio. EUR im Jahr"
+
+#: frontend/scripts/trade_map.gd
+msgid "Click: all states"
+msgstr "Klick: alle Bundesländer"
+
+#: frontend/scripts/trade_map.gd
+msgid "%.0f %% of what the buyer buys in Austria"
+msgstr "{1} % dessen, was der Käufer in Österreich kauft"
+
+#: frontend/scripts/trade_map.gd
+msgid "%.0f %% of the imports of its industries"
+msgstr "{1} % der Importe seiner Branchen"
+
+#: frontend/scripts/trade_map.gd
+msgid "%.0f %% of its exports"
+msgstr "{1} % seiner Exporte"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"
