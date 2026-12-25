@@ -39,7 +39,7 @@ def fetch(url: str, target: pathlib.Path, timeout: int = 900) -> None:
     partial = target.with_suffix(target.suffix + ".part")
     for attempt in range(4):
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": "upstream-pipeline"})
+            request = urllib.request.Request(url, headers={"User-Agent": "generic-data-fetch/0.1"})
             with urllib.request.urlopen(request, timeout=timeout) as response, open(partial, "wb") as out:
                 while block := response.read(1 << 20):
                     out.write(block)

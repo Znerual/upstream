@@ -34,6 +34,7 @@ pub mod tables;
 pub(crate) mod tests;
 pub mod trade;
 pub mod trade_view;
+pub mod transport;
 pub mod view;
 pub mod water;
 pub mod work_costs;
