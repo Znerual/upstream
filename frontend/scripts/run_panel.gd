@@ -337,6 +337,9 @@ func _decisions(list: Array) -> void:
 		_dated(x["when"], x["text"] + cost + (". In effect from %s." % x["in_effect"] if x["in_effect"] != "" else "."))
 		for o in x["outcomes"]:
 			var unit: String = " " + o["unit"] if o["unit"] != "" else ""
+			if is_equal_approx(o["p05"], o["p95"]):
+				_dated("", "%s in %s: expected %s%s, came out at %s%s." % [o["label"], o["when"], _num(o["p50"]), unit, _num(o["actual"]), unit])
+				continue
 			_dated("", "%s in %s: expected %s to %s%s, came out at %s%s. %s" % [
 				o["label"], o["when"], _num(o["p05"]), _num(o["p95"]), unit, _num(o["actual"]), unit,
 				"Within the preview." if o["inside"] else "Outside the preview."])

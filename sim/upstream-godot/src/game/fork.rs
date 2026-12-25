@@ -91,7 +91,8 @@ impl Game {
             if let Some(c) = climate.as_mut() {
                 c.ensure_year(date.season_year())?;
                 let source = self.package.dates[d];
-                c.borrow_day(&mut forcing[from..], (d, source), date.season_year());
+                // From calendar year to calendar year: a December belongs to the season year after it, but not to its climate.
+                c.borrow_day(&mut forcing[from..], (d, source), date.year);
             }
             dates.push(date);
         }

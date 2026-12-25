@@ -3118,6 +3118,7 @@ impl Campaign {
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
+        let playing = self.run.state.phase == upstream_game::modes::Phase::Playing;
         self.record_season(game, date, &mut turn, &summary, &new_uids);
         if self.state.status == GameStatus::Completed {
             messages.push(Message {
@@ -3142,6 +3143,9 @@ impl Campaign {
             summary,
         });
         if !self.trial {
+            if playing {
+                self.compare_trials(game);
+            }
             self.ask_advisors(game);
         }
         Ok(self.last.as_ref().expect("just set"))
@@ -3905,9 +3909,7 @@ impl Campaign {
             | Action::BufferStrip { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
-        let p = self.run_preview(game, (with, extra), without, &action.label())?;
-        self.remember_preview(Self::action_key(action), &p);
-        Ok(p)
+        self.run_preview(game, (with, extra), without, &action.label())
     }
 
     /// Preview of a law: the policy at `level`/`choice` in force from the next season, against

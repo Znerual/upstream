@@ -518,7 +518,7 @@ impl Campaign {
 
     // ----- record of a season --------------------------------------------------------------
 
-    /// Keeps the preview of an action or a law for the decision record.
+    /// Keeps the preview of a law for the decision record; that of a work comes from its trial ([`Campaign::expect`]).
     pub(super) fn remember_preview(&mut self, key: String, p: &Preview) {
         let predictions = p
             .series
@@ -543,6 +543,60 @@ impl Campaign {
             .collect();
         self.run.seen.retain(|s| s.key != key);
         self.run.seen.push(Seen { key, predictions });
+    }
+
+    /// Keeps what the trial of a work expected, when the work is ordered.
+    pub(crate) fn expect(&mut self, action: &Action, predictions: Vec<Prediction>) {
+        let key = Self::action_key(action);
+        self.run.seen.retain(|s| s.key != key);
+        if !predictions.is_empty() {
+            self.run.seen.push(Seen { key, predictions });
+        }
+    }
+
+    /// Sets the season just played (`last`) beside what the trials of the works in effect during it expected.
+    pub(super) fn compare_trials(&mut self, game: &Game) {
+        let Some(o) = self.last.as_ref() else {
+            return;
+        };
+        let (year, season) = (o.year, o.season.code());
+        let next = game
+            .current_date()
+            .map(|d| format!("{} {}", d.season().code(), d.season_year()));
+        let mut found = Vec::new();
+        for (k, d) in self.run.state.decisions.iter().enumerate() {
+            if d.in_effect.is_empty()
+                || Some(&d.in_effect) == next.as_ref()
+                || !d.outcomes.is_empty()
+            {
+                continue;
+            }
+            for p in &d.predictions {
+                let Some(i) = p.seasons.iter().position(|s| s == season) else {
+                    continue;
+                };
+                let Some(actual) = self.trial_target(game, &p.target, p.index) else {
+                    continue;
+                };
+                found.push((
+                    k,
+                    Outcome {
+                        label: p.label.clone(),
+                        unit: p.unit.clone(),
+                        year,
+                        season: season.to_string(),
+                        p05: p.p05[i],
+                        p50: p.p50[i],
+                        p95: p.p95[i],
+                        without_p50: p.without_p50[i],
+                        actual,
+                    },
+                ));
+            }
+        }
+        for (k, o) in found {
+            self.run.state.decisions[k].outcomes.push(o);
+        }
     }
 
     pub(super) fn action_key(action: &Action) -> String {
