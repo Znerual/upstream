@@ -194,3 +194,14 @@ events = { value = false, status = "game design", source = "Seeded closures of i
 event_interval_years = { value = 15.0, status = "game design", source = "Two episodes with missing imported inputs in the 31 years of the record of Austria, 1995 to 2026: semiconductors 2021 and natural gas 2022. A count of two gives no more than the order of magnitude." }
 event_share = { value = 0.3, status = "game design", source = "Share of the imports of the drawn product from the drawn group of partners that does not arrive. Not estimated; with the stocks of 30 days a smaller share that lasts a year closes no output." }
 event_seasons = { value = 4, status = "game design", source = "The shortage of semiconductors lasted from early 2021 into 2022, the fall of the gas deliveries from mid 2022 through 2023." }
+
+# Links between firms (chains.rs, docs/modules/economy.md, section 6b). The network is synthetic.
+[chains]
+enabled = { value = false, status = "game design", source = "Failures of named firms pass through the firm network in the campaign. Off: with the stocks and the change of suppliers of the solver the failure of a firm costs what the same closure of its cell costs as long as its customers buy less than about four fifths of an input from it, and the share is not measured for Austria (docs/validation, entry 2026-12-25-04)." }
+supplier_share = { value = 0.5, status = "game design", source = "Share of a critical input that a firm buys from its main supplier. Not measured for Austria: no open source holds supplier links. The loss does not depend on it below about 0.8 (entry 2026-12-25-04)." }
+size_exponent = { value = 1.0, status = "published", source = "Sizes of firms fall with the rank to the power -1 (Zipf): Axtell (2001), Zipf distribution of U.S. firm sizes, Science 293, tail exponent 1.06." }
+degree_on_size = { value = 0.33, status = "published", source = "The number of customers of a firm rises with its sales to the power 0.31 to 0.36: Bacilieri, Borsos, Astudillo-Estevez and Lafond (2026), Firm-level production networks: what do we (really) know?, Journal of Economic Dynamics and Control 187." }
+firms_per_product = { value = 60, status = "game design", source = "Most synthetic large firms of one product; the number itself is that of the enterprises with 250 and more persons (Eurostat sbs_sc_ovw) less the named firms." }
+cell_cap = { value = 0.9, status = "game design", source = "Largest share of the named and synthetic firms in the output of a cell." }
+firms_at_once = { value = 2, status = "game design", source = "Failed firms that the solver follows at once, the largest first and one per product; the cost of a season grows with the square of the states added." }
+least_closure = { value = 0.05, status = "game design", source = "A failed firm is followed until less than this share of it is closed (the recovery of the firm layer)." }

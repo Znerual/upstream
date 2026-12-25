@@ -117,24 +117,24 @@ impl Outage {
 /// The undisturbed week of a regional table.
 #[derive(Clone, Debug)]
 pub struct Baseline {
-    n: usize,
-    m: usize,
+    pub(super) n: usize,
+    pub(super) m: usize,
     /// Coefficients `a[i * n + j]` above zero by using industry: `(supplier, value, critical)`.
-    inputs: Vec<Vec<(usize, f64, bool)>>,
+    pub(super) inputs: Vec<Vec<(usize, f64, bool)>>,
     /// Weekly output, final demand of the state's buyers and exports by cell (`state * n + product`).
-    output: Vec<f64>,
-    home: Vec<f64>,
-    exports: Vec<f64>,
-    value_added: Vec<f64>,
-    trade: Vec<f64>,
-    storable: Vec<bool>,
+    pub(super) output: Vec<f64>,
+    pub(super) home: Vec<f64>,
+    pub(super) exports: Vec<f64>,
+    pub(super) value_added: Vec<f64>,
+    pub(super) trade: Vec<f64>,
+    pub(super) storable: Vec<bool>,
     /// Dependence of every product on electricity and on water, share of the output lost without it.
-    dependence: [Vec<f64>; 2],
+    pub(super) dependence: [Vec<f64>; 2],
     /// Products that carry electricity and water.
-    carriers: [Option<usize>; 2],
+    pub(super) carriers: [Option<usize>; 2],
     /// Foreign links and the imported inputs above zero by using industry, `(product, coefficient, critical)`; `None` in a package
     /// without them.
-    foreign: Option<Abroad>,
+    pub(super) foreign: Option<Abroad>,
 }
 
 /// Stocks and trade shares while a disturbance lasts.
@@ -142,18 +142,18 @@ pub struct Baseline {
 pub struct ShockState {
     /// Stock (goods) or last delivery (services) of every input of every cell, in the order of `Baseline::inputs`, relative to
     /// the use of an undisturbed week.
-    store: Vec<f64>,
-    trade: Vec<f64>,
+    pub(super) store: Vec<f64>,
+    pub(super) trade: Vec<f64>,
     /// Output of the last week by cell over the undisturbed one.
-    activity: Vec<f64>,
+    pub(super) activity: Vec<f64>,
     /// Share of its orders of product `i` that state `s` did not get from state `r`, summed over the weeks a stock remembers (services:
     /// the last week), `(i * m + r) * m + s`: the cause of a missing input.
     #[serde(default)]
-    missed: Vec<f64>,
+    pub(super) missed: Vec<f64>,
     /// Stocks of the imported inputs of every cell, in the order of the imported inputs, weeks of use; empty while no import was
     /// closed.
     #[serde(default)]
-    imported: Vec<f64>,
+    pub(super) imported: Vec<f64>,
     /// Direct and total loss since the disturbance began, million EUR of value added.
     pub direct_meur: f64,
     pub total_meur: f64,
@@ -175,6 +175,8 @@ pub struct Loss {
     pub links: BTreeMap<(usize, usize), f64>,
     /// The part [`FOREIGN`] by `(cell, imported product)`, million EUR.
     pub imports: BTreeMap<(usize, usize), f64>,
+    /// Of the part [`INPUT`], what a failed firm did not deliver, by `(cell, node of the network)`, million EUR (`chains.rs`).
+    pub firms: BTreeMap<(usize, usize), f64>,
 }
 
 impl Baseline {
@@ -255,7 +257,7 @@ impl Baseline {
         WEEKS as f64 * self.value_added.iter().sum::<f64>()
     }
 
-    fn undisturbed(&self, rules: &ShockRules) -> ShockState {
+    pub(super) fn undisturbed(&self, rules: &ShockRules) -> ShockState {
         let days = rules.stock_days.value / 7.0;
         let spare = 1.0 + rules.spare_capacity.value;
         ShockState {

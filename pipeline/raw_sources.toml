@@ -798,6 +798,14 @@ licence = "CC BY 4.0 (Eurostat copyright notice; World Bank World Development In
 notes = "Read by economy_tables.py (partner_exports.csv, partner_growth.csv, country_groups.csv; opt-in step economy). Exports of goods of Austria by partner and product, growth of GDP by country."
 
 [[source]]
+folder = "economy-regional-trade"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/chains_download.py --folders economy-regional-trade"
+group = "exp"
+licence = "CC BY 4.0 (licence field of Zenodo record 7765776, Huang and Koutroumpis 2023)"
+notes = "Read by chains_tables.py: trade between the NUTS 2 regions of 2013 (PBL) as state_trade.csv, used only with split.trade_prior = table; the regional tables of Austria in the archive come from third parties and stay offline (inputs/offline). The step also adds imports-AT.csv to economy-world."
+
+[[source]]
 folder = "economy-regional"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"

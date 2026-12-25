@@ -12,8 +12,8 @@ both (section 7). A path of a campaign is one of many plausible ones, drawn from
 the record is simulated and says nothing about the real firm.
 
 Code: `sim/upstream-game/src/economy2/` (`mod.rs` season and couplings, `cycle.rs`, `estimate.rs`, `split.rs`, `shock.rs`, `firms.rs`, `rules.rs`,
-`tables.rs`), `upstream-cli economy build`, `sim/upstream-godot/src/economy2_api.rs`, `pipeline/economy_tables.py` and `economy_firms.py`. Tests:
-`economy2/tests.rs`, `pipeline/tests/test_economy_tables.py`. Checks: `examples/economy2_check.rs`.
+`tables.rs`, `trade.rs`, `foreign.rs`, `chains.rs`), `upstream-cli economy build`, `sim/upstream-godot/src/economy2_api.rs`, `pipeline/economy_tables.py`, `economy_firms.py` and `chains_tables.py`. Tests:
+`economy2/tests.rs`, `pipeline/tests/test_economy_tables.py`. Checks: `examples/economy2_check.rs`, `economy2_trade.rs`, `economy2_foreign.rs`, `economy2_chains.rs`.
 
 ## 1. Switching it on
 
@@ -304,6 +304,24 @@ margin moves around the quartiles of the section with a persistence of 0.7 a yea
 notices, weighted by the number of awards. The table is small (the sample has about 1,770 awards) and not a market share. The choice has no effect on cost, time or the firm. Only names with the legal form of a corporation are used, so that no person is named; the switch to
 generated names applies here too. Other open links between firms are not used.
 
+## 6b. Links between firms (`chains.rs`)
+
+A **synthetic** network of the large firms, drawn from the seed of the campaign; no open source names the suppliers of Austrian firms (entry 2026-12-25-04). It is not saved.
+
+- **Nodes**: the named firms, and for every product the enterprises with 250 and more persons that the named ones leave (`firm_sizes.csv` from Eurostat `sbs_sc_ovw`), with sizes by rank (`chains.size_exponent`) and a state drawn by the
+  output of the product. Their names are generated. All other firms are the rest of their cell.
+- **Links**: a node buys `chains.supplier_share` of every critical input that can be stored from one main supplier, drawn by the trade share of the supplier's state and its size (`chains.degree_on_size`). A supplier sells to its
+  customers no more than its part of the sales of its cell to their state. Electricity and water have no links.
+- **A failure** (`Network::expand`): the failed firm becomes a state of its own with its part of the cell, its customers likewise; the customers buy the share of the link from it and all others what is left of its sales. Every sum
+  of the regional table stays, so with nobody closed the solver loses nothing. `shock.rs` then runs on the larger table with all its rules, and `Expansion::collapse` adds the result up to the cells: cause `FIRM` for the firm's
+  own closed capacity, `Loss::firms` for the deliveries that its customers miss ("Of these, from the failed firm ..." on the page Why).
+- **In the campaign** (`chains.enabled`, off): a named firm that fails in the firm layer is closed by `1 - takeover_share`, opens with `recovery_per_quarter` and is followed while `least_closure` of it is closed; at most
+  `firms_at_once` firms, one per product. Its own lost output stays with the firm layer. Without a failed named firm the solver of the cells runs, to the last bit.
+- **For a stock market**: `Model::network(seed)`, `Network::sales(node)` and `purchases(node)` (counterparts with million EUR a year), `chains::failure` (loss by cell and cause of a closure of a firm, and the share of a season that every
+  customer loses), `Model::node_name`. The switch `firms.names = "generated"` covers the named firms here as everywhere.
+- **Result**: with the stocks and the change of suppliers of the solver the failure of a firm costs what the same closure of its cell costs while its customers buy less than about four fifths of an input from it; above that the loss
+  rises steeply (factor 1.3 at 0.85, 3.5 at 1.0; Diem et al. 2024 find 1.24). The share is not measured, so the coupling is off.
+
 ## 6a. Industrial water (`water.rs`)
 
 Water per unit of output changes by `trend` percent a year at the start of the projection and fades to `long_run_trend`: `ln w(t) = L t + (T + z S - L)(1 - e^(-k t)) / k`, `k = ln 2 / half_life_years`; `z` is drawn once for a campaign.
@@ -368,7 +386,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - The structure of 2022 holds to 2100: no technical change, no new industries. The number of jobs is the employment of 2022 times its deviation from the trend in every year.
 - A slump like 2020 is not among the shocks.
 - A closure of imports hits every user of the product alike and after the stocks at once; the record of 2021 (vehicles down, electronics up) is not reproduced, and the size and frequency of closures are not estimated (section 3c). Imports for final demand do not fall with a closure. The partner shares of imports and exports are those of the country in every state.
-- Firm-to-firm links are not modelled; a table by sector understates the effect of a single failure (Diem et al. 2022).
+- Firm-to-firm links are synthetic and off (section 6b): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths. One failed firm per product is followed.
 
 ## 11. Decisions of 2026-12-23 and phase 2
 

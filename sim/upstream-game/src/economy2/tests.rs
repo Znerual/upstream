@@ -146,6 +146,7 @@ fn tables() -> Tables {
         world: Vec::new(),
         builders: vec![("Alpha Bau AG".into(), 3.0), ("Beta Bau GmbH".into(), 1.0)],
         foreign: None,
+        sizes: Vec::new(),
         states: ["West", "Mid", "East"]
             .iter()
             .enumerate()
@@ -1297,4 +1298,121 @@ fn seeded_closures_come_at_their_rate_and_only_with_the_switch() {
     let expected = length / (length + wait);
     assert!((closed as f64 / f64::from(seasons) / expected - 1.0).abs() < 0.15);
     assert!(goods[e.product]);
+}
+
+/// A firm network on the small country: four firms with a place, and large food firms from the size table.
+fn network(model: &Model, share: f64, seed: u64) -> chains::Network {
+    let mut rules = model.rules.chains.clone();
+    rules.supplier_share.value = share;
+    let named = [
+        (5 + 1, 0.3),
+        (0, 0.4),
+        (10 + 1, 0.2),
+        (5 + 3, 0.3),
+        (10 + 4, 0.2),
+    ];
+    chains::Network::new(&model.baseline, &named, &[(1, 8.0, 0.9)], &rules, seed)
+}
+
+#[test]
+fn the_firm_network_keeps_the_table_and_names_the_failed_supplier() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let net = network(model, 1.0, 3);
+    assert_eq!(net, network(model, 1.0, 3), "a seed gives one network");
+    assert_ne!(net.links, network(model, 1.0, 4).links);
+    assert!(net.nodes.len() > 5, "synthetic firms beside the named ones");
+    // Every link is a sale of the supplier and a purchase of the buyer.
+    let sold: f64 = (0..net.nodes.len())
+        .flat_map(|k| net.sales(k))
+        .map(|x| x.1)
+        .sum();
+    let bought: f64 = (0..net.nodes.len())
+        .flat_map(|k| net.purchases(k))
+        .map(|x| x.1)
+        .sum();
+    assert!(sold > 0.0 && (sold - bought).abs() < 1e-9 * sold);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    assert!(!net.sales(node).is_empty());
+    // Nothing closed: the larger table loses nothing.
+    let e = net.expand(base, &[node]);
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let still = e.base.season(&mut None, &e.disturb(&calm, &[]), rules);
+    assert!(still.parts.iter().flatten().all(|x| x.abs() < 1e-9));
+    assert!(still.total_meur.abs() < 1e-9);
+    // The firm closed for a season: its own loss is that of the same closure of its cell, the parts add up, and the customers
+    // that miss its deliveries name it.
+    let x = net.nodes[node];
+    let (losses, customers) = chains::failure(&net, base, rules, node, 1.0, 4);
+    let mut closed = vec![0.0; 15];
+    closed[x.cell] = x.share;
+    let cell = four_seasons(model, &Disturbance::flood(closed));
+    let own: f64 = losses
+        .iter()
+        .map(|l| l.parts[x.cell][super::shock::FIRM])
+        .sum();
+    assert!((own / cell[0].direct_meur - 1.0).abs() < 1e-9);
+    let mut named = 0.0;
+    for l in &losses {
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9 * own);
+        for (c, p) in l.parts.iter().enumerate() {
+            let week = model.tables.cells.value_added[c] / 52.0 * WEEKS as f64;
+            assert!((p.iter().sum::<f64>() - l.cells[c] * week).abs() < 1e-9 * own);
+            let by_supplier: f64 = l.links.iter().filter(|(k, _)| k.0 == c).map(|x| x.1).sum();
+            assert!((by_supplier - p[INPUT]).abs() < 1e-9 * own);
+        }
+        assert!(l.firms.keys().all(|k| k.1 == node));
+        named += l.firms.values().sum::<f64>();
+    }
+    assert!(named > 0.0, "the failed supplier is named");
+    assert!(customers.values().any(|x| *x > 0.0));
+    // With the whole input from one supplier the loss is larger than that of the cells.
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    assert!(total(&losses) > total(&cell));
+}
+
+#[test]
+fn failed_firms_are_followed_until_they_are_open_again() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let net = network(model, 1.0, 3);
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[2] = 0.3;
+    // Nobody failed: the solver of the cells, to the last bit.
+    let mut chain = chains::ChainState::default();
+    let (mut a, mut b) = (None, None);
+    assert_eq!(
+        chain.season(&net, base, &mut a, &d, rules, 2),
+        base.season(&mut b, &d, rules)
+    );
+    assert_eq!(a, b);
+    // A failure in a season with a flood under way: the state of the solver moves to the larger table and back.
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    chain.step(&[node], 0.3, 0.15, 0.05);
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let mut seasons = 0;
+    let mut lost = 0.0;
+    while (a.is_some() || !chain.closed.is_empty()) && seasons < 80 {
+        let l = chain.season(&net, base, &mut a, &calm, rules, 2);
+        // The closed capacity of the firm itself is left to the firm layer.
+        assert!(l.parts.iter().all(|p| p[super::shock::FIRM] == 0.0));
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9);
+        lost += l.total_meur;
+        chain.step(&[], 0.3, 0.15, 0.05);
+        seasons += 1;
+    }
+    assert!(chain.closed.is_empty() && a.is_none(), "it ends");
+    assert!(seasons >= 11 && lost.is_finite());
+    // The layout is that of the cells again.
+    let l = chain.season(&net, base, &mut a, &d, rules, 2);
+    assert_eq!(l, base.season(&mut None, &d, rules));
+    assert!(chain.key.is_empty());
 }

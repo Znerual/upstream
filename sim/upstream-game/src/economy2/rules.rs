@@ -340,6 +340,7 @@ pub struct Rules {
     pub water_costs: WaterCostRules,
     pub work_costs: WorkCostRules,
     pub foreign: super::foreign::ForeignRules,
+    pub chains: super::chains::ChainRules,
 }
 
 /// Firm demography of a section.
@@ -460,6 +461,9 @@ fn check(r: &Rules) -> Result<(), String> {
         ("shocks.import_replacement", s.import_replacement.value),
         ("shocks.foreign_replacement", s.foreign_replacement.value),
         ("foreign.event_share", r.foreign.event_share.value),
+        ("chains.supplier_share", r.chains.supplier_share.value),
+        ("chains.cell_cap", r.chains.cell_cap.value),
+        ("chains.least_closure", r.chains.least_closure.value),
         (
             "shocks.supplier_change_per_week",
             s.supplier_change_per_week.value,

@@ -88,6 +88,8 @@ pub struct Tables {
     pub units: Vec<(usize, usize, f64)>,
     /// Foreign links by partner and product; `None` in a package made without them.
     pub foreign: Option<Foreign>,
+    /// Large firms by product: `(product, number, share of the turnover)`; empty in a package without `firm_sizes.csv`.
+    pub sizes: Vec<(usize, f64, f64)>,
 }
 
 /// Files of a package, in the order of [`Tables::parse`].
@@ -525,6 +527,9 @@ pub fn write(b: &Built, inputs: &Path, out: &Path) -> Result<(), String> {
         save("import_coefficients.csv", &coefficients)?;
         save("partner_shares.csv", &shares)?;
     }
+    if inputs.join("firm_sizes.csv").exists() {
+        save("firm_sizes.csv", &read(inputs, "firm_sizes.csv")?)?;
+    }
     // A region without open award data has no builders.
     if inputs.join("builders.csv").exists() {
         save("builders.csv", &read(inputs, "builders.csv")?)?;
@@ -714,6 +719,20 @@ impl Tables {
             partners: match read(dir, "partner_growth.csv") {
                 Ok(text) => Groups::parse(&text)?,
                 Err(_) => Groups::default(),
+            },
+            sizes: match read(dir, "firm_sizes.csv") {
+                Ok(text) => {
+                    let t = Csv::parse("firm_sizes.csv", &text)?;
+                    let p = t.column("product")?;
+                    let (count, share) = (t.numbers("large_firms")?, t.numbers("large_share")?);
+                    (0..t.len())
+                        .filter_map(|r| {
+                            let i = products.iter().position(|x| x == t.text(r, p))?;
+                            Some((i, count[r], share[r]))
+                        })
+                        .collect()
+                }
+                Err(_) => Vec::new(),
             },
             foreign: match (
                 read(dir, "import_coefficients.csv"),

@@ -530,14 +530,15 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
         direct_meur: 40.0,
         total_meur: 52.0,
         parts: vec![
-            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0],
-            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0],
-            [0.0; 6],
-            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-            [0.0; 6],
-            [0.0; 6],
+            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0, 0.0, 0.0],
+            [0.0; 8],
+            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            [0.0; 8],
+            [0.0; 8],
         ],
         links: [((1, 3), 13.0), ((1, 0), 1.0)].into(),
+        ..shock::Loss::default()
     };
     let losses = Losses::new(&loss, 1.0).unwrap();
     let view = |active| causes::LossView {
@@ -545,6 +546,7 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
         states: vec!["West", "East"],
         losses: &losses,
         active,
+        firms: vec![(1, "Papier AG".into(), 9.0)],
     };
     let b = |id| causes::Builder { ctx: &ctx, id };
     let page = b("loss").loss(&view(true)).unwrap();
@@ -558,6 +560,8 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     assert_eq!(printers.figures.len(), 1);
     assert_eq!(printers.links[0].id, "loss:3");
     assert!(printers.links[0].text.contains("Paper and cardboard, East"));
+    // A failed firm among the suppliers is named.
+    assert!(printers.links.iter().any(|l| l.text.contains("Papier AG")));
     let gain = b("loss:0").loss_of(&view(true), 0).unwrap();
     assert!(gain.text.contains("3.0") && gain.links.is_empty());
     assert!(b("loss:5").loss_of(&view(true), 5).is_none());

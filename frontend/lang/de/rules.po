@@ -1692,6 +1692,10 @@ msgid "No deliveries from: {industry}, {state}"
 msgstr "Keine Lieferungen von: {1}, {2}"
 
 #: regions/common/explain.toml
+msgid "Of these, from the failed firm {firm} (simulated)"
+msgstr "Davon vom ausgefallenen Unternehmen {1} (simuliert)"
+
+#: regions/common/explain.toml
 msgid "The floods of this season"
 msgstr "Die Überflutungen dieser Saison"
 

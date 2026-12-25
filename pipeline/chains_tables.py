@@ -6,6 +6,7 @@ Converts formats and joins codes only; every estimate is made by `upstream-cli e
 state_trade.csv          trade between the states by group of products, million EUR (PBL, trade between NUTS 2 regions of 2013)
 state_freight.csv        tonnes loaded and unloaded by state and type of goods, national road transport (Eurostat), mean of the years
 partner_imports.csv      imports of goods by product, group of partners and year, million EUR (Eurostat Comext)
+firm_sizes.csv           enterprises with 250 and more persons by product: number and share of the turnover (Eurostat sbs_sc_ovw)
 industry_output.csv      production index of mining, manufacturing and energy by product and quarter (Eurostat sts_inpr_q)
 io_imports.csv           imported flows between the products and to final demand of the reference year (Eurostat naio_10_cp1700)
 offline/state_tables.csv regional tables of the states (Rokicki et al. 2021, as distributed with Zenodo 7765776): output, sales to
@@ -122,6 +123,35 @@ def industry_output(file: pathlib.Path) -> pd.DataFrame:
     return out.sort_values(["product", "quarter"])
 
 
+def divisions(product: str) -> list[str]:
+    """NACE divisions of a product of the table: C10-12 gives C10, C11, C12; J59_60 gives J59, J60; B gives B."""
+    letter, rest = product[0], product[1:].rstrip("AB")
+    if not rest:
+        return [letter]
+    if "-" in rest:
+        first, last = rest.split("-")
+        return [f"{letter}{k}" for k in range(int(first), int(last) + 1)]
+    return [letter + part for part in rest.split("_")]
+
+
+def firm_sizes(file: pathlib.Path, year: int) -> pd.DataFrame:
+    """Enterprises with 250 and more persons by product: their number and their share of the turnover (Eurostat sbs_sc_ovw)."""
+    t = pd.read_csv(file)
+    t = t[(t.TIME_PERIOD == year) & t.indic_sbs.isin(["ENT_NR", "NETTUR_MEUR"]) & t.size_emp.isin(["GE250", "TOTAL"])]
+    value = t.set_index(["nace_r2", "indic_sbs", "size_emp"]).OBS_VALUE.dropna()
+    rows = []
+    for product in et.PRODUCTS:
+        keys = [(d, i, z) for d in divisions(product) for i in ("ENT_NR", "NETTUR_MEUR") for z in ("GE250", "TOTAL")]
+        # A product with a confidential or missing division is left out: no large firms are made up for it.
+        if any(k not in value.index for k in keys):
+            continue
+        total = {(i, z): sum(value[d, i, z] for d in divisions(product)) for _, i, z in keys}
+        if total["NETTUR_MEUR", "TOTAL"] > 0:
+            share = total["NETTUR_MEUR", "GE250"] / total["NETTUR_MEUR", "TOTAL"]
+            rows.append((product, int(total["ENT_NR", "GE250"]), round(min(share, 1.0), 4)))
+    return pd.DataFrame(rows, columns=["product", "large_firms", "large_share"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("country")
@@ -146,6 +176,7 @@ def main() -> None:
     if not imports.exists():
         imports = (args.raw or ROOT / "data/logs/chains/raw") / "economy-world" / "imports-AT.csv"
     write("partner_imports.csv", partner_imports(imports, pd.read_csv(inputs / "country_groups.csv")))
+    write("firm_sizes.csv", firm_sizes(eurostat / f"sbs_sc_ovw-{settings['country']}.csv", 2022))
     write("industry_output.csv", industry_output(eurostat / f"sts_inpr_q-{settings['country']}.csv"))
     write("io_imports.csv", io_imports(eurostat / f"naio_10_cp1700-{settings['country']}.csv", settings["year"]))
 
