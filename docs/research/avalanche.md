@@ -818,7 +818,7 @@ So the budget of 0.2 s for a winter season holds on a machine that is not overlo
 
 ## 20. Extent of the high levels: protocol for a new law, fixed before its test
 
-**Question of the coordinator, 2026-12-26.** On 4 February 2023 the game shows level 4 in 99 of 140 regions, and 121 regions reach it in the winter. Is that too much, above all in the east?
+**Question of the coordinator, 2026-12-25.** On 4 February 2023 the game shows level 4 in 99 of 140 regions, and 121 regions reach it in the winter. Is that too much, above all in the east?
 
 **What was already looked at.** The shipped law against the ratings of all Austrian services in the EAWS archive, November 2021 to December 2023, region by region. No other law has been compared with these data. The services besides Tyrol are used for checks only, because their ratings are not licensed for a fit.
 
@@ -828,7 +828,7 @@ So the budget of 0.2 s for a winter season holds on a machine that is not overlo
 2. The error is largest at the start of the winter: level 4 on 8.2 % of the December days against 2.3 %, in November 14 against 6 %. The law hardly uses the depth of the snow (weight 0.0004).
 3. The height and the amount of release terrain of a region are **not** the cause: the share of level 4 is about twice the record in low and in high regions, and both quantities as features gain nothing.
 
-**New law.** The 17 features and one more, the logarithm of the snow depth of three days before (0.1 m at least). Little old snow leaves the ground rough, and that hinders slab release. Weights from Tyrol 1994 to 2020, limits as quantiles of Tyrol 2006 to 2020. Chosen among 14 variants by Tyrol with winters left out and by the other services 2011/12 to 2014/15.
+**New law.** The 17 features and one more, the logarithm of the snow depth of three days before (0.1 m at least). Little old snow leaves the ground rough, and that hinders slab release. Weights from Tyrol 1994 to 2020, limits as quantiles of Tyrol 2006 to 2020. Chosen among 20 variants (the protocol first said 14, a wrong count, corrected after the test) by Tyrol with winters left out, where it is the best, and looked at with the other services 2011/12 to 2014/15, which rank it second.
 
 | Same level | Shipped | New |
 |---|---|---|
@@ -840,3 +840,85 @@ So the budget of 0.2 s for a winter season holds on a machine that is not overlo
 1. Same level: higher over all regions, and not lower by more than one point in Tyrol.
 2. Level 4: the number of region days nearer to the bulletins over all regions, with a hit rate that falls by at most ten points.
 3. On the five days with the most regions at level 4 in the bulletins, at least 80 % of the regions that the shipped law finds are still found.
+
+### Results
+
+**Not fully blind.** The test winters are those in which the fault was seen. Before the new law was made, the levels of the shipped law in them were known, with far too many regions at level 4 in early December 2023. So "too much at the start of the winter" was known from both data sets. No variant was compared with these winters, and the test was made once.
+
+Region days November to April with a rating, 2021/22 to December 2023 (37,371):
+
+| | Same level, shipped | New | Share at level 4, shipped | New | Bulletin | Level 4 found, shipped | New | False alarms, shipped | New |
+|---|---|---|---|---|---|---|---|---|---|
+| All | 0.524 | **0.559** | 0.052 | **0.036** | 0.025 | 0.74 | 0.70 | 0.64 | **0.51** |
+| Tyrol | 0.537 | 0.575 | 0.054 | 0.036 | 0.039 | 0.68 | 0.59 | 0.50 | 0.36 |
+| All other states (never fitted) | 0.518 | 0.553 | 0.051 | 0.036 | 0.020 | 0.79 | 0.80 | 0.70 | 0.57 |
+| Lower and Upper Austria, Styria | 0.552 | 0.586 | 0.056 | 0.047 | 0.018 | 0.87 | 0.91 | 0.72 | 0.64 |
+| Carinthia | 0.522 | 0.524 | 0.028 | 0.012 | 0.012 | 0.60 | 0.56 | 0.75 | 0.45 |
+| Lower Austria | 0.575 | 0.617 | 0.050 | 0.051 | 0.010 | 0.69 | 1.00 | 0.87 | 0.81 |
+| Upper Austria | 0.442 | 0.534 | 0.097 | 0.083 | 0.027 | 0.95 | 1.00 | 0.73 | 0.67 |
+| Salzburg | 0.456 | 0.510 | 0.062 | 0.044 | 0.027 | 0.81 | 0.83 | 0.64 | 0.49 |
+| Styria | 0.582 | 0.596 | 0.044 | 0.034 | 0.017 | 0.84 | 0.86 | 0.67 | 0.58 |
+| Vorarlberg | 0.512 | 0.601 | 0.073 | 0.041 | 0.031 | 0.76 | 0.68 | 0.68 | 0.49 |
+
+Regions that reach level 4 on a day with a rating (shipped, new, bulletin), of 140:
+
+| Winter | All | Tyrol (40) | Vorarlberg (9) | Salzburg (21) | Upper Austria (9) | Lower Austria (6) | Styria (27) | Carinthia (28) |
+|---|---|---|---|---|---|---|---|---|
+| 2021/22 | 96, 89, 93 | 34, 33, 35 | 8, 8, 8 | 20, 20, 20 | 9, 9, 8 | 3, 3, 1 | 14, 11, 15 | 8, 5, 6 |
+| 2022/23 | 119, 112, 107 | 32, 32, 36 | 9, 8, 4 | 21, 21, 20 | 9, 9, 8 | 6, 6, 1 | 22, 23, 21 | 20, 13, 17 |
+| November and December 2023 | 136, 105, 89 | 37, 32, 36 | 9, 9, 9 | 21, 21, 18 | 9, 9, 5 | 6, 6, 4 | 26, 19, 10 | 28, 9, 7 |
+
+Regions at level 4 on single days:
+
+| Day | Bulletin | Shipped, of them right | New, of them right |
+|---|---|---|---|
+| 2 February 2022 | 92 | 85, 81 | 89, 85 |
+| 3 February 2022 | 90 | 91, 85 | 89, 84 |
+| 4 February 2023 | 90 | 99, 80 | 105, 83 |
+| 5 February 2023 | 68 | 67, 47 | 68, 42 |
+| 2 December 2023 | 51 | 102, 45 | 53, 38 |
+| 3 December 2023 | 49 | 129, 48 | 69, 33 |
+| 4 December 2023 | 0 | 102, 0 | 40, 0 |
+| 23 December 2023 | 75 | 102, 70 | 88, 68 |
+| 24 December 2023 | 16 | 104, 16 | 81, 16 |
+
+**All three criteria hold**: 0.559 against 0.524, in Tyrol 0.575 against 0.537; share of level 4 at 3.6 against 5.2 % (bulletin 2.5 %) with 3.7 points fewer found; 352 of 363 regions still found on the five days. The new law is in the region table.
+
+**The winter 2022/23 was not the fault.** On 4 February 2023 the bulletins gave level 4 in 90 of 140 regions, also outside the west: Salzburg 20 of 21, Upper Austria 8 of 9, Styria 14 of 27, Carinthia 7 of 28, Vorarlberg 4 of 9, Lower Austria 1 of 6, Tyrol 36 of 40. In that winter 107 regions reached it. The shipped law was close to that; its real error was in early winter and in the days after a storm.
+
+**What stays wrong**
+
+- 4 February 2023 does not get better: 105 regions. Lower Austria (6 of 6 against 1) and Styria (22 of 27 against 14) stay too high.
+- Level 4 is still too frequent outside Tyrol, 3.6 against 2.0 %, most of all in Lower and Upper Austria (5.1 against 1.0, 8.3 against 2.7 %). The height and the amount of terrain do not explain it, and a correction by state would need the ratings that must not be used for a fit.
+- The level falls too slowly after a storm (4 and 24 December 2023).
+- In Tyrol the new law finds fewer of the days at level 4, 59 against 68 %.
+- The winters 2012 to 2020 of Tyrol, a check until now, are used for the fit from here on.
+
+**In the game**, record 1994 to 2023, days per region and winter at levels 1 to 4: 54, 70, 55, 5.0 with the new law against 60, 55, 60, 8.1. The level changes on 19 % of the region days. On average 101 regions reach level 4 in a winter, before 120. The Rust model gives the same levels as the script on all but 12 of 769,720 region days.
+
+### The older trigger of damages (`hazards.toml`)
+
+It fires on units with a mean height of at least 1,200 m and 50 mm of snowfall in three days, does not know the danger level, and damages the supply works with a chance of 0.5 %. Weather of 1993 to 2023, all units (a game counts only the player's units with connected people), new law:
+
+| Question | Result |
+|---|---|
+| Triggers a year | 406; 12 % of them from May to October, when there is no level |
+| Level of the region on the day of the trigger, November to April | 4: 69 %; 3: 27 %; 2: 2.2 %; 1: 0.4 %; no region: 0.5 % |
+| Region days at level 4 with a trigger in the region that day or the two before | 57 % |
+| Units with a trigger possible but less than 2 km2 of release terrain | 26 of 295 |
+| Units without a trigger but with at least 2 km2 | 138, with units below 1,200 m holding 17 % of the release terrain |
+
+So the trigger **hardly ever fires at low danger** (3 % of its winter days). The reverse is common: 43 % of the region days at level 4 have no trigger, by drift, weak layers, wet snow and units below 1,200 m.
+
+Against the 910 unit days with a dated avalanche in the event cadastre, 1993 to 2023, within one day:
+
+| Rule | Triggers a year | Recorded events found |
+|---|---|---|
+| Present | 406 | 33.7 % |
+| Present, and level 3 or more | 344 | 33.7 % |
+| Present, and level 4 | 247 | 32.9 % |
+| Level 4 in units with at least 2 km2, every day | 2,294 | 56.3 % |
+| Level 4 there, first day only | 876 | 32.3 % |
+| **50 mm in three days, level 3 or more, at least 2 km2, any height** | 409 | **39.0 %** |
+
+**Proposal, not built:** the last row. It never contradicts the map, needs release terrain instead of a mean height, finds more recorded events and triggers as often, so the chance of damage can stay. The rule was compared on these events only and has no test on others. The danger level is computed at the end of the season and the trigger every day, so the avalanche trigger would move to the end of the season; the player's projects and the draws would change in every campaign with winters. Without the tables of the model the present rule stays.

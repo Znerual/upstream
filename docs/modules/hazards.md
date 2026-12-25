@@ -80,4 +80,5 @@ loads, the draw is uniform. Real-package test (ignored): `real_country_hazard_hi
 
 Low priority by design (`docs/design.md` item 22). No supply interruption during a repair, no frazil or anchor ice at
 intakes, no hazard zone plans (now published by the control service, `docs/research/avalanche.md` section 4; not used yet),
-no river-ice view; the avalanche trigger uses the unit's mean elevation.
+no river-ice view; the avalanche trigger uses the unit's mean elevation and does not read the danger level of
+`docs/modules/avalanche.md`; how they differ, and a common rule: `docs/research/avalanche.md`, section 20.
