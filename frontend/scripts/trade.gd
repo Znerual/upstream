@@ -19,7 +19,7 @@ const GROUPS := {
 }
 ## The two published estimates of the trade between the states, percent that a state buys from itself (docs/validation, 2026-12-25-02).
 const ESTIMATES := [80, 63]
-const NOTE := "The deliveries are those of a normal year, from the tables of 2022. What households, investors and the public sector buy abroad is not in these tables."
+const NOTE := "The deliveries are those of the year 2022, in every year of the game. The losses are those of this season. What households, investors and the public sector buy abroad is not in these tables."
 const FIRM_NOTE := "The links between firms are invented: no open source names the suppliers of Austrian firms. The names of large firms may be real, their links and their fate are not."
 ## Places of the causes in the order of the model that come over the supply chain: missing deliveries, orders and imports.
 const PASSED := [4, 5, 6]
@@ -48,11 +48,15 @@ static func headline(s: Dictionary, least: float) -> String:
 		return "The supply chains ran without a loss this season"
 	var on := passed(s["causes"])
 	if on < least:
-		return "The losses of this season did not spread along the supply chains"
-	return "Missing deliveries, imports and orders cost %s million EUR this season" % ("%.1f" % on if on < 10.0 else Style.grouped(on))
+		return "%s million EUR of output lost this season, nothing of it passed on by the supply chains" % _meur(s["loss"])
+	return "%s million EUR of output lost this season, %s of it passed on by the supply chains" % [_meur(s["loss"]), _meur(on)]
 
 
-## Totals of the flows, million EUR a year: `own` (bought in the own state), `between`, `imports`, `exports`.
+static func _meur(v: float) -> String:
+	return "%.1f" % v if v < 10.0 else Style.grouped(v)
+
+
+## Totals of the flows, million EUR in 2022: `own` (bought in the own state), `between`, `imports`, `exports`.
 static func totals(flows: Dictionary, count: int) -> Dictionary:
 	var out := {"own": 0.0, "between": 0.0, "imports": 0.0, "exports": 0.0}
 	for r in count:
@@ -76,12 +80,13 @@ func fill(p_economy, body: VBoxContainer) -> void:
 	var home: float = all["own"] + all["between"]
 	Style.text(body, "How much the states sell to each other is an estimate, nobody measures it. Two published estimates disagree: in one a state buys %d %% of its Austrian goods and services from itself, in the other about %d %%. Here it is %.0f %%." % [ESTIMATES[0], ESTIMATES[1], 100.0 * all["own"] / maxf(home, 1e-9)], "small", true)
 	var figures: Control = economy._line(body, Style.SPACE_5)
-	economy._figure(figures, "Between the states", _billion(all["between"]), "billion EUR a year", "What the firms, households and public offices of a state buy from firms of the other states.")
-	economy._figure(figures, "Within a state", _billion(all["own"]), "billion EUR a year", "What they buy from firms of their own state.")
+	economy._figure(figures, "Between the states", _billion(all["between"]), "billion EUR in 2022", "What the firms, households and public offices of a state buy from firms of the other states.")
+	economy._figure(figures, "Within a state", _billion(all["own"]), "billion EUR in 2022", "What they buy from firms of their own state.")
 	if not trade["groups"].is_empty():
-		economy._figure(figures, "Imports", _billion(all["imports"]), "billion EUR a year", "What the industries buy in other countries.")
-		economy._figure(figures, "Exports", _billion(all["exports"]), "billion EUR a year", "What the industries sell to other countries.")
-	economy._figure(figures, "Passed on", economy._lost(passed(season["causes"])), "million EUR this season", "Output lost to missing deliveries, orders and imports, far from the flood, the shortage or the power cut that began it.")
+		economy._figure(figures, "Imports", _billion(all["imports"]), "billion EUR in 2022", "What the industries buy in other countries.")
+		economy._figure(figures, "Exports", _billion(all["exports"]), "billion EUR in 2022", "What the industries sell to other countries.")
+	economy._figure(figures, "Lost output", economy._lost(season["loss"]), "million EUR this season", "Output lost in the whole country through all causes. The red figures on the map are its parts by state.")
+	economy._figure(figures, "Passed on", economy._lost(passed(season["causes"])), "million EUR of it", "The part lost to missing deliveries, orders and imports, far from the flood, the shortage or the power cut that began it.")
 	_flows(body, trade, places)
 	_losses(body, losses, places)
 	_industry(body, places, losses)
@@ -135,7 +140,7 @@ func _flows(body: Control, trade: Dictionary, places: Dictionary) -> void:
 		_key(key, TradeMap.tone(kind), TradeMap.KINDS[kind])
 	var lost: Array = places["states"].map(func(s): return s["loss"])
 	if lost.max() >= economy.LEAST_LOSS:
-		_key(key, Style.ALERT, "Lost output, million EUR")
+		_key(key, Style.ALERT, "Lost output of the state this season, all causes, million EUR")
 	var flows: Dictionary = trade["flows"][_group]
 	var chart := TradeMap.new()
 	chart.name = "Flows"
@@ -196,11 +201,11 @@ func _state_table(body: Control, flows: Dictionary, trade: Dictionary, states: A
 	var n := states.size()
 	var k: int = trade["groups"].size()
 	var columns := [["From itself", 84.0, "%", "Share of its purchases in Austria that a state makes from its own firms."],
-		["From others", 90.0, "billion EUR a year", "Bought from firms of the other states."],
-		["To others", 90.0, "billion EUR a year", "Sold to the other states."]]
+		["From others", 90.0, "billion EUR in 2022", "Bought from firms of the other states."],
+		["To others", 90.0, "billion EUR in 2022", "Sold to the other states."]]
 	if k > 0:
-		columns.append(["Imports", 90.0, "billion EUR a year", "Bought abroad by the industries of the state."])
-		columns.append(["Exports", 90.0, "billion EUR a year", "Sold abroad."])
+		columns.append(["Imports", 90.0, "billion EUR in 2022", "Bought abroad by the industries of the state."])
+		columns.append(["Exports", 90.0, "billion EUR in 2022", "Sold abroad."])
 	columns.append(["Lost", 90.0, "million EUR this season", "Output lost this season, by every cause."])
 	_table_head(body, "State", columns)
 	for s in n:
@@ -244,8 +249,8 @@ func _partner_table(body: Control, flows: Dictionary, trade: Dictionary, states:
 	var bought: float = rows.reduce(func(a, x): return a + x[1], 0.0)
 	var sold: float = rows.reduce(func(a, x): return a + x[2], 0.0)
 	rows.sort_custom(func(a, b): return a[1] + a[2] > b[1] + b[2])
-	var columns := [["Bought from", 100.0, "billion EUR a year", "What the state buys there."], ["Share", 64.0, "% of the purchases", ""],
-		["Sold to", 100.0, "billion EUR a year", "What the state sells there."], ["Share", 64.0, "% of the sales", ""]]
+	var columns := [["Bought from", 100.0, "billion EUR in 2022", "What the state buys there."], ["Share", 64.0, "% of the purchases", ""],
+		["Sold to", 100.0, "billion EUR in 2022", "What the state sells there."], ["Share", 64.0, "% of the sales", ""]]
 	_table_head(body, "Partner", columns)
 	for x in rows:
 		var row: Control = economy._line(body)
@@ -427,7 +432,7 @@ func _side(box: Control, side: String, list: Dictionary, places: Dictionary, by_
 	for x in list["rows"]:
 		var row: Control = economy._line(box)
 		row.set_meta("side", side)
-		var tip := "%s million EUR a year" % economy.meur(x["meur"])
+		var tip := "%s million EUR in 2022" % economy.meur(x["meur"])
 		if x["critical"]:
 			tip += "\nThe industry stops without it."
 		economy._cell(row, partner(x, places, not buys), 0, "label", tip)

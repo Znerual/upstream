@@ -35,6 +35,8 @@ pub(crate) struct UpstreamActions {
     pub(crate) setup: upstream_game::modes::RunSetup,
     /// Saving and the save the campaign came from (`save_api.rs`).
     pub(crate) saves: crate::save_api::Saves,
+    /// The preview of a work with and without it (`trial_api.rs`).
+    pub(crate) trials: crate::trial_api::Trials,
     base: Base<RefCounted>,
 }
 
@@ -127,7 +129,7 @@ fn unit_arg(d: &VarDictionary, key: &str, units: usize) -> Result<usize, String>
 }
 
 /// Builds an [`Action`] from the kind string and the parameter dictionary.
-fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, String> {
+pub(crate) fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, String> {
     Ok(match kind {
         "reservoir" => Action::Reservoir {
             unit: unit_arg(d, "unit", units)?,
@@ -299,6 +301,7 @@ impl UpstreamActions {
                 let Some(campaign) = loaded.campaign else {
                     return g("the load has no campaign");
                 };
+                self.trials.stop();
                 let mut s = sim.clone();
                 {
                     let mut b = s.bind_mut();
@@ -569,6 +572,8 @@ impl UpstreamActions {
     /// `last_error()` says why.
     #[func]
     fn advance_season(&mut self) -> bool {
+        // The season has the processor for itself, and what a preview still computes is about a state that is gone.
+        self.trials.stop();
         let Some(result) = self.with(|c, game| c.advance(game).map(|o| o.report.clone())) else {
             self.error = "not loaded".into();
             return false;

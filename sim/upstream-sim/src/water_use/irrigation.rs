@@ -290,7 +290,7 @@ pub struct Harvest {
     pub irrigation_mm: f64,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct FieldGroup {
     unit: usize,
     crop: usize,
@@ -321,7 +321,7 @@ pub struct UnitDay {
 }
 
 /// Fields of all units, run day by day.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct IrrigationSystem {
     groups: Vec<FieldGroup>,
     units: usize,

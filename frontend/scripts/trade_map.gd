@@ -237,7 +237,7 @@ func _draw_scale() -> void:
 	var at := Vector2(size.x * 0.5 - 90.0, size.y - 6.0 - h * 0.5)
 	draw_rect(Rect2(at - Vector2(0, h * 0.5), Vector2(44, h)), Color(Style.INK_3, 0.5))
 	draw_rect(Rect2(at - Vector2(0, h * 0.5), Vector2(44, h)), Color(Style.INK_2, 0.6), false, 1.0)
-	var words := Language.text("= %s million EUR a year" % (Style.grouped(value) if value >= 10.0 else "%.1f" % value))
+	var words := Language.text("= %s million EUR in 2022" % (Style.grouped(value) if value >= 10.0 else "%.1f" % value))
 	draw_string(Style.font("sans"), at + Vector2(50, 4), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
 
 
@@ -274,4 +274,4 @@ func describe(f: Dictionary) -> PackedStringArray:
 	var from: String = groups[f["from"]][1] if f["kind"] == INTO else states[f["from"]]
 	var to: String = groups[f["to"]][1] if f["kind"] == OUT else states[f["to"]]
 	var share: String = ["%.0f %% of what the buyer buys in Austria", "%.0f %% of the imports of its industries", "%.0f %% of its exports"][f["kind"]] % (100.0 * f["share"])
-	return PackedStringArray(["%s › %s" % [Language.text(from), Language.text(to)], "%s million EUR a year" % (Style.grouped(f["meur"]) if f["meur"] >= 10.0 else "%.1f" % f["meur"]), share])
+	return PackedStringArray(["%s › %s" % [Language.text(from), Language.text(to)], "%s million EUR in 2022" % (Style.grouped(f["meur"]) if f["meur"] >= 10.0 else "%.1f" % f["meur"]), share])
