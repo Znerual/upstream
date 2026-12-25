@@ -431,3 +431,32 @@ its days (correlation 0.998). The law moves from the 46 old regions to the 140 s
 
 **Mapped paths.** `path_cells.csv` holds the release terrain inside the mapped paths of the control service (1,892 km2 in 6,233 of the 8,527 paths, 15 % of all release terrain). The danger level does not use it, because the
 bulletin speaks of all slopes. It is meant for the release onto objects in phase 2; release terrain from the terrain model stays the base everywhere.
+
+## 14. Phase 2: protocol, fixed before the comparison
+
+**What is left to test with.** The record has about a dozen great winters in 73 years. The total of every one of them has been seen in phase 0 or 0b, so no unseen great
+winter exists. A second look at the same winters is weaker evidence than a first one, and one winter more or less within the limits can be chance.
+
+| Use | Winters |
+|---|---|
+| Fit and choice of the law, by leaving out winters in ten groups | the 50 development winters of section 11, with the great winters 1998/99, 2005/06, 2011/12 and 2018/19 |
+| **Second look, once, after the choice** | the 12 winters held out in section 11 |
+
+**Input check first.** Snowfall and snow of the game at the height of the release terrain against new snow of the stations and SNOWGRID-CL (1 km, GeoSphere, CC BY 4.0),
+20 January to 28 February 1999 and 25 December 2018 to 20 January 2019. The input is corrected only if it is too **low**; no correction is fitted on avalanches.
+
+**Candidates for the release law, all from published findings:**
+
+1. Sums over 15 and 30 days as a **local** return period. Schweizer et al. 2009 (section 4): in February 1999 the three-day sums had return periods below 10 years, the avalanches about 100
+   years, "HN3d was not the appropriate predictor". The sum of 30 days had 80 to 100 years (SLF 2000 in Bründl et al. 2019, p. 34). January 2019 in Austria: three-day sums
+   not remarkable, the sum of the whole period extraordinary (control service, event documentation 2019, section 2.3).
+2. New snow on top of a filled terrain: product of the three-day sum and the 30-day return period.
+3. Extent: share of the release terrain of the region and of the country above a return period of 5 years.
+4. Clustering: storm factors that last longer than five days, and an own factor for the completeness of the record by period and province, estimated without the great winters.
+
+**Choice:** highest likelihood of the left-out development winters, with the clustering. **Gate, unchanged:** median of the draws within a factor of 2 in at least five of the
+seven great winters and the record in the 90 % spread in at least ten of the twelve; and on the Arlberg railway about 0.7 closures and 2 days a winter.
+Also given, for information: the same for the four great development winters when left out, and the share of each province in the great winters, which was not looked at before.
+
+**Closures.** The Arlberg record (eight closures, all seen) is compared with (a) the snow rule of 95 mm, (b) avalanches alone, (c) both. The snow rule stays only if it adds closures that (b)
+misses without more false alarms.
