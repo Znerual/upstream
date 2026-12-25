@@ -9,6 +9,10 @@ description = "Godot 4 GDExtension: adapts upstream-sim and the exported terrain
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# A library that loads a package only with a licence key (src/licence.rs); set by scripts/release.sh.
+licence-required = []
+
 [dependencies]
 godot = "0.5"
 rmp-serde = "1.3"
@@ -20,6 +24,7 @@ zstd = { version = "0.14", default-features = false }
 upstream-sim = { path = "../upstream-sim" }
 upstream-gpu = { path = "../upstream-gpu" }
 upstream-game = { path = "../upstream-game" }
+upstream-licence = { path = "../upstream-licence" }
 
 [build-dependencies]
 sha2 = "0.10"

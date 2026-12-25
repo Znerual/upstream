@@ -90,6 +90,8 @@ const Weather := preload("res://scripts/weather.gd")
 const SaveStore := preload("res://scripts/save_store.gd")
 const Saves := preload("res://scripts/saves.gd")
 const StartScreen := preload("res://scripts/start_screen.gd")
+const Licence := preload("res://scripts/licence.gd")
+const LicenceScreen := preload("res://scripts/licence_screen.gd")
 const Explain := preload("res://scripts/explain.gd")
 const WaterBalance := preload("res://scripts/water_balance.gd")
 const Analysis := preload("res://scripts/analysis.gd")
@@ -150,6 +152,18 @@ func _ready() -> void:
 			return
 		note.text = outcome
 		return
+	# A release opens with a licence key (licence.gd): a stored one, else the licence screen asks.
+	if Licence.required():
+		var stored := Licence.activate_stored()
+		if not stored.get("ok", false):
+			var gate = LicenceScreen.new()
+			add_child(gate)
+			gate.setup(stored)
+			if OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+				printerr("upstream: no valid licence key")
+				await _save_screenshot(OS.get_environment("UPSTREAM_SCREENSHOT"))
+				return
+			await gate.accepted
 	var dir := DataPaths.package_dir()
 	# A saved campaign goes on with its own package; else the start screen asks (start_screen.gd).
 	var save := _save_to_load(dir)

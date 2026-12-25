@@ -343,6 +343,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/explain.gd`, `scripts/explain_words.gd` | Page Why of the right dock: the chain of causes (`docs/modules/explain.md`); opens the orders, windows and views that texts point to |
 | `scripts/water_balance.gd`, `scripts/sankey.gd` | Window Water balance (More): flow diagram of the country, a catchment or a unit |
 | `scripts/advisors.gd` | Five advisors in the season report |
+| `scripts/licence.gd`, `scripts/licence_screen.gd`, `scripts/licence_checks.gd` | The licence key of a release (`docs/modules/licence.md`): where the key is stored (`user://licence.key`, `licence.key` next to the executable, `UPSTREAM_LICENCE_FILE`), the screen that asks for it before anything is loaded, and the check. A checkout needs no key |
 | `scripts/tutorial.gd` | Guided tour; offered once on the start screen, later under New game and in the About window (`UPSTREAM_TUTORIAL=1` or a step id) |
 | `scripts/explain_checks.gd` | Check of these four in the real game; with `UPSTREAM_DEV_PRESET` and `UPSTREAM_DEMAND_STRESS` on a country that runs dry |
 | `scripts/intro.gd` | One-page, skippable introduction at the start of an interactive game (role, goal, Next season, where views, build, research and reports are); skipped in automated runs unless `UPSTREAM_INTRO=1`, reopened from the About window |

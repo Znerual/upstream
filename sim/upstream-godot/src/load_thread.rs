@@ -65,6 +65,8 @@ pub(crate) struct Loaded {
 /// Loads `spec`, reporting to `progress`; the same code for the worker thread and the
 /// synchronous calls.
 pub(crate) fn load(spec: &LoadSpec, progress: &Progress) -> Result<Loaded, String> {
+    // A release build loads nothing without a licence key (licence.rs).
+    crate::licence::gate(upstream_licence::today())?;
     let dir = spec.dir.as_path();
     if let (Some(path), Some(c)) = (&spec.save, &spec.campaign) {
         return load_save(dir, c, path, progress);

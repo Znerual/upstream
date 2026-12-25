@@ -42,6 +42,7 @@ const Audio := preload("res://scripts/audio.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Advisors := preload("res://scripts/advisors.gd")
+const Licence := preload("res://scripts/licence.gd")
 ## Button of the season summary when an election waits for an answer.
 const OFFER_TEXT := "Answer in the window Politics"
 ## Key figures of the front page: quantity and unit of their history charts.
@@ -288,6 +289,8 @@ func _fill_about() -> void:
 		["Borders", "; ".join(terrain.border_sources()) if not terrain.border_sources().is_empty() else "none in the package"],
 		["Package", package_dir],
 	]
+	if Licence.line() != "":
+		rows.append(["Licence", Licence.line()])
 	for r in rows:
 		_row(_about_body, r[0], r[1], TEXT)
 	_label(_about_body, "The map shows only what your research and monitoring network allow; the model state underneath stays hidden. Developer mode: UPSTREAM_DEV_TRUTH=1 shows the true state in the Season tab.", 12, DIM_TEXT, true)

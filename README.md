@@ -32,6 +32,7 @@ release). The open points are in `docs/design.md` section 10.
 | `sim/upstream-sim/` | Engine-independent Rust simulation crate |
 | `sim/upstream-cli/` | Command-line runner for the simulation |
 | `sim/upstream-godot/` | Godot 4 GDExtension (godot-rust) adapting the simulation and the terrain package |
+| `sim/upstream-licence/` | Licence keys of a release: a signed text that names its holder and its last day (`docs/modules/licence.md`) |
 | `frontend/` | Godot 4 project: low-poly map, season loop UI, sound (see `frontend/README.md`) |
 | `regions/` | Region tables and configuration (`common/`, `austria/`); shipped with a release |
 | `pipeline/` | Offline data pipeline (Python through `uv`) that builds the game packages |
@@ -87,3 +88,9 @@ The script exports the game with the preset of `frontend/export_presets.cfg`, bu
 build machine removed, and adds `regions/`, the chosen packages from `data/export/`, `CREDITS.md`, licence texts and a README.
 The first run downloads the official Godot export templates into `.release-tools/` (documented in the script). Nothing is
 published, tagged or uploaded by it.
+
+A release opens only with a personal licence key (`docs/modules/licence.md`). Make one for each person and send the text:
+
+```sh
+cargo run --release -p upstream-cli -- licence issue --name "Anna Example"   # 90 days
+```

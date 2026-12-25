@@ -73,6 +73,7 @@ mod homogenise_cmd;
 mod hydropower_cmd;
 mod irrigation_cmd;
 mod landcover_cmd;
+mod licence_cmd;
 mod modflow_cmd;
 mod power_cmd;
 mod quality_cmd;
@@ -2749,6 +2750,9 @@ fn usage() -> ! {
     );
     eprintln!("       upstream-cli assemble <spec.toml>   (one model from catchment models)");
     eprintln!(
+        "       upstream-cli licence keygen|pubkey|issue --name NAME [--days N]|show KEY   (licence keys of the game)"
+    );
+    eprintln!(
         "       upstream-cli country network <grid_prefix> --country <mask_prefix> --cuts <cuts.csv> [--factor 50] --out <dir>"
     );
     eprintln!(
@@ -2774,6 +2778,7 @@ fn main() {
         (Some("country"), Some(step)) => country_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("economy"), Some(step)) => economy_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
+        (Some("licence"), Some(sub)) => licence_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("glacier"), Some(sub)) if sub == "albedo" => {
             albedo_cmd::run(args.get(3..).unwrap_or(&[]))

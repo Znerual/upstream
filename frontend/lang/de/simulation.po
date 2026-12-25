@@ -3167,6 +3167,14 @@ msgstr "nicht gemessen: Das Labor (Messstelle {1}) ist außer Betrieb"
 msgid "nitrate {nitrate:.1} +- {sigma:.1} mg/L (limit 50), {within} of {} samples within the guidelines; measured by station {}"
 msgstr "Nitrat {1} ± {2} mg/l (Grenzwert 50), {3} von {4} Proben innerhalb der Richtwerte; gemessen von Messstelle {5}"
 
+#: sim/upstream-godot/src/licence.rs
+msgid "no licence key was accepted"
+msgstr "kein Lizenzschlüssel wurde angenommen"
+
+#: sim/upstream-godot/src/licence.rs
+msgid "the licence key expired on {}"
+msgstr "der Lizenzschlüssel ist am {1} abgelaufen"
+
 #: sim/upstream-godot/src/load_progress.rs
 msgid "Reading the tables"
 msgstr "Tabellen lesen"

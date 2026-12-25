@@ -43,6 +43,8 @@ pub mod landscape_views;
 pub mod language;
 mod language_api;
 mod levers_api;
+pub mod licence;
+mod licence_api;
 pub mod load_progress;
 mod load_thread;
 mod modes_api;
@@ -687,6 +689,10 @@ impl UpstreamTerrain {
     /// Loads the terrain package in `dir`. Returns an empty string on success.
     #[func]
     fn load(&mut self, dir: GString) -> GString {
+        // A release build shows no map without a licence key (licence.rs).
+        if let Err(message) = licence::gate(upstream_licence::today()) {
+            return GString::from(&message);
+        }
         match Terrain::load(Path::new(&dir.to_string())) {
             Ok(t) => {
                 self.terrain = Some(t);

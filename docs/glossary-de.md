@@ -148,3 +148,4 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | boil-water notice | Abkochgebot | |
 | municipality | Gemeinde | |
 | water association | Wasserverband | |
+| licence key | Lizenzschlüssel | the personal key that opens a release (`docs/modules/licence.md`) |
