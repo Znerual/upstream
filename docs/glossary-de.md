@@ -148,3 +148,12 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | boil-water notice | Abkochgebot | |
 | municipality | Gemeinde | |
 | water association | Wasserverband | |
+| economic output (GDP) | Wirtschaftsleistung | |
+| value added, lost output | Wertschöpfung, Verlust an Wertschöpfung | Not "Erzeugung", which is electricity |
+| state (of Austria) | Bundesland | "Public sector" is Öffentliche Hand |
+| industry (branch) | Branche | "Industrie" only for the sector that uses water |
+| firm | Unternehmen | |
+| against normal, against the trend | gegen normal, gegen den Trend | |
+| confidence | Zuversicht | |
+| insolvent, founded | insolvent, gegründet | |
+| possible path | möglicher Weg | Not Prognose |

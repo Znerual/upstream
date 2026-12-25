@@ -117,6 +117,9 @@ const RAMP_SOIL := [Color("#ece3c8"), Color("#8db08e"), Color("#2d5f56")]
 ## Diverging (temperature, changes): blue, paper, red-brown.
 const RAMP_DIVERGING := [Color("#3b5c98"), Color("#efe9d8"), Color("#a3402a")]
 
+## Units that a search finds (analysis.gd) or a loss colours (economy.gd), from little to much: marker yellow to signal red.
+const RAMP_FIND := [FOCUS, SERIES_WARM, ALERT]
+
 ## Ramp family of every view with a continuous legend; views not listed keep their table ramp.
 ## `true` as the second element reverses the ramp (depth to the water table: shallow is wet).
 const VIEW_RAMPS := {

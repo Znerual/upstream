@@ -232,7 +232,7 @@ impl UpstreamActions {
 }
 
 impl UpstreamActions {
-    fn economy2(&self) -> Option<(&Campaign, &economy2::Model, &Report)> {
+    pub(crate) fn economy2(&self) -> Option<(&Campaign, &economy2::Model, &Report)> {
         let c = self.campaign.as_ref()?;
         let m = economy2::model(c.config())?;
         let r = c.last()?.turn.economy2.as_ref()?;

@@ -1,7 +1,7 @@
 # Share market: index, sectors and listed firms
 
 Status (2026-12-25): core and API built, **off by default** (`enabled = false` in `regions/austria/market.toml`). It needs the economic model
-(`economy.md`). With the switch off no output and no saved state of the game changes. There is no window yet; section 5 describes the tab.
+(`economy.md`). With the switch off no output and no saved state of the game changes. It has no tab in the Economy window yet; section 5 describes one.
 
 The share market is a mirror of the simulated economy. A real price index of the listed shares follows the profits, and its valuation moves with the surprises of the
 business cycle. Research, prototype and the decisions behind it: `docs/research/market-model.md`; data and licences: `docs/research/market-data.md`.
@@ -78,13 +78,14 @@ The size is the estimate for Austria, 1999 to 2012 (error 0.0103): **not signifi
 
 | Call | Content |
 |---|---|
-| `market()` | last season: index, sectors, change and its parts, valuation, dividend yield, stress, failed and new listed firms |
+| `market_on()` | whether the tab exists |
+| `market_season()` | last season: index, sectors, change and its parts, valuation, dividend yield, stress, failed and new listed firms |
 | `market_history()` | all quarters, `simulated_from`, weekly points of the last quarter |
 | `market_firms()` | listed firms with `fictional`, `label`, index and history |
 | `market_fan(years)` | quantiles 5, 25, 50, 75, 95 % by year |
 | `news_items()` | news with attention (`news.md`) |
 
-Recommended tab "Shares" of the Economy window, from top to bottom:
+The accessors follow `economy2_view_api.rs` (`time` = year plus quarter / 4, packed arrays), so that a tab "Market" can join the list `TABS` of `frontend/scripts/economy.gd`. Recommended content, from top to bottom:
 
 1. One sentence: the index, its change, and the largest part of the change ("mostly the surprise in the euro area").
 2. Chart of the index on a logarithmic scale: record in grey with the note "computed from accounts, not an official index", simulated years in ink, fan behind them. Markers for the crises and the printed news.

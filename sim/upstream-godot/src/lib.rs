@@ -19,6 +19,7 @@ mod ecology_api;
 pub mod ecology_game;
 pub mod ecology_views;
 mod economy2_api;
+mod economy2_view_api;
 mod energy_api;
 pub mod explain;
 mod explain_api;

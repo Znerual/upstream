@@ -1,15 +1,17 @@
 //! Share market of the front end (`upstream_game::market`, `docs/modules/market.md`): the index with its past, the sectors, the
 //! listed firms and the fan. Everything is empty when the game does not run the market. All values after the record are simulated,
-//! and so is the share of every named firm: the interface has to say so.
+//! and so is the share of every named firm: the interface has to say so. Written for a tab "Market" of the Economy window
+//! (`frontend/scripts/economy.gd`), in the manner of `economy2_view_api.rs`: `time` is the year plus quarter / 4.
 
 use godot::prelude::*;
 
 use upstream_game::economy2::Model;
 use upstream_game::economy2::cycle::quarter_name;
 use upstream_game::market::{self, Market, Quote, Report, listed};
-use upstream_game::state::CountryState;
+use upstream_game::state::{CountryState, SEASONS_PER_YEAR};
 
 use crate::actions_api::UpstreamActions;
+use crate::explain::Words;
 
 fn s(text: &str) -> GString {
     GString::from(text)
@@ -17,6 +19,11 @@ fn s(text: &str) -> GString {
 
 fn column<T>(rows: &[T], f: impl Fn(&T) -> f64) -> PackedFloat64Array {
     PackedFloat64Array::from(rows.iter().map(f).collect::<Vec<f64>>().as_slice())
+}
+
+/// Year plus quarter / 4, as in `economy_season`.
+fn time(quarter: i32) -> f64 {
+    f64::from(quarter) / f64::from(SEASONS_PER_YEAR)
 }
 
 fn quotes(list: &[Quote]) -> Array<VarDictionary> {
@@ -32,17 +39,25 @@ fn quotes(list: &[Quote]) -> Array<VarDictionary> {
 
 #[godot_api(secondary)]
 impl UpstreamActions {
-    /// The market at the end of the last season: `name` of the index, `quarter`, `simulated` (false: a quarter of the record),
+    /// Whether the game runs the share market (its tab exists only then).
+    #[func]
+    fn market_on(&self) -> bool {
+        let c = self.campaign.as_ref();
+        c.is_some_and(|c| market::active(c.config()).is_some())
+    }
+
+    /// The market at the end of the last season: `name` of the index, `time`, `quarter`, `simulated` (false: a quarter of the record),
     /// `index`, `financials` and `others` (real, 100 before the first quarter of the record), `change` in percent and its parts in log points
     /// (`profits`, `reversion`, `surprises`, `unexplained`; zero in the record), `valuation` (price over profits against the mean, percent),
     /// `dividend_yield` in percent a year, `stress`, `crisis`, `high` (never higher before), and `failed` and `entered` listed firms (`name`, `fictional`).
     #[func]
-    fn market(&self) -> VarDictionary {
+    fn market_season(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
         let Some((m, _, _, r)) = self.share_market() else {
             return d;
         };
         d.set("name", &s(&m.country.index_name));
+        d.set("time", time(r.now.quarter));
         d.set("quarter", &s(&r.quarter));
         d.set("simulated", r.simulated);
         d.set("index", r.now.index);
@@ -64,7 +79,7 @@ impl UpstreamActions {
         d
     }
 
-    /// The past of the index, one entry a quarter: `quarter` (names), `index`, `financials`, `others`, `valuation` (percent against the
+    /// The past of the index, one entry a quarter: `time`, `quarter` (names), `index`, `financials`, `others`, `valuation` (percent against the
     /// mean), `dividend_yield`, and `simulated_from`, the first entry that is simulated (the number of entries when none is).
     /// `weeks`: the 13 weekly points of the last quarter, a drawing between the two quarters and not a result of the model.
     #[func]
@@ -75,6 +90,7 @@ impl UpstreamActions {
         };
         let rows = m.history(st);
         let names: PackedStringArray = rows.iter().map(|r| s(&quarter_name(r.quarter))).collect();
+        d.set("time", &column(&rows, |r| time(r.quarter)));
         d.set("quarter", &names);
         d.set("index", &column(&rows, |r| r.index));
         d.set("financials", &column(&rows, |r| r.financials));
@@ -97,8 +113,8 @@ impl UpstreamActions {
         d
     }
 
-    /// The listed firms, once the simulated years have begun: `name`, `fictional` (a generated name), `product`, `financial`, `index` (100 at its
-    /// listing, 0 after a failure), `failed`, `from` (quarter of the first entry) and `history` (one entry a season). The past and the future of
+    /// The listed firms, once the simulated years have begun: `name`, `fictional` (a generated name), `product`, `industry` (its name), `state`, `financial`, `index` (100 at its
+    /// listing, 0 after a failure), `failed`, `from` (`time` of the first entry) and `history` (one entry a season). The past and the future of
     /// every share are simulated, also those under a real name: `label` has the word to print beside it.
     #[func]
     fn market_firms(&self) -> Array<VarDictionary> {
@@ -113,12 +129,16 @@ impl UpstreamActions {
                 d.set("name", &s(&name));
                 d.set("fictional", fictional);
                 d.set("label", &s("(simulated)"));
-                let product = model.tables.firms[x.firm].product;
-                d.set("product", &s(&model.tables.products[product]));
+                let firm = &model.tables.firms[x.firm];
+                let product = &model.tables.products[firm.product];
+                d.set("product", &s(product));
+                let industry = Words::table().text(&format!("industry.{product}"), &[]);
+                d.set("industry", &s(&industry));
+                d.set("state", &s(&model.tables.states[firm.state].name));
                 d.set("financial", listed::sector(model, x.firm) == 0);
                 d.set("index", x.index);
                 d.set("failed", x.failed.is_some());
-                d.set("from", &s(&quarter_name(x.from)));
+                d.set("from", time(x.from));
                 let history: Vec<f32> = x.history.clone();
                 d.set("history", &PackedFloat32Array::from(history.as_slice()));
                 d

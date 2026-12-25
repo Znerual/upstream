@@ -540,7 +540,7 @@ then 19-22):
     euro area and confidence, demand through 64 products in nine states, a weekly solver for seasons with floods and shortages, firms with balance sheets that fail and
     are founded, employment, industrial water and electricity. In the record it is a shadow; from 2028 each coupling has its switch.
     The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
-    choices are values in `regions/common/economy2.toml`. Open: a window for the economy, supplier names from procurement notices, equity of real firms from the company register,
+    choices are values in `regions/common/economy2.toml`. The Economy window (overview, states, industries, firms; `economy.md`, section 8a) shows it in games that run it. Open: the effect of a planned work on the economy (a second run of the season), supplier names from procurement notices, equity of real firms from the company register,
     the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
 
 27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a

@@ -497,6 +497,27 @@ fn floods_hit_the_states_of_the_workplaces() {
     assert!((loss - national).abs() < 1e-9);
 }
 
+/// Without any irrigation water a state loses at most the irrigated share of its farming; rain-fed fields go on. The other
+/// industries, whose water is their own, are closed as before.
+#[test]
+fn missing_irrigation_closes_only_irrigated_farming() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let sensitivity = cfg.sector_sensitivity();
+    let share = [0.0485, 0.0113, 0.0382];
+    let mut s = SeasonSummary::calm(8.0e6);
+    s.requested_m3 = [100.0; 5];
+    s.delivered_m3 = [0.0; 5];
+    let d = model.closed_capacity(&cfg, &s, &[], 4.0e5);
+    for (state, share) in share.iter().enumerate() {
+        let farming = d.shortage[state * 5];
+        assert!(farming > 0.0 && farming <= *share);
+        assert!((farming - sensitivity[Sector::Agriculture as usize] * share).abs() < 1e-12);
+        let food = d.shortage[state * 5 + 1];
+        assert!((food - sensitivity[Sector::Industry as usize]).abs() < 1e-12);
+    }
+}
+
 /// What a large outage closes (`outage::EconomyOutage::closed_cells`, written into the summary by the adapter) reaches the
 /// solver, spreads beyond the state it hit, and leaves a game without outages alone.
 #[test]

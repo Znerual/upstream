@@ -1,0 +1,308 @@
+extends RefCounted
+## The cases of the check of the Economy window (docs/modules/economy.md, "Window"), run by economy_checks.gd (design rules,
+## English) and economy_language_checks.gd (German). `tree` is that script: its `_walk` looks at every state.
+
+const Economy := preload("res://scripts/economy.gd")
+const Views := preload("res://scripts/views.gd")
+const SEASONS := 4
+## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
+const HEADER_AT := 12
+
+var main: Node
+var tree: SceneTree
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_fail(what)
+
+
+func run(p_tree: SceneTree) -> void:
+	tree = p_tree
+	OS.set_environment("UPSTREAM_THEME_CHECK", "1")  # automated: no questions
+	OS.set_environment("UPSTREAM_INTRO", "0")
+	OS.set_environment("UPSTREAM_AUTOSAVE", "0")
+	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")
+	tree.root.size = Vector2i(1440, 810)
+	var scene: Node = load("res://scenes/main.tscn").instantiate()
+	tree.root.add_child(scene)
+	for i in 12000:
+		await tree.process_frame
+		if scene.get("intro") != null:
+			main = scene
+			break
+	if main == null:
+		_fail("the game did not start")
+	elif OS.get_environment("UPSTREAM_ECONOMY_CHECK") == "on":
+		await _with_model()
+	else:
+		_without_model()
+
+
+## Takes the game down and ends the run with the result.
+func finish() -> void:
+	for child in tree.root.get_children():
+		child.queue_free()
+	for i in 4:
+		await tree.process_frame
+	for f in tree.failures.slice(0, 40):
+		printerr("ECONOMY FAIL " + f)
+	if tree.failures.is_empty():
+		print("ECONOMY OK")
+	tree.quit(0 if tree.failures.is_empty() else 1)
+
+
+func _walk(p_main: Node, state: String) -> void:
+	await tree._walk(p_main, state)
+
+
+func _fail(what: String) -> void:
+	tree.failures.append(what)
+
+
+func _entry() -> Button:
+	return main.action_panels._window_buttons["economy"]
+
+
+func _without_model() -> void:
+	main._advance()
+	var api = main.actions.api
+	_check(not api.economy_on(), "off: the default regions run the model")
+	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0]))]:
+		_check(d.is_empty(), "off: a figure without the model")
+	_check(api.economy_unit_states().is_empty(), "off: states without the model")
+	_check(not _entry().visible, "off: the entry shows")
+	main.action_panels.open_window("economy")
+	_check(main.action_panels._open_window == "", "off: the window opens")
+	_check(not main.interface_state().has("economy"), "off: the save has a part of the window")
+
+
+func _with_model() -> void:
+	var api = main.actions.api
+	var economy = main.economy
+	var panels = main.action_panels
+	_check(api.economy_on(), "on: the model does not run (UPSTREAM_REGIONS, UPSTREAM_DATA)")
+	if not tree.failures.is_empty():
+		return
+	_check(not _entry().visible, "on: the entry shows before the first season")
+	for i in SEASONS:
+		main._advance()
+	main.hud.hide_summary()
+	_check(_entry().visible, "on: no entry after a season")
+	_check(economy.history.size() == SEASONS, "history: %d seasons" % economy.history.size())
+	_figures(api)
+	var before := _campaign()
+	for id in Economy.TABS:
+		economy.tab = id
+		panels.open_window("economy")
+		await _walk(main, "tab " + id)
+		_check(panels._window_body.find_children("*", "Label", true, false).size() > 8, "tab %s is empty" % id)
+		_units_named(panels, id)
+		panels._close_window()
+	await _overviews(economy, panels)
+	await _tables(economy, panels)
+	await _firms(economy, panels)
+	await _map(economy, panels)
+	await _build_panel(economy)
+	# Every result was read once for this season; opening again reads nothing.
+	var calls: int = economy.calls
+	for id in Economy.TABS:
+		economy.tab = id
+		panels.open_window("economy")
+		await tree.process_frame
+		panels._close_window()
+	_check(economy.calls == calls, "cache: opening again made %d calls" % (economy.calls - calls))
+	_check(_campaign() == before, "the window changed the campaign")
+	var state: Dictionary = main.interface_state()["economy"]
+	economy.history = []
+	economy.restore_state(state)
+	_check(economy.history.size() == SEASONS, "the history is not in the save")
+
+
+## The campaign as a save holds it: the state of the file. Its header has the time of the save, and the checksum at the end
+## (32 bytes) covers the header; both are left out.
+func _campaign() -> PackedByteArray:
+	var path := ProjectSettings.globalize_path("user://economy-check.upsave")
+	var err: String = main.actions.api.save_campaign(path, "Check", "Check", "", true)
+	_check(err == "", "save: " + err)
+	var bytes := FileAccess.get_file_as_bytes(path)
+	DirAccess.remove_absolute(path)
+	var header := bytes.decode_u32(HEADER_AT)
+	_check(header > 0 and header < bytes.size(), "save: no header")
+	return bytes.slice(HEADER_AT + 4 + header, bytes.size() - 32)
+
+
+## Every table names the unit of its columns of figures under their heads.
+func _units_named(panels, id: String) -> void:
+	var columns: int = {"states": 4, "industries": 5, "firms": 2}.get(id, 0)
+	var rows: Array = panels._window_body.find_children("Units", "HBoxContainer", true, false)
+	_check(rows.size() == (1 if columns > 0 else 0), "tab %s: %d lines with units" % [id, rows.size()])
+	for r in rows:
+		_check(r.get_meta("figures") == columns, "tab %s: %d of %d columns of figures have a unit" % [id, r.get_meta("figures"), columns])
+
+
+## The parts add up to the country.
+func _figures(api) -> void:
+	var s: Dictionary = api.economy_season()
+	var p: Dictionary = api.economy_places()
+	for key in ["value_added", "jobs", "water"]:
+		var states := 0.0
+		var industries := 0.0
+		for x in p["states"]:
+			states += x[key]
+		for x in p["industries"]:
+			industries += x[key]
+		_check(absf(states - industries) < 1e-6 * maxf(states, 1.0), "%s: %f by state, %f by industry" % [key, states, industries])
+	var added: float = p["states"].reduce(func(a, x): return a + x["value_added"], 0.0)
+	_check(absf(added - s["gdp"]) < 1e-3 * s["gdp"], "output: %f of %f" % [added, s["gdp"]])
+	_check(p["cells"]["output"].size() == p["states"].size() * p["industries"].size(), "cells: size")
+	_check(api.economy_unit_states().size() == main.sim.unit_count(), "units: size")
+	for i in p["industries"]:
+		_check(Economy.SECTION_NAMES.has(i["section"]) and i["name"] != "", "industry %s has no name" % i["product"])
+	_check(s["causes"].size() == Economy.CAUSE_NAMES.size(), "causes: names")
+	var sum := 0.0
+	for x in s["causes"]:
+		sum += x
+	_check(absf(sum - s["loss"]) < 1e-6 * maxf(s["loss"], 1.0), "loss: the causes add up to %f of %f" % [sum, s["loss"]])
+
+
+## A season of the record, of the simulated years and of a crisis: the overview with all its charts. The figures are made up here,
+## because a check does not play to 2028.
+func _overviews(economy, panels) -> void:
+	economy.tab = "overview"
+	var kept: Array = economy.history
+	var season: Dictionary = economy._read("season")
+	for kind in ["record", "simulated", "crisis"]:
+		var list := []
+		for k in 40:
+			var s := season.duplicate(true)
+			s["cycle"] = true
+			s["time"] = (2000.0 if kind == "record" else 2024.0) + k / 4.0
+			s["active"] = s["time"] >= s["simulated_from"]
+			s["crisis"] = kind == "crisis"
+			for key in ["gap", "industry", "consumers", "consumption", "investment", "government", "exports", "interest", "unemployment", "inflation", "wage", "real_wage"]:
+				s[key] = 3.0 * sin(k / 5.0 + key.length())
+			list.append(s)
+		economy.history = list
+		economy._cache["season"] = list[-1]
+		economy._open["more"] = true
+		panels.open_window("economy")
+		await _walk(main, "overview, " + kind)
+		var charts: Array = panels._window_body.find_children("*", "Control", true, false).filter(func(c): return c.has_method("label_problems"))
+		_check(charts.size() == 7, "overview, %s: %d charts" % [kind, charts.size()])
+		for c in charts:
+			_check(c.title != "" and c.y_unit != "" and c.has_data(), "overview, %s: a chart without title, unit or data (%s)" % [kind, c.title])
+			if c.title == "Output against its normal level":
+				_check(c.series.any(func(x): return x["kind"] == "band") == (kind != "record"), "overview, %s: the fan" % kind)
+		panels._close_window()
+	economy._open.erase("more")
+	economy._cache["season"] = season
+	economy.history = kept
+
+
+func _press(button: Button) -> void:
+	button.pressed.emit()
+	for i in 4:
+		await tree.process_frame
+
+
+func _tables(economy, panels) -> void:
+	economy.tab = "states"
+	panels.open_window("economy")
+	var states: Array = economy._read("places")["states"]
+	for up in [true, false]:
+		economy._sort["states"] = ["jobs", up]
+		var list: Array = economy._sorted("states", states)
+		for i in range(1, list.size()):
+			_check(list[i]["jobs"] >= list[i - 1]["jobs"] if up else list[i]["jobs"] <= list[i - 1]["jobs"], "states: not sorted")
+	# A click on a state leads to its industries, which add up to it.
+	var first: String = states[2]["name"]
+	var link: Array = panels._window_body.find_children("*", "Button", true, false).filter(func(b): return b.text == first)
+	_check(link.size() == 1, "states: no link of " + first)
+	if link.size() == 1:
+		await _press(link[0])
+		_check(economy.tab == "industries" and economy._state == 2, "states: the link does not lead to the industries")
+		var sum: Dictionary = Economy._sum(economy._industries())
+		_check(absf(sum["value_added"] - states[2]["value_added"]) < 1e-3, "industries of a state: %f of %f" % [sum["value_added"], states[2]["value_added"]])
+	for id in Economy.SECTION_NAMES:
+		economy._open[id] = true
+	panels.refill(false)
+	await _walk(main, "industries of a state, all unfolded")
+	economy._state = -1
+	panels.refill(false)
+	await _walk(main, "industries, all unfolded")
+	economy._open.clear()
+	# Every Why link of the losses has its page.
+	if economy._read("season")["loss"] >= 1.0:
+		_check(main.explain.has_cause("loss"), "loss: no page")
+		for i in economy._industries():
+			if i["loss"] >= 1.0:
+				_check(main.explain.has_cause(economy._page(i["cell"])), "loss of %s: no page" % i["name"])
+	panels._close_window()
+
+
+func _firms(economy, panels) -> void:
+	economy.tab = "firms"
+	economy.failures = [[2030.0, "Musterwerk 1 GmbH", false, "Chemicals", "Tirol"], [2031.0, "Alfels Werke GmbH", true, "Chemicals", "Tirol"]]
+	for i in 12:
+		economy.failures.append([2032.0 + i, "Alfels Werke GmbH", true, "Chemicals", "Tirol"])
+	economy._open["failures"] = true
+	economy.Language.add_names(PackedStringArray(["Alfels Werke GmbH"]))
+	economy._cache["season"]["time"] += 100.0
+	economy._all_firms = true
+	panels.open_window("economy")
+	await _walk(main, "firms, all")
+	economy._cache["season"]["time"] -= 100.0
+	economy.failures = []
+	var real: Array = economy._read("firms")["firms"].filter(func(f): return not f["fictional"])
+	for f in real:
+		_check(not f.has("equity") and not f.has("cash"), "firms: the accounts of " + f["name"])
+		_check(Economy.firm_name(f["name"], false).ends_with("(simulated)"), "firms: a real name without its mark")
+	for l in panels._window_body.find_children("*", "Label", true, false):
+		for f in real:
+			_check(l.text != f["name"], "firms: %s stands without its mark" % f["name"])
+	var all: int = economy.found_firms().size()
+	economy._search = "werk 12"
+	_check(economy.found_firms().size() > 0 and economy.found_firms().size() < all, "firms: the search")
+	economy._search = "zzzz"
+	panels.refill()
+	await _walk(main, "firms, none found")
+	economy._search = ""
+	economy._all_firms = false
+	economy._open.clear()
+	panels._close_window()
+
+
+func _map(economy, panels) -> void:
+	for key in Economy.MAPS:
+		if economy._largest(key) <= 0.0:
+			continue
+		economy.show_map(key)
+		_check(main.views.finding and economy._chip.visible, "map %s: no colours" % key)
+		await _walk(main, "map of " + key)
+		var free: Rect2 = main.layout.region.get_global_rect().grow(3.0)
+		var chip: Rect2 = economy._chip.get_global_rect()
+		_check(chip.position.x >= free.position.x and chip.end.x <= free.end.x, "map %s: the note is wider than the free map (%s in %s)" % [key, chip, free])
+	# A search takes the map over, and the window takes it back.
+	main.analysis._start("", [["people", 500.0]], true)
+	_check(main.views.finding and not economy._chip.visible and economy.map_shows == "", "map: the search does not take over")
+	economy.show_map("jobs")
+	_check(main.views.finding and economy._chip.visible and not main.analysis.active(), "map: the window does not take over")
+	main.analysis.refresh()
+	_check(main.views.finding, "map: the search ended the colours of the window")
+	economy.clear_map()
+	_check(not main.views.finding and not economy._chip.visible, "map: the colours stay")
+	panels._close_window()
+
+
+func _build_panel(economy) -> void:
+	for tool in ["wells", "flood_protection"]:
+		if not main.actions.tool_available(tool):
+			continue
+		main.actions.select_tool(tool)
+		main.action_panels._on_hover(0)
+		var text: String = economy.exposure_text(tool, PackedInt32Array([0]))
+		_check("million EUR" in text, "build panel, %s: %s" % [tool, text])
+		await _walk(main, "build panel, " + tool)
+		main.actions.select_tool("")
+	_check(economy.exposure_text("station", PackedInt32Array([0])) == "", "build panel: a station has no exposure")

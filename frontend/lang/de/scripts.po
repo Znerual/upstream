@@ -140,6 +140,10 @@ msgid "Politics"
 msgstr "Politik"
 
 #: frontend/scripts/action_panels.gd
+msgid "Economy"
+msgstr "Wirtschaft"
+
+#: frontend/scripts/action_panels.gd
 msgid "Why?"
 msgstr "Warum?"
 
@@ -336,6 +340,10 @@ msgid "Why this price?"
 msgstr "Warum dieser Preis?"
 
 #: frontend/scripts/action_panels.gd
+msgid "What closes when water is missing, by the rules of the economy. The effect of this work itself is not computed: Preview effect shows what it does for the water."
+msgstr "Was stillsteht, wenn Wasser fehlt, nach den Regeln der Wirtschaft. Die Wirkung dieses Vorhabens selbst wird nicht berechnet: „Wirkung zeigen“ zeigt, was es für das Wasser bringt."
+
+#: frontend/scripts/action_panels.gd
 msgid "Preview effect shows the expected effect with and without the action."
 msgstr "„Wirkung zeigen“ zeigt die erwartete Wirkung mit und ohne die Maßnahme."
 
@@ -434,6 +442,10 @@ msgstr "Strommix, Wasserkraft, Emissionen und die Flüsse"
 #: frontend/scripts/action_panels.gd
 msgid "Harvests, food trade and the water in it"
 msgstr "Ernten, Lebensmittelhandel und das Wasser darin"
+
+#: frontend/scripts/action_panels.gd
+msgid "Output, states, industries and firms"
+msgstr "Wirtschaftsleistung, Bundesländer, Branchen und Unternehmen"
 
 #: frontend/scripts/action_panels.gd
 msgid "The fund pays %.0f %% of what municipalities invest in water mains, sewers and the growth of their waterworks (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR."
@@ -2003,6 +2015,562 @@ msgstr "Wirtschaftsleistung {1} %"
 msgid "nothing at once"
 msgstr "sofort nichts"
 
+#: frontend/scripts/economy.gd
+msgid "Overview"
+msgstr "Überblick"
+
+#: frontend/scripts/economy.gd
+msgid "States"
+msgstr "Bundesländer"
+
+#: frontend/scripts/economy.gd
+msgid "Industries"
+msgstr "Branchen"
+
+#: frontend/scripts/economy.gd
+msgid "Firms"
+msgstr "Unternehmen"
+
+#: frontend/scripts/economy.gd
+msgid "Farming, forestry and fishing"
+msgstr "Land- und Forstwirtschaft, Fischerei"
+
+#: frontend/scripts/economy.gd
+msgid "Mining"
+msgstr "Bergbau"
+
+#: frontend/scripts/economy.gd
+msgid "Manufacturing"
+msgstr "Herstellung von Waren"
+
+#: frontend/scripts/economy.gd
+msgid "Electricity and gas"
+msgstr "Strom und Gas"
+
+#: frontend/scripts/economy.gd
+msgid "Water, sewage and waste"
+msgstr "Wasser, Abwasser und Abfall"
+
+#: frontend/scripts/economy.gd
+msgid "Trade and car repair"
+msgstr "Handel und Autowerkstätten"
+
+#: frontend/scripts/economy.gd
+msgid "Transport and post"
+msgstr "Verkehr und Post"
+
+#: frontend/scripts/economy.gd
+msgid "Hotels and restaurants"
+msgstr "Hotels und Gaststätten"
+
+#: frontend/scripts/economy.gd
+msgid "Media, telecoms and computing"
+msgstr "Medien, Telekom und IT"
+
+#: frontend/scripts/economy.gd
+msgid "Banks and insurance"
+msgstr "Banken und Versicherungen"
+
+#: frontend/scripts/economy.gd
+msgid "Real estate"
+msgstr "Immobilien"
+
+#: frontend/scripts/economy.gd
+msgid "Law, engineering and research"
+msgstr "Recht, Technik und Forschung"
+
+#: frontend/scripts/economy.gd
+msgid "Rental, travel and office services"
+msgstr "Verleih, Reisen und Bürodienste"
+
+#: frontend/scripts/economy.gd
+msgid "Public administration"
+msgstr "Öffentliche Verwaltung"
+
+#: frontend/scripts/economy.gd
+msgid "Schools and universities"
+msgstr "Schulen und Hochschulen"
+
+#: frontend/scripts/economy.gd
+msgid "Health and care"
+msgstr "Gesundheit und Pflege"
+
+#: frontend/scripts/economy.gd
+msgid "Arts, sport and leisure"
+msgstr "Kunst, Sport und Freizeit"
+
+#: frontend/scripts/economy.gd
+msgid "Other services"
+msgstr "Andere Dienste"
+
+#: frontend/scripts/economy.gd
+msgid "Household staff"
+msgstr "Hauspersonal"
+
+#: frontend/scripts/economy.gd
+msgid "Floods"
+msgstr "Überflutungen"
+
+#: frontend/scripts/economy.gd
+msgid "Lack of water"
+msgstr "Wassermangel"
+
+#: frontend/scripts/economy.gd
+msgid "Power cuts"
+msgstr "Stromausfälle"
+
+#: frontend/scripts/economy.gd
+msgid "Failed waterworks"
+msgstr "Ausfall von Wasserwerken"
+
+#: frontend/scripts/economy.gd
+msgid "Missing deliveries"
+msgstr "Fehlende Lieferungen"
+
+#: frontend/scripts/economy.gd
+msgid "Missing orders"
+msgstr "Fehlende Aufträge"
+
+#: frontend/scripts/economy.gd
+msgid "Lost output"
+msgstr "Verlust"
+
+#: frontend/scripts/economy.gd
+msgid "Map shows: lost output by state"
+msgstr "Karte zeigt: Verlust je Bundesland"
+
+#: frontend/scripts/economy.gd
+msgid "Value added"
+msgstr "Wertschöpfung"
+
+#: frontend/scripts/economy.gd
+msgid "Map shows: value added by state"
+msgstr "Karte zeigt: Wertschöpfung je Bundesland"
+
+#: frontend/scripts/economy.gd
+msgid "Jobs"
+msgstr "Arbeitsplätze"
+
+#: frontend/scripts/economy.gd
+msgid "Map shows: jobs by state"
+msgstr "Karte zeigt: Arbeitsplätze je Bundesland"
+
+#: frontend/scripts/economy.gd
+msgid "The first figures come with the first season."
+msgstr "Die ersten Zahlen kommen mit der ersten Jahreszeit."
+
+#: frontend/scripts/economy.gd
+msgid "The economy grows along its record"
+msgstr "Die Wirtschaft wächst wie aufgezeichnet"
+
+#: frontend/scripts/economy.gd
+msgid "A crisis holds the economy down"
+msgstr "Eine Krise drückt die Wirtschaft"
+
+#: frontend/scripts/economy.gd
+msgid "The economy runs above its normal level"
+msgstr "Die Wirtschaft läuft besser als normal"
+
+#: frontend/scripts/economy.gd
+msgid "The economy runs below its normal level"
+msgstr "Die Wirtschaft läuft schlechter als normal"
+
+#: frontend/scripts/economy.gd
+msgid "The economy runs at its normal level"
+msgstr "Die Wirtschaft läuft normal"
+
+#: frontend/scripts/economy.gd
+msgid "Quarterly accounts begin in %d. Until then this window shows sizes and losses, no ups and downs."
+msgstr "Vierteljährliche Zahlen gibt es ab {1#}. Bis dahin zeigt dieses Fenster Größen und Verluste, kein Auf und Ab."
+
+#: frontend/scripts/economy.gd
+msgid "Total output follows the record and the official forecast until %d. The swings shown here are an estimate beside it and change nothing in the game."
+msgstr "Bis {1#} folgt die Wirtschaftsleistung der Aufzeichnung und der amtlichen Prognose. Das Auf und Ab hier ist eine Schätzung daneben und ändert nichts im Spiel."
+
+#: frontend/scripts/economy.gd
+msgid "Since %d the economy is simulated. It is one of many possible paths, drawn for this campaign, and it acts on money, jobs and water use."
+msgstr "Seit {1#} wird die Wirtschaft simuliert. Sie nimmt einen von vielen möglichen Wegen, gezogen für diese Kampagne, und wirkt auf Geld, Arbeitsplätze und Wasserverbrauch."
+
+#: frontend/scripts/economy.gd
+msgid "Economic output"
+msgstr "Wirtschaftsleistung"
+
+#: frontend/scripts/economy.gd
+msgid "billion EUR a year"
+msgstr "Mrd. EUR im Jahr"
+
+#: frontend/scripts/economy.gd
+msgid "Everything the country produces in a year, at the prices of 2020: the gross domestic product."
+msgstr "Alles, was das Land in einem Jahr erzeugt, zu Preisen von 2020: das Bruttoinlandsprodukt."
+
+#: frontend/scripts/economy.gd
+msgid "Against normal"
+msgstr "Gegen normal"
+
+#: frontend/scripts/economy.gd
+msgid "How far the output of the country is above or below the level at which firms and workers are normally busy (the output gap)."
+msgstr "Wie weit die Wirtschaftsleistung über oder unter dem Stand liegt, bei dem Betriebe und Beschäftigte normal ausgelastet sind (die Produktionslücke)."
+
+#: frontend/scripts/economy.gd
+msgid "Employed people. The model takes the jobs of 2022 and moves them with the output, with a delay."
+msgstr "Beschäftigte. Das Modell nimmt die Arbeitsplätze von 2022 und bewegt sie verzögert mit der Wirtschaftsleistung."
+
+#: frontend/scripts/economy.gd
+msgid "Inflation"
+msgstr "Inflation"
+
+#: frontend/scripts/economy.gd
+msgid "points against normal"
+msgstr "Punkte gegen normal"
+
+#: frontend/scripts/economy.gd
+msgid "How much faster or slower than normal consumer prices rose in the last four seasons."
+msgstr "Wie viel schneller oder langsamer als normal die Verbraucherpreise in den letzten vier Jahreszeiten stiegen."
+
+#: frontend/scripts/economy.gd
+msgid "million EUR"
+msgstr "Mio. EUR"
+
+#: frontend/scripts/economy.gd
+msgid "Output lost this season to floods, missing water and power cuts, with the deliveries and orders that then went missing."
+msgstr "Wertschöpfung, die in dieser Jahreszeit durch Überflutungen, fehlendes Wasser und Stromausfälle verloren ging, samt den Lieferungen und Aufträgen, die danach fehlten."
+
+#: frontend/scripts/economy.gd
+msgid "Confidence"
+msgstr "Zuversicht"
+
+#: frontend/scripts/economy.gd
+msgid "points against the mean"
+msgstr "Punkte gegen den Mittelwert"
+
+#: frontend/scripts/economy.gd
+msgid "Households"
+msgstr "Haushalte"
+
+#: frontend/scripts/economy.gd
+msgid "What is bought"
+msgstr "Was gekauft wird"
+
+#: frontend/scripts/economy.gd
+msgid "Demand"
+msgstr "Nachfrage"
+
+#: frontend/scripts/economy.gd
+msgid "% against the trend"
+msgstr "% gegen den Trend"
+
+#: frontend/scripts/economy.gd
+msgid "Investment"
+msgstr "Investitionen"
+
+#: frontend/scripts/economy.gd
+msgid "Exports"
+msgstr "Exporte"
+
+#: frontend/scripts/economy.gd
+msgid "Public sector"
+msgstr "Öffentliche Hand"
+
+#: frontend/scripts/economy.gd
+msgid "Confident firms invest more and confident households buy more. The orders pass through the industries of all states."
+msgstr "Zuversichtliche Unternehmen investieren mehr, zuversichtliche Haushalte kaufen mehr. Die Aufträge laufen durch die Branchen aller Bundesländer."
+
+#: frontend/scripts/economy.gd
+msgid "Prices, wages, interest and jobs"
+msgstr "Preise, Löhne, Zinsen und Arbeitsplätze"
+
+#: frontend/scripts/economy.gd
+msgid "Wages"
+msgstr "Löhne"
+
+#: frontend/scripts/economy.gd
+msgid "Paid"
+msgstr "Ausbezahlt"
+
+#: frontend/scripts/economy.gd
+msgid "After inflation"
+msgstr "Nach Abzug der Inflation"
+
+#: frontend/scripts/economy.gd
+msgid "Interest and unemployment"
+msgstr "Zinsen und Arbeitslosigkeit"
+
+#: frontend/scripts/economy.gd
+msgid "Interest rate"
+msgstr "Zinssatz"
+
+#: frontend/scripts/economy.gd
+msgid "Unemployment"
+msgstr "Arbeitslosigkeit"
+
+#: frontend/scripts/economy.gd
+msgid "%s: %s million EUR"
+msgstr "{1}: {2} Mio. EUR"
+
+#: frontend/scripts/economy.gd
+msgid "Output against its normal level"
+msgstr "Wirtschaftsleistung gegen den normalen Stand"
+
+#: frontend/scripts/economy.gd
+msgid "Difference"
+msgstr "Abweichung"
+
+#: frontend/scripts/economy.gd
+msgid "simulated from here"
+msgstr "ab hier simuliert"
+
+#: frontend/scripts/economy.gd
+msgid "9 of 10 possible paths"
+msgstr "9 von 10 möglichen Wegen"
+
+#: frontend/scripts/economy.gd
+msgid "Half of the paths"
+msgstr "Die Hälfte der Wege"
+
+#: frontend/scripts/economy.gd
+msgid "The bands show 200 possible paths of the economy from today on. They are a spread, not a forecast: nobody knows which path comes. Your own decisions, floods and shortages are not in them."
+msgstr "Die Bänder zeigen 200 mögliche Wege der Wirtschaft ab heute. Sie sind eine Spannweite, keine Prognose: Niemand weiß, welcher Weg kommt. Eigene Entscheidungen, Überflutungen und Engpässe sind nicht enthalten."
+
+#: frontend/scripts/economy.gd
+msgid "Million EUR a year at the prices of 2020: what is produced, without what was bought from others."
+msgstr "Mio. EUR im Jahr zu Preisen von 2020: was erzeugt wird, ohne das, was von anderen gekauft wurde."
+
+#: frontend/scripts/economy.gd
+msgid "million EUR a year"
+msgstr "Mio. EUR im Jahr"
+
+#: frontend/scripts/economy.gd
+msgid "Employed people: those of 2022, moved with the output."
+msgstr "Beschäftigte: jene von 2022, bewegt mit der Wirtschaftsleistung."
+
+#: frontend/scripts/economy.gd
+msgid "Output against its long-term trend."
+msgstr "Wirtschaftsleistung gegen ihren langfristigen Trend."
+
+#: frontend/scripts/economy.gd
+msgid "Lost"
+msgstr "Verlust"
+
+#: frontend/scripts/economy.gd
+msgid "Output lost this season, million EUR: by floods, missing water and power cuts, and by the deliveries and orders that then went missing."
+msgstr "In dieser Jahreszeit verlorene Wertschöpfung, Mio. EUR: durch Überflutungen, fehlendes Wasser und Stromausfälle und durch die Lieferungen und Aufträge, die danach fehlten."
+
+#: frontend/scripts/economy.gd
+msgid "million EUR a season"
+msgstr "Mio. EUR je Jahreszeit"
+
+#: frontend/scripts/economy.gd
+msgid "Click: sort by this column."
+msgstr "Klick: nach dieser Spalte ordnen."
+
+#: frontend/scripts/economy.gd
+msgid "Share of the water that industry uses."
+msgstr "Anteil am Wasser, das die Industrie verbraucht."
+
+#: frontend/scripts/economy.gd
+msgid "Main cause"
+msgstr "Hauptursache"
+
+#: frontend/scripts/economy.gd
+msgid "% of the water of industry"
+msgstr "% des Wassers der Industrie"
+
+#: frontend/scripts/economy.gd
+msgid "Show on the map:"
+msgstr "Auf der Karte zeigen:"
+
+#: frontend/scripts/economy.gd
+msgid "Nothing was lost this season."
+msgstr "In dieser Jahreszeit ging nichts verloren."
+
+#: frontend/scripts/economy.gd
+msgid "Colours every region of the map by its state. The window closes; a note on the map leads back."
+msgstr "Färbt jede Region der Karte nach ihrem Bundesland. Das Fenster schließt sich; ein Hinweis auf der Karte führt zurück."
+
+#: frontend/scripts/economy.gd
+msgid "State"
+msgstr "Bundesland"
+
+#: frontend/scripts/economy.gd
+msgid "Click: the industries of this state"
+msgstr "Klick: die Branchen dieses Bundeslandes"
+
+#: frontend/scripts/economy.gd
+msgid "All states"
+msgstr "Alle Bundesländer"
+
+#: frontend/scripts/economy.gd
+msgid "Why? opens the industry of the state that lost most. Click a state to see all its industries."
+msgstr "„Warum?“ öffnet die Branche des Bundeslandes, die am meisten verlor. Ein Klick auf ein Bundesland zeigt alle seine Branchen."
+
+#: frontend/scripts/economy.gd
+msgid "Another %s million EUR were lost in many places, each too small to name."
+msgstr "Weitere {1} Mio. EUR gingen an vielen Stellen verloren, jede zu klein, um sie zu nennen."
+
+#: frontend/scripts/economy.gd
+msgid "Firms elsewhere gained %s million EUR in all from orders that others could not fill."
+msgstr "Unternehmen anderswo gewannen zusammen {1} Mio. EUR durch Aufträge, die andere nicht erfüllen konnten."
+
+#: frontend/scripts/economy.gd
+msgid "Industries of"
+msgstr "Branchen in"
+
+#: frontend/scripts/economy.gd
+msgid "No industry lost output to floods, missing water or power cuts this season."
+msgstr "Keine Branche verlor in dieser Jahreszeit Wertschöpfung durch Überflutungen, fehlendes Wasser oder Stromausfälle."
+
+#: frontend/scripts/economy.gd
+msgid "Lost most this season"
+msgstr "Größte Verluste dieser Jahreszeit"
+
+#: frontend/scripts/economy.gd
+msgid "%s million EUR"
+msgstr "{1} Mio. EUR"
+
+#: frontend/scripts/economy.gd
+msgid "Industry"
+msgstr "Branche"
+
+#: frontend/scripts/economy.gd
+msgid "Water"
+msgstr "Wasser"
+
+#: frontend/scripts/economy.gd
+msgid "%d industries"
+msgstr "{1} Branchen"
+
+#: frontend/scripts/economy.gd
+msgid "Industry asked for %.1f million m3 of water this season. The column Water shows who uses it in the whole country: output times the water each product needs."
+msgstr "Die Industrie brauchte in dieser Jahreszeit {1} Mio. m³ Wasser. Die Spalte Wasser zeigt, wer es im ganzen Land verbraucht: Erzeugung mal Wasserbedarf jedes Produkts."
+
+#: frontend/scripts/economy.gd
+msgid "%s (simulated)"
+msgstr "{1} (simuliert)"
+
+#: frontend/scripts/economy.gd
+msgid "The names and sizes of large firms are real, their fate here is not: what happens to them is drawn by the game and says nothing about the real firm. The accounts of a real firm are not shown."
+msgstr "Namen und Größe der großen Unternehmen sind echt, ihr Schicksal hier ist es nicht: Was ihnen geschieht, zieht das Spiel per Zufall und sagt nichts über das echte Unternehmen. Die Bilanz eines echten Unternehmens wird nicht gezeigt."
+
+#: frontend/scripts/economy.gd
+msgid "Named firms"
+msgstr "Unternehmen mit Namen"
+
+#: frontend/scripts/economy.gd
+msgid "Search a firm"
+msgstr "Unternehmen suchen"
+
+#: frontend/scripts/economy.gd
+msgid "All industries"
+msgstr "Alle Branchen"
+
+#: frontend/scripts/economy.gd
+msgid "Failed this season"
+msgstr "In dieser Jahreszeit insolvent"
+
+#: frontend/scripts/economy.gd
+msgid "No named firm failed."
+msgstr "Kein Unternehmen mit Namen wurde insolvent."
+
+#: frontend/scripts/economy.gd
+msgid "%s, %s. A new firm takes its place."
+msgstr "{1}, {2}. Ein neues Unternehmen tritt an seine Stelle."
+
+#: frontend/scripts/economy.gd
+msgid "Earlier failures (%d)"
+msgstr "Frühere Insolvenzen ({1})"
+
+#: frontend/scripts/economy.gd
+msgid "The latest %d:"
+msgstr "Die letzten {1}:"
+
+#: frontend/scripts/economy.gd
+msgid "Insolvent and founded"
+msgstr "Insolvent und gegründet"
+
+#: frontend/scripts/economy.gd
+msgid "of 100 firms a year"
+msgstr "von 100 Unternehmen im Jahr"
+
+#: frontend/scripts/economy.gd
+msgid "Firms that cannot pay their debts, of 100 firms a year."
+msgstr "Unternehmen, die ihre Schulden nicht zahlen können, von 100 Unternehmen im Jahr."
+
+#: frontend/scripts/economy.gd
+msgid "New firms, of 100 firms a year."
+msgstr "Neue Unternehmen, von 100 Unternehmen im Jahr."
+
+#: frontend/scripts/economy.gd
+msgid "No firm matches."
+msgstr "Kein Unternehmen passt."
+
+#: frontend/scripts/economy.gd
+msgid "Firm"
+msgstr "Unternehmen"
+
+#: frontend/scripts/economy.gd
+msgid "Share"
+msgstr "Anteil"
+
+#: frontend/scripts/economy.gd
+msgid "Share of the firm in the output of its industry in its state, 60 % at most: large firms also report what they make elsewhere."
+msgstr "Anteil des Unternehmens an der Wertschöpfung seiner Branche im Bundesland, höchstens 60 %: Große Unternehmen melden auch, was sie anderswo erzeugen."
+
+#: frontend/scripts/economy.gd
+msgid "Its industry"
+msgstr "Seine Branche"
+
+#: frontend/scripts/economy.gd
+msgid "Output of its industry in its state against the long-term trend. The accounts of the firm itself are not known."
+msgstr "Wertschöpfung seiner Branche im Bundesland gegen den langfristigen Trend. Die Bilanz des Unternehmens selbst ist nicht bekannt."
+
+#: frontend/scripts/economy.gd
+msgid "% of the industry"
+msgstr "% der Branche"
+
+#: frontend/scripts/economy.gd
+msgid "Own money: %.0f %% of all it owns. Cash: %.0f %%. An invented firm."
+msgstr "Eigenkapital: {1} % des Vermögens. Bargeld: {2} %. Ein erfundenes Unternehmen."
+
+#: frontend/scripts/economy.gd
+msgid "An invented firm."
+msgstr "Ein erfundenes Unternehmen."
+
+#: frontend/scripts/economy.gd
+msgid "%s jobs"
+msgstr "{1} Arbeitsplätze"
+
+#: frontend/scripts/economy.gd
+msgid "Back to the table"
+msgstr "Zur Tabelle"
+
+#: frontend/scripts/economy.gd
+msgid "Normal map"
+msgstr "Normale Karte"
+
+#: frontend/scripts/economy.gd
+msgid "%s: each percent of missing water stops %s million EUR of output a season, most in %s."
+msgstr "{1}: Jedes Prozent fehlendes Wasser kostet {2} Mio. EUR Wertschöpfung je Jahreszeit, am meisten in: {3}."
+
+#: frontend/scripts/economy.gd
+msgid "Last season it was %s million EUR."
+msgstr "In der letzten Jahreszeit waren es {1} Mio. EUR."
+
+#: frontend/scripts/economy.gd
+msgid "%s: last season floods stopped %s million EUR of output."
+msgstr "{1}: In der letzten Jahreszeit kosteten Überflutungen {2} Mio. EUR Wertschöpfung."
+
+#: frontend/scripts/economy.gd
+msgid "%s: every 10 million EUR of flood damage stop %s million EUR of output."
+msgstr "{1}: Je 10 Mio. EUR Hochwasserschaden gehen {2} Mio. EUR Wertschöpfung verloren."
+
+#: frontend/scripts/economy.gd
+msgid "Missing water stopped %s million EUR of output this season."
+msgstr "Fehlendes Wasser kostete in dieser Jahreszeit {1} Mio. EUR Wertschöpfung."
+
+#: frontend/scripts/economy.gd
+msgid "By state"
+msgstr "Nach Bundesland"
+
 #: frontend/scripts/energy.gd
 msgid "Power plants emitted %.2f Mt CO2"
 msgstr "Kraftwerke stießen {1} Mio. t CO2 aus"
@@ -2468,10 +3036,6 @@ msgid "Imports"
 msgstr "Importe"
 
 #: frontend/scripts/food.gd
-msgid "Exports"
-msgstr "Exporte"
-
-#: frontend/scripts/food.gd
 msgid "Water per t"
 msgstr "Wasser pro t"
 
@@ -2810,10 +3374,6 @@ msgstr "% der Menschen"
 #: frontend/scripts/hud.gd
 msgid "Reserve (below zero: debt)"
 msgstr "Rücklage (unter null: Schulden)"
-
-#: frontend/scripts/hud.gd
-msgid "million EUR"
-msgstr "Mio. EUR"
 
 #: frontend/scripts/hud.gd
 msgid "points of 100"

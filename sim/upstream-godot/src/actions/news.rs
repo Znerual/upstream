@@ -91,14 +91,15 @@ impl Campaign {
     /// The story `id` with its effects in words.
     pub fn news_story(&self, game: &Game, id: &str) -> Option<NewsStory> {
         if let Some((item, s)) = self.news_item(id) {
-            let year = self.state.start_year + (item.season / 4) as i32;
+            // The page has the calendar of the campaign.
+            let page = self.news.iter().find(|p| p.ids.iter().any(|x| x == id))?;
             return Some(NewsStory {
                 id: id.into(),
                 label: s.label,
                 headline: s.headline,
                 deck: s.deck,
                 story: s.story,
-                date: item_date(year, item.season % 4, item.day),
+                date: item_date(page.year, item.season % 4, item.day),
                 weight: s.weight,
                 effects: vec![
                     "The report itself changes nothing; what happened is already counted.".into(),
