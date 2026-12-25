@@ -362,6 +362,88 @@ fn main() -> Result<(), Failure> {
     println!(
         "Diem et al. (2024, PNAS Nexus 3): the same shock costs 11.9 % of output on the firm network and 9.6 % on the sectors (factor 1.24); single shocks up to 37 % more."
     );
+    // 4d. A failure as the campaign follows it: closed in the solver by what no competitor takes over at once, or fully with
+    // `chains.capacity_bound`, and open again at the rate of the firm layer. The firm layer counts the share
+    // `1 - firms.takeover_share` of the firm itself; the solver counts the rest of what it closes.
+    println!(
+        "## A failure followed for twelve seasons, the opt-in set (shares by link, slow links). Over the value added of the firm in one season: loss of the country with the firm itself (mean, median, most), of it outside the firm (mean, most); share of the national value added of a year lost in the first year (mean, most); cell hit most in a season, share of its value added (mean, most); seasons with a loss by missing deliveries; firms with any"
+    );
+    {
+        let r = variant(true, false, true, None);
+        let other = Model::new(&r, &eco_country(&cfg)?, model.tables.clone())?;
+        let net = other.network(seed);
+        let (base, rules) = (&other.baseline, &other.rules.shocks);
+        let top: Vec<usize> = order
+            .iter()
+            .copied()
+            .filter(|k| !net.sales(*k).is_empty())
+            .take(40)
+            .collect();
+        let calm = Disturbance::flood(vec![0.0; other.weight.len()]);
+        let recovery = other.rules.firms.recovery_per_quarter.get();
+        let least = other.rules.chains.least_closure.get();
+        let first = 1.0 - other.rules.firms.takeover_share.get();
+        for lost in [first, 0.5, 0.75, 1.0] {
+            let (mut whole, mut others, mut national, mut hit) = (vec![], vec![], vec![], vec![]);
+            let (mut seasons, mut firms) = (0, 0);
+            for node in &top {
+                let x = net.nodes[*node];
+                let (once, _) = chains::failure(&net, base, rules, *node, 1.0, 1);
+                let own: f64 = once[0].parts.iter().map(|p| p[FIRM]).sum();
+                let country = own / (x.share * other.weight[x.cell]);
+                let mut chain = ChainState::default();
+                chain.step(&[*node], lost, recovery, least);
+                let mut state = None;
+                let (mut all, mut outside, mut year, mut most, mut any) =
+                    (0.0, 0.0, 0.0, 0.0f64, false);
+                for k in 0..12 {
+                    let l = chain.season_with(
+                        &net,
+                        base,
+                        &mut state,
+                        &calm,
+                        rules,
+                        2,
+                        1.0 - first / lost,
+                    );
+                    chain.step(&[], lost, recovery, least);
+                    // The part of the firm layer: the same in every row.
+                    let layer = first * (1.0 - recovery).powi(k) * own;
+                    let firm: f64 = l.parts.iter().map(|p| p[FIRM]).sum();
+                    all += l.total_meur + layer;
+                    outside += l.total_meur - firm;
+                    if k < 4 {
+                        year += l.total_meur + layer;
+                    }
+                    most = l.cells.iter().fold(most, |m, v| m.max(*v));
+                    if l.parts.iter().any(|p| p[INPUT] > 1e-9 * own) {
+                        seasons += 1;
+                        any = true;
+                    }
+                }
+                firms += usize::from(any);
+                whole.push(all / own);
+                others.push(outside / own);
+                national.push(year / (4.0 * country));
+                hit.push(most);
+            }
+            let avg = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+            println!(
+                "closed {lost:.2}: with the firm {:.3}, {:.3}, {:.3}; outside {:.3}, {:.3}; of a year {:.4} %, {:.4} %; cell hit most {:.2} %, {:.2} %; {seasons} of {} seasons; {firms} of {} firms",
+                avg(&whole),
+                quantile(&mut whole.clone(), 0.5),
+                quantile(&mut whole.clone(), 1.0),
+                avg(&others),
+                quantile(&mut others.clone(), 1.0),
+                100.0 * avg(&national),
+                100.0 * quantile(&mut national.clone(), 1.0),
+                100.0 * avg(&hit),
+                100.0 * quantile(&mut hit.clone(), 1.0),
+                12 * top.len(),
+                top.len()
+            );
+        }
+    }
     println!("## The ten largest");
     for node in top.iter().take(10) {
         let x = net.nodes[*node];

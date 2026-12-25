@@ -1640,6 +1640,10 @@ msgid "Of these, from the failed firm {firm} (simulated)"
 msgstr "Davon vom ausgefallenen Unternehmen {1} (simuliert)"
 
 #: regions/common/explain.toml
+msgid "No imports of: {industry}"
+msgstr "Keine Importe von: {1}"
+
+#: regions/common/explain.toml
 msgid "The floods of this season"
 msgstr "Die Überflutungen dieser Saison"
 
@@ -4022,6 +4026,14 @@ msgstr "Züge standen, Pumpen fielen aus, und Fabriken schickten ihre Leute nach
 #: regions/common/news.toml
 msgid "Insolvency"
 msgstr "Insolvenz"
+
+#: regions/common/news.toml
+msgid "It had lost deliveries after its supplier {cause} failed."
+msgstr "Nach dem Ausfall des Lieferanten {1} hatten Lieferungen gefehlt."
+
+#: regions/common/news.toml
+msgid "It had lost orders after its customer {cause} failed."
+msgstr "Nach dem Ausfall des Kunden {1} hatten Aufträge gefehlt."
 
 #: regions/common/news.toml
 msgid "{name} is insolvent"

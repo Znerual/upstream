@@ -515,7 +515,34 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
 /// Columns of `UPSTREAM_RUNS_ECONOMY`: money in million EUR, energy in GWh, prices in EUR/MWh; the figures from `active` on belong to the
 /// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year; the `transport` figures are the lost value added,
 /// the closures, and the thousand t with a detour and without a way.
-const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt";
+const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt,followed,followed_closed,followed_output,input_loss,named_loss,customer_most,turn_ms";
+
+/// The firm network of a season (`economy2/chains.rs`): failed firms followed, the sum of their closed shares, their closed output
+/// over that of the country, the loss by missing deliveries and the part of it named to a failed firm (both over the value added of
+/// a season), and the largest share of a season that a customer with a link loses.
+fn chain_cells(
+    cfg: &upstream_game::data::Config,
+    o: &upstream_godot::actions::SeasonOutcome,
+) -> [f64; 6] {
+    let (Some(model), Some(state), Some(report)) = (
+        upstream_game::economy2::model(cfg),
+        o.turn.state.economy2.as_ref(),
+        o.turn.economy2.as_ref(),
+    ) else {
+        return [0.0; 6];
+    };
+    let followed = model.followed(state);
+    let season = o.turn.economy.gdp_meur_year / 4.0;
+    let losses = report.losses.as_ref();
+    [
+        followed.len() as f64,
+        followed.iter().map(|x| x.1).sum(),
+        followed.iter().map(|x| x.1 * x.2).sum(),
+        losses.map_or(0.0, |l| l.causes()[upstream_game::economy2::shock::INPUT]) / season,
+        losses.map_or(0.0, |l| l.firms.iter().map(|x| x.2).sum::<f64>()) / season,
+        losses.map_or(0.0, |l| l.customers.iter().fold(0.0, |m, x| m.max(x.1))),
+    ]
+}
 
 /// One season of `UPSTREAM_RUNS_ECONOMY`.
 fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
@@ -637,9 +664,11 @@ fn main() {
             .map(|p| (format!("{p}-{seed}.csv"), format!("{ECONOMY_HEADER}\n")));
         loop {
             strategy.play(&mut c, &mut g);
+            let turn = std::time::Instant::now();
             if c.advance(&mut g).is_err() {
                 break;
             }
+            let turn_ms = turn.elapsed().as_secs_f64() * 1e3;
             n += 1;
             let o = c.last().expect("played");
             spent += o.turn.budget.construction;
@@ -649,6 +678,12 @@ fn main() {
             }
             if let Some((_, out)) = economy.as_mut() {
                 out.push_str(&economy_line(o));
+                if o.turn.economy2.is_some() {
+                    for x in chain_cells(c.config(), o) {
+                        out.push_str(&format!(",{x:.6}"));
+                    }
+                    out.push_str(&format!(",{turn_ms:.3}"));
+                }
                 out.push('\n');
             }
             if every > 0 && n % every == 0 {
