@@ -7,7 +7,8 @@
 //!
 //! Fingerprint: SHA-256 (hex) of the lines `<path>:<sha256 of file>\n`, one per `Cargo.toml`
 //! and per file under `src/` of the crates in `CRATES`, sorted by path; paths are relative to
-//! `sim/` and use `/`.
+//! `sim/` and use `/`. Files that only tests compile (`tests.rs`, `*_tests.rs`) are left out: they do not
+//! change the library, and a change in them needs no new one.
 //!
 //! It also writes `export_code.rs` into `OUT_DIR`: per package exporter the SHA-256 of the source
 //! files that decide what it writes (`EXPORTERS`). The exporters copy them into the package
@@ -83,10 +84,17 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             collect(&path, out);
-        } else {
+        } else if !tests_only(&path) {
             out.push(path);
         }
     }
+}
+
+/// A file of tests by its name, as in `native.gd` (`test_files_are_left_out_of_the_library` in `src/lib.rs`).
+fn tests_only(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n == "tests.rs" || n.ends_with("_tests.rs"))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -102,11 +110,10 @@ fn main() {
         let krate = sim.join(name);
         files.push(krate.join("Cargo.toml"));
         collect(&krate.join("src"), &mut files);
-        println!(
-            "cargo:rerun-if-changed={}",
-            krate.join("Cargo.toml").display()
-        );
-        println!("cargo:rerun-if-changed={}", krate.join("src").display());
+    }
+    // File by file: a folder would count the tests too. A new file comes with a change of the file that names it.
+    for path in &files {
+        println!("cargo:rerun-if-changed={}", path.display());
     }
     let mut lines: Vec<String> = files
         .iter()

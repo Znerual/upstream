@@ -67,6 +67,8 @@ static func _add(lines: PackedStringArray, root: String, path: String) -> void:
 
 static func _walk(lines: PackedStringArray, root: String, dir: String) -> void:
 	for file in DirAccess.get_files_at(dir):
+		if file == "tests.rs" or file.ends_with("_tests.rs"):
+			continue  # not in the library (build.rs)
 		_add(lines, root, dir.path_join(file))
 	for sub in DirAccess.get_directories_at(dir):
 		_walk(lines, root, dir.path_join(sub))
