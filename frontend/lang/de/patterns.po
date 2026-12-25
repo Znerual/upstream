@@ -720,3 +720,6 @@ msgstr "gegründet"
 
 msgid "difference"
 msgstr "Abweichung"
+
+msgid "persons"
+msgstr "Personen"

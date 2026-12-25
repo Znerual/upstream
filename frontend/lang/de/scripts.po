@@ -2336,6 +2336,10 @@ msgid "Million EUR a year at the prices of 2020: what is produced, without what 
 msgstr "Mio. EUR im Jahr zu Preisen von 2020: was erzeugt wird, ohne das, was von anderen gekauft wurde."
 
 #: frontend/scripts/economy.gd
+msgid "million EUR a year"
+msgstr "Mio. EUR im Jahr"
+
+#: frontend/scripts/economy.gd
 msgid "Employed people: those of 2022, moved with the output."
 msgstr "Beschäftigte: jene von 2022, bewegt mit der Wirtschaftsleistung."
 
@@ -2352,6 +2356,10 @@ msgid "Output lost this season, million EUR: by floods, missing water and power 
 msgstr "In dieser Jahreszeit verlorene Wertschöpfung, Mio. EUR: durch Überflutungen, fehlendes Wasser und Stromausfälle und durch die Lieferungen und Aufträge, die danach fehlten."
 
 #: frontend/scripts/economy.gd
+msgid "million EUR a season"
+msgstr "Mio. EUR je Jahreszeit"
+
+#: frontend/scripts/economy.gd
 msgid "Click: sort by this column."
 msgstr "Klick: nach dieser Spalte ordnen."
 
@@ -2362,6 +2370,14 @@ msgstr "Anteil am Wasser, das die Industrie verbraucht."
 #: frontend/scripts/economy.gd
 msgid "Main cause"
 msgstr "Hauptursache"
+
+#: frontend/scripts/economy.gd
+msgid "% of the water of industry"
+msgstr "% des Wassers der Industrie"
+
+#: frontend/scripts/economy.gd
+msgid "Units"
+msgstr ""
 
 #: frontend/scripts/economy.gd
 msgid "Show on the map:"
@@ -2510,6 +2526,10 @@ msgstr "Seine Branche"
 #: frontend/scripts/economy.gd
 msgid "Output of its industry in its state against the long-term trend. The accounts of the firm itself are not known."
 msgstr "Wertschöpfung seiner Branche im Bundesland gegen den langfristigen Trend. Die Bilanz des Unternehmens selbst ist nicht bekannt."
+
+#: frontend/scripts/economy.gd
+msgid "% of the industry"
+msgstr "% der Branche"
 
 #: frontend/scripts/economy.gd
 msgid "Own money: %.0f %% of all it owns. Cash: %.0f %%. An invented firm."

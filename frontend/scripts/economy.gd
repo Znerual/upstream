@@ -488,12 +488,12 @@ func _fold(parent: Control, key: String, title: String) -> VBoxContainer:
 # Tables of states and industries
 # ---------------------------------------------------------------------------------------------
 
-## Columns of both tables: key, head, width, tooltip.
+## Columns of both tables: key, head, width, tooltip, unit.
 const COLUMNS := [
-	["value_added", "Value added", 104, "Million EUR a year at the prices of 2020: what is produced, without what was bought from others."],
-	["jobs", "Jobs", 78, "Employed people: those of 2022, moved with the output."],
-	["output", "Against normal", 104, "Output against its long-term trend."],
-	["loss", "Lost", 62, "Output lost this season, million EUR: by floods, missing water and power cuts, and by the deliveries and orders that then went missing."],
+	["value_added", "Value added", 104, "Million EUR a year at the prices of 2020: what is produced, without what was bought from others.", "million EUR a year"],
+	["jobs", "Jobs", 78, "Employed people: those of 2022, moved with the output.", "persons"],
+	["output", "Against normal", 104, "Output against its long-term trend.", "% against the trend"],
+	["loss", "Lost", 84, "Output lost this season, million EUR: by floods, missing water and power cuts, and by the deliveries and orders that then went missing.", "million EUR a season"],
 ]
 
 
@@ -521,7 +521,24 @@ func _head(body: Control, table: String, first: String, last: String) -> void:
 		var l := _cell(row, "Main cause", 130, "small")
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_why(row, "")
+	var units := [["", 0.0]]
+	for c in COLUMNS:
+		units.append([c[4], c[2]])
+	units.append(["% of the water of industry", 84.0] if last != "" else ["", 130.0])
+	_why(_units(body, units), "")
 	Style.rule(body, Style.HAIRLINE, Style.INK)
+
+
+## The line under the heads of a table with the unit of every column of figures: [unit, width].
+func _units(body: Control, columns: Array) -> HBoxContainer:
+	var row := _line(body)
+	row.name = "Units"
+	row.set_meta("figures", columns.filter(func(c): return c[0] != "").size())
+	for c in columns:
+		var l := _cell(row, c[0], c[1], "caption")
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	return row
 
 
 func _sorted(table: String, list: Array) -> Array:
@@ -852,8 +869,9 @@ func _fill_firm_rows() -> void:
 	_cell(head, "Firm", 0, "small")
 	_cell(head, "Industry", 0, "small")
 	_cell(head, "State", 112, "small").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_cell(head, "Share", 56, "small", "Share of the firm in the output of its industry in its state, 60 % at most: large firms also report what they make elsewhere.")
+	_cell(head, "Share", 72, "small", "Share of the firm in the output of its industry in its state, 60 % at most: large firms also report what they make elsewhere.")
 	_cell(head, "Its industry", 86, "small", "Output of its industry in its state against the long-term trend. The accounts of the firm itself are not known.")
+	_units(_firm_rows, [["", 0.0], ["", 0.0], ["", 112.0], ["% of the industry", 72.0], ["% against the trend", 86.0]])
 	Style.rule(_firm_rows, Style.HAIRLINE, Style.INK)
 	var places: Dictionary = _read("places")
 	var names := places["states"].map(func(s): return s["name"]) as Array
@@ -872,7 +890,7 @@ func _fill_firm_rows() -> void:
 		var industry: Dictionary = places["industries"][at[x["product"]]]
 		_cell(row, industry["name"], 0, "label", industry["name"])
 		_cell(row, x["state"], 112, "label").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_cell(row, "%.0f %%" % (100.0 * x["share"]) if x["share"] >= 0.01 else "< 1 %", 56)
+		_cell(row, "%.0f %%" % (100.0 * x["share"]) if x["share"] >= 0.01 else "< 1 %", 72)
 		_cell(row, percent(100.0 * (places["cells"]["output"][names.find(x["state"]) * n + at[x["product"]]] - 1.0)), 86)
 		Style.rule(_firm_rows, Style.HAIRLINE, Style.RULE)
 	if list.size() > FIRM_ROWS:

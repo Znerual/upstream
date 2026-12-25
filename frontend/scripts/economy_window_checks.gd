@@ -97,6 +97,7 @@ func _with_model() -> void:
 		panels.open_window("economy")
 		await _walk(main, "tab " + id)
 		_check(panels._window_body.find_children("*", "Label", true, false).size() > 8, "tab %s is empty" % id)
+		_units_named(panels, id)
 		panels._close_window()
 	await _overviews(economy, panels)
 	await _tables(economy, panels)
@@ -129,6 +130,15 @@ func _campaign() -> PackedByteArray:
 	var header := bytes.decode_u32(HEADER_AT)
 	_check(header > 0 and header < bytes.size(), "save: no header")
 	return bytes.slice(HEADER_AT + 4 + header, bytes.size() - 32)
+
+
+## Every table names the unit of its columns of figures under their heads.
+func _units_named(panels, id: String) -> void:
+	var columns: int = {"states": 4, "industries": 5, "firms": 2}.get(id, 0)
+	var rows: Array = panels._window_body.find_children("Units", "HBoxContainer", true, false)
+	_check(rows.size() == (1 if columns > 0 else 0), "tab %s: %d lines with units" % [id, rows.size()])
+	for r in rows:
+		_check(r.get_meta("figures") == columns, "tab %s: %d of %d columns of figures have a unit" % [id, r.get_meta("figures"), columns])
 
 
 ## The parts add up to the country.
