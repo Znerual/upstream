@@ -2,11 +2,14 @@
 //!
 //! `score = sum(weight (x - mean) / sd)`; the level is one more than the number of limits that the score reaches. The law is fitted offline to
 //! the levels of a warning service (`docs/research/avalanche.md`) and read from the region's table. The level is a simulation, not a bulletin.
+//!
+//! The law knows how deep the snow was before the last snowfall: deep snow smooths the ground, and the areas from which slabs release grow with
+//! the depth (Veitinger and Sovilla 2016, Nat. Hazards Earth Syst. Sci. 16, 1953). The same new snow is less dangerous on thin early snow.
 
 use std::collections::BTreeMap;
 
 /// Features of the law, in the order in which [`RegionSnow::features`] gives them.
-pub const FEATURES: [&str; 17] = [
+pub const FEATURES: [&str; 18] = [
     "new_snow_1d",
     "new_snow_3d",
     "new_snow_3d_root",
@@ -24,7 +27,11 @@ pub const FEATURES: [&str; 17] = [
     "rain_root",
     "drift_1d_root",
     "drift_3d_root",
+    "old_depth_log",
 ];
+
+/// Least depth in the logarithm of the old snow, m.
+const LEAST_DEPTH_M: f64 = 0.1;
 
 /// The fitted law.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,12 +121,16 @@ impl RegionMeans {
     }
 }
 
-/// What the law remembers of a region: snow and drift of the two days before, the oldest first, and the wetness of the day before.
+/// What the law remembers of a region: snow and drift of the two days before and the depth of the three days before, the oldest
+/// first, and the wetness of the day before.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RegionSnow {
     new_snow: [f64; 2],
     drift: [f64; 2],
     wet: f64,
+    /// Missing in saves from before the law read it: then the snow counts as thin for three days.
+    #[serde(default)]
+    depth: [f64; 3],
 }
 
 impl RegionSnow {
@@ -139,6 +150,8 @@ impl RegionSnow {
         let three = (m.new_snow + self.earlier_snow()) / 40.0;
         let drift = m.drift + self.drift.iter().sum::<f64>();
         let wetting = (m.wet - self.wet).max(0.0) * 50.0;
+        let old_depth = self.depth[0].max(LEAST_DEPTH_M).ln();
+        self.depth = [self.depth[1], self.depth[2], m.depth];
         self.new_snow = [self.new_snow[1], m.new_snow];
         self.drift = [self.drift[1], m.drift];
         self.wet = m.wet;
@@ -160,6 +173,7 @@ impl RegionSnow {
             (m.rain / 10.0).sqrt(),
             (m.drift / 10.0).sqrt(),
             (drift / 20.0).sqrt(),
+            old_depth,
         ]
     }
 }
@@ -211,5 +225,25 @@ mod tests {
                 && (f[11] - 0.5).abs() < 1e-12
         );
         assert!((r.features(4, &day(0.0))[1] - 1.25).abs() < 1e-12);
+    }
+
+    #[test]
+    fn old_snow_is_the_depth_of_three_days_before() {
+        let mut r = RegionSnow::default();
+        let mut old = |m: f64| {
+            r.features(
+                1,
+                &RegionMeans {
+                    depth: m,
+                    ..Default::default()
+                },
+            )[17]
+        };
+        let thin = LEAST_DEPTH_M.ln();
+        assert_eq!([old(0.05), old(2.0), old(3.0)], [thin; 3]);
+        assert_eq!(
+            [old(4.0), old(4.0), old(4.0)],
+            [thin, 2.0_f64.ln(), 3.0_f64.ln()]
+        );
     }
 }

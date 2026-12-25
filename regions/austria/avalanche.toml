@@ -31,29 +31,31 @@ built = "Vollverbaut"
 slope_wind = 3.67
 # Solar time minus UTC at 12 degrees east, hours.
 solar_offset_h = 0.8
-# Law of the danger level: limits between the levels and weights of the features. Fitted on 13 winters of the danger levels of the Avalanche
-# Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game (docs/research/avalanche.md, section 13).
+# Law of the danger level: limits between the levels and weights of the features. Fitted on the danger levels of the
+# Avalanche Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game: weights from 1994 to 2020, limits from 2006
+# to 2020, because the bulletins have given the high levels less often since the 1990s (docs/research/avalanche.md, section 20).
 # The result is a simulation and no official bulletin.
-cuts = [-1.9372, -0.4052, 2.9194]
+cuts = [-1.9716, -0.2141, 3.3888]
 
 [region.features]
-new_snow_1d = [0.129826, 0.289142, -0.23274]
-new_snow_3d = [0.196981, 0.318917, 0.19214]
-new_snow_3d_root = [0.326581, 0.300543, 0.95417]
-season_sin = [0.545834, 0.460375, -0.23337]
-season_cos = [0.518449, 0.470458, -0.11649]
-natural_mean = [-0.843863, 0.35057, 1.662]
-natural_worst = [-0.68063, 0.359924, -0.92465]
-skier_mean = [-0.258763, 0.271279, -0.5202]
-skier_worst = [-0.0803631, 0.242191, 0.74519]
-persistent = [-0.865041, 0.778082, 0.19663]
-wet = [0.00520759, 0.00692282, 0.084896]
-wetting = [0.0157454, 0.0468863, 0.13585]
-depth = [1.23744, 0.430558, 0.00039262]
-natural_worst_exp = [0.560259, 0.192783, -0.3574]
-rain_root = [0.105193, 0.208834, -0.12778]
-drift_1d_root = [0.104096, 0.189864, -0.046151]
-drift_3d_root = [0.163347, 0.209719, 0.40386]
+new_snow_1d = [0.137936, 0.321162, -0.0899916]
+new_snow_3d = [0.209546, 0.357843, 0.275883]
+new_snow_3d_root = [0.33158, 0.315595, 1.13817]
+season_sin = [0.550167, 0.461277, -0.0485641]
+season_cos = [0.514368, 0.469005, -0.0427928]
+natural_mean = [-0.820007, 0.411563, 0.755518]
+natural_worst = [-0.650162, 0.403977, -1.15498]
+skier_mean = [-0.271106, 0.31216, -0.363579]
+skier_worst = [-0.0892038, 0.270786, 0.512865]
+persistent = [-0.952496, 0.843214, 0.498991]
+wet = [0.00560437, 0.00727922, 0.137877]
+wetting = [0.0169814, 0.0522631, 0.142367]
+depth = [1.27452, 0.505545, -0.967699]
+natural_worst_exp = [0.583958, 0.212495, 0.647305]
+rain_root = [0.106464, 0.215172, -0.147013]
+drift_1d_root = [0.0929688, 0.192025, -0.0283422]
+drift_3d_root = [0.149725, 0.215359, 0.363289]
+old_depth_log = [0.13877, 0.452026, 0.990079]
 
 # Release of avalanches onto transport links (docs/research/avalanche.md, sections 14 and 15). Rate of days with a recorded avalanche in a unit, fitted
 # to the event cadastre of the torrent and avalanche control service (50 development winters) with the features of this model.

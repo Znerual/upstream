@@ -38,6 +38,8 @@ Every text and view of a level has to say that it is simulated and not an offici
 | the same | rank correlation | 0.49 and 0.50 | **0.55** | layers |
 | the same, level 4 (16 days) | found; false alarms | 50 %; 84 to 85 % | 38 %; 85 % | too few days |
 
+The rows on the danger level belong to the law of 2026-12-25-53 to -57. **Since 2026-12-25-58** the law has one feature more (the depth of the snow before the last snowfall) and limits from newer winters. Against the bulletins of all states from November 2021 to December 2023, most of them never fitted, it has the same level on 55.9 % of the region days, before 52.4 % (section 20 of the research). It was not compared with the snowfall rules again.
+
 The gain from 48 to 57 % is thus against the simplest rule and in winters that were used to develop the model. Against the better snowfall rule it is 3.7 points there, and it was gone in the winters never seen.
 
 **Use, until the release law passes a fresh test** (section 18 of the research):
@@ -61,7 +63,7 @@ The gain from 48 to 57 % is thus against the simplest rule and in winters that w
   whole country, as a function of the seed and the date, and read from the wind rose of each unit (weighted with the transport).
 - **Drift:** above the threshold of Li and Pomeroy (1997) dry, loose snow moves over the crest at the rate of Pomeroy (1991).
 - **Stability:** stress over strength at every layer boundary under at least 15 cm of snow, by its own weight and with a skier.
-- **Danger level:** 17 features of a region, weighted with the release terrain, in an ordered logistic law with levels 1 to 4 (4 stands for 4 and 5),
+- **Danger level:** 18 features of a region, weighted with the release terrain, in an ordered logistic law with levels 1 to 4 (4 stands for 4 and 5),
   November to April.
 
 One change against the prototype: water that freezes in the pack fills the pores, so the layer keeps its thickness and becomes denser. In the prototype the layer
@@ -109,6 +111,7 @@ uv run --project pipeline python -I pipeline/build_country.py regions/austria/co
 | `cells.csv` | unit, band, height, wind factor of the crest, release terrain by aspect |
 | `regions.csv`, `region_cells.csv` | warning regions (EAWS micro regions, 140 with release terrain) and their release terrain by cell |
 | `region_names.csv` | German names of the regions; without the raw file the game shows the codes |
+| `region_lines.json` | outlines of the regions for the map, every line once with the codes of the regions beside it, in display-grid cells, simplified to a quarter of a cell (`pipeline/avalanche_region_lines.py`; Austria 174 KB, a raster of the display grid would have 245 KB). A package without it shows no outlines |
 | `release_units.csv` | warning region group of the unit and the Gumbel law of its largest snowfall sums of 15 and 30 days (`upstream-cli avalanche extremes`, from the weather record of the package) |
 | `link_release.csv` | share of the release terrain of a unit from which avalanches reach a link (`upstream-cli avalanche links`) |
 | `wind_rose.csv` | share of the snow transport by the direction the wind comes from |
@@ -147,7 +150,8 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 | `avalanche_on()`, `avalanche_note()`, `avalanche_disclaimer()` | whether the model runs; why not, as text; the sentence every view must show |
 | `avalanche_level_names()` | names of the levels 1 to 4 |
 | `avalanche_regions()` | list of regions: `id`, `name`, `units`, `share` of the release terrain by unit |
-| `avalanche_unit_regions()` | region of every unit, -1 without release terrain: a map by units |
+| `avalanche_unit_regions()` | region of every unit that holds most of its release terrain, -1 without any: a map by units. **An approximation for drawing**: 359 of 475 units touch more than one region, 70 % of the release terrain lies in the region of its unit, and 9 regions own no unit, so such a map never shows them. The level itself does not use it |
+| `avalanche_region_lines()` | outlines of the regions: `a` and `b` (regions beside the line, -1 for none), `outer`, `points` in display-grid cells |
 | `avalanche_season()` | `year`, `season`, `start`, `days`, `short_history` (section 2, rule 2: the levels of the first weeks are too low), `highest` level and `level_days` (days at levels 1 to 4) by region |
 | `avalanche_levels(day)`, `avalanche_region_levels(region)` | levels of all regions on a day; of a region on all days |
 | `avalanche_why(region, day)` | level, main problem with its text, elevation band and aspect where it is largest, snowfall of one and three days, drifted snow, rain, air temperature, wind, depth and wetness of the snow: the inputs for the page Why |
@@ -168,17 +172,19 @@ basin is identical with and without the model. Release: the return period of a G
 ## 7. Limits
 
 - The level is a simulation and must be named so; it is not a bulletin.
-- **To 2100** the level falls (days at level 3 and 4 from 69 to 41 per region and winter between 1991 to 2020 and 2081 to 2100), dry problems halve and wet snow moves into the winter. The direction agrees with studies of the Alps. Below 2,000 m the model keeps its wet-snow days, where a Swiss study expects 15 to 20 % fewer, and the rise higher up is too strong
-  (section 19 of the research). The law was fitted on 1993 to 2011.
+- **To 2100** the level falls (days at level 3 and 4 from 60 to 35 per region and winter between 1991 to 2020 and 2081 to 2100), dry problems halve and wet snow moves into the winter. The direction agrees with studies of the Alps. Below 2,000 m the model keeps its wet-snow days, where a Swiss study expects 15 to 20 % fewer, and the rise higher up is too strong
+  (sections 19 and 20 of the research). The law was fitted on 1994 to 2020.
+- Regions that share a unit and height band share its snow, so neighbours differ less than in a bulletin (section 20).
 - The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
-- Levels 4 and 5 are one level. Level 4 is found on 58 % of its days, with 55 % false alarms, about as well as by the bulletin of the day before.
+- Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 70 % of its region days, with 51 % false alarms. It is too frequent (3.6 against 2.5 % of the region days), most of all in Lower and Upper Austria, and it falls too slowly after a storm.
+- The law follows the present practice of the services. The bulletins of the 1990s gave the levels 3 and 4 more often, so in winters before about 2006 the level is lower than the bulletin was.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
 - The release law gives 2 of 7 held-out great winters within a factor of 2 (5 were required): winters without a long accumulation of snow come out 3 to 6 times too small.
 - A last refit of the release law without layers is frozen and waits for the event cadastre of the canton of Bern (`pipeline/avalanche_bern.py`, section 18 of the research). It is not in the region table.
 - On a Swiss record with measured snow the law is no better than the three-day sum of new snow, and it misses short storms on little old snow (1953/54, 1983/84). Before 1961 the weather of the game is reanalysis and too weak in storms (section 17 of the research).
 - The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
-- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game.
+- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game. Of its winter triggers 97 % fall on level 3 or 4, but 43 % of the region days at level 4 have none; a common rule is proposed in section 20 of the research.
 
 ## 8. Cost
 

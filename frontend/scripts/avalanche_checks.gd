@@ -38,7 +38,7 @@ func _without(actions) -> void:
 	_check(actions.advance_season(), actions.last_error())
 	_check(actions.avalanche_regions().is_empty() and actions.avalanche_season().is_empty(), "regions or levels without tables")
 	_check(actions.avalanche_levels(0).is_empty() and actions.avalanche_why(0, 0).is_empty(), "levels of a day without tables")
-	_check(actions.avalanche_links().is_empty(), "links without tables")
+	_check(actions.avalanche_links().is_empty() and actions.avalanche_region_lines().is_empty(), "links or outlines without tables")
 
 
 func _with_tables(actions) -> void:
@@ -57,6 +57,15 @@ func _with_tables(actions) -> void:
 		_check(r >= -1 and r < n, "region of a unit: %d" % r)
 	for l in actions.avalanche_links():
 		_check(l["link"] != "" and l["units"].size() == l["km2"].size() and not l["units"].is_empty(), "link: " + str(l))
+	var lines: Array = actions.avalanche_region_lines()
+	_check(lines.is_empty() != FileAccess.file_exists(DataPaths.package_dir() + "/avalanche/region_lines.json"), "outlines of the regions")
+	var beside := {}
+	for l in lines:
+		beside[l["a"]] = true
+		beside[l["b"]] = true
+		_check(l["a"] >= -1 and l["a"] < n and l["b"] >= -1 and l["b"] < n and l["points"].size() > 1, "outline: " + str(l))
+	for r in n if not lines.is_empty() else 0:
+		_check(beside.has(r), "region %d without an outline" % r)
 	var problems := {}
 	for i in 8:
 		_check(actions.advance_season(), actions.last_error())
@@ -83,4 +92,4 @@ func _with_tables(actions) -> void:
 			_check(highest == s["highest"][r], "highest level of region %d" % r)
 	_check(problems.size() > 2, "problems: " + str(problems.keys()))
 	_check(actions.avalanche_why(n, 0).is_empty() and actions.avalanche_why(-1, 0).is_empty() and actions.avalanche_why(0, 999).is_empty(), "out of range")
-	print("avalanche: %d regions, %d links, problems %s" % [n, actions.avalanche_links().size(), problems.keys()])
+	print("avalanche: %d regions, %d outlines, %d links, problems %s" % [n, lines.size(), actions.avalanche_links().size(), problems.keys()])
