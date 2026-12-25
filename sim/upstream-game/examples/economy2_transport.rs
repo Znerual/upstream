@@ -704,7 +704,7 @@ fn closures(args: &[String]) -> Result<()> {
                     .filter(|(_, (_, d))| inside(&(*d as i32)))
                     .map(|(u, x)| (*u, *x))
                     .collect(),
-                links: Vec::new(),
+                ..Triggers::default()
             };
             if seed == 0 {
                 record_seasons.push((day, trigger.clone()));
@@ -891,7 +891,7 @@ fn whole_season(package: &Path, seasons: &[(usize, Triggers)]) -> Result<()> {
                         .map(|(d, u)| (shift(*d), *u))
                         .collect(),
                     snow: trigger.snow.iter().map(|(d, u)| (shift(*d), *u)).collect(),
-                    links: Vec::new(),
+                    ..Triggers::default()
                 },
                 ..calm.clone()
             };

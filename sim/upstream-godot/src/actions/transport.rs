@@ -59,7 +59,7 @@ impl Campaign {
             floods,
             debris,
             snow,
-            links: Vec::new(),
+            ..Triggers::default()
         }
     }
 
@@ -113,5 +113,8 @@ pub(crate) fn closure_word(cause: Cause) -> &'static str {
         Cause::DebrisFlow => "debris flow",
         Cause::Snow => "heavy snowfall",
         Cause::Avalanche => "avalanche",
+        Cause::Heat => "extreme heat",
+        Cause::Cold => "severe cold",
+        Cause::Wear => "worn line",
     }
 }

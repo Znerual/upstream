@@ -6400,6 +6400,18 @@ msgid "heavy snowfall"
 msgstr "starker Schneefall"
 
 #: frontend/scripts/transport_map.gd
+msgid "extreme heat"
+msgstr "extreme Hitze"
+
+#: frontend/scripts/transport_map.gd
+msgid "severe cold"
+msgstr "strenge Kälte"
+
+#: frontend/scripts/transport_map.gd
+msgid "worn line"
+msgstr "schlechter Zustand der Strecke"
+
+#: frontend/scripts/transport_map.gd
 msgid "%s, closed %d day%s this season and %d more"
 msgstr "{1}, Tage gesperrt in dieser Jahreszeit: {2}, danach noch: {4}"
 

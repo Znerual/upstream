@@ -777,3 +777,20 @@ Asked after a screenshot of autumn 2028: ten closed lines, seven of them by snow
 
 - **Still too many in autumn**, by a factor of four to seven in the share. Part of it is real: on 13 to 17 November 2019 the cadastre has more avalanches than on any other autumn days. The cadastre counts avalanches with damage, not closed roads, so it bounds the season, not the number.
 - **The number of all lines has no record.** Known is the Arlberg railway: at least 0.7 closures a year in the winters with reports, 0.56 in the rule now (0.67 before). 6.2 lines a year in the country (7.9 before) are its extension to 27 exposed lines, not a finding.
+
+## 19. Interface for further causes, reduced service and the condition of a line
+
+Prepared for the work on passenger travel and maintenance; no model uses it yet, and results do not change.
+
+- **Causes.** `Cause` has three new values: `Heat`, `Cold`, `Wear`. A save holds the name of a cause, so further ones change no layout.
+- **Closures from another model:** `LinkTrigger { day, link, cause, days }` in `Triggers::links`, as before.
+- **Reduced service:** `Restriction { link, cause, from, until, speed, capacity }` in `Triggers::restrictions`, days from the start of the season, `speed` and `capacity` as shares of the usual ones. They are kept across seasons in `ClosureState::restrictions`.
+- **Reading a day:** `ClosureState::service(link, day)` gives `Service { speed, capacity }`: 1 and 1 without anything, 0 and 0 when closed, else the strongest restriction. Days count as `season * 91 + day of the season`.
+- **Condition:** `ClosureState::condition(link)`, 1 good to 0 worn out, set by a maintenance model through the field `condition`. It does not act on speed, chance or duration by itself.
+- **Saves:** both lists are absent when empty, so older saves read and saves without them are the same byte for byte.
+
+**What is missing before a restriction can act.** The graph has no capacities (no congestion), and the routes know open and closed only. A lower speed needs the time part of the link cost times `1 / speed` and new routes; that fits into the present search, at the cost of one more set. A lower capacity needs the capacity of every
+link and a rule for what does not fit.
+
+**Repairs, as booked today: nothing.** A closure costs the longer ways of the freight (paid by the buyers of the goods), the goods that do not arrive, and the output lost by both. No repair is booked for any cause, neither to the federal budget nor to a state or the player. One overlap has to be solved first: the flood damage of the game
+(`regions/common/flood_damage.toml`) already holds a class "roads" for flooded road surface, and the disaster fund pays its share as `flood_repair` in the budget of the player. A repair cost per flooded link would count these roads twice. Railways, debris flows, snow, heat and cold are in no account.

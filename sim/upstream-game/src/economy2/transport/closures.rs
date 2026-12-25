@@ -29,6 +29,12 @@ pub enum Cause {
     Snow,
     /// An avalanche of a snow model ([`LinkTrigger`]); no model gives it yet. A save names the cause, so using it changes no layout.
     Avalanche,
+    /// Buckled rails, soft pavement. No model gives this and the next two yet.
+    Heat,
+    /// Broken rails, frozen points, frost damage of the pavement.
+    Cold,
+    /// The bad condition of the line itself.
+    Wear,
 }
 
 /// A closure that a model outside this module has decided for one link.
@@ -48,6 +54,26 @@ pub struct Closure {
     pub cause: Cause,
     pub from: f64,
     pub until: f64,
+}
+
+/// An open link that carries less or is slower for some days, by heat, cold, damage or works. It is kept and saved; the routes and the
+/// cost of the freight do not read it yet.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Restriction {
+    pub link: u16,
+    pub cause: Cause,
+    pub from: f64,
+    pub until: f64,
+    /// Shares of the usual speed and capacity that are left, 0 to 1.
+    pub speed: f64,
+    pub capacity: f64,
+}
+
+/// What a link offers on a day, as shares of the usual speed and capacity; both 0 when it is closed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Service {
+    pub speed: f64,
+    pub capacity: f64,
 }
 
 /// A link in a unit.
@@ -83,6 +109,9 @@ pub struct Triggers {
     pub snow: Vec<(i32, u32)>,
     /// Links that another model closes.
     pub links: Vec<LinkTrigger>,
+    /// Links that another model slows down or narrows.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub restrictions: Vec<Restriction>,
 }
 
 impl Triggers {
@@ -107,6 +136,15 @@ impl Triggers {
                 .map(|t| LinkTrigger {
                     day: t.day + day,
                     ..*t
+                })
+                .collect(),
+            restrictions: self
+                .restrictions
+                .iter()
+                .map(|x| Restriction {
+                    from: x.from + f64::from(day),
+                    until: x.until + f64::from(day),
+                    ..*x
                 })
                 .collect(),
         }
@@ -255,6 +293,12 @@ impl SnowSum {
 pub struct ClosureState {
     seed: u64,
     pub closures: Vec<Closure>,
+    /// Absent from a save without any, as the condition: older saves read the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub restrictions: Vec<Restriction>,
+    /// Condition by link, 1 good to 0 worn out; empty: all good. For the model of the maintenance.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub condition: Vec<f64>,
 }
 
 /// A set of closed links and the share of every week that it holds.
@@ -280,7 +324,7 @@ impl ClosureState {
     pub fn new(seed: u64) -> Self {
         Self {
             seed,
-            closures: Vec::new(),
+            ..Self::default()
         }
     }
 
@@ -308,6 +352,36 @@ impl ClosureState {
         self.closures.iter().any(|c| {
             usize::from(c.link) == link && c.cause == cause && c.from <= day && day < c.until
         })
+    }
+
+    /// Condition of a link, 1 good to 0 worn out.
+    pub fn condition(&self, link: usize) -> f64 {
+        self.condition.get(link).copied().unwrap_or(1.0)
+    }
+
+    /// Speed and capacity that a link has left on a day; of several restrictions the strongest one counts.
+    pub fn service(&self, link: usize, day: f64) -> Service {
+        let mut out = Service {
+            speed: 1.0,
+            capacity: 1.0,
+        };
+        let now =
+            |l: u16, from: f64, until: f64| usize::from(l) == link && from <= day && day < until;
+        if self.closures.iter().any(|c| now(c.link, c.from, c.until)) {
+            return Service {
+                speed: 0.0,
+                capacity: 0.0,
+            };
+        }
+        for r in self
+            .restrictions
+            .iter()
+            .filter(|r| now(r.link, r.from, r.until))
+        {
+            out.speed = out.speed.min(r.speed.clamp(0.0, 1.0));
+            out.capacity = out.capacity.min(r.capacity.clamp(0.0, 1.0));
+        }
+        out
     }
 
     /// Adds the closures of the triggers. A trigger on a link that is closed for the same cause adds none.
@@ -371,6 +445,9 @@ impl ClosureState {
                 .unwrap_or_else(|| self.snow_days(link, x.day, x.cause, rules));
             self.close(link, x.cause, f64::from(x.day), days);
         }
+        let known = |r: &&Restriction| usize::from(r.link) < graph.links.len() && r.until > r.from;
+        self.restrictions
+            .extend(t.restrictions.iter().filter(known));
     }
 
     /// One of the recorded durations of closures by snow.
@@ -390,9 +467,10 @@ impl ClosureState {
         });
     }
 
-    /// Forgets the closures that ended before `day`.
+    /// Forgets the closures and restrictions that ended before `day`.
     pub fn forget(&mut self, day: f64) {
         self.closures.retain(|c| c.until > day);
+        self.restrictions.retain(|r| r.until > day);
     }
 
     /// The sets of closed links in the season that starts on `start`, the longest first, at most `most`; the time of a further set
@@ -509,6 +587,62 @@ mod tests {
                 "{h}"
             );
         }
+    }
+
+    #[test]
+    fn an_open_link_can_be_slow_and_old_saves_stay_the_same() {
+        let (g, x, r) = setup();
+        let mut s = ClosureState::new(3);
+        #[derive(serde::Serialize)]
+        struct Old {
+            seed: u64,
+            closures: Vec<Closure>,
+        }
+        let old = rmp_serde::to_vec_named(&Old {
+            seed: 3,
+            closures: Vec::new(),
+        })
+        .unwrap();
+        assert_eq!(rmp_serde::to_vec_named(&s).unwrap(), old);
+        assert_eq!(rmp_serde::from_slice::<ClosureState>(&old).unwrap(), s);
+        let slow = |link, from, until, speed, capacity| Restriction {
+            link,
+            cause: Cause::Heat,
+            from,
+            until,
+            speed,
+            capacity,
+        };
+        let t = Triggers {
+            links: vec![LinkTrigger {
+                day: 8,
+                link: 1,
+                cause: Cause::Wear,
+                days: Some(1.0),
+            }],
+            restrictions: vec![
+                slow(1, 2.0, 9.0, 0.6, 1.0),
+                slow(1, 4.0, 5.0, 0.8, 0.5),
+                slow(9999, 2.0, 9.0, 0.1, 0.1),
+            ],
+            ..Default::default()
+        };
+        s.add(&g, &x, &t.after(100), &r);
+        s.condition = vec![1.0, 0.4];
+        let at = |day: f64| {
+            let y = s.service(1, 100.0 + day);
+            (y.speed, y.capacity)
+        };
+        assert_eq!(at(1.0), (1.0, 1.0));
+        assert_eq!(at(3.0), (0.6, 1.0));
+        assert_eq!(at(4.0), (0.6, 0.5));
+        assert_eq!(at(8.5), (0.0, 0.0));
+        assert_eq!((s.condition(1), s.condition(7)), (0.4, 1.0));
+        let bytes = rmp_serde::to_vec_named(&s).unwrap();
+        assert_eq!(rmp_serde::from_slice::<ClosureState>(&bytes).unwrap(), s);
+        assert_eq!(s.restrictions.len(), 2);
+        s.forget(200.0);
+        assert!(s.restrictions.is_empty() && s.closures.is_empty());
     }
 
     #[test]

@@ -19,3 +19,13 @@ fitted to 1,676 dated debris flows of the torrent cadastre 1961 to 1992. Protoco
 | Rate | 0.02 per km | 0.005 per weighted km (June 2013: 5 hits on 981) |
 | Closures a year and link | 0.011 | 0.0099 |
 | Railway hits expected 2012 to 2021 without June 2013 (known: 5) | 8.5 | 9.7 |
+
+**Snow closures by season of the year** (section 18). Weather 1961 to 2023, 20 seeds; lines closed by snow in a season, mean / median / 95 % / most:
+
+| | Winter | Spring | Autumn | Share in autumn, 1961 to 1992 (fit) / 1993 to 2023 (held out) |
+|---|---|---|---|---|
+| Before | 4.2 / 2 / 16 / 20 | 1.5 / 0 / 7 / 20 | 1.5 / 0 / 7 / 12 | 19 / 20 % |
+| After: at least 25 mm of older snow | 3.7 / 2 / 14 / 19 | 1.3 / 0 / 7 / 16 | 0.6 / 0 / 2 / 12 | 8 / 13 % |
+| Dated avalanches of the cadastre | | | | 2 / 2 % |
+
+The season is better and still not right. One snowfall closes 4.5 lines in the mean (95 % 14), so several closures in a season are often one event; the views say so. The Arlberg railway has 0.56 closures a year (0.67 before; reports: at least 0.7).
