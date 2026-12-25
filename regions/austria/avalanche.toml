@@ -23,6 +23,9 @@ path_id = "WLK-ID"
 slope_wind = 3.67
 # Solar time minus UTC at 12 degrees east, hours.
 solar_offset_h = 0.8
+# Law of the danger level: limits between the levels and weights of the features. Fitted on 13 winters of the danger levels of the Avalanche
+# Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game (docs/research/avalanche.md, section 13).
+# The result is a simulation and no official bulletin.
 cuts = [-1.9372, -0.4052, 2.9194]
 
 [region.features]

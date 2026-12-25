@@ -414,7 +414,7 @@ Module: `docs/modules/avalanche.md`. Switched off. Validation: 2026-12-25-52.
 | Stability ratios (logarithm), natural and skier | 0.980 to 0.993 | lower by 0.03 |
 | Persistent layers | 0.980 | -2.06, -2.08 |
 
-The differences come mainly from one deliberate change: refrozen water now fills the pores instead of thickening the layer.
+One change is deliberate: refrozen water now fills the pores instead of thickening the layer. It probably explains most of the differences; this was not tested apart.
 
 **Danger level** (same level / level 4 hit rate / false alarms). The development winters were seen before.
 

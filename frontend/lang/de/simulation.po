@@ -4182,3 +4182,7 @@ msgstr "retention.cost_cut muss in [0, 1) liegen"
 #: sim/upstream-sim/src/observe/knowledge.rs
 msgid "Tier {tier}"
 msgstr "Stufe {1}"
+
+#: sim/upstream-godot/src/avalanche_game.rs
+msgid "{}: enabled must be true or false"
+msgstr "{1}: enabled muss true oder false sein"

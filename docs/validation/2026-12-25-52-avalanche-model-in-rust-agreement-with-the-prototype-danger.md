@@ -6,7 +6,7 @@ Commands: `avalanche_hindcast <package> <tables> [--wind --features --records --
 
 | Test | Required | Result | Outcome |
 |---|---|---|---|
-| Rust against the prototype, last 20 years, the prototype's own tables and wind: correlation of ten cell features | none set | 0.980 to 1.000; snow depth 0.9998 | agrees; refrozen water now fills the pores, which explains most of the rest |
+| Rust against the prototype, last 20 years, the prototype's own tables and wind: correlation of ten cell features | none set | 0.980 to 1.000; snow depth 0.9998 | agrees; refrozen water now fills the pores, which probably explains most of the rest (not tested apart) |
 | Same danger level, Tyrol, development winters, 22,340 region days | that of the prototype, 57.4 % | 57.7 % with its inputs and law, 57.4 % as shipped | reproduced |
 | The same, other services, 15,467 region days, never fitted | 54.7 % | 54.8 %, 55.3 % | reproduced |
 | Level 4 or 5, hit rate and false alarms, Tyrol | 0.58, 0.56 | 0.58, 0.55 | reproduced |
