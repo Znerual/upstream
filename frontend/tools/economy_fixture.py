@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""A small game with the economic model on, for the checks (docs/modules/economy.md, "Window").
+
+    uv run -q --no-project python -I frontend/tools/economy_fixture.py PACKAGE OUT
+
+Copies the package PACKAGE to OUT/package and the region tables to OUT/regions, turns the model on there and writes the tables of
+the model (`economy/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
+record of made-up waves, invented firms. The real tables come with a country package and stay out of git; these exist so that the
+window can be checked with every package. Nothing here is a figure of a real economy.
+"""
+
+import csv
+import math
+import random
+import re
+import shutil
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STATES = ["Burgenland", "Kärnten", "Niederösterreich", "Oberösterreich", "Salzburg", "Steiermark", "Tirol", "Vorarlberg", "Wien"]
+SHOCKS = ["area_gdp", "area_confidence", "exports", "industry_confidence", "consumer_confidence", "consumption", "investment", "government", "gdp"]
+VARIABLES = [*SHOCKS, "gap", "interest", "unemployment"]
+EQUATIONS = """area_gdp area_gdp 1 0.5|area_gdp area_confidence 1 0|area_confidence area_confidence 1 0.7|area_confidence area_gdp 0 0.4
+exports area_gdp 0 2|exports exports 1 0|industry_confidence industry_confidence 1 0.8|industry_confidence area_gdp 0 0.4|industry_confidence gdp 1 0
+consumer_confidence consumer_confidence 1 0.9|consumer_confidence gdp 1 0|consumption consumption 1 -0.2|consumption consumer_confidence 1 0.2|consumption gap 1 -0.05
+investment investment 1 -0.2|investment industry_confidence 1 0.3|investment gdp 1 0.5|investment gap 1 -0.05|government government 1 -0.4
+interest interest 1 0.95|interest area_confidence 0 0.2|unemployment unemployment 1 0.9|unemployment gdp 0 -0.1
+gdp consumption 0 0.35|gdp investment 0 0.15|gdp government 0 0.18|gdp exports 0 0.32"""
+QUARTERS = [f"{y}Q{q}" for y in range(1996, 2027) for q in range(1, 5)][:-1]
+
+
+def tables(out: Path, units: list[int]) -> None:
+    r = random.Random(1)
+    words = tomllib.loads((ROOT / "regions/common/explain.toml").read_text())
+    products = [k.removeprefix("industry.") for part in words.values() if isinstance(part, dict) for k in part if k.startswith("industry.")]
+    n, m = len(products), len(STATES)
+
+    def write(name: str, head: str, rows) -> None:
+        with (out / name).open("w", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            w.writerow(head.split(","))
+            w.writerows(rows)
+
+    # Every industry buys from six others; a state buys most of a product at home.
+    buys = [{i: r.uniform(0.02, 0.09) for i in r.sample(range(n), 6)} for _ in range(n)]
+    trade = [[0.0] * m for _ in range(m)]
+    for s in range(m):
+        for k in range(m):
+            trade[k][s] = 0.6 if k == s else 0.4 / (m - 1)
+    size = [r.uniform(0.4, 2.0) for _ in STATES]
+    demand = [[[size[s] * r.uniform(20, 400) * w for w in (0.5, 0.1, 0.1, 0.3, 0.0)] for _ in products] for s in range(m)]
+    wanted = [[exports[3] + sum(trade[k][s] * (sum(demand[s][i]) - demand[s][i][3]) for s in range(m)) for i, exports in enumerate(demand[k])] for k in range(m)]
+    x = [row[:] for row in wanted]
+    for _ in range(60):
+        need = [[0.0] * n for _ in range(m)]
+        for s in range(m):
+            for j, b in enumerate(buys):
+                for i, a in b.items():
+                    need[s][i] += a * x[s][j]
+        x = [[wanted[k][i] + sum(trade[k][s] * need[s][i] for s in range(m)) for i in range(n)] for k in range(m)]
+    code = range(1, m + 1)
+    write("states.csv", "code,name", zip(code, STATES))
+    write("coefficients.csv", "supplier,buyer,coefficient", [(products[i], products[j], f"{a:.6f}") for j, b in enumerate(buys) for i, a in b.items()])
+    cells = []
+    for s in range(m):
+        for i, p in enumerate(products):
+            added = 0.9 * x[s][i] * (1.0 - sum(buys[i].values()))
+            cells.append((code[s], p, f"{x[s][i]:.3f}", f"{added:.3f}", f"{12 * added:.1f}", *(f"{v:.3f}" for v in demand[s][i])))
+    write("cells.csv", "state,product,output_meur,value_added_meur,persons,consumption,investment,government,exports,other", cells)
+    write("trade.csv", "product,from,to,share", [(p, code[a], code[b], f"{trade[a][b]:.6f}") for p in products for a in range(m) for b in range(m)])
+    write("cycle.csv", "equation,regressor,lag,coefficient", [e.split() for e in re.split(r"[|\n]", EQUATIONS)])
+    write("residuals.csv", ",".join(["quarter", *SHOCKS]), [(q, *(f"{r.gauss(0, 0.5):.4f}" for _ in SHOCKS)) for q in QUARTERS])
+    wave = [[f"{0.8 * math.sin(k / 6 + v):.4f}" for v in range(len(VARIABLES))] for k in range(len(QUARTERS))]
+    write("record.csv", ",".join(["quarter", *VARIABLES]), [["mean", *["0.4"] * len(VARIABLES)], *([q, *w] for q, w in zip(QUARTERS, wave))])
+    write("trend.csv", "year,potential_growth,population_growth", [(2025, 0.8, 0.2), (2100, 0.8, 0.0)])
+    ratios = {"equity": (15, 35, 58), "cash": (1, 7, 20), "operating_result": (2, 6, 15), "bank_debt": (0, 18, 41), "turnover": (0.6, 1.3, 2.1), "material": (30, 45, 58)}
+    write("firm_ratios.csv", "section,ratio,lower,median,upper", [(s, k, *v) for s in sorted({p[0] for p in products}) for k, v in ratios.items()])
+    write("prices.csv", "kind,name,labour,import_energy,import_goods,import_services",
+        [*(("cost", p, 0.2, 0.01, 0.1, 0.03) for p in products), *(("consumer", g, 25, "", "", "") for g in ("food", "energy", "goods", "services")),
+            *(("shock", q, f"{r.gauss(0, 6):.3f}", f"{r.gauss(0, 0.6):.3f}", "", "") for q in QUARTERS)])
+    firms = [(f"T{k}", f"Musterwerk {k + 1} GmbH", r.choice(products), r.choice(code), f"{r.uniform(0.005, 0.1):.4f}", "revenue", "", 10, 2024, "", "test") for k in range(120)]
+    write("firms.csv", "id,name,product,state,share,basis,flag,revenue_meur,year,parent,source", firms)
+    write("world_companies.csv", "name,country,product,revenue_meur,year", [("Exempla Corp", "US", products[5], 1000, 2024)])
+    # The map lies in two states, two thirds of it in the first.
+    write("unit_states.csv", "unit,state,persons,workplaces", [(u, 3 if k < 2 * len(units) / 3 else 4, 100, 50) for k, u in enumerate(units)])
+
+
+def main() -> int:
+    package, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
+    shutil.copytree(package, out / "package", symlinks=False)
+    shutil.copytree(ROOT / "regions", out / "regions")
+    for rules in (out / "regions").glob("*/economy2.toml"):
+        rules.write_text(re.sub(r"(?m)^enabled = false$", "enabled = true", rules.read_text()))
+    economy = out / "package/economy"
+    shutil.rmtree(economy, ignore_errors=True)
+    economy.mkdir()
+    with (package / "units.csv").open() as f:
+        units = [int(row.get("unit", k)) for k, row in enumerate(csv.DictReader(f))]
+    tables(economy, units)
+    print(f"economy fixture: {len(units)} units in {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -29,6 +29,7 @@ pub mod split;
 pub mod tables;
 #[cfg(test)]
 mod tests;
+pub mod view;
 pub mod water;
 pub mod work_costs;
 

@@ -171,7 +171,7 @@ fn tables() -> Tables {
     }
 }
 
-fn config(change: impl Fn(&mut Rules)) -> Config {
+pub(super) fn config(change: impl Fn(&mut Rules)) -> Config {
     let mut cfg = test_config();
     let e = cfg.economy2.as_mut().expect("economy2.toml");
     // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
