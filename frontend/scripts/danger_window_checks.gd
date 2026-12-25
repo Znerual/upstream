@@ -43,6 +43,8 @@ func run(p_cases) -> void:
 	_look(layer, "country")
 	_check(layer.day == MadeLevels.WORST, "danger: opens on day %d" % layer.day)
 	_check(layer.has_levels() and main.views.finding, "danger: the regions have no colour")
+	var texels: Texture2D = main.views.terrain_material.get_shader_parameter("find_units")
+	_check(texels.get_image() == null or range(main.sim.unit_count()).all(func(u): return int(texels.get_image().get_pixel(u, 0).b) == made.unit_region(u) + 1), "danger: the map does not know the region of every unit")
 	var button: Button = _button(layer, "Highest")
 	_check(button != null, "danger: no way to the highest day")
 	layer.set_day(20)

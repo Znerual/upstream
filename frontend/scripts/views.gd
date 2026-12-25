@@ -1081,8 +1081,9 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 ## `unknown` 1 where the value is not known. While it is on, a selected unit gets its outline only, so the
 ## found regions stay in colour, and the legend of the view gives way. The Economy window (economy.gd) colours the
 ## states in the same way: `by` names who colours the map, with a `ramp` of its own; the last one wins, and only
-## that one can end it (`find_changed` tells the others). A `ramp` of four colours is a scale of four steps (danger_map.gd).
-func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND) -> void:
+## that one can end it (`find_changed` tells the others). A `ramp` of four colours is a scale of four steps, and
+## `groups` the region that a unit counts to (from 0, below 0 none): a thin line runs between two of them (danger_map.gd).
+func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND, groups := PackedInt32Array()) -> void:
 	if not on and by != _find_by:
 		return
 	var was := finding
@@ -1093,9 +1094,9 @@ func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, 
 	terrain_material.set_shader_parameter("find_steps", ramp.size() == 4)
 	terrain_material.set_shader_parameter("has_find", on)
 	if on:
-		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGF)
+		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGBF)
 		for u in severity.size():
-			image.set_pixel(u, 0, Color(severity[u], float(unknown[u]), 0.0))  # ink: data
+			image.set_pixel(u, 0, Color(severity[u], float(unknown[u]), groups[u] + 1.0 if u < groups.size() else 0.0))  # ink: data
 		terrain_material.set_shader_parameter("find_units", ImageTexture.create_from_image(image))
 	if was != on:
 		_focus_selection()
