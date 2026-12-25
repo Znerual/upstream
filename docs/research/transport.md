@@ -802,7 +802,7 @@ Correction by the owner: snow that is expected or lies for a while gets cleared;
 | What | When | Effect |
 |---|---|---|
 | **Snow on the line** (`Restriction`, cause `Snow`) | from 1 cm of new snow a day at the height of the line | open, slower and with less capacity, until one round of the winter service after the snowfall (15 hours on main lines, 17 on others) |
-| **Short obstruction** (closure, cause `Snow`) | chance per km with more than 20 cm in a day | closed for 2 to 12 hours (road) or 4 to 24 hours (railway); the freight waits, no detour |
+| **Short obstruction** (closure, cause `Snow`) | chance per km with more than 20 cm in a day (railway: 30 cm) | closed for 2 to 12 hours (road) or 4 to 24 hours (railway); the freight waits, no detour |
 | **Avalanche danger** (closure, cause `AvalancheDanger`) | 95 mm in three days on 25 mm of old snow, unit of 1,200 m or more, as fitted on the Arlberg railway | closed for 0.6 to 5 days, only on lines that a mapped avalanche path reaches |
 
 `Avalanche` stays free for the avalanche model, which can take over the third row.
@@ -814,7 +814,16 @@ Correction by the owner: snow that is expected or lies for a while gets cleared;
 - `winter.service` multiplies the rounds. It is 1 now and the place for a maintenance budget.
 - Chains and bans for lorries on passes have no own rule: 35 % off 55 km/h is already slower than a lorry with chains.
 
-**Railway: placeholders.** 10 % slower from 10 cm in a day, 25 % from 20 cm. The literature has thresholds and punctuality, no speed. The fit of delays to weather in `mobility.md` is to replace them.
+**Railway: provisional values from a record of delays** (Swiss railways, 12 months of 2018 to 2021, every section against its usual day; study of passenger travel, `mobility.md`, section 5):
+
+| New snow of a day | Record: delay a train, running time, more trains cancelled | Speed, capacity here |
+|---|---|---|
+| 5 to 15 cm | 0.9 min (0.4 to 1.3), +1.1 %, 1.1 points | 97 %, 99 % |
+| 15 to 30 cm | 1.2 min (0.4 to 1.6), +1.0 %, 1.1 points | 96 %, 98 % |
+| 30 to 50 cm | 2.9 min (1.7 to 3.1), +2.6 %, 3.4 points | 90 %, 95 % |
+
+The first guess (10 % from 10 cm, 25 % from 20 cm) was far too strong. Even these values are rather high: the test years 2022 to 2024 show about 0.25 minutes at 5 to 30 cm, outside the interval of the fit. On the day of a snowfall no more sections than usual had three hours without a train, at any depth; only the day after more than 30 cm had 3.8 points more, from 104 days of
+sections. The record has passenger trains only, and none in Austria. The final values of `mobility.md` replace these.
 
 **Height of the line.** The weather is that of the unit at its mean height. The new column `elevation_m` of `link_units.csv` moves the temperature to the line (6.5 °C per km), or valley roads would have the snow of the slopes. The column `path_km` holds the km below mapped avalanche paths (24 of 135 lines, five of them motorways that stay exempt). Packages without the columns use the height of the unit and count every exposed line.
 
@@ -823,15 +832,15 @@ Correction by the owner: snow that is expected or lies for a while gets cleared;
 | A year, all lines | Snow rule of section 10 | Section 18 | Now |
 |---|---|---|---|
 | Closed for days by snow or avalanche danger | 7.9 lines, 2.9 days each | 6.2, 2.9 | **4.1**, 2.9 |
-| Closed for hours by snow | | | 7.1 lines, 0.3 days |
+| Closed for hours by snow | | | 5.1 lines, 0.3 days |
 | Flood | 2.7, 11.4 | the same | the same |
 | Debris flow | 1.3, 5.3 | the same | the same |
 | Slow by snow, days a line: road | | | 15.3 (on 23 days with snow) |
-| railway | | | 2.2 (on 3.4 days with snow) |
+| railway | | | 5.4 (on 8.2 days with snow, median speed 98 %) |
 | Arlberg railway, closed for danger | 0.67 (2.0 days) | 0.56 (1.6) | 0.56 (1.6) |
 
 - Median speed on a slow road 94 % of the usual one, 69 % on the worst twentieth.
-- Slow lines cost about EUR 8.0 M a year in the size of the table, nearly all on roads. That is more than the detours of all closures (about EUR 4 M): snow is frequent and cheap by the day.
-- **Time of a season** with the loss solver: 2.2 ms usual, 12.3 ms in 95 % of the seasons with closures, 23 ms at most; 0.1 ms with slow lines only.
+- Slow lines cost about EUR 7.9 M a year in the size of the table, EUR 0.1 M of it on railways. That is more than the detours of all closures (about EUR 4 M): snow is frequent and cheap by the day.
+- **Time of a season** with the loss solver: 2.2 ms usual, 12 ms in 95 % of the seasons with closures, 23 ms at most; 0.1 ms with slow lines only.
 
-**Not tested against a record:** the days with snow by line, the chance of the short obstructions (a judgement; about one in 19 years and line) and all railway values. The whole time of a snowfall counts with the same speed, although the road improves after the last round, so the cost is rather too high.
+**Not tested against a record:** the days with snow by line, the chance of the short obstructions (a judgement; about one in 27 years and line) and the railway values for freight trains. The whole time of a snowfall counts with the same speed, although the road improves after the last round, so the cost is rather too high.

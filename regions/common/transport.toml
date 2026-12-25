@@ -101,7 +101,7 @@ flood_days_water = { value = { short = [0.6, 9.5], long = 0.0, long_days = [0.0,
 most_sets = { value = 6, status = "game design", source = "Bounds the run time of a season." }
 
 # Snow on the lines and the winter service (economy2/transport/winter.rs). Lying or expected snow is cleared: a line is slower while it snows and until the next
-# round after it. Pairs are main lines (protection of main_years) and other lines. The railway values are placeholders until delays are fitted to weather.
+# round after it. Pairs are main lines (protection of main_years) and other lines. The railway values are provisional until the study of delays and weather is final (docs/research/mobility.md).
 [winter]
 cycle_hours = { value = [3.0, 5.0], status = "published", source = "Austrian guideline RVS 12.04.12 (August 2010): round of the winter service below 180 minutes on motorways and 300 minutes on regional roads (Hoffmann et al., World Road Congress Andorra 2014, paper 68). The motorway company names two hours as its rule and 30 minutes when needed (ORF, 2019). Railways: the same, assumed." }
 service = { value = 1.0, status = "game design", source = "Rounds against the standard; a lever of the maintenance budget later." }
@@ -114,10 +114,10 @@ road_speed = { value = [0.958, 0.918, 0.906, 0.865], status = "measured", source
 road_capacity = { value = [0.957, 0.913, 0.890, 0.776], status = "measured", source = "As road_speed. Not used for a cost yet." }
 cover_cm = { value = [5.0, 1.0], status = "estimated", source = "Other roads: more than 1 cm in a round cannot be thawed below -3 C with the largest dose of salt (Hoffmann et al. 2014). Main roads: 5 cm in a round of 3 hours are 20 cm in the 12 hours, from which EWENT D1 reports closed roads and stuck lorries." }
 covered = { value = [0.65, 0.70], status = "published", source = "FHWA Road Weather Management: speed 30 to 40 % lower on snowy or slushy arterial roads; capacity 30 % lower in heavy snow." }
-rail_cm_day = { value = [10.0, 20.0], status = "published", source = "EWENT D1: from 10 cm in 24 hours points may get stuck, from 20 cm delays and cancellations." }
-rail_speed = { value = [0.9, 0.75], status = "estimated", source = "Placeholder. In Sweden snow costs punctuality (17.5 points at 5 cm of lying snow, Palmqvist et al. 2017), which gives no speed." }
-rail_capacity = { value = [0.9, 0.7], status = "estimated", source = "Placeholder, as rail_speed." }
-deep_cm = { value = 20.0, status = "published", source = "EWENT D1: from 20 cm in 24 hours roads closed for a time, lorries stuck." }
+rail_cm_day = { value = [5.0, 15.0, 30.0], status = "measured", source = "Classes of the record of delays in rail_speed." }
+rail_speed = { value = [0.97, 0.96, 0.90], status = "estimated", source = "Provisional: Swiss railways, 12 months of 2018 to 2021, each section against its usual day (docs/research/mobility.md, section 5; study running). New snow of 5 to 15 cm: 0.9 minutes of delay a train, running time 1.1 % longer; 15 to 30 cm: 1.2 minutes; 30 to 50 cm: 2.9 minutes, 2.6 %. The test years 2022 to 2024 show less (0.25 minutes at 5 to 30 cm). Passenger trains; no record of freight trains." }
+rail_capacity = { value = [0.99, 0.98, 0.95], status = "estimated", source = "Provisional, as rail_speed: 1.1, 1.1 and 3.4 points more trains cancelled." }
+deep_cm = { value = [20.0, 30.0], status = "estimated", source = "Road, EWENT D1: from 20 cm in 24 hours roads closed for a time, lorries stuck. Railway, provisional, as rail_speed: no more sections without a train for three hours on the day of a snowfall; 3.8 points more on the day after more than 30 cm (104 days of sections only)." }
 
 # How the freight is joined to the industries (economy2/transport/effect.rs). groups: group of goods of the products that are carried; the products are
 # those of the European accounts (CPA 2.1), on which the groups are built. households: industry that pays the detours of the goods that households,

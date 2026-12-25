@@ -160,8 +160,8 @@ pub struct WinterRules {
     pub rail_cm_day: Sourced<Vec<f64>>,
     pub rail_speed: Sourced<Vec<f64>>,
     pub rail_capacity: Sourced<Vec<f64>>,
-    /// Snow of a day beyond what the winter service clears, cm.
-    pub deep_cm: Sourced<f64>,
+    /// Snow of a day beyond what the winter service clears, cm: road, railway.
+    pub deep_cm: Sourced<[f64; 2]>,
 }
 
 /// How the freight is joined to the industries (`effect.rs`).

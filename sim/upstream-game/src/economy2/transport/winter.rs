@@ -146,7 +146,7 @@ impl Lines {
                 delay += p.share * (1.0 / speed - 1.0);
                 x.capacity = x.capacity.min(capacity);
                 x.hours = r.fall_hours.value + p.cycle;
-                if cm >= r.deep_cm.value {
+                if cm >= r.deep_cm.value[usize::from(p.rail)] {
                     x.deep_km += p.km;
                 }
             }
@@ -197,7 +197,7 @@ mod tests {
         assert!(at(&l, 0.5, -10.0).is_empty() && at(&l, 20.0, 5.0).is_empty());
         // Just below the limit at 1,000 m it rains at 500 m.
         let v = at(&l, 8.0, -1.0);
-        assert!(of(&v, main).is_none() && of(&v, rail).is_none());
+        assert!(of(&v, main).is_none() && of(&v, rail).unwrap().speed > 0.95);
         let slow = of(&v, other).unwrap();
         // 8 cm in 12 hours: more than 1 cm in a round of 5 hours covers the state road.
         assert!((slow.speed - 0.65).abs() < 1e-12 && slow.hours == 17.0);
@@ -209,7 +209,11 @@ mod tests {
         // More snow is never faster, and the deep snow is measured.
         let v2 = at(&l, 30.0, -9.0);
         assert!(of(&v2, main).unwrap().speed < x.speed && of(&v2, main).unwrap().deep_km == 5.0);
-        assert!(of(&v2, rail).unwrap().speed < 1.0);
+        // The railway counts as blocked only by more snow than the road.
+        let y = of(&v2, rail).unwrap();
+        assert!(y.speed < 1.0 && y.deep_km == 5.0);
+        assert!(of(&at(&l, 25.0, -9.0), rail).unwrap().deep_km == 0.0);
+        assert!(of(&at(&l, 25.0, -9.0), main).unwrap().deep_km == 5.0);
         // Five rounds in the time of one keep the state road free of a cover.
         let (better, _) = lines(5.0);
         let y = of(&at(&better, 8.0, -9.0), other).unwrap();

@@ -7,10 +7,10 @@ Weather 1961 to 2023, 20 seeds, 135 lines by road and rail:
 | A year, all lines | Until now | With snow on the ground (entry 62) | Now |
 |---|---|---|---|
 | Closed for days by snow or avalanche danger | 7.9 | 6.2 | 4.1 |
-| Closed for hours by snow | | | 7.1 |
-| Slow by snow, days a line: road, railway | | | 15.3, 2.2 |
+| Closed for hours by snow | | | 5.1 |
+| Slow by snow, days a line: road, railway | | | 15.3, 5.4 |
 | Arlberg railway, closed for danger | 0.67 | 0.56 | 0.56 (reports: at least 0.7) |
 
-Slow lines cost about EUR 8.0 M a year, the detours of all closures about EUR 4 M. A season takes 2.2 ms in the middle and 23 ms at most.
+Slow lines cost about EUR 7.9 M a year, the detours of all closures about EUR 4 M. A season takes 2.2 ms in the middle and 23 ms at most.
 
-**No test against a record:** days with snow by line, short obstructions (judgement) and all railway values (placeholders). The delays of trains with weather that the study of passenger travel collects are to replace them. A lower capacity is stored and costs nothing yet.
+**No test against a record:** days with snow by line, short obstructions (judgement). **Railway values are provisional**: Swiss passenger trains 2018 to 2021 lose 0.9, 1.2 and 2.9 minutes from 5, 15 and 30 cm of new snow, but only about 0.25 minutes in the test years 2022 to 2024 (`docs/research/mobility.md`). Freight trains and Austrian lines are in no record. A lower capacity is stored and costs nothing yet.
