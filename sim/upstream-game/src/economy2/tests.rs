@@ -705,6 +705,7 @@ fn the_default_is_the_measured_configuration() {
         &c.prices,
         &c.migration,
         &c.employment,
+        &c.transport,
     ];
     assert!(on.iter().all(|s| s.get()));
     let off = [
@@ -1351,7 +1352,7 @@ fn works_of_the_player_follow_the_prices() {
 }
 
 /// Foreign links of the small country: every industry uses imported food products, half of them from each of two groups.
-fn with_imports(model: &Model) -> (Tables, Baseline) {
+pub(crate) fn with_imports(model: &Model) -> (Tables, Baseline) {
     let mut t = model.tables.clone();
     let n = t.products.len();
     let mut imports = vec![0.0; n * n];

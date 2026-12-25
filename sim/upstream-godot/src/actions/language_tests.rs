@@ -384,6 +384,7 @@ fn every_message_of_an_event_is_german() {
         "research",
         "sediment",
         "shortage",
+        "transport",
         "turbidity",
         "wetland",
         "world",

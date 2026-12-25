@@ -555,13 +555,22 @@ def install_economy(out: pathlib.Path, country: str, force: bool = False) -> Non
     print(f"economy: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
 
 
+def transport_enabled(region: pathlib.Path) -> bool:
+    """Whether a region has rules for the transport links (transport.toml) and the economic model takes them (`couplings.transport`)."""
+    rules = region.parent / "common/economy2.toml"
+    if not (region / "transport.toml").exists() or not rules.exists():
+        return False
+    return tomllib.loads(rules.read_text()).get("couplings", {}).get("transport", {}).get("value", False)
+
+
 TRANSPORT_CODE = ["pipeline/transport_tables.py", "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs",
                   "sim/upstream-game/src/economy2/transport/graph.rs"]
 
 
 def install_transport(out: pathlib.Path, country: str) -> None:
     """Writes the tables of the transport links (docs/research/transport.md) into the package as `transport/` and records the section
-    `transport` of the manifest. Only for a region that opted in (`[sources] transport` or `--transport`): the callers check that. Needs
+    `transport` of the manifest. A country package has them with the economic model, the package of a catchment only with
+    `[sources] transport`: the callers check that. Needs
     `economy/` of the package. The flood record stays valid, its key leaves `transport/` out."""
     cells = out / "economy/cells.csv"
     if not cells.exists():

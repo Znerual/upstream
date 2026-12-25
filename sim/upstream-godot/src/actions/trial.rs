@@ -573,7 +573,7 @@ impl Campaign {
     }
 
     /// The chance of a season of a trial: the same in both runs, whatever happened before.
-    fn reseed(&mut self, seed: u64) {
+    pub(super) fn reseed(&mut self, seed: u64) {
         let mut s = seed ^ u64::from(self.state.season).rotate_left(32);
         self.state.rng = rng::next_u64(&mut s);
         self.state.politics.rng = rng::next_u64(&mut s);

@@ -2160,6 +2160,10 @@ msgid "Failed firms"
 msgstr "Ausgefallene Unternehmen"
 
 #: frontend/scripts/economy.gd
+msgid "Interrupted transport"
+msgstr "Unterbrochene Transporte"
+
+#: frontend/scripts/economy.gd
 msgid "Lost output"
 msgstr "Verlust"
 

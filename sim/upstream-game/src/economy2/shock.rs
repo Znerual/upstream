@@ -22,6 +22,10 @@
 //!
 //! **Outages** ([`Outage`]). Electricity and water cannot be stored: an industry loses `dependence x missing share` of its capacity in
 //! the week. The missing deliveries of the grid itself are no input shortage on top of that.
+//!
+//! **Closed transport links** ([`Carriage`]). A share of the deliveries between two states or from abroad does not arrive while the lines are
+//! closed. The part of a missing input that this explains has the cause [`TRANSPORT`]; what suppliers did not produce stays
+//! [`INPUT`]. The cost of detours is added after the season ([`Loss::charge`]).
 
 use std::collections::BTreeMap;
 
@@ -35,8 +39,9 @@ pub const WEEKS: usize = 13;
 
 /// Causes of a loss, the index of [`Loss::parts`]: closed by a flood, by a shortage of water, by an outage of electricity, by an outage of
 /// the water supply; missing inputs; missing orders (negative: orders gained from others); missing imports; closed by the failure or
-/// closure of a single firm (`chains.rs`).
-pub const CAUSES: usize = 8;
+/// closure of a single firm (`chains.rs`); interrupted transport (`transport/effect.rs`). A save holds the causes by this index, and a new one goes to
+/// the end (`causes.rs`).
+pub const CAUSES: usize = 9;
 pub const FLOOD: usize = 0;
 pub const SHORTAGE: usize = 1;
 pub const ELECTRICITY: usize = 2;
@@ -45,6 +50,7 @@ pub const INPUT: usize = 4;
 pub const ORDERS: usize = 5;
 pub const FOREIGN: usize = 6;
 pub const FIRM: usize = 7;
+pub const TRANSPORT: usize = 8;
 
 /// What closes capacity in a season, shares of the capacity of every cell (`state * products + product`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -54,6 +60,51 @@ pub struct Disturbance {
     pub outage: Option<Outage>,
     /// Imports that do not arrive and demand from abroad that is missing (`foreign.rs`); needs the foreign tables of the package.
     pub foreign: Option<Closure>,
+    /// Deliveries that closed transport links stop.
+    pub transport: Option<Carriage>,
+}
+
+/// What arrives of the deliveries in a season with closed transport links.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Carriage {
+    /// Index in `open` by week; `None`: everything arrives.
+    pub weeks: [Option<usize>; WEEKS],
+    pub open: Vec<Open>,
+}
+
+/// Shares of the deliveries that arrive.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Open {
+    /// Of product `i` from state `r` to state `s`: `(i * states + r) * states + s`.
+    pub home: Vec<f64>,
+    /// Of the imports by buying state and product, `state * products + product`.
+    pub imports: Vec<f64>,
+}
+
+impl Carriage {
+    fn at(&self, week: usize) -> Option<&Open> {
+        self.open.get(self.weeks[week]?)
+    }
+
+    /// The same shares for states that are parts of others: `parent` gives the state of every new one.
+    pub(super) fn split(&self, parent: &[usize], n: usize, m: usize) -> Self {
+        let new = parent.len();
+        let open = self.open.iter().map(|o| Open {
+            home: (0..n * new * new)
+                .map(|k| {
+                    let (i, r, s) = (k / (new * new), parent[k / new % new], parent[k % new]);
+                    o.home[(i * m + r) * m + s]
+                })
+                .collect(),
+            imports: (0..new * n)
+                .map(|c| o.imports[parent[c / n] * n + c % n])
+                .collect(),
+        });
+        Self {
+            weeks: self.weeks,
+            open: open.collect(),
+        }
+    }
 }
 
 /// Outage of supplies that nobody can store, by state and week (`state * WEEKS + week`), share of the demand served, 0 to 1; an empty
@@ -75,8 +126,7 @@ impl Disturbance {
         Self {
             shortage: vec![0.0; closed.len()],
             flood: closed,
-            outage: None,
-            foreign: None,
+            ..Self::default()
         }
     }
 
@@ -159,6 +209,13 @@ pub struct ShockState {
     /// closed.
     #[serde(default)]
     pub(super) imported: Vec<f64>,
+    /// The part of `missed` that closed transport links stopped, and the missing share of the imports of every state and product
+    /// that they and closures abroad stopped (`[transport, abroad]`, `state * products + product`), remembered like `missed`. Empty,
+    /// and absent from a save, while no link was closed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) blocked: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) late: Vec<[f64; 2]>,
     /// Direct and total loss since the disturbance began, million EUR of value added.
     pub direct_meur: f64,
     pub total_meur: f64,
@@ -184,6 +241,22 @@ pub struct Loss {
     pub firms: BTreeMap<(usize, usize), f64>,
     /// Share of the output of the season that a customer with a link to a failed firm loses, by node (`chains.rs`).
     pub customers: BTreeMap<usize, f64>,
+}
+
+impl Loss {
+    /// Adds the cost of detours to the loss of the cells that pay it, million EUR of the table by cell: it lowers their value added, at most
+    /// to nothing.
+    pub fn charge(&mut self, extra: &[f64], base: &Baseline) {
+        for (c, meur) in extra.iter().enumerate().filter(|x| *x.1 > 0.0) {
+            let season = WEEKS as f64 * base.value_added[c];
+            let meur = meur.min(season * (1.0 - self.cells[c]).max(0.0));
+            if meur > 0.0 {
+                self.cells[c] += meur / season;
+                self.parts[c][TRANSPORT] += meur;
+                self.total_meur += meur;
+            }
+        }
+    }
 }
 
 impl Baseline {
@@ -339,6 +412,8 @@ impl Baseline {
             activity: vec![1.0; self.n * self.m],
             missed: vec![0.0; self.trade.len()],
             imported: Vec::new(),
+            blocked: Vec::new(),
+            late: Vec::new(),
             direct_meur: 0.0,
             total_meur: 0.0,
         }
@@ -402,13 +477,24 @@ impl Baseline {
                     c.is_active()
                         .then(|| (f.arriving(c, *replacement), f.ordering(c)))
                 });
-        if direct_season <= 0.0 && state.is_none() && abroad.is_none() {
+        let carriage = d
+            .transport
+            .as_ref()
+            .filter(|c| c.weeks.iter().any(Option::is_some));
+        let stopped = |f: &dyn Fn(&Open) -> &Vec<f64>| {
+            carriage.is_some_and(|c| c.open.iter().any(|o| f(o).iter().any(|x| *x < 1.0)))
+        };
+        if direct_season <= 0.0 && state.is_none() && abroad.is_none() && carriage.is_none() {
             return loss;
         }
         let mut s = state.take().unwrap_or_else(|| self.undisturbed(rules));
         s.direct_meur += direct_season;
         // A save from before the causes were kept.
         s.missed.resize(self.trade.len(), 0.0);
+        if carriage.is_some() {
+            s.blocked.resize(self.trade.len(), 0.0);
+            s.late.resize(n * m, [0.0; 2]);
+        }
         let stock = self.stocks(rules);
         let imported = self.foreign.as_ref().map(|f| &f.1);
         // The stock of every imported input, in the order of `ShockState::imported`.
@@ -419,7 +505,8 @@ impl Baseline {
                 .map(|j| stock[j])
                 .collect()
         };
-        if let (Some(list), true) = (imported, abroad.is_some() && s.imported.is_empty()) {
+        let from_abroad = abroad.is_some() || stopped(&|o| &o.imports);
+        if let (Some(list), true) = (imported, from_abroad && s.imported.is_empty()) {
             s.imported = full(list);
         }
         let foreign_stocks = imported.filter(|_| !s.imported.is_empty());
@@ -429,6 +516,7 @@ impl Baseline {
         );
         for week in 0..WEEKS {
             let closed = &weeks[week % weeks.len()];
+            let open = carriage.and_then(|c| c.at(week));
             // 1. Orders of product i in state st, relative parts summed over the industries.
             let mut wanted = vec![0.0; n * m];
             let mut k = 0;
@@ -521,15 +609,33 @@ impl Baseline {
                         more > 0.0 && limit * x0 <= demand[cell].min(capacity),
                         from_abroad,
                     ) {
-                        parts[FOREIGN] += more;
-                        *loss.imports.entry((cell, i)).or_default() += more;
+                        let [late, closed] = s.late.get(st * n + i).copied().unwrap_or_default();
+                        let more = if late > 0.0 {
+                            let part = more * late / (late + closed);
+                            parts[TRANSPORT] += part;
+                            more - part
+                        } else {
+                            more
+                        };
+                        if more > 0.0 {
+                            parts[FOREIGN] += more;
+                            *loss.imports.entry((cell, i)).or_default() += more;
+                        }
                     } else if more > 0.0 && limit * x0 <= demand[cell].min(capacity) {
-                        parts[INPUT] += more;
                         let at = |r: usize| (scarce * m + r) * m + st;
+                        let blocked = |r: usize| s.blocked.get(at(r)).copied().unwrap_or(0.0);
                         let missed: f64 = (0..m).map(|r| s.missed[at(r)]).sum();
+                        let stopped: f64 = (0..m).map(blocked).sum();
+                        if stopped > 0.0 {
+                            let part = more * (stopped / missed).min(1.0);
+                            parts[TRANSPORT] += part;
+                            parts[INPUT] += more - part;
+                        } else {
+                            parts[INPUT] += more;
+                        }
                         for r in 0..m {
                             let share = if missed > 0.0 {
-                                s.missed[at(r)] / missed
+                                (s.missed[at(r)] - blocked(r)).max(0.0) / missed
                             } else {
                                 s.trade[at(r)]
                             };
@@ -547,8 +653,16 @@ impl Baseline {
             let mut got = vec![0.0; n * m];
             for i in 0..n {
                 for st in 0..m {
+                    // What a supplier of state r delivers, over what is ordered from it.
+                    let sent = |at: usize, r: usize| match open {
+                        Some(o) => fill[r * n + i] * o.home[at],
+                        None => fill[r * n + i],
+                    };
                     let g: f64 = (0..m)
-                        .map(|r| s.trade[(i * m + r) * m + st] * fill[r * n + i])
+                        .map(|r| {
+                            let at = (i * m + r) * m + st;
+                            s.trade[at] * sent(at, r)
+                        })
                         .sum();
                     got[st * n + i] = g + (1.0 - g).max(0.0) * rules.import_replacement.value;
                     let kept = if self.storable[i] {
@@ -558,7 +672,10 @@ impl Baseline {
                     };
                     for r in 0..m {
                         let at = (i * m + r) * m + st;
-                        s.missed[at] = kept * s.missed[at] + s.trade[at] * (1.0 - fill[r * n + i]);
+                        s.missed[at] = kept * s.missed[at] + s.trade[at] * (1.0 - sent(at, r));
+                        if let Some(b) = s.blocked.get_mut(at) {
+                            *b = kept * *b + s.trade[at] * (fill[r * n + i] - sent(at, r));
+                        }
                     }
                 }
             }
@@ -581,6 +698,12 @@ impl Baseline {
                     }
                 }
             }
+            for (c, x) in s.late.iter_mut().enumerate() {
+                let g = abroad.as_ref().map_or(1.0, |a| a.0[c % n]);
+                let lines = open.map_or(1.0, |o| o.imports[c]);
+                let kept = 1.0 - 1.0 / refill;
+                *x = [kept * x[0] + g * (1.0 - lines), kept * x[1] + 1.0 - g];
+            }
             // Stocks of the imported inputs: what arrives, minus use.
             if let Some(lists) = foreign_stocks {
                 let mut kf = 0;
@@ -588,7 +711,8 @@ impl Baseline {
                     for (j, list) in lists.iter().enumerate() {
                         let used = s.activity[st * n + j];
                         for (i, ..) in list {
-                            let g = abroad.as_ref().map_or(1.0, |a| a.0[*i]);
+                            let g = abroad.as_ref().map_or(1.0, |a| a.0[*i])
+                                * open.map_or(1.0, |o| o.imports[st * n + i]);
                             // What is closed abroad cannot be ordered: the arrivals are at most the open share of the normal flow.
                             let order = (1.0 + (stock[j] - s.imported[kf]) / refill).max(0.0);
                             let arrives = if g < 1.0 { order.min(g) } else { order };
@@ -604,6 +728,10 @@ impl Baseline {
             for i in 0..n {
                 for st in 0..m {
                     let at = |r: usize| (i * m + r) * m + st;
+                    let sent = |r: usize| match open {
+                        Some(o) => fill[r * n + i] * o.home[at(r)],
+                        None => fill[r * n + i],
+                    };
                     let mut sum = 0.0;
                     let change = self
                         .change
@@ -612,7 +740,7 @@ impl Baseline {
                         .map_or(change, |x| x.2);
                     for r in 0..m {
                         let t = &mut s.trade[at(r)];
-                        *t *= 1.0 + change * (fill[r * n + i] - 1.0);
+                        *t *= 1.0 + change * (sent(r) - 1.0);
                         sum += *t;
                     }
                     (0..m).for_each(|r| s.trade[at(r)] /= sum.max(1e-12));
@@ -623,18 +751,14 @@ impl Baseline {
                     for r in 0..m {
                         let d = short(r, &s.trade).max(0.0);
                         missing += d;
-                        returned += d * fill[r * n + i];
+                        returned += d * sent(r);
                     }
                     if missing <= 0.0 {
                         continue;
                     }
                     for r in 0..m {
                         let d = short(r, &s.trade);
-                        let part = if d > 0.0 {
-                            fill[r * n + i]
-                        } else {
-                            returned / missing
-                        };
+                        let part = if d > 0.0 { sent(r) } else { returned / missing };
                         s.trade[at(r)] += back * d * part;
                     }
                 }
@@ -656,7 +780,7 @@ impl Baseline {
                 .zip(&self.trade)
                 .all(|(a, b)| (a - b).abs() < 0.01);
         // The stocks of imports are full again: they are no longer followed.
-        if abroad.is_none()
+        if !from_abroad
             && imported.is_some_and(|list| {
                 s.imported
                     .iter()
@@ -666,7 +790,20 @@ impl Baseline {
         {
             s.imported.clear();
         }
-        if direct_season > 0.0 || !calm || abroad.is_some() || !s.imported.is_empty() {
+        // Nothing of a closed line is left in the stocks.
+        if carriage.is_none()
+            && s.blocked.iter().all(|x| *x < 1e-6)
+            && s.late.iter().all(|x| x[0] < 1e-6)
+        {
+            s.blocked = Vec::new();
+            s.late = Vec::new();
+        }
+        if direct_season > 0.0
+            || !calm
+            || abroad.is_some()
+            || carriage.is_some()
+            || !s.imported.is_empty()
+        {
             *state = Some(s);
         }
         loss

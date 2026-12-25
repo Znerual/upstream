@@ -66,6 +66,9 @@ pub struct Couplings {
     pub migration: Sourced<bool>,
     /// The net migration follows the simulated employment instead of GDP (needs `migration`).
     pub employment: Sourced<bool>,
+    /// Closed roads, railways and waterways stop deliveries and make them dearer (`transport/effect.rs`; needs the folder `transport/` of the
+    /// package).
+    pub transport: Sourced<bool>,
 }
 
 /// Source of the growth of potential output after the record.
