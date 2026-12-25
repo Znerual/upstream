@@ -54,6 +54,17 @@ func run(p_cases) -> void:
 	var id: String = real["links"][0]["id"]
 	main.explain.open_target("transport:" + id)
 	_check(layer.enabled and layer.highlighted == id, "transport: a link of the page Why leads to \"%s\"" % layer.highlighted)
+	# So does the story of a large closure in the newspaper.
+	layer.set_enabled(false)
+	var paper := VBoxContainer.new()
+	main.add_child(paper)
+	main.news._link(paper, "transport:" + id)
+	var link: Button = paper.get_node_or_null("Link")
+	_check(link != null and link.text == "Show on the map", "transport: no link in the newspaper")
+	if link != null:
+		link.pressed.emit()
+	_check(layer.enabled and layer.highlighted == id, "transport: the newspaper leads to \"%s\"" % layer.highlighted)
+	paper.queue_free()
 	layer.set_quiet(true)
 	_check(not layer._panel.visible and layer._drawing.visible, "transport: the panel stays while something is built")
 	layer.set_quiet(false)

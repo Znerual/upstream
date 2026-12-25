@@ -3121,7 +3121,7 @@ impl Campaign {
             }
         }
         self.finish_research(game, &mut messages);
-        let fired: Vec<String> = turn
+        let mut fired: Vec<String> = turn
             .events
             .iter()
             .filter_map(|e| match e {
@@ -3129,6 +3129,7 @@ impl Campaign {
                 _ => None,
             })
             .collect();
+        fired.extend(self.closure_news(turn.economy2.as_ref()));
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
@@ -4507,6 +4508,7 @@ mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 mod transport;
+mod transport_news;
 pub(crate) use transport::closure_word;
 pub mod trial;
 #[cfg(test)]
