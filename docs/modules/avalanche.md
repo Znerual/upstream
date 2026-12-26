@@ -166,20 +166,22 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 
 The only place to quote from; a change of the law or of the weather changes this table. Model: the law of validation 2026-12-26-01 on the package with corrected temperatures (validation 2026-12-26-11 and -37). Bulletins: the highest level of the warning services by region and day, November to April, **November 2021 to December 2023**, 37,371 region days. Level 4 stands for 4 and 5.
 
-| Figure | Model | Bulletins | Model, package before the correction |
-|---|---|---|---|
-| Region days with the same level | 56.2 % | | 56.2 % |
-| Region days at most one level apart | 97.8 % | | 97.8 % |
-| Region days at level 4 | **3.1 %** | **2.5 %** | 3.1 % |
-| Days at level 4 of the bulletins that the model finds | 71 % | | 71 % |
-| Days at level 4 of the model on which the bulletin is lower | 43 % | | 43 % |
-| Region days at level 4, Lower and Upper Austria together | 5.7 % | 2.1 % | 5.7 % |
-| the same, Lower Austria; Upper Austria | 4.2 %; 6.5 % | 1.0 %; 2.7 % | the same |
-| the same, Tyrol | 3.3 % | 3.9 % | 3.2 % |
-| Regions at level 4 on 4 February 2023, of 140 | **109** | **90** | 108 |
-| the same, Lower Austria (6 regions); Upper Austria (9) | 6; 9 | 1; 8 | the same |
-| the same, Styria (27); Tyrol (40) | 24; 32 | 14; 36 | the same |
-| Regions that reach level 4 in the winter 2022/23 | 122 | 107 | 121 |
+| Figure | Model | Bulletins |
+|---|---|---|
+| Region days with the same level | 56.2 % | |
+| Region days at most one level apart | 97.8 % | |
+| Region days at level 4 | **3.1 %** | **2.5 %** |
+| Days at level 4 of the bulletins that the model finds | 71 % | |
+| Days at level 4 of the model on which the bulletin is lower | 43 % | |
+| Region days at level 4, Lower and Upper Austria together | 5.7 % | 2.1 % |
+| the same, Lower Austria; Upper Austria | 4.2 %; 6.5 % | 1.0 %; 2.7 % |
+| the same, Tyrol | 3.3 % | 3.9 % |
+| Regions at level 4 on 4 February 2023, of 140 | **109** | **90** |
+| the same, Lower Austria (6 regions); Upper Austria (9) | 6; 9 | 1; 8 |
+| the same, Styria (27); Tyrol (40) | 24; 32 | 14; 36 |
+| Regions that reach level 4 in the winter 2022/23 | 122 | 107 |
+
+With the package before the correction of the temperatures three rows had other values: Tyrol 3.2 %, 108 regions on 4 February 2023, 121 regions in the winter 2022/23 (all rows: validation 2026-12-26-37). `frontend/scripts/danger_window_checks.gd` reads this table, so its columns and the names of its rows stay as they are.
 
 **Blind test, January to April 2024** (validation 2026-12-26-36), 15,893 region days in a mild half winter, never used before: the same level on **55 %**, at most one level apart on 98 %, level 4 on 0.5 % in the model and in the bulletins, but only 24 of 81 days at level 4 on the right region and day (30 %; 69 % false alarms). "About 56 %" for the past winters may stay; nothing in the test supports a higher figure, and no view may say that level 4 is found reliably.
 
