@@ -555,6 +555,7 @@ fn travellers_on_a_closed_road_and_the_save_goes_on() {
         }
     }
     assert!(hours > 0.0, "no closure reached the travellers");
+    travel_in_the_report_and_the_newspaper(&c, &g);
     let (_, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
     let (mut c2, mut g2) = play(true);
     saved.restore(&mut c2, &mut g2).unwrap();
@@ -564,6 +565,44 @@ fn travellers_on_a_closed_road_and_the_save_goes_on() {
     }
     assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
     std::fs::remove_dir_all(&package).unwrap();
+}
+
+/// A large loss of time has a line in the season report, and a new line of the plans its story in the season it opens.
+fn travel_in_the_report_and_the_newspaper(c: &Campaign, g: &Game) {
+    use crate::calendar::Date;
+    let o = c.last().unwrap();
+    let mut report = o.turn.economy2.clone().unwrap();
+    let r = report.passengers.as_mut().unwrap();
+    assert!(!r.trouble.is_empty());
+    (r.closure_hours, r.slow_hours, r.fault_hours) = (0.4, 2.0, 0.1);
+    assert!(c.travel_message(Some(&report)).is_none(), "a usual winter");
+    report.passengers.as_mut().unwrap().slow_hours = 4.0;
+    let text = c.travel_message(Some(&report)).unwrap().text;
+    assert!(text.contains("4.5 million hours") && text.contains("slow lines"));
+    let date = |year, month| Date {
+        year,
+        month,
+        day: 1,
+    };
+    assert!(c.opening_news(Some(&report), date(1990, 3)).is_empty());
+    let ids = c.opening_news(Some(&report), date(1989, 12));
+    assert_eq!(ids, ["opening:A-B"]);
+    report.passengers = None;
+    assert!(c.travel_message(Some(&report)).is_none());
+    assert!(c.opening_news(Some(&report), date(1989, 12)).is_empty());
+    let page = super::news::FrontPage {
+        year: 1990,
+        season: crate::calendar::Season::Winter,
+        ids,
+    };
+    let story = c.opening_story("opening:A-B", &page, true).unwrap();
+    assert!(story.story.contains("90 km") && story.story.contains("54 minutes"));
+    assert_eq!(
+        (story.date.as_str(), story.link.as_str()),
+        ("1989-12-14", "travel:rail:A-B")
+    );
+    assert_eq!(c.news_headline("opening:A-B").unwrap(), story.headline);
+    assert!(c.news_headline("opening:none").is_none() && c.news_story(g, "opening:A-B").is_none());
 }
 
 /// The newspaper tells of the season just played when its closures cost much, and only in the years of the simulation.

@@ -7,7 +7,7 @@
 //! - The travel of the years before the base year grows too slowly against the record.
 //! - A fault on a single line is drawn, not predicted.
 
-use super::network::{RAIL, Use, taken};
+use super::network::{Line, RAIL, Use, taken};
 use super::{Drivers, Input, Passengers, State};
 
 /// Seasons that [`State::past`] keeps: the last one and those back to the same season of the year before.
@@ -25,6 +25,8 @@ pub struct LineView<'a> {
     pub km: f64,
     pub abroad: bool,
     pub open: bool,
+    /// It opened after the base year: no count stands behind its load, and a view shows a range.
+    pub new: bool,
     /// The load of the base year is a count; else a rule filled it.
     pub counted: bool,
     /// Persons a day in both directions, of the matrix: without travellers from abroad.
@@ -91,6 +93,7 @@ impl Passengers {
                     km: l.km,
                     abroad: l.abroad,
                     open,
+                    new: self.is_new(l),
                     counted: l.counted,
                     persons: s.load[i],
                     light,
@@ -105,6 +108,24 @@ impl Passengers {
                 }
             })
             .collect()
+    }
+
+    fn is_new(&self, l: &Line) -> bool {
+        let base = self.rules.demand.base_year.get();
+        l.opens.is_some_and(|(year, _)| year > base)
+    }
+
+    /// The lines at home that open with a season.
+    pub fn opened_in(&self, year: i32, season: u32) -> Vec<&Line> {
+        let lines = self.network.lines.iter();
+        lines
+            .filter(|l| !l.abroad && l.opens == Some((year, season)))
+            .collect()
+    }
+
+    /// The line `id` with the season of its opening.
+    pub fn line(&self, id: &str) -> Option<&Line> {
+        self.network.lines.iter().find(|l| l.id == id)
     }
 
     /// Why the travel of the last season differs from that of a year before; `None` in the first year. `year` and `season` of the last season.

@@ -284,10 +284,6 @@ msgid "measured"
 msgstr "gemessen"
 
 #: regions/common/explain.toml
-msgid "estimate"
-msgstr "Schätzung"
-
-#: regions/common/explain.toml
 msgid "records"
 msgstr "Aufzeichnungen"
 
@@ -1776,6 +1772,82 @@ msgid "Other closures, each with a smaller cost: {n}."
 msgstr "Weitere Sperren mit jeweils geringeren Kosten: {1}."
 
 #: regions/common/explain.toml
+msgid "Travel"
+msgstr "Reisen"
+
+#: regions/common/explain.toml
+msgid "Why people travel more or less than a year ago"
+msgstr "Warum die Menschen mehr oder weniger unterwegs sind als vor einem Jahr"
+
+#: regions/common/explain.toml
+msgid "All journeys of the season together were {n} billion km long, {share} % against the same season a year ago. The simulation sets one cause after the other back to its value of a year ago; what then changes is the part of this cause. Two tests of the simulation failed: railway travel grew by 18 % from 2019 to 2024 in it and by 13 % in the record, and from 2019 to 2023, with the cheap yearly ticket, by 21 % against 9 %. So the parts of prices and trains are probably too large on the railway."
+msgstr "Alle Wege der Saison zusammen waren {1} Milliarden km lang, {2} % gegenüber derselben Saison des Vorjahres. Die Simulation setzt eine Ursache nach der anderen auf ihren Wert vor einem Jahr zurück; was sich dann ändert, ist der Anteil dieser Ursache. Zwei Tests der Simulation sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 18 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %. Die Anteile von Preisen und Zügen sind bei der Bahn daher vermutlich zu groß."
+
+#: regions/common/explain.toml
+msgid "{n} billion km (a year ago {before})"
+msgstr "{1} Milliarden km (vor einem Jahr {2})"
+
+#: regions/common/explain.toml
+msgid "{n} million km: car {car}, railway {rail}, other {other}"
+msgstr "{1} Millionen km: Auto {2}, Bahn {3}, andere {4}"
+
+#: regions/common/explain.toml
+msgid "By car"
+msgstr "Mit dem Auto"
+
+#: regions/common/explain.toml
+msgid "By railway"
+msgstr "Mit der Bahn"
+
+#: regions/common/explain.toml
+msgid "By other public transport"
+msgstr "Mit anderem öffentlichem Verkehr"
+
+#: regions/common/explain.toml
+msgid "People and jobs"
+msgstr "Menschen und Arbeitsplätze"
+
+#: regions/common/explain.toml
+msgid "Income"
+msgstr "Einkommen"
+
+#: regions/common/explain.toml
+msgid "Prices of fuel and tickets"
+msgstr "Preise von Treibstoff und Fahrkarten"
+
+#: regions/common/explain.toml
+msgid "Trains offered in the country"
+msgstr "Angebot an Zügen im Land"
+
+#: regions/common/explain.toml
+msgid "New lines, and other travel times through the traffic"
+msgstr "Neue Strecken und andere Fahrzeiten durch den Verkehr"
+
+#: regions/common/explain.toml
+msgid "More journeys with more income"
+msgstr "Mehr Wege bei mehr Einkommen"
+
+#: regions/common/explain.toml
+msgid "Choice of the way to travel by time and price"
+msgstr "Wahl des Verkehrsmittels nach Zeit und Preis"
+
+#: regions/common/explain.toml
+msgid "More railway journeys with more trains"
+msgstr "Mehr Bahnfahrten bei mehr Zügen"
+
+#: regions/common/explain.toml
+msgid "How fast people react to a change"
+msgstr "Wie schnell die Menschen auf eine Änderung reagieren"
+
+#: regions/common/explain.toml
+msgid "Slower roads in dense traffic"
+msgstr "Langsamere Straßen im dichten Verkehr"
+
+#: regions/common/explain.toml
+msgid "Slower trains on a full line"
+msgstr "Langsamere Züge auf voller Strecke"
+
+#: regions/common/explain.toml
 msgid "Danger level 4 in the simulation"
 msgstr "Gefahrenstufe 4 in der Simulation"
 
@@ -2374,10 +2446,6 @@ msgstr "Ausgezeichnet"
 #: regions/common/modes.toml
 msgid "Safe water for nearly everyone, living rivers, sound finances and a voice abroad."
 msgstr "Sicheres Wasser für fast alle, lebendige Flüsse, gesunde Finanzen und eine Stimme im Ausland."
-
-#: regions/common/modes.toml
-msgid "Good"
-msgstr "Gut"
 
 #: regions/common/modes.toml
 msgid "The country's water is in better shape than history left it."

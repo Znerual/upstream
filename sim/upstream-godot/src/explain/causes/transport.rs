@@ -292,7 +292,7 @@ fn line_key(mode: Mode) -> &'static str {
 }
 
 /// Key of the kind of evidence of a rule, and whether its source calls the value provisional.
-fn kind<T>(rule: &Sourced<T>) -> (&'static str, bool) {
+pub(super) fn kind<T>(rule: &Sourced<T>) -> (&'static str, bool) {
     let provisional = rule.source.to_lowercase().contains("provisional");
     (status_key(rule.status), provisional)
 }

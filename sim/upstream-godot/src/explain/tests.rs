@@ -126,6 +126,7 @@ fn every_key_of_the_code_is_in_the_table() {
         include_str!("causes/outage.rs"),
         include_str!("causes/prices.rs"),
         include_str!("causes/transport.rs"),
+        include_str!("causes/travel.rs"),
         include_str!("balance.rs"),
         include_str!("fog.rs"),
         include_str!("mod.rs"),
@@ -148,6 +149,7 @@ fn every_key_of_the_code_is_in_the_table() {
             "limit",
             "origin",
             "transport",
+            "travel",
             "avalanche",
             "evidence",
         ]
@@ -732,6 +734,43 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     assert!(page.evidence[2].0.contains("15 cm"));
     // Without the links in the game there is no page.
     assert!(cause(&ctx, "transport").is_none());
+}
+
+/// The travel against a year ago: the largest cause first, parts with their sign, and what the rules rest on.
+#[test]
+fn the_travel_of_a_year_has_a_page_with_its_causes() {
+    use upstream_game::economy2::passengers::{rules, view::Change};
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "travel",
+    };
+    let rules = rules::parse(include_str!("../../../../regions/common/passengers.toml")).unwrap();
+    let change = Change {
+        now: [22.0, 3.2, 3.0],
+        before: [21.8, 3.3, 3.0],
+        income: [0.3, 0.02, 0.01],
+        prices: [-0.1, -0.12, -0.01],
+        ..Change::default()
+    };
+    let page = b.travel(&change, &rules);
+    assert!(page.text.contains("28.2") && page.text.contains("+0.4 %"));
+    // Known failures of the model stand on the page.
+    assert!(page.text.contains("18 %") && page.text.contains("21 %"));
+    assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
+    assert_eq!(page.links.len(), 5);
+    assert_eq!(page.links[0].text, "Income");
+    assert!(page.links[0].value.starts_with("+330 million km: car +300"));
+    assert_eq!(page.links[0].share, Some(1.0));
+    assert!(page.links[1].share.unwrap() < -0.6);
+    let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
+    assert_eq!(
+        evidence[..3],
+        ["set for the game", "estimated", "from the literature"]
+    );
+    // Without the coupling there is no page.
+    assert!(cause(&ctx, "travel").is_none());
 }
 
 /// A season with danger level 4: the day with most regions at it, the reasons, and that it is no official bulletin.

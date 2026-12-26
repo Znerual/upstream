@@ -13,14 +13,16 @@ const Parts := preload("res://scripts/panel_parts.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Market := preload("res://scripts/market.gd")
 const Trade := preload("res://scripts/trade.gd")
+const Travel := preload("res://scripts/travel.gd")
 
 ## Tabs in their order; `tabs` gives those of the running game.
-const TABS := ["overview", "states", "industries", "trade", "firms", "market"]
+const TABS := ["overview", "states", "industries", "trade", "travel", "firms", "market"]
 const TEXTS := {
 	"overview": "Overview",
 	"states": "States",
 	"industries": "Industries",
 	"trade": "Trade",
+	"travel": "Travel this season",
 	"firms": "Firms",
 	"market": "Market",
 }
@@ -228,6 +230,16 @@ func _read(what: String) -> Dictionary:
 				Language.add_names(places)
 			"transport_detours":
 				_cache[what] = api.economy_transport_detours()
+			"travel":
+				_cache[what] = api.economy_travel()
+			"travel_lines":
+				_cache[what] = api.economy_travel_lines()
+				var ends := PackedStringArray()
+				for l in _cache[what].get("lines", []):
+					ends.append_array([l["from"], l["to"]])
+				Language.add_names(ends)
+			"travel_change":
+				_cache[what] = api.economy_travel_change()
 			"chain_losses":
 				_cache[what] = api.economy_chain_losses()
 				Language.add_names(PackedStringArray((_cache[what]["firms"] + _cache[what]["closed"]).map(func(f): return f["name"])))
@@ -288,6 +300,8 @@ func fill(p_panels, window: VBoxContainer) -> void:
 			_fill_industries(body)
 		"trade":
 			_trade.fill(self, body)
+		"travel":
+			Travel.fill(self, body)
 		"firms":
 			_fill_firms(body)
 		"market":

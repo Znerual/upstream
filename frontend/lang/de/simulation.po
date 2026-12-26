@@ -1099,6 +1099,42 @@ msgstr "Die Strecke war über mehr als eine Jahreszeit gesperrt (Tage insgesamt:
 msgid "The long closure is over"
 msgstr "Die lange Sperre ist zu Ende"
 
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "slow lines"
+msgstr "langsame Strecken"
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "closed lines"
+msgstr "gesperrte Strecken"
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "broken rails"
+msgstr "gebrochene Schienen"
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "Travellers lost about {all:.1} million hours in the simulation this season, most of them through {}. The largest loss: {from} – {to}."
+msgstr "Reisende haben in der Simulation in dieser Saison etwa {1} Millionen Stunden verloren, die meisten durch {2}. Der größte Verlust: {3} – {4}."
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "New railway line between {from} and {to}"
+msgstr "Neue Bahnstrecke zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "The first trains run on the new line"
+msgstr "Die ersten Züge fahren auf der neuen Strecke"
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "The line is about {km:.0} km long, and the fastest trains need about {minutes:.0} minutes. How many people will use it is uncertain: in one of two tests on new lines the simulation was far too high. The map therefore shows a range."
+msgstr "Die Strecke ist etwa {1} km lang, und die schnellsten Züge brauchen etwa {2} Minuten. Wie viele Menschen sie benutzen werden, ist unsicher: In einem von zwei Tests mit neuen Strecken lag die Simulation viel zu hoch. Die Karte zeigt darum eine Spanne."
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "People may choose the railway more often between places on this line."
+msgstr "Zwischen Orten an dieser Strecke können mehr Menschen die Bahn wählen."
+
+#: sim/upstream-godot/src/actions/travel_news.rs
+msgid "building plans of the railway; the travel is simulated"
+msgstr "Baupläne der Bahn; der Verkehr ist simuliert"
+
 #: sim/upstream-godot/src/actions/trial.rs
 msgid "Flood damage"
 msgstr "Hochwasserschaden"

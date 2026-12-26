@@ -453,7 +453,7 @@ func _link(parent: Control, link: String) -> void:
 	elif kind == "window":
 		text = {"law": "To the laws", "food": "To the food supply"}[target]
 		go = explain.open_target.bind(link)
-	elif kind == "transport":
+	elif kind in ["transport", "travel"]:
 		# The name of the line holds a ":" itself.
 		if explain.transport == null or not explain.transport.available():
 			return
