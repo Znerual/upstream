@@ -180,6 +180,8 @@ The only place to quote from; a change of the law or of the weather changes this
 | the same, Lower Austria (6 regions); Upper Austria (9) | 6; 9 | 1; 8 |
 | the same, Styria (27); Tyrol (40) | 24; 32 | 14; 36 |
 | Regions that reach level 4 in the winter 2022/23 | 122 | 107 |
+| January to April 2024, never used before: region days with the same level | 54.9 % | |
+| January to April 2024: days at level 4 of the bulletins, and those of them that the model finds | 24 | 81 |
 
 With the package before the correction of the temperatures three rows had other values: Tyrol 3.2 %, 108 regions on 4 February 2023, 121 regions in the winter 2022/23 (all rows: validation 2026-12-26-37). `frontend/scripts/danger_window_checks.gd` reads this table, so its columns and the names of its rows stay as they are.
 
@@ -225,8 +227,8 @@ basin is identical with and without the model. Release: the return period of a G
 - Regions that share a unit and height band share its snow, so neighbours differ less than in a bulletin (section 20).
 - The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
-- Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 71 % of its region days, with 43 % false alarms. It is too frequent (3.1 against 2.5 % of the region days), most of all in **Lower and Upper Austria** (5.7 against 2.1 %): the drift there is far larger than where the law was fitted, and the law does not know what snowfall a region is used to. A correction failed its test (section 22).
-- **Blind test, January to April 2024:** 55 % of the region days have the same level, as many as with the law before; level 4 is found on 30 % of its few days. Level 3 is too frequent there, 25 against 15 % of the region days.
+- Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 71 % of its region days, with 43 % false alarms. It is too frequent (3.1 against 2.5 % of the region days), most of all in **Lower and Upper Austria** (5.7 against 2.1 %): the drift there is far larger than where the law was fitted, and the law does not know what snowfall a region is used to. A correction failed two tests and was dropped for good (sections 22 and 24).
+- **Blind test, January to April 2024:** 55 % of the region days have the same level, as many as with the law before; level 4 is found on 30 % of its few days. Level 3 is too frequent there, 25 against 15 % of the region days. The protocol for a correction is section 25 of the research; nothing is fitted yet.
 - On the first day on which the bulletin leaves level 4, 18 % of the regions stay at it. In Tyrol 60 % of the days at level 4 are found.
 - The law follows the present practice of the services. The bulletins of the 1990s gave the levels 3 and 4 more often, so in winters before about 2006 the level is lower than the bulletin was.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.

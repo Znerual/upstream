@@ -1190,3 +1190,104 @@ Whatever comes out, no law is changed in this round, and the winter 2023/24 is s
 **Second run, corrected weather, for information.** The same verdicts, criterion by criterion. 118 of 16,940 levels differ (0.7 %). Same level: before 54.6, merged 54.7, candidate 52.5 %. Merged: 30 % of the days at level 4 found, 70 % false alarms, 18 % of the regions kept too long (before 47 %). In 2023 the correction is a constant shift by unit and month, so the way of the second run is exact for the units with SPARTACUS.
 
 **Decision.** By the protocol the present law stays. No law is changed in this round. The winter 2023/24 is spent as a test.
+
+**The candidate for the northern rim is dropped for good** (decision of 2026-12-26). It failed twice on ratings that it had not seen: in section 22 by the same level over all regions, here by the same level over all regions and in Styria. It never was in the game, neither in the Rust model nor as an option of the region tables, so no level and no save changes. Its features and its judgement were removed from `pipeline/avalanche_blind.py`; the script of the test is that of commit 916d4796, and the frozen `laws.json` keeps the candidate as a record. The excess of level 4 in Lower and Upper Austria (5.7 against 2.1 % of the region days from November 2021 to December 2023) stays as a known limit.
+
+## 25. Level 3 too frequent, level 4 on the wrong days: data of winter 2024/25 and protocol fixed before any fit
+
+Status: protocol only. Nothing has been fitted, and no danger level after April 2024 has been looked at.
+
+### What is known, from winters that are spent
+
+The law of the game against the bulletins, November 2021 to December 2023 (levels before the correction of the temperatures) and January to April 2024 (levels of the frozen run). No fit.
+
+| | Region days | Level 3 or 4: model; bulletin | Bulletin 2, model 3 | Bulletin 3, model 3 |
+|---|---|---|---|---|
+| Nov 2021 to Dec 2023, all | 37,371 | 32; 24 % | 28 % | 67 % |
+| the same, Tyrol | 10,960 | 39; 36 % | 28 % | 63 % |
+| the same, Salzburg | 5,852 | 40; 21 % | 36 % | 78 % |
+| the same, Carinthia | 7,451 | 25; 15 % | 26 % | 72 % |
+| the same, Styria | 7,104 | 22; 13 % | 22 % | 72 % |
+| Jan to Apr 2024, all | 15,893 | 26; 15 % | 27 % | 55 % |
+| the same, Tyrol | 4,840 | 34; 22 % | 32 % | 52 % |
+
+- **The excess of level 3 is not new.** It was there in the winters before, 8.7 points, and is 10.4 points in 2024. More than a quarter of the days at level 2 are given level 3.
+- **It is larger outside Tyrol**, where the law was not fitted, except in 2024. In Vorarlberg the model had less of level 3 and 4 than the bulletins until 2023. A limit moved on Tyrol alone can therefore correct only a part of it.
+- **It is not a fault of April.** The largest excess is in January 2024 (42 against 16 %) and April 2022 (23 against 2 %); in April 2023 and 2024 the shares nearly agree although the days do not.
+- **Level 4:** all 57 days missed in 2024 have level 3 in the model. On 22 of them the model gives level 4 one day later, on none one day earlier. All 22 belong to one storm: on 23 February 2024 the bulletins have 39 regions at level 4 and the model 2, a day later both have 28. In the winters before there is no such delay (of 274 missed days, 56 a day later and 48 a day earlier). The delay is a hint from one storm, not a finding.
+
+### Data of the winter 2024/25
+
+| | State on 2026-12-26 |
+|---|---|
+| Ratings, 1 November 2024 to 30 April 2025 | **complete:** 181 of 181 daily files, all seven services. About 18,100 region days have a rating, none of them in November. By state: Tyrol 5,800, Carinthia 3,595, Salzburg 3,093, Styria 2,871, Vorarlberg 1,297, Upper Austria 1,088, Lower Austria 364. The region codes are those of 2024 but for one in Upper Austria (AT-04-09), which has no rating of its own any more |
+| SPARTACUS 2025 and 2026 | on the server (HEAD requests only) |
+| ERA5-Land, hourly at single nodes | the catalogue gives the period from 1950 to December 2026; needs the key |
+| Weather of January to May 2024 | already in main (`nodes-2024`, `austria-2024`) |
+| Winter 2025/26 | also on the server, by samples of six days; not downloaded |
+
+*How the ratings were checked.* The 181 files were downloaded to `data/logs/avalanche/raw/eaws-ratings-2025/` of the working copy `upstream-avalanche`, and a script counted for which regions an entry exists. It had to open the files for that; it printed no level and stored none. The hash of the files (SHA-256 over the lines `<date> <SHA-256 of the file>`) is `4c3b32425788cfb743ba8f6dbc29bfea87962c91ca20ea340f2d68cd84774ebb`. One file of this winter, 14 January 2025, had been downloaded earlier as an example for the region codes; it was not compared with the model.
+
+**Commands**, in the main working copy. Each needs to run once. One request covers both winters, because the rule below may need the second. May 2024 is in `nodes-2024` as well and checks that the data are the same.
+
+```
+uv run --project pipeline python -I pipeline/era5land_points.py data/processed/austria/units-50/labels data/raw/era5land/nodes-2026 \
+    --dates 2024-05-01/2026-05-31 --nodes docs/research/avalanche-2024/nodes.txt --workers 4
+uv run --project pipeline python -I pipeline/spartacus_download.py data/raw/spartacus/austria-2026 --full --years 2025-2026
+```
+
+### What may be fitted, and on what
+
+- **Fit: Tyrol only**, 1994 to 2020 as before and now also November 2021 to April 2024. The licence allows no more: the ratings of the other services are excluded from the open licence of the page and are marked "not to be shipped or used for a fit" in `CREDITS.md`.
+- **The other services, November 2021 to April 2024: for the diagnosis above only.** They choose no variant and set no limit.
+- **Test: all services, winter 2024/25.** No part of it is used for a fit or a choice.
+- The weather is that of the game with corrected temperatures, in the fit and in the test. The weather of January 2024 to the end of the test is built with the same correction. As a check, the new weather has to agree with the package in December 2023, and the present law has to give the levels of the game there.
+
+### The two steps
+
+Each has few variants, fixed here. **Choice:** each of the three winters 2021/22 to 2023/24 is left out in turn, Tyrol only; the variant with the most region days at the same level in the winters left out wins. A step in which no variant beats the present law there is given up without a test.
+
+*Step A, level 3.*
+
+1. The limits between levels 1, 2 and 3 set anew by the shares in Tyrol from November 2021 to April 2024; weights as they are.
+2. The same, by the shares from 2006 to 2020 and November 2021 to April 2024 together.
+3. Weights fitted again with the added winters, limits as in 2.
+
+*Step B, level 4*, on top of A if A was not given up. Only the law of its own for level 4 changes; its limit is set by the share of level 4 in Tyrol, 2006 to 2020 and the added winters.
+
+1. The weights of this law fitted again with the added winters.
+2. The same with one more feature, the root of the snowfall of the next day (the bulletin is a forecast and may name a storm a day ahead). For B the variant with more days at level 4 found in the winters left out wins, if its share of false alarms is not higher than now.
+
+If B2 wins and passes, the level of a day would need the weather of the next. How the last day of a season gets it has to be settled before it enters the game.
+
+### Test, once
+
+Frozen by commit before it: the chosen laws, their hashes, the script with the criteria, and the hash of the ratings above.
+
+**Period.** 1 November 2024 to 30 April 2025. The script first counts, without the model, the region days at level 4 in the bulletins. If there are fewer than 60, or if they lie on fewer than 4 days, the winter 2025/26 is added to the period for all criteria. Only this count decides, before any level of the model is compared, and there is no second extension. If the winter 2025/26 is not needed, it stays unseen for a later test.
+
+*Step A against the present law.* It passes when all hold:
+
+| | Criterion | Judged with at least |
+|---|---|---|
+| A1 | Level 3 or 4: distance of the share from that of the bulletins falls by at least a third | an excess of 2 points with the present law |
+| A2 | The distance falls in at least 90 % of 2,000 samples of five-day blocks | the same |
+| A3 | Same level, all regions: at least 1 point more | 5,000 region days |
+| A4 | Days at level 3 or 4 in the bulletins that the model has at 3 or 4: at most 5 points fewer | 500 such days |
+| A5 | Same level in no state more than 1 point lower | states with 1,000 region days |
+
+*Step B against the law before it (A if A passes, else the present law).* It passes when all hold:
+
+| | Criterion | Judged with at least |
+|---|---|---|
+| B1 | Days at level 4 found: at least 5 points more | 60 region days at level 4 on 4 days |
+| B2 | More of them found in at least 80 % of the samples of five-day blocks | the same |
+| B3 | False alarms at level 4: share not higher | the same, and 30 region days at level 4 in the model |
+| B4 | Regions kept at 4 on the first day on which the bulletin leaves it: at most 3 points more | 30 such regions |
+| B5 | Same level, all regions: at most 0.5 points lower | 5,000 region days |
+
+A failed criterion fails the step; without a failure, one that could not be judged leaves the step open, and the law before it stays. If A fails, B is tested on the present law; both versions of B are therefore frozen beforehand. The steps are judged apart, so a winter without level 4 can still decide A.
+
+**How many criteria can be judged.** In the last test six of ten could not. Expected now, from the counts of the ratings and the shares of the spent winters: about 2,700 to 4,300 region days at level 3 or 4 (15 to 24 % of 18,100), so A1 to A5 can all be judged unless the present law has no excess; that would be an answer as well. For level 4, 0.5 to 2.5 % would be 90 to 450 region days; the limit falls from 100 to 60 days, and the second winter is the reserve. No criterion looks at Lower and Upper Austria alone. The lower limit has a price: 60 region days on 4 days are one or two storms, and B1 then rests on them. B2 is there for that reason.
+
+**What to expect.** A can fail at A1, because Tyrol has the smaller part of the excess. If it does, the excess outside Tyrol cannot be corrected without ratings that the licence keeps out of a fit. B is the weaker attempt: its cause is not known, and the delay was seen in one storm.

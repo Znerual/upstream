@@ -169,12 +169,16 @@ func _figures() -> void:
 	var same: Array = table.get("Region days with the same level", ["", ""])
 	var high: Array = table.get("Region days at level 4", ["", ""])
 	var lower: Array = table.get("the same, Lower Austria (6 regions); Upper Austria (9)", ["", ""])
-	if "" in [same[0], high[0], high[1], lower[0], lower[1]]:
+	var unseen: Array = table.get("January to April 2024, never used before: region days with the same level", ["", ""])
+	var found: Array = table.get("January to April 2024: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
+	if "" in [same[0], high[0], high[1], lower[0], lower[1], unseen[0], found[0], found[1]]:
 		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
 		return
 	var share := "about %.0f %% of days" % float(same[0])
 	for text in [DangerPanel.SKILL, DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE, DangerPanel.IN_SHORT_DAMAGE, DangerPanel.IN_SHORT_BOTH]:
 		_check(text.contains(share), "danger: \"%s\" does not say %s" % [text, share])
+	for part in ["about %.0f %% of the days" % float(unseen[0]), "only %s of the %s days at level 4" % found]:
+		_check(DangerPanel.UNSEEN.contains(part), "danger: the details do not say \"%s\"" % part)
 	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
 	_check(rules.count(share) == 4, "danger: the page Why does not say %s" % share)
 	for part in ["on %s of the days" % high[0], "against %s in" % high[1], "to all %s regions of Lower Austria, the bulletin to %s." % [lower[0].get_slice(";", 0), lower[1].get_slice(";", 0)]]:
@@ -194,7 +198,7 @@ func _forget(layer) -> void:
 ## What the panel says in every state.
 func _look(layer, state: String) -> void:
 	var words := _words(layer)
-	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
+	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.UNSEEN, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
 		_check(_has(words, text), "danger, %s: \"%s\" is missing" % [state, text])
 
 
