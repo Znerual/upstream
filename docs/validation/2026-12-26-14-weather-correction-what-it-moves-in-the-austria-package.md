@@ -14,7 +14,7 @@ Before: the package of 2026-12-23; after: the package of 2026-12-26. Its weather
 | **Glacier area 2015, km² (survey 310)** | 365 | 374 | **fit the factors again** |
 | Region days of the avalanche model with the same level, 1961-2023 | | 99.4 % | table to be computed again |
 
-**Snow.** No snow record of the whole country is in the repository, so only the change is known: units covered in part or abroad, up to 43 days more or 42 days fewer with snow a year (table of entry 2026-12-26-11). This is a change of the model, not a check of it.
+**Snow.** No snow record of the whole country is in the repository, so only the change is known: in the units of the table of entry 2026-12-26-11 up to 43 days more or 42 days fewer with snow a year. This is a change of the model, not a check of it.
 
 **Heat and cold on the lines.** The limits of entry 2026-12-26-02 (24.1 °C for heat) were fitted on 1961-1992. A new fit gives 24.0 °C and would raise the held-out days from 8.4 to 8.9, further from the record of 6.5. The mean error by station falls with the old limit from 2.8 to 2.7 days. Nothing was refitted.
 

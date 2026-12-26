@@ -17,6 +17,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use upstream_sim::basin::{self, AquiferParams, Basin, BasinParams, Karst, UnitGeometry};
 use upstream_sim::boundary::{self, BoundaryInflow, BoundaryInflows};
@@ -711,46 +712,9 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         ));
     }
     fs::write(&out, text).map_err(|e| format!("{out}: {e}"))?;
-    // The same assignment as parameter zones of the units folder, the form the game package takes
-    // (`upstream_godot::package`): zones.csv, unit_zones.csv, zones/<donor>.txt, and the basin-wide
-    // params-basin-karst.txt.
     // The pattern level of every set (empty: the mean over its units) and its velocity reference
     // area; the game applies both as `country run` does.
     let levels = pattern_levels(units_dir, &net, donors, options)?;
-    fs::create_dir_all(format!("{units_dir}/zones")).map_err(|e| e.to_string())?;
-    let mut zones = String::from(
-        "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,aquifer_log10_k_min,\
-         aquifer_log10_k_max,aquifer_porosity_min,aquifer_porosity_max,velocity_reference_km2\n",
-    );
-    for (d, level) in donors.iter().zip(&levels) {
-        if d.zone.is_some() && !std::path::Path::new(&d.params).exists() {
-            continue;
-        }
-        let file = format!("zones/{}.txt", d.name);
-        fs::copy(&d.params, format!("{units_dir}/{file}"))
-            .map_err(|e| format!("{}: {e}", d.params))?;
-        let text = |v: Option<f64>| v.map_or(String::new(), |x| format!("{x}"));
-        let (lk, por, k0, k1, p0, p1) = (
-            text(level.map(|l| l.log10_conductivity_ms)),
-            text(level.map(|l| l.porosity)),
-            text(level.and_then(|l| l.log10_range).map(|r| r.0)),
-            text(level.and_then(|l| l.log10_range).map(|r| r.1)),
-            text(level.and_then(|l| l.porosity_range).map(|r| r.0)),
-            text(level.and_then(|l| l.porosity_range).map(|r| r.1)),
-        );
-        zones.push_str(&format!(
-            "{},{file},{},{lk},{por},{k0},{k1},{p0},{p1},{}\n",
-            d.name,
-            if d.hargreaves { "hargreaves" } else { "pm" },
-            d.velocity_reference_km2
-        ));
-    }
-    fs::write(format!("{units_dir}/zones.csv"), zones).map_err(|e| e.to_string())?;
-    let mut map = String::from("unit,zone\n");
-    for (u, &k) in assigned.iter().enumerate() {
-        map.push_str(&format!("{u},{}\n", donors[k].name));
-    }
-    fs::write(format!("{units_dir}/unit_zones.csv"), map).map_err(|e| e.to_string())?;
     // Basin-wide parameters (frozen ground, the glacier layer's melt and rain/snow partition): the
     // donor named by `--basin-params` (the glacier donor), else the zone of most units.
     let most = match options.0.get("basin-params") {
@@ -775,10 +739,69 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
             basin_text.push_str("local_store = 1\n");
         }
     }
-    fs::write(format!("{units_dir}/params-basin-karst.txt"), basin_text)
-        .map_err(|e| e.to_string())?;
-    println!("wrote {out} and the parameter zones in {units_dir}");
+    let folder = write_parameter_zones(&out, donors, &levels, &assigned, &basin_text)?;
+    println!(
+        "wrote {out} and the parameter zones in {}",
+        folder.display()
+    );
     Ok(())
+}
+
+/// Writes the assignment as parameter zones, the form the game package takes (`upstream_godot::package`):
+/// zones.csv, unit_zones.csv, zones/<donor>.txt, and the basin-wide params-basin-karst.txt. They go beside the
+/// table `out`: into the units folder in the build of a country, where the export reads them, and nowhere near it in
+/// a trial that writes its table elsewhere. Returns the folder.
+fn write_parameter_zones(
+    out: &str,
+    donors: &[DonorSpec],
+    levels: &[Option<basin::PatternLevel>],
+    assigned: &[usize],
+    basin_text: &str,
+) -> Result<PathBuf, String> {
+    let folder = Path::new(out)
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+    let write = |name: &str, text: &str| {
+        let path = folder.join(name);
+        fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    fs::create_dir_all(folder.join("zones")).map_err(|e| e.to_string())?;
+    let mut zones = String::from(
+        "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,aquifer_log10_k_min,\
+         aquifer_log10_k_max,aquifer_porosity_min,aquifer_porosity_max,velocity_reference_km2\n",
+    );
+    for (d, level) in donors.iter().zip(levels) {
+        if d.zone.is_some() && !std::path::Path::new(&d.params).exists() {
+            continue;
+        }
+        let file = format!("zones/{}.txt", d.name);
+        fs::copy(&d.params, folder.join(&file)).map_err(|e| format!("{}: {e}", d.params))?;
+        let text = |v: Option<f64>| v.map_or(String::new(), |x| format!("{x}"));
+        let (lk, por, k0, k1, p0, p1) = (
+            text(level.map(|l| l.log10_conductivity_ms)),
+            text(level.map(|l| l.porosity)),
+            text(level.and_then(|l| l.log10_range).map(|r| r.0)),
+            text(level.and_then(|l| l.log10_range).map(|r| r.1)),
+            text(level.and_then(|l| l.porosity_range).map(|r| r.0)),
+            text(level.and_then(|l| l.porosity_range).map(|r| r.1)),
+        );
+        zones.push_str(&format!(
+            "{},{file},{},{lk},{por},{k0},{k1},{p0},{p1},{}\n",
+            d.name,
+            if d.hargreaves { "hargreaves" } else { "pm" },
+            d.velocity_reference_km2
+        ));
+    }
+    write("zones.csv", &zones)?;
+    let mut map = String::from("unit,zone\n");
+    for (u, &k) in assigned.iter().enumerate() {
+        map.push_str(&format!("{u},{}\n", donors[k].name));
+    }
+    write("unit_zones.csv", &map)?;
+    write("params-basin-karst.txt", basin_text)?;
+    Ok(folder)
 }
 
 /// Reads a `date,value` CSV aligned to `dates` (NaN where missing).
@@ -2130,4 +2153,54 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         h.finish(&model.dates, net.reaches.len())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_parameter_zones_go_beside_the_table_and_leave_the_units_folder_alone() {
+        let dir = std::env::temp_dir().join(format!("parameter-zones-{}", std::process::id()));
+        let (units, trial) = (dir.join("units"), dir.join("trial"));
+        for d in [&units, &trial] {
+            fs::create_dir_all(d).unwrap();
+        }
+        let params = dir.join("a.txt");
+        fs::write(&params, "k0 = 1\n").unwrap();
+        fs::write(units.join("zones.csv"), "kept").unwrap();
+        let table = dir.join("donors.csv");
+        let row = format!("a,1,1,10,,{},pm,25\n", params.display());
+        fs::write(
+            &table,
+            format!("name,row,col,area_km2,minus,params,pet,velocity_reference_km2\n{row}"),
+        )
+        .unwrap();
+        let donors = read_donors(table.to_str().unwrap()).unwrap();
+        let files = [
+            "zones.csv",
+            "unit_zones.csv",
+            "zones/a.txt",
+            "params-basin-karst.txt",
+        ];
+        let write = |folder: &Path| {
+            let out = folder.join("unit_donors.csv");
+            write_parameter_zones(out.to_str().unwrap(), &donors, &[None], &[0, 0], "k0 = 1\n")
+                .unwrap()
+        };
+
+        assert_eq!(write(&trial), trial);
+        assert!(files.iter().all(|f| trial.join(f).exists()));
+        assert_eq!(fs::read_to_string(units.join("zones.csv")).unwrap(), "kept");
+        assert!(files[1..].iter().all(|f| !units.join(f).exists()));
+
+        // The build writes its table into the units folder, and the export finds the zones there.
+        assert_eq!(write(&units), units);
+        assert!(files.iter().all(|f| units.join(f).exists()));
+        assert_eq!(
+            fs::read_to_string(units.join("unit_zones.csv")).unwrap(),
+            "unit,zone\n0,a\n1,a\n"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }

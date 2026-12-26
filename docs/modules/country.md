@@ -459,8 +459,9 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    read the cuts like any other boundary inflow.
 7. **regionalise** (`upstream-cli country regionalise`): attributes per unit, donor footprints on the grid (the
    gauge snapped by area, units with at least half their cells upstream of it), the assignment, the units of the
-   parameter zones (1.3), and the parameter zones of the units folder (`zones.csv`, `unit_zones.csv`,
-   `zones/<donor>.txt`) that the game package copies.
+   parameter zones (1.3), and the parameter zones (`zones.csv`, `unit_zones.csv`, `zones/<donor>.txt`,
+   `params-basin-karst.txt`) that the game package copies. They are written beside the table `--out`: the build passes the
+   units folder, a trial with another `--out` leaves the units folder as it is.
    **zones** (`upstream-cli country calibrate`, one run per zone and seed, `--zone` and `--seed` to run them in
    parallel): the calibration of the parameter zones against the current regionalisation, in
    `zone-calibration/<zone>/seed-<n>/`; the best calibration objective becomes the zone's `params`. Then regionalise and
