@@ -225,3 +225,18 @@ The files of the cordon surveys were used before for the total of all corridors 
 **Model.** N1: persons a day on the railway lines between Vienna and St. Pölten and Tulln, with the line and without it, two years after the opening, all other input as in 2014. N2: the same for Wörgl to Innsbruck, with the published change of travel time. N3: share of the settled reaction reached after one, two and three years.
 
 **Criterion.** N1 and N2: right sign, and the additional passengers between half and twice the record (record: change of the corridor less the change of the others). N3: the share after one year within 15 percentage points of the record. If a count cannot be found, that is reported as such, and no other line is put in its place after the fact without saying so.
+
+### 9.1 Predictions (written and committed before the counts were read)
+
+Model of 2026-12-26 with the elasticity to train-km of section 8, recorded people, income, prices and train-km from 1996 on, tables of the package. Persons a day on the railway between Vienna and St. Pölten, both directions.
+
+| | Without the new line | With it | Added |
+|---|---|---|---|
+| 2010 | 32,200 | | |
+| 2013 | 33,262 | 41,850 | 8,588 |
+| 2014 | 33,841 | 44,085 | **10,245 (+30 %)** |
+| 2016 | 34,758 | 46,597 | 11,839 |
+
+- **N1.** The corridor grows by 37 % from 2010 to 2014, the other railway corridors of Vienna by 7 to 8 %: 30 points more.
+- **N3.** With the inputs of 2024 in every year the new line adds 71 % of the settled number in the first year, 84 % in the second, 91 % in the third.
+- **N2.** No published change of the travel time Wörgl to Innsbruck was found, only the statement that the new line relieves the old one. Without it there is no prediction; the test is not made unless one turns up.
