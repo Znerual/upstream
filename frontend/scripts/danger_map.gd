@@ -5,8 +5,8 @@ extends Node
 ## (danger_panel.gd) chooses the day and shows a simulated bulletin of one region.
 ##
 ## It reads the `avalanche_*` accessors of `UpstreamActions` (sim/upstream-godot/src/avalanche_view_api.rs) once a season and only while it is
-## on, and changes nothing. The levels close no line and damage nothing in the game; the panel says so, and with the switch `release` that
-## avalanches of the same model close lines.
+## on, and changes nothing. The levels close no line and damage nothing in the game; the panel says so, and with the switches
+## `release` and `damage` that avalanches of the same model close lines and damage works.
 
 signal fly_requested(point: Vector3)
 

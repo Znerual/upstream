@@ -784,6 +784,25 @@ fn a_level_4_day_says_what_stands_behind_it() {
     );
     assert!(page.text.contains("not an official") && page.text.contains("56 %"));
     assert!(!page.text.contains("closes no road"));
+    // With the switch `damage` avalanches damage works from level 3 on, with or without closures.
+    g.avalanche_damage = Some(crate::game::tests::avalanche_damage());
+    let rule = include_str!("../../../../regions/common/avalanche.toml");
+    assert!(rule.contains("least_level = 3"));
+    for release in [true, false] {
+        if !release {
+            g.avalanche_release = None;
+        }
+        let ctx = Ctx::new(&c, &g).unwrap();
+        let b = causes::Builder {
+            ctx: &ctx,
+            id: "avalanche",
+        };
+        let text = b.avalanche(&danger, &names).unwrap().text;
+        assert!(text.contains("From level 3 on") && text.contains("56 %"));
+        assert!(!text.contains("causes no damage") && !text.contains("rules of its own"));
+        assert_eq!(text.contains("closes no road"), !release);
+        assert_eq!(text.contains("same snow model can close"), release);
+    }
 }
 
 /// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.

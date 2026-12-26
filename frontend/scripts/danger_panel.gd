@@ -16,6 +16,11 @@ const NO_EFFECT := "For information only: the level closes no road or railway an
 ## With the switch `release` of the snow model (off by default) its avalanches close lines; the level itself still does nothing.
 const NO_EFFECT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
 const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
+## With the switch `damage` (off by default) avalanches damage works by the level, alone or beside `release`.
+const NO_EFFECT_DAMAGE := "The level closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
+const IN_SHORT_DAMAGE := "The level closes no line. From level 3 on, avalanches can damage works. The level matches the official bulletins on about 56 % of days."
+const NO_EFFECT_BOTH := "Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
+const IN_SHORT_BOTH := "Avalanches of the same snow model can close lines and, from level 3 on, damage works. The level matches the official bulletins on about 56 % of days."
 ## Both in one line, while the details are folded.
 const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
 ## Figures of all texts: docs/modules/avalanche.md, "Figures the views may quote"; danger_window_checks.gd holds the texts to that table.
@@ -193,16 +198,17 @@ func _key() -> void:
 
 
 func _foot() -> void:
-	var release: bool = map.api.avalanches_close_lines()
+	# What the level does in this game: 1 closures, 2 damages.
+	var effect := int(map.api.avalanches_close_lines()) + 2 * int(map.api.avalanches_damage_works())
 	Style.text(_body, map.api.avalanche_disclaimer(), "data", true)
 	if map.season.get("short_history", false) and Array(map.levels[0]).max() > 0:
 		Style.text(_body, SHORT_HISTORY, "small", true)
 	if not detailed:
-		Style.text(_body, IN_SHORT_RELEASE if release else IN_SHORT, "small", true)
+		Style.text(_body, [IN_SHORT, IN_SHORT_RELEASE, IN_SHORT_DAMAGE, IN_SHORT_BOTH][effect], "small", true)
 		return
 	Style.text(_body, SKILL, "small", true)
 	Style.text(_body, HIGH_TOO_OFTEN, "small", true)
-	Style.text(_body, NO_EFFECT_RELEASE if release else NO_EFFECT, "small", true)
+	Style.text(_body, [NO_EFFECT, NO_EFFECT_RELEASE, NO_EFFECT_DAMAGE, NO_EFFECT_BOTH][effect], "small", true)
 	if map.region < 0 and not map.links.is_empty():
 		Style.text(_body, LINES % map.links.size(), "small", true)
 

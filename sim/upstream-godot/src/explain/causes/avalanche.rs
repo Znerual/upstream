@@ -1,5 +1,6 @@
 //! Page of a season with danger level 4 (`crate::avalanche_game`): where, on which day, and what stands behind it. The page says what every view
-//! of a level says: simulated, no official bulletin, and without effect in the game. It names no main problem and no slope direction, which the
+//! of a level says: simulated, no official bulletin, and what the level does in the game, by the
+//! switches `release` and `damage`. It names no main problem and no slope direction, which the
 //! model hardly knows (`docs/modules/avalanche.md`, section 5).
 
 use super::{Builder, Figure, Link, MOST, Page};
@@ -40,10 +41,12 @@ impl Builder<'_, '_> {
             ("all", all.as_str()),
             ("date", date.as_str()),
         ];
-        let limits = if self.ctx.game.has_avalanche_release() {
-            "avalanche.limits_release"
-        } else {
-            "avalanche.limits"
+        let game = self.ctx.game;
+        let limits = match (game.has_avalanche_release(), game.has_avalanche_damage()) {
+            (false, false) => "avalanche.limits",
+            (true, false) => "avalanche.limits_release",
+            (false, true) => "avalanche.limits_damage",
+            (true, true) => "avalanche.limits_both",
         };
         let mut page = self.page("avalanche", &values, Vec::new());
         page.text = format!(

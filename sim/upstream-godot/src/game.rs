@@ -2014,24 +2014,32 @@ pub(crate) mod tests {
         assert!(closures > 0);
     }
 
-    /// With the common rule the avalanches of the hazards come from the danger level; the other hazards and the water stay.
-    #[test]
-    fn avalanches_that_damage_works_follow_the_danger_level() {
+    fn hazard_params() -> upstream_sim::hazards::HazardParams {
+        let table = include_str!("../../../regions/common/hazards.toml");
+        upstream_sim::hazards::HazardParams::from_toml(table).unwrap()
+    }
+
+    /// Damages from level 3 on in the region of [`avalanches`].
+    pub(crate) fn avalanche_damage() -> upstream_sim::avalanche::damage::DamageTrigger {
         use upstream_sim::avalanche::damage::{DamageParams, DamageTrigger};
-        use upstream_sim::hazards::{HazardKind, HazardParams};
-        let hazards =
-            HazardParams::from_toml(include_str!("../../../regions/common/hazards.toml")).unwrap();
-        let mut old = Game::new(package(4, 20.0, false), 1).unwrap();
-        old.attach_hazards(hazards.clone(), &[]);
-        let mut new = Game::new(package(4, 20.0, false), 1).unwrap();
-        new.attach_hazards(hazards.clone(), &[]);
         let rule = DamageParams {
             least_level: 3,
             least_release_km2: 2.0,
         };
-        let model = avalanches();
-        new.avalanche_damage = Some(DamageTrigger::new(&rule, &hazards, &model, 3));
-        new.avalanches = Some(model);
+        DamageTrigger::new(&rule, &hazard_params(), &avalanches(), 3)
+    }
+
+    /// With the common rule the avalanches of the hazards come from the danger level; the other hazards and the water stay.
+    #[test]
+    fn avalanches_that_damage_works_follow_the_danger_level() {
+        use upstream_sim::hazards::HazardKind;
+        let hazards = hazard_params();
+        let mut old = Game::new(package(4, 20.0, false), 1).unwrap();
+        old.attach_hazards(hazards.clone(), &[]);
+        let mut new = Game::new(package(4, 20.0, false), 1).unwrap();
+        new.attach_hazards(hazards, &[]);
+        new.avalanche_damage = Some(avalanche_damage());
+        new.avalanches = Some(avalanches());
         let mut found = 0;
         for _ in 0..6 {
             let (a, b) = (old.advance_season().unwrap(), new.advance_season().unwrap());

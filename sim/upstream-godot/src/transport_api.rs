@@ -161,6 +161,16 @@ impl UpstreamActions {
         sim.game.as_ref().is_some_and(|g| g.has_avalanche_release())
     }
 
+    /// Whether avalanches damage works by the danger level of the snow model (switch `damage`), in place of the rule of the hazards.
+    #[func]
+    fn avalanches_damage_works(&self) -> bool {
+        let Some(sim) = self.sim.as_ref() else {
+            return false;
+        };
+        let sim = sim.bind();
+        sim.game.as_ref().is_some_and(|g| g.has_avalanche_damage())
+    }
+
     /// Detours of the last season: place in `links` of `economy_transport` to the thousand t that the link carried more than without
     /// the closures, -1 where its tonnes are not shown. Slower than `economy_transport`: the routes are followed again.
     #[func]
