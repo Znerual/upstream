@@ -566,3 +566,11 @@ They serve as a check. The shipped times stay those of the timetable of 2024 (se
 | M5 bus and tram inside a node | speed of all trips of the associations, km along the way over the time, weighted by vehicle-km. In use: 20 km/h | 16 to 24 km/h |
 
 No constant changes in this round by M1, M2, M4 or M5; a miss gives a proposal. **The east:** M4 and M5 say "no data" for every pair with an end in Vienna, Lower Austria or Burgenland. These pairs are neither counted as pairs without a bus nor filled with the values of the west, and every share is given for the covered part, with the size of the uncovered one beside it.
+
+**Extension for the east (2026-12-26, written after the file of the VOR had arrived and before it was opened; the results of M1 to M3 were known, those of M4 and M5 for the west had not been read).** All seven associations are now there; the rule "no data" ends.
+
+- **M4, east:** the same rule, weeks and criterion, for all pairs with at least one end in Vienna, Lower Austria or Burgenland. Reported for the west, the east and all together; the criterion holds for each of the three. Pairs with an end in Vienna are listed on their own as well, without a criterion: their trips mostly go by railway or start outside the 4 km around the centre.
+- **M5, east without Vienna:** the same criterion, 16 to 24 km/h, for the vehicles of the VOR that have no stop in Vienna.
+- **M5, Vienna:** its own case, vehicles with at least half of their stops in Vienna (ids of stops beginning with `at:49`), by underground, tram and bus. The criterion is the same 16 to 24 km/h for the mean weighted by vehicle-km. This mean is **not** the mean of the travellers: an underground train carries many times a bus. So the speed weighted by places (assumed 600 underground, 200 tram, 80 bus) is shown beside it, as an estimate.
+- Vehicles with some but fewer than half of their stops in Vienna count in neither group and are given as a number.
+- A miss in Vienna only gives a proposal for Vienna only.
