@@ -1784,12 +1784,12 @@ msgid "On {date} the simulated danger was at level 4 in {n} of {all} warning reg
 msgstr "Am {1} lag die simulierte Gefahr in {2} von {3} Warnregionen auf Stufe 4, so vielen wie an keinem anderen Tag dieser Jahreszeit. Dahinter stehen Neuschnee, Wind, Wärme und schwache Schichten im Schnee. Neben einer Region steht ihr Neuschnee von drei Tagen, als Wasser."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 57 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
-msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
+msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 57 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
-msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
+msgid "The level matches the official bulletins of past winters on about 56 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
 msgid "Days of the season with level 4 in a region"

@@ -738,7 +738,7 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
 #[test]
 fn a_level_4_day_says_what_stands_behind_it() {
     use crate::avalanche_game::SeasonDanger;
-    let (c, g) = dry(2);
+    let (c, mut g) = dry(2);
     let ctx = Ctx::new(&c, &g).unwrap();
     let names: Vec<String> = (0..9).map(|r| format!("Region {r}")).collect();
     // Packed: problem 1 (new snow), band, aspect, then snowfall of one and three days in tenths of a mm.
@@ -759,7 +759,8 @@ fn a_level_4_day_says_what_stands_behind_it() {
     danger.levels[21] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
     let page = b.avalanche(&danger, &names).unwrap();
     assert!(page.text.contains("2030-12-21") && page.text.contains("8 of 9"));
-    assert!(page.text.contains("not an official") && page.text.contains("57 %"));
+    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(page.text.contains("closes no road") && !page.text.contains("snow model"));
     assert_eq!(page.figures[0].value, "3");
     // Most new snow first.
     assert_eq!(page.links.len(), 6);
@@ -769,6 +770,20 @@ fn a_level_4_day_says_what_stands_behind_it() {
     assert!(page.rest.contains('2'));
     // Without the model there is no page.
     assert!(cause(&ctx, "avalanche").is_none());
+    // With the switch `release` avalanches close lines, and the page no longer says that nothing does.
+    g.avalanche_release = Some(crate::game::tests::avalanche_release());
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "avalanche",
+    };
+    let page = b.avalanche(&danger, &names).unwrap();
+    assert!(
+        page.text
+            .contains("avalanches of the same snow model can close roads")
+    );
+    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(!page.text.contains("closes no road"));
 }
 
 /// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.

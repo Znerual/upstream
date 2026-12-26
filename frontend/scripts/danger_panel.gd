@@ -11,13 +11,15 @@ const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 
-const SKILL := "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
+const SKILL := "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 ## With the switch `release` of the snow model (off by default) its avalanches close lines; the level itself still does nothing.
 const NO_EFFECT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
-const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 57 % of days."
+const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
 ## Both in one line, while the details are folded.
-const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 57 % of days."
+const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
+## Entry 2026-12-25-58, November 2021 to December 2023 against the bulletins of all states.
+const HIGH_TOO_OFTEN := "Level 4 is still shown too often: on 3.6 % of the days of the regions, against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. For 4 February 2023 the model gives level 4 to all 6 regions of Lower Austria, the bulletin to 1."
 ## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
 const PROBLEM_SKILL := "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
 const NO_HISTORY := "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
@@ -199,6 +201,7 @@ func _foot() -> void:
 		Style.text(_body, IN_SHORT_RELEASE if release else IN_SHORT, "small", true)
 		return
 	Style.text(_body, SKILL, "small", true)
+	Style.text(_body, HIGH_TOO_OFTEN, "small", true)
 	Style.text(_body, NO_EFFECT_RELEASE if release else NO_EFFECT, "small", true)
 	if map.region < 0 and not map.links.is_empty():
 		Style.text(_body, LINES % map.links.size(), "small", true)

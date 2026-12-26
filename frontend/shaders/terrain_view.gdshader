@@ -71,6 +71,10 @@ uniform sampler2D focus_units : filter_nearest, repeat_disable;
 uniform bool has_focus = false;
 uniform float focus_dim = 0.0;
 uniform sampler2D find_units : filter_nearest, repeat_disable;
+// With `has_find_areas` the texels of `find_units` stand for areas with outlines of their own, not for units: `find_areas` covers the display
+// grid and holds the number of the area plus one, 0 outside. Their outlines are drawn by the layer (danger_map.gd).
+uniform sampler2D find_areas : filter_nearest, repeat_disable;
+uniform bool has_find_areas = false;
 uniform bool has_find = false;
 uniform vec3 find_low : source_color = vec3(0.95, 0.81, 0.29);
 uniform vec3 find_mid : source_color = vec3(0.85, 0.55, 0.20);
@@ -143,12 +147,18 @@ bool in_focus(int u) {
 	return u < sz.x && texelFetch(focus_units, ivec2(u, 0), 0).r > 0.5;
 }
 
-// Severity (R), gap (G) and region (B) of a unit in the search; zero outside.
-vec3 find_of(int u) {
+// Area of a point of the display grid from `find_areas`, -1 outside.
+int area_of(vec2 at) {
+	vec2 share = at / vec2(textureSize(unit_cells, 0));
+	return int(texture(find_areas, share).r * 255.0 + 0.5) - 1;
+}
+
+// Severity (R) and gap (G) of a unit or an area in the search; zero outside.
+vec2 find_of(int u) {
 	if (u < 0 || u >= textureSize(find_units, 0).x) {
-		return vec3(0.0);
+		return vec2(0.0);
 	}
-	return texelFetch(find_units, ivec2(u, 0), 0).rgb;
+	return texelFetch(find_units, ivec2(u, 0), 0).rg;
 }
 
 float luma(vec3 c) {
@@ -273,8 +283,9 @@ void fragment() {
 		col = mix(col, paper_color, outside_fade);
 	}
 	int me = v_unit > -0.5 ? int(v_unit + 0.5) : -1;
-	if (has_find && me >= 0) {
-		vec3 found = find_of(me);
+	int place = has_find_areas && has_unit_cells ? area_of(v_cell) : me;
+	if (has_find && (me >= 0 || place >= 0)) {
+		vec2 found = find_of(place);
 		vec3 quiet = mix(vec3(luma(col)), paper_color, 0.62);
 		if (found.r > 0.0) {
 			float x = clamp((found.r - 0.1) / 0.9, 0.0, 1.0);
@@ -290,7 +301,7 @@ void fragment() {
 		} else {
 			col = quiet;
 		}
-		if (has_unit_cells && found.r > 0.0) {
+		if (has_unit_cells && !has_find_areas && found.r > 0.0) {
 			// The outline runs around a group of matching units, not around each one.
 			vec2 f = fract(v_cell);
 			ivec2 cell = ivec2(floor(v_cell));
@@ -298,18 +309,13 @@ void fragment() {
 			vec4 d = vec4(f.x, 1.0 - f.x, f.y, 1.0 - f.y) / px.xxyy;  // distance to the four sides, px
 			ivec2 side[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
 			bool edge = false;
-			bool between = false;
 			for (int i = 0; i < 4; i++) {
 				if (d[i] < 1.5) {
-					vec3 next = find_of(unit_of(cell + side[i]));
-					edge = edge || next.r <= 0.0;
-					between = between || (d[i] < 0.75 && found.b > 0.0 && next.b != found.b);
+					edge = edge || find_of(unit_of(cell + side[i])).r <= 0.0;
 				}
 			}
 			if (edge) {
 				col = outline_color;
-			} else if (between) {
-				col = mix(col, outline_color, 0.7);
 			}
 		}
 	}
