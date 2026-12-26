@@ -144,6 +144,8 @@ static func _lines(economy, body: Control) -> void:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.tooltip_text = "Click: show it on the map"
+		if not l["counted"]:
+			economy._cell(row, "without a count", 100, "caption", TravelMap.RULE_LINE)
 		economy._cell(row, TravelMap._days(l["days_closed"]) if l["days_closed"] > 0.0 else "-", 100)
 		economy._cell(row, TravelMap._days(l["days_slow"]) if l["days_slow"] > 0.0 else "-", 100)
 		economy._cell(row, _thousand(l["lost_kh"]), 150)

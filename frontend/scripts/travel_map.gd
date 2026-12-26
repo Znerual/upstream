@@ -20,7 +20,9 @@ const OFF := "This game does not simulate the travel of persons: that part of th
 const ABROAD := "Travellers from abroad are missing: lines to the border show far too few persons."
 const RULE := "Dashed lines have no count. A rule fills their traffic, and it is probably too high."
 const RULE_LINE := "This line has no count. A rule fills its traffic, and it is probably too high."
-const NEW_LINE := "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. So this is a range, from half to twice its figure."
+const BASE := "Counts, timetable and rules are those of 2024; the simulation moves them on."
+const NEW_LINE := "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. The number of persons is therefore a range, from half to twice its figure."
+const CLICK := "Click a line for its figures."
 const MEAN_DAY := "The traffic is that of a mean day, not of the rush hour. The capacity is an estimate from the kind of line."
 const NO_RECORD := "There is no record for single lines. Each starts with the estimate for its kind and keeps it as long as its upkeep is paid in full, as this game assumes. New lines start at 100."
 
@@ -132,7 +134,6 @@ static func fill(layer, body: Control, all: Array) -> void:
 	for l in all:
 		if l["id"] == layer.picked:
 			_line(body, l)
-			Parts.button(Parts.actions(body), "Back to all lines", layer.pick.bind("")).name = "AllLines"
 			return
 	var home := all.filter(func(l): return not l["abroad"])
 	var key: Control
@@ -156,11 +157,9 @@ static func fill(layer, body: Control, all: Array) -> void:
 			Parts.entry(key, Swatch.new(GRADE_WIDTH, GRADE_COLORS[i]), GRADE_NAMES[i])
 	Parts.entry(key, Swatch.new(0.0, Style.INK_3), "Abroad, not known")
 	if layer.reading == "load":
-		Style.text(body, RULE + " " + ABROAD, "small", true)
-		Style.text(body, MEAN_DAY, "small", true)
+		Style.text(body, " ".join([RULE, ABROAD, CLICK]), "small", true)
 	else:
-		Style.text(body, NO_RECORD, "small", true)
-	Style.text(body, "Click a line for its figures.", "small", true)
+		Style.text(body, " ".join([NO_RECORD, CLICK]), "small", true)
 
 
 ## Rows of the panel of one line: name, value, basis.
@@ -190,8 +189,7 @@ static func _days(days: float) -> String:
 
 
 static func _line(body: Control, l: Dictionary) -> void:
-	Style.text(body, ("Railway %s – %s" if l["mode"] == "rail" else "Road %s – %s") % [l["from"], l["to"]], "title", true)
-	Style.text(body, "%.0f km" % l["km"], "small")
+	Style.text(body, ("Railway %s – %s, %.0f km" if l["mode"] == "rail" else "Road %s – %s, %.0f km") % [l["from"], l["to"], l["km"]], "title", true)
 	var grid := GridContainer.new()
 	grid.name = "LineFigures"
 	grid.columns = 3
@@ -202,13 +200,10 @@ static func _line(body: Control, l: Dictionary) -> void:
 		Style.text(grid, r[0], "small").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Style.text(grid, r[1], "data").horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		Style.text(grid, r[2], "caption")
-	Style.text(body, "Counts, timetable and rules are those of 2024; the simulation moves them on.", "small", true)
-	if l["new"]:
-		Style.text(body, NEW_LINE, "small", true)
-	elif not l["counted"]:
-		Style.text(body, RULE_LINE, "small", true)
+	var notes := [NEW_LINE] if l["new"] else [BASE] if l["counted"] else [BASE, RULE_LINE]
 	if l["border"]:
-		Style.text(body, ABROAD, "small", true)
+		notes.append(ABROAD)
+	Style.text(body, " ".join(notes + [MEAN_DAY]), "small", true)
 
 
 # ---------------------------------------------------------------------------------------------

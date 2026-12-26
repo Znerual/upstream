@@ -760,8 +760,11 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     assert!(page.text.contains("18 %") && page.text.contains("21 %"));
     assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
     assert_eq!(page.links.len(), 5);
-    assert_eq!(page.links[0].text, "Income");
-    assert!(page.links[0].value.starts_with("+330 million km: car +300"));
+    assert_eq!(
+        page.links[0].text,
+        "Income: car +300, railway +20, other +10"
+    );
+    assert_eq!(page.links[0].value, "+330 million km");
     assert_eq!(page.links[0].share, Some(1.0));
     assert!(page.links[1].share.unwrap() < -0.6);
     let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();

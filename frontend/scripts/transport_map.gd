@@ -40,6 +40,7 @@ const LABELS := 8
 ## Drawing, px.
 const STEPS := 10
 const BESIDE := {"road": 2.6, "rail": -2.6, "water": 0.0}  # railway and road between the same places lie side by side
+const WIDE := 2.3  # the strokes of the other readings are wider and need more room beside each other
 const DETOUR_PX := [5.0, 9.0, 14.0]
 ## Thousand t of a season from which a detour is drawn wider.
 const DETOUR_KT := [50.0, 200.0]
@@ -328,7 +329,10 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 	TravelMap.choice(self, _body)
 	if reading != "closures" and not data.is_empty():
 		TravelMap.fill(self, _body, _drawing.links)
-		Parts.hide(Parts.actions(_body), set_enabled.bind(false))
+		var last := Parts.actions(_body)
+		if picked != "":
+			Parts.button(last, "Back to all lines", pick.bind("")).name = "AllLines"
+		Parts.hide(last, set_enabled.bind(false))
 		return
 	Style.text(_body, headline(data) if not data.is_empty() else "The roads and railways join in %d" % economy._read("season").get("structure_from", 0), "title", true)
 	var closed := closed_list(data)
@@ -543,7 +547,7 @@ class Drawing:
 				box = Rect2(at, Vector2.ZERO) if line.is_empty() else box.expand(at)
 				line.append(at)
 			if line.size() > 1 and screen.intersects(box.grow(1.0)):
-				var side := (line[-1] - line[0]).normalized().orthogonal() * float(Map.BESIDE[l["mode"]])
+				var side := (line[-1] - line[0]).normalized().orthogonal() * float(Map.BESIDE[l["mode"]]) * (1.0 if reading == "closures" else Map.WIDE)
 				for i in line.size():
 					line[i] += side
 			else:

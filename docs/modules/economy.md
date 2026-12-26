@@ -347,8 +347,8 @@ Trips by car, railway and other public transport between the nodes of the transp
 | Function | Content |
 |---|---|
 | `economy_travel_on()` | whether there is something to show |
-| `economy_travel_lines()` | by line: persons, cars or trains and lorries or goods trains a day, share of the capacity in use, `counted` (load from a count, else filled by a rule), time now and in the base year, condition, days closed and slow, hours lost; `link` is the place in `economy_transport()` |
-| `economy_travel()` | trips and person-km by car, railway and other public transport, hours lost by cause, trips prevented and changed, value of the loss |
+| `economy_travel_lines()` | by line: persons, cars or trains and lorries or goods trains a day, share of the capacity in use, `counted` (load from a count, else filled by a rule), `new` (opened after the base year), time now and in the base year, condition, days closed and slow, hours lost; `link` is the place in `economy_transport()` |
+| `economy_travel()` | trips and person-km by car, railway and other public transport, hours lost by cause, trips prevented and changed, value of the loss, goods trains without a path (`without_path`) |
 | `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times. Runs a part of the model again, so only for an open page; empty in the first year |
 
 A view must say:
@@ -357,6 +357,10 @@ A view must say:
 - A load with `counted` false is a rule and probably too high.
 - The travel of the years before 2024 grows too slowly against the record.
 - A fault on a single line is drawn, not predicted.
+- A line that opened after the base year has no single number of persons: one of the two tests on new lines failed.
+- Railway travel grows too fast from 2019 to 2024 (+18 % against +13 %), and the Klimaticket test fails (+21 % against +9 %).
+
+**Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 
 
 ## 6. Firms (`firms.rs`)
@@ -488,6 +492,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 | States | Sortable table: value added, jobs, output against its trend, loss with main cause and Why; colours for the map; a click on a state opens its industries | `economy_places()`, `economy_unit_states()` |
 | Industries | Largest losses with Why (`loss:<cell>`), table by section with its industries, share of the industrial water | `economy_places()` |
 | Trade | Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
+| Travel this season | Journeys and person-km by car, railway and other public transport against the same season a year before; hours lost by dense roads, closed lines, slow lines and broken rails in one bar; the five lines with the largest loss, each leading to its place on the map (`frontend/scripts/travel.gd`, section 5e). Without the coupling `passengers` one line says that the game does not simulate it | `economy_travel()`, `economy_travel_lines()`, `economy_travel_change()` |
 | Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
 | Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, valuation, dividends, sectors, listed firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)` |
 

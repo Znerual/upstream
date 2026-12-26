@@ -6704,6 +6704,10 @@ msgid "%s thousand t"
 msgstr "{1} Tsd. t"
 
 #: frontend/scripts/transport_map.gd
+msgid "Back to all lines"
+msgstr "Zurück zu allen Strecken"
+
+#: frontend/scripts/transport_map.gd
 msgid "The roads and railways join in %d"
 msgstr "Straßen und Bahnen kommen {1} dazu"
 
@@ -6927,6 +6931,10 @@ msgstr "Tausend verlorene Stunden"
 msgid "Without the time lost in dense traffic."
 msgstr "Ohne die Zeit, die im dichten Verkehr verloren ging."
 
+#: frontend/scripts/travel.gd
+msgid "without a count"
+msgstr "ohne Zählung"
+
 #: frontend/scripts/travel_map.gd
 msgid "Closures"
 msgstr "Sperren"
@@ -6968,8 +6976,16 @@ msgid "This line has no count. A rule fills its traffic, and it is probably too 
 msgstr "Für diese Strecke gibt es keine Zählung. Eine Regel füllt ihren Verkehr, und er ist vermutlich zu hoch."
 
 #: frontend/scripts/travel_map.gd
-msgid "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. So this is a range, from half to twice its figure."
-msgstr "Für eine neue Strecke gibt es noch keine Zählung, und in einem von zwei Tests mit neuen Strecken lag die Simulation viel zu hoch. Darum steht hier eine Spanne, vom halben bis zum doppelten Wert."
+msgid "Counts, timetable and rules are those of 2024; the simulation moves them on."
+msgstr "Zählungen, Fahrplan und Regeln gelten für 2024; die Simulation schreibt sie fort."
+
+#: frontend/scripts/travel_map.gd
+msgid "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. The number of persons is therefore a range, from half to twice its figure."
+msgstr "Für eine neue Strecke gibt es noch keine Zählung, und in einem von zwei Tests mit neuen Strecken lag die Simulation viel zu hoch. Die Zahl der Personen ist darum eine Spanne, vom halben bis zum doppelten Wert."
+
+#: frontend/scripts/travel_map.gd
+msgid "Click a line for its figures."
+msgstr "Klicken Sie auf eine Strecke, um ihre Zahlen zu sehen."
 
 #: frontend/scripts/travel_map.gd
 msgid "The traffic is that of a mean day, not of the rush hour. The capacity is an estimate from the kind of line."
@@ -7060,10 +7076,6 @@ msgid "Click: all figures of the line"
 msgstr "Klick: alle Zahlen der Strecke"
 
 #: frontend/scripts/travel_map.gd
-msgid "Back to all lines"
-msgstr "Zurück zu allen Strecken"
-
-#: frontend/scripts/travel_map.gd
 msgid "Full roads and railways: %d of %d"
 msgstr "Volle Straßen und Bahnen: {1} von {2}"
 
@@ -7078,10 +7090,6 @@ msgstr "Zustand im Mittel: Bahnen {1} von 100, Straßen {2}"
 #: frontend/scripts/travel_map.gd
 msgid "Abroad, not known"
 msgstr "Im Ausland, nicht bekannt"
-
-#: frontend/scripts/travel_map.gd
-msgid "Click a line for its figures."
-msgstr "Klicken Sie auf eine Strecke, um ihre Zahlen zu sehen."
 
 #: frontend/scripts/travel_map.gd
 msgid "estimate"
@@ -7152,8 +7160,12 @@ msgid "below 1"
 msgstr "unter 1"
 
 #: frontend/scripts/travel_map.gd
-msgid "Counts, timetable and rules are those of 2024; the simulation moves them on."
-msgstr "Zählungen, Fahrplan und Regeln gelten für 2024; die Simulation schreibt sie fort."
+msgid "Railway %s – %s, %.0f km"
+msgstr "Bahn {1} – {2}, {3} km"
+
+#: frontend/scripts/travel_map.gd
+msgid "Road %s – %s, %.0f km"
+msgstr "Straße {1} – {2}, {3} km"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"

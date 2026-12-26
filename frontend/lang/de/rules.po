@@ -1784,24 +1784,28 @@ msgid "All journeys of the season together were {n} billion km long, {share} % a
 msgstr "Alle Wege der Saison zusammen waren {1} Milliarden km lang, {2} % gegenüber derselben Saison des Vorjahres. Die Simulation setzt eine Ursache nach der anderen auf ihren Wert vor einem Jahr zurück; was sich dann ändert, ist der Anteil dieser Ursache. Zwei Tests der Simulation sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 18 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %. Die Anteile von Preisen und Zügen sind bei der Bahn daher vermutlich zu groß."
 
 #: regions/common/explain.toml
-msgid "{n} billion km (a year ago {before})"
-msgstr "{1} Milliarden km (vor einem Jahr {2})"
+msgid "{n}, a year ago {before}"
+msgstr "{1}, vor einem Jahr {2}"
 
 #: regions/common/explain.toml
-msgid "{n} million km: car {car}, railway {rail}, other {other}"
-msgstr "{1} Millionen km: Auto {2}, Bahn {3}, andere {4}"
+msgid "{cause}: car {car}, railway {rail}, other {other}"
+msgstr "{1}: Auto {2}, Bahn {3}, andere {4}"
 
 #: regions/common/explain.toml
-msgid "By car"
-msgstr "Mit dem Auto"
+msgid "{n} million km"
+msgstr "{1} Millionen km"
 
 #: regions/common/explain.toml
-msgid "By railway"
-msgstr "Mit der Bahn"
+msgid "By car, billion km"
+msgstr "Mit dem Auto, Milliarden km"
 
 #: regions/common/explain.toml
-msgid "By other public transport"
-msgstr "Mit anderem öffentlichem Verkehr"
+msgid "By railway, billion km"
+msgstr "Mit der Bahn, Milliarden km"
+
+#: regions/common/explain.toml
+msgid "By other public transport, billion km"
+msgstr "Mit anderem öffentlichem Verkehr, Milliarden km"
 
 #: regions/common/explain.toml
 msgid "People and jobs"

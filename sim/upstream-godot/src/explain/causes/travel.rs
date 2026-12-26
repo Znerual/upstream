@@ -63,16 +63,16 @@ impl Builder<'_, '_> {
             let values = [km[0], km[1], km[2], sum(km)].map(million);
             page.links.push(Link {
                 id: String::new(),
-                text: self.ctx.text(key, &[]),
-                value: self.ctx.text(
-                    "travel.part",
+                text: self.ctx.text(
+                    "travel.modes",
                     &[
-                        ("n", &values[3]),
+                        ("cause", &self.ctx.text(key, &[])),
                         ("car", &values[0]),
                         ("rail", &values[1]),
                         ("other", &values[2]),
                     ],
                 ),
+                value: self.ctx.text("travel.part", &[("n", &values[3])]),
                 share: Some(sum(km) / most),
                 source: Source::Estimated,
                 units: Vec::new(),

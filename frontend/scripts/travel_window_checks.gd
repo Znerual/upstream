@@ -109,7 +109,7 @@ func _tab() -> void:
 		var body := await _open(kind)
 		_check(_rows(body, "travel_mode").size() == 3, kind + ": rows of the ways to travel")
 		for text in [Travel.TESTS, Travel.ABROAD]:
-			_check(_words(body).any(func(w): return w.contains(text) or w.contains(Language.text(text))), kind + ": what is not known")
+			_check(_says(body, text), kind + ": what is not known")
 		_check(_has(body, "The comparison begins after the first year.") == (kind == "first year"), kind + ": the comparison")
 		_check(_has(body, Travel.EARLY), kind + ": the years before 2024")  # the fixture plays in 1950
 		var bar: Travel.LossBar = body.find_child("LossBar", true, false)
@@ -164,8 +164,8 @@ func _readings() -> void:
 			await main.get_tree().process_frame
 			await cases._walk(main, "travel, map, " + reading)
 			_check(layer.reading == reading and layer._drawing.links.size() == real["lines"].filter(func(l): return l["open"]).size(), reading + ": lines on the map")
-			_check(_has(layer._body, TravelMap.NO_RECORD) == (reading == "condition"), reading + ": what it rests on")
-			_check(_words(layer._body).any(func(w): return w.contains(TravelMap.ABROAD) or w.contains(Language.text(TravelMap.ABROAD))) == (reading == "load"), reading + ": travellers from abroad")
+			_check(_says(layer._body, TravelMap.NO_RECORD) == (reading == "condition"), reading + ": what it rests on")
+			_check(_says(layer._body, TravelMap.ABROAD) == (reading == "load"), reading + ": travellers from abroad")
 	# The figures of a line after a click on the map: a new one has a range, never a single number of persons.
 	layer.read("load")
 	var links: Array = layer._drawing.links
@@ -181,13 +181,13 @@ func _readings() -> void:
 		_check(layer.picked == l["id"], "a click on a line")
 		_check(layer._body.find_child("LineFigures", true, false) != null, "no figures of a line")
 		_check(TravelMap.rows(l).all(func(r): return r[2] in ["count", "rule", "estimate", "timetable", "simulated"]), "a figure without its basis")
-		_check(_has(layer._body, TravelMap.NEW_LINE) == l["new"], "a new line without its range")
+		_check(_says(layer._body, TravelMap.NEW_LINE) == l["new"], "a new line without its range")
 		if l["new"]:
 			await cases._walk(main, "travel, a new line")
 			var persons: String = TravelMap.rows(l)[1][1]
 			_check(persons.contains("6,000") and persons.contains("24,000") and not tip.contains("12,000"), "the range of a new line: " + persons)
 		elif not l["counted"]:
-			_check(_has(layer._body, TravelMap.RULE_LINE), "a rule passes for a count")
+			_check(_says(layer._body, TravelMap.RULE_LINE), "a rule passes for a count")
 	await cases._walk(main, "travel, a line")
 	layer._drawing.hovered = -1
 	main.views.ground_clicked.emit(Vector2.ZERO)
@@ -214,3 +214,8 @@ func _words(node: Node) -> Array:
 
 func _has(node: Node, text: String) -> bool:
 	return _words(node).any(func(w): return w == text or w == Language.text(text))
+
+
+## The text is a part of a label, as when several notes stand in one paragraph.
+func _says(node: Node, text: String) -> bool:
+	return _words(node).any(func(w): return w.contains(text) or w.contains(Language.text(text)))

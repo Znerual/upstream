@@ -173,6 +173,19 @@ The freight is that of recent years, so nothing is drawn before the year of the 
 
 The layer reads its data through the cache of the Economy window, once a season and only while it is on. Nothing in a save depends on it.
 
+**Readings.** Buttons at the top of the panel change what the lines show; "Closures" is the one described above. The other two need the travel of persons (`economy.md`, section 5e) and say in one line when the game does not simulate it. Code: `frontend/scripts/travel_map.gd`.
+
+| Reading | Width | Colour |
+|---|---|---|
+| Traffic load | persons a day, wider from 5,000, 20,000 and 50,000 | share of the capacity in use: free, dense from 60 %, full from 85 % |
+| Condition | the same for all | good, fair below 65 of 100, worn below 45 |
+
+- A line whose traffic a rule fills is broken. A line abroad is a thin grey stroke, because its traffic is not known. Red stays with the closures.
+- Under the mouse a line gives its main figure and what is uncertain about it. A click lists all figures, each with its basis: count, timetable, rule, estimate or simulated.
+- A line that opened after the base year shows a range of persons, from half to twice the figure of the model. One of two tests on new lines was far too high (`docs/research/mobility-model.md`).
+- The steps are chosen for the display. In a campaign from 2023 with seed 1, 25 of 135 lines at home are full and 31 dense in autumn 2024, 28 and 31 of 139 in autumn 2034; 8 and 9 of the full ones have no count.
+- Nothing pays less than the full upkeep yet, so "Condition" shows the start value by the kind of line. The panel says so.
+
 ## Avalanche danger
 
 The layer "Avalanche danger" stands under "Over the map" in games with the danger level of the snow model (`avalanche.md`). Files: `frontend/scripts/danger_map.gd` (layer), `danger_panel.gd` (day, country, bulletin). It reads the `avalanche_*` accessors once a season and only while it is on; nothing in a save depends on it.
