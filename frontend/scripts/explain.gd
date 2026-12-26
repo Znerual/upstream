@@ -17,6 +17,7 @@ const TEXTS := {
 	"questions": "What do you want to know?",
 	"none": "Nothing to explain yet. Press Next season.",
 	"gone": "This question has no answer this season.",
+	"evidence": "What the rules rest on",
 	"rest": "What remains",
 	"needs": "What would tell more",
 	"act": "What you can do",
@@ -163,6 +164,17 @@ func _fill(focus: bool) -> void:
 		Style.rule(_page, Style.HAIRLINE, Style.INK)
 		for l in page["links"]:
 			_link(l)
+	if not page["evidence"].is_empty():
+		Style.gap(_page, Style.SPACE_1)
+		Style.text(_page, TEXTS["evidence"], "kicker")
+		Style.rule(_page, Style.HAIRLINE, Style.INK)
+		for e in page["evidence"]:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", Style.SPACE_2)
+			_page.add_child(row)
+			Style.text(row, e["label"], "small", true).size_flags_stretch_ratio = 1.6
+			var kind := Style.text(row, _words(e["value"]), "small", true)
+			kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if page["rest"] != "":
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", Style.story_box(Style.Level.NOTE))

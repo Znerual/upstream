@@ -40,11 +40,16 @@ impl Builder<'_, '_> {
             ("all", all.as_str()),
             ("date", date.as_str()),
         ];
+        let limits = if self.ctx.game.has_avalanche_release() {
+            "avalanche.limits_release"
+        } else {
+            "avalanche.limits"
+        };
         let mut page = self.page("avalanche", &values, Vec::new());
         page.text = format!(
             "{} {NOT_OFFICIAL} {}",
             page.text,
-            self.ctx.text("avalanche.limits", &[])
+            self.ctx.text(limits, &[])
         );
         page.figures.push(Figure {
             label: self.ctx.text("figure.avalanche_days", &[]),

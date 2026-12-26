@@ -7,6 +7,9 @@ const Economy := preload("res://scripts/economy.gd")
 const Language := preload("res://scripts/language.gd")
 const TransportMap := preload("res://scripts/transport_map.gd")
 
+## The made-up slow links are nine from here on; in the other states some of them are closed too.
+const SLOW_FROM := 2
+
 var cases  # economy_window_checks.gd
 var main: Node
 var tree: SceneTree
@@ -32,13 +35,13 @@ func run(p_cases) -> void:
 	await cases._walk(main, "transport, as played")
 	_check(layer._drawing.links.size() == real["links"].size(), "transport: links on the map")
 	var detours: Dictionary = economy._read("transport_detours")
-	for kind in ["open", "closed", "record", "early"]:
+	for kind in ["open", "slow", "closed", "record", "early"]:
 		var time: float = economy._cache["season"]["time"]
 		economy._cache["transport"] = _made(real, kind)
-		economy._cache["transport_detours"] = {} if kind == "open" else {0: 260.0, 1: 60.0, 2: -1.0}
+		economy._cache["transport_detours"] = {} if kind in ["open", "slow"] else {0: 260.0, 1: 60.0, 2: -1.0}
 		if kind == "early":
 			economy._cache["season"]["time"] = economy._cache["season"]["structure_from"] - 1.0
-		layer._listed = kind == "closed"
+		layer._listed = kind in ["closed", "slow"]
 		layer.refresh()
 		await cases._walk(main, "transport, " + kind)
 		_look(layer, kind)
@@ -78,16 +81,22 @@ func _made(real: Dictionary, kind: String) -> Dictionary:
 	for i in out["links"].size():
 		var l: Dictionary = out["links"][i]
 		l["closures"] = []
+		l["blocked"] = []
+		l["slowed"] = []
+		if kind != "open" and i >= SLOW_FROM and i < SLOW_FROM + 9:
+			l["slowed"] = [{"cause": "snow", "days": 1.0 + i - SLOW_FROM, "speed": 0.98 - 0.04 * (i - SLOW_FROM), "capacity": 0.9, "meur": 0.1 * (i - SLOW_FROM)}]
+		if kind != "open" and i == SLOW_FROM + 2:
+			l["blocked"] = [{"cause": "heavy snowfall", "hours": 6.4, "meur": 0.01}]
 		l["closed"] = false
 		l["kt_year"] = -1.0 if i == 1 else 12000.0
-		if kind != "open" and i < 2 * causes.size():
+		if kind not in ["open", "slow"] and i < 2 * causes.size():
 			var left := 12.4 if i % 2 == 0 else 0.0
 			l["closed"] = left > 0.0
 			l["closures"] = [{"cause": causes[i % causes.size()], "days": 20.0 + left, "days_now": 20.0 - i, "days_left": left,
 				"kt": -1.0 if i == 1 else 340.0, "meur": 1.0 + i}]
 	out["active"] = kind != "record"
-	out.merge({"extra_meur": 3.4, "transit_meur": 0.6, "detour_kt": 812.0, "stopped_kt": 55.0, "lost_meur": 4.1,
-		"snow_lines": 0 if kind == "open" else 2, "snowfalls": 0 if kind == "open" else 1}, true)
+	out.merge({"extra_meur": 3.4, "transit_meur": 0.6, "detour_kt": 812.0, "stopped_kt": 55.0, "lost_meur": 4.1, "delay_meur": 0.0 if kind == "open" else 1.2,
+		"snow_lines": 0 if kind in ["open", "slow"] else 2, "snowfalls": 0 if kind in ["open", "slow"] else 1}, true)
 	return out
 
 
@@ -96,6 +105,16 @@ func _look(layer, kind: String) -> void:
 	_check(_has(words, TransportMap.NOTE) == (kind != "early"), "transport, %s: the note on what is not known" % kind)
 	_check(_has(words, TransportMap.RECORD) == (kind == "record"), "transport, %s: the note on the record" % kind)
 	_check((layer._drawing.links.is_empty()) == (kind == "early"), "transport, %s: links on the map" % kind)
+	var data: Dictionary = layer.economy._cache["transport"]
+	_check(TransportMap.hindered_texts(data).size() == (0 if kind == "open" else 2), "transport, %s: %s" % [kind, TransportMap.hindered_texts(data)])
+	if kind == "slow":
+		# A slow or blocked line is no closed one: no red, and the headline says so.
+		_check(_has(words, "No closed lines this season"), "transport, slow: the headline")
+		_check(TransportMap.closed_list(data).is_empty() and not layer._drawing.links.any(func(l): return l["closed"]), "transport, slow: a closed line")
+		_check(layer._drawing.slow_order.size() == 9 and layer._drawing.slow_order[0] == SLOW_FROM + 8, "transport, slow: the costliest slow line")
+		var tip := "".join(TransportMap.describe(layer._drawing.links[SLOW_FROM + 2]))
+		_check(tip.contains("7") and tip.contains("90") and tip.contains("3"), "transport, slow: the line under the mouse: %s" % tip)
+		_check(layer._body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("slow")).size() == TransportMap.ROWS, "transport: slow lines in the list")
 	if kind != "closed":
 		return
 	_check(layer._body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("link")).size() == TransportMap.ROWS, "transport: closures in the list")
@@ -121,9 +140,12 @@ func _trade(economy, layer, kind: String) -> void:
 	var words := _words(body)
 	_check(_has(words, "Transport this season"), "trade, transport %s: no section" % kind)
 	var rows: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("closed_line"))
-	_check(rows.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.ROWS), "trade, transport %s: %d closed lines" % [kind, rows.size()])
+	var slow: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("slow_line"))
+	_check(slow.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.SLOW_ROWS), "trade, transport %s: %d slow lines" % [kind, slow.size()])
+	_check(_has(words, "No line was closed for a day or longer.") == (kind == "slow"), "trade, transport %s: only slow lines" % kind)
+	_check(rows.size() == (0 if kind in ["open", "slow"] else Economy.Trade.TradeTransport.ROWS), "trade, transport %s: %d closed lines" % [kind, rows.size()])
 	_check(_has(words, TransportMap.NOTE), "trade, transport %s: the note on what is not known" % kind)
-	_check(_has(words, TransportMap.snowfall_text({"snow_lines": 2, "snowfalls": 1})) == (kind != "open"), "trade, transport %s: one snowfall, two lines" % kind)
+	_check(_has(words, TransportMap.snowfall_text({"snow_lines": 2, "snowfalls": 1})) == (kind not in ["open", "slow"]), "trade, transport %s: one snowfall, two lines" % kind)
 	if not rows.is_empty():
 		layer.set_enabled(false)
 		rows[0].get_child(0).pressed.emit()

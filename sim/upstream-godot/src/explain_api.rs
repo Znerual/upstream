@@ -76,6 +76,17 @@ fn page_dict(p: &Page) -> VarDictionary {
         })
         .collect();
     d.set("links", &links);
+    let evidence: VarArray = p
+        .evidence
+        .iter()
+        .map(|(label, value)| {
+            let mut e = VarDictionary::new();
+            e.set("label", &g(label));
+            e.set("value", &g(value));
+            e.to_variant()
+        })
+        .collect();
+    d.set("evidence", &evidence);
     d.set("needs", &needs(&p.needs));
     d.set("act", &needs(&p.act));
     d

@@ -83,7 +83,9 @@ impl Campaign {
             .as_ref()
             .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT])
             - t.delay_meur;
-        let first = t.closed.first()?;
+        // Lines that snow blocked for hours only are not closed ones.
+        let mut closed = t.closed.iter().filter(|c| !c.is_brief()).peekable();
+        let first = *closed.peek()?;
         if lost < LEAST_COST_MEUR {
             return None;
         }
@@ -102,7 +104,7 @@ impl Campaign {
                 "River between {from} and {to} closed to ships (days: {days:.0}, cause: {cause})."
             ),
         };
-        let mut lines: Vec<u16> = t.closed.iter().map(|c| c.link).collect();
+        let mut lines: Vec<u16> = closed.map(|c| c.link).collect();
         lines.sort_unstable();
         lines.dedup();
         let cost = format!(
@@ -130,6 +132,14 @@ fn avalanche_triggers(graph: &Graph, closures: &[(u32, String)]) -> Vec<LinkTrig
             })
         })
         .collect()
+}
+
+/// Word for what slows an open line: a little snow is no heavy snowfall.
+pub(crate) fn slow_word(cause: Cause) -> &'static str {
+    match cause {
+        Cause::Snow => "snow",
+        other => closure_word(other),
+    }
 }
 
 /// Word for a cause in a message; every word has a German entry.

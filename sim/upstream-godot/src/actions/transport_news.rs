@@ -144,7 +144,9 @@ impl Campaign {
         // A year of the record: its output holds the closures that really happened, not those of the simulation.
         let r = report.filter(|r| r.active)?;
         let cost_meur = transport_cost(r);
-        let closed = &r.transport.as_ref()?.closed;
+        // Lines that snow blocked for hours only are not closed ones.
+        let all = &r.transport.as_ref()?.closed;
+        let closed: Vec<&ClosedLink> = all.iter().filter(|c| !c.is_brief()).collect();
         let graph = &economy2::model(&self.cfg)?
             .transport
             .as_ref()?
@@ -171,7 +173,7 @@ impl Campaign {
         };
         let mut out = Vec::new();
         // Lines that the newspaper told of and that opened in this season.
-        for c in closed.iter().filter(|c| c.days_left() <= 0.0) {
+        for c in closed.iter().copied().filter(|c| c.days_left() <= 0.0) {
             if let Some((_, before)) = told(c) {
                 out.extend(closure(
                     Part::OpenAgain,
@@ -181,7 +183,9 @@ impl Campaign {
                 ));
             }
         }
-        let first = closed.first()?;
+        let Some(first) = closed.first().copied() else {
+            return Some(out);
+        };
         if cost_meur < LEAST_SHARE * output_meur {
             return Some(out);
         }
@@ -259,10 +263,10 @@ impl Campaign {
         let (days, lines, cost) = (c.days, c.lines, c.cost_meur);
         let story = match c.part {
             Part::Closed => format!(
-                "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR."
+                "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR; lines that were only slow are not counted."
             ),
             Part::StillClosed => format!(
-                "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before."
+                "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before. Lines that were only slow are not counted."
             ),
             Part::OpenAgain => format!(
                 "The line was closed over more than one season (days in all: {days}). In these seasons all closed lines together cost the economy about {cost:.0} million EUR."

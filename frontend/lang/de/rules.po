@@ -1652,12 +1652,24 @@ msgid "Slow lines, by snow (not in the sum above)"
 msgstr "Langsame Strecken durch Schnee (nicht in der Summe oben)"
 
 #: regions/common/explain.toml
-msgid "Closed roads, railways and river sections"
-msgstr "Gesperrte Straßen, Bahnstrecken und Flussabschnitte"
-
-#: regions/common/explain.toml
 msgid "Closed lines this season: {n}. They cost the economy about {total} million EUR. The weather of the simulation decides where a closure is possible, and chance decides whether it happens. In reality the same storm can close another line, or none."
 msgstr "Gesperrte Verbindungen in dieser Jahreszeit: {1}. Sie kosten die Wirtschaft rund {2} Millionen EUR. Das Wetter der Simulation bestimmt, wo eine Sperre möglich ist, und der Zufall, ob sie eintritt. In Wirklichkeit kann dasselbe Unwetter eine andere Verbindung sperren oder gar keine."
+
+#: regions/common/explain.toml
+msgid "No line was closed for a day or longer this season."
+msgstr "In dieser Jahreszeit war keine Strecke einen Tag oder länger gesperrt."
+
+#: regions/common/explain.toml
+msgid "Snow blocked lines for some hours, by stuck lorries or fallen trees: {n}."
+msgstr "Schnee blockierte Strecken für einige Stunden, durch hängengebliebene Lkw oder umgestürzte Bäume: {1}."
+
+#: regions/common/explain.toml
+msgid "Open lines that were slower for a time: {n}. Snow slows a line until the winter service has cleared it."
+msgstr "Offene Strecken, die zeitweise langsamer waren: {1}. Schnee bremst eine Strecke, bis der Winterdienst sie geräumt hat."
+
+#: regions/common/explain.toml
+msgid "Days: {n}, speed {speed} %, capacity {capacity} %"
+msgstr "Tage: {1}, Tempo {2} %, Kapazität {3} %"
 
 #: regions/common/explain.toml
 msgid "Days: {n}"
@@ -1666,6 +1678,50 @@ msgstr "Tage: {1}"
 #: regions/common/explain.toml
 msgid "still closed"
 msgstr "noch gesperrt"
+
+#: regions/common/explain.toml
+msgid "Water from which a flood closes a line"
+msgstr "Wasser, ab dem ein Hochwasser eine Strecke sperrt"
+
+#: regions/common/explain.toml
+msgid "How often a debris flow hits a line"
+msgstr "Wie oft eine Mure eine Strecke trifft"
+
+#: regions/common/explain.toml
+msgid "Snowfall from which avalanche danger closes a line"
+msgstr "Schneefall, ab dem Lawinengefahr eine Strecke sperrt"
+
+#: regions/common/explain.toml
+msgid "Days closed for avalanche danger"
+msgstr "Dauer der Sperren wegen Lawinengefahr"
+
+#: regions/common/explain.toml
+msgid "How often snow blocks a line for hours"
+msgstr "Wie oft Schnee eine Strecke für Stunden blockiert"
+
+#: regions/common/explain.toml
+msgid "Speed on cleared roads in snowfall"
+msgstr "Tempo auf geräumten Straßen bei Schneefall"
+
+#: regions/common/explain.toml
+msgid "Speed on snow-covered roads"
+msgstr "Tempo auf schneebedeckten Straßen"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in snowfall"
+msgstr "Tempo der Züge bei Schneefall"
+
+#: regions/common/explain.toml
+msgid "from the literature"
+msgstr "aus der Literatur"
+
+#: regions/common/explain.toml
+msgid "set for the game"
+msgstr "für das Spiel gesetzt"
+
+#: regions/common/explain.toml
+msgid "{kind}, provisional"
+msgstr "{1}, vorläufig"
 
 #: regions/common/explain.toml
 msgid "Other closures, each with a smaller cost: {n}."
@@ -1684,6 +1740,10 @@ msgid "The level matches the official bulletins of past winters on about 57 % of
 msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 57 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
+
+#: regions/common/explain.toml
 msgid "Days of the season with level 4 in a region"
 msgstr "Tage der Jahreszeit mit Stufe 4 in einer Region"
 
@@ -1694,6 +1754,10 @@ msgstr "{1} mm"
 #: regions/common/explain.toml
 msgid "Other regions at level 4 on this day: {n}."
 msgstr "Weitere Regionen auf Stufe 4 an diesem Tag: {1}."
+
+#: regions/common/explain.toml
+msgid "Cost of the detours and of waiting"
+msgstr "Kosten der Umwege und des Wartens"
 
 #: regions/common/explain.toml
 msgid "Goods that arrived too late"

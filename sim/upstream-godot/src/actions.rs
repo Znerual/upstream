@@ -4511,7 +4511,7 @@ mod tap_water_tests;
 pub(crate) mod tests;
 mod transport;
 mod transport_news;
-pub(crate) use transport::closure_word;
+pub(crate) use transport::{closure_word, slow_word};
 pub mod trial;
 #[cfg(test)]
 mod trial_tests;
