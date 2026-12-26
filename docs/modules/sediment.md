@@ -83,6 +83,8 @@ Per unit and day, after the river step of the basin:
    the lake volume at the sill, over the running mean inflow). The curve was fitted to surveys over years (periods of
    record, Lewis et al. 2013), so it holds for the load of many years, most of which passes in floods: the settling rate
    is `TE / (1 - TE) Q_M / V` with the running mean outflow `Q_M` weighted by the suspended mass, not the mean outflow.
+   A day without outflow counts with the mass in the lake. `Q_M` is at least the mean inflow, whose residence time the
+   curve uses: a lake that evaporates its inflow would hold its sediment in suspension for ever (entry 2026-12-26-08).
    The settled mass fills a reservoir at 1.1 t/m3 (`Reservoir::deposit_sediment`; the fixed `sedimentation_per_year` is
    set to zero while the layer is attached, also for reservoirs built later), so the capacity loss follows the catchment,
    and the trap efficiency falls as the reservoir fills.
@@ -187,7 +189,8 @@ the critical flow and in proportion to the gradient; table and parameter parsing
 disinfection unless filtered first; the cost elasticity. Churchill's trap efficiency against the form of Lewis et al.
 (2013) and its fall with the flow (`rusle.rs`); the mass test runs with impoundments on the outlet reach and closes with
 their deposits. The Brune share of a load that ten flood days a year carry; an impoundment that fills, then passes the
-whole load, with a closed budget; a reach with a denormal remainder of water counts as dry; the main channel up to the
+whole load, with a closed budget; a reach with a denormal remainder of water counts as dry; a lake that stands still on half of the days keeps the
+share of the curve like one that lets out a litre; a lake that evaporates its inflow stays clearer than its river; the main channel up to the
 unit border or the channel head (`terrain.rs`).
 
 ## 7. Limits and open points
