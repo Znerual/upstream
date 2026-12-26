@@ -34,6 +34,15 @@ the loading only.
 On a copy of the cache a build unused for 8 days was removed, but not while another process held it, and with a limit of 0 GB all but the
 build in use.
 
+`scripts/gate.sh merge` of the branch on `efba9011`, everything of main kept, all stages passed (load 13 to 19):
+
+| Run | Whole | Identity |
+|---|---|---|
+| Sources of the library new in the worktree | 1138 s | 386 s, 129 s of it the flood record of the branch |
+| Nothing to compile | 561 s | 232 s |
+
+Before, with the build and the runs of main in the gate, a first run took 1406 s (identity 977 s, load 21, 2026-12-25).
+
 **Limits:** the first run on a new main is no faster in itself; it moves out of the gates only when `warm` runs in main. The branch still
 plays its own three campaigns, and makes its own flood record of Austria (100 to 200 s) after every change of the library. The commits
 `cb8db177`, `5f5c6a46`, `85450987` and `efba9011` differ in documents only and have a build each, because the key is the commit.
