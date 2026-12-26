@@ -7,6 +7,8 @@ extends Node
 ##
 ## The lines are drawn from place to place: they are a graph of corridors, not the course of a road. Which line closes is drawn by
 ## chance, and tonnes of small passes are not known well enough to be shown (docs/research/transport.md); the panel says both.
+##
+## The layer has three readings: this one is "Closures"; "Load" and "Condition" show the travel of persons (travel_map.gd).
 
 signal fly_requested(point: Vector3)
 ## The layer was switched, or has new figures.
@@ -15,9 +17,10 @@ signal shown_changed
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
+const TravelMap := preload("res://scripts/travel_map.gd")
 
 const TITLE := "Transport"
-const TOOLTIP := "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight."
+const TOOLTIP := "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight. Other readings show the load and the condition of the lines."
 const NOTE := "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
 const RECORD := "This is a year of the record: its output already holds what really happened, and these closures change nothing."
 const MODE_NAMES := {"road": "Road", "rail": "Railway", "water": "Danube"}
@@ -37,6 +40,7 @@ const LABELS := 8
 ## Drawing, px.
 const STEPS := 10
 const BESIDE := {"road": 2.6, "rail": -2.6, "water": 0.0}  # railway and road between the same places lie side by side
+const WIDE := 2.3  # the strokes of the other readings are wider and need more room beside each other
 const DETOUR_PX := [5.0, 9.0, 14.0]
 ## Thousand t of a season from which a detour is drawn wider.
 const DETOUR_KT := [50.0, 200.0]
@@ -46,6 +50,8 @@ const REACH := 8.0  # distance of the mouse from a line that it names
 var enabled := false
 var economy  # economy.gd: its cache holds the data of the season
 var explain  # explain.gd, for the page of the closed lines
+var reading := "closures"  # key of TravelMap.READINGS
+var picked := ""  # id of the line whose figures the panel shows, in the other two readings
 var highlighted := ""  # id of the link that a page or a table pointed to
 
 var _terrain
@@ -84,6 +90,7 @@ func setup(p_economy, p_terrain, p_camera: Camera3D, p_layout, p_views, p_contin
 	_panel.name = "TransportPanel"
 	_panel.visible = false
 	_body = made[1]
+	_views.ground_clicked.connect(func(_at: Vector2): _click())
 	_views.add_overlay(TITLE, TOOLTIP, func() -> bool: return enabled, set_enabled)
 
 
@@ -97,6 +104,7 @@ func set_enabled(on: bool) -> void:
 		return
 	enabled = on
 	highlighted = ""
+	picked = ""
 	refresh()
 	_views._refresh_selector()
 
@@ -105,6 +113,20 @@ func set_enabled(on: bool) -> void:
 func show_link(id := "") -> void:
 	if not available():
 		return
+	reading = "closures"
+	_show(id)
+
+
+## Shows the reading "Load" with the figures of one line (links of the tab "Travel this season" and of the newspaper).
+func show_travel(id := "") -> void:
+	if not available():
+		return
+	reading = "load"
+	picked = id
+	_show(id)
+
+
+func _show(id: String) -> void:
 	enabled = true
 	highlighted = id
 	_listed = false  # the panel is low again, so that the link lies beside it
@@ -113,6 +135,28 @@ func show_link(id := "") -> void:
 	for l in _drawing.links:
 		if l["id"] == id:
 			fly_requested.emit(l["points"][STEPS / 2])
+
+
+## Changes the reading.
+func read(id: String) -> void:
+	reading = id
+	picked = ""
+	highlighted = ""
+	refresh()
+
+
+## Shows the figures of a line in the panel, "" for all lines.
+func pick(id: String) -> void:
+	picked = id
+	highlighted = id
+	refresh()
+
+
+func _click() -> void:
+	if not enabled or reading == "closures":
+		return
+	var l: Dictionary = _drawing.links[_drawing.hovered] if _drawing.hovered >= 0 else {}
+	pick("" if l.is_empty() or l["abroad"] else l["id"])
 
 
 ## A build tool is open: its panel takes the place of the explanations (main.gd).
@@ -134,9 +178,11 @@ func refresh() -> void:
 		return
 	# The freight of the links is that of today: no line is drawn before the years of the table of the industries.
 	var data: Dictionary = economy._read("transport") if economy.structure() else {}
-	var detours: Dictionary = economy._read("transport_detours") if not data.is_empty() else {}
+	var closures := reading == "closures"
+	var detours: Dictionary = economy._read("transport_detours") if closures and not data.is_empty() else {}
 	_drawing.camera = _camera
-	_drawing.links = _placed(data, detours)
+	_drawing.reading = reading
+	_drawing.links = _placed(data if closures or data.is_empty() else {"links": TravelMap.lines(economy)}, detours)
 	_drawing.highlighted = highlighted
 	_drawing.queue_redraw()
 	_fill(data, detours)
@@ -280,6 +326,14 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 	for child in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
+	TravelMap.choice(self, _body)
+	if reading != "closures" and not data.is_empty():
+		TravelMap.fill(self, _body, _drawing.links)
+		var last := Parts.actions(_body)
+		if picked != "":
+			Parts.button(last, "Back to all lines", pick.bind("")).name = "AllLines"
+		Parts.hide(last, set_enabled.bind(false))
+		return
 	Style.text(_body, headline(data) if not data.is_empty() else "The roads and railways join in %d" % economy._read("season").get("structure_from", 0), "title", true)
 	var closed := closed_list(data)
 	var slowed := slowed_list(data)
@@ -447,6 +501,7 @@ class Drawing:
 	var slow_order := []  # the slow links, the costliest first
 	var highlighted := ""
 	var hovered := -1
+	var reading := "closures"
 	var free := Rect2()  # the map between the docks
 	var covered := []  # the panels on it
 	var _seen := Transform3D()
@@ -492,7 +547,7 @@ class Drawing:
 				box = Rect2(at, Vector2.ZERO) if line.is_empty() else box.expand(at)
 				line.append(at)
 			if line.size() > 1 and screen.intersects(box.grow(1.0)):
-				var side := (line[-1] - line[0]).normalized().orthogonal() * float(Map.BESIDE[l["mode"]])
+				var side := (line[-1] - line[0]).normalized().orthogonal() * float(Map.BESIDE[l["mode"]]) * (1.0 if reading == "closures" else Map.WIDE)
 				for i in line.size():
 					line[i] += side
 			else:
@@ -516,6 +571,9 @@ class Drawing:
 
 	func _draw() -> void:
 		if camera == null or _lines.size() != links.size():
+			return
+		if reading != "closures":
+			_draw_travel()
 			return
 		for i in links.size():
 			var kt: float = links[i]["detour"]
@@ -545,6 +603,21 @@ class Drawing:
 		_draw_signs(signs)
 		if hovered >= 0:
 			_draw_note(_seen_mouse, Map.describe(links[hovered]))
+
+	## The readings "Load" and "Condition": the lines abroad first, then those with the least load, so that the busy ones lie on top.
+	func _draw_travel() -> void:
+		var order := range(links.size()).filter(func(i): return not _lines[i].is_empty())
+		order.sort_custom(func(a, b):
+			if links[a]["abroad"] != links[b]["abroad"]:
+				return links[a]["abroad"]
+			return links[a]["persons"] < links[b]["persons"])
+		for i in order:
+			if i == hovered or links[i]["id"] == highlighted:
+				draw_polyline(_lines[i], Color(Style.FOCUS, 0.75), Map.TravelMap.WIDTHS[-1] + 7.0, true)
+			Map.TravelMap.draw(self, _lines[i], links[i], reading)
+		_draw_places()
+		if hovered >= 0:
+			_draw_note(_seen_mouse, Map.TravelMap.describe(links[hovered], reading))
 
 	func _draw_places() -> void:
 		var done := {}
