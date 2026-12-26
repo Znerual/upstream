@@ -125,6 +125,7 @@ speed = 1.0
 capacity = 0.96
 hours = 24.0
 status = "measured"
+record = "lorries"
 source = "Lorries on Finnish main roads, winters 2019/20 to 2024/25, mean of the day against the usual one: 0.997 in the years of the fit, 0.996 in the test years (docs/research/mobility.md, section 5.3). Capacity: Agarwal et al. 2005."
 [[winter.main_road]]
 from = 5.0
@@ -132,6 +133,7 @@ speed = 0.99
 capacity = 0.9
 hours = 48.0
 status = "measured"
+record = "lorries"
 source = "Lorries on Finnish main roads, winters 2019/20 to 2024/25, mean of the day against the usual one: 0.988 and 0.987; 0.986 on the next day. Capacity: Agarwal et al. 2005."
 [[winter.main_road]]
 from = 15.0
@@ -155,6 +157,7 @@ speed = 0.99
 capacity = 1.0
 hours = 24.0
 status = "measured"
+record = "trains"
 source = "Freight trains in Finland: 0.994 in the years of the fit, 0.993 in the test years; 0.99 in the table of docs/research/mobility.md, section 5.5."
 [[winter.rail]]
 from = 5.0
@@ -162,6 +165,7 @@ speed = 0.98
 capacity = 0.99
 hours = 48.0
 status = "measured"
+record = "trains"
 source = "Freight trains in Finland: 0.980 in the years of the fit and in the test years, 0.985 on the next day (docs/research/mobility.md, section 5.2)."
 [[winter.rail]]
 from = 15.0
@@ -203,6 +207,7 @@ speed = 0.99
 capacity = 0.98
 hours = 24.0
 status = "measured"
+record = "cold_trains"
 source = "Freight trains in Finland and trains in Switzerland, same in the years of the fit and the test (docs/research/mobility.md, section 5.4)."
 [[winter.cold]]
 from = -13.6
@@ -210,6 +215,7 @@ speed = 0.99
 capacity = 0.95
 hours = 24.0
 status = "measured"
+record = "cold_trains"
 source = "Freight trains in Finland and trains in Switzerland, same in the years of the fit and the test (docs/research/mobility.md, section 5.4)."
 [[winter.cold]]
 from = -18.6
@@ -217,6 +223,7 @@ speed = 0.98
 capacity = 0.92
 hours = 24.0
 status = "measured"
+record = "cold_trains"
 source = "As above for the speed; the capacity did not repeat (3.7 and 12.1 points of cancelled trains)."
 
 # How the freight is joined to the industries (economy2/transport/effect.rs). groups: group of goods of the products that are carried; the products are

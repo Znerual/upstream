@@ -66,7 +66,7 @@ that every node named by an effect exists in `regions/common/knowledge_tree.toml
 
 ## Closed transport links
 
-A season of the simulated years whose closed links cost the economy enough gives a story of weight 2 (`actions/transport_news.rs`). Lines that are only slow do not count, neither in the cost nor in the number. The least cost is a share of the output of the country in the season (`LEAST_SHARE`): EUR 5 M in 2028, 9.6 M in 2100 with the growth of a campaign without decisions. The story names the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
+A season of the simulated years whose closed links cost the economy enough gives a story of weight 2 (`actions/transport_news.rs`). Lines that are only slow do not count, neither in the cost nor in the number, and the story says so. A line that snow blocked for some hours is not told and not in the number; the cost of the waiting is in the sum. The least cost is a share of the output of the country in the season (`LEAST_SHARE`): EUR 5 M in 2028, 9.6 M in 2100 with the growth of a campaign without decisions. The story names the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
 
 A line that stays closed into the next season comes back:
 

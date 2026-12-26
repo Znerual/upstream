@@ -181,6 +181,9 @@ pub struct DayClass {
     pub stuck_per_km: f64,
     /// Kind of evidence for the speed.
     pub status: Status,
+    /// The record behind a measured speed, for the page Why: `evidence.record_<record>` of `explain.toml`.
+    #[serde(default)]
+    pub record: Option<String>,
     pub source: String,
 }
 

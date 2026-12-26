@@ -163,6 +163,20 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 **has modest skill**: against the bulletins of Tyrol of 2020/21 and December 2021 the named problem is among those of the bulletin on 69 % of the region days (always "wind slab": 83 %) and equal to the first on 48 %. The aspect is one of those listed on 90 % of the days; with the same aspects in a random order it would be 87 %.
 Views should show it as "main problem in the simulation", not as advice.
 
+### The level in autumn, for a rule that closes lines
+
+There are levels from November to April only: in September, October and May the level is 0, "no level", not "low". Weather of 1993/94 to 2022/23, snowfall by the unit's mean temperature, units of at least 1,200 m with release terrain:
+
+| | Share in autumn |
+|---|---|
+| Unit days with 95 mm of snowfall in three days | 26 % (September 29, October 97, November 547 of 2,630) |
+| the same, and level 4 in the region of the unit | 20 % |
+| Region days at level 4, without a limit on the snowfall | 5.5 % (November) |
+
+- **As a second condition beside 95 mm the level helps little.** On such days it is nearly always high: 4 on 85 % and 3 on 15 % of them in November. It removes September and October, where it does not exist, and little else.
+- **In place of the snowfall it should do better in autumn.** The level reads the depth of the snow before the storm (November median 0.2 m, February 1.1 m), and the same snowfall counts for less on thin snow. In December to April it is also at 4 without 95 mm, by drift and old weak layers, so its share in autumn is smaller. It is at 4 on many more days than the rule fires, so a closure needs a chance or another condition.
+- **Weak evidence for November.** The law was fitted on Tyrol, with 2,000 rated region days in November against 32,000 to 50,000 in each other month. On those the model gives level 4 on 4.4 % and the bulletins on 3.4 %; in early December 2023 it was at 4 in too many regions. None of this was tested against closed lines.
+
 ## 6. Tests
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and

@@ -149,6 +149,7 @@ fn every_key_of_the_code_is_in_the_table() {
             "origin",
             "transport",
             "avalanche",
+            "evidence",
         ]
         .contains(&group)
             || literal.split('.').count() != 2
@@ -632,6 +633,7 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
         snow: true,
         kt_year: None,
         slowed: Vec::new(),
+        blocked: Vec::new(),
         closures: vec![ClosureView {
             cause,
             days: 2.4 + days_left,
@@ -653,12 +655,15 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
         ctx: &ctx,
         id: "transport",
     };
+    let table = include_str!("../../../../regions/common/transport.toml");
+    let rules = upstream_game::economy2::transport::rules::parse(table).unwrap();
     let show = |links: &[LinkView], active| {
         b.transport(&causes::transport::TransportView {
             links: links.to_vec(),
             report: &report,
             lost: 7.0,
             active,
+            rules: Some(&rules),
         })
     };
     let page = show(&links, true).unwrap();
@@ -698,12 +703,33 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
         report: &slow,
         lost: 7.0,
         active: true,
+        rules: None,
     });
     let page = page.unwrap();
     assert!(page.text.contains("5.0"));
     let values: Vec<&str> = page.figures.iter().map(|f| f.value.as_str()).collect();
     assert_eq!(values.len(), 4);
     assert!(values[2].contains("1.5") && values[3].contains("0.5"));
+    // Snow that slows a line or blocks it for hours is no closure, and the page says what its rules rest on.
+    let mut slow = line("c", Mode::Rail, Cause::Snow, 0.0, 0.1);
+    slow.blocked = std::mem::take(&mut slow.closures);
+    slow.slowed.push(SlowedLink {
+        link: 0,
+        cause: Cause::Snow,
+        days: 11.2,
+        speed: 0.94,
+        capacity: 0.9,
+        extra_meur: 0.3,
+    });
+    let page = show(&[slow], true).unwrap();
+    assert!(page.text.starts_with("No line was closed") && page.text.contains("some hours"));
+    assert_eq!(page.links.len(), 1);
+    assert!(page.links[0].text.ends_with("cause: snow"));
+    assert_eq!(page.links[0].value, "Days: 12, speed 94 %, capacity 90 %");
+    let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
+    let trains = "measured on freight trains in Finland";
+    assert_eq!(evidence, ["estimated", trains, "estimated"]);
+    assert!(page.evidence[2].0.contains("15 cm"));
     // Without the links in the game there is no page.
     assert!(cause(&ctx, "transport").is_none());
 }
