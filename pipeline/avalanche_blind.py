@@ -2,13 +2,14 @@
 
 Protocol, criteria and the request for the weather: docs/research/avalanche.md, section 24. The laws and the levels of the model
 (docs/research/avalanche-2024/) were committed before the weather of 2024 was in a working copy; the hashes are checked here.
-Nothing is fitted.
+Nothing is fitted. The frozen file also holds the candidate for Lower and Upper Austria. It failed and was dropped; the script that
+judged it is the one of commit 916d4796.
 
 Usage: uv run --project pipeline python -I pipeline/avalanche_blind.py weather [--nodes DIR] [--gridded DIR] [--year 2024]
        uv run --project pipeline python -I pipeline/avalanche_blind.py test [--ratings DIR]
 `weather` builds the weather from September to May with the tools of the country build, compares its December with the package,
 runs the model and writes its features and levels to data/processed/austria/avalanche-<year>/. It never opens a rating.
-`test` compares the levels with the ratings of the warning services and prints the verdicts. It needs the first command, and
+`test` compares the levels with the ratings of the warning services and prints the verdict. It needs the first command, and
 `cargo build --release -p upstream-cli -p upstream-godot --example avalanche_hindcast --bins` before that.
 `--year 2023` with the nodes cut to December 2022 to May 2023 rehearses `weather` against the package.
 """
@@ -33,13 +34,8 @@ UNITS = ROOT / "data/processed/austria/units-50"
 HASHES = {"laws.json": "5d8e827acdeae1d55c6adab1751dd2e4983d98cb2a7264450c2603c67e4160dd", "reference.csv": "e1f56db7c46b0ba4ba61cad601056dad07c1049fd4ba20700cf023c00c212f1f"}
 RATINGS = "286c9f0c631b71176aeb38f41617a1e43b74750ad9bfe0f4f048be6ccf4566a1"
 STATES = {"02": "K", "03": "NOE", "04": "OOE", "05": "S", "06": "St", "07": "T", "08": "V"}
-RIM = ("NOE", "OOE")
-LEAST_RIM = 15  # region days at level 4 in the bulletins of the rim, below which its share found is not judged
-LEAST_ALL = 100  # the same for all regions
+LEAST_ALL = 100  # region days at level 4 in the bulletins, below which found days and false alarms are not judged
 LEAST_LEAVES = 50  # regions that leave level 4 in the bulletins, below which the days after a storm are not judged
-LEAST_EXCESS = 0.005  # excess of level 4 at the rim, below which there is nothing to correct
-DRAWS = 2000
-BLOCK = 5  # days
 
 
 def digest(path: Path) -> str:
@@ -60,15 +56,6 @@ def levels(law: dict, x: np.ndarray, names: list[str]) -> np.ndarray:
     if "extreme" in law:
         level = np.where(z @ np.array(law["extreme"]["weight"]) >= law["extreme"]["limit"], len(law["cuts"]) + 2, level)
     return level
-
-
-def corrected(x: np.ndarray, names: list[str], law: dict, snow_max_mm: list[float]) -> tuple[np.ndarray, list[str]]:
-    """Features of the candidate: drift that saturates, and the snowfall of three days against its usual yearly maximum."""
-    x = x.copy()
-    for n in law["saturated"]:
-        x[..., names.index(n)] /= 1 + x[..., names.index(n)]
-    ratio = x[..., names.index("new_snow_3d")] * 40 / np.array(snow_max_mm)
-    return np.concatenate([x, ratio[..., None], np.sqrt(ratio)[..., None]], 2), [*names, "snow_ratio", "snow_ratio_root"]
 
 
 def run(*command: object) -> None:
@@ -236,32 +223,6 @@ def judge_law(before: dict, merged: dict) -> dict[str, bool | None]:
     }
 
 
-def judge_rim(merged: dict[str, dict], candidate: dict[str, dict], sure: float) -> dict[str, bool | None]:
-    old, new = merged["rim"], candidate["rim"]
-    excess = old["share_4"] - old["bulletin_4"]
-    smaller = abs(new["share_4"] - new["bulletin_4"]) <= excess * 2 / 3
-    return {
-        "rim: excess of level 4 smaller by at least a third": smaller if excess > LEAST_EXCESS else None,
-        "rim: excess smaller in at least 90 % of the samples": sure >= 0.9 if excess > LEAST_EXCESS else None,
-        "rim: at least 80 % of the days at level 4 found": new["found"] >= 0.8 if new["n_4"] >= LEAST_RIM else None,
-        "all regions: same level at most 0.5 points lower": candidate["all"]["same"] >= merged["all"]["same"] - 0.005,
-        "Styria: same level at most 1 point lower": candidate["St"]["same"] >= merged["St"]["same"] - 0.01,
-        "all regions: days at level 4 found at most 3 points fewer": candidate["all"]["found"] >= merged["all"]["found"] - 0.03
-        if merged["all"]["n_4"] >= LEAST_ALL
-        else None,
-    }
-
-
-def smaller_excess(old: np.ndarray, new: np.ndarray, record: np.ndarray, use: np.ndarray, rng: np.random.Generator) -> float:
-    """Share of the samples of five-day blocks in which the new law is nearer to the bulletin's share of level 4."""
-    block = np.arange(len(use)) // BLOCK
-    n = block[-1] + 1
-    by = lambda a: np.bincount(block, ((a == 4) & use).sum(1), n)
-    p, q, y = by(old), by(new), by(record)
-    index = rng.integers(0, n, (DRAWS, n))
-    return float(np.mean(abs((q - y)[index].sum(1)) < abs((p - y)[index].sum(1))))
-
-
 def test(out: Path, folder: Path) -> None:
     laws = frozen()
     if ratings_digest(folder) != RATINGS:
@@ -272,26 +233,22 @@ def test(out: Path, folder: Path) -> None:
     period = days.year == 2024
     days, x, merged = days[period], x[period], merged[period].astype(int)
     record = ratings(folder, days, laws["regions"])
-    y, own = corrected(x, names, laws["candidate"], laws["snow_max_mm"])
-    of = {"before": levels(laws["before"], x, names), "merged": merged, "candidate": levels(laws["candidate"], y, own)}
+    of = {"before": levels(laws["before"], x, names), "merged": merged}
     decide(of, record, merged > 0, np.array([STATES[r[3:5]] for r in laws["regions"]]))
 
 
-def decide(of: dict[str, np.ndarray], record: np.ndarray, winter: np.ndarray, state: np.ndarray) -> tuple[str, str]:
+def decide(of: dict[str, np.ndarray], record: np.ndarray, winter: np.ndarray, state: np.ndarray) -> str:
     rated = (record > 0) & winter
     leaves = np.zeros_like(rated)
     leaves[1:] = (record[:-1] == 4) & (record[1:] > 0) & (record[1:] < 4)
-    groups = {"all": np.ones(len(state), bool), "rim": np.isin(state, RIM), **{s: state == s for s in np.unique(state)}}
+    groups = {"all": np.ones(len(state), bool), **{s: state == s for s in np.unique(state)}}
     result = {name: {g: figures(level, record, rated & where, leaves) for g, where in groups.items()} for name, level in of.items()}
     for name, table in result.items():
         print(f"\n{name}\n{pd.DataFrame(table).T.round(3).to_string()}")
-    sure = smaller_excess(of["merged"], of["candidate"], record, rated & groups["rim"], np.random.default_rng(1))
-    print(f"\nLaw of section 22 against the law before (rim nearer in {sure:.0%} of the samples with the candidate)")
-    first = verdict(judge_law(result["before"]["all"], result["merged"]["all"]))
-    print(first, "\n\nCandidate for the northern rim against the law of section 22")
-    second = verdict(judge_rim(result["merged"], result["candidate"], sure))
-    print(second)
-    return first, second
+    print("\nLaw of section 22 against the law before")
+    outcome = verdict(judge_law(result["before"]["all"], result["merged"]["all"]))
+    print(outcome)
+    return outcome
 
 
 def main() -> None:
