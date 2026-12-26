@@ -1828,8 +1828,8 @@ msgid "For information only: the level closes no line and causes no damage. It m
 msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Level 4 is still shown too often: on 3.6 % of the days of the regions, against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. For 4 February 2023 the model gives level 4 to all 6 regions of Lower Austria, the bulletin to 1."
-msgstr "Stufe 4 erscheint noch zu oft: an 3,6 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Für den 4. Februar 2023 gibt das Modell allen 6 Regionen Niederösterreichs Stufe 4, der Lagebericht einer."
+msgid "Level 4 is still shown too often: on 3.1 % of the days of the regions, against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. For 4 February 2023 the model gives level 4 to all 6 regions of Lower Austria, the bulletin to 1."
+msgstr "Stufe 4 erscheint noch zu oft: an 3,1 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Für den 4. Februar 2023 gibt das Modell allen 6 Regionen Niederösterreichs Stufe 4, der Lagebericht einer."
 
 #: frontend/scripts/danger_panel.gd
 msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."

@@ -7,6 +7,8 @@ const DangerMap := preload("res://scripts/danger_map.gd")
 const DangerPanel := preload("res://scripts/danger_panel.gd")
 const Language := preload("res://scripts/language.gd")
 
+const DataPaths := preload("res://scripts/data_paths.gd")
+
 const LOW := 230.0  # greatest height of the folded panel, px
 
 var cases  # economy_window_checks.gd
@@ -20,6 +22,7 @@ func _check(ok: bool, what: String) -> void:
 func run(p_cases) -> void:
 	cases = p_cases
 	main = cases.main
+	_figures()
 	var layer = main.danger
 	main.weather.stop()  # the day of the layer follows the replay
 	var real = layer.api
@@ -141,6 +144,30 @@ func run(p_cases) -> void:
 	_forget(layer)
 	layer.api = real
 	main.transport._below = {}
+
+
+## The texts quote the figures of the table in the documentation, the only place to quote from.
+func _figures() -> void:
+	var table := {}
+	for line in FileAccess.get_file_as_string(DataPaths.root_dir().path_join("docs/modules/avalanche.md")).get_slice("### Figures the views may quote", 1).split("\n"):
+		if line.begins_with("### "):
+			break
+		var cells := line.replace("*", "").split("|")
+		if cells.size() == 5:
+			table[cells[1].strip_edges()] = [cells[2].strip_edges(), cells[3].strip_edges()]
+	var same: Array = table.get("Region days with the same level", ["", ""])
+	var high: Array = table.get("Region days at level 4", ["", ""])
+	var lower: Array = table.get("the same, Lower Austria (6 regions); Upper Austria (9)", ["", ""])
+	if "" in [same[0], high[0], high[1], lower[0], lower[1]]:
+		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
+		return
+	var share := "about %.0f %% of days" % float(same[0])
+	for text in [DangerPanel.SKILL, DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE]:
+		_check(text.contains(share), "danger: \"%s\" does not say %s" % [text, share])
+	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
+	_check(rules.count(share) == 2, "danger: the page Why does not say %s" % share)
+	for part in ["on %s of the days" % high[0], "against %s in" % high[1], "to all %s regions of Lower Austria, the bulletin to %s." % [lower[0].get_slice(";", 0), lower[1].get_slice(";", 0)]]:
+		_check(DangerPanel.HIGH_TOO_OFTEN.contains(part), "danger: the details do not say \"%s\"" % part)
 
 
 ## The layer reads levels and outlines anew.
