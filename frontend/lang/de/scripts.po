@@ -2224,6 +2224,10 @@ msgid "Trade"
 msgstr "Handel"
 
 #: frontend/scripts/economy.gd
+msgid "Travel this season"
+msgstr "Reisen dieser Jahreszeit"
+
+#: frontend/scripts/economy.gd
 msgid "Firms"
 msgstr "Unternehmen"
 
@@ -6572,8 +6576,8 @@ msgid "Transport"
 msgstr "Verkehr"
 
 #: frontend/scripts/transport_map.gd
-msgid "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight."
-msgstr "Straßen, Bahnstrecken und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten oder verlangsamten Strecken mit Ursache und Tagen und die Umwege der Fracht."
+msgid "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight. Other readings show the load and the condition of the lines."
+msgstr "Straßen, Bahnen und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten oder langsameren Strecken mit Ursache und Tagen und die Umwege der Güter. Andere Ansichten zeigen Auslastung und Zustand der Strecken."
 
 #: frontend/scripts/transport_map.gd
 msgid "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
@@ -6700,6 +6704,10 @@ msgid "%s thousand t"
 msgstr "{1} Tsd. t"
 
 #: frontend/scripts/transport_map.gd
+msgid "Back to all lines"
+msgstr "Zurück zu allen Strecken"
+
+#: frontend/scripts/transport_map.gd
 msgid "The roads and railways join in %d"
 msgstr "Straßen und Bahnen kommen {1} dazu"
 
@@ -6790,6 +6798,374 @@ msgstr "noch {1} {1|Tag|Tage}"
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s at %.0f %%"
 msgstr "{1} {1|Tag|Tage}, Tempo {3} %"
+
+#: frontend/scripts/travel.gd
+msgid "Car"
+msgstr "Auto"
+
+#: frontend/scripts/travel.gd
+msgid "Other public transport"
+msgstr "Anderer öffentlicher Verkehr"
+
+#: frontend/scripts/travel.gd
+msgid "Dense roads"
+msgstr "Dichter Straßenverkehr"
+
+#: frontend/scripts/travel.gd
+msgid "Slow lines"
+msgstr "Langsame Strecken"
+
+#: frontend/scripts/travel.gd
+msgid "Broken and buckled rails"
+msgstr "Gebrochene und verbogene Schienen"
+
+#: frontend/scripts/travel.gd
+msgid "The figures come from a simulation. Two of its tests on the railway failed: it grew by 18 % from 2019 to 2024 against 13 % in the record, and by 21 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
+msgstr "Die Zahlen stammen aus einer Simulation. Zwei ihrer Tests zur Bahn sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 18 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %."
+
+#: frontend/scripts/travel.gd
+msgid "Travellers from abroad are missing."
+msgstr "Reisende aus dem Ausland fehlen."
+
+#: frontend/scripts/travel.gd
+msgid "Which rail breaks is drawn by chance and is no forecast for a line."
+msgstr "Welche Schiene bricht, entscheidet der Zufall; das ist keine Vorhersage für eine Strecke."
+
+#: frontend/scripts/travel.gd
+msgid "The years before 2024 are only a rough background: travel grows too slowly in them against the record."
+msgstr "Die Jahre vor 2024 sind nur ein grober Hintergrund: Der Verkehr wächst in ihnen langsamer als gemessen."
+
+#: frontend/scripts/travel.gd
+msgid "Goods trains a day that find no free path: %.0f. The freight of the simulation does not react to it."
+msgstr "Güterzüge pro Tag, für die kein Platz auf der Strecke ist: {1}. Der Güterverkehr der Simulation reagiert nicht darauf."
+
+#: frontend/scripts/travel.gd
+msgid "Show the load on the map"
+msgstr "Auslastung auf der Karte zeigen"
+
+#: frontend/scripts/travel.gd
+msgid "How people travelled"
+msgstr "Wie die Menschen unterwegs waren"
+
+#: frontend/scripts/travel.gd
+msgid "Journeys, million"
+msgstr "Wege, Millionen"
+
+#: frontend/scripts/travel.gd
+msgid "Against a year ago"
+msgstr "Gegenüber dem Vorjahr"
+
+#: frontend/scripts/travel.gd
+msgid "Against the same season of the year before."
+msgstr "Gegenüber derselben Jahreszeit des Vorjahres."
+
+#: frontend/scripts/travel.gd
+msgid "Billion km"
+msgstr "Milliarden km"
+
+#: frontend/scripts/travel.gd
+msgid "All journeys of the season together: one person who travels one km counts as one km."
+msgstr "Alle Wege der Jahreszeit zusammen: Eine Person, die einen km weit fährt, zählt als ein km."
+
+#: frontend/scripts/travel.gd
+msgid "The comparison begins after the first year."
+msgstr "Der Vergleich beginnt nach dem ersten Jahr."
+
+#: frontend/scripts/travel.gd
+msgid "Hours that travellers lost: %.1f million"
+msgstr "Verlorene Stunden der Reisenden: {1} Millionen"
+
+#: frontend/scripts/travel.gd
+msgid "Value of the lost time"
+msgstr "Wert der verlorenen Zeit"
+
+#: frontend/scripts/travel.gd
+msgid "Time and journeys lost by closed and slow lines and broken rails. Dense roads are not in it, and the economy of the game does not pay it."
+msgstr "Zeit und Wege, die durch gesperrte und langsame Strecken und gebrochene Schienen verloren gingen. Dichter Straßenverkehr ist nicht enthalten, und die Wirtschaft des Spiels zahlt den Betrag nicht."
+
+#: frontend/scripts/travel.gd
+msgid "Journeys not made"
+msgstr "Ausgefallene Wege"
+
+#: frontend/scripts/travel.gd
+msgid "thousand journeys"
+msgstr "Tausend Wege"
+
+#: frontend/scripts/travel.gd
+msgid "Journeys that closed lines prevented."
+msgstr "Wege, die gesperrte Strecken verhindert haben."
+
+#: frontend/scripts/travel.gd
+msgid "Another way to travel"
+msgstr "Umgestiegen"
+
+#: frontend/scripts/travel.gd
+msgid "Journeys that changed from the road to the railway or back because of closed lines."
+msgstr "Wege, die wegen gesperrter Strecken von der Straße auf die Bahn wechselten oder umgekehrt."
+
+#: frontend/scripts/travel.gd
+msgid "No line was closed, slow or broken this season."
+msgstr "In dieser Jahreszeit war keine Strecke gesperrt, langsam oder beschädigt."
+
+#: frontend/scripts/travel.gd
+msgid "Lines with the largest loss"
+msgstr "Strecken mit dem größten Verlust"
+
+#: frontend/scripts/travel.gd
+msgid "Line"
+msgstr "Strecke"
+
+#: frontend/scripts/travel.gd
+msgid "Days closed"
+msgstr "Tage gesperrt"
+
+#: frontend/scripts/travel.gd
+msgid "Days slower"
+msgstr "Tage langsamer"
+
+#: frontend/scripts/travel.gd
+msgid "Thousand hours lost"
+msgstr "Tausend verlorene Stunden"
+
+#: frontend/scripts/travel.gd
+msgid "Without the time lost in dense traffic."
+msgstr "Ohne die Zeit, die im dichten Verkehr verloren ging."
+
+#: frontend/scripts/travel.gd
+msgid "without a count"
+msgstr "ohne Zählung"
+
+#: frontend/scripts/travel_map.gd
+msgid "Closures"
+msgstr "Sperren"
+
+#: frontend/scripts/travel_map.gd
+msgid "Traffic load"
+msgstr "Auslastung"
+
+#: frontend/scripts/travel_map.gd
+msgid "Condition"
+msgstr "Zustand"
+
+#: frontend/scripts/travel_map.gd
+msgid "Lines closed or slowed this season, and the detours of the freight."
+msgstr "In dieser Jahreszeit gesperrte oder langsamere Strecken und die Umwege der Güter."
+
+#: frontend/scripts/travel_map.gd
+msgid "How many persons use a line, and how much of its capacity is in use."
+msgstr "Wie viele Personen eine Strecke benutzen und wie viel ihrer Kapazität belegt ist."
+
+#: frontend/scripts/travel_map.gd
+msgid "How worn a line is."
+msgstr "Wie abgenutzt eine Strecke ist."
+
+#: frontend/scripts/travel_map.gd
+msgid "This game does not simulate the travel of persons: that part of the economic model is switched off or has no data for this map."
+msgstr "Dieses Spiel simuliert den Personenverkehr nicht: Dieser Teil des Wirtschaftsmodells ist ausgeschaltet oder hat für diese Karte keine Daten."
+
+#: frontend/scripts/travel_map.gd
+msgid "Travellers from abroad are missing: lines to the border show far too few persons."
+msgstr "Reisende aus dem Ausland fehlen: Strecken zur Grenze zeigen viel zu wenige Personen."
+
+#: frontend/scripts/travel_map.gd
+msgid "Dashed lines have no count. A rule fills their traffic, and it is probably too high."
+msgstr "Für gestrichelte Strecken gibt es keine Zählung. Eine Regel füllt ihren Verkehr, und er ist vermutlich zu hoch."
+
+#: frontend/scripts/travel_map.gd
+msgid "This line has no count. A rule fills its traffic, and it is probably too high."
+msgstr "Für diese Strecke gibt es keine Zählung. Eine Regel füllt ihren Verkehr, und er ist vermutlich zu hoch."
+
+#: frontend/scripts/travel_map.gd
+msgid "Counts, timetable and rules are those of 2024; the simulation moves them on."
+msgstr "Zählungen, Fahrplan und Regeln gelten für 2024; die Simulation schreibt sie fort."
+
+#: frontend/scripts/travel_map.gd
+msgid "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. The number of persons is therefore a range, from half to twice its figure."
+msgstr "Für eine neue Strecke gibt es noch keine Zählung, und in einem von zwei Tests mit neuen Strecken lag die Simulation viel zu hoch. Die Zahl der Personen ist darum eine Spanne, vom halben bis zum doppelten Wert."
+
+#: frontend/scripts/travel_map.gd
+msgid "Click a line for its figures."
+msgstr "Klicken Sie auf eine Strecke, um ihre Zahlen zu sehen."
+
+#: frontend/scripts/travel_map.gd
+msgid "The traffic is that of a mean day, not of the rush hour. The capacity is an estimate from the kind of line."
+msgstr "Der Verkehr ist der eines mittleren Tages, nicht der Stoßzeit. Die Kapazität ist nach der Art der Strecke geschätzt."
+
+#: frontend/scripts/travel_map.gd
+msgid "There is no record for single lines. Each starts with the estimate for its kind and keeps it as long as its upkeep is paid in full, as this game assumes. New lines start at 100."
+msgstr "Für einzelne Strecken gibt es keine Aufzeichnung. Jede beginnt mit dem Schätzwert für ihre Art und behält ihn, solange die Erhaltung voll bezahlt wird, wovon dieses Spiel ausgeht. Neue Strecken beginnen bei 100."
+
+#: frontend/scripts/travel_map.gd
+msgid "Below 5,000 persons a day"
+msgstr "Unter 5.000 Personen pro Tag"
+
+#: frontend/scripts/travel_map.gd
+msgid "From 5,000"
+msgstr "Ab 5.000"
+
+#: frontend/scripts/travel_map.gd
+msgid "From 20,000"
+msgstr "Ab 20.000"
+
+#: frontend/scripts/travel_map.gd
+msgid "From 50,000"
+msgstr "Ab 50.000"
+
+#: frontend/scripts/travel_map.gd
+msgid "Free"
+msgstr "Frei"
+
+#: frontend/scripts/travel_map.gd
+msgid "Dense, from 60 % of the capacity"
+msgstr "Dicht, ab 60 % der Kapazität"
+
+#: frontend/scripts/travel_map.gd
+msgid "Full, from 85 %"
+msgstr "Voll, ab 85 %"
+
+#: frontend/scripts/travel_map.gd
+msgid "Good"
+msgstr "Gut"
+
+#: frontend/scripts/travel_map.gd
+msgid "Fair, below 65 of 100"
+msgstr "Mittel, unter 65 von 100"
+
+#: frontend/scripts/travel_map.gd
+msgid "Worn, below 45"
+msgstr "Abgenutzt, unter 45"
+
+#: frontend/scripts/travel_map.gd
+msgid "about %s"
+msgstr "etwa {1}"
+
+#: frontend/scripts/travel_map.gd
+msgid "%.0f min"
+msgstr "{1} min"
+
+#: frontend/scripts/travel_map.gd
+msgid "Abroad: its traffic is not known"
+msgstr "Im Ausland: Verkehr nicht bekannt"
+
+#: frontend/scripts/travel_map.gd
+msgid "Condition: %.0f of 100 (%s)"
+msgstr "Zustand: {1} von 100 ({2})"
+
+#: frontend/scripts/travel_map.gd
+msgid "Persons a day: %s"
+msgstr "Personen pro Tag: {1}"
+
+#: frontend/scripts/travel_map.gd
+msgid "Capacity in use: %.0f %%"
+msgstr "Belegte Kapazität: {1} %"
+
+#: frontend/scripts/travel_map.gd
+msgid "A new line: only a range is known"
+msgstr "Neue Strecke: nur eine Spanne ist bekannt"
+
+#: frontend/scripts/travel_map.gd
+msgid "Without a count: filled by a rule, probably too high"
+msgstr "Ohne Zählung: durch eine Regel gefüllt, vermutlich zu hoch"
+
+#: frontend/scripts/travel_map.gd
+msgid "Travellers from abroad are missing here"
+msgstr "Reisende aus dem Ausland fehlen hier"
+
+#: frontend/scripts/travel_map.gd
+msgid "Click: all figures of the line"
+msgstr "Klick: alle Zahlen der Strecke"
+
+#: frontend/scripts/travel_map.gd
+msgid "Full roads and railways: %d of %d"
+msgstr "Volle Straßen und Bahnen: {1} von {2}"
+
+#: frontend/scripts/travel_map.gd
+msgid "Without a count"
+msgstr "Ohne Zählung"
+
+#: frontend/scripts/travel_map.gd
+msgid "Condition on average: railways %.0f of 100, roads %.0f"
+msgstr "Zustand im Mittel: Bahnen {1} von 100, Straßen {2}"
+
+#: frontend/scripts/travel_map.gd
+msgid "Abroad, not known"
+msgstr "Im Ausland, nicht bekannt"
+
+#: frontend/scripts/travel_map.gd
+msgid "estimate"
+msgstr "Schätzung"
+
+#: frontend/scripts/travel_map.gd
+msgid "timetable"
+msgstr "Fahrplan"
+
+#: frontend/scripts/travel_map.gd
+msgid "count"
+msgstr "Zählung"
+
+#: frontend/scripts/travel_map.gd
+msgid "rule"
+msgstr "Regel"
+
+#: frontend/scripts/travel_map.gd
+msgid "Travel time"
+msgstr "Fahrzeit"
+
+#: frontend/scripts/travel_map.gd
+msgid "%s, usually %s"
+msgstr "{1}, sonst {2}"
+
+#: frontend/scripts/travel_map.gd
+msgid "Persons a day"
+msgstr "Personen pro Tag"
+
+#: frontend/scripts/travel_map.gd
+msgid "Passenger trains a day, each way"
+msgstr "Personenzüge pro Tag und Richtung"
+
+#: frontend/scripts/travel_map.gd
+msgid "Cars a day"
+msgstr "Autos pro Tag"
+
+#: frontend/scripts/travel_map.gd
+msgid "Goods trains a day, each way"
+msgstr "Güterzüge pro Tag und Richtung"
+
+#: frontend/scripts/travel_map.gd
+msgid "Lorries a day"
+msgstr "Lkw pro Tag"
+
+#: frontend/scripts/travel_map.gd
+msgid "Capacity in use"
+msgstr "Belegte Kapazität"
+
+#: frontend/scripts/travel_map.gd
+msgid "Days closed this season"
+msgstr "Tage gesperrt in dieser Jahreszeit"
+
+#: frontend/scripts/travel_map.gd
+msgid "Days slower this season"
+msgstr "Tage langsamer in dieser Jahreszeit"
+
+#: frontend/scripts/travel_map.gd
+msgid "Hours that travellers lost"
+msgstr "Verlorene Stunden der Reisenden"
+
+#: frontend/scripts/travel_map.gd
+msgid "%s thousand"
+msgstr "{1} Tausend"
+
+#: frontend/scripts/travel_map.gd
+msgid "below 1"
+msgstr "unter 1"
+
+#: frontend/scripts/travel_map.gd
+msgid "Railway %s – %s, %.0f km"
+msgstr "Bahn {1} – {2}, {3} km"
+
+#: frontend/scripts/travel_map.gd
+msgid "Road %s – %s, %.0f km"
+msgstr "Straße {1} – {2}, {3} km"
 
 #: frontend/scripts/tutorial.gd
 msgid "%s · step %d of %d"

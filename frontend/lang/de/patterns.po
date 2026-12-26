@@ -85,6 +85,15 @@ msgstr "sehr gut"
 msgid "good"
 msgstr "gut"
 
+msgid "fair"
+msgstr "mittel"
+
+msgid "worn"
+msgstr "abgenutzt"
+
+msgid "simulated"
+msgstr "simuliert"
+
 msgid "moderate"
 msgstr "mäßig"
 

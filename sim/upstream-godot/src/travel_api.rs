@@ -9,10 +9,12 @@
 use godot::prelude::*;
 
 use upstream_game::economy2::{
+    self,
     passengers::{self, Passengers, view::Km},
     transport::view::PlaceView,
 };
 
+use crate::actions::Campaign;
 use crate::actions_api::UpstreamActions;
 use crate::transport_api::{CRS, at};
 
@@ -23,6 +25,19 @@ fn by_mode(km: &Km) -> VarDictionary {
         d.set(name, *x);
     }
     d
+}
+
+/// Why the travel of the last season differs from that of a year before; `None` without the travel and in its first year.
+pub(crate) fn change_of(c: &Campaign) -> Option<passengers::view::Change> {
+    let next = c.state();
+    let p = economy2::model(c.config())?.passengers.as_ref()?;
+    let s = next.economy2.as_ref()?.passengers.as_ref()?;
+    // The state already stands at the next season.
+    let (year, season) = match next.season_of_year() {
+        0 => (next.year() - 1, 3),
+        n => (next.year(), n - 1),
+    };
+    p.change(s, year, season)
 }
 
 impl UpstreamActions {
@@ -44,7 +59,7 @@ impl UpstreamActions {
 
     /// The lines of the passenger travel in the last season. `crs` of the positions; `lines`: `id`, `mode` ("road", "rail"), `link` (place in
     /// `links` of `economy_transport`, -1 for a line that the freight does not use), `from`, `to` (names), `a`, `b` (km east and north),
-    /// `km`, `abroad`, `open`, `counted` (false: load of the base year filled by a rule), `persons` (a day, both directions, without
+    /// `km`, `abroad`, `open`, `new` (opened after the base year: show a range, no single number of persons), `counted` (false: load of the base year filled by a rule), `persons` (a day, both directions, without
     /// travellers from abroad), `light` (cars a day in both directions, or passenger trains a day and direction), `heavy` (lorries, or goods
     /// trains), `share` (of the capacity in use), `hours` and `usual_hours` (time on the line now and in the base year), `condition` (1 new,
     /// 0 worn out), `days_closed`, `days_slow`, `lost_kh` (thousand person-hours lost by closures, slow days and faults).
@@ -83,6 +98,7 @@ impl UpstreamActions {
             x.set("km", l.km);
             x.set("abroad", l.abroad);
             x.set("open", l.open);
+            x.set("new", l.new);
             x.set("counted", l.counted);
             x.set("persons", l.persons);
             x.set("light", l.light);
@@ -103,7 +119,8 @@ impl UpstreamActions {
 
     /// Travel of the last season: `trips` (million) and `km` (bn person-km), each by `car`, `rail` and `transit`; `congestion_mh`,
     /// `closure_mh`, `slow_mh`, `fault_mh` (million person-hours lost), `lost_k` and `switched_k` (thousand trips that closures prevented, and
-    /// that took another mode), `cost_meur` (value of the time and trips lost by closures, slow lines and faults; dense traffic is not in it).
+    /// that took another mode), `cost_meur` (value of the time and trips lost by closures, slow lines and faults; dense traffic is not in it),
+    /// `without_path` (goods trains a day that find no path, all lines together; the freight does not react to it).
     #[func]
     fn economy_travel(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -119,6 +136,7 @@ impl UpstreamActions {
         d.set("lost_k", r.lost);
         d.set("switched_k", r.switched);
         d.set("cost_meur", r.cost_meur);
+        d.set("without_path", r.freight_without_path);
         d
     }
 
@@ -129,16 +147,7 @@ impl UpstreamActions {
     #[func]
     fn economy_travel_change(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
-        let (Some((p, s, _)), Some((c, _, _))) = (self.travel(), self.economy2()) else {
-            return d;
-        };
-        // The state already stands at the next season.
-        let next = c.state();
-        let (year, season) = match next.season_of_year() {
-            0 => (next.year() - 1, 3),
-            n => (next.year(), n - 1),
-        };
-        let Some(x) = p.change(s, year, season) else {
+        let Some(x) = self.economy2().and_then(|(c, _, _)| change_of(c)) else {
             return d;
         };
         for (name, km) in [
