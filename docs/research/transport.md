@@ -918,7 +918,19 @@ Weather 1961 to 2023, 20 seeds, 80 roads and 55 railways:
 | Cold | 6.4 (4.5) | 2.7 (1.7) | 1.0 (0.6) |
 | Cost of heat; cold, EUR M | 0.03; 0.04 | 0.15; 0.02 | 0.22; 0.01 |
 
-@@CAMPAIGN@@
+Campaigns to 2100, Austria, seed 1, without decisions (with the reference strategy the same within 2 %):
+
+| A year | 1961 to 1990 | 1991 to 2023 | 2024 to 2050 | 2051 to 2075 | 2076 to 2100 |
+|---|---|---|---|---|---|
+| Heat, days a railway | 3.1 | 12.2 | 16.3 | 31.6 | **35.9** |
+| Cold, days a railway | 5.1 | 2.3 | 1.0 | 1.7 | 0.6 |
+| Slow by snow, days over all 135 lines | 3,790 | 2,741 | 2,441 | 2,064 | 1,600 |
+| Lines blocked for hours by snow | 12.2 | 7.5 | 8.6 | 5.7 | 4.3 |
+| Lines closed for avalanche danger | 5.8 | 3.0 | 4.5 | 2.7 | 2.7 |
+
+- The loss by transport from 2027 to 2100 is EUR 10.3 M a year without decisions and 10.9 M with them (11.3 and 11.9 M before), of it 3.3 and 3.4 M by slow lines. Seasons that lose EUR 5 M or more by closed lines: 20 and 21.
+- GDP changes by at most 0.006 % without decisions, and by at most 0.18 % with them, where small differences change later decisions. The scores stay at 48.5 and 58.9.
+- Heat triples from today to the end of the century, but the model has too many heat days since 1993 (above), and rail and rolling stock are taken as today's.
 
 Time of a season with the loss solver: 2.1 ms in the middle, 12 ms in 95 % of the seasons with closures. The longest of two runs was 22 and 33 ms, on a machine with other work.
 
@@ -955,8 +967,8 @@ closures found or more false alarms on the Arlberg railway.
 
 The loss of a season can be negative: stocks are filled up again, and suppliers that took over orders still have some. Two campaigns to 2100 without and with decisions, 291 seasons each:
 
-- 47 and 39 seasons with a gain, nearly all in autumn, after the floods of the summer. The largest: EUR 17.4 M and 3.2 M, 0.008 and 0.002 % of the output of the season. All gains together are 3 and 1 % of all losses.
-- Each of the largest follows a season with a larger loss, 2 to 47 times as high; the loss of the campaign stays positive. **The part of transport is never negative**: detours and delays only cost, and gains count as orders. A tight bound does not exist; `shocks.spare_capacity` limits a producer to 5 % above its normal output.
+- 50 and 45 seasons with a gain, nearly all in autumn, after the floods of the summer. The largest: EUR 15.9 M and 3.4 M, 0.008 and 0.002 % of the output of the season. All gains together are 3 and 1 % of all losses.
+- Each of the largest follows a season with a larger loss, 3 to 47 times as high; the loss of the campaign stays positive. **The part of transport is never negative**: detours and delays only cost, and gains count as orders. A tight bound does not exist; `shocks.spare_capacity` limits a producer to 5 % above its normal output.
 - **No cap**, because the parts must add up to the loss. The page Why says what happened (`loss.gain`) instead of "-4.6 million EUR were lost".
 
 ### Found on the way: the settling in lakes jumps when a lake stops flowing (not repaired)

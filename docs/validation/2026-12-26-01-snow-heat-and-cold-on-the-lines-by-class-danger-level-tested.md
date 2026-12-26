@@ -19,6 +19,6 @@ Heat since 1993 is a third too frequent, and far too frequent in narrow valleys 
 
 **Season condition for the same rule: no effect, not adopted.** November to April only, or old snow at the line outside these months: share in autumn unchanged at 13 %, because the rule already closes nothing from June to October. Old snow at the height of the line in all months gives 8 %, but halves the closures and loses one of the four dated ones found.
 
-**Seasons with a gain:** 47 and 39 of 291 seasons in two campaigns, at most 0.008 % of the output. The transport part is never negative.
+**Seasons with a gain:** 50 and 45 of 291 seasons in two campaigns, at most 0.008 % of the output. The transport part is never negative.
 
-@@CAMPAIGN@@
+**Campaigns to 2100, seed 1:** heat days a year and railway rise from 12 (1991 to 2023) to 16, 32 and 36 (2024 to 2050, to 2075, to 2100); cold falls from 2.3 to 0.6; days slow by snow fall by 40 %. The loss by transport is EUR 10.3 M a year without decisions (11.3 before) and 10.9 M with the reference strategy (11.9). GDP changes by at most 0.006 % without decisions; the scores stay at 48.5 and 58.9.
