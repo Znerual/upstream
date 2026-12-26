@@ -180,11 +180,11 @@ how_built() {
       env | grep -E '^(RUSTFLAGS|RUSTC|RUSTUP_TOOLCHAIN|CARGO_|CC|CXX|CFLAGS|CXXFLAGS|LDFLAGS)' | grep -vE '^CARGO_(BUILD_JOBS|HOME|TARGET_DIR|TERM_)' | sort
       cat "${CARGO_HOME:-$HOME/.cargo}"/config "${CARGO_HOME:-$HOME/.cargo}"/config.toml 2> /dev/null; } | sha256sum | cut -c1-12
 }
-# locked NAME COMMAND...: the command under a lock of the cache; says when it had to wait for another gate.
+# locked NAME COMMAND...: the command under this lock of the cache; says when it had to wait for another gate.
 locked() {
     local name="$1" start=$SECONDS
     shift
-    ( flock -n 9 || { flock 9; echo "main waited $((SECONDS - start)) s for another gate ($name)"; }
+    ( flock -n 9 || { flock 9; echo "main waited $((SECONDS - start)) s for another gate"; }
       "$@" ) 9> "$store/locks/$name.lock"
 }
 # whole FOLDER: the files of the entry are those that were written.
