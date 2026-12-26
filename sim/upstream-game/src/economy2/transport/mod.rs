@@ -22,6 +22,7 @@ pub mod rules;
 #[cfg(test)]
 mod tests;
 pub mod view;
+pub mod winter;
 
 use std::path::Path;
 

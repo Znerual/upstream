@@ -1276,6 +1276,7 @@ impl Campaign {
         let avalanches =
             crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
         (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
+        game.avalanche_damage = avalanches.damage;
         game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
@@ -4157,7 +4158,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "hazard",
             format!(
-                "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR.",
+                "Damage to the water supply works of unit {unit} (cause: {}); repairs cost {repair_meur:.1} million EUR.",
                 kind.replace('_', " ")
             ),
         ),
@@ -4510,7 +4511,7 @@ mod tap_water_tests;
 pub(crate) mod tests;
 mod transport;
 mod transport_news;
-pub(crate) use transport::closure_word;
+pub(crate) use transport::{closure_word, slow_word};
 pub mod trial;
 #[cfg(test)]
 mod trial_tests;

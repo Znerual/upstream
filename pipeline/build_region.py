@@ -513,7 +513,8 @@ def install_flood_maps(out: pathlib.Path, table: pathlib.Path, country: str) -> 
 ECONOMY_CODE = ["pipeline/economy_tables.py", "pipeline/chains_tables.py", "pipeline/economy_firms.py", "sim/upstream-cli/src/economy_cmd.rs",
                 "sim/upstream-game/src/economy2/tables.rs", "sim/upstream-game/src/economy2/split.rs",
                 "sim/upstream-game/src/economy2/estimate.rs", "sim/upstream-game/src/economy2/foreign.rs",
-                "sim/upstream-game/src/economy2/partners.rs"]
+                "sim/upstream-game/src/economy2/partners.rs", "sim/upstream-game/src/economy2/trade.rs", "pipeline/transport_tables.py",
+                "sim/upstream-cli/src/transport_cmd.rs", "sim/upstream-game/src/economy2/transport/build.rs"]
 
 
 def economy_enabled(region: pathlib.Path) -> bool:
@@ -541,9 +542,19 @@ def install_economy(out: pathlib.Path, country: str, force: bool = False) -> Non
             print("economy: no tables of the imports by product (pipeline/chains_download.py), so the package has no trade with other countries")
     units = ROOT / "data/processed" / country / "economy" / f"units-{out.name}.csv"
     run(*script, "--package", out, "--units", units)
+    # Tonnes by road between the states: the trade of the heavy goods (`split.freight` of economy2.toml).
+    region, freight = tables.parent, ROOT / "data/processed" / country / "economy/road"
+    if (region / "transport.toml").exists() and all((ROOT / f"data/raw/transport-{k}").exists() for k in ("gip", "eurostat", "comext")):
+        run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/transport_tables.py", country,
+            "--package", out, "--out", freight)
+        run(CLI, "transport", "states", freight, inputs / "state_road.csv", "--region", region, "--common", ROOT / "regions/common")
+    else:
+        (inputs / "state_road.csv").unlink(missing_ok=True)
+        print("economy: no data/raw/transport-*, the trade between the states has no tonnes (pipeline/transport_download.py)")
     run(CLI, "economy", "build", inputs, target, "--region", tables.parent, "--common", ROOT / "regions/common",
         "--year", tomllib.loads(tables.read_text())["year"], "--units", units)
     read = [tables, tables.with_name("economy2.toml"), ROOT / "regions/common/economy2.toml", units, *sorted(inputs.glob("*.csv"))]
+    read += [p for p in (region / "transport.toml", ROOT / "regions/common/transport.toml") if (inputs / "state_road.csv").exists()]
     file = out / MANIFEST
     manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
     manifest.setdefault("exporters", {})["economy"] = {
@@ -598,8 +609,8 @@ def install_transport(out: pathlib.Path, country: str) -> None:
     print(f"transport: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
 
 
-AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "sim/upstream-cli/src/avalanche_cmd.rs", "sim/upstream-sim/src/avalanche/terrain.rs",
-                  "sim/upstream-sim/src/avalanche/release.rs"]
+AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "pipeline/avalanche_region_lines.py", "sim/upstream-cli/src/avalanche_cmd.rs",
+                  "sim/upstream-sim/src/avalanche/terrain.rs", "sim/upstream-sim/src/avalanche/release.rs"]
 
 
 def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, wind: pathlib.Path, work: pathlib.Path) -> None:
@@ -611,10 +622,11 @@ def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, win
     points = ROOT / "data/processed" / country / "transport/inputs/link_points.csv"
     links = points.exists() and (out / "transport").exists()
     run("uv", "run", "-q", "--project", ROOT / "pipeline", "python", "-I", ROOT / "pipeline/avalanche_tables.py", country,
-        "--labels", labels, "--out", work, *(["--links", points] if links else []))
+        "--labels", labels, "--out", work, "--terrain", out / "terrain.json", *(["--links", points] if links else []))
     run(CLI, "avalanche", "build", work, target, "--region", region, "--common", common, "--wind", wind)
-    if (work / "region_names.csv").exists():
-        shutil.copyfile(work / "region_names.csv", target / "region_names.csv")
+    for name in ("region_names.csv", "region_lines.json"):
+        if (work / name).exists():
+            shutil.copyfile(work / name, target / name)
     if links:
         run(CLI, "avalanche", "links", work, target, "--common", common)
         run(CLI, "avalanche", "extremes", out, target, "--region", region, "--common", common)
@@ -625,10 +637,10 @@ def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, win
     manifest.setdefault("exporters", {})["avalanche"] = {
         "code": {c: sha256(ROOT / c) for c in AVALANCHE_CODE},
         "inputs": {repo_path(p): sha256(p) for p in read},
-        "outputs": {f"avalanche/{p.name}": sha256(p) for p in sorted(target.glob("*.csv"))},
+        "outputs": {f"avalanche/{p.name}": sha256(p) for p in sorted(target.glob("*.*"))},
     }
     file.write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"avalanche: {target} ({sum(p.stat().st_size for p in target.glob('*.csv')) // 1024} KB)")
+    print(f"avalanche: {target} ({sum(p.stat().st_size for p in target.glob('*.*')) // 1024} KB)")
 
 
 def ship_flood_record(out: pathlib.Path, country: str) -> None:

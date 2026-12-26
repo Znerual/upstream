@@ -32,6 +32,7 @@ fn model(crest_wind: f64) -> Avalanches {
             })
             .collect(),
         cuts: vec![0.5, 1.0, 2.0],
+        extreme: None,
     };
     Avalanches::new(
         params(),

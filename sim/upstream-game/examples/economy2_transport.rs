@@ -17,10 +17,13 @@ use std::time::Instant;
 use upstream_game::economy2;
 use upstream_game::economy2::csv::Csv;
 use upstream_game::economy2::transport::build::{Settings, Statistics, freight};
-use upstream_game::economy2::transport::closures::{Cause, ClosureState, SnowSum, Triggers};
+use upstream_game::economy2::transport::closures::{
+    Cause, ClosureState, Restriction, SnowSum, Triggers,
+};
 use upstream_game::economy2::transport::graph::{Flow, Graph, Heap, Layer, LinkSet, Mode};
 use upstream_game::economy2::transport::routes::Routes;
 use upstream_game::economy2::transport::rules::{self, TransportRules};
+use upstream_game::economy2::transport::winter::{Lines, SnowDay};
 use upstream_game::economy2::transport::{Transport, parse_flows, write_flows};
 use upstream_game::state::CountryState;
 use upstream_game::summary::{FloodFrequency, SeasonSummary, gev_shape_from_t3, l_moments};
@@ -526,11 +529,14 @@ fn closures(args: &[String]) -> Result<()> {
     };
     let first = dates
         .iter()
-        .position(|d| d.0 >= 1961)
+        .position(|d| *d == (1960, 12, 1) || d.0 >= 1961)
         .ok_or("no days from 1961 on")?;
     let years = (dates.len() - first) as f64 / 365.25;
     let (mut snow, mut rain) = (SnowSum::default(), vec![[0.0; 3]; n]);
     let mut all = Triggers::default();
+    let lines_open = Lines::new(&t);
+    // Snow on the ground by degree-days (4 mm per degree and day), in place of the snow model of the game.
+    let mut ground = vec![0.0_f64; n];
     for (day, date) in dates.iter().enumerate() {
         let mut fall = vec![0.0; n];
         for u in 0..n {
@@ -540,6 +546,7 @@ fn closures(args: &[String]) -> Result<()> {
             );
             let frozen = air < hazards.snow_below_c;
             fall[u] = if frozen { mm } else { 0.0 };
+            ground[u] = (ground[u] + fall[u] - 4.0 * air.max(0.0)).max(0.0);
             rain[u].rotate_left(1);
             rain[u][2] = if frozen { 0.0 } else { mm };
             if day >= first
@@ -552,7 +559,18 @@ fn closures(args: &[String]) -> Result<()> {
                 all.debris.push((day as i32, u as u32));
             }
         }
-        for u in snow.step(&fall, &elevation, r) {
+        if day >= first {
+            let (mut precip, mut air) = (vec![0.0; n], vec![0.0; n]);
+            for u in 0..n {
+                precip[u] = value(day, u, 0);
+                air[u] = (value(day, u, 1) + value(day, u, 2)) / 2.0;
+            }
+            let slow = lines_open.snow(day as i32, &precip, &air, &elevation, hazards.snow_below_c);
+            all.winter.extend(slow);
+            all.restrictions
+                .extend(lines_open.temperature(day as i32, &air, &elevation));
+        }
+        for u in snow.step(&fall, &elevation, &ground, r) {
             if day >= first {
                 all.snow.push((day as i32, u));
             }
@@ -576,9 +594,10 @@ fn closures(args: &[String]) -> Result<()> {
         "link_units.csv",
         &read(&Path::new(dir).join("link_units.csv"))?,
     )?;
-    let (unit, km, link) = (
+    let (unit, km, weighted, link) = (
         table.numbers("unit")?,
         table.numbers("open_km")?,
+        table.numbers("debris_km")?,
         table.column("link")?,
     );
     for row in 0..table.len() {
@@ -590,6 +609,15 @@ fn closures(args: &[String]) -> Result<()> {
             }
         }
     }
+    let sum: f64 = (0..table.len())
+        .filter(|r_| of_june.contains(&(unit[*r_] as u32)) && km[*r_] > r.least_open_km.value)
+        .filter(|r_| !table.text(*r_, link).starts_with("water"))
+        .map(|r_| weighted[r_])
+        .sum();
+    println!(
+        "June 2013: {sum:.0} km weighted by the slopes above, {:.4} hits per weighted km",
+        5.0 / sum
+    );
     println!(
         "June 2013: debris-flow rule met in {} units with {:.0} km of road and {:.0} km of railway in the open; the five lines known to be \
          hit give {:.3} hits per km",
@@ -605,7 +633,7 @@ fn closures(args: &[String]) -> Result<()> {
         let l = t.graph.link(table.text(row, link))?;
         if t.graph.links[l].mode == Mode::Rail && km[row] > r.least_open_km.value {
             for (day, _) in all.debris.iter().filter(|x| x.1 == unit[row] as u32) {
-                met.entry(l).or_default().push((*day, km[row]));
+                met.entry(l).or_default().push((*day, weighted[row]));
             }
         }
     }
@@ -621,8 +649,8 @@ fn closures(args: &[String]) -> Result<()> {
         let km: f64 = near
             .filter(|x| (day - 2..=day).contains(&x.0))
             .map(|x| x.1)
-            .sum();
-        println!("  {name} hit on {date:?}: the rule was met on {km:.1} km of it");
+            .fold(0.0, |a, b| a + b);
+        println!("  {name} hit on {date:?}: the rule was met on {km:.1} weighted km of it");
     }
     let expected = |from: i32, to: i32| -> f64 {
         met.values()
@@ -662,13 +690,19 @@ fn closures(args: &[String]) -> Result<()> {
     let mut by_cause: BTreeMap<Cause, (f64, f64)> = BTreeMap::new();
     let mut arlberg = (0.0, 0.0);
     let mut danube = 0.0;
+    // Closed lines of every season by its time of the year (winter first) and cause; storms: last day and lines.
+    let mut lines: [BTreeMap<Cause, Vec<usize>>; 4] = Default::default();
+    let mut storms: Vec<(i32, usize)> = Vec::new();
     let mut seasons: Vec<(f64, usize, f64)> = Vec::new();
     let mut record_seasons: Vec<(usize, Triggers)> = Vec::new();
     for seed in 0..seeds {
         let mut s = ClosureState::new(seed);
         let mut day = first;
-        while day + 91 <= dates.len() {
-            let inside = |d: &i32| (day..day + 91).contains(&(*d as usize));
+        // Calendar seasons.
+        while let Some(next) =
+            (day + 80..dates.len()).find(|d| dates[*d].2 == 1 && dates[*d].1.is_multiple_of(3))
+        {
+            let inside = |d: &i32| (day..next).contains(&(*d as usize));
             let trigger = Triggers {
                 debris: all
                     .debris
@@ -677,21 +711,61 @@ fn closures(args: &[String]) -> Result<()> {
                     .filter(|x| inside(&x.0))
                     .collect(),
                 snow: all.snow.iter().copied().filter(|x| inside(&x.0)).collect(),
+                winter: all
+                    .winter
+                    .iter()
+                    .copied()
+                    .filter(|x| inside(&x.day))
+                    .collect(),
+                restrictions: all
+                    .restrictions
+                    .iter()
+                    .copied()
+                    .filter(|x| inside(&(x.from as i32)))
+                    .collect(),
                 floods: floods
                     .get(&dates[day].0)
                     .into_iter()
-                    .chain(floods.get(&dates[day + 90].0))
+                    .chain(floods.get(&dates[next - 1].0))
                     .flatten()
                     .filter(|(_, (_, d))| inside(&(*d as i32)))
                     .map(|(u, x)| (*u, *x))
                     .collect(),
-                links: Vec::new(),
+                ..Triggers::default()
             };
             if seed == 0 {
                 record_seasons.push((day, trigger.clone()));
             }
             let old = s.closures.len();
             s.add(&t.graph, &t.exposure, &trigger, r);
+            let mut kinds: BTreeMap<Cause, std::collections::BTreeSet<u16>> = BTreeMap::new();
+            for c in &s.closures[old..] {
+                kinds.entry(c.cause).or_default().insert(c.link);
+            }
+            let quarter = (dates[day].1 % 12 / 3) as usize;
+            for cause in [
+                Cause::Flood,
+                Cause::DebrisFlow,
+                Cause::AvalancheDanger,
+                Cause::Snow,
+            ] {
+                lines[quarter]
+                    .entry(cause)
+                    .or_default()
+                    .push(kinds.get(&cause).map_or(0, |k| k.len()));
+            }
+            let mut starts: Vec<i32> = s.closures[old..]
+                .iter()
+                .filter(|c| c.cause == Cause::AvalancheDanger)
+                .map(|c| c.from as i32)
+                .collect();
+            starts.sort_unstable();
+            for d in starts {
+                match storms.last_mut() {
+                    Some((last, k)) if d >= *last && d - *last <= 2 => (*last, *k) = (d, *k + 1),
+                    _ => storms.push((d, 1)),
+                }
+            }
             for c in &s.closures[old..] {
                 let l = usize::from(c.link);
                 if t.graph.links[l].mode == Mode::Water {
@@ -701,7 +775,7 @@ fn closures(args: &[String]) -> Result<()> {
                 let e = by_cause.entry(c.cause).or_default();
                 e.0 += 1.0;
                 e.1 += c.until - c.from;
-                if t.graph.links[l].id == "rail:LAN-BLU" && c.cause == Cause::Snow {
+                if t.graph.links[l].id == "rail:LAN-BLU" && c.cause == Cause::AvalancheDanger {
                     arlberg.0 += 1.0;
                     arlberg.1 += c.until - c.from;
                 }
@@ -719,7 +793,7 @@ fn closures(args: &[String]) -> Result<()> {
                     / 365.0;
             }
             seasons.push((ms(t0), sets.len(), meur));
-            day += 91;
+            day = next;
             s.forget(day as f64);
         }
     }
@@ -738,11 +812,150 @@ fn closures(args: &[String]) -> Result<()> {
         );
     }
     println!(
-        "  Arlberg railway by snow: {:.2} closures and {:.1} days a year; Danube sections by flood {:.2} a year",
+        "  Arlberg railway for avalanche danger: {:.2} closures and {:.1} days a year; Danube sections by flood {:.2} a year",
         arlberg.0 / part,
         arlberg.1 / part,
         danube / part
     );
+    for (name, by) in ["winter", "spring", "summer", "autumn"].iter().zip(&lines) {
+        for (cause, count) in by {
+            let mut v = count.clone();
+            v.sort_unstable();
+            let at = |p: f64| v[(p * (v.len() - 1) as f64) as usize];
+            println!(
+                "  {name} {cause:?}: closed lines mean {:.2}, median {}, 95 % {}, most {}",
+                v.iter().sum::<usize>() as f64 / v.len() as f64,
+                at(0.5),
+                at(0.95),
+                at(1.0)
+            );
+        }
+    }
+    let mut size: Vec<usize> = storms.iter().map(|x| x.1).collect();
+    size.sort_unstable();
+    println!(
+        "  snowfalls with closures for avalanche danger: {:.2} a year; lines in one: mean {:.1}, median {}, 95 % {}, most {}",
+        size.len() as f64 / part,
+        size.iter().sum::<usize>() as f64 / size.len() as f64,
+        size[size.len() / 2],
+        size[size.len() * 95 / 100],
+        size[size.len() - 1]
+    );
+    let load = t.routes.loads(&t.graph, &LinkSet::default());
+    for (name, mode) in [("roads", Mode::Road), ("railways", Mode::Rail)] {
+        let of = |x: &&SnowDay| t.graph.links[usize::from(x.link)].mode == mode;
+        let list: Vec<&SnowDay> = all.winter.iter().filter(of).collect();
+        let k = links
+            .iter()
+            .filter(|l| t.graph.links[**l].mode == mode)
+            .count() as f64;
+        let days: f64 = list.iter().map(|x| x.hours / 24.0).sum();
+        let mut speed: Vec<f64> = list.iter().map(|x| x.speed).collect();
+        speed.sort_by(f64::total_cmp);
+        let cost: f64 = list
+            .iter()
+            .map(|x| {
+                let l = usize::from(x.link);
+                load[l] / 365.0 * x.hours / 24.0
+                    * t.graph.links[l].time_cost
+                    * (1.0 / x.speed - 1.0)
+                    / 1e3
+            })
+            .sum();
+        let stuck: f64 = list.iter().map(|x| x.stuck).sum();
+        println!(
+            "  {name} slowed by snow: {:.1} snow days and {:.1} days a year and line, speed median {:.2}, 5 % {:.2}, least {:.2}; capacity above 0.85 on {:.0} % of them; EUR {:.2} M a year; {:.2} short closures expected a year, day by day, on {:.1} line-days",
+            list.len() as f64 / years / k,
+            days / years / k,
+            speed[speed.len() / 2],
+            speed[speed.len() / 20],
+            speed[0],
+            100.0 * list.iter().filter(|x| x.capacity > 0.85).count() as f64 / list.len() as f64,
+            cost / years,
+            stuck / years,
+            list.iter().filter(|x| x.stuck > 0.0).count() as f64 / years
+        );
+        // Days with snow by year: the spread.
+        let mut by: BTreeMap<i32, f64> = BTreeMap::new();
+        for x in &list {
+            *by.entry(dates[x.day as usize].0).or_default() += 1.0 / k;
+        }
+        let mut v: Vec<f64> = by.values().copied().collect();
+        v.sort_by(f64::total_cmp);
+        println!(
+            "    snow days by year and line: least {:.1}, median {:.1}, most {:.1}",
+            v[0],
+            v[v.len() / 2],
+            v[v.len() - 1]
+        );
+        let mut top: Vec<(f64, &str)> = links
+            .iter()
+            .filter(|l| t.graph.links[**l].mode == mode)
+            .map(|l| {
+                let n = list.iter().filter(|x| usize::from(x.link) == *l).count();
+                (n as f64 / years, t.graph.links[*l].id.as_str())
+            })
+            .collect();
+        top.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!(
+            "    most: {:?}; least: {:?}",
+            &top[..4],
+            &top[top.len() - 3..]
+        );
+    }
+    // Heat and cold on the railways, by class of the speed and by period.
+    let rails = links
+        .iter()
+        .filter(|l| t.graph.links[**l].mode == Mode::Rail)
+        .count() as f64;
+    for cause in [Cause::Heat, Cause::Cold] {
+        for (name, from, to) in [
+            ("1961 to 1990", 1961, 1990),
+            ("1991 to 2023", 1991, 2023),
+            ("2014 to 2023", 2014, 2023),
+        ] {
+            let of = |x: &&Restriction| {
+                x.cause == cause && (from..=to).contains(&dates[x.from as usize].0)
+            };
+            let list: Vec<&Restriction> = all.restrictions.iter().filter(of).collect();
+            let span = f64::from(to - from + 1);
+            let mut by_line: BTreeMap<u16, usize> = BTreeMap::new();
+            let mut by_capacity: BTreeMap<u32, usize> = BTreeMap::new();
+            let mut cost = 0.0;
+            // Days by the share of the way that is hot or cold, at the lost time of the first class.
+            let first = match cause {
+                Cause::Heat => &t.rules.winter.heat[0],
+                _ => &t.rules.winter.cold[0],
+            };
+            let mut whole = 0.0;
+            for x in &list {
+                whole += (1.0 / x.speed - 1.0) / (1.0 / first.speed - 1.0);
+                *by_line.entry(x.link).or_default() += 1;
+                *by_capacity
+                    .entry((100.0 * x.capacity).round() as u32)
+                    .or_default() += 1;
+                let l = usize::from(x.link);
+                cost += load[l] / 365.0
+                    * (x.until - x.from)
+                    * t.graph.links[l].time_cost
+                    * (1.0 / x.speed - 1.0)
+                    / 1e3;
+            }
+            let most = by_line.iter().max_by_key(|x| x.1);
+            println!(
+                "  railways {cause:?} {name}: {:.2} days a year and line ({:.2} by share of the way), {} lines ever, EUR {:.3} M a year; days by capacity left {:?}; most {:?}",
+                list.len() as f64 / span / rails,
+                whole / span / rails,
+                by_line.len(),
+                cost / span,
+                by_capacity
+                    .iter()
+                    .map(|(c, n)| (*c, (100.0 * *n as f64 / span / rails).round() / 100.0))
+                    .collect::<Vec<_>>(),
+                most.map(|(l, n)| (t.graph.links[usize::from(*l)].id.as_str(), *n as f64 / span))
+            );
+        }
+    }
     let with = seasons.iter().filter(|s| s.1 > 0).count();
     let mut time: Vec<f64> = seasons.iter().filter(|s| s.1 > 0).map(|s| s.0).collect();
     time.sort_by(f64::total_cmp);
@@ -811,22 +1024,8 @@ fn whole_season(package: &Path, seasons: &[(usize, Triggers)]) -> Result<()> {
             let t0 = Instant::now();
             economy2::step(&off, &mut without, &calm, &[], 1.0);
             let before = ms(t0);
-            let shift = |d: i32| d - *day as i32;
             let summary = SeasonSummary {
-                transport: Triggers {
-                    floods: trigger
-                        .floods
-                        .iter()
-                        .map(|(u, (t, d))| (*u, (*t, d - *day as f64)))
-                        .collect(),
-                    debris: trigger
-                        .debris
-                        .iter()
-                        .map(|(d, u)| (shift(*d), *u))
-                        .collect(),
-                    snow: trigger.snow.iter().map(|(d, u)| (shift(*d), *u)).collect(),
-                    links: Vec::new(),
-                },
+                transport: trigger.after(-(*day as i32)),
                 ..calm.clone()
             };
             let t0 = Instant::now();

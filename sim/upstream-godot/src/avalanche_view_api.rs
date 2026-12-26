@@ -8,6 +8,7 @@ use upstream_sim::avalanche::problem::{Behind, Problem};
 
 use crate::actions_api::UpstreamActions;
 use crate::avalanche_game::{Facts, NOT_OFFICIAL, SeasonDanger};
+use crate::avalanche_outlines;
 
 /// Names of the levels 1 to 4 on the European scale; level 4 stands for 4 and 5.
 pub const LEVELS: [&str; 4] = [
@@ -240,6 +241,51 @@ impl UpstreamActions {
             d.set("note", NOT_OFFICIAL);
             Some(())
         });
+        d
+    }
+
+    /// Outlines of the warning regions, every line once: `a` and `b` (positions in `avalanche_regions` of the regions beside it; -1 outside, or for a
+    /// region without danger levels), `outer` (outer edge of all regions, near the national border) and `points` (display-grid cells, x east, y south, as
+    /// `border_lines`). Empty in a package from before the outlines.
+    #[func]
+    fn avalanche_region_lines(&self) -> VarArray {
+        let mut out = VarArray::new();
+        self.avalanche_view(|facts, _| {
+            for l in &facts.outlines {
+                let mut d = VarDictionary::new();
+                let [a, b] = l.regions.map(|r| r.map_or(-1, |r| r as i64));
+                d.set("a", a);
+                d.set("b", b);
+                d.set("outer", l.outer);
+                let points: PackedVector2Array =
+                    l.points.iter().map(|p| Vector2::new(p[0], p[1])).collect();
+                d.set("points", &points);
+                out.push(&d.to_variant());
+            }
+        });
+        out
+    }
+
+    /// The warning regions as areas inside their outlines, on a display grid of `width` by `height` cells with `scale` texels a cell and side:
+    /// `texels` (row by row, position in `avalanche_regions` plus one, 0 outside) and `middles` (a point inside every region in display-grid cells,
+    /// infinite without one). Empty in a package without outlines.
+    #[func]
+    fn avalanche_region_areas(&self, width: i64, height: i64, scale: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let size = [width, height].map(|v| v.max(0) as usize);
+        let areas = self.avalanche_view(|facts, _| {
+            let regions = facts.names.len();
+            avalanche_outlines::areas(&facts.outlines, regions, size, scale.clamp(1, 8) as usize)
+        });
+        if let Some(a) = areas.flatten() {
+            d.set("texels", &PackedByteArray::from(a.texels));
+            let middles: PackedVector2Array = a
+                .middles
+                .iter()
+                .map(|m| m.map_or(Vector2::INF, |[x, y]| Vector2::new(x, y)))
+                .collect();
+            d.set("middles", &middles);
+        }
         d
     }
 

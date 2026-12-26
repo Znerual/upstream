@@ -21,6 +21,7 @@ extends Node
 signal finished
 
 const Style := preload("res://scripts/style.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Audio := preload("res://scripts/audio.gd")
@@ -73,7 +74,12 @@ var _dateline: Label
 var _progress: Progress
 var _chart: Chart
 var _chart_toggle: Button
+var _skip: Button
+var _hide: Button
 var _marks: Marks
+
+
+const SKIP := "Skip to the season report"
 
 
 ## Thin ink line of the season: the days played, the storm days as ticks, the events as red dots.
@@ -444,16 +450,10 @@ func _build_panel() -> void:
 	_dateline = Style.text(box, "", "small")
 	_progress = Progress.new()
 	box.add_child(_progress)
-	var key := HFlowContainer.new()
-	key.add_theme_constant_override("h_separation", 6)
-	key.add_theme_constant_override("v_separation", 2)
-	box.add_child(key)
-	for entry in [["rain", "rain"], ["heavy", "heavy rain"], ["snow", "snowfall"], ["cloud", "cloud"], ["wind", "strong wind"]]:
-		key.add_child(KeySwatch.new(entry[0]))
-		Style.text(key, entry[1], "small")
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", Style.SPACE_3)
-	box.add_child(bottom)
+	var key := Parts.key(box)
+	for entry in [["rain", "Rain"], ["heavy", "Heavy rain"], ["snow", "Snowfall"], ["cloud", "Cloud"], ["wind", "Strong wind"]]:
+		Parts.entry(key, KeySwatch.new(entry[0]), entry[1])
+	var bottom := Parts.actions(box)
 	_chart_toggle = Button.new()
 	_chart_toggle.theme_type_variation = "LinkLikeButton"
 	_chart_toggle.focus_mode = Control.FOCUS_NONE
@@ -461,13 +461,9 @@ func _build_panel() -> void:
 		_chart.visible = not _chart.visible
 		_chart_toggle.text = _chart_toggle_text())
 	bottom.add_child(_chart_toggle)
-	var skip := Button.new()
-	skip.theme_type_variation = "LinkLikeButton"
-	skip.text = "Skip to the season report"
-	skip.focus_mode = Control.FOCUS_NONE
-	skip.tooltip_text = "Ends the weather of the season; the weather layer can be switched off in the view list."
-	skip.pressed.connect(_finish)
-	bottom.add_child(skip)
+	_skip = Parts.button(bottom, SKIP, _finish)
+	_skip.tooltip_text = "Ends the weather of the season; the weather layer can be switched off in the view list."
+	_hide = Parts.hide(bottom, _finish)
 	_chart = Chart.new("Date", "Precipitation, mean of the land", "mm per day", 110.0)
 	_chart.title = "Rain and snow of the season (rain gauges)"
 	_chart.visible = false
@@ -487,6 +483,9 @@ func _rain_measured() -> bool:
 
 
 func _fill_panel() -> void:
+	# No report follows a replay.
+	_skip.visible = _announce
+	_hide.visible = not _announce
 	_kicker.text = Style.units("%s %d · the weather of the season" % [_data["season"], _data["year"]]).to_upper()
 	var days: int = _data["days"]
 	var ticks := PackedFloat32Array()

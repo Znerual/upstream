@@ -6,15 +6,23 @@
 //! - **Detours.** The extra cost per tonne times the tonnes of these days is a loss of value added of those who buy the goods: the industries
 //!   by their use of the products, and the retail trade for the households. For exports the industries that make the goods pay.
 //!
+//! - **Slow lines.** On a slowed link ([`super::closures::Restriction`]) the freight keeps its way and pays for the longer time, and it waits out a
+//!   closure of some hours by snow. The same payers. No delivery is lost.
+//!
+//! - **Lower capacity.** It costs time only where cars and passenger trains fill the line. The capacity of the lines and the law of the time
+//!   by load belong to the model of the passenger travel; it hands over a [`Crowding`]. Without one a lower capacity costs nothing.
+//!
 //! **Left out.** Freight within a state always arrives (the graph holds the way between its towns, but no local roads). Goods for export wait at
 //! the factory and leave after the closure. Transit pays its detour itself: [`Season::transit_meur`] is only reported. Goods do not change from
 //! the railway or the ship to the lorry, so a stop of these is too large when it lasts long. The trade table does not change.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::Transport;
-use super::closures::{Cause, ClosureState, Triggers, WEEKS};
-use super::graph::LinkSet;
+use super::closures::{Cause, ClosureState, Restriction, Triggers, WEEKS};
+use super::graph::{LinkSet, Mode};
 use crate::economy2::shock::{Baseline, Carriage, Open};
 
 /// Days of a season in the time of the closures: weeks of the loss model, whatever the calendar says.
@@ -39,6 +47,8 @@ pub struct Effect {
     sellers: Vec<Vec<(usize, f64)>>,
     /// Thousand t a year on every link without closures.
     pub load: Vec<f64>,
+    /// The same by who pays: `[link][group * states + state]`, buyers, then sellers, then the transit.
+    load_of: Vec<Vec<f64>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -67,17 +77,54 @@ pub struct ClosedLink {
     pub extra_meur: f64,
 }
 
+/// A link that was open and slower for some days.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SlowedLink {
+    pub link: u16,
+    pub cause: Cause,
+    /// Days within the season, without those on which the link was closed.
+    pub days: f64,
+    /// Mean share of the usual speed on these days, and least share of the capacity.
+    pub speed: f64,
+    pub capacity: f64,
+    /// Cost of the longer time, million EUR in the size of the economy of the season, with the transit.
+    pub extra_meur: f64,
+}
+
 /// Transport in a season with closed links.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TransportReport {
     /// By falling extra cost.
     pub closed: Vec<ClosedLink>,
-    /// Extra cost of the detours, million EUR in the size of the economy of the season: paid at home, and by the transit.
+    /// Links that were slowed, by falling extra cost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slowed: Vec<SlowedLink>,
+    /// Part of `extra_meur` by slow lines.
+    #[serde(default)]
+    pub delay_meur: f64,
+    /// Extra cost of the detours and delays, million EUR in the size of the economy of the season: paid at home, and by the transit.
     pub extra_meur: f64,
     pub transit_meur: f64,
     /// Thousand t with a detour, and without a route, at home and over the border; without the transit.
     pub detour_kt: f64,
     pub stopped_kt: f64,
+}
+
+impl TransportReport {
+    /// Lines that were closed for avalanche danger, and the snowfalls behind them: closures that begin at most two days after one
+    /// another belong to one.
+    pub fn snowfalls(&self) -> (usize, usize) {
+        let snow = || {
+            self.closed
+                .iter()
+                .filter(|c| c.cause == Cause::AvalancheDanger)
+        };
+        let links: std::collections::BTreeSet<u16> = snow().map(|c| c.link).collect();
+        let mut starts: Vec<f64> = snow().map(|c| c.from).collect();
+        starts.sort_by(f64::total_cmp);
+        let gaps = starts.windows(2).filter(|w| w[1] - w[0] > 2.0).count();
+        (links.len(), gaps + usize::from(!starts.is_empty()))
+    }
 }
 
 /// Result of [`Effect::season`]; EUR of the table.
@@ -88,6 +135,21 @@ pub struct Season {
     /// Extra cost by paying cell, million EUR.
     pub extra: Vec<f64>,
     pub report: Option<TransportReport>,
+}
+
+/// Time on a link with this share of its capacity, over that with all of it (1 or more), at the traffic of the season.
+pub type Crowding<'a> = &'a dyn Fn(usize, f64) -> f64;
+
+/// Least speed that a restriction can leave, share of the usual one.
+const LEAST_SPEED: f64 = 0.05;
+
+/// Freight that takes its usual way and needs longer.
+struct Delay {
+    link: usize,
+    /// Million EUR for every thousand t a year.
+    meur_kt: f64,
+    /// Cause, days, mean speed and least capacity of a slow link; `None`: waiting for the end of a closure.
+    slow: Option<(Cause, f64, f64, f64)>,
 }
 
 /// Shares of a list of weights by cell; empty without a sum.
@@ -190,7 +252,25 @@ impl Effect {
         for f in &flows {
             all[f.group][f.from * (m + 1) + f.to] += f.kt;
         }
+        let mut of_pair: Vec<Vec<(usize, f64)>> = vec![Vec::new(); transport.routes.pairs.len()];
+        for f in &flows {
+            let payer = match (f.from < m, f.to < m) {
+                (_, true) => f.group * m + f.to,
+                (true, false) => (GROUPS + f.group) * m + f.from,
+                (false, false) => 2 * GROUPS * m,
+            };
+            of_pair[f.pair].push((payer, f.kt));
+        }
+        let mut load_of = vec![vec![0.0; 2 * GROUPS * m + 1]; transport.graph.links.len()];
+        transport
+            .routes
+            .walk(&transport.graph, |pair, link, share| {
+                for (payer, kt) in &of_pair[pair] {
+                    load_of[link][*payer] += kt * share;
+                }
+            });
         Ok(Self {
+            load_of,
             load: transport
                 .routes
                 .loads(&transport.graph, &LinkSet::default()),
@@ -249,13 +329,14 @@ impl Effect {
     }
 
     /// One season: `number` counts the seasons of the campaign, the days of `triggers` count from its start. `scale` is the economy of the
-    /// year over that of the table, for the report.
+    /// year over that of the table, for the report. `crowding`: what a lower capacity does to the time; `None`: nothing.
     pub fn season(
         &self,
         state: &mut ClosureState,
         number: i32,
         triggers: &Triggers,
         scale: f64,
+        crowding: Option<Crowding>,
     ) -> Season {
         let t = &self.transport;
         let rules = &t.rules.closures;
@@ -264,13 +345,18 @@ impl Effect {
         state.forget(start);
         state.add(&t.graph, &t.exposure, &triggers.after(first), rules);
         let sets = state.sets(start, rules.most_sets.value);
-        if sets.is_empty() {
+        let delays = self.delays(state, start, crowding);
+        // The next season needs only what lasts into it.
+        let end = start + f64::from(SEASON_DAYS);
+        state.restrictions.retain(|r| r.until > end);
+        let closed = self.closed(state, start);
+        if closed.is_empty() && delays.is_empty() {
             return Season::default();
         }
         let (n, m) = (self.products, self.states);
         let mut extra = vec![0.0; n * m];
         let mut report = TransportReport {
-            closed: self.closed(state, start),
+            closed,
             ..TransportReport::default()
         };
         // Extra cost by payer: group and state, buyers first; and tonnes that close with every link.
@@ -319,6 +405,33 @@ impl Effect {
                 }
             }
         }
+        let mut waits = BTreeMap::new();
+        for d in &delays {
+            let load = &self.load_of[d.link];
+            let transit = 2 * GROUPS * m;
+            let all: f64 = load.iter().sum();
+            for (payer, kt) in load[..transit].iter().enumerate() {
+                pay[payer / (GROUPS * m)][payer % (GROUPS * m)] += kt * d.meur_kt;
+            }
+            let home = (all - load[transit]) * d.meur_kt;
+            report.extra_meur += home;
+            report.transit_meur += load[transit] * d.meur_kt;
+            let extra_meur = scale * all * d.meur_kt;
+            match d.slow {
+                Some((cause, days, speed, capacity)) => {
+                    report.delay_meur += home;
+                    report.slowed.push(SlowedLink {
+                        link: d.link as u16,
+                        cause,
+                        days,
+                        speed,
+                        capacity,
+                        extra_meur,
+                    })
+                }
+                None => *waits.entry(d.link).or_insert(0.0) += extra_meur,
+            }
+        }
         for (pay, who) in pay.iter().zip([&self.buyers, &self.sellers]) {
             for (meur, cells) in pay.iter().zip(who) {
                 for (c, share) in cells {
@@ -327,12 +440,20 @@ impl Effect {
             }
         }
         for c in &mut report.closed {
+            if c.cause == Cause::Snow {
+                let n = state.closures.iter().filter(|x| {
+                    x.link == c.link && x.cause == Cause::Snow && x.from < end && x.until > start
+                });
+                let wait = waits.get(&usize::from(c.link)).copied().unwrap_or(0.0);
+                c.extra_meur = wait / n.count().max(1) as f64;
+                continue;
+            }
             // A link may be closed twice in a season: by days.
             let l = usize::from(c.link);
             let days: f64 = state
                 .closures
                 .iter()
-                .filter(|x| x.link == c.link)
+                .filter(|x| x.link == c.link && x.cause != Cause::Snow)
                 .map(|x| (x.until.min(start + f64::from(SEASON_DAYS)) - x.from.max(start)).max(0.0))
                 .sum();
             c.extra_meur = scale * by_link[l] * c.days_now / days.max(1e-9);
@@ -342,6 +463,12 @@ impl Effect {
                 .total_cmp(&a.extra_meur)
                 .then(a.link.cmp(&b.link))
         });
+        report.slowed.sort_by(|a, b| {
+            b.extra_meur
+                .total_cmp(&a.extra_meur)
+                .then((a.link, a.cause).cmp(&(b.link, b.cause)))
+        });
+        report.delay_meur *= scale;
         report.extra_meur *= scale;
         report.transit_meur *= scale;
         let mut carriage = Carriage::default();
@@ -358,6 +485,73 @@ impl Effect {
             extra,
             report: Some(report),
         }
+    }
+
+    /// Slow links by cause, and links that are closed for hours, in the season from `start`. Of two restrictions at one time the slower one counts.
+    fn delays(&self, state: &ClosureState, start: f64, crowding: Option<Crowding>) -> Vec<Delay> {
+        let end = start + f64::from(SEASON_DAYS);
+        let g = &self.transport.graph;
+        let mut out = Vec::new();
+        let mut slow: BTreeMap<u16, Vec<&Restriction>> = BTreeMap::new();
+        for r in &state.restrictions {
+            if r.from < end && r.until > start {
+                slow.entry(r.link).or_default().push(r);
+            }
+        }
+        for (link, list) in slow {
+            let shut: Vec<_> = state.closures.iter().filter(|c| c.link == link).collect();
+            let mut cuts = vec![start, end];
+            cuts.extend(list.iter().flat_map(|r| [r.from, r.until]));
+            cuts.extend(shut.iter().flat_map(|c| [c.from, c.until]));
+            cuts.retain(|d| (start..=end).contains(d));
+            cuts.sort_by(f64::total_cmp);
+            // By cause: days, days times 1 / speed - 1, least capacity.
+            let mut sums: BTreeMap<Cause, (f64, f64, f64)> = BTreeMap::new();
+            for w in cuts.windows(2).filter(|w| w[1] > w[0]) {
+                let (at, days) = ((w[0] + w[1]) / 2.0, w[1] - w[0]);
+                if shut.iter().any(|c| c.from <= at && at < c.until) {
+                    continue;
+                }
+                let now = list.iter().filter(|r| r.from <= at && at < r.until);
+                let Some(r) = now.min_by(|a, b| a.speed.total_cmp(&b.speed)) else {
+                    continue;
+                };
+                let full = crowding.map_or(1.0, |c| c(usize::from(link), r.capacity).max(1.0));
+                let e = sums.entry(r.cause).or_insert((0.0, 0.0, 1.0));
+                e.0 += days;
+                e.1 += days * (full / r.speed.clamp(LEAST_SPEED, 1.0) - 1.0);
+                e.2 = e.2.min(r.capacity);
+            }
+            let l = usize::from(link);
+            for (cause, (days, more, capacity)) in sums {
+                out.push(Delay {
+                    link: l,
+                    meur_kt: more / 365.0 * g.links[l].time_cost / 1e3,
+                    slow: Some((cause, days, days / (days + more), capacity)),
+                });
+            }
+        }
+        let cost = &self.transport.rules.cost;
+        for c in &state.closures {
+            if c.cause != Cause::Snow || c.from >= end || c.until <= start {
+                continue;
+            }
+            let l = usize::from(c.link);
+            let hour = match g.links[l].mode {
+                Mode::Road => &cost.road,
+                Mode::Rail => &cost.rail,
+                Mode::Water => &cost.water,
+            }
+            .per_hour();
+            // Who comes during the closure waits half of it in the mean.
+            let days = c.until.min(end) - c.from.max(start);
+            out.push(Delay {
+                link: l,
+                meur_kt: days / 365.0 * (c.until - c.from) * 24.0 / 2.0 * hour / 1e3,
+                slow: None,
+            });
+        }
+        out
     }
 
     fn closed(&self, state: &ClosureState, start: f64) -> Vec<ClosedLink> {

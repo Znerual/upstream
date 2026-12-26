@@ -9,11 +9,13 @@
 
 use std::path::Path;
 
+use upstream_sim::avalanche::damage::DamageTrigger;
 use upstream_sim::avalanche::problem::{Behind, Problem};
 use upstream_sim::avalanche::release::{LinkClosure, Release, ReleaseParams};
 use upstream_sim::avalanche::{
     Avalanches, CellDay, DayOf, Params, RegionParams, Tables, WEATHER, Weather,
 };
+use upstream_sim::hazards::{HazardEvent, HazardKind};
 
 use crate::calendar::Date;
 use crate::game::Game;
@@ -155,6 +157,8 @@ pub struct Facts {
     /// Lower edges of the elevation bands, m.
     pub band_from_m: Vec<f64>,
     pub links: Vec<ExposedLink>,
+    /// Lines between the regions for the map; empty in a package without them.
+    pub outlines: Vec<crate::avalanche_outlines::Outline>,
     /// The slopes of the next season begin with the snow store of their unit ([`SeasonDanger::short_history`]).
     pub laid: bool,
     pub missing: Option<Missing>,
@@ -170,6 +174,7 @@ pub const NAMES: &str = "region_names.csv";
 pub struct Loaded {
     pub danger: Option<Avalanches>,
     pub release: Option<Release>,
+    pub damage: Option<DamageTrigger>,
     pub facts: Facts,
 }
 
@@ -179,6 +184,8 @@ pub struct Loaded {
 struct Switches {
     danger: bool,
     release: bool,
+    #[serde(default)]
+    damage: bool,
 }
 
 fn read(p: &Path) -> Result<String, String> {
@@ -214,8 +221,8 @@ pub fn load(
     }
     let own = table(&file)?;
     let on: Switches = part(&own, "switches")?;
-    if on.release && !on.danger {
-        return Err("avalanche.toml: release needs danger".into());
+    if (on.release || on.damage) && !on.danger {
+        return Err("avalanche.toml: release and damage need danger".into());
     }
     if !on.danger {
         return Ok(Loaded::default());
@@ -243,6 +250,10 @@ pub fn load(
     match with_tables(&folder, game, seed, (params, rules, release)) {
         Ok(mut loaded) => {
             loaded.facts.band_from_m = band_from_m;
+            if let (true, Some(model), Some(hazards)) = (on.damage, &loaded.danger, &game.hazards) {
+                let (rule, units) = (part(&common, "damage")?, game.package().units());
+                loaded.damage = Some(DamageTrigger::new(&rule, &hazards.params, model, units));
+            }
             Ok(loaded)
         }
         Err(e) => {
@@ -283,7 +294,9 @@ fn with_tables(
         String::new()
     };
     let links = folder.join(Release::FILES[1]);
+    let ids: Vec<&str> = model.regions().iter().map(|r| r.id.as_str()).collect();
     let mut facts = Facts {
+        outlines: crate::avalanche_outlines::load(folder, &ids),
         names: region_names(&model, &names),
         ..Facts::default()
     };
@@ -300,6 +313,7 @@ fn with_tables(
     Ok(Loaded {
         danger: Some(model),
         release: drawn,
+        damage: None,
         facts,
     })
 }
@@ -422,8 +436,12 @@ impl Game {
     }
 
     /// Steps the avalanche model through the days of the season and returns their danger levels; `None` while it is off. The season runs in one
-    /// piece, because nothing in the basin waits for it and the threads then meet less often.
-    pub(crate) fn run_avalanches(&mut self) -> Option<SeasonDanger> {
+    /// piece, because nothing in the basin waits for it and the threads then meet less often. With the switch `damage` it also puts its avalanches into
+    /// `hazards`, the triggers of the season.
+    pub(crate) fn run_avalanches(
+        &mut self,
+        hazards: &mut Vec<(Date, HazardEvent)>,
+    ) -> Option<SeasonDanger> {
         let season = std::mem::take(&mut self.avalanche_weather);
         let mut model = self.avalanches.take()?;
         let mut release = self.avalanche_release.take();
@@ -449,6 +467,27 @@ impl Game {
         }
         self.avalanches = Some(model);
         self.avalanche_release = release;
+        if let Some(mut damage) = self.avalanche_damage.take() {
+            // In place of the avalanches of the daily rule, which does not know the danger level.
+            hazards.retain(|(_, e)| e.kind != HazardKind::Avalanche);
+            for ((day, weather), levels) in season.iter().zip(&out.levels) {
+                let date = self.package().dates[*day];
+                let events = damage.step(weather, levels).into_iter();
+                hazards.extend(events.map(|(unit, magnitude)| {
+                    let kind = HazardKind::Avalanche;
+                    (
+                        date,
+                        HazardEvent {
+                            unit,
+                            kind,
+                            magnitude,
+                        },
+                    )
+                }));
+            }
+            hazards.sort_by_key(|(date, _)| *date);
+            self.avalanche_damage = Some(damage);
+        }
         Some(out)
     }
 
@@ -521,7 +560,7 @@ mod tests {
         let text = include_str!("../../../regions/austria/avalanche.toml");
         let own: toml::Table = text.parse().unwrap();
         let on: Switches = part(&own, "switches").unwrap();
-        assert!(on.danger && !on.release);
+        assert!(on.danger && !on.release && !on.damage);
         part::<RegionParams>(&own, "region").unwrap();
         part::<ReleaseParams>(&own, "release").unwrap();
     }

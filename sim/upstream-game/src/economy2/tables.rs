@@ -295,7 +295,19 @@ pub fn build(dir: &Path, year: i32, s: &SplitSettings, rules: &Rules) -> Result<
         sectors,
         persons,
     };
-    let prior = rules.split.prior(|| read(dir, "state_trade.csv"), &codes)?;
+    let mut prior = rules.split.prior(|| read(dir, "state_trade.csv"), &codes)?;
+    if !rules.split.freight.value.is_empty() {
+        // Without the statistics of freight the gravity prior stays.
+        if dir.join("state_road.csv").exists() {
+            prior.freight = super::trade::tonnes(
+                &read(dir, "state_road.csv")?,
+                &codes,
+                &rules.split.freight.value,
+            )?;
+        } else {
+            println!("economy: no state_road.csv, the trade between the states has no tonnes");
+        }
+    }
     let cells = split_with(&national, &regions, s, &prior)?;
     // Employment of the regional accounts by group of sections and state, spread by local employment or value added.
     let (n, m) = (national.n(), regions.m());

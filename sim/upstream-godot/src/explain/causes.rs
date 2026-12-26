@@ -101,6 +101,8 @@ pub struct Page {
     pub text: String,
     pub figures: Vec<Figure>,
     pub links: Vec<Link>,
+    /// The rules behind the page and what each rests on: name, kind of evidence.
+    pub evidence: Vec<(String, String)>,
     /// What remains unexplained, empty when the parts add up.
     pub rest: String,
     pub needs: Vec<Need>,
@@ -183,6 +185,8 @@ pub fn roots(ctx: &Ctx) -> Vec<Page> {
         "approval",
     ]
     .iter()
+    // Slow lines alone are no question of the season: snow slows some in every winter.
+    .filter(|id| **id != "transport" || transport::has_closed(ctx))
     .filter_map(|id| cause(ctx, id))
     .collect()
 }
@@ -375,6 +379,7 @@ impl Builder<'_, '_> {
             text: t("text"),
             figures: Vec::new(),
             links: Vec::new(),
+            evidence: Vec::new(),
             rest: String::new(),
             needs: Vec::new(),
             units,
@@ -548,7 +553,7 @@ impl Builder<'_, '_> {
                 .ctx
                 .text(key, &[("industry", &industry), ("state", state)]),
             value: self.ctx.text("meur", &[("n", &meur(x))]),
-            share: Some(x / all.max(1e-9)),
+            share: (all > 0.0).then(|| x / all),
             source: Source::Estimated,
             units: Vec::new(),
             open: String::new(),
@@ -563,6 +568,10 @@ impl Builder<'_, '_> {
         let mut page = self.page("loss", &values, Vec::new());
         if l.direct_meur < 0.05 {
             page.text = self.ctx.text("loss.after", &values);
+        }
+        if l.total_meur < 0.0 {
+            let n = meur(-l.total_meur);
+            page.text = self.ctx.text("loss.gain", &[("n", &n)]);
         }
         if !v.active {
             page.text = format!("{} {}", page.text, self.ctx.text("loss.shadow", &[]));

@@ -4,7 +4,7 @@ Brings the 90 m surface model, the units of a region, the warning regions (EAWS 
 control service onto one grid of 100 m in the projection of the unit labels.
 
 Output (OUT/): grid.json, dem.f32 (NaN: no height), units.u16, regions.u16, paths.u16 (65535: none), regions.csv (region,id),
-paths.csv (path,id,built), unit_points.csv (unit,latitude,longitude of the centre).
+paths.csv (path,id,built), unit_points.csv (unit,latitude,longitude of the centre); with --terrain region_lines.json (avalanche_region_lines.py).
 
 Usage: uv run --project pipeline python -I pipeline/avalanche_tables.py COUNTRY --labels PREFIX --out DIR [--raw DIR]
 (--labels: labels.json and labels.bin of the units; --raw: root of the folders named in regions/COUNTRY/avalanche.toml and of
@@ -12,6 +12,7 @@ copernicus-dem, default data/raw. A missing file of paths gives an empty raster:
 """
 
 import argparse
+import importlib.util
 import json
 import pathlib
 import tomllib
@@ -26,6 +27,10 @@ from rasterio.transform import Affine
 from rasterio.warp import Resampling, reproject
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# By its path: with `python -I` the folder of this script is not searched.
+_spec = importlib.util.spec_from_file_location("avalanche_region_lines", ROOT / "pipeline/avalanche_region_lines.py")
+region_lines = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(region_lines)
 NONE = 65535
 CELL_M = 100.0
 MARGIN = 25  # cells around the units, so that the heights of the surroundings are known at the border
@@ -69,6 +74,7 @@ def main() -> None:
     parser.add_argument("--labels", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--links", type=pathlib.Path, help="points of the transport links in the open: link,x,y in the CRS of the labels")
+    parser.add_argument("--terrain", type=pathlib.Path, help="terrain.json of the package: grid of the outlines of the regions")
     parser.add_argument("--raw", type=pathlib.Path, default=ROOT / "data/raw")
     args = parser.parse_args()
     config = tomllib.loads((ROOT / "regions" / args.country / "avalanche.toml").read_text())["tables"]
@@ -105,7 +111,10 @@ def main() -> None:
     size = (rows, cols)
     unit.tofile(args.out / "units.u16")
     height.astype("<f4").tofile(args.out / "dem.f32")
-    burn(regions.geometry, size, grid).tofile(args.out / "regions.u16")
+    region = burn(regions.geometry, size, grid)
+    region.tofile(args.out / "regions.u16")
+    if args.terrain:
+        region_lines.write(args.out, region, grid, regions["id"].tolist(), json.loads(args.terrain.read_text()))
     burn(paths.geometry, size, grid).tofile(args.out / "paths.u16")
     pd.DataFrame({"region": regions.index, "id": regions["id"]}).to_csv(args.out / "regions.csv", index=False)
     names = args.raw / config.get("region_names", "")

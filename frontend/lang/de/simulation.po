@@ -1068,12 +1068,28 @@ msgid "An avalanche has closed the line"
 msgstr "Eine Lawine hat die Strecke gesperrt"
 
 #: sim/upstream-godot/src/actions/transport_news.rs
-msgid "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR."
-msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR."
+msgid "The line is closed because of avalanche danger"
+msgstr "Die Strecke ist wegen Lawinengefahr gesperrt"
 
 #: sim/upstream-godot/src/actions/transport_news.rs
-msgid "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before."
-msgstr "Die Strecke bleibt gesperrt (Tage insgesamt: {1}). Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR, mindestens doppelt so viel wie zuletzt berichtet."
+msgid "The heat has closed the line"
+msgstr "Die Hitze hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The cold has closed the line"
+msgstr "Die Kälte hat die Strecke gesperrt"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line is in too bad a condition"
+msgstr "Die Strecke ist in zu schlechtem Zustand"
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line stays closed (days: {days}). Goods take other routes or wait. Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR; lines that were only slow are not counted."
+msgstr "Die Strecke bleibt gesperrt (Tage: {1}). Güter nehmen andere Wege oder warten. Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR; nur verlangsamte Strecken sind nicht mitgezählt."
+
+#: sim/upstream-godot/src/actions/transport_news.rs
+msgid "The line stays closed (days in all: {days}). Closed lines in the country this season: {lines}. All of them cost the economy about {cost:.0} million EUR, at least twice as much as told before. Lines that were only slow are not counted."
+msgstr "Die Strecke bleibt gesperrt (Tage insgesamt: {1}). Gesperrte Strecken im Land in dieser Jahreszeit: {2}. Alle zusammen kosten die Wirtschaft etwa {3} Mio. EUR, mindestens doppelt so viel wie zuletzt berichtet. Nur verlangsamte Strecken sind nicht mitgezählt."
 
 #: sim/upstream-godot/src/actions/transport_news.rs
 msgid "The line was closed over more than one season (days in all: {days}). In these seasons all closed lines together cost the economy about {cost:.0} million EUR."
@@ -1688,8 +1704,8 @@ msgid "Law repealed: {}."
 msgstr "Gesetz aufgehoben: {1}."
 
 #: sim/upstream-godot/src/actions.rs
-msgid "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR."
-msgstr "Schaden an der Wasserversorgung von Teilgebiet {2} ({1}); die Reparatur kostet {3} Mio. EUR."
+msgid "Damage to the water supply works of unit {unit} (cause: {}); repairs cost {repair_meur:.1} million EUR."
+msgstr "Schaden an der Wasserversorgung von Teilgebiet {1} (Ursache: {2}); die Reparatur kostet {3} Mio. EUR."
 
 #: sim/upstream-godot/src/actions.rs
 msgid "World food prices of {year} are {:.0} % above their trend (droughts or crises in the exporting countries); {:.0} % of the water in the country's food comes from abroad."

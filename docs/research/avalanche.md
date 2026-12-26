@@ -815,3 +815,317 @@ Wet-snow days move into the winter: December to February from 8 to 21, March and
 So the budget of 0.2 s for a winter season holds on a machine that is not overloaded, and narrowly misses it at load 32.
 
 **Nothing else changes.** Two saved campaigns with the same package, once with and once without the danger level, hold the same bytes in everything but the state of the model, the levels in the report of the last season and one line of the season report (Austria 12 and 4 seasons, Ybbs 560 and 30).
+
+## 20. Extent of the high levels: protocol for a new law, fixed before its test
+
+**Question of the coordinator, 2026-12-25.** On 4 February 2023 the game shows level 4 in 99 of 140 regions, and 121 regions reach it in the winter. Is that too much, above all in the east?
+
+**What was already looked at.** The shipped law against the ratings of all Austrian services in the EAWS archive, November 2021 to December 2023, region by region. No other law has been compared with these data. The services besides Tyrol are used for checks only, because their ratings are not licensed for a fit.
+
+**Causes, found without the EAWS winters** (Tyrol 1994 to 2020 and the highest levels of the other services, 2011/12 to 2014/15):
+
+1. The limits between the levels are quantiles of the bulletins of 1994 to 2011. The bulletins have since given level 3 and 4 less often: in Tyrol 2012 to 2020 the law has 53 % of the days at level 3 or 4 and the bulletin 45 %; level 4 6.1 against 4.0 %.
+2. The error is largest at the start of the winter: level 4 on 8.2 % of the December days against 2.3 %, in November 14 against 6 %. The law hardly uses the depth of the snow (weight 0.0004).
+3. The height and the amount of release terrain of a region are **not** the cause: the share of level 4 is about twice the record in low and in high regions, and both quantities as features gain nothing.
+
+**New law.** The 17 features and one more, the logarithm of the snow depth of three days before (0.1 m at least). Little old snow leaves the ground rough, and that hinders slab release. Weights from Tyrol 1994 to 2020, limits as quantiles of Tyrol 2006 to 2020. Chosen among 20 variants (the protocol first said 14, a wrong count, corrected after the test) by Tyrol with winters left out, where it is the best, and looked at with the other services 2011/12 to 2014/15, which rank it second.
+
+| Same level | Shipped | New |
+|---|---|---|
+| Tyrol 2012 to 2020, winters left out | 0.558 | 0.622 |
+| Other services, 2011/12 to 2014/15 (not fitted, but used to choose) | 0.542 | 0.584 |
+
+**Test**, once, on the EAWS winters 2021/22, 2022/23 and November and December 2023. The states besides Tyrol were never fitted. Lower Austria, Styria and Upper Austria are reported apart. The new law replaces the shipped one if all hold:
+
+1. Same level: higher over all regions, and not lower by more than one point in Tyrol.
+2. Level 4: the number of region days nearer to the bulletins over all regions, with a hit rate that falls by at most ten points.
+3. On the five days with the most regions at level 4 in the bulletins, at least 80 % of the regions that the shipped law finds are still found.
+
+### Results
+
+**Not fully blind.** The test winters are those in which the fault was seen. Before the new law was made, the levels of the shipped law in them were known, with far too many regions at level 4 in early December 2023. So "too much at the start of the winter" was known from both data sets. No variant was compared with these winters, and the test was made once.
+
+Region days November to April with a rating, 2021/22 to December 2023 (37,371):
+
+| | Same level, shipped | New | Share at level 4, shipped | New | Bulletin | Level 4 found, shipped | New | False alarms, shipped | New |
+|---|---|---|---|---|---|---|---|---|---|
+| All | 0.524 | **0.559** | 0.052 | **0.036** | 0.025 | 0.74 | 0.70 | 0.64 | **0.51** |
+| Tyrol | 0.537 | 0.575 | 0.054 | 0.036 | 0.039 | 0.68 | 0.59 | 0.50 | 0.36 |
+| All other states (never fitted) | 0.518 | 0.553 | 0.051 | 0.036 | 0.020 | 0.79 | 0.80 | 0.70 | 0.57 |
+| Lower and Upper Austria, Styria | 0.552 | 0.586 | 0.056 | 0.047 | 0.018 | 0.87 | 0.91 | 0.72 | 0.64 |
+| Carinthia | 0.522 | 0.524 | 0.028 | 0.012 | 0.012 | 0.60 | 0.56 | 0.75 | 0.45 |
+| Lower Austria | 0.575 | 0.617 | 0.050 | 0.051 | 0.010 | 0.69 | 1.00 | 0.87 | 0.81 |
+| Upper Austria | 0.442 | 0.534 | 0.097 | 0.083 | 0.027 | 0.95 | 1.00 | 0.73 | 0.67 |
+| Salzburg | 0.456 | 0.510 | 0.062 | 0.044 | 0.027 | 0.81 | 0.83 | 0.64 | 0.49 |
+| Styria | 0.582 | 0.596 | 0.044 | 0.034 | 0.017 | 0.84 | 0.86 | 0.67 | 0.58 |
+| Vorarlberg | 0.512 | 0.601 | 0.073 | 0.041 | 0.031 | 0.76 | 0.68 | 0.68 | 0.49 |
+
+Regions that reach level 4 on a day with a rating (shipped, new, bulletin), of 140:
+
+| Winter | All | Tyrol (40) | Vorarlberg (9) | Salzburg (21) | Upper Austria (9) | Lower Austria (6) | Styria (27) | Carinthia (28) |
+|---|---|---|---|---|---|---|---|---|
+| 2021/22 | 96, 89, 93 | 34, 33, 35 | 8, 8, 8 | 20, 20, 20 | 9, 9, 8 | 3, 3, 1 | 14, 11, 15 | 8, 5, 6 |
+| 2022/23 | 119, 112, 107 | 32, 32, 36 | 9, 8, 4 | 21, 21, 20 | 9, 9, 8 | 6, 6, 1 | 22, 23, 21 | 20, 13, 17 |
+| November and December 2023 | 136, 105, 89 | 37, 32, 36 | 9, 9, 9 | 21, 21, 18 | 9, 9, 5 | 6, 6, 4 | 26, 19, 10 | 28, 9, 7 |
+
+Regions at level 4 on single days:
+
+| Day | Bulletin | Shipped, of them right | New, of them right |
+|---|---|---|---|
+| 2 February 2022 | 92 | 85, 81 | 89, 85 |
+| 3 February 2022 | 90 | 91, 85 | 89, 84 |
+| 4 February 2023 | 90 | 99, 80 | 105, 83 |
+| 5 February 2023 | 68 | 67, 47 | 68, 42 |
+| 2 December 2023 | 51 | 102, 45 | 53, 38 |
+| 3 December 2023 | 49 | 129, 48 | 69, 33 |
+| 4 December 2023 | 0 | 102, 0 | 40, 0 |
+| 23 December 2023 | 75 | 102, 70 | 88, 68 |
+| 24 December 2023 | 16 | 104, 16 | 81, 16 |
+
+**All three criteria hold**: 0.559 against 0.524, in Tyrol 0.575 against 0.537; share of level 4 at 3.6 against 5.2 % (bulletin 2.5 %) with 3.7 points fewer found; 352 of 363 regions still found on the five days. The new law is in the region table.
+
+**The winter 2022/23 was not the fault.** On 4 February 2023 the bulletins gave level 4 in 90 of 140 regions, also outside the west: Salzburg 20 of 21, Upper Austria 8 of 9, Styria 14 of 27, Carinthia 7 of 28, Vorarlberg 4 of 9, Lower Austria 1 of 6, Tyrol 36 of 40. In that winter 107 regions reached it. The shipped law was close to that; its real error was in early winter and in the days after a storm.
+
+**What stays wrong**
+
+- 4 February 2023 does not get better: 105 regions. Lower Austria (6 of 6 against 1) and Styria (22 of 27 against 14) stay too high.
+- Level 4 is still too frequent outside Tyrol, 3.6 against 2.0 %, most of all in Lower and Upper Austria (5.1 against 1.0, 8.3 against 2.7 %). The height and the amount of terrain do not explain it, and a correction by state would need the ratings that must not be used for a fit.
+- The level falls too slowly after a storm (4 and 24 December 2023).
+- In Tyrol the new law finds fewer of the days at level 4, 59 against 68 %.
+- The winters 2012 to 2020 of Tyrol, a check until now, are used for the fit from here on.
+
+**In the game**, record 1994 to 2023, days per region and winter at levels 1 to 4: 54, 70, 55, 5.0 with the new law against 60, 55, 60, 8.1. The level changes on 19 % of the region days. On average 101 regions reach level 4 in a winter, before 120. The Rust model gives the same levels as the script on all but 12 of 769,720 region days.
+
+### Warming to 2100 with the new law
+
+The campaign of section 19 again (seed 1, passive, to 2100). Days per region and winter; the weather and the snow are the same, only the levels and with them the days with a problem at level 2 or more change.
+
+| Winters | Level 3 and 4, before | New | Level 4, before | New | Dry, new | Wet, new |
+|---|---|---|---|---|---|---|
+| 1961 to 1990 | 87.7 | 75.6 | 11.4 | 7.1 | 114 | 31 |
+| 1991 to 2020 | 69.0 | 60.0 | 8.4 | 5.2 | 93 | 37 |
+| 2021 to 2040 | 60.5 | 49.1 | 7.4 | 4.1 | 79 | 39 |
+| 2041 to 2060 | 54.2 | 45.0 | 6.1 | 3.0 | 63 | 43 |
+| 2061 to 2080 | 46.7 | 39.8 | 5.6 | 3.3 | 56 | 41 |
+| 2081 to 2100 | 41.2 | 34.6 | 5.1 | 2.8 | 46 | 42 |
+
+Level 3 and 4 fall by 42 % between 1991 to 2020 and 2081 to 2100, before by 40 %. Below 2,000 m wet days rise by 3 %, above by 92 %: the disagreement with the Swiss study stays, and in the high regions it is larger.
+
+### Regions, units and height bands
+
+The level of a region is computed from **its own** release terrain: the cells (unit and height band) with a weight by the area of the region in each. The assignment of a unit to one region is not used. It does not touch the levels, the fit or the comparisons above, which are all by region. It matters in two places:
+
+- **Trigger of damages** (below): the level on the day was read in the main region of the unit. By the shares of the release terrain instead, the figures are 69, 28, 2.2 and 0.5 % for the levels 4 to 1, the same.
+- **A map coloured by units:** 359 of 475 units touch more than one region, and 70 % of the release terrain lies in the region of its unit. On 94 % of terrain and winter days the colour is still the level of the right region, because neighbours mostly have the same level. But 9 of 140 regions own no unit and never appear. The outlines of the regions are now in the package step (`region_lines.json`).
+
+A real limit stands behind it: regions that share a cell share its snow. 867 of 1,246 cells lie in more than one region, and only 16 % of the release terrain is in cells of one region. Neighbours therefore differ by their mix of cells, not by weather of their own, and the model shows borders between regions less sharply than a bulletin can.
+
+### The older trigger of damages (`hazards.toml`)
+
+It fires on units with a mean height of at least 1,200 m and 50 mm of snowfall in three days, does not know the danger level, and damages the supply works with a chance of 0.5 %. Weather of 1993 to 2023, all units (a game counts only the player's units with connected people), new law:
+
+| Question | Result |
+|---|---|
+| Triggers a year | 406; 12 % of them from May to October, when there is no level |
+| Level of the region on the day of the trigger, November to April | 4: 69 %; 3: 27 %; 2: 2.2 %; 1: 0.4 %; no region: 0.5 % |
+| Region days at level 4 with a trigger in the region that day or the two before | 57 % |
+| Units with a trigger possible but less than 2 km2 of release terrain | 26 of 295 |
+| Units without a trigger but with at least 2 km2 | 138, with units below 1,200 m holding 17 % of the release terrain |
+
+So the trigger **hardly ever fires at low danger** (3 % of its winter days). The reverse is common: 43 % of the region days at level 4 have no trigger, by drift, weak layers, wet snow and units below 1,200 m.
+
+Against the 910 unit days with a dated avalanche in the event cadastre, 1993 to 2023, within one day:
+
+| Rule | Triggers a year | Recorded events found |
+|---|---|---|
+| Present | 406 | 33.7 % |
+| Present, and level 3 or more | 344 | 33.7 % |
+| Present, and level 4 | 247 | 32.9 % |
+| Level 4 in units with at least 2 km2, every day | 2,294 | 56.3 % |
+| Level 4 there, first day only | 876 | 32.3 % |
+| **50 mm in three days, level 3 or more, at least 2 km2, any height** | 409 | **39.0 %** |
+
+**Proposal, not built:** the last row. It never contradicts the map, needs release terrain instead of a mean height, finds more recorded events and triggers as often, so the chance of damage can stay. The rule was compared on these events only and has no test on others. The danger level is computed at the end of the season and the trigger every day, so the avalanche trigger would move to the end of the season; the player's projects and the draws would change in every campaign with winters. Without the tables of the model the present rule stays.
+
+## 21. Common trigger of damages: protocol, fixed before its test
+
+**Decision of the owner's coordinator, 2026-12-26:** the common trigger is built as its own step with its own switch (`damage`, off).
+
+**Rule**, as in the table of section 20: 50 mm of snowfall in three days (sum starts again after a trigger), danger level 3 or more in the region that holds most of the release terrain of the unit, at least 2 km2 of release terrain in the unit, any height, November to April. The chance of damage and its cost stay as they are.
+
+**What was seen.** The rule was chosen on the weather and the dated avalanches of November to April 1993 to 2023, all states. Not yet looked at with it: the winters **1961/62 to 1991/92**. (The release law of section 15 was fitted on dated events of these winters, the danger law of section 20 on Tyrolean bulletins from 1994 on. Neither fit used this rule.)
+
+**Test**, once, on these 31 winters: unit days with a dated avalanche of the event cadastre (first days of a month left out, as before), found when a trigger of the unit falls on the day, the day before or the day after. The rule is confirmed if both hold:
+
+1. it finds a larger share of the events than the present trigger, and the difference is above zero in at least 95 % of 2,000 samples of whole winters drawn with replacement;
+2. it triggers at most 10 % more often than the present trigger, and its share of found events per trigger is not smaller.
+
+Reported besides: the same by state, and the share of triggers of both rules by danger level.
+
+**Effect on campaigns**, reported and not a criterion: seeds 1 to 3, passive, to 2100, with the switch off and on: triggers on the player's units, damages, repair cost, by period.
+
+### Results
+
+Not confirmed. The first criterion holds, the second does not.
+
+| Winters 1961/62 to 1991/92, 985 dated unit days | Present trigger | Common trigger |
+|---|---|---|
+| Recorded events found | 36.9 % | **39.3 %** (difference 2.4 points, above zero in 100 % of the samples, 5 to 95 %: 1.3 to 3.8) |
+| Triggers a year, November to April | 475 | 560 (**+18 %**, 10 % allowed) |
+| Found events per trigger | **0.0246** | 0.0223 |
+| Triggers a year, whole year | 544 | 560 (+3 %) |
+| Triggers at level 3 or more, November to April | 98.1 % | 100 % |
+
+- **Error in section 20:** "triggers as often" (409 against 406) set winter triggers of the common rule against those of the whole year of the present one. From November to April the common rule fired 16 % more often in 1993/94 to 2022/23 as well (395 against 341), with the same number of found events per trigger. The protocol above speaks of triggers without naming the months; the strict reading, November to April, is taken.
+- The gain lies in the low states: Upper Austria 8 of 15 events against none, Lower Austria 3 of 8 against none, Styria 8.5 against 2.4 %, Carinthia 12 of 21 against 10. In Tyrol and Vorarlberg, with 70 % of the events, there is no difference (43.6 and 52.0 % for both).
+- What is left for the rule is consistency: no damage at a low level or without release terrain, and none from May to October.
+
+The rule is built behind the switch `damage`, which stays off. Its effect on campaigns is in section 23.
+
+## 22. Upper and Lower Austria, days after a storm, Tyrol's level 4: protocol, fixed before the test
+
+**What was looked at.** Tyrol 1994 to 2020, with five groups of winters or three of twelve regions left out in turn, and the highest levels of the other services 2011/12 to 2014/15 (used to look, never to fit). About 35 variants. The winters from November 2021 to December 2023 have been compared twice before (section 20), so their results by state are known for the two earlier laws; no variant of this section was compared with them.
+
+**Findings on these data**
+
+1. *Precipitation at the northern rim:* not shown to be the cause. Yearly largest three-day snowfall of the package against the rise of the depth at stations: 1.19 at Feuerkogel and 0.77 at Krippenstein in Upper Austria (mm per cm), median 0.77 at nine stations in Tyrol, 1.09 at three in Vorarlberg. Two stations are too few to say more, and there is none in the mountains of Lower Austria.
+2. *Little release terrain:* no. The share of false level 4 does not depend on the area (rank correlation 0.00), and hardly on the height (-0.24).
+3. *Drift:* yes, in part. The reanalysis has far more wind in the east: the median of the drift feature on days with much snow is 1.26 in Lower and 0.83 in Upper Austria, 0.19 in Tyrol. The law was fitted on the small values and goes on in a straight line. On the false alarms in Upper Austria drift adds 1.35 to the score, on the right days in Tyrol 0.61.
+4. *Snow climate:* yes, in part. Level 4 is too frequent where the yearly largest snowfall is large, also within Tyrol (rank correlation 0.61 over all old regions). The bulletins judge a snowfall against what the region is used to.
+5. *After a storm:* the sum of three days counts snow of the day before yesterday like snow of today and then drops at once.
+6. All but 17 of 238 false alarms in Upper Austria are days at level 3 in the bulletin.
+
+**Three steps, each on top of the last one that passes.** Weights from Tyrol 1994 to 2020, limits from Tyrol 2006 to 2020, as before.
+
+1. *Rim:* both drift features x become x / (1 + x) (an estimate: more wind adds less and less); two more features, the snowfall of three days divided by its mean yearly maximum in the region (winters 1994 to 2020), and the root of it.
+2. *Storm:* three more features, the roots of the snowfall of today, of yesterday and of the day before.
+3. *Tyrol:* a logistic law of its own for level 4 with the same features (penalty 100), its limit set by the share of level 4 in Tyrol 2006 to 2020.
+
+**Test**, once for all three, on the ratings from November 2021 to December 2023. Kept out of every fit: all these winters, and Upper and Lower Austria in all years. A step passes when all of its criteria hold against the law before it:
+
+1. Upper and Lower Austria together: the share of region days at level 4 above the share of the bulletin falls by at least a third, and at least 80 % of the bulletin's days at level 4 are found. Same level over all regions at most 0.5 points lower.
+2. On the first day on which the bulletin leaves level 4, the share of regions that the model keeps at 4 falls by at least 3 points. Over all regions, found days at level 4 fall by at most 3 points and the same level by at most 0.5.
+3. Tyrol: at least 1 point more of the days at level 4 found, with a share of false alarms over all regions that is not higher.
+
+If step 1 fails, steps 2 and 3 are tested without its features. The final law is also set against the present one for Tyrol's found days (59 %).
+
+### Results
+
+**Step 1 fails, steps 2 and 3 pass.** The test was made once, on 37,371 region days from November 2021 to December 2023.
+
+| | Present law | Step 1, rim | Step 2, storm (without 1) | Steps 2 and 3, **adopted** | Bulletin |
+|---|---|---|---|---|---|
+| Same level, all regions | 0.559 | 0.554 | 0.560 | **0.562** | |
+| Share at level 4 | 3.6 % | 3.6 % | 3.3 % | **3.1 %** | 2.5 % |
+| Level 4 found; false alarms | 70; 51 % | 72; 49 % | 69; 48 % | **71; 43 %** | |
+| Regions kept at 4 on the first day on which the bulletin leaves 4 (446) | 43 % | 35 % | 25 % | **18 %** | 0 |
+| Tyrol: level 4 found; false alarms | 59; 36 % | 64; 36 % | 56; 36 % | **60; 29 %** | |
+| Upper and Lower Austria: share at level 4 | 7.1 % | 4.6 % | 6.8 % | **5.7 %** | 2.1 % |
+| the same: level 4 found; false alarms | 100; 71 % | 93; 58 % | 100; 69 % | **95; 65 %** | |
+
+- **Step 1** halves the excess of level 4 at the northern rim (from 5.0 to 2.5 points) and keeps 93 % of the right days. It fails because the same level over all regions falls by slightly more than the allowed 0.5 points (Styria 0.596 to 0.556). By the protocol it is not adopted. **The rim stays wrong.** What was found stands as a hint: the straight line of the drift and the missing snow climate are part of the cause, and a correction has to leave Styria alone.
+- **Step 2** corrects the days after a storm: 25 instead of 43 % of the regions stay at level 4 too long. The mean error two days after the last snow falls from 0.41 to 0.18 levels; on the first day it stays at 0.26.
+- **Step 3** wins back what step 2 lost in Tyrol, no more: 60 % found against 59 % before both, so **Tyrol's lost days are not recovered** (68 % with the law before section 20). The gain is in false alarms there, 29 against 36 %.
+
+Regions at level 4 (present law, adopted, bulletin):
+
+| Day | All | Upper Austria (9) | Lower Austria (6) | Styria (27) | Tyrol (40) |
+|---|---|---|---|---|---|
+| 2 February 2022 | 89, 96, 92 | 9, 9, 8 | 3, 4, 1 | 11, 14, 15 | 33, 35, 34 |
+| 4 February 2022 | 30, **0**, 0 | 6, 0, 0 | 1, 0, 0 | 3, 0, 0 | 7, 0, 0 |
+| 4 February 2023 | 105, 108, 90 | 9, 9, 8 | 6, 6, 1 | 22, 24, 14 | 31, 32, 36 |
+| 5 February 2023 | 68, 67, 68 | 9, 9, 3 | 5, 4, 0 | 15, 15, 14 | 17, 15, 36 |
+| 3 December 2023 | 69, 59, 49 | 6, 6, 0 | 2, 4, 0 | 10, 10, 0 | 24, 16, 31 |
+| 4 December 2023 | 40, **0**, 0 | 4, 0, 0 | 2, 0, 0 | 9, 0, 0 | 10, 0, 0 |
+| 24 December 2023 | 81, 50, 16 | 5, 3, 3 | 6, 2, 3 | 17, 13, 10 | 26, 16, 0 |
+
+Regions that reach level 4 in a winter: 96, 121 and 104 against 93, 107 and 89 in the bulletins; the present law had 89, 112 and 105. In the winter 2022/23 that is farther off than before.
+
+**Limits of the test.** These winters have now been used three times, and the days after a storm were named as a fault because they were seen in them. The winters are kept out of every fit, but they are not blind. A blind test needs new winters: ratings of all states for January to May 2024 exist, the weather of the game ends in December 2023.
+
+**In the game**, record 1994 to 2023, days per region and winter at levels 1 to 4: 54, 69, 54, 4.8 against 53, 69, 54, 4.9 with the law before; on average 103 regions reach level 4 in a winter, before 101. The level changes on 5.8 % of the region days. The Rust model gives the same levels as the script on all 769,720 region days.
+
+## 23. Common trigger of damages: effect on campaigns
+
+Passive campaigns of Austria from 1950 to 2100, seeds 1 to 3, switch `damage` off and on (`examples/avalanche_campaign.rs`). Player's units; every damage costs 0.4 million EUR. Mean of the three seeds:
+
+| Period | Triggers, present | Common | Damages, present | Common | Cost, present, million EUR | Common |
+|---|---|---|---|---|---|---|
+| 1950 to 1974 | 8,504 | 8,715 | 42 | 44 | 16.9 | 17.5 |
+| 1975 to 1999 | 12,126 | 13,322 | 63 | 74 | 25.1 | 29.7 |
+| 2000 to 2024 | 9,473 | 9,809 | 49 | 54 | 19.7 | 21.5 |
+| 2025 to 2049 | 10,813 | 11,412 | 62 | 66 | 24.8 | 26.4 |
+| 2050 to 2074 | 7,480 | 8,048 | 32 | 36 | 12.7 | 14.3 |
+| 2075 to 2099 | 7,920 | 8,460 | 43 | 47 | 17.2 | 18.8 |
+| All, with 2100 | 56,584 | 60,139 (**+6 %**) | 291 | 321 (**+10 %**) | 117 | 129 |
+| Seeds 1, 2, 3 | the same in each | 60,145, 60,135, 60,136 | 282, 307, 285 | 307, 339, 318 | 113, 123, 114 | 123, 136, 127 |
+
+- The effect is small: 0.85 instead of 0.77 million EUR a year. The triggers explain 6 of the 10 % more damages; the rest is within the scatter of the draws.
+- The seeds share the weather, so they show the scatter of the draws only, not of the climate.
+- The campaigns ran with the law of section 20. The law of section 22 changes the level on 5.8 % of the region days and the days at level 3 or more hardly (59.1 against 58.8 per region and winter), so they were not repeated.
+
+**Recommendation: leave the switch off.** The second criterion failed, and the gain is 2.4 points of the recorded events. What speaks for the rule is that no damage contradicts the map.
+
+## 24. Blind test on January to April 2024: request for the weather, and protocol fixed before any data
+
+**Why.** The winters from November 2021 to December 2023 have been compared three times (sections 20 and 22) and prove nothing more. The ratings of all states for January to April 2024 lie in the archive of the services and have never been opened for a comparison. What is missing is the weather of the game for these months: the package ends on 31 December 2023.
+
+### Request to the owner
+
+Needed once: a free account of the Copernicus Climate Data Store, its key in `~/.cdsapirc`, and the accepted licence of ERA5-Land. No other dataset needs a key.
+
+| Item | Value |
+|---|---|
+| Dataset | `reanalysis-era5-land-timeseries` (hourly values of one grid node per request, the dataset of the package) |
+| Variables | `2m_temperature`, `2m_dewpoint_temperature`, `total_precipitation`, `surface_solar_radiation_downwards`, `10m_u_component_of_wind`, `10m_v_component_of_wind`, `surface_pressure` |
+| Area | 145 nodes between 46.4 and 48.2 degrees north and 9.6 and 16.2 degrees east, listed in `docs/research/avalanche-2024/nodes.txt`: the nodes of the package that touch a unit with release terrain |
+| Dates | **2023-12-01 to 2024-05-31**. December is in the package as well and checks that the new files are the same data. May is part of the request of the coordinator; the levels end on 30 April |
+| Format | NetCDF, as the service sends it (zipped, four files a node); the script unpacks it |
+| Goes to | `data/raw/era5land/nodes-2024/<lat>_<lon>/`, a new folder: the country build must not find it |
+
+In the main working copy, first the weather that needs a key, then SPARTACUS 2024 (open, CC BY 4.0, about 85 MB), also into a folder of its own:
+
+```
+uv run --project pipeline python -I pipeline/era5land_points.py data/processed/austria/units-50/labels data/raw/era5land/nodes-2024 \
+    --dates 2023-12-01/2024-05-31 --nodes docs/research/avalanche-2024/nodes.txt --workers 4
+uv run --project pipeline python -I pipeline/spartacus_download.py data/raw/spartacus/austria-2024 --full --years 2024-2024
+```
+
+145 requests; those for the whole record took about 2.5 minutes each, these are far shorter in time, but how long the queue lasts is not known. The first command can be started again after an interruption and skips what it has. The test can then run in any working copy that shares `data/raw` with the main one; the ratings lie in `upstream-avalanche` (elsewhere: `--ratings`).
+
+### The test
+
+```
+cargo build --release -p upstream-cli -p upstream-godot --bins --example avalanche_hindcast
+uv run --project pipeline python -I pipeline/avalanche_blind.py weather
+uv run --project pipeline python -I pipeline/avalanche_blind.py test
+```
+
+`weather` builds the unit weather with the tools of the country build, runs the model from 1 September 2023 and stops when the December differs from the package, when the levels of November and December 2023 differ from the frozen ones, or when the model does not have the frozen law. It opens no rating. `test` prints the verdicts, once.
+
+**Frozen** in `docs/research/avalanche-2024/`, hashes in the script: `laws.json` (three laws, below), `reference.csv` (levels of November and December 2023), and the hash of the 121 rating files of 1 January to 30 April 2024. The files themselves are not in the repository, because the services besides Tyrol give no licence for it. They lie in `data/logs/avalanche/raw/eaws-ratings/` of the working copy `upstream-avalanche`; the address of each is `https://static.avalanche.report/eaws_bulletins/<date>/<date>.ratings.json`. If the model has changed by then, the test runs from the commit of this protocol.
+
+**The laws**
+
+1. *Before:* the law of section 20.
+2. *Merged:* the law in the region table (section 22, steps 2 and 3).
+3. *Candidate for the northern rim, the only one:* step 1 of section 22 as it was, on top of the merged law. Both drift features x become x / (1 + x); two more features, the snowfall of three days divided by its mean yearly maximum in the region (November to April 1994 to 2020), and the root of it. All weights and the law of level 4 fitted again on Tyrol 1994 to 2020, limits from Tyrol 2006 to 2020. It was not compared with any rating after 2020. In Tyrol with winters left out it has the same level on 62.3 % (merged 62.0 %). A look at the other services of 2011/12 to 2014/15 says what to expect: level 4 at the rim on 4.9 instead of 5.8 % (bulletins 2.8 %), but in Styria on 3.2 instead of 2.6 % (2.8 %). The excess at the rim falls there by 30 %, less than the third asked for below, and 60 % of the days are found, so **a failure is likely**. It is tested all the same because a second candidate, made after the first had failed, would be a choice by the test.
+
+**Criteria.** Region days with a rating, January to April 2024.
+
+*Merged against before.* Confirmed when all hold: the same level at most 0.5 points lower; false alarms at level 4 not more; days at level 4 found at most 3 points fewer; on the first day on which the bulletin leaves level 4, at least 3 points fewer regions kept at it.
+
+*Candidate against merged.* It replaces the merged law when all hold:
+
+1. Upper and Lower Austria together: the distance of the share at level 4 from that of the bulletins falls by at least a third, and falls in at least 90 % of 2,000 samples of five-day blocks.
+2. There, at least 80 % of the bulletins' days at level 4 are found.
+3. All regions: the same level at most 0.5 points lower, and at most 3 points fewer days at level 4 found.
+4. Styria, which spoiled the first test: the same level at most 1 point lower.
+
+*Not judged* is a criterion with too little to count: fewer than 100 region days at level 4 in all bulletins, fewer than 15 at the rim, fewer than 50 regions that leave level 4, or an excess at the rim of at most 0.5 points. One failed criterion decides; without a failure, one that could not be judged leaves the verdict open, and the present law stays.
+
+**What it can and cannot show.** One half winter, without the early winter in which the older law was worst. The days are not independent: a few storms decide. A verdict holds for these months, and the figures by state are printed for information only.
+
+**Rehearsal**, with weather that is already in the package: the same commands for January to May 2023, from the 145 nodes cut to these months. The weather of the 446 units with SPARTACUS and release terrain agrees with the package to the last bit on 180 days; the frozen law gives the levels of the model on all 25,340 region days. Against the levels from the full package 67 region days differ (0.3 %), nearly all in three regions on the border with 20 to 42 % of their terrain in units abroad, which take the scaled reanalysis here. No rating was read. The verdicts are checked on invented records (`pipeline/tests/test_avalanche_blind.py`).
+
+**Canton of Bern** (section 18): one more try on 2026-12-26, no connection after 133 s. The frozen test is still open.

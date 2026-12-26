@@ -23,12 +23,12 @@ impl Campaign {
 
     /// Before the season: the game adds up the snowfall that can close a link.
     pub(super) fn watch_snow(&self, game: &mut Game) {
-        game.watch_snow(self.transport().map(|t| &t.transport.rules.closures));
+        game.watch_snow(self.transport().map(|t| &t.transport));
     }
 
     /// Floods with their return period, debris flows and heavy snowfall of the season, on all units of the country.
     pub(super) fn transport_triggers(&self, game: &mut Game, report: &SeasonReport) -> Triggers {
-        let snow = game.take_snow_days();
+        let weather = game.take_line_weather();
         let Some(t) = self.transport() else {
             return Triggers::default();
         };
@@ -55,7 +55,7 @@ impl Campaign {
             .filter(|(_, e)| e.kind == HazardKind::DebrisFlow)
             .map(|(date, e)| (index(*date) - start, e.unit as u32))
             .collect();
-        // With the release of avalanches on, its closures stand in for the snow rule on all links (docs/research/transport.md, section 13).
+        // With the release of avalanches on, its closures stand in for the rule of the avalanche danger on all links; snow on the lines stays (docs/research/transport.md, section 13).
         // Without it, or without its tables, the snow rule stays.
         let links = report
             .avalanches
@@ -65,8 +65,14 @@ impl Campaign {
         Triggers {
             floods,
             debris,
-            snow: if links.is_some() { Vec::new() } else { snow },
+            snow: if links.is_some() {
+                Vec::new()
+            } else {
+                weather.snow
+            },
             links: links.unwrap_or_default(),
+            winter: weather.winter,
+            restrictions: weather.restrictions,
         }
     }
 
@@ -79,8 +85,11 @@ impl Campaign {
         let lost = r
             .losses
             .as_ref()
-            .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
-        let first = t.closed.first()?;
+            .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT])
+            - t.delay_meur;
+        // Lines that snow blocked for hours only are not closed ones.
+        let mut closed = t.closed.iter().filter(|c| !c.is_brief()).peekable();
+        let first = *closed.peek()?;
         if lost < LEAST_COST_MEUR {
             return None;
         }
@@ -99,7 +108,7 @@ impl Campaign {
                 "River between {from} and {to} closed to ships (days: {days:.0}, cause: {cause})."
             ),
         };
-        let mut lines: Vec<u16> = t.closed.iter().map(|c| c.link).collect();
+        let mut lines: Vec<u16> = closed.map(|c| c.link).collect();
         lines.sort_unstable();
         lines.dedup();
         let cost = format!(
@@ -129,6 +138,14 @@ fn avalanche_triggers(graph: &Graph, closures: &[(u32, String)]) -> Vec<LinkTrig
         .collect()
 }
 
+/// Word for what slows an open line: a little snow is no heavy snowfall.
+pub(crate) fn slow_word(cause: Cause) -> &'static str {
+    match cause {
+        Cause::Snow => "snow",
+        other => closure_word(other),
+    }
+}
+
 /// Word for a cause in a message; every word has a German entry.
 pub(crate) fn closure_word(cause: Cause) -> &'static str {
     match cause {
@@ -136,5 +153,9 @@ pub(crate) fn closure_word(cause: Cause) -> &'static str {
         Cause::DebrisFlow => "debris flow",
         Cause::Snow => "heavy snowfall",
         Cause::Avalanche => "avalanche",
+        Cause::Heat => "extreme heat",
+        Cause::Cold => "severe cold",
+        Cause::Wear => "worn line",
+        Cause::AvalancheDanger => "avalanche danger",
     }
 }
