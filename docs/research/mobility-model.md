@@ -94,14 +94,15 @@ Railway trips of the base year on a pair whose way in the network takes more tha
 | Unit of the capacity | cars a day, both directions together; a lorry counts as two cars | train paths a day in one direction |
 | Load in 2024 | count of the station on motorways and expressways (102 of the 213 lines have a count, roads and railways together), else the rule | passenger trains and goods trains of the tables |
 | Change of the load | trips of the matrix on this line; the counted cars that the matrix does not hold (short trips, transit, foreigners) follow all car trips | passenger trains by the timetable, goods trains with GDP |
-| Time under load | BPR, 0.27 and 2.45 | longer by 0.02 u / (1 - u), and a full train feels longer from 60 % of its seats |
+| Time under load | BPR, 0.27 and 2.45 | longer by 0.002 u / (1 - u) (section 10.1), and a full train feels longer from 60 % of its seats |
 
 The capacities are estimates by class of line (lanes; single, double or new track), raised where the count is higher. They are not records.
 
 **Agreement with the freight model.** The passenger table owns the capacity of a line in the two units above. Both models use the same line identifiers, and the freight model keeps its own tonnes. In a season the order is: the freight model finds the closures; passengers travel with them; goods trains without a path are reported (`freight_without_path`) and do not yet change the freight.
 
+- **Times.** Since section 11 the time of 51 of the 55 railway lines at home is the mean of the trains in the timetable of 2024, plus 3 minutes at a node. Column `time` of `links.csv` says `timetable` or `estimated`; the old estimate stays in `estimated_hours`.
 - **Slow lines.** Snow, heat and cold come from the freight model only, with its limits (daily mean at the height of the line from 24.1 and 26.1 °C, and down to -8.6, -13.6 and -18.6 °C). An own rule for hot and cold days existed here until 2026-12-26; it is gone, because on years held out from the fit the limits of the freight model find the number of hot days better (this one gave half of it).
-- **Less capacity.** The freight model asks `Passengers::crowding` how much longer a line takes with a share of its capacity, in the traffic of the season before (of the base year in the first season). The answer is in the speed of the slow line, and the travellers use the same speed. So goods and persons lose the same time, and nothing counts twice.
+- **Less capacity.** The freight model asks `Passengers::crowding` how much longer a line takes with a share of its capacity, in the traffic of the season before (of the base year in the first season). The answer is in the speed of the slow line, and the travellers use the same speed. So goods and persons lose the same time on roads, and nothing counts twice. Passenger trains lose a part of it only: 0 in snow and 0.067 in heat of what goods trains lose (section 11.1), and all of it in cold and on a line that met more than 30 cm of new snow in the season.
 - **Lines blocked by snow for some hours** act like a fault: people wait, at most 1.5 h. Nobody changes the way.
 - **Limits.** Lorries and cars that leave a closed line do not make the lines slower that take them. A line without a link of the freight graph (new lines) is never slow or closed. The dense traffic is that of a mean day, not of the peak hour.
 
@@ -125,13 +126,13 @@ One owner for each quantity (copy of the table in `docs/research/transport.md`, 
 
 | Part | Rule | Basis |
 |---|---|---|
-| Condition of a line, 1 new to 0 worn out | falls by `(1 - paid) / life` a year; at full payment it stays. Start 0.73 railway, 0.70 motorway, 0.60 other roads; a new line starts at 1 | railway: condition grade and life from reports; roads: **estimate** |
+| Condition of a line, 1 new to 0 worn out | falls by `(1 - paid) / life` a year; at full payment it stays. Start 0.73 railway, 0.80 motorway, 0.60 other roads; a new line starts at 1 | railway: condition grade and life from reports; motorway: grade of the pavement; life of roads and start of other roads: **estimate** |
 | Need for money | railway 1,780, motorways 874, state roads 320 MEUR a year | annual reports |
 | Backlog | replacement value times the condition missing to 1 | railway value reported; roads **estimate** |
-| Broken and buckled rails | random by line and season, from about 60 breaks and 45 buckles a year; more by warming (+38 % a K for buckles, -13 % a K for breaks) and by poor condition | counts of Austria, Czech record; the effect of the condition is an **estimate** without a source |
-| Time lost at a fault | 3 h (break) or 16 h (buckle) closed; a traveller waits at most 1.5 h | **estimates** |
+| Broken and buckled rails | random by line and season, from about 60 breaks and 45 buckles a year; more by warming (+38 % a K for buckles, -13 % a K for breaks) and by poor condition: `((1 - c) / (1 - start))^0.32` | counts of Austria, Czech record; the power is the Swedish elasticity of track failures to tonnes, its use on the condition an **assumption** |
+| Time lost at a fault | closed as long as Dutch lines by a defective track (median 2.6 h, a tenth over 16 h); a traveller waits at most 1.5 h | record of 755 cases; the waiting time is an **estimate** |
 | Snow, hot and cold days | from the freight model (section 4) | `docs/research/transport.md` |
-| Repair | flooded railway 0.4, debris flow 0.2 MEUR for a day of closure; a fault 20,000 EUR | first two from single events; the last an **estimate** |
+| Repair | flooded railway 0.4, debris flow 0.2 MEUR for a day of closure; a fault 2,500 EUR | first two from single events; the last is the mean of all faults of the ÖBB in 2025 |
 
 A line paid at 70 % loses 0.086 of its condition in ten years on the railway (test `lines_wear_without_money_and_then_break_more`).
 
@@ -141,7 +142,7 @@ A line paid at 70 % loses 0.086 of its condition in ten years on the railway (te
 
 ## 6. Results of the Rust model
 
-Example `economy2_passengers` on the tables of the package.
+Example `economy2_passengers` on the tables of the package. The column Rust shows the state before section 11; the figures that moved since are in section 11.1.
 
 | | Record | Prototype | Rust |
 |---|---|---|---|
@@ -354,3 +355,198 @@ Decided after section 10.1: (1) the times of the base year come from the timetab
 - **In the game.** The freight report gives for each slow line the days, the mean speed and the least capacity, not the classes. The least capacity tells whether a class outside the tested range was met in the season; then the whole entry keeps the value of the freight. That errs to the side of more loss.
 
 **Two choices made with the new times on the table and before any run of the model with them.** (a) The old line between Vienna and St. Pölten keeps its estimate of 52 minutes: in 2024 only stopping trains use it (64 minutes in the timetable), but in the model it is the only line until December 2012 and the detour afterwards, when fast trains run on it too. The test N1 is run with both. (b) The Semmering tunnel keeps its published saving of 30 minutes against the new time of its line (86 instead of 98 minutes); its time falls from 68 to 56 minutes. The other planned lines keep their absolute times.
+
+### 11.1 Result
+
+**Which lines.** 51 of the 55 railway lines at home take the timetable. Estimates remain for Wiener Neustadt to Eisenstadt (33 minutes), Korneuburg to Horn (81), Vienna to the border at Drasenhofen (61), the old line Vienna to St. Pölten (52, choice (a) above) and all lines abroad. Larger changes, in minutes with the 3 at the node:
+
+| Line | Estimate | Timetable | | Line | Estimate | Timetable |
+|---|---|---|---|---|---|---|
+| Vienna to Mistelbach | 44 | 77 | | Leoben to Selzthal | 68 | 47 |
+| Vienna to Mödling | 13 | 25 | | Bruck to Leoben | 26 | 15 |
+| Feldkirch to Buchs | 11 | 22 | | Bruck to Wiener Neustadt | 98 | 86 |
+| Innsbruck to Brenner | 31 | 41 | | Klagenfurt to Wolfsberg | 72 | 61 |
+| Vienna to St. Pölten, new line | 29 | 34 | | Linz to Wels | 26 | 20 |
+
+The check of D4 for 2024 is no test any more: these times are the timetable. The result of section 10.1 stands as the failure of the estimates (16 of 48).
+
+**Figures that moved.** Step 1: times only. Step 2: also `rail_delay` 0.002. Weather and faults do not enter these runs.
+
+| Figure | Record | Before | Step 1 | Step 2 | Against the record |
+|---|---|---|---|---|---|
+| Klimaticket, railway 2019 to 2023, settled | +9.0 % | +21.2 | +20.6 | +21.4 | worse, still **failed** |
+| Railway 2004 to 2007 | +8.3 % | +10.1 | +10.1 | +10.2 | worse |
+| Railway 2008 to 2015 (fit period) | +18.0 % | +14.8 | +13.7 | +13.8 | worse |
+| Railway 2015 to 2019 (test) | +11.6 % | +8.9 | +8.7 | +8.9 | same, passed |
+| Railway 2019 to 2024 (test) | +12.8 % | +18.3 | +17.9 | +18.8 | worse, still **failed** |
+| Car, all periods | | +12.1 / +9.3 / +3.4 | same | same | 2017 to 2024 still **failed** |
+| Koralm, settled, passengers a day | 7,000, later 10,000 | 11,224 | 9,563 | 9,567 | better (no test any more) |
+| Koralm, first season / after a year / two / three | 7,000 / 10,000 | 7,030 / 7,831 / 8,853 / 9,636 | 5,878 / 6,644 / 7,582 / 8,261 | 5,876 / 6,645 / 7,584 / 8,262 | worse |
+| New western line (N1), added passengers in 2014 | 9,600 | 10,245 | | 9,270 | 1.07 to 0.97, passed; with 64 minutes on the old line 10,980 (1.14), passed |
+| N1, added in 2013 / 2015 / 2016 | | 8,588 / 11,241 / 11,839 | | 8,076 / 9,995 / 10,441 | |
+| N1 with the inputs of 2024, settled in 2040 | | 17,696 | | 15,798 | |
+| Railway in 2094, bn person-km | | 16.5 | 16.3 | 16.8 | |
+| Congestion in 2094, M hours | | 47.74 | 47.81 | 47.50 | |
+
+The base year (86.8 / 12.8 / 11.5 bn person-km), the Arlberg (-9.5 and -16.0 %), car travel 2012 to 2016 (+4.2 / +10.5 %), the fullest lines and the goods trains without a path did not move. **No failed check was repaired by the better times, and the growth of the railway fits slightly worse.** The times are kept because they are a record and the old ones a guess; the errors of the growth lie in the demand.
+
+**Weather.** Ways of up to 60 minutes decide. `f`: time lost by passenger trains against the freight values; interval of 95 %; error: weighted squared error in the test part.
+
+| | Split | Fit | Test part | Error with fitted `f` / `f` = 1 / `f` = 0 | Criterion |
+|---|---|---|---|---|---|
+| Snow, 1 to 30 cm | weeks | -0.06 [-0.40, 0.48] | 0.27 [-0.19, 0.41] | 0.044 / 0.200 / 0.031 | **failed** against `f` = 0 |
+| | lines | 0.16 [-0.30, 0.39] | 0.23 [-0.06, 0.35] | 0.009 / 0.253 / 0.030 | met |
+| Heat, from 32 °C | weeks | 0.067 [0.021, 0.145] | 0.18 [0.08, 0.26] | 0.011 / 0.544 / 0.027 | errors met, interval **failed** |
+| | lines | 0.069 [-0.01, 0.14] | 0.16 [0.08, 0.25] | 0.008 / 0.657 / 0.024 | errors met, interval **failed** |
+
+- **Firm:** the freight values (`f` = 1) are refuted for passenger trains in every split, by a factor of 4 to 80 in the error.
+- **Not firm:** the size. For heat it is above zero in both halves of the year but did not repeat; for snow it is not to be told from zero.
+- **In use:** snow 0, because the fitted value is negative and a negative loss makes no sense (the protocol did not foresee this case); heat 0.067, the value of the fit. The values of all weeks together, 0.21 [-0.14, 0.36] and 0.12 [0.05, 0.20], would have been chosen after the look at the test part and are not used. Both are marked as estimated: one year of data. What the test values would change is in section 11.2.
+- **Not tested:** goods trains, more than 30 cm of new snow in a day, and below -20 °C. There passenger trains keep the values of the freight model.
+- Closures and short obstructions by snow, and all days of snow, heat and cold, still come from the freight model.
+
+### 11.2 Values of the faults, and what they do
+
+| Value | Before | Now | Source |
+|---|---|---|---|
+| Effect of the condition on the number of faults | 1 + 2 (start - c) | ((1 - c) / (1 - start))^0.32 | Odolinski 2019 (VTI working paper 2019:1, table 6): track failures against the tonnes since renewal 0.32 [0.29, 0.35]. That the used-up part of the life behaves like the tonnes is an assumption |
+| Effect of the condition on the length of a closure | the same factor | none | no source |
+| Length of a closure | 3 to 16 h | 10, 25, 50, 75, 90 %: 0.3, 1.0, 2.6, 7.8, 16.1 h | Rijden de Treinen, 755 disruptions by a defective track, 2016 to 2025. The Netherlands are flat and dense: Austrian closures may last longer. The curve between the points has a mean of 8.7 h, the record 8.1 |
+| Repair of a fault | 20,000 EUR | 2,500 EUR | ÖBB 2025: 56.4 MEUR for 22,693 faults of category 1, of all kinds |
+| Condition of motorways in 2023 | 0.70 | 0.80 | ASFINAG: mean grade of the pavement 1.8 of 5 (2022) |
+| Longest wait, condition of other roads, life of roads | 1.5 h, 0.60, 25 years | same | **no source found** |
+
+**Campaign 2024 to 2033, coupling on, mean of a year** (seed 7, no player action; both columns in the same campaign, so weather and faults are drawn alike).
+
+| | Before (all rules and times of section 10) | Now |
+|---|---|---|
+| Railway, bn person-km | 13.24 | 13.22 |
+| Lost on slow lines, M hours | 3.25 | 3.12 |
+| Lost by faults, M hours | 0.273 | 0.306 |
+| Lost by closures, M hours | 0.108 | 0.108 |
+| Trips not made, thousand | 39.6 | 40.1 |
+| Cost of lost time, MEUR | 47.7 | 46.5 |
+| Repair of faults, MEUR | 1.20 | 0.15 |
+| Backlog of the roads, MEUR | 9,755 | 7,570 |
+
+Car travel (88.96 bn person-km), congestion (103.3 M hours), 30 broken and 30 buckled rails and the repair of flooded lines (5.1 MEUR) did not move. The network of the model holds only a part of the lines of the record, so it has fewer broken rails than the 60 of the record.
+
+**Every value that is still an estimate, halved and doubled** (or as named), one at a time in the same campaign. Shown is what moved; everything else stayed the same in the digits above.
+
+| Value in use | Halved | Doubled |
+|---|---|---|
+| Longest wait, 1.5 h | faults 0.159, closures 0.083 M hours; cost 44.2 MEUR | 0.574, 0.148; 50.5 |
+| Length of a closure by a fault (record of another country) | faults 0.143 M hours; cost 44.3 MEUR | 0.636; 50.7 |
+| Broken rails (count) | 14 a year; faults 0.202 M hours; cost 45.1 | 62; 0.484; 48.8 |
+| Buckled rails (count; seasons estimated) | 16 a year; 0.242; 45.6 | 58; 0.421; 48.0 |
+| Buckles for a K, 38 % | 27 a year; 0.302 | 36; 0.366 |
+| Breaks for a K, 13 % | 32 a year; 0.315 | 28; 0.301 |
+| Repair of a fault, 2,500 EUR | 0.075 MEUR | 0.30 |
+| Repair of a flooded railway, 0.4 MEUR a day | 2.5 MEUR | 10.1 |
+| Repair after a debris flow, 0.2 MEUR a day | 0.18 MEUR | 0.71 |
+| Condition of other roads in 2023, 0.60 | 0.30: backlog of the roads 9,970 MEUR | 0.90: 5,170 |
+| Life of a line, 35 and 25 years | nothing while the need is paid | nothing |
+| Condition and faults, 0.32 | nothing while the need is paid | nothing |
+| Load of a railway line, 0.002 | 0 instead: nothing | nothing; 0.02: trips not made 40.13 for 40.14 |
+| Heat, 0.067 | slow 3.116 M hours | 3.126; test value 0.18: 3.131 |
+| Snow, 0 | | test value 0.27: 3.135 |
+| Snow and heat as for goods trains | | both 1: 3.276; cost 48.5 MEUR |
+
+With only 70 % of the need paid for ten years: faults 0.318 M hours for 0.306, 64 for 60 broken and buckled rails, backlog of the railway 23,330 MEUR for 17,080. Then the life counts (halved: 0.356 M hours, backlog 29,580; doubled: 0.317, 20,200) and the effect on faults a little (0.16: 0.318; 0.64: 0.355).
+
+**Reading.** The estimates that matter are the longest wait and the length of a closure: each moves the lost time by faults by a factor of two. Even so, faults are a tenth of the lost time on slow lines and 0.3 % of the hours of congestion. None of the values moves the amount of travel. The figures are sums of few events (about 60 a year), from one seed.
+
+### 11.3 Run time
+
+The budget of 1 ms for a season without closures is met on a fast core and was met before; the 1.2 ms of section 6 were read on a slow one. The processor (Intel Core Ultra 7 265H) has cores of different speed, and the process landed on either. Bound to one core, old and new program in turn, other work on the machine:
+
+| Median, ms | No closure | 4 closures | 40 closures |
+|---|---|---|---|
+| Fast core, before this round (3 runs) | 0.90 | 2.86 to 2.96 | 5.48 to 5.71 |
+| Fast core, now (3 runs) | 0.89 to 0.92 | 2.91 to 2.95 | 5.64 to 5.78 |
+| Slow core, now (2 runs) | 1.28 to 1.29 | 3.74 to 3.75 | 7.31 to 7.34 |
+| Budget | 1 | 5 | 20 |
+
+About 0.27 ms are the second and third round of choice, the rest mostly the search of ways. A search without a sorted queue was tried and was slower (1.07 against 0.92 ms). Proposal: keep 1 ms, read on a fast core, and accept 1.3 ms on a slow one.
+
+## 12. Phase 2: design of the levers (text only, nothing of it is built)
+
+It replaces sections 8.2 to 8.4 of `mobility.md` where they differ. Decided by the owner: a second purse on the recorded path, one government, real lines that open by themselves, free new lines marked as rough.
+
+### 12.1 The second purse
+
+- **Income.** The recorded programme as a share of the GDP, so that it grows with the economy: the federal budget paid 5,668 MEUR for mobility in 2025 (6,592 planned for 2027, 6,726 for 2028), of which 4,184 for the railway. From 2029 the share stays. Vignette (655 MEUR in 2025) and lorry toll belong to ASFINAG and pay the motorways; they are a second line of the same purse, so that a road price of the player has somewhere to go.
+- **Spending in the record.** Orders of trains, grants for operation and upkeep, and yearly payments for past investment. The state pays 80 % of an investment of the ÖBB since 2017 as equal payments over 30 years, 100 % over 50 years for the Brenner tunnel; 1.5 bn EUR of such payments in 2025, 2.1 bn in 2030 (Budgetdienst 2025).
+- **Rule in the game.** A work is paid the same way: 30 equal yearly payments from the first year of building (50 for a work above 5 bn EUR), at the interest of the game. The player therefore sees a small cost now and a bound budget later. The window shows the sum already bound for each of the next 30 years; that is the real limit of the programme, not the money of the year.
+- **Balance.** What the player adds to the recorded path is paid by a general levy that households feel. The water fund never pays for transport and never gets money from it. A player who opens nothing gets the recorded path and no levy.
+
+### 12.2 Works
+
+Prices of the framework plan 2027 to 2032 (annex to III-363 d.B., Parliament), total of the project; cost per km with the lengths of `links.csv` or of the project. A plan is a forecast and not a bill, so the player sees the cost as a range.
+
+| Work | Changes in the model | Cost, record | Time | State of the source |
+|---|---|---|---|---|
+| New line, long tunnel | new line with time, trains, paths; condition 1 | Semmering 4,370 MEUR for 27 km, 160 per km; Brenner 5,379 | 17 and 23 years | project sums |
+| New line, mixed terrain | as above | Koralm about 6 bn EUR for 130 km, 46 per km; Unterinntal 2.4 bn for 40 km, 60 per km | 17 and 9 years | project sums |
+| New line, start still to come | as above | Köstendorf to Salzburg 4,319; border at Kufstein to Radfeld 3,138; airport to Bruck 2,420 | 7 to 12 years of building | plan |
+| Four tracks | train paths x 2, less time lost by load | Linz to Wels 1,448 MEUR (49 per km of the table); Meidling to Mödling 1,774 (120 per km, in the city) | 8 to 12 years | plan |
+| Second track | paths of a double line | Werndorf to Spielfeld 734 MEUR | 9 years | one project |
+| Electrification | emissions, running cost, some time | programme 1,309 MEUR | runs since 2018 | **no cost per km found** |
+| Stations, regional lines | access time of a state | step-free programme 829, regional lines 1,035 MEUR | runs | **effect on access time not found: estimate** |
+| Road capacity, or its reverse | cars a day, time by load | A26 657 MEUR; S10 325 and 362 for its parts | 6 to 10 years, estimate | projects; **no cost per km by class** |
+| Free new line of the player | as a new line | 46 to 160 MEUR a km by the share of tunnel | 9 to 17 years | rough, and shown as rough |
+
+All works of the plan for 2040 together: 25.8 bn EUR at prices of 2023 (Zielnetz 2040, draft). It is the natural upper mark for one programme.
+
+### 12.3 Laws
+
+| Law | Changes in the model | Cost, record | Strength in the model and its proof |
+|---|---|---|---|
+| Trains ordered | train-km against the record | 14.4 EUR a train-km (1.76 bn EUR for 122.2 million, 2025) | elasticity 0.67 (published); limited by train paths, freight loses its paths first |
+| Buses and trams | access and waiting outside the main lines | 4.6 EUR a bus-km (Vorarlberg 2022) | **no Austrian figure for the effect** |
+| Ticket price | real fare | Klimaticket 2024: 426 MEUR of expense, 244 of revenue | **the model is too strong**: +21.4 % against +9.0 %; the view shows the model as the upper end |
+| Road price | cost of a car-km | vignette 655 MEUR in 2025 | elasticity of the cost (published); no Austrian test |
+| Maintenance | condition of the lines | section 12.4 | decline from life and share; effect on faults 0.32 |
+| Winter service | level of `winter.service` of the freight model | ASFINAG 47 to 56 MEUR a winter | freight model |
+
+Fuel gets no law of its own: the carbon price reaches the pump. Laws keep political capital, sides, delay and compliance of `policies.toml`.
+
+### 12.4 Maintenance share
+
+- **Need** a year, prices of 2024 and 2025: railway 1,780 MEUR, motorways 874, state roads 320. The player sets the share that is paid, railway and road apart, from 50 to 130 %. The record is 86 % for the renewal of the railway (923 of 1,068 MEUR in 2025).
+- **Above 100 %** the backlog falls. The condition rises by the same rule, (paid - 1) / life a year, never above the condition of a new line.
+- **What 70 % means on the railway after ten years:** 534 MEUR saved a year; condition 0.73 to 0.64; backlog up by 5.9 bn EUR; broken and buckled rails up by 9 %. The money saved is 5.3 bn, so neglect does not pay, but it hardly shows in the travel of these years. That is what the sourced values say; the game must show the backlog, because the delays will not teach it.
+- **Missing effect:** slow sections. A grade of 2.1 goes with 88 slow orders in the network of the ÖBB (1 January 2026); one pair of numbers gives no curve. Until a second one is found the model has no lost time by neglect except faults, and says so.
+
+### 12.5 What the player sees
+
+**Before a new line** (map, from node to node):
+
+- time today and with the line, next to the car;
+- **riders as a range, never as one number.** The model is run once for the year of opening and once for the settled state. Low end: two thirds of the first season; high end: one and a half times the settled state. Reason: the lines with a count gave 0.97 (Vienna to St. Pölten, 2014, a test), 0.96 to 1.37 (Koralm settled against 10,000 and 7,000, repaired with the result known) and 0.8 (Koralm, first season). Two lines do not prove a range, so the text says "rough estimate". For the Koralm line the rule gives 3,900 to 14,400 a day; the press figures are 7,000 and 10,000;
+- where they come from: other trains, car, new trips;
+- paths for goods trains, before and after;
+- cost as a range (plan to plan plus half, an assumption), yearly payment and the last year of it;
+- a mark at a free line: "No planner has checked this line."
+
+**Condition** (accessor 16, new; the others stay as they are), one call for the window "Transport":
+
+| Field | Content |
+|---|---|
+| `need_meur` | need of the year by class: railway, motorway, other road |
+| `paid_share` | share in force by class |
+| `backlog_meur` | cost of making all lines of the class new |
+| `condition` | mean by length and class, 0 to 1 |
+| `forecast` | condition and backlog after 5, 10, 20 and 30 years for a given share; a closed formula, no run of the model |
+| `faults` | mean number of faults a year at that condition, as a range of 10 to 90 % of the years |
+| `evidence` | by class: "measured" or "estimated"; the roads are estimated |
+
+**During play:** the season report names the line with the most lost hours and its cause (closure, snow, heat, fault, load). The budget page shows both purses side by side. News for the opening of a line, for a year in which the bound payments pass half of the purse, and for a condition below 0.6.
+
+### 12.6 Open before the code
+
+1. The Klimaticket error: show the ticket as the upper end (recommended), or leave the law out until a second test exists?
+2. Payments over 30 years as in the record (recommended), or the whole cost while building, as with the works of the water fund?
+3. Upper limit of the maintenance share: 130 % is an estimate; building capacity has no source.
+4. Works on roads without a cost per km: real projects only (recommended), or a rough price as for railways?
+5. Effects without a source (stations, buses): leave them out at first (recommended), or estimates with a mark?
