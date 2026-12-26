@@ -96,10 +96,10 @@ pub fn areas(
         for ends in line.points.windows(2) {
             let [a, b] = [ends[0], ends[1]].map(|p| p.map(|v| f64::from(v) * s));
             let (from, to) = (a[1].min(b[1]), a[1].max(b[1]));
-            let rows = (from - 0.5).ceil().max(0.0) as usize..(to - 0.5).ceil().max(0.0) as usize;
-            for row in rows.start..rows.end.min(h) {
+            let [first, end] = [from, to].map(|y| (y - 0.5).ceil().max(0.0) as usize);
+            for (row, found) in crossings.iter_mut().enumerate().take(end).skip(first) {
                 let x = a[0] + (b[0] - a[0]) * (row as f64 + 0.5 - a[1]) / (b[1] - a[1]);
-                crossings[row].extend(line.regions.iter().flatten().map(|r| (*r, x)));
+                found.extend(line.regions.iter().flatten().map(|r| (*r, x)));
             }
         }
     }
@@ -109,7 +109,7 @@ pub fn areas(
         found.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         for pair in found
             .chunk_by(|a, b| a.0 == b.0)
-            .flat_map(|c| c.chunks_exact(2))
+            .flat_map(|c| c.as_chunks::<2>().0)
         {
             let r = pair[0].0;
             let [from, to] = [pair[0].1, pair[1].1].map(|x| (x - 0.5).ceil().max(0.0) as usize);
