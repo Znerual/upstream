@@ -1064,12 +1064,9 @@ impl SedimentLayer {
                 let k = te / (1.0 - te) * q_mass.max(1.0) / volume.max(1.0);
                 let s = mixed_box_step(self.lake_t[i], moving, volume, out_m3, k, 1.0);
                 self.lake_t[i] = s.mass;
-                // Mean suspended mass over the day, from what the outflow took.
-                let m = if out_m3 > 0.0 {
-                    s.out / out_m3 * volume.max(1.0)
-                } else {
-                    0.0
-                };
+                // Mean suspended mass over the day, also on a day without outflow: a mass of 0 there would raise the rate at once
+                // when a lake falls below its sill, and settle more than the share of the curve.
+                let m = s.mean;
                 let w = 1.0 / t.mean_flow_days.max(1.0);
                 self.mean_body_mass_t[i] += (m - self.mean_body_mass_t[i]) * w;
                 self.mean_body_mass_flow[i] += (m * out_m3 - self.mean_body_mass_flow[i]) * w;

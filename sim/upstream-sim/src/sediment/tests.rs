@@ -709,3 +709,46 @@ fn buffer_strips_hold_back_field_sediment_only() {
     assert!((net0 - crop - forest).abs() < 1e-12);
     assert!((net1 - 0.4 * crop - forest).abs() < 1e-12);
 }
+
+/// A lake that stands still on half of the days, or lets out a litre: the same water, so the same sediment, and the share of the
+/// load that the trap efficiency keeps.
+#[test]
+fn a_litre_of_outflow_does_not_change_the_settling() {
+    let run = |litres: f64| {
+        let mut net = RiverNetwork::new(vec![Reach {
+            downstream: None,
+            area_km2: 100.0,
+            length_km: 5.0,
+        }]);
+        net.set_waterbody(0, Waterbody::Reservoir(reservoir()));
+        let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5)], &net);
+        let (mut ssc, mut left, mut kept) = (0.0, 0.0, 0.0);
+        for day in 0..10 * 365u32 {
+            let wet = day % 10 < 5;
+            let runoff = if wet { 2.0 } else { 0.0 };
+            let mut river = net.step_with(&[runoff], 1.0, &[ReachInput::default()], day % 365 + 1);
+            if !wet {
+                river.outflow[0] = litres * 1e-3 / 86_400.0;
+            }
+            let rain = if wet { 30.0 } else { 0.0 };
+            let d = layer.step(&input(1, rain), None, &river, &mut net, 1.0, 200);
+            if day >= 5 * 365 {
+                ssc += d.ssc_mg_l[0] / (5.0 * 365.0);
+                left += d.outflow_t[0];
+                kept += d.lake_deposit_t[0];
+            }
+        }
+        let tau_days = layer.mean_body_volume_m3[0] / layer.mean_body_inflow_m3d[0];
+        (
+            ssc,
+            kept / (kept + left),
+            rusle::trap_efficiency(tau_days / 365.0),
+        )
+    };
+    let (still, litre) = (run(0.0), run(1.0));
+    assert!(
+        (still.0 / litre.0 - 1.0).abs() < 1e-3,
+        "{still:?} {litre:?}"
+    );
+    assert!((still.1 - still.2).abs() < 0.02, "{still:?}");
+}
