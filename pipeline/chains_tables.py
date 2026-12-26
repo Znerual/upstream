@@ -197,6 +197,65 @@ def stock_days(file: pathlib.Path, years: tuple[int, int]) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["product", "days", "from"])
 
 
+#: NAICS 2017 industries of the Annual Survey of Manufactures behind every product of manufacturing. C33 (repair and installation
+#: of machinery) is no manufacturing industry in NAICS and has no row.
+MATERIALS = {
+    "C10-12": ["311", "312"], "C13-15": ["313", "314", "315", "316"], "C16": ["321"], "C17": ["322"], "C18": ["323"],
+    "C19": ["324"], "C20": ["3251", "3252", "3253", "3255", "3256", "3259"], "C21": ["3254"], "C22": ["326"], "C23": ["327"],
+    "C24": ["331"], "C25": ["332"], "C26": ["334"], "C27": ["335"], "C28": ["333"], "C29": ["3361", "3362", "3363"],
+    "C30": ["3364", "3365", "3366", "3369"], "C31_32": ["337", "339"],
+}  # fmt: skip
+
+
+def materials_days(archive: pathlib.Path, years: tuple[int, int]) -> pd.DataFrame:
+    """Days that the stock of materials of a manufacturing industry lasts, by product: 365 times the mean of the inventories of
+    materials and supplies at the beginning and the end of the year over the cost of materials, parts, containers and
+    packaging, summed over `years` and over the industries of the product (Annual Survey of Manufactures of the United States,
+    table AM1831BASIC01, national rows). Finished goods and work in process are not counted: they do not help when an input
+    is missing."""
+    with zipfile.ZipFile(archive) as z, z.open(z.namelist()[0]) as f:
+        table = pd.read_csv(f, sep="|", dtype=str)
+    table = table.rename(columns={table.columns[0]: table.columns[0].lstrip("#")})
+    table = table[(table.GEOTYPE == "01") & table.YEAR.astype(int).between(*years)]
+    figures = table[["INVMATB", "INVMATE", "CSTMPRT"]].apply(pd.to_numeric, errors="coerce")
+    table = table.assign(stock=(figures.INVMATB + figures.INVMATE) / 2, used=figures.CSTMPRT).dropna(subset=["stock", "used"])
+    count = years[1] - years[0] + 1
+    rows = []
+    for product, industries in MATERIALS.items():
+        part = table[table.NAICS2017.isin(industries)]
+        if len(part) != count * len(industries):
+            raise SystemExit(f"materials stocks: {product} has {len(part)} of {count * len(industries)} rows")
+        rows.append((product, round(365 * part.stock.sum() / part.used.sum(), 1), "+".join(industries)))
+    return pd.DataFrame(rows, columns=["product", "days", "naics"])
+
+
+#: Industries of the ratings (WIOD release 2016) that are no product of the table by their code: the code or prefix that is.
+RATED = {
+    "C10-C12": "C10-12", "C13-C15": "C13-15", "C31_C32": "C31_32", "D35": "D", "E37-E39": "E37-39", "J59_J60": "J59_60",
+    "J62_J63": "J62_63", "L68": "L68", "M69_M70": "M69_70", "M74_M75": "M74_75", "O84": "O", "P85": "P", "R_S": "R",
+}  # fmt: skip
+
+
+def input_ratings(archive: pathlib.Path, inputs: str) -> pd.DataFrame:
+    """Which inputs an industry needs to produce, as rated by industry analysts of IHS Markit for Pichler, Pangallo, del
+    Rio-Chanona, Lafond and Farmer (2022): 1 critical, 0.5 important, 0 not critical; an input without a rating is left out. Rows: the industry by the
+    code or prefix of its products, the input likewise, the rating. Only inputs of the sections `inputs` are kept, since
+    the solver takes no other input for critical. The matrix has the inputs in rows and the industries in columns; the
+    industries R_S are written twice, as R and as S, and N stands for N77 to N82 as a prefix."""
+    with zipfile.ZipFile(archive) as z, z.open("covid19inputoutput/data/IHS_matrices_processed/IHS_Markit_results_compact.csv") as f:
+        matrix = pd.read_csv(f, index_col=0)
+
+    def codes(name: str) -> list[str]:
+        return ["R", "S"] if name == "R_S" else [RATED.get(name, name)]
+
+    rows = []
+    for industry in matrix.columns:
+        for supplier, rating in matrix[industry].items():
+            if supplier[0] in inputs and pd.notna(rating):
+                rows += [(k, codes(supplier)[0], rating) for k in codes(industry)]
+    return pd.DataFrame(rows, columns=["industry", "input", "rating"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("country")
@@ -224,6 +283,12 @@ def main() -> None:
     stocks = cd.raw_folder("economy-stocks", args.raw) / "abssectionsas.xlsx"
     if stocks.exists():
         write("stock_days.csv", stock_days(stocks, (2015, 2019)))
+    materials = cd.raw_folder("economy-materials", args.raw) / "AM1831BASIC01.zip"
+    if materials.exists():
+        write("materials_days.csv", materials_days(materials, (2018, 2019)))
+    ratings = cd.raw_folder("economy-criticality", args.raw) / "covid19inputoutput.zip"
+    if ratings.exists():
+        write("input_ratings.csv", input_ratings(ratings, "ABCDE"))
     write("firm_sizes.csv", firm_sizes(eurostat / f"sbs_sc_ovw-{settings['country']}.csv", 2022))
     write("industry_output.csv", industry_output(eurostat / f"sts_inpr_q-{settings['country']}.csv"))
     write("io_imports.csv", io_imports(eurostat / f"naio_10_cp1700-{settings['country']}.csv", settings["year"]))

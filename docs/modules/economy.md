@@ -26,8 +26,8 @@ A new run has the model when all three hold:
 
 **What the default turns on**: all eleven couplings of section 8, that is GDP, losses in the supply chains, firms, industrial water, electricity, the levy, the costs of the water fund and of the
 player's works, prices, migration and employment, with the trend of the Ageing Report and crises. This is the configuration "economy" of the campaigns of the validation entries 2026-12-23-19 and 2026-12-25-01, with the irrigated farming of entry
-2026-12-25-20. `electricity` changes nothing without the hourly balance. **Off** stay the hourly balance, outages, the share market, the news, `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `foreign.events` and
-`shocks.stock_by_product` (test `the_default_is_the_measured_configuration`).
+2026-12-25-20. `electricity` changes nothing without the hourly balance. **Off** stay the hourly balance, outages, the share market, the news, `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `chains.capacity_bound`, `foreign.events`,
+`shocks.stock_by_product`, `shocks.stock_by_materials` and `shocks.critical_by_rating` (test `the_default_is_the_measured_configuration`).
 
 **Saves** keep what they were made with: section 8, "Save".
 
@@ -39,8 +39,8 @@ player's works, prices, migration and employment, with the trend of the Ageing R
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
 **Firm network.** `firm_network = true` in the same file of the region turns on the synthetic links between firms (section 6b) as one
-set: `chains.enabled`, `chains.share_by_link` and `chains.slow_links`. It is off, it needs the model, and it is illustrative, not
-calibrated. `chains.capacity_bound` and `shocks.stock_by_product` are not part of it; a `[replace]` table of the region sets them.
+set: `chains.enabled`, `chains.share_by_link`, `chains.slow_links` and `chains.capacity_bound`. It is off, it needs the model, and it is illustrative, not
+calibrated. The rules of the solver (`shocks.critical_by_rating`, `shocks.stock_by_materials`, `shocks.stock_by_product`) are not part of it; a `[replace]` table of the region sets them.
 
 | Table | Content | Made by |
 |---|---|---|
@@ -188,8 +188,12 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
   `regions/austria/economy2.toml`: 2.3 % of the farmland of the country (published), spread over the states like the irrigated fields of the package, from 0.06 % in Salzburg to 3.8 % in Niederösterreich, 4.9 % in Burgenland and 8.5 % in Wien. They are shares of area:
   irrigated vegetables and potatoes earn more per hectare than grassland, so the loss is rather too small. The law for an irrigation programme does not raise them. Until 2026-12-25 the whole farming of a state closed. A state without a share is an error.
 - Stocks by product (`shocks.stock_by_product`, off): the inputs of an industry are held for the days of `shocks.stock_days_by_product`, stocks over turnover by division from the Annual Business Survey of the United Kingdom (the
-  measure of Pichler et al. 2022), 0.4 to 57 days. Not usable with the rule for critical inputs: services hold a few days, every good above `critical_share` stops them, and the loss of any closure grows about 300 times (entry
-  2026-12-25-06). It needs a rating of which inputs stop which industry.
+  measure of Pichler et al. 2022), 0.4 to 57 days. A stock below one week counts as one week: the solver steps in weeks and an industry makes at most what its stock holds at the start of a week, so less would stop it
+  with every delivery on time. That was 97 % of the 300-fold growth of the losses of entry 2026-12-25-06; the rest is the next two rules (entry 2026-12-25-09).
+- Rated inputs (`shocks.critical_by_rating`, off): a good or energy above `critical_share` stops an industry only where `shocks.input_ratings` rates it critical (ratings of IHS Markit analysts for Pichler et al. 2022, Zenodo 7113762,
+  CC BY 4.0; `critical_rating` 0.5 adds the inputs rated important). An industry without ratings keeps the share alone.
+- Materials stocks (`shocks.stock_by_materials`, off): a manufacturing industry holds its inputs for the days of `shocks.materials_days_by_product`, inventories of materials over the cost of materials in the Annual Survey of Manufactures of
+  the United States, 2018 and 2019: 8 days (C19) to 67 days (C21). It goes before `stock_days_by_product`, whose figures include finished goods. `shocks.stock_days` (30 days) is the figure of all manufacturing (27 to 34 days, 2018 to 2021).
 - Goods can be stored (30 days), services cannot; electricity (`D`) and water (`E36`) stop their users in the same week. Users cover a shortage below the spare capacity by saving.
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
 - Buyers move away from a supplier that delivers less and return to it as far as it delivers again; the share comes from the suppliers above their normal part. The return does not wait for a season without any loss, because outages by weather close a little somewhere in nearly every season
@@ -376,8 +380,8 @@ A **synthetic** network of the large firms, drawn from the seed of the campaign;
   a failed firm is closed by 0.3 in the solver, and with stocks of 30 days none of the 40 largest firms then lets a customer miss deliveries in twelve seasons, on any of three seeds. `takeover_share` (0.7) is game design, so
   the takeover at once is what removes the effect, not a measurement.
 - **Capacity bound** (`chains.capacity_bound`, off): a failed named firm is either continued or closed as a whole (`chains::liquidated`, a draw by campaign, firm and generation; `1 - takeover_share` of the failures close). A continued
-  firm closes nothing in the solver. A closed one opens again at `recovery_per_quarter`, and its competitors take over what `shocks.spare_capacity` and the speed of the links allow. The firm layer keeps counting `1 - takeover_share` of
-  every failed firm, which is the mean of both cases. With a firm closed as a whole 22 to 25 of the 40 largest firms let customers miss deliveries, and the country loses 4.8 to 4.9 times the value added of the firm in a season
+  firm closes nothing in the solver. A closed one opens again at `recovery_per_quarter`, and its competitors take over what `shocks.spare_capacity` and the speed of the links allow. The firm layer books the same case (`Firms::step_with`): the group of a closed firm loses the value added of the firm (`Firms::named_value`), the group of a continued one
+  nothing; the failures of the sample keep the mean `1 - takeover_share`. The solver leaves the closed capacity of the firm itself out and adds what its customers lose and its competitors take over. With a firm closed as a whole 22 to 25 of the 40 largest firms let customers miss deliveries, and the country loses 4.8 to 4.9 times the value added of the firm in a season
   over three years (1.16 with the closure by 0.3), at most 0.19 % of the value added of a year in the first year (example, section "A failure followed for twelve seasons"). The share that closes is not calibrated: about three
   quarters of bankrupt Swedish firms were sold as going concerns (Thorburn 2000), which is close to `takeover_share`, a value of game design.
 - **Cost with every switch on**: a loss season with one failed firm followed 4.1 to 5.0 ms (9.7 ms at most), with two 6.9 to 8.1 ms (14.5 ms at most); a season without a loss does not change.
