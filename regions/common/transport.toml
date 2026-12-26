@@ -88,10 +88,9 @@ snow_base_mm = { value = 25.0, status = "estimated", source = "Snow on the groun
 least_open_km = { value = 0.2, status = "game design", source = "A link that has less in the open in a unit is not hit there." }
 # Days: every value has the same chance.
 snow_days = { value = [0.6, 1.1, 2.0, 2.5, 3.2, 4.5, 4.5, 5.0], status = "measured", source = "Eight closures of the Arlberg railway 1999 to 2021, dated from press reports (docs/research/transport.md, section 10)." }
-# Snow on the line closes it only for hours: stuck lorries on a road, fallen trees and points on a railway. Chance per km in the open with more than winter.deep_cm.
-stuck_per_km = { value = 0.003, status = "estimated", source = "No count of such closures is open. Judgement: a main road with 30 km in deep snow is blocked on one such day in eleven. Cases: motorway A13 closed for hours with 70 cm of new snow and 150 lorries to tow; motorway A10 at Pongau; Outer Ring motorway A21 (press)." }
-stuck_hours_road = { value = [2.0, 12.0], status = "estimated", source = "The same reports: hours." }
-stuck_hours_rail = { value = [4.0, 24.0], status = "estimated", source = "Judgement: trees on the overhead line of the Arlberg railway in one night; longer closures of December 2023 (Salzburg to Woergl) are not covered." }
+# Snow on the line closes it only for hours: stuck lorries on a road, fallen trees and points on a railway. The chances are in [winter].
+stuck_hours_road = { value = [2.0, 12.0], status = "estimated", source = "Press reports of motorway closures in deep snow (A13 with 150 lorries to tow, A10 at Pongau, A21): hours." }
+stuck_hours_rail = { value = [3.0, 16.0], status = "measured", source = "Swiss railways 2018 to 2021: sections without a train on days with 15 cm and more lasted 3 to 16 hours (10 to 90 %), median 7 (docs/research/mobility.md, section 5.2). Longer closures of December 2023 (Salzburg to Woergl) are not covered." }
 # Days: between the first two with equal chance on a logarithmic scale, or with the chance `long` between the last two (a destroyed line).
 debris_days = { value = { short = [1.0, 4.0], long = 0.05, long_days = [60.0, 110.0] }, status = "estimated", source = "Dated railway closures: about 2 days (Pettneu, August 2018), 2.7 days (Bad Hofgastein, July 2020), several days (Retznei, April 2018). Long ones: 74 days (Felbertauern 2013, rockslide), 102 days (Arlberg 2005), several weeks (motorway A9 at Uebelbach, June 2024)." }
 flood_days_road = { value = { short = [1.0, 6.0], long = 0.05, long_days = [60.0, 110.0] }, status = "estimated", source = "As debris_days; most reports of June 2013 speak of days." }
@@ -100,24 +99,132 @@ flood_days_water = { value = { short = [0.6, 9.5], long = 0.0, long_days = [0.0,
 # Sets of closed links that are routed in a season; the days of a further set count for the most similar one.
 most_sets = { value = 6, status = "game design", source = "Bounds the run time of a season." }
 
-# Snow on the lines and the winter service (economy2/transport/winter.rs). Lying or expected snow is cleared: a line is slower while it snows and until the next
-# round after it. Pairs are main lines (protection of main_years) and other lines. The railway values are provisional until the study of delays and weather is final (docs/research/mobility.md).
+# Snow, heat and cold on the lines and the winter service (economy2/transport/winter.rs). Snow is cleared: a line is slower for some hours and seldom
+# blocked. Main roads (protection of main_years) and railways take the values of records of whole days, by classes with their own status and
+# source; every class holds from its limit on. Other roads have no record: there the literature and the rounds of the winter service decide.
 [winter]
-cycle_hours = { value = [3.0, 5.0], status = "published", source = "Austrian guideline RVS 12.04.12 (August 2010): round of the winter service below 180 minutes on motorways and 300 minutes on regional roads (Hoffmann et al., World Road Congress Andorra 2014, paper 68). The motorway company names two hours as its rule and 30 minutes when needed (ORF, 2019). Railways: the same, assumed." }
-service = { value = 1.0, status = "game design", source = "Rounds against the standard; a lever of the maintenance budget later." }
-fall_hours = { value = 12.0, status = "estimated", source = "Hours over which the snow of a day falls; the weather is daily." }
-cm_per_mm = { value = 1.0, status = "published", source = "Fresh snow of 100 kg per m3; EWENT deliverable D1 (VTT 2011) uses the same." }
+service = { value = 1.0, status = "game design", source = "Rounds against the standard; a lever of the maintenance budget later. On main roads and railways the lost time is divided by it, on other roads the hours between two rounds." }
+cm_per_mm = { value = 1.0, status = "measured", source = "New snow for a mm of precipitation on days below 0 C: 1.17 cm on Swiss measuring boards, 0.84 cm as rise of the snow depth in Finland, the two measures of the records (docs/research/mobility.md, section 5.8). Fresh snow of 100 kg per m3 as in EWENT deliverable D1 (VTT 2011)." }
 lapse_c_km = { value = 6.5, status = "published", source = "Standard atmosphere; from the mean height of the unit to the height of the line." }
 least_cm = { value = 1.0, status = "published", source = "EWENT D1: 1 cm in 24 hours, the lower limit of an impact." }
+# Roads without a record.
+cycle_hours = { value = 5.0, status = "published", source = "Austrian guideline RVS 12.04.12 (August 2010): round of the winter service below 300 minutes on regional roads, 180 on motorways (Hoffmann et al., World Road Congress Andorra 2014, paper 68)." }
+fall_hours = { value = 12.0, status = "estimated", source = "Hours over which the snow of a day falls; the weather is daily." }
 rate_cm_h = { value = [0.127, 0.254, 1.27], status = "published", source = "Classes of Agarwal, Maze and Souleyrette 2005 (0.05, 0.1 and 0.5 inches per hour)." }
-road_speed = { value = [0.958, 0.918, 0.906, 0.865], status = "measured", source = "Agarwal, Maze and Souleyrette 2005, table 2: motorways of Minneapolis, mean of three groups of stations, with the winter service there." }
-road_capacity = { value = [0.957, 0.913, 0.890, 0.776], status = "measured", source = "As road_speed. Not used for a cost yet." }
-cover_cm = { value = [5.0, 1.0], status = "estimated", source = "Other roads: more than 1 cm in a round cannot be thawed below -3 C with the largest dose of salt (Hoffmann et al. 2014). Main roads: 5 cm in a round of 3 hours are 20 cm in the 12 hours, from which EWENT D1 reports closed roads and stuck lorries." }
-covered = { value = [0.65, 0.70], status = "published", source = "FHWA Road Weather Management: speed 30 to 40 % lower on snowy or slushy arterial roads; capacity 30 % lower in heavy snow." }
-rail_cm_day = { value = [5.0, 15.0, 30.0], status = "measured", source = "Classes of the record of delays in rail_speed." }
-rail_speed = { value = [0.97, 0.96, 0.90], status = "estimated", source = "Provisional: Swiss railways, 12 months of 2018 to 2021, each section against its usual day (docs/research/mobility.md, section 5; study running). New snow of 5 to 15 cm: 0.9 minutes of delay a train, running time 1.1 % longer; 15 to 30 cm: 1.2 minutes; 30 to 50 cm: 2.9 minutes, 2.6 %. The test years 2022 to 2024 show less (0.25 minutes at 5 to 30 cm). Passenger trains; no record of freight trains." }
-rail_capacity = { value = [0.99, 0.98, 0.95], status = "estimated", source = "Provisional, as rail_speed: 1.1, 1.1 and 3.4 points more trains cancelled." }
-deep_cm = { value = [20.0, 30.0], status = "estimated", source = "Road, EWENT D1: from 20 cm in 24 hours roads closed for a time, lorries stuck. Railway, provisional, as rail_speed: no more sections without a train for three hours on the day of a snowfall; 3.8 points more on the day after more than 30 cm (104 days of sections only)." }
+road_speed = { value = [0.958, 0.918, 0.906, 0.865], status = "published", source = "Agarwal, Maze and Souleyrette 2005, table 2: motorways of Minneapolis in the hours of the snowfall, mean of three groups of stations, with the winter service there." }
+road_capacity = { value = [0.957, 0.913, 0.890, 0.776], status = "published", source = "As road_speed." }
+cover_cm = { value = 1.0, status = "estimated", source = "More than 1 cm in a round cannot be thawed below -3 C with the largest dose of salt (Hoffmann et al. 2014)." }
+covered = { value = [0.65, 0.70], status = "published", source = "FHWA Road Weather Management: speed 30 to 40 % lower on snowy or slushy arterial roads; capacity 30 % lower in heavy snow. No hour of 171 station-days on Finnish main roads was that slow; state roads and passes have no record." }
+deep_cm = { value = 20.0, status = "published", source = "EWENT D1: from 20 cm in 24 hours roads closed for a time, lorries stuck." }
+stuck_per_km = { value = 0.003, status = "estimated", source = "Judgement, no count of such closures is open: a road with 30 km in deep snow is blocked on one such day in eleven. The record of Finnish main roads says nothing on it, because it has nearly no day above 15 cm." }
+
+# Main roads, lorries: snow of a day in cm.
+[[winter.main_road]]
+from = 1.0
+speed = 1.0
+capacity = 0.96
+hours = 24.0
+status = "measured"
+record = "lorries"
+source = "Lorries on Finnish main roads, winters 2019/20 to 2024/25, mean of the day against the usual one: 0.997 in the years of the fit, 0.996 in the test years (docs/research/mobility.md, section 5.3). Capacity: Agarwal et al. 2005."
+[[winter.main_road]]
+from = 5.0
+speed = 0.99
+capacity = 0.9
+hours = 48.0
+status = "measured"
+record = "lorries"
+source = "Lorries on Finnish main roads, winters 2019/20 to 2024/25, mean of the day against the usual one: 0.988 and 0.987; 0.986 on the next day. Capacity: Agarwal et al. 2005."
+[[winter.main_road]]
+from = 15.0
+speed = 0.95
+capacity = 0.78
+hours = 48.0
+status = "estimated"
+source = "Rests on four station-days in Finland. Capacity: Agarwal et al. 2005."
+[[winter.main_road]]
+from = 20.0
+speed = 0.95
+capacity = 0.78
+hours = 48.0
+stuck_per_km = 0.003
+status = "estimated"
+source = "As above; the chance of a short closure as winter.stuck_per_km."
+# Railways: snow of a day in cm.
+[[winter.rail]]
+from = 1.0
+speed = 0.99
+capacity = 1.0
+hours = 24.0
+status = "measured"
+record = "trains"
+source = "Freight trains in Finland: 0.994 in the years of the fit, 0.993 in the test years; 0.99 in the table of docs/research/mobility.md, section 5.5."
+[[winter.rail]]
+from = 5.0
+speed = 0.98
+capacity = 0.99
+hours = 48.0
+status = "measured"
+record = "trains"
+source = "Freight trains in Finland: 0.980 in the years of the fit and in the test years, 0.985 on the next day (docs/research/mobility.md, section 5.2)."
+[[winter.rail]]
+from = 15.0
+speed = 0.97
+capacity = 0.98
+hours = 48.0
+stuck_per_km = 0.003
+status = "estimated"
+source = "Delay of Swiss trains, 1.07 minutes (0.45 in the test years), turned into speed with 30 minutes of running behind each delay (docs/research/mobility.md, section 5.5). Short closures: 1.2 points more sections of 4.2 km without a train on the day after, interval 0.001 to 0.005 per km."
+[[winter.rail]]
+from = 30.0
+speed = 0.89
+capacity = 0.95
+hours = 48.0
+stuck_per_km = 0.007
+status = "estimated"
+source = "As above: 3.0 minutes on the day of the snowfall and 4.3 on the next, 0.91 and 0.87, here their mean. Short closures: interval 0 to 0.018 per km."
+# Railways: daily mean of the air at the line, C. The records use the daily maximum (32, 34 C) and minimum (-15, -20, -25 C); on extreme days
+# they lie 7.9 K above and 6.4 K below the mean of the unit at the height of the line: fitted to the number of such days at 16 stations beside
+# railways 1961 to 1992; held out 1993 to 2023, 18 stations: from 32 C 8.6 days a year against 6.5, to -15 C 1.5 against 1.5 (docs/research/transport.md,
+# section 21). Roads: heat has no record of speed, dry cold does not slow them.
+[[winter.heat]]
+from = 24.1
+speed = 0.98
+capacity = 0.99
+hours = 24.0
+status = "estimated"
+source = "Middle of the Swiss (0.1 minutes) and German (1.1 to 1.5 minutes) delays, turned into speed as for snow (docs/research/mobility.md, sections 5.4 and 5.5). No record above 37 C."
+[[winter.heat]]
+from = 26.1
+speed = 0.97
+capacity = 0.98
+hours = 24.0
+status = "estimated"
+source = "Middle of the Swiss (0.1 minutes) and German (1.1 to 1.5 minutes) delays, turned into speed as for snow (docs/research/mobility.md, sections 5.4 and 5.5). No record above 37 C."
+[[winter.cold]]
+from = -8.6
+speed = 0.99
+capacity = 0.98
+hours = 24.0
+status = "measured"
+record = "cold_trains"
+source = "Freight trains in Finland and trains in Switzerland, same in the years of the fit and the test (docs/research/mobility.md, section 5.4)."
+[[winter.cold]]
+from = -13.6
+speed = 0.99
+capacity = 0.95
+hours = 24.0
+status = "measured"
+record = "cold_trains"
+source = "Freight trains in Finland and trains in Switzerland, same in the years of the fit and the test (docs/research/mobility.md, section 5.4)."
+[[winter.cold]]
+from = -18.6
+speed = 0.98
+capacity = 0.92
+hours = 24.0
+status = "measured"
+record = "cold_trains"
+source = "As above for the speed; the capacity did not repeat (3.7 and 12.1 points of cancelled trains)."
 
 # How the freight is joined to the industries (economy2/transport/effect.rs). groups: group of goods of the products that are carried; the products are
 # those of the European accounts (CPA 2.1), on which the groups are built. households: industry that pays the detours of the goods that households,

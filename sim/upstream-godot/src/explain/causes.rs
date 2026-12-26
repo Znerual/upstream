@@ -553,7 +553,7 @@ impl Builder<'_, '_> {
                 .ctx
                 .text(key, &[("industry", &industry), ("state", state)]),
             value: self.ctx.text("meur", &[("n", &meur(x))]),
-            share: Some(x / all.max(1e-9)),
+            share: (all > 0.0).then(|| x / all),
             source: Source::Estimated,
             units: Vec::new(),
             open: String::new(),
@@ -568,6 +568,10 @@ impl Builder<'_, '_> {
         let mut page = self.page("loss", &values, Vec::new());
         if l.direct_meur < 0.05 {
             page.text = self.ctx.text("loss.after", &values);
+        }
+        if l.total_meur < 0.0 {
+            let n = meur(-l.total_meur);
+            page.text = self.ctx.text("loss.gain", &[("n", &n)]);
         }
         if !v.active {
             page.text = format!("{} {}", page.text, self.ctx.text("loss.shadow", &[]));

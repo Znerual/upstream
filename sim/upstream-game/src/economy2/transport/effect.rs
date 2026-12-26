@@ -9,7 +9,10 @@
 //! - **Slow lines.** On a slowed link ([`super::closures::Restriction`]) the freight keeps its way and pays for the longer time, and it waits out a
 //!   closure of some hours by snow. The same payers. No delivery is lost.
 //!
-//! **Left out.** A lower capacity costs nothing: the freight alone does not fill a road, and the model has no cars. Freight within a state always arrives (the graph holds the way between its towns, but no local roads). Goods for export wait at
+//! - **Lower capacity.** It costs time only where cars and passenger trains fill the line. The capacity of the lines and the law of the time
+//!   by load belong to the model of the passenger travel; it hands over a [`Crowding`]. Without one a lower capacity costs nothing.
+//!
+//! **Left out.** Freight within a state always arrives (the graph holds the way between its towns, but no local roads). Goods for export wait at
 //! the factory and leave after the closure. Transit pays its detour itself: [`Season::transit_meur`] is only reported. Goods do not change from
 //! the railway or the ship to the lorry, so a stop of these is too large when it lasts long. The trade table does not change.
 
@@ -133,6 +136,9 @@ pub struct Season {
     pub extra: Vec<f64>,
     pub report: Option<TransportReport>,
 }
+
+/// Time on a link with this share of its capacity, over that with all of it (1 or more), at the traffic of the season.
+pub type Crowding<'a> = &'a dyn Fn(usize, f64) -> f64;
 
 /// Least speed that a restriction can leave, share of the usual one.
 const LEAST_SPEED: f64 = 0.05;
@@ -323,13 +329,14 @@ impl Effect {
     }
 
     /// One season: `number` counts the seasons of the campaign, the days of `triggers` count from its start. `scale` is the economy of the
-    /// year over that of the table, for the report.
+    /// year over that of the table, for the report. `crowding`: what a lower capacity does to the time; `None`: nothing.
     pub fn season(
         &self,
         state: &mut ClosureState,
         number: i32,
         triggers: &Triggers,
         scale: f64,
+        crowding: Option<Crowding>,
     ) -> Season {
         let t = &self.transport;
         let rules = &t.rules.closures;
@@ -338,7 +345,7 @@ impl Effect {
         state.forget(start);
         state.add(&t.graph, &t.exposure, &triggers.after(first), rules);
         let sets = state.sets(start, rules.most_sets.value);
-        let delays = self.delays(state, start);
+        let delays = self.delays(state, start, crowding);
         // The next season needs only what lasts into it.
         let end = start + f64::from(SEASON_DAYS);
         state.restrictions.retain(|r| r.until > end);
@@ -481,7 +488,7 @@ impl Effect {
     }
 
     /// Slow links by cause, and links that are closed for hours, in the season from `start`. Of two restrictions at one time the slower one counts.
-    fn delays(&self, state: &ClosureState, start: f64) -> Vec<Delay> {
+    fn delays(&self, state: &ClosureState, start: f64, crowding: Option<Crowding>) -> Vec<Delay> {
         let end = start + f64::from(SEASON_DAYS);
         let g = &self.transport.graph;
         let mut out = Vec::new();
@@ -509,9 +516,10 @@ impl Effect {
                 let Some(r) = now.min_by(|a, b| a.speed.total_cmp(&b.speed)) else {
                     continue;
                 };
+                let full = crowding.map_or(1.0, |c| c(usize::from(link), r.capacity).max(1.0));
                 let e = sums.entry(r.cause).or_insert((0.0, 0.0, 1.0));
                 e.0 += days;
-                e.1 += days * (1.0 / r.speed.clamp(LEAST_SPEED, 1.0) - 1.0);
+                e.1 += days * (full / r.speed.clamp(LEAST_SPEED, 1.0) - 1.0);
                 e.2 = e.2.min(r.capacity);
             }
             let l = usize::from(link);

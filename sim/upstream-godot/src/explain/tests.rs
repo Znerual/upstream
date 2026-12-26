@@ -681,6 +681,35 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     links.extend((0..8).map(|_| first.clone()));
     assert!(show(&links, true).unwrap().rest.contains('4'));
     assert!(show(&[], true).is_none());
+    // Slow lines: a figure for each kind, which add up to their part of the loss.
+    let slowed = |cause, extra_meur| SlowedLink {
+        link: 0,
+        cause,
+        days: 2.0,
+        speed: 0.9,
+        capacity: 0.9,
+        extra_meur,
+    };
+    links.truncate(2);
+    links[0].slowed = vec![slowed(Cause::Snow, 3.0)];
+    links[1].slowed = vec![slowed(Cause::Heat, 1.0)];
+    let slow = TransportReport {
+        extra_meur: 4.0,
+        delay_meur: 2.0,
+        ..TransportReport::default()
+    };
+    let page = b.transport(&causes::transport::TransportView {
+        links: links.clone(),
+        report: &slow,
+        lost: 7.0,
+        active: true,
+        rules: None,
+    });
+    let page = page.unwrap();
+    assert!(page.text.contains("5.0"));
+    let values: Vec<&str> = page.figures.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(values.len(), 4);
+    assert!(values[2].contains("1.5") && values[3].contains("0.5"));
     // Snow that slows a line or blocks it for hours is no closure, and the page says what its rules rest on.
     let mut slow = line("c", Mode::Rail, Cause::Snow, 0.0, 0.1);
     slow.blocked = std::mem::take(&mut slow.closures);
@@ -698,7 +727,9 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     assert!(page.links[0].text.ends_with("cause: snow"));
     assert_eq!(page.links[0].value, "Days: 12, speed 94 %, capacity 90 %");
     let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
-    assert_eq!(evidence, ["estimated", "estimated, provisional"]);
+    let trains = "measured on freight trains in Finland";
+    assert_eq!(evidence, ["estimated", trains, "estimated"]);
+    assert!(page.evidence[2].0.contains("15 cm"));
     // Without the links in the game there is no page.
     assert!(cause(&ctx, "transport").is_none());
 }

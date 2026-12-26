@@ -40,9 +40,9 @@ pub mod fork;
 use upstream_sim::basin::{Basin, build_aquifer};
 
 use upstream_game::economy2::transport::Transport;
-use upstream_game::economy2::transport::closures::SnowSum;
+use upstream_game::economy2::transport::closures::{SnowSum, Triggers};
 use upstream_game::economy2::transport::rules::ClosureRules;
-use upstream_game::economy2::transport::winter::{Lines, SnowDay};
+use upstream_game::economy2::transport::winter::Lines;
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
 
 use crate::{
@@ -440,9 +440,8 @@ struct SnowWatch {
     sum: SnowSum,
     lines: Lines,
     day: i32,
-    /// Avalanche danger, and snow on the lines.
-    list: Vec<(i32, u32)>,
-    slow: Vec<SnowDay>,
+    /// Avalanche danger (`snow`), snow on the lines (`winter`), heat and cold (`restrictions`).
+    found: Triggers,
 }
 
 /// The distributed basin run through the forcing series, one season per call.
@@ -1233,11 +1232,13 @@ impl Game {
                 let elevation: Vec<f64> = h.terrain.iter().map(|t| t.mean_elevation_m).collect();
                 let ground: Vec<f64> = self.model.columns.iter().map(|c| c.snow).collect();
                 let units = w.sum.step(&snow, &elevation, &ground, &w.rules);
-                w.list.extend(units.into_iter().map(|u| (w.day, u)));
+                w.found.snow.extend(units.into_iter().map(|u| (w.day, u)));
                 let slow = w
                     .lines
-                    .day(w.day, &precip, &air, &elevation, h.params.snow_below_c);
-                w.slow.extend(slow);
+                    .snow(w.day, &precip, &air, &elevation, h.params.snow_below_c);
+                w.found.winter.extend(slow);
+                let slow = w.lines.temperature(w.day, &air, &elevation);
+                w.found.restrictions.extend(slow);
                 w.day += 1;
             }
         }
@@ -1294,24 +1295,23 @@ impl Game {
         self.hazards = Some(upstream_sim::hazards::Hazards::new(params, terrain));
     }
 
-    /// Starts the sum of the snowfall that can close a transport link, for the coming season; `None` ends it. The sum starts empty, so a
+    /// Starts to watch the snowfall, the heat and the cold on the transport links, for the coming season; `None` ends it. The sum starts empty, so a
     /// snowfall over the turn of two seasons (the ends of November and February) counts only from there.
     pub fn watch_snow(&mut self, transport: Option<&Transport>) {
         self.snow_watch = transport.map(|t| SnowWatch {
             rules: t.rules.closures.clone(),
             lines: Lines::new(t),
-            slow: Vec::new(),
             sum: SnowSum::default(),
             day: 0,
-            list: Vec::new(),
+            found: Triggers::default(),
         });
     }
 
-    /// Days from the start of the season and units with a snowfall over the threshold of the avalanche danger, and the snow on the lines.
-    pub fn take_snow_days(&mut self) -> (Vec<(i32, u32)>, Vec<SnowDay>) {
+    /// What the daily weather of the season does to the lines: avalanche danger by unit, snow on the lines, railways slowed by heat and cold.
+    pub fn take_line_weather(&mut self) -> Triggers {
         self.snow_watch
             .take()
-            .map_or_else(Default::default, |w| (w.list, w.slow))
+            .map_or_else(Default::default, |w| w.found)
     }
 
     /// Whether the hazard triggers run.
