@@ -34,6 +34,15 @@
 //! to the unit's own source and fills its gaps (HYRAS-DE: 1950, radiation after 2020). The units
 //! are listed in `forcing.json` (`second_gridded_units`).
 
+//!
+//! Elevation (`--elevation-raster PREFIX`, the terrain grid of the units): a unit that the gridded data cover in part has
+//! the mean of the covered cells, often a valley without its mountains across the border. Its temperatures are moved
+//! from the mean elevation of the covered cells to that of the unit, with the monthly gradient of the complete units
+//! around (`climate::elevation_gradient`); the means of the border units that match the second source to the first as
+//! well. A unit on the scaled reanalysis takes the temperature shift of its neighbour less the part that comes from the
+//! neighbour's elevation above its reanalysis nodes, whose elevation follows from their mean surface pressure.
+//! Precipitation is not corrected. Without the option the temperatures stay as read.
+
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -161,6 +170,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .map(|u| (0..sources.len()).find(|&s| sources[s].indexed[u] >= reanalysis_below))
         .collect();
     let reanalysis_only: Vec<bool> = source_of.iter().map(Option::is_none).collect();
+    let elevation: Option<Elevation> = match options.0.get("elevation-raster") {
+        Some(prefix) => Some(Elevation::read(prefix, &labels, units, &sources)?),
+        None => None,
+    };
     // Reanalysis units stay at 1 for the guard; their (low) gridded share is reported below.
     let mut g_coverage: Vec<f64> = vec![1.0; units];
     // Per day and unit: precipitation, t_min, t_max, relative humidity (%), radiation (W m-2);
@@ -285,6 +298,52 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .map(|(r, c)| (c * km, r * km))
             .collect()
     };
+    // Temperatures of the covered part of a unit moved to the elevation of the whole unit.
+    let mut gradients: Vec<Gradients> = Vec::new();
+    if let Some(e) = &elevation {
+        for k in 0..sources.len() {
+            let complete = |u: usize| source_of[u] == Some(k) && g_coverage[u] > COMPLETE_SHARE;
+            gradients.push(Gradients::of(
+                &station,
+                complete,
+                &centroids_km,
+                &e.unit,
+                in_overlap,
+            ));
+        }
+        let shift = |k: usize, u: usize| -> [[f64; 2]; 12] {
+            let rise = e.unit[u] - e.covered[k][u];
+            if !rise.is_finite() || sources[k].indexed[u] > 1.0 - 1e-9 {
+                return [[0.0; 2]; 12];
+            }
+            gradients[k]
+                .at(centroids_km[u])
+                .map(|m| m.map(|g| g * rise))
+        };
+        let month = |day: i64| civil_from_days(day).1 as usize - 1;
+        for u in 0..units {
+            let Some(k) = source_of[u] else { continue };
+            let by_month = shift(k, u);
+            if by_month == [[0.0; 2]; 12] {
+                continue;
+            }
+            for (&day, row) in station.iter_mut() {
+                for j in 0..2 {
+                    row[u][1 + j] += by_month[month(day)][j];
+                }
+            }
+        }
+        for (b, &u) in border.iter().enumerate() {
+            for (k, days) in border_days.iter_mut().enumerate() {
+                let by_month = shift(k, u);
+                for (&day, row) in days.iter_mut() {
+                    for j in 0..2 {
+                        row[b][1 + j] += by_month[month(day)][j];
+                    }
+                }
+            }
+        }
+    }
     let mut matching = serde_json::Value::Null;
     if let (Some(radius), false) = (match_km, border.is_empty()) {
         let series: Vec<climate::BorderSeries> = border
@@ -482,10 +541,40 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             Some(LinearScaling::fit(&model, &reference, &months))
         })
         .collect();
-    let scaling: Vec<LinearScaling> = nearest_gridded
+    let mut scaling: Vec<LinearScaling> = nearest_gridded
         .iter()
         .map(|&v| fitted[v].clone().expect("gridded units are fitted"))
         .collect();
+    if let Some(e) = &elevation {
+        // Elevation of every unit above its reanalysis nodes; the shift of a unit holds this difference.
+        let node_elevation: Vec<f64> = node_days
+            .iter()
+            .map(|d| {
+                let mean = |f: &dyn Fn(&DailyWeather) -> f64| {
+                    d.iter().map(f).sum::<f64>() / d.len().max(1) as f64
+                };
+                let t = mean(&|w| 0.5 * (w.t_min_c + w.t_max_c));
+                climate::elevation_from_pressure(mean(&|w| w.pressure_kpa), t)
+            })
+            .collect();
+        let above = |u: usize| {
+            let nodes: f64 = r_weights[u]
+                .iter()
+                .map(|&(n, share)| share * node_elevation[n])
+                .sum();
+            e.unit[u] - nodes
+        };
+        for u in (0..units).filter(|&u| reanalysis_only[u]) {
+            let v = nearest_gridded[u];
+            let source = source_of[v].expect("a gridded unit has a source");
+            let by_month = gradients[source].at(centroids_km[v]);
+            let rise = above(u) - above(v);
+            for (m, g) in by_month.iter().enumerate() {
+                scaling[u].t_min_shift[m] += g[0] * rise;
+                scaling[u].t_max_shift[m] += g[1] * rise;
+            }
+        }
+    }
 
     // Assemble the package and the check statistics.
     let last_day = *g_dates.last().ok_or("no gridded dates")?;
@@ -616,6 +705,11 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         // mean renormalised; packages without this key were built with NaN units (read as no
         // precipitation) and are rebuilt by the pipeline.
         "aggregation": "skip-missing-cells",
+        // Mean elevation of the covered cells of the units' source, m (null: scaled reanalysis); the key is
+        // missing in packages whose temperatures were not moved to the elevation of the unit.
+        "covered_elevation_m": elevation.as_ref().map(|e| {
+            (0..units).map(|u| source_of[u].map(|k| e.covered[k][u])).collect::<Vec<_>>()
+        }),
         "second_gridded_units": second_units,
         "second_gridded_matching": matching,
         "second_gridded": sources.get(1).map(|s| s.dir.clone()),
@@ -687,6 +781,96 @@ impl GriddedSource {
             weights: forcing::unit_weights(labels, &index, units),
             indexed: forcing::indexed_share(labels, &index, units),
             chunks,
+        })
+    }
+}
+
+/// Covered share from which a unit counts as complete.
+const COMPLETE_SHARE: f64 = 0.99;
+
+/// Mean elevation of every unit and, per gridded source, of its cells that the source covers, m.
+struct Elevation {
+    unit: Vec<f64>,
+    covered: Vec<Vec<f64>>,
+}
+
+impl Elevation {
+    fn read(
+        prefix: &str,
+        labels: &[usize],
+        units: usize,
+        sources: &[GriddedSource],
+    ) -> Result<Self, String> {
+        let dem = read_f32(&format!("{prefix}.bin"))?;
+        if dem.len() != labels.len() {
+            return Err(format!("{prefix}: another grid than the units"));
+        }
+        let covered = sources
+            .iter()
+            .map(|s| {
+                let index = read_u32_index(&format!("{}/index.bin", s.dir))?;
+                let inside = |(&l, c): (&usize, &Option<usize>)| match c {
+                    Some(_) => l,
+                    None => usize::MAX,
+                };
+                let part: Vec<usize> = labels.iter().zip(&index).map(inside).collect();
+                Ok(forcing::unit_mean(&part, &dem, units))
+            })
+            .collect::<Result<_, String>>()?;
+        Ok(Self {
+            unit: forcing::unit_mean(labels, &dem, units),
+            covered,
+        })
+    }
+}
+
+/// Monthly mean temperatures of the complete units of a source, for the gradient with elevation anywhere.
+struct Gradients {
+    sites: Vec<climate::Site>,
+    /// Per month: minimum and maximum temperature of every site.
+    means: Vec<[Vec<f64>; 2]>,
+}
+
+impl Gradients {
+    fn of(
+        station: &BTreeMap<i64, Vec<[f64; 5]>>,
+        complete: impl Fn(usize) -> bool,
+        centroids_km: &[(f64, f64)],
+        elevation_m: &[f64],
+        in_years: impl Fn(i64) -> bool,
+    ) -> Self {
+        let chosen: Vec<usize> = (0..elevation_m.len()).filter(|&u| complete(u)).collect();
+        let mut sums = vec![[vec![0.0; chosen.len()], vec![0.0; chosen.len()]]; 12];
+        let mut count = vec![vec![0.0; chosen.len()]; 12];
+        for (&day, row) in station.iter().filter(|(day, _)| in_years(**day)) {
+            let m = civil_from_days(day).1 as usize - 1;
+            for (i, &u) in chosen.iter().enumerate() {
+                if row[u][1].is_finite() && row[u][2].is_finite() {
+                    sums[m][0][i] += row[u][1];
+                    sums[m][1][i] += row[u][2];
+                    count[m][i] += 1.0;
+                }
+            }
+        }
+        for (s, c) in sums.iter_mut().zip(&count) {
+            for v in s.iter_mut() {
+                v.iter_mut().zip(c).for_each(|(x, n)| *x /= n);
+            }
+        }
+        let site = |&u: &usize| climate::Site {
+            centre_km: centroids_km[u],
+            elevation_m: elevation_m[u],
+        };
+        Self {
+            sites: chosen.iter().map(site).collect(),
+            means: sums,
+        }
+    }
+
+    /// Gradient of minimum and maximum temperature around a place per month, K per m.
+    fn at(&self, centre_km: (f64, f64)) -> [[f64; 2]; 12] {
+        std::array::from_fn(|m| {
+            [0, 1].map(|j| climate::elevation_gradient(&self.sites, &self.means[m][j], centre_km))
         })
     }
 }

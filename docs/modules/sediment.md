@@ -85,6 +85,9 @@ Per unit and day, after the river step of the basin:
    is `TE / (1 - TE) Q_M / V` with the running mean outflow `Q_M` weighted by the suspended mass, not the mean outflow.
    A day without outflow counts with the mass in the lake. `Q_M` is at least the mean inflow, whose residence time the
    curve uses: a lake that evaporates its inflow would hold its sediment in suspension for ever (entry 2026-12-26-08).
+   **Tunnels and canals** (`RiverNetwork::diversions`) take the sediment of the water they take, from a reach or a lake,
+   and bring it a day later to the reach or lake they lead to (`diverted_t`; until 2026-12-26 it stayed where the water
+   had left, entry 2026-12-26-10).
    The settled mass fills a reservoir at 1.1 t/m3 (`Reservoir::deposit_sediment`; the fixed `sedimentation_per_year` is
    set to zero while the layer is attached, also for reservoirs built later), so the capacity loss follows the catchment,
    and the trap efficiency falls as the reservoir fills.
@@ -224,6 +227,18 @@ ratio 0.98).
 - **Run-of-river chains.** The operation of the weirs (drawdown flushing in floods) is not modelled; the volume of all
   impoundments but Klaus is geometric, and that of the wide lower Inn reservoirs is underestimated. The pools start
   empty in a campaign and in the country runs.
+- **No wind in shallow lakes.** The steppe lake on the Hungarian border (unit 648, 140 km2) shows 2.8 mg/l in the mean of
+  1950 to 2100, the load of its tributaries after settling. Real shallow lakes are turbid because waves stir up the bed.
+  In Lake Balaton (600 km2, 3.2 m deep on average) the stress of the waves on the bed exceeded that of the mean current
+  in every significant wind event, and waves were taken as the main cause of resuspension (Luettich, Harleman and
+  Somlyody 1990, Limnology and Oceanography 35, 1050-1067; abstract, the full text was not opened). A term would need, per
+  lake: (1) the wind at a step of hours, with its direction: the forcing has a daily mean at 2 m, and the stress grows
+  faster than the wind, so a daily mean misses the events; (2) the fetch along that direction, from the outline of the
+  lake, of which the model has the area only; (3) the depth of the day over the area, since only the bed that the waves
+  reach is stirred (`Bathymetry` gives area by level); from these the height and period of the waves and the stress on the
+  bed; (4) a critical stress, a rate of erosion and a settling velocity of the bed material, to be fitted to a turbidity
+  record of the lake, which we do not hold; and (5) the reed belt, which calms the water. Not built. Turbidity, light
+  and drinking water of shallow lakes are too favourable until then.
 - **German and Czech cuts** use the rating of the Danube at Hainburg until the Bavarian GKD stations are read.
 - **Resolution.** LS on the 200 m country grid and the 25 m catchment grids differ; the erosivity is calibrated on the
   10 km units of the country. EPIC K of humus-rich Alpine soils is low (mean 0.015) against the nomograph-based values

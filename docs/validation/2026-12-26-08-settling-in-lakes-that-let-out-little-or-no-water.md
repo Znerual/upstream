@@ -29,3 +29,5 @@ A change of the GDP by 0.0045 % had moved the suspended sediment of three lakes 
 **Not checked:** the loads at the 30 gauges were not run again. No record of the suspended sediment of these lakes was compared. Shallow steppe lakes are turbid because the wind stirs up their bed; the model has no such process, so 2.8 mg/l in unit 648 is too clear. The 24 mg/l before came from the fault, not from the wind. River reach 599 reaches 47,563 mg/l in its highest season mean, before and after; it has no lake, and the cause was not looked for.
 
 Measured with `modes_run` and `UPSTREAM_RUNS_SEDIMENT`.
+
+**Corrected by the entries 2026-12-26-09 and -10:** the gauges do not change. Units 1026, 797 and 991 are not lakes without outflow: their water leaves by tunnels, which the sediment layer did not know. Reach 599 has a reservoir in the campaign and the same cause.
