@@ -2225,7 +2225,7 @@ msgstr "Handel"
 
 #: frontend/scripts/economy.gd
 msgid "Travel this season"
-msgstr "Reisen dieser Saison"
+msgstr "Reisen dieser Jahreszeit"
 
 #: frontend/scripts/economy.gd
 msgid "Firms"
@@ -6577,7 +6577,7 @@ msgstr "Verkehr"
 
 #: frontend/scripts/transport_map.gd
 msgid "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight. Other readings show the load and the condition of the lines."
-msgstr "Straßen, Bahnen und die Donau als Linien zwischen Orten, die in dieser Saison gesperrten oder langsameren Strecken mit Ursache und Tagen und die Umwege der Güter. Andere Ansichten zeigen Auslastung und Zustand der Strecken."
+msgstr "Straßen, Bahnen und die Donau als Linien zwischen Orten, die in dieser Jahreszeit gesperrten oder langsameren Strecken mit Ursache und Tagen und die Umwege der Güter. Andere Ansichten zeigen Auslastung und Zustand der Strecken."
 
 #: frontend/scripts/transport_map.gd
 msgid "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
@@ -6857,7 +6857,7 @@ msgstr "Gegenüber dem Vorjahr"
 
 #: frontend/scripts/travel.gd
 msgid "Against the same season of the year before."
-msgstr "Gegenüber derselben Saison des Vorjahres."
+msgstr "Gegenüber derselben Jahreszeit des Vorjahres."
 
 #: frontend/scripts/travel.gd
 msgid "Billion km"
@@ -6865,7 +6865,7 @@ msgstr "Milliarden km"
 
 #: frontend/scripts/travel.gd
 msgid "All journeys of the season together: one person who travels one km counts as one km."
-msgstr "Alle Wege der Saison zusammen: Eine Person, die einen km weit fährt, zählt als ein km."
+msgstr "Alle Wege der Jahreszeit zusammen: Eine Person, die einen km weit fährt, zählt als ein km."
 
 #: frontend/scripts/travel.gd
 msgid "The comparison begins after the first year."
@@ -6905,7 +6905,7 @@ msgstr "Wege, die wegen gesperrter Strecken von der Straße auf die Bahn wechsel
 
 #: frontend/scripts/travel.gd
 msgid "No line was closed, slow or broken this season."
-msgstr "In dieser Saison war keine Strecke gesperrt, langsam oder beschädigt."
+msgstr "In dieser Jahreszeit war keine Strecke gesperrt, langsam oder beschädigt."
 
 #: frontend/scripts/travel.gd
 msgid "Lines with the largest loss"
@@ -6949,7 +6949,7 @@ msgstr "Zustand"
 
 #: frontend/scripts/travel_map.gd
 msgid "Lines closed or slowed this season, and the detours of the freight."
-msgstr "In dieser Saison gesperrte oder langsamere Strecken und die Umwege der Güter."
+msgstr "In dieser Jahreszeit gesperrte oder langsamere Strecken und die Umwege der Güter."
 
 #: frontend/scripts/travel_map.gd
 msgid "How many persons use a line, and how much of its capacity is in use."
@@ -7141,11 +7141,11 @@ msgstr "Belegte Kapazität"
 
 #: frontend/scripts/travel_map.gd
 msgid "Days closed this season"
-msgstr "Tage gesperrt in dieser Saison"
+msgstr "Tage gesperrt in dieser Jahreszeit"
 
 #: frontend/scripts/travel_map.gd
 msgid "Days slower this season"
-msgstr "Tage langsamer in dieser Saison"
+msgstr "Tage langsamer in dieser Jahreszeit"
 
 #: frontend/scripts/travel_map.gd
 msgid "Hours that travellers lost"

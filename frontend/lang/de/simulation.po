@@ -1113,7 +1113,7 @@ msgstr "gebrochene Schienen"
 
 #: sim/upstream-godot/src/actions/travel_news.rs
 msgid "Travellers lost about {all:.1} million hours in the simulation this season, most of them through {}. The largest loss: {from} – {to}."
-msgstr "Reisende haben in der Simulation in dieser Saison etwa {1} Millionen Stunden verloren, die meisten durch {2}. Der größte Verlust: {3} – {4}."
+msgstr "Reisende haben in der Simulation in dieser Jahreszeit etwa {1} Millionen Stunden verloren, die meisten durch {2}. Der größte Verlust: {3} – {4}."
 
 #: sim/upstream-godot/src/actions/travel_news.rs
 msgid "New railway line between {from} and {to}"
