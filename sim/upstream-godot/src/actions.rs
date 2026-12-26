@@ -4504,6 +4504,8 @@ mod run_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]
+mod sediment_tests;
+#[cfg(test)]
 mod subdaily_tests;
 #[cfg(test)]
 mod tap_water_tests;

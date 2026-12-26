@@ -785,3 +785,61 @@ fn a_lake_that_evaporates_its_inflow_does_not_turn_to_mud() {
         assert!((ssc[1] / ssc[0] - 1.0).abs() < 0.05, "{left}: {ssc:?}");
     }
 }
+
+/// A canal or tunnel that takes water takes its sediment: without that the mass stayed in a small reservoir whose whole
+/// outflow a canal carries off, and grew there without end; below a plain reach it ran on in less water.
+#[test]
+fn a_canal_takes_the_sediment_of_its_water() {
+    for (body, share) in [(true, 1.0), (true, 0.5), (false, 0.5)] {
+        let mut net = y_network();
+        if body {
+            let mut res = reservoir();
+            res.params.capacity_m3 = 40_000.0;
+            res.params.dead_storage_m3 = 0.0;
+            res.params.bathymetry = Bathymetry::from_volume_area(40_000.0, 10_000.0, 1.5);
+            res.storage_m3 = 40_000.0;
+            net.set_waterbody(0, Waterbody::Reservoir(res));
+        }
+        net.add_diversion(crate::diversion::Diversion {
+            id: "c".into(),
+            name: "Canal".into(),
+            year: 1900,
+            from: 0,
+            to: 1,
+            capacity_m3s: 1000.0,
+            share,
+        });
+        let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+        let (mut carried, mut water, mut ssc, mut arrived) = (0.0, 0.0, 0.0f64, 0.0);
+        for day in 0..6 * 365u32 {
+            let river = net.step_with(&[2.0; 3], 1.0, &[ReachInput::default(); 3], day % 365 + 1);
+            let start = layer.stored_t();
+            layer.reset_budget();
+            let d = layer.step(&input(3, 30.0), None, &river, &mut net, 1.0, 200);
+            let b = &layer.budget;
+            let left = b.exported + b.lake_deposit + b.withdrawn + b.impounded;
+            let error = start + b.delivered + b.channel - left - layer.stored_t();
+            assert!(error.abs() < 1e-9 * layer.stored_t().max(1.0), "{error}");
+            if day >= 5 * 365 {
+                carried += d.outflow_t[0];
+                water += river.outflow[0] * 86_400.0;
+                arrived += layer.diverted_t[1];
+                ssc = ssc.max(d.ssc_mg_l[0]);
+            }
+        }
+        // Never above the transport capacity of the river that brings the load.
+        assert!(ssc < 2000.0, "{body} {share}: {ssc} mg/l");
+        assert!(arrived > 0.0, "{body} {share}");
+        if share < 1.0 {
+            let river_mg_l = carried / water * 1e6;
+            assert!(
+                (river_mg_l / ssc - 1.0).abs() < 0.1,
+                "{body}: {river_mg_l} {ssc}"
+            );
+            assert!(
+                (arrived / carried - 1.0).abs() < 1e-6,
+                "{body}: {arrived} {carried}"
+            );
+        }
+    }
+}

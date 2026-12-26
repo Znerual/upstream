@@ -85,6 +85,9 @@ Per unit and day, after the river step of the basin:
    is `TE / (1 - TE) Q_M / V` with the running mean outflow `Q_M` weighted by the suspended mass, not the mean outflow.
    A day without outflow counts with the mass in the lake. `Q_M` is at least the mean inflow, whose residence time the
    curve uses: a lake that evaporates its inflow would hold its sediment in suspension for ever (entry 2026-12-26-08).
+   **Tunnels and canals** (`RiverNetwork::diversions`) take the sediment of the water they take, from a reach or a lake,
+   and bring it a day later to the reach or lake they lead to (`diverted_t`; until 2026-12-26 it stayed where the water
+   had left, entry 2026-12-26-10).
    The settled mass fills a reservoir at 1.1 t/m3 (`Reservoir::deposit_sediment`; the fixed `sedimentation_per_year` is
    set to zero while the layer is attached, also for reservoirs built later), so the capacity loss follows the catchment,
    and the trap efficiency falls as the reservoir fills.

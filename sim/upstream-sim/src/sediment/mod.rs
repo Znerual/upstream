@@ -704,6 +704,10 @@ pub struct SedimentLayer {
     /// limited supply, [`channel::ChannelSupply`]; empty before the first day).
     #[serde(default)]
     pub channel_t: Vec<f64>,
+    /// Sediment in the water that transfer tunnels and canals took yesterday, by the reach it arrives in today, t (empty
+    /// without one).
+    #[serde(default)]
+    pub diverted_t: Vec<f64>,
 }
 
 impl SedimentLayer {
@@ -736,6 +740,7 @@ impl SedimentLayer {
             budget: Budget::default(),
             season: SedimentSeason::new(n),
             channel_t: Vec::new(),
+            diverted_t: Vec::new(),
         }
     }
 
@@ -745,6 +750,7 @@ impl SedimentLayer {
             .iter()
             .chain(&self.bed_t)
             .chain(&self.lake_t)
+            .chain(&self.diverted_t)
             .sum()
     }
 
@@ -951,6 +957,9 @@ impl SedimentLayer {
         let supply: Vec<f64> = self.units.iter().map(|u| t.supply.yearly_t(u)).collect();
         t.supply.refill(&mut self.channel_t, &supply);
         let mut from_upstream = vec![0.0; n];
+        // The water of tunnels and canals arrives a day later (`RiverNetwork::diversions`), its sediment with it.
+        let arriving = std::mem::replace(&mut self.diverted_t, vec![0.0; n]);
+        let arriving = |i: usize| arriving.get(i).copied().unwrap_or(0.0);
         let order: Vec<usize> = network.order().to_vec();
         for &i in &order {
             let has_body = network.waterbodies[i].is_some();
@@ -960,7 +969,11 @@ impl SedimentLayer {
             let passed = if has_body {
                 river.body_inflow_m3[i] + plain_in - plain_back
             } else {
-                river.outflow[i] * DAY_S + river.withdrawn_m3[i] + plain_in - plain_back
+                river.outflow[i] * DAY_S
+                    + river.diverted_out_m3[i]
+                    + river.withdrawn_m3[i]
+                    + plain_in
+                    - plain_back
             }
             .max(0.0);
             let kept = if has_body {
@@ -971,6 +984,9 @@ impl SedimentLayer {
             .max(0.0);
             let water = passed + kept;
             let mut mass = self.reach_t[i] + from_upstream[i] + day.delivered_t[i];
+            if !has_body {
+                mass += arriving(i);
+            }
             // Transport capacity at today's flow.
             let q = passed / DAY_S;
             let mean = &mut self.mean_flow_m3d[i];
@@ -1034,13 +1050,15 @@ impl SedimentLayer {
                 // its sediment (`RiverNetwork::waterbody_share`).
                 let bypass_m3 = river.body_inflow_m3[i] * (1.0 - share);
                 let bypass_t = moving * (1.0 - share);
-                let moving = moving - bypass_t;
-                let inflow = river.body_inflow_m3[i] - bypass_m3;
+                // Diverted water comes straight into the water body.
+                let moving = moving - bypass_t + arriving(i);
+                let inflow = river.body_inflow_m3[i] - bypass_m3 + river.diverted_in_m3[i];
                 let mb = &mut self.mean_body_inflow_m3d[i];
                 *mb += (inflow - *mb) / t.mean_flow_days.max(1.0);
                 let volume = 0.5 * (river.body_storage_start_m3[i] + river.body_storage_end_m3[i]);
-                let out_m3 =
-                    (river.outflow[i] * DAY_S - bypass_m3).max(0.0) + river.withdrawn_m3[i];
+                let out_m3 = (river.outflow[i] * DAY_S + river.diverted_out_m3[i] - bypass_m3)
+                    .max(0.0)
+                    + river.withdrawn_m3[i];
                 let vbar = &mut self.mean_body_volume_m3[i];
                 if *vbar <= 0.0 {
                     *vbar = volume;
@@ -1116,6 +1134,7 @@ impl SedimentLayer {
                 day.ssc_mg_l[i] = c * 1e6;
                 moving - taken
             };
+            let leaving = leaving - self.divert(i, leaving, river, network);
             day.outflow_t[i] = leaving;
             match network.reaches[i].downstream {
                 Some(d) => from_upstream[d] += leaving,
@@ -1133,6 +1152,25 @@ impl SedimentLayer {
             s.lake_deposit_t[i] += day.lake_deposit_t[i];
         }
         day
+    }
+
+    /// Hands the tunnels and canals of reach `i` their share of the sediment `leaving` it, by the water they took, and
+    /// returns that mass, t.
+    fn divert(&mut self, i: usize, leaving: f64, river: &RiverDay, network: &RiverNetwork) -> f64 {
+        if river.diverted_out_m3[i] <= 0.0 {
+            return 0.0;
+        }
+        let whole = river.outflow[i] * DAY_S + river.diverted_out_m3[i];
+        // In the order of `RiverNetwork::step_with`, each from what the ones before left.
+        let (mut water, mut sum) = (whole, 0.0);
+        for d in network.diversions.iter().filter(|d| d.from == i) {
+            let take = d.take_m3(water);
+            water -= take;
+            let t = leaving * take / whole;
+            self.diverted_t[d.to] += t;
+            sum += t;
+        }
+        sum
     }
 }
 
