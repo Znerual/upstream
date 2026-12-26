@@ -14,7 +14,7 @@ Question: on 2026-12-16 24 of 30 suspended-load gauges lay within a factor of 2,
 | **Channel routing with local stores (ae386d25, switched on by 17f0b9c2)** | 0.553 | 0.87 | **21** | 0.747 |
 | Corrected weather (61845ef9) | 0.552 | 0.87 | 21 | 0.746 |
 
-The first row gives 25 and not 24. Network and weather are those of 12-18; the inputs of 12-16 are no longer kept, so this last gauge could not be traced.
+The first row gives 25 and not 24. The 24 of 12-16 cannot be reproduced: network and weather here are those of 12-18, and the inputs of 12-16 are no longer kept.
 
 - **The code did nothing** (0.433 to 0.427, the canal repair). Two decisions about the hydrology did it, both on 2026-12-17 and -18.
 - **Four gauges left the band**, two at each step: Lavant at Krottendorf (0.85 to 0.27, now 0.33) and Drau at Falkensteinsteg (0.67 to 0.50, now 0.34) with the sets; Ill at Gisingen (0.52 to 0.47) and Gail at Federaun (0.50 to 0.46) with the routing. The last two stood at the edge.
