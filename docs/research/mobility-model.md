@@ -576,3 +576,35 @@ No constant changes in this round by M1, M2, M4 or M5; a miss gives a proposal. 
 - A miss in Vienna only gives a proposal for Vienna only.
 
 **Extension for the railway file of 2027 (written before it was opened; M1 and M2 with the file of 2026 were known: M1 failed with 15 of 49 lines, M2 passed with 40 of 48).** M1b and M2b: the same rules and criteria with the weeks from 2027-03-08, 09-13 and 11-08. They are a second look, not a second chance: the verdict of M1 and M2 stays that of 2026. Used for: which misses of 2026 are lasting and which come from works in those weeks. M3b: a line of M3 takes a value only if both files give one. Also reported: which regional railways each file holds.
+
+### 13.1 Result
+
+| Check | Result | Outcome |
+|---|---|---|
+| M1 trains by line, 2026 | 49 of 55 lines found; 15 within 25 %; median ratio 0.94 | **failed** (half needed) |
+| M1b, 2027 | 48 lines; 18 within 25 %; median 1.10 | **failed** |
+| M2 times by line, 2026 | 40 of 48 lines within 10 % (83 %) | passed |
+| M2b, 2027 | 40 of 47 (85 %) | passed |
+| M3 lines without a time | no direct train on any of the three lines, in either file | the three estimates stay; **no value of the MVO is in the game** |
+| M4 bus and tram between nodes, west | 41 km/h weighted median (range 39 to 71) | passed, at the upper edge |
+| M4, east | 27.2 km/h (27 to 98) | **failed**, just below 28; one pair, Mödling to Vienna, holds most of the weight |
+| M4, all | 27.2 km/h | **failed** by the same pair |
+| M5 bus and tram inside a node, west | 28.8 km/h | **failed**: 20 is too slow |
+| M5, east without Vienna | 36.1 km/h | **failed**: 20 is too slow |
+| M5, Vienna | 18.6 km/h; weighted by places 21.8 (estimate) | passed |
+
+**Trains (M1).** The number of trains in use mixes a count of 2020 by section with a timetable, and the check sees only trains that stop at both main stations. The timetable of 2024 itself has 20 of 52 lines within 25 % and a median of 0.75. So the failure is one of the table and of the check, not of a change since 2024. High misses: Innsbruck to Wörgl 89 trains against 26 in use, Villach to Tarvisio 23 against 4. Low misses: Vienna to Mistelbach 14 against 122, Wels to Ried 5 against 33.
+*Proposal, not done:* take the trains by line from the timetable of 2024, counting every train that passes and not only those that stop at both ends. It moves the waiting time, the paths left for goods trains and the load, so it needs a protocol of its own.
+
+**Times (M2).** The misses that both years share: Villach to Klagenfurt +23 to +26 %, Klagenfurt to Judenburg +19, Selzthal to Bischofshofen +14, the border at Nickelsdorf +28 to +34, Wels to Vöcklabruck -16 to -19, St. Pölten to Amstetten -14, Amstetten to Linz -11 to -12. Where local trains were added the mean of all trains rises, so a part of this is the mix of trains and not the line (inferred). Villach to the Karawanks tunnel (+21 %) missed in 2026 only.
+
+**No through trains north of Vienna.** From September 2026 on, and in the weeks of 2027, no train runs through from Vienna main station to Korneuburg and Mistelbach; in January to June 2026 there were 79 and 14 a day and direction. Floridsdorf to Korneuburg keeps its 83. Works on the line through the city are the likely cause (inferred, not looked up). The weeks were fixed before, so the result stays as it is.
+
+**Wiener Neustadt to Eisenstadt** has no direct train in 2026 or 2027, but 22 direct buses a day and direction with 32 minutes. The model has 25 trains there with 33 minutes. The count behind it belongs to the section and probably to trains towards Sopron. *Proposal:* leave the line, mark it as wrong, and settle it with the count of trains above.
+
+**Bus and tram.** Direct vehicles serve 7 of 403 pairs in the west (29 % of the trips) and 16 of 368 in the east (44 %). The rest needs a change, which the check does not see; for them 35 km/h plus 25 minutes stays untested. The speed grows with the distance: 38, 42 and 69 km/h (medians by pair, up to 30, up to 60 and over 60 km of road). One speed for all is too fast for the suburbs of Vienna and too slow for long express lines.
+Inside a node the mean of all vehicles is that of country buses outside Vienna. *Proposal:* 20 km/h in Vienna, about 30 elsewhere. The effect should be small, because these times never change in the game and only set how strongly a fare counts (inferred). Weighted by vehicles, not by travellers: town buses with many passengers are slower (Linz 19 to 20, trams of Graz and Innsbruck 15 to 16).
+
+**Which railways the files hold.** Neither railway file has the regional companies. They are in the files of the associations: Graz-Köflacher Bahn and Steiermarkbahn (Styria), Salzburger and Pinzgauer Lokalbahn (Salzburg), Stern & Hafferl (Upper Austria), Zillertalbahn and Stubaitalbahn (Tyrol), Badner Bahn and the lines of the NÖVOG (VOR). The file of 2027 adds the City Airport Train. None of these runs on a line of the model, so the lines miss nothing by it (read from the lists of routes, not tested by line).
+
+**Licence.** The agreement (v1.1) allows copying, changing and passing on, with credit and the same duties for receivers. Section 7d sets a penalty of 20,000 EUR for each breach and also "im Falle kommerzieller Nutzung des lizenzierten Materials"; section 6a ends the licence with the validity of the data, except for statistics, research and development. So a published game should not hold values of these files. Today it holds none: the step `package` prints the number, and a test fails when it changes. The raw files and tables by line stay outside of the repository; the figures on this page are single results of the check.

@@ -68,6 +68,9 @@ STATIONS = {"RIE": "Ried im Innkreis Bahnhof", "WIE": "Wien Hauptbahnhof"}
 PARALLEL = {"rail:STP-WIE:new": (0, 40), "rail:STP-WIE:old": (40, 999)}
 # Keeps its estimate: today only stopping trains use it, but it is the only line until 2012 and the detour since.
 NOT_TIMETABLE = {"rail:STP-WIE:old"}
+# Weeks of the timetable of 2026 of all operators (MVO), whose times are taken only for lines that the timetable of the base year lacks.
+# Their licence has conditions (CREDITS.md, row 98): such a value has the mark "mvo" in the column `time`, and `package` counts them.
+WEEKS_MVO = ["2026-09-07", "2026-10-05", "2026-11-09"]
 RAILWAYS = {"2", "100", "101", "102", "103", "106", "109"}
 # Season 0 is the winter that begins in December of the year before. The times of planned lines are estimates from the published savings.
 OPENINGS = [
@@ -154,11 +157,13 @@ def road_row(link: dict, counts: list[dict], model: float) -> list:
             kind, n * CARS_LANE_DAY if motorway else 24_000, link["abroad"], float(link["tunnel_km"]), int(motorway), "estimated", round(float(link["ch"]), 3)]
 
 
-def rail_row(link: dict, goods: dict[str, float], people: dict[str, float], timetable: dict[str, float]) -> list:
-    """The line with its trains; `timetable`: mean minutes by link in the timetable of the base year."""
+def rail_row(link: dict, goods: dict[str, float], people: dict[str, float], timetable: dict[str, float], mvo: dict[str, float]) -> list:
+    """The line with its trains; `timetable`: mean minutes by link in the timetable of the base year, `mvo`: in that of all operators."""
     name = link["link"]
     estimate = round(float(link["ph"]) + STOP_MIN / 60, 3)
     hours, time = (round((timetable[name] + STOP_MIN) / 60, 3), "timetable") if name in timetable else (estimate, "estimated")
+    if name in mvo and name not in timetable:
+        hours, time = round((mvo[name] + STOP_MIN) / 60, 3), "mvo"
     trains = passenger_trains(float(link["trains"]), people.get(name))
     freight, kind = (round(goods[name], 1), "count") if name in goods else (0.25 * trains, "rule")
     track = "four" if name in FOUR_TRACKS else "double" if name in DOUBLE_TRACK else "single"
@@ -225,12 +230,12 @@ def main_station(at: tuple[float, float], wanted: str | None, stops: dict[str, t
     return {s for s, (name, _) in near.items() if name == best}
 
 
-def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path) -> None:
+def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path, mvo: bool = False) -> None:
     with zipfile.ZipFile(gtfs) as z:
         file = {n.rsplit("/", 1)[-1]: n for n in z.namelist()}
         rows = lambda name: csv.DictReader(io.TextIOWrapper(z.open(file[name]), encoding="utf-8-sig"))
         rail = {r["route_id"] for r in rows("routes.txt") if r["route_type"] in RAILWAYS}
-        days = service_days(list(rows("calendar.txt")), list(rows("calendar_dates.txt")), WEEKS)
+        days = service_days(list(rows("calendar.txt")), list(rows("calendar_dates.txt")), WEEKS_MVO if mvo else WEEKS)
         share = {r["trip_id"]: days.get(r["service_id"], 0) for r in rows("trips.txt") if r["route_id"] in rail}
         # The name without the number of the platform.
         stops = {r["stop_id"]: (re.sub(r" \d+[A-Z]?$", "", r["stop_name"]), (float(r["stop_lon"]), float(r["stop_lat"]))) for r in rows("stops.txt")}
@@ -243,7 +248,7 @@ def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path) -> 
     ends = {r["node"]: main_station((float(r["lon"]), float(r["lat"])), STATIONS.get(r["node"]), stops, use) for r in read(nodes)}
     links = [r for r in read(folder / "base/rail.csv") if float(r["abroad"]) == 0]
     found = line_times(trips, share, ends, links)
-    write(folder / "base/timetable.csv", ["link", "minutes", "fastest", "trains"], found)
+    write(folder / f"base/timetable{'_mvo' if mvo else ''}.csv", ["link", "minutes", "fastest", "trains"], found)
     print(f"{len(found)} of {len(links)} lines at home in the timetable, {sum(r[3] >= LEAST_TRAINS for r in found)} with enough trains")
 
 
@@ -277,8 +282,9 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     sections = read(folder / "raw/eurostat/rail_tf_ns20_at.csv")
     goods, people = counted_trains(sections, "TRN_GD"), counted_trains(sections, "TRN_PAS")
     links = [road_row(r, counts.get(r["link"], []), model[r["link"]] / occupants) for r in read(base / "road.csv")]
-    times = {r["link"]: float(r["minutes"]) for r in read(base / "timetable.csv") if float(r["trains"]) >= LEAST_TRAINS and r["link"] not in NOT_TIMETABLE}
-    links += [rail_row(r, goods, people, times) for r in read(base / "rail.csv")]
+    times, mvo = ({r["link"]: float(r["minutes"]) for r in read(base / name) if float(r["trains"]) >= LEAST_TRAINS and r["link"] not in NOT_TIMETABLE}
+                  for name in ("timetable.csv", "timetable_mvo.csv"))
+    links += [rail_row(r, goods, people, times, mvo) for r in read(base / "rail.csv")]
     write(out / "links.csv", LINK_HEADER, links)
     write(out / "openings.csv", ["link", "from", "to", "km", "hours", "trains", "capacity", "tunnel_km", "year", "season", "opens", "source"], OPENINGS)
 
@@ -313,6 +319,11 @@ def check(links: list[dict], pairs: list[dict], openings: list[dict], graph: lis
     return out
 
 
+def from_mvo(links: list[dict]) -> list[str]:
+    """Links whose time comes from the timetable of the Mobilitätsverbünde Österreich (licence: CREDITS.md, row 98)."""
+    return [r["link"] for r in links if r["time"] == "mvo"]
+
+
 def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     source, transport = region / "passengers", folder / "transport"
     names = ["links.csv", "pairs.csv", "openings.csv", "history.csv"]
@@ -323,7 +334,8 @@ def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     target.mkdir(exist_ok=True)
     for n in names:
         (target / n).write_bytes((source / n).read_bytes())
-    print(f"passengers: {target}")
+    marked = from_mvo(read(target / "links.csv"))
+    print(f"passengers: {target}; {len(marked)} values under the MVO licence (CREDITS.md, row 98){': ' if marked else ''}{', '.join(marked)}")
 
 
 def main() -> None:
@@ -336,6 +348,7 @@ def main() -> None:
     a.add_argument("--gtfs", type=pathlib.Path, required=True)
     a.add_argument("--nodes", type=pathlib.Path, required=True)
     a.add_argument("--study", type=pathlib.Path, required=True)
+    a.add_argument("--mvo", action="store_true", help="the file is the timetable of all operators; writes base/timetable_mvo.csv")
     a = s.add_parser("package")
     a.add_argument("--region", type=pathlib.Path, required=True)
     a.add_argument("--package", type=pathlib.Path, required=True)
@@ -343,7 +356,7 @@ def main() -> None:
     if args.step == "study":
         study(args.study, args.out)
     elif args.step == "timetable":
-        timetable(args.gtfs, args.nodes, args.study)
+        timetable(args.gtfs, args.nodes, args.study, args.mvo)
     else:
         package(args.region, args.package)
 
