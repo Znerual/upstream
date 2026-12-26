@@ -1935,6 +1935,7 @@ mod tests {
                 })
                 .collect(),
             cuts: vec![0.1, 1.0, 2.0],
+            extreme: None,
         };
         Avalanches::new(params, region, tables, vec![(900.0, 1.2); 3], 47.6, 1).unwrap()
     }

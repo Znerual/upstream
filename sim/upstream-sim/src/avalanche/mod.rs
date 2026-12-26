@@ -28,7 +28,7 @@ pub mod terrain;
 use std::collections::BTreeMap;
 
 use column::{Slope, Stability, Step};
-use danger::{Law, RegionMeans, RegionSnow};
+use danger::{Extreme, Law, RegionMeans, RegionSnow};
 use problem::{Behind, ProblemParams};
 use rayon::prelude::*;
 
@@ -76,6 +76,9 @@ pub struct RegionParams {
     pub solar_offset_h: f64,
     pub features: BTreeMap<String, [f64; 3]>,
     pub cuts: Vec<f64>,
+    /// A law of its own for the highest level; `cuts` then ends below it.
+    #[serde(default)]
+    pub extreme: Option<Extreme>,
 }
 
 /// Release terrain of a unit in an elevation band.
@@ -372,7 +375,7 @@ impl Avalanches {
             return Err("one wind rose per unit".into());
         }
         Ok(Self {
-            law: Law::new(&region.features, &region.cuts)?,
+            law: Law::new(&region.features, &region.cuts, region.extreme.as_ref())?,
             slope_wind: region.slope_wind,
             sun: sun::table(latitude_deg, region.solar_offset_h),
             snow: vec![[Slope::default(); 4]; tables.cells.len()],
@@ -543,8 +546,9 @@ impl Avalanches {
                 );
                 let snow_3d = means.new_snow + memory.earlier_snow();
                 let before = *memory;
-                let score = self.law.score(&memory.features(day.day_of_year, &means));
-                let level = winter.then(|| self.law.level(score));
+                let features = memory.features(day.day_of_year, &means);
+                let score = self.law.score(&features);
+                let level = winter.then(|| self.law.level(score, &features));
                 RegionDay {
                     level,
                     behind: level.map_or(Behind::default(), |level| {

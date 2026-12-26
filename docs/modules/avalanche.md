@@ -1,11 +1,12 @@
 # Avalanche danger, release and closed links from a layered snow cover (roadmap item 29, phases 1 and 2)
 
-State: two switches in `regions/austria/avalanche.toml`, decided by the owner on 2026-12-25.
+State: three switches in `regions/austria/avalanche.toml`, decided by the owner on 2026-12-25.
 
 | Switch | Default | What it does |
 |---|---|---|
-| `danger` | **on** | layers of snow and drift, danger level 1 to 4 for every warning region and winter day, main problem and its place, a line in the season report at level 4. For display: nothing in the game reads the level |
+| `danger` | **on** | layers of snow and drift, danger level 1 to 4 for every warning region and winter day, main problem and its place, a line in the season report at level 4. For display: with the other two off, nothing in the game reads the level |
 | `release` | **off**, needs `danger` | the release law draws avalanches and closes transport links in place of the snow rule. Off until the law passes a fresh test (section 18 of the research) |
+| `damage` | **off**, needs `danger` | avalanches that can damage works come from a common rule with the danger level in place of the one of `hazards.toml` (section 5) |
 
 Every text and view of a level has to say that it is simulated and not an official bulletin (`avalanche_disclaimer`). Research, sources and tests: `docs/research/avalanche.md`.
 
@@ -14,6 +15,7 @@ Every text and view of a level has to say that it is simulated and not an offici
 | `sim/upstream-sim/src/avalanche/mod.rs` | Cells, weather on slopes, drift, regions, `Avalanches::run`, snapshot |
 | `avalanche/column.rs`, `sun.rs`, `fast.rs` | Snow of one slope and its stability; sun on slopes; exponential and logarithm with the same bits everywhere |
 | `avalanche/danger.rs`, `problem.rs` | Features and the fitted law of the danger level; main problem, its place and the weather behind it |
+| `avalanche/damage.rs` | Trigger of damages with the danger level (switch `damage`) |
 | `avalanche/release.rs` | Release law, clusters, events on transport links |
 | `avalanche/terrain.rs`, `sim/upstream-cli/src/avalanche_cmd.rs` | Offline: tables of a package from rasters |
 | `pipeline/avalanche_tables.py` | Offline: brings terrain, units, warning regions and mapped paths onto one grid |
@@ -38,7 +40,7 @@ Every text and view of a level has to say that it is simulated and not an offici
 | the same | rank correlation | 0.49 and 0.50 | **0.55** | layers |
 | the same, level 4 (16 days) | found; false alarms | 50 %; 84 to 85 % | 38 %; 85 % | too few days |
 
-The rows on the danger level belong to the law of 2026-12-25-53 to -57. **Since 2026-12-25-58** the law has one feature more (the depth of the snow before the last snowfall) and limits from newer winters. Against the bulletins of all states from November 2021 to December 2023, most of them never fitted, it has the same level on 55.9 % of the region days, before 52.4 % (section 20 of the research). It was not compared with the snowfall rules again.
+The rows on the danger level belong to the law of 2026-12-25-53 to -57. **Since 2026-12-25-58** the law has one feature more (the depth of the snow before the last snowfall) and limits from newer winters. Against the bulletins of all states from November 2021 to December 2023, most of them never fitted, it has the same level on 55.9 % of the region days, before 52.4 % (section 20 of the research). **The law now in the region table** (section 22) knows the snowfall of each of the last three days and has a law of its own for level 4: 56.2 %. It was not compared with the snowfall rules again.
 
 The gain from 48 to 57 % is thus against the simplest rule and in winters that were used to develop the model. Against the better snowfall rule it is 3.7 points there, and it was gone in the winters never seen.
 
@@ -50,7 +52,7 @@ The gain from 48 to 57 % is thus against the simplest rule and in winters that w
 | Which links lie under avalanche paths | `link_release.csv`, as information for the views (`avalanche_links`) | the snow rule of the transport model stays as it is on all links with the mark `avalanche`; no closure depends on the paths |
 | Danger level on the map | this model, for display only, named as simulated | it orders the days better and can name a cause (new snow, drift, weak layer, wet snow). It must not be presented as more accurate than snowfall, and level 4 not as a warning to rely on |
 | Release law and its closures | off | gate of the great winters not met, no better than snowfall on independent records |
-| Damages of the game | the present rule of `hazards.toml` | not compared with this model |
+| Damages of the game | the present rule of `hazards.toml` | a common rule finds 2.4 points more of the recorded avalanches, but with 18 % more triggers in winter (section 21) |
 
 ## 1. Model
 
@@ -63,8 +65,8 @@ The gain from 48 to 57 % is thus against the simplest rule and in winters that w
   whole country, as a function of the seed and the date, and read from the wind rose of each unit (weighted with the transport).
 - **Drift:** above the threshold of Li and Pomeroy (1997) dry, loose snow moves over the crest at the rate of Pomeroy (1991).
 - **Stability:** stress over strength at every layer boundary under at least 15 cm of snow, by its own weight and with a skier.
-- **Danger level:** 18 features of a region, weighted with the release terrain, in an ordered logistic law with levels 1 to 4 (4 stands for 4 and 5),
-  November to April.
+- **Danger level:** 21 features of a region, weighted with the release terrain, in an ordered logistic law with levels 1 to 4 (4 stands for 4 and 5),
+  November to April. Level 4 has weights and a limit of its own on the same features (`[region.extreme]`); when they reach it, the level is 4 whatever the first law says.
 
 One change against the prototype: water that freezes in the pack fills the pores, so the layer keeps its thickness and becomes denser. In the prototype the layer
 grew instead. Snow that the wind takes keeps its account: what is too little for a layer (0.2 mm) counts as sublimated.
@@ -163,6 +165,10 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 **has modest skill**: against the bulletins of Tyrol of 2020/21 and December 2021 the named problem is among those of the bulletin on 69 % of the region days (always "wind slab": 83 %) and equal to the first on 48 %. The aspect is one of those listed on 90 % of the days; with the same aspects in a random order it would be 87 %.
 Views should show it as "main problem in the simulation", not as advice.
 
+### Damages with the switch `damage`
+
+An avalanche can damage the works of a unit on a day with at least 50 mm of snowfall in three days, level 3 or more in the region that holds most of the release terrain of the unit, and at least 2 km2 of that terrain (`[damage]` in `regions/common/avalanche.toml`; snowfall and rain limit from `hazards.toml`). One avalanche per snowfall, chance of damage and repair as before. The levels exist only at the end of the season, so the avalanches enter the hazards of the season there. Previews and trial runs have no levels and keep the rule of `hazards.toml`, so with the switch on a preview and the season can differ. Tests: sections 21 and 23 of the research.
+
 ### The level in autumn, for a rule that closes lines
 
 There are levels from November to April only: in September, October and May the level is 0, "no level", not "low". Weather of 1993/94 to 2022/23, snowfall by the unit's mean temperature, units of at least 1,200 m with release terrain:
@@ -170,12 +176,12 @@ There are levels from November to April only: in September, October and May the 
 | | Share in autumn |
 |---|---|
 | Unit days with 95 mm of snowfall in three days | 26 % (September 29, October 97, November 547 of 2,630) |
-| the same, and level 4 in the region of the unit | 20 % |
-| Region days at level 4, without a limit on the snowfall | 5.5 % (November) |
+| the same, and level 4 in the region of the unit | 17 % |
+| Region days at level 4, without a limit on the snowfall | 5.4 % (November) |
 
-- **As a second condition beside 95 mm the level helps little.** On such days it is nearly always high: 4 on 85 % and 3 on 15 % of them in November. It removes September and October, where it does not exist, and little else.
+- **As a second condition beside 95 mm the level helps little.** On such days it is nearly always high: 4 on 71 % and 3 on 28 % of them in November, 4 on 96 % from December to April. It removes September and October, where it does not exist, and a quarter of November.
 - **In place of the snowfall it should do better in autumn.** The level reads the depth of the snow before the storm (November median 0.2 m, February 1.1 m), and the same snowfall counts for less on thin snow. In December to April it is also at 4 without 95 mm, by drift and old weak layers, so its share in autumn is smaller. It is at 4 on many more days than the rule fires, so a closure needs a chance or another condition.
-- **Weak evidence for November.** The law was fitted on Tyrol, with 2,000 rated region days in November against 32,000 to 50,000 in each other month. On those the model gives level 4 on 4.4 % and the bulletins on 3.4 %; in early December 2023 it was at 4 in too many regions. None of this was tested against closed lines.
+- **Weak evidence for November.** The law was fitted on Tyrol, with 2,000 rated region days in November against 32,000 to 50,000 in each other month. On those the model gives level 4 on 2.8 % and the bulletins on 3.4 %; most of these days were used for the fit. None of this was tested against closed lines.
 
 ## 6. Tests
 
@@ -191,14 +197,15 @@ basin is identical with and without the model. Release: the return period of a G
 - Regions that share a unit and height band share its snow, so neighbours differ less than in a bulletin (section 20).
 - The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
-- Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 70 % of its region days, with 51 % false alarms. It is too frequent (3.6 against 2.5 % of the region days), most of all in Lower and Upper Austria, and it falls too slowly after a storm.
+- Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 71 % of its region days, with 43 % false alarms. It is too frequent (3.1 against 2.5 % of the region days), most of all in **Lower and Upper Austria** (5.7 against 2.1 %): the drift there is far larger than where the law was fitted, and the law does not know what snowfall a region is used to. A correction failed its test (section 22).
+- On the first day on which the bulletin leaves level 4, 18 % of the regions stay at it. In Tyrol 60 % of the days at level 4 are found.
 - The law follows the present practice of the services. The bulletins of the 1990s gave the levels 3 and 4 more often, so in winters before about 2006 the level is lower than the bulletin was.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
 - The release law gives 2 of 7 held-out great winters within a factor of 2 (5 were required): winters without a long accumulation of snow come out 3 to 6 times too small.
 - A last refit of the release law without layers is frozen and waits for the event cadastre of the canton of Bern (`pipeline/avalanche_bern.py`, section 18 of the research). It is not in the region table.
 - On a Swiss record with measured snow the law is no better than the three-day sum of new snow, and it misses short storms on little old snow (1953/54, 1983/84). Before 1961 the weather of the game is reanalysis and too weak in storms (section 17 of the research).
 - The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
-- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game. Of its winter triggers 97 % fall on level 3 or 4, but 43 % of the region days at level 4 have none; a common rule is proposed in section 20 of the research.
+- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game. Of its winter triggers 97 % fall on level 3 or 4, but 43 % of the region days at level 4 have none; a common rule is built behind the switch `damage`, off.
 
 ## 8. Cost
 

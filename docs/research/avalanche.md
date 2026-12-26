@@ -1008,3 +1008,39 @@ The rule is built behind the switch `damage`, which stays off. Its effect on cam
 3. Tyrol: at least 1 point more of the days at level 4 found, with a share of false alarms over all regions that is not higher.
 
 If step 1 fails, steps 2 and 3 are tested without its features. The final law is also set against the present one for Tyrol's found days (59 %).
+
+### Results
+
+**Step 1 fails, steps 2 and 3 pass.** The test was made once, on 37,371 region days from November 2021 to December 2023.
+
+| | Present law | Step 1, rim | Step 2, storm (without 1) | Steps 2 and 3, **adopted** | Bulletin |
+|---|---|---|---|---|---|
+| Same level, all regions | 0.559 | 0.554 | 0.560 | **0.562** | |
+| Share at level 4 | 3.6 % | 3.6 % | 3.3 % | **3.1 %** | 2.5 % |
+| Level 4 found; false alarms | 70; 51 % | 72; 49 % | 69; 48 % | **71; 43 %** | |
+| Regions kept at 4 on the first day on which the bulletin leaves 4 (446) | 43 % | 35 % | 25 % | **18 %** | 0 |
+| Tyrol: level 4 found; false alarms | 59; 36 % | 64; 36 % | 56; 36 % | **60; 29 %** | |
+| Upper and Lower Austria: share at level 4 | 7.1 % | 4.6 % | 6.8 % | **5.7 %** | 2.1 % |
+| the same: level 4 found; false alarms | 100; 71 % | 93; 58 % | 100; 69 % | **95; 65 %** | |
+
+- **Step 1** halves the excess of level 4 at the northern rim (from 5.0 to 2.5 points) and keeps 93 % of the right days. It fails because the same level over all regions falls by slightly more than the allowed 0.5 points (Styria 0.596 to 0.556). By the protocol it is not adopted. **The rim stays wrong.** What was found stands as a hint: the straight line of the drift and the missing snow climate are part of the cause, and a correction has to leave Styria alone.
+- **Step 2** corrects the days after a storm: 25 instead of 43 % of the regions stay at level 4 too long. The mean error two days after the last snow falls from 0.41 to 0.18 levels; on the first day it stays at 0.26.
+- **Step 3** wins back what step 2 lost in Tyrol, no more: 60 % found against 59 % before both, so **Tyrol's lost days are not recovered** (68 % with the law before section 20). The gain is in false alarms there, 29 against 36 %.
+
+Regions at level 4 (present law, adopted, bulletin):
+
+| Day | All | Upper Austria (9) | Lower Austria (6) | Styria (27) | Tyrol (40) |
+|---|---|---|---|---|---|
+| 2 February 2022 | 89, 96, 92 | 9, 9, 8 | 3, 4, 1 | 11, 14, 15 | 33, 35, 34 |
+| 4 February 2022 | 30, **0**, 0 | 6, 0, 0 | 1, 0, 0 | 3, 0, 0 | 7, 0, 0 |
+| 4 February 2023 | 105, 108, 90 | 9, 9, 8 | 6, 6, 1 | 22, 24, 14 | 31, 32, 36 |
+| 5 February 2023 | 68, 67, 68 | 9, 9, 3 | 5, 4, 0 | 15, 15, 14 | 17, 15, 36 |
+| 3 December 2023 | 69, 59, 49 | 6, 6, 0 | 2, 4, 0 | 10, 10, 0 | 24, 16, 31 |
+| 4 December 2023 | 40, **0**, 0 | 4, 0, 0 | 2, 0, 0 | 9, 0, 0 | 10, 0, 0 |
+| 24 December 2023 | 81, 50, 16 | 5, 3, 3 | 6, 2, 3 | 17, 13, 10 | 26, 16, 0 |
+
+Regions that reach level 4 in a winter: 96, 121 and 104 against 93, 107 and 89 in the bulletins; the present law had 89, 112 and 105. In the winter 2022/23 that is farther off than before.
+
+**Limits of the test.** These winters have now been used three times, and the days after a storm were named as a fault because they were seen in them. The winters are kept out of every fit, but they are not blind. A blind test needs new winters: ratings of all states for January to May 2024 exist, the weather of the game ends in December 2023.
+
+**In the game**, record 1994 to 2023, days per region and winter at levels 1 to 4: 54, 69, 54, 4.8 against 53, 69, 54, 4.9 with the law before; on average 103 regions reach level 4 in a winter, before 101. The level changes on 5.8 % of the region days. The Rust model gives the same levels as the script on all 769,720 region days.
