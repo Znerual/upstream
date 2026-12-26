@@ -16,7 +16,7 @@ use crate::actions::{closure_word, slow_word};
 use crate::actions_api::UpstreamActions;
 
 /// Reference system of [`laea`], the one of the packages.
-const CRS: &str = "EPSG:3035";
+pub(crate) const CRS: &str = "EPSG:3035";
 
 /// Position in ETRS89-LAEA Europe (EPSG:3035), km east and north, of a longitude and latitude in degrees: Lambert azimuthal equal-area
 /// on the ellipsoid GRS80, formulas of the EPSG guidance note 7-2.
@@ -44,7 +44,7 @@ fn laea(lon: f64, lat: f64) -> (f64, f64) {
     )
 }
 
-fn at(p: &PlaceView) -> Vector2 {
+pub(crate) fn at(p: &PlaceView) -> Vector2 {
     let (x, y) = laea(p.lon, p.lat);
     Vector2::new(x as f32, y as f32)
 }

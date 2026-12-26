@@ -1,0 +1,159 @@
+//! Accessors of the passenger travel (`upstream_game::economy2::passengers`) for the readings "Load" and "Condition" of the map layer
+//! "Transport" and for the tab "Travel this season" of the window "Economy". All of them only read; everything is empty without the coupling
+//! `passengers` or without its tables in the package.
+//!
+//! **What a view must say.** Travellers from abroad are missing: links to the border hold 0 to 20 % of the persons of their counts. The load of
+//! a line with `counted` false is filled by a rule and probably too high. The travel of the years before 2024 grows too slowly against the
+//! record. Faults on single lines are drawn, not predicted.
+
+use godot::prelude::*;
+
+use upstream_game::economy2::{
+    passengers::{self, Passengers, view::Km},
+    transport::view::PlaceView,
+};
+
+use crate::actions_api::UpstreamActions;
+use crate::transport_api::{CRS, at};
+
+/// Values by car, railway and other public transport.
+fn by_mode(km: &Km) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    for (name, x) in ["car", "rail", "transit"].into_iter().zip(km) {
+        d.set(name, *x);
+    }
+    d
+}
+
+impl UpstreamActions {
+    /// The model of the travel, and its state and report of the last season.
+    fn travel(&self) -> Option<(&Passengers, &passengers::State, &passengers::Report)> {
+        let (c, m, r) = self.economy2()?;
+        let state = c.state().economy2.as_ref()?.passengers.as_ref()?;
+        Some((m.passengers.as_ref()?, state, r.passengers.as_ref()?))
+    }
+}
+
+#[godot_api(secondary)]
+impl UpstreamActions {
+    /// Whether the game simulates the travel of persons (the readings and the tab exist only then).
+    #[func]
+    fn economy_travel_on(&self) -> bool {
+        self.travel().is_some()
+    }
+
+    /// The lines of the passenger travel in the last season. `crs` of the positions; `lines`: `id`, `mode` ("road", "rail"), `link` (place in
+    /// `links` of `economy_transport`, -1 for a line that the freight does not use), `from`, `to` (names), `a`, `b` (km east and north),
+    /// `km`, `abroad`, `open`, `counted` (false: load of the base year filled by a rule), `persons` (a day, both directions, without
+    /// travellers from abroad), `light` (cars a day in both directions, or passenger trains a day and direction), `heavy` (lorries, or goods
+    /// trains), `share` (of the capacity in use), `hours` and `usual_hours` (time on the line now and in the base year), `condition` (1 new,
+    /// 0 worn out), `days_closed`, `days_slow`, `lost_kh` (thousand person-hours lost by closures, slow days and faults).
+    #[func]
+    fn economy_travel_lines(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let (Some((p, s, _)), Some((_, m, _))) = (self.travel(), self.economy2()) else {
+            return d;
+        };
+        let Some(t) = &m.transport else {
+            return d;
+        };
+        let nodes = &t.transport.graph.nodes;
+        let mut lines: Array<VarDictionary> = Array::new();
+        for l in p.lines_view(s) {
+            let [a, b] = [l.ends.0, l.ends.1].map(|n| PlaceView {
+                id: &nodes[n].id,
+                name: &nodes[n].name,
+                lon: nodes[n].lon,
+                lat: nodes[n].lat,
+            });
+            let mut x = VarDictionary::new();
+            x.set("id", l.id);
+            x.set(
+                "mode",
+                match l.rail {
+                    true => "rail",
+                    false => "road",
+                },
+            );
+            x.set("link", l.link.map_or(-1, |l| l as i64));
+            x.set("from", a.name);
+            x.set("to", b.name);
+            x.set("a", at(&a));
+            x.set("b", at(&b));
+            x.set("km", l.km);
+            x.set("abroad", l.abroad);
+            x.set("open", l.open);
+            x.set("counted", l.counted);
+            x.set("persons", l.persons);
+            x.set("light", l.light);
+            x.set("heavy", l.heavy);
+            x.set("share", l.share);
+            x.set("hours", l.hours);
+            x.set("usual_hours", l.usual_hours);
+            x.set("condition", l.condition);
+            x.set("days_closed", l.days_closed);
+            x.set("days_slow", l.days_slow);
+            x.set("lost_kh", l.lost_kh);
+            lines.push(&x);
+        }
+        d.set("crs", CRS);
+        d.set("lines", &lines);
+        d
+    }
+
+    /// Travel of the last season: `trips` (million) and `km` (bn person-km), each by `car`, `rail` and `transit`; `congestion_mh`,
+    /// `closure_mh`, `slow_mh`, `fault_mh` (million person-hours lost), `lost_k` and `switched_k` (thousand trips that closures prevented, and
+    /// that took another mode), `cost_meur` (value of the time and trips lost by closures, slow lines and faults; dense traffic is not in it).
+    #[func]
+    fn economy_travel(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((_, _, r)) = self.travel() else {
+            return d;
+        };
+        d.set("trips", &by_mode(&r.trips));
+        d.set("km", &by_mode(&r.km));
+        d.set("congestion_mh", r.congestion_hours);
+        d.set("closure_mh", r.closure_hours);
+        d.set("slow_mh", r.slow_hours);
+        d.set("fault_mh", r.fault_hours);
+        d.set("lost_k", r.lost);
+        d.set("switched_k", r.switched);
+        d.set("cost_meur", r.cost_meur);
+        d
+    }
+
+    /// Why the travel differs from the same season of the year before; empty in the first year. `trips_now`, `trips_before` (million),
+    /// `now`, `before` (bn person-km) and the parts of the change of the person-km, which add up to it: `people` (people and jobs), `income`,
+    /// `prices`, `trains` (offered in the country) and `lines` (new lines, and other times by the traffic). Each by `car`, `rail` and
+    /// `transit`. It runs a part of the model again: ask only when the page is open, once a season.
+    #[func]
+    fn economy_travel_change(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let (Some((p, s, _)), Some((c, _, _))) = (self.travel(), self.economy2()) else {
+            return d;
+        };
+        // The state already stands at the next season.
+        let next = c.state();
+        let (year, season) = match next.season_of_year() {
+            0 => (next.year() - 1, 3),
+            n => (next.year(), n - 1),
+        };
+        let Some(x) = p.change(s, year, season) else {
+            return d;
+        };
+        for (name, km) in [
+            ("trips_now", &x.trips_now),
+            ("trips_before", &x.trips_before),
+            ("now", &x.now),
+            ("before", &x.before),
+            ("people", &x.people_and_jobs),
+            ("income", &x.income),
+            ("prices", &x.prices),
+            ("trains", &x.trains),
+            ("lines", &x.lines),
+        ] {
+            d.set(name, &by_mode(km));
+        }
+        d
+    }
+}

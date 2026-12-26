@@ -53,6 +53,11 @@ use crate::{
     package::Package,
 };
 
+/// Years of the fault record, and the warming of the extremes in Austria for one kelvin of the globe (estimate: +2.0 K on the lines
+/// at mid-century under SSP2-4.5, docs/research/mobility.md, section 6).
+const FAULT_RECORD: (i32, i32) = (2004, 2023);
+const LOCAL_WARMING: f64 = 2.0;
+
 /// Groundwater constants of all regions (river leakage).
 pub const GROUNDWATER_TEXT: &str = include_str!("../../../regions/common/groundwater.toml");
 
@@ -1314,6 +1319,15 @@ impl Game {
             .map_or_else(Default::default, |w| w.found)
     }
 
+    /// Warming of the extremes at home against the years 2004 to 2023, for which the faults of the railway lines are recorded, K.
+    pub fn line_warming_k(&self, year: i32) -> f64 {
+        let k = self
+            .climate
+            .as_ref()
+            .and_then(|c| c.warming().warming_vs_reference(year, FAULT_RECORD));
+        LOCAL_WARMING * k.unwrap_or(0.0)
+    }
+
     /// Whether the hazard triggers run.
     pub fn has_hazards(&self) -> bool {
         self.hazards.is_some()
@@ -1747,7 +1761,7 @@ impl Game {
     }
 }
 
-// The parts of a running season (`recorder`, `natural_day`, `hazard_season`, `snow_watch`, `avalanche_weather`) are empty between
+// The parts of a running season (`recorder`, `natural_day`, `hazard_season`, `snow_watch`, `line_watch`, `avalanche_weather`) are empty between
 // seasons, the only time a campaign is saved (`crate::save`).
 upstream_sim::snapshot! { Game {
     saved {
