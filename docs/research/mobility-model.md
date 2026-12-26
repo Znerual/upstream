@@ -550,3 +550,19 @@ Fuel gets no law of its own: the carbon price reaches the pump. Laws keep politi
 3. Upper limit of the maintenance share: 130 % is an estimate; building capacity has no source.
 4. Works on roads without a cost per km: real projects only (recommended), or a rough price as for railways?
 5. Effects without a source (stations, buses): leave them out at first (recommended), or estimates with a mark?
+
+## 13. Timetables of all operators: protocol (written before the files were evaluated)
+
+Files of the Mobilitätsverbünde Österreich OG (MVO), taken by the owner on 2026-12-26: railways 2026 (11 operators), Linz Linien, and the associations of Upper Austria, Vorarlberg, Carinthia, Salzburg, Tyrol and Styria for 2027. Seen so far: lists of operators and kinds of vehicle, number of trips, names of some stops. **Not there: the association of the east (VOR: Vienna, Lower Austria, Burgenland).**
+
+They serve as a check. The shipped times stay those of the timetable of 2024 (section 11). A value of the MVO enters `links.csv` only for a line that the file of 2024 does not cover; its column `time` then says `mvo`, so that one filter finds all of them.
+
+| Check | Rule | Criterion |
+|---|---|---|
+| M1 trains by line | trains a day and direction between the main stations (same rule as the times), railway file of 2026, weeks from 2026-09-07, 10-05 and 11-09, against `own` in `links.csv` | half of the lines within 25 %, median ratio 0.8 to 1.25. A line counts more trains than run its whole length (local trains), so the misses are listed by sign |
+| M2 times by line | mean time in 2026 against the table (2024), same rule | 80 % of the lines within 10 %; the others are named. The table does not change |
+| M3 lines without a time | Wiener Neustadt to Eisenstadt, Korneuburg to Horn, Vienna to Drasenhofen; the old line Vienna to St. Pölten keeps its estimate (section 11) | at least 2 trains a day and direction between the main stations: the value enters, marked `mvo`; else the estimate stays |
+| M4 bus and tram between nodes | direct trips from a stop within 4 km of the centre of one node to one within 4 km of the other; weeks from 2027-03-08, 09-13, 11-08; speed: road km of the model over the mean time. In use: 35 km/h, and 25 minutes for access | median by pair, weighted by the trips of the pair, 28 to 42 km/h; the share of the trips on pairs with no direct vehicle is reported |
+| M5 bus and tram inside a node | speed of all trips of the associations, km along the way over the time, weighted by vehicle-km. In use: 20 km/h | 16 to 24 km/h |
+
+No constant changes in this round by M1, M2, M4 or M5; a miss gives a proposal. **The east:** M4 and M5 say "no data" for every pair with an end in Vienna, Lower Austria or Burgenland. These pairs are neither counted as pairs without a bus nor filled with the values of the west, and every share is given for the covered part, with the size of the uncovered one beside it.
