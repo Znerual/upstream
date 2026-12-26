@@ -10,6 +10,7 @@ pub struct PassengerRules {
     pub demand: DemandRules,
     pub supply: SupplyRules,
     pub condition: ConditionRules,
+    pub weather: WeatherRules,
     pub faults: FaultRules,
     pub repair: RepairRules,
     pub productivity: ProductivityRules,
@@ -61,6 +62,17 @@ pub struct ConditionRules {
     pub faults: Sourced<f64>,
 }
 
+/// Passenger trains on the slow lines of the freight model.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WeatherRules {
+    /// Lost time of a passenger train against the one of the freight model, by snow and by heat.
+    pub snow: Sourced<f64>,
+    pub heat: Sourced<f64>,
+    /// Least share of the capacity in the freight model down to which the record of passenger trains has the weather.
+    pub tested: Sourced<f64>,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FaultRules {
@@ -94,6 +106,10 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
     let (d, s, c) = (&r.demand, &r.supply, &r.condition);
     let positive = |v: &[f64]| v.iter().all(|x| *x > 0.0);
     let checks = [
+        (
+            r.weather.snow.get() >= 0.0 && r.weather.heat.get() >= 0.0,
+            "weather: a factor must not be negative",
+        ),
         (
             positive(&d.value_of_time.value) && positive(&d.occupants.value),
             "demand: value_of_time and occupants must be positive",

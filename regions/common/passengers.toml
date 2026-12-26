@@ -23,7 +23,7 @@ adjust_per_year = { value = 0.5, status = "game design", source = "Share of the 
 bpr = { value = [0.27, 2.45], status = "published", source = "Factor and exponent of the time on a loaded road; middle of the Swiss values 0.23 to 0.31 and 2.2 to 2.7." }
 heavy_as_cars = { value = 2.0, status = "estimated", source = "A lorry takes the place of two cars." }
 heavy_with_gdp = { value = 0.8, status = "estimated", source = "Elasticity of lorries and goods trains to GDP." }
-rail_delay = { value = 0.02, status = "estimated", source = "Longer time on a railway line by u / (1 - u) of its train paths in use; no Austrian figure found." }
+rail_delay = { value = 0.002, status = "estimated", source = "Longer time on a railway line by u / (1 - u) of its train paths in use. Upper end of what 0.38 M Austrian passenger trains of 2025/26 show; they refute the earlier 0.02 and leave the sign open (docs/research/mobility-model.md, section 10.1)." }
 seats = { value = 350.0, status = "estimated", source = "Seats in a train." }
 crowding = { value = [0.6, 0.3], status = "estimated", source = "From 60 % of the seats a full train feels longer, by 30 % when all are taken; order of the published time multipliers." }
 rounds = { value = 3, status = "game design", source = "Rounds of choice, routes and road times in a season." }
@@ -37,6 +37,14 @@ need_meur = { value = [1780.0, 874.0, 320.0], status = "published", source = "Re
 paid = { value = [1.0, 1.0, 1.0], status = "game design", source = "Share of the need that is paid, until the player decides it (phase 2). The railway paid 923 of 1,068 MEUR of its renewal in 2025." }
 value_meur = { value = [69200.0, 21850.0, 8000.0], status = "estimated", source = "Railway: replacement value (OeBB 2025). Roads: need times life, an estimate." }
 faults = { value = 2.0, status = "estimated", source = "Faults and their length times 1 + 2 (start - condition), at least 0.5; no source gives this effect." }
+
+# Passenger trains on the slow days of the freight model (transport.toml, [winter]): their lost time against that of goods trains. The days and the
+# speed of goods trains come from the freight report. Austrian passenger trains of 2025/26, fitted on the odd weeks of the year
+# (docs/research/mobility-model.md, section 11.1). Not tested: more than 30 cm of snow, below -20 C, goods trains.
+[weather]
+snow = { value = 0.0, status = "estimated", source = "New snow of 1 to 30 cm: the fit gives -0.06, not to be told from zero; a negative loss is not used. Test weeks 0.27 [-0.19, 0.41]; the value of goods trains (1) is refuted." }
+heat = { value = 0.067, status = "estimated", source = "Maximum from 32 C: fit 0.067, test weeks 0.18 [0.08, 0.26], so the size did not repeat; the value of goods trains (1) is refuted." }
+tested = { value = 0.98, status = "game design", source = "Least share of the capacity in the freight report: below it lies snow of more than 30 cm, and the season on this line keeps the speed of goods trains." }
 
 [faults]
 # Mean number for a km of railway in a winter, spring, summer and autumn; the four add up to the year.

@@ -236,7 +236,14 @@ fn slow_lines_cost_time_but_no_trips() {
     let p = country();
     let mut x = input(2025, 0);
     let base = p.season(&mut State::default(), &x);
-    let slow = [(10, 10.0, 0.5)];
+    let on = |link, weather, capacity| Slow {
+        link,
+        weather,
+        days: 10.0,
+        speed: 0.5,
+        capacity,
+    };
+    let slow = [on(10, Weather::Snow, 0.9)];
     x.slow = &slow;
     let r = p.season(&mut State::default(), &x);
     let hours = 30_000.0 * p.persons_in_a_car() * 0.9 * 10.0 / 1e6;
@@ -246,6 +253,13 @@ fn slow_lines_cost_time_but_no_trips() {
         r.slow_hours
     );
     assert_eq!((r.trips, r.lost), (base.trips, 0.0));
+    // A passenger train loses its own part of the time in the weather that its record has, and what a goods train loses in other weather.
+    let w = &p.rules.weather;
+    let loss = |w: Slow| p.longer(RAIL, &w);
+    assert!(close(loss(on(12, Weather::Snow, 0.98)), w.snow.get()));
+    assert!(close(loss(on(12, Weather::Heat, 0.98)), w.heat.get()));
+    assert_eq!(loss(on(12, Weather::Snow, 0.95)), 1.0);
+    assert_eq!(loss(on(12, Weather::Other, 0.98)), 1.0);
     // The freight learns from the traffic of the last season what less capacity does; an unknown link costs nothing.
     let mut state = State::default();
     let before = p.crowding(None)(10, 0.5);
@@ -254,6 +268,18 @@ fn slow_lines_cost_time_but_no_trips() {
     assert!(c(10, 0.5) > 1.0 && c(10, 0.25) > c(10, 0.5) && close(c(10, 1.0), 1.0));
     assert!((c(10, 0.5) / before - 1.0).abs() < 0.05);
     assert_eq!(c(99, 0.5), 1.0);
+}
+
+#[test]
+fn the_least_capacity_tells_the_tested_weather_apart() {
+    // The classes of the freight model: snow from 30 cm has no record of passenger trains, all other snow and all heat has one.
+    let text = include_str!("../../../../../regions/common/transport.toml");
+    let winter = super::super::transport::rules::parse(text).unwrap().winter;
+    let least = some_rules().weather.tested.get();
+    for c in &winter.rail {
+        assert_eq!(c.capacity >= least, c.from < 30.0, "{}", c.from);
+    }
+    assert!(winter.heat.iter().all(|c| c.capacity >= least));
 }
 
 #[test]

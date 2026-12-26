@@ -74,11 +74,29 @@ pub struct Input<'a> {
     pub gdp: f64,
     /// Closed links of the freight graph with their cause; days from the start of the season.
     pub closed: &'a [(usize, Damage, f64, f64)],
-    /// Slow links of the freight graph: days, and the mean share of the usual speed that is left on them. The effect of a lower capacity is in
-    /// the speed ([`Passengers::crowding`]), so persons and goods lose the same time.
-    pub slow: &'a [(usize, f64, f64)],
+    pub slow: &'a [Slow],
     /// Warming of the extremes against the years of the fault record, K.
     pub warming_k: f64,
+}
+
+/// A slow link of the freight graph, as the freight model reports it. The effect of a lower capacity is in the speed
+/// ([`Passengers::crowding`]). On roads persons and goods lose the same time; passenger trains have their own loss ([`rules::WeatherRules`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slow {
+    pub link: usize,
+    pub weather: Weather,
+    pub days: f64,
+    /// Mean share of the usual speed on these days, and least share of the capacity.
+    pub speed: f64,
+    pub capacity: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Weather {
+    Snow,
+    Heat,
+    /// Cold: passenger and goods trains lose the same time.
+    Other,
 }
 
 /// What persists between seasons.
@@ -460,10 +478,10 @@ impl Passengers {
         self.closures(&flow, s, &closed, &open, &mut r, &mut hours_by);
         let mut slow_by = vec![0.0; lines.len()];
         let mut slow = Vec::new();
-        for (link, days, speed) in x.slow {
-            if let Some(l) = at(*link).filter(|l| open[*l]) {
-                slow_by[l] += days;
-                slow.push((l, *days, *speed));
+        for w in x.slow {
+            if let Some(l) = at(w.link).filter(|l| open[*l]) {
+                slow_by[l] += w.days;
+                slow.push((l, w.days, self.longer(lines[l].mode, w)));
             }
         }
         self.slow(&flow, &slow, &mut r, &mut hours_by);
@@ -743,10 +761,24 @@ impl Passengers {
         }
     }
 
-    /// Longer time on slow lines (line, days, share of the speed). Nobody changes the way for it.
+    /// Longer time on a slow line, as a part of the usual one. Weather that the record of passenger trains does not have (more than 30 cm of snow,
+    /// extreme cold) costs them what it costs goods trains; so does the whole season on a line that met it once, because the freight reports the
+    /// mean speed only.
+    fn longer(&self, mode: usize, w: &Slow) -> f64 {
+        let rules = &self.rules.weather;
+        let longer = 1.0 / w.speed.max(0.05) - 1.0;
+        let tested = mode == RAIL && w.capacity >= rules.tested.get() - 1e-9;
+        longer
+            * match w.weather {
+                Weather::Snow if tested => rules.snow.get(),
+                Weather::Heat if tested => rules.heat.get(),
+                _ => 1.0,
+            }
+    }
+
+    /// Longer time on slow lines (line, days, part of the usual time). Nobody changes the way for it.
     fn slow(&self, f: &Flow, slow: &[(usize, f64, f64)], r: &mut Report, hours_by: &mut [f64]) {
-        for (l, days, speed) in slow {
-            let longer = 1.0 / speed.max(0.05) - 1.0;
+        for (l, days, longer) in slow {
             let hours = f.use_of[*l].persons * f.hours[*l] * longer * days / 1e6;
             r.slow_hours += hours;
             r.cost_meur += hours * self.mean_value_of_time();

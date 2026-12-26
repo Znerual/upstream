@@ -1,24 +1,33 @@
-"""Tables of passenger travel for the game (docs/research/mobility-model.md), in two steps:
+"""Tables of passenger travel for the game (docs/research/mobility-model.md), in these steps:
 
   study    regions/<country>/passengers/*.csv from the recorded base year of the offline study (data/logs/mobility/base,
            not versioned: only its results are in the repository)
   package  the tables of the region checked against the transport links of a package and written into its folder
            transport/passengers/
 
+  timetable  base/timetable.csv of the study: mean time of the trains by line in the timetable of the base year (GTFS)
+
 Usage: python -I pipeline/passenger_tables.py study --study DIR --out DIR
+       python -I pipeline/passenger_tables.py timetable --gtfs ZIP --nodes CSV --study DIR
        python -I pipeline/passenger_tables.py package --region DIR --package DIR
 
 links.csv    lines of road and railway: load of the base year by light and heavy vehicles or by trains, both directions
-             together for roads, one direction for trains; `kind` count: from a counting station, rule: from the model
+             together for roads, one direction for trains; `kind` count: from a counting station, rule: from the model;
+             `time` of the hours: timetable (measured), else estimated from the class of the line; `estimated_hours` keeps the estimate
 pairs.csv    trips a mean day in both directions between two nodes, or inside one, by market and mode, with their mean km
 openings.csv lines that open on a date
 history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year
 """
 
 import argparse
+import collections
 import csv
+import datetime
+import io
 import math
 import pathlib
+import re
+import zipfile
 
 BASE_YEAR = 2024
 MARKETS = ["work", "other", "long"]
@@ -49,13 +58,24 @@ SEGMENTS = {
     "rail:WIE-BRL": [61], "rail:BRL-NIC": [64], "rail:WIE-DRA": [77], "rail:WIE-MIS": [76], "rail:KID-LNZ": [93], "rail:SEL-KID": [94],
     "rail:WRN-EIS": [73],
 }
+# Minutes at a node on the way (change, stop), part of the time of every railway line (estimate).
+STOP_MIN = 3.0
+# Weeks of the timetable whose mean counts, and the least trains a day and direction for which a line takes the time of the timetable.
+WEEKS = ["2024-09-09", "2024-10-07", "2024-11-04"]
+LEAST_TRAINS = 2.0
+# Main station of a node where the busiest one nearby is another, and lines beside each other that the time of the train tells apart (minutes).
+STATIONS = {"RIE": "Ried im Innkreis Bahnhof", "WIE": "Wien Hauptbahnhof"}
+PARALLEL = {"rail:STP-WIE:new": (0, 40), "rail:STP-WIE:old": (40, 999)}
+# Keeps its estimate: today only stopping trains use it, but it is the only line until 2012 and the detour since.
+NOT_TIMETABLE = {"rail:STP-WIE:old"}
+RAILWAYS = {"2", "100", "101", "102", "103", "106", "109"}
 # Season 0 is the winter that begins in December of the year before. The times of planned lines are estimates from the published savings.
 OPENINGS = [
     # link, from, to, km, hours, trains a day and direction, paths, tunnel km, year, season (0 winter), opens, source
     ["rail:STP-WIE:new", "", "", "", "", "", "", "", 2013, 0, "yes", "New line Vienna to St. Poelten, 9 December 2012"],
     ["rail:KLU-WOB:koralm", "KLU", "WOB", 58, 0.33, 29, 145, 11, 2026, 0, "yes", "Koralm railway, 14 December 2025"],
     ["rail:WOB-GRZ:koralm", "WOB", "GRZ", 69, 0.42, 29, 145, 36, 2026, 0, "yes", "Koralm railway, 14 December 2025"],
-    ["rail:BRU-WRN:semmering", "BRU", "WRN", 98, 1.14, 50, 290, 27, 2030, 0, "yes", "Semmering base tunnel, planned for 2030; trains as today"],
+    ["rail:BRU-WRN:semmering", "BRU", "WRN", 98, 0.94, 50, 290, 27, 2030, 0, "yes", "Semmering base tunnel, planned for 2030; 30 minutes less than today, trains as today"],
     ["rail:IBK-BRE:tunnel", "IBK", "BRE", 32, 0.25, 34, 145, 32, 2033, 0, "yes", "Brenner base tunnel, planned for the end of 2032; trains as today"],
 ]
 
@@ -131,26 +151,103 @@ def road_row(link: dict, counts: list[dict], model: float) -> list:
         light, heavy, kind = model, 0.08 * model, "rule"
     n = lanes(light + heavy, motorway)
     return [link["link"], "road", link["from"], link["to"], float(link["km"]), round(float(link["ch"]), 3), round(light), round(heavy),
-            kind, n * CARS_LANE_DAY if motorway else 24_000, link["abroad"], float(link["tunnel_km"]), int(motorway)]
+            kind, n * CARS_LANE_DAY if motorway else 24_000, link["abroad"], float(link["tunnel_km"]), int(motorway), "estimated", round(float(link["ch"]), 3)]
 
 
-def rail_row(link: dict, goods: dict[str, float], people: dict[str, float]) -> list:
+def rail_row(link: dict, goods: dict[str, float], people: dict[str, float], timetable: dict[str, float]) -> list:
+    """The line with its trains; `timetable`: mean minutes by link in the timetable of the base year."""
     name = link["link"]
+    estimate = round(float(link["ph"]) + STOP_MIN / 60, 3)
+    hours, time = (round((timetable[name] + STOP_MIN) / 60, 3), "timetable") if name in timetable else (estimate, "estimated")
     trains = passenger_trains(float(link["trains"]), people.get(name))
     freight, kind = (round(goods[name], 1), "count") if name in goods else (0.25 * trains, "rule")
     track = "four" if name in FOUR_TRACKS else "double" if name in DOUBLE_TRACK else "single"
     # A line never has fewer paths than trains run on it.
     paths = max(PATHS[track], math.ceil(1.1 * (trains + freight)))
-    return [name, "rail", link["from"], link["to"], float(link["km"]), round(float(link["ph"]) + 0.05, 3), trains, freight, kind, paths,
-            link["abroad"], float(link["tunnel_km"]), 1]
+    return [name, "rail", link["from"], link["to"], float(link["km"]), hours, trains, freight, kind, paths,
+            link["abroad"], float(link["tunnel_km"]), 1, time, estimate]
 
 
-LINK_HEADER = ["link", "mode", "from", "to", "km", "hours", "own", "heavy", "kind", "capacity", "abroad", "tunnel_km", "main"]
+LINK_HEADER = ["link", "mode", "from", "to", "km", "hours", "own", "heavy", "kind", "capacity", "abroad", "tunnel_km", "main", "time", "estimated_hours"]
+
+
+def minutes(text: str) -> float:
+    """Minutes since midnight; a train after midnight has 24 hours and more."""
+    h, m, x = (int(v) for v in text.split(":"))
+    return 60 * h + m + x / 60
+
+
+def service_days(calendar: list[dict], exceptions: list[dict], weeks: list[str]) -> dict[str, float]:
+    """Share of the days of these weeks on which a service runs."""
+    days = [datetime.date.fromisoformat(w) + datetime.timedelta(i) for w in weeks for i in range(7)]
+    names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    text = [d.strftime("%Y%m%d") for d in days]
+    runs = collections.Counter()
+    for r in calendar:
+        runs[r["service_id"]] += sum(r[names[d.weekday()]] == "1" and r["start_date"] <= t <= r["end_date"] for d, t in zip(days, text))
+    known = set(text)
+    for r in exceptions:
+        if r["date"] in known:
+            runs[r["service_id"]] += 1 if r["exception_type"] == "1" else -1
+    return {k: n / len(days) for k, n in runs.items()}
+
+
+def line_times(trips: dict[str, list[tuple]], share: dict[str, float], ends: dict[str, set], links: list[dict]) -> list[list]:
+    """Link, mean minutes, minutes of the fastest train, trains a day and direction. A trip: stops in order as (stop, arrival, departure)."""
+    out = []
+    for link in links:
+        a, b = ends[link["from"]], ends[link["to"]]
+        low, high = PARALLEL.get(link["link"], (0, 9999))
+        found = []
+        for t, stops in trips.items():
+            i, j = (next((k for k, s in enumerate(stops) if s[0] in end), None) for end in (a, b))
+            if share.get(t, 0) > 0 and i is not None and j is not None and i != j:
+                first, last = min(i, j), max(i, j)
+                time = stops[last][1] - stops[first][2]
+                if low <= time < high:
+                    found.append((time, share[t]))
+        n = sum(w for _, w in found)
+        if n > 0:
+            out.append([link["link"], round(sum(t * w for t, w in found) / n, 1), round(min(found)[0], 1), round(n / 2, 1)])
+    return out
+
+
+def main_station(at: tuple[float, float], wanted: str | None, stops: dict[str, tuple], use: dict[str, float]) -> set[str]:
+    """Stops of the main station within 9 km: the busiest name, a main station before others and one within 5 km before one further off."""
+    km = lambda p: math.hypot((at[0] - p[0]) * 75, (at[1] - p[1]) * 111.2)
+    near = {s: (name, km(p)) for s, (name, p) in stops.items() if use.get(s, 0) > 0 and km(p) < 9}
+    weight = collections.Counter()
+    for s, (name, d) in near.items():
+        weight[name] += use[s] * (0.3 if d > 5 else 1) * (3 if "Hauptbahnhof" in name or "Hbf" in name else 1)
+    if not weight:
+        return set()
+    best = wanted if wanted in weight else weight.most_common(1)[0][0]
+    return {s for s, (name, _) in near.items() if name == best}
+
+
+def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path) -> None:
+    with zipfile.ZipFile(gtfs) as z:
+        file = {n.rsplit("/", 1)[-1]: n for n in z.namelist()}
+        rows = lambda name: csv.DictReader(io.TextIOWrapper(z.open(file[name]), encoding="utf-8-sig"))
+        rail = {r["route_id"] for r in rows("routes.txt") if r["route_type"] in RAILWAYS}
+        days = service_days(list(rows("calendar.txt")), list(rows("calendar_dates.txt")), WEEKS)
+        share = {r["trip_id"]: days.get(r["service_id"], 0) for r in rows("trips.txt") if r["route_id"] in rail}
+        # The name without the number of the platform.
+        stops = {r["stop_id"]: (re.sub(r" \d+[A-Z]?$", "", r["stop_name"]), (float(r["stop_lon"]), float(r["stop_lat"]))) for r in rows("stops.txt")}
+        trips, use = collections.defaultdict(list), collections.Counter()
+        for r in rows("stop_times.txt"):
+            if share.get(r["trip_id"], 0) > 0:
+                trips[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"], minutes(r["arrival_time"]), minutes(r["departure_time"])))
+                use[r["stop_id"]] += share[r["trip_id"]]
+    trips = {t: [s[1:] for s in sorted(v)] for t, v in trips.items()}
+    ends = {r["node"]: main_station((float(r["lon"]), float(r["lat"])), STATIONS.get(r["node"]), stops, use) for r in read(nodes)}
+    links = [r for r in read(folder / "base/rail.csv") if float(r["abroad"]) == 0]
+    found = line_times(trips, share, ends, links)
+    write(folder / "base/timetable.csv", ["link", "minutes", "fastest", "trains"], found)
+    print(f"{len(found)} of {len(links)} lines at home in the timetable, {sum(r[3] >= LEAST_TRAINS for r in found)} with enough trains")
 
 
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:
-    import re
-
     import numpy as np
 
     base = folder / "base"
@@ -180,7 +277,8 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     sections = read(folder / "raw/eurostat/rail_tf_ns20_at.csv")
     goods, people = counted_trains(sections, "TRN_GD"), counted_trains(sections, "TRN_PAS")
     links = [road_row(r, counts.get(r["link"], []), model[r["link"]] / occupants) for r in read(base / "road.csv")]
-    links += [rail_row(r, goods, people) for r in read(base / "rail.csv")]
+    times = {r["link"]: float(r["minutes"]) for r in read(base / "timetable.csv") if float(r["trains"]) >= LEAST_TRAINS and r["link"] not in NOT_TIMETABLE}
+    links += [rail_row(r, goods, people, times) for r in read(base / "rail.csv")]
     write(out / "links.csv", LINK_HEADER, links)
     write(out / "openings.csv", ["link", "from", "to", "km", "hours", "trains", "capacity", "tunnel_km", "year", "season", "opens", "source"], OPENINGS)
 
@@ -234,12 +332,18 @@ def main() -> None:
     a = s.add_parser("study")
     a.add_argument("--study", type=pathlib.Path, required=True)
     a.add_argument("--out", type=pathlib.Path, required=True)
+    a = s.add_parser("timetable")
+    a.add_argument("--gtfs", type=pathlib.Path, required=True)
+    a.add_argument("--nodes", type=pathlib.Path, required=True)
+    a.add_argument("--study", type=pathlib.Path, required=True)
     a = s.add_parser("package")
     a.add_argument("--region", type=pathlib.Path, required=True)
     a.add_argument("--package", type=pathlib.Path, required=True)
     args = p.parse_args()
     if args.step == "study":
         study(args.study, args.out)
+    elif args.step == "timetable":
+        timetable(args.gtfs, args.nodes, args.study)
     else:
         package(args.region, args.package)
 
