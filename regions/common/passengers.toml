@@ -31,12 +31,12 @@ most_sets = { value = 12, status = "game design", source = "Sets of closed lines
 
 # Condition of the lines: 1 new, 0 worn out. By class: railway, motorway and expressway, other road.
 [condition]
-start = { value = [0.73, 0.7, 0.6], status = "estimated", source = "Railway: grade 2.1 of 5 of the network (OeBB 2025). Roads: estimate." }
+start = { value = [0.73, 0.8, 0.6], status = "estimated", source = "Railway: grade 2.1 of 5 of the network (OeBB 2025). Motorways: mean grade 1.8 of 5 of the pavement (ASFINAG 2022). Other roads: estimate." }
 life_years = { value = [35.0, 25.0, 25.0], status = "estimated", source = "Railway superstructure 30 to 42 years (TU Graz); roads estimate." }
 need_meur = { value = [1780.0, 874.0, 320.0], status = "published", source = "Renewal 1,068 and upkeep 712 MEUR a year of the railway (OeBB 2025); ASFINAG 874 and states 320 MEUR in 2024." }
 paid = { value = [1.0, 1.0, 1.0], status = "game design", source = "Share of the need that is paid, until the player decides it (phase 2). The railway paid 923 of 1,068 MEUR of its renewal in 2025." }
 value_meur = { value = [69200.0, 21850.0, 8000.0], status = "estimated", source = "Railway: replacement value (OeBB 2025). Roads: need times life, an estimate." }
-faults = { value = 2.0, status = "estimated", source = "Faults and their length times 1 + 2 (start - condition), at least 0.5; no source gives this effect." }
+faults = { value = 0.32, status = "estimated", source = "Published elasticity of the number of track failures to the tonnes since the last renewal, Sweden (Odolinski 2019, table 6: 0.29 to 0.35); that it holds for the used-up part of the life is an assumption. The length of a closure does not depend on the condition." }
 
 # Passenger trains on the slow days of the freight model (transport.toml, [winter]): their lost time against that of goods trains. The days and the
 # speed of goods trains come from the freight report. Austrian passenger trains of 2025/26, fitted on the odd weeks of the year
@@ -52,9 +52,9 @@ breaks = { value = [0.0066, 0.0024, 0.0008, 0.0022], status = "measured", source
 buckles = { value = [0.0, 0.001, 0.0075, 0.0005], status = "measured", source = "About 45 buckles a year (ERA); the split by season is an estimate." }
 buckles_per_k = { value = 0.38, status = "published", source = "Czech record 2002 to 2022: odds +38 % for a K of warmer maximum; used on the warming of the hot days against the base period." }
 breaks_per_k = { value = 0.13, status = "published", source = "The same record: +13 % for a K of colder minimum." }
-hours = { value = [3.0, 16.0], status = "estimated", source = "Length of the closure by a broken or buckled rail; taken from the short obstructions of Swiss lines, not found for faults." }
+hours = { value = [0.1, 0.3, 1.0, 2.6, 7.8, 16.1, 100.0], status = "measured", source = "Length of a closure by a broken or buckled rail: least, 10, 25, 50, 75, 90 % and longest of 755 disruptions by a defective railway track in the Netherlands 2016 to 2025 (Rijden de Treinen, CC BY 4.0); that Austrian ones last as long is an assumption." }
 wait_most = { value = 1.5, status = "estimated", source = "Hours after which a traveller has another way: a bus in place of the train, the car, another line. No figure found." }
-cost_eur = { value = 20000.0, status = "estimated", source = "Repair of one broken or buckled rail; no Austrian figure found." }
+cost_eur = { value = 2500.0, status = "estimated", source = "Repair of one fault: 56.4 MEUR of fault clearing for 22,693 faults of category 1 (OeBB 2025), mean over faults of every kind. A broken rail probably costs more; no figure for it was found." }
 
 # Repair after closures. Flooded roads are not here: the game pays them in the flood damage class `roads` and the disaster fund.
 [repair]

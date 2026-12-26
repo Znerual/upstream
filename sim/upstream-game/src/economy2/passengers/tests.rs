@@ -308,13 +308,14 @@ fn lines_wear_without_money_and_then_break_more() {
     }
     // Ten years at 70 % of the need: 10 * 0.3 / 35.
     assert!((s.condition[2] - (0.73 - 3.0 / 35.0)).abs() < 1e-9);
-    assert!(close(s.condition[0], 0.7));
+    assert!(close(s.condition[0], 0.8));
     // The new line was new in 2026.
     assert!(s.condition[5] > 0.9);
     assert!(close(last.money.paid[0] / last.money.need[0], 0.7));
     let r = &p.rules;
     assert!(condition::wear(0.5, 0, r) > condition::wear(0.73, 0, r));
-    assert_eq!(condition::wear(1.0, 0, r), 0.5);
+    assert!(close(condition::wear(0.46, 0, r), 2f64.powf(0.32)));
+    assert!(condition::wear(1.0, 0, r) > 0.0);
 
     // Mean number of faults: 200 km of railway at the start value.
     let lines = &p.network.lines;
@@ -327,7 +328,7 @@ fn lines_wear_without_money_and_then_break_more() {
     let summer = count(0.73, 2, 0.0, true);
     assert!((summer / (310.0 * 0.0075) - 1.0).abs() < 0.05, "{summer}");
     assert!((count(0.73, 2, 2.0, true) / summer - 1.38 * 1.38).abs() < 0.1);
-    assert!((count(0.48, 2, 0.0, true) / summer - 1.5).abs() < 0.08);
+    assert!((count(0.46, 2, 0.0, true) / summer - 2f64.powf(0.32)).abs() < 0.08);
     assert_eq!(count(0.73, 0, 0.0, true), 0.0);
 }
 
@@ -343,9 +344,9 @@ fn nobody_waits_longer_for_a_broken_rail_than_it_takes_to_find_another_way() {
         seen = [seen[0] + r.faults[0], seen[1] + r.faults[1]];
         let most = 1.5 * f64::from(r.faults[0] + r.faults[1]);
         let persons = s.load[2].max(s.load[3]).max(s.load[5]);
-        // At most 24 hours of a day come into the closure of 16 hours and the factor of a worn line.
-        assert!(r.fault_hours <= most * persons * 2.0 / 1e6);
-        assert!(close(r.money.repair_faults, most / 1.5 * 0.02));
+        // The longest closure of the record has 100 hours.
+        assert!(r.fault_hours <= most * persons * 100.0 / 24.0 / 1e6);
+        assert!(close(r.money.repair_faults, most / 1.5 * 0.0025));
     }
     assert!(seen[1] > 50, "{seen:?}");
 }
@@ -411,8 +412,8 @@ fn bad_rules_are_refused() {
     assert!(bad("rounds = { value = 3", "rounds = { value = 0").contains("rounds"));
     assert!(
         bad(
-            "hours = { value = [3.0, 16.0]",
-            "hours = { value = [30.0, 16.0]"
+            "hours = { value = [0.1, 0.3,",
+            "hours = { value = [30.0, 0.3,"
         )
         .contains("hours")
     );

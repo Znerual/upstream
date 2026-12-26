@@ -81,7 +81,8 @@ pub struct FaultRules {
     pub buckles: Sourced<[f64; 4]>,
     pub buckles_per_k: Sourced<f64>,
     pub breaks_per_k: Sourced<f64>,
-    pub hours: Sourced<[f64; 2]>,
+    /// Least, shares of 10, 25, 50, 75 and 90 % of the closures that are shorter, and longest.
+    pub hours: Sourced<[f64; 7]>,
     pub wait_most: Sourced<f64>,
     pub cost_eur: Sourced<f64>,
 }
@@ -136,7 +137,7 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
             "condition: life_years must be positive and start a share",
         ),
         (
-            0.0 < r.faults.hours.value[0] && r.faults.hours.value[0] <= r.faults.hours.value[1],
+            0.0 < r.faults.hours.value[0] && r.faults.hours.value.is_sorted(),
             "faults.hours must be positive and rise",
         ),
     ];
