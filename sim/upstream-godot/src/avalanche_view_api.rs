@@ -8,6 +8,7 @@ use upstream_sim::avalanche::problem::{Behind, Problem};
 
 use crate::actions_api::UpstreamActions;
 use crate::avalanche_game::{Facts, NOT_OFFICIAL, SeasonDanger};
+use crate::avalanche_outlines;
 
 /// Names of the levels 1 to 4 on the European scale; level 4 stands for 4 and 5.
 pub const LEVELS: [&str; 4] = [
@@ -263,6 +264,29 @@ impl UpstreamActions {
             }
         });
         out
+    }
+
+    /// The warning regions as areas inside their outlines, on a display grid of `width` by `height` cells with `scale` texels a cell and side:
+    /// `texels` (row by row, position in `avalanche_regions` plus one, 0 outside) and `middles` (a point inside every region in display-grid cells,
+    /// infinite without one). Empty in a package without outlines.
+    #[func]
+    fn avalanche_region_areas(&self, width: i64, height: i64, scale: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let size = [width, height].map(|v| v.max(0) as usize);
+        let areas = self.avalanche_view(|facts, _| {
+            let regions = facts.names.len();
+            avalanche_outlines::areas(&facts.outlines, regions, size, scale.clamp(1, 8) as usize)
+        });
+        if let Some(a) = areas.flatten() {
+            d.set("texels", &PackedByteArray::from(a.texels));
+            let middles: PackedVector2Array = a
+                .middles
+                .iter()
+                .map(|m| m.map_or(Vector2::INF, |[x, y]| Vector2::new(x, y)))
+                .collect();
+            d.set("middles", &middles);
+        }
+        d
     }
 
     /// Transport links under avalanche paths, for information only (they close by the snow rule): `link` (name in the transport tables), `units` and the

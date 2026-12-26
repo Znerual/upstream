@@ -1774,7 +1774,7 @@ upstream_sim::snapshot! { Game {
 } }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use upstream_sim::{
         basin::{AquiferParams, BasinParams, UnitGeometry},
@@ -1936,7 +1936,7 @@ mod tests {
     }
 
     /// One link below the cell of [`avalanches`]; every day of the winter has a fair chance of an avalanche.
-    fn avalanche_release() -> upstream_sim::avalanche::release::Release {
+    pub(crate) fn avalanche_release() -> upstream_sim::avalanche::release::Release {
         use upstream_sim::avalanche::release::{FEATURES, Release, ReleaseParams};
         let weight = |f: &str| f64::from(u8::from(f == "snow_30d"));
         let params = ReleaseParams {

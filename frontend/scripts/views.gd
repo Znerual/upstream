@@ -29,6 +29,8 @@ const OVERLAYS := ["Weather of the season", "Avalanche danger", "Transport"]
 
 ## The regions in colour (`set_find`) changed; `by`: who colours the map ("search", "Economy").
 signal find_changed(by: String)
+## A click on the ground, in display-grid cells; infinite beside the map.
+signal ground_clicked(at: Vector2)
 
 const Style := preload("res://scripts/style.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
@@ -1087,7 +1089,7 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 ## states in the same way: `by` names who colours the map, with a `ramp` of its own; the last one wins, and only
 ## that one can end it (`find_changed` tells the others). A `ramp` of four colours is a scale of four steps, and
 ## `groups` the region that a unit counts to (from 0, below 0 none): a thin line runs between two of them (danger_map.gd).
-func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND, groups := PackedInt32Array()) -> void:
+func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND, areas: Texture2D = null) -> void:
 	if not on and by != _find_by:
 		return
 	var was := finding
@@ -1097,10 +1099,12 @@ func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, 
 		terrain_material.set_shader_parameter(["find_low", "find_mid", "find_high", "find_top"][i], ramp[i])
 	terrain_material.set_shader_parameter("find_steps", ramp.size() == 4)
 	terrain_material.set_shader_parameter("has_find", on)
+	terrain_material.set_shader_parameter("find_areas", areas)
+	terrain_material.set_shader_parameter("has_find_areas", areas != null)
 	if on:
 		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGBF)
 		for u in severity.size():
-			image.set_pixel(u, 0, Color(severity[u], float(unknown[u]), groups[u] + 1.0 if u < groups.size() else 0.0))  # ink: data
+			image.set_pixel(u, 0, Color(severity[u], float(unknown[u]), 0.0))  # ink: data
 		terrain_material.set_shader_parameter("find_units", ImageTexture.create_from_image(image))
 	if was != on:
 		_focus_selection()
@@ -1202,6 +1206,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			select_site(hit)
 		else:
 			select_unit(_pick(button.position))
+		ground_clicked.emit(Vector2(ground.x, ground.z))
 
 
 ## Point of the terrain surface under a screen position (marches the camera ray down);

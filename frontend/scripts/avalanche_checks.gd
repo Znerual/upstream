@@ -66,6 +66,10 @@ func _with_tables(actions) -> void:
 		_check(l["a"] >= -1 and l["a"] < n and l["b"] >= -1 and l["b"] < n and l["points"].size() > 1, "outline: " + str(l))
 	for r in n if not lines.is_empty() else 0:
 		_check(beside.has(r), "region %d without an outline" % r)
+	var areas: Dictionary = actions.avalanche_region_areas(608, 403, 1)
+	_check(areas.is_empty() == lines.is_empty(), "areas of the regions")
+	if not areas.is_empty():
+		_check(areas["texels"].size() == 608 * 403 and areas["middles"].size() == n, "raster of the regions")
 	var problems := {}
 	for i in 8:
 		_check(actions.advance_season(), actions.last_error())
