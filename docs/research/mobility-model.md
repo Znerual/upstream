@@ -240,3 +240,40 @@ Model of 2026-12-26 with the elasticity to train-km of section 8, recorded peopl
 - **N1.** The corridor grows by 37 % from 2010 to 2014, the other railway corridors of Vienna by 7 to 8 %: 30 points more.
 - **N3.** With the inputs of 2024 in every year the new line adds 71 % of the settled number in the first year, 84 % in the second, 91 % in the third.
 - **N2.** No published change of the travel time Wörgl to Innsbruck was found, only the statement that the new line relieves the old one. Without it there is no prediction; the test is not made unless one turns up.
+
+### 9.2 Result (counts read after the commit of 9.1)
+
+**N1 passes.** Cordon survey, persons on a working day into Vienna, 5 to 24 h, railway only (Planungsgemeinschaft Ost, 2014, table 19):
+
+| Corridor | 2008-10 | 2014 | Change |
+|---|---|---|---|
+| St. Pölten | 14,050 | 20,650 | +47 % |
+| Klosterneuburg, Stockerau, Mistelbach together (control) | 22,860 | 25,785 | +13 % |
+
+The change above the control is 34 points, or 4,800 persons in one direction and 9,600 in both. The model adds 10,245 (30 points): 1.07 times the record, inside the criterion of half to twice. The corridor Gänserndorf is no control, because its railway was not counted again.
+
+What the test does not show: the count is a working day and the model a mean day, which would put the ratio nearer to 1.2 to 1.3; the entry of the WESTbahn (December 2011) and the paid parking zones in western Vienna fall in the same years and are in the record, not in the model; the model puts nobody on the old line after the opening, while the survey still counts a third of the persons there (local stations that the network does not have).
+
+**N2 was not made**: neither a published change of the travel time nor a count was found.
+
+**N3 is open.** For the Lötschberg only two figures were found (7,600 persons a day before the opening, over 13,000 in 2017; BLS), for Tullnerfeld one (about 5,000 a day in 2018; ÖBB count in a thesis of TU Wien). Neither gives the first year. The predicted 71 % is untested.
+
+## 10. Austrian train runs and timetable: protocol (written before the files were downloaded)
+
+The owner allowed on 2026-12-26 the use of open data whose only condition is accepted terms. Known at this time are only the descriptions on the portal, not the period, the columns or any value.
+
+| File | Provider | Licence | Use |
+|---|---|---|---|
+| `mmtis_zugfahrten.zip`, "Zuglaufdaten", updated weekly | ÖBB-Infrastruktur AG | CC BY 3.0 AT | delays and cancellations by train |
+| `GTFS_Fahrplan_2027.zip` | ÖBB-Personenverkehr AG | CC BY 4.0 | travel time and trains by line |
+
+**Split.** If the runs cover more than 18 months, the first 60 % of the days are for the fit and the rest is the test. If they cover less, odd ISO weeks are for the fit and even weeks are the test. Intervals come from resampled weeks.
+
+| Question | Fit | Test | Criterion |
+|---|---|---|---|
+| D1: time by load, `rail_delay` (now 0.02, an estimate) | one constant on the fit days, over the lines of the network: mean delay added on a line against its share of the train paths in use | the test days | better than the present value in mean absolute error, and the sign of the slope repeats; else the estimate stays |
+| D2: snow, heat and cold on the railway (values of `transport.toml`) | **nothing**: the values belong to the freight model and come from other countries | all days | the Austrian value of each class with at least 20 line-days lies with its interval over the value in use; a miss is reported to the freight model |
+| D3: level of punctuality | nothing | all days | share of stops more than 5.5 minutes late against the condition report of 2025 (17.7 % long distance, 5.2 % local), within 3 points: a check that the file is read correctly |
+| D4: travel time by line in `links.csv` | nothing | timetable of 2027 | time within 10 % on the lines without a change of the infrastructure since 2024; the misses are listed. The base year stays 2024 |
+
+Not used for the growth of travel (section 8) and not for the Klimaticket test.
