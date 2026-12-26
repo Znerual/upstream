@@ -5,7 +5,9 @@
 //! cargo run --release -p upstream-game --example economy2_passengers -- path TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- time TRANSPORT
 //! ```
-//! TRANSPORT: the folder `transport/` of a package with the tables of `pipeline/passenger_tables.py`.
+//! cargo run --release -p upstream-game --example economy2_passengers -- history TRANSPORT RECORD
+//! TRANSPORT: the folder `transport/` of a package with the tables of `pipeline/passenger_tables.py`. RECORD: a table by year with
+//! people and real GDP per head against 2024, and the recorded person-km of car and railway, bn (empty where there is no record).
 
 use std::path::Path;
 use std::time::Instant;
@@ -245,6 +247,118 @@ fn path(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Travel with the recorded people, income, prices and trains, all together and with one term alone, against the recorded person-km.
+fn history(dir: &Path, record: &Path) -> Result<()> {
+    let text = read(record)?;
+    let number = |x: &str| x.parse::<f64>().ok();
+    let rows: Vec<Vec<Option<f64>>> = text
+        .lines()
+        .skip(1)
+        .map(|l| l.split(',').map(number).collect())
+        .collect();
+    let weather = LineWeather::default();
+    let play = |terms: [bool; 6]| -> Result<Vec<[f64; 2]>> {
+        let mut p = load(dir, true)?;
+        for h in &mut p.history {
+            for k in (0..3).filter(|k| !terms[2 + k]) {
+                h.1[k] = 1.0;
+            }
+        }
+        if !terms[5] {
+            p.network.lines.iter_mut().for_each(|l| l.opens = None);
+        }
+        let mut s = State::default();
+        let mut out = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
+            let of = |k: usize| row[k].unwrap_or(1.0);
+            let people = if terms[0] { of(1) } else { 1.0 };
+            let income = if terms[1] { of(2) } else { 1.0 };
+            let persons = |_: u32| people;
+            let mut km = [0.0; 2];
+            for season in 0..4 {
+                let n = 4 * i as i32 + season as i32;
+                let x = Input {
+                    year: of(0) as i32,
+                    season,
+                    number: n,
+                    seed: 1,
+                    people: &persons,
+                    jobs: &persons,
+                    income,
+                    gdp: people * income,
+                    closed: &[],
+                    slow: &[],
+                    weather: &weather,
+                };
+                let r = p.season(&mut s, &x);
+                (0..2).for_each(|m| km[m] += r.km[m] * 365.0 / 364.0);
+            }
+            out.push(km);
+        }
+        Ok(out)
+    };
+    let all = play([true; 6])?;
+    println!("year  car: model record  railway: model record");
+    for (row, m) in rows.iter().zip(&all) {
+        let show = |x: Option<f64>| x.map_or("     -".into(), |x| format!("{x:6.1}"));
+        println!(
+            "{:.0} {:6.1} {}   {:6.1} {}",
+            row[0].unwrap_or(0.0),
+            m[0],
+            show(row[4]),
+            m[1],
+            show(row[5])
+        );
+    }
+    let at = |y: i32| rows.iter().position(|r| r[0] == Some(f64::from(y)));
+    let spans = [
+        (0, 1996, 2007),
+        (0, 2012, 2017),
+        (0, 2017, 2024),
+        (1, 2004, 2007),
+        (1, 2008, 2015),
+        (1, 2015, 2019),
+        (1, 2019, 2024),
+    ];
+    let growth = |x: &[[f64; 2]], m: usize, a: i32, b: i32| {
+        100.0 * (x[at(b).unwrap()][m] / x[at(a).unwrap()][m] - 1.0)
+    };
+    print!("growth, %              ");
+    spans
+        .iter()
+        .for_each(|(m, a, b)| print!(" {} {a}-{b}", ["car", "rail"][*m]));
+    println!();
+    print!("record                 ");
+    for (m, a, b) in spans {
+        let of = |y: i32| rows[at(y).unwrap()][4 + m].unwrap();
+        print!(" {:13.1}", 100.0 * (of(b) / of(a) - 1.0));
+    }
+    println!();
+    let names = [
+        "people",
+        "income",
+        "fuel price",
+        "fares",
+        "trains",
+        "opened lines",
+    ];
+    let line = |name: &str, x: &[[f64; 2]]| {
+        print!("{name:23}");
+        spans
+            .iter()
+            .for_each(|(m, a, b)| print!(" {:13.1}", growth(x, *m, *a, *b)));
+        println!();
+    };
+    line("model", &all);
+    for (k, name) in names.iter().enumerate() {
+        line(
+            &format!("  only {name}"),
+            &play(std::array::from_fn(|i| i == k))?,
+        );
+    }
+    Ok(())
+}
+
 fn time(dir: &Path) -> Result<()> {
     let at = Instant::now();
     let p = load(dir, true)?;
@@ -295,6 +409,7 @@ fn main() -> Result<()> {
         ["experiments", dir] => experiments(Path::new(dir)),
         ["path", dir] => path(Path::new(dir)),
         ["time", dir] => time(Path::new(dir)),
-        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT".into()),
+        ["history", dir, record] => history(Path::new(dir), Path::new(record)),
+        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT, or history TRANSPORT RECORD".into()),
     }
 }

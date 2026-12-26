@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use super::csv::Csv;
 use super::transport::graph::Graph;
 use condition::{Damage, Fault, LineWeather, Money, Slow};
-use demand::{CAR, Matrix, Offer, Prices, TRAIN};
+use demand::{CAR, Matrix, Offer, Prices, TRAIN, TRANSIT};
 use network::{Line, Network, RAIL, ROAD, Use, Ways};
 use rules::PassengerRules;
 use upstream_sim::population::interpolate;
@@ -44,7 +44,7 @@ pub struct Passengers {
     pub network: Network,
     pub matrix: Matrix,
     /// Year, real price of fuel, real fares, passenger train-km; against the base year.
-    history: Vec<(f64, [f64; 3])>,
+    pub history: Vec<(f64, [f64; 3])>,
     /// Line, unit and km in the open.
     units: Vec<(usize, u32, f64)>,
     /// State of every node, 0 for none.
@@ -514,6 +514,11 @@ impl Passengers {
             })
             .collect();
         let mut felt = s.felt.clone();
+        // More trains in the country draw more travellers than the shorter waiting on the lines explains: later and earlier trains, more stops.
+        let service = s
+            .trains
+            .max(1e-9)
+            .powf(-d.service.get() / d.elasticity.get());
         let mut out = None;
         for _ in 0..self.rules.supply.rounds.get() {
             let cost = self.costs(&known, &felt, s.prices, s.trains);
@@ -521,6 +526,7 @@ impl Passengers {
             let mut reach = Vec::with_capacity(cost.len());
             let cells = self.matrix.cells.iter().zip(&self.base_cost);
             for ((t, (c, before)), now) in grown.iter().zip(cells).zip(&cost) {
+                let now = &[now[CAR], now[TRAIN] * service, now[TRANSIT]];
                 let (t, x) = demand::respond(t, before, now, self.first[c.market], d);
                 trips.push(t);
                 reach.push(x);

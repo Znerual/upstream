@@ -30,6 +30,7 @@ pub struct DemandRules {
     pub occupants: Sourced<[f64; 3]>,
     pub car_eur_km: Sourced<f64>,
     pub fare_eur_km: Sourced<f64>,
+    pub service: Sourced<f64>,
     pub usable: Sourced<f64>,
     pub elsewhere: Sourced<f64>,
     pub adjust_per_year: Sourced<f64>,

@@ -14,6 +14,7 @@ value_of_time = { value = [14.0, 10.0, 15.0], status = "published", source = "EU
 occupants = { value = [1.1, 1.45, 1.6], status = "estimated", source = "Persons in a car by market; mean 1.40 of Oesterreich unterwegs 2013/14." }
 car_eur_km = { value = 0.11, status = "estimated", source = "Fuel for one car-km in 2024 (7 l at 1.57 EUR)." }
 fare_eur_km = { value = 0.09, status = "estimated", source = "Mean fare for a km with commuter and season tickets." }
+service = { value = 0.67, status = "published", source = "Elasticity of railway travel to the train-km of the country, beside the shorter waiting (which gives another 0.08): 0.75 in the mean of three studies in Paulley et al. 2006, table 4. That is a short-run figure; no long-run one is given." }
 usable = { value = 1.5, status = "game design", source = "Pairs whose railway takes at most this many times the car time give the share of a first railway." }
 elsewhere = { value = 3.0, status = "game design", source = "Railway trips of the base year on a pair whose way in the network takes more than this many times the car time ride on lines that the network does not have (docs/research/mobility-model.md, section 7)." }
 adjust_per_year = { value = 0.5, status = "game design", source = "Share of the remaining reaction to a new cost that happens in a year; not used in the test on natural experiments." }
