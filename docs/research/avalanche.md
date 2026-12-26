@@ -1044,3 +1044,24 @@ Regions that reach level 4 in a winter: 96, 121 and 104 against 93, 107 and 89 i
 **Limits of the test.** These winters have now been used three times, and the days after a storm were named as a fault because they were seen in them. The winters are kept out of every fit, but they are not blind. A blind test needs new winters: ratings of all states for January to May 2024 exist, the weather of the game ends in December 2023.
 
 **In the game**, record 1994 to 2023, days per region and winter at levels 1 to 4: 54, 69, 54, 4.8 against 53, 69, 54, 4.9 with the law before; on average 103 regions reach level 4 in a winter, before 101. The level changes on 5.8 % of the region days. The Rust model gives the same levels as the script on all 769,720 region days.
+
+## 23. Common trigger of damages: effect on campaigns
+
+Passive campaigns of Austria from 1950 to 2100, seeds 1 to 3, switch `damage` off and on (`examples/avalanche_campaign.rs`). Player's units; every damage costs 0.4 million EUR. Mean of the three seeds:
+
+| Period | Triggers, present | Common | Damages, present | Common | Cost, present, million EUR | Common |
+|---|---|---|---|---|---|---|
+| 1950 to 1974 | 8,504 | 8,715 | 42 | 44 | 16.9 | 17.5 |
+| 1975 to 1999 | 12,126 | 13,322 | 63 | 74 | 25.1 | 29.7 |
+| 2000 to 2024 | 9,473 | 9,809 | 49 | 54 | 19.7 | 21.5 |
+| 2025 to 2049 | 10,813 | 11,412 | 62 | 66 | 24.8 | 26.4 |
+| 2050 to 2074 | 7,480 | 8,048 | 32 | 36 | 12.7 | 14.3 |
+| 2075 to 2099 | 7,920 | 8,460 | 43 | 47 | 17.2 | 18.8 |
+| All, with 2100 | 56,584 | 60,139 (**+6 %**) | 291 | 321 (**+10 %**) | 117 | 129 |
+| Seeds 1, 2, 3 | the same in each | 60,145, 60,135, 60,136 | 282, 307, 285 | 307, 339, 318 | 113, 123, 114 | 123, 136, 127 |
+
+- The effect is small: 0.85 instead of 0.77 million EUR a year. The triggers explain 6 of the 10 % more damages; the rest is within the scatter of the draws.
+- The seeds share the weather, so they show the scatter of the draws only, not of the climate.
+- The campaigns ran with the law of section 20. The law of section 22 changes the level on 5.8 % of the region days and the days at level 3 or more hardly (59.1 against 58.8 per region and winter), so they were not repeated.
+
+**Recommendation: leave the switch off.** The second criterion failed, and the gain is 2.4 points of the recorded events. What speaks for the rule is that no damage contradicts the map.
