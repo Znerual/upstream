@@ -20,6 +20,14 @@ def test_a_table_varies_its_base(tmp_path):
     assert "base" not in config
 
 
+def test_forcing_without_the_height_of_the_covered_part_is_rebuilt(tmp_path):
+    path = tmp_path / "forcing.json"
+    assert not bc.elevation_stale(path)
+    for text, stale in [("{}", True), ('{"covered_elevation_m": null}', True), ('{"covered_elevation_m": [1.5]}', False)]:
+        path.write_text(text)
+        assert bc.elevation_stale(path) == stale
+
+
 def make_country(root: pathlib.Path, name: str, shared_from: str):
     country = object.__new__(bc.Country)
     country.config = {"grid": {"unit_blocks": 25, "shared_from": shared_from}}

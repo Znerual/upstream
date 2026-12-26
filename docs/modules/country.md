@@ -331,13 +331,18 @@ the regionalisation and shows in the water balance of the validation gauges.
   calibrated: the two datasets never cover the same cells, but the 33 units on the border have a mean over each; every
   HYRAS unit takes the monthly linear scaling (precipitation ratio, temperature shift) fitted on the pooled border units
   within 50 km over 1961-1990 (`--gridded-2-match-km`, `climate::border_scaling`). Mean factor 1.045 (0.88 to 1.15 per
-  unit), maximum temperature -0.49 C. Humidity, radiation and wind of the German units come from ERA5-Land, as for the
+  unit), maximum temperature +0.04 C (-0.49 C until 2026-12-26, when the two sides of a border unit were compared at
+  different heights). Humidity, radiation and wind of the German units come from ERA5-Land, as for the
   Austrian units and the donor calibrations (`second_gridded_humidity_radiation = false`; HYRAS humidity and radiation
   are available with `--gridded-2-humidity-radiation 1`).
 - The remaining units with less than half their area covered by gridded data (Czech, Slovak, Hungarian, Slovenian,
   Italian and Swiss units) use the reanalysis for the whole period, with the monthly linear scaling of the nearest unit
   that has gridded coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the best local
   estimate). The nearest gridded unit can lie far away (the Svratka); the scaling there is a known weakness.
+- Height of the covered part (2026-12-26, `--elevation-raster`, entry 2026-12-26-11): temperatures of units that a gridded
+  source covers in part are moved from the mean height of the covered cells to that of the unit, by the monthly gradient
+  of the complete units within 75 km; the border units of the matching and the shift of the units on reanalysis likewise.
+  `forcing.json` lists `covered_elevation_m`; the step `climate` rebuilds a package without it.
 - Precipitation day (2026-12-18, `[climate] rain_day_start = 7` in region.toml, `upstream-cli forcing --rain-day-start`).
   SPARTACUS sums the precipitation from 07:00 CET to 07:00 CET of the next day and dates the sum with the first day
   (`cell_methods`: "time: sum (7:00 CET to 7:00 CET day+1)"); HYRAS-DE does the same (06 to 06 UTC). The gauges' daily
