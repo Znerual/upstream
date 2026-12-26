@@ -164,22 +164,24 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 
 ### Figures the views may quote
 
-The only place to quote from; a change of the law changes this table. Model: the law of validation 2026-12-26-01 (in main since d7eedabd). Bulletins: the highest level of the warning services by region and day, November to April, **November 2021 to December 2023**, 37,371 region days. Level 4 stands for 4 and 5.
+The only place to quote from; a change of the law or of the weather changes this table. Model: the law of validation 2026-12-26-01 on the package with corrected temperatures (validation 2026-12-26-11 and -37). Bulletins: the highest level of the warning services by region and day, November to April, **November 2021 to December 2023**, 37,371 region days. Level 4 stands for 4 and 5.
 
-| Figure | Model | Bulletins |
-|---|---|---|
-| Region days with the same level | 56.2 % | |
-| Region days at most one level apart | 97.8 % | |
-| Region days at level 4 | **3.1 %** | **2.5 %** |
-| Days at level 4 of the bulletins that the model finds | 71 % | |
-| Days at level 4 of the model on which the bulletin is lower | 43 % | |
-| Region days at level 4, Lower and Upper Austria together | 5.7 % | 2.1 % |
-| the same, Lower Austria; Upper Austria | 4.2 %; 6.5 % | 1.0 %; 2.7 % |
-| the same, Tyrol | 3.2 % | 3.9 % |
-| Regions at level 4 on 4 February 2023, of 140 | **108** | **90** |
-| the same, Lower Austria (6 regions); Upper Austria (9) | 6; 9 | 1; 8 |
-| the same, Styria (27); Tyrol (40) | 24; 32 | 14; 36 |
-| Regions that reach level 4 in the winter 2022/23 | 121 | 107 |
+| Figure | Model | Bulletins | Model, package before the correction |
+|---|---|---|---|
+| Region days with the same level | 56.2 % | | 56.2 % |
+| Region days at most one level apart | 97.8 % | | 97.8 % |
+| Region days at level 4 | **3.1 %** | **2.5 %** | 3.1 % |
+| Days at level 4 of the bulletins that the model finds | 71 % | | 71 % |
+| Days at level 4 of the model on which the bulletin is lower | 43 % | | 43 % |
+| Region days at level 4, Lower and Upper Austria together | 5.7 % | 2.1 % | 5.7 % |
+| the same, Lower Austria; Upper Austria | 4.2 %; 6.5 % | 1.0 %; 2.7 % | the same |
+| the same, Tyrol | 3.3 % | 3.9 % | 3.2 % |
+| Regions at level 4 on 4 February 2023, of 140 | **109** | **90** | 108 |
+| the same, Lower Austria (6 regions); Upper Austria (9) | 6; 9 | 1; 8 | the same |
+| the same, Styria (27); Tyrol (40) | 24; 32 | 14; 36 | the same |
+| Regions that reach level 4 in the winter 2022/23 | 122 | 107 | 121 |
+
+**Blind test, January to April 2024** (validation 2026-12-26-36), 15,893 region days in a mild half winter, never used before: the same level on **55 %**, at most one level apart on 98 %, level 4 on 0.5 % in the model and in the bulletins, but only 24 of 81 days at level 4 on the right region and day (30 %; 69 % false alarms). "About 56 %" for the past winters may stay; nothing in the test supports a higher figure, and no view may say that level 4 is found reliably.
 
 Conditions: always with "simulated, no official bulletin"; as figures of these winters, not as a quality in general, because they were also used to find the faults of the law; the ratings by region themselves must not be shown (licence). The former figures 3.6 %, 70 %, 51 % and 105 regions belong to the law before and are out of date.
 
@@ -207,7 +209,7 @@ There are levels from November to April only: in September, October and May the 
 
 ## 6. Tests
 
-The next test of the level is ready and waits for the weather of 2024: `pipeline/avalanche_blind.py`, protocol and request in section 24 of the research.
+The blind test on January to April 2024 was made once, on 2026-12-26 (`pipeline/avalanche_blind.py`, section 24 of the research). The script stops with a package built after the correction of the temperatures, because its frozen levels belong to the package before.
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and
 Yamanoi and Endo (2002); radiation against example 8 of FAO-56; a season in one call and in single days, and a restored model, give the same bits; the
@@ -222,6 +224,7 @@ basin is identical with and without the model. Release: the return period of a G
 - The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
 - Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 71 % of its region days, with 43 % false alarms. It is too frequent (3.1 against 2.5 % of the region days), most of all in **Lower and Upper Austria** (5.7 against 2.1 %): the drift there is far larger than where the law was fitted, and the law does not know what snowfall a region is used to. A correction failed its test (section 22).
+- **Blind test, January to April 2024:** 55 % of the region days have the same level, as many as with the law before; level 4 is found on 30 % of its few days. Level 3 is too frequent there, 25 against 15 % of the region days.
 - On the first day on which the bulletin leaves level 4, 18 % of the regions stay at it. In Tyrol 60 % of the days at level 4 are found.
 - The law follows the present practice of the services. The bulletins of the 1990s gave the levels 3 and 4 more often, so in winters before about 2006 the level is lower than the bulletin was.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.

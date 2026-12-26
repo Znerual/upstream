@@ -1138,7 +1138,7 @@ The weather of ERA5-Land and SPARTACUS for 2024 has arrived as requested. Since 
 |---|---|---|
 | Laws, criteria, thresholds, ratings, period | yes, by hash or in the script | |
 | Weather and model | "If the model has changed by then, the test runs from the commit of this protocol": the uncorrected weather, with the frozen levels of November and December 2023 as proof | a run on the corrected weather is not foreseen |
-| The old package | | that it no longer exists; it is rebuilt from the raw data with the program of 97bec787 and accepted only when the frozen levels come out without a difference |
+| The old package | | that it no longer lies in the working copies; it is rebuilt from the raw data with the program of 97bec787 and accepted only when the frozen levels come out without a difference |
 
 **The verdict comes from the first run:**
 
@@ -1146,3 +1146,47 @@ The weather of ERA5-Land and SPARTACUS for 2024 has arrived as requested. Since 
 2. *Second run, for information.* The same laws and criteria on the weather of the game as it is now. The monthly shift of the temperatures, new package minus old, is added to the units with SPARTACUS; the units abroad (0.9 % of the release terrain) stay as in the first run. It decides nothing. Where it differs from the first, both are reported.
 
 Whatever comes out, no law is changed in this round, and the winter 2023/24 is spent as a test.
+
+### Results
+
+**Law of section 22: undecided. Candidate for the northern rim: not confirmed.** Run once, on 2026-12-26. The old package was not rebuilt after all: main holds a copy from before the correction (`data/backup-before-forcing-fix-2026-12-26/export-austria`), and with it all checks of the frozen script pass: December 2023 agrees in 446 units on 29 days without a difference, the levels of November and December 2023 on all 8,540 region days, the frozen law on all 25,480.
+
+15,893 region days with a rating. The high levels were rare: the bulletins have 81 region days at level 4, against 942 from November 2021 to December 2023, and none in Upper and Lower Austria, Styria or Vorarlberg. So six of the ten criteria could not be judged: three ask for 100 days at level 4, three for level 4 at the rim.
+
+| Merged against the law before | Before | Merged | Criterion | |
+|---|---|---|---|---|
+| Same level | 54.9 % (8,722 days) | 54.9 % (8,723 days) | at most 0.5 points lower | met |
+| False alarms at level 4 | 75 % (83 of 110) | 69 % (54 of 78) | not more; needs 100 days at level 4 | not judged |
+| Days at level 4 found | 33 % (27 of 81) | 30 % (24 of 81) | at most 3 points fewer; needs 100 | not judged; **would have failed** (3.7 points) |
+| Regions kept at 4 on the first day on which the bulletin leaves it (60) | 47 % | 15 % | at least 3 points fewer | met |
+
+| Candidate against merged | Merged | Candidate | Criterion | |
+|---|---|---|---|---|
+| Rim: distance of the share at level 4 from the bulletins | 0.2 points | 0.3 points | a third smaller; needs an excess above 0.5 points | not judged |
+| the same in the samples | | nearer in 0 % | at least 90 % | not judged |
+| Rim: days at level 4 found | | | at least 80 %; needs 15 days | not judged, there were none |
+| All regions, same level | 54.9 % | 52.8 % | at most 0.5 points lower | **failed** |
+| All regions, days at level 4 found | 30 % | 32 % | at most 3 points fewer; needs 100 | not judged |
+| Styria, same level | 54.8 % | 50.8 % | at most 1 point lower | **failed** |
+
+**What it says**
+
+- *After a storm* the law of section 22 is better on data never seen: 15 instead of 47 % of the regions stay at level 4 too long. This is the only improvement of section 22 that is confirmed.
+- *The same level* is no better than before: one region day of 15,893. The gain of 0.3 points in section 22 was not found again.
+- *Level 4* has the right frequency (0.5 % in both) on the wrong days and regions: 24 of 81 found.
+- *The rim* shows no excess of level 4 in this half winter (about 3 region days in the model, none in the bulletins). The fault of section 22 can be neither confirmed nor denied, and the candidate is refuted by what it does elsewhere.
+- *Level 3 is too frequent:* levels 1 to 4 on 24, 51, 25 and 0.5 % of the region days, in the bulletins 26, 59, 15 and 0.5 %. Not part of the protocol, seen afterwards. April is worst (same level 44 %, March 65 %).
+
+| By state, merged | Region days | Same level | At level 4: model; bulletin |
+|---|---|---|---|
+| Carinthia | 3,353 | 52.7 % | 0.9; 0.7 % |
+| Lower Austria | 382 | 66.5 % | 0.3; 0 % |
+| Upper Austria | 880 | 48.9 % | 0.2; 0 % |
+| Salzburg | 2,497 | 57.8 % | 0.3; 0.5 % |
+| Styria | 2,854 | 54.8 % | 0.0; 0 % |
+| Tyrol | 4,840 | 54.0 % | 0.7; 0.9 % |
+| Vorarlberg | 1,087 | 59.8 % | 0.2; 0 % |
+
+**Second run, corrected weather, for information.** The same verdicts, criterion by criterion. 118 of 16,940 levels differ (0.7 %). Same level: before 54.6, merged 54.7, candidate 52.5 %. Merged: 30 % of the days at level 4 found, 70 % false alarms, 18 % of the regions kept too long (before 47 %). In 2023 the correction is a constant shift by unit and month, so the way of the second run is exact for the units with SPARTACUS.
+
+**Decision.** By the protocol the present law stays. No law is changed in this round. The winter 2023/24 is spent as a test.
