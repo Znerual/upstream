@@ -1824,6 +1824,22 @@ msgid "The level itself closes nothing, but avalanches of the same snow model ca
 msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
+msgid "The level closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
+msgstr "Die Stufe sperrt keine Straße und keine Bahnstrecke; Sperren folgen im Spiel einer eigenen Regel. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+
+#: frontend/scripts/danger_panel.gd
+msgid "The level closes no line. From level 3 on, avalanches can damage works. The level matches the official bulletins on about 56 % of days."
+msgstr "Die Stufe sperrt nichts. Ab Stufe 3 können Lawinen Anlagen beschädigen. Die Stufe stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
+msgstr "Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Avalanches of the same snow model can close lines and, from level 3 on, damage works. The level matches the official bulletins on about 56 % of days."
+msgstr "Lawinen desselben Schneemodells können Strecken sperren und ab Stufe 3 Anlagen beschädigen. Die Stufe stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+
+#: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
 msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
 

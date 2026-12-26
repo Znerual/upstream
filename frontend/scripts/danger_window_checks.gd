@@ -121,13 +121,24 @@ func run(p_cases) -> void:
 	layer.refresh()
 	_check(_has(_words(layer), DangerPanel.SHORT_HISTORY), "danger: a season that begins without its snow")
 	await cases._walk(main, "danger, short history")
-	# With avalanches that close lines the panel no longer says that the model closes none.
-	made.release = true
+	# The panel says what the level does in this game: by the switches nothing, closures, damages or both.
+	var long := [DangerPanel.NO_EFFECT, DangerPanel.NO_EFFECT_RELEASE, DangerPanel.NO_EFFECT_DAMAGE, DangerPanel.NO_EFFECT_BOTH]
+	var short := [DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE, DangerPanel.IN_SHORT_DAMAGE, DangerPanel.IN_SHORT_BOTH]
+	made.short = false
+	layer.levels.clear()  # reads the season anew, without the line on the short history
 	layer.refresh()
-	await cases._walk(main, "danger, release")
-	_check(_has(_words(layer), DangerPanel.NO_EFFECT_RELEASE) and not _has(_words(layer), DangerPanel.NO_EFFECT), "danger: the panel in a game whose avalanches close lines")
-	made.release = false
-	layer.refresh()
+	for detailed in [false, true]:
+		layer._content.detailed = detailed
+		for effect in [1, 2, 3, 0]:
+			made.release = effect & 1 != 0
+			made.damage = effect & 2 != 0
+			for r in [-1, 0]:
+				layer.select(r)
+				await cases._walk(main, "danger, effect %d, details %s, region %d" % [effect, detailed, r])
+				var texts: Array = long if detailed else short
+				_check(range(4).all(func(i): return _has(_words(layer), texts[i]) == (i == effect)), "danger: what the level does, effect %d, details %s" % [effect, detailed])
+				_check(detailed or layer._panel.size.y <= LOW, "danger: the folded panel is %.0f px high, effect %d" % [layer._panel.size.y, effect])
+	layer.select(-1)
 	layer.set_quiet(true)
 	_check(not layer._panel.visible, "danger: the panel stays while something is built")
 	layer.set_quiet(false)
@@ -162,10 +173,10 @@ func _figures() -> void:
 		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
 		return
 	var share := "about %.0f %% of days" % float(same[0])
-	for text in [DangerPanel.SKILL, DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE]:
+	for text in [DangerPanel.SKILL, DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE, DangerPanel.IN_SHORT_DAMAGE, DangerPanel.IN_SHORT_BOTH]:
 		_check(text.contains(share), "danger: \"%s\" does not say %s" % [text, share])
 	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
-	_check(rules.count(share) == 2, "danger: the page Why does not say %s" % share)
+	_check(rules.count(share) == 4, "danger: the page Why does not say %s" % share)
 	for part in ["on %s of the days" % high[0], "against %s in" % high[1], "to all %s regions of Lower Austria, the bulletin to %s." % [lower[0].get_slice(";", 0), lower[1].get_slice(";", 0)]]:
 		_check(DangerPanel.HIGH_TOO_OFTEN.contains(part), "danger: the details do not say \"%s\"" % part)
 
@@ -225,6 +236,7 @@ class MadeLevels:
 	var empty := false
 	var short := false
 	var release := false
+	var damage := false
 	var grid := Vector2i.ZERO  # the regions are strips of it from west to east; empty: a package without outlines
 	var read := 0
 	var _units := 0
@@ -245,6 +257,9 @@ class MadeLevels:
 
 	func avalanches_close_lines() -> bool:
 		return release
+
+	func avalanches_damage_works() -> bool:
+		return damage
 
 	func avalanche_on() -> bool:
 		return true

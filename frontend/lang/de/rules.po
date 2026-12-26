@@ -1792,6 +1792,14 @@ msgid "The level matches the official bulletins of past winters on about 56 % of
 msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke; Sperren folgen im Spiel einer eigenen Regel. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+
+#: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 56 % of days. Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+
+#: regions/common/explain.toml
 msgid "Days of the season with level 4 in a region"
 msgstr "Tage der Jahreszeit mit Stufe 4 in einer Region"
 

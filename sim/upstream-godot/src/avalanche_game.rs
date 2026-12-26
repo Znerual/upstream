@@ -382,6 +382,11 @@ impl Game {
         self.avalanche_release.is_some()
     }
 
+    /// Whether the avalanches that damage works follow the danger level in place of the daily rule of the hazards.
+    pub fn has_avalanche_damage(&self) -> bool {
+        self.avalanche_damage.is_some()
+    }
+
     /// Keeps the weather of a day of the season for [`Game::run_avalanches`]; `adjust` holds the effects of the land use on it, as in
     /// [`crate::package::Package::forcing_adjusted`].
     pub(crate) fn book_avalanche_weather(&mut self, day: usize, adjust: Option<&[LocalAdjust]>) {
