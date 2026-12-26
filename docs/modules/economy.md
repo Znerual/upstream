@@ -26,7 +26,7 @@ A new run has the model when all three hold:
 
 **What the default turns on**: all eleven couplings of section 8, that is GDP, losses in the supply chains, firms, industrial water, electricity, the levy, the costs of the water fund and of the
 player's works, prices, migration and employment, with the trend of the Ageing Report and crises. This is the configuration "economy" of the campaigns of the validation entries 2026-12-23-19 and 2026-12-25-01, with the irrigated farming of entry
-2026-12-25-20. `electricity` changes nothing without the hourly balance. Since entry 2026-12-25-09 the default also holds the firm network (`firm_network = true`: `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `chains.capacity_bound`) and the two tables of the solver,
+2026-12-25-20. `electricity` changes nothing without the hourly balance. Since entry 2026-12-26-22 (evidence: 2026-12-25-09) the default also holds the firm network (`firm_network = true`: `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `chains.capacity_bound`) and the two tables of the solver,
 `shocks.critical_by_rating` and `shocks.stock_by_materials`. **Off** stay the hourly balance, outages, the share market, the news, `foreign.events` and `shocks.stock_by_product` (test `the_default_is_the_measured_configuration`).
 
 **Saves** keep what they were made with: section 8, "Save".
@@ -39,7 +39,7 @@ player's works, prices, migration and employment, with the trend of the Ageing R
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
 **Firm network.** `firm_network = true` in the same file of the region turns on the synthetic links between firms (section 6b) as one
-set: `chains.enabled`, `chains.share_by_link`, `chains.slow_links` and `chains.capacity_bound`. It is on for Austria (entry 2026-12-25-09), it needs the model, and it is illustrative, not
+set: `chains.enabled`, `chains.share_by_link`, `chains.slow_links` and `chains.capacity_bound`. It is on for Austria (entry 2026-12-26-22), it needs the model, and it is illustrative, not
 calibrated. The rules of the solver (`shocks.critical_by_rating`, `shocks.stock_by_materials`, `shocks.stock_by_product`) are not part of it; a `[replace]` table of the region sets them.
 
 | Table | Content | Made by |
@@ -524,7 +524,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - Named real firms can fail in the simulation, for example Österreichische Post in 2068 in a campaign with seed 1. The interface marks every real name "(simulated)" and gives no reason for the failure, but the sentence still names a real company. This belongs to flag 26 of
   `CREDITS.md`: before a public release the owner decides between real and generated names (`firms.names = "generated"`).
 - A closure of imports hits every user of the product alike and after the stocks at once; the record of 2021 (vehicles down, electronics up) is not reproduced, and the size and frequency of closures are not estimated (section 3c). Imports for final demand do not fall with a closure. The partner shares of imports and exports are those of the country in every state.
-- Firm-to-firm links are synthetic (section 6b; on for Austria since entry 2026-12-25-09): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths, and with a change of suppliers as slow as the turnover of links between firms above about two thirds (`chains.slow_links`, off). The time a firm needs to replace a failed supplier has no reviewed source, and the stock of an input is one value for all goods: stocks by industry exist (`shocks.stock_by_product`) but cannot be used without knowing which inputs stop an industry, and with shares by link the factor of a single failure runs from 1.4 to 1.0 between 20 and 45 days of stock. One failed firm per product is followed.
+- Firm-to-firm links are synthetic (section 6b; on for Austria since entry 2026-12-26-22): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths, and with a change of suppliers as slow as the turnover of links between firms above about two thirds (`chains.slow_links`, off). The time a firm needs to replace a failed supplier has no reviewed source, and the stock of an input is one value for all goods: stocks by industry exist (`shocks.stock_by_product`) but cannot be used without knowing which inputs stop an industry, and with shares by link the factor of a single failure runs from 1.4 to 1.0 between 20 and 45 days of stock. One failed firm per product is followed.
 
 ## 11. Decisions of 2026-12-23 and phase 2
 
