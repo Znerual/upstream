@@ -326,7 +326,7 @@ The days a line is closed by a break or buckle were not found.
 | Snow, short obstruction | railway | day after over 30 cm | closed | | the same | F: 0.007 per km [0, 0.018] |
 | Snow | main road, lorries | 1 to 5 cm | 1.00 [0.99, 1.00] | 0.96 | 1 | speed T; capacity L (Agarwal et al. 2005) |
 | Snow | main road, lorries | 5 to 15 cm | **0.99** [0.98, 0.99] | 0.89 to 0.91 | 2 | the same |
-| Snow | main road, lorries | over 15 cm | 0.95 [0.90, 0.98] | 0.78 | 2 | speed F, 4 station-days, interval E |
+| Snow | main road, lorries | over 15 cm | 0.95 [0.90, 0.98] | 0.78 | 2 | speed **E**: 4 station-days |
 | Snow | main road, cars | 5 to 15 cm | 0.97 [0.96, 0.98] | as above | 2 | speed T |
 | Snow | state road, pass | all | your values | your values | | L only; no record found |
 | Heat | railway | 32 to 34 °C | 0.98 [0.95, 1.00] | 0.99 [0.97, 1.00] | 1 | C; middle of Switzerland and Germany |
@@ -368,6 +368,58 @@ If single trains cannot be given: by day and line section the number of trains p
 **To ASFINAG:** hourly mean speed and number of light and heavy vehicles by counting station, 2018 to 2026; the archive of traffic messages with section, begin, end and cause; bans and chain duties for lorries with begin and end.
 
 **In every request:** may derived numbers (shares and days by class of weather) be published in a freely distributed game with the source named?
+
+### 5.8 Use in the freight model
+
+Answers to the points where the table of 5.5 does not fit a model with restrictions of some hours and no memory. Kinds of evidence as in 5.5.
+
+**Values per affected hours.** The table gives means of a whole day. A restriction of `H` hours that loses the same time needs
+`speed_H = 1 / (1 + (1 / speed - 1) x 24 / H)` and `capacity_H = 1 - (1 - capacity) x 24 / H`. This assumes traffic spread evenly over the day (**C**). For `H` = 16:
+
+| Railway, new snow in a day | speed, day | speed, 16 h | capacity, day | capacity, 16 h |
+|---|---|---|---|---|
+| 1 to 5 cm | 0.99 | 0.985 | 1.00 | 1.00 |
+| 5 to 15 cm | 0.98 | 0.970 | 0.99 | 0.985 |
+| 15 to 30 cm | 0.97 | 0.956 | 0.98 | 0.970 |
+| over 30 cm | 0.91 | 0.871 | 0.95 | 0.925 |
+
+Lorries on main roads with 5 to 15 cm: 0.988 for the day, 0.982 for 16 hours. The road values of Agarwal et al. are values of the hours with snowfall already and must not be converted. Heat and cold are values of the day and hold for 24 hours.
+
+**Second and third day, least rule.** One restriction from the day of the snowfall to the end of the next day, with one value for both days; more snow starts it anew.
+
+| Railway | Day 0, day 1 in the record | One value for 48 hours | Third day |
+|---|---|---|---|
+| 5 to 15 cm | 0.980, 0.985 (freight, Finland) | 0.98 | 0.994: leave out |
+| 15 to 30 cm | delay 0.70, 0.63 min | 0.97 | delay 0.52 min: leave out, or keep 0.98 |
+| over 30 cm | 0.91, **0.87** | **0.89** | 0.97 |
+
+So over 30 cm needs no curve: the mean of the two days holds the whole loss, and only its order within two days is lost, which a season does not show. A fade-out would be wrong, because the second day is the worse one. Main roads behave the same (lorries 0.988 and 0.986): 48 hours with 0.99. With 48 hours the conversion to `H` hours is not needed.
+
+**Short obstructions, railway.** Chance per km in the open: 0.003 [0.001, 0.005] after 15 to 30 cm and 0.007 [0, 0.018] after more than 30 cm, once for a snowfall, 3 to 16 hours, log-uniform (its median is 6.9 hours, the record has 7). In the record they lie on the day after; without a memory they may be drawn on the day itself, one day early. **F**, and the interval of the upper class holds zero.
+**Roads need a value of their own.** The record has no closed day in 171 Finnish station-days with 5 cm and more, nearly all below 15 cm. It says nothing on deep snow, so the present 0.003 for roads stays the freight model's estimate (**E**) and must not cite this record.
+
+**Which snow.** The Swiss classes use the new snow of a day on a measuring board (`hns000d0`). The Finnish classes use the rise of the snow depth from one day to the next, which is smaller because snow settles. At the same stations, cm for a mm of precipitation (sums, days with at least 1 mm; script `base/cm.py`):
+
+| | 1 to 5 cm | 5 to 15 cm | 15 to 30 cm | over 30 cm | all days with a maximum below 0 °C |
+|---|---|---|---|---|---|
+| Switzerland, new snow | 0.38 | 0.81 | 1.07 | 1.23 | **1.17** |
+| Finland, rise in depth | 0.66 | 1.00 | 1.17 | 6 days only | **0.84** |
+| Switzerland, rise in depth for a cm of new snow | 0.28 | 0.73 | 0.82 | 0.85 | |
+
+The classes are chosen by their snow, so the columns by class are biased upwards at the top and hold rain at the bottom; the last column is the fair one. **1 cm for a mm lies between both measures and can stay.** Strictly, the Swiss limits of 15 and 30 cm are reached at about 13 and 26 mm, the Finnish limit of 5 cm at about 6 mm.
+
+**Lorries with more than 15 cm: 0.95 is an estimate (E).** It rests on four station-days. The freight model should mark it `estimated`.
+
+**Heat and cold: variable and limits.** The records use the daily maximum and the daily minimum of the air at 2 m, at stations at the height of the line. The game has the daily mean of a unit. The passenger model does this, and the freight model can take the same (`condition.rs`, `[weather]` in `passengers.toml`):
+
+1. Bring the mean to the height of the line with 6.5 K for 1,000 m. The freight graph knows the height of each part, which is better than the fixed 300 m that the passenger model uses until then.
+2. Maximum = mean + 6.5 K, minimum = mean - 5.5 K on extreme days (**E**).
+3. Maximum from 32 °C: 0.98 and 0.99; from 34 °C: 0.97 and 0.98. Minimum up to -15 °C: 0.99 and 0.98; -20 °C: 0.99 and 0.95; -25 °C: 0.98 and 0.92. Railways only.
+
+So the limits on the daily mean at the line are 25.5 and 27.5 °C, and -9.5, -14.5 and -19.5 °C.
+
+**Storm should wait.** (1) The slower running with gusts did not repeat in the test years, in either class. (2) What remains is a chance of obstruction whose interval holds zero, except above 700 m. (3) The classes are gusts at stations; the game has a daily mean at 2 m, and the factor to the crest was made for drifting snow, not for gusts in a valley. No record links the two, so the class of a day in the game would be a guess.
+Storm did close Austrian lines, so the cause is real; it becomes worth building with a gust per day (reanalysis or stations) for the record years and a rule for the generated years.
 
 ## 6. Heat and cold on the lines
 

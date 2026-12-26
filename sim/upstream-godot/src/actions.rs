@@ -3019,6 +3019,9 @@ impl Campaign {
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
         summary.transport = self.transport_triggers(game, &report);
+        if economy2::model(&self.cfg).is_some_and(|m| m.passengers.is_some()) {
+            summary.line_warming_k = game.line_warming_k(report.year);
+        }
         // The harvest year of the food system: after the autumn, when the fields of the year are
         // harvested (`upstream_game::food`).
         if self.cfg.food.is_some() && date.season() == Season::Autumn {

@@ -497,6 +497,14 @@ pub struct SeasonSummary {
     /// without the links.
     #[serde(default, skip_serializing_if = "Triggers::is_empty")]
     pub transport: Triggers,
+    /// Warming of the extremes on the lines against the years of the record of railway faults, K; only for a game with passenger travel
+    /// (`economy2::passengers`), absent from the save without it.
+    #[serde(default, skip_serializing_if = "no_warming")]
+    pub line_warming_k: f64,
+}
+
+fn no_warming(k: &f64) -> bool {
+    *k == 0.0
 }
 
 /// Largest volume that counts as a rounding residue where `total_m3` is requested in all, m3: a part in 10^12 of it (sums of
@@ -540,6 +548,7 @@ impl SeasonSummary {
             power_closed: Vec::new(),
             power_served: Vec::new(),
             transport: Triggers::default(),
+            line_warming_k: 0.0,
         }
     }
 
@@ -781,6 +790,7 @@ impl SummaryBuilder {
             power_closed: Vec::new(),
             power_served: Vec::new(),
             transport: Triggers::default(),
+            line_warming_k: 0.0,
             unit_supply: self
                 .units
                 .unwrap_or_default()

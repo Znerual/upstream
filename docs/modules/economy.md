@@ -320,12 +320,44 @@ The closed lines show as the map layer "Transport" (`views.md`, "Transport links
 
 **Slow lines.** Snow slows roads and railways, heat and cold only railways; the freight pays for the longer time. The page Why shows their cost by what slows them, with the evidence of the values (measured in Finland or Switzerland, literature, estimate). The values stand in `[winter]` of `regions/common/transport.toml`, one class of the day with one source each.
 
-**Owner of each quantity**, so that nothing is booked twice (table in `docs/research/transport.md`, section 21): closures, weather restrictions and the cost of the freight belong here; condition, faults and the repair cost of railways and debris flows belong to the passenger travel; flooded roads stay in the flood damage of the game, class `roads`. The capacity of the lines belongs to the passenger travel too, which can hand
-the freight the longer time on a line with less capacity (`transport::effect::Crowding`). Until it does, a lower capacity costs nothing.
+**Owner of each quantity**, so that nothing is booked twice (table in `docs/research/transport.md`, section 21): closures, weather restrictions and the cost of the freight belong here; condition, faults and the repair cost of railways and debris flows belong to the passenger travel; flooded roads stay in the flood damage of the game, class `roads`. The capacity of the lines belongs to the passenger travel too, which hands
+the freight the longer time on a line with less capacity (`transport::effect::Crowding`). Without the coupling `passengers` a lower capacity costs nothing.
 
 **A season can gain.** After a season with losses, stocks are filled up and some orders have not gone back, so the loss of a season can be negative, up to 0.008 % of its output in two campaigns. The part of transport never is.
 
 Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 21.
+
+## 5e. Passenger travel (`passengers/`)
+
+Trips by car, railway and other public transport between the nodes of the transport links, on the lines that freight uses. Off (`couplings.passengers`), and it needs the folder `transport/passengers/` of the package
+(`pipeline/passenger_tables.py`, called by the step `transport`). Rules and their sources: `regions/common/passengers.toml`. Method, tables, comparison with the record, limits and run time: `docs/research/mobility-model.md`.
+
+| File | Content |
+|---|---|
+| `network.rs` | lines, ways, time under load, sets of lines closed together |
+| `demand.rs` | markets, growth with people, jobs and income, generalised cost, change of mode |
+| `condition.rs` | condition of the lines, broken and buckled rails, repair cost |
+| `mod.rs` | one season: `Passengers::season(State, Input) -> Report`; `Passengers::crowding` for the freight |
+| `view.rs` | read-only: all lines after a season, and why the travel differs from the year before |
+
+`Economy2` runs it once a season after the closures of the freight model are known (`Model::travel`). Input: people, jobs and income of the game, closed and slow lines of the freight model, and the warming (`SeasonSummary::line_warming_k`), which moves the number of broken and buckled rails. Output: `Report::passengers`. Nothing in the game depends on it, except output by the reach of a state when `[productivity] enabled` is also set (off as well). `State::passengers` is absent from a save without the coupling.
+
+**Accessors** (`sim/upstream-godot/src/travel_api.rs`), all read-only and empty without the coupling; read once a season:
+
+| Function | Content |
+|---|---|
+| `economy_travel_on()` | whether there is something to show |
+| `economy_travel_lines()` | by line: persons, cars or trains and lorries or goods trains a day, share of the capacity in use, `counted` (load from a count, else filled by a rule), time now and in the base year, condition, days closed and slow, hours lost; `link` is the place in `economy_transport()` |
+| `economy_travel()` | trips and person-km by car, railway and other public transport, hours lost by cause, trips prevented and changed, value of the loss |
+| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times. Runs a part of the model again, so only for an open page; empty in the first year |
+
+A view must say:
+
+- Travellers from abroad are missing: links to the border hold 0 to 20 % of the persons of their counts.
+- A load with `counted` false is a rule and probably too high.
+- The travel of the years before 2024 grows too slowly against the record.
+- A fault on a single line is drawn, not predicted.
+
 
 ## 6. Firms (`firms.rs`)
 
@@ -423,6 +455,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `work_costs` | the player's own works follow the same prices (section 5c; needs `water_costs`) |
 | `migration`, `employment` | the net migration (`population_path.rs`) follows the growth over four seasons, or jobs |
 | `transport` | closed roads, railways and river sections (section 5d) |
+| `passengers` | travel of people on the same lines (section 5e); **off** |
 
 **Electricity.** The energy step runs before this model, which needs its price. `SeasonDrivers::demand_gwh` is therefore the consumption of the season times the output index of the season before (`economy2::electricity_factor`).
 The balance without the levers of the player uses the same demand, so the emission change that the climate layer sees remains that of the levers. With either model off nothing changes.
