@@ -11,7 +11,7 @@
 //! - `--release`: writes the chance of a closure without clusters, float32, days x links, and beside it `<FILE>.csv` with the drawn closures of
 //!   20 seeds (`seed,day,link`); the time then includes one seed.
 //! - `--problems`: writes problem, band and aspect behind the level, bytes, days x regions x 3, from the first day played.
-//! - `--dump`: writes the features of the law, float32, days x regions x 17 (zero in summer), and beside it `<FILE>.levels`, bytes, days x regions.
+//! - `--dump`: writes the features of the law, float32, days x regions x 21 (zero in summer), and beside it `<FILE>.levels`, bytes, days x regions.
 
 use std::collections::BTreeMap;
 use std::fs::File;

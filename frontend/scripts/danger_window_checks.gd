@@ -30,6 +30,7 @@ func run(p_cases) -> void:
 		layer.set_enabled(true)
 		layer.show_target("0:1")
 		_check(not layer.enabled, "danger: a target opens a layer that is not there")
+	made.grid = Vector2i(main.terrain.grid_size())
 	layer.api = made
 	layer.attach()
 	_check(main.views._overlays.any(func(o): return o["name"] == DangerMap.TITLE), "danger: no entry in Map views")
@@ -54,8 +55,16 @@ func run(p_cases) -> void:
 	_look(layer, "country")
 	_check(layer.day == MadeLevels.WORST, "danger: opens on day %d" % layer.day)
 	_check(layer.has_levels() and main.views.finding, "danger: the regions have no colour")
-	var texels: Texture2D = main.views.terrain_material.get_shader_parameter("find_units")
-	_check(texels.get_image() == null or range(main.sim.unit_count()).all(func(u): return int(texels.get_image().get_pixel(u, 0).b) == made.unit_region(u) + 1), "danger: the map does not know the region of every unit")
+	# The colours fill the outlines of the regions, one texel of severity a region, and the lines stand over them.
+	var material: ShaderMaterial = main.views.terrain_material
+	_check(material.get_shader_parameter("has_find_areas") and material.get_shader_parameter("find_areas") != null, "danger: the map does not know the areas of the regions")
+	_check(material.get_shader_parameter("find_units").get_width() == made.regions, "danger: colours for %d regions" % material.get_shader_parameter("find_units").get_width())
+	_check(layer._outlines.visible and layer._outlines.mesh.get_aabb().size.z > made.grid.y - 1.5, "danger: no outlines of the regions")
+	for r in made.regions:
+		var middle: Vector2 = made.middle(r)
+		var point: Vector3 = layer._drawing.points[r]
+		_check(layer.region_at(middle) == r and Vector2(point.x, point.z).is_equal_approx(middle), "danger: region %d is not in its place" % r)
+	_check(layer.region_at(Vector2(-3, 2)) == -1 and layer.region_at(Vector2.INF) == -1, "danger: a region beside the map")
 	var button: Button = _button(layer, "Highest")
 	_check(button != null, "danger: no way to the highest day")
 	layer.set_day(20)
@@ -63,11 +72,11 @@ func run(p_cases) -> void:
 	await main.get_tree().process_frame
 	_check(layer.day == MadeLevels.WORST, "danger: the highest day is %d" % layer.day)
 	# A click on the map opens the bulletin of the region under it.
-	main.views.selected_unit = 3
-	await main.get_tree().process_frame
-	await main.get_tree().process_frame
-	_check(layer.region == made.unit_region(3), "danger: a click opens region %d" % layer.region)
-	main.views.selected_unit = -1
+	for r in [2, 0]:
+		main.views.ground_clicked.emit(made.middle(r))
+		await main.get_tree().process_frame
+		await main.get_tree().process_frame
+		_check(layer.region == r, "danger: a click on region %d opens region %d" % [r, layer.region])
 	for r in made.regions:
 		for d in [0, 10, MadeLevels.WORST, 59, 80]:
 			layer.select(r)
@@ -90,6 +99,7 @@ func run(p_cases) -> void:
 	_check(layer.enabled and layer.region == 1 and layer.day == MadeLevels.WORST, "danger: a target leads to region %d, day %d" % [layer.region, layer.day])
 	main.views.set_find(PackedFloat32Array([1.0]), PackedByteArray([0]), true, "Economy")
 	_check(not layer.enabled and main.views.finding, "danger: two readings colour the map")
+	_check(not material.get_shader_parameter("has_find_areas") and not layer._outlines.visible, "danger: the outlines stay on the map of another reading")
 	main.views.set_find(PackedFloat32Array(), PackedByteArray(), false, "Economy")
 	# A season without levels.
 	made.summer = true
@@ -120,16 +130,33 @@ func run(p_cases) -> void:
 	layer.set_quiet(false)
 	layer.set_enabled(false)
 	_check(not layer._drawing.visible and not layer._panel.visible, "danger: the layer stays")
+	# A package from before the outlines: the colours follow the units.
+	made.grid = Vector2i.ZERO
+	_forget(layer)
+	layer.set_enabled(true)
+	await cases._walk(main, "danger, no outlines")
+	_check(not material.get_shader_parameter("has_find_areas") and material.get_shader_parameter("find_units").get_width() == main.sim.unit_count(), "danger: a package without outlines")
+	layer.set_enabled(false)
 	# Back to the levels of the game.
+	_forget(layer)
 	layer.api = real
-	layer.levels.clear()
 	main.transport._below = {}
+
+
+## The layer reads levels and outlines anew.
+func _forget(layer) -> void:
+	layer.levels.clear()
+	layer._outlines.free()
+	layer._outlines = null
+	layer._areas = null
+	layer._area_texture = null
+	layer._middles.clear()
 
 
 ## What the panel says in every state.
 func _look(layer, state: String) -> void:
 	var words := _words(layer)
-	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.NO_EFFECT]:
+	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
 		_check(_has(words, text), "danger, %s: \"%s\" is missing" % [state, text])
 
 
@@ -171,6 +198,7 @@ class MadeLevels:
 	var empty := false
 	var short := false
 	var release := false
+	var grid := Vector2i.ZERO  # the regions are strips of it from west to east; empty: a package without outlines
 	var read := 0
 	var _units := 0
 	var _links := []
@@ -206,6 +234,22 @@ class MadeLevels:
 			var units := PackedInt64Array(range(_units).filter(func(u): return unit_region(u) == r))
 			out.append({"id": "XX-%02d" % r, "name": "Region %d" % (r + 1), "units": units, "share": PackedFloat64Array()})
 		return out
+
+	func middle(r: int) -> Vector2:
+		return Vector2(floorf((r + 0.5) * grid.x / regions) + 0.5, floorf(grid.y / 2.0) + 0.5)
+
+	func avalanche_region_areas(width: int, height: int, scale: int) -> Dictionary:
+		if grid == Vector2i.ZERO:
+			return {}
+		var row := PackedByteArray(range(width * scale).map(func(x): return x * regions / (width * scale) + 1))
+		var texels := PackedByteArray()
+		for y in height * scale:
+			texels.append_array(row)
+		return {"texels": texels, "middles": PackedVector2Array(range(regions).map(middle))}
+
+	func avalanche_region_lines() -> Array:
+		return range(1, regions).map(func(r): return {"a": r - 1, "b": r, "outer": false,
+			"points": PackedVector2Array([Vector2(float(r) * grid.x / regions, 0.0), Vector2(float(r) * grid.x / regions, grid.y)])})
 
 	func avalanche_unit_regions() -> PackedInt32Array:
 		return PackedInt32Array(range(_units).map(unit_region))

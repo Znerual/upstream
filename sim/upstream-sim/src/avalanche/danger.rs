@@ -5,11 +5,14 @@
 //!
 //! The law knows how deep the snow was before the last snowfall: deep snow smooths the ground, and the areas from which slabs release grow with
 //! the depth (Veitinger and Sovilla 2016, Nat. Hazards Earth Syst. Sci. 16, 1953). The same new snow is less dangerous on thin early snow.
+//!
+//! The highest level may have a logistic law of its own on the same features ([`Extreme`]), a partial proportional odds model (Peterson and Harrell
+//! 1990, J. R. Stat. Soc. C 39, 205): what separates it from the level below need not be what separates the lower levels.
 
 use std::collections::BTreeMap;
 
 /// Features of the law, in the order in which [`RegionSnow::features`] gives them.
-pub const FEATURES: [&str; 18] = [
+pub const FEATURES: [&str; 21] = [
     "new_snow_1d",
     "new_snow_3d",
     "new_snow_3d_root",
@@ -28,24 +31,46 @@ pub const FEATURES: [&str; 18] = [
     "drift_1d_root",
     "drift_3d_root",
     "old_depth_log",
+    "snow_today_root",
+    "snow_yesterday_root",
+    "snow_day_before_root",
 ];
 
 /// Least depth in the logarithm of the old snow, m.
 const LEAST_DEPTH_M: f64 = 0.1;
+
+/// A law of its own for the highest level: limit of its score and weights of the features, with the means and deviations of the first law.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extreme {
+    pub limit: f64,
+    pub weights: BTreeMap<String, f64>,
+}
 
 /// The fitted law.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Law {
     /// Mean, standard deviation and weight of every feature.
     pub terms: [[f64; 3]; FEATURES.len()],
-    /// Limits of the score between the levels, rising.
+    /// Limits of the score between the levels, rising; without the one to the highest level when that has a law of its own.
     pub cuts: Vec<f64>,
+    /// Limit and weights of the highest level.
+    pub extreme: Option<(f64, [f64; FEATURES.len()])>,
 }
 
 impl Law {
-    /// The law from the tables `features` (name to mean, deviation, weight) and `cuts`.
-    pub fn new(features: &BTreeMap<String, [f64; 3]>, cuts: &[f64]) -> Result<Self, String> {
-        if let Some(name) = features.keys().find(|k| !FEATURES.contains(&k.as_str())) {
+    /// The law from the tables `features` (name to mean, deviation, weight), `cuts` and `extreme`.
+    pub fn new(
+        features: &BTreeMap<String, [f64; 3]>,
+        cuts: &[f64],
+        extreme: Option<&Extreme>,
+    ) -> Result<Self, String> {
+        let named = extreme.iter().flat_map(|e| e.weights.keys());
+        if let Some(name) = features
+            .keys()
+            .chain(named)
+            .find(|k| !FEATURES.contains(&k.as_str()))
+        {
             return Err(format!("unknown feature {name}"));
         }
         let mut terms = [[0.0; 3]; FEATURES.len()];
@@ -60,9 +85,22 @@ impl Law {
         if cuts.is_empty() || cuts.windows(2).any(|w| w[0] >= w[1]) {
             return Err("cuts must rise".into());
         }
+        let extreme = extreme
+            .map(|e| {
+                let mut weights = [0.0; FEATURES.len()];
+                for (weight, name) in weights.iter_mut().zip(FEATURES) {
+                    *weight = *e
+                        .weights
+                        .get(name)
+                        .ok_or(format!("feature {name} is missing for the highest level"))?;
+                }
+                Ok::<_, String>((e.limit, weights))
+            })
+            .transpose()?;
         Ok(Self {
             terms,
             cuts: cuts.to_vec(),
+            extreme,
         })
     }
 
@@ -74,8 +112,18 @@ impl Law {
             .sum()
     }
 
-    /// Level from 1.
-    pub fn level(&self, score: f64) -> u8 {
+    /// Level from 1 of a day with these features and their [`Law::score`].
+    pub fn level(&self, score: f64, features: &[f64; FEATURES.len()]) -> u8 {
+        let highest = self.extreme.is_some_and(|(limit, weights)| {
+            let terms = self.terms.iter().zip(features).zip(weights);
+            let own: f64 = terms
+                .map(|(([mean, sd, _], x), w)| w * (x - mean) / sd)
+                .sum();
+            own >= limit
+        });
+        if highest {
+            return self.cuts.len() as u8 + 2;
+        }
         1 + self.cuts.iter().filter(|c| score >= **c).count() as u8
     }
 }
@@ -151,6 +199,7 @@ impl RegionSnow {
         let drift = m.drift + self.drift.iter().sum::<f64>();
         let wetting = (m.wet - self.wet).max(0.0) * 50.0;
         let old_depth = self.depth[0].max(LEAST_DEPTH_M).ln();
+        let [before, yesterday] = self.new_snow;
         self.depth = [self.depth[1], self.depth[2], m.depth];
         self.new_snow = [self.new_snow[1], m.new_snow];
         self.drift = [self.drift[1], m.drift];
@@ -174,6 +223,9 @@ impl RegionSnow {
             (m.drift / 10.0).sqrt(),
             (drift / 20.0).sqrt(),
             old_depth,
+            (m.new_snow / 20.0).sqrt(),
+            (yesterday / 20.0).sqrt(),
+            (before / 20.0).sqrt(),
         ]
     }
 }
@@ -189,7 +241,7 @@ mod tests {
             .map(|n| (n.to_string(), [0.0, 1.0, 0.0]))
             .collect();
         f.insert("new_snow_1d".into(), [1.0, 2.0, 4.0]);
-        let law = Law::new(&f, &[-1.0, 0.5, 3.0]).unwrap();
+        let law = Law::new(&f, &[-1.0, 0.5, 3.0], None).unwrap();
         let score = |mm: f64| {
             law.score(&RegionSnow::default().features(
                 1,
@@ -201,10 +253,39 @@ mod tests {
         };
         assert_eq!(score(20.0), 0.0);
         assert_eq!(score(60.0), 4.0);
-        assert_eq!([-2.0, -1.0, 0.0, 3.0].map(|s| law.level(s)), [1, 2, 2, 4]);
-        assert!(Law::new(&f, &[1.0, 0.0]).is_err());
+        let none = [0.0; FEATURES.len()];
+        assert_eq!(
+            [-2.0, -1.0, 0.0, 3.0].map(|s| law.level(s, &none)),
+            [1, 2, 2, 4]
+        );
+        assert!(Law::new(&f, &[1.0, 0.0], None).is_err());
         f.remove("wet");
-        assert!(Law::new(&f, &[0.0]).unwrap_err().contains("wet"));
+        assert!(Law::new(&f, &[0.0], None).unwrap_err().contains("wet"));
+    }
+
+    #[test]
+    fn the_highest_level_can_have_a_law_of_its_own() {
+        let f: BTreeMap<String, [f64; 3]> = FEATURES
+            .iter()
+            .map(|n| (n.to_string(), [1.0, 2.0, 0.0]))
+            .collect();
+        let mut own = Extreme {
+            limit: 1.5,
+            weights: FEATURES.iter().map(|n| (n.to_string(), 0.0)).collect(),
+        };
+        own.weights.insert("depth".into(), 3.0);
+        let law = Law::new(&f, &[-1.0, 0.5], Some(&own)).unwrap();
+        let mut x = [0.0; FEATURES.len()];
+        x[12] = 1.9;
+        assert_eq!([-2.0, 0.0, 9.0].map(|s| law.level(s, &x)), [1, 2, 3]);
+        x[12] = 2.0;
+        assert_eq!([-2.0, 9.0].map(|s| law.level(s, &x)), [4, 4]);
+        own.weights.remove("rain_root");
+        assert!(
+            Law::new(&f, &[0.0], Some(&own))
+                .unwrap_err()
+                .contains("rain_root")
+        );
     }
 
     #[test]
@@ -223,6 +304,13 @@ mod tests {
             (f[1] - 1.5).abs() < 1e-12
                 && (f[16] - 1.5_f64.sqrt()).abs() < 1e-12
                 && (f[11] - 0.5).abs() < 1e-12
+        );
+        let roots = [1.5_f64, 1.0, 0.5].map(f64::sqrt);
+        assert!(
+            f[18..]
+                .iter()
+                .zip(roots)
+                .all(|(a, b)| (a - b).abs() < 1e-12)
         );
         assert!((r.features(4, &day(0.0))[1] - 1.25).abs() < 1e-12);
     }

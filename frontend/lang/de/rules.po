@@ -1576,6 +1576,10 @@ msgid "Nothing stands still any more, but the losses of the last seasons still a
 msgstr "Nichts steht mehr still, aber die Verluste der letzten Saisonen wirken nach: {1} Mio. EUR an Wertschöpfung in dieser Saison, weil die Lager leer sind und Kunden den Lieferanten gewechselt haben."
 
 #: regions/common/explain.toml
+msgid "{n} million EUR of output more than usual this season. Companies fill up stocks that shrank in the losses of earlier seasons, and producers that took over orders still have some of them. Such a gain is smaller than the losses before it."
+msgstr "{1} Millionen EUR mehr Produktion als üblich in dieser Saison. Betriebe füllen Lager auf, die in den Ausfällen früherer Saisonen kleiner wurden, und Hersteller, die Aufträge übernommen haben, behalten einen Teil davon noch. Ein solcher Gewinn ist kleiner als die Verluste davor."
+
+#: regions/common/explain.toml
 msgid "The recorded output of this year already contains such losses. This page is an estimate and changes nothing."
 msgstr "Die aufgezeichnete Wirtschaftsleistung dieses Jahres enthält solche Verluste bereits. Diese Seite ist eine Schätzung und ändert nichts."
 
@@ -1648,8 +1652,20 @@ msgid "Closed and slow roads, railways and river sections"
 msgstr "Gesperrte und langsame Straßen, Bahnstrecken und Flussabschnitte"
 
 #: regions/common/explain.toml
-msgid "Slow lines, by snow (not in the sum above)"
-msgstr "Langsame Strecken durch Schnee (nicht in der Summe oben)"
+msgid "Snow on roads, not in the sum above"
+msgstr "Schnee auf Straßen, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Snow on railways, not in the sum above"
+msgstr "Schnee auf Bahnstrecken, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Heat on railways, not in the sum above"
+msgstr "Hitze auf Bahnstrecken, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Cold on railways, not in the sum above"
+msgstr "Kälte auf Bahnstrecken, nicht in der Summe oben"
 
 #: regions/common/explain.toml
 msgid "Closed lines this season: {n}. They cost the economy about {total} million EUR. The weather of the simulation decides where a closure is possible, and chance decides whether it happens. In reality the same storm can close another line, or none."
@@ -1664,8 +1680,8 @@ msgid "Snow blocked lines for some hours, by stuck lorries or fallen trees: {n}.
 msgstr "Schnee blockierte Strecken für einige Stunden, durch hängengebliebene Lkw oder umgestürzte Bäume: {1}."
 
 #: regions/common/explain.toml
-msgid "Open lines that were slower for a time: {n}. Snow slows a line until the winter service has cleared it."
-msgstr "Offene Strecken, die zeitweise langsamer waren: {1}. Schnee bremst eine Strecke, bis der Winterdienst sie geräumt hat."
+msgid "Open lines that were slower for a time: {n}. Snow slows a line until the winter service has cleared it; great heat and cold slow railways."
+msgstr "Offene Strecken, die eine Zeit lang langsamer waren: {1}. Schnee bremst eine Strecke, bis der Winterdienst sie geräumt hat; große Hitze und Kälte bremsen Bahnen."
 
 #: regions/common/explain.toml
 msgid "Days: {n}, speed {speed} %, capacity {capacity} %"
@@ -1700,16 +1716,48 @@ msgid "How often snow blocks a line for hours"
 msgstr "Wie oft Schnee eine Strecke für Stunden blockiert"
 
 #: regions/common/explain.toml
-msgid "Speed on cleared roads in snowfall"
-msgstr "Tempo auf geräumten Straßen bei Schneefall"
+msgid "Speed on other cleared roads in snowfall"
+msgstr "Tempo auf anderen geräumten Straßen bei Schneefall"
 
 #: regions/common/explain.toml
-msgid "Speed on snow-covered roads"
-msgstr "Tempo auf schneebedeckten Straßen"
+msgid "Speed on other roads under snow"
+msgstr "Tempo auf anderen Straßen mit Schneedecke"
 
 #: regions/common/explain.toml
-msgid "Speed of trains in snowfall"
-msgstr "Tempo der Züge bei Schneefall"
+msgid "Speed on main roads in snow"
+msgstr "Tempo auf Hauptstraßen bei Schnee"
+
+#: regions/common/explain.toml
+msgid "Speed on main roads from {n} cm of new snow a day"
+msgstr "Tempo auf Hauptstraßen ab {1} cm Neuschnee am Tag"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in snow"
+msgstr "Tempo der Züge bei Schnee"
+
+#: regions/common/explain.toml
+msgid "Speed of trains from {n} cm of new snow a day"
+msgstr "Tempo der Züge ab {1} cm Neuschnee am Tag"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in heat"
+msgstr "Tempo der Züge bei Hitze"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in cold"
+msgstr "Tempo der Züge bei Kälte"
+
+#: regions/common/explain.toml
+msgid "measured on lorries in Finland"
+msgstr "an Lastwagen in Finnland gemessen"
+
+#: regions/common/explain.toml
+msgid "measured on freight trains in Finland"
+msgstr "an Güterzügen in Finnland gemessen"
+
+#: regions/common/explain.toml
+msgid "measured on trains in Finland and Switzerland"
+msgstr "an Zügen in Finnland und der Schweiz gemessen"
 
 #: regions/common/explain.toml
 msgid "from the literature"
@@ -1736,12 +1784,12 @@ msgid "On {date} the simulated danger was at level 4 in {n} of {all} warning reg
 msgstr "Am {1} lag die simulierte Gefahr in {2} von {3} Warnregionen auf Stufe 4, so vielen wie an keinem anderen Tag dieser Jahreszeit. Dahinter stehen Neuschnee, Wind, Wärme und schwache Schichten im Schnee. Neben einer Region steht ihr Neuschnee von drei Tagen, als Wasser."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 57 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
-msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
+msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 57 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
-msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
+msgid "The level matches the official bulletins of past winters on about 56 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
 msgid "Days of the season with level 4 in a region"

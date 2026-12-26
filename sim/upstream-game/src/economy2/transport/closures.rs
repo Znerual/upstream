@@ -32,11 +32,11 @@ pub enum Cause {
     Snow,
     /// An avalanche of a snow model ([`LinkTrigger`]); no model gives it yet. A save names the cause, so using it changes no layout.
     Avalanche,
-    /// Buckled rails, soft pavement. No model gives this and the next two yet.
+    /// A hot day on a railway ([`super::winter::Lines::temperature`]).
     Heat,
-    /// Broken rails, frozen points, frost damage of the pavement.
+    /// A cold day on a railway.
     Cold,
-    /// The bad condition of the line itself.
+    /// The bad condition of the line itself; no model gives it yet.
     Wear,
     /// Closed as a precaution, by the snowfall of three days.
     AvalancheDanger,
@@ -473,6 +473,8 @@ impl ClosureState {
             let days = self.snow_days(link, day, Cause::AvalancheDanger, rules);
             self.close(link, Cause::AvalancheDanger, f64::from(day), days);
         }
+        // Days of one snowfall and link: the chance of a short closure is that of its heaviest day.
+        let mut fall: BTreeMap<u16, (i32, f64)> = BTreeMap::new();
         for x in &t.winter {
             let link = usize::from(x.link);
             if link >= graph.links.len() {
@@ -487,8 +489,13 @@ impl ClosureState {
                 speed: x.speed,
                 capacity: x.capacity,
             });
+            let before = match fall.get(&x.link) {
+                Some((day, most)) if x.day - day <= 1 => *most,
+                _ => 0.0,
+            };
+            fall.insert(x.link, (x.day, before.max(x.stuck)));
             let mut s = self.stream(link, x.day, Cause::Snow, 0);
-            let stuck = 1.0 - (-rules.stuck_per_km.value * x.deep_km).exp();
+            let stuck = 1.0 - (-(x.stuck - before).max(0.0)).exp();
             if rng::next_f64(&mut s) < stuck && !self.closed_on(link, Cause::Snow, from) {
                 let [low, high] = match graph.links[link].mode {
                     Mode::Rail => rules.stuck_hours_rail.value,
@@ -736,6 +743,43 @@ mod tests {
         assert_eq!(s.restrictions.len(), 2);
         s.forget(200.0);
         assert!(s.restrictions.is_empty() && s.closures.is_empty());
+    }
+
+    #[test]
+    fn a_snowfall_of_some_days_has_one_chance_to_block_a_line() {
+        let (g, x, r) = setup();
+        let days = |list: &[(i32, f64)]| Triggers {
+            winter: list
+                .iter()
+                .map(|(day, stuck)| SnowDay {
+                    day: *day,
+                    link: 1,
+                    hours: 48.0,
+                    speed: 0.9,
+                    capacity: 1.0,
+                    stuck: *stuck,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let n = 20_000;
+        let closures = |t: &Triggers| -> usize {
+            (0..n)
+                .map(|seed| {
+                    let mut s = ClosureState::new(seed);
+                    s.add(&g, &x, t, &r);
+                    s.closures.len()
+                })
+                .sum()
+        };
+        let near = |k: usize, mean: f64| (k as f64 - mean).abs() < 4.0 * mean.sqrt();
+        let once = n as f64 * (1.0 - (-0.1_f64).exp());
+        assert!(near(closures(&days(&[(3, 0.1)])), once));
+        assert!(near(
+            closures(&days(&[(3, 0.04), (4, 0.1), (5, 0.1)])),
+            once
+        ));
+        assert!(near(closures(&days(&[(3, 0.1), (6, 0.1)])), 2.0 * once));
     }
 
     #[test]

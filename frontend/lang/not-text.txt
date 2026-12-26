@@ -114,6 +114,7 @@ routes.draws must be at least one
 routes.spread must not be negative
 closures: hours must be positive and rise
 paths.return_periods must rise
+winter: classes must go to more extreme days, with shares between 0 and 1
 winter: every class needs a share between 0 and 1
 winter: hours and service must be positive
 paths.ruggedness_factors must have one value more than the limits

@@ -314,7 +314,14 @@ Corridors of road, railway and Danube, the freight on them, and closures by floo
 detour, and goods without another way do not arrive (cause 8 of section 5). The weather of the simulation decides where a closure is possible, chance decides whether it happens. A package without the folder gives a note and plays without the links.
 The closed lines show as the map layer "Transport" (`views.md`, "Transport links"), in the section "Transport this season" of the tab Trade (`frontend/scripts/trade_transport.gd`: closed lines, freight with a detour and without a way, cost of the detours, lost output, and the slow lines with days, speed and capacity; every line leads to its place on the map), on the page Why `transport` and in a line of the season report. The newspaper tells of seasons whose closures cost much, EUR 5 M in 2028 and more in a larger economy (`events.md`, "Closed transport links"). An industry whose largest cause is interrupted transport names the costliest closed line of the season; the model does not know which line cost which industry how much. An industry that lost most through missing imports names the product that did not come (`imports` of `economy_chain_losses`). The preview of a work says beside the lost output that the closed lines in it are one possible course.
 
-Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 13.
+**Slow lines.** Snow slows roads and railways, heat and cold only railways; the freight pays for the longer time. The page Why shows their cost by what slows them, with the evidence of the values (measured in Finland or Switzerland, literature, estimate). The values stand in `[winter]` of `regions/common/transport.toml`, one class of the day with one source each.
+
+**Owner of each quantity**, so that nothing is booked twice (table in `docs/research/transport.md`, section 21): closures, weather restrictions and the cost of the freight belong here; condition, faults and the repair cost of railways and debris flows belong to the passenger travel; flooded roads stay in the flood damage of the game, class `roads`. The capacity of the lines belongs to the passenger travel too, which can hand
+the freight the longer time on a line with less capacity (`transport::effect::Crowding`). Until it does, a lower capacity costs nothing.
+
+**A season can gain.** After a season with losses, stocks are filled up and some orders have not gone back, so the loss of a season can be negative, up to 0.008 % of its output in two campaigns. The part of transport never is.
+
+Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 21.
 
 ## 6. Firms (`firms.rs`)
 

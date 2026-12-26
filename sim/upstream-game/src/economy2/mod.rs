@@ -1162,7 +1162,7 @@ pub fn step(
         let state = s
             .transport
             .get_or_insert_with(|| ClosureState::new(s.names_seed ^ STREAM.rotate_left(41)));
-        t.season(state, st.season as i32, &summary.transport, size)
+        t.season(state, st.season as i32, &summary.transport, size, None)
     });
     if lines.is_none() {
         s.transport = None;

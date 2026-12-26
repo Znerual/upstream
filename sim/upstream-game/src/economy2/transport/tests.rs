@@ -114,7 +114,7 @@ fn closing(links: &[(u16, i32, f64)]) -> Triggers {
 }
 
 fn run(e: &Effect, links: &[(u16, i32, f64)]) -> Season {
-    e.season(&mut ClosureState::new(1), 0, &closing(links), 2.0)
+    e.season(&mut ClosureState::new(1), 0, &closing(links), 2.0, None)
 }
 
 fn check_sums(l: &Loss) {
@@ -255,9 +255,9 @@ fn closures_last_into_the_next_season() {
     let m = model(&cfg).unwrap();
     let e = effect(m, &m.baseline);
     let mut state = ClosureState::new(3);
-    let first = e.season(&mut state, 5, &closing(&[(4, 84, 21.0)]), 1.0);
-    let again = e.season(&mut state, 6, &Triggers::default(), 1.0);
-    let after = e.season(&mut state, 7, &Triggers::default(), 1.0);
+    let first = e.season(&mut state, 5, &closing(&[(4, 84, 21.0)]), 1.0, None);
+    let again = e.season(&mut state, 6, &Triggers::default(), 1.0, None);
+    let after = e.season(&mut state, 7, &Triggers::default(), 1.0, None);
     let days = |s: &Season| {
         s.report
             .as_ref()
@@ -419,18 +419,18 @@ fn snow_on_a_line_costs_time_and_stops_nothing() {
     let cfg = connected();
     let m = model(&cfg).unwrap();
     let e = m.transport.as_ref().unwrap();
-    let snow = |speed: f64, deep_km: f64| Triggers {
+    let snow = |speed: f64, stuck: f64| Triggers {
         winter: vec![SnowDay {
             day: 10,
             link: 0,
             hours: 24.0,
             speed,
             capacity: 0.8,
-            deep_km,
+            stuck,
         }],
         ..Triggers::default()
     };
-    let season = |t: &Triggers| e.season(&mut ClosureState::new(1), 0, t, 1.0);
+    let season = |t: &Triggers| e.season(&mut ClosureState::new(1), 0, t, 1.0, None);
     let s = season(&snow(0.5, 0.0));
     let r = s.report.as_ref().unwrap();
     assert!(s.carriage.is_none() && r.closed.is_empty() && r.detour_kt == 0.0);
@@ -442,6 +442,20 @@ fn snow_on_a_line_costs_time_and_stops_nothing() {
     let x = r.slowed[0];
     assert_eq!((x.cause, x.speed, x.capacity), (Cause::Snow, 0.5, 0.8));
     assert!((x.days - 1.0).abs() < 1e-9 && (x.extra_meur - want).abs() < 1e-9);
+    // The model of the cars says that a line with 80 % of its capacity takes 1.25 times as long: 2.5 times with half the speed.
+    let full = |link: usize, share: f64| {
+        assert_eq!((link, share), (0, 0.8));
+        1.25
+    };
+    let s = e.season(
+        &mut ClosureState::new(1),
+        0,
+        &snow(0.5, 0.0),
+        1.0,
+        Some(&full),
+    );
+    let r = s.report.unwrap();
+    assert!((r.delay_meur - 1.5 * want).abs() < 1e-9 && r.slowed[0].capacity == 0.8);
     // Deep snow over a long way: the line is closed for hours, and the freight waits.
     let s = season(&snow(0.5, 1e6));
     let r = s.report.as_ref().unwrap();
@@ -450,6 +464,6 @@ fn snow_on_a_line_costs_time_and_stops_nothing() {
     assert!(r.slowed[0].days < 1.0 && r.closed[0].extra_meur > 0.0);
     // Nothing of a past snowfall stays in the save.
     let mut state = ClosureState::new(1);
-    e.season(&mut state, 0, &snow(0.5, 0.0), 1.0);
+    e.season(&mut state, 0, &snow(0.5, 0.0), 1.0, None);
     assert!(state.restrictions.is_empty());
 }

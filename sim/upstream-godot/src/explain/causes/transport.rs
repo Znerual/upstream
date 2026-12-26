@@ -10,7 +10,7 @@ use upstream_game::economy2::{
         closures::Cause,
         effect::{SlowedLink, TransportReport},
         graph::Mode,
-        rules::TransportRules,
+        rules::{DayClass, TransportRules},
         view::{ClosureView, LinkView},
     },
 };
@@ -62,6 +62,32 @@ pub(in crate::explain) struct TransportView<'a> {
     pub rules: Option<&'a TransportRules>,
 }
 
+/// The cost of the slow lines by what slowed them: the parts of the country follow those with the transit.
+fn slow_figures(links: &[LinkView], slow: f64) -> Vec<(&'static str, f64)> {
+    let mut sums = [
+        ("figure.slow_road_snow", 0.0),
+        ("figure.slow_rail_snow", 0.0),
+        ("figure.slow_rail_heat", 0.0),
+        ("figure.slow_rail_cold", 0.0),
+    ];
+    for l in links {
+        for s in &l.slowed {
+            let k = match (s.cause, l.mode) {
+                (Cause::Heat, _) => 2,
+                (Cause::Cold, _) => 3,
+                (_, Mode::Rail) => 1,
+                _ => 0,
+            };
+            sums[k].1 += s.extra_meur;
+        }
+    }
+    let all: f64 = sums.iter().map(|s| s.1).sum();
+    sums.iter()
+        .filter(|s| s.1 > 0.0)
+        .map(|s| (s.0, slow * s.1 / all))
+        .collect()
+}
+
 impl Builder<'_, '_> {
     pub(in crate::explain) fn transport(&self, v: &TransportView) -> Option<Page> {
         let mut closed: Vec<(&LinkView, &ClosureView)> = v
@@ -111,8 +137,10 @@ impl Builder<'_, '_> {
         for (key, x) in [
             ("figure.detours", detours),
             ("figure.not_arrived", lost - detours),
-            ("figure.slow_lines", slow),
-        ] {
+        ]
+        .into_iter()
+        .chain(slow_figures(&v.links, slow))
+        {
             if x >= 0.05 {
                 let value = self.ctx.text("meur", &[("n", &meur(x))]);
                 page.figures
@@ -185,13 +213,14 @@ impl Builder<'_, '_> {
                 .iter()
                 .any(|l| l.closures.iter().any(|c| c.cause == cause))
         };
-        let slow = |road| {
+        let slow = |road, cause| {
             let mut lines = v.links.iter().filter(|l| (l.mode == Mode::Road) == road);
-            lines.any(|l| l.slowed.iter().any(|s| s.cause == Cause::Snow))
+            lines.any(|l| l.slowed.iter().any(|s| s.cause == cause))
         };
+        let (snow_road, snow_rail) = (slow(true, Cause::Snow), slow(false, Cause::Snow));
         let blocked = v.links.iter().any(|l| !l.blocked.is_empty());
         let (c, w) = (&rules.closures, &rules.winter);
-        [
+        let mut out: Vec<(String, String)> = [
             (closed(Cause::Flood), "evidence.flood", kind(&c.flood_km)),
             (
                 closed(Cause::DebrisFlow),
@@ -208,10 +237,9 @@ impl Builder<'_, '_> {
                 "evidence.danger_days",
                 kind(&c.snow_days),
             ),
-            (blocked, "evidence.blocked", kind(&c.stuck_per_km)),
-            (slow(true), "evidence.slow_road", kind(&w.road_speed)),
-            (slow(true), "evidence.slow_covered", kind(&w.covered)),
-            (slow(false), "evidence.slow_rail", kind(&w.rail_speed)),
+            (blocked, "evidence.blocked", kind(&w.stuck_per_km)),
+            (snow_road, "evidence.slow_road", kind(&w.road_speed)),
+            (snow_road, "evidence.slow_covered", kind(&w.covered)),
         ]
         .into_iter()
         .filter(|x| x.0)
@@ -222,7 +250,36 @@ impl Builder<'_, '_> {
             }
             (self.ctx.text(key, &[]), word)
         })
-        .collect()
+        .collect();
+        for (acts, key, classes) in [
+            (snow_road, "evidence.main_road", &w.main_road),
+            (snow_rail, "evidence.rail_snow", &w.rail),
+            (slow(false, Cause::Heat), "evidence.rail_heat", &w.heat),
+            (slow(false, Cause::Cold), "evidence.rail_cold", &w.cold),
+        ] {
+            if acts {
+                out.extend(self.class_evidence(key, classes));
+            }
+        }
+        out
+    }
+
+    /// The evidence of the classes of a day: one line, or two when the harder days rest on something else. `KEY` names the first part, and
+    /// `KEY_more` the days from the limit `n` on.
+    fn class_evidence(&self, key: &str, classes: &[DayClass]) -> Vec<(String, String)> {
+        let word = |c: &DayClass| match &c.record {
+            Some(record) => self.ctx.text(&format!("evidence.record_{record}"), &[]),
+            None => self.ctx.text(status_key(c.status), &[]),
+        };
+        let Some(first) = classes.first() else {
+            return Vec::new();
+        };
+        let mut out = vec![(self.ctx.text(key, &[]), word(first))];
+        if let Some(c) = classes.iter().find(|c| c.status != first.status) {
+            let n = format!("{:.0}", c.from);
+            out.push((self.ctx.text(&format!("{key}_more"), &[("n", &n)]), word(c)));
+        }
+        out
     }
 }
 
@@ -236,11 +293,15 @@ fn line_key(mode: Mode) -> &'static str {
 
 /// Key of the kind of evidence of a rule, and whether its source calls the value provisional.
 fn kind<T>(rule: &Sourced<T>) -> (&'static str, bool) {
-    let key = match rule.status {
+    let provisional = rule.source.to_lowercase().contains("provisional");
+    (status_key(rule.status), provisional)
+}
+
+fn status_key(status: Status) -> &'static str {
+    match status {
         Status::Measured => "evidence.measured",
         Status::Published => "evidence.published",
         Status::Estimated => "evidence.estimated",
         Status::GameDesign => "evidence.design",
-    };
-    (key, rule.source.to_lowercase().contains("provisional"))
+    }
 }

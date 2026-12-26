@@ -681,6 +681,35 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     links.extend((0..8).map(|_| first.clone()));
     assert!(show(&links, true).unwrap().rest.contains('4'));
     assert!(show(&[], true).is_none());
+    // Slow lines: a figure for each kind, which add up to their part of the loss.
+    let slowed = |cause, extra_meur| SlowedLink {
+        link: 0,
+        cause,
+        days: 2.0,
+        speed: 0.9,
+        capacity: 0.9,
+        extra_meur,
+    };
+    links.truncate(2);
+    links[0].slowed = vec![slowed(Cause::Snow, 3.0)];
+    links[1].slowed = vec![slowed(Cause::Heat, 1.0)];
+    let slow = TransportReport {
+        extra_meur: 4.0,
+        delay_meur: 2.0,
+        ..TransportReport::default()
+    };
+    let page = b.transport(&causes::transport::TransportView {
+        links: links.clone(),
+        report: &slow,
+        lost: 7.0,
+        active: true,
+        rules: None,
+    });
+    let page = page.unwrap();
+    assert!(page.text.contains("5.0"));
+    let values: Vec<&str> = page.figures.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(values.len(), 4);
+    assert!(values[2].contains("1.5") && values[3].contains("0.5"));
     // Snow that slows a line or blocks it for hours is no closure, and the page says what its rules rest on.
     let mut slow = line("c", Mode::Rail, Cause::Snow, 0.0, 0.1);
     slow.blocked = std::mem::take(&mut slow.closures);
@@ -698,7 +727,9 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     assert!(page.links[0].text.ends_with("cause: snow"));
     assert_eq!(page.links[0].value, "Days: 12, speed 94 %, capacity 90 %");
     let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
-    assert_eq!(evidence, ["estimated", "estimated, provisional"]);
+    let trains = "measured on freight trains in Finland";
+    assert_eq!(evidence, ["estimated", trains, "estimated"]);
+    assert!(page.evidence[2].0.contains("15 cm"));
     // Without the links in the game there is no page.
     assert!(cause(&ctx, "transport").is_none());
 }
@@ -707,7 +738,7 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
 #[test]
 fn a_level_4_day_says_what_stands_behind_it() {
     use crate::avalanche_game::SeasonDanger;
-    let (c, g) = dry(2);
+    let (c, mut g) = dry(2);
     let ctx = Ctx::new(&c, &g).unwrap();
     let names: Vec<String> = (0..9).map(|r| format!("Region {r}")).collect();
     // Packed: problem 1 (new snow), band, aspect, then snowfall of one and three days in tenths of a mm.
@@ -728,7 +759,8 @@ fn a_level_4_day_says_what_stands_behind_it() {
     danger.levels[21] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
     let page = b.avalanche(&danger, &names).unwrap();
     assert!(page.text.contains("2030-12-21") && page.text.contains("8 of 9"));
-    assert!(page.text.contains("not an official") && page.text.contains("57 %"));
+    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(page.text.contains("closes no road") && !page.text.contains("snow model"));
     assert_eq!(page.figures[0].value, "3");
     // Most new snow first.
     assert_eq!(page.links.len(), 6);
@@ -738,6 +770,20 @@ fn a_level_4_day_says_what_stands_behind_it() {
     assert!(page.rest.contains('2'));
     // Without the model there is no page.
     assert!(cause(&ctx, "avalanche").is_none());
+    // With the switch `release` avalanches close lines, and the page no longer says that nothing does.
+    g.avalanche_release = Some(crate::game::tests::avalanche_release());
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "avalanche",
+    };
+    let page = b.avalanche(&danger, &names).unwrap();
+    assert!(
+        page.text
+            .contains("avalanches of the same snow model can close roads")
+    );
+    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(!page.text.contains("closes no road"));
 }
 
 /// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.

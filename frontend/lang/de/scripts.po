@@ -1808,8 +1808,8 @@ msgid "Simulated danger level of every warning region on a day of the last winte
 msgstr "Simulierte Gefahrenstufe jeder Warnregion an einem Tag des letzten Winters, mit den Gründen, und die Straßen und Bahnstrecken unter Lawinenstrichen. Kein amtlicher Lagebericht."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
-msgstr "Die Stufe stimmt an etwa 57 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
+msgid "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
 
 #: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
@@ -1820,12 +1820,16 @@ msgid "The level itself closes nothing, but avalanches of the same snow model ca
 msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 57 % of days."
-msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 57 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
+msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 57 % of days."
-msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 57 % der Tage mit amtlichen Lageberichten überein."
+msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
+msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Level 4 is still shown too often: on 3.6 % of the days of the regions, against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. For 4 February 2023 the model gives level 4 to all 6 regions of Lower Austria, the bulletin to 1."
+msgstr "Stufe 4 erscheint noch zu oft: an 3,6 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Für den 4. Februar 2023 gibt das Modell allen 6 Regionen Niederösterreichs Stufe 4, der Lagebericht einer."
 
 #: frontend/scripts/danger_panel.gd
 msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
