@@ -149,7 +149,7 @@ Example `economy2_passengers` on the tables of the package.
 | E1 Arlberg, trips of the matrix | | -15.9 % | -16.0 % |
 | E1 Arlberg, all counted persons | -17.9 points | | -9.5 % |
 | E2 car person-km 2012 to 2014 / 2016 | +3.3 / +8.5 % | +4.0 / +12.6 % | +4.2 / +10.6 % |
-| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | +12.2 % |
+| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | +12.2 % (**out of date**: +21.2 % settled, about +13.5 % with the delay of the game, since the railway reacts to train-km; section 8.1) |
 | E4 Koralm after full adjustment | 7,000, later 10,000 a day | 16,900 (**failed**) | 16,169 (**failed**); 11,207 after the repair of section 7, which is no test any more |
 
 - E1: the matrix holds 60 % of the counted persons at the Arlberg; the game leaves the rest where it is. The stations of the record count everybody, so the fair figure for the game is -9.5 %. It meets the criterion (right sign, within 10 points), but it is little more than half of the record.
@@ -211,6 +211,26 @@ The game grows about half as fast as the record (section 6). **The level comes f
 **Periods.** Fit: car 1996 to 2007, railway 2008 to 2015. Test: car 2012 to 2017 and 2017 to 2024, railway 2015 to 2019 and 2019 to 2024 (2020 to 2022 left out: pandemic). A constant that the literature fixes stays there; at most one constant for each mode is fitted, inside the range of its sources.
 
 **Criterion.** In each test period the growth in percent is between half and one and a half times the record, and the mean yearly error is below 0.7 percentage points. The four natural experiments of section 2 except Koralm are run again and must still pass.
+
+### 8.1 Result
+
+Growth over the period in percent, with the recorded input. The railway now reacts to train-km with an elasticity of 0.67 (Paulley et al. 2006), candidate (a). Nothing was changed after the test periods were read.
+
+| Mode | Period | Use | Model | Record | Criterion |
+|---|---|---|---|---|---|
+| Railway | 2004 to 2007 | outside the protocol's periods | +10.1 | +8.3 | |
+| Railway | 2008 to 2015 | fit | +14.8 | +18.0 | |
+| Railway | 2015 to 2019 | test | +8.9 | +11.6 | passed |
+| Railway | 2019 to 2024 | test | +18.3 | +12.8 | **failed**: size within the limits, mean yearly error above 0.7 points |
+| Car | 1996 to 2007 | fit | +12.1 | +14.2 | |
+| Car | 2012 to 2017 | test | +9.3 | +10.3 | passed |
+| Car | 2017 to 2024 | test | **+3.4** | **-2.1** | **failed: wrong sign** |
+
+- **Klimaticket (E3) fails.** Railway person-km 2019 to 2023: +21.2 % settled, about +13.5 % with the delay of the game, +9.0 % in the record. The size with the delay is right within a factor of two, the settled one is not. The probable cause (inferred, not isolated) is the strong reaction to train-km on top of the reaction to the fare. It stays as it is: every constant that would repair it would be set on the test.
+- **Car travel 2017 to 2024 has the wrong sign.** Eurostat estimates the person-km of these years; the official vehicle-km of cars grew by 2.1 %. The two records disagree, so the size of the miss is uncertain, but the model is above both. Working from home explains about 0.3 % and was rejected as a repair, and so were cars per head.
+- **Evidence after the fact, not used for any constant.** (1) The survey that accompanied the ticket (infas, KlimaTicket report 2023/24): holders travelled about 2.9 bn person-km by railway in 2023; without the ticket 22 % of the trips would have been made by car and 8 % not at all. As shares of the distance this would be about 0.9 bn person-km, or 6 to 7 % of all railway travel (own estimate; the share is of trips and is self-reported). (2) Statistik Austria, holiday trips of residents by main means of transport: railway 11.2 % in 2021, 15.3 % in 2022, 15.1 % in 2023, 13.6 % in 2024, 15.2 % in 2025; car 62.9 % in 2019 and 59.3 % in 2025. Both speak for a smaller effect of the ticket than the settled one of the model, and for a fall of the car's share on long trips that the model lacks.
+
+**Verdict.** Growth to 2019 is repaired. The time since 2019 is not: the railway grows too fast and the car does not fall. The base year of 2024 comes from the record and is not touched by this; statements on a cheap ticket must be shown to the player as uncertain, with the model at the upper end.
 
 ## 9. Second test of a new line: protocol (written before the counts were looked up)
 
@@ -277,3 +297,43 @@ The owner allowed on 2026-12-26 the use of open data whose only condition is acc
 | D4: travel time by line in `links.csv` | nothing | timetable of 2027 | time within 10 % on the lines without a change of the infrastructure since 2024; the misses are listed. The base year stays 2024 |
 
 Not used for the growth of travel (section 8) and not for the Klimaticket test.
+
+### 10.1 Result
+
+**Files.** The runs cover 371 days from 2025-11-17 to 2026-11-22 (2,060,447 runs), so odd ISO weeks are the fit and even weeks the test. A row holds only the first and the last point of a train, planned and actual; no stop between, no cause. Two more timetables of the same provider and licence were loaded after the protocol: 2024 (the base year) and 2026 (the year of the runs).
+
+**A mistake on the way.** The first evaluation of D2 found a place for only 48 of 1,310 codes of operating points, because the file writes them in capitals. Its weather numbers were thrown away. The repaired one places 884 codes. The criteria did not change.
+
+**D3, level of punctuality: long distance failed.** Later than 5.5 minutes at the last point: 25.0 % of trains with a number below 1000 (condition report 2025: 17.7 %), 8.0 % of the others (5.2 %, within 3 points). The file knows only the last point, where delay is highest, the year is another one, and the number is a rough mark of long distance. So the check does not show that the file is read wrongly, but it does not confirm it either.
+
+**D2, weather on the railway: the values in use are too strong for Austrian passenger trains.** Same train against its own calm days; weather from stations within 20 km of the two ends and below 1,200 m; intervals of 95 % from resampled weeks.
+
+| Class | Runs, days | Speed | In use | Share run | In use | Delay added, min |
+|---|---|---|---|---|---|---|
+| New snow 1 to 5 cm | 10,685, 37 | 0.999 [0.996, 1.003] | 0.99 **miss** | 0.993 [0.977, 1.001] | 1.00 | +0.2 |
+| 5 to 15 cm, same day | 3,036, 14 | 0.997 [0.995, 1.001] | 0.98 **miss** | 0.997 [0.993, 1.001] | 0.99 **miss** | +0.4 |
+| 5 to 15 cm, next day | 2,917, 14 | 0.991 [0.988, 1.001] | 0.98 **miss** | 0.994 [0.987, 1.002] | 0.99 | +1.7 [0.7, 2.3] |
+| 15 to 30 cm, same day | 333, 4 | 0.993 [0.944, 1.008] | 0.97 | 0.993 [0.989, 1.005] | 0.98 **miss** | +1.4 |
+| 15 to 30 cm, next day | 327, 4 | 0.998 [0.995, 1.012] | 0.97 **miss** | 0.990 [0.986, 1.004] | 0.98 **miss** | +1.6 |
+| Over 30 cm | none | | 0.89 | | 0.95 | not tested |
+| Maximum 32 to 34 °C | 41,485, 53 | 0.997 [0.995, 0.998] | 0.98 **miss** | 0.999 [0.996, 1.000] | 0.99 **miss** | +0.4 |
+| Maximum over 34 °C | 36,275, 32 | 0.995 [0.992, 0.999] | 0.97 **miss** | 0.995 [0.990, 1.001] | 0.98 **miss** | +0.6 |
+| Minimum -20 to -15 °C | 565, 10 | 0.991 [0.977, 1.011] | 0.99 | 0.996 [0.992, 1.004] | 0.98 **miss** | +1.2 |
+| Below -20 °C | 8 | | | | | not tested |
+
+The direction agrees (heat and the day after snow slow the trains), the loss of speed is a tenth to a half of the values in use, except in the cold (10 days only), where it agrees. Limits: passenger trains only; a train counts as cancelled only over its whole way; the weather of the two ends is thinned out on long ways; the lines over the high passes are not seen where no station below 1,200 m lies near. Goods trains have less right of way and may lose more. **For the freight model:** the classes up to 30 cm and the heat are upper values for Austria; whether to lower them is its decision. No value was changed here.
+
+**D1, time by load: the estimate of 0.02 is refuted, and nothing replaces it.** Route from the timetable of 2026 by number and planned times. A first matching asked for a stop at every node and found 68,788 runs; the second one also fills the nodes that a train passes, and found 378,804.
+
+| | First matching | Second matching |
+|---|---|---|
+| Constant fitted on odd weeks | 0.0013 [0.0004, 0.0021] | -0.0005 [-0.0008, -0.0001] |
+| The same from the even weeks | 0.0005 [-0.0001, 0.0011] | -0.0007 [-0.0011, -0.0004] |
+| Mean error in the test weeks, fitted / 0 / 0.02, min | 2.527 / 2.534 / 3.447 | 3.086 / 3.088 / 4.716 |
+
+By the letter the fitted constant passes, since it beats 0.02 and its sign repeats; but a negative constant has no meaning, and the sign hangs on the matching. What holds in both: the time added beyond the timetable is at most a tenth of 0.02 and cannot be told from zero. Two reasons keep this from proving that load costs no time: the timetable already holds the reserve for busy lines, and busy lines are the better built ones. *Proposed:* 0.002 as the upper end of the measured range, status "estimated", after the change has been run through section 6. Until this is decided the value stays 0.02.
+
+**D4, time by line: failed.** Mean time of the trains against `links.csv`: within 10 % on 16 of 48 lines in the timetable of 2024 and on 17 of 45 in that of 2027; within 20 % on 35 and 33. The sum over the lines fits (2,018 minutes in the table, 1,972 in the timetable of 2024), so the times are not biased as a whole. Between 2024 and 2027 the timetable itself changes by less than 10 % on 38 of 44 lines: the misses are errors of the estimate from speed classes. Largest misses of 2024, table against timetable: Leoben to Bruck 26 / 12, Leoben to Selzthal 68 / 43, Linz to Wels 26 / 17, Wels to Attnang-Puchheim 29 / 21, Wiener Neustadt to Bruck 98 / 83, Vienna to Mistelbach 44 / 74, Mödling to Vienna 13 / 22, Vienna to St. Pölten on the new line 29 / 54 (the mean holds the trains of the old line; the fastest takes 30).
+*Proposed:* take the times of the base year from the timetable of 2024 (CC BY 4.0) instead of the estimate. The number of trains cannot come from it: the file holds the trains of one provider, and lines with other operators fall short (Attnang-Puchheim to Salzburg 26 a day and direction against 72 counted).
+
+Scripts: `runs.py`, `d1.py`, `gtfs.py`, `gtfssum.py` in `data/logs/mobility/base/` (not in the repository).
