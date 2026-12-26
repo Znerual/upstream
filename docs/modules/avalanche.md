@@ -162,6 +162,27 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 
 `season` counts from winter (0) to autumn (3). Texts come in English and pass the translation like all others. The message of the season report has the kind `avalanche`.
 
+### Figures the views may quote
+
+The only place to quote from; a change of the law changes this table. Model: the law of validation 2026-12-26-01 (in main since d7eedabd). Bulletins: the highest level of the warning services by region and day, November to April, **November 2021 to December 2023**, 37,371 region days. Level 4 stands for 4 and 5.
+
+| Figure | Model | Bulletins |
+|---|---|---|
+| Region days with the same level | 56.2 % | |
+| Region days at most one level apart | 97.8 % | |
+| Region days at level 4 | **3.1 %** | **2.5 %** |
+| Days at level 4 of the bulletins that the model finds | 71 % | |
+| Days at level 4 of the model on which the bulletin is lower | 43 % | |
+| Region days at level 4, Lower and Upper Austria together | 5.7 % | 2.1 % |
+| the same, Lower Austria; Upper Austria | 4.2 %; 6.5 % | 1.0 %; 2.7 % |
+| the same, Tyrol | 3.2 % | 3.9 % |
+| Regions at level 4 on 4 February 2023, of 140 | **108** | **90** |
+| the same, Lower Austria (6 regions); Upper Austria (9) | 6; 9 | 1; 8 |
+| the same, Styria (27); Tyrol (40) | 24; 32 | 14; 36 |
+| Regions that reach level 4 in the winter 2022/23 | 121 | 107 |
+
+Conditions: always with "simulated, no official bulletin"; as figures of these winters, not as a quality in general, because they were also used to find the faults of the law; the ratings by region themselves must not be shown (licence). The former figures 3.6 %, 70 %, 51 % and 105 regions belong to the law before and are out of date.
+
 **Main problem** (`problem.rs`, limits in `[snow.problem]`), for levels from 2, the first that applies: wet snow (1 % liquid water in the mean), new snow (20 mm in three days and more than eight times the drifted snow), wind slab (0.05 mm of drifted snow in three days), new snow (10 mm), old snow. It is a rule of its own beside the level and
 **has modest skill**: against the bulletins of Tyrol of 2020/21 and December 2021 the named problem is among those of the bulletin on 69 % of the region days (always "wind slab": 83 %) and equal to the first on 48 %. The aspect is one of those listed on 90 % of the days; with the same aspects in a random order it would be 87 %.
 Views should show it as "main problem in the simulation", not as advice.
@@ -185,6 +206,8 @@ There are levels from November to April only: in September, October and May the 
 - **Weak evidence for November.** The law was fitted on Tyrol, with 2,000 rated region days in November against 32,000 to 50,000 in each other month. On those the model gives level 4 on 2.8 % and the bulletins on 3.4 %; most of these days were used for the fit. None of this was tested against closed lines.
 
 ## 6. Tests
+
+The next test of the level is ready and waits for the weather of 2024: `pipeline/avalanche_blind.py`, protocol and request in section 24 of the research.
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and
 Yamanoi and Endo (2002); radiation against example 8 of FAO-56; a season in one call and in single days, and a restored model, give the same bits; the
@@ -210,5 +233,8 @@ basin is identical with and without the model. Release: the return period of a G
 
 ## 8. Cost
 
-Austria on the 10 km map, 8 threads: 0.11 to 0.13 s for a winter season of 90 days at load 13 to 19 on 16 cores, 0.22 s at load 32 (once 0.42 s); 0.43 s of one core. Budget: 0.2 s, kept on a machine that is not overloaded. A passive campaign to 2100 takes 2.9 % longer (3,064 against 2,978 s, both at load 30 to 45).
-A save after a winter grows from 20.1 to 21.5 MB, 0.1 MB more with the release.
+**On the way of the game**, 2026-12-26, with the memory of the snow depth, the snowfall of each day and the law of level 4: a winter season (December to February) takes **0.15 to 0.24 s, mean 0.19 s**: the winters 2023/24 and 2024/25 in six runs with **3 threads** at load 10 to 12 on 16 cores. That covers all that the game does with the model at the end of the season, levels and reasons included. The budget of 0.2 s is kept in the mean and exceeded in two of the six. March to May takes 0.13 to 0.19 s, autumn 0.07 to 0.15 s, summer 0.02 to 0.04 s.
+The model alone over ten winters: 0.19 s with 3 threads, 0.47 s with one.
+
+Before these additions, model alone with 8 threads: 0.11 to 0.13 s at load 13 to 19, 0.22 s at load 32 (once 0.42 s); 0.43 s of one core. So the additions cost hardly anything, at most a tenth (0.47 against 0.43 s, measured on different days). A passive campaign to 2100 takes 2.9 % longer (3,064 against 2,978 s, both at load 30 to 45, before the additions).
+A save after the winter 2023/24 has 21.6 MB, without the model 20.2 MB; after the spring 20.1 against 19.6 MB. The three depths for each region are lost in that. With the release 0.1 MB more.

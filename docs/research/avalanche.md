@@ -1065,3 +1065,67 @@ Passive campaigns of Austria from 1950 to 2100, seeds 1 to 3, switch `damage` of
 - The campaigns ran with the law of section 20. The law of section 22 changes the level on 5.8 % of the region days and the days at level 3 or more hardly (59.1 against 58.8 per region and winter), so they were not repeated.
 
 **Recommendation: leave the switch off.** The second criterion failed, and the gain is 2.4 points of the recorded events. What speaks for the rule is that no damage contradicts the map.
+
+## 24. Blind test on January to April 2024: request for the weather, and protocol fixed before any data
+
+**Why.** The winters from November 2021 to December 2023 have been compared three times (sections 20 and 22) and prove nothing more. The ratings of all states for January to April 2024 lie in the archive of the services and have never been opened for a comparison. What is missing is the weather of the game for these months: the package ends on 31 December 2023.
+
+### Request to the owner
+
+Needed once: a free account of the Copernicus Climate Data Store, its key in `~/.cdsapirc`, and the accepted licence of ERA5-Land. No other dataset needs a key.
+
+| Item | Value |
+|---|---|
+| Dataset | `reanalysis-era5-land-timeseries` (hourly values of one grid node per request, the dataset of the package) |
+| Variables | `2m_temperature`, `2m_dewpoint_temperature`, `total_precipitation`, `surface_solar_radiation_downwards`, `10m_u_component_of_wind`, `10m_v_component_of_wind`, `surface_pressure` |
+| Area | 145 nodes between 46.4 and 48.2 degrees north and 9.6 and 16.2 degrees east, listed in `docs/research/avalanche-2024/nodes.txt`: the nodes of the package that touch a unit with release terrain |
+| Dates | **2023-12-01 to 2024-05-31**. December is in the package as well and checks that the new files are the same data. May is part of the request of the coordinator; the levels end on 30 April |
+| Format | NetCDF, as the service sends it (zipped, four files a node); the script unpacks it |
+| Goes to | `data/raw/era5land/nodes-2024/<lat>_<lon>/`, a new folder: the country build must not find it |
+
+In the main working copy, first the weather that needs a key, then SPARTACUS 2024 (open, CC BY 4.0, about 85 MB), also into a folder of its own:
+
+```
+uv run --project pipeline python -I pipeline/era5land_points.py data/processed/austria/units-50/labels data/raw/era5land/nodes-2024 \
+    --dates 2023-12-01/2024-05-31 --nodes docs/research/avalanche-2024/nodes.txt --workers 4
+uv run --project pipeline python -I pipeline/spartacus_download.py data/raw/spartacus/austria-2024 --full --years 2024-2024
+```
+
+145 requests; those for the whole record took about 2.5 minutes each, these are far shorter in time, but how long the queue lasts is not known. The first command can be started again after an interruption and skips what it has. The test can then run in any working copy that shares `data/raw` with the main one; the ratings lie in `upstream-avalanche` (elsewhere: `--ratings`).
+
+### The test
+
+```
+cargo build --release -p upstream-cli -p upstream-godot --bins --example avalanche_hindcast
+uv run --project pipeline python -I pipeline/avalanche_blind.py weather
+uv run --project pipeline python -I pipeline/avalanche_blind.py test
+```
+
+`weather` builds the unit weather with the tools of the country build, runs the model from 1 September 2023 and stops when the December differs from the package, when the levels of November and December 2023 differ from the frozen ones, or when the model does not have the frozen law. It opens no rating. `test` prints the verdicts, once.
+
+**Frozen** in `docs/research/avalanche-2024/`, hashes in the script: `laws.json` (three laws, below), `reference.csv` (levels of November and December 2023), and the hash of the 121 rating files of 1 January to 30 April 2024. The files themselves are not in the repository, because the services besides Tyrol give no licence for it. They lie in `data/logs/avalanche/raw/eaws-ratings/` of the working copy `upstream-avalanche`; the address of each is `https://static.avalanche.report/eaws_bulletins/<date>/<date>.ratings.json`. If the model has changed by then, the test runs from the commit of this protocol.
+
+**The laws**
+
+1. *Before:* the law of section 20.
+2. *Merged:* the law in the region table (section 22, steps 2 and 3).
+3. *Candidate for the northern rim, the only one:* step 1 of section 22 as it was, on top of the merged law. Both drift features x become x / (1 + x); two more features, the snowfall of three days divided by its mean yearly maximum in the region (November to April 1994 to 2020), and the root of it. All weights and the law of level 4 fitted again on Tyrol 1994 to 2020, limits from Tyrol 2006 to 2020. It was not compared with any rating after 2020. In Tyrol with winters left out it has the same level on 62.3 % (merged 62.0 %). A look at the other services of 2011/12 to 2014/15 says what to expect: level 4 at the rim on 4.9 instead of 5.8 % (bulletins 2.8 %), but in Styria on 3.2 instead of 2.6 % (2.8 %). The excess at the rim falls there by 30 %, less than the third asked for below, and 60 % of the days are found, so **a failure is likely**. It is tested all the same because a second candidate, made after the first had failed, would be a choice by the test.
+
+**Criteria.** Region days with a rating, January to April 2024.
+
+*Merged against before.* Confirmed when all hold: the same level at most 0.5 points lower; false alarms at level 4 not more; days at level 4 found at most 3 points fewer; on the first day on which the bulletin leaves level 4, at least 3 points fewer regions kept at it.
+
+*Candidate against merged.* It replaces the merged law when all hold:
+
+1. Upper and Lower Austria together: the distance of the share at level 4 from that of the bulletins falls by at least a third, and falls in at least 90 % of 2,000 samples of five-day blocks.
+2. There, at least 80 % of the bulletins' days at level 4 are found.
+3. All regions: the same level at most 0.5 points lower, and at most 3 points fewer days at level 4 found.
+4. Styria, which spoiled the first test: the same level at most 1 point lower.
+
+*Not judged* is a criterion with too little to count: fewer than 100 region days at level 4 in all bulletins, fewer than 15 at the rim, fewer than 50 regions that leave level 4, or an excess at the rim of at most 0.5 points. One failed criterion decides; without a failure, one that could not be judged leaves the verdict open, and the present law stays.
+
+**What it can and cannot show.** One half winter, without the early winter in which the older law was worst. The days are not independent: a few storms decide. A verdict holds for these months, and the figures by state are printed for information only.
+
+**Rehearsal**, with weather that is already in the package: the same commands for January to May 2023, from the 145 nodes cut to these months. The weather of the 446 units with SPARTACUS and release terrain agrees with the package to the last bit on 180 days; the frozen law gives the levels of the model on all 25,340 region days. Against the levels from the full package 67 region days differ (0.3 %), nearly all in three regions on the border with 20 to 42 % of their terrain in units abroad, which take the scaled reanalysis here. No rating was read. The verdicts are checked on invented records (`pipeline/tests/test_avalanche_blind.py`).
+
+**Canton of Bern** (section 18): one more try on 2026-12-26, no connection after 133 s. The frozen test is still open.
