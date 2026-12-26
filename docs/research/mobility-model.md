@@ -150,7 +150,7 @@ Example `economy2_passengers` on the tables of the package. The column Rust show
 | E1 Arlberg, trips of the matrix | | -15.9 % | -16.0 % |
 | E1 Arlberg, all counted persons | -17.9 points | | -9.5 % |
 | E2 car person-km 2012 to 2014 / 2016 | +3.3 / +8.5 % | +4.0 / +12.6 % | +4.2 / +10.6 % |
-| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | +12.2 % (**out of date**: +21.2 % settled, about +13.5 % with the delay of the game, since the railway reacts to train-km; section 8.1) |
+| E3 railway person-km 2019 to 2023 | +9.0 % | +11.2 % | **failed**: +21.4 % settled (section 11.1). The first version gave +12.2 % and passed; since the railway reacts to train-km it does not (section 8.1) |
 | E4 Koralm after full adjustment | 7,000, later 10,000 a day | 16,900 (**failed**) | 16,169 (**failed**); 11,207 after the repair of section 7, which is no test any more |
 
 - E1: the matrix holds 60 % of the counted persons at the Arlberg; the game leaves the rest where it is. The stations of the record count everybody, so the fair figure for the game is -9.5 %. It meets the criterion (right sign, within 10 points), but it is little more than half of the record.
@@ -523,7 +523,7 @@ Fuel gets no law of its own: the carbon price reaches the pump. Laws keep politi
 **Before a new line** (map, from node to node):
 
 - time today and with the line, next to the car;
-- **riders as a range, never as one number.** The model is run once for the year of opening and once for the settled state. Low end: two thirds of the first season; high end: one and a half times the settled state. Reason: the lines with a count gave 0.97 (Vienna to St. Pölten, 2014, a test), 0.96 to 1.37 (Koralm settled against 10,000 and 7,000, repaired with the result known) and 0.8 (Koralm, first season). Two lines do not prove a range, so the text says "rough estimate". For the Koralm line the rule gives 3,900 to 14,400 a day; the press figures are 7,000 and 10,000;
+- **riders as a range, never as one number.** The model is run once for the year of opening and once for the settled state. Low end: half of the first season; high end: twice the settled state, the same rule as in the panel of a new line today. Reason: it is the criterion of the tests. The lines with a count gave 0.97 (Vienna to St. Pölten, 2014, a test), 0.96 to 1.37 (Koralm settled against 10,000 and 7,000, repaired with the result known) and 0.8 (Koralm, first season). Two lines do not prove a range, so the text says "rough estimate". For the Koralm line the rule gives 2,900 to 19,100 a day; the press figures are 7,000 and 10,000;
 - where they come from: other trains, car, new trips;
 - paths for goods trains, before and after;
 - cost as a range (plan to plan plus half, an assumption), yearly payment and the last year of it;

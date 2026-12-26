@@ -13,3 +13,5 @@ Protocol before the runs: `docs/research/mobility-model.md`, section 11; every f
 **Decision.** Both kept: a record replaces a guess. No failed check was repaired. The other failures stay as documented (long-distance punctuality 25.0 against 17.7 %; 16 of 48 estimated line times within 10 %).
 
 **Check with the timetables of all operators** (section 13 of the research page, protocol before the evaluation, offline only): times of 2026 within 10 % on 40 of 48 lines (passed), trains by line within 25 % on 15 of 49 (**failed**), bus and tram between nodes 41 km/h in the west (passed) and 27 in the east (**failed**, 35 in use), inside a node 29 in the west and 36 in the east (**failed**, 20 in use) and 19 in Vienna (passed). Nothing was changed by it; no value of these files is in the game.
+
+The texts of the views that quote the growth now say 19 % (before 18 %) from 2019 to 2024; 21 % for the ticket stays. The hours lost on roads without a count do not fall by this round: it changes the loss of trains only.
