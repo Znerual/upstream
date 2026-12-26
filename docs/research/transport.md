@@ -340,7 +340,7 @@ The same national tonnes (326 million t in 13 groups) were split once by the val
 |---|---|---|---|
 | Tauern motorway 1999, no toll per km | Schoberpass 32 % of the diverted tonnes, Brenner 38 %, Felbertauern 26 % | against 2000: Tauern -3.4 million t, Schoberpass +1.3 (38 %), Felbertauern +0.2 (6 %), Brenner -0.2 | **half**: Schoberpass right (15 % in phase 0), Brenner and Felbertauern too high. Yearly totals hide part of the change |
 | Gleinalm tunnel, June 2024 | 93 % over Bruck | A9 -1,714 lorries a day, S35 +1,690, S6 +1,746 against June 2023 | **right** |
-| Arlberg road tunnel 2024 (May to October against 2022) | lorries a day: Bludenz -648, west of Landeck -754, Kufstein +429, Pfänder +508 | -726, -869, +346, **-769** | **four of five** (with the tunnel itself); at the Pfänder the sign is wrong, in 2023 as well. Much of the Arlberg traffic goes on to Germany and stays there during the closure |
+| Arlberg road tunnel 2024 (May to October against 2022) | lorries a day: Bludenz -648, west of Landeck -754, Kufstein +429, Pfänder +508 | -726, -869, +346, **-769** | **four of five** (with the tunnel itself); at the Pfänder the sign is wrong. The tunnel was closed in the summer of 2023 as well: open years to compare with are 2022 and 2025, not 2023. Much of the Arlberg traffic goes on to Germany and stays there during the closure |
 | Felbertauern road 2013 | EUR 4.8 million in 77 days; 494 lorries a day | EUR 0.76 to 1.41 million; 185 a day | **too high**, mainly by the traffic. With the recorded lorries the model cost is about EUR 1.8 million |
 
 The closure of the Arlberg railway in 2005 was not run again; it was no evidence in phase 0. One week without the Brenner motorway costs EUR 9.3 million in the
@@ -790,10 +790,10 @@ For the work on passenger travel and maintenance. Since section 20 the snow on t
 - **Saves:** both lists are absent when empty, so older saves read and saves without them are the same byte for byte.
 
 **What a restriction does.** The freight keeps its way and pays the time part of the link cost times `1 / speed - 1` for the days. That is an upper limit: a lorry with a better way would take it. **A lower capacity costs nothing yet**: it is stored and reported, but the graph has no capacities, and lorries alone do not fill a road. It needs
-the cars of the passenger model.
+the cars of the passenger model; the place for them is ready (section 21).
 
 **Repairs, as booked today: nothing.** A closure costs the longer ways of the freight (paid by the buyers of the goods), the goods that do not arrive, and the output lost by both. No repair is booked for any cause, neither to the federal budget nor to a state or the player. One overlap has to be solved first: the flood damage of the game
-(`regions/common/flood_damage.toml`) already holds a class "roads" for flooded road surface, and the disaster fund pays its share as `flood_repair` in the budget of the player. A repair cost per flooded link would count these roads twice. Railways, debris flows, snow, heat and cold are in no account.
+(`regions/common/flood_damage.toml`) already holds a class "roads" for flooded road surface, and the disaster fund pays its share as `flood_repair` in the budget of the player. A repair cost per flooded link would count these roads twice. Railways, debris flows, snow, heat and cold are in no account. Section 21 says who owns which cost.
 
 ## 20. Snow is cleared: winter service, slow lines and avalanche danger
 
@@ -823,7 +823,7 @@ Correction by the owner: snow that is expected or lies for a while gets cleared;
 | 30 to 50 cm | 2.9 min (1.7 to 3.1), +2.6 %, 3.4 points | 90 %, 95 % |
 
 The first guess (10 % from 10 cm, 25 % from 20 cm) was far too strong. Even these values are rather high: the test years 2022 to 2024 show about 0.25 minutes at 5 to 30 cm, outside the interval of the fit. On the day of a snowfall no more sections than usual had three hours without a train, at any depth; only the day after more than 30 cm had 3.8 points more, from 104 days of
-sections. The record has passenger trains only, and none in Austria. The final values of `mobility.md` replace these.
+sections. The record has passenger trains only, and none in Austria. Section 21 has the final values, for all of this section.
 
 **Height of the line.** The weather is that of the unit at its mean height. The new column `elevation_m` of `link_units.csv` moves the temperature to the line (6.5 °C per km), or valley roads would have the snow of the slopes. The column `path_km` holds the km below mapped avalanche paths (24 of 135 lines, five of them motorways that stay exempt). Packages without the columns use the height of the unit and count every exposed line.
 
@@ -863,3 +863,123 @@ sections. The record has passenger trains only, and none in Austria. The final v
 
 - The loss grows although fewer lines close: slow lines are a small cost on many days. GDP changes by at most 0.01 % in a season without decisions. In the campaign with decisions the loss goes from 7.7 to 11.9 million EUR a year; GDP drifts by up to 0.18 %, because small differences change what is decided later. The scores stay (48.5 and 58.9).
 - **Autumn is the season with most closures**, by floods. It still has too much avalanche danger against the cadastre (section 18). One seed is one course of the weather: the largest seasons are single floods.
+
+## 21. Values from the records of delays, heat and cold, and who owns what
+
+### Snow by class of the day
+
+Main roads and railways now take the values of whole days from `mobility.md`, sections 5.5 and 5.8, because the records are means of days. Each class stands in `transport.toml` with its own status and source.
+
+| New snow of a day | Main road: speed, capacity | Evidence | Railway: speed, capacity | Evidence |
+|---|---|---|---|---|
+| from 1 cm | 100 %, 96 %, 24 h | lorries on Finnish main roads | 99 %, 100 %, 24 h | freight trains in Finland |
+| from 5 cm | 99 %, 90 %, 48 h | the same | 98 %, 99 %, 48 h | the same |
+| from 15 cm | 95 %, 78 %, 48 h | estimate (four station-days) | 97 %, 98 %, 48 h; blocked 0.003 per km | estimate from Swiss delays |
+| from 20 cm (road), 30 cm (railway) | the same; blocked 0.003 per km | estimate, no count is open | 89 %, 95 %, 48 h; blocked 0.007 per km | estimate from Swiss delays |
+
+- Other roads (state roads, passes) have no record. They keep the rounds of the winter service of section 20, with one kind of round of 300 minutes.
+- A blocked line is closed for 2 to 12 hours (road, estimate) or 3 to 16 hours (railway, measured). **A snowfall of several days has one chance to block a line**, that of its heaviest day.
+- 1 mm of precipitation is 1 cm of snow, as in the records.
+
+### Heat and cold, railways only
+
+The records use the highest and lowest temperature of the day (32 and 34 °C; -15, -20 and -25 °C). The model has the daily mean of the unit at its mean height, moved to the height of the line. `mobility.md` proposed limits 6.5 K below and 5.5 K above. Test with GeoSphere stations beside railways, days a year in the mean of the stations:
+
+| Days a year | Record | Proposed limits | **Limits now** |
+|---|---|---|---|
+| From 32 °C, 1961 to 1992, 16 stations (fit) | 1.9 | 0.5 | 1.8 |
+| From 32 °C, 1993 to 2023, 18 stations (held out) | 6.5 | 3.3 | **8.6** |
+| From 34 °C, the same | 1.9 | 0.4 | 2.0 |
+| To -15 °C, 1961 to 1992 (fit) | 4.4 | 3.1 | 4.3 |
+| To -15 °C, 1993 to 2023 (held out) | 1.5 | 0.9 | 1.5 |
+| To -20 °C, 1961 to 1992 | 0.9 | 0.3 | 0.5 |
+
+- **Limits now:** daily mean of 24.1 and 26.1 °C; -8.6, -13.6 and -18.6 °C. They lie 7.9 K below and 6.4 K above those of the records, fitted on the first class only. Speeds and capacities are those of `mobility.md`: heat 98 and 97 % of the speed (estimate), cold 99, 99 and 98 % (measured; the last capacity did not repeat).
+- **Weak places.** Heat days since 1993 are a third too many. By station the rule is off by 2.8 days a year from 32 °C. In narrow valleys the height correction over some 100 m overstates the heat: Bludenz to Feldkirch has 30 such days a year in the model, its two stations 8 and 4. Severe cold in basins is too rare, because cold air lies below the lapse rate.
+- Heat on roads has no record of the speed, dry cold does not slow them. **Storm has no cause**, although storms block railways more often than snow (decision: it waits).
+
+### Frequencies
+
+Weather 1961 to 2023, 20 seeds, 80 roads and 55 railways:
+
+| A year | Section 20 | Now |
+|---|---|---|
+| Lines blocked for hours by snow, whole country | 5.1 | **9.5** |
+| Slow by snow, days a line: road; railway | 15.3; 5.4 | 26.4; 29.9 |
+| Speed on these days, median; worst twentieth: road | 94 %; 69 % | 100 %; 69 % |
+| the same: railway | 98 % | 99 %; 98 % |
+| Cost of the slow lines by snow, EUR M: road; railway | 7.9; 0.1 | 4.6; 0.3 |
+| Closed for days: flood, debris flow, avalanche danger | 2.7, 1.3, 4.1 | the same |
+
+| Railways, days a year and line (by the share of the way) | 1961 to 1990 | 1991 to 2023 | 2014 to 2023 |
+|---|---|---|---|
+| Heat | 3.1 (1.9) | 12.2 (9.6) | 16.9 (13.8) |
+| of these from 26.1 °C | 0.5 | 3.4 | 5.1 |
+| Cold | 6.4 (4.5) | 2.7 (1.7) | 1.0 (0.6) |
+| Cost of heat; cold, EUR M | 0.03; 0.04 | 0.15; 0.02 | 0.22; 0.01 |
+
+@@CAMPAIGN@@
+
+Time of a season with the loss solver: 2.1 ms in the middle, 12 ms in 95 % of the seasons with closures. The longest of two runs was 22 and 33 ms, on a machine with other work.
+
+### Avalanche danger: the level of the avalanche model does not replace the 95 mm rule
+
+Section 18 leaves too many closures for avalanche danger in autumn: 10 % of them (1961 to 1992) and 13 % (1993 to 2023) on the lines below mapped paths, against 2 % of the dated avalanches. The danger level of the avalanche model (law of entry 2026-12-25-58) was tested as a replacement. The rules for the test were written down before the first run. The mark is a lower share in the held-out years without fewer
+closures found or more false alarms on the Arlberg railway.
+
+| Rule | Closures a year, all lines; Arlberg | Autumn, 1961 to 1992; 1993 to 2023 | Winters 2017/18 to 2020/21: found, false | 1998/99 and 2011/12: found, false |
+|---|---|---|---|---|
+| **95 mm on 25 mm of old snow (kept)** | 4.1; 0.56 | 10 %; 13 % | 3 of 4, 0 | 1 of 4, 0 |
+| The same and level 4 | 4.0; 0.56 | 10 %; 13 % | 3 of 4, 0 | 1 of 4, 0 |
+| Level 4 alone | 85; 5.1 | 10 %; 9 % | 2 of 4, 20 | 4 of 4, 8 |
+| Level 4 and 50 mm | 28; 2.7 | 13 %; 11 % | 3 of 4, 10 | 3 of 4, 4 |
+| Level 4 and 90 mm | 5.7; 0.75 | 15 %; 14 % | 3 of 4, 1 | 1 of 4, 2 |
+| First day of level 4 and 50 mm | 19; 1.7 | 18 %; 14 % | 2 of 4, 6 | 1 of 4, 4 |
+
+- **Failed, not adopted.** As a second condition the level changes nothing: it is at 4 on nearly all days of the rule. In place of the snowfall it closes 1.4 to 21 times as many lines, with false alarms, and the share in autumn hardly falls. It is no replacement at any amount of snow.
+- **What is left in autumn is few days.** 1993 to 2023: 8 closures on 3 days, 7 of them on 15 and 17 November 2019, when the cadastre has 17 avalanches in three days. 1961 to 1992: 19 closures on 10 days, half of these days with an avalanche in the cadastre, against 93 % of the other days of the rule.
+- A chance that grows with the old snow (all of it from 300 mm on) would bring 4 and 7 %, but loses 40 % of all closures and 30 % of those on the Arlberg, which already has fewer than the reports. Seen after the test, not adopted.
+- **A season condition does nothing either** (tested with the same marks, no value fitted). With 25 mm of old snow the rule already closes nothing from June to October; its autumn is November alone.
+
+| Condition beside the rule | Closures a year; Arlberg | Autumn, 1961 to 1992; 1993 to 2023 | Arlberg closures found, of 8 |
+|---|---|---|---|
+| None (kept) | 4.1; 0.56 | 10 %; 13 % | 4 |
+| November to April only | 4.0; 0.56 | 10 %; 13 % | 4 |
+| Outside these months only with old snow at the height of the line | 4.0; 0.56 | 10 %; 13 % | 4 |
+| Old snow at the height of the line in all months | 2.0; 0.37 | 2 %; 8 % | 3 |
+
+  The last one meets the season best but loses a closure that was found and half of all closures; the snow that slides lies above the line, not on it. Not adopted. The gain that `avalanche.md` expects from a season condition (26 to 20 %) is that of the older rule without old snow.
+- The rule needs no table of the avalanche model, so packages without these tables and the previews of works play the same.
+
+### A season can gain
+
+The loss of a season can be negative: stocks are filled up again, and suppliers that took over orders still have some. Two campaigns to 2100 without and with decisions, 291 seasons each:
+
+- 47 and 39 seasons with a gain, nearly all in autumn, after the floods of the summer. The largest: EUR 17.4 M and 3.2 M, 0.008 and 0.002 % of the output of the season. All gains together are 3 and 1 % of all losses.
+- Each of the largest follows a season with a larger loss, 2 to 47 times as high; the loss of the campaign stays positive. **The part of transport is never negative**: detours and delays only cost, and gains count as orders. A tight bound does not exist; `shocks.spare_capacity` limits a producer to 5 % above its normal output.
+- **No cap**, because the parts must add up to the loss. The page Why says what happened (`loss.gain`) instead of "-4.6 million EUR were lost".
+
+### Found on the way: the settling in lakes jumps when a lake stops flowing (not repaired)
+
+The comparison of round 5 had up to 3 % more suspended sediment at some units for a GDP change of 0.0045 %. The flows there differ by less than 1e-6. The difference sits in three natural lakes whose level stands at the sill (units 393, 558 and 648) and drifts from spring 2028 on.
+
+- **Cause.** `sediment/mod.rs` takes the settling rate from the mean outflow that the suspended mass meets, `mean_body_mass_flow / mean_body_mass_t`. On a day without outflow it adds a mass of 0 to the second mean instead of the mass in the lake. A lake that lets out a litre adds the full mass. A change of the water use far below a mm of lake level decides which of the two happens.
+- **Size.** With no outflow on half of the days a test lake has 3.7 mg/l in the mean, with one litre on those days 7.2 mg/l. So the error is not only the jump: lakes and reservoirs that stand still for long settle too much.
+- **Repair, for the owner of the sediment module:** take the mean mass over the day also without outflow, `s.decay / k`. It changes results, so it needs its own comparison with the record. No test guards it today.
+
+### One owner for each quantity
+
+| Quantity | Owner | Others |
+|---|---|---|
+| Closures, restrictions by weather, their days | freight, `closures.rs`, `winter.rs`, `transport.toml` | passengers read `ClosureState` |
+| Longer ways, waiting and lost output of the freight | freight, `effect.rs`, cause 8 | |
+| Longer ways and lost trips of persons | passengers | |
+| Condition of a line, backlog, faults and wear; the factor of the condition on faults and on the length of repairs | passengers, `condition.rs` | freight only reads `ClosureState::condition`; the factor acts where the condition lives |
+| Repair of railways after floods, and of all lines after debris flows | passengers, `condition.rs`, reported only | the freight books none |
+| Repair of flooded roads | flood damage of the game, class `roads`, and the disaster fund | neither model books it; passengers book 0 for it |
+| Quality of the winter service | freight, `winter.service`; the law sets it later | its cost: maintenance budget, passengers |
+| Capacity of the lines, and time by load | passengers, `links.csv` and `load_factor` | freight gets a function, see below |
+| Lorries and goods trains on a line | counts in the passenger table where a line has them (`counted`), else tonnes of the freight over the load of a vehicle | |
+
+**Capacity.** `Effect::season` takes an optional `Crowding`: link and share of the capacity in, longer time out. The passenger model gives `load_factor(line, traffic, share) / load_factor(line, traffic, 1)` with the traffic of the season before, in which the lorries count as two cars and the goods trains as paths. The freight multiplies the time of its slow days by it. The value is then in the cost of the slow lines, and in nothing
+else: the passengers count the time of persons, the freight that of goods. Without the coupling the freight gets `None`, and a lower capacity costs nothing, as until now. Not covered: a closed line sends its lorries to other lines, whose load the freight does not raise.
