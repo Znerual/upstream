@@ -337,3 +337,18 @@ By the letter the fitted constant passes, since it beats 0.02 and its sign repea
 *Proposed:* take the times of the base year from the timetable of 2024 (CC BY 4.0) instead of the estimate. The number of trains cannot come from it: the file holds the trains of one provider, and lines with other operators fall short (Attnang-Puchheim to Salzburg 26 a day and direction against 72 counted).
 
 Scripts: `runs.py`, `d1.py`, `gtfs.py`, `gtfssum.py` in `data/logs/mobility/base/` (not in the repository).
+
+## 11. Times from the timetable, load and weather of passenger trains: protocol (written before the runs)
+
+Decided after section 10.1: (1) the times of the base year come from the timetable of 2024, (2) `rail_delay` falls from 0.02 to 0.002, (3) passenger trains get their own loss of speed by snow and heat. Goods trains keep the values of the freight model.
+
+**Times.** Line covered: at least two trains a day and direction between the main stations of its two nodes, mean of three weeks (from 2024-09-09, 2024-10-07 and 2024-11-04). Time: mean over the trains, plus the three minutes at a node that the table has always held. The new and the old line between Vienna and St. Pölten are told apart by the time of the train (up to 40 minutes: new). Every other line keeps its estimate, and `links.csv` says which is which. Trips by pair are **not** estimated again: they rest on the old times. No constant is changed after the runs; every figure of sections 6, 7, 8.1 and 9.2 that moves is listed, better or worse.
+
+**Weather: what was already seen.** Section 10.1 shows the effect by class over all days. So this split cannot be blind; it can only show whether a value repeats. The effect by half of the weeks or by group of lines has not been looked at.
+
+- **Constant.** One factor `f` by cause (snow of 1 to 30 cm, heat): time lost by passenger trains over the time that the values of the freight model would take from the same trains. Added time = planned way of the train at its own calm mean, times `f` times (1 / speed in use - 1).
+- **Runs.** Only trains with a way of up to 60 minutes, since the weather is known at the two ends only. Longer ones are shown beside it and decide nothing. The calm mean of a train is taken inside its half.
+- **Fit** on odd ISO weeks, **test** on even weeks. Second split, by line: half of the pairs of end stations (by a hash of their codes) against the other half.
+- **Criterion.** In the test weeks the fitted `f` predicts the added time by class with a smaller squared error (weighted by runs) than both `f` = 1 and `f` = 0, and lies within the interval of 95 % of the test weeks (resampled weeks). If `f` = 0 is as good, the factor is still used but marked as not told from zero. If `f` = 1 is better, passenger trains keep the values of the freight.
+- **Cold.** From -15 to -20 °C the measured speed (0.991) equals the value in use (0.99): no factor. Snow over 30 cm and cold below -20 °C have no runs: the values of the freight stay.
+- **In the game.** The freight report gives for each slow line the days, the mean speed and the least capacity, not the classes. The least capacity tells whether a class outside the tested range was met in the season; then the whole entry keeps the value of the freight. That errs to the side of more loss.
