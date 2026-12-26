@@ -1129,3 +1129,20 @@ uv run --project pipeline python -I pipeline/avalanche_blind.py test
 **Rehearsal**, with weather that is already in the package: the same commands for January to May 2023, from the 145 nodes cut to these months. The weather of the 446 units with SPARTACUS and release terrain agrees with the package to the last bit on 180 days; the frozen law gives the levels of the model on all 25,340 region days. Against the levels from the full package 67 region days differ (0.3 %), nearly all in three regions on the border with 20 to 42 % of their terrain in units abroad, which take the scaled reanalysis here. No rating was read. The verdicts are checked on invented records (`pipeline/tests/test_avalanche_blind.py`).
 
 **Canton of Bern** (section 18): one more try on 2026-12-26, no connection after 133 s. The frozen test is still open.
+
+### Before the test: what changed since the protocol (written before any rating of 2024 was read)
+
+The weather of ERA5-Land and SPARTACUS for 2024 has arrived as requested. Since the protocol (97bec787) the package has got corrected temperatures: units that SPARTACUS covers in part, and all units abroad, are moved to the height of the unit (validation 2026-12-26-11). Precipitation is identical. That touches two checks of the frozen script. The December of the new weather would differ from the package, because the script builds the weather without the correction, and the levels of November and December 2023 would differ from the frozen ones. In both cases the script stops, as intended.
+
+| | Fixed by the protocol | Not fixed |
+|---|---|---|
+| Laws, criteria, thresholds, ratings, period | yes, by hash or in the script | |
+| Weather and model | "If the model has changed by then, the test runs from the commit of this protocol": the uncorrected weather, with the frozen levels of November and December 2023 as proof | a run on the corrected weather is not foreseen |
+| The old package | | that it no longer exists; it is rebuilt from the raw data with the program of 97bec787 and accepted only when the frozen levels come out without a difference |
+
+**The verdict comes from the first run:**
+
+1. *Frozen run.* Script, model and laws of 97bec787, weather without the correction. This is the test.
+2. *Second run, for information.* The same laws and criteria on the weather of the game as it is now. The monthly shift of the temperatures, new package minus old, is added to the units with SPARTACUS; the units abroad (0.9 % of the release terrain) stay as in the first run. It decides nothing. Where it differs from the first, both are reported.
+
+Whatever comes out, no law is changed in this round, and the winter 2023/24 is spent as a test.
