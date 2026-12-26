@@ -48,13 +48,6 @@ hours = { value = [3.0, 16.0], status = "estimated", source = "Length of the clo
 wait_most = { value = 1.5, status = "estimated", source = "Hours after which a traveller has another way: a bus in place of the train, the car, another line. No figure found." }
 cost_eur = { value = 20000.0, status = "estimated", source = "Repair of one broken or buckled rail; no Austrian figure found." }
 
-# Extreme days on a railway: limit of the daily maximum or minimum, share of the speed and of the capacity left.
-[weather]
-heat = { value = [[32.0, 0.98, 0.99], [34.0, 0.97, 0.98]], status = "estimated", source = "Middle of the Swiss and German records (docs/research/mobility.md, section 5.5)." }
-cold = { value = [[-15.0, 0.99, 0.98], [-20.0, 0.99, 0.95], [-25.0, 0.98, 0.92]], status = "estimated", source = "Finnish and Swiss records (the same section)." }
-day_range = { value = [6.5, 5.5], status = "estimated", source = "Daily maximum above, and minimum below, the daily mean of the simulation on extreme days, K." }
-valley_m = { value = 300.0, status = "estimated", source = "A line in a mountain unit (above 700 m in the mean) lies this much below the mean height of the unit; 6.5 K for 1,000 m." }
-
 # Repair after closures. Flooded roads are not here: the game pays them in the flood damage class `roads` and the disaster fund.
 [repair]
 rail_flood_meur_day = { value = 0.4, status = "estimated", source = "About 100 MEUR of the flood of September 2024 in Lower Austria over about 260 days of closed lines." }

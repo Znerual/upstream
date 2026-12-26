@@ -18,6 +18,7 @@ pub mod network;
 pub mod rules;
 #[cfg(test)]
 mod tests;
+pub mod view;
 
 use std::path::Path;
 
@@ -25,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use super::csv::Csv;
 use super::transport::graph::Graph;
-use condition::{Damage, Fault, LineWeather, Money, Slow};
+use condition::{Damage, Fault, Money};
 use demand::{CAR, Matrix, Offer, Prices, TRAIN, TRANSIT};
 use network::{Line, Network, RAIL, ROAD, Use, Ways};
 use rules::PassengerRules;
@@ -45,8 +46,6 @@ pub struct Passengers {
     pub matrix: Matrix,
     /// Year, real price of fuel, real fares, passenger train-km; against the base year.
     pub history: Vec<(f64, [f64; 3])>,
-    /// Line, unit and km in the open.
-    units: Vec<(usize, u32, f64)>,
     /// State of every node, 0 for none.
     state: Vec<u32>,
     /// Generalised cost of every cell in the base year, and persons a day on every line.
@@ -75,9 +74,11 @@ pub struct Input<'a> {
     pub gdp: f64,
     /// Closed links of the freight graph with their cause; days from the start of the season.
     pub closed: &'a [(usize, Damage, f64, f64)],
-    /// Slow links of the freight graph: from, until, speed, capacity.
-    pub slow: &'a [(usize, f64, f64, f64, f64)],
-    pub weather: &'a LineWeather,
+    /// Slow links of the freight graph: days, and the mean share of the usual speed that is left on them. The effect of a lower capacity is in
+    /// the speed ([`Passengers::crowding`]), so persons and goods lose the same time.
+    pub slow: &'a [(usize, f64, f64)],
+    /// Warming of the extremes against the years of the fault record, K.
+    pub warming_k: f64,
 }
 
 /// What persists between seasons.
@@ -93,10 +94,31 @@ pub struct State {
     pub condition: Vec<f64>,
     /// Persons a day on every line in the last season, without closures.
     pub load: Vec<f64>,
+    /// Light and heavy vehicles, or passenger and goods trains, on every line in the last season, and the hours with them.
+    traffic: Vec<[f64; 2]>,
+    hours: Vec<f64>,
+    /// Days closed, days slow and million person-hours lost on every line in the last season.
+    trouble: Vec<[f64; 3]>,
+    /// What moved the travel in the last five seasons, the oldest first ([`view`]).
+    past: Vec<Drivers>,
     /// Seed of the faults.
     seed: u64,
     /// Reach of the states in the first season of the forecast, for the effect on output.
     reach: Vec<f64>,
+}
+
+/// What moves the amount of travel in a season, apart from the times of the lines.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Drivers {
+    /// By code of a state, against the base year.
+    people: Vec<(u32, f64)>,
+    jobs: Vec<(u32, f64)>,
+    income: f64,
+    prices: Prices,
+    trains: f64,
+    /// The results: [`Report::trips`] and [`Report::km`].
+    trips: [f64; 3],
+    km: [f64; 3],
 }
 
 impl State {
@@ -181,18 +203,8 @@ impl Passengers {
         let history = (0..t.len())
             .map(|r| (columns[0][r], [columns[1][r], columns[2][r], columns[3][r]]))
             .collect();
-        let t = Csv::parse("link_units.csv", &read(dir, "link_units.csv")?)?;
-        let link = t.column("link")?;
-        let (unit, km) = (t.numbers("unit")?, t.numbers("open_km")?);
-        let mut units = Vec::new();
-        for r in (0..t.len()).filter(|r| km[*r] > 0.0) {
-            let at = Some(graph.link(t.text(r, link))?);
-            if let Some(l) = network.lines.iter().position(|l| l.link == at) {
-                units.push((l, unit[r] as u32, km[r]));
-            }
-        }
         let state = graph.nodes.iter().map(|n| n.state).collect();
-        Self::new(rules, network, matrix, history, units, state)
+        Self::new(rules, network, matrix, history, state)
     }
 
     pub fn new(
@@ -200,7 +212,6 @@ impl Passengers {
         network: Network,
         matrix: Matrix,
         history: Vec<(f64, [f64; 3])>,
-        units: Vec<(usize, u32, f64)>,
         state: Vec<u32>,
     ) -> Result<Self, String> {
         if history.is_empty() || !history.windows(2).all(|w| w[0].0 < w[1].0) {
@@ -214,7 +225,6 @@ impl Passengers {
             network,
             matrix,
             history,
-            units,
             state,
         };
         let year = p.rules.demand.base_year.get();
@@ -407,6 +417,8 @@ impl Passengers {
 
         let flow = self.flow(s, x, &open, trains, heavy);
         s.load = flow.use_of.iter().map(|u| u.persons).collect();
+        s.traffic = flow.use_of.iter().map(|u| [u.own, u.heavy]).collect();
+        s.hours.clone_from(&flow.hours);
         for (felt, now) in s.felt.iter_mut().zip(&flow.hours) {
             if *felt > 0.0 {
                 *felt += step * (now - *felt);
@@ -418,6 +430,7 @@ impl Passengers {
             ..Report::default()
         };
         self.totals(&flow, &open, &mut r);
+        self.remember(s, x, &r);
         let mut hours_by = vec![0.0; lines.len()];
         let mut days_by = vec![0.0; lines.len()];
         let at = |link: usize| lines.iter().position(|l| l.link == Some(link));
@@ -427,8 +440,16 @@ impl Passengers {
             let Some(l) = at(*link).filter(|_| until > from) else {
                 continue;
             };
-            closed.push((l, from, until));
             days_by[l] += until - from;
+            // Blocked by snow for some hours: people wait, as at a fault. Longer closures change the way.
+            if *damage == Damage::None && until - from <= 1.0 {
+                let hours = self.waiting(flow.use_of[l].persons, (until - from) * 24.0);
+                r.closure_hours += hours;
+                r.cost_meur += hours * self.mean_value_of_time();
+                hours_by[l] += hours;
+                continue;
+            }
+            closed.push((l, from, until));
             let meur = condition::repair(lines[l].class, *damage, until - from, &self.rules);
             match damage {
                 Damage::Flood => r.money.repair_flood += meur,
@@ -437,33 +458,29 @@ impl Passengers {
             }
         }
         self.closures(&flow, s, &closed, &open, &mut r, &mut hours_by);
-        let mut slow: Vec<Slow> = condition::weather(&self.units, x.weather, &self.rules);
-        slow.extend(
-            x.slow
-                .iter()
-                .filter_map(|(link, from, until, speed, capacity)| {
-                    Some(Slow {
-                        line: at(*link)?,
-                        hot: false,
-                        from: from.max(0.0),
-                        until: until.min(f64::from(SEASON_DAYS)),
-                        speed: *speed,
-                        capacity: *capacity,
-                    })
-                }),
-        );
-        self.slow(&flow, &slow, &open, &mut r, &mut hours_by);
+        let mut slow_by = vec![0.0; lines.len()];
+        let mut slow = Vec::new();
+        for (link, days, speed) in x.slow {
+            if let Some(l) = at(*link).filter(|l| open[*l]) {
+                slow_by[l] += days;
+                slow.push((l, *days, *speed));
+            }
+        }
+        self.slow(&flow, &slow, &mut r, &mut hours_by);
         let faults = condition::faults(
             lines,
             &s.condition,
             s.seed,
             x.number,
             x.season,
-            x.weather.warming_k,
+            x.warming_k,
             &self.rules,
         );
         self.faults(&flow, &faults, &mut r, &mut hours_by);
         self.maintenance(s, &open, &mut r);
+        s.trouble = (0..lines.len())
+            .map(|l| [days_by[l], slow_by[l], hours_by[l]])
+            .collect();
 
         let mut worst: Vec<usize> = (0..lines.len()).filter(|l| hours_by[*l] > 0.0).collect();
         worst.sort_by(|a, b| hours_by[*b].total_cmp(&hours_by[*a]).then(a.cmp(b)));
@@ -479,11 +496,70 @@ impl Passengers {
         r
     }
 
+    /// Longer time on a link of the freight graph with a share of its capacity, over that with all of it, in the traffic of the last season
+    /// (of the base year before the first one): what the freight needs for its slow lines.
+    pub fn crowding(&self, s: Option<&State>) -> impl Fn(usize, f64) -> f64 + '_ {
+        let lines = self.network.lines.iter();
+        let mut of: Vec<(usize, usize, Use)> = Vec::new();
+        let base = self.uses(&self.base_load, 1.0, 1.0, 1.0);
+        for (i, l) in lines.enumerate() {
+            let last = s.and_then(|s| s.traffic.get(i));
+            let u = last.map_or(base[i], |[own, heavy]| Use {
+                own: *own,
+                heavy: *heavy,
+                persons: 0.0,
+            });
+            of.extend(l.link.map(|link| (link, i, u)));
+        }
+        move |link, share| {
+            let Some((_, i, u)) = of.iter().find(|x| x.0 == link) else {
+                return 1.0;
+            };
+            let (l, r) = (&self.network.lines[*i], &self.rules.supply);
+            network::load_factor(l, *u, share, r) / network::load_factor(l, *u, 1.0, r)
+        }
+    }
+
+    /// Trips of the cells with the people, jobs and income of a time, at the costs of the base year.
+    fn grown(
+        &self,
+        people: &dyn Fn(u32) -> f64,
+        jobs: &dyn Fn(u32) -> f64,
+        income: f64,
+    ) -> Vec<[f64; 3]> {
+        let people: Vec<f64> = self.state.iter().map(|c| people(*c)).collect();
+        let jobs: Vec<f64> = self.state.iter().map(|c| jobs(*c)).collect();
+        let cells = self.matrix.cells.iter();
+        cells
+            .map(|c| {
+                let ends = self.matrix.pairs[c.pair];
+                let f = demand::growth(c, ends, &people, &jobs, income, &self.rules.demand);
+                c.trips.map(|t| t * f)
+            })
+            .collect()
+    }
+
+    /// Trips at new costs, and the reach of the cells. `trains`: offer against the base year.
+    fn choice(
+        &self,
+        grown: &[[f64; 3]],
+        cost: &[[f64; 3]],
+        trains: f64,
+    ) -> (Vec<[f64; 3]>, Vec<f64>) {
+        let d = &self.rules.demand;
+        // More trains in the country draw more travellers than the shorter waiting on the lines explains: later and earlier trains, more stops.
+        let service = trains.max(1e-9).powf(-d.service.get() / d.elasticity.get());
+        let cells = self.matrix.cells.iter().zip(&self.base_cost);
+        let all = grown.iter().zip(cells).zip(cost);
+        all.map(|((t, (c, before)), now)| {
+            let now = &[now[CAR], now[TRAIN] * service, now[TRANSIT]];
+            demand::respond(t, before, now, self.first[c.market], d)
+        })
+        .unzip()
+    }
+
     /// Travel without closures: ways, then rounds of choice and of road times on these ways.
     fn flow(&self, s: &State, x: &Input, open: &[bool], trains: f64, heavy: f64) -> Flow {
-        let d = &self.rules.demand;
-        let people: Vec<f64> = self.state.iter().map(|c| (x.people)(*c)).collect();
-        let jobs: Vec<f64> = self.state.iter().map(|c| (x.jobs)(*c)).collect();
         // How much people travel follows the times they know. Who travels takes the way that is the fastest now: a timetable and a new line are
         // known at once, dense roads by their usual time.
         let known = self.ways(&s.felt, open);
@@ -503,34 +579,12 @@ impl Passengers {
             }
         });
         let base = self.uses(&self.base_load, 1.0, 1.0, 1.0);
-        let grown: Vec<[f64; 3]> = self
-            .matrix
-            .cells
-            .iter()
-            .map(|c| {
-                let ends = self.matrix.pairs[c.pair];
-                let f = demand::growth(c, ends, &people, &jobs, x.income, d);
-                c.trips.map(|t| t * f)
-            })
-            .collect();
+        let grown = self.grown(x.people, x.jobs, x.income);
         let mut felt = s.felt.clone();
-        // More trains in the country draw more travellers than the shorter waiting on the lines explains: later and earlier trains, more stops.
-        let service = s
-            .trains
-            .max(1e-9)
-            .powf(-d.service.get() / d.elasticity.get());
         let mut out = None;
         for _ in 0..self.rules.supply.rounds.get() {
             let cost = self.costs(&known, &felt, s.prices, s.trains);
-            let mut trips = Vec::with_capacity(cost.len());
-            let mut reach = Vec::with_capacity(cost.len());
-            let cells = self.matrix.cells.iter().zip(&self.base_cost);
-            for ((t, (c, before)), now) in grown.iter().zip(cells).zip(&cost) {
-                let now = &[now[CAR], now[TRAIN] * service, now[TRANSIT]];
-                let (t, x) = demand::respond(t, before, now, self.first[c.market], d);
-                trips.push(t);
-                reach.push(x);
-            }
+            let (trips, reach) = self.choice(&grown, &cost, s.trains);
             let load = self.persons(&ways, &trips);
             let cars: f64 = trips.iter().map(|t| t[CAR]).sum();
             let cars_before: f64 = self.matrix.cells.iter().map(|c| c.trips[CAR]).sum();
@@ -585,15 +639,14 @@ impl Passengers {
                 continue;
             }
             let u = f.use_of[i];
-            let share = if l.mode == ROAD {
+            if l.mode == ROAD {
                 r.vehicle_km += u.own * l.km * days / 1e9;
                 let free = f.hours[i] / network::load_factor(l, u, 1.0, rules);
                 r.congestion_hours += u.persons * (f.hours[i] - free) * days / 1e6;
-                (u.own + rules.heavy_as_cars.get() * u.heavy) / l.capacity
             } else {
                 r.freight_without_path += (u.own + u.heavy - l.capacity).clamp(0.0, u.heavy);
-                (u.own + u.heavy) / l.capacity
-            };
+            }
+            let share = network::taken(l, u, rules);
             if share > r.fullest[l.mode].1 {
                 r.fullest[l.mode] = (l.id.clone(), share);
             }
@@ -690,20 +743,21 @@ impl Passengers {
         }
     }
 
-    /// Longer time on slow lines, and dense traffic on lines with less capacity. Nobody changes the way for it.
-    fn slow(&self, f: &Flow, slow: &[Slow], open: &[bool], r: &mut Report, hours_by: &mut [f64]) {
-        let rules = &self.rules.supply;
-        for x in slow.iter().filter(|x| open[x.line] && x.until > x.from) {
-            let l = &self.network.lines[x.line];
-            let u = f.use_of[x.line];
-            let longer = network::load_factor(l, u, x.capacity, rules)
-                / network::load_factor(l, u, 1.0, rules)
-                / x.speed.max(0.05);
-            let hours = u.persons * f.hours[x.line] * (longer - 1.0) * (x.until - x.from) / 1e6;
+    /// Longer time on slow lines (line, days, share of the speed). Nobody changes the way for it.
+    fn slow(&self, f: &Flow, slow: &[(usize, f64, f64)], r: &mut Report, hours_by: &mut [f64]) {
+        for (l, days, speed) in slow {
+            let longer = 1.0 / speed.max(0.05) - 1.0;
+            let hours = f.use_of[*l].persons * f.hours[*l] * longer * days / 1e6;
             r.slow_hours += hours;
             r.cost_meur += hours * self.mean_value_of_time();
-            hours_by[x.line] += hours;
+            hours_by[*l] += hours;
         }
+    }
+
+    /// Million person-hours of those who come during a closure of `hours` and wait until it ends, but not longer than `wait_most`.
+    fn waiting(&self, persons: f64, hours: f64) -> f64 {
+        let wait = hours.min(self.rules.faults.wait_most.get());
+        persons / 24.0 * wait * (hours - wait / 2.0) / 1e6
     }
 
     /// Who comes while a broken or buckled rail closes the line waits until it opens, but not longer than `wait_most`.
@@ -712,8 +766,7 @@ impl Passengers {
             let l = usize::from(x.line);
             r.faults[usize::from(x.buckle)] += 1;
             r.money.repair_faults += self.rules.faults.cost_eur.get() / 1e6;
-            let wait = x.hours.min(self.rules.faults.wait_most.get());
-            let hours = f.use_of[l].persons / 24.0 * wait * (x.hours - wait / 2.0) / 1e6;
+            let hours = self.waiting(f.use_of[l].persons, x.hours);
             r.fault_hours += hours;
             r.cost_meur += hours * self.mean_value_of_time();
             hours_by[l] += hours;

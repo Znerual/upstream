@@ -12,11 +12,11 @@ use upstream_game::economy2::{
     transport::{graph::Mode, view::PlaceView},
 };
 
-use crate::actions::closure_word;
+use crate::actions::{closure_word, slow_word};
 use crate::actions_api::UpstreamActions;
 
 /// Reference system of [`laea`], the one of the packages.
-const CRS: &str = "EPSG:3035";
+pub(crate) const CRS: &str = "EPSG:3035";
 
 /// Position in ETRS89-LAEA Europe (EPSG:3035), km east and north, of a longitude and latitude in degrees: Lambert azimuthal equal-area
 /// on the ellipsoid GRS80, formulas of the EPSG guidance note 7-2.
@@ -44,7 +44,7 @@ fn laea(lon: f64, lat: f64) -> (f64, f64) {
     )
 }
 
-fn at(p: &PlaceView) -> Vector2 {
+pub(crate) fn at(p: &PlaceView) -> Vector2 {
     let (x, y) = laea(p.lon, p.lat);
     Vector2::new(x as f32, y as f32)
 }
@@ -63,11 +63,12 @@ impl UpstreamActions {
 
     /// The links of the graph of corridors and their closures in the last season. `crs` of the positions; `active` (false: a year of the
     /// record, whose output does not change); `links`: `id`, `mode` ("road", "rail", "water"), `from`, `to` (names), `a`, `b` (km east and
-    /// north), `km`, `abroad`, `snow` (snow can close it), `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
+    /// north), `km`, `abroad`, `snow` (avalanche danger can close it), `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
     /// `cause`, `days` in all, `days_now` in the season, `days_left` after it, `kt` (thousand t that took another way or did not
-    /// arrive), `meur` (part of the extra cost). For the season: `extra_meur` (cost of the detours) and `transit_meur` (that of the transit,
+    /// arrive), `meur` (part of the extra cost); `blocked`: closed for hours by snow, not among the `closures`: `cause`, `hours`, `meur`; `slowed`: open but slower, `cause`, `days` in the season, `speed` and `capacity` (shares of the
+    /// usual ones), `meur` (cost of the longer time). For the season: `extra_meur` (cost of the detours and delays), `delay_meur` (the part of the slow lines) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
-    /// (lost value added by closed links).
+    /// (lost value added by closed and slow links), `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
     #[func]
     fn economy_transport(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -111,12 +112,36 @@ impl UpstreamActions {
                 closures.push(&y);
             }
             x.set("closures", &closures);
+            let mut blocked: Array<VarDictionary> = Array::new();
+            for c in &l.blocked {
+                let mut y = VarDictionary::new();
+                y.set("cause", closure_word(c.cause));
+                y.set("hours", c.days * 24.0);
+                y.set("meur", c.extra_meur);
+                blocked.push(&y);
+            }
+            x.set("blocked", &blocked);
+            let mut slowed: Array<VarDictionary> = Array::new();
+            for s in &l.slowed {
+                let mut y = VarDictionary::new();
+                y.set("cause", slow_word(s.cause));
+                y.set("days", s.days);
+                y.set("speed", s.speed);
+                y.set("capacity", s.capacity);
+                y.set("meur", s.extra_meur);
+                slowed.push(&y);
+            }
+            x.set("slowed", &slowed);
             links.push(&x);
         }
         d.set("crs", CRS);
         d.set("active", r.active);
         d.set("links", &links);
         let t = r.transport.clone().unwrap_or_default();
+        let (lines, storms) = t.snowfalls();
+        d.set("snow_lines", lines as i64);
+        d.set("snowfalls", storms as i64);
+        d.set("delay_meur", t.delay_meur);
         d.set("extra_meur", t.extra_meur);
         d.set("transit_meur", t.transit_meur);
         d.set("detour_kt", t.detour_kt);
@@ -124,6 +149,26 @@ impl UpstreamActions {
         let lost = r.losses.as_ref().map_or(0.0, |l| l.causes()[TRANSPORT]);
         d.set("lost_meur", lost);
         d
+    }
+
+    /// Whether the avalanches of the snow model close transport links (switch `release`), in place of the rule of three days of snowfall.
+    #[func]
+    fn avalanches_close_lines(&self) -> bool {
+        let Some(sim) = self.sim.as_ref() else {
+            return false;
+        };
+        let sim = sim.bind();
+        sim.game.as_ref().is_some_and(|g| g.has_avalanche_release())
+    }
+
+    /// Whether avalanches damage works by the danger level of the snow model (switch `damage`), in place of the rule of the hazards.
+    #[func]
+    fn avalanches_damage_works(&self) -> bool {
+        let Some(sim) = self.sim.as_ref() else {
+            return false;
+        };
+        let sim = sim.bind();
+        sim.game.as_ref().is_some_and(|g| g.has_avalanche_damage())
     }
 
     /// Detours of the last season: place in `links` of `economy_transport` to the thousand t that the link carried more than without

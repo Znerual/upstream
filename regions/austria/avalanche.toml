@@ -3,9 +3,11 @@
 
 # `danger`: layers of snow and the danger level of the warning regions, for display. `release`: avalanches close transport links in place of the
 # snow rule; needs `danger`. Off, because the release law failed its test (docs/research/avalanche.md, sections 15 and 17).
+# `damage`: avalanches damage the works of a unit on days that fit its danger level and release terrain, in place of the rule of hazards.toml; needs `danger`.
 [switches]
 danger = true
 release = false
+damage = false
 
 # Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
 # quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).
@@ -31,29 +33,61 @@ built = "Vollverbaut"
 slope_wind = 3.67
 # Solar time minus UTC at 12 degrees east, hours.
 solar_offset_h = 0.8
-# Law of the danger level: limits between the levels and weights of the features. Fitted on 13 winters of the danger levels of the Avalanche
-# Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game (docs/research/avalanche.md, section 13).
+# Law of the danger level: limits between the levels and weights of the features. Fitted on the danger levels of the
+# Avalanche Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game: weights from 1994 to 2020, limits from 2006
+# to 2020, because the bulletins have given the high levels less often since the 1990s (docs/research/avalanche.md, sections 20 and 22).
 # The result is a simulation and no official bulletin.
-cuts = [-1.9372, -0.4052, 2.9194]
+cuts = [-2.0002, -0.2469]
 
 [region.features]
-new_snow_1d = [0.129826, 0.289142, -0.23274]
-new_snow_3d = [0.196981, 0.318917, 0.19214]
-new_snow_3d_root = [0.326581, 0.300543, 0.95417]
-season_sin = [0.545834, 0.460375, -0.23337]
-season_cos = [0.518449, 0.470458, -0.11649]
-natural_mean = [-0.843863, 0.35057, 1.662]
-natural_worst = [-0.68063, 0.359924, -0.92465]
-skier_mean = [-0.258763, 0.271279, -0.5202]
-skier_worst = [-0.0803631, 0.242191, 0.74519]
-persistent = [-0.865041, 0.778082, 0.19663]
-wet = [0.00520759, 0.00692282, 0.084896]
-wetting = [0.0157454, 0.0468863, 0.13585]
-depth = [1.23744, 0.430558, 0.00039262]
-natural_worst_exp = [0.560259, 0.192783, -0.3574]
-rain_root = [0.105193, 0.208834, -0.12778]
-drift_1d_root = [0.104096, 0.189864, -0.046151]
-drift_3d_root = [0.163347, 0.209719, 0.40386]
+new_snow_1d = [0.137936, 0.321162, 0.161511]
+new_snow_3d = [0.209546, 0.357843, -0.0696102]
+new_snow_3d_root = [0.33158, 0.315595, -0.159557]
+season_sin = [0.550167, 0.461277, -0.0529245]
+season_cos = [0.514368, 0.469005, -0.022886]
+natural_mean = [-0.820007, 0.411563, 0.762803]
+natural_worst = [-0.650162, 0.403977, -1.18077]
+skier_mean = [-0.271106, 0.31216, -0.368559]
+skier_worst = [-0.0892038, 0.270786, 0.517438]
+persistent = [-0.952496, 0.843214, 0.502632]
+wet = [0.00560437, 0.00727922, 0.12847]
+wetting = [0.0169814, 0.0522631, 0.162732]
+depth = [1.27452, 0.505545, -1.01198]
+natural_worst_exp = [0.583958, 0.212495, 0.677262]
+rain_root = [0.106464, 0.215172, -0.101462]
+drift_1d_root = [0.0929688, 0.192025, -0.03258]
+drift_3d_root = [0.149725, 0.215359, 0.360722]
+old_depth_log = [0.13877, 0.452026, 1.03762]
+snow_today_root = [0.224659, 0.295745, 0.415825]
+snow_yesterday_root = [0.227413, 0.297497, 0.770805]
+snow_day_before_root = [0.228568, 0.29781, 0.690966]
+
+# Law of its own for level 4 (section 22): level 4 from this limit on, whatever the first law says.
+[region.extreme]
+limit = 4.02435
+
+[region.extreme.weights]
+new_snow_1d = 0.0987009
+new_snow_3d = -0.218817
+new_snow_3d_root = 0.284436
+season_sin = 0.07937
+season_cos = 0.194282
+natural_mean = 0.31427
+natural_worst = 0.20957
+skier_mean = -0.0433707
+skier_worst = 0.142912
+persistent = 0.269739
+wet = -0.35357
+wetting = 0.222493
+depth = -0.435862
+natural_worst_exp = -0.207658
+rain_root = -0.131374
+drift_1d_root = -0.00903441
+drift_3d_root = 0.28298
+old_depth_log = 0.457202
+snow_today_root = 0.437065
+snow_yesterday_root = 0.797098
+snow_day_before_root = 0.535768
 
 # Release of avalanches onto transport links (docs/research/avalanche.md, sections 14 and 15). Rate of days with a recorded avalanche in a unit, fitted
 # to the event cadastre of the torrent and avalanche control service (50 development winters) with the features of this model.

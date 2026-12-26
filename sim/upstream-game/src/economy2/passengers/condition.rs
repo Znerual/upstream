@@ -1,9 +1,9 @@
-//! Condition of the lines, faults of the track, restrictions by heat and cold, and what maintenance and repair cost.
+//! Condition of the lines, faults of the track, and what maintenance and repair cost.
 //!
 //! - **Condition** `c`, 1 new to 0 worn out: with the share `m` of the need paid it changes by `(m - 1) / life` a year.
 //! - **Faults** (broken and buckled rails) are drawn; their mean number follows the condition, the season and the warming of the climate. Which
 //!   line breaks, and the number of a single year, are not predictions.
-//! - **Heat and cold** slow the railway on extreme days.
+//! - **Snow, heat and cold** that slow a line come from the freight model (`transport/winter.rs`).
 //! - **Repair.** Only the railway after floods, and railway and motorway after debris flows. A flooded road is paid in the flood damage class
 //!   `roads` of the game with its share of the disaster fund; it must not appear here.
 //!
@@ -14,122 +14,6 @@ use serde::{Deserialize, Serialize};
 use super::network::{CLASS_MAIN, CLASS_RAIL, Line};
 use super::rules::PassengerRules;
 use crate::rng;
-
-/// A day with an extreme temperature in a unit, degrees C; days count from the start of the season.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ExtremeDay {
-    pub day: i32,
-    pub unit: u32,
-    /// Daily maximum on a hot day, daily minimum on a cold one.
-    pub celsius: f64,
-}
-
-/// Weather of a season on the lines.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct LineWeather {
-    pub days: Vec<ExtremeDay>,
-    /// Warming of the extremes against the years of the fault record (2004 to 2023), K.
-    pub warming_k: f64,
-}
-
-impl LineWeather {
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
-    }
-
-    /// Adds the units of a day whose temperature reaches a limit: `mean` by unit, `elevation` the mean height of the units.
-    pub fn add(
-        &mut self,
-        day: i32,
-        mean: &[f64],
-        elevation: &[f64],
-        r: &super::rules::WeatherRules,
-    ) {
-        let [above, below] = r.day_range.value;
-        let (Some(hot), Some(cold)) = (r.heat.value.first(), r.cold.value.first()) else {
-            return;
-        };
-        for (u, (t, m)) in mean.iter().zip(elevation).enumerate() {
-            let line = t + if *m > 700.0 {
-                0.0065 * r.valley_m.get()
-            } else {
-                0.0
-            };
-            // Cold air lies in the valleys, so the minimum gets no correction for the height.
-            let celsius = if line + above >= hot[0] {
-                line + above
-            } else if t - below <= cold[0] {
-                t - below
-            } else {
-                continue;
-            };
-            self.days.push(ExtremeDay {
-                day,
-                unit: u as u32,
-                celsius,
-            });
-        }
-    }
-}
-
-/// A railway that is slower on a day, shares of the usual speed and capacity.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Slow {
-    pub line: usize,
-    pub hot: bool,
-    pub from: f64,
-    pub until: f64,
-    pub speed: f64,
-    pub capacity: f64,
-}
-
-/// Limits of the weather by line and day: the shares of the units that a line passes, weighted by km. `units`: line, unit and km.
-pub fn weather(units: &[(usize, u32, f64)], w: &LineWeather, r: &PassengerRules) -> Vec<Slow> {
-    let mut sums: std::collections::BTreeMap<(usize, i32, bool), [f64; 2]> = Default::default();
-    if w.days.is_empty() {
-        return Vec::new();
-    }
-    let mut length: std::collections::BTreeMap<usize, f64> = Default::default();
-    let mut of: std::collections::BTreeMap<u32, Vec<(usize, f64)>> = Default::default();
-    for (l, u, km) in units {
-        *length.entry(*l).or_default() += km;
-        of.entry(*u).or_default().push((*l, *km));
-    }
-    for d in &w.days {
-        let hot = d.celsius > 0.0;
-        let steps = if hot {
-            &r.weather.heat.value
-        } else {
-            &r.weather.cold.value
-        };
-        let reached = |s: &&[f64; 3]| {
-            if hot {
-                d.celsius >= s[0]
-            } else {
-                d.celsius <= s[0]
-            }
-        };
-        let Some(s) = steps.iter().rev().find(reached) else {
-            continue;
-        };
-        for (l, km) in of.get(&d.unit).into_iter().flatten() {
-            let e = sums.entry((*l, d.day, hot)).or_default();
-            e[0] += km / length[l] * (1.0 - s[1]);
-            e[1] += km / length[l] * (1.0 - s[2]);
-        }
-    }
-    sums.into_iter()
-        .map(|((line, day, hot), [speed, capacity])| Slow {
-            line,
-            hot,
-            from: f64::from(day),
-            until: f64::from(day + 1),
-            speed: 1.0 - speed,
-            capacity: 1.0 - capacity,
-        })
-        .collect()
-}
 
 /// A broken or buckled rail.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

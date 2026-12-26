@@ -233,7 +233,7 @@ impl std::fmt::Display for Met {
         write!(
             f,
             "{} seasons, {} winters, {} summers, {} transport closures in {} seasons, {:.3} million EUR lost, \
-             {:.3} of it by closed links",
+             {:.3} of it by closed and slow links",
             self.seasons,
             self.winters,
             self.summers,

@@ -98,7 +98,26 @@ Railway trips of the base year on a pair whose way in the network takes more tha
 
 The capacities are estimates by class of line (lanes; single, double or new track), raised where the count is higher. They are not records.
 
-**Agreement with the freight model.** The passenger table owns the capacity of a line in the two units above. Both models use the same line identifiers, and the freight model keeps its own tonnes. In a season the order is: the freight model finds the closures; passengers travel with them; goods trains without a path are reported (`freight_without_path`) and do not yet change the freight. The restrictions (slow lines) of the branch `game/transport-5` have a ready input (`Input::slow`), which stays empty until that branch is on main.
+**Agreement with the freight model.** The passenger table owns the capacity of a line in the two units above. Both models use the same line identifiers, and the freight model keeps its own tonnes. In a season the order is: the freight model finds the closures; passengers travel with them; goods trains without a path are reported (`freight_without_path`) and do not yet change the freight.
+
+- **Slow lines.** Snow, heat and cold come from the freight model only, with its limits (daily mean at the height of the line from 24.1 and 26.1 °C, and down to -8.6, -13.6 and -18.6 °C). An own rule for hot and cold days existed here until 2026-12-26; it is gone, because on years held out from the fit the limits of the freight model find the number of hot days better (this one gave half of it).
+- **Less capacity.** The freight model asks `Passengers::crowding` how much longer a line takes with a share of its capacity, in the traffic of the season before (of the base year in the first season). The answer is in the speed of the slow line, and the travellers use the same speed. So goods and persons lose the same time, and nothing counts twice.
+- **Lines blocked by snow for some hours** act like a fault: people wait, at most 1.5 h. Nobody changes the way.
+- **Limits.** Lorries and cars that leave a closed line do not make the lines slower that take them. A line without a link of the freight graph (new lines) is never slow or closed. The dense traffic is that of a mean day, not of the peak hour.
+
+One owner for each quantity (copy of the table in `docs/research/transport.md`, section 21, which leads):
+
+| Quantity | Owner | Others |
+|---|---|---|
+| Closures, restrictions by weather, their days | freight, `closures.rs`, `winter.rs`, `transport.toml` | passengers read `ClosureState` |
+| Longer ways, waiting and lost output of the freight | freight, `effect.rs`, cause 8 | |
+| Longer ways and lost trips of persons | passengers | |
+| Condition of a line, backlog, faults and wear; the factor of the condition on faults and on the length of repairs | passengers, `condition.rs` | freight only reads `ClosureState::condition`; the factor acts where the condition lives |
+| Repair of railways after floods, and of all lines after debris flows | passengers, `condition.rs`, reported only | the freight books none |
+| Repair of flooded roads | flood damage of the game, class `roads`, and the disaster fund | neither model books it; passengers book 0 for it |
+| Quality of the winter service | freight, `winter.service`; the law sets it later | its cost: maintenance budget, passengers |
+| Capacity of the lines, and time by load | passengers, `links.csv` and `load_factor` | freight gets a function, see below |
+| Lorries and goods trains on a line | counts in the passenger table where a line has them (`counted`), else tonnes of the freight over the load of a vehicle | |
 
 **Closures.** Each set of lines closed on the same days is routed once (at most 12 sets a season). Pairs whose way uses a closed line take another way, another mode, or stay at home. Counted are lost trips, changed trips, extra hours and their value.
 
@@ -111,14 +130,14 @@ The capacities are estimates by class of line (lanes; single, double or new trac
 | Backlog | replacement value times the condition missing to 1 | railway value reported; roads **estimate** |
 | Broken and buckled rails | random by line and season, from about 60 breaks and 45 buckles a year; more by warming (+38 % a K for buckles, -13 % a K for breaks) and by poor condition | counts of Austria, Czech record; the effect of the condition is an **estimate** without a source |
 | Time lost at a fault | 3 h (break) or 16 h (buckle) closed; a traveller waits at most 1.5 h | **estimates** |
-| Hot and cold days | 1 to 3 % less speed, 1 to 8 % less capacity on railways | Swiss, German and Finnish records, brought to a middle value |
+| Snow, hot and cold days | from the freight model (section 4) | `docs/research/transport.md` |
 | Repair | flooded railway 0.4, debris flow 0.2 MEUR for a day of closure; a fault 20,000 EUR | first two from single events; the last an **estimate** |
 
 A line paid at 70 % loses 0.086 of its condition in ten years on the railway (test `lines_wear_without_money_and_then_break_more`).
 
 **Flooded roads are not paid here.** The game already pays them in the damage class `roads`, partly from the disaster fund. The report therefore holds repair only for flooded railways, for debris flows on railways and motorways, and for faults. All amounts are reported; no budget pays them before phase 2. Phase 2 needs only to set `paid` and to add lines.
 
-**Not covered:** potholes from frost and rutting from heat on roads (no usable record found), snow clearing (branch `game/transport-5`).
+**Not covered:** potholes from frost and rutting from heat on roads (no usable record found).
 
 ## 6. Results of the Rust model
 

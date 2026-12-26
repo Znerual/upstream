@@ -14,15 +14,23 @@ signal shown_changed
 
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 
 const TITLE := "Transport"
-const TOOLTIP := "Roads, railways and the Danube as lines between places, the lines closed this season with cause and days, and the detours of the freight."
+const TOOLTIP := "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight."
 const NOTE := "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
 const RECORD := "This is a year of the record: its output already holds what really happened, and these closures change nothing."
 const MODE_NAMES := {"road": "Road", "rail": "Railway", "water": "Danube"}
 ## Sentences by mode, with the names of the two places.
 const LINK_NAMES := {"road": "Road %s – %s", "rail": "Railway %s – %s", "water": "Danube %s – %s"}
-const CAUSES := ["flood", "debris flow", "heavy snowfall", "avalanche"]
+const CAUSES := ["flood", "debris flow", "heavy snowfall", "avalanche", "extreme heat", "severe cold", "worn line", "avalanche danger"]
+const CAUSE_NAMES := {"flood": "Flood", "debris flow": "Debris flow", "heavy snowfall": "Heavy snowfall", "avalanche": "Avalanche", "extreme heat": "Extreme heat", "severe cold": "Severe cold", "worn line": "Worn line", "avalanche danger": "Avalanche danger"}
+## A line that is open but slower: a calm wash, wider with its days.
+const SLOW := Style.RAMP_USE[1]
+const SLOW_PX := [4.0, 6.5, 9.0]
+const SLOW_DAYS := [4.0, 10.0]
+## Slow lines named on the map.
+const SLOW_LABELS := 3
 ## Closures named on the map and in the panel; the others keep their sign.
 const ROWS := 5
 const LABELS := 8
@@ -174,6 +182,57 @@ static func closed_list(data: Dictionary) -> Array:
 	return out
 
 
+## "heavy snowfall, blocked for 7 hours".
+static func blocked_text(b: Dictionary) -> String:
+	var hours := int(ceil(b["hours"]))
+	return "%s, blocked for %d hour%s" % [b["cause"], hours, "" if hours == 1 else "s"]
+
+
+## "snow, slower on 12 days: 94 % of the speed, 90 % of the capacity".
+static func slowed_text(s: Dictionary) -> String:
+	var days := int(ceil(s["days"]))
+	return "%s, slower on %d day%s: %.0f %% of the speed, %.0f %% of the capacity" % [s["cause"], days, "" if days == 1 else "s", 100.0 * s["speed"], 100.0 * s["capacity"]]
+
+
+## The slow lines of a season, the costliest first: `[link, entry of its slowed]`.
+static func slowed_list(data: Dictionary) -> Array:
+	var out := []
+	for l in data.get("links", []):
+		for s in l.get("slowed", []):
+			out.append([l, s])
+	out.sort_custom(func(a, b): return a[1]["meur"] > b[1]["meur"])
+	return out
+
+
+## Lines that snow blocked for hours.
+static func blocked_count(data: Dictionary) -> int:
+	return data.get("links", []).filter(func(l): return not l.get("blocked", []).is_empty()).size()
+
+
+## Sentences on the lines that were not closed for a day but not free either.
+static func hindered_texts(data: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var slow: Array = data.get("links", []).filter(func(l): return not l.get("slowed", []).is_empty())
+	if not slow.is_empty():
+		var speeds: Array = slow.map(func(l): return 100.0 * l["slowed"].map(func(s): return s["speed"]).min())
+		out.append("Open but slower for a time: %d lines, at %.0f to %.0f %% of the usual speed." % [slow.size(), speeds.min(), speeds.max()])
+	var blocked := blocked_count(data)
+	if blocked > 0:
+		out.append("Lines blocked by snow for some hours: %d" % blocked)
+	return out
+
+
+## Says that the avalanche danger after one snowfall closed several lines; "" when it did not.
+static func snowfall_text(data: Dictionary) -> String:
+	var lines: int = data.get("snow_lines", 0)
+	var falls: int = data.get("snowfalls", 0)
+	if lines <= falls:
+		return ""
+	if falls == 1:
+		return "Avalanche danger after one snowfall closed %d lines: one event, several lines." % lines
+	return "Avalanche danger after %d snowfalls closed %d lines: one event can close several lines." % [falls, lines]
+
+
 ## Tonnes with their unit; `kt` in thousand t.
 static func tonnes(kt: float) -> String:
 	if kt >= 1000.0:
@@ -223,59 +282,69 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 		child.queue_free()
 	Style.text(_body, headline(data) if not data.is_empty() else "The roads and railways join in %d" % economy._read("season").get("structure_from", 0), "title", true)
 	var closed := closed_list(data)
+	var slowed := slowed_list(data)
 	if data.is_empty():
 		Style.text(_body, "Their freight is known for recent years only.", "small", true)
 	else:
-		_keys(closed, detours)
+		_keys(data, closed, detours)
 		if _listed:
-			_list(closed)
+			_list(closed, slowed)
+		for text in hindered_texts(data):
+			Style.text(_body, text, "small", true)
+		var snow := snowfall_text(data)
+		if snow != "":
+			Style.text(_body, snow, "small")
 		if not closed.is_empty() and not data["active"]:
 			Style.text(_body, RECORD, "small", true)
 		Style.text(_body, NOTE, "small", true)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_body.add_child(row)
-	if not closed.is_empty():
-		_button(row, "Hide the list" if _listed else "List the closed lines", func():
+	var row := Parts.actions(_body)
+	if not (closed.is_empty() and slowed.is_empty()):
+		Parts.button(row, "Hide the list" if _listed else "List the lines", func():
 			_listed = not _listed
 			refresh()).name = "List"
 	if explain != null and explain.has_cause("transport"):
-		_button(row, "Why, and what it cost", func(): explain.open("transport"))
-	_button(row, "Hide", set_enabled.bind(false))
+		Parts.button(row, "Why, and what it cost", func(): explain.open("transport"))
+	Parts.hide(row, set_enabled.bind(false))
 
 
-func _keys(closed: Array, detours: Dictionary) -> void:
-	var key := HFlowContainer.new()
-	key.add_theme_constant_override("h_separation", 6)
-	key.add_theme_constant_override("v_separation", 2)
-	_body.add_child(key)
+func _keys(data: Dictionary, closed: Array, detours: Dictionary) -> void:
+	var key := Parts.key(_body)
 	for mode in MODE_NAMES:
-		_key(key, mode, MODE_NAMES[mode])
+		Parts.entry(key, KeySwatch.new(mode), MODE_NAMES[mode])
 	if not _below_paths().is_empty():
-		_key(key, "below", "below avalanche paths")
+		Parts.entry(key, KeySwatch.new("below"), "Below avalanche paths")
 	if closed.any(func(x): return x[0]["closed"]):
-		_key(key, "closed", "still closed")
+		Parts.entry(key, KeySwatch.new("closed"), "Still closed")
 	if closed.any(func(x): return not x[0]["closed"]):
-		_key(key, "open", "open again")
+		Parts.entry(key, KeySwatch.new("open"), "Open again")
+	if not slowed_list(data).is_empty():
+		Parts.entry(key, KeySwatch.new("slow"), "Slower for some days")
 	if not detours.is_empty():
-		_key(key, "detour", "more freight through detours")
+		Parts.entry(key, KeySwatch.new("detour"), "More freight through detours")
 	for cause in CAUSES:
-		if closed.any(func(x): return x[1]["cause"] == cause):
-			_key(key, cause, cause)
+		if closed.any(func(x): return x[1]["cause"] == cause) or data["links"].any(func(l): return l.get("blocked", []).any(func(b): return b["cause"] == cause)):
+			Parts.entry(key, KeySwatch.new(cause), CAUSE_NAMES[cause])
 
 
-func _list(closed: Array) -> void:
+func _list(closed: Array, slowed: Array) -> void:
 	for x in closed.slice(0, ROWS):
-		var l: Dictionary = x[0]
-		var row := HBoxContainer.new()
-		row.set_meta("link", l["id"])
-		_body.add_child(row)
-		_button(row, link_name(l), show_link.bind(l["id"]))
-		var what := Style.text(row, closure_text(x[1]), "small", true)
-		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_row(x[0], closure_text(x[1]), "link")
 	if closed.size() > ROWS:
 		Style.text(_body, "More closures on the map: %d" % (closed.size() - ROWS), "small")
+	for x in slowed.slice(0, ROWS):
+		_row(x[0], slowed_text(x[1]), "slow")
+	if slowed.size() > ROWS:
+		Style.text(_body, "More slow lines on the map: %d" % (slowed.size() - ROWS), "small")
+
+
+func _row(l: Dictionary, text: String, kind: String) -> void:
+	var row := HBoxContainer.new()
+	row.set_meta(kind, l["id"])
+	_body.add_child(row)
+	Parts.button(row, link_name(l), show_link.bind(l["id"]))
+	var what := Style.text(row, text, "small", true)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 static func headline(data: Dictionary) -> String:
@@ -285,30 +354,10 @@ static func headline(data: Dictionary) -> String:
 		lines += int(not l["closures"].is_empty())
 		still += int(l["closed"])
 	if lines == 0:
-		return "All lines open this season"
+		return "All lines open this season" if slowed_list(data).is_empty() and blocked_count(data) == 0 else "No closed lines this season"
 	if still == 0:
 		return "Lines closed this season: %d, all open again" % lines
 	return "Lines closed this season: %d, still closed: %d" % [lines, still]
-
-
-func _key(row: Control, kind: String, word: String) -> void:
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	row.add_child(box)
-	box.add_child(KeySwatch.new(kind))
-	Style.text(box, word, "small")
-
-
-func _button(parent: Control, text: String, callback: Callable) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = "LinkLikeButton"
-	b.text = Style.units(text)
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(func(): callback.call_deferred())
-	parent.add_child(b)
-	return b
 
 
 # ---------------------------------------------------------------------------------------------
@@ -336,11 +385,15 @@ static func describe(l: Dictionary) -> PackedStringArray:
 	else:
 		out.append(Language.text("Freight: too uncertain to be shown"))
 	if l["snow"]:
-		out.append(Language.text("Snow can close it"))
+		out.append(Language.text("Avalanche danger can close it"))
 	if l["below"]:
 		out.append(Language.text("Lies below avalanche paths"))
 	for c in l["closures"]:
 		out.append(Language.text(closure_text(c)))
+	for b in l.get("blocked", []):
+		out.append(Language.text(blocked_text(b)))
+	for s in l.get("slowed", []):
+		out.append(Language.text(slowed_text(s)))
 	if l["detour"] > 0.0:
 		out.append(Language.text("Detours this season: about %s more" % tonnes(l["detour"])))
 	elif l["detour"] < 0.0:
@@ -367,11 +420,14 @@ static func draw_sign(on: CanvasItem, at: Vector2, cause: String, r: float, ink:
 			for i in 3:
 				var arm := Vector2.from_angle(PI * i / 3.0 + PI / 2.0) * 0.68 * r
 				on.draw_line(at - arm, at + arm, ink, 1.4, true)
-		_:
+		"avalanche", "avalanche danger":
 			# A slope with the snow that slides off it.
 			on.draw_polyline(PackedVector2Array([at + Vector2(-0.6, -0.5) * r, at + Vector2(0.65, 0.5) * r]), ink, 1.6, true)
 			for p in [Vector2(0.0, -0.35), Vector2(0.4, -0.02)]:
 				on.draw_circle(at + p * r, 0.17 * r, ink)
+		_:
+			on.draw_line(at + Vector2(0.0, -0.6) * r, at + Vector2(0.0, 0.15) * r, ink, 2.0, true)
+			on.draw_circle(at + Vector2(0.0, 0.5) * r, 0.14 * r, ink)
 
 
 ## The links over the map, at the same width at every scale. It is drawn again when the view or the link under the mouse changes.
@@ -386,6 +442,9 @@ class Drawing:
 			links = value
 			hovered = -1
 			_seen = Transform3D()
+			slow_order = range(links.size()).filter(func(i): return not links[i].get("slowed", []).is_empty())
+			slow_order.sort_custom(func(a, b): return links[a]["slowed"][0]["meur"] > links[b]["slowed"][0]["meur"])
+	var slow_order := []  # the slow links, the costliest first
 	var highlighted := ""
 	var hovered := -1
 	var free := Rect2()  # the map between the docks
@@ -465,15 +524,19 @@ class Drawing:
 				draw_polyline(_lines[i], Color(Style.CAUTION, 0.42), w, true)
 		for i in links.size():
 			if not _lines[i].is_empty():
+				Map.draw_slow(self, _lines[i], Map.days_slow(links[i]))
 				Map.draw_line_of(self, _lines[i], links[i]["mode"], 0.45 if links[i]["abroad"] else 1.0)
 				if links[i]["below"]:
 					Map.draw_below_paths(self, _lines[i])
 		_draw_places()
 		var signs := []
 		for i in links.size():
-			if links[i]["closures"].is_empty() or _lines[i].is_empty():
+			if _lines[i].is_empty():
 				continue
-			Map.draw_closed(self, _lines[i], links[i]["closed"])
+			if not links[i]["closures"].is_empty():
+				Map.draw_closed(self, _lines[i], links[i]["closed"])
+			elif links[i].get("blocked", []).is_empty():
+				continue
 			signs.append(i)
 		for i in links.size():
 			if (i == hovered or links[i]["id"] == highlighted) and not _lines[i].is_empty():
@@ -508,22 +571,43 @@ class Drawing:
 		list.sort_custom(func(a, b): return int(links[a]["closed"]) > int(links[b]["closed"]))
 		for i in list:
 			var l: Dictionary = links[i]
-			var c: Dictionary = l["closures"][-1]
+			var brief: bool = l["closures"].is_empty()
+			var c: Dictionary = l["blocked"][-1] if brief else l["closures"][-1]
 			var ink := Style.ALERT if l["closed"] else Style.INK_2
 			var at: Vector2 = _lines[i][Map.STEPS / 2]
 			Map.draw_sign(self, at, c["cause"], Map.SIGN, ink)
-			var days := int(ceil(c["days_left"] if l["closed"] else c["days_now"]))
-			var words := ("%d day%s left" if l["closed"] else "%d day%s") % [days, "" if days == 1 else "s"]
-			words = Language.text(words)
-			var extent := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-			var box := Rect2(at + Vector2(Map.SIGN + 3.0, -extent.y * 0.5 - 1.0), extent + Vector2(8, 2))
-			if named >= Map.LABELS or taken.any(func(r: Rect2): return r.intersects(box)):
+			var words := ""
+			if brief:
+				var hours := int(ceil(c["hours"]))
+				words = Language.text("%d hour%s" % [hours, "" if hours == 1 else "s"])
+			else:
+				var days := int(ceil(c["days_left"] if l["closed"] else c["days_now"]))
+				words = Language.text(("%d day%s left" if l["closed"] else "%d day%s") % [days, "" if days == 1 else "s"])
+			if named < Map.LABELS:
+				named += int(_label(at + Vector2(Map.SIGN + 3.0, 0.0), words, ink, font, taken))
+		# The costliest slow lines, beside their middle.
+		named = 0
+		for i in slow_order:
+			if named >= Map.SLOW_LABELS:
+				break
+			if list.has(i) or _lines[i].is_empty():
 				continue
-			named += 1
-			taken.append(box)
-			draw_rect(box, Color(Style.PAPER, 0.92))
-			draw_rect(box, Color(ink, 0.8), false, 1.0)
-			draw_string(font, box.position + Vector2(4, font.get_ascent(12) + 1.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK)
+			var s: Dictionary = links[i]["slowed"][0]
+			var days := int(ceil(s["days"]))
+			var words := Language.text("%d day%s at %.0f %%" % [days, "" if days == 1 else "s", 100.0 * s["speed"]])
+			named += int(_label(_lines[i][Map.STEPS / 2] + Vector2(6.0, 0.0), words, Map.SLOW, font, taken))
+
+	## Words in a small box right of `at`; false when it would cover another one.
+	func _label(at: Vector2, words: String, ink: Color, font: Font, taken: Array[Rect2]) -> bool:
+		var extent := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		var box := Rect2(at + Vector2(0.0, -extent.y * 0.5 - 1.0), extent + Vector2(8, 2))
+		if taken.any(func(r: Rect2): return r.intersects(box)):
+			return false
+		taken.append(box)
+		draw_rect(box, Color(Style.PAPER, 0.92))
+		draw_rect(box, Color(ink, 0.8), false, 1.0)
+		draw_string(font, box.position + Vector2(4, font.get_ascent(12) + 1.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK)
+		return true
 
 	func _draw_note(at: Vector2, lines: PackedStringArray) -> void:
 		var font := Style.font("sans")
@@ -581,6 +665,17 @@ static func draw_below_paths(on: CanvasItem, line: PackedVector2Array) -> void:
 		rest -= length
 
 
+## Days of the season on which a link was open but slower.
+static func days_slow(l: Dictionary) -> float:
+	return l.get("slowed", []).reduce(func(sum, s): return sum + s["days"], 0.0)
+
+
+## A slow link: a calm wash under its line.
+static func draw_slow(on: CanvasItem, line: PackedVector2Array, days: float) -> void:
+	if days > 0.0:
+		on.draw_polyline(line, Color(SLOW, 0.6), SLOW_PX[int(days >= SLOW_DAYS[0]) + int(days >= SLOW_DAYS[1])], true)
+
+
 ## A closed link: a red stroke, broken where the link is open again.
 static func draw_closed(on: CanvasItem, line: PackedVector2Array, still: bool) -> void:
 	if still:
@@ -610,6 +705,9 @@ class KeySwatch:
 			Map.draw_sign(self, size / 2.0, kind, 7.0, Style.INK_2)
 		elif kind == "detour":
 			draw_polyline(line, Color(Style.CAUTION, 0.42), 9.0, true)
+			Map.draw_line_of(self, line, "road", 1.0)
+		elif kind == "slow":
+			Map.draw_slow(self, line, Map.SLOW_DAYS[1])
 			Map.draw_line_of(self, line, "road", 1.0)
 		elif kind == "below":
 			Map.draw_line_of(self, line, "road", 1.0)

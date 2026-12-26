@@ -12,7 +12,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use upstream_game::economy2::passengers::condition::{Damage, LineWeather};
+use upstream_game::economy2::passengers::condition::Damage;
 use upstream_game::economy2::passengers::{Input, Passengers, Report, State, rules};
 use upstream_game::economy2::transport::graph::Graph;
 use upstream_game::economy2::transport::rules as transport_rules;
@@ -97,7 +97,6 @@ fn run(
     seasons: i32,
     closed: &[(usize, Damage, f64, f64)],
 ) -> (Report, State) {
-    let weather = LineWeather::default();
     let mut s = State::default();
     let mut r = Report::default();
     let people = |_: u32| y.people;
@@ -115,7 +114,7 @@ fn run(
                 gdp: y.people * y.income,
                 closed,
                 slow: &[],
-                weather: &weather,
+                warming_k: 0.0,
             },
         );
     }
@@ -177,7 +176,6 @@ fn experiments(dir: &Path) -> Result<()> {
     );
     // As the game plays it: the way of 2025 known, then the seasons after the opening.
     let p = load(dir, true)?;
-    let weather = LineWeather::default();
     let (mut s, people) = (run(&p, year(2024), 4, &[]).1, |_: u32| 1.0);
     print!("   with the delay of the game, by season after the opening:");
     for n in 0..12 {
@@ -192,7 +190,7 @@ fn experiments(dir: &Path) -> Result<()> {
             gdp: 1.0,
             closed: &[],
             slow: &[],
-            weather: &weather,
+            warming_k: 0.0,
         };
         p.season(&mut s, &x);
         print!(" {:.0}", s.load[k]);
@@ -204,7 +202,6 @@ fn experiments(dir: &Path) -> Result<()> {
 /// A calm path to 2100 with the people constant and income growing by 1 % a year.
 fn path(dir: &Path) -> Result<()> {
     let p = load(dir, true)?;
-    let weather = LineWeather::default();
     let (mut s, one) = (State::default(), |_: u32| 1.0);
     println!(
         "year  car railway other bn km  cars bn km  congestion M h  fullest road, railway  goods trains without path  condition"
@@ -223,7 +220,7 @@ fn path(dir: &Path) -> Result<()> {
             gdp: income,
             closed: &[],
             slow: &[],
-            weather: &weather,
+            warming_k: 0.0,
         };
         let r = p.season(&mut s, &x);
         if n % 40 == 0 {
@@ -256,7 +253,6 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
         .skip(1)
         .map(|l| l.split(',').map(number).collect())
         .collect();
-    let weather = LineWeather::default();
     let play = |terms: [bool; 6]| -> Result<Vec<[f64; 2]>> {
         let mut p = load(dir, true)?;
         for h in &mut p.history {
@@ -288,7 +284,7 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
                     gdp: people * income,
                     closed: &[],
                     slow: &[],
-                    weather: &weather,
+                    warming_k: 0.0,
                 };
                 let r = p.season(&mut s, &x);
                 (0..2).for_each(|m| km[m] += r.km[m] * 365.0 / 364.0);

@@ -149,6 +149,71 @@ impl LinearScaling {
     }
 }
 
+/// A place with a mean temperature: position in km and elevation in m.
+#[derive(Clone, Copy, Debug)]
+pub struct Site {
+    pub centre_km: (f64, f64),
+    pub elevation_m: f64,
+}
+
+/// Temperature gradient where the sites around do not give one, K per m (standard atmosphere).
+pub const STANDARD_GRADIENT_K_M: f64 = -0.0065;
+
+/// Radius within which sites count for [`elevation_gradient`], km; fewest sites; smallest standard
+/// deviation of their elevation, m. The radius was compared with 100 km on units cut in two
+/// (docs/validation, 2026-12-26-11); the other two are estimates.
+const GRADIENT_RADIUS_KM: f64 = 75.0;
+const GRADIENT_SITES: usize = 8;
+const GRADIENT_RELIEF_M: f64 = 50.0;
+
+/// Change of the mean temperature with elevation around `at_km`, K per m: least squares on elevation and
+/// position over the sites within 75 km, so that a gradient from west to east is not taken for one with height.
+/// [`STANDARD_GRADIENT_K_M`] with fewer than 8 sites or without relief.
+pub fn elevation_gradient(sites: &[Site], temperature_c: &[f64], at_km: (f64, f64)) -> f64 {
+    let near: Vec<[f64; 4]> = sites
+        .iter()
+        .zip(temperature_c)
+        .map(|(s, &t)| {
+            let (x, y) = (s.centre_km.0 - at_km.0, s.centre_km.1 - at_km.1);
+            [x, y, s.elevation_m, t]
+        })
+        .filter(|v| v[0].hypot(v[1]) <= GRADIENT_RADIUS_KM && v[3].is_finite())
+        .collect();
+    if near.len() < GRADIENT_SITES {
+        return STANDARD_GRADIENT_K_M;
+    }
+    let n = near.len() as f64;
+    let mean: [f64; 4] = std::array::from_fn(|j| near.iter().map(|v| v[j]).sum::<f64>() / n);
+    let cov = |a: usize, b: usize| {
+        let product = |v: &[f64; 4]| (v[a] - mean[a]) * (v[b] - mean[b]);
+        near.iter().map(product).sum::<f64>() / n
+    };
+    // Elevation less its part linear in the position, then the temperature on what is left.
+    let det = cov(0, 0) * cov(1, 1) - cov(0, 1).powi(2);
+    let (a, b) = if det > 1e-6 * cov(0, 0) * cov(1, 1) {
+        (
+            (cov(0, 2) * cov(1, 1) - cov(1, 2) * cov(0, 1)) / det,
+            (cov(1, 2) * cov(0, 0) - cov(0, 2) * cov(0, 1)) / det,
+        )
+    } else {
+        (0.0, 0.0)
+    };
+    let relief = cov(2, 2) - a * cov(0, 2) - b * cov(1, 2);
+    if relief < GRADIENT_RELIEF_M.powi(2) {
+        return STANDARD_GRADIENT_K_M;
+    }
+    (cov(2, 3) - a * cov(0, 3) - b * cov(1, 3)) / relief
+}
+
+/// Elevation of a mean surface pressure, m: hypsometric equation with the mean temperature of the air at the
+/// surface, the standard gradient below it and 1015 hPa at sea level (mean of central Europe, estimate). It serves
+/// differences between places, in which the pressure at sea level nearly cancels.
+pub fn elevation_from_pressure(pressure_kpa: f64, mean_temperature_c: f64) -> f64 {
+    let g = -STANDARD_GRADIENT_K_M;
+    let exponent = g * 287.05 / 9.80665;
+    (mean_temperature_c + 273.15) / g * ((101.5 / pressure_kpa).powf(exponent) - 1.0)
+}
+
 /// Daily unit means of one border unit in two gridded datasets over the days both have (the
 /// `second` dataset is matched to the `first`), with the unit's centroid in km.
 #[derive(Clone, Debug, Default)]
@@ -206,6 +271,48 @@ pub fn border_scaling(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A plain gradient of 5 K per km, with 2 K more in the west: the position must not leak into the gradient, and
+    /// without relief or with few sites the standard one is taken.
+    #[test]
+    fn gradient_of_the_sites_around() {
+        let site = |i: usize| Site {
+            centre_km: ((i % 5) as f64 * 10.0, (i / 5) as f64 * 10.0),
+            elevation_m: 400.0 + (i % 5) as f64 * 150.0 + (i * 7 % 11) as f64 * 60.0,
+        };
+        let sites: Vec<Site> = (0..20).map(site).collect();
+        let t: Vec<f64> = sites
+            .iter()
+            .map(|s| 15.0 - 0.005 * s.elevation_m - 0.05 * s.centre_km.0)
+            .collect();
+        assert!((elevation_gradient(&sites, &t, (20.0, 20.0)) + 0.005).abs() < 1e-9);
+        assert_eq!(
+            elevation_gradient(&sites[..7], &t[..7], (20.0, 20.0)),
+            STANDARD_GRADIENT_K_M
+        );
+        assert_eq!(
+            elevation_gradient(&sites, &t, (500.0, 0.0)),
+            STANDARD_GRADIENT_K_M
+        );
+        let flat: Vec<Site> = sites
+            .iter()
+            .map(|s| Site {
+                elevation_m: 300.0 + s.elevation_m * 0.01,
+                ..*s
+            })
+            .collect();
+        assert_eq!(
+            elevation_gradient(&flat, &t, (20.0, 20.0)),
+            STANDARD_GRADIENT_K_M
+        );
+    }
+
+    #[test]
+    fn elevation_of_a_mean_pressure() {
+        // Standard atmosphere: 1000 m at 89.87 kPa and 8.5 C, with 101.325 kPa at sea level; 14 m more from 101.5.
+        let z = elevation_from_pressure(89.87, 8.5);
+        assert!((z - 1014.0).abs() < 5.0, "{z}");
+    }
 
     /// A day of 07:00 to 07:00 CET (06 to 06 UTC) and the part after midnight CET (from 23 UTC).
     #[test]

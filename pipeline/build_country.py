@@ -107,6 +107,17 @@ def difference(plus: pathlib.Path, minus: pathlib.Path, out: pathlib.Path) -> pa
     return out
 
 
+def elevation_stale(forcing_json: pathlib.Path) -> bool:
+    """True for a forcing package whose temperatures were not moved from the covered part of a border unit to the elevation
+    of the whole unit (no `covered_elevation_m`; docs/validation, entry 2026-12-26-11)."""
+    if not forcing_json.exists():
+        return False
+    stale = json.loads(forcing_json.read_text()).get("covered_elevation_m") is None
+    if stale:
+        print(f"{forcing_json} has temperatures of the covered part of border units: rebuilding")
+    return stale
+
+
 class Country:
     def __init__(self, config_path: pathlib.Path, force: bool):
         self.config = load_config(config_path)
@@ -501,11 +512,12 @@ class Country:
         second = self.second_gridded()
         forcing = self.units() / "forcing"
         rain_day = br.rain_day_start(self.config, self.region)
-        if self.missing(f"{self.units().name}/forcing/forcing.json") or br.rain_day_stale(forcing / "forcing.json",
-                                                                                          rain_day):
+        if (self.missing(f"{self.units().name}/forcing/forcing.json")
+                or br.rain_day_stale(forcing / "forcing.json", rain_day)
+                or elevation_stale(forcing / "forcing.json")):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
-                   "--rain-day-start", rain_day,
+                   "--rain-day-start", rain_day, "--elevation-raster", self.dir / "grid/dem",
                    "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []),
                    *(["--gridded-2-match-km", c["second_gridded_match_km"]]
                      if second and "second_gridded_match_km" in c else []),

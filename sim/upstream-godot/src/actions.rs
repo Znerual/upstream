@@ -1276,6 +1276,7 @@ impl Campaign {
         let avalanches =
             crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
         (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
+        game.avalanche_damage = avalanches.damage;
         game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
@@ -3018,7 +3019,9 @@ impl Campaign {
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
         summary.transport = self.transport_triggers(game, &report);
-        summary.line_weather = game.take_line_weather(report.year);
+        if economy2::model(&self.cfg).is_some_and(|m| m.passengers.is_some()) {
+            summary.line_warming_k = game.line_warming_k(report.year);
+        }
         // The harvest year of the food system: after the autumn, when the fields of the year are
         // harvested (`upstream_game::food`).
         if self.cfg.food.is_some() && date.season() == Season::Autumn {
@@ -4158,7 +4161,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "hazard",
             format!(
-                "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR.",
+                "Damage to the water supply works of unit {unit} (cause: {}); repairs cost {repair_meur:.1} million EUR.",
                 kind.replace('_', " ")
             ),
         ),
@@ -4504,6 +4507,8 @@ mod run_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]
+mod sediment_tests;
+#[cfg(test)]
 mod subdaily_tests;
 #[cfg(test)]
 mod tap_water_tests;
@@ -4511,7 +4516,7 @@ mod tap_water_tests;
 pub(crate) mod tests;
 mod transport;
 mod transport_news;
-pub(crate) use transport::closure_word;
+pub(crate) use transport::{closure_word, slow_word};
 pub mod trial;
 #[cfg(test)]
 mod trial_tests;

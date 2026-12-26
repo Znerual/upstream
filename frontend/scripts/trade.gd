@@ -6,6 +6,7 @@ extends RefCounted
 ## changes nothing: there is no lever on this tab.
 
 const Style := preload("res://scripts/style.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 const Language := preload("res://scripts/language.gd")
 const TradeMap := preload("res://scripts/trade_map.gd")
 const TradeTransport := preload("res://scripts/trade_transport.gd")
@@ -124,7 +125,6 @@ func _choice(row: Control, name: String, items: Array, at: int, chosen: Callable
 
 func _flows(body: Control, trade: Dictionary, places: Dictionary) -> void:
 	var states: Array = places["states"].map(func(s): return s["name"])
-	# The key of the map goes to a line of its own where the words are long.
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", Style.SPACE_2)
 	body.add_child(row)
@@ -137,12 +137,12 @@ func _flows(body: Control, trade: Dictionary, places: Dictionary) -> void:
 		_group = i
 		economy._again())
 	economy._state_choice(row)
-	var key: Control = economy._line(row, Style.SPACE_3)
+	var key := Parts.key(body)
 	for kind in (TradeMap.KINDS.size() if not trade["groups"].is_empty() else 1):
-		_key(key, TradeMap.tone(kind), TradeMap.KINDS[kind])
+		Parts.entry(key, Parts.Wash.new(TradeMap.tone(kind)), TradeMap.KINDS[kind])
 	var lost: Array = places["states"].map(func(s): return s["loss"])
 	if lost.max() >= economy.LEAST_LOSS:
-		_key(key, Style.ALERT, "Lost output of the state this season, all causes, million EUR")
+		Parts.entry(key, Parts.Wash.new(Style.ALERT), "Lost output of the state this season, all causes, million EUR")
 	var flows: Dictionary = trade["flows"][_group]
 	var chart := TradeMap.new()
 	chart.name = "Flows"
@@ -169,16 +169,6 @@ func _flows(body: Control, trade: Dictionary, places: Dictionary) -> void:
 	else:
 		_partner_table(body, flows, trade, states)
 	Style.text(body, NOTE, "small", true)
-
-
-func _key(row: Control, color: Color, word: String) -> void:
-	var box: Control = economy._line(row, Style.SPACE_1)
-	var swatch := ColorRect.new()
-	swatch.color = color
-	swatch.custom_minimum_size = Vector2(14, 8)
-	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(swatch)
-	Style.text(box, word, "small").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 ## Lines of the border of the country, km, only when the states lie on the map.

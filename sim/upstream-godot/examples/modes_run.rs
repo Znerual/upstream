@@ -24,6 +24,8 @@
 //! the food price indices of the last harvest year (the record-period comparison of the society links).
 //! `UPSTREAM_RUNS_ECONOMY=PATH` writes the water fund, the electricity balance and the results of the economic model of
 //! every season to `PATH-SEED.csv` ([`ECONOMY_HEADER`]).
+//! `UPSTREAM_RUNS_SEDIMENT=PATH` writes the suspended sediment of the water bodies, the turbid drinking water and the soil of every
+//! season to `PATH-SEED.csv` (fn `sediment_lines`).
 //! `UPSTREAM_RUNS_REGIONS=DIR` reads the region tables from `DIR` instead of the repository's `regions/`
 //! (a frozen copy, so that a long measurement does not see later edits).
 
@@ -514,8 +516,8 @@ fn series_line(o: &upstream_godot::actions::SeasonOutcome, g: &Game) -> String {
 
 /// Columns of `UPSTREAM_RUNS_ECONOMY`: money in million EUR, energy in GWh, prices in EUR/MWh; the figures from `active` on belong to the
 /// economic model and are empty without it. `failed` counts named firms, `insolvency` and `births` are the means over the sections in percent a year; the `transport` figures are the lost value added,
-/// the closures, and the thousand t with a detour and without a way.
-const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt,followed,followed_closed,followed_output,input_loss,named_loss,customer_most,turn_ms";
+/// the closures, the thousand t with a detour and without a way, the closures by cause, the snowfalls behind those for avalanche danger, the days of slow lines (all, by heat, by cold), and their cost in million EUR.
+const ECONOMY_HEADER: &str = "year,season,gdp,potential,people,levy,tariff,sales,disaster_fund,mandatory,construction,maintenance,project_opex,other_cost,interest,debt,demand,price_index,price,thermal,net_import,unserved,network,network_energy,works,grants,outbreak,administration,research_staff,flood_repair,drought,supply_people,sewer_people,billed_m3,active,gap,gdp_factor,potential_factor,shock_direct,shock_loss,firm_effect,water_factor,electricity_factor,crisis,failed,insolvency,births,transport_loss,transport_closures,transport_detour_kt,transport_stopped_kt,transport_flood,transport_debris,transport_snow,transport_danger,transport_snowfalls,transport_slow_days,transport_heat_days,transport_cold_days,transport_delay,followed,followed_closed,followed_output,input_loss,named_loss,customer_most,turn_ms";
 
 /// The firm network of a season (`economy2/chains.rs`): failed firms followed, the sum of their closed shares, their closed output
 /// over that of the country, the loss by missing deliveries and the part of it named to a failed firm (both over the value added of
@@ -542,6 +544,41 @@ fn chain_cells(
         losses.map_or(0.0, |l| l.firms.iter().map(|x| x.2).sum::<f64>()) / season,
         losses.map_or(0.0, |l| l.customers.iter().fold(0.0, |m, x| m.max(x.1))),
     ]
+}
+
+/// One season of `UPSTREAM_RUNS_SEDIMENT`, one line for each quantity and unit: `year,season,quantity,unit,value`. `ssc` is the mean of
+/// the reach in mg/l, of the lake where there is one, `capacity` what a reservoir has left; the country (unit -1) has the mean of all units, the
+/// messages on turbid water, the units with turbid days, these days and the cases of disease by drinking water.
+fn sediment_lines(c: &Campaign, g: &Game, o: &upstream_godot::actions::SeasonOutcome) -> String {
+    let mut out = String::new();
+    let mut line = |quantity: &str, unit: i64, x: f64| {
+        out.push_str(&format!(
+            "{},{},{quantity},{unit},{x:.6}\n",
+            o.year,
+            o.season.index()
+        ));
+    };
+    if let Some(r) = g.landscape.as_ref().and_then(|l| l.sediment_history.last()) {
+        let n = r.ssc_mean_mg_l.len().max(1) as f64;
+        line("ssc_all", -1, r.ssc_mean_mg_l.iter().sum::<f64>() / n);
+        for (u, ssc) in r.ssc_mean_mg_l.iter().enumerate() {
+            line("ssc", u as i64, *ssc);
+            if let Some(x) = r.capacity_share[u] {
+                line("capacity", u as i64, x);
+            }
+        }
+    }
+    let nodes = &c.scape.nodes;
+    let turbid = o.messages.iter().filter(|m| m.kind == "turbidity").count();
+    line("messages", -1, turbid as f64);
+    let units = nodes.iter().filter(|n| n.days_turbid > 0).count();
+    line("turbid_units", -1, units as f64);
+    let days: f64 = nodes.iter().map(|n| f64::from(n.days_turbid)).sum();
+    line("turbid_days", -1, days);
+    line("cases", -1, nodes.iter().map(|n| n.cases).sum());
+    let fails: f64 = nodes.iter().map(|n| f64::from(n.days_microbial_fail)).sum();
+    line("microbial_days", -1, fails);
+    out
 }
 
 /// One season of `UPSTREAM_RUNS_ECONOMY`.
@@ -610,6 +647,26 @@ fn economy_line(o: &upstream_godot::actions::SeasonOutcome) -> String {
             t.map_or(0.0, |t| t.detour_kt),
             t.map_or(0.0, |t| t.stopped_kt),
         ]);
+        use upstream_game::economy2::transport::{closures::Cause, effect::TransportReport};
+        for cause in [
+            Cause::Flood,
+            Cause::DebrisFlow,
+            Cause::Snow,
+            Cause::AvalancheDanger,
+        ] {
+            let of = |t: &TransportReport| t.closed.iter().filter(|c| c.cause == cause).count();
+            x.push(t.map_or(0.0, |t| of(t) as f64));
+        }
+        x.push(t.map_or(0.0, |t| t.snowfalls().1 as f64));
+        x.push(t.map_or(0.0, |t| t.slowed.iter().map(|s| s.days).sum()));
+        for cause in [Cause::Heat, Cause::Cold] {
+            let days = |t: &TransportReport| {
+                let slow = t.slowed.iter().filter(|s| s.cause == cause);
+                slow.map(|s| s.days).sum()
+            };
+            x.push(t.map_or(0.0, days));
+        }
+        x.push(t.map_or(0.0, |t| t.delay_meur));
     }
     let cells: Vec<String> = x.iter().map(|v| format!("{v:.6}")).collect();
     format!("{},{},{}", o.year, o.season.index(), cells.join(","))
@@ -662,6 +719,10 @@ fn main() {
         let mut economy = std::env::var("UPSTREAM_RUNS_ECONOMY")
             .ok()
             .map(|p| (format!("{p}-{seed}.csv"), format!("{ECONOMY_HEADER}\n")));
+        let mut sediment = std::env::var("UPSTREAM_RUNS_SEDIMENT").ok().map(|p| {
+            let header = String::from("year,season,quantity,unit,value\n");
+            (format!("{p}-{seed}.csv"), header)
+        });
         loop {
             strategy.play(&mut c, &mut g);
             let turn = std::time::Instant::now();
@@ -675,6 +736,9 @@ fn main() {
             if let Some((_, out)) = series.as_mut() {
                 out.push_str(&series_line(o, &g));
                 out.push('\n');
+            }
+            if let Some((_, out)) = sediment.as_mut() {
+                out.push_str(&sediment_lines(&c, &g, o));
             }
             if let Some((_, out)) = economy.as_mut() {
                 out.push_str(&economy_line(o));
@@ -711,6 +775,9 @@ fn main() {
         }
         if let Some((path, out)) = &economy {
             std::fs::write(path, out).expect("writes the economy series");
+        }
+        if let Some((path, out)) = &sediment {
+            std::fs::write(path, out).expect("writes the sediment series");
         }
         if let Some((path, out)) = &series {
             std::fs::write(path, out).expect("writes the series");

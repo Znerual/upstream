@@ -814,6 +814,22 @@ licence = "Open Government Licence v3.0 (footer of ons.gov.uk)"
 notes = "Read by chains_tables.py (stock_days.csv): turnover and stocks by division of the Annual Business Survey of the United Kingdom; source of shocks.stock_days_by_product in regions/common/economy2.toml, which is off."
 
 [[source]]
+folder = "economy-materials"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/chains_download.py --folders economy-materials"
+group = "exp"
+licence = "Public domain: work of the United States government (17 U.S.C. 105)"
+notes = "Read by chains_tables.py (materials_days.csv): inventories of materials and cost of materials by NAICS industry of the Annual Survey of Manufactures 2021; source of shocks.materials_days_by_product and shocks.stock_days in regions/common/economy2.toml."
+
+[[source]]
+folder = "economy-criticality"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/chains_download.py --folders economy-criticality"
+group = "exp"
+licence = "Creative Commons Attribution 4.0 International (licence field of Zenodo record 7113762)"
+notes = "560 MB, of which chains_tables.py reads one file of 7 kB (input_ratings.csv): ratings of critical inputs of Pichler et al. 2022; source of shocks.input_ratings in regions/common/economy2.toml, which is off."
+
+[[source]]
 folder = "economy-regional"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/economy_download.py --folders economy-regional"

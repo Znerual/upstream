@@ -1,9 +1,11 @@
 """Unit tests of avalanche_tables.py: the regions in force on a day and the raster of shapes."""
 
 import importlib.util
+import json
 import pathlib
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 from rasterio.transform import Affine
 from shapely.geometry import box
@@ -34,3 +36,19 @@ def test_points_of_links_become_cells_once() -> None:
 def test_names_of_regions_are_one_field() -> None:
     names = at.region_names(pd.Series(["AT-1", "AT-2", "AT-3"]), {"AT-1": 'Berge, "West"', "AT-2": "Ötscher"})
     assert names.to_numpy().tolist() == [["AT-1", "Berge West"], ["AT-2", "Ötscher"]]
+
+
+def test_outlines_stand_once_and_know_both_regions() -> None:
+    raster = np.full((40, 60), at.NONE, "<u2")
+    raster[5:35, 5:30], raster[5:35, 30:55] = 0, 1
+    lines = at.region_lines.outlines(raster, Affine(100, 0, 0, 0, -100, 4000), 250.0)
+    assert set(lines) == {(0,), (0, 1), (1,)}
+    [shared] = lines[(0, 1)]
+    assert sorted(map(tuple, shared.tolist())) == [(3000.0, 500.0), (3000.0, 3500.0)]
+
+
+def test_outlines_are_written_in_display_cells(tmp_path: pathlib.Path) -> None:
+    raster = np.zeros((20, 20), "<u2")
+    at.region_lines.write(tmp_path, raster, Affine(100, 0, 1000, 0, -100, 5000), ["AT-1"], {"origin_x": 0.0, "origin_y": 6000.0, "cell_m": 1000.0})
+    [line] = json.loads((tmp_path / "region_lines.json").read_text())["lines"]
+    assert line["regions"] == ["AT-1"] and {tuple(p) for p in line["points"]} == {(1.0, 1.0), (3.0, 1.0), (3.0, 3.0), (1.0, 3.0)}

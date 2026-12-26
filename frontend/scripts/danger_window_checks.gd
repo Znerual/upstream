@@ -7,6 +7,10 @@ const DangerMap := preload("res://scripts/danger_map.gd")
 const DangerPanel := preload("res://scripts/danger_panel.gd")
 const Language := preload("res://scripts/language.gd")
 
+const DataPaths := preload("res://scripts/data_paths.gd")
+
+const LOW := 230.0  # greatest height of the folded panel, px
+
 var cases  # economy_window_checks.gd
 var main: Node
 
@@ -18,6 +22,7 @@ func _check(ok: bool, what: String) -> void:
 func run(p_cases) -> void:
 	cases = p_cases
 	main = cases.main
+	_figures()
 	var layer = main.danger
 	main.weather.stop()  # the day of the layer follows the replay
 	var real = layer.api
@@ -28,6 +33,7 @@ func run(p_cases) -> void:
 		layer.set_enabled(true)
 		layer.show_target("0:1")
 		_check(not layer.enabled, "danger: a target opens a layer that is not there")
+	made.grid = Vector2i(main.terrain.grid_size())
 	layer.api = made
 	layer.attach()
 	_check(main.views._overlays.any(func(o): return o["name"] == DangerMap.TITLE), "danger: no entry in Map views")
@@ -39,10 +45,29 @@ func run(p_cases) -> void:
 	layer.set_enabled(true)
 	_check(layer._drawing.links.size() == 2, "danger: %d lines below avalanche paths" % layer._drawing.links.size())
 	_check(not main.transport.enabled, "danger: the layer Transport stays on")
+	# The panel opens low, so that the country below it stays in sight; the details are one click away.
+	for r in [-1, 0, 1]:
+		layer.select(r)
+		await cases._walk(main, "danger, folded, region %d" % r)
+		_check(layer._panel.size.y <= LOW, "danger: the folded panel of region %d is %.0f px high" % [r, layer._panel.size.y])
+		_check(_has(_words(layer), DangerPanel.IN_SHORT) and _has(_words(layer), made.avalanche_disclaimer()), "danger: the folded panel of region %d does not say what the level is" % r)
+	layer.select(-1)
+	_button(layer, "Details").pressed.emit()
+	await main.get_tree().process_frame
 	await cases._walk(main, "danger, country")
 	_look(layer, "country")
 	_check(layer.day == MadeLevels.WORST, "danger: opens on day %d" % layer.day)
 	_check(layer.has_levels() and main.views.finding, "danger: the regions have no colour")
+	# The colours fill the outlines of the regions, one texel of severity a region, and the lines stand over them.
+	var material: ShaderMaterial = main.views.terrain_material
+	_check(material.get_shader_parameter("has_find_areas") and material.get_shader_parameter("find_areas") != null, "danger: the map does not know the areas of the regions")
+	_check(material.get_shader_parameter("find_units").get_width() == made.regions, "danger: colours for %d regions" % material.get_shader_parameter("find_units").get_width())
+	_check(layer._outlines.visible and layer._outlines.mesh.get_aabb().size.z > made.grid.y - 1.5, "danger: no outlines of the regions")
+	for r in made.regions:
+		var middle: Vector2 = made.middle(r)
+		var point: Vector3 = layer._drawing.points[r]
+		_check(layer.region_at(middle) == r and Vector2(point.x, point.z).is_equal_approx(middle), "danger: region %d is not in its place" % r)
+	_check(layer.region_at(Vector2(-3, 2)) == -1 and layer.region_at(Vector2.INF) == -1, "danger: a region beside the map")
 	var button: Button = _button(layer, "Highest")
 	_check(button != null, "danger: no way to the highest day")
 	layer.set_day(20)
@@ -50,11 +75,11 @@ func run(p_cases) -> void:
 	await main.get_tree().process_frame
 	_check(layer.day == MadeLevels.WORST, "danger: the highest day is %d" % layer.day)
 	# A click on the map opens the bulletin of the region under it.
-	main.views.selected_unit = 3
-	await main.get_tree().process_frame
-	await main.get_tree().process_frame
-	_check(layer.region == made.unit_region(3), "danger: a click opens region %d" % layer.region)
-	main.views.selected_unit = -1
+	for r in [2, 0]:
+		main.views.ground_clicked.emit(made.middle(r))
+		await main.get_tree().process_frame
+		await main.get_tree().process_frame
+		_check(layer.region == r, "danger: a click on region %d opens region %d" % [r, layer.region])
 	for r in made.regions:
 		for d in [0, 10, MadeLevels.WORST, 59, 80]:
 			layer.select(r)
@@ -63,7 +88,7 @@ func run(p_cases) -> void:
 			var why: Dictionary = made.avalanche_why(r, d)
 			_check(_has(words, "No danger level on this day. The simulation gives them from November to April.") == why.is_empty(), "danger: region %d, day %d without a level" % [r, d])
 			if not why.is_empty():
-				_check(_has(words, why["level_name"]) and _has(words, "Likely problem in the simulation: %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
+				_check(_has(words, why["level_name"]) and _has(words, "Likely problem (simulated): %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
 				_check(_has(words, DangerPanel.where_text(why)) == (why["level"] > 1), "danger: where, region %d, day %d" % [r, d])
 			_look(layer, "region %d, day %d" % [r, d])
 	layer.select(1)
@@ -77,6 +102,7 @@ func run(p_cases) -> void:
 	_check(layer.enabled and layer.region == 1 and layer.day == MadeLevels.WORST, "danger: a target leads to region %d, day %d" % [layer.region, layer.day])
 	main.views.set_find(PackedFloat32Array([1.0]), PackedByteArray([0]), true, "Economy")
 	_check(not layer.enabled and main.views.finding, "danger: two readings colour the map")
+	_check(not material.get_shader_parameter("has_find_areas") and not layer._outlines.visible, "danger: the outlines stay on the map of another reading")
 	main.views.set_find(PackedFloat32Array(), PackedByteArray(), false, "Economy")
 	# A season without levels.
 	made.summer = true
@@ -95,21 +121,80 @@ func run(p_cases) -> void:
 	layer.refresh()
 	_check(_has(_words(layer), DangerPanel.SHORT_HISTORY), "danger: a season that begins without its snow")
 	await cases._walk(main, "danger, short history")
+	# The panel says what the level does in this game: by the switches nothing, closures, damages or both.
+	var long := [DangerPanel.NO_EFFECT, DangerPanel.NO_EFFECT_RELEASE, DangerPanel.NO_EFFECT_DAMAGE, DangerPanel.NO_EFFECT_BOTH]
+	var short := [DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE, DangerPanel.IN_SHORT_DAMAGE, DangerPanel.IN_SHORT_BOTH]
+	made.short = false
+	layer.levels.clear()  # reads the season anew, without the line on the short history
+	layer.refresh()
+	for detailed in [false, true]:
+		layer._content.detailed = detailed
+		for effect in [1, 2, 3, 0]:
+			made.release = effect & 1 != 0
+			made.damage = effect & 2 != 0
+			for r in [-1, 0]:
+				layer.select(r)
+				await cases._walk(main, "danger, effect %d, details %s, region %d" % [effect, detailed, r])
+				var texts: Array = long if detailed else short
+				_check(range(4).all(func(i): return _has(_words(layer), texts[i]) == (i == effect)), "danger: what the level does, effect %d, details %s" % [effect, detailed])
+				_check(detailed or layer._panel.size.y <= LOW, "danger: the folded panel is %.0f px high, effect %d" % [layer._panel.size.y, effect])
+	layer.select(-1)
 	layer.set_quiet(true)
 	_check(not layer._panel.visible, "danger: the panel stays while something is built")
 	layer.set_quiet(false)
 	layer.set_enabled(false)
 	_check(not layer._drawing.visible and not layer._panel.visible, "danger: the layer stays")
+	# A package from before the outlines: the colours follow the units.
+	made.grid = Vector2i.ZERO
+	_forget(layer)
+	layer.set_enabled(true)
+	await cases._walk(main, "danger, no outlines")
+	_check(not material.get_shader_parameter("has_find_areas") and material.get_shader_parameter("find_units").get_width() == main.sim.unit_count(), "danger: a package without outlines")
+	layer.set_enabled(false)
 	# Back to the levels of the game.
+	_forget(layer)
 	layer.api = real
-	layer.levels.clear()
 	main.transport._below = {}
+
+
+## The texts quote the figures of the table in the documentation, the only place to quote from.
+func _figures() -> void:
+	var table := {}
+	for line in FileAccess.get_file_as_string(DataPaths.root_dir().path_join("docs/modules/avalanche.md")).get_slice("### Figures the views may quote", 1).split("\n"):
+		if line.begins_with("### "):
+			break
+		var cells := line.replace("*", "").split("|")
+		if cells.size() == 5:
+			table[cells[1].strip_edges()] = [cells[2].strip_edges(), cells[3].strip_edges()]
+	var same: Array = table.get("Region days with the same level", ["", ""])
+	var high: Array = table.get("Region days at level 4", ["", ""])
+	var lower: Array = table.get("the same, Lower Austria (6 regions); Upper Austria (9)", ["", ""])
+	if "" in [same[0], high[0], high[1], lower[0], lower[1]]:
+		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
+		return
+	var share := "about %.0f %% of days" % float(same[0])
+	for text in [DangerPanel.SKILL, DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE, DangerPanel.IN_SHORT_DAMAGE, DangerPanel.IN_SHORT_BOTH]:
+		_check(text.contains(share), "danger: \"%s\" does not say %s" % [text, share])
+	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
+	_check(rules.count(share) == 4, "danger: the page Why does not say %s" % share)
+	for part in ["on %s of the days" % high[0], "against %s in" % high[1], "to all %s regions of Lower Austria, the bulletin to %s." % [lower[0].get_slice(";", 0), lower[1].get_slice(";", 0)]]:
+		_check(DangerPanel.HIGH_TOO_OFTEN.contains(part), "danger: the details do not say \"%s\"" % part)
+
+
+## The layer reads levels and outlines anew.
+func _forget(layer) -> void:
+	layer.levels.clear()
+	layer._outlines.free()
+	layer._outlines = null
+	layer._areas = null
+	layer._area_texture = null
+	layer._middles.clear()
 
 
 ## What the panel says in every state.
 func _look(layer, state: String) -> void:
 	var words := _words(layer)
-	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.NO_EFFECT]:
+	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
 		_check(_has(words, text), "danger, %s: \"%s\" is missing" % [state, text])
 
 
@@ -150,6 +235,9 @@ class MadeLevels:
 	var summer := false
 	var empty := false
 	var short := false
+	var release := false
+	var damage := false
+	var grid := Vector2i.ZERO  # the regions are strips of it from west to east; empty: a package without outlines
 	var read := 0
 	var _units := 0
 	var _links := []
@@ -167,6 +255,12 @@ class MadeLevels:
 	func outcome() -> Dictionary:
 		return {"season": "Winter"}
 
+	func avalanches_close_lines() -> bool:
+		return release
+
+	func avalanches_damage_works() -> bool:
+		return damage
+
 	func avalanche_on() -> bool:
 		return true
 
@@ -182,6 +276,22 @@ class MadeLevels:
 			var units := PackedInt64Array(range(_units).filter(func(u): return unit_region(u) == r))
 			out.append({"id": "XX-%02d" % r, "name": "Region %d" % (r + 1), "units": units, "share": PackedFloat64Array()})
 		return out
+
+	func middle(r: int) -> Vector2:
+		return Vector2(floorf((r + 0.5) * grid.x / regions) + 0.5, floorf(grid.y / 2.0) + 0.5)
+
+	func avalanche_region_areas(width: int, height: int, scale: int) -> Dictionary:
+		if grid == Vector2i.ZERO:
+			return {}
+		var row := PackedByteArray(range(width * scale).map(func(x): return x * regions / (width * scale) + 1))
+		var texels := PackedByteArray()
+		for y in height * scale:
+			texels.append_array(row)
+		return {"texels": texels, "middles": PackedVector2Array(range(regions).map(middle))}
+
+	func avalanche_region_lines() -> Array:
+		return range(1, regions).map(func(r): return {"a": r - 1, "b": r, "outer": false,
+			"points": PackedVector2Array([Vector2(float(r) * grid.x / regions, 0.0), Vector2(float(r) * grid.x / regions, grid.y)])})
 
 	func avalanche_unit_regions() -> PackedInt32Array:
 		return PackedInt32Array(range(_units).map(unit_region))

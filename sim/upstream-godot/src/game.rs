@@ -39,10 +39,10 @@ pub mod fork;
 
 use upstream_sim::basin::{Basin, build_aquifer};
 
-use upstream_game::economy2::passengers::condition::LineWeather;
-use upstream_game::economy2::passengers::rules::WeatherRules;
-use upstream_game::economy2::transport::closures::SnowSum;
+use upstream_game::economy2::transport::Transport;
+use upstream_game::economy2::transport::closures::{SnowSum, Triggers};
 use upstream_game::economy2::transport::rules::ClosureRules;
+use upstream_game::economy2::transport::winter::Lines;
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
 
 use crate::{
@@ -443,8 +443,10 @@ impl UnusedWater {
 struct SnowWatch {
     rules: ClosureRules,
     sum: SnowSum,
+    lines: Lines,
     day: i32,
-    list: Vec<(i32, u32)>,
+    /// Avalanche danger (`snow`), snow on the lines (`winter`), heat and cold (`restrictions`).
+    found: Triggers,
 }
 
 /// The distributed basin run through the forcing series, one season per call.
@@ -493,7 +495,7 @@ pub struct Game {
     pub weather: crate::weather_map::SeasonWeather,
     /// River ice and mass movements (`upstream_sim::hazards`), the triggers and the ice of the
     /// season so far.
-    hazards: Option<upstream_sim::hazards::Hazards>,
+    pub(crate) hazards: Option<upstream_sim::hazards::Hazards>,
     hazard_season: (
         Vec<(Date, upstream_sim::hazards::HazardEvent)>,
         Vec<f64>,
@@ -501,13 +503,13 @@ pub struct Game {
     ),
     /// Snowfall that can close a transport link in the season so far ([`Game::watch_snow`]).
     snow_watch: Option<SnowWatch>,
-    /// Extreme heat and cold on the lines in the season so far ([`Game::watch_line_weather`]).
-    line_watch: Option<(WeatherRules, i32, LineWeather)>,
     /// Layered snow on slopes beside the snow store (`crate::avalanche_game`), `None` while it is off,
     /// and the weather of the season so far with the index of every day.
     pub(crate) avalanches: Option<upstream_sim::avalanche::Avalanches>,
     /// Avalanches onto the transport links, `None` while the model is off or the package has no tables of them.
     pub(crate) avalanche_release: Option<upstream_sim::avalanche::release::Release>,
+    /// Avalanches that damage works by the danger level, `None` while the rule of `hazards.toml` does it.
+    pub(crate) avalanche_damage: Option<upstream_sim::avalanche::damage::DamageTrigger>,
     pub(crate) avalanche_weather: Vec<(usize, Vec<f32>)>,
     /// Names, bands and exposed links for the views (`crate::avalanche_game::Facts`).
     pub avalanche_facts: crate::avalanche_game::Facts,
@@ -965,9 +967,9 @@ impl Game {
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
             snow_watch: None,
-            line_watch: None,
             avalanches: None,
             avalanche_release: None,
+            avalanche_damage: None,
             avalanche_weather: Vec::new(),
             avalanche_facts: Default::default(),
             household_heat: None,
@@ -1233,14 +1235,16 @@ impl Game {
                     .map(|(mm, c)| if *c < h.params.snow_below_c { *mm } else { 0.0 })
                     .collect();
                 let elevation: Vec<f64> = h.terrain.iter().map(|t| t.mean_elevation_m).collect();
-                let units = w.sum.step(&snow, &elevation, &w.rules);
-                w.list.extend(units.into_iter().map(|u| (w.day, u)));
+                let ground: Vec<f64> = self.model.columns.iter().map(|c| c.snow).collect();
+                let units = w.sum.step(&snow, &elevation, &ground, &w.rules);
+                w.found.snow.extend(units.into_iter().map(|u| (w.day, u)));
+                let slow = w
+                    .lines
+                    .snow(w.day, &precip, &air, &elevation, h.params.snow_below_c);
+                w.found.winter.extend(slow);
+                let slow = w.lines.temperature(w.day, &air, &elevation);
+                w.found.restrictions.extend(slow);
                 w.day += 1;
-            }
-            if let Some((rules, day, weather)) = self.line_watch.as_mut() {
-                let elevation: Vec<f64> = h.terrain.iter().map(|t| t.mean_elevation_m).collect();
-                weather.add(*day, &air, &elevation, rules);
-                *day += 1;
             }
         }
         self.book_avalanche_weather(day, adjust.as_deref());
@@ -1296,38 +1300,32 @@ impl Game {
         self.hazards = Some(upstream_sim::hazards::Hazards::new(params, terrain));
     }
 
-    /// Starts the sum of the snowfall that can close a transport link, for the coming season; `None` ends it. The sum starts empty, so a
+    /// Starts to watch the snowfall, the heat and the cold on the transport links, for the coming season; `None` ends it. The sum starts empty, so a
     /// snowfall over the turn of two seasons (the ends of November and February) counts only from there.
-    pub fn watch_snow(&mut self, rules: Option<&ClosureRules>) {
-        self.snow_watch = rules.map(|r| SnowWatch {
-            rules: r.clone(),
+    pub fn watch_snow(&mut self, transport: Option<&Transport>) {
+        self.snow_watch = transport.map(|t| SnowWatch {
+            rules: t.rules.closures.clone(),
+            lines: Lines::new(t),
             sum: SnowSum::default(),
             day: 0,
-            list: Vec::new(),
+            found: Triggers::default(),
         });
     }
 
-    /// Days from the start of the season and units with a snowfall over the threshold.
-    pub fn take_snow_days(&mut self) -> Vec<(i32, u32)> {
-        self.snow_watch.take().map_or(Vec::new(), |w| w.list)
+    /// What the daily weather of the season does to the lines: avalanche danger by unit, snow on the lines, railways slowed by heat and cold.
+    pub fn take_line_weather(&mut self) -> Triggers {
+        self.snow_watch
+            .take()
+            .map_or_else(Default::default, |w| w.found)
     }
 
-    /// Collects the days with extreme heat and cold for the lines of the passenger travel in the coming season; `None` ends it.
-    pub fn watch_line_weather(&mut self, rules: Option<&WeatherRules>) {
-        self.line_watch = rules.map(|r| (r.clone(), 0, LineWeather::default()));
-    }
-
-    /// The days since [`Game::watch_line_weather`], and the warming at home against the years 2004 to 2023, for which the faults of the
-    /// lines are recorded.
-    pub fn take_line_weather(&mut self, year: i32) -> LineWeather {
-        let Some((_, _, mut weather)) = self.line_watch.take() else {
-            return LineWeather::default();
-        };
-        if let Some(c) = &self.climate {
-            let k = c.warming().warming_vs_reference(year, FAULT_RECORD);
-            weather.warming_k = LOCAL_WARMING * k.unwrap_or(0.0);
-        }
-        weather
+    /// Warming of the extremes at home against the years 2004 to 2023, for which the faults of the railway lines are recorded, K.
+    pub fn line_warming_k(&self, year: i32) -> f64 {
+        let k = self
+            .climate
+            .as_ref()
+            .and_then(|c| c.warming().warming_vs_reference(year, FAULT_RECORD));
+        LOCAL_WARMING * k.unwrap_or(0.0)
     }
 
     /// Whether the hazard triggers run.
@@ -1758,7 +1756,7 @@ impl Game {
         report.hazards = list;
         report.unit_ice_max_cm = max;
         report.unit_ice_days = days;
-        report.avalanches = self.run_avalanches();
+        report.avalanches = self.run_avalanches(&mut report.hazards);
         Some(report)
     }
 }
@@ -1788,12 +1786,13 @@ upstream_sim::snapshot! { Game {
     optional {
         avalanches: upstream_sim::avalanche::Avalanches,
         avalanche_release: upstream_sim::avalanche::release::Release,
+        avalanche_damage: upstream_sim::avalanche::damage::DamageTrigger,
     }
-    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, line_watch, avalanche_weather, avalanche_facts, household_heat, last_heat, trial }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, avalanche_weather, avalanche_facts, household_heat, last_heat, trial }
 } }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use upstream_sim::{
         basin::{AquiferParams, BasinParams, UnitGeometry},
@@ -1950,12 +1949,13 @@ mod tests {
                 })
                 .collect(),
             cuts: vec![0.1, 1.0, 2.0],
+            extreme: None,
         };
         Avalanches::new(params, region, tables, vec![(900.0, 1.2); 3], 47.6, 1).unwrap()
     }
 
     /// One link below the cell of [`avalanches`]; every day of the winter has a fair chance of an avalanche.
-    fn avalanche_release() -> upstream_sim::avalanche::release::Release {
+    pub(crate) fn avalanche_release() -> upstream_sim::avalanche::release::Release {
         use upstream_sim::avalanche::release::{FEATURES, Release, ReleaseParams};
         let weight = |f: &str| f64::from(u8::from(f == "snow_30d"));
         let params = ReleaseParams {
@@ -2026,6 +2026,57 @@ mod tests {
             "{levels:?}"
         );
         assert!(closures > 0);
+    }
+
+    fn hazard_params() -> upstream_sim::hazards::HazardParams {
+        let table = include_str!("../../../regions/common/hazards.toml");
+        upstream_sim::hazards::HazardParams::from_toml(table).unwrap()
+    }
+
+    /// Damages from level 3 on in the region of [`avalanches`].
+    pub(crate) fn avalanche_damage() -> upstream_sim::avalanche::damage::DamageTrigger {
+        use upstream_sim::avalanche::damage::{DamageParams, DamageTrigger};
+        let rule = DamageParams {
+            least_level: 3,
+            least_release_km2: 2.0,
+        };
+        DamageTrigger::new(&rule, &hazard_params(), &avalanches(), 3)
+    }
+
+    /// With the common rule the avalanches of the hazards come from the danger level; the other hazards and the water stay.
+    #[test]
+    fn avalanches_that_damage_works_follow_the_danger_level() {
+        use upstream_sim::hazards::HazardKind;
+        let hazards = hazard_params();
+        let mut old = Game::new(package(4, 20.0, false), 1).unwrap();
+        old.attach_hazards(hazards.clone(), &[]);
+        let mut new = Game::new(package(4, 20.0, false), 1).unwrap();
+        new.attach_hazards(hazards, &[]);
+        new.avalanche_damage = Some(avalanche_damage());
+        new.avalanches = Some(avalanches());
+        let mut found = 0;
+        for _ in 0..6 {
+            let (a, b) = (old.advance_season().unwrap(), new.advance_season().unwrap());
+            assert_eq!(a.daily_unit_outflow_m3s, b.daily_unit_outflow_m3s);
+            let others = |r: &SeasonReport| -> Vec<_> {
+                let all = r.hazards.iter();
+                all.filter(|h| h.1.kind != HazardKind::Avalanche)
+                    .cloned()
+                    .collect()
+            };
+            assert_eq!(others(&a), others(&b));
+            assert!(b.hazards.is_sorted_by_key(|h| h.0));
+            let levels = b.avalanches.unwrap().levels;
+            let first = new.package.dates.partition_point(|d| *d < b.start);
+            for (date, e) in &b.hazards {
+                if e.kind == HazardKind::Avalanche {
+                    let day = new.package.dates.partition_point(|d| d < date) - first;
+                    assert!(e.unit == 0 && levels[day][0] >= 3 && e.magnitude >= 50.0);
+                    found += 1;
+                }
+            }
+        }
+        assert!(found > 0);
     }
 
     /// A save from before the model, loaded in a year of generated weather: the winter so far is not known any more, so the snow starts from the

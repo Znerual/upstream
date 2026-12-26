@@ -285,14 +285,23 @@ pub struct Use {
     pub persons: f64,
 }
 
+/// Share of the capacity in use.
+pub fn taken(line: &Line, u: Use, r: &SupplyRules) -> f64 {
+    let lorry = if line.mode == ROAD {
+        r.heavy_as_cars.get()
+    } else {
+        1.0
+    };
+    (u.own + lorry * u.heavy) / line.capacity
+}
+
 /// Longer time on a line by its load, 1 on an empty one. `share`: capacity that is left.
 pub fn load_factor(line: &Line, u: Use, share: f64, r: &SupplyRules) -> f64 {
-    let capacity = line.capacity * share.max(0.05);
+    let x = taken(line, u, r) / share.max(0.05);
     if line.mode == ROAD {
-        let x = (u.own + r.heavy_as_cars.get() * u.heavy) / capacity;
         1.0 + r.bpr.value[0] * x.powf(r.bpr.value[1])
     } else {
-        let x = ((u.own + u.heavy) / capacity).min(MOST_USE);
+        let x = x.min(MOST_USE);
         1.0 + r.rail_delay.get() * x / (1.0 - x)
     }
 }

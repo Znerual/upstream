@@ -447,6 +447,8 @@ pub struct Fit {
     pub rail_transit_known: f64,
     /// Thousand t in flows below the least one, left out.
     pub dropped_kt: f64,
+    /// Tonnes by road at home between the states (`[from * m + to]`, thousand t), trips within a node included, by group.
+    pub states: Vec<(u8, Vec<f64>)>,
 }
 
 struct Builder<'a> {
@@ -482,6 +484,21 @@ impl Builder<'_> {
             for j in (0..h).filter(|j| *j != i) {
                 out.v[self.home[i] * out.n + self.home[j]] = m[i * h + j] * scale;
             }
+        }
+        out
+    }
+
+    /// A matrix between the nodes with freight added up over their states, diagonal included.
+    fn by_state(&self, m: &[f64], scale: f64) -> Vec<f64> {
+        let (h, w) = (self.home.len(), self.codes.len());
+        let state: Vec<usize> = self
+            .states
+            .iter()
+            .map(|s| self.codes.iter().position(|c| c == s).unwrap_or(0))
+            .collect();
+        let mut out = vec![0.0; w * w];
+        for (k, x) in m.iter().enumerate() {
+            out[state[k / h] * w + state[k % h]] += x * scale;
         }
         out
     }
@@ -544,6 +561,8 @@ impl Builder<'_> {
             })?;
             fits.road_groups.push((*group, b, record, model));
             let sum: f64 = m.iter().sum();
+            fits.states
+                .push((*group, self.by_state(&m, total / sum * scale)));
             out.push((*group, self.spread(&m, total / sum * scale)));
         }
         Ok(out)
@@ -846,13 +865,13 @@ fn flows_of(layer: Layer, group: u8, m: &Matrix, least: f64) -> (Vec<Flow>, f64)
     (out, dropped)
 }
 
-/// The freight of the country on the graph, by layer, group and pair.
-pub fn freight(
-    graph: &Graph,
-    cfg: &Settings,
-    s: &Statistics,
-    rules: &TransportRules,
-) -> Result<(Vec<Flow>, Fit), String> {
+/// The builder of a country, its graph without the extra costs of single links, and the same graph with a small random term, on which
+/// the distances are measured.
+fn prepare<'a>(
+    graph: &'a Graph,
+    cfg: &'a Settings,
+    rules: &'a TransportRules,
+) -> Result<(Builder<'a>, Graph, Graph), String> {
     let home: Vec<usize> = (0..cfg.nodes.value.len())
         .filter(|n| !cfg.nodes.value[*n].4.is_empty())
         .collect();
@@ -884,8 +903,6 @@ pub fn freight(
         codes,
         entry,
     };
-    let mut fits = Fit::default();
-    // Distances: a small random term, and no extra costs of single links.
     let mut plain = graph.clone();
     for (link, extra) in &cfg.extra_cost.value {
         let l = graph.link(link)?;
@@ -893,6 +910,39 @@ pub fn freight(
     }
     let mut near = plain.clone();
     near.narrow(0.05 / rules.routes.spread.value, rules.routes.spread.value);
+    Ok((b, plain, near))
+}
+
+/// Tonnes by road between the states by group of goods, as a table `group,from,to,kt` with the codes of the states: what the
+/// statistics of freight say about the trade between the states (`economy2/trade.rs`). Needs no output of the economic model.
+pub fn state_tonnes(
+    graph: &Graph,
+    cfg: &Settings,
+    s: &Statistics,
+    rules: &TransportRules,
+) -> Result<String, String> {
+    let (b, _, near) = prepare(graph, cfg, rules)?;
+    let mut fits = Fit::default();
+    b.road_home(s, &near.pairs(Layer::Road).0, &mut fits)?;
+    let mut out = String::from("group,from,to,kt\n");
+    let w = b.codes.len();
+    for (group, m) in &fits.states {
+        for (k, kt) in m.iter().enumerate() {
+            out += &format!("{group},{},{},{kt:.3}\n", b.codes[k / w], b.codes[k % w]);
+        }
+    }
+    Ok(out)
+}
+
+/// The freight of the country on the graph, by layer, group and pair.
+pub fn freight(
+    graph: &Graph,
+    cfg: &Settings,
+    s: &Statistics,
+    rules: &TransportRules,
+) -> Result<(Vec<Flow>, Fit), String> {
+    let (b, plain, near) = prepare(graph, cfg, rules)?;
+    let mut fits = Fit::default();
     let (road_km, _) = near.pairs(Layer::Road);
     let (rail_km, _) = near.pairs(Layer::Rail);
     let least = rules.freight.least_kt.value;

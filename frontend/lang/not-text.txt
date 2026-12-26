@@ -112,7 +112,12 @@ transport: {} links and {} nodes are too many
 transport: link {} has the cost {}
 routes.draws must be at least one
 routes.spread must not be negative
+closures: hours must be positive and rise
 paths.return_periods must rise
+winter: classes must go to more extreme days, with shares between 0 and 1
+winter: every class needs a share between 0 and 1
+winter: hours and service must be positive
+paths.ruggedness_factors must have one value more than the limits
 closures.snow_days must not be empty
 closures: days must be positive and rise
 closures.most_sets must be at least one
@@ -178,5 +183,4 @@ supply: seats and crowding
 supply.rounds must be at least one
 condition: life_years must be positive and start a share
 faults.hours must be positive and rise
-weather: the limits must become stronger and the shares lie above 0 and up to 1
 demand: elsewhere must not lie below usable

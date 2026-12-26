@@ -9,6 +9,7 @@ extends Node
 
 const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Market := preload("res://scripts/market.gd")
 const Trade := preload("res://scripts/trade.gd")
@@ -57,11 +58,11 @@ const CAUSE_NAMES := {
 	7: "Failed firms",
 	8: "Interrupted transport",
 }
-## What the map can show by state: key of `economy_places` -> [button, line on the map, ramp].
+## What the map can show by state: key of `economy_places` -> [button, title on the map, ramp].
 const MAPS := {
-	"loss": ["Lost output", "Map shows: lost output by state", Style.RAMP_FIND],
-	"value_added": ["Value added", "Map shows: value added by state", Style.RAMP_USE],
-	"jobs": ["Jobs", "Map shows: jobs by state", Style.RAMP_USE],
+	"loss": ["Lost output", "Lost output by state", Style.RAMP_FIND],
+	"value_added": ["Value added", "Value added by state", Style.RAMP_USE],
+	"jobs": ["Jobs", "Jobs by state", Style.RAMP_USE],
 }
 ## Tools whose place the exposure line of the build panel speaks about: against missing water, against floods.
 const WATER_TOOLS := ["reservoir", "wells", "pipeline", "treatment", "desalination", "emergency_power", "elevated_storage", "infiltration_basin", "injection_well", "bank_filtration"]
@@ -1030,18 +1031,19 @@ func _build_chip() -> void:
 	var made: Array = layout.add_region_panel(false, 0, 0.3)
 	_chip = made[0]
 	_chip.visible = false
-	var row := _line(made[1], Style.SPACE_3)
-	_chip_label = Style.text(row, "", "data")
+	_chip_label = Style.text(made[1], "", "title")
+	var row := _line(made[1])
 	_chip_low = Style.text(row, "", "small")
 	_chip_key = ColourKey.new()
 	_chip_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_chip_key)
 	_chip_high = Style.text(row, "", "small")
-	_button(row, "Back to the table", func():
+	var actions := Parts.actions(made[1])
+	Parts.button(actions, "Back to the table", func():
 		tab = "states"
 		if panels != null:
-			panels.open_window("economy"), "LinkLikeButton")
-	_button(row, "Normal map", clear_map, "LinkLikeButton")
+			panels.open_window("economy"))
+	Parts.hide(actions, clear_map)
 
 
 ## The colours of the map from none to the largest value.
@@ -1051,7 +1053,7 @@ class ColourKey:
 	var ramp: Array = Style.RAMP_USE
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(120, 10)
+		custom_minimum_size = Vector2(120, 14)
 
 	func _draw() -> void:
 		var n := 24
@@ -1059,7 +1061,7 @@ class ColourKey:
 			var x := float(i) / (n - 1)
 			var c: Color = ramp[0].lerp(ramp[1], x * 2.0) if x < 0.5 else ramp[1].lerp(ramp[2], x * 2.0 - 1.0)
 			draw_rect(Rect2(size.x * i / n, 0, size.x / n + 1.0, size.y), c)
-		draw_rect(Rect2(Vector2.ZERO, size), Style.INK_3, false, 1.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Style.RULE, false, 1.0)
 
 
 # ---------------------------------------------------------------------------------------------

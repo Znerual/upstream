@@ -11,7 +11,6 @@ pub struct PassengerRules {
     pub supply: SupplyRules,
     pub condition: ConditionRules,
     pub faults: FaultRules,
-    pub weather: WeatherRules,
     pub repair: RepairRules,
     pub productivity: ProductivityRules,
 }
@@ -77,16 +76,6 @@ pub struct FaultRules {
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WeatherRules {
-    /// Limit, share of the speed and share of the capacity, mildest first.
-    pub heat: Sourced<Vec<[f64; 3]>>,
-    pub cold: Sourced<Vec<[f64; 3]>>,
-    pub day_range: Sourced<[f64; 2]>,
-    pub valley_m: Sourced<f64>,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct RepairRules {
     pub rail_flood_meur_day: Sourced<f64>,
     pub debris_meur_day: Sourced<f64>,
@@ -104,11 +93,6 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
     let r: PassengerRules = toml::from_str(text).map_err(|e| format!("passengers.toml: {e}"))?;
     let (d, s, c) = (&r.demand, &r.supply, &r.condition);
     let positive = |v: &[f64]| v.iter().all(|x| *x > 0.0);
-    let steps = |v: &[[f64; 3]], sign: f64| {
-        v.windows(2).all(|w| sign * w[0][0] < sign * w[1][0])
-            && v.iter()
-                .all(|x| 0.0 < x[1] && x[1] <= 1.0 && 0.0 < x[2] && x[2] <= 1.0)
-    };
     let checks = [
         (
             positive(&d.value_of_time.value) && positive(&d.occupants.value),
@@ -138,10 +122,6 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
         (
             0.0 < r.faults.hours.value[0] && r.faults.hours.value[0] <= r.faults.hours.value[1],
             "faults.hours must be positive and rise",
-        ),
-        (
-            steps(&r.weather.heat.value, 1.0) && steps(&r.weather.cold.value, -1.0),
-            "weather: the limits must become stronger and the shares lie above 0 and up to 1",
         ),
     ];
     match checks.iter().find(|c| !c.0) {

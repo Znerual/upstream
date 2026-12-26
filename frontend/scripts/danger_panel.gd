@@ -1,16 +1,30 @@
 extends RefCounted
 ## The panel of the map layer "Avalanche danger" (danger_map.gd): the day of the season on a strip, the country in a few lines, or a simulated
-## bulletin of one region with its level, where the danger is largest, and the weather behind it.
+## bulletin of one region with its level, where the danger is largest, and the weather behind it. It opens low, so that the country stays in
+## sight; "Details" unfolds the weather behind the level, the weak parts of the model and the full notes.
 ##
 ## What the panel has to say in every state (docs/modules/avalanche.md, section 0): the levels are simulated and no official bulletin, how often
-## they match the official ones, that they predict no single avalanche, and that they close and damage nothing in the game.
+## they match the official ones, and that they close and damage nothing in the game. The details add that they predict no single avalanche.
 
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Parts := preload("res://scripts/panel_parts.gd")
 
-const SKILL := "The level matches the official bulletins of past winters on about 57 % of days. It does not predict single avalanches."
+const SKILL := "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
+## With the switch `release` of the snow model (off by default) its avalanches close lines; the level itself still does nothing.
+const NO_EFFECT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
+## With the switch `damage` (off by default) avalanches damage works by the level, alone or beside `release`.
+const NO_EFFECT_DAMAGE := "The level closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
+const IN_SHORT_DAMAGE := "The level closes no line. From level 3 on, avalanches can damage works. The level matches the official bulletins on about 56 % of days."
+const NO_EFFECT_BOTH := "Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
+const IN_SHORT_BOTH := "Avalanches of the same snow model can close lines and, from level 3 on, damage works. The level matches the official bulletins on about 56 % of days."
+## Both in one line, while the details are folded.
+const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
+## Figures of all texts: docs/modules/avalanche.md, "Figures the views may quote"; danger_window_checks.gd holds the texts to that table.
+const HIGH_TOO_OFTEN := "Level 4 is still shown too often: on 3.1 % of the days of the regions, against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. For 4 February 2023 the model gives level 4 to all 6 regions of Lower Austria, the bulletin to 1."
 ## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
 const PROBLEM_SKILL := "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
 const NO_HISTORY := "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
@@ -22,6 +36,7 @@ const FACING := ["north", "east", "south", "west"]
 const NAMED := 6
 
 var map  # danger_map.gd
+var detailed := false  # the details are unfolded; stays from region to region
 var _body: VBoxContainer
 var _date: Label
 var _strip: Strip
@@ -38,29 +53,24 @@ func build() -> void:
 	_clear(_body)
 	_date = null
 	var row := _row(_body, Style.SPACE_2)
-	var title := Style.text(row, "Avalanche danger, simulated" if map.region < 0 else map.regions[map.region]["name"], "title", true)
+	var title := Style.text(row, "Avalanche danger (simulated)" if map.region < 0 else map.regions[map.region]["name"], "title", true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not map.has_levels():
-		_button(row, "Hide", func(): map.set_enabled(false))
+	if map.has_levels():
+		Parts.button(row, "‹", func(): map.set_day(map.day - 1)).tooltip_text = "The day before"
+		_date = Style.text(row, "", "data")
+		_date.custom_minimum_size = Vector2(96, 0)
+		_date.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		Parts.button(row, "›", func(): map.set_day(map.day + 1)).tooltip_text = "The day after"
+		_strip = Strip.new(map)
+		_body.add_child(_strip)
+		_key()
+		_detail = VBoxContainer.new()
+		_detail.add_theme_constant_override("separation", 4)
+		_body.add_child(_detail)
+	else:
 		Style.text(_body, NO_HISTORY if map.without_history() else NO_LEVELS, "body", true)
-		_foot()
-		return
-	_button(row, "‹", func(): map.set_day(map.day - 1)).tooltip_text = "The day before"
-	_date = Style.text(row, "", "data")
-	_date.custom_minimum_size = Vector2(96, 0)
-	_date.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_button(row, "›", func(): map.set_day(map.day + 1)).tooltip_text = "The day after"
-	_button(row, "Day with the highest danger", func(): map.set_day(_highest())).name = "Highest"
-	if map.region >= 0:
-		_button(row, "The whole country", func(): map.select(-1)).name = "Whole"
-	_button(row, "Hide", func(): map.set_enabled(false))
-	_strip = Strip.new(map)
-	_body.add_child(_strip)
-	_key()
-	_detail = VBoxContainer.new()
-	_detail.add_theme_constant_override("separation", 4)
-	_body.add_child(_detail)
 	_foot()
+	_actions()
 
 
 ## The day `map.day`.
@@ -96,14 +106,14 @@ func _country() -> void:
 		Style.text(_detail, "No danger level on this day. The simulation gives them from November to April.", "body", true)
 		return
 	Style.text(_detail, "Regions at the highest level of the day, %d: %d of %d" % [top, levels.count(top), levels.size()], "data", true)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_detail.add_child(flow)
+	if not detailed:
+		return
+	var flow := Parts.actions(_detail)
 	var named := 0
 	for r in levels.size():
 		if levels[r] == top and named < NAMED:
 			named += 1
-			_button(flow, map.regions[r]["name"], func(): map.show_target(str(r))).set_meta("region", r)
+			Parts.button(flow, map.regions[r]["name"], func(): map.show_target(str(r))).set_meta("region", r)
 	Style.text(_detail, "A click on the map or on a name opens the bulletin of a region.", "small", true)
 
 
@@ -117,6 +127,13 @@ func _bulletin() -> void:
 		Style.text(_detail, "No danger level on this day. The simulation gives them from November to April.", "body", true)
 		return
 	var level: int = why["level"]
+	var head := _row(_detail, Style.SPACE_2)
+	head.add_child(Badge.new(level, 22.0))
+	Style.text(head, why["level_name"], "data")
+	if level > 1:
+		Style.text(head, where_text(why), "body")
+	if not detailed:
+		return
 	var columns := _row(_detail, Style.SPACE_4)
 	var left := VBoxContainer.new()
 	var right := VBoxContainer.new()
@@ -124,19 +141,11 @@ func _bulletin() -> void:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.add_theme_constant_override("separation", 3)
 		columns.add_child(c)
-	var head := _row(left, Style.SPACE_2)
-	head.add_child(Badge.new(level, 28.0))
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.add_theme_constant_override("separation", 0)
-	head.add_child(words)
-	Style.text(words, why["level_name"], "data", true)
 	if level > 1:
-		Style.text(words, where_text(why), "body", true)
-		Style.text(left, "Likely problem in the simulation: %s" % why["problem_name"], "label", true)
-		Style.text(left, "Likely slope direction in the simulation: %s" % FACING[why["aspect"]], "label", true)
+		Style.text(left, "Likely problem (simulated): %s" % why["problem_name"], "label", true)
+		Style.text(left, "Likely slope direction (simulated): %s" % FACING[why["aspect"]], "label", true)
 		Style.text(left, PROBLEM_SKILL, "small", true)
-	Style.text(right, "The weather and the snow behind it, simulated", "kicker")
+	Style.text(right, "The weather and the snow behind it (simulated)", "kicker")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", Style.SPACE_3)
@@ -179,27 +188,42 @@ static func inputs(why: Dictionary) -> Array:
 
 ## The four levels; for a region with its days at each of them in the season.
 func _key() -> void:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", Style.SPACE_3)
-	_body.add_child(row)
+	var row := Parts.key(_body)
 	var names: PackedStringArray = map.api.avalanche_level_names()
 	for l in names.size():
-		var box := _row(row, 4)
-		box.add_child(Badge.new(l + 1, 14.0))
-		Style.text(box, names[l], "small")
+		var box := Parts.entry(row, Badge.new(l + 1, 14.0), names[l])
 		if map.region >= 0:
 			var days: int = map.season["level_days"][map.region * map.LEVELS + l]
 			Style.text(box, "%d day%s" % [days, "" if days == 1 else "s"], "data")
 
 
 func _foot() -> void:
+	# What the level does in this game: 1 closures, 2 damages.
+	var effect := int(map.api.avalanches_close_lines()) + 2 * int(map.api.avalanches_damage_works())
 	Style.text(_body, map.api.avalanche_disclaimer(), "data", true)
 	if map.season.get("short_history", false) and Array(map.levels[0]).max() > 0:
 		Style.text(_body, SHORT_HISTORY, "small", true)
+	if not detailed:
+		Style.text(_body, [IN_SHORT, IN_SHORT_RELEASE, IN_SHORT_DAMAGE, IN_SHORT_BOTH][effect], "small", true)
+		return
 	Style.text(_body, SKILL, "small", true)
-	Style.text(_body, NO_EFFECT, "small", true)
+	Style.text(_body, HIGH_TOO_OFTEN, "small", true)
+	Style.text(_body, [NO_EFFECT, NO_EFFECT_RELEASE, NO_EFFECT_DAMAGE, NO_EFFECT_BOTH][effect], "small", true)
 	if map.region < 0 and not map.links.is_empty():
 		Style.text(_body, LINES % map.links.size(), "small", true)
+
+
+func _actions() -> void:
+	var row := Parts.actions(_body)
+	if map.has_levels():
+		Parts.button(row, "Day with the highest danger", func(): map.set_day(_highest())).name = "Highest"
+		if map.region >= 0:
+			Parts.button(row, "The whole country", func(): map.select(-1)).name = "Whole"
+	Parts.button(row, "Fewer details" if detailed else "Details", func():
+		detailed = not detailed
+		build()
+		show_day()).name = "Details"
+	Parts.hide(row, func(): map.set_enabled(false))
 
 
 func _row(parent: Control, gap: int) -> HBoxContainer:
@@ -207,18 +231,6 @@ func _row(parent: Control, gap: int) -> HBoxContainer:
 	row.add_theme_constant_override("separation", gap)
 	parent.add_child(row)
 	return row
-
-
-func _button(parent: Control, text: String, callback: Callable) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = "LinkLikeButton"
-	b.text = Style.units(text)
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(func(): callback.call_deferred())
-	parent.add_child(b)
-	return b
 
 
 static func _clear(box: Control) -> void:
@@ -268,7 +280,7 @@ class Strip:
 	func _init(p_map) -> void:
 		map = p_map
 		name = "Strip"
-		custom_minimum_size = Vector2(0, 50)
+		custom_minimum_size = Vector2(0, 44)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tooltip_text = "A click or a drag chooses the day" if map.region >= 0 else "Share of the regions at each level, day by day. A click or a drag chooses the day"
 

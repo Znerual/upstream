@@ -6,7 +6,7 @@
 //! claim that a given storm closes a given line.
 
 use super::closures::Cause;
-use super::effect::{ClosedLink, Effect, SEASON_DAYS, TransportReport};
+use super::effect::{ClosedLink, Effect, SEASON_DAYS, SlowedLink, TransportReport};
 use super::graph::Mode;
 use crate::economy2::{Model, Report};
 
@@ -45,22 +45,31 @@ pub struct LinkView<'a> {
     pub km: f64,
     /// Outside the country: never closed by the simulation.
     pub abroad: bool,
-    /// Snow can close it.
+    /// Avalanche danger can close it.
     pub snow: bool,
     /// Thousand t a year without closures.
     pub kt_year: Option<f64>,
-    /// Closures of the last season, the first one first.
+    /// Closures of the last season, the first one first, without those of some hours.
     pub closures: Vec<ClosureView>,
+    /// Closures by snow for some hours: stuck lorries, fallen trees.
+    pub blocked: Vec<ClosureView>,
+    /// Times of the last season in which the line was open and slower, by cause.
+    pub slowed: Vec<SlowedLink>,
 }
 
 impl LinkView<'_> {
-    /// Closed at the end of the season.
+    /// Closed at the end of the season, and not only for hours.
     pub fn is_closed(&self) -> bool {
         self.closures.iter().any(|c| c.days_left > 0.0)
     }
 }
 
 impl ClosedLink {
+    /// Blocked by snow for some hours. The freight waits; a view calls the line slow, not closed. Older saves hold closures by snow that last days.
+    pub fn is_brief(&self) -> bool {
+        self.cause == Cause::Snow && self.days <= 1.0
+    }
+
     /// Days that the link stays closed after the end of the season.
     pub fn days_left(&self) -> f64 {
         (self.from + self.days - f64::from(SEASON_DAYS)).max(0.0)
@@ -97,7 +106,8 @@ impl Model {
             return Vec::new();
         };
         let none = TransportReport::default();
-        let closed = &r.transport.as_ref().unwrap_or(&none).closed;
+        let report = r.transport.as_ref().unwrap_or(&none);
+        let closed = &report.closed;
         let links = &t.transport.graph.links;
         (0..links.len())
             .filter_map(|l| {
@@ -105,17 +115,9 @@ impl Model {
                 let mut now: Vec<&ClosedLink> =
                     closed.iter().filter(|c| usize::from(c.link) == l).collect();
                 now.sort_by(|a, b| a.from.total_cmp(&b.from));
-                Some(LinkView {
-                    id: &links[l].id,
-                    mode: links[l].mode,
-                    from,
-                    to,
-                    km: links[l].km,
-                    abroad: links[l].abroad,
-                    snow: links[l].avalanche,
-                    kt_year: t.shown(l, t.load[l]),
-                    closures: now
-                        .iter()
+                let view = |brief: bool| {
+                    now.iter()
+                        .filter(|c| c.is_brief() == brief)
                         .map(|c| ClosureView {
                             cause: c.cause,
                             days: c.days,
@@ -124,7 +126,21 @@ impl Model {
                             kt: t.shown(l, c.kt),
                             extra_meur: c.extra_meur,
                         })
-                        .collect(),
+                        .collect()
+                };
+                let slowed = report.slowed.iter().filter(|x| usize::from(x.link) == l);
+                Some(LinkView {
+                    slowed: slowed.copied().collect(),
+                    id: &links[l].id,
+                    mode: links[l].mode,
+                    from,
+                    to,
+                    km: links[l].km,
+                    abroad: links[l].abroad,
+                    snow: links[l].avalanche,
+                    kt_year: t.shown(l, t.load[l]),
+                    closures: view(false),
+                    blocked: view(true),
                 })
             })
             .collect()

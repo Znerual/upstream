@@ -597,6 +597,7 @@ impl Model {
             firms: Firms::new(
                 &tables.products,
                 &c.output,
+                &c.value_added,
                 &tables.firms,
                 &tables.ratios,
                 &country.sections.value,
@@ -1193,16 +1194,18 @@ pub fn step(
         closed.foreign = s.foreign.step(f, &r.foreign, &goods, &output, s.names_seed);
     }
     let size = st.gdp_meur_year * WEEKS as f64 / 52.0 / model.baseline.season_value_added();
+    let crowding = (model.passengers.as_ref()).map(|p| p.crowding(s.passengers.as_ref()));
     let lines = model.transport.as_ref().map(|t| {
+        let crowding = crowding.as_ref().map(|c| c as transport::effect::Crowding);
         let state = s
             .transport
             .get_or_insert_with(|| ClosureState::new(s.names_seed ^ STREAM.rotate_left(41)));
-        t.season(state, st.season as i32, &summary.transport, size)
+        t.season(state, st.season as i32, &summary.transport, size, crowding)
     });
     if lines.is_none() {
         s.transport = None;
     }
-    let travel = model.travel(cfg, st, &mut s, summary);
+    let travel = model.travel(cfg, st, &mut s, summary, lines.as_ref());
     let mut lines = lines.unwrap_or_default();
     closed.transport = lines.carriage.take();
     let mut loss = if r.chains.enabled.get() {
@@ -1268,18 +1271,26 @@ pub fn step(
             }
         })
         .collect();
-    let q = model
-        .firms
-        .step(&mut s.firms, &conditions, s.active, &r.firms);
+    // Without the capacity bound every failed firm loses what no competitor takes over at once. With it a failed named firm is
+    // continued or closed as a whole: the firm layer counts all of a closed one and nothing of a continued one, and the solver
+    // follows the closed one.
+    let bound = r.chains.enabled.get() && r.chains.capacity_bound.get();
+    let lost = 1.0 - r.firms.takeover_share.get();
+    let seed = s.names_seed;
+    let whole =
+        move |firm: usize, generation: u16| chains::liquidated(seed, firm, generation, lost);
+    let q = model.firms.step_with(
+        &mut s.firms,
+        &conditions,
+        s.active,
+        &r.firms,
+        bound.then_some(&whole as &dyn Fn(usize, u16) -> bool),
+    );
     if r.chains.enabled.get() {
-        // Without the capacity bound every failed firm loses what no competitor takes over at once. With it a failed firm is
-        // continued or closed as a whole, and only a closed one is followed; the firm layer counts the mean of both.
-        let bound = r.chains.capacity_bound.get();
-        let lost = 1.0 - r.firms.takeover_share.get();
         let failed: Vec<usize> = q
             .failures
             .iter()
-            .filter(|f| !bound || chains::liquidated(s.names_seed, f.named, f.generation, lost))
+            .filter(|f| !bound || whole(f.named, f.generation))
             .map(|f| f.named)
             .collect();
         s.chains.step(
@@ -1507,6 +1518,7 @@ impl Model {
         st: &CountryState,
         s: &mut State,
         summary: &SeasonSummary,
+        freight: Option<&transport::effect::Season>,
     ) -> Option<passengers::Report> {
         let Some(p) = &self.passengers else {
             s.passengers = None;
@@ -1554,6 +1566,13 @@ impl Model {
                 (usize::from(c.link), damage, c.from - start, c.until - start)
             })
             .collect();
+        // The freight has cut the snow, heat and cold into one time for each line, with the denser traffic on what is left of it.
+        let slow: Vec<_> = freight
+            .and_then(|f| f.report.as_ref())
+            .iter()
+            .flat_map(|r| &r.slowed)
+            .map(|x| (usize::from(x.link), x.days, x.speed))
+            .collect();
         let mut state = s.passengers.take().unwrap_or_default();
         let mut report = p.season(
             &mut state,
@@ -1567,8 +1586,8 @@ impl Model {
                 income: gdp / nation,
                 gdp,
                 closed: &closed,
-                slow: &[],
-                weather: &summary.line_weather,
+                slow: &slow,
+                warming_k: summary.line_warming_k,
             },
         );
         if s.active {

@@ -81,6 +81,8 @@ pub struct BoxStep {
     pub out: f64,
     /// Mass removed by first-order decay or loss.
     pub decay: f64,
+    /// Mean mass in the box over the step.
+    pub mean: f64,
 }
 
 /// One step of a well-mixed box with first-order loss and constant forcing.
@@ -115,6 +117,7 @@ pub fn mixed_box_step(
         mass: m1,
         out,
         decay,
+        mean: integral / dt_days,
     }
 }
 
