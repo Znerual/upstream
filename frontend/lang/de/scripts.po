@@ -1812,6 +1812,10 @@ msgid "The level matches the official bulletins of past winters on about 56 % of
 msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
 
 #: frontend/scripts/danger_panel.gd
+msgid "In a winter that was never used before, January to April 2024, the level was the same on about 55 % of the days of the regions, and only 24 of the 81 days at level 4 were found."
+msgstr "In einem zuvor nie verwendeten Winter, Jänner bis April 2024, stimmte die Stufe an etwa 55 % der Tage der Regionen überein, und nur 24 der 81 Tage mit Stufe 4 wurden gefunden."
+
+#: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
