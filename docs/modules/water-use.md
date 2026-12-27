@@ -180,7 +180,17 @@ Scheduling: irrigate when the depletion at the start of the day reaches `trigger
 times RAW and refill to field capacity (at most `max_net_mm_day`, at most `season_limit_mm` per
 season, none in the late stage); gross demand is net divided by the method's application efficiency;
 irrigation applied in the morning counts for Ks. The caller applies the delivered fraction (from the
-allocation) with `IrrigationSystem::step`, so a shortage lowers `ETa/ETm` and the yield.
+allocation) with `IrrigationSystem::step`, so a shortage lowers `ETa/ETm` and the yield. In Austria `max_net_mm_day` is 7.5 mm,
+10 mm at the well with sprinklers, the capacity of the farm wells. Without a daily depth a field asks for the whole refill each time it
+passes the trigger, and the sum of the requests exceeds the need several times (`docs/research/irrigation-record.md`).
+
+**Irrigated area.** The class shares hold inside an irrigation district. In the country package each district of
+`regions/austria/irrigation_districts.csv` has one factor on them, such that its irrigated area is the one of the record
+(`pipeline/irrigation_districts.py`, package file `landscape/irrigation/unit_scale.csv`). Units without a row and the catchment
+packages take `default_unit_scale`. `[[history]]` of `irrigation.toml` gives the share of this area in each year (Austria: 8 % up to 1960, all
+from 1995); `Landscape::set_field_levers` applies it every season, together with the irrigation programme, and gives the rest to the rainfed fields.
+
+**Own wells.** In the game the irrigation is claim 3 of a unit. It is no claim on the public network, so it bears no pipe loss.
 
 Coupling (the caller owns the loop, as for the other demands): before `Basin::step`, call
 `demand_m3d(doy)` and put each unit's value into its agriculture `NodeDemand` (`node_demand`
@@ -201,9 +211,8 @@ Data for Austria: INVEKOS Schlaege (parcel polygons with crop use SNAR_BEZEICHNU
 Austria, open government data, CC BY 4.0 per the INSPIRE metadata; attribution "Datenquelle:
 Agrarmarkt Austria"), downloaded for the catchment's bounding box from the OGC API Features
 service (`pipeline/invekos_download.py`), rasterised on the unit grid (`rasterize_crops.py`).
-INVEKOS does not flag irrigation; the irrigated share comes from the table (estimates, tuned on
-the Marchfeld totals of the AREAL report). Eurostat and Statistik Austria irrigation statistics
-(irrigable area 155,084 ha in 2022, in `water_use.toml`) are not used per unit.
+INVEKOS does not flag irrigation; the irrigated share inside a district comes from the table (estimates, tuned on
+the Marchfeld totals of the AREAL report), the area of the districts from the BMLFUW study of 2011 (65,338 ha).
 
 Run: `upstream-cli irrigation units <units_dir> <forcing_dir> <discharge.csv> <lat> --crops ...
 --table ... --crop-raster ...` (pipeline step `irrigation` of `build_region.py` does all), and
@@ -303,9 +312,14 @@ and that every shortage has a reason.
 6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice
    paddies, salinity leaching, capillary rise, multiple cropping, a soil map (one soil per
    region), climate adjustment of Kcb (standard u2 = 2 m/s, RHmin = 45 %), stage-wise Ky.
-7. Irrigated area per unit: crop shares inside an irrigation district come from a table, the share
-   of farmland in districts is one default or a per-unit CSV. A map of irrigation districts or
-   permits (Wasserbuch) is the next data step.
+7. Irrigated area per unit: inside a district the irrigation is spread evenly over the crops. Large
+   districts hide a contrast: Gänserndorf holds the Marchfeld and dry hills of the Weinviertel, which get too much. A map of
+   irrigation areas or permits (Wasserbuch) is the next data step.
 8. Farmer practice: the agronomic requirement is about three times the reported use, the model
    caps the net depth per season (`season_limit_mm`). A behavioural rule (irrigate at critical
-   stages only, economics) would restore the sensitivity of use to weather.
+   stages only, economics) would restore the sensitivity of use to weather: the record swings by a factor of
+   3 to 8 between years, the model by 1.5.
+9. With a pumping quota in force the irrigation keeps the permit of the small public demand of agriculture
+   (`agriculture_public` of `water_use.toml`), whose volume it replaces.
+10. The farm wells grow with the irrigated area and are never too small, and the restriction of irrigation by the
+   authority at a low groundwater level (Seewinkel 2022) is not modelled. So irrigation is short only where a source is dry or a law cuts it.

@@ -1375,12 +1375,18 @@ class Country:
                       *[a for f in files[1:] for a in ("--more", f)])
         units = self.units()
         y0, y1 = s["run_years"]
+        districts = []
+        if "districts" in s:
+            # Always written: it takes seconds and follows two tables of the region.
+            br.python("irrigation_districts.py", ROOT / s["districts"], ROOT / s["region_table"], out / "crops",
+                      self.dir / "population/zones.bin", units / "labels.bin", out / "unit_scale.csv")
+            districts = ["--irrigable", out / "unit_scale.csv"]
         if self.missing("irrigation/irrigation-units.csv"):
             self.outlet_discharge()
             br.run(CLI, "irrigation", "units", units, units / "forcing", self.dir / "discharge.csv", "0",
                    "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
                    "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
-                   "--out", out)
+                   "--out", out, *districts)
 
     def supply(self):
         """Existing supply lines of the region (`regions/<country>/supply.toml`, for example the Vienna spring water

@@ -428,6 +428,11 @@ pub fn export_landscape(
         write(&dir.join("class_areas.csv"), &text)?;
         write(&dir.join("crops.toml"), &crop_text)?;
         write(&dir.join("irrigation.toml"), &region_text)?;
+        // Irrigated share by district (pipeline/irrigation_districts.py), where the region has it.
+        let scale = catchment.join("irrigation/unit_scale.csv");
+        if present(&scale) {
+            write(&dir.join("unit_scale.csv"), &read(&scale)?)?;
+        }
         parts.push("irrigation".into());
     }
 

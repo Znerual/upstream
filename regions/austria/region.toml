@@ -155,6 +155,7 @@ territory_source = "Statistik Austria, municipality boundaries 1 January 2026 (d
 [irrigation_settings]
 crop_table = "regions/common/crops.toml"
 region_table = "regions/austria/irrigation.toml"
+districts = "regions/austria/irrigation_districts.csv"   # irrigated area by district (country package)
 parcel_year = "2024_2"
 run_years = [1991, 2020]
 

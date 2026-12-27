@@ -1,0 +1,134 @@
+//! Where the irrigation water of a campaign comes from and where a shortage of it arises
+//! (`docs/research/irrigation-record.md`).
+//!
+//! Usage: irrigation_trace PACKAGE REGIONS.csv SEASONS [START]
+//!
+//! Plays a passive campaign and prints one CSV line per season and region (`unit,region` of REGIONS.csv): the irrigation asked
+//! for, summed over the days as the supply report counts it, the volume delivered, the water
+//! withdrawn from wells, rivers and springs, the shortage by its cause and the mean head of the aquifer, m3 and m.
+//! `FLOWS=FILE` writes the mean outflow and the lowest 7-day mean of every unit and season, m3/s.
+use std::collections::BTreeMap;
+use std::path::Path;
+use upstream_game::modes::RunSetup;
+use upstream_godot::{actions::Campaign, load_progress::Progress};
+use upstream_sim::water_use::allocate::{Sector, ShortageReason, SourceKind};
+
+#[derive(Default, Clone)]
+struct Sum {
+    requested: f64,
+    delivered: f64,
+    wells: f64,
+    river: f64,
+    other: f64,
+    capacity: f64,
+    dry: f64,
+    ranked: f64,
+    rest: f64,
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let seasons: usize = args[3].parse().unwrap();
+    let start: i32 = args.get(4).map_or(2002, |s| s.parse().unwrap());
+    let region_of: Vec<String> = std::fs::read_to_string(&args[2])
+        .unwrap()
+        .lines()
+        .skip(1)
+        .map(|l| l.split(',').nth(1).unwrap().to_string())
+        .collect();
+    let setup = RunSetup {
+        start_year: Some(start),
+        end_year: 2100,
+        seed: 1,
+        ..RunSetup::default()
+    };
+    let regions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    let (mut c, mut g) = Campaign::load_run(
+        Path::new(&args[1]),
+        &regions,
+        "austria",
+        1,
+        &setup,
+        &Progress::none(),
+    )
+    .unwrap();
+    println!(
+        "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m"
+    );
+    let mut flows = String::from("year,season,unit,mean_m3s,low7_m3s\n");
+    for _ in 0..seasons {
+        c.advance(&mut g).unwrap();
+        let last = c.last().unwrap();
+        let daily = &last.report.daily_unit_outflow_m3s;
+        for u in 0..region_of.len() {
+            let q: Vec<f64> = daily.iter().map(|d| d[u]).collect();
+            let low = q
+                .windows(7)
+                .map(|w| w.iter().sum::<f64>() / 7.0)
+                .fold(f64::INFINITY, f64::min);
+            flows.push_str(&format!(
+                "{},{:?},{u},{:.4},{low:.4}\n",
+                last.year,
+                last.season,
+                q.iter().sum::<f64>() / q.len() as f64
+            ));
+        }
+        let mut sums: BTreeMap<&str, Sum> = BTreeMap::new();
+        for a in &last.report.allocations {
+            for k in a.claims.iter().filter(|k| k.sector == Sector::Agriculture) {
+                let s = sums.entry(&region_of[k.node]).or_default();
+                s.requested += k.requested_m3d;
+                s.delivered += k.delivered_m3d;
+                for (src, m3) in &k.withdrawals {
+                    match a.source_kind[*src] {
+                        SourceKind::Aquifer { .. } => s.wells += m3,
+                        SourceKind::River { .. } => s.river += m3,
+                        _ => s.other += m3,
+                    }
+                }
+                let part = k.shortage_m3d / k.reasons.len().max(1) as f64;
+                for r in &k.reasons {
+                    match r {
+                        ShortageReason::SourceCapacity { .. } => s.capacity += part,
+                        ShortageReason::SourceDry { .. } => s.dry += part,
+                        ShortageReason::OutrankedAtSource { .. } => s.ranked += part,
+                        _ => s.rest += part,
+                    }
+                }
+            }
+        }
+        let ha = g.landscape.as_ref().unwrap().irrigated_ha_by_unit();
+        let head = g.basin().aquifer.as_ref().map(|a| a.head.clone());
+        for (r, s) in &sums {
+            let of = |v: &[f64]| -> (f64, f64) {
+                let x: Vec<f64> = (0..v.len())
+                    .filter(|u| region_of[*u] == **r)
+                    .map(|u| v[u])
+                    .collect();
+                (x.iter().sum(), x.len() as f64)
+            };
+            let h = head.as_ref().map_or(0.0, |h| {
+                let (s, n) = of(h);
+                s / n
+            });
+            println!(
+                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3}",
+                last.year,
+                last.season,
+                of(&ha).0,
+                s.requested,
+                s.delivered,
+                s.wells,
+                s.river,
+                s.other,
+                s.capacity,
+                s.dry,
+                s.ranked,
+                s.rest
+            );
+        }
+    }
+    if let Ok(path) = std::env::var("FLOWS") {
+        std::fs::write(path, flows).unwrap();
+    }
+}
