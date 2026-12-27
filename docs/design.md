@@ -563,6 +563,8 @@ then 19-22):
     corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
     model and on by default with it. Phase 1 core, phase 2 hazards, phase 3 views and works of the player (galleries, raised lines, second routes). The real
     road network in place of the corridors: plan with measured sizes in section 17 of the research page, not built; recommended only together with works on single sections.
+    Works of the player on the lines (phase 3): **tested and not built** (section 22 of the research page, validation 2026-12-27-13). A line closes as a whole, so a gallery on a short place removes no closure;
+    the one project with closures before and after (dams of the March, Northern Railway) failed its test; and no work pays through the freight. Needed first: closures by section and a closure log of the railway or the state roads.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
@@ -576,7 +578,7 @@ then 19-22):
     2,500 EUR a year. The recorded ticket is its default, and the player can pass it earlier, change its price or repeal it. The prediction for the price rises of 2025 and 2026 passed for the number of holders (-9.0 % against -10.4 %). **The effect on railway
     travel is not proven** (range 0 to 18 %), and with the ticket railway travel grows too fast from 2019 to 2024. The tickets of the nine states (validation 2026-12-27-09 to -11) are built as laws of their own and **off** as well:
     the response of Vienna 2012 to the price does not carry over to the other states (test on Vorarlberg 2014 failed, +508 % against +237 %), and the effect on travel in Vienna is not proven (range -2.4 to +5.6 %). Open: the view, a response for the states outside Vienna with a new test, Vienna 2026 (no open number of passes yet), the test on railway travel in 2026 (no open figures by quarter), trains by line (protocol in `docs/research/mobility-model.md`, section 16, not evaluated).
-31. Voters and elections with the real parties (`docs/modules/politics-voters.md`, `docs/research/politics.md`; validation 2026-12-27-13; shadow built 2026-12-27, **off**): support by state and size of the municipality, elections with turnout and seats,
+31. Voters and elections with the real parties (`docs/modules/politics-voters.md`, `docs/research/politics.md`; validation 2026-12-27-14; shadow built 2026-12-27, **off**): support by state and size of the municipality, elections with turnout and seats,
     the parts of every move, a fan. **The model failed its test: the last result predicts elections better.** Passed: turnout, seats, entry of new lists. Designed and not built: the coupling to the elections of the game, the player's
     party, founding a party. Open: the owner's choice among the four ways of section 8.4, the unseen test in Upper Austria in 2027, the view.
 

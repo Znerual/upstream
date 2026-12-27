@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-27: design (sections 1 to 6), protocol (section 7, committed before any fit), results (section 8), interface (section 9), limits (section 10). **The model failed its test: the last result is a better guess (section 8). It is a shadow: computed, and it moves nothing.** Validation 2026-12-27-13. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-27: design (sections 1 to 6), protocol (section 7, committed before any fit), results (section 8), interface (section 9), limits (section 10). **The model failed its test: the last result is a better guess (section 8). It is a shadow: computed, and it moves nothing.** Validation 2026-12-27-14. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
