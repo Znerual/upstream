@@ -7,7 +7,7 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 ## Summary
 
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
-section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game.
+section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 and 23, both tests failed.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -1182,3 +1182,66 @@ The six rules of part A hold on the fit half (A2 with a chance of 0.03, A4 0.98,
 rules stay as they are. Stretches with a marker count as exposed. Even roads: L 28, L 88, L 90, L 94, L 188, L 192, L 198 and L 200, and twelve stretches of the L 188, L 190 and L 200 below mapped paths without a marker.
 
 Checksums of the scripts and numbers (`data/logs/transport-works-2/`, first 16 digits): `effect.py` 2fdc368270b262b3, `test.py` b2a37bad72af7bf4, `partb.py` 3eb8c78600407945, `stretches.py` b9c6e90f7f55cf73, `lib.py` baf6b9037454e6be, `frozen.json` b62d0a068fb353a6.
+
+### Result: failed, nothing is built in the game
+
+Run once on 2026-12-27 after the freeze (commit 03f6b3df); validation entry "Works on sections of the transport lines".
+
+| Rule | Result, test half and even roads | |
+|---|---|---|
+| A1 power | 59.3 closures expected after 108 works without them | passed |
+| A2 effect exists | **1** closure after the works (143 before); chance without an effect below 0.0001 | passed |
+| A3 size | 35.9 expected with `e` = 0.40, range 18 to 53; 1 seen: the works are far better than the frozen number | **failed** |
+| A4 nothing built | 1.08 | passed |
+| A5 worst tenth of the sections | 139 closures, model 117, ratio 1.19 | passed |
+| A6 days a section and year | model 2.93 times the record | **failed** |
+| B1 total | 70 closures against 92, 0.76 | passed |
+| B2 by section | rank correlation -0.01 | **failed** |
+| B3 false places | 0.31, at the edge | passed |
+| B4 power | 21 stretches | passed |
+| B5 no work | no library code is changed | passed |
+
+After the test, to understand it (no second test, nothing here is evidence for a rule):
+
+- **Real works do remove closures, and the kind decides.** Both halves together, 248 works:
+
+| Kind, by words in the record | Works | Closures expected without | Closures after | Taken away |
+|---|---|---|---|---|
+| Tunnel, gallery, new road | 47 | 23.1 | 1 | 96 % |
+| Dam, fence, snow bridges, basin | 76 | 20.4 | 9 | 56 % |
+| No words | 125 | 57.2 | 16 | 72 % |
+| All | 248 | 100.7 | 26 | 74 % (90 % range 53 to 89) |
+| Left out: alarms, rock bolts (fit half) | 18 | 6.2 | 15 | none |
+
+- **Why A3 failed.** One `e` for all kinds was the wrong form. Most works of the fit half have no words, among them Juledagsneset, with 6 closures after and a remark that its start was moved on the road. One section of the test half, Algøya with 53 closures before, carries 19 of the 59 expected closures. For a section whose road went into a tunnel the old road may also have left the log; that is right
+  for the traffic, but the new road can have hazards of its own, which are not counted here.
+- **Why A6 failed.** The closed days hang on a few long closures: 3.6 days in the mean of the fit half and 1.4 in the test half. A mean from half of the sections is no measure of the other half.
+- **Why B2 failed.** The rule sees the snowfall of a unit of about 100 km2, so every stretch in a unit closes together. On the L 200 one stretch has 6 to 9 closures and its neighbours 1; the L 28 had 29 and lies in a unit of 1,197 m, 3 m below the limit of the rule. What tells the stretches apart is the single path: how often it runs,
+  how far, what is built above, and the habits of the local commission. In Montafon the rule finds none of about 20 closures.
+
+**The sum of a region can be modelled, the place cannot.** A gallery is a decision about a place. A game that offers it on the section that the model names would sell a wrong place, however well the effect of the gallery is known.
+
+### Does a work pay?
+
+479 Norwegian sections with a published cost, traffic and detour, not secured yet; the work is taken as perfect, 30 payments at 3 %, 2.79 days a closure:
+
+| What counts | Median gain over cost | Sections that pay | All sections together |
+|---|---|---|---|
+| Freight alone (a tenth of the traffic are lorries: assumption) | 0.01 | 2 % | 0.01 |
+| Freight and the time of travellers | 0.03 | 9 % | 0.04 |
+| and what travellers would pay to have no slides and closures on their road (TØI report 2088/2025, 2020 crowns) | 0.80 | 43 % | 0.20 |
+
+- **Freight never carries a work, and time seldom does.** This is an upper bound: the work is perfect, and everybody takes the detour. Clearing and repair are missing, because the record has no cost of them.
+- **Real projects are built at a loss in this sense.** E16 Hylland to Slæn (tunnel against slides, 2,020 million crowns): net benefit -1,935 million, still about -1,600 with the value of safety (external quality assurance KS2). There the road is closed 0.8 days a year.
+- **Swiss practice** rates a gallery by the cost of a prevented death: 5 to 20 million francs is the range of its limits, 16.9 million the example of a 100 m gallery (guide of the Swiss environment agency BUWAL by C. Wilhelm). Austria demands a cost-benefit study for technical works of the control service (technical guideline 2025).
+- **For a later game:** works against slides have to be valued by the safety of travellers and by places that are not cut off, with the values of TØI or the Swiss limits as source. A preview that shows only money of the economic model would advise against every one of them.
+
+### What data would settle it
+
+1. **The closure database of the state road department of Vorarlberg** (since 2005: road, km from and to, time, cause; Brucker 2013, page 59), and that of Tyrol, begun about 2013. Since 1 September 2025 the freedom of information act gives a right to ask. Only the owner can ask; nothing was sent. With it the rate of each stretch could be **taken from the record** instead of modelled, which rule A5 supports:
+   the worst sections of ten years stay the worst in the next ten.
+2. The same for railways (ÖBB-Infrastruktur). No part of this section covers a railway.
+3. For another try on works: an effect for each kind, and Norwegian works that this test has not used. The works of 2003 to 2022 are spent; those secured from 2023 on have too few years after them.
+
+**Searched without a usable record:** the open data portals (Vorarlberg publishes the closures of the moment, no archive), the national access point for traffic data (the moment only), the event cadastre of the control service (37,385 events with place and kind, many without a date, no field for roads or closures), report 2025/35 of the federal court of audit (no closures), two answers of the
+government of Vorarlberg (29.01.606 of 2014, 29.01.501 of 2019: the winter closure Lech to Warth and the blasting plants, no counts). Not looked at one by one: ASFINAG yearly reports, network statements of ÖBB, reports of Schienen-Control, flood reports of the states.
