@@ -409,3 +409,64 @@ What the two passes do not show:
 ### 11.6 State tickets: not built
 
 The country ticket alone takes more than about 1,000 lines with its tests and the example, so the round stops here (section 8). For the next one, figures by state are open now: regional tickets at the end of 2023, 2024 and 2025 (3707/AB and 6816/AB) for Vorarlberg, Tyrol, Salzburg, Upper Austria, Styria, Carinthia and Vienna; Lower Austria and Burgenland only together with a part of Vienna's region. Missing: sales by price category, and the years before 2023 for six states.
+
+## 12. State tickets: protocol (written before any fit, 2026-12-27)
+
+### 12.1 What is known at this point
+
+Seen and therefore no test: all of sections 1 to 11; the regional tickets by state at the end of 2023, 2024 and 2025 (3707/AB, 6816/AB), with them Vienna's 793,644, 828,205 and 867,182 yearly passes; passes sold in 2019 in Upper Austria (10,595) and Salzburg (34,764); for Vienna 2011 to 2015 passes +100 % and passengers +8 % (Court of Audit), and from a search made for this section passengers of 906.6, 900.0, 931.2 and 939.1 million in 2012 to 2015 and passes of 582,114, 648,227 and 698,968 in 2013 to 2015. The same search said that Vienna's pass costs 467 EUR from January 2026.
+**Not seen:** any number of Vienna's passes or passengers after 31 December 2025; the passes of Tyrol, Vorarlberg and Salzburg around their own reforms of 2017, 2014 and 2020, except the one of 2019 above. The reports of the states that hold them lie on disk since phase 0; nothing of them on passes is in the notes of the project, and I have not opened them. Prices and the existence of sources were collected by a second agent that was told to keep every number of holders and its direction out of its report.
+
+### 12.2 Which case estimates and which tests
+
+**Vienna 2012 estimates** (449 to 365 EUR on 1 May 2012). **Vienna 2026 tests** (365 to 467 EUR on 1 January 2026), and as a second test the reform of one other state, Tyrol 2017 before Vorarlberg 2014 before Salzburg 2020: the first of them with an open number of passes before and after it.
+
+**Response of the holders.** A person buys if the spending at ordinary fares is worth the price (section 4.1), so the price `P` counts against the ordinary fares `F` of the same place: `h = Phi(u - ln(P / F) / S)`. In the game `F` is constant in real terms. In the record `F` is the geometric mean of the single ticket and the monthly pass; the ends of its range are each of the two alone. `h`: passes over the adults, 82.4 % of the people (section 10.5).
+`S` follows from the passes of 2011 (mean of the year or its end, as published) and 2015, when the build-up is over. What the passes would have done without the lower price:
+
+| Confounder | Lower end of the response | Middle | Upper end |
+|---|---|---|---|
+| Trend of the passes per adult before 2011 | goes on as in the years from 2005 (or the first published one) to 2011 | half of it | none |
+| Parking management in five districts from October 2012, underground to Aspern from October 2013, fuel price | contained in the trend: no separate figure for passes is known | | |
+
+If the trend alone explains the record at one end, the response is zero there and `S` has no upper limit. The result is `S` with its range; no other figure enters.
+
+**Effect on travel.** `effect = record(2015) / record(2011) / (people x others) - 1` for the passengers of the city lines, over all combinations of the ends:
+
+| Confounder | Lower | Middle | Upper |
+|---|---|---|---|
+| People, elasticity one | as recorded | | |
+| New underground sections 2011 to 2015, share of the network length, times 0 to 0.75 (elasticity to the offer) | 0 | 0.4 | 0.75 |
+| Parking management, all passengers | 0 | +1 % | +2 % (assumption: 5 of 23 districts; no figure found before this was written) |
+| Fuel price 2015 against 2011, real, cross elasticity | 0 | 0.07 | 0.15 |
+| Count of the passengers | a change of method in 2012 is known from the search; if the reports give no figure for it, ±1 % | | |
+
+### 12.3 Model
+
+- **Nine laws**, each with a price in EUR a year of 2020. Without its law a state has the yearly pass that its association sold before (Court of Audit, table 9; Vienna 449, Upper Austria 2,340, Salzburg 595, Styria 2,398, Tyrol 509.40, Vorarlberg 385 EUR; none in Lower Austria, Burgenland and Carinthia). So a repeal brings the old pass back.
+- **Nobody holds two tickets.** `T(P) = Phi(u - ln(P / P2024) / S)` is the share of the adults that wants any ticket valid in the whole state, national ones included. The national holders `n` are the first of them (they spend most), so `state = max(0, T - n)`. A cheaper national ticket takes state holders one for one, and a repeal gives them back to the state. `u` of a state is set so that the regional tickets of the end of 2024 come out; `S` is that of Vienna for all.
+- **Limits by this rule:** a state ticket does not take buyers from the national ticket; the share `n` is the same in all states.
+- **Travel.** Only journeys with both ends in the state: the holders of both kinds together make the share `Phi(Phi^-1(n + state) + c)` of the km, `c` as in section 10.5. All other journeys know the national ticket alone.
+- **In time** as in section 10.5: a quarter of the tickets runs out in a season, `first` and `join` of the national ticket.
+- **Money** is reported and not booked. Reduced price 75 %. Free tickets are left out. Range of the price and the mark below 365 EUR as for the national ticket.
+- **Lower Austria and Burgenland** have two laws with the price of the common ticket, whose holders are split by people. Journeys between the two states, and the joint ticket with Vienna, are left out.
+- **Switch** `state_tickets.enabled`, off. It needs `tickets.enabled`, because the ordinary fares of the record change with it. The national ticket alone gives what it gave before.
+
+### 12.4 Tests
+
+| | Test | Passed if |
+|---|---|---|
+| S1 | **Unseen: passes of Vienna**, last date published in 2026 against 31 December 2025, per adult | change between half and twice the prediction with the right sign; if the middle prediction is smaller than 2 %, the record lies inside the predicted range |
+| S2 | **Unseen: the reform of the second state** | as S1 |
+| S3 | Passengers in Vienna, 449 to 365 EUR in the model against the effect of 12.2 | inside its range |
+| S4 | Switch off | results and saves equal main; with the national ticket alone the output of the example `tickets` is that of main |
+| S5 | Year 2024 with all recorded tickets | person-km by mode within 0.1 % of the base year |
+| S6 | No double counting | in every state and season national and state holders together are at most `max(T, n)` in the long run and never more than all adults; the introduction of a national ticket does not raise them where `n < T` |
+| S7 | Repeal | travel in the state by railway and other public transport falls; ten years later within 0.5 % of a run without the law |
+| S8 | Earlier law | the same curve of holders, earlier |
+| S9 | Price 0 to 2,500 EUR | holders and travel never rise with the price; all values finite |
+| S10 | Known figures, **weak**: regional tickets at the end of 2023 and 2025 | each state within 15 % |
+
+The prediction for S1 and S2 gets its own commit before a figure is read. Each is evaluated once. If a source needs a request or a registration, the test stays open. S2 may use the number before the reform as an input.
+**Range in the game:** the effect of 12.2 against the model's own value for the same step, from zero if the range contains zero. No constant moves to bring S3 to pass.
+**Decision:** the switch stays off if S1 or any of S3 to S9 fails or S1 is open. Since it needs the national ticket, which stays off, a full pass gives a proposal to the coordinator and no change of a default.
