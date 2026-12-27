@@ -39,7 +39,9 @@ def district_of(codes: np.ndarray, prefixes: list[list[str]]) -> np.ndarray:
 
 def scale_for(area: np.ndarray, share: np.ndarray, target: float) -> float:
     """Scale s with sum(area * min(1, s * share)) = target; raises when the crops of the district cannot carry it."""
-    irrigated = lambda s: float(np.sum(area * np.minimum(1.0, s * share)))  # noqa: E731
+    def irrigated(s: float) -> float:
+        return float(np.sum(area * np.minimum(1.0, s * share)))
+
     low, high = 0.0, 1.0
     while irrigated(high) < target:
         high *= 2.0
