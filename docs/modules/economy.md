@@ -358,7 +358,7 @@ A view must say:
 - The travel of the years before 2024 grows too slowly against the record.
 - A fault on a single line is drawn, not predicted.
 - A line that opened after the base year has no single number of persons: one of the two tests on new lines failed.
-- Railway travel grows too fast from 2019 to 2024 (+18 % against +13 %), and the Klimaticket test fails (+21 % against +9 %).
+- Railway travel grows too fast from 2019 to 2024 (+19 % against +13 %), and the Klimaticket test fails (+21 % against +9 %).
 
 **Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 

@@ -465,6 +465,8 @@ November to March is 0.73, in the Czech record 0.78. So the climate signal rests
 
 ### 8.2 Who the player is, and the money
 
+Sections 8.2 to 8.4 are the first draft; the design with costs and views is in `mobility-model.md`, section 12.
+
 The player leads the water administration and its fund (79 MEUR in 1951, 316 MEUR in 2020). The federal transport budget was 5,668 MEUR in 2025, of which railway 4,184. Paying
 railway lines from the water fund would break its balance on the first day.
 
@@ -525,8 +527,8 @@ State `c` of a link and mode, 1 new to 0 worn out; the freight graph holds the p
 - **Decline.** With maintenance `m` as share of the need, `c` changes by `(m - 1) / L` a year, `L` 35 years for railways (life of the superstructure 30 to 42 years, TU Graz) and 25 for roads (estimate). At `m = 1` it holds. Example: 70 % of the need for ten years costs 0.09 of the condition on the railway.
 - **Backlog** in money is `(1 - c)` times the value (ÖBB network: 69.2 bn EUR replacement value). Catching up costs more than doing it in time: +10 % after three years, +20 % after five, +100 % after eight (second-hand from a report on Tyrol; estimate).
 - **Speed.** Share of km with a slow order grows as `c` falls. Anchor: ÖBB grade 2.1 of 5 (`c` = 0.73) with 88 slow orders on 1 January 2026.
-- **Faults and weather.** Heat, cold and wear restrictions are multiplied by `1 + 2 (0.73 - c)`, at least 0.5 (estimate; no source gives the effect of condition on the rate of faults). Repairs of closures last longer by the same factor.
-- **Start value:** 0.73 for the railway, 0.7 for motorways, 0.6 for state roads in 2023; before it the recorded programme holds the value.
+- **Faults and weather.** The number of broken and buckled rails is multiplied by `((1 - c) / 0.27)^0.32` since 2026-12-26 (`mobility-model.md`, section 11.2); before it was `1 + 2 (0.73 - c)` without a source.
+- **Start value:** 0.73 for the railway, 0.8 for motorways, 0.6 for state roads in 2023; before it the recorded programme holds the value.
 
 ### 8.8 Repair cost and who pays
 
@@ -535,7 +537,7 @@ State `c` of a link and mode, 1 new to 0 worn out; the freight graph holds the p
 | Flood on railways | 2024: about 100 MEUR in Lower Austria (report of the state) | ÖBB, with 70 to 80 % from the federal budget | Transport purse |
 | Debris flow on motorways | 2.3 MEUR a year in the mean, 8.5 in 2024 | ASFINAG (tolls) | Transport purse |
 | State roads | 22 MEUR in 2015, 80 in 2024 | States; disaster fund up to 50 % | States outside the game; the share of the disaster fund as today |
-| Rail break, buckle | No Austrian cost found; 20,000 EUR each as estimate: 2 to 3 MEUR a year | ÖBB | Part of the maintenance |
+| Rail break, buckle | No Austrian cost of one found; 2,500 EUR each, the mean of all faults of the ÖBB in 2025: about 0.15 MEUR a year in the game | ÖBB | Part of the maintenance |
 
 **Double count to avoid.** The flood damage of the game has a class "roads" already. So the repair of flooded *roads* stays there, and only the railway and the debris flows on lines are new.
 
@@ -557,7 +559,7 @@ Read: `economy2/transport` on `game/transport-5` up to commit 93f85a87. Proposal
 - Railway speeds are classes by line, trains by segment those of 2020 (Eurostat).
 - Trips by purpose are those of 2013/14, before home office and Klimaticket.
 - No foreign or transit passengers, no air travel. Tourism has data (nights by region and month) but was not modelled.
-- The effect of the condition on faults is an estimate without a source.
+- The effect of the condition on faults rests on a Swedish elasticity to tonnes (`mobility-model.md`, section 11.2).
 - Cost per km of a second track, of electrification and of roads by class was not found; the works use real projects.
 
 ## 11. Phases
@@ -590,7 +592,7 @@ Checked on 2026-12-26. Nothing was filled in or sent. In the order of their valu
 
 | | Data set | What it would settle | Page | The form asks for | Terms | Size | Use after the files are here |
 |---|---|---|---|---|---|---|---|
-| 1 | Mobilitätsverbünde Österreich (MVO): timetable of all railways, and of the seven transport associations (GTFS) | trains by line of **all** operators and the times that miss in D4; time from door to door by bus and tram, now a rule | <https://data.mobilitaetsverbuende.at/de/registration> | not readable without a browser; an account with e-mail, protected by reCAPTCHA | "Datenlizenz Mobilitätsverbünde Österreich", close to CC BY 4.0; credit "Datenquelle: Mobilitätsverbünde Österreich OG"; to be accepted by data set. Its text could not be opened here and must be read before use | railway 185 MB (2027) or 268 MB (timetable of 2026), associations 419 MB together | replace the estimated times and trains by line, then repeat D4 and the tests of section 6 |
+| 1 | Mobilitätsverbünde Österreich (MVO): **taken by the owner on 2026-12-26 and evaluated** (`mobility-model.md`, section 13) | times by line pass, trains by line fail, the speed of bus and tram fails outside Vienna; the regional railways are in the files of the associations | <https://data.mobilitaetsverbuende.at/de/registration> | an account with e-mail | agreement v1.1: penalty of 20,000 EUR also for commercial use (7d), ends with the validity of the data except for research (6a); no value is shipped (`CREDITS.md`, row 98) | 1.0 GB in all | offline check only |
 | 2 | Network Rail (Great Britain): historic delay attribution since 2015 | delay by cause (broken rail, points, weather), the unsourced waiting time and duration of a fault | <https://raildata.org.uk> | according to a user's report of 2024: name, phone, address, kind of organisation; private persons had difficulties | Open Government Licence 3 according to a community wiki; not confirmed at the source | not found | minutes and duration by cause; fit on the years to 2021, test on the later ones |
 | 3 | "Mobilität in Deutschland" 2023, single trips | means of transport by distance; working from home. Germany, so only a comparison | via <https://www.bast.de/cs-verkehr> to the Mobilithek | not found | not found; must be read first | not found | check of the rule for trips by distance |
 | 4 | ASFINAG traffic data interface | nothing at once: only present values, no archive. Months of recording would give speed by load | <https://contentportal.asfinag.at> | account; purpose and service in which the data are used | CC BY 4.0 with additional terms for non-commercial use; commercial use needs a contract | stream | not recommended |
