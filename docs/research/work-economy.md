@@ -2,6 +2,8 @@
 
 Item 26 of `docs/design.md`. Measurements: validation entry 2026-12-27-12. Tool: `cargo run --release -p upstream-godot --example work_economy`.
 
+Sections 1 to 7 describe the state before the correction of 2026-12-27; section 8 holds the evidence, the rules since then and the figures after it.
+
 ## 1. What existed
 
 Since 2026-12-25 the preview "with and without the work" (`docs/modules/actions.md`) plays four seasons of the whole game twice, the economic model included, and shows lost output and output. That is the second run of the season.
@@ -150,3 +152,29 @@ The check can show a rule that is too large. It cannot show one that is too smal
 **B. Capital, floods of 2002 and 2013.** Upper bound from the record: 2.1 billion EUR avoided in one event for 1.1 billion invested, two such events in twelve years, 0.3 EUR a year for one EUR. The rule passes if its return without any flood or shortage is at or below that. The check separates 2.4 from the proposals; it does not separate 0.009 from 0. For that stands the argument of the double count.
 
 **C. Minimum flow.** With the law at 0.4 no governed river source may be drawn below 40 % of its mean flow by the allocation, and a campaign with the law must differ from one without it.
+
+### 8.6 Result (package and commands: validation entry of the correction, 2026-12-27)
+
+| Check | Old rule | New rule |
+|---|---|---|
+| A, loss of 2003, 2015, 2018, 2022, % of GDP (bounds 0.177, 0.106, 0.058, 0.058) | 1.76, 1.60, 1.75, 1.82: fails | 0.0036, 0.0033, 0.0036, 0.0038: passes |
+| A, mean (bound 0.042) | 1.73: fails | 0.0036: passes |
+| B, return without flood or shortage, EUR a year for one EUR (bound 0.3) | 2.4: fails | 0: passes |
+| C, minimum flow | nothing kept, no difference: fails | 40 % kept (test), campaign differs from its first season in force: passes |
+
+Mean of four seasons, difference in the output, million EUR a year, three courses of the weather:
+
+| Work or law | Before | After |
+|---|---|---|
+| Levees, no flood at the place | 65.1, 65.2, 66.7 | 0, 0, 0 |
+| Wells of 20,000 m3 a day | 5.8, 8.2, 7.1 | 0.02, 0.07, 0.04 |
+| Reservoir | 147, 148, 153 | 0.09, 0.12, 0.11 |
+| Pumping quota 0.5 | -2,591, -4,769, -5,440 | -1,095, -1,515, -2,072 |
+| Minimum flow 0.4 | 0, 0, 0 | -30, -20, -34 |
+
+- The gap of summer 2030 falls from 4.79 to 0.0099 % of GDP; the solver loses 0.013 %.
+- The quota still leaves a lasting loss of 48 to 199 million, because industry and households are short.
+- The minimum flow costs output because industry draws on rivers; it also asks for a little more irrigation, as less water is there for the fields.
+- **Not settled.** The game leaves 49 to 70 % of the irrigation demand of every summer from 2002 to 2023 unserved, wet ones included, and delivers 6 to 18 million m3 in a summer; Eurostat reports 54 million m3 of irrigation for the year 2023. It hardly moves the output now, but it is a question for the water side: capacity of the farm wells against the demand of the crop model.
+- **Too small?** Check A cannot tell. The comparison with the field model (44 against 70 million EUR a year if nothing is watered) says the size is right within a factor of two.
+- A player no longer sees a gain in output for building where nothing is short and nothing floods. What works do for health and nature is in the score and in the approval, not in the output.
