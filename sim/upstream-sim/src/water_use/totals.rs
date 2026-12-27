@@ -41,6 +41,8 @@ struct Claim {
     percolating: f64,
     first_link: u32,
     links: u32,
+    /// Bit `k` set: the claim may use link `k` of its node ([`Node::may_use`]).
+    allowed: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -96,7 +98,7 @@ struct Ask {
 
 impl AllocationPlan {
     /// The plan of a water system; `None` where the plain allocation has to run (a node linked
-    /// twice to one source, whose withdrawals `allocate` merges).
+    /// twice to one source, whose withdrawals `allocate` merges, or with more than 64 links).
     pub fn new(sources: &[Source], nodes: &[Node], law: &Law) -> Option<Self> {
         let governed = super::allocate::governed_sources(sources.len(), nodes);
         let reserved_m3d = sources
@@ -124,6 +126,9 @@ impl AllocationPlan {
         };
         for (ni, n) in nodes.iter().enumerate() {
             let first_link = plan.links.len() as u32;
+            if n.links.len() > 64 {
+                return None;
+            }
             for (k, l) in n.links.iter().enumerate() {
                 if l.source >= sources.len() || n.links[..k].iter().any(|o| o.source == l.source) {
                     return None;
@@ -170,6 +175,9 @@ impl AllocationPlan {
                     },
                     first_link,
                     links: n.links.len() as u32,
+                    allowed: (0..n.links.len())
+                        .filter(|&k| n.may_use(k, d.sector))
+                        .fold(0, |m, k| m | 1 << k),
                 });
             }
         }
@@ -314,10 +322,11 @@ fn fill(
                 return false;
             }
             let own = c.first_link as usize..(c.first_link + c.links) as usize;
-            let Some(li) = own
-                .into_iter()
-                .find(|&li| link_left[li] > EPS && src_left[links[li].0 as usize] > EPS)
-            else {
+            let Some(li) = own.into_iter().find(|&li| {
+                c.allowed >> (li - c.first_link as usize) & 1 == 1
+                    && link_left[li] > EPS
+                    && src_left[links[li].0 as usize] > EPS
+            }) else {
                 return false;
             };
             let s = links[li].0 as usize;
@@ -414,7 +423,9 @@ mod tests {
                             max_m3d: if k == 0 { pick(300.0) } else { 1e6 },
                         })
                         .collect();
+                    let link_sectors = (0..i % 3).map(|_| pick(32.0) as u8).collect();
                     Node {
+                        link_sectors,
                         treatment_capacity_m3d: if i % 3 == 0 { pick(150.0) } else { 1e9 },
                         treatment_loss_fraction: pick(0.1),
                         network_loss_fraction: pick(0.3),

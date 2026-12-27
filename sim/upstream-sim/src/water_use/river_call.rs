@@ -291,10 +291,12 @@ pub fn allocate_on_river(
             continue;
         };
         // Only a call that left a claim unserved is reported.
-        let short = allocation
-            .claims
-            .iter()
-            .any(|c| c.shortage_m3d > EPS && nodes[c.node].links.iter().any(|l| l.source == k));
+        let short = allocation.claims.iter().any(|c| {
+            let node = &nodes[c.node];
+            c.shortage_m3d > EPS
+                && (node.links.iter().enumerate())
+                    .any(|(li, l)| l.source == k && node.may_use(li, c.sector))
+        });
         if short && let Some(reach) = state.reach_of[k] {
             calls.push(RiverCall {
                 source: k,

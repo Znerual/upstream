@@ -2,7 +2,7 @@
 #
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
 #       road_salt_limit | tax | carbon_price | residual_flow | peaking_limit | renewables |
-#       public_health | grants | soil_protection | drainage_ban | crop_choice | irrigation_programme |
+#       public_health | grants | soil_protection | drainage_ban | crop_choice | irrigation_programme | well_level_rule |
 #       food_sourcing | food_reserve | flood_zone_ban | groundwater_protection |
 #       settlement_boundaries | land_take_cap
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
@@ -487,6 +487,32 @@ decimals = 0
 text = "Protein-crop programme at {value} of its full scope"
 off = "No crop-choice premiums"
 steps = [{ from = 0.0, name = "Pilot" }, { from = 0.34, name = "Programme" }, { from = 0.67, name = "Full programme" }]
+
+[[policy]]
+id = "well_level_rule"
+name = "Irrigation limits by groundwater level"
+kind = "well_level_rule"
+unit = "share of the farms that have to keep the limits; 0 = only where an authority already has such a rule"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 8.0
+money_cost_meur = 0.3
+enforcement_cost_meur = 1.0
+delay_seasons = 2
+compliance_floor = 0.8
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 15.0 }, { group = "utilities", weight = 8.0 }]
+opponents = [{ group = "farmers", weight = 15.0 }, { group = "rural", weight = 5.0 }]
+status = "estimated"
+source = "The rule itself is that of the district Neusiedl am See (Land Burgenland, 2020 and 2022; docs/research/irrigation-record.md, section 6.5). Extending it to the country, the stances, costs and delay are game design."
+
+[policy.display]
+explain = "When the groundwater falls below its limit level, cereals and sunflowers get no more irrigation, and from the second year on only drip lines may run. The groundwater recovers sooner; farms lose harvest in dry years."
+format = "percent"
+decimals = 0
+text = "{value} of the farms have to keep the groundwater limits"
+off = "Limits only where the district already has them"
 
 [[policy]]
 id = "irrigation_programme"

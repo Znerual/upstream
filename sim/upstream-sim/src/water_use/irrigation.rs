@@ -29,6 +29,7 @@ use toml::Value;
 
 use super::allocate::{NodeDemand, Sector};
 use super::crop::{Coefficient, Crop, Field, Method, Rule, Soil, Stages};
+use super::level_rule::{LevelRule, RestrictionTable, Standing};
 
 /// Cells of a land-use class raster per unit: area in ha of every class in every unit.
 /// `class[c]` is the class index of cell `c` (values `>= classes` are skipped), `labels[c]`
@@ -71,6 +72,13 @@ pub struct RegionIrrigation {
     pub soil: Soil,
     pub coefficient: Coefficient,
     pub rule: Rule,
+    /// Rule of every crop: [`Self::rule`] with the entries of `[crop_rule.<crop>]`.
+    pub crop_rules: Vec<Rule>,
+    /// Limits by the groundwater level (`[restriction]`).
+    pub restriction: Option<RestrictionTable>,
+    /// Land with irrigation equipment in the country, ha: the bound of an irrigation programme
+    /// (`[model] irrigable_ha`; `None` = no bound).
+    pub irrigable_ha: Option<f64>,
     /// Multiplier of every class's irrigated share where no per-unit scale is given: the share
     /// of farmland that lies in an irrigation district (1 = the shares apply everywhere).
     pub default_unit_scale: f64,
@@ -220,6 +228,36 @@ impl RegionIrrigation {
                 rule.stop_in_late_stage = v;
             }
         }
+        let mut crop_rules = vec![rule; crops.len()];
+        for (name, r) in region_doc
+            .get("crop_rule")
+            .and_then(Value::as_table)
+            .into_iter()
+            .flatten()
+        {
+            let c = crop_names
+                .iter()
+                .position(|n| n == name)
+                .ok_or(format!("crop_rule: unknown crop {name}"))?;
+            // The usable water left at the start of irrigation, against the readily available share.
+            if let Some(v) = get_num(r, "start_at_usable_capacity") {
+                if !(0.0..1.0).contains(&v) {
+                    return Err(format!("crop_rule {name}: start_at_usable_capacity"));
+                }
+                crop_rules[c].trigger_fraction_of_raw = (1.0 - v) / crops[c].depletion_fraction;
+            }
+            if let Some(v) = get_num(r, "season_limit_mm") {
+                crop_rules[c].season_limit_mm = v;
+            }
+        }
+        let restriction = RestrictionTable::parse(&region_doc)?;
+        if let Some(r) = &restriction {
+            let known = |list: &[String], names: &[String]| list.iter().all(|x| names.contains(x));
+            if !known(&r.first_year_crops, &crop_names) || !known(&r.exempt_methods, &method_names)
+            {
+                return Err("restriction: unknown crop or method".into());
+            }
+        }
         let mut history = Vec::new();
         for h in region_doc
             .get("history")
@@ -277,6 +315,11 @@ impl RegionIrrigation {
             soil,
             coefficient,
             rule,
+            crop_rules,
+            restriction,
+            irrigable_ha: region_doc
+                .get("model")
+                .and_then(|m| get_num(m, "irrigable_ha")),
             default_unit_scale: region_doc
                 .get("model")
                 .and_then(|m| get_num(m, "default_unit_scale"))
@@ -341,6 +384,9 @@ struct FieldGroup {
     /// Area of the group as built, before the levers ([`IrrigationSystem::set_levers`]).
     base_area_ha: f64,
     field: Field,
+    /// What the group loses when its unit is restricted ([`LevelRule`]).
+    #[serde(default)]
+    standing: Standing,
     /// Net depth requested at the start of today, mm.
     requested_net_mm: f64,
 }
@@ -408,7 +454,17 @@ impl IrrigationSystem {
         let groups = sum
             .into_iter()
             .map(|((unit, crop, method, irrigated), area_ha)| {
-                let mut rule = table.rule;
+                let mut rule = table.crop_rules[crop];
+                let standing = match &table.restriction {
+                    Some(r) if r.exempt_methods.contains(&table.method_names[method]) => {
+                        Standing::Exempt
+                    }
+                    Some(r) if r.first_year_crops.contains(&table.crop_names[crop]) => {
+                        Standing::First
+                    }
+                    Some(_) => Standing::Later,
+                    None => Standing::Exempt,
+                };
                 if !irrigated {
                     // A rainfed field never irrigates.
                     rule.trigger_fraction_of_raw = f64::INFINITY;
@@ -426,6 +482,7 @@ impl IrrigationSystem {
                         table.coefficient,
                         rule,
                     ),
+                    standing,
                     requested_net_mm: 0.0,
                 }
             })
@@ -549,13 +606,28 @@ impl IrrigationSystem {
         a
     }
 
+    /// Irrigated area of each unit as built, before the levers, ha.
+    pub fn base_irrigated_ha(&self) -> Vec<f64> {
+        let mut a = vec![0.0; self.units];
+        for g in self.groups.iter().filter(|g| g.irrigated) {
+            a[g.unit] += g.base_area_ha;
+        }
+        a
+    }
+
     /// Gross demand of every unit today, m3/day, from the state at the start of the day.
     /// Call once per day before [`IrrigationSystem::step`]; the requests are kept for the step.
     pub fn demand_m3d(&mut self, doy: u32) -> Vec<f64> {
+        self.demand_under(doy, 0, None)
+    }
+
+    /// [`Self::demand_m3d`] on a day of `year` with the limits of `rule`: the barred share of a field asks for nothing.
+    pub fn demand_under(&mut self, doy: u32, year: i32, rule: Option<&LevelRule>) -> Vec<f64> {
         let mut d = vec![0.0; self.units];
         for g in &mut self.groups {
-            g.requested_net_mm = if g.irrigated {
-                g.field.net_demand_mm(doy)
+            let open = 1.0 - rule.map_or(0.0, |r| r.barred_share(g.unit, g.standing, year));
+            g.requested_net_mm = if g.irrigated && open > 0.0 {
+                open * g.field.net_demand_mm(doy)
             } else {
                 0.0
             };

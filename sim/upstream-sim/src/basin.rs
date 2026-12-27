@@ -180,6 +180,10 @@ pub struct WaterSystem {
     last_outflow_m3d: Vec<f64>,
     /// Water actually taken from each reach yesterday, m3/day.
     last_withdrawn_m3d: Vec<f64>,
+    /// Per node: the two well fields (town, farms) that share the node's aquifer cell
+    /// ([`crate::water_use::shared_cell`]). Empty: one well field per cell.
+    #[serde(default)]
+    pub shared_wells: Vec<Option<(usize, usize)>>,
     /// Set for the members of an ensemble ([`WaterSystem::totals_only`]).
     #[serde(skip)]
     plan: Option<Box<AllocationPlan>>,
@@ -197,6 +201,7 @@ impl WaterSystem {
             pending_reach_m3: Vec::new(),
             pending_cell_m3: Vec::new(),
             last_outflow_m3d: Vec::new(),
+            shared_wells: Vec::new(),
             plan: None,
         }
     }
@@ -2193,6 +2198,12 @@ impl Basin {
                     _ => source.available_m3d,
                 };
             }
+            crate::water_use::shared_cell::share_cells(
+                &water.shared_wells,
+                &mut water.sources,
+                &water.nodes,
+                &water.law.model,
+            );
             let withdrawal_m3d = match (&graph, water.plan.as_mut()) {
                 (Some(g), _) => {
                     let out =

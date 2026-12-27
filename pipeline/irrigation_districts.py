@@ -2,7 +2,7 @@
 
 The class table of a region (`regions/<region>/irrigation.toml`) says which share of each crop is irrigated inside an
 irrigation district. This step scales those shares district by district so that the irrigated area of a district is the one
-of the record (`irrigation_districts.csv`), and writes the scale of every unit: `OUT.csv` with `unit,scale`, read by
+of the record (`irrigation_districts.csv`), and writes the scale of every unit: `OUT.csv` with `unit,scale,level_rule,well_share`, read by
 `upstream-cli irrigation units --irrigable` and, through the package, by the game. A share never passes 1, so the scale of a
 district is found by bisection. Cells outside the districts (abroad) keep `default_unit_scale`.
 
@@ -113,10 +113,12 @@ def main() -> None:
     codes, inverse = np.unique(zones[keep], return_inverse=True)
     cell_district = district_of(codes, [r["zones"].split(";") for r in rows])[inverse]
 
-    weight = np.ones(len(cell_share))
+    weight, from_wells = np.ones(len(cell_share)), np.ones(len(cell_share))
     if args.bodies is not None:
         body, volume = bodies_of_cells(args.bodies, args.body_map, header)
-        weight = body_weight(body[keep], cell_share * cell_ha, volume, float(table["place"]["floor_mm"]))
+        floor = float(table["place"]["floor_mm"])
+        weight = body_weight(body[keep], cell_share * cell_ha, volume, floor)
+        from_wells = 1.0 - floor / weight
 
     irrigated = default * cell_share
     for d, row in enumerate(rows):
@@ -128,11 +130,17 @@ def main() -> None:
     full = np.bincount(labels, cell_share, units)
     part = np.bincount(labels, irrigated, units)
     scale = np.divide(part, full, out=np.full(units, default), where=full > 0.0)
+    # Units whose irrigated land lies mostly in a district where the authority limits irrigation by the groundwater level.
+    ruled = district_of(codes, [table.get("restriction", {}).get("districts", [])])[inverse] == 0
+    rule = 2.0 * np.bincount(labels, irrigated * ruled, units) > part
+    # Share of the irrigated land of a unit that has wells; the rest takes its water from the river.
+    wells = np.divide(np.bincount(labels, irrigated * from_wells, units), part, out=np.ones(units), where=part > 0.0)
+    print(f"{100.0 * np.sum(wells * part) / part.sum():.0f} % of the irrigated land has wells")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["unit", "scale"])
-        writer.writerows((u, f"{s:.4f}") for u, s in enumerate(scale))
+        writer.writerow(["unit", "scale", "level_rule", "well_share"])
+        writer.writerows((u, f"{s:.4f}", int(rule[u]), f"{wells[u]:.3f}") for u, s in enumerate(scale))
     print(f"{part.sum() * cell_ha:.0f} ha irrigated in {units} units -> {args.out}")
 
 
