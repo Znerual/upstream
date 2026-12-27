@@ -110,7 +110,7 @@ exceed the capacity of a cut between two groups of states (section 3, all 255 sp
   over each border. Transit through Austria is not in the balance and is not added.
 - Grid before 2025: the tie Salzburg - Upper Austria counts with one 220 kV double line (983 MVA). The gap lay inside Salzburg, so this puts it at the border of the state, to the
   disadvantage of the one-node model.
-- `f` is the only constant. A priori 0.7 (n-1 margin of PyPSA-Eur). Fit: hours of 2019 and 2020. Test, once: 2021 and 2022, and the 21 monthly state balances that APG named for
+- `f` is the only constant. A priori 0.7 (n-1 margin of PyPSA-Eur). Fit: hours of 2019 and 2020. Test, once: 2021 and 2022, and the 24 monthly state balances that APG named for
   March and August to December 2023.
 
 **One node is enough** when, with `f = 0.7`, fewer than 1 % of the hours of each year 2021 to 2023 are congested and the energy to move is below 0.1 % of the consumption, and the same
