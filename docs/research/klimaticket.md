@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9) and protocol (section 10). Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -382,3 +382,30 @@ Example `economy2_passengers prediction`, at the real prices of `regions/austria
 - Level in July 2025: 139,800 at the full and 102,600 at the reduced price, 242,400 paying holders. The model is probably too low here, as in 2024.
 - **U1 passes** if the change of the full-price tickets at the end of 2026 lies between -5.4 and -21.6 %; **U2 passes** between -5.1 and -20.4 %. For another last month: half to twice the value of its season.
 - **U3:** railway person-km of the first half of 2026 against that of 2025, less people (one to one) and train-km (elasticity 0.75): **-0.5 to +1.1 %**, middle +0.4 %. The price steps make up -0.06 points of it (0 to -0.13); the rest is cheaper fuel and fares, and the error of the model is 0.7 points. So U3 cannot tell whether the ticket works.
+
+### 11.5 Unseen test (evaluated once, 2026-12-27, after the commit `46706d76` of the prediction)
+
+**Source:** answer 6816/AB of the ministry to Parliament, 23 December 2026: tickets in force by category on 31 July 2025, 31 December 2025, 30 April 2026 and 31 July 2026. Open, without a request. The last month published is July 2026, so the season "summer 2026" of the prediction decides. Population: +0.20 % a year (Eurostat).
+
+| Against 31 July 2025, at equal population | December 2025 | April 2026 | **July 2026** | Prediction for July 2026 | Passes between | |
+|---|---|---|---|---|---|---|
+| **U1** Classic: 174,913, 163,840, 159,823, 159,570 | -6.4 % | -8.8 % | **-9.0 %** | -10.4 % (-13.2 to -10.2) | -5.2 and -20.7 % | **passed** |
+| **U2** youth, senior and special: 131,275, 126,249, 125,093, 123,559 | -3.9 % | -4.9 % | **-6.1 %** | -9.8 % (-12.5 to -9.6) | -4.9 and -19.6 % | **passed**, near the lower limit |
+| **U3** railway, first half of 2026 | | | | -0.5 to +1.1 % | | **open** |
+
+**U3 is open:** Eurostat marks every quarterly value of Austria as confidential (`rail_pa_quartal`), and no open source for half-years was found. Missing: person-km and train-km of the railway by quarter for 2025 and 2026.
+
+What the two passes do not show:
+
+- **Both records lie outside the predicted range itself** (-13.2 to -10.2 and -12.5 to -9.6); they pass by the criterion of half to twice, which is wide. The model loses too many holders.
+- **The fall comes earlier than predicted:** Classic had lost 6.4 % by December 2025, the model 4.1 % in that winter. The record may hold people who bought just before 1 August 2025.
+- **U2 passes only as a sum.** Youth tickets fell by 13 %, senior tickets rose by 7 % in spite of the price. The model has one curve for both. The free ticket for persons of 18 ended in the same year (25,193 to 0), and some of them may have bought a youth ticket.
+- **An offer in May and June 2026** (9,154 tickets, 5,618 of them Classic, that could be given back after two months) holds up the number of July 2026. In April 2026, before it, Classic stood at -8.8 % against a prediction of -7.7 % for spring.
+- **The level is wrong:** 306,188 paying holders in July 2025 against 242,400 in the model, which is 21 % too low, as in 2024. The change is tested, not the level.
+- The test examines who buys. **It says nothing about the effect on travel**, which stays unproven (section 11.1).
+
+**Decision:** the switch stays off. U1 has passed, but T1d and the check on 2024 failed, and U3 is open. Nothing was fitted to these figures, and they are spent now.
+
+### 11.6 State tickets: not built
+
+The country ticket alone takes more than about 1,000 lines with its tests and the example, so the round stops here (section 8). For the next one, figures by state are open now: regional tickets at the end of 2023, 2024 and 2025 (3707/AB and 6816/AB) for Vorarlberg, Tyrol, Salzburg, Upper Austria, Styria, Carinthia and Vienna; Lower Austria and Burgenland only together with a part of Vienna's region. Missing: sales by price category, and the years before 2023 for six states.

@@ -569,6 +569,9 @@ then 19-22):
     present snow store, drift, level 1 to 4 by warning region, main problem) is **on**, for display only. **Release and closures** (regional clusters, reach onto transport links) are built and **off**: the release law failed the test of the great winters twice (2 of 7, 5 required) and is no better than plain
     snowfall on a Swiss record; closures follow the snow rule. A trigger of **damages** that fits the danger level is built and **off** as well. Open: level 4 is too frequent in Lower and Upper Austria; views of the danger level, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
     Later, only if discharge is matched as well: the layered snow in place of the snow store.
+30. National ticket for all public transport (`docs/research/klimaticket.md`, `docs/modules/economy.md`, section 5e; validation 2026-12-27-02 to -04; built 2026-12-27, **off**, needs the coupling `passengers`, which is off too): a law with a price from 0 to
+    2,500 EUR a year. The recorded ticket is its default, and the player can pass it earlier, change its price or repeal it. The prediction for the price rises of 2025 and 2026 passed for the number of holders (-9.0 % against -10.4 %). **The effect on railway
+    travel is not proven** (range 0 to 18 %), and with the ticket railway travel grows too fast from 2019 to 2024. Open: the view, the state tickets (not built), the test on railway travel in 2026 (no open figures by quarter).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

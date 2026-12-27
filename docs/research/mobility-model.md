@@ -370,6 +370,8 @@ Decided after section 10.1: (1) the times of the base year come from the timetab
 
 The check of D4 for 2024 is no test any more: these times are the timetable. The result of section 10.1 stands as the failure of the estimates (16 of 48).
 
+**Correction of 2026-12-27.** The fuel prices of 2011 and 2022 were missing in `history.csv` and are read now. After it (step 2 below as "before"): railway 2015 to 2019 +8.8 %, 2019 to 2024 +19.6 %; car 2012 to 2017 +9.7 %, 2017 to 2024 +2.6 %; no verdict changes. The Klimaticket line of the table compares autumns; by whole years it is +17.4 %, still failed (`klimaticket.md`, section 11).
+
 **Figures that moved.** Step 1: times only. Step 2: also `rail_delay` 0.002. Weather and faults do not enter these runs.
 
 | Figure | Record | Before | Step 1 | Step 2 | Against the record |
