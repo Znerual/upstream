@@ -84,11 +84,22 @@ pub struct BlockView {
 fn reason(project: &str) -> &'static str {
     match project {
         "treatment_plant" => "drinking water without treatment is a danger to health",
-        "wells" | "reservoir" => "the supply failed there",
+        "well" | "reservoir" => "the supply failed there",
         "wastewater_plant" => "the water law asks for clean rivers",
         "buffer_strip" => "fields along the river lose soil and fertiliser",
         _ => "",
     }
+}
+
+/// Purpose and unit of an order of a government: it does not order for the same need twice while the first work is under construction.
+fn need(a: &Action) -> Option<(&'static str, usize)> {
+    Some(match a {
+        Action::Wells { unit, .. } | Action::Reservoir { unit, .. } => ("supply", *unit),
+        Action::Treatment { unit, .. }
+        | Action::Wastewater { unit, .. }
+        | Action::BufferStrip { unit, .. } => (a.project_id(), *unit),
+        _ => return None,
+    })
 }
 
 impl Campaign {
@@ -163,14 +174,16 @@ impl Campaign {
         }
         let most = ((r.orders * self.units as f64) as usize).max(12);
         let mut done: Vec<Works> = Vec::new();
+        let mut met = std::collections::BTreeSet::new();
         for (_, cost, a) in self.government_works(game, year, r.reliability) {
             if self.plan_builds.len() >= most {
                 break;
             }
-            let project = a.project_id();
-            if cost > room || self.queue(game, a).is_err() {
+            let (project, need) = (a.project_id(), need(&a));
+            if cost > room || met.contains(&need) || self.queue(game, a).is_err() {
                 continue;
             }
+            met.insert(need);
             room -= cost;
             match done.iter_mut().find(|w| w.project == project) {
                 Some(w) => {
@@ -194,11 +207,12 @@ impl Campaign {
     fn government_works(&self, game: &Game, year: i32, safe: f64) -> Vec<(f64, f64, Action)> {
         let rows = self.demand_now(game);
         let treated = self.treatment_levels(&rows);
-        let projects = self.projects();
-        let busy: std::collections::BTreeSet<&str> = projects
-            .iter()
-            .filter(|p| p.planned || p.building)
-            .map(|p| p.label.as_str())
+        let building = self.state.projects.iter().filter(|p| {
+            use upstream_game::state::ProjectPhase::Building;
+            matches!(p.phase, Building { .. })
+        });
+        let busy: std::collections::BTreeSet<(&str, usize)> = building
+            .filter_map(|p| need(&self.meta.get(&p.uid)?.action))
             .collect();
         let rivers = office::river_weight(&self.cfg, &self.state);
         let level = if year < 1985 { "secondary" } else { "advanced" };
@@ -244,7 +258,7 @@ impl Campaign {
             let strip = Action::BufferStrip { unit, units: 0.0 };
             wanted.extend([(rivers * (people + 200.0), plant), (rivers * 300.0, strip)]);
             for (value, a) in wanted {
-                if busy.contains(a.label().as_str()) {
+                if need(&a).is_some_and(|n| busy.contains(&n)) {
                     continue;
                 }
                 if let Ok(q) = self.quote(game, &a)

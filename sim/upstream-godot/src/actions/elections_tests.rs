@@ -184,6 +184,13 @@ fn the_government_runs_the_water_when_the_player_is_out() {
         }
     }
     assert!(built > 0 && told);
+    // No second plant for a town whose first is under construction.
+    let mut plants = std::collections::BTreeMap::new();
+    for p in c.projects().iter().filter(|p| p.kind == "treatment_plant") {
+        let unit = p.label.split(" at unit ").nth(1).unwrap().to_string();
+        *plants.entry(unit).or_insert(0) += 1;
+    }
+    assert!(plants.values().all(|n| *n == 1), "{plants:?}");
     // A proposal: how each party would vote.
     let m = c.quote_motion("env_flow", 0.3, None).unwrap().unwrap();
     let blocks = c.block_views(m.vote.as_ref().unwrap());
