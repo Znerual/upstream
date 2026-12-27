@@ -28,6 +28,10 @@ msgid "Political capital: laws and treaties cost it, approval brings it back. Cl
 msgstr "Politisches Kapital: Gesetze und Abkommen kosten es, Zustimmung bringt es zurück. Klick: Politik und Regierung."
 
 #: frontend/scripts/action_panels.gd
+msgid "Your party does not run the water administration. You propose laws, and parliament votes on them party by party. A proposal costs half the political capital of a law, and the capital is spent whatever the vote. What passes is a compromise between the present law and yours."
+msgstr "Die eigene Partei führt die Wasserverwaltung nicht. Sie schlägt Gesetze vor, und das Parlament stimmt darüber Partei für Partei ab. Ein Vorschlag kostet halb so viel politisches Kapital wie ein Gesetz; das Kapital ist nach jeder Abstimmung weg. Angenommen wird ein Kompromiss zwischen dem geltenden Gesetz und dem Vorschlag."
+
+#: frontend/scripts/action_panels.gd
 msgid "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
 msgstr "Das eigene Lager ist Juniorpartner in der Regierung. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt es selbst. Alle anderen Gesetze gehen nur über Anträge. Angenommen wird dann ein Kompromiss zwischen dem geltenden Gesetz und dem Antrag."
 
@@ -762,6 +766,10 @@ msgstr "Der Beschluss kostet {1} politisches Kapital (vorhanden {2}), gilt {3} J
 #: frontend/scripts/action_panels.gd
 msgid "A motion costs %.1f political capital (you have %.0f); the government adopts it with a chance of %.0f %%."
 msgstr "Ein Antrag kostet {1} politisches Kapital (vorhanden {2}); die Regierung nimmt ihn mit {3} % Wahrscheinlichkeit an."
+
+#: frontend/scripts/action_panels.gd
+msgid "The proposal costs %.1f political capital (you have %.0f); parliament adopts it with a chance of %.0f %%."
+msgstr "Der Vorschlag kostet {1} politisches Kapital (vorhanden {2}); das Parlament nimmt ihn mit {3} % Wahrscheinlichkeit an."
 
 #: frontend/scripts/action_panels.gd
 msgid "It would pass: %s."
@@ -1766,6 +1774,10 @@ msgstr ", Ansehen {1}"
 #: frontend/scripts/climate_panel.gd
 msgid "%d: %s%s (standing then %.0f of 100)"
 msgstr "{1}: {2}{3} (Ansehen danach {4} von 100)"
+
+#: frontend/scripts/climate_panel.gd
+msgid "The government speaks for the country at this summit. It pledges what the trend of the last five years gives."
+msgstr "Bei diesem Gipfel spricht die Regierung für das Land. Sie sagt zu, was der Trend der letzten fünf Jahre hergibt."
 
 #: frontend/scripts/climate_panel.gd
 msgid "Pledge"
@@ -2876,6 +2888,10 @@ msgid "Your water policy moved {party} by {n} points. Most of a result has other
 msgstr "Deine Wasserpolitik hat {1} um {2} Prozentpunkte bewegt. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
 
 #: frontend/scripts/election_result.gd
+msgid "Your election campaign moved {party} by {n} points. The water policy counted for the party that ran the water administration. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance."
+msgstr "Dein Wahlkampf hat {1} um {2} Prozentpunkte bewegt. Die Wasserpolitik zählte für die Partei, die die Wasserverwaltung führte. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
+
+#: frontend/scripts/election_result.gd
 msgid "The next election"
 msgstr "Die nächste Wahl"
 
@@ -2886,6 +2902,22 @@ msgstr "{1} führt die nächste Regierung in {2} von 100 Fällen an. Die Balken 
 #: frontend/scripts/election_result.gd
 msgid "{a} to {b} %"
 msgstr "{1} bis {2} %"
+
+#: frontend/scripts/election_result.gd
+msgid "Elections in the states"
+msgstr "Wahlen in den Ländern"
+
+#: frontend/scripts/election_result.gd
+msgid "They change no office of the nation. Select a state to see its parties. The bars show where 80 of 100 results of the model lie. The spread takes the nation as it stands today."
+msgstr "Sie ändern kein Amt im Bund. Ein Land auswählen, um seine Parteien zu sehen. Die Balken zeigen, wo 80 von 100 Ergebnissen des Modells liegen. Die Spanne nimmt den Bund, wie er heute steht."
+
+#: frontend/scripts/election_result.gd
+msgid "next in {year}"
+msgstr "nächste {1}"
+
+#: frontend/scripts/election_result.gd
+msgid "{party} {n} %"
+msgstr "{1} {2} %"
 
 #: frontend/scripts/election_result.gd
 msgid "Federal President"
@@ -5416,8 +5448,8 @@ msgid "You begin in government."
 msgstr "Du beginnst in der Regierung."
 
 #: frontend/scripts/party_choice.gd
-msgid "You begin in opposition: your laws need motions that the government adopts."
-msgstr "Du beginnst in der Opposition: Deine Gesetze brauchen Anträge, die die Regierung übernimmt."
+msgid "You begin in opposition: the government runs the water administration, you propose laws and campaign."
+msgstr "Du beginnst in der Opposition: Die Regierung führt die Wasserverwaltung, du schlägst Gesetze vor und wirbst um Stimmen."
 
 #: frontend/scripts/party_choice.gd
 msgid "below 1 percent"
@@ -5458,6 +5490,14 @@ msgstr "Ein Angebot, in die Regierung einzutreten"
 #: frontend/scripts/politics.gd
 msgid "You lost the election, but the {camp} offers you a place in its government. You then pass the laws on water supply and water rights yourself, and table motions for all others. You get back half of the political capital you lost. You cannot fight the bills of your own government."
 msgstr "Die Wahl ging verloren, aber {1} bietet einen Platz in der Regierung an. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt dann das eigene Lager, für alle anderen stellt es Anträge. Die Hälfte des verlorenen politischen Kapitals kommt zurück. Gegen die Vorhaben der eigenen Regierung lässt sich dann nichts unternehmen."
+
+#: frontend/scripts/politics.gd
+msgid "You lost the election, but the government of {camp} offers you a place. Your party gets the water portfolio: you run the water administration and pass the laws on water supply and water rights yourself. You get back half of the political capital you lost. You cannot fight the bills of your own government."
+msgstr "Die Wahl ging verloren, aber die Regierung aus {1} bietet einen Platz an. Die eigene Partei bekommt das Wasserressort: Sie führt die Wasserverwaltung und beschließt die Gesetze zu Wasserversorgung und Wasserrechten selbst. Die Hälfte des verlorenen politischen Kapitals kommt zurück. Gegen die Vorhaben der eigenen Regierung lässt sich dann nichts unternehmen."
+
+#: frontend/scripts/politics.gd
+msgid "You lost the election, but the government of {camp} offers you a place. Another party keeps the water portfolio: you do not run the water administration, but your partners listen to your proposals. You get back half of the political capital you lost. You cannot fight the bills of your own government."
+msgstr "Die Wahl ging verloren, aber die Regierung aus {1} bietet einen Platz an. Das Wasserressort behält eine andere Partei: Die eigene führt die Wasserverwaltung nicht, aber die Partner hören auf ihre Vorschläge. Die Hälfte des verlorenen politischen Kapitals kommt zurück. Gegen die Vorhaben der eigenen Regierung lässt sich dann nichts unternehmen."
 
 #: frontend/scripts/politics.gd
 msgid "If you do not answer this season, you stay in opposition."
@@ -5514,6 +5554,62 @@ msgstr "In diesem Lauf gibt es keine weitere Wahl."
 #: frontend/scripts/politics.gd
 msgid "in government"
 msgstr "in der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "Water administration"
+msgstr "Wasserverwaltung"
+
+#: frontend/scripts/politics.gd
+msgid "Your party runs it since {when}. You decide on works, money, research, treaties and enforcement."
+msgstr "Die eigene Partei führt sie seit {1}. Sie entscheidet über Bauten, Geld, Forschung, Abkommen und Vollzug."
+
+#: frontend/scripts/politics.gd
+msgid "{party} runs it since {when}. That party decides on works, money, research, treaties and enforcement."
+msgstr "{1} führt sie seit {2}. Diese Partei entscheidet über Bauten, Geld, Forschung, Abkommen und Vollzug."
+
+#: frontend/scripts/politics.gd
+msgid "You ran it in {own} of {all} seasons so far. The score judges the water of the country in all of them."
+msgstr "Bisher lag sie in {1} von {2} Jahreszeiten in deiner Hand. Die Wertung beurteilt das Wasser des Landes in allen."
+
+#: frontend/scripts/politics.gd
+msgid "Works that the government ordered in {when}"
+msgstr "Bauten, die die Regierung beauftragt hat, {1}"
+
+#: frontend/scripts/politics.gd
+msgid "The government has ordered no works yet. It decides on them every spring."
+msgstr "Die Regierung hat noch keine Bauten beauftragt. Sie entscheidet jedes Frühjahr darüber."
+
+#: frontend/scripts/politics.gd
+msgid "{n} for {cost}"
+msgstr "{1} für {2}"
+
+#: frontend/scripts/politics.gd
+msgid "Each spring the government spends about half of what it may still borrow: first where most people gain for the money. The rest of its policy is its programme below."
+msgstr "Jedes Frühjahr gibt die Regierung etwa die Hälfte dessen aus, was sie noch leihen darf, zuerst dort, wo das Geld den meisten Menschen hilft. Der Rest ihrer Politik ist ihr Programm weiter unten."
+
+#: frontend/scripts/politics.gd
+msgid "Propose laws in the window Law. You see how each party would vote."
+msgstr "Im Fenster Gesetz Gesetze vorschlagen. Dort steht, wie jede Partei stimmen würde."
+
+#: frontend/scripts/politics.gd
+msgid "Turn the bills of the government, or trade votes for them. See its programme below."
+msgstr "Vorhaben der Regierung kippen oder Stimmen dafür tauschen. Das Programm steht weiter unten."
+
+#: frontend/scripts/politics.gd
+msgid "Campaign for your party"
+msgstr "Wahlkampf für die eigene Partei"
+
+#: frontend/scripts/politics.gd
+msgid "costs {capital} political capital, brings about {votes} percentage points at an election now; half of it is forgotten each season"
+msgstr "kostet {1} politisches Kapital, bringt bei einer Wahl jetzt etwa {2} Prozentpunkte; die Hälfte davon ist nach jeder Jahreszeit vergessen"
+
+#: frontend/scripts/politics.gd
+msgid "The effect of your campaign so far: {n} of 10 points."
+msgstr "Wirkung des bisherigen Wahlkampfs: {1} von 10 Punkten."
+
+#: frontend/scripts/politics.gd
+msgid "No election campaign: {why}."
+msgstr "Kein Wahlkampf: {1}."
 
 #: frontend/scripts/politics.gd
 msgid "Programme of the government"
@@ -5663,6 +5759,26 @@ msgstr "Das hält ein Versprechen an {1} und kostet nur die Hälfte des Kapitals
 msgid "The government has a bill on this law: {bill}."
 msgstr "Die Regierung hat zu diesem Gesetz ein Vorhaben: {1}."
 
+#: frontend/scripts/politics.gd
+msgid "%s (%d seats): %.0f %%"
+msgstr "{1} ({2} Sitze): {3} %"
+
+#: frontend/scripts/politics.gd
+msgid "%s (%d seats): no, it is against the voters of %s"
+msgstr "{1} ({2} Sitze): nein, es geht gegen die Wählerschaft von {3}"
+
+#: frontend/scripts/politics.gd
+msgid "Your party has too few members for a motion. A petition of the people costs as much as a law."
+msgstr "Die eigene Partei hat zu wenige Abgeordnete für einen Antrag. Ein Volksbegehren kostet so viel wie ein Gesetz."
+
+#: frontend/scripts/politics.gd
+msgid "Your %d seats vote for it."
+msgstr "Die eigenen {1} Sitze stimmen dafür."
+
+#: frontend/scripts/politics.gd
+msgid "%s\nVotes in favour, by chance: %s."
+msgstr "{1}\nZustimmung nach Wahrscheinlichkeit: {2}."
+
 #: frontend/scripts/run_panel.gd
 msgid "Junior partner: laws on water supply and water rights, motions for all others."
 msgstr "Juniorpartner: Gesetze zu Wasserversorgung und Wasserrechten selbst, alle anderen über Anträge."
@@ -5704,6 +5820,10 @@ msgid "%d season%s left, to autumn %d"
 msgstr "noch {1} {1|Jahreszeit|Jahreszeiten}, bis Herbst {3}"
 
 #: frontend/scripts/run_panel.gd
+msgid "The government runs the water administration. You propose laws and campaign (window Politics)."
+msgstr "Die Regierung führt die Wasserverwaltung. Du schlägst Gesetze vor und wirbst um Stimmen (Fenster Politik)."
+
+#: frontend/scripts/run_panel.gd
 msgid "In opposition: laws only by motions"
 msgstr "In Opposition: Gesetze nur über Anträge"
 
@@ -5714,6 +5834,34 @@ msgstr ", nächste Wahl vor dem Frühling {1}."
 #: frontend/scripts/run_panel.gd
 msgid "to the end of the run."
 msgstr "bis zum Ende des Laufs."
+
+#: frontend/scripts/run_panel.gd
+msgid "Who ran the water administration"
+msgstr "Wer die Wasserverwaltung führte"
+
+#: frontend/scripts/run_panel.gd
+msgid "Seasons"
+msgstr "Jahreszeiten"
+
+#: frontend/scripts/run_panel.gd
+msgid "State of the rivers"
+msgstr "Zustand der Flüsse"
+
+#: frontend/scripts/run_panel.gd
+msgid "Debt (or reserve) of the water fund, share of the output"
+msgstr "Schulden (oder Rücklage) des Wasserfonds, Anteil an der Wirtschaftsleistung"
+
+#: frontend/scripts/run_panel.gd
+msgid "Other governments"
+msgstr "Andere Regierungen"
+
+#: frontend/scripts/run_panel.gd
+msgid "%.2f %% in reserve"
+msgstr "{1} % Rücklage"
+
+#: frontend/scripts/run_panel.gd
+msgid "The score judges the water of the country in all seasons."
+msgstr "Die Wertung beurteilt das Wasser des Landes in allen Jahreszeiten."
 
 #: frontend/scripts/run_panel.gd
 msgid "met"

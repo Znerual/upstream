@@ -4,13 +4,14 @@
 
 use godot::prelude::*;
 use upstream_game::{
-    politics::{PoliticsAction, PromiseState, Role},
+    politics::{PoliticsAction, PromiseState, Role, office::Vote},
     state::CountryState,
 };
 
 use crate::{
     actions::{
         Campaign,
+        government::OfficeView,
         politics::{BillView, Line, Means, OfferView, PromiseView},
     },
     actions_api::UpstreamActions,
@@ -61,6 +62,60 @@ pub(crate) fn law_hints(
     d.set("breaks", &g(&p.breaks));
     d.set("keeps", &g(&p.keeps));
     d.set("bill", &g(&p.bill));
+}
+
+/// `own_votes`, `petition` and `blocks` (`name`, `seats`, `chance`, `governs`, `veto`) of a proposal in a parliament of real parties.
+pub(crate) fn vote(d: &mut VarDictionary, c: &Campaign, v: &Vote) {
+    let blocks: VarArray = c
+        .block_views(v)
+        .iter()
+        .map(|b| {
+            let mut e = VarDictionary::new();
+            e.set("name", &g(&b.name));
+            e.set("seats", i64::from(b.seats));
+            e.set("chance", b.chance);
+            e.set("governs", b.governs);
+            e.set("veto", &g(&b.veto));
+            e.to_variant()
+        })
+        .collect();
+    d.set("blocks", &blocks);
+    d.set("own_votes", i64::from(v.own));
+    d.set("petition", v.petition);
+}
+
+fn office(o: &OfficeView) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("player", o.player);
+    d.set("holder", &g(&o.holder));
+    d.set("since", &g(&o.since));
+    d.set("handover", &g(&o.handover));
+    d.set("when", &g(&o.when));
+    d.set("own_seasons", i64::from(o.seasons.0));
+    d.set("seasons", i64::from(o.seasons.1));
+    let works: VarArray = o
+        .works
+        .iter()
+        .map(|w| {
+            let mut e = VarDictionary::new();
+            e.set("name", &g(&w.name));
+            e.set("count", i64::from(w.count));
+            e.set("meur", w.meur);
+            e.set("reason", &g(&w.reason));
+            e.to_variant()
+        })
+        .collect();
+    d.set("works", &works);
+    let mut e = VarDictionary::new();
+    e.set("capital", o.campaign.capital);
+    e.set("now", o.campaign.now);
+    e.set("after", o.campaign.after);
+    e.set("votes", o.campaign.votes);
+    e.set("planned", o.campaign.planned);
+    e.set("refused", &g(&o.campaign.refused));
+    d.set("campaign", &e);
+    d.set("with_offer", o.with_offer);
+    d
 }
 
 fn lines(v: &[Line]) -> VarArray {
@@ -171,7 +226,7 @@ fn text(d: &VarDictionary, key: &str) -> String {
 }
 
 /// The order `kind` of the window: `accept` (`camp`), `counter` (`bill`), `campaign` (`bill`,
-/// `group`), `compromise` (`bill` to drop, `support`).
+/// `group`), `compromise` (`bill` to drop, `support`), `election` (the campaign of the own party).
 fn order(d: &VarDictionary) -> Result<PoliticsAction, String> {
     let id = |key: &str| {
         d.get(key)
@@ -192,6 +247,7 @@ fn order(d: &VarDictionary) -> Result<PoliticsAction, String> {
             drop: id("bill")?,
             support: id("support")?,
         },
+        "election" => PoliticsAction::ElectionCampaign,
         other => return Err(format!("unknown order {other}")),
     })
 }
@@ -205,7 +261,10 @@ impl UpstreamActions {
     /// `campaigns`, `compromises`, each with `id`, `text`, `loss`, `capital`, `chance`, `planned`,
     /// `done`; `camps` with `name` and `points`), `offers` (`camp`, `name`, `junior`, `seats`,
     /// `promises`, `planned`), `promises` (`text`, `law`, `veto`, `state`, `when`, `seasons`,
-    /// `capital`), `governments` and `fallen` (`when`, `text`). Empty with simple elections.
+    /// `capital`), `governments` and `fallen` (`when`, `text`). With real parties also `office`: `player` (runs the water
+    /// administration), `holder`, `since`, `handover`, `own_seasons`, `seasons`, `works` of the government at `when` (`name`, `count`, `meur`,
+    /// `reason`), `campaign` (`capital`, `now`, `after`, `votes`, `planned`, `refused`), `with_offer` (an offer to join
+    /// the government comes with the water portfolio). Empty with simple elections.
     #[func]
     fn politics(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -246,6 +305,9 @@ impl UpstreamActions {
             i64::from(c.next_election_year().unwrap_or(0)),
         );
         d.set("capital", c.state().political_capital);
+        if let Some(o) = c.office_view() {
+            d.set("office", &office(&o));
+        }
         d
     }
 

@@ -219,6 +219,7 @@ impl Campaign {
 
     /// Queues the removal of the work `uid` for the end of the season.
     pub fn plan_removal(&mut self, game: &Game, uid: u32) -> Result<(), String> {
+        self.need_office()?;
         self.removal_quote(game, uid)?;
         if !self.plan_removals.contains(&uid) {
             self.plan_removals.push(uid);

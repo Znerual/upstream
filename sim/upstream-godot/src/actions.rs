@@ -2062,7 +2062,13 @@ impl Campaign {
     // ----- the queue ---------------------------------------------------------------------
 
     /// Queues a build order for the end of the season. Returns its index in the plan.
-    pub fn plan(&mut self, game: &Game, mut action: Action) -> Result<usize, String> {
+    pub fn plan(&mut self, game: &Game, action: Action) -> Result<usize, String> {
+        self.need_office()?;
+        self.queue(game, action)
+    }
+
+    /// Queues an order of the player or of a government without the player.
+    fn queue(&mut self, game: &Game, mut action: Action) -> Result<usize, String> {
         self.quote(game, &action)?;
         let flood_units = match &action {
             Action::StormWater { .. } | Action::SoilCare { .. } | Action::BufferStrip { .. } => {
@@ -2282,6 +2288,11 @@ impl Campaign {
 
     /// Queues a research node (prerequisites and the real-year gate are checked).
     pub fn plan_research(&mut self, game: &Game, id: &str) -> Result<(), String> {
+        self.need_office()?;
+        self.queue_research(game, id)
+    }
+
+    fn queue_research(&mut self, game: &Game, id: &str) -> Result<(), String> {
         let year = self.game_year(game);
         game.knowledge
             .tree
@@ -2492,7 +2503,9 @@ impl Campaign {
     }
 
     pub fn plan_maintenance_level(&mut self, level: f64) {
-        self.plan_maintenance = Some(level.clamp(0.0, 1.0));
+        if self.in_office() {
+            self.plan_maintenance = Some(level.clamp(0.0, 1.0));
+        }
     }
 
     // ----- simulation of the season ------------------------------------------------------
@@ -2932,6 +2945,7 @@ impl Campaign {
                 c.last_playable_year()
             ));
         }
+        self.govern(game);
         self.prepare(game)?;
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
@@ -3104,6 +3118,7 @@ impl Campaign {
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
         messages.extend(self.election_messages(turn.elections.as_ref()));
+        messages.extend(self.government_message());
         messages.extend(self.transport_message(turn.economy2.as_ref()));
         messages.extend(self.travel_message(turn.economy2.as_ref()));
         let danger = report.avalanches.as_ref();
@@ -3147,6 +3162,7 @@ impl Campaign {
         let output = turn.economy.gdp_meur_year / 4.0;
         fired.extend(self.closure_news(turn.economy2.as_ref(), output));
         fired.extend(self.opening_news(turn.economy2.as_ref(), date));
+        fired.extend(self.office_news(&turn.events));
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
@@ -3159,6 +3175,7 @@ impl Campaign {
             });
         }
         self.reserve_prev_m3 = capital.reserve_m3;
+        self.sync_party_names();
         if !self.trial {
             self.publish_facts(game);
         }
@@ -3589,7 +3606,7 @@ impl Campaign {
             if diplomacy::already_told(e, before_turn) {
                 continue;
             }
-            if let Some(m) = describe_event(e, &self.cfg).or_else(|| self.politics_message(e)) {
+            if let Some(m) = self.event_message(e) {
                 messages.push(m);
             }
         }
@@ -4061,6 +4078,11 @@ impl Campaign {
 // Helpers
 // ---------------------------------------------------------------------------------------------
 
+/// Whether a policy action is the enforcement of a law, which belongs to the water administration.
+fn policy_action_is_enforcement(a: &PolicyAction) -> bool {
+    matches!(a, PolicyAction::SetEnforcement { .. })
+}
+
 /// Whether the action changes the law `id` itself.
 fn policy_action_is(a: &PolicyAction, id: &str) -> bool {
     match a {
@@ -4169,6 +4191,8 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         | Event::Compromise { .. }
         | Event::PromiseKept { .. }
         | Event::PromiseBroken { .. }
+        | Event::Administration { .. }
+        | Event::GovernmentFalls { .. }
         | Event::CoalitionEnded { .. } => return None,
         // Historic world events go to the newspaper (`news.rs`), not to the messages.
         Event::WorldEvent { .. } => return None,
@@ -4491,6 +4515,7 @@ pub mod flood_maps;
 #[cfg(test)]
 mod flood_maps_tests;
 mod flood_text;
+pub mod government;
 pub mod hazards;
 mod health;
 pub mod land_levers;

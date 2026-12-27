@@ -185,6 +185,7 @@ impl Campaign {
 
     /// Queues a proposal of border health checks to `neighbour` for the end of the turn.
     pub fn plan_health_checks(&mut self, neighbour: &str) -> Result<(), String> {
+        self.need_office()?;
         let treaty = health_treaty(self).ok_or("no health-checks treaty in the rules")?;
         if self.cfg.neighbour(neighbour).is_none() {
             return Err(format!("unknown neighbour {neighbour}"));

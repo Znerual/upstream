@@ -43,3 +43,23 @@ source = "Smaller parties have rarely stood (president.csv)."
 value = 0.5
 status = "game design"
 source = "Governments repeat: soc and chr, chr and nat, chr and eco, soc and nat (governments.csv)."
+
+# Election campaign of the player's party (docs/modules/politics-voters.md, section 20.3): points of approval on the path of [water], the part
+# that is left after a season, the most at a time, its cost, and the seasons before an election in which it can be ordered.
+[campaign]
+value = { points = 5.0, kept = 0.5, most = 10.0, capital = 10.0, seasons = 4 }
+status = "game design"
+source = "Rule of the game, no estimate. Persuasion by campaigns in general elections has a mean effect of zero in 49 field experiments (Kalla and Broockman 2018, American Political Science Review 112). At most 10 points are 2 percent of the share of a party."
+
+# Members a motion in parliament needs: before `year` and since then.
+[motion]
+value = { year = 1988, before = 8, since = 5 }
+status = "published"
+source = "Rules of procedure of the National Council, section 26, and the amendment BGBl. 720/1988 (ris.bka.gv.at), known from search results. The number before 1988 is used for all earlier years."
+
+# Works of a government without the player, once a year: part of the distance between debt and limit that is spent, the limit as a share of the
+# output, the supply that counts as safe, the most orders per unit of the map (at least 12), and the years after which it takes up known research.
+[government]
+value = { room = 0.48, debt_limit = 0.003, reliability = 0.97, orders = 0.4, knowledge_lag = 5, research = 0.1 }
+status = "game design"
+source = "The steady strategy of examples/modes_run.rs (15 percent of the distance and a tenth of the units every season, 48 percent and four tenths in a year); knowledge lag as start.knowledge_lag_years of modes.toml; at most a tenth of the budget for research."

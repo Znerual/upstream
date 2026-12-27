@@ -136,3 +136,123 @@ fn the_free_play_has_no_elections_of_parties() {
     c.continue_free_play(&mut g).unwrap();
     assert!(c.elections().is_none() && c.politics_view().is_none());
 }
+
+/// Out of office the orders for the water are refused and the government builds; every text on it is German.
+#[test]
+fn the_government_runs_the_water_when_the_player_is_out() {
+    let (mut c, mut g) = run(split());
+    assert!(!c.in_office());
+    let order = Action::BufferStrip {
+        unit: 0,
+        units: 0.0,
+    };
+    let refused = c.plan(&g, order.clone()).unwrap_err();
+    assert!(refused.contains("does not run the water"), "{refused}");
+    assert_eq!(english(&c, &refused), []);
+    assert!(c.plan_research(&g, "none").is_err());
+    c.plan_maintenance_level(0.3);
+    let mut built = 0;
+    let mut told = false;
+    for _ in 0..8 {
+        let out = c.in_office();
+        let messages = c.advance(&mut g).unwrap().messages.clone();
+        built += c.elections().unwrap().1.office.works.len();
+        told |= messages
+            .iter()
+            .any(|m| m.text.starts_with("The government ("));
+        for m in messages
+            .iter()
+            .filter(|m| ["politics", "law"].contains(&m.kind.as_str()))
+        {
+            assert_eq!(english(&c, &m.text), [], "{}", m.text);
+        }
+        assert!(!out && c.state.maintenance_level == 1.0);
+        let v = c.office_view().unwrap();
+        for text in [
+            &v.holder,
+            &v.since,
+            &v.handover,
+            &v.when,
+            &v.campaign.refused,
+        ] {
+            assert_eq!(english(&c, text), [], "{text}");
+        }
+        for w in &v.works {
+            assert_eq!(english(&c, &w.name), []);
+            assert!(!w.reason.is_empty(), "{}", w.name);
+            assert_eq!(english(&c, &w.reason), []);
+        }
+    }
+    assert!(built > 0 && told);
+    // No second plant for a town whose first is under construction.
+    let mut plants = std::collections::BTreeMap::new();
+    for p in c.projects().iter().filter(|p| p.kind == "treatment_plant") {
+        let unit = p.label.split(" at unit ").nth(1).unwrap().to_string();
+        *plants.entry(unit).or_insert(0) += 1;
+    }
+    assert!(plants.values().all(|n| *n == 1), "{plants:?}");
+    // A proposal: how each party would vote.
+    let m = c.quote_motion("env_flow", 0.3, None).unwrap().unwrap();
+    let blocks = c.block_views(m.vote.as_ref().unwrap());
+    assert!(!blocks.is_empty() && blocks.iter().all(|b| !b.name.is_empty()));
+    // Back in office the player has the orders again; what was planned falls with the answer.
+    c.state.politics.role = Role::Coalition;
+    assert!(c.in_office());
+    // The government may have built the strip meanwhile; the order is not refused for the office.
+    if let Err(e) = c.plan(&g, order) {
+        assert!(!e.contains("does not run the water"), "{e}");
+    }
+    c.plan_maintenance_level(0.3);
+    assert_eq!(c.maintenance_level(), 0.3);
+}
+
+#[test]
+fn every_text_on_a_change_of_office_is_german() {
+    let (c, _) = run(split());
+    let mut events = super::language_tests::samples(&c.cfg);
+    for debt_meur in [120.0, -30.0] {
+        events.push(Event::Administration {
+            player: false,
+            holder: "chr".into(),
+            camps: vec!["soc".into(), "chr".into()],
+            debt_meur,
+            building: 7,
+        });
+    }
+    let mut seen = 0;
+    for e in &events {
+        if let Some(text) = c.office_text(e) {
+            assert_eq!(english(&c, &text), [], "{text}");
+            seen += 1;
+        }
+    }
+    assert!(seen > 10, "{seen}");
+    let ids = c.office_news(&events);
+    assert_eq!(ids.len(), 4);
+    let page = news::FrontPage {
+        year: 1987,
+        season: crate::calendar::Season::Spring,
+        ids: ids.clone(),
+    };
+    for id in &ids {
+        let s = c.office_story(id, &page).unwrap();
+        assert_eq!(Some(&s.headline), c.office_headline(id).as_ref());
+        for text in [&s.headline, &s.deck, &s.story, &s.label, &s.source]
+            .into_iter()
+            .chain(&s.effects)
+        {
+            assert_eq!(english(&c, text), [], "{text}");
+        }
+    }
+}
+
+/// With one draw for the elections the player keeps the administration, as before.
+#[test]
+fn one_draw_leaves_the_player_in_office() {
+    let (mut c, _) = campaign();
+    c.set_run_state(RunState::new(RunSetup::default()));
+    c.begin_politics();
+    c.state.politics.role = Role::Opposition;
+    c.state.opposition_since = Some(0);
+    assert!(c.state.elections.is_none() && c.in_office() && c.office_view().is_none());
+}

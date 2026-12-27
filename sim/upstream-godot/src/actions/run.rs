@@ -841,7 +841,7 @@ impl Campaign {
             if diplomacy::already_told(e, self.last.as_ref().map(|o| &o.turn)) {
                 continue;
             }
-            if let Some(m) = describe_event(e, &self.cfg).or_else(|| self.politics_message(e)) {
+            if let Some(m) = self.event_message(e) {
                 self.run.state.log.push(LogEntry {
                     year,
                     season: season.into(),
@@ -863,6 +863,15 @@ impl Campaign {
                 _ => None,
             })
             .unwrap_or_else(|| turn.state.in_opposition());
+        let in_opposition = if turn.state.elections.is_some() {
+            // With real parties what counts is who ran the water administration.
+            !upstream_game::politics::office::administered(
+                &turn.state,
+                turn.state.season.saturating_sub(1),
+            )
+        } else {
+            in_opposition
+        };
         let cfg = &self.cfg;
         let Run {
             tables,

@@ -672,6 +672,7 @@ impl UpstreamActions {
         // election (held before its spring; 0: none before the end of the run).
         d.set("in_opposition", s.in_opposition());
         d.set("role", crate::politics_api::role_id(s));
+        d.set("administers", c.in_office());
         d.set("offers", s.politics.offers.len() as i64);
         d.set(
             "next_election_year",
@@ -1442,7 +1443,10 @@ impl UpstreamActions {
                 let motion = motion.and_then(Result::ok);
                 d.set("motion", motion.is_some());
                 let level = motion.as_ref().map_or(level, |m| m.level);
-                d.set("chance", motion.map_or(1.0, |m| m.probability));
+                d.set("chance", motion.as_ref().map_or(1.0, |m| m.probability));
+                if let Some(v) = motion.as_ref().and_then(|m| m.vote.as_ref()) {
+                    crate::politics_api::vote(&mut d, c, v);
+                }
                 crate::politics_api::law_hints(
                     &mut d,
                     c,

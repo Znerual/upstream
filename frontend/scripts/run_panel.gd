@@ -110,14 +110,32 @@ func refresh() -> void:
 		_strip.add_child(bar)
 		var left: int = s["seasons_left"]
 		Style.text(_strip, "The run is over." if s["phase"] == "ended" else "%d season%s left, to autumn %d" % [left, "" if left == 1 else "s", s["end_year"]], "small")
-		if s["role"] in ["junior", "minority"] and s["phase"] == "playing":
+		if s["administers"] and s["role"] in ["junior", "minority"] and s["phase"] == "playing":
 			Style.text(_strip, ROLE_TEXT[s["role"]], "small", true)
-		if s["in_opposition"] and s["phase"] == "playing":
+		if not s["administers"] and s["phase"] == "playing":
+			Style.text(_strip, "The government runs the water administration. You propose laws and campaign (window Politics).", "small", true, Style.CAUTION)
+		elif s["in_opposition"] and s["phase"] == "playing":
 			var until: int = s["next_election_year"]
 			Style.text(_strip, "In opposition: laws only by motions" + (", next election before spring %d." % until if until > 0 else " to the end of the run."), "small", true, Style.CAUTION)
 	for o in s["objectives"]:
 		_objective(_strip, o, s["phase"] == "ended")
 	Style.rule(_strip)
+
+
+## The water of the country in the seasons with and without the player's administration.
+func _office(parts: Array) -> void:
+	Style.text(_body, "Who ran the water administration", "label")
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
+	_body.add_child(grid)
+	for word in ["", "Seasons", "Safe drinking water", "State of the rivers", "Debt (or reserve) of the water fund, share of the output"]:
+		Style.text(grid, word, "small")
+	for x in parts:
+		Style.text(grid, "Your party" if x["yours"] else "Other governments", "label")
+		for word in ["%d" % x["seasons"], "%.1f %%" % x["safe_percent"], "%.2f" % x["ecology"], "%.2f %%" % x["debt_percent"] if x["debt_percent"] >= 0.0 else "%.2f %% in reserve" % -x["debt_percent"]]:
+			Style.text(grid, word, "small")
+	Style.text(_body, "The score judges the water of the country in all seasons.", "small", true)
 
 
 ## One objective: its text, and where it stands.
@@ -256,7 +274,9 @@ func _score(d: Dictionary, over: bool) -> void:
 	if d.has("passive_points") and over and d["lost"] == "":
 		Style.text(words, "For comparison on this map: %.0f points without any decision, %.0f with a simple steady plan." % [d["passive_points"], d["played_points"]], "small", true)
 	var out: int = d["opposition_seasons"]
-	if out > 0:
+	if d.has("office"):
+		_office(d["office"])
+	elif out > 0:
 		Style.text(_body, "%d of the %d seasons were played in opposition, with laws only by motions." % [out, d["series"]["t"].size()], "small", true)
 	var grid := GridContainer.new()
 	grid.columns = 4

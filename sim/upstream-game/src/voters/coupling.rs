@@ -15,6 +15,7 @@ use serde::Deserialize;
 use super::entry::{self, Camp, Rule};
 use super::founding::{self, Choice, Own, Split, SplitRule};
 use super::model::{self, CAMPS, FLOOR, Government, JUDGED, N, Shares};
+use super::names::{self, Name};
 use super::panel::{self, Case, Frozen, HALVES, SIX, Spread};
 use super::persons::{self, Person};
 use super::president::{self, President};
@@ -23,6 +24,7 @@ use super::{PER, Range, STREAM, date, normal, quarter, regions};
 use crate::data::Config;
 use crate::economy2::csv::Csv;
 use crate::economy2::{self, estimate::quantile, rules::Sourced};
+use crate::politics::office;
 use crate::politics::tables::CampDef;
 use crate::politics::{PLAYER, Role};
 use crate::rng;
@@ -70,6 +72,9 @@ pub struct Rules {
     /// Last national share from which a party has a candidate for the President.
     pub candidate: Sourced<f64>,
     pub partners_before: Sourced<f64>,
+    pub campaign: Sourced<office::CampaignRules>,
+    pub motion: Sourced<office::MotionRules>,
+    pub government: Sourced<office::GovernmentRules>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -87,6 +92,8 @@ pub struct Tables {
     pub splits: Vec<Split>,
     pub split: SplitRule,
     pub persons: Vec<Person>,
+    /// What the parties were called at a time.
+    pub names: Vec<Name>,
     pub parties: Vec<CampDef>,
     /// Seats of the national parliament by election of the record.
     pub seats: Vec<((i32, u32), [u32; N])>,
@@ -125,6 +132,7 @@ impl Tables {
             split: founding::fit(&splits),
             splits,
             persons: persons::parse(&text(folder.join("persons.csv"))?)?,
+            names: names::parse(&text(folder.join("names.csv"))?)?,
             parties: positions.party,
             seats,
         }))
@@ -175,6 +183,9 @@ pub struct State {
     /// Elections since the start.
     pub held: Vec<Held>,
     pub presidents: Vec<president::Held>,
+    /// Who ran the water administration, and the player's campaign.
+    #[serde(default)]
+    pub office: office::Office,
 }
 
 impl State {
@@ -210,8 +221,11 @@ pub struct Held {
     /// Expected result without chance.
     pub expected: Votes,
     pub seats: Vec<u32>,
-    /// Points of the player's party that its water policy brought or cost.
+    /// Points of the player's party that its water policy and its campaign brought or cost.
     pub water: f64,
+    /// The player's party did not run the water administration: `water` is the campaign alone.
+    #[serde(default)]
+    pub out_of_office: bool,
     /// The list that leads the government after it (nation: the task of forming one).
     pub head: usize,
 }
@@ -245,7 +259,7 @@ pub fn id(s: &State, list: usize) -> String {
     }
 }
 
-fn index(s: &State, id: &str) -> usize {
+pub(crate) fn index(s: &State, id: &str) -> usize {
     if id == PLAYER {
         s.party
     } else {
@@ -486,8 +500,9 @@ impl Engine<'_> {
         *p
     }
 
-    /// One draw of a national election at the quarter `at`; `water` is the logarithm of the effect of the water policy.
-    fn national(&self, s: &State, g: &Government, at: i32, water: f64, rng: &mut u64) -> Drawn {
+    /// One draw of a national election at the quarter `at`.
+    fn national(&self, s: &State, g: &Government, at: i32, push: Push, rng: &mut u64) -> Drawn {
+        let water = push.own;
         let (t, k) = (self.t, &s.tracks[0]);
         let m = &t.model;
         let now = Now {
@@ -501,6 +516,11 @@ impl Engine<'_> {
         let mut p = plain;
         if s.party < N {
             p[s.party] *= water.exp();
+        }
+        if let Some((i, x)) = push.other.filter(|o| o.0 < N) {
+            p[i] *= x.exp();
+        }
+        if s.party < N || push.other.is_some() {
             let all: f64 = p.iter().sum();
             p.iter_mut().for_each(|x| *x /= all);
         }
@@ -638,6 +658,7 @@ impl Engine<'_> {
             expected: votes(&p, 0.0),
             seats,
             water: 0.0,
+            out_of_office: false,
             head,
         }
     }
@@ -674,12 +695,19 @@ pub fn at(st: &CountryState, season: u32) -> i32 {
     st.start_year * PER + season as i32
 }
 
-/// Short name of a list for the player; the small lists have none.
-pub fn name<'a>(v: &'a Voters, s: &'a State, list: usize) -> &'a str {
+/// Short name of a list for the player at a quarter; the small lists have none.
+pub fn name<'a>(v: &'a Voters, s: &'a State, list: usize, at: i32) -> &'a str {
     if list == OWN {
         return s.own.as_ref().map_or("", |o| o.name.as_str());
     }
-    v.party(list).map_or("", |p| p.short.as_str())
+    v.party_at(list, date(at)).0
+}
+
+/// Effects of water on a national vote, logarithms: on the player's party, and on the party that runs the water administration in its place.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Push {
+    pub own: f64,
+    pub other: Option<(usize, f64)>,
 }
 
 /// Effect of the water policy on the player's party, logarithm: linear in the mean approval of the interest groups.
@@ -773,6 +801,7 @@ pub fn begin(
     let list = seat_list(&s, &seats);
     st.elections = Some(Box::new(s));
     crate::politics::formation::in_office(cfg, st, list, &recorded);
+    office::note(cfg, st, &mut Vec::new());
     Ok(())
 }
 
@@ -801,7 +830,7 @@ pub fn standings(cfg: &Config, now: i32) -> Result<(Vec<Standing>, f64), String>
             let due = s.tracks[0].next;
             let mut rng = s.rng;
             (now..due).for_each(|q| e.world(&mut s, q, &mut rng));
-            let r = e.national(&s, &g, due, 0.0, &mut rng);
+            let r = e.national(&s, &g, due, Push::default(), &mut rng);
             hits += u64::from(e.seats(0, e.chamber(due), &r.votes)[OWN] > 0);
         }
         Ok(hits as f64 / TRIES as f64)
@@ -894,13 +923,15 @@ pub fn national(
     report: &mut Report,
 ) -> Option<National> {
     let e = engine(cfg)?;
-    let mut s = st.elections.take()?;
+    let s = st.elections.take()?;
     let now = at(st, season);
     let g = government(st, &s);
-    let water = water(e.t, approval);
-    let chance = e.chance(&s, &g, now, water);
+    st.elections = Some(s);
+    let push = office::pushes(cfg, st, approval);
+    let mut s = st.elections.take()?;
+    let chance = e.chance(&s, &g, now, push);
     let mut rng = s.rng;
-    let r = e.national(&s, &g, now, water, &mut rng);
+    let r = e.national(&s, &g, now, push, &mut rng);
     let u = rng::next_f64(&mut rng);
     s.rng = rng;
     s.chamber = e.chamber(now);
@@ -926,6 +957,7 @@ pub fn national(
         expected: r.expected,
         seats,
         water: r.water,
+        out_of_office: push.other.is_some(),
         head,
     };
     report.held.push(held.clone());
@@ -948,12 +980,12 @@ impl Engine<'_> {
     }
 
     /// Chance that the player's party leads the next government.
-    fn chance(&self, s: &State, g: &Government, at: i32, water: f64) -> f64 {
+    fn chance(&self, s: &State, g: &Government, at: i32, push: Push) -> f64 {
         let n = self.t.rules.draws.get();
         let chamber = self.chamber(at);
         let won = (0..n).filter(|k| {
             let mut rng = Self::aside(s, *k);
-            let r = self.national(s, g, at, water, &mut rng);
+            let r = self.national(s, g, at, push, &mut rng);
             let seats = self.seats(0, chamber, &r.votes);
             self.head(&r.votes, &seats, rng::next_f64(&mut rng)) == s.party
         });
@@ -973,7 +1005,7 @@ pub fn outlook(cfg: &Config, st: &CountryState) -> Option<Outlook> {
     let e = engine(cfg)?;
     let s = st.elections.as_ref()?;
     let g = government(st, s);
-    let water = water(e.t, st.mean_approval(cfg));
+    let push = office::pushes(cfg, st, st.mean_approval(cfg));
     let now = at(st, st.season);
     let due = at(st, st.next_election_season.max(st.season + 1)) - 1;
     let n = e.t.rules.draws.get();
@@ -983,30 +1015,82 @@ pub fn outlook(cfg: &Config, st: &CountryState) -> Option<Outlook> {
         let mut rng = Engine::aside(s, k + n);
         let mut path = (**s).clone();
         (now..=due).for_each(|q| e.world(&mut path, q, &mut rng));
-        let r = e.national(&path, &g, due, water, &mut rng);
+        let r = e.national(&path, &g, due, push, &mut rng);
         let seats = e.seats(0, e.chamber(due), &r.votes);
         won += usize::from(e.head(&r.votes, &seats, rng::next_f64(&mut rng)) == s.party);
         all.iter_mut().zip(r.votes).for_each(|(a, x)| a.push(x));
     }
-    let lists = all
-        .iter_mut()
-        .enumerate()
-        .map(|(camp, d)| {
-            d.sort_by(f64::total_cmp);
-            let [p10, p25, p50, p75, p90] = [0.1, 0.25, 0.5, 0.75, 0.9].map(|q| quantile(d, q));
-            Range {
-                camp,
-                p10,
-                p25,
-                p50,
-                p75,
-                p90,
-            }
-        })
-        .collect();
     Some(Outlook {
         at: due,
-        lists,
+        lists: ranges(&mut all),
         lead: won as f64 / n as f64,
     })
+}
+
+/// The range of every list over the draws.
+fn ranges(all: &mut [Vec<f64>]) -> Vec<Range> {
+    let one = |(camp, d): (usize, &mut Vec<f64>)| {
+        d.sort_by(f64::total_cmp);
+        let [p10, p25, p50, p75, p90] = [0.1, 0.25, 0.5, 0.75, 0.9].map(|q| quantile(d, q));
+        Range {
+            camp,
+            p10,
+            p25,
+            p50,
+            p75,
+            p90,
+        }
+    };
+    all.iter_mut().enumerate().map(one).collect()
+}
+
+/// The last and the next regular election of a state. Before its first election in the campaign the last one is that of the record,
+/// which has no seats here.
+pub struct StateOutlook {
+    pub area: usize,
+    pub last: i32,
+    pub next: i32,
+    pub result: Votes,
+    pub seats: Option<Vec<u32>>,
+    /// The list that leads its government.
+    pub head: usize,
+    pub lists: Vec<Range>,
+}
+
+/// The fan of the next election of every state, as if the nation did not vote before it. It draws nothing from the campaign.
+pub fn state_outlooks(cfg: &Config, st: &CountryState) -> Vec<StateOutlook> {
+    let (Some(e), Some(s)) = (engine(cfg), st.elections.as_ref()) else {
+        return Vec::new();
+    };
+    let federal = government(st, s);
+    let now = at(st, st.season);
+    let bare = State {
+        held: Vec::new(),
+        presidents: Vec::new(),
+        ..(**s).clone()
+    };
+    (1..e.v.areas.len())
+        .map(|area| {
+            let t = &s.tracks[area];
+            let due = t.next.max(now);
+            let mut all = vec![Vec::new(); LISTS];
+            for k in 0..e.t.rules.draws.get() {
+                let mut rng = Engine::aside(s, k + area * 10_000);
+                let mut path = bare.clone();
+                (now..=due).for_each(|q| e.world(&mut path, q, &mut rng));
+                let h = e.state(&mut path, area, &federal, due, &mut rng);
+                all.iter_mut().zip(h.result).for_each(|(a, x)| a.push(x));
+            }
+            let held = s.held.iter().rfind(|h| h.area == area);
+            StateOutlook {
+                area,
+                last: t.last,
+                next: due,
+                result: votes(&t.base, 0.0),
+                seats: held.map(|h| h.seats.clone()),
+                head: t.government.head,
+                lists: ranges(&mut all),
+            }
+        })
+        .collect()
 }

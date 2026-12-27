@@ -196,3 +196,4 @@ state_tickets: spread and cut_spread must be positive
 state_tickets: response_join must be a share
 state_tickets: effect must rise from zero or more, and model_effect be positive
 own
+secondary

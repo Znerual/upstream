@@ -109,7 +109,7 @@ func _show() -> void:
 
 
 static func _role(p: Dictionary) -> String:
-	return "You begin in government." if p["governs"] else "You begin in opposition: your laws need motions that the government adopts."
+	return "You begin in government." if p["governs"] else "You begin in opposition: the government runs the water administration, you propose laws and campaign."
 
 
 static func _chance(x: float) -> String:

@@ -109,6 +109,7 @@ impl Campaign {
     /// Queues a new level of enforcement (replacing an earlier one of this season); the level now
     /// in force takes the order back.
     pub fn plan_enforcement(&mut self, id: &str, level: f64) -> Result<(), String> {
+        self.need_office()?;
         let (now, then) = self.quote_enforcement(id, level)?;
         self.unplan_enforcement(id);
         if (now.level - then.level).abs() > 1e-9 {
