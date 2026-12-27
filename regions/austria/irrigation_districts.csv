@@ -1,0 +1,25 @@
+# Irrigated area by district, ha in a mean year of about 2007 to 2022: the target of the irrigated shares of the units
+# (pipeline/irrigation_districts.py; docs/research/irrigation-record.md, section 3).
+# zones: prefixes of the municipality codes of Statistik Austria (state, district), separated by ";"; the longest prefix wins.
+# Source of the areas: Bewaesserte Flaechen in Oesterreich, final report for the BMLFUW, 2011 (INVEKOS fields of 2009), tables
+# 4-1 and 4-6; national sum 65,338 ha (Statistik Austria: 67,896 ha in 2022, 64,383 ha mean of 2020 to 2022).
+# status: verified (in table 4-1 or 4-6), derived (the rest of Lower Austria, 15,996 ha, split by the irrigation demand of
+# its regions, Wasserzukunft NOe 2050, table 20; the rest of Burgenland by difference; the rest of Upper Austria and Styria too).
+district,zones,irrigated_ha,status
+Neusiedl am See,107,15352,verified
+Burgenland without Neusiedl,1,2251,derived
+Gaenserndorf,308,19308,verified
+Baden,306,3426,verified
+Tulln,321,5279,verified
+"Southern Vienna Basin without Baden",304;307;317;318;323,9320,derived
+Krems and Korneuburg,301;312;313,3680,derived
+Hollabrunn and Mistelbach,310;316,2500,derived
+Lower Austria west,3,496,derived
+Eferding,405,777,verified
+Upper Austria without Eferding,4,622,derived
+Styria,6,774,verified
+Carinthia,2,174,verified
+Salzburg,5,43,verified
+Tyrol,7,447,verified
+Vorarlberg,8,45,verified
+Vienna,9,844,verified

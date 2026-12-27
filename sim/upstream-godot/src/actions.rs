@@ -2565,13 +2565,17 @@ impl Campaign {
             // The player's peat soils (rewetted or drained) change the country's emissions.
             climate.set_land_change_mt(self.peat_change_t() / 1.0e6);
         }
-        // Food levers on the fields: crop choice and the irrigation programme.
-        if let (Some(food), Some(l)) = (self.cfg.food.as_ref(), game.landscape.as_mut()) {
-            let lv = &food.params.levers;
-            l.set_field_levers(
-                self.inputs.crop_choice_level * lv.crop_choice_max_shift,
-                self.inputs.irrigation_programme_level * lv.irrigation_max_expansion,
-            );
+        // Fields: the irrigated area of the year, crop choice and the irrigation programme (food levers).
+        if let Some(l) = game.landscape.as_mut() {
+            let (shift, expansion) = self.cfg.food.as_ref().map_or((0.0, 0.0), |food| {
+                let lv = &food.params.levers;
+                (
+                    self.inputs.crop_choice_level * lv.crop_choice_max_shift,
+                    self.inputs.irrigation_programme_level * lv.irrigation_max_expansion,
+                )
+            });
+            let year = date.map_or(i32::MAX, |d| d.season_year());
+            l.set_field_levers(year, shift, expansion);
         }
         self.prepare_landscape(game, &rows);
         self.prepare_borders(game);

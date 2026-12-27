@@ -38,7 +38,7 @@ use upstream_sim::{
         ClassTable, LandCover, LandCoverParams, history::ShareHistory, local_climate::LocalClimate,
     },
     moisture::{Feedback, MoistureLinks, ResponseBand, UnitCells},
-    water_use::irrigation::{IrrigationSystem, RegionIrrigation},
+    water_use::irrigation::{IrrigationSystem, RegionIrrigation, area_share},
     waterbodies::{Record, WaterbodySchedule},
     wetland::{WetlandLayer, WetlandParams, parse_shares},
 };
@@ -97,6 +97,8 @@ struct Irrigation {
     demand: Vec<f64>,
     /// Claim of the node that carries the irrigation (public agriculture).
     claim: usize,
+    /// Growth of the irrigated area from the region table ([`RegionIrrigation::area_share`]).
+    history: Vec<(i32, f64)>,
 }
 
 impl std::fmt::Debug for Irrigation {
@@ -621,7 +623,26 @@ impl Landscape {
             // The irrigated fields carry the demand; the rainfed fields of the food crops (all but
             // grassland) ask for nothing and give the yields of the food system
             // (`upstream_game::food`).
-            let system = IrrigationSystem::new(&table, &area, None)
+            // Irrigated share of the units by the record of their districts (`unit_scale.csv`, optional).
+            let mut scale = vec![table.default_unit_scale; units];
+            let by_unit = dir.join("unit_scale.csv");
+            if by_unit.exists() {
+                let t = crate::package::Table::parse(&read(&by_unit)?, "unit_scale.csv")?;
+                let (cu, cs) = (t.column("unit")?, t.column("scale")?);
+                for k in 0..t.len() {
+                    let u: usize = t
+                        .cell(k, cu)
+                        .parse()
+                        .map_err(|_| "unit_scale.csv: bad unit")?;
+                    if u < units {
+                        scale[u] = t
+                            .cell(k, cs)
+                            .parse()
+                            .map_err(|_| "unit_scale.csv: bad scale")?;
+                    }
+                }
+            }
+            let system = IrrigationSystem::new(&table, &area, Some(&scale))
                 .irrigated_and_crops(|c| c != "grassland");
             let irrigated_ha: f64 = system.irrigated_area_ha().iter().sum();
             landscape.irrigation = Some(Irrigation {
@@ -629,6 +650,7 @@ impl Landscape {
                 irrigated_ha,
                 demand: vec![0.0; units],
                 claim: 3,
+                history: table.history.clone(),
             });
             landscape.components.push("irrigation".into());
         }
@@ -751,8 +773,9 @@ impl Landscape {
 
     /// The food levers on the fields (`upstream_game::food`): a share `shift` of the maize area
     /// sown with soybean and sunflower, and the irrigated area of every crop raised by the
-    /// multiple `expansion` from its rainfed fields.
-    pub fn set_field_levers(&mut self, shift: f64, expansion: f64) {
+    /// multiple `expansion` from its rainfed fields. The irrigated area is that of `year` in the
+    /// history of the region table.
+    pub fn set_field_levers(&mut self, year: i32, shift: f64, expansion: f64) {
         let Some(i) = self.irrigation.as_mut() else {
             return;
         };
@@ -774,7 +797,9 @@ impl Landscape {
                 }
             }
         }
-        i.system.set_levers(&factor, expansion);
+        let built = area_share(&i.history, year);
+        i.system
+            .set_levers(&factor, built * (1.0 + expansion.max(0.0)) - 1.0);
         i.irrigated_ha = i.system.irrigated_area_ha().iter().sum();
     }
 
@@ -989,6 +1014,8 @@ impl Landscape {
                 if let Some(d) = node.demands.get_mut(irr.claim) {
                     d.demand_m3d = irr.demand[u];
                     d.consumptive_fraction = irr.system.efficiency(u);
+                    // The farms draw from their own wells: no loss in the pipes of the town.
+                    d.public = false;
                 }
             }
         }
@@ -1516,6 +1543,7 @@ fn normalised(v: &[f64]) -> Vec<f64> {
 
 upstream_sim::snapshot! { Irrigation {
     saved { system: IrrigationSystem, irrigated_ha: f64, demand: Vec<f64>, claim: usize }
+    fixed { history }
 } }
 
 upstream_sim::snapshot! { Landscape {
