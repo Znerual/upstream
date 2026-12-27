@@ -145,9 +145,10 @@ source = "Estimate."
 
 [[sector]]
 sector = "agriculture"
-gdp_share = 0.10
-status = "estimated"
-source = "Agriculture and forestry were about 10 to 15 % of GDP around 1950 and about 1 % now (recollection)."
+gdp_share = 0.009
+water_share = 0.023
+status = "derived"
+source = "gdp_share: gross value added of agriculture over GDP, 0.99, 0.90 and 0.86 % in 2022 to 2024 (Eurostat aact_eaa01 and nama_10_gdp, supplied by Statistik Austria; read from the data service); it was 1.6 % in 1995 and 10 to 15 % around 1950 (recollection), when hardly any field was irrigated. water_share: the water of the sector is irrigation, so its shortage stops the irrigated part only, 65,338 ha or 2.3 % of the agricultural land in 2009 (BML study of INVEKOS data, read); 67,840 ha in 2023 (Eurostat ef_mp_irri). docs/research/work-economy.md, section 8.2."
 
 # Neighbours. health_risk (0 to 1, game estimate) scales the chance of cholera outbreaks across the
 # border (rules.toml, [cholera]); dependency is from Austria's viewpoint: upstream = the neighbour lies upstream on

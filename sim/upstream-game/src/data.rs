@@ -834,11 +834,19 @@ pub struct GroupSize {
     pub source: String,
 }
 
+fn all_of_it() -> f64 {
+    1.0
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SectorShare {
     pub sector: String,
     pub gdp_share: f64,
+    /// Part of the output of the sector that depends on the water it asks for, share: of farming only the irrigated part,
+    /// because its water is irrigation. 1 where the table gives none.
+    #[serde(default = "all_of_it")]
+    pub water_share: f64,
     pub status: Status,
     pub source: String,
 }
@@ -1391,6 +1399,9 @@ impl Config {
             if parse_sector(&s.sector).is_none() {
                 errs.push(format!("unknown sector {}", s.sector));
             }
+            if !(0.0..=1.0).contains(&s.water_share) {
+                errs.push(format!("sector {}: water_share out of range", s.sector));
+            }
         }
         for n in &c.neighbour {
             need(&mut errs, "neighbour", &n.id, &n.source);
@@ -1504,6 +1515,17 @@ impl Config {
         for s in &self.country.sector {
             if let Some(sec) = parse_sector(&s.sector) {
                 out[sec as usize] = s.gdp_share;
+            }
+        }
+        out
+    }
+
+    /// Part of the output of each sector that depends on the water it asks for (`water_share`; 1 for sectors not listed).
+    pub fn sector_water_share(&self) -> PerSector {
+        let mut out = [1.0; 5];
+        for s in &self.country.sector {
+            if let Some(sec) = parse_sector(&s.sector) {
+                out[sec as usize] = s.water_share;
             }
         }
         out

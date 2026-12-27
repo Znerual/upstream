@@ -1096,7 +1096,7 @@ impl WaterModel {
 
     /// Applies the finished projects to the basin: well capacity, reservoirs (built empty,
     /// removed when the project is gone), pipelines, links. `mean_outflow_m3s` is the mean
-    /// flow of each unit, which sizes the release of new reservoirs.
+    /// flow of each unit, which sizes the release of new reservoirs and the minimum flow of the law.
     pub fn sync(
         &mut self,
         basin: &mut Basin,
@@ -1159,6 +1159,8 @@ impl WaterModel {
         }
         let present: Vec<usize> = self.built_reservoirs.clone();
         for u in 0..units {
+            // The minimum-flow law keeps a share of this mean in the river.
+            water.sources[self.river_source[u]].mean_flow_m3d = mean_outflow_m3s[u] * 86_400.0;
             let wells = infra.wells_m3d.get(u).copied().unwrap_or(0.0);
             water.sources[self.aquifer_source[u]].capacity_m3d = self.baseline_well_m3d[u] + wells;
             if let Some(s) = self.reservoir_source[u] {

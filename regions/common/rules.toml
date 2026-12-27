@@ -69,7 +69,7 @@ status = "estimated"
 source = "Game design: an opposition influences laws through motions and public pressure, with less weight than a government (sim/upstream-game/src/opposition.rs)."
 
 [economy]
-# Output gap = sum over sectors of gdp_share * sensitivity * unserved share; actual output =
+# Output gap = sum over sectors of gdp_share * water_share * sensitivity * unserved share; actual output =
 # potential * (1 - gap), smoothed. After the observed and forecast years of the GDP series the
 # potential is multiplied by a population/labour factor: each year it is multiplied by
 # ((population / previous population) / (1 + reference_population_growth_annual)) ^ population_elasticity.
@@ -93,9 +93,10 @@ source = "Game design: shortages cut output of the dependent sector; sensitiviti
 # (stock / stock at the start of the projection) ^ elasticity.
 initial_eur_per_person = 1600.0
 depreciation_annual = 0.02
-elasticity = 0.10
+# 0 since 2026-12-27: works act through the floods and shortages they avoid, which the game computes.
+elasticity = 0.0
 status = "estimated"
-source = "Game design: initial stock 1,600 EUR per connected person (water supply network 1,390 plus production 210 EUR per person, the stock split of [grants]); depreciation 2 % a year (50-year life) and public-capital output elasticity 0.10 (order of magnitude of the public-capital literature) are estimates, not fitted to Austrian data. Investment is the player's project construction plus the municipal eligible investment of [grants] (new connections, renewal and waterworks)."
+source = "Game design: initial stock 1,600 EUR per connected person (water supply network 1,390 plus production 210 EUR per person, the stock split of [grants]); depreciation 2 % a year (50-year life) is an estimate. elasticity 0: the estimates of about 0.1 (Bom and Ligthart 2008, CESifo WP 2206, read: 0.081 after correction for publication bias) are for the whole public capital, about half of the GDP in Austria, not for the water capital, 4 % of it; for water and sewers alone Garcia-Mila, McGuire and Porter 1996 (UPF WP 36, read) find no significant effect in the specification their tests select. The avoided floods and shortages through which water works raise output are simulated (economy2, links.rs), so a return on the capital would count them twice (docs/research/work-economy.md, section 8.1). Investment is the player's project construction plus the municipal eligible investment of [grants] (new connections, renewal and waterworks)."
 
 [budget]
 # The budget is the national water fund's, not the whole state budget (decision 2026-12-21,
