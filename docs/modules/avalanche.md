@@ -213,7 +213,7 @@ There are levels from November to April only: in September, October and May the 
 
 ## 6. Tests
 
-The blind test on January to April 2024 was made once, on 2026-12-26 (`pipeline/avalanche_blind.py`, section 24 of the research). The script stops with a package built after the correction of the temperatures, because its frozen levels belong to the package before.
+The blind test on January to April 2024 was made once, on 2026-12-26 (`pipeline/avalanche_blind.py` of commit 916d4796, section 24 of the research). The refit on Tyrol and its one test on the winter 2024/25 followed on 2026-12-27 (`pipeline/avalanche_blind.py`, steps `weather`, `fit` and `test`, section 25); the frozen laws are in `docs/research/avalanche-2025/`.
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and
 Yamanoi and Endo (2002); radiation against example 8 of FAO-56; a season in one call and in single days, and a restored model, give the same bits; the
@@ -228,7 +228,8 @@ basin is identical with and without the model. Release: the return period of a G
 - The main problem and its aspect have modest skill (section 5).
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
 - Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 71 % of its region days, with 43 % false alarms. It is too frequent (3.1 against 2.5 % of the region days), most of all in **Lower and Upper Austria** (5.7 against 2.1 %): the drift there is far larger than where the law was fitted, and the law does not know what snowfall a region is used to. A correction failed two tests and was dropped for good (sections 22 and 24).
-- **Blind test, January to April 2024:** 55 % of the region days have the same level, as many as with the law before; level 4 is found on 30 % of its few days. Level 3 is too frequent there, 25 against 15 % of the region days. The protocol for a correction is section 25 of the research; nothing is fitted yet.
+- **Blind test, January to April 2024:** 55 % of the region days have the same level, as many as with the law before; level 4 is found on 30 % of its few days. Level 3 is too frequent there, 25 against 15 % of the region days.
+- **Test on the winter 2024/25** (validation 2026-12-27-01): the same level on 58 % of 18,108 region days, 41 of 87 days at level 4 found with 59 % false alarms, level 3 or 4 on 21 % of the region days against 11 % in the bulletins. A refit on Tyrol with three more winters failed there in both steps, the limits and weights of levels 1 to 3 and the law of level 4 with the snowfall of the next day (section 25 of the research). The law is unchanged, and the excess of level 3 is a known limit.
 - On the first day on which the bulletin leaves level 4, 18 % of the regions stay at it. In Tyrol 60 % of the days at level 4 are found.
 - The law follows the present practice of the services. The bulletins of the 1990s gave the levels 3 and 4 more often, so in winters before about 2006 the level is lower than the bulletin was.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.

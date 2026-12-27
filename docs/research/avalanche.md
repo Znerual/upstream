@@ -1195,7 +1195,7 @@ Whatever comes out, no law is changed in this round, and the winter 2023/24 is s
 
 ## 25. Level 3 too frequent, level 4 on the wrong days: data of winter 2024/25 and protocol fixed before any fit
 
-Status: protocol accepted by the coordinator on 2026-12-27; fit on Tyrol only, one request for both winters.
+Status: done on 2026-12-27. **Both steps failed the test; the present law stays.** Protocol accepted by the coordinator on that day; fit on Tyrol only, one request for both winters.
 
 ### What is known, from winters that are spent
 
@@ -1320,3 +1320,42 @@ Tyrol, each of the three winters left out in turn, 15,800 region days, 470 of th
 By the rule **A3** and **B2** go to the test. B1 finds more days but has more false alarms than the present law. **Both gains are next to nothing:** 0.03 points of the same level are about 5 region days, and 1.3 points of the days found are 6. A3 takes away 0.4 of the 6.1 points of excess at level 3 or 4 in Tyrol. A1, which removes the excess there, loses 2 points of the same level. So A is likely to fail at A1, and B at B1.
 
 Frozen in `docs/research/avalanche-2025/laws.json` (SHA-256 `8606e0c344f0574473c962d041241c730072005c1ec66ff3c017c932f92c5c82`, checked by the script): the present law, A3, B2 on the present law and B2 on A3. The hash of the ratings of the winter 2024/25 stands above and in the script. No level after April 2024 was printed or compared until this commit.
+
+### Results
+
+**Both steps failed. The present law stays.** Run once, on 2026-12-27, after the freeze in commit ff63c698. The bulletins of the winter 2024/25 have 87 region days at level 4 on 8 days, so the winter 2025/26 was not needed: its ratings were not downloaded, and it stays unseen for a later test. 18,108 region days with a rating. All ten criteria could be judged. The present law gives the levels of the model on all 25,340 region days of the winter.
+
+| Step A (A3) against the present law | Present | A3 | Asked for | Result |
+|---|---|---|---|---|
+| A1 Share at level 3 or 4, distance from the bulletins (10.7 %) | 10.2 points | 9.8 points | at most 6.8 | **failed** |
+| A2 Distance smaller in the samples | | 98 % | at least 90 % | met |
+| A3 Same level | 57.8 % (10,472) | 58.2 % (10,544) | at least 1 point more | **failed** (0.4) |
+| A4 Days at level 3 or 4 found | 69.4 % (1,349 of 1,944) | 68.7 % (1,335) | at most 5 points fewer | met |
+| A5 Same level by state, worst | | Vorarlberg, 0.9 points lower | at most 1 point lower | met |
+
+| Step B (B2) against the present law | Present | B2 | Asked for | Result |
+|---|---|---|---|---|
+| B1 Days at level 4 found | 47 % (41 of 87) | 56 % (49 of 87) | at least 5 points more | met |
+| B2 More of them in the samples | | 86 % | at least 80 % | met |
+| B3 False alarms at level 4 | 59.4 % (60 of 101) | 59.8 % (73 of 122) | not higher | **failed** (0.4 points) |
+| B4 Regions kept at 4 on the first day on which the bulletin leaves it (60) | 1.7 % | 1.7 % | at most 3 points more | met |
+| B5 Same level | 57.8 % | 57.8 % | at most 0.5 points lower | met |
+
+**What it says**
+
+- *Level 3 is still far too frequent.* The model has level 3 or 4 on 21.0 % of the region days, the bulletins on 10.7 %. The bulletins gave these levels more rarely than from November 2021 to December 2023 (24 %) and from January to April 2024 (15 %), and the model did not follow far enough. The excess is in every state: Tyrol 27 against 16 %, Salzburg 25 against 9 %, Upper Austria 21 against 5 %, Styria 11 against 2 %. By month it is largest in December (38 against 16 %) and January (30 against 14 %); in April the model has less (7.5 against 12.7 %).
+- *Tyrol alone does not hold the correction.* Fitting the weights again takes away 4 % of the distance where a third was asked for. This was expected: with winters left out A3 gained next to nothing in Tyrol as well.
+- *The snowfall of the next day finds more of level 4 and pays for it.* 8 more days found, 13 more false alarms. Nearly all of it is one storm: on 28 January 2025 the bulletins have 22 regions at level 4, the present law 52 and B2 62; on 29 January 31, 18 and 26, of them right 15 and 20. The share of false alarms misses the criterion by two region days, so B is close to the line; but the gain rests on one storm as well, and by the protocol the step has failed.
+- *The present law on a winter never seen:* the same level on 57.8 %, 47 % of the days at level 4 found, 59 % false alarms, level 4 on 0.6 % of the region days (bulletins 0.5 %). After the storms the level falls in time: 1 of 60 regions is kept at level 4 on the first day on which the bulletin leaves it.
+
+| By state, present law | Region days | Same level | Level 3 or 4: model; bulletin | Level 4: model; bulletin |
+|---|---|---|---|---|
+| Carinthia | 3,595 | 64.1 % | 16; 12 % | 0.5; 0.4 % |
+| Lower Austria | 364 | 70.9 % | 11; 0 % | 0.5; 0 % |
+| Upper Austria | 1,088 | 50.9 % | 21; 5 % | 0.4; 0 % |
+| Salzburg | 3,093 | 51.9 % | 25; 9 % | 0.5; 0.5 % |
+| Styria | 2,871 | 66.8 % | 11; 2 % | 0.0; 0 % |
+| Tyrol | 5,800 | 53.1 % | 27; 16 % | 0.9; 0.9 % |
+| Vorarlberg | 1,297 | 58.1 % | 24; 16 % | 0.6; 0.3 % |
+
+**Decision.** By the protocol no law changes. The winter 2024/25 is spent as a test. The excess of level 3 is a known limit; a correction fitted on Tyrol alone did not work, and the ratings of the other services are kept out of a fit by their licence. The snowfall of the next day is the only lead for level 4. It would need a test on the winter 2025/26 with a protocol of its own, and an answer to where the game takes the next day from at the end of a season.
