@@ -73,7 +73,7 @@ pub struct Form {
 
 /// Range of the chance: weight of the prior deviation (values), half-life of the errors (elections), degrees of freedom; the last two
 /// are infinite for "none" and "normal".
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Spread {
     pub deviation: f64,
@@ -117,6 +117,10 @@ pub struct Case {
     pub term: f64,
     /// Sum of the squares and number of the earlier changes in units of `p (1 - p)`.
     pub past: (f64, f64),
+    /// Elections in a row at which a camp has stood, the last one included; 0 when it had no votes there.
+    pub stood: [u32; N],
+    /// Year of the first election of the country in the table.
+    pub since: f64,
 }
 
 fn year(date: &str) -> Result<f64, String> {
@@ -128,7 +132,7 @@ fn year(date: &str) -> Result<f64, String> {
 }
 
 /// Square of an error in units of `p (1 - p)`.
-fn unit(error: f64, p: f64) -> f64 {
+pub fn unit(error: f64, p: f64) -> f64 {
     let p = p.clamp(0.01, 0.99);
     error * error / (p * (1.0 - p))
 }
@@ -164,13 +168,18 @@ pub fn read(text: &str) -> Result<Vec<Case>, String> {
     let mut out: Vec<Case> = Vec::new();
     let mut first = 0;
     let mut past = (0.0, 0.0);
+    let mut stood = [0; N];
     for r in 0..t.len() {
         if r == 0 || t.text(r, country) != t.text(r - 1, country) {
             first = r;
             past = (0.0, 0.0);
+            stood = [0; N];
             continue;
         }
         let (last, result) = (shares(r - 1, &share, 100.0)?, shares(r, &share, 100.0)?);
+        for (n, p) in stood.iter_mut().zip(&last) {
+            *n = if *p > 0.0 { *n + 1 } else { 0 };
+        }
         if r >= first + 2 {
             let mut mean = [[0.0; N]; 4];
             for (m, h) in mean.iter_mut().zip(HALVES) {
@@ -210,6 +219,8 @@ pub fn read(text: &str) -> Result<Vec<Case>, String> {
                 mean,
                 term: ((to - from) / 4.0).clamp(0.0, 1.0),
                 past,
+                stood,
+                since: year(t.text(first, date))?,
             });
         }
         for i in (0..SIX).filter(|i| last[*i] > 0.0) {
@@ -384,7 +395,7 @@ pub fn deviations(s: &Spread, p: &[Shares], cases: &[Case]) -> Vec<f64> {
 }
 
 /// A scale with mean square 1 that makes normal numbers Student's with `freedom` degrees of freedom.
-fn scale(freedom: f64, rng: &mut u64) -> f64 {
+pub(super) fn scale(freedom: f64, rng: &mut u64) -> f64 {
     if freedom.is_infinite() {
         return 1.0;
     }

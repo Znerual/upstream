@@ -1,0 +1,27 @@
+# Third round of the voter model (docs/modules/politics-voters.md, section 15): camps that enter from zero, camps that vanish, and the
+# deviation of the chance. Written by the example voters_entry (choose) and frozen before the test on the elections after 2023-11-04.
+# Status: estimated; source: 381 parliamentary elections of 22 countries, 82 entries and 57 exits (ParlGov, development copy of
+# 2023-11-04, provisional). The effects on the camps that stand are in voters_panel.toml.
+
+# Logit of the chance to enter: constant, ln(share of the family abroad / 5 percent), votes at an earlier election, ln(volatility of the
+# country / usual one).
+enter = [-2.2629, 0.3125, 0.5884, -0.6326]
+# Logarithm of the share at the entry: constant, family, earlier votes; and its deviation.
+size = [-4.0227, 0.1334, 0.1183]
+size_deviation = 1.0870
+# Logit of the chance to vanish: constant, ln(last share / 5 percent), ln(elections in a row), volatility.
+exit = [-2.1257, -1.0079, -0.6548, 1.0912]
+# Growth of the logarithm of the deviation per decade, and its addition when the first election was in 1989 or later.
+decade = 0.0886
+young = 0.5013
+# The point forecast lets no camp enter or vanish.
+threshold = false
+# Of the chance in a state election in 1990 (47 state elections of Austria 1986 to 2012, example voters_entry states).
+states_deviation = 0.1014
+
+[spread]
+# In 1990.
+deviation = 0.1426
+weight = 20.0
+half = 2.0
+freedom = 5.0

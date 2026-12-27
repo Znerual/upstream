@@ -8,10 +8,14 @@ choice.csv   one row for each election of the countries on which the model is ch
              government, economy, issues, families abroad
 holdout.csv  the same for the countries of the test. No result of them is printed.
 austria.csv  all National Council elections of Austria, spent
+test.csv     only with --release: all elections of the 37 countries from the CC0 release of ParlGov, for the test of the third round
+             (section 15). The program prints how many are later than 2023-11-04, and no result.
 
-The file of ParlGov is a development copy of 2023-11-04 (provisional until the CC0 release can be downloaded).
+The file of ParlGov is a development copy of 2023-11-04 (provisional until the CC0 release can be downloaded). The folder of a release
+holds its views of elections, cabinets and parties as view_election.csv and so on, as .tab of Dataverse, as sheets of one .xlsx, or as
+tables of one .db.
 
-Usage: uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py [--raw DIR]
+Usage: uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py [--raw DIR] [--release DIR]
 """
 
 import argparse
@@ -20,6 +24,7 @@ import io
 import json
 import pathlib
 import re
+import sqlite3
 import sys
 import zipfile
 
@@ -35,6 +40,7 @@ HOLDOUT = {
     "B": ["BEL", "NLD", "SWE"],
 }
 LAST_AUSTRIAN = "2012-12-31"
+COPY = "2023-11-04"  # the end of the copy on which the models were chosen
 SIX = CAMPS[:6]
 EUROBAROMETER = {  # column of the volumes
     "BEL": "BE", "BGR": "BG", "CZE": "CZ", "DNK": "DK", "DEU": "DE", "EST": "EE", "IRL": "IE", "GRC": "EL", "ESP": "ES", "FRA": "FR",
@@ -121,22 +127,56 @@ def write(path: pathlib.Path, rows: list[dict]) -> None:
             w.writerow({k: "" if v is None else f"{v:.4f}" if isinstance(v, float) else v for k, v in r.items()})
 
 
+def text(value) -> str:
+    """A cell of a release as the csv of the copy writes it."""
+    if value is None or value == "NA":
+        return ""
+    if isinstance(value, bool):
+        return str(int(value))
+    t = str(value)
+    if re.fullmatch(r"\d{4}-\d\d-\d\d 00:00:00", t):
+        return t[:10]
+    return t[:-2] if re.fullmatch(r"-?\d+\.0", t) else t
+
+
+def view(folder: pathlib.Path, name: str) -> list[dict]:
+    """The view `name` (election, cabinet, party) of a folder of ParlGov in any of its formats."""
+    for path in sorted(folder.rglob("*")):
+        if path.stem in (f"view_{name}", name) and path.suffix in (".csv", ".tab", ".tsv"):
+            with path.open(encoding="utf-8-sig") as f:
+                rows = csv.DictReader(f, delimiter="," if path.suffix == ".csv" else "\t")
+                return [{k: text(v) for k, v in r.items()} for r in rows]
+    for path in sorted(folder.rglob("*")):
+        if path.suffix in (".db", ".sqlite"):
+            with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+                cursor = db.execute(f"SELECT * FROM view_{name}")
+                head = [c[0] for c in cursor.description]
+                return [dict(zip(head, map(text, r), strict=True)) for r in cursor]
+        if path.suffix == ".xlsx":
+            for title, rows in sheets(path):
+                if title in (f"view_{name}", name):
+                    head = [str(c) for c in rows[0]]
+                    return [dict(zip(head, map(text, r), strict=True)) for r in rows[1:]]
+    raise SystemExit(f"{folder}: no view of ParlGov named {name}")
+
+
 class World:
     """Everything that the rows of the elections need."""
 
-    def __init__(self, raw: pathlib.Path) -> None:
+    def __init__(self, raw: pathlib.Path, parlgov: pathlib.Path | None = None) -> None:
         self.raw = raw
-        self.family = {r["party_id"]: FAMILIES.get(r["family_name_short"]) for r in self.read("parlgov/view_party.csv")}
+        parlgov = parlgov or raw / "parlgov"
+        self.family = {r["party_id"]: FAMILIES.get(r["family_name_short"]) for r in view(parlgov, "party")}
         self.lists: dict = {}
         self.seats: dict = {}
-        for r in self.read("parlgov/view_election.csv"):
+        for r in view(parlgov, "election"):
             if r["election_type"] == "parliament" and r["vote_share"] and r["election_date"] > "1945":
                 e = self.lists.setdefault(r["country_name_short"], {}).setdefault(r["election_date"], {})
                 e.setdefault(r["party_id"], float(r["vote_share"]))
                 s = self.seats.setdefault((r["country_name_short"], r["election_date"]), {})
                 s.setdefault(r["party_id"], float(r["seats"] or 0))
         self.cabinets: dict = {}
-        for r in self.read("parlgov/view_cabinet.csv"):
+        for r in view(parlgov, "cabinet"):
             c = self.cabinets.setdefault(r["country_name_short"], {}).setdefault((r["start_date"], r["cabinet_id"]), [r["caretaker"], []])
             if r["cabinet_party"] == "1":
                 c[1].append((r["party_id"], r["prime_minister"] == "1", float(r["seats"] or 0)))
@@ -226,6 +266,16 @@ def yearly(series: dict, date: str) -> float | None:
     return w * series[y] + (1 - w) * series[y - 1] if y in series and y - 1 in series else None
 
 
+def test_set(raw: pathlib.Path, release: pathlib.Path) -> None:
+    """All elections of the 37 countries by the release; the earlier ones give the past of the later ones."""
+    w = World(raw, release)
+    countries = [*CHOICE, *HOLDOUT["A"], *HOLDOUT["B"], "AUT"]
+    table = [r for c in countries for r in rows(w, c, "test", "2100")]
+    write(raw / "panel/test.csv", table)
+    late = [r["country"] for r in table if r["date"] > COPY]
+    print(f"test: {len(table)} elections, {len(late)} after {COPY}, of {len(set(late))} countries: {' '.join(late)}")
+
+
 def rows(w: World, country: str, group: str, last: str = LAST_AUSTRIAN) -> list[dict]:
     economy, out = w.economy(country), []
     all_ = w.elections(country)
@@ -287,7 +337,11 @@ def rows(w: World, country: str, group: str, last: str = LAST_AUSTRIAN) -> list[
 def main() -> None:
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--raw", type=pathlib.Path, default=ROOT / "data/politics")
+    a.add_argument("--release", type=pathlib.Path, help="folder of the ParlGov release; writes test.csv only")
     o = a.parse_args()
+    if o.release:
+        test_set(o.raw, o.release)
+        return
     out = o.raw / "panel"
     if not (out / "issues.csv").exists():
         write(out / "issues.csv", issues(o.raw / "eurobarometer"))
