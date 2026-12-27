@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-27: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14). **Two models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed, so it does not drive the elections of the game (section 13).** What runs in the game, when switched on, is still the first model as a shadow; it moves nothing. Validation 2026-12-27-14 and 2026-12-27-17. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-27: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **frozen, its test waits for the ParlGov release of January 2027**). **Two models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed, so it does not drive the elections of the game (section 13).** What runs in the game, when switched on, is still the first model as a shadow; it moves nothing. Validation 2026-12-27-14 and 2026-12-27-17. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -438,3 +438,61 @@ Reported, without a decision: K2 over all six camps; the range by entry, exit an
 **State elections** (nothing unspent before autumn 2027). The effects stay those of section 12. Entry and exit take the values of the parliaments, with the share of the camp in the nation in the place of the family abroad. The deviation of the chance grows by the same factor per decade as in the parliaments. Reported for 1986 to 2025, spent.
 
 **Third fan.** After the freeze the form is fitted on the choice set and all Austrian elections to 2025, as in section 13.2, and its ranges for Upper Austria and Tyrol 2027 stand beside the two older ones.
+
+### 15.1 Choice and frozen values (committed before the test)
+
+Protocol: commit `9458240b`. **Freeze: commit `4ce32ecd`**, table `regions/common/voters_entry.toml` with `voters_panel.toml` unchanged. Choice set, each country left out:
+
+| Part | Result |
+|---|---|
+| Entry | 82 in 682 empty places (12.0 %). Log score 0.3576 against 0.3674 for the plain rate. More likely where the family is strong abroad and for a camp that had votes before; less likely in a volatile country |
+| Size at the entry | median 1.8 % with a family of 5 % abroad (2.0 % for a camp that returns), deviation 1.09 in the logarithm: about one entry in four passes 4 % |
+| Exit | 57 of 1604 camps (3.6 %). Log score 0.1065 against 0.1535. A camp with 5 % at its first election vanishes with 11 %, one with 20 % after ten elections with 0.6 %; more likely in a volatile country |
+| Point forecast | nobody enters or vanishes (3.5030 points against 3.5047 with the threshold) |
+| Deviation | 0.143 in 1990, 9 % more per decade, 1.65 times as large in the young democracies |
+| Range, `k` 20, `g` 2, `n` 5 | holds 79.0 % of 1,686 counted values (enter 21 of 82, vanish 38 of 57, stand 1,273 of 1,547), 84.5 % of all six camps |
+
+Entry is close to chance: the fundamentals say little about it. Exit is not.
+
+### 15.2 Spent sets (reported again, they decide nothing)
+
+| | A, 137 elections | B, 63 elections |
+|---|---|---|
+| Error over the better naive rule | 0.950 | 0.951 |
+| 80 % range, counted values | **70.9 %** (62.3 in round 2) | 82.5 % (81.6) |
+| of these: enter, vanish, stand | 6 of 45, 27 of 42, 387 of 505 | 3 of 9, 3 of 4, 268 of 319 |
+| Entries: seen, expected, central 95 % | 45, 33.7, 24 to 44 | 9, 4.4, 1 to 9 |
+| Exits: seen, expected, central 95 % | 42, 32.7, 24 to 42 | 4, 6.9, 2 to 12 |
+
+**Warning for the test.** In A the range only just reaches 70 percent, and there was one entry more than the central 95 percent allow. K2 and K3 can fail.
+
+**State elections of Austria (spent).** The range holds 70.6 percent of 211 values in 1986 to 2012 and 64.3 percent of 126 from 2013 on. The entry chance of the parliaments is far too low there: 24 entries were seen and 5.2 expected. The protocol fixed this transfer, so it stays; it needs a rule of its own.
+
+### 15.3 Third fan for 2027 (committed 2026-12-27)
+
+`voters_entry refit`: the form fitted on the choice set and all elections of Austria to 2025. Percent of the valid votes. The fans of sections 8.2 and 13.2 stay. The expected shares are those of the second fan; the ranges are new, with the chance to vanish.
+
+| Election | Camp | Last | 10 % | 50 % | 90 % | Expected | Chance to vanish |
+|---|---|---|---|---|---|---|---|
+| **Upper Austria, 2027-09** | soc | 18.6 | 13.5 | 19.1 | 25.7 | 19.7 | 0.5 % |
+| | chr | 37.6 | 25.2 | 32.3 | 39.2 | 33.1 | 0.3 % |
+| | nat | 19.8 | 18.8 | 25.1 | 31.9 | 25.9 | 0.5 % |
+| | eco | 12.3 | 5.0 | 8.9 | 14.6 | 9.2 | 1.3 % |
+| | lib | 4.2 | 0.7 | 3.4 | 7.7 | 3.7 | 8.2 % |
+| **Tyrol, 2027-10** | soc | 17.5 | 11.3 | 16.5 | 23.1 | 17.1 | 0.5 % |
+| | chr | 34.7 | 24.1 | 30.7 | 37.8 | 31.7 | 0.2 % |
+| | nat | 18.8 | 17.6 | 23.7 | 30.5 | 24.4 | 0.5 % |
+| | eco | 9.2 | 3.3 | 6.5 | 11.8 | 6.7 | 1.6 % |
+| | lib | 6.3 | 1.8 | 4.9 | 9.9 | 5.2 | 5.6 % |
+
+By section 15.2 the range of a state election probably holds about 65 percent of the results and not 80.
+
+### 15.4 How to run the test
+
+Once, when the CC0 release of ParlGov can be downloaded (Harvard Dataverse, week of 2027-01-04). It needs `data/politics` (AMECO, Eurostat, `panel/`).
+
+1. Put the files of the release (`view_election`, `view_cabinet`, `view_party` as `.csv` or `.tab`, or the `.xlsx` or `.db`) into a new folder, for example `data/politics/release`.
+2. Check that the frozen files are untouched: `git diff 4ce32ecd -- regions/common/voters_panel.toml regions/common/voters_entry.toml` prints nothing.
+3. `uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py --release data/politics/release` writes `data/politics/panel/test.csv` and prints the number of elections after 2023-11-04, no result.
+4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel test | tee data/logs/voters-entry-test.log` prints K1 to K4, or "NOT JUDGED". In that case nothing is decided and the test waits.
+5. Record the output here and in a validation entry, whatever it says. With K1 to K4 passed, set `elections = true` under `[coupling]` in `regions/austria/voters.toml`.

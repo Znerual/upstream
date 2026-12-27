@@ -318,8 +318,8 @@ fn ranges(
     }
     for (k, c) in cases.iter().enumerate().filter(|(_, c)| c.year > from) {
         let all = entry::draws(&p[k], &x[k], &r[k], deviations[k], draws, 900 + k as u64);
-        for i in 0..SIX {
-            let [low, a, b, high] = [0.1, 0.25, 0.75, 0.9].map(|q| quantile(&all[i], q));
+        for (i, all) in all.iter().enumerate().take(SIX) {
+            let [low, a, b, high] = [0.1, 0.25, 0.75, 0.9].map(|q| quantile(all, q));
             let v = c.result[i];
             score += 100.0 * (high - low + 10.0 * ((low - v).max(0.0) + (v - high).max(0.0)));
             n += 1.0;
@@ -611,7 +611,7 @@ fn states(m: &Frozen, r: &Rule, v: &Voters) {
                 TEST_DRAWS,
                 k as u64,
             );
-            for i in 0..JUDGED {
+            for (i, q) in q.iter().enumerate().take(JUDGED) {
                 expected[0] += x.enter[i];
                 expected[1] += x.exit[i];
                 let kind = match (c.last[i] > 0.0, c.result[i] > 0.0) {
@@ -621,7 +621,7 @@ fn states(m: &Frozen, r: &Rule, v: &Voters) {
                     (true, true) => 3,
                 };
                 kinds[kind].0 += 1;
-                let hit = (quantile(&q[i], 0.1)..=quantile(&q[i], 0.9)).contains(&c.result[i]);
+                let hit = (quantile(q, 0.1)..=quantile(q, 0.9)).contains(&c.result[i]);
                 kinds[kind].1 += usize::from(hit);
             }
         }
