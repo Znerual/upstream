@@ -6980,8 +6980,8 @@ msgid "Counts, timetable and rules are those of 2024; the simulation moves them 
 msgstr "Zählungen, Fahrplan und Regeln gelten für 2024; die Simulation schreibt sie fort."
 
 #: frontend/scripts/travel_map.gd
-msgid "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. The number of persons is therefore a range, from half to twice its figure."
-msgstr "Für eine neue Strecke gibt es noch keine Zählung, und in einem von zwei Tests mit neuen Strecken lag die Simulation viel zu hoch. Die Zahl der Personen ist darum eine Spanne, vom halben bis zum doppelten Wert."
+msgid "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. The number of persons is therefore a range from half to twice its figure. That is the limit within which a test counts as passed, not a computed interval."
+msgstr "Für eine neue Strecke gibt es noch keine Zählung, und in einem von zwei Tests mit neuen Strecken lag die Simulation viel zu hoch. Die Zahl der Personen ist darum eine Spanne vom halben bis zum doppelten Wert. Das ist die Grenze, innerhalb derer ein Test als bestanden gilt, kein berechneter Bereich."
 
 #: frontend/scripts/travel_map.gd
 msgid "Click a line for its figures."
