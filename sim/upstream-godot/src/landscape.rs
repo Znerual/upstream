@@ -1169,7 +1169,7 @@ impl Landscape {
             && irr.irrigated_ha > 0.0
         {
             if let (Some(log), Some(a)) = (irr.head_log.as_mut(), basin.aquifer.as_ref()) {
-                log.add((date.year, u32::from(date.month)), &a.head);
+                log.add((date.year, date.month), &a.head);
             }
             if let (Some(limits), Some(a)) = (irr.limits.as_mut(), basin.aquifer.as_ref()) {
                 let (law, own) = (irr.limits_law, &irr.own);
@@ -1188,16 +1188,13 @@ impl Landscape {
                 irr.drawn_m3 = vec![0.0; irr.demand.len()];
             }
             // Water left of today's permit under a quota, m3 per unit.
-            let left: Vec<f64> = match (irr.quota, irr.permit_mm) {
-                (Some(q), Some(mm)) => (irr.system.irrigated_area_ha().iter().enumerate())
-                    .map(|(u, ha)| {
-                        if irr.own.get(u).copied().unwrap_or(true) {
-                            (q * mm * 10.0 * ha - irr.drawn_m3[u]).max(0.0)
-                        } else {
-                            f64::INFINITY
-                        }
-                    })
-                    .collect(),
+            let left = match (irr.quota, irr.permit_mm) {
+                (Some(q), Some(mm)) => permit_left(
+                    q * mm,
+                    &irr.system.irrigated_area_ha(),
+                    &irr.drawn_m3,
+                    &irr.own,
+                ),
                 _ => Vec::new(),
             };
             for (u, node) in water.nodes.iter_mut().enumerate() {
@@ -1207,7 +1204,7 @@ impl Landscape {
                     // The farms draw from their own wells: no loss in the pipes of the town.
                     d.public = false;
                     // A quota cuts the volume of the year; the pumps may run at their full rate until then.
-                    d.permit_m3d = left.get(u).copied().filter(|l| l.is_finite());
+                    d.permit_m3d = left.get(u).copied().flatten();
                 }
                 // Fields without wells depend on the river: the wells give the share of today's
                 // water that belongs to the fields they stand on.
@@ -1801,3 +1798,37 @@ upstream_sim::snapshot! { Landscape {
         components,
     }
 } }
+
+/// Water the farms of every unit may still draw this year under a permit of `permit_mm` over their irrigated land,
+/// m3; `None` in units the law does not reach (`own`; an empty list: it reaches all).
+fn permit_left(
+    permit_mm: f64,
+    area_ha: &[f64],
+    drawn_m3: &[f64],
+    own: &[bool],
+) -> Vec<Option<f64>> {
+    (area_ha.iter().zip(drawn_m3).enumerate())
+        .map(|(u, (ha, drawn))| {
+            let reached = own.get(u).copied().unwrap_or(true);
+            reached.then(|| (permit_mm * 10.0 * ha - drawn).max(0.0))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod quota_tests {
+    use super::permit_left;
+
+    #[test]
+    fn a_quota_cuts_the_yearly_volume_of_the_permits() {
+        // 100 mm over 2 ha are 2000 m3 a year; what was drawn counts, a unit abroad has no permit.
+        let left = permit_left(
+            100.0,
+            &[2.0, 2.0, 2.0],
+            &[500.0, 3000.0, 0.0],
+            &[true, true, false],
+        );
+        assert_eq!(left, [Some(1500.0), Some(0.0), None]);
+        assert_eq!(permit_left(100.0, &[2.0], &[0.0], &[]), [Some(2000.0)]);
+    }
+}
