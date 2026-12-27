@@ -167,3 +167,5 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | holders (of a ticket) | Karten (Personen mit Karte) | counted as cards |
 | fares lost, compensation | entgangene Fahrpreise, Ausgleich | |
 | outside evidence | ohne Belege | mark of a price below every Austrian ticket |
+| ticket of a state | Klimaticket des Bundeslandes | the national one beside it: Karte für ganz Österreich |
+| old yearly pass | alte Jahreskarte | |

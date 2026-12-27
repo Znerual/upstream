@@ -732,6 +732,10 @@ msgid "no change"
 msgstr "keine Änderung"
 
 #: frontend/scripts/action_panels.gd
+msgid "What else would change"
+msgstr "Was sich sonst ändern würde"
+
+#: frontend/scripts/action_panels.gd
 msgid "Table a motion"
 msgstr "Antrag stellen"
 

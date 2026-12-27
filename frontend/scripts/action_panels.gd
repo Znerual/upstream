@@ -1237,6 +1237,9 @@ func _law_row(p: Dictionary) -> void:
 			var q: Dictionary = api.quote_policy(id, v[0], "")
 			var level: float = q["level"] if q["ok"] else v[0]
 			Tickets.preview(_law_preview_box, api, id, level, api.policy_level_text(id, level))
+			if api.economy_on():
+				Style.gap(_law_preview_box, Style.SPACE_1)
+				Style.text(_law_preview_box, "What else would change", "title")
 			show_economy.call(level, "")
 			return
 		var result: Dictionary = api.preview_policy(id, v[0], v[1])
