@@ -1318,6 +1318,16 @@ impl Campaign {
     pub fn params(&self) -> &ActionParams {
         &self.params
     }
+    /// Puts a law into force at `level` with full enforcement, past parliament and budget. For measurements
+    /// (`examples/irrigation_trace.rs`), never for the game.
+    #[doc(hidden)]
+    pub fn force_law(&mut self, id: &str, level: f64) {
+        if let Some(p) = self.state.policies.iter_mut().find(|p| p.id == id) {
+            (p.level, p.pending, p.enforcement) = (level, None, 1.0);
+        }
+        self.inputs = upstream_game::policy::sim_inputs(&self.cfg, &self.state);
+    }
+
     pub fn state(&self) -> &CountryState {
         &self.state
     }

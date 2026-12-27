@@ -91,6 +91,7 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | groundwater body | Grundwasserkörper | |
 | head (groundwater) | Grundwasserstand | |
 | water table depth | Flurabstand | |
+| limit level (groundwater) | Grenzwasserstand | the term of the authority of the district Neusiedl am See |
 | recharge | Grundwasserneubildung | |
 | managed recharge | Grundwasseranreicherung | |
 | spring (water) | Quelle | the season is "Frühling" |

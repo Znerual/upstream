@@ -5,12 +5,12 @@
 source = "Field model run 1991-2020 on the calibrated country set with the irrigated area by district (docs/validation, virtual water and food trade; irrigation by district)."
 
 [normal_yield]
-winter_wheat = 0.905
-spring_cereal = 0.813
-maize_grain = 0.886
-soybean = 0.845
-sunflower = 0.823
+winter_wheat = 0.903
+spring_cereal = 0.811
+maize_grain = 0.884
+soybean = 0.841
+sunflower = 0.820
 sugar_beet = 0.757
-potato = 0.665
-field_vegetables = 0.640
+potato = 0.698
+field_vegetables = 0.714
 orchard = 0.878

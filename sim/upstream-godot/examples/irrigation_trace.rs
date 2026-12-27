@@ -6,6 +6,7 @@
 //! Plays a passive campaign and prints one CSV line per season and region (`unit,region` of REGIONS.csv): the irrigation asked
 //! for, summed over the days as the supply report counts it, the volume delivered, the water
 //! withdrawn from wells, rivers and springs, the shortage by its cause and the mean head of the aquifer, m3 and m.
+//! `LAWS=id=level,...` plans these laws at the start with full enforcement and unlimited political capital.
 //! `FLOWS=FILE` writes the mean outflow and the lowest 7-day mean of every unit and season, m3/s.
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -56,7 +57,19 @@ fn main() {
         "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m,restricted_ha,people,people_short,hh_requested,hh_delivered"
     );
     let mut flows = String::from("year,season,unit,mean_m3s,low7_m3s\n");
-    for _ in 0..seasons {
+    let laws: Vec<(String, f64)> = std::env::var("LAWS")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|l| l.split_once('='))
+        .map(|(id, v)| (id.to_string(), v.parse().unwrap()))
+        .collect();
+    for s in 0..seasons {
+        // Again every year: a government may change a law.
+        if s % 4 == 0 {
+            for (id, level) in &laws {
+                c.force_law(id, *level);
+            }
+        }
         c.advance(&mut g).unwrap();
         let last = c.last().unwrap();
         let daily = &last.report.daily_unit_outflow_m3s;

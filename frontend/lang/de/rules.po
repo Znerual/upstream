@@ -3220,6 +3220,22 @@ msgid "Full programme"
 msgstr "Volles Programm"
 
 #: regions/common/policies.toml
+msgid "Irrigation limits by groundwater level"
+msgstr "Bewässerungsgrenzen nach Grundwasserstand"
+
+#: regions/common/policies.toml
+msgid "When the groundwater falls below its limit level, cereals and sunflowers get no more irrigation, and from the second year on only drip lines may run. The groundwater recovers sooner; farms lose harvest in dry years."
+msgstr "Fällt das Grundwasser unter den Grenzwasserstand, dürfen Getreide und Sonnenblumen nicht mehr bewässert werden, ab dem zweiten Jahr ist nur noch Tropfbewässerung erlaubt. Das Grundwasser erholt sich früher; die Höfe verlieren in trockenen Jahren Ernte."
+
+#: regions/common/policies.toml
+msgid "{value} of the farms have to keep the groundwater limits"
+msgstr "{1} der Höfe müssen die Grundwassergrenzen einhalten"
+
+#: regions/common/policies.toml
+msgid "Limits only where the district already has them"
+msgstr "Grenzen nur dort, wo der Bezirk sie schon hat"
+
+#: regions/common/policies.toml
 msgid "Irrigation programme"
 msgstr "Bewässerungsprogramm"
 
