@@ -1,7 +1,7 @@
 //! The national ticket in the small country of [`super::tests`], and its rules against the sales they were fitted to.
 
 use super::tests::{RULES, close, country_with, input, some_rules};
-use super::tickets::{Holders, Step, TicketRules, Tickets, mixed};
+use super::tickets::{Holders, Step, TicketRules, Tickets, default_law, mixed};
 use super::*;
 use crate::data::{PolicyDef, test_config};
 use crate::state::PolicyState;
@@ -202,7 +202,7 @@ fn law() -> (PolicyDef, PolicyState) {
 fn the_record_is_the_default_of_the_law_and_the_player_can_leave_it() {
     let t = tickets(vec![(2022, 0, 980.0), (2023, 0, 910.0), (2025, 3, 1010.0)]);
     let (def, new) = law();
-    let step = |law: &mut PolicyState, time, start| t.default_law(law, &def, time, start);
+    let step = |law: &mut PolicyState, time, start| default_law(&t.record, law, &def, time, start);
     let mut a = new.clone();
     assert!(!step(&mut a, (2021, 3), false) && !a.in_force(&def));
     assert!(step(&mut a, (2022, 0), false));

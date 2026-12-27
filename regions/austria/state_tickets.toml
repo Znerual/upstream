@@ -1,0 +1,246 @@
+# Laws on the flat-rate tickets of the states (docs/research/klimaticket.md, section 12). Offered only with `state_tickets.enabled` of
+# regions/common/passengers.toml. The record of the prices is in passengers/state_tickets.csv and is the default of each law. As for the national
+# ticket a high level is a weak law, so who is for a cheap ticket stands among the opponents of a high level.
+
+[[policy]]
+id = "state_ticket_vienna"
+name = "State ticket: Vienna"
+kind = "state_ticket"
+state = 9
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = [{ group = "rural", weight = 3.0 }]
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket; the old yearly pass is sold"
+
+[[policy]]
+id = "state_ticket_lower_austria"
+name = "State ticket: Lower Austria"
+kind = "state_ticket"
+state = 3
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Burgenland and Vienna are not in it. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket"
+
+[[policy]]
+id = "state_ticket_burgenland"
+name = "State ticket: Burgenland"
+kind = "state_ticket"
+state = 1
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Lower Austria and Vienna are not in it. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket"
+
+[[policy]]
+id = "state_ticket_upper_austria"
+name = "State ticket: Upper Austria"
+kind = "state_ticket"
+state = 4
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket; the old yearly pass is sold"
+
+[[policy]]
+id = "state_ticket_styria"
+name = "State ticket: Styria"
+kind = "state_ticket"
+state = 6
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket; the old yearly pass is sold"
+
+[[policy]]
+id = "state_ticket_carinthia"
+name = "State ticket: Carinthia"
+kind = "state_ticket"
+state = 2
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket"
+
+[[policy]]
+id = "state_ticket_salzburg"
+name = "State ticket: Salzburg"
+kind = "state_ticket"
+state = 5
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket; the old yearly pass is sold"
+
+[[policy]]
+id = "state_ticket_tyrol"
+name = "State ticket: Tyrol"
+kind = "state_ticket"
+state = 7
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket; the old yearly pass is sold"
+
+[[policy]]
+id = "state_ticket_vorarlberg"
+name = "State ticket: Vorarlberg"
+kind = "state_ticket"
+state = 8
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/state_tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 8.0
+money_cost_meur = 0.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+status = "estimated"
+source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.4). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+format = "eur_per_year"
+decimals = 0
+text = "State ticket for {value}, in prices of 2020"
+off = "No state ticket; the old yearly pass is sold"

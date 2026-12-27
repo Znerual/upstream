@@ -3,6 +3,7 @@
 use serde::Deserialize;
 
 use super::super::rules::Sourced;
+use super::state_tickets::StateTicketRules;
 use super::tickets::TicketRules;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -16,6 +17,7 @@ pub struct PassengerRules {
     pub repair: RepairRules,
     pub productivity: ProductivityRules,
     pub tickets: TicketRules,
+    pub state_tickets: StateTicketRules,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -144,7 +146,7 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
         ),
     ];
     let fault = checks.iter().find(|c| !c.0).map(|c| c.1);
-    match fault.or(r.tickets.fault()) {
+    match fault.or(r.tickets.fault()).or(r.state_tickets.fault(r.tickets.enabled)) {
         Some(text) => Err(format!("passengers.toml: {text}")),
         None => Ok(r),
     }

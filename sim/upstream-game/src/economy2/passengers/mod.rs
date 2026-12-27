@@ -16,6 +16,9 @@ pub mod condition;
 pub mod demand;
 pub mod network;
 pub mod rules;
+pub mod state_tickets;
+#[cfg(test)]
+mod state_ticket_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -33,6 +36,7 @@ use condition::{Damage, Fault, Money};
 use demand::{CAR, Matrix, Offer, Prices, TRAIN, TRANSIT};
 use network::{Line, Network, RAIL, ROAD, Use, Ways};
 use rules::PassengerRules;
+use state_tickets::{StateTicketReport, StateTickets};
 use tickets::{Holders, TicketReport, Tickets};
 use upstream_sim::population::interpolate;
 
@@ -60,6 +64,8 @@ pub struct Passengers {
     first: [f64; 3],
     /// The flat-rate ticket; `None` with its switch off.
     pub tickets: Option<Tickets>,
+    /// The tickets of the states; `None` with their switch off.
+    pub state_tickets: Option<StateTickets>,
 }
 
 /// What the game gives a season. Factors are against the base year.
@@ -85,6 +91,8 @@ pub struct Input<'a> {
     pub warming_k: f64,
     /// Price of the national ticket in force, EUR a year in prices of 2020; read only with `tickets.enabled`.
     pub ticket: Option<f64>,
+    /// Price of the law of a state (code) in force; read only with `state_tickets.enabled`.
+    pub state_ticket: &'a dyn Fn(u32) -> Option<f64>,
 }
 
 /// A slow link of the freight graph, as the freight model reports it. The effect of a lower capacity is in the speed
@@ -134,6 +142,9 @@ pub struct State {
     /// Holders of the national ticket; absent from the save without the switch.
     #[serde(skip_serializing_if = "Option::is_none")]
     tickets: Option<Holders>,
+    /// Holders of the tickets of the states, in the order of the table; absent from the save without the switch.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    state_tickets: Vec<tickets::Parts>,
 }
 
 /// What moves the amount of travel in a season, apart from the times of the lines.
@@ -200,6 +211,9 @@ pub struct Report {
     /// The flat-rate ticket; absent without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tickets: Option<TicketReport>,
+    /// The tickets of the states; absent without their switch.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub state_tickets: Vec<StateTicketReport>,
 }
 
 /// Everything about the traffic of a season without closures.
@@ -211,6 +225,7 @@ struct Flow {
     use_of: Vec<Use>,
     hours: Vec<f64>,
     tickets: Option<tickets::Effect>,
+    state_tickets: Vec<state_tickets::Effect>,
 }
 
 fn read(dir: &Path, name: &str) -> Result<String, String> {
@@ -238,7 +253,8 @@ impl Passengers {
             .collect();
         let state = graph.nodes.iter().map(|n| n.state).collect();
         let tickets = Tickets::parse(&rules.tickets, || read(&own, "tickets.csv"), &t)?;
-        Self::with_tickets(rules, network, matrix, history, state, tickets)
+        let states = StateTickets::parse(&rules, tickets.as_ref(), |name| read(&own, name))?;
+        Self::with_state_tickets(rules, network, matrix, history, state, tickets, states)
     }
 
     pub fn new(
@@ -259,8 +275,23 @@ impl Passengers {
         state: Vec<u32>,
         tickets: Option<Tickets>,
     ) -> Result<Self, String> {
+        Self::with_state_tickets(rules, network, matrix, history, state, tickets, None)
+    }
+
+    pub fn with_state_tickets(
+        rules: PassengerRules,
+        network: Network,
+        mut matrix: Matrix,
+        history: Vec<(f64, [f64; 3])>,
+        state: Vec<u32>,
+        tickets: Option<Tickets>,
+        state_tickets: Option<StateTickets>,
+    ) -> Result<Self, String> {
         if history.is_empty() || !history.windows(2).all(|w| w[0].0 < w[1].0) {
             return Err("passengers/history.csv: the years must rise".into());
+        }
+        if let Some(t) = &state_tickets {
+            t.place(&mut matrix, &state);
         }
         let mut p = Self {
             base_cost: Vec::new(),
@@ -272,6 +303,7 @@ impl Passengers {
             history,
             state,
             tickets,
+            state_tickets,
         };
         let year = p.rules.demand.base_year.get();
         let open = p.open(year, 0);
@@ -279,8 +311,10 @@ impl Passengers {
         let ways = p.ways(&hours, &open);
         // The travel of the base year contains the ticket of its record.
         let free = p.tickets.as_ref().map_or([0.0; 2], |t| t.free_in(year));
+        let areas = p.base_areas(year);
         let prices = Prices {
             free,
+            areas,
             ..Prices::default()
         };
         p.base_cost = p.costs(&ways, &hours, prices, 1.0);
@@ -415,7 +449,7 @@ impl Passengers {
             Prices {
                 fuel: at(0),
                 fare: fare.unwrap_or_else(|| at(1)),
-                free: [0.0; 2],
+                ..Prices::default()
             },
             at(2),
         )
@@ -478,6 +512,7 @@ impl Passengers {
         s.prices.fare += step * (prices.fare - s.prices.fare);
         s.trains += step * (trains - s.trains);
         self.ticket_season(s, x, first, step);
+        self.state_ticket_season(s, x, first, step);
 
         let flow = self.flow(s, x, &open, trains, heavy);
         s.load = flow.use_of.iter().map(|u| u.persons).collect();
@@ -495,6 +530,7 @@ impl Passengers {
         };
         self.totals(&flow, &open, &mut r);
         r.tickets = self.ticket_report(s, x, &flow, &open);
+        r.state_tickets = self.state_ticket_report(s, x, &flow);
         self.remember(s, x, &r);
         let mut hours_by = vec![0.0; lines.len()];
         let mut days_by = vec![0.0; lines.len()];
@@ -686,10 +722,12 @@ impl Passengers {
                 use_of,
                 hours,
                 tickets: None,
+                state_tickets: Vec::new(),
             });
         }
         let mut out = out.expect("at least one round");
-        out.tickets = self.ticket_effect(&known, &last, s, &grown, &out.trips);
+        out.tickets = self.ticket_effect(&known, &last, (s, x), &grown, &out.trips);
+        out.state_tickets = self.state_ticket_effect(&known, &last, s, &grown, &out.trips);
         out
     }
 

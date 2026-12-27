@@ -470,3 +470,52 @@ If the trend alone explains the record at one end, the response is zero there an
 The prediction for S1 and S2 gets its own commit before a figure is read. Each is evaluated once. If a source needs a request or a registration, the test stays open. S2 may use the number before the reform as an input.
 **Range in the game:** the effect of 12.2 against the model's own value for the same step, from zero if the range contains zero. No constant moves to bring S3 to pass.
 **Decision:** the switch stays off if S1 or any of S3 to S9 fails or S1 is open. Since it needs the national ticket, which stays off, a full pass gives a proposal to the coordinator and no change of a default.
+
+## 13. State tickets: results
+
+### 13.1 Vienna 2012: response of the holders and effect on travel (run once after the protocol)
+
+**Record.** Yearly passes of Wiener Linien 313,000 in 2005, 371,600 in 2011, 698,968 in 2015; passengers 875.0 and 939.1 million in 2011 and 2015. (The Court of Audit's "+100 %" is +88 % in these figures.) Per adult: 23.1, 26.4 and 46.6 %; before 2011 the share grew by 2.2 % a year. Prices 2011 to 2015: yearly pass 449 to 365, single ticket 1.80 to 2.20, monthly pass 49.50 to 48.20 EUR.
+
+| Ordinary fares `F` | `ln(P / F)` | `S`: trend goes on / half / none |
+|---|---|---|
+| single ticket | -0.41 | 0.86 / 0.80 / 0.75 |
+| both | -0.29 | 0.62 / **0.575** / 0.54 |
+| monthly pass | -0.18 | 0.38 / 0.35 / 0.33 |
+
+**`S` = 0.575 (0.33 to 0.86).** It is a fifth of the national ticket's 2.99: in Vienna many more people changed the kind of ticket for a price 25 % lower than the spending curve of the national ticket would say.
+
+**Effect on travel:** passengers +7.3 %, people +6.4 %, real fuel price -21 %. **+1.4 %, range -2.4 to +5.6 %.** It contains zero: **the record of Vienna does not prove that the cheap pass made people travel more.** What it proves is that they changed their tickets. The game shows 0 to 5.6 %, scaled by the model.
+
+### 13.2 Tests without an unseen figure
+
+Example `economy2_state_tickets`. No constant was changed after a result.
+
+| Test | Result | |
+|---|---|---|
+| S3 passengers in Vienna for the step of 2012 | +1.5 % (1.0 to 2.8 with the ends of `S`; record -2.4 to +5.6) | passed |
+| S5 year 2024 | -0.003 / +0.035 / +0.023 % (car, railway, other) | passed |
+| S6 no double counting | first run **failed** in six states, by up to 3 %: the renewal rule kept holders for good after several price steps in a row, with and without a national ticket. The part too many now leaves as the tickets run out. After that | passed |
+| S7 repeal | public transport falls in every state; rest after ten years below 0.001 % | passed |
+| S8 earlier law | the same curve | passed |
+| S9 price 0 to 2,500 EUR | monotone and finite; 7.6 million holders at 0 EUR | passed |
+| **S10 known figures, weak** | 7 of 16 off by more than 15 %: Carinthia +15 and -29 %, Upper Austria -18 and -26 %, Styria +16 %, Tyrol +20 %, Vorarlberg +38 % (its price of 2023 is not known) | **failed** |
+
+**S10 shows that Vienna's response is too strong for the other states.** When prices rose in 2025 the model loses holders in Carinthia, Upper Austria and Salzburg, and the record gained them. The larger `S` of the range misses less (5 of 16), and none is right.
+
+A check outside the protocol: in 2011 the holders of yearly passes made 38 % of the journeys in Vienna (Wiener Linien). The rule for the km (`c` of section 10.5) gives 55 %. It was fixed before and stays.
+
+### 13.3 Prediction for S1 and S2 (written before any figure after the steps was read)
+
+Rule: settled before the step, `n` = 3.1 % in Vienna and 0 in Vorarlberg, renewal by season as in the game; ends: all nine pairs of `F` and `S` of 13.1. The prices came from the second agent (12.1).
+
+**S1, Vienna, 1 January 2026.** Yearly pass 365 to 467 EUR; single ticket 2.40 to 3.20, monthly pass 58.70 to 75. The other fares rose even more, so `ln(P / F)` = -0.02, and the model says that Vienna **loses no holders**:
+
+| Passes per adult against 31 December 2025 (867,182) | Middle | Range | Passes if |
+|---|---|---|---|
+| Winter (to February 2026) | +1.1 % | -0.1 to +1.8 | inside the range |
+| Spring | +1.8 % | -0.2 to +2.9 | inside the range |
+| Summer | +2.2 % | -0.2 to +3.5 | +1.1 to +4.4 % |
+| Autumn, end of 2026 | +2.4 % | -0.3 to +3.8 | +1.2 to +4.8 % |
+
+**S2, Vorarlberg, 1 January 2014.** Tyrol 2017 falls out: no open number before the reform was found. Pass for the whole state 592 to 365 EUR, single ticket 1.30 to 1.40; the monthly pass of 2013 was not found and is taken at consumer prices. The model describes tickets for the whole state, so the passes of that kind at the full and the reduced price decide: 5,375 sold in 2013 (3,140 and 2,235), 1.7 % of the adults. **Sold in 2014: +508 % (+280 to +1,313); passes between +254 and +1,016 %.** For information, all yearly passes with those for one or two zones and the additional cards of schools (50,597 in 2013): +170 % (+113 to +293). I expect the second to be far too high, because most of them had other prices.

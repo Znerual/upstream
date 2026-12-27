@@ -90,6 +90,7 @@ pub(super) fn input<'a>(year: i32, season: u32) -> Input<'a> {
         slow: &[],
         warming_k: 0.0,
         ticket: None,
+        state_ticket: &|_| None,
     }
 }
 

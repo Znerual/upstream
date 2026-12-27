@@ -42,6 +42,8 @@ pub struct Cell {
     pub pair: usize,
     pub trips: [f64; 3],
     pub km: [f64; 3],
+    /// Place of the state that both ends lie in, in [`super::state_tickets::StateTickets::areas`]; only with the state tickets.
+    pub area: Option<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -92,6 +94,7 @@ impl Matrix {
                 pair: pairs.binary_search(&p).unwrap(),
                 trips,
                 km,
+                area: None,
             })
             .collect();
         Self { pairs, cells }
@@ -106,6 +109,17 @@ pub struct Prices {
     /// Shares of the daily and of the long travel that pay no fare ([`super::tickets`]); absent from the save without a ticket.
     #[serde(default, skip_serializing_if = "nobody")]
     pub free: [f64; 2],
+    /// The same inside the states, with the holders of their tickets ([`super::state_tickets`]); absent from the save without them.
+    #[serde(default, skip_serializing_if = "no_state")]
+    pub areas: Areas,
+}
+
+/// Values by state and market; a fixed number keeps [`Prices`] a plain value.
+pub type Areas = [[f64; 2]; MOST_AREAS];
+pub const MOST_AREAS: usize = 16;
+
+fn no_state(areas: &Areas) -> bool {
+    areas.iter().all(nobody)
 }
 
 fn nobody(free: &[f64; 2]) -> bool {
@@ -118,6 +132,7 @@ impl Default for Prices {
             fuel: 1.0,
             fare: 1.0,
             free: [0.0; 2],
+            areas: [[0.0; 2]; MOST_AREAS],
         }
     }
 }
@@ -142,7 +157,10 @@ pub fn cost(cell: &Cell, inside: bool, o: &Offer, p: Prices, r: &DemandRules) ->
         let (time, money) = legs[m];
         let free = match m {
             CAR => 0.0,
-            _ => p.free[free_market(cell.market, m)],
+            _ => {
+                let own = cell.area.map_or(p.free, |a| p.areas[usize::from(a)]);
+                own[free_market(cell.market, m)]
+            }
         };
         if time.is_finite() {
             mixed(time, money, free, r.elasticity.get())
