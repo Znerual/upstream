@@ -376,6 +376,14 @@ pub fn government_rules(cfg: &Config) -> Option<GovernmentRules> {
     rules(cfg).map(|r| r.government.get())
 }
 
+/// The fund owes more than the limit up to which a government without the player borrows: it then changes its programme because of the debt
+/// (`agenda::react`), and does not wait for the higher debt at which the budget of the state is in danger.
+pub fn over_the_limit(cfg: &Config, st: &CountryState) -> bool {
+    st.elections.is_some()
+        && rules(cfg)
+            .is_some_and(|r| st.debt_meur > r.government.get().debt_limit * st.gdp_meur_year)
+}
+
 /// A disaster under another government: it falls, and the country votes within a year.
 pub fn government_falls(st: &mut CountryState, events: &mut Vec<Event>) {
     (st.unrest_streak, st.epidemic_streak) = (0, 0);

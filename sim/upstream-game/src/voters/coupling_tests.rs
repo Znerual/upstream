@@ -889,6 +889,30 @@ fn another_government_falls_and_the_run_goes_on() {
     assert_eq!(b.state.unrest_streak, 0);
 }
 
+/// A government in debt beyond its own limit changes its programme: it brings a levy or drops the repeal of one.
+#[test]
+fn a_government_in_debt_changes_its_programme() {
+    let cfg = config();
+    let start = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("nat".into()));
+    let turn = |st: &CountryState| {
+        let s = SeasonSummary::calm(9.0e6);
+        resolve_turn(&cfg, st, &s, &Decisions::default())
+    };
+    // After a turn the output is that of the year.
+    let mut st = turn(&start).state;
+    st.next_election_season = st.season + 14;
+    let limit = office::government_rules(&cfg).unwrap().debt_limit * st.gdp_meur_year;
+    let changed = |debt: f64| {
+        let mut st = st.clone();
+        st.debt_meur = debt;
+        let debt =
+            |e: &Event| matches!(e, Event::ProgrammeChanged { reason, .. } if reason == "debt");
+        turn(&st).events.iter().any(debt)
+    };
+    assert!(!changed(0.5 * limit));
+    assert!(changed(1.5 * limit));
+}
+
 /// A save of round 3 has no office: it loads, and who runs the water is noted at the next turn.
 #[test]
 fn a_save_without_the_office_loads() {
