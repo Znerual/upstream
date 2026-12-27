@@ -1287,6 +1287,14 @@ impl UpstreamActions {
                 d.set("min", p.min);
                 d.set("max", p.max);
                 d.set("default", p.default);
+                // Step of the slider: a price in whole tens.
+                d.set(
+                    "step",
+                    match p.kind {
+                        PolicyKind::NationalTicket => 10.0,
+                        _ => (p.max - p.min) / 40.0,
+                    },
+                );
                 d.set("level", p.level);
                 d.set("choice", &g(&p.choice));
                 let choices: VarArray = p
@@ -1374,6 +1382,7 @@ impl UpstreamActions {
                             | PolicyKind::Renewables
                     ),
                 );
+                d.set("transport", matches!(p.kind, PolicyKind::NationalTicket));
                 // Food and trade (section "Food and trade"): crop choice, irrigation
                 // programme, domestic sourcing, food reserve.
                 d.set(
