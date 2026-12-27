@@ -495,7 +495,7 @@ Example `economy2_state_tickets`. No constant was changed after a result.
 |---|---|---|
 | S3 passengers in Vienna for the step of 2012 | +1.5 % (1.0 to 2.8 with the ends of `S`; record -2.4 to +5.6) | passed |
 | S5 year 2024 | -0.003 / +0.035 / +0.023 % (car, railway, other) | passed |
-| S6 no double counting | first run **failed** in six states, by up to 3 %: the renewal rule kept holders for good after several price steps in a row, with and without a national ticket. The part too many now leaves as the tickets run out. After that | passed |
+| S6 no double counting | first run **failed**, by up to 3.3 % (Tyrol): the renewal rule kept holders for good after several price steps in a row, with and without a national ticket. The part too many now leaves as the tickets run out. After that | passed |
 | S7 repeal | public transport falls in every state; rest after ten years below 0.001 % | passed |
 | S8 earlier law | the same curve | passed |
 | S9 price 0 to 2,500 EUR | monotone and finite; 7.6 million holders at 0 EUR | passed |
@@ -529,10 +529,10 @@ Rule: settled before the step, `n` = 3.1 % in Vienna and 0 in Vorarlberg, renewa
 | S2, for information: all yearly passes | 50,597 and 60,109: +18 % | +170 % | far too strong |
 
 - **S1 stays open and is not counted as a pass.** The base of the published figure is November, and in November and December people bought passes at the old price. The new reduced pass for young people, which came at the same time, took in students from the semester ticket. The figure is spent now; the number at the end of 2026 is not known and can still decide S1.
-- **S2 with S10 says the same:** the response of Vienna does not carry over to other states. Vorarlberg alone would give `S` of about 1, the national ticket 3. Nothing was fitted to these figures; both are spent.
+- **S2 with S10 says the same:** the response of Vienna does not carry over to other states. Vorarlberg alone would give `S` of about 0.9, against 0.575 for Vienna and 2.99 for the national ticket (a rough figure after the test, used nowhere). Nothing was fitted to these figures; both are spent.
 - Sources: state of Vorarlberg, press documents on the report of 2014; Verkehrsverbund Vorarlberg, report 2014; Wiener Linien, press release of early 2026.
 
-**Decision:** `state_tickets.enabled` stays off: S2 and S10 failed and S1 is open. With it on, each state sells too few tickets after a rise of the price and too many after a cut. In Vienna, where `S` comes from, the numbers at the end of 2023 and 2025 fit within 1 %.
+**Decision:** `state_tickets.enabled` stays off: S2 and S10 failed and S1 is open. With it on, each state sells too few tickets after a rise of the price and too many after a cut. In Vienna the numbers at the end of 2023 and 2025 fit within 1 %, but the price did not change in these years, so this says little about the response to the price.
 *Proposal for a next round:* one response for Vienna and another for the other states, with a new unseen test; candidates are the tickets of the states at the end of 2026 (after the price steps of 2026) and Vienna after its step to 483.10 EUR in January 2027.
 
 ### 13.5 Prices by state

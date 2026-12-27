@@ -1220,7 +1220,9 @@ impl Config {
             .policy;
         let own = |p: &PolicyDef| p.kind == PolicyKind::StateTicket && p.state.is_some();
         if !laws.iter().all(own) {
-            return Err("state_tickets.toml: every law needs the kind state_ticket and a state".into());
+            return Err(
+                "state_tickets.toml: every law needs the kind state_ticket and a state".into(),
+            );
         }
         let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
         let on = rules.is_some_and(|r| r.state_tickets.enabled);

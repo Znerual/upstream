@@ -16,9 +16,9 @@ pub mod condition;
 pub mod demand;
 pub mod network;
 pub mod rules;
-pub mod state_tickets;
 #[cfg(test)]
 mod state_ticket_tests;
+pub mod state_tickets;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

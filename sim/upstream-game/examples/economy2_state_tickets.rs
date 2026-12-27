@@ -180,7 +180,9 @@ fn main() -> Result<()> {
         let price = area.recorded(2024, 3);
         let kept = |a: &Area, _: i32, _: u32| (a.state == area.state).then_some(price).flatten();
         let short = |a: &Area, y: i32, _: u32| {
-            (a.state == area.state && y < 2027).then_some(price).flatten()
+            (a.state == area.state && y < 2027)
+                .then_some(price)
+                .flatten()
         };
         let run = |law: Laws| drive(&p, (2024, 2037), &none, law);
         let (a, b, c) = (run(&kept), run(&short), run(&never));

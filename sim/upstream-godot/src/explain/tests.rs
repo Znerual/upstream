@@ -783,6 +783,12 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let texts = page.links.iter().map(|l| l.text.as_str());
     let not_proven = |t: &&str| t.contains("does not prove an effect");
     assert_eq!(texts.filter(not_proven).count(), 1);
+    on.state_tickets.enabled = true;
+    let page = b.travel(&change, &on);
+    assert_eq!(
+        (page.links.len(), page.evidence.len()),
+        (7, evidence.len() + 2)
+    );
     // Without the coupling there is no page.
     assert!(cause(&ctx, "travel").is_none());
 }

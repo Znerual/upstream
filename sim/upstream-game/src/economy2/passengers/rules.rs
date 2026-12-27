@@ -146,7 +146,10 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
         ),
     ];
     let fault = checks.iter().find(|c| !c.0).map(|c| c.1);
-    match fault.or(r.tickets.fault()).or(r.state_tickets.fault(r.tickets.enabled)) {
+    match fault
+        .or(r.tickets.fault())
+        .or(r.state_tickets.fault(r.tickets.enabled))
+    {
         Some(text) => Err(format!("passengers.toml: {text}")),
         None => Ok(r),
     }

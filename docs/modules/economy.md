@@ -340,6 +340,7 @@ Trips by car, railway and other public transport between the nodes of the transp
 | `mod.rs` | one season: `Passengers::season(State, Input) -> Report`; `Passengers::crowding` for the freight |
 | `view.rs` | read-only: all lines after a season, and why the travel differs from the year before |
 | `tickets.rs` | the national ticket: holders, fares and money, and the recorded ticket as the default of the law; only with `[tickets] enabled` |
+| `state_tickets.rs` | the tickets of the nine states inside each state, beside the national ticket; only with `[state_tickets] enabled` |
 
 `Economy2` runs it once a season after the closures of the freight model are known (`Model::travel`). Input: people, jobs and income of the game, closed and slow lines of the freight model, and the warming (`SeasonSummary::line_warming_k`), which moves the number of broken and buckled rails. Output: `Report::passengers`. Nothing in the game depends on it, except output by the reach of a state when `[productivity] enabled` is also set (off as well). `State::passengers` is absent from a save without the coupling.
 
@@ -350,8 +351,9 @@ Trips by car, railway and other public transport between the nodes of the transp
 | `economy_travel_on()` | whether there is something to show |
 | `economy_travel_lines()` | by line: persons, cars or trains and lorries or goods trains a day, share of the capacity in use, `counted` (load from a count, else filled by a rule), `new` (opened after the base year), time now and in the base year, condition, days closed and slow, hours lost; `link` is the place in `economy_transport()` |
 | `economy_travel()` | trips and person-km by car, railway and other public transport, hours lost by cause, trips prevented and changed, value of the loss, goods trains without a path (`without_path`) |
-| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times; with `[tickets] enabled` also `tickets`. Runs a part of the model again, so only for an open page; empty in the first year |
+| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times; with `[tickets] enabled` also `tickets`, with `[state_tickets] enabled` also `state_tickets`. Runs a part of the model again, so only for an open page; empty in the first year |
 | `economy_tickets()` | the national ticket: price in force, holders at the full and at the reduced price, their km, revenue, lost fares, compensation and cost of sales (reported, not booked), railway travel gained and car travel avoided as `low` and `high`, crowded and full lines, `beyond_evidence`. Empty without the switch and without a valid ticket. **No view yet** |
+| `economy_state_tickets()` | one row by state: `state` (code), `law` (id in `policies`), `price` (EUR a year, -1 without the law), `before` (old yearly pass that is sold without the law, -1 where there was none), `holders_k`, `national_k` (thousand persons; nobody is in both), `rail_km`, `transit_km` (bn person-km), `revenue_meur`, `lost_fares_meur`, `compensation_meur` (season, prices of 2020, reported, not booked), `public_gained` and `car_avoided` (bn person-km, each `low` and `high`), `beyond_evidence`. Empty without the switch. **No view yet** |
 
 A view must say:
 
@@ -364,7 +366,12 @@ A view must say:
 
 **National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
 It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.
-Run time: 1.3 ms a season against 0.9 without it. A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024. State tickets are not in the model.
+Run time: 1.3 ms a season against 0.9 without it. A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024.
+
+**State tickets** (`[state_tickets]` in `passengers.toml`, **off**, needs `tickets.enabled`; method, tests and limits: `docs/research/klimaticket.md`, sections 12 and 13). Nine laws in `regions/austria/state_tickets.toml` (`state_ticket_<state>`, kind `StateTicket`, field `state`), each with its price as level like the national ticket. They exist only with the switch.
+Each comes into force by itself in the season of the record (Vienna spring 2012, the others from 2021 on) and follows the recorded prices until the player changes it. Without the law the old yearly pass of the state is sold, where there was one. A ticket counts only on journeys that begin and end in the state.
+**Nobody counts twice:** the share of adults who want any ticket valid in the whole state contains the holders of the national ticket; the state sells the rest.
+A view must say: the record of Vienna does not prove an effect on travel (range 0 to 5.6 %, no single figure); the number of holders outside Vienna reacts too strongly to the price (the test on Vorarlberg 2014 failed: +508 % against +237 %); below 365 EUR no Austrian ticket stands behind the result. Left out: the joint ticket of Vienna, Lower Austria and Burgenland, and free tickets.
 
 **Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 

@@ -59,6 +59,9 @@ impl Builder<'_, '_> {
         if rules.tickets.enabled {
             parts.push(("link.travel_tickets", &c.tickets));
         }
+        if rules.state_tickets.enabled {
+            parts.push(("link.travel_state_tickets", &c.state_tickets));
+        }
         parts.sort_by(|a, b| sum(b.1).abs().total_cmp(&sum(a.1).abs()));
         // The largest part has a full bar: against the whole change, parts of both signs would pass 100 %.
         let most = sum(parts[0].1).abs().max(1e-9);
@@ -98,6 +101,12 @@ impl Builder<'_, '_> {
                 .enabled
                 .then(|| ("evidence.travel_tickets", kind(&rules.tickets.effect))),
         )
+        .chain(rules.state_tickets.enabled.then(|| {
+            (
+                "evidence.travel_state_tickets",
+                kind(&rules.state_tickets.effect),
+            )
+        }))
         .map(|(key, (status, _))| (self.ctx.text(key, &[]), self.ctx.text(status, &[])))
         .collect();
         page

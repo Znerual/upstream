@@ -22,7 +22,9 @@ use super::super::rules::Sourced;
 use super::demand::{self, Areas, CAR, MOST_AREAS, Matrix, Prices, TRAIN, TRANSIT};
 use super::network::Ways;
 use super::rules::PassengerRules;
-use super::tickets::{Holders, Parts, Step, TicketRules, Tickets, free, part_of_holders, recorded, renew};
+use super::tickets::{
+    Holders, Parts, Step, TicketRules, Tickets, free, part_of_holders, recorded, renew,
+};
 use super::{Flow, Input, Passengers, SEASON_DAYS, State};
 use crate::data::{Config, PolicyDef, PolicyKind};
 use crate::state::CountryState;
@@ -47,9 +49,7 @@ impl StateTicketRules {
         } else if self.spread.get() <= 0.0 {
             Some("state_tickets: spread must be positive")
         } else if self.model_effect.get() <= 0.0 || low < 0.0 || low > high {
-            Some(
-                "state_tickets: effect must rise from zero or more, and model_effect be positive",
-            )
+            Some("state_tickets: effect must rise from zero or more, and model_effect be positive")
         } else {
             None
         }
@@ -89,6 +89,9 @@ impl Area {
         })
     }
 }
+
+/// State, people, tickets in force at the end of the base year (both in thousand), old price and recorded prices.
+pub type Row = (u32, f64, f64, Option<f64>, Vec<Step>);
 
 /// Rules with the tables of the package.
 #[derive(Clone, Debug, PartialEq)]
@@ -136,7 +139,10 @@ impl StateTickets {
             let text = p.text(r, before);
             let before = match text.is_empty() {
                 true => None,
-                false => Some(text.parse().map_err(|_| format!("{name}: price {text:?}"))?),
+                false => Some(
+                    text.parse()
+                        .map_err(|_| format!("{name}: price {text:?}"))?,
+                ),
             };
             areas.push((code[r] as u32, people[r], tickets[r], before, record));
         }
@@ -144,12 +150,11 @@ impl StateTickets {
         Self::new(own, national, year, areas).map(Some)
     }
 
-    /// From rows of state, people, tickets in force at the end of the base year (both in thousand), old price and recorded prices.
     pub fn new(
         rules: &StateTicketRules,
         national: &Tickets,
         base_year: i32,
-        rows: Vec<(u32, f64, f64, Option<f64>, Vec<Step>)>,
+        rows: Vec<Row>,
     ) -> Result<Self, String> {
         if rows.len() > MOST_AREAS {
             return Err(format!(
