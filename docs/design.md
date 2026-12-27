@@ -428,7 +428,9 @@ then 19-22):
     Since 2026-12-23 the plants are sized against the simulated mean flows of their units: a campaign without decisions generates
     3.2 % less than the record of 2005-2023, before 15 % more (validation entry 2026-12-23-01).
     Extension (stages 1 to 3 done 2026-12-23, opt-in, off): an hourly electricity balance with wind and solar from the weather of every unit and parks the
-    player builds; a grid of nine regions (stage 4) is only a design note (`docs/modules/power.md`).
+    player builds. A grid of nine regions (stage 4) was tested against the redispatch record and not built (2026-12-27, `docs/modules/power.md`,
+    section 5): fitted on 2019 and 2020 it misses the congested hours of 2021 and 2022 by a factor of 3.6 and 31, because the recorded congestion comes
+    from trade through Austria and from bottlenecks inside states, which the game does not simulate. That one node is enough for the fleet of 2030 is not proven.
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
