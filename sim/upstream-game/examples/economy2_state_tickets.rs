@@ -150,27 +150,27 @@ fn main() -> Result<()> {
     );
 
     let mut good = true;
-    let game = drive(&p, (2012, 2030), &national, &recorded);
-    let alone = drive(&p, (2012, 2030), &none, &recorded);
-    for (i, (a, b)) in game.iter().zip(&alone).enumerate() {
+    let game = drive(&p, (2012, 2040), &national, &recorded);
+    for (i, a) in game.iter().enumerate() {
         for area in &states.areas {
             for n in 0..4 {
-                let (x, y) = (of(&a[n], area.state), of(&b[n], area.state));
+                let x = of(&a[n], area.state);
                 let people = area.people * adults;
                 let all = x.holders + x.national;
                 good &= all <= people * (1.0 + 1e-9);
-                if x.national < y.holders {
-                    // The national ticket takes the place of the other one; what it adds while the old ones run out is counted.
+                if x.national < area.reached * people {
+                    // Who has the national ticket needs no other: of the rest as many want the one of the state as without it.
                     let law = area.wanted(s, area.recorded(2012 + i as i32, n as u32));
-                    if i == 18 {
-                        good &= all <= people * law * (1.0 + 1e-3);
+                    if i == 28 {
+                        let both = x.national * law / area.reached;
+                        good &= all <= (people * law + x.national - both) * (1.0 + 1e-3);
                     }
                 }
             }
         }
     }
     println!(
-        "S6 no double counting, 2012 to 2030, all states: {}",
+        "S6 no double counting, 2012 to 2040, all states: {}",
         verdict(good)
     );
 

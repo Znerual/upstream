@@ -665,7 +665,11 @@ impl Passengers {
             .map(|c| {
                 let ends = self.matrix.pairs[c.pair];
                 let f = demand::growth(c, ends, &people, &jobs, income, &self.rules.demand);
-                [c.trips[CAR] * f, c.trips[TRAIN] * f * after, c.trips[TRANSIT] * f * after]
+                [
+                    c.trips[CAR] * f,
+                    c.trips[TRAIN] * f * after,
+                    c.trips[TRANSIT] * f * after,
+                ]
             })
             .collect()
     }

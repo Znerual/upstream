@@ -378,20 +378,15 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
     Ok(())
 }
 
-/// After-effect of the pandemic: quartiles over the donor countries for 2022, 2023 and 2024 with the train-km elasticities 0.40 and 0.75
-/// (`docs/research/klimaticket.md`, section 11.1).
-const AFTER: [[[f64; 3]; 3]; 2] = [
-    [
-        [0.842, 0.862, 0.939],
-        [0.897, 0.957, 1.033],
-        [0.936, 0.995, 1.024],
-    ],
-    [
-        [0.843, 0.860, 0.953],
-        [0.903, 0.943, 1.028],
-        [0.930, 0.991, 1.025],
-    ],
+/// After-effect of the pandemic for 2022, 2023 and 2024: quartiles over the donor countries against their median, which `history.csv` holds
+/// (`docs/research/klimaticket.md`, section 14.7).
+const AFTER: [[f64; 2]; 3] = [
+    [0.801 / 0.846, 0.926 / 0.846],
+    [0.883 / 0.910, 0.948 / 0.910],
+    [0.918 / 0.941, 0.976 / 0.941],
 ];
+/// Elasticity of railway travel to the train-km with its interval (the same section).
+const TRAINS: [f64; 3] = [0.489, 0.21, 0.75];
 /// Growth of the railway person-km from 2019: Eurostat and the regulator (none for 2022).
 const RECORD: [[f64; 2]; 3] = [[0.0, 0.0], [9.9, 9.0], [12.8, 12.0]];
 /// Elasticity of car-km to the fuel price and part of the train-km elasticity that comes from waiting, both of the model.
@@ -476,13 +471,13 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
                 "settled"
             }
         );
-        let middle = play(0.75, FUEL, 1.0, 0.8, lag)?;
+        let middle = play(TRAINS[0], FUEL, 1.0, 0.8, lag)?;
         let mut ends = Vec::new();
-        for (e, trains) in [0.40, 0.75].into_iter().enumerate() {
+        for trains in [TRAINS[1], TRAINS[2]] {
             for fuel in [0.1, 0.3] {
                 for fare in [0.95, 1.05] {
                     for income in [0.35, 1.0] {
-                        ends.push((e, play(trains, fuel, fare, income, lag)?));
+                        ends.push(play(trains, fuel, fare, income, lag)?);
                     }
                 }
             }
@@ -496,12 +491,12 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
             let mean = records.iter().sum::<f64>() / records.len() as f64;
             let growth = |m: &[f64]| m[i + 1] / m[0];
             let of_all = |g: f64, a: f64, err: f64, r: f64| 100.0 * (r / (g * a * err) - 1.0);
-            let mid = of_all(growth(&middle), AFTER[1][i][1], 1.0, mean);
+            let mid = of_all(growth(&middle), 1.0, 1.0, mean);
             let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
             let (mut least, mut most) = (f64::INFINITY, f64::NEG_INFINITY);
-            for (e, m) in &ends {
+            for m in &ends {
                 (least, most) = (least.min(growth(m)), most.max(growth(m)));
-                for a in [AFTER[*e][i][0], AFTER[*e][i][2]] {
+                for a in AFTER[i] {
                     for err in [1.0 - 0.007 * n, 1.0 + 0.007 * n] {
                         for r in &records {
                             let x = of_all(growth(m), a, err, *r);
@@ -511,12 +506,11 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
                 }
             }
             println!(
-                "{y}: record {:+.1} %; model without tickets {:+.1} % [{:+.1}, {:+.1}]; effect {mid:+.1} % [{low:+.1}, {high:+.1}]; without the after-effect of the pandemic {:+.1} %",
+                "{y}: record {:+.1} %; model without tickets {:+.1} % [{:+.1}, {:+.1}]; effect {mid:+.1} % [{low:+.1}, {high:+.1}]",
                 100.0 * (mean - 1.0),
                 100.0 * (growth(&middle) - 1.0),
                 100.0 * (least - 1.0),
-                100.0 * (most - 1.0),
-                of_all(growth(&middle), 1.0, 1.0, mean)
+                100.0 * (most - 1.0)
             );
         }
     }
@@ -647,13 +641,12 @@ fn tickets(dir: &Path, record: &Path) -> Result<()> {
     let at = |y: i32| &long[(y - 1996) as usize];
     for (i, y) in [(1, 2023), (2, 2024)] {
         let g = km(at(y), 1) / km(at(2019), 1);
-        let a = AFTER[1][i];
-        let (low, high) = (percent(g * a[0], 1.0), percent(g * a[2], 1.0));
+        let (low, high) = (percent(g * AFTER[i][0], 1.0), percent(g * AFTER[i][1], 1.0));
         let [x, z] = RECORD[i];
         println!(
-            "T1d railway 2019 to {y}: {:+.1} %, with the after-effect [{low:+.1}, {high:+.1}] (record {z:+.1} to {x:+.1}): {}",
+            "T1d railway 2019 to {y}: {:+.1} % [{low:+.1}, {high:+.1}] (record {z:+.1} to {x:+.1}, inside and the middle within 5 points): {}",
             percent(g, 1.0),
-            verdict(low <= z && x <= high)
+            verdict(low <= z && x <= high && (percent(g, 1.0) - 0.5 * (x + z)).abs() <= 5.0)
         );
     }
 

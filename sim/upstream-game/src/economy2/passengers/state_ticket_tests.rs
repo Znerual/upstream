@@ -39,8 +39,9 @@ fn small() -> Passengers {
             300.0,
             Some(500.0),
             vec![(2012, 2, 400.0), (2022, 0, 300.0)],
+            0.3,
         ),
-        (2, 500.0, 20.0, None, vec![(2022, 1, 350.0)]),
+        (2, 500.0, 20.0, None, vec![(2022, 1, 350.0)], 0.1),
     ];
     let (rules, national) = (own_rules(), national());
     let states = StateTickets::new(&rules, &national, 2024, rows).unwrap();
@@ -301,12 +302,12 @@ fn bad_rules_are_refused() {
     };
     let on = "[state_tickets]\nenabled = true";
     assert!(bad("[state_tickets]\nenabled = false", on).contains("tickets.enabled"));
-    assert!(bad("spread = { value = 0.575", "spread = { value = 0.0").contains("spread"));
+    assert!(bad("spread = { value = 0.493", "spread = { value = 0.0").contains("spread"));
     let p = StateTickets::new(
         &own_rules(),
         &national(),
         2024,
-        vec![(1, 10.0, 20.0, None, vec![])],
+        vec![(1, 10.0, 20.0, None, vec![], 0.1)],
     );
     assert!(p.is_err());
 }

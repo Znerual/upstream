@@ -20,7 +20,8 @@ history.csv  real prices of fuel and railway travel, and passenger train-km, aga
              flat-rate tickets (docs/research/klimaticket.md, section 10.3); `after`: after-effect of the pandemic on public transport (section 14.7)
 tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
 state_tickets.csv  the same for the ticket of each state
-state_passes.csv   by state: people, tickets in force at the end of the base year, and price of the yearly pass before the ticket of the state
+state_passes.csv   by state: people, tickets in force at the end of the base year, price of the yearly pass before the ticket of the state, and
+             share of public transport in the trips
 """
 
 import argparse
@@ -332,6 +333,10 @@ def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path, mvo
     print(f"{len(found)} of {len(links)} lines at home in the timetable, {sum(r[3] >= LEAST_TRAINS for r in found)} with enough trains")
 
 
+# Share of public transport in the trips of all days by state, 2013/14 (Österreich unterwegs, annex C).
+PUBLIC = {1: 0.068, 2: 0.054, 3: 0.106, 4: 0.077, 5: 0.096, 6: 0.095, 7: 0.098, 8: 0.128, 9: 0.354}
+
+
 def fuel_prices(text: str) -> dict[int, float]:
     """Yearly mean price of petrol and diesel, EUR a litre, from the list of the ÖAMTC; a year may have a footnote mark ("2022**")."""
     rows = re.finditer(r"^\s+((?:19|20)\d\d)\**\s+(\d,\d+)\s+(\d,\d+)", text, re.MULTILINE)
@@ -357,7 +362,7 @@ def state_passes(people: dict[int, float], prices: dict[int, float]) -> list[lis
             year, nominal = PASSES_BEFORE.get(s, (None, None))
             before = "" if year is None else round(nominal / prices[year], 1)
             part = count * people[s] / sum(people[x] for x in states)
-            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or ""])
+            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or "", PUBLIC[s]])
     return sorted(rows)
 
 
@@ -383,7 +388,7 @@ def states(folder: pathlib.Path, out: pathlib.Path) -> None:
     people = {s: (january[s, BASE_YEAR] + january[s, BASE_YEAR + 1]) / 2 for s in STATE_TICKET_STEPS}
     rows = [[s, *r] for s, steps in STATE_TICKET_STEPS.items() for r in ticket_prices(steps, level)]
     write(out / "state_tickets.csv", ["state", "year", "season", "price", "nominal", "status", "source"], rows)
-    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal"], state_passes(people, level))
+    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal", "public"], state_passes(people, level))
 
 
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:

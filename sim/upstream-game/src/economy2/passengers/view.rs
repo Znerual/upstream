@@ -200,7 +200,12 @@ impl Passengers {
             let own = list.iter().find(|x| x.0 == code);
             own.map_or(1.0, |x| x.1)
         };
-        let grown = self.grown(&|c| of(&d.people, c), &|c| of(&d.jobs, c), d.income, d.after);
+        let grown = self.grown(
+            &|c| of(&d.people, c),
+            &|c| of(&d.jobs, c),
+            d.income,
+            d.after,
+        );
         let cost = self.costs(ways, &s.felt, d.prices, d.trains);
         let (trips, _) = self.choice(&grown, &cost, d.trains);
         let mut km = [0.0; 3];
