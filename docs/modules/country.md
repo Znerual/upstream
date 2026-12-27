@@ -134,7 +134,10 @@ Slovak units above the March at Angern, 114 units). The part leaves out the aqui
 conductivity is bounded at 1e-4 m/s, where those links carry a negligible flux (a first Bavarian calibration up to 1e-2
 m/s passed groundwater into the Inn foreland in the whole model). The precipitation corrections of the zones may go down
 to 0.6 (the donors' lower bounds of 0.9 and 1.0 stand for gauge undercatch); since 2026-11-24 the German units run on
-HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land.
+HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land. The Bavarian set is a candidate only: since the
+sets are chosen by the gauges (below) no unit takes it, and its 182 units run on other sets, 163 of them on the two sets of the Inn
+molasse. A new calibration of the zone acts on the country and the game only when the step `sets` is run again
+(validation entry 2026-12-26-15).
 
 Two zones lie in Austria (2026-12-16): the upper Mur above Zeltweg (26 units, 3,348 km2) and the upper Enns above Admont
 (20 units, 2,405 km2), north and south of the Niedere Tauern. There the grid's precipitation less the observed runoff

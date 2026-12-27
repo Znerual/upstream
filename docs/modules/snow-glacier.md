@@ -598,6 +598,11 @@ Result on the country (`docs/validation.md`, "Country glaciers from 1950"), area
 | Held until 1969 | 542 | 376 | 320 | 263 | 223 |
 | Held, factor per glacier (used) | 542 | 450 | 400 | 339 | 291 |
 
+The factors in use must be those of the present weather and donor. Those of 2026-12-16 were not: with the rain day of 2026-12-18, the
+later donor set and the corrected unit temperatures of 2026-12-26 they left 374 km2 in 2015 where the survey has 310. Fitted again: 449,
+400, 339 and 284 km2 in 1998, 2006, 2015 and 2022 (survey 450, 399, 310 and 278; ice inside the outlines of 1969, therefore other
+survey values than in the table above), mean factor by area 1.26 instead of 1.35 (validation entry 2026-12-26-14).
+
 A donor calibrated on this table gains 0.01 to 0.03 KGE in the Oetztal and at Innsbruck but loses ice area and balances after
 1998, so the stored donor stays (validation entry 2026-12-16; recipe in `docs/modules/calibration.md`, "Glacier donor"). The drop
 at Tumpen on the 10 km map is the outlet the gauge is scored at (882 against 786 km2); on the 5 km map, with the right outlet, it
