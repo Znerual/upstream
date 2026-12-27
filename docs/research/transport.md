@@ -1185,7 +1185,7 @@ Checksums of the scripts and numbers (`data/logs/transport-works-2/`, first 16 d
 
 ### Result: failed, nothing is built in the game
 
-Run once on 2026-12-27 after the freeze (commit 03f6b3df); validation entry "Works on sections of the transport lines".
+Run once on 2026-12-27 after the freeze (commit 03f6b3df); validation 2026-12-27-21.
 
 | Rule | Result, test half and even roads | |
 |---|---|---|
