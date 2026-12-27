@@ -1195,7 +1195,7 @@ Whatever comes out, no law is changed in this round, and the winter 2023/24 is s
 
 ## 25. Level 3 too frequent, level 4 on the wrong days: data of winter 2024/25 and protocol fixed before any fit
 
-Status: protocol only. Nothing has been fitted, and no danger level after April 2024 has been looked at.
+Status: protocol accepted by the coordinator on 2026-12-27; fit on Tyrol only, one request for both winters.
 
 ### What is known, from winters that are spent
 
@@ -1291,3 +1291,13 @@ A failed criterion fails the step; without a failure, one that could not be judg
 **How many criteria can be judged.** In the last test six of ten could not. Expected now, from the counts of the ratings and the shares of the spent winters: about 2,700 to 4,300 region days at level 3 or 4 (15 to 24 % of 18,100), so A1 to A5 can all be judged unless the present law has no excess; that would be an answer as well. For level 4, 0.5 to 2.5 % would be 90 to 450 region days; the limit falls from 100 to 60 days, and the second winter is the reserve. No criterion looks at Lower and Upper Austria alone. The lower limit has a price: 60 region days on 4 days are one or two storms, and B1 then rests on them. B2 is there for that reason.
 
 **What to expect.** A can fail at A1, because Tyrol has the smaller part of the excess. If it does, the excess outside Tyrol cannot be corrected without ratings that the licence keeps out of a fit. B is the weaker attempt: its cause is not known, and the delay was seen in one storm.
+
+### Details fixed with the script, before the fit
+
+The protocol leaves these open; `pipeline/avalanche_blind.py` fixes them.
+
+- *Weather.* The package to December 2023, `nodes-2024` from January 2024, `nodes-2026` from 20 May 2024. Units that SPARTACUS covers in part get the height correction of the package: the gradients are those of 1961 to 1990, as in the country build. Units abroad (0.9 % of the release terrain) take the reanalysis, scaled to the nearest unit with SPARTACUS over the years of the new files. The step stops when a unit with SPARTACUS differs from the package in December 2023 by more than 0.01 in any variable, or when more than 1 % of the levels of that month change with the new weather. The fit reads a folder that ends in May 2024.
+- *Fit.* The mean and the standard deviation of the features stay those of the present law. "The added winters" are 2021/22, 2022/23 and 2023/24 to April; Tyrol has no record for 2020/21 in this fit, as before. For a winter left out, the limits and the weights come from the other data only. The present law was fitted to 2020, so all three winters are left out for it as well.
+- *Choice.* Same level and found days are counted over the three winters together. With equal counts the variant named first wins. For step B a variant has to find more days at level 4 than the present law with a share of false alarms that is not higher.
+- *Snowfall of the next day.* The model has no snow in May, so 30 April counts as a day before none.
+- *Test.* The limits of B1 to B3 count the region days that also have a level of the model. B3 needs 30 region days at level 4 in both laws. The blocks of the samples start on 1 November of each season, and a sample draws as many blocks as there are. The law of level 4 does not depend on the other limits, so "B on A" is the same law of level 4 with the first law of A.
