@@ -394,3 +394,47 @@ Decided on 2026-12-27: real politicians by name (owner); how (coordinator), bind
 4. **Persons are a table with sources, not code.**
 
 State: only the candidates for the presidency are in a table (`president.csv`), and the game does not show them. The table of leaders and office holders belongs to the coupling and is not built. The legal and editorial check is in flag 33 of `CREDITS.md`, deferred to the end of the project with the names of companies.
+
+## 15. Third round: camps that enter and vanish, wider ranges. Protocol (fixed before any fit)
+
+Decided by the owner on 2026-12-27: improve the model until it can drive the elections of the game. This round adds what section 13 found missing and changes nothing else.
+
+**Evidence.** Development on the choice set of section 12 only (381 elections of 22 countries, hash `c25bf7471cfec8d7`). Hold-outs A and B are spent: they are reported again and decide nothing. That their ranges failed, and why (section 13), was known when this protocol was written, so a good value there is no evidence.
+
+**The unspent test:** elections to the national parliament after 2023-11-04, the date of the ParlGov copy in use, in the 36 countries of section 12, from the CC0 release of ParlGov. The release cannot be downloaded before the week of 2027-01-04. None of these results is in a table of the project, and none was looked up for this round. The author knows some of them in outline from the news, as anybody does. Austria is left out of the judgement: its election of 2024 was used in the fans of section 13.2. It is reported apart.
+
+**What stays frozen:** the effects, the form and the volatility of `regions/common/voters_panel.toml` (commit `be48ee1c`).
+
+**New parts.** Unit is one of the six camps at one election.
+
+| Part | Form | Causes |
+|---|---|---|
+| Entry of a camp that had no votes at the last election | logistic | logarithm of the mean share of the family abroad (floor 0.5 percent); whether the camp had votes at an earlier election |
+| Size at the entry | normal in the logarithm of the share, one deviation, at most 60 percent | the same two |
+| Exit of a camp that had votes | logistic | logarithm of its last share; logarithm of the number of elections in a row at which it has stood |
+| Volatility of the country (logarithm of its past volatility over the usual one) | added to entry and to exit | each only if it raises the log score with each country left out |
+
+The constants are free; each slope has a prior with mean 0 and deviation 1. An exit removes the camp, an entry takes its share, and the other camps are scaled to the rest, with the chance of section 12.
+
+**Point forecast.** Two candidates: (a) as in section 12, nobody enters or vanishes; (b) a camp with a chance of 50 percent or more to vanish is set to zero, and one with such a chance to enter to its median size. The one with the lower error on the choice set, each country left out; (a) on a tie.
+
+**Range.** The prior deviation `s0` of the chance is estimated from the errors of the camps that stood before and stand now. Three forms: one value; a constant growth per decade; the same and a factor for countries whose first election in the table is of 1989 or later. Earlier errors of a country are taken in units of the `s0` of their own time. Then the grid of section 12 for `k`, `g` and `n`. The lowest mean interval score of the 80 percent range decides, each country left out, over **all six camps** of each election. (Scoring only the camps that had or have votes would reward a model for the outcome.) The 10 and 90 percent quantiles are those of the whole mixture, with its mass at zero.
+
+**Criteria of the test**
+
+| No. | Criterion | Threshold |
+|---|---|---|
+| K1 | Error of section 12 against the better naive rule | at most 0.97 times (the margin of H1) |
+| K2 | Share of results within the 80 percent range, over the camps that had votes before or have them now (as H3, the strict count: a camp that enters counts only when it does) | 70 to 90 percent |
+| K3 | Number of entries | within the central 95 percent of the number that the chances give |
+| K4 | Number of exits | the same |
+
+Reported, without a decision: K2 over all six camps; the range by entry, exit and rest; the log score of the chances against the plain rates of the choice set; the right sign; the share of samples of countries in which the model wins; Austria 2024.
+
+**Judged only with** at least 20 elections of at least 15 countries and 80 counted values. With fewer the result is "not judged", nothing is decided, and the test waits for the next release. It is run once on the first release that meets this. No criterion is changed and nothing is fitted again before.
+
+**Decision.** With K1 to K4 passed, the default of the coupling (`[coupling] elections`) may be turned on. Until then it stays off.
+
+**State elections** (nothing unspent before autumn 2027). The effects stay those of section 12. Entry and exit take the values of the parliaments, with the share of the camp in the nation in the place of the family abroad. The deviation of the chance grows by the same factor per decade as in the parliaments. Reported for 1986 to 2025, spent.
+
+**Third fan.** After the freeze the form is fitted on the choice set and all Austrian elections to 2025, as in section 13.2, and its ranges for Upper Austria and Tyrol 2027 stand beside the two older ones.
