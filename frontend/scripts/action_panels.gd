@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
 const Style := preload("res://scripts/style.gd")
+const Tickets := preload("res://scripts/tickets.gd")
 const Audio := preload("res://scripts/audio.gd")
 const Native := preload("res://scripts/native.gd")
 const Chart := preload("res://scripts/chart.gd")
@@ -83,6 +84,7 @@ var _law_health_anchor: Control  # heading of the Public health section of the l
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
 var _law_energy_anchor: Control  # heading of the Energy and hydropower section of the law window
 var _law_food_anchor: Control  # heading of the Food and trade section of the law window
+var _law_transport_anchor: Control  # heading of the Public transport section of the law window
 var _law_open := {}  # open sections of the law window (key -> bool); water open by default
 var _law_buildings_anchor: Control  # heading of the Towns and buildings section of the law window
 var _preview_col: VBoxContainer
@@ -1091,6 +1093,7 @@ func _fill_law() -> void:
 	_law_land_anchor = null
 	_law_energy_anchor = null
 	_law_food_anchor = null
+	_law_transport_anchor = null
 	for sec in sections:
 		var laws: Array = sec[2]
 		if laws.is_empty():
@@ -1115,6 +1118,7 @@ func _fill_law() -> void:
 			"land": _law_land_anchor = toggle
 			"energy": _law_energy_anchor = toggle
 			"food": _law_food_anchor = toggle
+			"transport": _law_transport_anchor = toggle
 		if not open:
 			continue
 		for p in laws:
@@ -1220,6 +1224,12 @@ func _law_row(p: Dictionary) -> void:
 	_button(buttons, "Preview effect", func():
 		var v: Array = read.call()
 		_clear(_law_preview_box)
+		if p["kind"] == "NationalTicket":
+			# It acts on the travel and not on the water. In opposition the compromise that would pass.
+			var q: Dictionary = api.quote_policy(id, v[0], "")
+			var level: float = q["level"] if q["ok"] else v[0]
+			Tickets.preview(_law_preview_box, api, id, level, api.policy_level_text(id, level))
+			return
 		var result: Dictionary = api.preview_policy(id, v[0], v[1])
 		if result["ok"]:
 			_draw_preview(_law_preview_box, result)
@@ -1437,12 +1447,17 @@ func show_law_buildings() -> void:
 	await _show_law_section("buildings")
 
 
+## Opens the law window scrolled to its Public transport section (UPSTREAM_PANEL=law_transport).
+func show_law_transport() -> void:
+	await _show_law_section("transport")
+
+
 func _show_law_section(section: String) -> void:
 	_law_open[section] = true
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor, "food": _law_food_anchor}
+	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor, "food": _law_food_anchor, "transport": _law_transport_anchor}
 	# Untyped: another window may have opened in the two frames, and the heading is gone with the old one.
 	var anchor = anchors.get(section)
 	if is_instance_valid(anchor):

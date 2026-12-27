@@ -34,7 +34,9 @@ func run(p_cases) -> void:
 	var before = cases._campaign()
 	_check("travel" in economy.tabs(), "no tab")
 	_check(layer.reading == "closures", "the layer does not start with the closures")
-	_check(api.economy_tickets().is_empty(), "a ticket before its law")  # the fixture plays in 1950
+	# The model of the flat-rate tickets is off here (ticket_window_checks.gd has it on): nothing of it shows.
+	_check(api.economy_tickets().is_empty() and not api.economy_tickets_on() and api.economy_ticket_list().is_empty() and api.economy_ticket_lines().is_empty(), "a ticket without its model")
+	_check(not main.explain.has_cause("ticket") and api.policies().all(func(p): return p["id"] != "national_ticket"), "a law or a page on the ticket without its model")
 	_check(api.economy_travel_on() == (OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"), "the switch")
 	if api.economy_travel_on():
 		_accessors(api)
@@ -54,7 +56,7 @@ func _without(api) -> void:
 	_check(not main.explain.has_cause("travel"), "off: a page Why")
 	var body := await _open("off")
 	_check(_words(body).filter(func(w): return Language.text(TravelMap.OFF) == w or TravelMap.OFF == w).size() == 1, "off: the tab does not say so")
-	_check(body.find_child("LossBar", true, false) == null, "off: a chart without figures")
+	_check(body.find_child("LossBar", true, false) == null and body.find_child("TicketPart", true, false) == null, "off: a chart without figures")
 	main.action_panels._close_window()
 	layer.set_enabled(true)
 	for reading in ["load", "condition"]:
@@ -109,6 +111,7 @@ func _tab() -> void:
 			economy._cache["travel_lines"] = {"lines": lines["lines"].map(func(l): return l.merged({"lost_kh": 0.0}, true))}
 		var body := await _open(kind)
 		_check(_rows(body, "travel_mode").size() == 3, kind + ": rows of the ways to travel")
+		_check(body.find_child("TicketPart", true, false) == null, kind + ": a part on the tickets without their model")
 		for text in [Travel.TESTS, Travel.ABROAD]:
 			_check(_says(body, text), kind + ": what is not known")
 		_check(_has(body, "The comparison begins after the first year.") == (kind == "first year"), kind + ": the comparison")

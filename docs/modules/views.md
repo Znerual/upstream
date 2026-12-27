@@ -180,6 +180,8 @@ The layer reads its data through the cache of the Economy window, once a season 
 | Traffic load | persons a day, wider from 5,000, 20,000 and 50,000 | share of the capacity in use: free, dense from 60 %, full from 85 % |
 | Condition | the same for all | good, fair below 65 of 100, worn below 45 |
 
+**Fullest trains.** In a game with the flat-rate tickets the fold "The fullest trains" of the tab "Travel this season" lists the railway lines with the largest share of their seats taken; a click on a line opens the reading "Traffic load" with its figures (`frontend/scripts/tickets.gd`; `economy.md`, section 5e).
+
 - A line whose traffic a rule fills is broken. A line abroad is a thin grey stroke, because its traffic is not known. Red stays with the closures.
 - Under the mouse a line gives its main figure and what is uncertain about it. A click lists all figures, each with its basis: count, timetable, rule, estimate or simulated.
 - A line that opened after the base year shows a range of persons, from half to twice the figure of the model. One of two tests on new lines was far too high (`docs/research/mobility-model.md`).

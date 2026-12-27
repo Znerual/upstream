@@ -161,6 +161,17 @@ market_steps() {
     step market "MARKET OK" env "${economy_game[@]}" "${gd[@]}" res://scripts/market_checks.gd
     rm -rf "$fixture"
 }
+# The national flat-rate ticket (docs/modules/economy.md, section 5e) in the same game, from 2023 with the recorded ticket in force: the tab
+# "Travel this season", the preview in the Law window and the page Why, in English and German.
+ticket_steps() {
+    local fixture
+    fixture="$(mktemp -d)"
+    economy_fixture economy_fixture_ticket "$fixture"
+    step ticket_fixture "ticket fixture" uv run -q --no-project python -I "$here/tools/ticket_fixture.py" "$fixture"
+    step ticket "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MODE=scenario:ticket-check "${gd[@]}" res://scripts/ticket_checks.gd
+    step ticket_language "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MODE=scenario:ticket-check "${gd[@]}" res://scripts/ticket_language_checks.gd
+    rm -rf "$fixture"
+}
 # The accessors of the avalanche danger (docs/modules/avalanche.md): a note on a package without its tables, and levels with invented ones.
 avalanche_steps() {
     local fixture
@@ -184,6 +195,7 @@ game_step() {
 together step audio "AUDIO OK" "${gd[@]}" res://scripts/audio_checks.gd
 together economy_steps
 together market_steps
+together ticket_steps
 together avalanche_steps
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
 # Opponitz one hides; skipped when it has not been exported.

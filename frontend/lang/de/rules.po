@@ -1860,6 +1860,94 @@ msgid "Railway travel gained by the national ticket"
 msgstr "Zusätzlicher Bahnverkehr durch das Klimaticket"
 
 #: regions/common/explain.toml
+msgid "National ticket"
+msgstr "Klimaticket für das ganze Land"
+
+#: regions/common/explain.toml
+msgid "What the national ticket does, and what is known about it"
+msgstr "Was das Klimaticket bewirkt und was man darüber weiß"
+
+#: regions/common/explain.toml
+msgid "The price decides how many people buy the ticket. Who holds it pays no fare for a single ride and travels more, partly instead of driving. The first step has passed a test: after the price rises of 2025 and 2026 the number of tickets at full price fell by 9.0 %, and the prediction was 10.4 %. The number itself is too low in the simulation, by 21 % in July 2025. The second step is not proven: against ten other countries, railway travel in 2023 was 4.1 % higher than without the tickets, but anything from 8.9 % lower to 18.2 % higher fits the record. The simulation therefore gives a range from zero to the upper end. Railway travel also grows too fast in it from 2019 to 2024. That test failed, so the ticket is an optional part of the simulation."
+msgstr "Der Preis entscheidet, wie viele Menschen die Karte kaufen. Wer sie hat, zahlt für die einzelne Fahrt nichts und fährt mehr, zum Teil statt mit dem Auto. Der erste Schritt hat einen Test bestanden: Nach den Preiserhöhungen von 2025 und 2026 sank die Zahl der Karten zum vollen Preis um 9,0 %, vorhergesagt waren 10,4 %. Die Zahl selbst ist in der Simulation zu niedrig, im Juli 2025 um 21 %. Der zweite Schritt ist nicht belegt: Im Vergleich mit zehn anderen Ländern lag der Bahnverkehr 2023 um 4,1 % höher als ohne die Karten, doch zu den Messwerten passt alles von 8,9 % weniger bis 18,2 % mehr. Die Simulation gibt deshalb eine Spanne von null bis zum oberen Ende an. Außerdem wächst der Bahnverkehr in ihr von 2019 bis 2024 zu schnell. Dieser Test ist nicht bestanden, deshalb ist das Klimaticket ein wählbarer Teil der Simulation."
+
+#: regions/common/explain.toml
+msgid "The ticket now costs less than {limit} EUR a year. No Austrian ticket shows what happens at such a price, so these figures lie outside all evidence from Austria."
+msgstr "Die Karte kostet jetzt weniger als {1} EUR im Jahr. Keine österreichische Karte zeigt, was bei einem solchen Preis geschieht, also liegen diese Zahlen außerhalb aller Belege aus Österreich."
+
+#: regions/common/explain.toml
+msgid "{n} EUR a year, in prices of 2020"
+msgstr "{1} EUR im Jahr, in Preisen von 2020"
+
+#: regions/common/explain.toml
+msgid "repealed, the last tickets run out"
+msgstr "aufgehoben, die letzten Karten laufen aus"
+
+#: regions/common/explain.toml
+msgid "{n} thousand people"
+msgstr "{1} Tausend Personen"
+
+#: regions/common/explain.toml
+msgid "{low} to {high} million km"
+msgstr "{1} bis {2} Mio. km"
+
+#: regions/common/explain.toml
+msgid "Price of the ticket"
+msgstr "Preis der Karte"
+
+#: regions/common/explain.toml
+msgid "Railway travel of the holders, most of it without the ticket too"
+msgstr "Bahnverkehr mit der Karte, das meiste davon auch ohne sie"
+
+#: regions/common/explain.toml
+msgid "Railway travel gained this season"
+msgstr "Mehr Bahnverkehr in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Car travel saved this season"
+msgstr "Weniger Autoverkehr in dieser Jahreszeit"
+
+#: regions/common/explain.toml
+msgid "Paid by the holders, without tax"
+msgstr "Erlös aus den Karten, ohne Steuer"
+
+#: regions/common/explain.toml
+msgid "Fares lost on journeys that people would have made anyway"
+msgstr "Entgangene Fahrpreise für Wege, die ohnehin gemacht worden wären"
+
+#: regions/common/explain.toml
+msgid "Compensation to railways and buses for all journeys of the holders (reported, no purse of the game pays it)"
+msgstr "Ausgleich an Bahnen und Busse für alle Wege mit der Karte (nur ausgewiesen, keine Kasse im Spiel zahlt ihn)"
+
+#: regions/common/explain.toml
+msgid "Holders at the price of 2023"
+msgstr "Karten beim Preis von 2023"
+
+#: regions/common/explain.toml
+msgid "How the number of holders follows the price"
+msgstr "Wie die Zahl der Karten dem Preis folgt"
+
+#: regions/common/explain.toml
+msgid "Railway travel gained by the tickets"
+msgstr "Zusätzlicher Bahnverkehr durch die Karten"
+
+#: regions/common/explain.toml
+msgid "Reduced price for young people and seniors"
+msgstr "Ermäßigter Preis für junge und ältere Menschen"
+
+#: regions/common/explain.toml
+msgid "Full trains feel slower"
+msgstr "Volle Züge kommen einem langsamer vor"
+
+#: regions/common/explain.toml
+msgid "Cost of selling a ticket"
+msgstr "Kosten für den Verkauf einer Karte"
+
+#: regions/common/explain.toml
+msgid "Change the price or repeal the ticket"
+msgstr "Preis ändern oder das Klimaticket aufheben"
+
+#: regions/common/explain.toml
 msgid "Danger level 4 in the simulation"
 msgstr "Gefahrenstufe 4 in der Simulation"
 
@@ -3242,10 +3330,6 @@ msgstr "Keine Obergrenze für den Bodenverbrauch"
 #: regions/common/policies.toml
 msgid "Federal target"
 msgstr "Bundesziel"
-
-#: regions/common/policies.toml
-msgid "National ticket"
-msgstr "Klimaticket für das ganze Land"
 
 #: regions/common/policies.toml
 msgid "One ticket for every train, bus and tram in the country, at a fixed price a year. The cheaper it is, the more people hold it. They travel more by train and less by car, and the state pays the railways for the fares they lose. The record does not prove an effect on travel: at the price of 2024 the gain may be anything from zero to 18 % of the railway travel. A cheap ticket without more trains fills the trains. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket."

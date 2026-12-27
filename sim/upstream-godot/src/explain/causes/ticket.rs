@@ -33,13 +33,16 @@ impl Builder<'_, '_> {
             None => self.ctx.text("ticket.repealed", &[]),
         };
         let thousand = |x: f64| self.ctx.text("ticket.thousand", &[("n", &whole(x))]);
-        for (key, value) in [
-            ("figure.ticket_price", price),
-            ("figure.ticket_full", thousand(t.holders[0])),
-            ("figure.ticket_reduced", thousand(t.holders[1])),
+        for (key, value, source) in [
+            ("figure.ticket_price", price, Source::Books),
+            ("figure.ticket_full", thousand(t.holders[0]), Source::Model),
+            (
+                "figure.ticket_reduced",
+                thousand(t.holders[1]),
+                Source::Model,
+            ),
         ] {
-            page.figures
-                .push(self.figure(key, Some(value), Source::Model));
+            page.figures.push(self.figure(key, Some(value), source));
         }
         // Million person-km, and never one figure for what the record leaves open.
         let km = |x: f64| whole(two_digits(1e3 * x));

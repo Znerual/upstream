@@ -102,8 +102,17 @@ fn an_outlook_gives_ranges_from_zero_and_leaves_the_state_alone() {
         assert!(o.compensation > o.lost_fares && o.revenue > 0.0 && o.sales > 0.0);
     }
     assert_eq!((same.crowded, same.full), (1, 0));
-    // A year after the repeal nothing is left of the ticket.
-    assert_eq!(none, Outlook::default());
+    // A year after the repeal nothing is left of the ticket; the trains are counted all the same.
+    let nothing = Outlook {
+        crowded: none.crowded,
+        ..Outlook::default()
+    };
+    assert!(none == nothing && none.crowded <= same.crowded);
+    // The count agrees with that of the season's report.
+    let mut now = s.clone();
+    let report = p.season(&mut now, &from(0)).tickets.unwrap();
+    let crowded = seats_taken(&p, &now).iter().filter(|l| l.0 > 0.6).count();
+    assert_eq!(crowded as u32, report.crowded);
     // An outlook of the same price goes on from the campaign itself.
     assert_eq!(same, at(Some(900.0)));
 }

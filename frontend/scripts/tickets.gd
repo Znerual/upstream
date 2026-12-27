@@ -1,0 +1,277 @@
+extends RefCounted
+## The flat-rate tickets of public transport: a part of the tab "Travel this season" of the Economy window (travel.gd) and the preview of
+## a price in the Law window (action_panels.gd); docs/modules/economy.md, section 5e. Only in a game that runs the model of the tickets.
+## It reads `UpstreamActions.economy_ticket_list` and its neighbours (sim/upstream-godot/src/ticket_api.rs) and changes nothing.
+##
+## The tables have one row for each ticket of the list, so another ticket needs no new layout. The record does not prove an effect on
+## travel: travel gained and saved always stand as "low to high" (`span`), never as one figure.
+
+const Style := preload("res://scripts/style.gd")
+const TransportMap := preload("res://scripts/transport_map.gd")
+const TravelMap := preload("res://scripts/travel_map.gd")
+
+const SEASONS := ["winter", "spring", "summer", "autumn"]
+const LINES := 5
+const NONE := "No flat-rate ticket is in force. You can pass one in the Law window, under Public transport."
+const RECORDED := "%s: in force since %s, as in the record. Its price follows the record until you change it."
+const OWN := "%s: you decided on this price in %d. It holds since %s."
+const REPEALED := "%s: repealed. The last tickets run out within a year."
+const EFFECT := "The record does not prove that the tickets change how people travel. Travel gained and saved are therefore ranges."
+const MONEY := "This money is only reported: no purse of the game pays or receives it."
+const EVIDENCE := "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test; but railway travel from 2019 to 2024 grows too fast in the simulation, which failed that test, so the ticket is an optional part of it."
+const FEWER := "The simulation counts about a fifth fewer holders than there were in July 2025."
+const MARK := "OUTSIDE EVIDENCE"
+const BEYOND := "Below %.0f EUR a year no Austrian ticket shows what happens. These figures lie outside all evidence from Austria: read the direction, not the amount."
+const CROWDED := "Railway lines with more than 60 %% of their seats taken: %d. With every seat taken: %d."
+const FILLS := "A cheaper ticket fills the trains when no more of them run. How many travellers of a single line came with the ticket is not known. The figures are those of a mean day, not of the rush hour. Above 100 % people stand, or the trains there have more seats than the estimate of 350."
+const PREVIEW_BASIS := "Both columns show the third year from now for a law that acts at once, with the people, incomes and trains of today. They rest on the same unknown effect on travel: compare low with low and high with high."
+## Tables: head, width, unit, tooltip.
+const TRAVEL_COLUMNS := [
+	["Price", 78, "EUR a year, prices of 2020", "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."],
+	["Passed", 58, "year", ""],
+	["Holders", 74, "thousand people", ""],
+	["Railway travel gained", 104, "million km a season", "One person who travels one km counts as one km."],
+	["Car travel saved", 104, "million km a season", "One person who travels one km counts as one km."],
+]
+const MONEY_COLUMNS := [
+	["Paid by holders", 104, "million EUR a season", "Without tax, at the prices of 2020."],
+	["Fares lost", 104, "million EUR a season", "Fares for the journeys that the holders would have made without the ticket too."],
+	["Compensation", 104, "million EUR a season", "What railways and buses would get for all journeys of the holders."],
+	["Cost of sales", 104, "million EUR a season", "Selling and running the tickets."],
+]
+
+
+## The part of the tab; nothing in a game without the model of the tickets.
+static func fill(economy, body: Control) -> void:
+	if not economy.api.economy_tickets_on():
+		return
+	var list: Array = economy._read("tickets")["list"]
+	Style.gap(body, Style.SPACE_2)
+	var title: Control = economy._line(body)
+	title.name = "TicketPart"
+	Style.text(title, "Flat-rate tickets", "title").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	economy._why(title, "ticket")
+	if list.is_empty():
+		Style.text(body, NONE, "body", true)
+		_law_link(economy, body)
+		return
+	_table(economy, body, "travel", TRAVEL_COLUMNS, list, _travel_cells)
+	for t in list:
+		if t["beyond_evidence"]:
+			Style.text(body, BEYOND % t["evidence_from"], "body", true).name = "BeyondNote"
+			break
+	for t in list:
+		Style.text(body, since(t), "small", true)
+	Style.text(body, " ".join([EFFECT, EVIDENCE, FEWER]), "small", true)
+	Style.gap(body, Style.SPACE_1)
+	_table(economy, body, "money", MONEY_COLUMNS, list, _money_cells)
+	Style.text(body, MONEY, "small", true)
+	Style.gap(body, Style.SPACE_1)
+	# The seats are those of all travellers, so every ticket reports the same lines.
+	Style.text(body, CROWDED % [list[0]["crowded"], list[0]["full"]], "body", true)
+	var box: Control = economy._fold(body, "fullest_trains", "The fullest trains")
+	if box != null:
+		_lines(economy, box)
+	_law_link(economy, body)
+
+
+static func _law_link(economy, body: Control) -> void:
+	if economy.panels != null:
+		economy._button(economy._line(body), "Change the price in the Law window", func():
+			economy.panels._close_window()
+			economy.panels.show_law_transport(), "LinkLikeButton").name = "ToLaw"
+
+
+static func _table(economy, body: Control, kind: String, columns: Array, list: Array, cells: Callable) -> void:
+	var head: Control = economy._line(body)
+	economy._cell(head, "Ticket" if kind == "travel" else "Money of the season", 0, "small").size_flags_vertical = Control.SIZE_SHRINK_END
+	var units := [["", 0.0]]
+	for c in columns:
+		var l: Label = economy._cell(head, c[0], c[1], "small", c[3])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_vertical = Control.SIZE_SHRINK_END
+		units.append([c[2], c[1]])
+	economy._units(body, units)
+	Style.rule(body, Style.HAIRLINE, Style.INK)
+	for t in list:
+		var row: Control = economy._line(body)
+		row.set_meta("ticket_" + kind, t["id"])
+		economy._cell(row, t["name"], 0)
+		if kind == "travel" and t["beyond_evidence"]:
+			_mark(row)
+		var texts: Array = cells.call(t)
+		for i in columns.size():
+			economy._cell(row, texts[i][0], columns[i][1], "data", texts[i][1])
+		Style.rule(body, Style.HAIRLINE, Style.RULE)
+
+
+static func _travel_cells(t: Dictionary) -> Array:
+	return [
+		[price(t["price"]), ""],
+		[str(t["passed"]) if t.has("passed") else "-", ""],
+		[thousand(t["holders_k"] + t["reduced_k"]), "%s thousand at the full price, %s thousand at the reduced price." % [thousand(t["holders_k"]), thousand(t["reduced_k"])]],
+		[span(t["rail_gained"], 1000.0), "%s %% of the railway travel without the ticket" % span(t["rail_percent"])],
+		[span(t["car_avoided"], 1000.0), "%s %% of the car travel without the ticket" % span(t["car_percent"])],
+	]
+
+
+static func _money_cells(t: Dictionary) -> Array:
+	return ["revenue_meur", "lost_fares_meur", "compensation_meur", "sales_meur"].map(func(k): return [_meur(t[k]), ""])
+
+
+## The mark of a price below every Austrian ticket: what is uncertain is no alarm, so it is ink and not an alert colour.
+static func _mark(parent: Control) -> void:
+	var box := PanelContainer.new()
+	box.name = "TicketMark"
+	var look := Style.ink_box(Color.TRANSPARENT, Style.INK_2, 1.0, Style.InkBox.Edge.ALL, 3)
+	look.content_margin_left = 6
+	look.content_margin_right = 6
+	box.add_theme_stylebox_override("panel", look)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(box)
+	Style.text(box, MARK, "kicker")
+
+
+## Since when a ticket stands as it is.
+static func since(t: Dictionary) -> String:
+	var name: String = t["name"]
+	if t["price"] < 0.0:
+		return REPEALED % name
+	if not t.has("since_year"):
+		return name
+	var season: int = t["since_season"]
+	# A winter counts to the year of its January.
+	var when := "%s %d/%02d" % [SEASONS[0], t["since_year"] - 1, t["since_year"] % 100] if season == 0 else "%s %d" % [SEASONS[season], t["since_year"]]
+	return OWN % [name, t["passed"], when] if t["own"] else RECORDED % [name, when]
+
+
+static func price(eur: float) -> String:
+	return "-" if eur < 0.0 else Style.grouped(eur)
+
+
+static func thousand(k: float) -> String:
+	return "-" if k < 0.05 else "%.1f" % k if k < 10.0 else Style.grouped(k)
+
+
+static func _meur(v: float) -> String:
+	return "-" if v < 0.05 else "%.1f" % v if v < 10.0 else Style.grouped(v)
+
+
+## "0 to 550": both ends with two digits, never one figure.
+static func span(ends: Dictionary, scale := 1.0) -> String:
+	return "%s to %s" % [_two_digits(scale * ends["low"]), _two_digits(scale * ends["high"])]
+
+
+static func _two_digits(v: float) -> String:
+	if absf(v) < 0.05:
+		return "0"
+	if absf(v) < 10.0:
+		return "%.1f" % v
+	var step := pow(10.0, floorf(log(absf(v)) / log(10.0)) - 1.0)
+	return Style.grouped(snappedf(v, step))
+
+
+static func _lines(economy, body: Control) -> void:
+	var list: Array = economy._read("ticket_lines")["lines"].slice(0, LINES)
+	var head: Control = economy._line(body)
+	economy._cell(head, "Railway line", 0, "small")
+	economy._cell(head, "Persons a day", 130, "small")
+	economy._cell(head, "Seats taken", 100, "small", "Of all trains of a mean day, with 350 seats each (an estimate).")
+	Style.rule(body, Style.HAIRLINE, Style.INK)
+	for l in list:
+		var row: Control = economy._line(body)
+		row.set_meta("ticket_line", l["id"])
+		var text: String = TransportMap.link_name(l.merged({"mode": "rail"}))
+		if economy.transport == null or not economy.transport.available():
+			economy._cell(row, text, 0)
+		else:
+			var b: Button = economy._button(row, text, _to_map.bind(economy, l["id"]), "LinkLikeButton")
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.tooltip_text = "Click: show it on the map"
+		if not l["counted"]:
+			economy._cell(row, "without a count", 100, "caption", TravelMap.RULE_LINE)
+		economy._cell(row, TravelMap.persons_text(l), 130, "data", TravelMap.NEW_LINE if l["new"] else "")
+		# A new line has a range of persons, from half to twice the figure, and so of seats.
+		var seats: float = 100.0 * l["taken"]
+		economy._cell(row, "%.0f to %.0f %%" % [0.5 * seats, 2.0 * seats] if l["new"] else "%.0f %%" % seats, 100)
+		Style.rule(body, Style.HAIRLINE, Style.RULE)
+	Style.text(body, FILLS, "small", true)
+
+
+static func _to_map(economy, id: String) -> void:
+	economy.panels._close_window()
+	economy.transport.show_travel(id)
+
+
+# ---------------------------------------------------------------------------------------------
+# The preview in the Law window
+# ---------------------------------------------------------------------------------------------
+
+## What the ticket `id` does at the price `eur` against the law as it is. `text`: the setting as a sentence.
+static func preview(parent: Control, api, id: String, eur: float, text: String) -> void:
+	# The units at the right end keep clear of the scroll bar.
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_right", Style.SPACE_4)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 6)
+	margin.add_child(body)
+	var data: Dictionary = api.economy_ticket_preview(id, eur)
+	if data.is_empty():
+		Style.text(body, "The first figures come with the first season.", "body", true)
+		return
+	var now: Dictionary = data["now"]
+	var then: Dictionary = data["then"]
+	Style.text(body, "What it would do: %s" % text, "title", true)
+	var grid := GridContainer.new()
+	grid.name = "TicketPreview"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
+	grid.add_theme_constant_override("v_separation", 3)
+	body.add_child(grid)
+	for head in ["In the third year", "Law as it is", "With the change", ""]:
+		var l := Style.text(grid, head, "small")
+		if head != "In the third year":
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for r in rows(now, then):
+		Style.text(grid, r[0], "label").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for k in [1, 2]:
+			var value := Style.text(grid, r[k], "data")
+			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			value.custom_minimum_size = Vector2(120, 0)
+		Style.text(grid, r[3], "small")
+	if then["beyond_evidence"]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", Style.SPACE_2)
+		body.add_child(line)
+		_mark(line)
+		Style.text(line, BEYOND % data["evidence_from"], "body", true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Style.text(body, " ".join([EFFECT, PREVIEW_BASIS, MONEY]), "small", true)
+
+
+## Rows of the preview: name, value now, value then, unit.
+static func rows(now: Dictionary, then: Dictionary) -> Array:
+	var row := func(name: String, unit: String, of: Callable) -> Array:
+		return [name, of.call(now), of.call(then), unit]
+	var money := func(key: String) -> Callable:
+		return func(d): return _meur(d[key])
+	# Without a ticket and its last holders there is nothing to gain; every other effect is a range.
+	var effect := func(key: String, scale: float) -> Callable:
+		return func(d): return "-" if d["price"] < 0.0 and d[key]["high"] <= 0.0 else span(d[key], scale)
+	return [
+		row.call("Price", "EUR a year, prices of 2020", func(d): return price(d["price"]) if d["price"] >= 0.0 else "no ticket"),
+		row.call("Holders at the full price", "thousand people", func(d): return thousand(d["holders_k"])),
+		row.call("Holders at the reduced price", "thousand people", func(d): return thousand(d["reduced_k"])),
+		row.call("Railway travel gained", "million km a year", effect.call("rail_gained", 1000.0)),
+		row.call("Railway travel gained, share", "% of it without the ticket", effect.call("rail_percent", 1.0)),
+		row.call("Car travel saved", "million km a year", effect.call("car_avoided", 1000.0)),
+		row.call("Car travel saved, share", "% of it without the ticket", effect.call("car_percent", 1.0)),
+		row.call("Paid by holders", "million EUR a year", money.call("revenue_meur")),
+		row.call("Fares lost", "million EUR a year", money.call("lost_fares_meur")),
+		row.call("Compensation", "million EUR a year", money.call("compensation_meur")),
+		row.call("Cost of sales", "million EUR a year", money.call("sales_meur")),
+		row.call("Trains with more than 60 % of the seats taken", "railway lines", func(d): return str(d["crowded"])),
+		row.call("Trains with every seat taken", "railway lines", func(d): return str(d["full"])),
+	]

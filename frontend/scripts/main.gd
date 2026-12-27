@@ -19,8 +19,8 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
-##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
-##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
+##                          law_health, law_land, law_buildings, law_energy, law_food and law_transport: the law window at its Public health,
+##                          Land, fields and roads, Towns and buildings, Energy and hydropower, Food and trade or Public transport section; energy, food: the
 ##                          Energy and Food windows); economy: the Economy window (only with the economic model on)
 ##                          diplomacy, politics: the windows of these names;
 ##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
@@ -1266,6 +1266,8 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_energy()
 	elif panel == "law_food":
 		action_panels.show_law_food()
+	elif panel == "law_transport":
+		action_panels.show_law_transport()
 	elif panel == "removal":
 		# The open plan with an order besides the works, and the question before a removal.
 		action_panels.api.plan_diplomacy({"kind": "pay", "neighbour": action_panels.api.diplomacy()[0]["id"], "meur": 5.0})

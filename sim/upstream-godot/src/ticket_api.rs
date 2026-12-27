@@ -17,6 +17,7 @@ use upstream_game::economy2::{
     passengers::{
         Input, Passengers, Report, State,
         tickets::{TicketRules, in_force},
+        view::LineView,
     },
 };
 use upstream_game::state::SEASONS_PER_YEAR;
@@ -46,6 +47,16 @@ pub(crate) struct Outlook {
     pub crowded: u32,
     pub full: u32,
     pub beyond_evidence: bool,
+}
+
+/// The open railway lines at home with the share of their seats taken on a mean day, as in the report of a ticket.
+fn seats_taken<'a>(p: &'a Passengers, s: &State) -> Vec<(f64, LineView<'a>)> {
+    let seats = p.rules.supply.seats.get();
+    let lines = p.lines_view(s).into_iter();
+    lines
+        .filter(|l| l.rail && !l.abroad && l.open && l.light > 0.0)
+        .map(|l| (l.persons / (2.0 * l.light * seats), l))
+        .collect()
 }
 
 /// Percent of the travel without the ticket. `km` is the travel with the ticket in the model, `sign` 1 for travel gained and -1 for avoided:
@@ -87,6 +98,8 @@ pub(crate) fn outlook(
 ) -> Option<Outlook> {
     let rules = &p.tickets.as_ref()?.rules;
     let mut s = state.clone();
+    let mut o = Outlook::default();
+    let from_share = p.rules.supply.crowding.value[0];
     let seasons = (0..OUTLOOK_YEARS * SEASONS_PER_YEAR as i32).map(|k| {
         let at = from.season as i32 + k;
         let x = Input {
@@ -96,11 +109,18 @@ pub(crate) fn outlook(
             ticket: price,
             ..from.clone()
         };
-        p.season(&mut s, &x)
+        let r = p.season(&mut s, &x);
+        if k >= (OUTLOOK_YEARS - 1) * SEASONS_PER_YEAR as i32 {
+            // Also without a ticket, so that both columns can be compared.
+            let taken = seats_taken(p, &s);
+            let above = |share: f64| taken.iter().filter(|l| l.0 > share).count() as u32;
+            o.crowded = o.crowded.max(above(from_share));
+            o.full = o.full.max(above(1.0));
+        }
+        r
     });
     let all: Vec<Report> = seasons.collect();
     let last = &all[all.len() - YEAR..];
-    let mut o = Outlook::default();
     for t in last.iter().filter_map(|r| r.tickets.as_ref()) {
         for k in 0..2 {
             o.holders[k] += t.holders[k] / YEAR as f64;
@@ -111,8 +131,6 @@ pub(crate) fn outlook(
         o.lost_fares += t.lost_fares;
         o.compensation += t.compensation;
         o.sales += t.sales;
-        o.crowded = o.crowded.max(t.crowded);
-        o.full = o.full.max(t.full);
         o.beyond_evidence |= t.beyond_evidence;
     }
     [o.rail_percent, o.car_percent] = shares(last, rules);
@@ -298,14 +316,8 @@ impl UpstreamActions {
         let (Some(s), Some(t)) = (own.and_then(|e| e.passengers.as_ref()), transport) else {
             return out;
         };
-        let supply = &p.rules.supply;
         let nodes = &t.transport.graph.nodes;
-        let mut lines: Vec<_> = p
-            .lines_view(s)
-            .into_iter()
-            .filter(|l| l.rail && !l.abroad && l.open && l.light > 0.0)
-            .map(|l| (l.persons / (2.0 * l.light * supply.seats.get()), l))
-            .collect();
+        let mut lines = seats_taken(p, s);
         lines.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (taken, l) in lines {
             let mut d = VarDictionary::new();
@@ -316,7 +328,7 @@ impl UpstreamActions {
             d.set("persons", l.persons);
             d.set("counted", l.counted);
             d.set("new", l.new);
-            d.set("crowded", taken > supply.crowding.value[0]);
+            d.set("crowded", taken > p.rules.supply.crowding.value[0]);
             out.push(&d);
         }
         out
@@ -324,12 +336,13 @@ impl UpstreamActions {
 
     /// The outlook of a price of the ticket `id` before the law is passed (EUR a year in prices of 2020; the default of the law or more means no
     /// ticket): `now` with the law as it is and `then` with the price, each with `price` (-1 without a ticket), holders, money and ranges as in
-    /// `economy_ticket_list` but for a whole year, and `years`: the figures are those of the last of so many years. Empty without the model,
+    /// `economy_ticket_list` but for a whole year, `years` (the figures are those of the last of so many
+    /// years) and `evidence_from` as in the list. Empty without the model,
     /// before the first season and for another law. It runs the travel of 24 seasons: ask on a click.
     #[func]
     fn economy_ticket_preview(&self, id: GString, price: f64) -> VarDictionary {
         let mut d = VarDictionary::new();
-        let Some((c, _)) = self.ticket_model() else {
+        let Some((c, p)) = self.ticket_model() else {
             return d;
         };
         let laws = &c.config().policies;
@@ -344,6 +357,11 @@ impl UpstreamActions {
             return d;
         };
         d.set("years", OUTLOOK_YEARS);
+        let rules = p.tickets.as_ref().map(|t| &t.rules);
+        d.set(
+            "evidence_from",
+            rules.map_or(0.0, |r| r.evidence_from.get()),
+        );
         d.set("now", &outlook_dict(&a, in_force(c.config(), c.state())));
         d.set("then", &outlook_dict(&b, then));
         d
