@@ -30,7 +30,7 @@ use rules::{Election, Fitted, Voters};
 
 /// Mixed into the seed of the campaign.
 const STREAM: u64 = 0x0E1E_C710_2026_1227;
-const PER: i32 = SEASONS_PER_YEAR as i32;
+pub const PER: i32 = SEASONS_PER_YEAR as i32;
 
 /// The support in an area since its last election.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -115,7 +115,7 @@ pub fn quarter((year, month): (i32, u32)) -> i32 {
 }
 
 /// Last month of a quarter.
-fn date(quarter: i32) -> (i32, u32) {
+pub fn date(quarter: i32) -> (i32, u32) {
     (
         quarter.div_euclid(PER),
         3 * quarter.rem_euclid(PER) as u32 + 3,

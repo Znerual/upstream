@@ -89,7 +89,7 @@ pub fn holder<'a>(v: &'a Voters, office: Office, at: (i32, u32)) -> Option<&'a P
 pub const INVENTED: &[(&str, &str)] = &[
     (
         "split",
-        "{count} deputies leave the {party} and found a new party, {list}.",
+        "{count} deputies leave {party} and found a new party, {list}.",
     ),
     (
         "founded",

@@ -43,6 +43,8 @@ const LAST_YEAR: f64 = 2023.0;
 /// drawn before the forecast stands.
 const LARGEST_MOVE: f64 = 0.45;
 const AGAIN: u32 = 20;
+/// Draws for the chances that the start of a campaign shows.
+const TRIES: u64 = 400;
 /// First state elections in the errors of the states, as in the estimate.
 const STATES_FROM: i32 = 1986;
 
@@ -685,15 +687,13 @@ pub fn water(t: &Tables, approval: f64) -> f64 {
     t.rules.water.get() * (approval - 50.0) / 50.0
 }
 
-/// Puts the elections of a new campaign on the model: the state from the record, the seats of the last election before the start, the
-/// government in office and the player's party in it. Call it after `politics::start`.
-pub fn begin(
-    cfg: &Config,
-    st: &mut CountryState,
+/// The state at the start of a campaign at the quarter `now`, the seats of the last election before it, and the recorded government.
+fn fresh(
+    e: &Engine,
+    now: i32,
     seed: u64,
     choice: &Choice,
-) -> Result<(), String> {
-    let e = engine(cfg).ok_or("no tables of the parties")?;
+) -> Result<(State, Vec<u32>, Government), String> {
     let (v, t) = (e.v, e.t);
     let taken: Vec<&str> = v
         .country
@@ -702,7 +702,6 @@ pub fn begin(
         .flat_map(|p| [p.short.as_str(), p.name.as_str()])
         .collect();
     choice.check(&taken)?;
-    let now = at(st, st.season);
     let mut rng = seed ^ STREAM.rotate_left(29);
     rng::next_u64(&mut rng);
     let tracks = (0..v.areas.len())
@@ -711,7 +710,6 @@ pub fn begin(
         .ok_or("the campaign starts before the first election of the record")?;
     let recorded = tracks[0].government.clone();
     let mut s = State {
-        rng: 0,
         chamber: e.chamber(tracks[0].last),
         tide: v.tide_at(date(now)),
         president: Some(president::start(v, now)),
@@ -740,9 +738,9 @@ pub fn begin(
                 .get((rng::next_f64(&mut rng) * parts.len() as f64) as usize)
                 .ok_or("splits.csv: no split")?;
             let club = seats[from];
-            let count = ((part * f64::from(club)).round() as u32).clamp(1, club.max(2) - 1);
-            seats[from] -= count.min(club);
-            seats[OWN] = count.min(club);
+            let count = ((part * f64::from(club)).round() as u32).clamp(1, club);
+            seats[from] -= count;
+            seats[OWN] = count;
             s.party = OWN;
             s.own = Some(Own {
                 origin: Some(from),
@@ -759,12 +757,78 @@ pub fn begin(
         o.name = name.to_string();
     }
     s.rng = rng;
+    Ok((s, seats, recorded))
+}
+
+/// Puts the elections of a new campaign on the model: the state from the record, the seats of the last election before the start, the
+/// government in office and the player's party in it. Call it after `politics::start`.
+pub fn begin(
+    cfg: &Config,
+    st: &mut CountryState,
+    seed: u64,
+    choice: &Choice,
+) -> Result<(), String> {
+    let e = engine(cfg).ok_or("no tables of the parties")?;
+    let (s, seats, recorded) = fresh(&e, at(st, st.season), seed, choice)?;
     let next = s.tracks[0].next;
     st.next_election_season = (next - at(st, 0)).max(st.season as i32 + 1) as u32;
     let list = seat_list(&s, &seats);
     st.elections = Some(Box::new(s));
     crate::politics::formation::in_office(cfg, st, list, &recorded);
     Ok(())
+}
+
+/// A party that the player can lead or leave at the start of a campaign.
+pub struct Standing {
+    pub camp: usize,
+    /// Share of all votes and seats at the last election.
+    pub share: f64,
+    pub seats: u32,
+    pub governs: bool,
+    /// Who leads it in the record.
+    pub leader: Option<String>,
+    /// Chance that a split from it wins seats at its first election.
+    pub split: f64,
+}
+
+/// What the player can choose at the quarter `now`, by seats, and the chance of a party from outside to win seats at its first election.
+pub fn standings(cfg: &Config, now: i32) -> Result<(Vec<Standing>, f64), String> {
+    let e = engine(cfg).ok_or("no tables of the parties")?;
+    let (s, seats, g) = fresh(&e, now, 0, &Choice::Government)?;
+    let shares = s.nation();
+    let chance = |choice: Choice| -> Result<f64, String> {
+        let mut hits = 0;
+        for k in 0..TRIES {
+            let (mut s, _, _) = fresh(&e, now, k, &choice)?;
+            let due = s.tracks[0].next;
+            let mut rng = s.rng;
+            (now..due).for_each(|q| e.world(&mut s, q, &mut rng));
+            let r = e.national(&s, &g, due, 0.0, &mut rng);
+            hits += u64::from(e.seats(0, e.chamber(due), &r.votes)[OWN] > 0);
+        }
+        Ok(hits as f64 / TRIES as f64)
+    };
+    // The name is not used.
+    let name = || "x".to_string();
+    let mut out = Vec::new();
+    for camp in by_size(&shares, &seats)
+        .into_iter()
+        .filter(|i| *i < SIX && seats[*i] > 0)
+    {
+        let leader = persons::holder(e.v, persons::Office::Leader(camp), date(now));
+        out.push(Standing {
+            camp,
+            share: shares[camp],
+            seats: seats[camp],
+            governs: g.head == camp || g.partners.contains(&camp),
+            leader: leader.map(|p| p.name.clone()),
+            split: chance(Choice::Split {
+                origin: CAMPS[camp].into(),
+                name: name(),
+            })?,
+        });
+    }
+    Ok((out, chance(Choice::Outside { name: name() })?))
 }
 
 /// Seats by id for `Politics::seats`; the lists without a seat are left out, but not the player's.

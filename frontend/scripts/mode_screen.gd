@@ -14,6 +14,9 @@ extends VBoxContainer
 ##       runs; with UPSTREAM_SCREENSHOT the screen is saved and the game quits
 
 const Style := preload("res://scripts/style.gd")
+const PartyChoice := preload("res://scripts/party_choice.gd")
+const Native := preload("res://scripts/native.gd")
+const Actions := preload("res://scripts/actions.gd")
 const ENV_VAR := "UPSTREAM_MODE"
 const PAGES := [["campaign", "Campaign"], ["scenario", "Scenarios"], ["sandbox", "Sandbox"]]
 const PAGE_SIZE := Vector2(980, 440)
@@ -33,6 +36,8 @@ var _scenario := ""
 var _levers := {}
 var _simple := false  # simple elections, for campaigns and scenarios
 var _economy := true  # the economic model, for every mode
+var _party := {}  # the player's party (party_choice.gd)
+var _party_row: PartyChoice
 
 
 ## The choice of the environment: {} for none or for `ask`.
@@ -41,7 +46,9 @@ static func from_env() -> Dictionary:
 	var value := parts[1] if parts.size() > 1 else ""
 	match parts[0]:
 		"campaign":
-			return {"mode": "campaign", "end_year": int(value)}
+			var run := {"mode": "campaign", "end_year": int(value)}
+			run.merge(PartyChoice.from_env())
+			return run
 		"scenario":
 			return {"mode": "scenario", "scenario": value}
 		"sandbox":
@@ -97,6 +104,8 @@ func show_page(id: String) -> void:
 
 
 func _choose(setup_dict: Dictionary) -> void:
+	if setup_dict.is_empty():
+		return
 	setup_dict["economy"] = _economy
 	chosen.emit(setup_dict)
 
@@ -135,14 +144,40 @@ func _campaign() -> void:
 		Style.text(text, "%d to %d" % [_info["first_year"], c["end_year"]], "title")
 		Style.text(text, "%d seasons. %s" % [(c["end_year"] - _info["first_year"] + 1) * 4 - 1, c["note"]], "small", true)
 		var year: int = c["end_year"]
-		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year, "simple_elections": _simple}, i == 0)
+		_play_button(row, "Play", func(): return _with_party({"mode": "campaign", "end_year": year, "simple_elections": _simple}), i == 0)
+	_party_choice(_page)
 	_simple_switch(_page)
 	_economy_switch(_page)
 
 
+## The player's party, where the elections have real ones.
+func _party_choice(parent: Control) -> void:
+	_party_row = null
+	if _info.get("parties", {}).get("parties", []).is_empty():
+		return
+	_party_row = PartyChoice.new()
+	_party_row.setup(_info["parties"], _party)
+	_party_row.visible = not _simple
+	parent.add_child(_party_row)
+
+
+## The run with the chosen party; {} when the party cannot stand.
+func _with_party(run: Dictionary) -> Dictionary:
+	if _party_row == null or _simple:
+		return run
+	var choice := _party_row.choice()
+	if not _party_row.accept(Native.make("UpstreamActions").party_refused(Actions.regions_dir(), Actions.region(), choice["party"], choice["party_name"])):
+		return {}
+	run.merge(choice)
+	return run
+
+
 ## The switch for simple elections, off by default.
 func _simple_switch(parent: Control) -> void:
-	_switch(parent, "SimpleElections", SIMPLE_TEXT, SIMPLE_NOTE, _simple, func(on): _simple = on)
+	_switch(parent, "SimpleElections", SIMPLE_TEXT, SIMPLE_NOTE, _simple, func(on):
+		_simple = on
+		if is_instance_valid(_party_row):
+			_party_row.visible = not on)
 
 
 ## The switch for the economic model, on by default. Without the tables of the map it is off and says why; a region

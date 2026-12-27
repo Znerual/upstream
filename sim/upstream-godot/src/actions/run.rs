@@ -409,7 +409,7 @@ impl Campaign {
             self.set_levers(game, &setup.levers);
         }
         self.begin_politics();
-        Ok(())
+        self.begin_elections()
     }
 
     /// Grants every node whose first real year is `until` at the latest.
@@ -500,6 +500,7 @@ impl Campaign {
         // Without loss there is no opposition either, and no camps.
         self.state.opposition_since = None;
         self.state.politics = upstream_game::politics::Politics::default();
+        self.state.elections = None;
         self.plan_politics.clear();
         Ok(())
     }

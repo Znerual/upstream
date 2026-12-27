@@ -323,6 +323,42 @@ msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} verhängt Handelssankt
 msgid "river status"
 msgstr "Zustand der Flüsse"
 
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "{} (your party)"
+msgstr "{1} (deine Partei)"
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "second"
+msgstr "zweiten"
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "first"
+msgstr "ersten"
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "Election of the Federal President: {name} wins the {round} round with {percent:.1} percent."
+msgstr "Bundespräsidentenwahl: {1} gewinnt im {2} Wahlgang mit {3} Prozent."
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "Election of the Federal President: the President in office wins the {round} round with {percent:.1} percent."
+msgstr "Bundespräsidentenwahl: Der amtierende Bundespräsident gewinnt im {1} Wahlgang mit {2} Prozent."
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "Election of the Federal President: an independent candidate wins the {round} round with {percent:.1} percent."
+msgstr "Bundespräsidentenwahl: Eine unabhängige Kandidatur gewinnt im {1} Wahlgang mit {2} Prozent."
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "Election of the Federal President: the candidate of {party} wins the {round} round with {percent:.1} percent."
+msgstr "Bundespräsidentenwahl: Die Kandidatur der Partei {1} gewinnt im {2} Wahlgang mit {3} Prozent."
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "National Council election: {party} is the largest party with {percent:.1} percent and {seats} of {all} seats."
+msgstr "Nationalratswahl: Stärkste Partei ist {1} mit {2} Prozent und {3} von {4} Mandaten."
+
+#: sim/upstream-godot/src/actions/elections.rs
+msgid "State election in {area}: {party} is the largest party with {percent:.1} percent."
+msgstr "Landtagswahl in {1}: Stärkste Partei ist {2} mit {3} Prozent."
+
 #: sim/upstream-godot/src/actions/enforcement.rs
 msgid "this law needs no enforcement: everyone it names takes part"
 msgstr "dieses Gesetz braucht keinen Vollzug: Alle Betroffenen machen mit"
@@ -4450,6 +4486,38 @@ msgstr "kein Gipfel ist offen"
 #: sim/upstream-game/src/turn.rs
 msgid "sanction by {}"
 msgstr "Sanktion von {1|Slovakia=der Slowakei|Switzerland=der Schweiz}"
+
+#: sim/upstream-game/src/voters/coupling.rs
+msgid "the campaign starts before the first election of the record"
+msgstr "Die Kampagne beginnt vor der ersten Wahl der Aufzeichnung"
+
+#: sim/upstream-game/src/voters/coupling.rs
+msgid "{id} has no seats in parliament"
+msgstr "{1} hat keine Mandate im Parlament"
+
+#: sim/upstream-game/src/voters/coupling.rs
+msgid "no tables of the parties"
+msgstr "Es fehlen die Tabellen der Parteien"
+
+#: sim/upstream-game/src/voters/founding.rs
+msgid "the new party needs a name"
+msgstr "Die neue Partei braucht einen Namen"
+
+#: sim/upstream-game/src/voters/founding.rs
+msgid "the name of the party has more than {LONGEST} letters"
+msgstr "Der Name der Partei hat mehr als {1} Zeichen"
+
+#: sim/upstream-game/src/voters/founding.rs
+msgid "a real party has this name"
+msgstr "Eine echte Partei trägt diesen Namen"
+
+#: sim/upstream-game/src/voters/persons.rs
+msgid "{count} deputies leave {party} and found a new party, {list}."
+msgstr "{1} Abgeordnete verlassen ihre Partei ({2}) und gründen eine neue: {3}."
+
+#: sim/upstream-game/src/voters/persons.rs
+msgid "A new party, {list}, is founded outside parliament."
+msgstr "Außerhalb des Parlaments wird eine neue Partei gegründet: {1}."
 
 #: sim/upstream-game/src/world_events.rs
 msgid "approval points"

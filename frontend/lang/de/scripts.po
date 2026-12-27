@@ -2839,6 +2839,54 @@ msgstr "Fehlendes Wasser kostete in dieser Jahreszeit {1} Mio. EUR Wertschöpfun
 msgid "By state"
 msgstr "Nach Bundesland"
 
+#: frontend/scripts/election_result.gd
+msgid "National Council election {year}"
+msgstr "Nationalratswahl {1}"
+
+#: frontend/scripts/election_result.gd
+msgid "Party"
+msgstr "Partei"
+
+#: frontend/scripts/election_result.gd
+msgid "Votes"
+msgstr "Stimmen"
+
+#: frontend/scripts/election_result.gd
+msgid "Seats"
+msgstr "Mandate"
+
+#: frontend/scripts/election_result.gd
+msgid "Small lists"
+msgstr "Kleine Listen"
+
+#: frontend/scripts/election_result.gd
+msgid "Your water policy moved {party} by {n} points. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance."
+msgstr "Deine Wasserpolitik hat {1} um {2} Prozentpunkte bewegt. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
+
+#: frontend/scripts/election_result.gd
+msgid "The next election"
+msgstr "Die nächste Wahl"
+
+#: frontend/scripts/election_result.gd
+msgid "{party} leads the next government in {p} of 100 cases. The bars show where 80 of 100 results of the model lie. This is a spread and no poll."
+msgstr "{1} führt die nächste Regierung in {2} von 100 Fällen an. Die Balken zeigen, wo 80 von 100 Ergebnissen des Modells liegen. Das ist eine Streuung und keine Umfrage."
+
+#: frontend/scripts/election_result.gd
+msgid "{a} to {b} %"
+msgstr "{1} bis {2} %"
+
+#: frontend/scripts/election_result.gd
+msgid "Federal President"
+msgstr "Bundespräsident"
+
+#: frontend/scripts/election_result.gd
+msgid "The next election is in {year}."
+msgstr "Die nächste Wahl ist {1}."
+
+#: frontend/scripts/election_result.gd
+msgid "This part of the model could not be judged: the record has only four second rounds."
+msgstr "Dieser Teil des Modells ließ sich nicht beurteilen: Die Aufzeichnung enthält nur vier Stichwahlen."
+
 #: frontend/scripts/energy.gd
 msgid "Power plants emitted %.2f Mt CO2"
 msgstr "Kraftwerke stießen {1} Mio. t CO2 aus"
@@ -5310,6 +5358,66 @@ msgstr "Ausblenden"
 #: frontend/scripts/panel_parts.gd
 msgid "The Escape key does the same."
 msgstr "Die Taste Esc bewirkt dasselbe."
+
+#: frontend/scripts/party_choice.gd
+msgid "Your party"
+msgstr "Deine Partei"
+
+#: frontend/scripts/party_choice.gd
+msgid "%s, %d seats, in government"
+msgstr "{1}, {2} Mandate, in der Regierung"
+
+#: frontend/scripts/party_choice.gd
+msgid "%s, %d seats, in opposition"
+msgstr "{1}, {2} Mandate, in der Opposition"
+
+#: frontend/scripts/party_choice.gd
+msgid "New party, split from %s"
+msgstr "Neue Partei, Abspaltung von: {1}"
+
+#: frontend/scripts/party_choice.gd
+msgid "New party, founded outside parliament"
+msgstr "Neue Partei, außerhalb des Parlaments gegründet"
+
+#: frontend/scripts/party_choice.gd
+msgid "Name of the party"
+msgstr "Name der Partei"
+
+#: frontend/scripts/party_choice.gd
+msgid "You begin in opposition without a seat. The chance to win seats at the first election is %s, as the record has it: there is no bonus for you."
+msgstr "Du beginnst in der Opposition und ohne Mandat. Die Chance auf Mandate bei der ersten Wahl beträgt {1}, so wie in der Aufzeichnung: Einen Bonus bekommst du nicht."
+
+#: frontend/scripts/party_choice.gd
+msgid "Some deputies of %s leave the party with you, and you begin in opposition. The chance to win seats at the first election is %s, as after the splits of the record."
+msgstr "Einige Abgeordnete verlassen mit dir ihre Partei ({1}), und du beginnst in der Opposition. Die Chance auf Mandate bei der ersten Wahl beträgt {2}, so wie nach den Abspaltungen der Aufzeichnung."
+
+#: frontend/scripts/party_choice.gd
+msgid "%s: %.1f percent at the last election."
+msgstr "{1}: {2} Prozent bei der letzten Wahl."
+
+#: frontend/scripts/party_choice.gd
+msgid "%s: %.1f percent at the last election, led by %s."
+msgstr "{1}: {2} Prozent bei der letzten Wahl, an der Spitze: {3}."
+
+#: frontend/scripts/party_choice.gd
+msgid "You begin in government."
+msgstr "Du beginnst in der Regierung."
+
+#: frontend/scripts/party_choice.gd
+msgid "You begin in opposition: your laws need motions that the government adopts."
+msgstr "Du beginnst in der Opposition: Deine Gesetze brauchen Anträge, die die Regierung übernimmt."
+
+#: frontend/scripts/party_choice.gd
+msgid "below 1 percent"
+msgstr "unter 1 Prozent"
+
+#: frontend/scripts/party_choice.gd
+msgid "%.0f percent"
+msgstr "{1} Prozent"
+
+#: frontend/scripts/party_choice.gd
+msgid "This does not work: %s."
+msgstr "Das geht nicht: {1}."
 
 #: frontend/scripts/politics.gd
 msgid "This run has simple elections: no camps, no programmes and no coalitions. After a lost election laws pass only by motions (window Law)."
