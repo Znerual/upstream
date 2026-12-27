@@ -182,6 +182,9 @@ pub struct PoliticsTables {
     pub coalition: CoalitionRules,
     pub junior: JuniorRules,
     pub text: BTreeMap<String, String>,
+    /// Real parties with their positions (`politics/positions.toml` of the region), for elections by the voter model.
+    #[serde(skip)]
+    pub parties: Vec<CampDef>,
 }
 
 impl PoliticsTables {
@@ -190,7 +193,17 @@ impl PoliticsTables {
     }
 
     pub fn camp(&self, id: &str) -> Option<&CampDef> {
-        self.camp.iter().find(|c| c.id == id)
+        let mut all = self.camp.iter().chain(&self.parties);
+        all.find(|c| c.id == id)
+    }
+
+    /// The camps or parties of a campaign.
+    pub fn sitting(&self, st: &crate::state::CountryState) -> &[CampDef] {
+        if st.elections.is_some() {
+            &self.parties
+        } else {
+            &self.camp
+        }
     }
 
     /// Faults of the tables against the groups and laws of `cfg`.
@@ -215,16 +228,19 @@ impl PoliticsTables {
         if self.camp.is_empty() || self.camp.iter().any(|c| c.id == super::PLAYER) {
             errs.push("politics: needs camps, none with the id of the player's".into());
         }
-        for g in self.camp.iter().flat_map(|c| &c.groups) {
+        let every = || self.camp.iter().chain(&self.parties);
+        for g in every().flat_map(|c| &c.groups) {
             if cfg.group(&g.group).is_none() {
                 errs.push(format!("politics: unknown group {}", g.group));
             }
         }
-        for g in &cfg.groups {
-            let all = self.camp.iter().flat_map(|c| &c.groups);
-            let sum: f64 = all.filter(|x| x.group == g.id).map(|x| x.share).sum();
-            if (sum - 1.0).abs() > 1e-9 {
-                errs.push(format!("politics: the camps take {sum} of group {}", g.id));
+        for set in [&self.camp, &self.parties] {
+            for g in cfg.groups.iter().filter(|_| !set.is_empty()) {
+                let all = set.iter().flat_map(|c| &c.groups);
+                let sum: f64 = all.filter(|x| x.group == g.id).map(|x| x.share).sum();
+                if (sum - 1.0).abs() > 1e-9 {
+                    errs.push(format!("politics: the camps take {sum} of group {}", g.id));
+                }
             }
         }
         let events = self

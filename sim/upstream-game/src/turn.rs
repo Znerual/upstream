@@ -27,12 +27,13 @@ use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
 use crate::mandatory::{self, FloodDamage, GrantStep};
 use crate::opposition::{self, Ask};
 use crate::policy::{self, SimInputs};
-use crate::politics::{self, PoliticsAction, Role, agenda, coalition};
+use crate::politics::{self, PoliticsAction, Role, agenda, coalition, formation};
 use crate::power_balance::season::LeverRun;
 use crate::projects::{self, BuildOrder};
 use crate::rng;
 use crate::state::{CountryState, GameStatus, LoseReason, Pledge, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
+use crate::voters::coupling;
 use upstream_sim::water_use::allocate::Sector;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -327,6 +328,9 @@ pub struct TurnResult {
     /// Support and elections of the voter model (`voters`), a shadow; absent when the game does not run it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voters: Option<crate::voters::Report>,
+    /// Elections of real parties (`voters::coupling`); absent, also from the save, when one draw decides them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elections: Option<crate::voters::coupling::Report>,
     /// Large outages of the season (`outage`), written by the adapter; absent, also from the save, without any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outages: Vec<crate::outage::EventReport>,
@@ -440,6 +444,7 @@ pub fn resolve_turn_with(
             market: None,
             news: None,
             voters: None,
+            elections: None,
             outages: Vec::new(),
             sim_inputs,
             compliance: vec![],
@@ -963,13 +968,28 @@ pub fn resolve_turn_with(
     let trouble = agenda::trouble(cfg, &st, summary, flood_damage, outbreak, debt_years);
     agenda::react(cfg, &mut st, trouble, &mut events);
 
+    // Real parties: the state elections and the President by the voter model, off by default.
+    let ended = st.season;
+    let mut held = if decisions.no_loss || decisions.keep_office {
+        None
+    } else {
+        coupling::step(cfg, &mut st, ended, eco2.as_ref())
+    };
+
     // Advance the clock, then elections and summits at the new season.
     st.season += 1;
     if st.season >= st.next_election_season {
         let e = &cfg.rules.election;
         let p = 1.0 / (1.0 + (-(mean - e.centre) / e.spread).exp());
         let draw = rng::next_f64(&mut st.rng);
-        let won = draw < p || decisions.no_loss;
+        // The voter model draws from its own stream; the draw above is taken all the same.
+        let model = held
+            .as_mut()
+            .and_then(|r| coupling::national(cfg, &mut st, ended, mean, r));
+        let p = model.as_ref().map_or(p, |m| m.chance);
+        let won = model
+            .as_ref()
+            .map_or(draw < p || decisions.no_loss, |m| m.leads);
         let junior =
             st.politics.enabled && st.politics.role == Role::Junior && !decisions.keep_office;
         events.push(Event::Election {
@@ -991,7 +1011,12 @@ pub fn resolve_turn_with(
             st.season + (cfg.election_interval(st.year()) as u32) * SEASONS_PER_YEAR;
         if !decisions.no_loss && !decisions.keep_office {
             let lost = before - st.political_capital;
-            coalition::after_election(cfg, &mut st, mean, draw, won, lost, &mut events);
+            match &model {
+                Some(m) => formation::after(cfg, &mut st, m, lost, &mut events),
+                None => {
+                    coalition::after_election(cfg, &mut st, mean, draw, won, lost, &mut events);
+                }
+            }
         }
     }
     if diplomacy::summit_due(cfg, &st) {
@@ -1056,6 +1081,7 @@ pub fn resolve_turn_with(
         market,
         news,
         voters,
+        elections: held,
         outages: Vec::new(),
         sim_inputs,
         compliance: check.reports,

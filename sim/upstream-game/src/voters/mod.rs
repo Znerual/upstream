@@ -5,11 +5,17 @@
 //! the record every election has its recorded result; later ones are one path of many ([`Voters::fan`]), not a forecast. The test of
 //! the model against the record **failed**: the last result is a better guess (section 8 of the page).
 
+pub mod coupling;
+#[cfg(test)]
+mod coupling_tests;
 pub mod entry;
 pub mod fit;
+pub mod founding;
 pub mod lists;
 pub mod model;
 pub mod panel;
+pub mod persons;
+pub mod president;
 pub mod regions;
 pub mod rules;
 #[cfg(test)]

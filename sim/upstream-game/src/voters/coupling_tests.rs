@@ -1,0 +1,525 @@
+//! Tests of the elections of the game by the voter model, with the tables of the repository.
+
+use super::coupling::{self, Held, National, OWN};
+use super::founding::{self, Choice};
+use super::persons::{self, ALLOWED, INVENTED, Office, Part};
+use super::*;
+use crate::data::test_config;
+use crate::politics::{self, Offer, PLAYER, Role, chamber, formation};
+use crate::summary::SeasonSummary;
+use crate::turn::{Decisions, Event, TurnResult, resolve_turn};
+
+fn config() -> Config {
+    let mut cfg = test_config();
+    let v = cfg.voters.as_mut().expect("voters.toml");
+    v.country.coupling.elections = true;
+    cfg
+}
+
+/// A campaign from the spring of `year` with the approval of every group at `approval`.
+fn campaign(cfg: &Config, year: i32, approval: f64, seed: u64, choice: &Choice) -> CountryState {
+    let mut st = CountryState::new(cfg, seed);
+    st.season = (year - st.start_year) as u32 * SEASONS_PER_YEAR;
+    st.political_capital = 100.0;
+    st.groups.iter_mut().for_each(|g| g.approval = approval);
+    politics::start(cfg, &mut st, seed);
+    coupling::begin(cfg, &mut st, seed, choice).expect("a start");
+    st
+}
+
+/// The next `n` national elections without the rest of the game: approval and output stay.
+fn elections(
+    cfg: &Config,
+    st: &mut CountryState,
+    n: usize,
+    approval: f64,
+) -> Vec<(National, Held)> {
+    let mut out = Vec::new();
+    while out.len() < n {
+        let ended = st.season;
+        let mut r = coupling::step(cfg, st, ended, None).expect("the coupling");
+        st.season += 1;
+        if st.season >= st.next_election_season {
+            let x = coupling::national(cfg, st, ended, approval, &mut r).expect("an election");
+            st.next_election_season = st.season + 20;
+            formation::after(cfg, st, &x, 0.0, &mut Vec::new());
+            out.push((x, r.held.last().expect("the result").clone()));
+        }
+    }
+    out
+}
+
+fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
+    let mut out: Vec<TurnResult> = Vec::new();
+    for _ in 0..seasons {
+        let now = out.last().map_or(st, |r| &r.state);
+        let s = SeasonSummary::calm(9.0e6);
+        out.push(resolve_turn(cfg, now, &s, &Decisions::default()));
+    }
+    out
+}
+
+const CHOICES: usize = 4;
+fn choice(k: usize) -> Choice {
+    match k % CHOICES {
+        0 => Choice::Government,
+        1 => Choice::Party("nat".into()),
+        2 => Choice::Split {
+            origin: "eco".into(),
+            name: "Klares Wasser".into(),
+        },
+        _ => Choice::Outside {
+            name: "Klares Wasser".into(),
+        },
+    }
+}
+
+/// Off by default, and a campaign without the state keeps the draw whatever the switch says.
+#[test]
+fn the_switch_is_off_and_a_state_without_the_field_keeps_the_draw() {
+    let (off, on) = (test_config(), config());
+    assert!(!coupling::offered(&off) && coupling::offered(&on));
+    let mut st = CountryState::new(&off, 5);
+    politics::start(&off, &mut st, 5);
+    let (a, b) = (play(&off, &st, 40), play(&on, &st, 40));
+    for (a, b) in a.iter().zip(&b) {
+        assert!(a.elections.is_none() && b.elections.is_none());
+        assert!(a.state.elections.is_none());
+        assert_eq!((&a.state, &a.events), (&b.state, &b.events));
+    }
+    let bytes = rmp_serde::to_vec_named(&a[3].state).expect("save");
+    let name = |n: &[u8]| bytes.windows(n.len()).any(|w| w == n);
+    assert!(!name(b"elections"), "the field is not in the save");
+}
+
+/// The weather and the other events of a campaign stay the same: the main stream gives the same numbers.
+#[test]
+fn the_main_stream_is_not_shifted() {
+    let cfg = config();
+    let with = campaign(&cfg, 1990, 50.0, 3, &Choice::Government);
+    let mut without = with.clone();
+    without.elections = None;
+    let (a, b) = (play(&cfg, &with, 24), play(&cfg, &without, 24));
+    assert!(
+        a.iter()
+            .any(|r| r.elections.as_ref().is_some_and(|e| !e.held.is_empty()))
+    );
+    for (a, b) in a.iter().zip(&b).take(3) {
+        assert_eq!(a.state.rng, b.state.rng);
+    }
+}
+
+#[test]
+fn a_resumed_campaign_is_the_same() {
+    let cfg = config();
+    for k in 0..CHOICES {
+        let st = campaign(&cfg, 2023, 50.0, 11, &choice(k));
+        let long = play(&cfg, &st, 40);
+        let bytes = rmp_serde::to_vec_named(&long[9].state).expect("save");
+        let loaded: CountryState = rmp_serde::from_slice(&bytes).expect("load");
+        assert_eq!(loaded, long[9].state);
+        for (a, b) in play(&cfg, &loaded, 30).iter().zip(&long[10..]) {
+            assert_eq!(
+                (&a.state, &a.elections, &a.events),
+                (&b.state, &b.elections, &b.events)
+            );
+        }
+    }
+}
+
+/// Shares add up to one, seats to the chamber, and only lists above the threshold have any.
+#[test]
+fn shares_and_seats_follow_the_rules() {
+    let cfg = config();
+    let v = cfg.voters.as_ref().unwrap();
+    for seed in 0..40 {
+        for (k, year) in [(0, 1962), (1, 1995), (2, 2023), (3, 2023)] {
+            let mut st = campaign(&cfg, year, 50.0, seed, &choice(k));
+            let all: u32 = st.politics.seats.iter().map(|s| s.1).sum();
+            assert_eq!(all, chamber(cfg.politics.as_ref().unwrap(), &st).0);
+            elections(&cfg, &mut st, 6, 50.0);
+            let s = st.elections.as_ref().unwrap();
+            for h in &s.held {
+                assert!((h.result.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+                assert!((h.expected.iter().sum::<f64>() - 1.0).abs() < 0.05);
+                let a = &v.areas[h.area];
+                let total: u32 = h.seats.iter().sum();
+                assert_eq!(total, a.seats_in(h.at.div_euclid(4)), "seed {seed} {h:?}");
+                assert_eq!(h.seats[model::N - 1], 0);
+                for (seats, share) in h.seats.iter().zip(&h.result) {
+                    assert!(*seats == 0 || share * 100.0 >= a.threshold - 1e-9);
+                }
+            }
+            let seats: u32 = st.politics.seats.iter().map(|s| s.1).sum();
+            assert_eq!(seats, s.chamber);
+        }
+    }
+}
+
+#[test]
+fn the_seats_of_1970_and_1971() {
+    let a = &config().voters.unwrap().areas[0];
+    assert_eq!(
+        (a.seats_in(1970), a.seats_in(1971), a.seats_in(2030)),
+        (165, 183, 183)
+    );
+}
+
+/// The start is that of the record, and every role is consistent with it.
+#[test]
+fn the_start_continues_the_record() {
+    let cfg = config();
+    let of = |year, c: Choice| campaign(&cfg, year, 50.0, 1, &c);
+    let st = of(2023, Choice::Government);
+    assert_eq!(
+        (st.politics.role, &st.politics.camps[..]),
+        (Role::Coalition, &["eco".to_string()][..])
+    );
+    assert!(st.opposition_since.is_none());
+    let seats = |st: &CountryState, id: &str| st.politics.seats_of(id);
+    // 2019: 71 seats of the OeVP, 40, 31, 26, 15.
+    assert_eq!(
+        [PLAYER, "soc", "nat", "eco", "lib"].map(|c| seats(&st, c)),
+        [71, 40, 31, 26, 15]
+    );
+    let green = of(2023, Choice::Party("eco".into()));
+    assert_eq!(
+        (green.politics.role, green.politics.seats_of("chr")),
+        (Role::Junior, 71)
+    );
+    let blue = of(2023, Choice::Party("nat".into()));
+    assert_eq!(blue.politics.role, Role::Opposition);
+    assert!(blue.in_opposition() && !blue.politics.bills.is_empty());
+    // Autumn 2024, five years after 2019.
+    let next = coupling::at(&st, st.next_election_season);
+    assert_eq!(next, quarter((2024, 9)));
+    // 1970: the SPOe governs alone without a majority.
+    let st = of(1971, Choice::Government);
+    assert_eq!(
+        (st.elections.as_ref().unwrap().party, st.politics.role),
+        (0, Role::Minority)
+    );
+}
+
+#[test]
+fn a_new_party_needs_a_name_of_its_own_and_an_origin_with_seats() {
+    let cfg = config();
+    let mut st = CountryState::new(&cfg, 1);
+    st.season = 73 * 4;
+    politics::start(&cfg, &mut st, 1);
+    let mut no = |c: Choice| coupling::begin(&cfg, &mut st, 1, &c).unwrap_err();
+    let outside = |name: &str| Choice::Outside { name: name.into() };
+    assert!(no(outside("  ")).contains("needs a name"));
+    assert!(no(outside("neos")).contains("real party"));
+    assert!(no(outside(&"x".repeat(31))).contains("letters"));
+    assert!(no(Choice::Party("com".into())).contains("no seats"));
+}
+
+/// The rule for splits is that of the table, and the player's split has no bonus.
+#[test]
+fn the_split_rule_fits_the_record() {
+    let cfg = config();
+    let t = cfg.voters.as_ref().unwrap().coupling.as_ref().unwrap();
+    assert!(t.splits.len() >= 10);
+    let r = founding::fit(&t.splits);
+    assert_eq!(r, t.split);
+    // The line goes through the means: the residuals add up to zero, also weighted by the deputies.
+    let e: Vec<(f64, f64)> = t
+        .splits
+        .iter()
+        .map(|s| (s.deputies, s.ratio.ln() - r.constant - r.slope * s.deputies))
+        .collect();
+    assert!(e.iter().map(|e| e.1).sum::<f64>().abs() < 1e-9);
+    assert!(e.iter().map(|e| e.0 * e.1).sum::<f64>().abs() < 1e-9);
+    assert!(r.slope > 0.0 && r.deputies.iter().all(|d| *d < 0.5));
+}
+
+/// Shares of first results above 4 percent: a party from outside almost never, a split of the largest party sometimes.
+#[test]
+fn founding_a_party_is_very_hard() {
+    let cfg = config();
+    let n = 400;
+    let entered = |c: &Choice| {
+        let hits = (0..n).filter(|seed| {
+            let mut st = campaign(&cfg, 2023, 50.0, *seed, c);
+            assert_eq!(st.politics.role, Role::Opposition);
+            let r = elections(&cfg, &mut st, 1, 50.0).remove(0).1;
+            r.seats[OWN] > 0
+        });
+        hits.count() as f64 / n as f64
+    };
+    let outside = entered(&choice(3));
+    assert!((0.0..0.05).contains(&outside), "{outside}");
+    let split = entered(&Choice::Split {
+        origin: "chr".into(),
+        name: "Klares Wasser".into(),
+    });
+    assert!(
+        (0.1..0.6).contains(&split) && split > 4.0 * outside,
+        "{split}"
+    );
+}
+
+/// A split takes deputies from its origin at once and voters at the election, more than from the others.
+#[test]
+fn a_split_costs_its_origin() {
+    let cfg = config();
+    let split = |origin: &str| Choice::Split {
+        origin: origin.into(),
+        name: "Klares Wasser".into(),
+    };
+    let (mut origin, mut other) = (0.0, 0.0);
+    for seed in 0..150 {
+        let mut a = campaign(&cfg, 2023, 50.0, seed, &split("chr"));
+        assert_eq!(a.politics.seats_of("chr") + a.politics.seats_of(PLAYER), 71);
+        assert!(a.politics.seats_of(PLAYER) >= 1);
+        let r = elections(&cfg, &mut a, 1, 50.0).remove(0).1;
+        let loss = |i: usize| 1.0 - r.result[i] / r.before[i];
+        origin += loss(1) / 150.0;
+        other += loss(0) / 150.0;
+    }
+    assert!(origin > other + 0.02, "{origin} {other}");
+}
+
+/// The water policy explains little: at an approval of 0 or 100 at most 2.5 points of a party with 30 percent, nothing at 50.
+#[test]
+fn the_water_policy_is_a_small_cause() {
+    let cfg = config();
+    let t = cfg.voters.as_ref().unwrap().coupling.as_ref().unwrap();
+    assert_eq!(coupling::water(t, 50.0), 0.0);
+    for (approval, sign) in [(0.0, -1.0), (100.0, 1.0), (50.0, 0.0)] {
+        for seed in 0..20 {
+            let mut st = campaign(&cfg, 2023, approval, seed, &Choice::Government);
+            let h = elections(&cfg, &mut st, 1, approval).remove(0).1;
+            assert!(h.water.abs() <= 2.6, "{}", h.water);
+            assert!(h.water * sign >= 0.0 && (sign != 0.0 || h.water.abs() < 1e-9));
+        }
+    }
+}
+
+/// With a water policy that nobody minds the results of many campaigns lie in the fan as often as they should.
+#[test]
+fn a_passive_campaign_follows_the_fan() {
+    let cfg = config();
+    let n = 200;
+    let fan = coupling::outlook(&cfg, &campaign(&cfg, 2023, 50.0, 0, &Choice::Government)).unwrap();
+    let (mut inside, mut all, mut leads) = (0, 0, 0);
+    for seed in 0..n {
+        let mut st = campaign(&cfg, 2023, 50.0, 1000 + seed, &Choice::Government);
+        let (x, h) = elections(&cfg, &mut st, 1, 50.0).remove(0);
+        leads += usize::from(x.leads);
+        for r in fan.lists.iter().filter(|r| r.camp < model::JUDGED) {
+            all += 1;
+            inside += usize::from((r.p10..=r.p90).contains(&h.result[r.camp]));
+        }
+    }
+    let share = inside as f64 / all as f64;
+    assert!((0.72..0.88).contains(&share), "{share}");
+    let lead = leads as f64 / n as f64;
+    assert!((lead - fan.lead).abs() < 0.12, "{lead} {}", fan.lead);
+}
+
+/// A government of real parties has a majority where the seats allow one, names no party twice, and an offer can be taken.
+#[test]
+fn governments_and_offers_are_consistent() {
+    let cfg = config();
+    let t = cfg.politics.as_ref().unwrap();
+    let (mut pairs, mut junior) = (0, 0);
+    for seed in 0..60 {
+        let mut st = campaign(&cfg, 2023, 50.0, seed, &choice(seed as usize % 2));
+        for _ in 0..4 {
+            elections(&cfg, &mut st, 1, 50.0);
+            let (_, majority) = chamber(t, &st);
+            let p = st.politics.clone();
+            let own = p.seats_of(PLAYER);
+            if p.role == Role::Opposition {
+                assert!(p.government_seats() >= majority || own > 0);
+            }
+            for o in &p.offers {
+                let all = formation::members(o);
+                let sum: u32 = all.iter().map(|c| p.seats_of(c)).sum();
+                assert_eq!(o.seats, own + sum);
+                assert!(o.junior || o.seats >= majority);
+                pairs += usize::from(!o.junior && all.len() == 2);
+                junior += usize::from(o.junior);
+                for d in o.promises.iter().filter(|d| !d.veto && !d.kind.cuts()) {
+                    assert!(!o.promises.iter().any(|v| v.veto && v.law == d.law));
+                }
+            }
+            if let Some(Offer { camp, junior, .. }) = p.offers.first().cloned() {
+                politics::coalition::accept(&cfg, &mut st, &camp).expect("an offer");
+                let wanted = if junior {
+                    Role::Junior
+                } else {
+                    Role::Coalition
+                };
+                assert_eq!(st.politics.role, wanted);
+                let g = coupling::government(&st, st.elections.as_ref().unwrap());
+                assert_eq!(g.head == st.elections.as_ref().unwrap().party, !junior);
+            }
+        }
+    }
+    assert!(pairs > 0 && junior > 0, "{pairs} {junior}");
+}
+
+/// The first round is a distribution, a second round exists only without a majority in the first, and nobody has more than two terms.
+#[test]
+fn the_president_is_elected_in_two_rounds() {
+    let cfg = config();
+    let mut second = 0;
+    for seed in 0..60 {
+        let mut st = campaign(&cfg, 2023, 50.0, seed, &Choice::Government);
+        let s = st.elections.as_ref().unwrap().president.clone().unwrap();
+        let now = s.sitting.unwrap();
+        assert_eq!((now.camp, now.terms, now.name.is_some()), (3, 2, true));
+        elections(&cfg, &mut st, 8, 50.0);
+        let all = &st.elections.as_ref().unwrap().presidents;
+        assert!(all.len() >= 5 && all[0].at == 2028 * 4 + 1);
+        assert!(
+            all[0].entries.iter().all(|e| !e.sitting),
+            "two terms at most"
+        );
+        let mut row = 0;
+        for h in all {
+            assert!((h.entries.iter().map(|e| e.first).sum::<f64>() - 1.0).abs() < 1e-9);
+            let w = &h.entries[0];
+            match w.second {
+                Some(x) => {
+                    assert!(x >= 0.5 && (x + h.entries[1].second.unwrap() - 1.0).abs() < 1e-9)
+                }
+                None => assert!(w.first > 0.5),
+            }
+            second += usize::from(w.second.is_some());
+            row = if w.sitting { row + 1 } else { 1 };
+            assert!(
+                row <= 2 && h.name.is_none(),
+                "the record has no candidate after 2022"
+            );
+        }
+    }
+    assert!(second > 0);
+}
+
+/// A person is named for the years of the record and up to the next regular election after it.
+#[test]
+fn persons_are_those_of_the_record() {
+    let cfg = config();
+    let v = cfg.voters.as_ref().unwrap();
+    let name = |o, at| persons::holder(v, o, at).map(|p| p.name.as_str());
+    assert_eq!(name(Office::Leader(0), (1975, 10)), Some("Bruno Kreisky"));
+    assert_eq!(name(Office::Leader(3), (1983, 4)), None);
+    assert_eq!(name(Office::Chancellor, (1985, 1)), Some("Fred Sinowatz"));
+    assert_eq!(
+        name(Office::President, (2023, 1)),
+        Some("Alexander Van der Bellen")
+    );
+    assert_eq!(name(Office::Leader(1), (2060, 1)), None);
+    assert_eq!(name(Office::Leader(6), (2020, 1)), None);
+    let all = &v.coupling.as_ref().unwrap().persons;
+    assert!(all.len() > 80);
+    assert!(
+        all.iter()
+            .all(|p| !p.source.is_empty() && p.to.is_none_or(|t| t >= p.from))
+    );
+}
+
+/// Rule 3 of section 14: no sentence of an invented event can take the name of a person.
+#[test]
+fn an_invented_event_never_names_a_person() {
+    let cfg = config();
+    let v = cfg.voters.as_ref().unwrap();
+    for (key, text) in INVENTED {
+        for part in text.split('{').skip(1) {
+            let name = part.split('}').next().unwrap();
+            assert!(ALLOWED.contains(&name), "{key} takes {name}");
+        }
+    }
+    for word in [
+        "leader",
+        "chancellor",
+        "president",
+        "person",
+        "candidate",
+        "holder",
+        "deputy",
+    ] {
+        assert!(!ALLOWED.contains(&word));
+    }
+    // Neither do the tables of the other texts of the game: the invented news, the camps, the world events of the rules.
+    let table = &v.coupling.as_ref().unwrap().persons;
+    let mut names: Vec<String> = table.iter().map(|p| p.name.clone()).collect();
+    names.extend(v.candidates.iter().map(|c| c.name.clone()));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions/common");
+    for file in ["news.toml", "politics.toml", "groups.toml", "policies.toml"] {
+        let text = std::fs::read_to_string(root.join(file)).expect("a table");
+        for n in &names {
+            assert!(!text.contains(n.as_str()), "{file} names {n}");
+        }
+    }
+    let s = persons::invented(
+        "split",
+        &[
+            ("count", Part::Count(5)),
+            ("party", Part::Party("FPÖ")),
+            ("list", Part::Party("X")),
+        ],
+    );
+    assert_eq!(s, "5 deputies leave the FPÖ and found a new party, X.");
+}
+
+/// The events of the turn tell the same story as the state.
+#[test]
+fn the_turn_reports_the_election() {
+    let cfg = config();
+    let st = campaign(&cfg, 2023, 50.0, 2, &Choice::Government);
+    let r = play(&cfg, &st, 8);
+    let hit = r.iter().find(|r| {
+        let held = r.elections.as_ref().map(|e| &e.held);
+        held.is_some_and(|h| h.iter().any(|h| h.area == 0))
+    });
+    let r = hit.expect("the election of 2024");
+    let s = r.state.elections.as_ref().unwrap();
+    let h = s.last_national().unwrap();
+    let won = r.events.iter().find_map(|e| match e {
+        Event::Election {
+            won, probability, ..
+        } => Some((*won, *probability)),
+        _ => None,
+    });
+    let (won, p) = won.expect("the event");
+    assert_eq!(won, h.head == s.party);
+    assert!((0.0..=1.0).contains(&p));
+    assert_eq!(r.state.politics.role.leads(), won);
+}
+
+#[test]
+#[ignore = "report"]
+fn report_long_runs() {
+    let cfg = config();
+    for (year, n) in [(1961, 28), (2023, 15)] {
+        let mut all = vec![vec![Vec::new(); OWN]; n];
+        let (mut leads, mut office) = (0, 0);
+        for seed in 0..300 {
+            let mut st = campaign(&cfg, year, 50.0, seed, &Choice::Government);
+            for (k, (x, h)) in elections(&cfg, &mut st, n, 50.0).iter().enumerate() {
+                leads += usize::from(x.leads);
+                (0..OWN).for_each(|i| all[k][i].push(100.0 * h.result[i]));
+                office += 1;
+            }
+        }
+        println!("{year}: leads {:.3}", leads as f64 / office as f64);
+        for (k, e) in all.iter_mut().enumerate().step_by(3) {
+            print!("{k:2}");
+            for x in e.iter_mut() {
+                x.sort_by(f64::total_cmp);
+                print!(
+                    " | {:4.1} {:4.1} {:4.1}",
+                    quantile(x, 0.1),
+                    quantile(x, 0.5),
+                    quantile(x, 0.9)
+                );
+            }
+            println!();
+        }
+    }
+}

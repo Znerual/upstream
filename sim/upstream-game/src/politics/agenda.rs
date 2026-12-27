@@ -787,9 +787,11 @@ pub fn stands(
             (now, now_choice.as_deref()),
         )
     };
-    t.camp
+    // With real parties the player's own one is not among the others.
+    let own = st.elections.as_ref().and_then(|e| e.party_id());
+    t.sitting(st)
         .iter()
-        .filter(|c| c.id != PLAYER)
+        .filter(|c| c.id != PLAYER && Some(c.id.as_str()) != own)
         .map(|c| (c.id.clone(), camp_support(cfg, st, c, def, from, to)))
         .collect()
 }

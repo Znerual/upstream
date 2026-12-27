@@ -260,6 +260,9 @@ pub struct CountryState {
     /// The voter model (`voters`), a shadow; absent, also from the save, when the game does not run it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voters: Option<Box<crate::voters::State>>,
+    /// The elections of the game by the voter model (`voters::coupling`); absent, also from the save, when one draw decides them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elections: Option<Box<crate::voters::coupling::State>>,
 }
 
 impl CountryState {
@@ -367,6 +370,7 @@ impl CountryState {
             market: None,
             news: None,
             voters: None,
+            elections: None,
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;
