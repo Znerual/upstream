@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -406,7 +406,7 @@ What the two passes do not show:
 
 **Decision:** the switch stays off. U1 has passed, but T1d and the check on 2024 failed, and U3 is open. Nothing was fitted to these figures, and they are spent now.
 
-### 11.6 State tickets: not built
+### 11.6 State tickets: not built in the first round (now sections 12 and 13)
 
 The country ticket alone takes more than about 1,000 lines with its tests and the example, so the round stops here (section 8). For the next one, figures by state are open now: regional tickets at the end of 2023, 2024 and 2025 (3707/AB and 6816/AB) for Vorarlberg, Tyrol, Salzburg, Upper Austria, Styria, Carinthia and Vienna; Lower Austria and Burgenland only together with a part of Vienna's region. Missing: sales by price category, and the years before 2023 for six states.
 
@@ -501,7 +501,7 @@ Example `economy2_state_tickets`. No constant was changed after a result.
 | S9 price 0 to 2,500 EUR | monotone and finite; 7.6 million holders at 0 EUR | passed |
 | **S10 known figures, weak** | 7 of 16 off by more than 15 %: Carinthia +15 and -29 %, Upper Austria -18 and -26 %, Styria +16 %, Tyrol +20 %, Vorarlberg +38 % (its price of 2023 is not known) | **failed** |
 
-**S10 shows that Vienna's response is too strong for the other states.** When prices rose in 2025 the model loses holders in Carinthia, Upper Austria and Salzburg, and the record gained them. The larger `S` of the range misses less (5 of 16), and none is right.
+**S10 shows that Vienna's response is too strong for the other states.** When prices rose in 2025 the model loses holders in Carinthia, Upper Austria and Salzburg, and the record gained them. The largest `S` of the range still misses 5 of 16.
 
 A check outside the protocol: in 2011 the holders of yearly passes made 38 % of the journeys in Vienna (Wiener Linien). The rule for the km (`c` of section 10.5) gives 55 %. It was fixed before and stays.
 
@@ -519,3 +519,26 @@ Rule: settled before the step, `n` = 3.1 % in Vienna and 0 in Vorarlberg, renewa
 | Autumn, end of 2026 | +2.4 % | -0.3 to +3.8 | +1.2 to +4.8 % |
 
 **S2, Vorarlberg, 1 January 2014.** Tyrol 2017 falls out: no open number before the reform was found. Pass for the whole state 592 to 365 EUR, single ticket 1.30 to 1.40; the monthly pass of 2013 was not found and is taken at consumer prices. The model describes tickets for the whole state, so the passes of that kind at the full and the reduced price decide: 5,375 sold in 2013 (3,140 and 2,235), 1.7 % of the adults. **Sold in 2014: +508 % (+280 to +1,313); passes between +254 and +1,016 %.** For information, all yearly passes with those for one or two zones and the additional cards of schools (50,597 in 2013): +170 % (+113 to +293). I expect the second to be far too high, because most of them had other prices.
+
+### 13.4 Unseen tests (evaluated once, 2026-12-27, after the commit `38568f26` of the prediction)
+
+| | Record | Prediction | |
+|---|---|---|---|
+| **S1** Vienna 2026 | no open number of passes at a date of 2026. Wiener Linien say only that January 2026 had 1.4 % more holders of yearly passes than **November 2025** | against 31 December 2025: +1.1 % in winter | **open** |
+| **S2** Vorarlberg 2014, passes for the whole state at the full and the reduced price | 5,375 in 2013, 18,281 in 2014 (9,440 and 8,841): **+237 %** per adult | +508 % (+280 to +1,313), passes from +254 % | **failed**: right sign, far too strong |
+| S2, for information: all yearly passes | 50,597 and 60,109: +18 % | +170 % | far too strong |
+
+- **S1 stays open and is not counted as a pass.** The base of the published figure is November, and in November and December people bought passes at the old price. The new reduced pass for young people, which came at the same time, took in students from the semester ticket. The figure is spent now; the number at the end of 2026 is not known and can still decide S1.
+- **S2 with S10 says the same:** the response of Vienna does not carry over to other states. Vorarlberg alone would give `S` of about 1, the national ticket 3. Nothing was fitted to these figures; both are spent.
+- Sources: state of Vorarlberg, press documents on the report of 2014; Verkehrsverbund Vorarlberg, report 2014; Wiener Linien, press release of early 2026.
+
+**Decision:** `state_tickets.enabled` stays off: S2 and S10 failed and S1 is open. With it on, each state sells too few tickets after a rise of the price and too many after a cut. In Vienna, where `S` comes from, the numbers at the end of 2023 and 2025 fit within 1 %.
+*Proposal for a next round:* one response for Vienna and another for the other states, with a new unseen test; candidates are the tickets of the states at the end of 2026 (after the price steps of 2026) and Vienna after its step to 483.10 EUR in January 2027.
+
+### 13.5 Prices by state
+
+`regions/austria/passengers/state_tickets.csv` (step `states` of `pipeline/passenger_tables.py`). To August 2024 from the Court of Audit, after it from the transport associations, states and press. **Not certain:** the begin of the 421 EUR in Vorarlberg (January 2024 is inferred, its price of 2023 is missing, so 355 EUR stands there too long) and of its 448 EUR (1 June 2026 or the turn of the year). Upper Austria is the ticket with the city zones.
+
+### 13.6 Limits
+
+The joint ticket of Vienna, Lower Austria and Burgenland, free tickets, and journeys between Lower Austria and Burgenland on their common ticket are left out. Each state has one curve for the full and the reduced price. The old passes keep their last price in real terms back to 1950. A state ticket takes no buyers from the national ticket. The money that a state pays for its ticket is the ordinary fares of the holders, an estimate that no published figure by state tests.

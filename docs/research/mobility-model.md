@@ -669,6 +669,20 @@ Trips between the two towns that the matrix gives to the railway now take the wa
 
 **Criterion** as for M5: 16 to 24 km/h for all vehicles by vehicle-km. If it holds, 20 km/h stays, for Vienna with an open source. If not, a value for Vienna only is proposed and not built. Other towns stay a named limit.
 
+### 15.1 Result (run once, 2026-12-27)
+
+Week from 2027-01-11, 223,542 trips, none left out.
+
+| | km/h | Trips |
+|---|---|---|
+| Underground | 31.9 | 18,862 |
+| Tram | 15.6 | 62,924 |
+| Bus | 17.3 | 141,756 |
+| **All, by vehicle-km** | **18.1** | criterion 16 to 24: **passed** |
+| All, by places (estimate) | 21.6 | |
+
+**20 km/h stays** and has an open source for Vienna now; the files of the MVO gave 18.6 and 21.8. For every other town the value is still untested by a source that may enter the game (known miss of M5, section 13.1).
+
 ## 16. Trains by line, second protocol (final form, 2026-12-27; **not evaluated**)
 
 Replaces the rule of section 14, which failed around Vienna. Nothing of it has been run.
