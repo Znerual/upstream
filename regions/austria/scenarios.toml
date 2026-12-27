@@ -237,7 +237,7 @@ The year 2003 brought Austria about 80 % of its usual precipitation, in places l
 
 You have three years to prepare.
 """
-task = "Get every tap through the dry summer."
+task = "Get every tap through the dry summer, and do not let the rivers pay for it."
 status = "estimated"
 
 [[scenario.objective]]
@@ -250,6 +250,13 @@ from_year = 2003
 at_least = true
 
 [[scenario.objective]]
+id = "rivers"
+text = "The ecology index of the rivers is at least {target} in autumn 2005"
+quantity = "ecology"
+statistic = "end"
+at_least = true
+
+[[scenario.objective]]
 id = "debt"
 text = "The water fund owes no more than {target} in autumn 2005"
 quantity = "debt_per_gdp"
@@ -258,13 +265,13 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summer = 0.875, debt = 0.001 }
-measured = "Passive: 1.000, the target is met without any decision. Scripted: 1.000, debt 0.04 % of GDP."
+target = { summer = 0.99, rivers = 0.545, debt = 0.001 }
+measured = "Passive: 0.998, ecology 0.539 (the rivers decide), reserve in the fund. Scripted: 0.999, 0.551, debt 0.04 % of GDP."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summer = 0.75, debt = 0.001 }
-measured = "Passive: 1.000, the target is met without any decision; reserve 0.22 % of GDP. Scripted: 1.000, reserve 0.21 %."
+target = { summer = 0.99, rivers = 0.635, debt = 0.001 }
+measured = "Passive: 1.000, ecology 0.617 (the rivers decide), reserve in the fund. Scripted: 1.000, 0.652, reserve."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: drought of 2003"
@@ -312,12 +319,12 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.92, rivers = 0.538, debt = 0.001 }
-measured = "Passive: 1.000, ecology 0.540, reserve 0.31 % of GDP (every target met without any decision). Scripted: 1.000, 0.554, debt 0.01 to 0.07 %."
+target = { summers = 0.99, rivers = 0.547, debt = 0.001 }
+measured = "Passive: 0.999, ecology 0.540 (the rivers decide), reserve in the fund. Scripted: 0.999, 0.554, debt 28 to 278 million EUR."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summers = 0.85, rivers = 0.68, debt = 0.001 }
+target = { summers = 0.99, rivers = 0.68, debt = 0.001 }
 measured = "Passive: 1.000, ecology 0.617. Scripted: 1.000, ecology 0.742; reserve in both."
 
 [[scenario.source]]

@@ -5564,12 +5564,16 @@ msgid "The year 2003 brought Austria about 80 % of its usual precipitation, in p
 msgstr "2003 fielen in Österreich etwa 80 % des üblichen Niederschlags, örtlich weniger als 70 %. Das Grundwasser sank ab Februar auf die tiefsten gemessenen Stände, fast alle Gewässer waren betroffen, und Orten mit kleiner eigener Versorgung ging das Wasser aus. Regen Ende August und im Oktober brachte Entlastung.\n\nFür die Vorbereitung bleiben drei Jahre."
 
 #: regions/austria/scenarios.toml
-msgid "Get every tap through the dry summer."
-msgstr "Jeden Wasserhahn durch den trockenen Sommer bringen."
+msgid "Get every tap through the dry summer, and do not let the rivers pay for it."
+msgstr "Jeden Wasserhahn durch den trockenen Sommer bringen, und das nicht auf Kosten der Flüsse."
 
 #: regions/austria/scenarios.toml
 msgid "Deliver at least {target} of the water demand in every summer from 2003 on"
 msgstr "In jedem Sommer ab 2003 mindestens {1} des Wasserbedarfs liefern"
+
+#: regions/austria/scenarios.toml
+msgid "The ecology index of the rivers is at least {target} in autumn 2005"
+msgstr "Der Ökologie-Index der Flüsse beträgt im Herbst 2005 mindestens {1}"
 
 #: regions/austria/scenarios.toml
 msgid "The water fund owes no more than {target} in autumn 2005"
