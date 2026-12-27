@@ -1786,3 +1786,39 @@ The closures of a line also need the release law: they are switched on only if *
 L1 to L3 decide about levels 1 to 3, L4 about level 4. If the levels pass, a second lock follows before the display changes: the ratings of the winter 2026/27 to the day of the test, all Austrian states, downloaded after that; the new law must not have the same level less often. If they fail, that winter stays closed.
 
 A criterion that fails, fails the part; one that cannot be judged leaves the present state. Spent records are reported again and decide nothing. What passes is switched on by default; what fails stays off, as it is.
+
+### Amendment of 2026-12-27, before the freeze and before any unseen record was compared
+
+**Why.** R1 was tried on invented records: 500 records of the 19 winters, drawn from the law itself on the real weather of South Tyrol, 900 avalanche days each. Winters within a factor of 2, of 7:
+
+| Law tried | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | R1 met |
+|---|---|---|---|---|---|---|---|---|---|
+| the law that drew the records | 9 % | 24 % | 26 % | 20 % | 14 % | 6 % | 1 % | 0 | **7 %** |
+| three-day snowfall times release terrain | 84 % | 13 % | 4 % | 0 | 0 | 0 | 0 | 0 | 0 |
+
+A right law fails R1 in 93 of 100 cases: the seven winters are chosen because their record is large, and the scale comes from the others, which are small for the same reason. **R1 stays as it is written, is reported, and does not decide.** This loosens the test at this point, and the tries of sections 10 to 17 failed a
+criterion of the same kind, so those failures say less than they seemed to; their comparison with plain snowfall is not touched.
+
+**R1b decides in its place.** All three parts must hold, with one scale for all winters together:
+
+- **a.** The recorded number lies in the central 90 % interval of the law in at least 5 of the 7 winters with the most days.
+- **b.** Upper over lower end of these intervals is at most a factor of **20** (geometric mean over the seven).
+- **c.** The recorded numbers of the 19 winters are more likely under the law than under three-day snowfall times terrain, with its own scatter and with that of the law, and than under a rate without any weather.
+
+The interval holds the clusters of the law and the incompleteness of the record. The *reported share* is a number from the literature and not fitted: a carefully kept inventory at Davos held 0.46 of the avalanches of size 2 and more in January 2018 and 0.82 in January 2019 (Hafner et al. 2021, The Cryosphere 15, 983, read
+through a summary of the page). Any winter has a share between these ends, evenly spread; the scale carries their mean. For the register of South Tyrol itself no published share was found; its yearly reports were not opened, because they hold the numbers of the test.
+
+Power of R1b, 500 invented records for each source (`avalanche_forest.py power`):
+
+| Records drawn from | Law tried | a | b, median width | c | R1b met |
+|---|---|---|---|---|---|
+| the law | **the law** | 97 % | holds, 15 | 88 % | **87 %** |
+| | snowfall times terrain, own scatter | 100 % | fails, 33 | 10 % | **0** |
+| | snowfall times terrain, scatter of the law | 98 % | holds, 14 | 8 % | 8 % |
+| | no weather | 81 % | holds, 13 | 0 | 0 |
+| snowfall times terrain | the law | 34 % | holds, 15 | 2 % | **2 %** |
+
+Part a alone tells nothing: snowfall and even a constant rate meet it, because intervals of a factor of 15 are wide. Part b stops the snowfall only through its larger scatter in Austria. The test lives from **part c**, which was added for this reason. The bound of 20 lies between the widths of the law (up to 16) and of the
+snowfall (from 30). Other forms were tried on the invented records and dropped: the scale of the other winters (a right law passed in 49 %), and intervals for winters already chosen as great (snowfall passed in 89 %).
+
+R2 to R4, C1 to C3, S1, S2 and L1 to L4 stay. The release passes with **R1b, R2, R3 and R4**. Two points are set more strictly before the freeze: in R3 the law must also beat three-day snowfall times terrain, and R2 is scaled if the register ends before 2025/26 (16 of 19 winters).

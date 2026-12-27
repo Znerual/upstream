@@ -36,30 +36,121 @@ _spec = importlib.util.spec_from_file_location("avalanche_blind", ROOT / "pipeli
 blind = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(blind)
 
-MEANS = (
-    "new_snow rain drift natural_mean natural_worst skier_mean skier_worst persistent natural_exp wet depth wet_worst crack crack_worst "
-    "weak_load natural_share skier_share air_c"
-).split()
+MEANS = [
+    "new_snow",
+    "rain",
+    "drift",
+    "natural_mean",
+    "natural_worst",
+    "skier_mean",
+    "skier_worst",
+    "persistent",
+    "natural_exp",
+    "wet",
+    "depth",
+    "wet_worst",
+    "crack",
+    "crack_worst",
+    "weak_load",
+    "natural_share",
+    "skier_share",
+    "air_c",
+]
 MONTHS = blind.MONTHS
 NEAR_KM = 50.0
-LEVEL = (
-    "new_snow snow_y snow_3d snow_7d snow_15d snow_30d drift drift_3d rain_3d natural_worst skier_worst skier_mean persistent natural_share "
-    "skier_share weak_load crack crack_worst wet wet_worst wetting_worst wet_old depth old_depth air_c warming_3d air_7d day "
-    "natural_worst_max3 skier_worst_max3"
-).split()
+LEVEL = [
+    "new_snow",
+    "snow_y",
+    "snow_3d",
+    "snow_7d",
+    "snow_15d",
+    "snow_30d",
+    "drift",
+    "drift_3d",
+    "rain_3d",
+    "natural_worst",
+    "skier_worst",
+    "skier_mean",
+    "persistent",
+    "natural_share",
+    "skier_share",
+    "weak_load",
+    "crack",
+    "crack_worst",
+    "wet",
+    "wet_worst",
+    "wetting_worst",
+    "wet_old",
+    "depth",
+    "old_depth",
+    "air_c",
+    "warming_3d",
+    "air_7d",
+    "day",
+    "natural_worst_max3",
+    "skier_worst_max3",
+]
 NEAR = ["snow_3d", "snow_10d", "wet_worst", "crack"]
 CUTS = [0.65, 0.45, 0.35]  # chance of level 2, 3 and 4 or more from which a day has it
-TREES = (
-    "new_snow snow_y snow_3d snow_7d snow_15d snow_30d drift drift_3d rain_3d natural_worst natural_mean skier_worst skier_mean persistent "
-    "natural_share weak_load crack crack_worst wet wet_worst wetting_worst wet_old depth old_depth air_c warming_3d day t3 t15 t30"
-).split()
-LINE = (
-    "l1 l3 l30 ld season_sin season_cos rr wet wet_worst wetting_worst natural_mean natural_worst skier_mean skier_worst persistent crack "
-    "crack_worst t3 t15 t30 ts tl"
-).split()
+TREES = [
+    "new_snow",
+    "snow_y",
+    "snow_3d",
+    "snow_7d",
+    "snow_15d",
+    "snow_30d",
+    "drift",
+    "drift_3d",
+    "rain_3d",
+    "natural_worst",
+    "natural_mean",
+    "skier_worst",
+    "skier_mean",
+    "persistent",
+    "natural_share",
+    "weak_load",
+    "crack",
+    "crack_worst",
+    "wet",
+    "wet_worst",
+    "wetting_worst",
+    "wet_old",
+    "depth",
+    "old_depth",
+    "air_c",
+    "warming_3d",
+    "day",
+    "t3",
+    "t15",
+    "t30",
+]
+LINE = [
+    "l1",
+    "l3",
+    "l30",
+    "ld",
+    "season_sin",
+    "season_cos",
+    "rr",
+    "wet",
+    "wet_worst",
+    "wetting_worst",
+    "natural_mean",
+    "natural_worst",
+    "skier_mean",
+    "skier_worst",
+    "persistent",
+    "crack",
+    "crack_worst",
+    "t3",
+    "t15",
+    "t30",
+    "ts",
+    "tl",
+]
 COUNTRY = ["mean_t3", "mean_t15", "mean_t30", "mean_snow_3d"]
 # More of these never lowers the danger or the rate.
-RISING = set("new_snow snow_3d snow_7d snow_10d snow_15d drift drift_3d natural_share skier_share t3 t15 t30".split())
+RISING = set(["new_snow", "snow_3d", "snow_7d", "snow_10d", "snow_15d", "drift", "drift_3d", "natural_share", "skier_share", "t3", "t15", "t30"])
 RISING |= {f"near_{k}" for k in RISING} | set(COUNTRY)
 STORM = 5
 QUIET = 3  # days without a second damage in a unit
@@ -393,6 +484,23 @@ def spread(expected: np.ndarray, seen: np.ndarray) -> float:
     return 1 / ks[int(np.argmin(nll))]
 
 
+def clusters(r: Record, q: np.ndarray) -> dict[str, float]:
+    """Variances of the factors of a winter, a storm in the country and a storm in a group of regions, from expected days q by row."""
+    of_winter = [np.bincount(r.winter - 1962, v, 62) for v in (q, r.y)]
+    block = (r.day // STORM) * 1000
+    storms = pd.factorize(block)[0]
+    group = pd.factorize(np.array([n[:8] for n in r.region]))[0]
+    parts = pd.factorize(block + group[r.unit])[0]
+    v_winter = spread(*of_winter)
+    v_storm = spread(np.bincount(storms, q), np.bincount(storms, r.y))
+    v_group = spread(np.bincount(parts, q), np.bincount(parts, r.y))
+    storms_a_winter = np.mean([of_winter[0][w] ** 2 / (np.bincount(storms[r.winter == w + 1962], q[r.winter == w + 1962]) ** 2).sum() for w in range(62)])
+    winter = max(v_winter - v_storm / storms_a_winter, 0.02)
+    storm = max((v_storm - winter) / (1 + winter), 0.05)
+    own = max(((v_group - winter) / (1 + winter) - storm) / (1 + storm), 0.05)
+    return {"winter": winter, "storm": storm, "group": own}
+
+
 def fit_all_release() -> dict:
     r = Record()
     winters = np.random.default_rng(3).permutation(np.arange(1962, 2024))
@@ -408,24 +516,14 @@ def fit_all_release() -> dict:
         whole[d] = rate_of(law, {k: v[d].astype("f8") for k, v in r.cold.items()}, r.km2)
     q = expected * r.weight
     of_winter = [np.bincount(r.winter - 1962, v, 62) for v in (q, r.y)]
-    block = (r.day // STORM) * 1000
-    storms = pd.factorize(block)[0]
-    group = pd.factorize(np.array([n[:8] for n in r.region]))[0]
-    parts = pd.factorize(block + group[r.unit])[0]
-    v_winter = spread(*of_winter)
-    v_storm = spread(np.bincount(storms, q), np.bincount(storms, r.y))
-    v_group = spread(np.bincount(parts, q), np.bincount(parts, r.y))
-    storms_a_winter = np.mean([of_winter[0][w] ** 2 / (np.bincount(storms[r.winter == w + 1962], q[r.winter == w + 1962]) ** 2).sum() for w in range(62)])
-    winter = max(v_winter - v_storm / storms_a_winter, 0.02)
-    storm = max((v_storm - winter) / (1 + winter), 0.05)
-    own = max(((v_group - winter) / (1 + winter) - storm) / (1 + storm), 0.05)
+    variance = clusters(r, q)
     loss = (q - r.y * np.log(np.maximum(expected, 1e-12))).sum()
     print(f"left out: loss {loss:.0f}, area under the curve {curve(r.y, rate, r.weight):.4f}, rank of the winters {spearmanr(*of_winter)[0]:.3f}")
     snow = r.table["snow_3d"]
     print(f"three-day snowfall: {curve(r.y, snow, r.weight):.4f}, times terrain {curve(r.y, snow * r.km2[r.unit] ** 1.2, r.weight):.4f}")
     limit = damage_limit(r, days, whole)
     law, _ = fit_release(r, np.ones(len(r.y), bool))
-    return law | {"variance": {"winter": winter, "storm": storm, "group": own}, "damage_limit": limit}
+    return law | {"variance": variance, "damage_limit": limit}
 
 
 def curve(y: np.ndarray, score: np.ndarray, weight: np.ndarray) -> float:
@@ -497,6 +595,107 @@ def damage_limit(r: Record, days: np.ndarray, rate: np.ndarray) -> float:
     return high
 
 
+# ---------------------------------------------------------------- interval of a winter (criterion R1b)
+
+# Share of the avalanches of size 2 and more that a carefully kept inventory holds: 0.46 in January 2018, 0.82 in January 2019 (Hafner et al.
+# 2021, The Cryosphere 15, 983, Davos). The scale of the test carries the mean of the two; a winter has any share between them.
+REPORTED = (0.46, 0.82)
+SNOW_VARIANCE = {"winter": 0.62265810, "storm": 2.20714210, "group": 1.59352147}  # of the snowfall in Austria, as `power` prints it
+WIDEST = 20.0  # largest upper over lower end (geometric mean over the seven winters), from the invented records of `power`
+
+
+def factors(variance: dict[str, float], rate: np.ndarray, group: np.ndarray, storm: np.ndarray, winter: np.ndarray, seed: int) -> np.ndarray:
+    """Expected days by winter in SAMPLES draws of the clusters and the reported share (samples x winters)."""
+    g = np.random.default_rng(seed)
+    cell = pd.factorize(storm * 1000 + winter)[0]
+    parts = np.zeros((cell.max() + 1, group.max() + 1))
+    np.add.at(parts, cell, np.stack([np.bincount(group, x, group.max() + 1) for x in rate]))
+    of = pd.Series(winter).groupby(cell).first().to_numpy()
+    out = np.zeros((SAMPLES, winter.max() + 1))
+
+    def gamma(v: float, size: tuple | int) -> np.ndarray:
+        return g.gamma(1 / v, v, size)
+
+    for i in range(SAMPLES):
+        x = (parts * gamma(variance["group"], parts.shape)).sum(1) * gamma(variance["storm"], len(parts))
+        share = g.uniform(*REPORTED, out.shape[1]) / np.mean(REPORTED)
+        out[i] = np.bincount(of, x, out.shape[1]) * gamma(variance["winter"], out.shape[1]) * share
+    return out
+
+
+def intervals(draws: np.ndarray, expected: np.ndarray, size: float) -> tuple[np.ndarray, np.ndarray]:
+    """Ends of the central 90 % interval of the avalanche days of every winter; one scale: all winters together hold `size` days."""
+    count = np.random.default_rng(7).poisson(draws * size / expected.sum())
+    low, high = np.quantile(count, [0.05, 0.95], axis=0)
+    return low, high
+
+
+def inside_and_width(seen: np.ndarray, expected: np.ndarray, draws: np.ndarray) -> tuple[int, float]:
+    """Of the seven winters with the most days those inside their interval, and the geometric mean of upper over lower end."""
+    great = np.argsort(-seen, kind="stable")[:7]
+    low, high = (e[great] for e in intervals(draws, expected, seen.sum()))
+    wide = np.log(np.maximum(high, 1) / np.maximum(low, 1))
+    return int(((seen[great] >= low) & (seen[great] <= high)).sum()), float(np.exp(wide.mean()))
+
+
+def likelihood(seen: np.ndarray, expected: np.ndarray, draws: np.ndarray) -> float:
+    """Sum over the winters of the logarithm of the chance of the recorded number, at the scale of all winters."""
+    m = np.maximum(draws * seen.sum() / expected.sum(), 1e-9)
+    log = seen * np.log(m) - m - gammaln(seen + 1)
+    top = log.max(0)
+    return float((top + np.log(np.exp(log - top).mean(0))).sum())
+
+
+def snow_rate(f: dict[str, np.ndarray], km2: np.ndarray) -> np.ndarray:
+    """The comparison without a model: three-day snowfall times release terrain."""
+    return f["snow_3d"].astype("f8") * (km2 / 20.0) ** 1.2
+
+
+def power(records: int = 500, size: int = 900) -> None:
+    """How often the right law and laws without skill meet R1 and R1b on invented records of South Tyrol; no real record is read.
+    `size`: avalanche days in the 19 winters, the order that 1,292 dated avalanches allow."""
+    law = json.loads((FROZEN / "release.json").read_text())
+    r = Record()
+    share = r.completeness(snow_rate(r.table, r.km2[r.unit]), np.ones(len(r.y), bool))
+    v_snow = clusters(r, snow_rate(r.table, r.km2[r.unit]) * share[r.decade, r.unit_province] * r.weight)
+    del r
+    s = south_tyrol(range(2008, 2027))
+    f = release_features(s["units"], s["days"], s["km2"], range(1994, 2027))
+    use = s["use"]
+    rates = {"law": rate_of(law, {k: v.astype("f8") for k, v in f.items()}, s["km2"])[use], "snowfall": snow_rate(f, s["km2"])[use]}
+    rates["snowfall, spread of the law"] = rates["snowfall"]
+    rates["no skill"] = np.repeat(rates["law"].mean(0)[None], use.sum(), 0)
+    variance = {"law": law["variance"], "snowfall": v_snow, "no skill": law["variance"], "snowfall, spread of the law": law["variance"]}
+    print("variance of the clusters", variance)
+    winter = s["win"][use] - 2008
+    storm = np.nonzero(use)[0] // STORM
+    group = pd.factorize(s["group"].loc[s["unit"]])[0]
+    expected = {k: np.bincount(winter, v.sum(1), 19) for k, v in rates.items()}
+    draws = {k: factors(variance[k], v, group, storm, winter, 11) for k, v in rates.items()}
+    for source in ("law", "snowfall"):
+        # Records of the law itself, and of a world in which the snowfall is the law.
+        truth = factors(variance[source], rates[source], group, storm, winter, 12)[:records]
+        seen = np.random.default_rng(14).poisson(truth * size / expected[source].sum())
+        print(f"--- {records} records drawn from: {source}")
+        chance = {k: np.array([likelihood(x, expected[k], draws[k]) for x in seen]) for k in rates}
+        for k in rates:
+            q = np.array([within_two(x, expected[k], draws[k]) for x in seen])
+            n, w = np.array([inside_and_width(x, expected[k], draws[k]) for x in seen]).T
+            best = np.all([chance[k] > chance[j] for j in rates if j not in (k, "snowfall, spread of the law" if k == "snowfall" else "")], 0)
+            met = (n >= 5) & (w <= WIDEST) & best
+            print(f"{k:27s} R1, winters of 7: {np.bincount(q, minlength=8) / records}, met {(q >= 5).mean():.3f}")
+            print(f"{'':27s} inside, of 7: {np.bincount(n.astype(int), minlength=8) / records}, a {(n >= 5).mean():.3f}; width {np.quantile(w, [0.05, 0.5, 0.95]).round(1)}, "
+                  f"b {(w <= WIDEST).mean():.3f}; c {best.mean():.3f}; R1b {met.mean():.3f}")  # fmt: skip
+
+
+def within_two(seen: np.ndarray, expected: np.ndarray, draws: np.ndarray) -> int:
+    """R1: great winters whose median draw lies within a factor of 2, with the scale of the other winters."""
+    great = np.argsort(-seen, kind="stable")[:7]
+    rest = np.setdiff1d(range(len(seen)), great)
+    ratio = np.median(draws[:, great], 0) * seen[rest].sum() / expected[rest].sum() / np.maximum(seen[great], 1)
+    return int(((ratio >= 0.5) & (ratio <= 2)).sum())
+
+
 # ---------------------------------------------------------------- tests
 
 
@@ -561,6 +760,19 @@ def test_release() -> None:
     print(f"scale {scale:.3f}")
     print(pd.DataFrame({"winter": winters, "record": seen, "expected": (scale * expected).round(1), "median": middle, "5 %": low, "95 %": high}).to_string(index=False))
     ratio = middle[great] / np.maximum(seen[great], 1)
+    index = s["win"][use] - 2008, np.nonzero(use)[0] // STORM, pd.factorize(s["group"].loc[s["unit"]])[0]
+    laws = {"law": q, "snowfall": snow_rate({"snow_3d": snow}, s["km2"]), "no skill": np.repeat(q.mean(0)[None], len(q), 0)}
+    of = {k: np.bincount(index[0], v.sum(1), len(winters)) for k, v in laws.items()}
+    chance = {}
+    for k, v in laws.items():
+        for spread_of in ("law", "snowfall"):
+            chance[k, spread_of] = likelihood(seen, of[k], factors(law["variance"] if spread_of == "law" else SNOW_VARIANCE, v, index[2], index[1], index[0], 11))
+    own = factors(law["variance"], q, index[2], index[1], index[0], 11)
+    n_inside, wide = inside_and_width(seen, of["law"], own)
+    low_b, high_b = intervals(own, of["law"], seen.sum())
+    print("R1b, intervals of the great winters", {int(winters[g]): (int(seen[g]), int(low_b[g]), int(high_b[g])) for g in great})
+    rivals = {"snowfall": chance["snowfall", "snowfall"], "snowfall, spread of the law": chance["snowfall", "law"], "no skill": chance["no skill", "law"]}
+    best = all(chance["law", "law"] > v for v in rivals.values())
     inside = ((seen >= low) & (seen <= high)).sum()
     one = np.ones(y.size)
     score = {"law": q, "snow": snow, "snow and terrain": snow * s["km2"] ** 1.2}
@@ -568,8 +780,9 @@ def test_release() -> None:
     better = {k: samples_curve(y, q, v, w, winters) for k, v in score.items() if k != "law"}
     total_snow = np.array([snow[w == k].max(0).mean() for k in winters])
     ranks = spearmanr(expected, seen)[0], spearmanr(total_snow, seen)[0]
+    verdict("R1 (reported, does not decide)", ((ratio >= 0.5) & (ratio <= 2)).sum() >= 5, f"{((ratio >= 0.5) & (ratio <= 2)).sum()} of 7: {dict(zip(winters[great].tolist(), ratio.round(2).tolist(), strict=True))}")  # fmt: skip
     ok = [
-        verdict("R1", ((ratio >= 0.5) & (ratio <= 2)).sum() >= 5, f"{((ratio >= 0.5) & (ratio <= 2)).sum()} of 7: {dict(zip(winters[great].tolist(), ratio.round(2).tolist(), strict=True))}"),
+        verdict("R1b", n_inside >= 5 and wide <= WIDEST and best, f"{n_inside} of 7 inside, width {wide:.1f}, logarithm of the chance {chance['law', 'law']:.1f} against {({k: round(v, 1) for k, v in rivals.items()})}"),
         verdict("R2", inside >= np.ceil(16 / 19 * len(winters)), f"{inside} of {len(winters)} winters within the 90 % spread"),
         verdict("R3", all(b >= 0.95 for b in better.values()), f"areas {({k: round(v, 4) for k, v in areas.items()})}, samples with a larger area {better}"),
         verdict("R4", ranks[0] > ranks[1], f"rank correlation of the winters {ranks[0]:.3f}, largest snowfall {ranks[1]:.3f}"),
@@ -742,7 +955,11 @@ def test_level(folders: list[Path]) -> None:
     print("levels 1 to 3", "PASS" if all(first) else "FAIL")
     enough = four.sum() >= 60 and four.any(1).sum() >= 4
     good = a["found 4"] >= b["found 4"] + 0.05 and (gain4 > 0).mean() >= 0.8 and not a["false 4"] > b["false 4"]
-    verdict("L4", bool(enough and good), f"{int(four.sum())} region days on {int(four.any(1).sum())} days; found {a['found 4']:.3f} against {b['found 4']:.3f}, more in {(gain4 > 0).mean():.3f} of the samples; false {a['false 4']:.3f} against {b['false 4']:.3f}")
+    verdict(
+        "L4",
+        bool(enough and good),
+        f"{int(four.sum())} region days on {int(four.any(1).sum())} days; found {a['found 4']:.3f} against {b['found 4']:.3f}, more in {(gain4 > 0).mean():.3f} of the samples; false {a['false 4']:.3f} against {b['false 4']:.3f}",
+    )
 
 
 # ---------------------------------------------------------------- main
@@ -775,6 +992,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="step", required=True)
     sub.add_parser("fit").add_argument("part", choices=["level", "release"])
+    sub.add_parser("power")
     p = sub.add_parser("test")
     p.add_argument("part", choices=["release", "damage", "closures", "level"])
     p.add_argument("--closures", type=Path, default=LOGS / "raw/uri/closures.csv")
@@ -782,6 +1000,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.step == "fit":
         fit(args.part)
+    elif args.step == "power":
+        power()
     elif args.part == "closures":
         test_closures(args.closures)
     elif args.part == "level":
