@@ -415,16 +415,16 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
 }
 
 /// After-effect of the pandemic for 2022, 2023 and 2024: quartiles over the donor countries against their median, which `history.csv` holds
-/// (`docs/research/klimaticket.md`, section 14.7).
+/// (`docs/research/klimaticket.md`, section 16.5).
 const AFTER: [[f64; 2]; 3] = [
-    [0.801 / 0.846, 0.926 / 0.846],
-    [0.884 / 0.910, 0.949 / 0.910],
-    [0.918 / 0.942, 0.976 / 0.942],
+    [0.801 / 0.847, 0.927 / 0.847],
+    [0.883 / 0.909, 0.947 / 0.909],
+    [0.918 / 0.940, 0.976 / 0.940],
 ];
 /// Elasticity of railway travel to the train-km with its interval (the same section).
-const TRAINS: [f64; 3] = [0.476, 0.21, 0.75];
-/// Growth of the railway person-km from 2019: Eurostat and the regulator (none for 2022).
-const RECORD: [[f64; 2]; 3] = [[0.0, 0.0], [9.9, 9.0], [12.8, 12.0]];
+const TRAINS: [f64; 3] = [0.525, 0.37, 0.68];
+/// Growth of the railway person-km from 2019: Eurostat (all railways) and the regulator (none for 2022).
+const RECORD: [[f64; 2]; 3] = [[0.0, 0.0], [8.9, 9.0], [12.0, 12.0]];
 /// Elasticity of car-km to the fuel price and part of the train-km elasticity that comes from waiting, both of the model.
 const FUEL: f64 = 0.23;
 const WAITING: f64 = 0.08;
@@ -747,6 +747,11 @@ fn tickets(dir: &Path, record: &Path) -> Result<()> {
     println!(
         "T2c holders by year after an introduction in 2016 {x:.1?} and in 2022 {y:.1?}: {}",
         verdict(x.iter().zip(&y).all(|(a, b)| near(*a, *b, 1e-9)))
+    );
+    let earlier = curve(&from(2013), 2013);
+    println!(
+        "    since round 5 the second one follows its count; two introductions before the record, 2013 and 2016: {}",
+        verdict(earlier.iter().zip(&x).all(|(a, b)| near(*a, *b, 1e-9)))
     );
     let mut last = [f64::INFINITY; 2];
     let mut good = true;

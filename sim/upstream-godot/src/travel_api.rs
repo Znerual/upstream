@@ -58,6 +58,20 @@ impl UpstreamActions {
     }
 }
 
+/// What stands behind the holders of a ticket: `basis` ("record": counted; "after": the last count, moved by recorded prices; "response": the
+/// count moved by the model for a price or a time of the player; "range": no ticket was recorded then, drawn from a range), `recorded_k`
+/// (thousand persons at the recorded prices and times) and, only for "range", `holders_range` (`low` and `high`, thousand persons).
+fn known(d: &mut VarDictionary, basis: &str, recorded: f64, range: Option<[f64; 2]>) {
+    d.set("basis", basis);
+    d.set("recorded_k", recorded);
+    if let Some([low, high]) = range {
+        let mut r = VarDictionary::new();
+        r.set("low", low);
+        r.set("high", high);
+        d.set("holders_range", &r);
+    }
+}
+
 #[godot_api(secondary)]
 impl UpstreamActions {
     /// Whether the game simulates the travel of persons (the readings and the tab exist only then).
@@ -189,7 +203,7 @@ impl UpstreamActions {
     /// `transit_km` (bn person-km of the holders); million EUR of the season: `revenue_meur`, `lost_fares_meur` (fares that the holders would have
     /// paid for the travel they would have made anyway), `compensation_meur` (paid for all their travel), `sales_meur`; `rail_gained` and
     /// `car_avoided` (bn person-km, each `low` and `high`); `crowded` and `full` (railway lines with more than 60 % and with all of their seats
-    /// taken), `beyond_evidence` (cheaper than the national ticket ever was in the record). Money at prices of 2020; it is reported and not booked.
+    /// taken), what stands behind the holders ([`known`]), `beyond_evidence` (cheaper than the national ticket ever was in the record). Money at prices of 2020; it is reported and not booked.
     /// **A view must say:** the record does not prove an effect on travel, so it shows both ends and no single figure.
     #[func]
     pub(crate) fn economy_tickets(&self) -> VarDictionary {
@@ -200,6 +214,7 @@ impl UpstreamActions {
         d.set("price", t.price.unwrap_or(-1.0));
         d.set("holders_k", t.holders[0]);
         d.set("reduced_k", t.holders[1]);
+        known(&mut d, t.basis.name(), t.recorded, t.range);
         d.set("rail_km", t.km[0]);
         d.set("transit_km", t.km[1]);
         d.set("revenue_meur", t.revenue);
@@ -226,8 +241,8 @@ impl UpstreamActions {
     /// -1 where there was none), `holders_k` (thousand persons with the ticket or the old pass), `national_k` (those with the national ticket in
     /// its place; nobody has both), `rail_km` and `transit_km` (bn person-km of the holders inside the state); million EUR of the season at prices
     /// of 2020, reported and not booked: `revenue_meur`, `lost_fares_meur`, `compensation_meur`; `public_gained` and `car_avoided` (bn person-km
-    /// against the old pass, each `low` and `high`), `beyond_evidence` (cheaper than any ticket of a state ever was in the record).
-    /// **A view must say:** the record does not prove an effect on travel, and the numbers of holders outside Vienna failed their test.
+    /// against the old pass, each `low` and `high`), what stands behind the holders ([`known`]), `beyond_evidence` (cheaper than any ticket of a state ever was in the record).
+    /// **A view must say:** the record does not prove an effect on travel, and which holders were counted.
     #[func]
     pub(crate) fn economy_state_tickets(&self) -> VarArray {
         let mut out = VarArray::new();
@@ -242,6 +257,7 @@ impl UpstreamActions {
             d.set("before", t.before.unwrap_or(-1.0));
             d.set("holders_k", t.holders);
             d.set("national_k", t.national);
+            known(&mut d, t.basis.name(), t.recorded, t.range);
             d.set("rail_km", t.km[0]);
             d.set("transit_km", t.km[1]);
             d.set("revenue_meur", t.revenue);

@@ -1,16 +1,15 @@
 //! Flat-rate tickets of the states, each a law of its own (`docs/research/klimaticket.md`, sections 12 and 13).
 //!
-//! **Holders.** `T(P) = M Phi(u - ln(P / P0) / S)` of the adults of a state want a ticket that is valid in the whole state. `M` is the share that
-//! public transport reaches, `S` comes from Vienna, Vorarlberg and the states of today, `u` gives the tickets of the end of the base year on the
-//! recorded way there. Without its law a
-//! state has the passes that were sold before: a counted number of them (passes for a route or a zone too), or those who want the old pass for the
-//! whole state at its price. Their holders move over to a new ticket at once ([`super::tickets::renew`] starts from them).
+//! **Holders.** In the recorded years they are the counted ones, and a price or a time of the player moves them by a response; a ticket before its
+//! record is drawn from a range ([`super::holders`]) around the model: `T(P) = M Phi(u - ln(P / P0) / S)` of the adults of a state want a ticket
+//! that is valid in the whole state. `M` is the share that public transport reaches, `u` gives the tickets of the end of the base year on the
+//! recorded way there. Without its law a state has the passes that were sold before: a counted number of them (passes for a route or a zone too),
+//! or those who want the old pass for the whole state at its price. Their holders move over to a new ticket at once.
 //!
 //! **Nobody counts twice.** The holders `n` of the national ticket are spread over all whom public transport reaches, so the state sells `T (1 - n / M)`.
 //! Inside a state both kinds together are one group of holders with one share of the km.
 //!
-//! **Travel.** Only journeys with both ends in the state ([`super::demand::Cell::area`]). In time as the national ticket
-//! ([`super::tickets::renew`]).
+//! **Travel.** Only journeys with both ends in the state ([`super::demand::Cell::area`]). In time as the national ticket.
 //!
 //! **Limits.** Joint tickets of several states and free tickets are left out; a state ticket takes no buyer from the national one; the share of
 //! the national holders is the same everywhere. The record of Vienna does not prove an effect on travel. Opt-in: `state_tickets.enabled`,
@@ -22,10 +21,11 @@ use upstream_sim::weather::numeric::{norm_cdf, norm_inv};
 use super::super::csv::Csv;
 use super::super::rules::Sourced;
 use super::demand::{self, Areas, CAR, MOST_AREAS, Matrix, Prices, TRAIN, TRANSIT};
+use super::holders::{Basis, Case, Counts, Parts, Renewal, Stock, build_up, drawn, middle, total};
 use super::network::Ways;
 use super::rules::PassengerRules;
 use super::tickets::{
-    Holders, Parts, Step, TicketRules, Tickets, cheapest, free, part_of_holders, recorded, renew,
+    Step, TicketRules, Tickets, cheapest, counted_at, free, part_of_holders, recorded,
 };
 use super::{Flow, Input, Passengers, SEASON_DAYS, State};
 use crate::data::{Config, PolicyDef, PolicyKind};
@@ -37,6 +37,10 @@ pub struct StateTicketRules {
     pub enabled: bool,
     /// Spread `S` of the logarithm of the price at which people buy.
     pub spread: Sourced<f64>,
+    /// Spread of the response to a price below the recorded one, and part of the gap that joins in a season of the response. Above the recorded
+    /// price the spread is that of the national ticket.
+    pub cut_spread: Sourced<f64>,
+    pub response_join: Sourced<f64>,
     /// Gain of public transport in Vienna by the price of 2012: least and most that the record allows, and the value of this model.
     pub effect: Sourced<[f64; 2]>,
     pub model_effect: Sourced<f64>,
@@ -48,8 +52,10 @@ impl StateTicketRules {
         let [low, high] = self.effect.value;
         if self.enabled && !national {
             Some("state_tickets: they need tickets.enabled")
-        } else if self.spread.get() <= 0.0 {
-            Some("state_tickets: spread must be positive")
+        } else if self.spread.get() <= 0.0 || self.cut_spread.get() <= 0.0 {
+            Some("state_tickets: spread and cut_spread must be positive")
+        } else if !(0.0..=1.0).contains(&self.response_join.get()) {
+            Some("state_tickets: response_join must be a share")
         } else if self.model_effect.get() <= 0.0 || low < 0.0 || low > high {
             Some("state_tickets: effect must rise from zero or more, and model_effect be positive")
         } else {
@@ -71,6 +77,8 @@ pub struct Area {
     pub old: Option<f64>,
     /// Recorded prices of the law by time; the first one is the introduction.
     pub record: Vec<Step>,
+    /// Counted holders, shares of the adults.
+    pub counts: Counts,
     /// Share of the adults that public transport reaches ([`TicketRules::reached`]).
     pub reached: f64,
     /// `Phi^-1` of the share of those reached that wants a ticket at the price `at`.
@@ -115,6 +123,7 @@ pub struct Row {
     /// Price of the pass for the whole state before the law.
     pub before: Option<f64>,
     pub record: Vec<Step>,
+    pub counts: Counts,
     /// Share of public transport in the trips.
     pub public: f64,
 }
@@ -128,10 +137,6 @@ const HALVINGS: usize = 40;
 pub struct StateTickets {
     pub rules: StateTicketRules,
     pub areas: Vec<Area>,
-}
-
-fn share(parts: &Parts) -> f64 {
-    parts.iter().map(|p| p[0]).sum()
 }
 
 impl StateTickets {
@@ -165,6 +170,7 @@ impl StateTickets {
             p.numbers("tickets_k")?,
             p.numbers("public")?,
         ];
+        let holders = Csv::parse("passengers/holders.csv", &read("holders.csv")?)?;
         let (before, old) = (p.column("before")?, p.column("old_k")?);
         let mut areas = Vec::new();
         for r in 0..p.len() {
@@ -179,6 +185,7 @@ impl StateTickets {
                 old: p.maybe(r, old)?,
                 before: p.maybe(r, before)?,
                 record,
+                counts: Counts::read(&holders, code[r] as u32, 0)?,
                 public: public[r],
             });
         }
@@ -212,6 +219,7 @@ impl StateTickets {
                     before: row.before,
                     old: row.old.map(|k| k / (row.people * adults)),
                     record,
+                    counts: row.counts,
                     reached: national.rules.reached(row.public),
                     level: 0.0,
                     at: 1.0,
@@ -238,10 +246,10 @@ impl StateTickets {
             for (a, (low, high)) in out.areas.iter_mut().zip(&bounds) {
                 a.level = 0.5 * (low + high);
             }
-            let stock = out.until(national, base_year + 1, 0);
+            let stock = out.modelled(national, base_year + 1);
             for ((row, parts), (low, high)) in rows.iter().zip(&stock).zip(&mut bounds) {
                 let mid = 0.5 * (*low + *high);
-                if share(parts) * row.people * adults < row.tickets {
+                if total(parts) * row.people * adults < row.tickets {
                     *low = mid;
                 } else {
                     *high = mid;
@@ -253,7 +261,16 @@ impl StateTickets {
                 "passengers/state_passes.csv: public transport reaches fewer people in state {} than hold a ticket",
                 a.state
             )),
-            None => Ok(out),
+            None => {
+                // Between the begin of a law and its first count the old passes give way to the ticket.
+                let old: Vec<f64> = out.areas.iter().map(|a| out.old(a, 0.0)).collect();
+                for (a, old) in out.areas.iter_mut().zip(old) {
+                    let (year, season, _) = a.record[0];
+                    let start = middle(year, season) - 0.125;
+                    a.counts = std::mem::take(&mut a.counts).from(start, old);
+                }
+                Ok(out)
+            }
         }
     }
 
@@ -266,56 +283,104 @@ impl StateTickets {
         }
     }
 
-    /// One season of all states. `n`: share of the adults with the national ticket.
+    /// Share of the adults that holds an old pass where the share `n` has the national ticket.
+    fn old(&self, a: &Area, n: f64) -> f64 {
+        a.left(a.wanted(self.rules.spread.get(), None), n)
+    }
+
+    /// One season of all states. `n`: share of the adults with the national ticket, now and at its recorded prices.
     fn season(
         &self,
-        stock: &mut [Parts],
+        stock: &mut [Stock],
         r: &TicketRules,
-        n: f64,
-        number: i32,
+        n: [f64; 2],
+        (year, season): (i32, u32),
+        seed: u64,
         law: &dyn Fn(&Area) -> Option<f64>,
     ) {
-        for (parts, a) in stock.iter_mut().zip(&self.areas) {
-            let wanted = a.left(a.wanted(self.rules.spread.get(), law(a)), n);
-            renew(parts, wanted, r, number);
+        let build_up = Renewal {
+            first: r.first.get(),
+            join: r.join.get(),
+        };
+        let response = Renewal {
+            join: self.rules.response_join.get(),
+            ..build_up
+        };
+        let spread = self.rules.spread.get();
+        for (stock, a) in stock.iter_mut().zip(&self.areas) {
+            stock.season(&Case {
+                number: 4 * year + season as i32,
+                time: middle(year, season),
+                price: law(a),
+                recorded: a.recorded(year, season),
+                counted_at: counted_at(&a.record, &a.counts),
+                old: a.wanted(spread, None),
+                reached: a.reached,
+                counts: &a.counts,
+                spread: [r.spread.get(), self.rules.cut_spread.get()],
+                response,
+                model: &|eur| a.wanted(spread, Some(eur)),
+                build_up,
+                left: n.map(|n| a.left(1.0, n)),
+                factor: drawn(seed, a.state),
+            });
             // While a cheap national ticket spreads, the old tickets of the state run on; nobody holds both.
-            let have = share(parts);
-            if have + n > 1.0 {
-                let part = (1.0 - n).max(0.0) / have;
-                parts.iter_mut().for_each(|p| p[0] *= part);
+            let have = stock.share();
+            if have + n[0] > 1.0 {
+                stock.reduce((1.0 - n[0]).max(0.0) / have);
             }
         }
     }
 
-    /// Tickets at the begin of a season when the laws followed the record: from the old passes before the first of them on.
-    fn until(&self, national: &Tickets, year: i32, season: u32) -> Vec<Parts> {
-        let starts = self
-            .areas
-            .iter()
-            .filter_map(|a| a.record.first())
-            .map(|s| 4 * s.0 + s.1 as i32);
-        let end = 4 * year + season as i32;
-        let start = starts.min().unwrap_or(end).min(end);
-        let mut stock = self.settled(0.0, &|_| None);
-        let mut both = Holders::default();
-        for number in start..end {
+    /// First season of any record, counted in seasons, at most `end`.
+    fn start(&self, end: i32) -> i32 {
+        let first = self.areas.iter().filter_map(|a| a.record.first());
+        let starts = first.map(|s| 4 * s.0 + s.1 as i32);
+        starts.min().unwrap_or(end).min(end)
+    }
+
+    /// Tickets of the model without the counts at the begin of a year, when the laws followed the record from the old passes on.
+    fn modelled(&self, national: &Tickets, year: i32) -> Vec<Parts> {
+        let r = &national.rules;
+        let build = Renewal {
+            first: r.first.get(),
+            join: r.join.get(),
+        };
+        let mut both = super::tickets::Holders::default();
+        let old = |a: &Area| [[self.old(a, 0.0) / 4.0, 1.0]; 4];
+        let mut stock: Vec<Parts> = self.areas.iter().map(old).collect();
+        for number in self.start(4 * year)..4 * year {
             let (y, s) = (number.div_euclid(4), number.rem_euclid(4) as u32);
-            both.season(&national.rules, national.recorded(y, s), number);
+            national.season(&mut both, national.recorded(y, s), (y, s), 0);
+            let n = both.mean(r)[0];
+            for (parts, a) in stock.iter_mut().zip(&self.areas) {
+                let wanted = a.wanted(self.rules.spread.get(), a.recorded(y, s));
+                build_up(parts, a.left(wanted, n), build, number);
+            }
+        }
+        stock
+    }
+
+    /// Tickets at the begin of a season when the laws followed the record: from the old passes before the first of them on.
+    fn until(&self, national: &Tickets, year: i32, season: u32) -> Vec<Stock> {
+        let end = 4 * year + season as i32;
+        let mut stock = self.settled(0.0);
+        let mut both = super::tickets::Holders::default();
+        for number in self.start(end)..end {
+            let (y, s) = (number.div_euclid(4), number.rem_euclid(4) as u32);
+            national.season(&mut both, national.recorded(y, s), (y, s), 0);
             let n = both.mean(&national.rules);
-            self.season(&mut stock, &national.rules, n, number, &|a| {
+            self.season(&mut stock, &national.rules, n, (y, s), 0, &|a| {
                 a.recorded(y, s)
             });
         }
         stock
     }
 
-    /// Tickets after a long time at these prices.
-    fn settled(&self, n: f64, law: &dyn Fn(&Area) -> Option<f64>) -> Vec<Parts> {
-        let one = |a: &Area| {
-            let wanted = a.left(a.wanted(self.rules.spread.get(), law(a)), n);
-            [[wanted / 4.0, wanted]; 4]
-        };
-        self.areas.iter().map(one).collect()
+    /// The old passes.
+    fn settled(&self, n: f64) -> Vec<Stock> {
+        let areas = self.areas.iter();
+        areas.map(|a| Stock::settled(self.old(a, n))).collect()
     }
 }
 
@@ -330,6 +395,13 @@ pub struct StateTicketReport {
     /// Thousand persons with the ticket or the old pass of the state, and those who have the national ticket instead.
     pub holders: f64,
     pub national: f64,
+    /// What stands behind the holders; the holders at the recorded prices and times, and both ends of the range of a ticket without a record.
+    #[serde(default)]
+    pub basis: Basis,
+    #[serde(default)]
+    pub recorded: f64,
+    #[serde(default)]
+    pub range: Option<[f64; 2]>,
     /// Bn person-km of the holders of the state inside it, by railway and by other public transport.
     pub km: [f64; 2],
     pub revenue: f64,
@@ -367,12 +439,13 @@ impl Passengers {
         let (mut stock, mut national) = (states.until(t, year, 0), t.until(year, 0));
         let mut sums = vec![0.0; states.areas.len()];
         for s in 0..4 {
-            let number = 4 * year + s as i32;
-            national.season(&t.rules, t.recorded(year, s), number);
+            t.season(&mut national, t.recorded(year, s), (year, s), 0);
             let n = national.mean(&t.rules);
-            states.season(&mut stock, &t.rules, n, number, &|a| a.recorded(year, s));
-            for (sum, parts) in sums.iter_mut().zip(&stock) {
-                *sum += (national.share(0) + share(parts)) / 4.0;
+            states.season(&mut stock, &t.rules, n, (year, s), 0, &|a| {
+                a.recorded(year, s)
+            });
+            for (sum, stock) in sums.iter_mut().zip(&stock) {
+                *sum += (national.share(0) + stock.share()) / 4.0;
             }
         }
         for (o, sum) in out.iter_mut().zip(sums) {
@@ -387,21 +460,21 @@ impl Passengers {
             return;
         };
         let holders = s.tickets.as_ref();
-        let n = holders.map_or(0.0, |h| h.mean(&t.rules));
+        let n = holders.map_or([0.0; 2], |h| h.mean(&t.rules));
         if s.state_tickets.len() != states.areas.len() {
             // A game that begins with the recorded laws in force has their holders already.
             let known = states
                 .areas
                 .iter()
-                .all(|a| a.recorded(x.year, x.season) == (x.state_ticket)(a.state));
+                .any(|a| (x.state_ticket)(a.state).is_some());
             s.state_tickets = if known {
                 states.until(t, x.year, x.season)
             } else {
-                states.settled(n, &|_| None)
+                states.settled(n[0])
             };
         }
-        let number = 4 * x.year + x.season as i32;
-        states.season(&mut s.state_tickets, &t.rules, n, number, &|a| {
+        let (time, seed) = ((x.year, x.season), s.seed);
+        states.season(&mut s.state_tickets, &t.rules, n, time, seed, &|a| {
             (x.state_ticket)(a.state)
         });
         let full = s.tickets.as_ref().map_or(0.0, |h| h.share(0));
@@ -422,26 +495,24 @@ impl Passengers {
     pub(super) fn unions(&self, s: &State, n: f64) -> Areas {
         let mut out = [[0.0; 2]; MOST_AREAS];
         if let Some((_, t)) = self.both() {
-            for (o, parts) in out.iter_mut().zip(&s.state_tickets) {
-                *o = free(&t.rules, n + share(parts));
+            for (o, stock) in out.iter_mut().zip(&s.state_tickets) {
+                *o = free(&t.rules, n + stock.share());
             }
         }
         out
     }
 
     /// The shares without a fare if there were no national ticket: its holders take the ticket of the state as often as the others do.
-    pub(super) fn without_national(&self, s: &State, x: &Input) -> Areas {
+    pub(super) fn without_national(&self, s: &State) -> Areas {
         let mut out = [[0.0; 2]; MOST_AREAS];
         if let Some((states, t)) = self.both() {
-            let n = s.tickets.as_ref().map_or(0.0, |h| h.mean(&t.rules));
+            let n = s.tickets.as_ref().map_or(0.0, |h| h.mean(&t.rules)[0]);
             let stock = states.areas.iter().zip(&s.state_tickets);
-            for (o, (a, parts)) in out.iter_mut().zip(stock) {
-                let wanted = a.wanted(states.rules.spread.get(), (x.state_ticket)(a.state));
-                let own = share(parts);
+            for (o, (a, stock)) in out.iter_mut().zip(stock) {
+                let own = stock.share();
                 let left = (1.0 - n / a.reached).max(1e-9);
-                *o = t
-                    .rules
-                    .felt(free(&t.rules, (own / left).min(wanted).max(own)));
+                let alone = (own / left).min(a.reached).max(own);
+                *o = t.rules.felt(free(&t.rules, alone));
             }
         }
         out
@@ -460,10 +531,9 @@ impl Passengers {
             return Vec::new();
         };
         let n = s.tickets.as_ref().map_or(0.0, |h| h.share(0));
-        let old = states.settled(n, &|_| None);
         let mut areas = [[0.0; 2]; MOST_AREAS];
-        for (o, parts) in areas.iter_mut().zip(&old) {
-            *o = free(&t.rules, n + share(parts));
+        for (o, a) in areas.iter_mut().zip(&states.areas) {
+            *o = free(&t.rules, n + states.old(a, n));
         }
         let all = self.unions(s, n);
         let national = free(&t.rules, n);
@@ -528,13 +598,13 @@ impl Passengers {
         let adults: f64 = r.adults.value.iter().sum();
         // Mean price of the holders: a part of them pays the reduced one.
         let paid = (r.adults.value[0] + r.reduced.get() * r.adults.value[1]) / adults;
-        let n = s.tickets.as_ref().map_or(0.0, |h| h.mean(r));
+        let n = s.tickets.as_ref().map_or(0.0, |h| h.mean(r)[0]);
         let rows = states.areas.iter().zip(&s.state_tickets);
         rows.zip(&f.state_tickets)
-            .map(|((a, parts), e)| {
+            .map(|((a, stock), e)| {
                 let price = (x.state_ticket)(a.state);
                 let people = a.people * (x.people)(a.state) * adults;
-                let holders = share(parts) * people;
+                let holders = stock.share() * people;
                 let eur = price.or(a.before).unwrap_or(0.0);
                 let gained = e.now[TRAIN] + e.now[TRANSIT] - e.without[TRAIN] - e.without[TRANSIT];
                 StateTicketReport {
@@ -543,6 +613,9 @@ impl Passengers {
                     before: a.before,
                     holders,
                     national: n * people,
+                    basis: stock.basis(),
+                    recorded: stock.recorded() * people,
+                    range: stock.range().map(|r| r.map(|x| x * people)),
                     km: e.holders.map(|km| km * bn),
                     revenue: holders * paid * eur / (1.0 + r.vat.get()) / 4.0 / 1e3,
                     lost_fares: e.lost * bn * fare * 1e3,

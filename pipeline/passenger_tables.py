@@ -21,7 +21,9 @@ history.csv  real prices of fuel and railway travel, and passenger train-km, aga
 tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
 state_tickets.csv  the same for the ticket of each state
 state_passes.csv   by state: people, tickets in force at the end of the base year, price of the yearly pass for the whole state before the ticket,
-             share of public transport in the trips, and passes of any kind that were counted before the ticket (`old_k`)
+             share of public transport in the trips, and passes of any kind that were counted before the ticket (`old_k`, at the people of the base year)
+holders.csv  counted holders by area (0: the national ticket), category (0 full price or all, 1 reduced price) and time: thousand persons and
+             share of the adults (docs/research/klimaticket.md, section 16.2)
 """
 
 import argparse
@@ -88,7 +90,7 @@ OPENINGS = [
     ["rail:IBK-BRE:tunnel", "IBK", "BRE", 32, 0.25, 34, 145, 32, 2033, 0, "yes", "Brenner base tunnel, planned for the end of 2032; trains as today"],
 ]
 # After-effect of the pandemic on railway travel, against 2019: median of ten countries at equal people, trains, income and fares (klimaticket.md, 14.7).
-PANDEMIC = {2019: 1.0, 2020: 0.613, 2021: 0.630, 2022: 0.846, 2023: 0.910, 2024: 0.942}
+PANDEMIC = {2019: 1.0, 2020: 0.614, 2021: 0.631, 2022: 0.847, 2023: 0.909, 2024: 0.940}
 # Full price of the national ticket, EUR a year. Season 0 is the winter from December: each step stands at the season whose begin is nearest.
 TICKET_STEPS = [
     # year, season, price as sold, status, source
@@ -161,8 +163,9 @@ STATE_TICKET_STEPS = {
 PASSES_BEFORE = {5: (2021, 595.0), 7: (2021, 509.4), 8: (2021, 385.0), 9: (2011, 449.0)}
 # Passes of the association counted before the ticket of the state, for a route, zones or the state; their holders moved over (klimaticket.md, 15.3).
 # Carinthia: route passes of January 2022 (associations). Upper Austria: sold in 2019, Salzburg: end of 2020 (Court of Audit 2025/38). Styria:
-# passes turned into the new ticket at its start (ORF, December 2021).
-OLD_PASSES = {2: 1200, 4: 10595, 5: 34764, 6: 10000}
+# passes turned into the new ticket at its start (ORF, December 2021). With the year whose 1 January is nearest to the count.
+# Vienna: end of 2011 (open data of the city, MA 23).
+OLD_PASSES = {2: (2022, 1200), 4: (2020, 10595), 5: (2021, 34764), 6: (2022, 10000), 9: (2012, 373000)}
 TICKETS_2024 = {(1, 3): 68026, (2,): 15691, (4,): 40928, (5,): 64243, (6,): 95965, (7,): 123827, (8,): 80406, (9,): 828205}
 NUTS = {"AT11": 1, "AT21": 2, "AT12": 3, "AT31": 4, "AT32": 5, "AT22": 6, "AT33": 7, "AT34": 8, "AT13": 9}
 # The ordinary fares follow the price index of railway travel up to this year; later the index holds the tickets.
@@ -338,6 +341,97 @@ def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path, mvo
     print(f"{len(found)} of {len(links)} lines at home in the timetable, {sum(r[3] >= LEAST_TRAINS for r in found)} with enough trains")
 
 
+# Part of the people from 26 to 64, and from 18 to 25 with those from 65 (Court of Audit 2025/38, table 5).
+ADULTS = (0.5418, 0.2824)
+# Counted paying holders by areas (0: the national ticket, full and reduced price; states: all), in thousand persons. A
+# mean of a year stands in its middle. AB: answer of the ministry to parliament. The full national price without, the reduced one with disabled persons.
+COURT = "Court of Audit 2025/38"
+HOLDERS = {
+    (0,): [
+        ("2021-10-31", (37.404, 36.658), "measured", "12683/AB XXVII. GP"),
+        ("2021-11-30", (69.996, 59.116), "measured", "12683/AB XXVII. GP"),
+        ("2021-12-31", (73.175, 60.916), "measured", "12683/AB XXVII. GP"),
+        ("2022-01-31", (76.346, 62.686), "measured", "12683/AB XXVII. GP"),
+        ("2022-02-28", (79.13, 65.061), "measured", "12683/AB XXVII. GP"),
+        ("2022-03-31", (82.805, 67.811), "measured", "12683/AB XXVII. GP"),
+        ("2022-04-30", (86.205, 69.546), "measured", "12683/AB XXVII. GP"),
+        ("2022-05-31", (89.461, 71.381), "measured", "12683/AB XXVII. GP"),
+        ("2022-06-30", (92.337, 73.093), "measured", "12683/AB XXVII. GP"),
+        ("2022-07-31", (97.417, 76.855), "measured", "12683/AB XXVII. GP"),
+        ("2022-08-31", (101.563, 80.952), "measured", "12683/AB XXVII. GP"),
+        ("2022-09-30", (107.164, 91.363), "measured", "12683/AB XXVII. GP"),
+        ("2022-10-31", (108.483, 89.174), "measured", "12683/AB XXVII. GP"),
+        ("2023-07-01", (131.3, 101.1), "estimated", f"Mean of 2023 ({COURT}), disabled persons moved to the reduced price"),
+        ("2023-12-31", (142.945, 109.12), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (169.78, 125.14), "measured", "3707/AB XXVIII. GP"),
+        ("2025-07-31", (174.913, 131.275), "measured", "6816/AB XXVIII. GP"),
+        ("2025-11-30", (167.217, 126.9), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (163.84, 126.249), "measured", "6816/AB XXVIII. GP"),
+        ("2026-04-30", (159.823, 125.093), "measured", "6816/AB XXVIII. GP"),
+        ("2026-07-31", (159.57, 123.559), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (1, 3): [
+        ("2021-12-31", (23.674,), "measured", "In circulation (APA, 15 March 2026)"),
+        ("2023-06-30", (48.0,), "measured", "In circulation, rounded (press, 27 August 2023)"),
+        ("2023-12-31", (56.615,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (68.026,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (85.557,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (2,): [
+        ("2023-01-31", (6.0,), "estimated", "Sold until then, rounded (press)"),
+        ("2023-12-31", (10.566,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (15.691,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (16.902,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (4,): [
+        ("2022-10-24", (26.0,), "estimated", "More than, customers of the first year (state of Upper Austria)"),
+        ("2023-12-31", (35.691,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (40.928,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (42.522,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (5,): [
+        ("2023-12-31", (54.792,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (64.243,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (64.583,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (6,): [
+        ("2021-12-28", (12.0,), "estimated", "Sold and turned over from the old passes, rounded (ORF)"),
+        ("2022-09-30", (18.222,), "estimated", "Sold until then (ORF)"),
+        ("2023-12-31", (83.278,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (95.965,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (100.838,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (7,): [
+        ("2023-12-31", (115.728,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (123.827,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (128.977,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (8,): [
+        ("2021-12-31", (69.131,), "measured", "With route passes (Court of Audit 2024/33, table 5)"),
+        ("2022-12-31", (75.884,), "measured", "With route passes (Court of Audit 2024/33, table 5)"),
+        ("2023-12-31", (78.765,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (80.406,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (83.203,), "measured", "6816/AB XXVIII. GP"),
+    ],
+    (9,): [
+        ("2012-12-31", (511.552,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2013-12-31", (593.475,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2014-12-31", (659.905,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2015-12-31", (711.25,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2016-12-31", (740.018,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2017-12-31", (778.162,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2018-12-31", (822.174,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2019-12-31", (852.3,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2020-12-31", (818.813,), "measured", "Yearly passes of Wiener Linien (open data of the city, MA 23)"),
+        ("2021-12-31", (757.723,), "measured", "Yearly passes without KlimaTickets (energy report of the city)"),
+        ("2022-12-31", (774.516,), "measured", "Yearly passes without KlimaTickets (energy report of the city)"),
+        ("2023-12-31", (793.644,), "measured", "3707/AB XXVIII. GP"),
+        ("2024-12-31", (828.205,), "measured", "3707/AB XXVIII. GP"),
+        ("2025-12-31", (867.182,), "measured", "6816/AB XXVIII. GP"),
+    ],
+}
+
+
 # Share of public transport in the trips of all days by state, 2013/14 (Österreich unterwegs, annex C).
 PUBLIC = {1: 0.068, 2: 0.054, 3: 0.106, 4: 0.077, 5: 0.096, 6: 0.095, 7: 0.098, 8: 0.128, 9: 0.354}
 
@@ -359,15 +453,46 @@ def ticket_prices(steps: list[list], prices: dict[int, float]) -> list[list]:
     return rows
 
 
-def state_passes(people: dict[int, float], prices: dict[int, float]) -> list[list]:
-    """A row by state; a count for several states is split by their people. `people`: mean of the base year; `prices`: 2020 = 1."""
+def state_passes(people: dict[int, float], prices: dict[int, float], january: dict[tuple[int, int], float]) -> list[list]:
+    """A row by state; a count for several states is split by their people. `people`: mean of the base year; `prices`: 2020 = 1.
+    The passes before the ticket are scaled to the people of the base year. `january`: people by state and year."""
     rows = []
     for states, count in TICKETS_2024.items():
         for s in states:
             year, nominal = PASSES_BEFORE.get(s, (None, None))
             before = "" if year is None else round(nominal / prices[year], 1)
             part = count * people[s] / sum(people[x] for x in states)
-            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or "", PUBLIC[s], OLD_PASSES[s] / 1e3 if s in OLD_PASSES else ""])
+            year, old = OLD_PASSES.get(s, (None, None))
+            old = "" if year is None else round(old * people[s] / january[s, year] / 1e3, 3)
+            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or "", PUBLIC[s], old])
+    return sorted(rows)
+
+
+def holder_rows(counts: dict, people: dict[tuple[int, int], float]) -> list[list]:
+    """A row for each count. `people`: on 1 January by state and year; a count for several states is split by them."""
+    january = {}
+    for (s, y), n in people.items():
+        january[s, y] = n
+        january[0, y] = january.get((0, y), 0) + n
+    last = max(y for _, y in january)
+
+    def at(area: int, time: float) -> float:
+        year = min(int(time), last - 1)
+        # After the last count of the people their number of that day holds.
+        part = min(time - year, 1.0)
+        return january[area, year] * (1 - part) + january[area, year + 1] * part
+
+    rows = []
+    for areas, series in counts.items():
+        for date, thousand, status, source in series:
+            day = datetime.date.fromisoformat(date)
+            time = day.year + (day.timetuple().tm_yday - 0.5) / (366 if day.year % 4 == 0 else 365)
+            persons = {a: at(a, time) for a in areas}
+            for a in areas:
+                part = persons[a] / sum(persons.values())
+                for category, n in enumerate(thousand if a == 0 else [sum(thousand)]):
+                    adults = ADULTS[category] if a == 0 else sum(ADULTS)
+                    rows.append([a, category, round(time, 3), date, round(n * part, 3), round(1e3 * n * part / persons[a] / adults, 6), status, source])
     return sorted(rows)
 
 
@@ -393,7 +518,8 @@ def states(folder: pathlib.Path, out: pathlib.Path) -> None:
     people = {s: (january[s, BASE_YEAR] + january[s, BASE_YEAR + 1]) / 2 for s in STATE_TICKET_STEPS}
     rows = [[s, *r] for s, steps in STATE_TICKET_STEPS.items() for r in ticket_prices(steps, level)]
     write(out / "state_tickets.csv", ["state", "year", "season", "price", "nominal", "status", "source"], rows)
-    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal", "public", "old_k"], state_passes(people, level))
+    write(out / "holders.csv", ["area", "category", "time", "date", "holders_k", "share", "status", "source"], holder_rows(HOLDERS, january))
+    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal", "public", "old_k"], state_passes(people, level, january))
 
 
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:
@@ -473,7 +599,7 @@ def from_mvo(links: list[dict]) -> list[str]:
 
 def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     source, transport = region / "passengers", folder / "transport"
-    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv", "state_tickets.csv", "state_passes.csv"]
+    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv", "state_tickets.csv", "state_passes.csv", "holders.csv"]
     faults = check(*(read(source / n) for n in names[:3]), read(transport / "links.csv"), read(transport / "nodes.csv"))
     if faults:
         raise SystemExit("\n".join(faults))

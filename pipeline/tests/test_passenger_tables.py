@@ -90,11 +90,34 @@ def test_a_ticket_loses_real_value_between_the_steps_of_its_price():
 
 def test_a_count_for_two_states_is_split_by_their_people():
     people = {s: 1e6 for s in t.STATE_TICKET_STEPS} | {1: 0.25e6, 3: 0.75e6}
-    rows = {r[0]: r for r in t.state_passes(people, {2021: 1.25, 2011: 0.5})}
+    january = {(s, y): 0.5e6 if s == 9 else n for s, n in people.items() for y in range(2011, 2023)}
+    rows = {r[0]: r for r in t.state_passes(people, {2021: 1.25, 2011: 0.5}, january)}
     assert len(rows) == 9 and rows[1][2] == pytest.approx(17.0) and rows[3][2] == pytest.approx(51.0)
     assert rows[3][3:5] == ["", ""] and rows[9][3:5] == [898.0, 449.0] and rows[5][3] == 476.0
-    # Passes counted before the ticket, in thousand; none where no count is known.
+    # Passes counted before the ticket, in thousand at the people of the base year; none where no count is known.
+    assert rows[9][6] == pytest.approx(746.0)
     assert rows[5][6] == pytest.approx(34.764) and rows[4][3] == "" and rows[1][6] == ""
+
+
+def test_a_count_of_holders_becomes_a_share_of_the_adults_of_its_day():
+    people = {(s, y): 1e6 * (1 + 0.1 * (y - 2020)) for s in (1, 3) for y in (2020, 2021)}
+    counts = {(0,): [("2020-07-01", (10.0, 5.0), "measured", "a")], (1, 3): [("2021-12-31", (22.0,), "measured", "b")]}
+    rows = {tuple(r[:2]): r for r in t.holder_rows(counts, people)}
+    assert set(rows) == {(0, 0), (0, 1), (1, 0), (3, 0)}
+    assert rows[0, 0][5] == pytest.approx(10 / 2100 / t.ADULTS[0], rel=1e-3) and rows[0, 1][4] == 5
+    # After the last count of the people that number stays.
+    assert rows[1, 0][4] == 11 and rows[1, 0][5] == pytest.approx(11 / 1100 / sum(t.ADULTS), rel=1e-3)
+
+
+def test_the_counted_holders_of_the_region():
+    rows = t.read(TABLES / "holders.csv")
+    assert {int(r["area"]) for r in rows} == set(range(10))
+    for area in range(10):
+        for category in (0, 1) if area == 0 else (0,):
+            own = [r for r in rows if (int(r["area"]), int(r["category"])) == (area, category)]
+            times = [float(r["time"]) for r in own]
+            assert times == sorted(set(times)) and all(0 < float(r["share"]) < 1 for r in own)
+            assert all(r["source"] and r["status"] in ("measured", "estimated") for r in own)
 
 
 def test_the_tables_of_the_region():

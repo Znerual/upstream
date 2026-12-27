@@ -14,6 +14,7 @@
 
 pub mod condition;
 pub mod demand;
+pub mod holders;
 pub mod network;
 pub mod rules;
 #[cfg(test)]
@@ -147,7 +148,7 @@ pub struct State {
     tickets: Option<Holders>,
     /// Holders of the tickets of the states, in the order of the table; absent from the save without the switch.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    state_tickets: Vec<tickets::Parts>,
+    state_tickets: Vec<holders::Stock>,
 }
 
 fn none_left() -> f64 {
@@ -266,7 +267,7 @@ impl Passengers {
             .map(|r| (columns[0][r], [columns[1][r], columns[2][r], columns[3][r]]))
             .collect();
         let state = graph.nodes.iter().map(|n| n.state).collect();
-        let tickets = Tickets::parse(&rules.tickets, || read(&own, "tickets.csv"), &t)?;
+        let tickets = Tickets::parse(&rules.tickets, |name| read(&own, name), &t)?;
         let states = StateTickets::parse(&rules, tickets.as_ref(), |name| read(&own, name))?;
         let mut p =
             Self::with_state_tickets(rules, network, matrix, history, state, tickets, states)?;
@@ -760,7 +761,7 @@ impl Passengers {
             });
         }
         let mut out = out.expect("at least one round");
-        out.tickets = self.ticket_effect(&known, &last, (s, x), &grown, &out.trips);
+        out.tickets = self.ticket_effect(&known, &last, s, &grown, &out.trips);
         out.state_tickets = self.state_ticket_effect(&known, &last, s, &grown, &out.trips);
         out
     }

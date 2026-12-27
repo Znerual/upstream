@@ -112,32 +112,25 @@ fn main() -> Result<()> {
     let km = |y: &[Report], m: usize| y.iter().map(|r| r.km[m]).sum::<f64>();
     println!("spread {s}");
 
-    // S3: the state with the first recorded law, from 27.55 to 46.63 % of the adults, without a national ticket.
+    // S3: the state with the first recorded law, from the old passes to the count at the end of 2015, without a national ticket.
     let first = states.areas.iter().min_by_key(|a| a.record[0].0).unwrap();
-    let after = first.price_for(s, 0.4663);
-    let before = after * 0.2941f64.exp();
-    let at = first.recorded(2024, 3);
-    let one = |eur: f64| {
-        let law = move |a: &Area, _: i32, _: u32| {
-            if a.state == first.state {
-                Some(eur)
-            } else {
-                a.before
-            }
-        };
-        let x = drive(&fast, (2024, 2029), &none, &law);
-        x[5].iter().map(|r| r.trips[2]).sum::<f64>()
-    };
+    let x = drive(&fast, (2010, 2015), &none, &|a, y, n| {
+        a.recorded(y, n).filter(|_| a.state == first.state)
+    });
+    let without = drive(&fast, (2010, 2015), &none, &never);
+    let trips = |x: &[Vec<Report>]| x[5].iter().map(|r| r.trips[2]).sum::<f64>();
+    let share = |x: &[Vec<Report>]| of(&x[5][3], first.state).holders / (first.people * adults);
     let inside = fast.matrix.cells.iter().filter(|c| {
         let (a, b) = fast.matrix.pairs[c.pair];
         a == b && c.area.map(|i| states.areas[usize::from(i)].state) == Some(first.state)
     });
     let base: f64 = inside.map(|c| c.trips[2]).sum::<f64>() * 364.0 / 1e6;
-    let (low, high, now) = (one(before), one(after), one(at.unwrap()));
-    let gain = 100.0 * (high - low) / (base - (now - low));
+    let gain = 100.0 * (trips(&x) - trips(&without)) / base;
     println!(
-        "S3 state {}: price {before:.0} to {after:.0} EUR, passengers {gain:+.2} % (record -2.4 to +5.6): {}",
+        "S3 state {}: holders {:.3} to {:.3} of the adults, passengers {gain:+.2} % (record -2.4 to +5.6): {}",
         first.state,
+        share(&without),
+        share(&x),
         verdict((-2.4..=5.6).contains(&gain))
     );
 
@@ -151,21 +144,15 @@ fn main() -> Result<()> {
 
     let mut good = true;
     let game = drive(&p, (2012, 2040), &national, &recorded);
-    for (i, a) in game.iter().enumerate() {
+    for a in &game {
         for area in &states.areas {
-            for (n, report) in a.iter().enumerate() {
+            for report in a {
                 let x = of(report, area.state);
                 let people = area.people * adults;
                 let all = x.holders + x.national;
                 good &= all <= people * (1.0 + 1e-9);
-                if x.national < area.reached * people {
-                    // Who has the national ticket needs no other: of the rest as many want the one of the state as without it.
-                    let law = area.wanted(s, area.recorded(2012 + i as i32, n as u32));
-                    if i == 28 {
-                        let both = x.national * law / area.reached;
-                        good &= all <= (people * law + x.national - both) * (1.0 + 1e-3);
-                    }
-                }
+                // Both kinds together stay below those whom public transport reaches.
+                good &= all <= area.reached * people * (1.0 + 1e-9);
             }
         }
     }
@@ -198,7 +185,7 @@ fn main() -> Result<()> {
         verdict(good)
     );
 
-    let mut good = true;
+    let (mut good, mut before) = (true, true);
     for area in &states.areas {
         let price = area.recorded(2024, 3);
         let from = |start: i32| {
@@ -211,12 +198,17 @@ fn main() -> Result<()> {
             let own = |y: i32| of(&x[(y - 2010) as usize][3], area.state).holders;
             (start..start + 6).map(own).collect::<Vec<_>>()
         };
-        let (a, b) = (from(2014), from(2022));
-        good &= a.iter().zip(&b).all(|(a, b)| (a / b - 1.0).abs() < 1e-9);
+        let same =
+            |a: Vec<f64>, b: Vec<f64>| a.iter().zip(&b).all(|(a, b)| (a / b - 1.0).abs() < 1e-9);
+        good &= same(from(2014), from(2022));
+        if area.state != first.state {
+            before &= same(from(2012), from(2015));
+        }
     }
     println!(
-        "S8 a law of 2014 and one of 2022 have the same curve: {}",
-        verdict(good)
+        "S8 a law of 2014 and one of 2022 have the same curve (since round 5 the second follows its count): {}; two laws before the record, 2012 and 2015: {}",
+        verdict(good),
+        verdict(before)
     );
 
     let mut good = true;
