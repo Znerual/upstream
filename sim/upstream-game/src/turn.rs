@@ -475,6 +475,9 @@ pub fn resolve_turn_with(
     for id in policy::advance_pending(&mut st) {
         events.push(Event::PolicyInForce { id });
     }
+    if let Some(id) = crate::economy2::passengers::tickets::follow_record(cfg, &mut st) {
+        events.push(Event::PolicyInForce { id });
+    }
 
     // 2. Decisions. In opposition an order for a law is a motion the government votes on.
     let mut sp = Spending::default();

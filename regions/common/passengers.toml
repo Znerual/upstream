@@ -64,3 +64,22 @@ debris_meur_day = { value = 0.2, status = "estimated", source = "Railway and mot
 [productivity]
 enabled = false
 elasticity = { value = 0.01, status = "published", source = "Output by the reach of a state to people and jobs; Swiss wages 0.014, range 0 to 0.02. Uncertain (docs/research/mobility.md, section 8.5)." }
+
+# Flat-rate ticket for the whole country as a law of the player (docs/research/klimaticket.md). Off: the record does not prove an effect on travel
+# (section 11.1), and the test on the price rises of 2025 and 2026 is open. Prices in EUR a year of 2020. By category: full price, reduced price.
+[tickets]
+enabled = false
+price = { value = 910.8, status = "published", source = "1,095 EUR in 2023 (Court of Audit 2025/38) over the consumer prices of that year." }
+holders = { value = [0.02827, 0.0398], status = "estimated", source = "Share of the adults that holds a ticket at this price in the long run: fitted with `join` to the sales of 2022 and 2023, without free tickets (docs/research/klimaticket.md, section 11.2)." }
+spread = { value = 2.99, status = "estimated", source = "Spread of the logarithm of the price at which people buy: fitted to the former spending of the buyers (infas 2024); 2.3 to 3.0 when one of its three figures is left out. The number of holders falls by 0.77 % for a price 1 % higher." }
+adults = { value = [0.5418, 0.2824], status = "published", source = "Part of the population from 26 to 64, and from 18 to 25 with those from 65, in 2023 (Court of Audit 2025/38, table 5)." }
+reduced = { value = 0.75, status = "published", source = "821 against 1,095 EUR for young people, seniors and disabled persons." }
+first = { value = 0.52, status = "estimated", source = "118,524 tickets of 2021, scaled to a year (Court of Audit), over the holders of the long run." }
+join = { value = 0.427, status = "estimated", source = "Part of the gap that joins in a season: fitted to the sales of 2022 and 2023; the sales of 2024 are 16 % higher than the model, partly by free tickets." }
+km = { value = [0.738, 1.07], status = "estimated", source = "Daily and long travel: the holders made 2.9 bn person-km by railway in 2023, 70 % of them long, 30 % of the trips new (infas). The holders are 2.7 % of the adults and make 12 and 20 % of the km." }
+effect = { value = [0.0, 0.18], status = "estimated", source = "Railway travel gained by the tickets of 2023 and 2024, national and state together: envelope of the counterfactual (-9 to +18 %) and of the survey (5 to 7 %), from zero because the counterfactual contains it." }
+model_effect = { value = 0.083, status = "estimated", source = "The same of this model for the national ticket of 2024, settled." }
+evidence_from = { value = 365.0, status = "published", source = "The cheapest ticket for all lines of an area in Austria (Vienna, Salzburg)." }
+vat = { value = 0.1, status = "published", source = "Value added tax on public transport." }
+sales_eur = { value = 48.5, status = "estimated", source = "17.7 MEUR for marketing, service and sales of 294,000 tickets in 2024 (Court of Audit, table 4)." }
+prices = { value = 1.2373, status = "measured", source = "HICP of Austria, 2024 against 2020 (Eurostat)." }

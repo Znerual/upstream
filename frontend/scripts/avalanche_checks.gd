@@ -37,7 +37,7 @@ func _without(actions) -> void:
 	_check(not actions.avalanche_on() and actions.avalanche_note() != "", "no note on a package without tables")
 	_check(actions.advance_season(), actions.last_error())
 	_check(actions.avalanche_regions().is_empty() and actions.avalanche_season().is_empty(), "regions or levels without tables")
-	_check(actions.avalanche_levels(0).is_empty() and actions.avalanche_why(0, 0).is_empty(), "levels of a day without tables")
+	_check(actions.avalanche_levels(0).is_empty() and actions.avalanche_between(0).is_empty() and actions.avalanche_why(0, 0).is_empty(), "levels of a day without tables")
 	_check(actions.avalanche_links().is_empty() and actions.avalanche_region_lines().is_empty(), "links or outlines without tables")
 
 
@@ -83,6 +83,10 @@ func _with_tables(actions) -> void:
 		if s["season"] != 0:
 			continue
 		_check(days == s["days"] * n, "%d region days with a level in %d days of winter" % [days, s["days"]])
+		for day in s["days"]:
+			var near: PackedByteArray = actions.avalanche_between(day)
+			var given: PackedByteArray = actions.avalanche_levels(day)
+			_check(near.size() == n and range(n).all(func(r): return near[r] == 0 or given[r] in [2, 3]), "2 to 3 on day %d" % day)
 		for r in n:
 			var line: PackedByteArray = actions.avalanche_region_levels(r)
 			var highest := 0

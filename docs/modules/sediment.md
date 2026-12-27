@@ -218,7 +218,9 @@ half):
 Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment", "Sediment on the calibrated country
 set" and "Sediment trapping" of 2026-12-15 (split-sample calibration: validation half 9 of 15 gauges within a factor 2,
 all gauges 22 of 30) and "a limited supply of the channels" of 2026-12-16 (validation half 10 of 15, all 24 of 30, median
-ratio 0.98).
+ratio 0.98). Since the parameter sets chosen by the gauges and the channel routing (2026-12-17 and 2026-12-18) 21 of 30 lie within a
+factor 2, median ratio 0.87: the rivers are less lively and erode their channels less. The constants were fitted again on the calibration
+half without a gain and stay (entry 2026-12-26-13).
 
 - **Steyr.** 4.8 times too high (6.0 before the supply limit of the channels, 8.7 before the Klaus reservoir). The observed
   yield (25 t/km2/yr) is a seventeenth of that of the Lech, also in carbonate rock; no open data set we hold separates

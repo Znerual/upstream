@@ -156,6 +156,9 @@ pub enum PolicyKind {
     /// Cap on the land take with retention areas kept free: strictness `q` caps the land take
     /// at `effect_scale (1 - q)` ha a day and cheapens floodplain works (`land_take.rs`).
     LandTakeCap,
+    /// Flat-rate ticket for all public transport of the country: the level is its price, EUR a year in prices of 2020, and the default means
+    /// no ticket (`economy2/passengers/tickets.rs`). Offered only with `tickets.enabled` of `passengers.toml`.
+    NationalTicket,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -187,6 +190,8 @@ pub enum LevelFormat {
     TariffEur,
     /// The level as a price, EUR per t CO2.
     EurPerTonne,
+    /// The level as a price, EUR a year.
+    EurPerYear,
     /// The level as a share of GDP in percent; `{money}` is the levy in million EUR per year
     /// at the current GDP.
     GdpShare,
@@ -960,6 +965,8 @@ pub struct Config {
     pub market: Option<crate::market::Market>,
     /// Simulated news (`news.toml` of common and region); `None` unless the region enables them.
     pub news: Option<crate::news::rules::Rules>,
+    /// Laws of `policies.toml` whose model is switched off: the national ticket without `tickets.enabled`.
+    held_back: Vec<PolicyDef>,
 }
 
 impl Config {
@@ -973,7 +980,7 @@ impl Config {
         country: &str,
     ) -> Result<Config, String> {
         let e = |what: &str, err: toml::de::Error| format!("{what}: {err}");
-        let cfg = Config {
+        let mut cfg = Config {
             groups: toml::from_str::<GroupsFile>(groups)
                 .map_err(|x| e("groups.toml", x))?
                 .group,
@@ -998,8 +1005,11 @@ impl Config {
             economy2: None,
             market: None,
             news: None,
+            held_back: Vec::new(),
         };
         cfg.validate()?;
+        let of_a_ticket = |p: &PolicyDef| p.kind == PolicyKind::NationalTicket;
+        (cfg.held_back, cfg.policies) = cfg.policies.into_iter().partition(of_a_ticket);
         Ok(cfg)
     }
 
@@ -1185,6 +1195,10 @@ impl Config {
             Some(e) => Some(e.with_passengers(common)?),
             None => None,
         };
+        let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
+        if rules.is_some_and(|r| r.tickets.enabled) {
+            self.policies.append(&mut self.held_back);
+        }
         Ok(self)
     }
 

@@ -4,9 +4,9 @@ use super::network::{CLASS_MAIN, CLASS_OTHER, Line};
 use super::rules::{self, PassengerRules};
 use super::*;
 
-const RULES: &str = include_str!("../../../../../regions/common/passengers.toml");
+pub(super) const RULES: &str = include_str!("../../../../../regions/common/passengers.toml");
 
-fn some_rules() -> PassengerRules {
+pub(super) fn some_rules() -> PassengerRules {
     rules::parse(RULES).unwrap()
 }
 
@@ -36,6 +36,10 @@ fn line(id: &str, mode: usize, a: usize, b: usize, km: f64, hours: f64) -> Line 
 
 /// Lines 0 and 1: roads; 2 and 3: railways; 4: a detour by road between the first two towns; 5: a fast railway that opens in 2026.
 fn country() -> Passengers {
+    country_with(some_rules(), None)
+}
+
+pub(super) fn country_with(rules: PassengerRules, tickets: Option<Tickets>) -> Passengers {
     let mut lines = vec![
         line("road:0-1", ROAD, 0, 1, 80.0, 0.9),
         line("road:1-2", ROAD, 1, 2, 120.0, 1.2),
@@ -57,12 +61,13 @@ fn country() -> Passengers {
         ((1, 2), 1, [3_000.0, 400.0, 100.0], [120.0; 3]),
         ((0, 2), 2, [2_000.0, 900.0, 0.0], [200.0; 3]),
     ];
-    Passengers::new(
-        some_rules(),
+    Passengers::with_tickets(
+        rules,
         Network::new(3, lines).unwrap(),
         Matrix::new(rows),
         vec![(2010.0, [1.2, 1.1, 0.8]), (2024.0, [1.0; 3])],
         vec![1, 1, 2],
+        tickets,
     )
     .unwrap()
 }
@@ -71,7 +76,7 @@ fn one(_: u32) -> f64 {
     1.0
 }
 
-fn input<'a>(year: i32, season: u32) -> Input<'a> {
+pub(super) fn input<'a>(year: i32, season: u32) -> Input<'a> {
     Input {
         year,
         season,
@@ -84,10 +89,11 @@ fn input<'a>(year: i32, season: u32) -> Input<'a> {
         closed: &[],
         slow: &[],
         warming_k: 0.0,
+        ticket: None,
     }
 }
 
-fn close(a: f64, b: f64) -> bool {
+pub(super) fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9 * (1.0 + b.abs())
 }
 

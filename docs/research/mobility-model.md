@@ -370,6 +370,8 @@ Decided after section 10.1: (1) the times of the base year come from the timetab
 
 The check of D4 for 2024 is no test any more: these times are the timetable. The result of section 10.1 stands as the failure of the estimates (16 of 48).
 
+**Correction of 2026-12-27.** The fuel prices of 2011 and 2022 were missing in `history.csv` and are read now. After it (step 2 below as "before"): railway 2015 to 2019 +8.8 %, 2019 to 2024 +19.6 %; car 2012 to 2017 +9.7 %, 2017 to 2024 +2.6 %; no verdict changes. The Klimaticket line of the table compares autumns; by whole years it is +17.4 %, still failed (`klimaticket.md`, section 11).
+
 **Figures that moved.** Step 1: times only. Step 2: also `rail_delay` 0.002. Weather and faults do not enter these runs.
 
 | Figure | Record | Before | Step 1 | Step 2 | Against the record |
@@ -543,7 +545,7 @@ Fuel gets no law of its own: the carbon price reaches the pump. Laws keep politi
 
 **During play:** the season report names the line with the most lost hours and its cause (closure, snow, heat, fault, load). The budget page shows both purses side by side. News for the opening of a line, for a year in which the bound payments pass half of the purse, and for a condition below 0.6.
 
-### 12.6 Open before the code
+### 12.6 Open before the code (decided on 2026-12-27: the recommended answer in all five; `klimaticket.md`, section 9)
 
 1. The Klimaticket error: show the ticket as the upper end (recommended), or leave the law out until a second test exists?
 2. Payments over 30 years as in the record (recommended), or the whole cost while building, as with the works of the water fund?
@@ -608,3 +610,53 @@ Inside a node the mean of all vehicles is that of country buses outside Vienna. 
 **Which railways the files hold.** Neither railway file has the regional companies. They are in the files of the associations: Graz-Köflacher Bahn and Steiermarkbahn (Styria), Salzburger and Pinzgauer Lokalbahn (Salzburg), Stern & Hafferl (Upper Austria), Zillertalbahn and Stubaitalbahn (Tyrol), Badner Bahn and the lines of the NÖVOG (VOR). The file of 2027 adds the City Airport Train. None of these runs on a line of the model, so the lines miss nothing by it (read from the lists of routes, not tested by line).
 
 **Licence.** The agreement (v1.1) allows copying, changing and passing on, with credit and the same duties for receivers. Section 7d sets a penalty of 20,000 EUR for each breach and also "im Falle kommerzieller Nutzung des lizenzierten Materials"; section 6a ends the licence with the validity of the data, except for statistics, research and development. So a published game should not hold values of these files. Today it holds none: the step `package` prints the number, and a test fails when it changes. The raw files and tables by line stay outside of the repository; the figures on this page are single results of the check.
+
+## 14. Trains by line from the timetable: protocol (written before the count was run, 2026-12-27)
+
+Decided by the coordinator: the trains of a line come from the timetable of 2024 (ÖBB, CC BY 4.0), and every train that passes counts, not only those that stop at both ends (failure M1, section 13.1). Known when this was written: `timetable.csv` (trains that stop at both ends), the counts of 2020 by section, and M1. Not known: any count by the rule below.
+
+**Rule** (`pipeline/passenger_tables.py`, `passing_trains`). Weeks and main stations as for the times (section 11). A stop between two neighbouring nodes gets its place on the line from the mean time of the trains that call at both nodes. Between two calls a train takes the fastest way through the lines of the model; a hop that takes more than twice that time and ten minutes is left out. A train counts at a quarter, half and three quarters of the line; the line gets the median of the three, both directions halved. The two lines Vienna to St. Pölten are told apart by the time of the train (40 minutes), as before.
+
+**Which lines.** All railway lines at home with at least 2 trains a day by this rule. Lines abroad keep their value. A line below 2 trains keeps its value, except Wiener Neustadt to Eisenstadt:
+**Wiener Neustadt to Eisenstadt:** with fewer than 2 direct trains a day in the timetable of 2024 the line leaves the passenger model (the freight model keeps it).
+
+| Check | Rule | Criterion |
+|---|---|---|
+| Z1 against the count of 2020 | new trains against the passenger trains of the Eurostat sections (`rail_tf_ns20_at`), lines with such a count. 2020 had a reduced timetable, so a small excess is expected | half of the lines within 25 %, and the median ratio from 0.9 to 1.3 |
+| Z2 sum | train-km of all lines at home in a year (both directions) against 138.5 million passenger train-km of the country in 2024; the model lacks branch lines and city lines | 55 to 100 % |
+| Z3 plausible | a line has at least 95 % of the trains that stop at both of its ends | all lines |
+
+**Decision.** The new trains enter `links.csv` only if Z1, Z2 and Z3 hold. Otherwise nothing changes and the failure is recorded. The results of the model do not decide: no value is changed because of them.
+
+**Reported before and after, with the verdicts of the old criteria:** railway 2008 to 2015, 2015 to 2019 and 2019 to 2024, car 2012 to 2017 and 2017 to 2024, the Klimaticket test by whole years, the new line of 2012 (N1), the Koralm railway, the lines with the largest change of trains, goods trains without a path, and the tests T1 and T2 of the ticket (`klimaticket.md`, section 11.3). The prediction of the ticket holders does not depend on trains and stays. A test that fails afterwards is reported as failed.
+
+**Bus and tram inside a node** stay at 20 km/h. The miss of M5 (28.8 km/h in the west, 36.1 in the east without Vienna) is a known limit. Its figures come from files of the MVO, and no value derived from them enters the game (licence, section 7d). An open source that could settle Vienna: the timetable of Wiener Linien (GTFS, data.gv.at, CC BY 4.0). For the other towns no open file has been confirmed yet.
+
+### 14.1 Result (run once, 2026-12-27)
+
+| Check | Result | |
+|---|---|---|
+| Z1 against the count of 2020 | 20 of 44 lines within 25 % (22 needed); median ratio 1.12 | **failed** |
+| Z2 sum | 87.7 million train-km, 63 % of the country (in use: 83.7) | passed |
+| Z3 plausible | fails on Vienna to Kittsee (2 trains against 18 that stop at both ends) and the old line Vienna to St. Pölten (0.5 against 32) | **failed** |
+
+**The trains by line stay as they are.** The rule sees what the old one missed: Bruck to Wiener Neustadt 55 trains instead of 32 (50 in use), Amstetten to Linz 60 instead of 24 (62 counted), Gleisdorf to Heiligenkreuz 22 instead of 3. Around Vienna it fails, probably for three reasons (read from the figures, not looked up in the timetable):
+
+- Two lines that share stops or ends take each other's trains: the old and the new line to St. Pölten, Kittsee and Nickelsdorf.
+- The city railway counts for the line beside it: Vienna to Korneuburg 297 trains against 88 in use, Mödling to Vienna 270 against 190.
+- Trains that start at another station of Vienna than the main station have no way: Vienna to Drasenhofen 0 against 30 counted.
+
+It was not repaired, because the repair would be fitted to the check. *Proposal for a new protocol:* places of the stops from the coordinates and the course of the line, and counts at a fixed section outside of the city, tested on lines not named here.
+
+**Wiener Neustadt to Eisenstadt** has no direct train in the timetable of 2024 either, so the line has left the passenger model (decision of the coordinator; it does not depend on Z1 to Z3). The freight model keeps it. What moves:
+
+| | With the line | Without |
+|---|---|---|
+| Koralm railway, settled, passengers a day | 9,567 | 9,555 |
+| New western line of 2012 (N1), passengers added in 2014 | 9,287 | 9,341 |
+| Vienna to Bruck an der Leitha, persons a day in 2014 | 5,178 | 7,027 |
+| Railway 2008 to 2015 | +13.8 % | +13.9 % |
+| Railway travel of 2034 | 14.0 bn | 13.9 bn person-km |
+| All other growth figures, and all verdicts of sections 5 to 11 and of the ticket tests | | same |
+
+Trips between the two towns that the matrix gives to the railway now take the way through Bruck an der Leitha and Vienna, and their number in the base year stays the same.

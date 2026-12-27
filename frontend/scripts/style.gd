@@ -122,6 +122,8 @@ const RAMP_FIND := [FOCUS, SERIES_WARM, ALERT]
 
 ## The levels 1 to 4 of the European avalanche danger scale in its colours (danger_map.gd); level 4 stands for 4 and 5. Always with the number.
 const DANGER := [Color("#ccff66"), Color("#ffff00"), Color("#ff9900"), Color("#ff0000")]
+## A day shown as "2 to 3": half way between the two colours, as the ramp of the map gives it.
+const DANGER_BETWEEN := Color("#ffcc00")
 
 ## Ramp family of every view with a continuous legend; views not listed keep their table ramp.
 ## `true` as the second element reverses the ramp (depth to the water table: shallow is wet).

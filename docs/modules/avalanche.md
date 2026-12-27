@@ -22,6 +22,7 @@ Every text and view of a level has to say that it is simulated and not an offici
 | `sim/upstream-godot/src/avalanche_game.rs` | Switches, tables, weather of the season, start of a loaded game, `SeasonReport::avalanches` |
 | `sim/upstream-godot/src/avalanche_view_api.rs` | Read-only accessors for the views (section 5) |
 | `regions/common/avalanche.toml`, `regions/austria/avalanche.toml` | Physics and terrain rules; switch, wind factors, sources, fitted law |
+| `regions/austria/avalanche_display.toml` | width of the display "2 to 3" |
 | `sim/upstream-godot/examples/avalanche_hindcast.rs` | Cost, comparison with the prototype and with recorded danger levels |
 | `sim/upstream-godot/examples/avalanche_campaign.rs` | Cost and danger levels of a campaign to 2100; how a loaded game comes back to them |
 
@@ -157,6 +158,7 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 | `avalanche_region_areas(width, height, scale)` | the same regions as areas on the display grid: `texels` (region plus one, 0 outside) and `middles` (a point inside every region) |
 | `avalanche_season()` | `year`, `season`, `start`, `days`, `short_history` (section 2, rule 2: the levels of the first weeks are too low), `highest` level and `level_days` (days at levels 1 to 4) by region |
 | `avalanche_levels(day)`, `avalanche_region_levels(region)` | levels of all regions on a day; of a region on all days |
+| `avalanche_between(day)` | 1 for the regions shown as "2 to 3" on a day, else 0; empty in a loaded game until the next season |
 | `avalanche_why(region, day)` | level, main problem with its text, elevation band and aspect where it is largest, snowfall of one and three days, drifted snow, rain, air temperature, wind, depth and wetness of the snow: the inputs for the page Why |
 | `avalanche_links()` | transport links under avalanche paths with the release terrain above them. Information only |
 
@@ -184,13 +186,25 @@ The only place to quote from; a change of the law or of the weather changes this
 | January to April 2024: days at level 4 of the bulletins, and those of them that the model finds | 24 | 81 |
 | Winter 2024/25, never used before: region days with the same level | 57.8 % | |
 | Winter 2024/25: region days at level 3 or 4 | 21.0 % | 10.7 % |
+| Winter 2024/25: region days at level 4 | 0.6 % | 0.5 % |
 | Winter 2024/25: days at level 4 of the bulletins, and those of them that the model finds | 41 | 87 |
+| Winter 2025/26, never used before: region days with the same level | 58.2 % | |
+| Winter 2025/26: region days at level 3 or 4 | 23.7 % | 25.0 % |
+| Winter 2025/26: region days at level 4 | 1.5 % | 2.8 % |
+| Winter 2025/26: days at level 4 of the bulletins, and those of them that the model finds | 158 | 529 |
+| Winter 2025/26: days shown as 2 to 3, and level 2; level 3; another level in the bulletins on them | 16.3 % | 54 %; 32 %; 14 % |
+| Winter 2025/26: bulletin inside the shown range; same as the single level | 64.4 %; 58.2 % | |
 
 With the package before the correction of the temperatures three rows had other values: Tyrol 3.2 %, 108 regions on 4 February 2023, 121 regions in the winter 2022/23 (all rows: validation 2026-12-26-37). `frontend/scripts/danger_window_checks.gd` reads this table, so its columns and the names of its rows stay as they are.
 
 **Blind test, January to April 2024** (validation 2026-12-26-36), 15,893 region days in a mild half winter, never used before: the same level on **55 %**, at most one level apart on 98 %, level 4 on 0.5 % in the model and in the bulletins, but only 24 of 81 days at level 4 on the right region and day (30 %; 69 % false alarms). "About 56 %" for the past winters may stay; nothing in the test supports a higher figure, and no view may say that level 4 is found reliably.
 
 Conditions: always with "simulated, no official bulletin"; as figures of these winters, not as a quality in general, because they were also used to find the faults of the law; the ratings by region themselves must not be shown (licence). The former figures 3.6 %, 70 %, 51 % and 105 regions belong to the law before and are out of date.
+
+**Display "2 to 3"** (section 27 of the research, validation 2026-12-27-08). A region day at level 2 or 3 whose score lies within 0.495516 of the limit between them (`band_2_3` in `regions/austria/avalanche_display.toml`, a file of its own so that the tables of a package stay valid) is shown as "2 to 3". The width marks 22 % of the region days of Tyrol, 2021/22 to 2024/25; no rating entered it.
+In its one test, winter 2025/26, all states, it met all six criteria fixed before: 16.3 % of the region days marked, 43 % of the days on which the model is too high among them, the bulletin at 2 or 3 on 86 % of them, and inside the shown range on 64.4 % of all region days against 58.2 % with the single level.
+A view that shows the mark has to say that the bulletins had 2 more often than 3 on such days, and that days without it can be wrong as well: more than half of the errors between 2 and 3 are not marked. It is weaker in Upper and Lower Austria (69 and 52 % at 2 or 3, on 137 marked days). The level stays one number everywhere else, and the switches `release` and `damage` read the number.
+The marks are **not in a save**, so saves keep their bytes: a game loaded after a winter shows single levels until the next season, and the panel says so.
 
 **Main problem** (`problem.rs`, limits in `[snow.problem]`), for levels from 2, the first that applies: wet snow (1 % liquid water in the mean), new snow (20 mm in three days and more than eight times the drifted snow), wind slab (0.05 mm of drifted snow in three days), new snow (10 mm), old snow. It is a rule of its own beside the level and
 **has modest skill**: against the bulletins of Tyrol of 2020/21 and December 2021 the named problem is among those of the bulletin on 69 % of the region days (always "wind slab": 83 %) and equal to the first on 48 %. The aspect is one of those listed on 90 % of the days; with the same aspects in a random order it would be 87 %.
@@ -216,7 +230,7 @@ There are levels from November to April only: in September, October and May the 
 
 ## 6. Tests
 
-The blind test on January to April 2024 was made once, on 2026-12-26 (`pipeline/avalanche_blind.py` of commit 916d4796, section 24 of the research). The refit on Tyrol and its one test on the winter 2024/25 followed on 2026-12-27 (`pipeline/avalanche_blind.py`, steps `weather`, `fit` and `test`, section 25); the frozen laws are in `docs/research/avalanche-2025/`.
+The blind test on January to April 2024 was made once, on 2026-12-26 (`pipeline/avalanche_blind.py` of commit 916d4796, section 24 of the research). The refit on Tyrol and its one test on the winter 2024/25 followed on 2026-12-27 (`pipeline/avalanche_blind.py`, steps `weather`, `fit` and `test`, section 25); the frozen laws are in `docs/research/avalanche-2025/`. The display "2 to 3" was tested once on the winter 2025/26 (`pipeline/avalanche_band.py`, section 27, frozen in `docs/research/avalanche-2026/`).
 
 Water is conserved with drift through a winter; layers never go negative; strength and its loss with water against Jamieson and Johnston (2001) and
 Yamanoi and Endo (2002); radiation against example 8 of FAO-56; a season in one call and in single days, and a restored model, give the same bits; the
@@ -232,7 +246,8 @@ basin is identical with and without the model. Release: the return period of a G
 - On four winters of bulletins never seen before, the layers did not agree more often than plain snowfall; they order the days better.
 - Levels 4 and 5 are one level. Against the bulletins of 2021 to 2023 level 4 is found on 71 % of its region days, with 43 % false alarms. It is too frequent (3.1 against 2.5 % of the region days), most of all in **Lower and Upper Austria** (5.7 against 2.1 %): the drift there is far larger than where the law was fitted, and the law does not know what snowfall a region is used to. A correction failed two tests and was dropped for good (sections 22 and 24). In the winter 2024/25 level 4 was not too frequent there in a way that could be judged: 0.4 to 0.5 % of the region days, none in the bulletins.
 - **Blind test, January to April 2024:** 55 % of the region days have the same level, as many as with the law before; level 4 is found on 30 % of its few days. Level 3 is too frequent there, 25 against 15 % of the region days.
-- **Test on the winter 2024/25** (validation 2026-12-27-01): the same level on 58 % of 18,108 region days, 41 of 87 days at level 4 found with 59 % false alarms, level 3 or 4 on 21 % of the region days against 11 % in the bulletins. A refit on Tyrol with three more winters failed there in both steps, the limits and weights of levels 1 to 3 and the law of level 4 with the snowfall of the next day (section 25 of the research). The law is unchanged, and the excess of level 3 is a known limit. Its main cause is new snow of 5 to 20 mm in three days, which raises the level from 2 to 3 far more often than the bulletins do, in every state; elevation bands, weather nodes and the border are not the cause (section 26 of the research, with three proposals).
+- **Test on the winter 2024/25** (validation 2026-12-27-01): the same level on 58 % of 18,108 region days, 41 of 87 days at level 4 found with 59 % false alarms, level 3 or 4 on 21 % of the region days against 11 % in the bulletins. A refit on Tyrol with three more winters failed there in both steps, the limits and weights of levels 1 to 3 and the law of level 4 with the snowfall of the next day (section 25 of the research). The law is unchanged, and the excess of level 3 is a known limit. Its main cause is new snow of 5 to 20 mm in three days, which raises the level from 2 to 3 far more often than the bulletins do, in every state; elevation bands, weather nodes and the border are not the cause (section 26 of the research, with three proposals). A law in which small snowfalls count less and dry days have terms of their own gained nothing in Tyrol and was given up; the snowfall agrees with the stations on the false days (section 27).
+- **Winter 2025/26** (validation 2026-12-27-08), 18,890 region days, never used before: the same level on 58 %, level 3 or 4 on 23.7 against 25.0 %, so no excess in that winter, although the errors behind it are the same. **Level 4 was too rare**, 1.5 against 2.8 %, 158 of 529 days found with 45 % false alarms: in the storms of 17 to 25 February 2026 the bulletins stayed at level 4 for days on which the model had already left it.
 - On the first day on which the bulletin leaves level 4, 18 % of the regions stay at it. In Tyrol 60 % of the days at level 4 are found.
 - The law follows the present practice of the services. The bulletins of the 1990s gave the levels 3 and 4 more often, so in winters before about 2006 the level is lower than the bulletin was.
 - Growth of facets and hoar, lee length, loss in the drift and lapse rates are estimates.
