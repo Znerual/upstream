@@ -528,7 +528,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 - **Firms.** The links are synthetic (section 6b), so the part appears only when failures pass through them, under "(simulated)" and a note. A linked firm has its name of today, a failed one the name before its successor; the switch `firms.names` holds here too.
 
 **Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
-This is the rule of the loss model (section 5), not the effect of the work. That effect is in the preview, which plays the next four seasons with and without the work and shows lost output and value added of the state and of the country (`actions.md`, "With and without the work"). The Supply window says what missing water cost, with links to the causes and the states.
+This is the rule of the loss model (section 5), not the effect of the work. That effect is in the preview, which plays the next four seasons with and without the work and shows lost output and value added of the state and of the country (`actions.md`, "With and without the work"; section 8c). The Supply window says what missing water cost, with links to the causes and the states.
 
 **Room for more.** `TABS` in `economy.gd` takes further tabs. The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
@@ -555,6 +555,20 @@ Read-only accessors. The tab Trade reads `product_sections`, `state_flows`, `par
 | `Model::suppliers_of(state, product)`, `buyers_of(state, product)` | Every supplier and buyer of an industry of a state or of all states: an industry of a state, a product or a sale abroad by group of partners, final demand of a state; million EUR a year, and for a supplier whether the industry stops without it |
 
 The losses by cell, supplier and failed firm are in `Report::losses` (`Losses::links`, `Losses::firms`) and `view.rs`.
+
+## 8c. The effect of a planned work or law (`effect.rs`)
+
+The preview "with and without the work" (`actions.md`) is the second run of the seasons. Method, sizes, noise, limits and decisions: `docs/research/work-economy.md`.
+
+| Accessor | Content |
+|---|---|
+| `start_trial(kind, params)` | The preview of a work as finished; with `as_ordered` true in `params` as ordered now, with its building time and cost |
+| `start_law_trial(id, level, choice)` | The same for a law, in force and obeyed from the first day; rows of the country only |
+| `trial_state()["law"]` | Whether the preview is about a law. There is one preview at a time |
+| `trial_state()["gdp_parts"]` | Only with the economic model: difference of the output of the country, million EUR a year, one value per course of the weather. `total` = `capital` (the building itself as public water capital) + `season` (losses of the seasons played) + `aftermath` (lasting losses of floods and shortages) + `other`. All zero before the projection |
+| `effect::Factors`, `effect::Parts` | The factors of the output of a season and the split of a difference, in Rust; `trial::Outcome::gdp_parts` holds it by course and season |
+
+The build panel shows the output of the country when the work moves it by 0.1 million EUR a year, and under it the part `capital`. The window of the laws shows the same table under the water preview, only in games with the model. The other parts have no row yet.
 
 ## 9. Parameters
 

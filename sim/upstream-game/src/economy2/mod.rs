@@ -19,6 +19,7 @@ pub mod chains;
 pub mod costs;
 pub mod csv;
 pub mod cycle;
+pub mod effect;
 pub mod estimate;
 pub mod firms;
 pub mod foreign;

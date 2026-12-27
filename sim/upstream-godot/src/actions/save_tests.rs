@@ -258,7 +258,7 @@ fn the_check_names_the_package_and_what_has_changed() {
 }
 
 /// Tables of the economic model with two states and three products, as a package holds them.
-fn economy_package(name: &str) -> std::path::PathBuf {
+pub(super) fn economy_package(name: &str) -> std::path::PathBuf {
     use upstream_game::economy2::cycle::{EQUATIONS, NAMES, SHOCKS};
     let dir = std::env::temp_dir().join(format!("upstream-economy-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -368,7 +368,14 @@ fn economy_package(name: &str) -> std::path::PathBuf {
 
 /// The test campaign with the tables of `package`, as `Campaign::load_run` attaches them.
 fn with_economy(package: &std::path::Path) -> (Campaign, Game) {
-    let (mut c, g) = super::tests::campaign();
+    on_economy(super::tests::campaign(), package)
+}
+
+/// The same for another test campaign.
+pub(super) fn on_economy(
+    (mut c, g): (Campaign, Game),
+    package: &std::path::Path,
+) -> (Campaign, Game) {
     let e = c.cfg.economy2.as_mut().unwrap();
     // The small tables have no retail trade: farming pays for what the households buy.
     let rules = e.transport.as_mut().unwrap();
