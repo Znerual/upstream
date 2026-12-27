@@ -1344,3 +1344,59 @@ On the fit half with each cell left out: B1 1.07, B2 0.53, B3 0.31, all inside t
 
 Checksums (`data/logs/transport-works-3/`, first 16 digits):
 `norway.py` 83d81c5b40ca9c70, `bc.py` 17345fefd6ea4bcf, `closures.py` d14830d613ca43c7, `stretches.py` 5b31c264b8c1340e, `terrain.py` f96f82ad11635756, `weather.py` 52cb92ffef33c0ab, `place.py` 100a53ad2d5f65aa, `placefit.py` 9e4e155833727119, `bcrate.py` 520fb4367d0fdc43, `freeze.py` 3be76a7efa0bdf0b, `southtyrol.py` af2034438c775be2, `value.py` 3d13d4086f3bfb24, `test.py` 8d311d6a303bb0fc, `frozen.json` 2f2aa5a0850ee4ad.
+
+### Result: failed, nothing is built in the game
+
+Each part was run once on 2026-12-27 after the freeze (commit 8ce2de21). All records of the table are unseen ones, but for part C, whose sections were in section 23 (their value against their cost was not).
+
+| Rule | Limit | Result | |
+|---|---|---|---|
+| A1 power (Norway, 51 new sites with a closure before) | at least 10 | 106.4 closures expected without the works | passed |
+| A2 effect exists | 5 % | 14 closures after the works, 202 before; chance below 0.0001 | passed |
+| A3 size, all kinds | in the 90 % range | 17.3 expected with the frozen `e`, range 10 to 26; 14 seen | passed |
+| A3 tunnel or moved road, 27 sites | in the 90 % range | 8.2 expected, range 3 to 14; 3 seen (88.3 without the works) | passed |
+| A3 dam or basin, 16 sites | in the 90 % range | 3.0 expected, range 0 to 6; 3 seen (10.4 without) | passed |
+| A4 nothing built (British Columbia, test half) | 0.8 to 1.25 | 1.40 | **failed** |
+| A5 worst tenth of the stretches | 0.67 to 1.5 | 634 closures, model 387, ratio 1.64 | **failed** |
+| A6 closed days a stretch and year | 0.5 to 2 | 1.07 (record 0.152 days) | passed |
+| B1 total, 1,658 closures in 20 years | 0.67 to 1.5 | 0.95 | passed |
+| B2 by section, British Columbia, 332 stretches | at least 0.5 | 0.23 | **failed** |
+| B2 by section, South Tyrol, 299 stretches | at least 0.5 | 0.20 | **failed** |
+| B3 false places | at most 0.33 | 0.36 | **failed** |
+| B4 power | at least 5 | 141 stretches; 55 in South Tyrol | passed |
+| B5 no work | as on main | no library code is changed | passed |
+| C1 a real work pays | 63 to 100 % | 12 % of 84 secured sections | **failed** |
+| C2 more often than where nothing was built | more | 12 against 5 % (917 sections) | passed |
+
+Below the power of A3, reported only: galleries (2 sites) 0 closures against 3.3 without them; snow bridges (6 sites) 8 against 4.4; blasting (1 site) 30 against 3.6, no shield, as assumed.
+
+**What is better than in section 23.** The effect of a work by its kind (A3) and the closed days (A6), the two numbers that failed there, now hold on works and closures never seen: a tunnel or a moved road takes away about nine closures in ten, a dam or basin about seven. **What still fails** is the place, and now also the value.
+
+After the test, to understand it (no second test, nothing here is evidence for a rule):
+
+- **The place cannot be read from the terrain, but it can be read from the past.** Rank correlation over the stretches:
+
+| | British Columbia, fit half | British Columbia, test half | South Tyrol |
+|---|---|---|---|
+| Frozen model | 0.58 | 0.29 (0.23 with the places outside) | 0.20 with the places outside |
+| Number of triggers of snowfall alone | 0.41 | 0.29 | 0.36 |
+| Best single terrain number | 0.34 | 0.34 | 0.51 |
+| **Record of earlier years against later years** | **0.76** | **0.83** (2006 to 2015 against 2016 to 2025) | **0.75** (outlines until 2006/07 against hits since 2007/08) |
+
+  In the test half 1 % of the later closures fell on stretches without one in the ten years before; in South Tyrol 94 % of the later hits fell on the 53 of 287 stretches with an older outline. Exposure is a lasting property of a stretch, and the release area from a 60 m elevation model does not hold it: what is missing was not tested; the shape of
+  the path, the works above and the habits of the road service are candidates.
+- **The height of the road had too much weight.** It had the largest coefficient on the fit half and a rank correlation of only 0.10 (fit half), 0.21 (test half) and 0.36 (South Tyrol) by itself. Leaving out cells of one degree did not warn of this.
+- **The choice of the model was wider than the freeze says.** The freeze names about 60 combinations. Counted again from the scripts there were 174 fits with cells left out (30, 90 and 54), run while 9 to 18 of the 20 years of weather were there. So 0.53 on the fit half was more flattering than stated. The frozen numbers and the test are not affected.
+- **A4 and A5** fail in the same direction: the bad stretches of the test half had more closures after 2015 than the years of the fit half say. Closures for control by blasting rose from 214 (2006 to 2015) to 629 (2016 to 2025) in the test half and from 171 to 318 in the fit half, those for danger fell in both. DriveBC changed the form of its messages in 2019, and
+  a second reading rule was written for it, so **part of this rise may come from the record and not from the road**; the two were not separated.
+- **Why C1 failed.** The median secured section has 0.2 closures a year, 825 vehicles a day and a work for 14.5 million crowns. All 84 together: gains of 3.2 million euros a year (closed days 1.4, clearing 1.3, deaths 0.5) against 99 million of yearly cost. The median work would need 17 closed days for each closure. The Austrian figure of 83 % is from projects
+  that protect houses first: traffic routes are 23 % of the damage in the assessments of avalanche projects (report 94, table 5). **A work that protects a road alone seldom pays, by the rules of the Austrian guideline too.** That is a finding about real works, not only a fault of the model, and the rule C1 compared two different things.
+
+### What would decide it
+
+1. **A place from the record instead of the terrain.** The exposure of a stretch is its own history: closures or outlines of earlier years, drawn to the mean. It has to be fitted and tested anew, on a record not used here, because the numbers of the table above have now been seen. In Austria the register of the control service (37,385 events) has points but no outlines, and its avalanches have no relation to the
+   closures of the Vorarlberg map (-0.2 within 300 m). So the open input for Austria is missing: **the closure database of the state road department of Vorarlberg (since 2005) or of Tyrol**, or outlines of avalanches from the avalanche commissions. Only the owner can ask.
+2. **Value.** Works on roads belong to projects that protect a settlement as well. The game would need the houses below the same path (hazard zone plans of the control service), not only the road.
+3. **Unseen evidence left:** closures of British Columbia by debris flows, washouts and rockfall by place (only their number by year is known); hydraulic events and protection works against rockfall in South Tyrol; Norwegian closures by rockfall and ice near structures; structures in Norway completed after 2022, from about 2030 on; the cantonal event registers of Switzerland.
+
+**Decision.** No switch, no building action, no text, no table in the package. The closures of the game are those of main.
