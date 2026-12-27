@@ -2,10 +2,10 @@
 //! sections 4, 10.5 and 11).
 //!
 //! **Holders.** Yearly spending at ordinary fares is log-normal among the adults, and the ease of a ticket is normal, so the share that buys at
-//! the price `P` is `h(P) = Phi(u - ln(P / P0) / S)` (derivation in section 4.1 of the note, not a published model). The holders make the share
+//! the price `P` is `h(P) = M Phi(u - ln(P / P0) / S)`, `M` those whom public transport reaches (derivation in sections 4.1 and 14.3 of the note, not a published model). The holders make the share
 //! `q = Phi(Phi^-1(h) + c)` of the km of a market. `u`, `S` and `c` come from the sales and the survey of 2023.
 //!
-//! **In time.** A quarter of the tickets runs out in a season; the old holders renew with the share `h(P now) / h(P when they bought)`, and new
+//! **In time.** A quarter of the tickets runs out in a season; the old holders renew unless more people hold a ticket than want one, and new
 //! ones are a fixed part of the gap to `h(P)`. Nothing depends on a year of the calendar: the record is only the default of the law.
 //!
 //! **Travel.** A ride costs a holder no fare. The cost of a mode in a cell is the mean over the holders and the others ([`mixed`]); the base year
@@ -40,11 +40,16 @@ pub struct TicketRules {
     /// Share of the population in a category, and the price of a category against the full one.
     pub adults: Sourced<[f64; CATEGORIES]>,
     pub reduced: Sourced<f64>,
-    /// Part of the long-run holders that buys in the first season, and part of the gap that joins in each later one.
+    /// Share of the adults that public transport reaches: `reach` times its share `public` in the trips, at most all of them.
+    pub reach: Sourced<f64>,
+    pub public: Sourced<f64>,
+    /// Part of the long-run holders that moves over from another pass in the first season, and part of the gap that joins in each later one.
     pub first: Sourced<f64>,
     pub join: Sourced<f64>,
     /// `c` of the daily and of the long market.
     pub km: Sourced<[f64; 2]>,
+    /// Part of the holders' daily and of their long travel that cost nothing before either, because they held a pass for it.
+    pub switched: Sourced<[f64; 2]>,
     /// Railway travel gained in the recorded years, against railway travel without the ticket: least and most that the record allows, and the
     /// value of this model for the year 2024.
     pub effect: Sourced<[f64; 2]>,
@@ -66,8 +71,20 @@ impl TicketRules {
                 "tickets: price, spread and prices must be positive",
             ),
             (
-                self.holders.value.iter().all(share) && self.adults.value.iter().all(share),
-                "tickets: holders and adults must be shares",
+                self.holders.value.iter().all(share)
+                    && self.adults.value.iter().all(share)
+                    && self.switched.value.iter().all(|x| (0.0..=1.0).contains(x)),
+                "tickets: holders, adults and switched must be shares",
+            ),
+            (
+                self.reach.get() > 0.0
+                    && share(&self.public.get())
+                    && self
+                        .holders
+                        .value
+                        .iter()
+                        .all(|h| *h < self.reached(self.public.get())),
+                "tickets: reach must be positive, public a share, and the holders fewer than those reached",
             ),
             (
                 self.reduced.get() > 0.0 && (0.0..=1.0).contains(&self.first.get()),
@@ -88,10 +105,26 @@ impl TicketRules {
     }
 
     /// Share of the adults of a category that holds a ticket at the full price `eur` in the long run.
-    fn wanted(&self, category: usize, eur: f64) -> f64 {
+    pub(super) fn wanted(&self, category: usize, eur: f64) -> f64 {
         // A free ticket is one of a euro: the logarithm needs a price.
-        let u = norm_inv(self.holders.value[category]);
-        norm_cdf(u - (eur.max(1.0) / self.price.get()).ln() / self.spread.get())
+        let most = self.reached(self.public.get());
+        let u = norm_inv(self.holders.value[category] / most);
+        most * norm_cdf(u - (eur.max(1.0) / self.price.get()).ln() / self.spread.get())
+    }
+
+    /// Share of the adults that public transport reaches where it makes the share `public` of the trips.
+    pub fn reached(&self, public: f64) -> f64 {
+        (self.reach.get() * public).min(1.0)
+    }
+
+    /// Shares of the daily and the long travel whose fare falls to nothing, from the shares of the km that the holders make.
+    pub(super) fn felt(&self, held: [f64; 2]) -> [f64; 2] {
+        std::array::from_fn(|k| held[k] * (1.0 - self.switched.value[k]))
+    }
+
+    /// Share of the holders without a gain in the daily and in the long travel.
+    pub(super) fn no_gain(&self) -> [f64; 2] {
+        self.switched.value
     }
 }
 
@@ -178,7 +211,7 @@ impl Tickets {
         h
     }
 
-    /// Shares of the km in the mean of a year of the record.
+    /// Shares of the km without a fare in the mean of a year of the record.
     pub fn free_in(&self, year: i32) -> [f64; 2] {
         let mut h = self.until(year, 0);
         let mut sum = 0.0;
@@ -190,7 +223,7 @@ impl Tickets {
             );
             sum += h.share(0) / 4.0;
         }
-        free(&self.rules, sum)
+        self.rules.felt(free(&self.rules, sum))
     }
 }
 
@@ -237,16 +270,18 @@ pub(super) type Parts = [[f64; 2]; 4];
 /// One season of a kind of tickets: those of a year ago run out, and a part of the gap to the share that wants one joins.
 pub(super) fn renew(parts: &mut Parts, wanted: f64, r: &TicketRules, number: i32) {
     let now = number.rem_euclid(4) as usize;
-    let [old, then] = parts[now];
-    let kept = if then > 0.0 {
-        old * (wanted / then).min(1.0)
+    let old = parts[now][0];
+    let before: f64 = parts.iter().map(|p| p[0]).sum();
+    // While more people want a ticket than hold one, the old holders renew.
+    let kept = if before > wanted {
+        old * wanted / before
     } else {
-        0.0
+        old
     };
     parts[now] = [kept, wanted];
     let have: f64 = parts.iter().map(|p| p[0]).sum();
     if have <= 0.0 && wanted > 0.0 {
-        // A new ticket: who had a dear pass before buys at once; these tickets run out over the next year.
+        // A new ticket: who held a pass before moves over at once; these tickets run out over the next year.
         *parts = [[r.first.get() * wanted / 4.0, wanted]; 4];
     } else {
         parts[now][0] += r.join.get() * (wanted - have).max(0.0);
@@ -263,8 +298,15 @@ pub fn mixed(time: f64, fare: f64, share: f64, elasticity: f64) -> f64 {
 }
 
 /// Part of the trips at this cost that a group of holders makes; `all`: the share of the holders of every ticket.
-pub(super) fn part_of_holders(time: f64, fare: f64, share: f64, all: f64, elasticity: f64) -> f64 {
-    let gain = ((time + fare) / time).powf(elasticity);
+/// `no_gain`: the part of them who pay nothing for the ride before either.
+pub(super) fn part_of_holders(
+    (time, fare): (f64, f64),
+    share: f64,
+    all: f64,
+    no_gain: f64,
+    elasticity: f64,
+) -> f64 {
+    let gain = 1.0 + (1.0 - no_gain) * (((time + fare) / time).powf(elasticity) - 1.0);
     share * gain / (1.0 - all + all * gain)
 }
 
@@ -319,7 +361,7 @@ impl Passengers {
             }
         });
         h.season(&t.rules, x.ticket, number);
-        let now = free(&t.rules, h.share(0));
+        let now = t.rules.felt(free(&t.rules, h.share(0)));
         for (felt, now) in s.prices.free.iter_mut().zip(now) {
             *felt = if now >= *felt || first {
                 now
@@ -345,7 +387,7 @@ impl Passengers {
         let n = s.tickets.as_ref().map_or(0.0, |h| h.share(0));
         let without = Prices {
             free: [0.0; 2],
-            areas: self.without_national(s, x, n),
+            areas: self.without_national(s, x),
             ..s.prices
         };
         let cost = self.costs(known, felt, without, s.trains);
@@ -361,12 +403,17 @@ impl Passengers {
             }
             for (k, m) in [TRAIN, TRANSIT].into_iter().enumerate() {
                 let share = held[demand::free_market(c.market, m)];
-                let (time, fare) = legs[m];
-                if share > 0.0 && time.is_finite() {
+                if share > 0.0 && legs[m].0.is_finite() {
                     let all = c.area.map_or(share, |a| {
                         both[usize::from(a)][demand::free_market(c.market, m)]
                     });
-                    let part = part_of_holders(time, fare, share, all, d.elasticity.get());
+                    let part = part_of_holders(
+                        legs[m],
+                        share,
+                        all,
+                        rules.no_gain()[demand::free_market(c.market, m)],
+                        d.elasticity.get(),
+                    );
                     e.holders[k] += trips[i][m] * part * c.km[m];
                     e.before += base[i][m] * share * c.km[m];
                 }

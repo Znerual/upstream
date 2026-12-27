@@ -1,7 +1,7 @@
 //! The tickets of the states in the small country of [`super::tests`], and their laws.
 
 use super::demand::MOST_AREAS;
-use super::state_tickets::{Area, StateTicketRules, StateTickets};
+use super::state_tickets::{Area, Row, StateTicketRules, StateTickets};
 use super::tests::{RULES, close, input, small_country, some_rules};
 use super::tickets::{TicketRules, Tickets, default_law};
 use super::*;
@@ -32,18 +32,31 @@ fn own_rules() -> StateTicketRules {
 
 /// Two states: the first with an old pass, the second without one.
 fn small() -> Passengers {
+    small_with(national())
+}
+
+fn small_with(national: Tickets) -> Passengers {
     let rows = vec![
-        (
-            1,
-            1000.0,
-            300.0,
-            Some(500.0),
-            vec![(2012, 2, 400.0), (2022, 0, 300.0)],
-        ),
-        (2, 500.0, 20.0, None, vec![(2022, 1, 350.0)]),
+        Row {
+            state: 1,
+            people: 1000.0,
+            tickets: 300.0,
+            old: None,
+            before: Some(500.0),
+            record: vec![(2012, 2, 400.0), (2022, 0, 300.0)],
+            public: 0.3,
+        },
+        Row {
+            state: 2,
+            people: 500.0,
+            tickets: 20.0,
+            old: None,
+            before: None,
+            record: vec![(2022, 1, 350.0)],
+            public: 0.1,
+        },
     ];
-    let (rules, national) = (own_rules(), national());
-    let states = StateTickets::new(&rules, &national, 2024, rows).unwrap();
+    let states = StateTickets::new(&own_rules(), &national, 2024, rows).unwrap();
     small_country(some_rules(), Some(national), Some(states))
 }
 
@@ -78,12 +91,25 @@ fn public(r: &Report) -> f64 {
 
 #[test]
 fn the_base_year_holds_the_recorded_tickets() {
-    let p = small();
-    let r = play(&p, 4, &|_| Some(900.0), &recorded);
-    for m in [CAR, TRAIN, TRANSIT] {
+    // Where everybody who wants a ticket buys it at once, the holders stand still from 2024 on, and so does travel.
+    let mut at_once = national();
+    (at_once.rules.first.value, at_once.rules.join.value) = (1.0, 1.0);
+    let change = |p: &Passengers, m: usize| {
         let base: f64 = p.matrix.cells.iter().map(|c| c.trips[m]).sum::<f64>() * 91.0 / 1e6;
-        assert!((r[0].trips[m] / base - 1.0).abs() < 2e-3, "{m}: {r:?}");
+        let r = play(p, 4, &|_| Some(900.0), &recorded);
+        r.iter()
+            .map(|r| r.trips[m] / base - 1.0)
+            .collect::<Vec<_>>()
+    };
+    let (still, p) = (small_with(at_once), small());
+    for m in [CAR, TRAIN, TRANSIT] {
+        let x = change(&still, m);
+        assert!(x.iter().all(|x| x.abs() < 1e-3), "{m}: {x:?}");
     }
+    // With the slow build-up the tickets, and travel with them, still grow a little in 2025.
+    let (car, rail) = (change(&p, CAR), change(&p, TRAIN));
+    assert!(car.is_sorted_by(|a, b| a > b) && rail.is_sorted());
+    assert!(rail[0] > 0.0 && rail[3] < 5e-3, "{rail:?}");
     // Only cells with both ends in one state are marked.
     let marked: Vec<_> = p.matrix.cells.iter().map(|c| c.area).collect();
     assert_eq!(marked, [Some(0), Some(0), Some(0), None, None]);
@@ -104,7 +130,11 @@ fn nobody_counts_twice() {
             &alone.last().unwrap().state_tickets[k],
         );
         assert!(x.national > 0.0 && y.national == 0.0);
-        assert!((x.holders + x.national - wanted.max(x.national)).abs() < 1e-3 * wanted);
+        // The holders of the national ticket are spread evenly over those who may hold a ticket: of the ones who want the ticket of the state, this
+        // part has it already.
+        let part = x.national / (a.reached * a.people * adults);
+        assert!((x.holders - wanted * (1.0 - part)).abs() < 1e-3 * wanted);
+        assert!(x.holders + x.national <= a.reached * a.people * adults);
         assert!((y.holders - wanted).abs() < 1e-3 * wanted);
     }
     // A free national ticket that spreads over a state full of its own tickets: never more holders than adults.
@@ -209,7 +239,9 @@ fn the_tables_of_the_region_give_the_tickets_of_the_base_year() {
     let at = |code: u32| -> &Area { t.areas.iter().find(|a| a.state == code).unwrap() };
     assert_eq!(at(9).recorded(2012, 1), None);
     assert_eq!(at(9).recorded(2020, 0), Some(365.0));
-    assert!(at(2).before.is_none() && at(2).wanted(0.5, None) == 0.0);
+    // The counted passes for a route stand before the law; two states have no count.
+    assert!(at(2).before.is_none() && close(at(2).wanted(0.5, None), at(2).old.unwrap()));
+    assert!(at(1).old.is_none() && at(1).wanted(0.5, None) == 0.0);
     let price = at(7).price_for(0.5, 0.2);
     assert!(close(at(7).wanted(0.5, Some(price)), 0.2));
     // Off: the tables are not read.
@@ -301,12 +333,20 @@ fn bad_rules_are_refused() {
     };
     let on = "[state_tickets]\nenabled = true";
     assert!(bad("[state_tickets]\nenabled = false", on).contains("tickets.enabled"));
-    assert!(bad("spread = { value = 0.575", "spread = { value = 0.0").contains("spread"));
+    assert!(bad("spread = { value = 0.453", "spread = { value = 0.0").contains("spread"));
     let p = StateTickets::new(
         &own_rules(),
         &national(),
         2024,
-        vec![(1, 10.0, 20.0, None, vec![])],
+        vec![Row {
+            state: 1,
+            people: 10.0,
+            tickets: 20.0,
+            old: None,
+            before: None,
+            record: vec![],
+            public: 0.1,
+        }],
     );
     assert!(p.is_err());
 }

@@ -68,7 +68,7 @@ pub struct Change {
     pub state_tickets: Km,
     /// Trains offered in the country.
     pub trains: Km,
-    /// The rest: new lines, and other times of the lines by their traffic.
+    /// The rest: new lines, other times of the lines by their traffic, and until the base year the after-effect of the pandemic.
     pub lines: Km,
 }
 
@@ -200,7 +200,12 @@ impl Passengers {
             let own = list.iter().find(|x| x.0 == code);
             own.map_or(1.0, |x| x.1)
         };
-        let grown = self.grown(&|c| of(&d.people, c), &|c| of(&d.jobs, c), d.income);
+        let grown = self.grown(
+            &|c| of(&d.people, c),
+            &|c| of(&d.jobs, c),
+            d.income,
+            d.after,
+        );
         let cost = self.costs(ways, &s.felt, d.prices, d.trains);
         let (trips, _) = self.choice(&grown, &cost, d.trains);
         let mut km = [0.0; 3];
@@ -223,6 +228,7 @@ impl Passengers {
             income: x.income,
             prices: s.prices,
             trains: s.trains,
+            after: self.after(x.year),
             trips: r.trips,
             km: r.km,
         });

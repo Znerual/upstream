@@ -14,7 +14,7 @@ value_of_time = { value = [14.0, 10.0, 15.0], status = "published", source = "EU
 occupants = { value = [1.1, 1.45, 1.6], status = "estimated", source = "Persons in a car by market; mean 1.40 of Oesterreich unterwegs 2013/14." }
 car_eur_km = { value = 0.11, status = "estimated", source = "Fuel for one car-km in 2024 (7 l at 1.57 EUR)." }
 fare_eur_km = { value = 0.09, status = "estimated", source = "Mean fare for a km with commuter and season tickets." }
-service = { value = 0.67, status = "published", source = "Elasticity of railway travel to the train-km of the country, beside the shorter waiting (which gives another 0.08): 0.75 in the mean of three studies in Paulley et al. 2006, table 4. That is a short-run figure; no long-run one is given." }
+service = { value = 0.396, status = "estimated", source = "Elasticity of railway travel to the train-km of the country, beside the shorter waiting (which gives another 0.08): 0.476 [0.32, 0.63], from 25 countries 2004 to 2019 (0.489, Eurostat) and the Austrian railway 2004 to 2007 and 2008 to 2015 (docs/research/klimaticket.md, section 15.6). Trains also follow travel, so it is an upper end." }
 usable = { value = 1.5, status = "game design", source = "Pairs whose railway takes at most this many times the car time give the share of a first railway." }
 elsewhere = { value = 3.0, status = "game design", source = "Railway trips of the base year on a pair whose way in the network takes more than this many times the car time ride on lines that the network does not have (docs/research/mobility-model.md, section 7)." }
 adjust_per_year = { value = 0.5, status = "game design", source = "Share of the remaining reaction to a new cost that happens in a year; not used in the test on natural experiments." }
@@ -70,15 +70,18 @@ elasticity = { value = 0.01, status = "published", source = "Output by the reach
 [tickets]
 enabled = false
 price = { value = 910.8, status = "published", source = "1,095 EUR in 2023 (Court of Audit 2025/38) over the consumer prices of that year." }
-holders = { value = [0.02827, 0.0398], status = "estimated", source = "Share of the adults that holds a ticket at this price in the long run: fitted with `join` to the sales of 2022 and 2023, without free tickets (docs/research/klimaticket.md, section 11.2)." }
-spread = { value = 2.99, status = "estimated", source = "Spread of the logarithm of the price at which people buy: fitted to the former spending of the buyers (infas 2024); 2.3 to 3.0 when one of its three figures is left out. The number of holders falls by 0.77 % for a price 1 % higher." }
+holders = { value = [0.03533, 0.05135], status = "estimated", source = "Share of the adults that holds a ticket at this price in the long run: fitted to the holders of 2022 to 2026, without free tickets (docs/research/klimaticket.md, section 15.6)." }
+spread = { value = 2.99, status = "estimated", source = "Spread of the logarithm of the price at which people buy: fitted to the former spending of the buyers (infas 2024); 2.3 to 3.0 when one of its three figures is left out. The number of holders falls by 0.56 % for a price 1 % higher." }
 adults = { value = [0.5418, 0.2824], status = "published", source = "Part of the population from 26 to 64, and from 18 to 25 with those from 65, in 2023 (Court of Audit 2025/38, table 5)." }
 reduced = { value = 0.75, status = "published", source = "821 against 1,095 EUR for young people, seniors and disabled persons." }
-first = { value = 0.52, status = "estimated", source = "118,524 tickets of 2021, scaled to a year (Court of Audit), over the holders of the long run." }
-join = { value = 0.427, status = "estimated", source = "Part of the gap that joins in a season: fitted to the sales of 2022 and 2023; the sales of 2024 are 16 % higher than the model, partly by free tickets." }
-km = { value = [0.738, 1.07], status = "estimated", source = "Daily and long travel: the holders made 2.9 bn person-km by railway in 2023, 70 % of them long, 30 % of the trips new (infas). The holders are 2.7 % of the adults and make 12 and 20 % of the km." }
+reach = { value = 2.489, status = "estimated", source = "Share of the adults that may hold a ticket, over the share of public transport in the trips: fitted to Vienna 2012, Vorarlberg 2014, the nation, the states, and Geneva, Prague and Graz together; 2.3 to 2.8 when a group is left out (section 15.6)." }
+public = { value = 0.146, status = "published", source = "Share of public transport in the trips of all days, Oesterreich unterwegs 2013/14; by state in state_passes.csv." }
+first = { value = 0.49, status = "published", source = "Part of the long-run holders that moves over from another pass in the first season: buyers who held a weekly, monthly or yearly ticket before (infas 2024, chart 8)." }
+join = { value = 0.151, status = "estimated", source = "Part of the gap that joins in a season for a ticket sold by the year: the tickets went on growing for years at constant prices (section 15.6). On unseen cities and states the growth was between a third and twice the predicted one (section 15.8)." }
+km = { value = [0.897, 1.062], status = "estimated", source = "Daily and long travel, so that a holder makes 11,959 km a year by railway in 2023 (Court of Audit 2025/38), 70 % of it long (infas)." }
+switched = { value = [0.49, 0.164], status = "estimated", source = "Daily: buyers of 2023 who had a weekly, monthly or yearly ticket before (infas 2024, chart 8). Long: so that 25 % of the holders' railway km of 2023 are new (Court of Audit 2025/38, table 2)." }
 effect = { value = [0.0, 0.18], status = "estimated", source = "Railway travel gained by the tickets of 2023 and 2024, national and state together: envelope of the counterfactual (-9 to +18 %) and of the survey (5 to 7 %), from zero because the counterfactual contains it." }
-model_effect = { value = 0.083, status = "estimated", source = "The same of this model for the national ticket of 2024, settled." }
+model_effect = { value = 0.075, status = "estimated", source = "The same of this model for the national ticket of 2024, settled." }
 vat = { value = 0.1, status = "published", source = "Value added tax on public transport." }
 sales_eur = { value = 48.5, status = "estimated", source = "17.7 MEUR for marketing, service and sales of 294,000 tickets in 2024 (Court of Audit, table 4)." }
 prices = { value = 1.2373, status = "measured", source = "HICP of Austria, 2024 against 2020 (Eurostat)." }
@@ -87,6 +90,6 @@ prices = { value = 1.2373, status = "measured", source = "HICP of Austria, 2024 
 # ticket, whose values for prices, categories and the build-up they share. Prices and tickets by state: state_tickets.csv and state_passes.csv.
 [state_tickets]
 enabled = false
-spread = { value = 0.575, status = "estimated", source = "Spread of the logarithm of the price at which people buy, from Vienna: 371,600 yearly passes in 2011, 698,968 in 2015, price against the ordinary fares 25 % lower, half of the earlier growth going on; 0.33 to 0.86 over the bounds." }
+spread = { value = 0.453, status = "estimated", source = "Spread of the logarithm of the price at which people buy: fitted with `reach` to Vienna 2012, Vorarlberg 2014, the states 2023 to 2025, and Geneva, Prague and Graz (section 15.6); 0.40 to 0.48 when a group is left out." }
 effect = { value = [0.0, 0.056], status = "estimated", source = "Passengers of the city lines of Vienna 2011 to 2015 less people, new lines, parking rules and fuel price: -2.4 to +5.6 %, middle +1.4 %. From zero because the range contains it." }
-model_effect = { value = 0.015, status = "estimated", source = "The same step in this model (docs/research/klimaticket.md, section 13.2, S3)." }
+model_effect = { value = 0.009, status = "estimated", source = "The same step in this model (docs/research/klimaticket.md, section 13.2, S3)." }

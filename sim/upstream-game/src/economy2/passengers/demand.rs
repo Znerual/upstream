@@ -284,7 +284,8 @@ pub fn ride_elsewhere(
     }
 }
 
-/// Growth of the trips of a cell: people and jobs at both ends against the base year, and income per head.
+/// Growth of the trips of a cell against the base year: a commuter for every job, other trips with the people, both at the two ends; and income
+/// per head.
 pub fn growth(
     cell: &Cell,
     ends: (usize, usize),
@@ -295,7 +296,7 @@ pub fn growth(
 ) -> f64 {
     let (a, b) = ends;
     let size = if cell.market == WORK {
-        (people[a] * people[b] * jobs[a] * jobs[b]).powf(0.25)
+        (jobs[a] * jobs[b]).sqrt()
     } else {
         (people[a] * people[b]).sqrt()
     };
