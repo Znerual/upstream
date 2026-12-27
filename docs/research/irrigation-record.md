@@ -122,3 +122,7 @@ Passive campaign from 2002, seasons to 2023, the same boxes. *Drought years* are
 
 **Restrictions** are no criterion. The record has one case, set by an authority at a groundwater level; the game has no such rule, and a shortage of well capacity in 2022 would imitate it for the wrong reason.
 The variation between years is not tested either: the record swings by a factor of 3 to 8, the model by less than 2, because the season cap of 100 mm binds (open question 8 of `docs/modules/water-use.md`).
+
+## 5. Result
+
+Measured once after the repair: criteria 1 to 3 and 6 to 9 pass, 4 (Seewinkel area in 2022: 18.1 against a bound of 18) and 5 (Weinviertel: 11.2 against 6.8) fail. Values, side effects and open points: validation entry 2026-12-27-18.
