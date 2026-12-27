@@ -51,3 +51,5 @@ the irrigation water for all of farming: its gap fell by 0.0010, a tenth of that
 An earlier round ran beside a compiler and is left out. The added time is below the scatter of the machine. A preview of a law is new and takes 4.0 to 4.7 s for the first course and 11 to 13 s for all, with two of them at once on three cores; on threads and only on request. A normal season runs nothing of it.
 
 **Tests** (`trial_economy_tests.rs`, `effect.rs`): a law without a way into the economy and a work in the years of the record give exactly zero in every figure; levees give the capital formula within 5 % and nothing else; wells in a dry country lower the losses; the save and three further seasons of a campaign that asked for two previews equal those of one that did not.
+
+**Merge gate** (`scripts/gate.sh merge`, no options), commit 5178a7e4 on main 5e881496: exit 0. The campaigns and saves of the Ybbs and of Austria from 1950 and from 2023 equal those of main.
