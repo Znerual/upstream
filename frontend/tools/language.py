@@ -52,6 +52,7 @@ TABLES = {
     "common/modes.toml": {"name", "note", "text"},
     "common/politics.toml": {"*", "-id", "-status", "-source", "-group", "-law", "-stricter", "-looser", "-field"},
     "common/policies.toml": {"name", "explain", "text", "off"},
+    "austria/state_tickets.toml": {"name", "explain", "text", "off"},
     "common/projects.toml": {"name", "capacity_unit"},
     "common/site_sources.toml": {"*"},
     "common/stations.toml": {"name"},

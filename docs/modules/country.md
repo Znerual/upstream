@@ -134,7 +134,10 @@ Slovak units above the March at Angern, 114 units). The part leaves out the aqui
 conductivity is bounded at 1e-4 m/s, where those links carry a negligible flux (a first Bavarian calibration up to 1e-2
 m/s passed groundwater into the Inn foreland in the whole model). The precipitation corrections of the zones may go down
 to 0.6 (the donors' lower bounds of 0.9 and 1.0 stand for gauge undercatch); since 2026-11-24 the German units run on
-HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land.
+HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land. The Bavarian set is a candidate only: since the
+sets are chosen by the gauges (below) no unit takes it, and its 182 units run on other sets, 163 of them on the two sets of the Inn
+molasse. Its set was calibrated again on 2026-12-27 (seed 3; score 0.93, before 0.85), which acts on the
+country and the game only when the step `sets` is run again: 40 units would then take one of its seeds (validation entry 2026-12-26-15).
 
 Two zones lie in Austria (2026-12-16): the upper Mur above Zeltweg (26 units, 3,348 km2) and the upper Enns above Admont
 (20 units, 2,405 km2), north and south of the Niedere Tauern. There the grid's precipitation less the observed runoff
@@ -459,8 +462,9 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    read the cuts like any other boundary inflow.
 7. **regionalise** (`upstream-cli country regionalise`): attributes per unit, donor footprints on the grid (the
    gauge snapped by area, units with at least half their cells upstream of it), the assignment, the units of the
-   parameter zones (1.3), and the parameter zones of the units folder (`zones.csv`, `unit_zones.csv`,
-   `zones/<donor>.txt`) that the game package copies.
+   parameter zones (1.3), and the parameter zones (`zones.csv`, `unit_zones.csv`, `zones/<donor>.txt`,
+   `params-basin-karst.txt`) that the game package copies. They are written beside the table `--out`: the build passes the
+   units folder, a trial with another `--out` leaves the units folder as it is.
    **zones** (`upstream-cli country calibrate`, one run per zone and seed, `--zone` and `--seed` to run them in
    parallel): the calibration of the parameter zones against the current regionalisation, in
    `zone-calibration/<zone>/seed-<n>/`; the best calibration objective becomes the zone's `params`. Then regionalise and

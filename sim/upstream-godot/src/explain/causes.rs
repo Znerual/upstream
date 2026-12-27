@@ -17,7 +17,7 @@
 //! | `loss`, `loss:c` | output that the economy lost, by cell `c` of the economic model (state and industry) | million EUR |
 //!
 //! `travel` (why people travel more or less than a year ago) starts no chain of its own: the tab "Travel this season" leads to it,
-//! and to `ticket` (what the national ticket does and what is known about it).
+//! and to `ticket` and `state_tickets` (what the flat-rate tickets do and what is known about them).
 //!
 //! The parts of `flow` follow from the closed water balance ([`upstream_sim::water_balance`]): the
 //! difference of the river's flow to the usual one is the sum of the differences of all other terms.
@@ -156,6 +156,7 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         ("transport", None) => transport::page(&b),
         ("travel", None) => travel::page(&b),
         ("ticket", None) => ticket::page(&b),
+        ("state_tickets", None) => ticket::states(&b),
         ("avalanche", None) => avalanche::page(&b),
         _ => None,
     }?;

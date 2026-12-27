@@ -2,7 +2,10 @@
 """Turns the travel of persons and the national flat-rate ticket on in the tables that economy_fixture.py wrote to OUT, and adds the scenario
 `ticket-check`, which begins in 2023 with the recorded ticket in force (docs/modules/economy.md, section 5e).
 
-    uv run -q --no-project python -I frontend/tools/ticket_fixture.py OUT
+    uv run -q --no-project python -I frontend/tools/ticket_fixture.py OUT [states]
+
+`states` also turns on the tickets of the nine states, with their prices and passes of `regions/austria/passengers/`, and adds journeys inside each
+state: without them such a ticket has nothing to act on.
 
 The prices of the ticket are those of `regions/austria/passengers/tickets.csv`. The journeys are invented like the rest of the package, with so
 many by railway that some trains are crowded.
@@ -24,10 +27,12 @@ def changed(path: Path, pattern: str, new: str, count: int) -> None:
 
 
 def main() -> int:
-    out = Path(sys.argv[1])
+    out, states = Path(sys.argv[1]), sys.argv[2:] == ["states"]
     common = out / "regions/common"
     changed(common / "economy2.toml", r"(?m)^passengers = \{ value = false", "passengers = { value = true", 1)
     changed(common / "passengers.toml", r"(?m)^\[tickets\]\nenabled = false$", "[tickets]\nenabled = true", 1)
+    if states:
+        changed(common / "passengers.toml", r"(?m)^\[state_tickets\]\nenabled = false$", "[state_tickets]\nenabled = true", 1)
     for package in out.glob("*/transport/passengers"):
         shutil.copy(ROOT / "regions/austria/passengers/tickets.csv", package)
         (package / "history.csv").write_text("year,fuel,fare,trains,ordinary\n1950,1,1,1,1\n2024,1,1,1,1\n")
@@ -36,6 +41,11 @@ def main() -> int:
         cells = [row.split(",") for row in rows]
         for row in cells:
             row[4] = "3200" if row[1] == "N0" else "1200"
+        if states:
+            for name in ("state_tickets.csv", "state_passes.csv"):
+                shutil.copy(ROOT / "regions/austria/passengers" / name, package)
+            places = sorted({row[k] for row in cells for k in (1, 2)})
+            cells += [["work", n, n, "200000", "20000", "60000", "10", "15", "6"] for n in places]
         (package / "pairs.csv").write_text("\n".join([head, *(",".join(row) for row in cells)]) + "\n")
     scenarios = out / "regions/austria/scenarios.toml"
     text = scenarios.read_text()

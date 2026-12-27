@@ -1224,15 +1224,25 @@ func _law_row(p: Dictionary) -> void:
 	_button(buttons, "Preview effect", func():
 		var v: Array = read.call()
 		_clear(_law_preview_box)
-		if p["kind"] == "NationalTicket":
+		# Under the button: a section may have ten laws, and its end is far away.
+		_window_body.move_child(_law_preview_box, buttons.get_index() + (1 if _law_preview_box.get_index() > buttons.get_index() else 0))
+		var show_economy := func(level: float, choice: String):
+			if api.economy_on():
+				var economy := WorkPreview.new(controller)
+				economy.law = [id, level, choice]
+				_law_preview_box.add_child(economy)
+				economy.start()
+		if p["kind"] in ["NationalTicket", "StateTicket"]:
 			# It acts on the travel and not on the water. In opposition the compromise that would pass.
 			var q: Dictionary = api.quote_policy(id, v[0], "")
 			var level: float = q["level"] if q["ok"] else v[0]
 			Tickets.preview(_law_preview_box, api, id, level, api.policy_level_text(id, level))
+			show_economy.call(level, "")
 			return
 		var result: Dictionary = api.preview_policy(id, v[0], v[1])
 		if result["ok"]:
 			_draw_preview(_law_preview_box, result)
+			show_economy.call(v[0], v[1])
 		else:
 			_label(_law_preview_box, "Preview: " + result["error"], 12, BAD, true))
 	var opposition: bool = p["by_motion"]

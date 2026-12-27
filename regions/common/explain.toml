@@ -518,6 +518,7 @@ delivered = "{share} delivered"
 "link.travel_prices" = "Prices of fuel and tickets"
 "link.travel_trains" = "Trains offered in the country"
 "link.travel_tickets" = "The national ticket (the record does not prove an effect)"
+"link.travel_state_tickets" = "The tickets of the states (the record of Vienna does not prove an effect)"
 "link.travel_lines" = "New lines, and other travel times through the traffic"
 "evidence.travel_income" = "More journeys with more income"
 "evidence.travel_cost" = "Choice of the way to travel by time and price"
@@ -526,6 +527,7 @@ delivered = "{share} delivered"
 "evidence.travel_roads" = "Slower roads in dense traffic"
 "evidence.travel_rail" = "Slower trains on a full line"
 "evidence.travel_tickets" = "Railway travel gained by the national ticket"
+"evidence.travel_state_tickets" = "Travel gained by the tickets of the states"
 
 # The national flat-rate ticket (docs/research/klimaticket.md, section 11).
 "ticket.kicker" = "National ticket"
@@ -554,6 +556,16 @@ delivered = "{share} delivered"
 "evidence.ticket_seats" = "Full trains feel slower"
 "evidence.ticket_sales" = "Cost of selling a ticket"
 "act.ticket_law" = "Change the price or repeal the ticket"
+
+# The flat-rate tickets of the states (docs/research/klimaticket.md, section 13).
+"state_tickets.kicker" = "Tickets of the states"
+"state_tickets.title" = "What the tickets of the states do, and what is known about them"
+"state_tickets.text" = "The price decides how many people buy the ticket of their state. It is valid only inside the state, and who has the national ticket needs no other. How strongly people react to the price comes from Vienna, which cut its price in 2012. That does not carry over to the other states: for the cut in Vorarlberg in 2014 the simulation predicted 508 % more tickets, and the record shows 237 % more. This test failed. A test on the price rise in Vienna in 2026 is still open. Nor does the record prove that people travel more: after 2012 public transport in Vienna carried 1.4 % more passengers than other causes explain, but anything from 2.4 % less to 5.6 % more fits the record. The simulation gives a range from zero to the upper end. The tickets are therefore an optional part of it."
+"state_tickets.beyond" = "You set the price of at least one ticket below {limit} EUR a year. No state ever sold its ticket for much less than that in the money of its time, so these figures lie outside all evidence from Austria."
+"figure.state_tickets_holders" = "Holders of a ticket of a state"
+"figure.state_tickets_national" = "Holders of the national ticket in these states"
+"evidence.state_tickets_spread" = "How the number of holders in Vienna followed the price"
+"act.state_ticket_law" = "Change the price or repeal a ticket"
 
 # Danger level 4 of the snow model (docs/modules/avalanche.md).
 "avalanche.kicker" = "Avalanche danger"

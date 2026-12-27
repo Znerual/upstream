@@ -783,6 +783,12 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let texts = page.links.iter().map(|l| l.text.as_str());
     let not_proven = |t: &&str| t.contains("does not prove an effect");
     assert_eq!(texts.filter(not_proven).count(), 1);
+    on.state_tickets.enabled = true;
+    let page = b.travel(&change, &on);
+    assert_eq!(
+        (page.links.len(), page.evidence.len()),
+        (7, evidence.len() + 2)
+    );
     // Without the coupling there is no page.
     assert!(cause(&ctx, "travel").is_none());
 }
@@ -819,6 +825,30 @@ fn the_national_ticket_has_a_page_with_ranges() {
     assert!(b.ticket(&t, &rules).figures[0].value.contains("repealed"));
     // Without the model there is no page.
     assert!(cause(&ctx, "ticket").is_none());
+    // The tickets of the states: the largest first, both tests and the mark of a cheap one.
+    use upstream_game::economy2::passengers::state_tickets::StateTicketReport;
+    let small = StateTicketReport {
+        holders: 60.0,
+        national: 10.0,
+        price: Some(400.0),
+        ..Default::default()
+    };
+    let large = StateTicketReport {
+        holders: 800.0,
+        ..small.clone()
+    };
+    let rows = || vec![("Small".to_string(), &small), ("Large".to_string(), &large)];
+    let page = b.state_tickets(rows(), &rules, false);
+    assert_eq!(
+        (page.links.len(), page.links[0].text.as_str()),
+        (2, "Large")
+    );
+    assert!(page.figures[0].value.contains("860") && page.figures[1].value.contains("20"));
+    assert!(page.text.contains("This test failed") && page.text.contains("still open"));
+    assert!(!page.text.contains("below 365 EUR"));
+    let marked = b.state_tickets(rows(), &rules, true);
+    assert!(marked.text.contains("below 365 EUR"));
+    assert!(cause(&ctx, "state_tickets").is_none());
 }
 
 /// A season with danger level 4: the day with most regions at it, the reasons, and that it is no official bulletin.

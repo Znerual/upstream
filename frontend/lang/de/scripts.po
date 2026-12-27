@@ -6320,6 +6320,38 @@ msgid "The record does not prove that the tickets change how people travel. Trav
 msgstr "Die Messwerte belegen nicht, dass die Karten das Reisen verändern. Gewonnene und vermiedene Wege stehen deshalb als Spanne da."
 
 #: frontend/scripts/tickets.gd
+msgid "The national ticket is not in force."
+msgstr "Das Klimaticket für das ganze Land gilt nicht."
+
+#: frontend/scripts/tickets.gd
+msgid "%s, price decided by you in %d, holds since %s."
+msgstr "{1}: Diesen Preis hast du {2} beschlossen. Er gilt seit {3}."
+
+#: frontend/scripts/tickets.gd
+msgid "%s, repealed by you: the last tickets run out within a year."
+msgstr "{1}: von dir aufgehoben. Die letzten Karten laufen binnen eines Jahres aus."
+
+#: frontend/scripts/tickets.gd
+msgid "%s, repealed by you: the old yearly pass is sold again for %s EUR."
+msgstr "{1}: von dir aufgehoben. Die alte Jahreskarte wird wieder verkauft, um {2} EUR."
+
+#: frontend/scripts/tickets.gd
+msgid "A ticket of a state is valid only inside it. Who has the national ticket needs no other, so nobody counts twice. Travel gained and saved stand against the old yearly pass, or no pass where there was none."
+msgstr "Das Klimaticket eines Bundeslandes gilt nur in diesem Land. Wer die Karte für ganz Österreich hat, braucht keine andere, also zählt niemand doppelt. Mehr und weniger Verkehr sind gegen die alte Jahreskarte gerechnet, oder gegen keine, wo es keine gab."
+
+#: frontend/scripts/tickets.gd
+msgid "The record does not prove that these tickets make people travel more: after the price cut of 2012 Vienna had 1.4 % more passengers than other causes explain, but anything from 2.4 % less to 5.6 % more fits the record."
+msgstr "Die Messwerte belegen nicht, dass die Menschen mit diesen Karten mehr fahren: Nach der Preissenkung von 2012 hatte Wien 1,4 % mehr Fahrgäste, als andere Ursachen erklären, doch zu den Messwerten passt alles von 2,4 % weniger bis 5,6 % mehr."
+
+#: frontend/scripts/tickets.gd
+msgid "You set a price below %.0f EUR a year. No state ever sold its ticket for much less than that in the money of its time, so these figures lie outside all evidence from Austria: read the direction, not the amount."
+msgstr "Dein Preis liegt unter {1} EUR im Jahr. Viel billiger, im Geld der jeweiligen Zeit, hat kein Bundesland seine Karte je verkauft, also liegen diese Zahlen außerhalb aller Belege aus Österreich: Sie zeigen die Richtung, nicht die Größe."
+
+#: frontend/scripts/tickets.gd
+msgid "How many people buy follows Vienna and is too strong elsewhere: for the price cut of 2014 in Vorarlberg the simulation predicted 508 % more tickets, the record shows 237 % more, and the test failed. The test on the price rise of 2026 in Vienna is still open. These tickets are an optional part of the simulation."
+msgstr "Wie viele Menschen kaufen, folgt dem Beispiel Wiens und fällt anderswo zu stark aus: Für die Preissenkung von 2014 in Vorarlberg sagte die Simulation 508 % mehr Karten vorher, in Wirklichkeit waren es 237 % mehr, und der Test ist nicht bestanden. Der Test zur Preiserhöhung von 2026 in Wien ist noch offen. Diese Karten sind ein wählbarer Teil der Simulation."
+
+#: frontend/scripts/tickets.gd
 msgid "This money is only reported: no purse of the game pays or receives it."
 msgstr "Dieses Geld wird nur ausgewiesen: Keine Kasse im Spiel zahlt oder bekommt es."
 
@@ -6424,16 +6456,20 @@ msgid "Selling and running the tickets."
 msgstr "Verkauf und Verwaltung der Karten."
 
 #: frontend/scripts/tickets.gd
+msgid "Public transport gained"
+msgstr "Mehr öffentlicher Verkehr"
+
+#: frontend/scripts/tickets.gd
+msgid "Railway, buses and trams inside the state. One person who travels one km counts as one km."
+msgstr "Bahn, Busse und Straßenbahnen im Bundesland. Eine Person, die einen km fährt, zählt als ein km."
+
+#: frontend/scripts/tickets.gd
+msgid "Fares for the journeys that the additional holders would have made without the ticket too."
+msgstr "Fahrpreise für die Wege, die von den zusätzlichen Käufern auch ohne die Karte gemacht worden wären."
+
+#: frontend/scripts/tickets.gd
 msgid "Flat-rate tickets"
 msgstr "Klimatickets"
-
-#: frontend/scripts/tickets.gd
-msgid "The fullest trains"
-msgstr "Die vollsten Züge"
-
-#: frontend/scripts/tickets.gd
-msgid "Change the price in the Law window"
-msgstr "Preis im Fenster Gesetze ändern"
 
 #: frontend/scripts/tickets.gd
 msgid "Ticket"
@@ -6442,6 +6478,22 @@ msgstr "Karte"
 #: frontend/scripts/tickets.gd
 msgid "Money of the season"
 msgstr "Geld der Jahreszeit"
+
+#: frontend/scripts/tickets.gd
+msgid "The fullest trains"
+msgstr "Die vollsten Züge"
+
+#: frontend/scripts/tickets.gd
+msgid "Tickets of the states"
+msgstr "Klimatickets der Bundesländer"
+
+#: frontend/scripts/tickets.gd
+msgid "Money of the state tickets"
+msgstr "Geld der Klimatickets der Bundesländer"
+
+#: frontend/scripts/tickets.gd
+msgid "Change the price in the Law window"
+msgstr "Preis im Fenster Gesetze ändern"
 
 #: frontend/scripts/tickets.gd
 msgid "%s thousand at the full price, %s thousand at the reduced price."
@@ -6454,6 +6506,14 @@ msgstr "{1} % des Bahnverkehrs ohne die Karte"
 #: frontend/scripts/tickets.gd
 msgid "%s %% of the car travel without the ticket"
 msgstr "{1} % des Autoverkehrs ohne die Karte"
+
+#: frontend/scripts/tickets.gd
+msgid "Price of the old yearly pass"
+msgstr "Preis der alten Jahreskarte"
+
+#: frontend/scripts/tickets.gd
+msgid "%s thousand more people in the state have the national ticket."
+msgstr "Weitere {1} Tausend Personen im Bundesland haben die Karte für ganz Österreich."
 
 #: frontend/scripts/tickets.gd
 msgid "Railway line"
@@ -6500,32 +6560,12 @@ msgid "With the change"
 msgstr "Mit der Änderung"
 
 #: frontend/scripts/tickets.gd
+msgid "%s, old pass"
+msgstr "{1}, alte Karte"
+
+#: frontend/scripts/tickets.gd
 msgid "no ticket"
 msgstr "keine Karte"
-
-#: frontend/scripts/tickets.gd
-msgid "Holders at the full price"
-msgstr "Karten zum vollen Preis"
-
-#: frontend/scripts/tickets.gd
-msgid "Holders at the reduced price"
-msgstr "Karten zum ermäßigten Preis"
-
-#: frontend/scripts/tickets.gd
-msgid "million km a year"
-msgstr "Mio. km im Jahr"
-
-#: frontend/scripts/tickets.gd
-msgid "Railway travel gained, share"
-msgstr "Mehr Bahnverkehr, Anteil"
-
-#: frontend/scripts/tickets.gd
-msgid "% of it without the ticket"
-msgstr "% des Verkehrs ohne die Karte"
-
-#: frontend/scripts/tickets.gd
-msgid "Car travel saved, share"
-msgstr "Weniger Autoverkehr, Anteil"
 
 #: frontend/scripts/tickets.gd
 msgid "Trains with more than 60 % of the seats taken"
@@ -6538,6 +6578,46 @@ msgstr "Bahnstrecken"
 #: frontend/scripts/tickets.gd
 msgid "Trains with every seat taken"
 msgstr "Züge mit voll belegten Sitzen"
+
+#: frontend/scripts/tickets.gd
+msgid "National ticket instead"
+msgstr "Stattdessen Karte für ganz Österreich"
+
+#: frontend/scripts/tickets.gd
+msgid "Public transport gained in the state"
+msgstr "Mehr öffentlicher Verkehr im Bundesland"
+
+#: frontend/scripts/tickets.gd
+msgid "million km a year"
+msgstr "Mio. km im Jahr"
+
+#: frontend/scripts/tickets.gd
+msgid "Car travel saved in the state"
+msgstr "Weniger Autoverkehr im Bundesland"
+
+#: frontend/scripts/tickets.gd
+msgid "Holders at the full price"
+msgstr "Karten zum vollen Preis"
+
+#: frontend/scripts/tickets.gd
+msgid "Holders at the reduced price"
+msgstr "Karten zum ermäßigten Preis"
+
+#: frontend/scripts/tickets.gd
+msgid "Holders of the tickets of the states"
+msgstr "Klimatickets der Bundesländer, Karten"
+
+#: frontend/scripts/tickets.gd
+msgid "Railway travel gained, share"
+msgstr "Mehr Bahnverkehr, Anteil"
+
+#: frontend/scripts/tickets.gd
+msgid "% of it without the ticket"
+msgstr "% des Verkehrs ohne die Karte"
+
+#: frontend/scripts/tickets.gd
+msgid "Car travel saved, share"
+msgstr "Weniger Autoverkehr, Anteil"
 
 #: frontend/scripts/trade.gd
 msgid "Euro area"
@@ -8320,6 +8400,10 @@ msgid "Lost output holds roads and railways that chance closes in these courses.
 msgstr "Der Verlust enthält Straßen und Bahnen, die in diesen Verläufen der Zufall sperrt. Das ist ein möglicher Verlauf, keine Vorhersage."
 
 #: frontend/scripts/work_preview.gd
+msgid "Of this: the work itself as public water capital"
+msgstr "Davon: das Bauwerk selbst als öffentliches Wasserkapital"
+
+#: frontend/scripts/work_preview.gd
 msgid "No preview:"
 msgstr "Keine Vorschau:"
 
@@ -8328,8 +8412,16 @@ msgid "The season went on before the preview was ready."
 msgstr "Die Jahreszeit ging weiter, bevor die Vorschau fertig war."
 
 #: frontend/scripts/work_preview.gd
+msgid "Another preview was started."
+msgstr "Eine andere Vorschau wurde gestartet."
+
+#: frontend/scripts/work_preview.gd
 msgid "Playing the next seasons with and without the work …"
 msgstr "Die nächsten Jahreszeiten werden mit und ohne das Bauwerk durchgespielt …"
+
+#: frontend/scripts/work_preview.gd
+msgid "Playing the next seasons with and without the law …"
+msgstr "Die nächsten Jahreszeiten werden mit und ohne das Gesetz durchgespielt …"
 
 #: frontend/scripts/work_preview.gd
 msgid "A station changes what you know, not the water. Its uncertainty for the season that ended:"
@@ -8380,6 +8472,10 @@ msgid "%d seasons from %s, as if the work were finished."
 msgstr "{1} Jahreszeiten ab {2}, als wäre das Bauwerk schon fertig."
 
 #: frontend/scripts/work_preview.gd
+msgid "%d seasons from %s, as if the law were in force and obeyed."
+msgstr "{1} Jahreszeiten ab {2}, als wäre das Gesetz schon in Kraft und würde befolgt."
+
+#: frontend/scripts/work_preview.gd
 msgid "One possible course of the weather, not a forecast."
 msgstr "Ein möglicher Verlauf des Wetters, keine Prognose."
 
@@ -8402,6 +8498,10 @@ msgstr "Die Wirkung auf die Wirtschaft folgt ab {1}, dem Jahr der Tabellen dahin
 #: frontend/scripts/work_preview.gd
 msgid "Without measurements only the calculated difference is shown."
 msgstr "Ohne Messungen wird nur der berechnete Unterschied gezeigt."
+
+#: frontend/scripts/work_preview.gd
+msgid "What is not listed changes hardly or not at all."
+msgstr "Was hier fehlt, ändert sich kaum oder gar nicht."
 
 #: frontend/scripts/work_preview.gd
 msgid "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build."

@@ -3,7 +3,8 @@ extends RefCounted
 ## a price in the Law window (action_panels.gd); docs/modules/economy.md, section 5e. Only in a game that runs the model of the tickets.
 ## It reads `UpstreamActions.economy_ticket_list` and its neighbours (sim/upstream-godot/src/ticket_api.rs) and changes nothing.
 ##
-## The tables have one row for each ticket of the list, so another ticket needs no new layout. The record does not prove an effect on
+## The tables have one row for each ticket of the list, so another ticket needs no new layout. The tickets of the states have tables of their own,
+## because their travel is that of railway, buses and trams inside the state, and the evidence is another one. The record does not prove an effect on
 ## travel: travel gained and saved always stand as "low to high" (`span`), never as one figure.
 
 const Style := preload("res://scripts/style.gd")
@@ -17,6 +18,14 @@ const RECORDED := "%s: in force since %s, as in the record. Its price follows th
 const OWN := "%s: you decided on this price in %d. It holds since %s."
 const REPEALED := "%s: repealed. The last tickets run out within a year."
 const EFFECT := "The record does not prove that the tickets change how people travel. Travel gained and saved are therefore ranges."
+const NO_NATIONAL := "The national ticket is not in force."
+const STATE_OWN := "%s, price decided by you in %d, holds since %s."
+const STATE_REPEALED := "%s, repealed by you: the last tickets run out within a year."
+const STATE_OLD := "%s, repealed by you: the old yearly pass is sold again for %s EUR."
+const STATE_SCOPE := "A ticket of a state is valid only inside it. Who has the national ticket needs no other, so nobody counts twice. Travel gained and saved stand against the old yearly pass, or no pass where there was none."
+const STATE_EFFECT := "The record does not prove that these tickets make people travel more: after the price cut of 2012 Vienna had 1.4 % more passengers than other causes explain, but anything from 2.4 % less to 5.6 % more fits the record."
+const STATE_BEYOND := "You set a price below %.0f EUR a year. No state ever sold its ticket for much less than that in the money of its time, so these figures lie outside all evidence from Austria: read the direction, not the amount."
+const STATE_EVIDENCE := "How many people buy follows Vienna and is too strong elsewhere: for the price cut of 2014 in Vorarlberg the simulation predicted 508 % more tickets, the record shows 237 % more, and the test failed. The test on the price rise of 2026 in Vienna is still open. These tickets are an optional part of the simulation."
 const MONEY := "This money is only reported: no purse of the game pays or receives it."
 const EVIDENCE := "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test; but railway travel from 2019 to 2024 grows too fast in the simulation, which failed that test, so the ticket is an optional part of it."
 const FEWER := "The simulation counts about a fifth fewer holders than there were in July 2025."
@@ -39,6 +48,19 @@ const MONEY_COLUMNS := [
 	["Compensation", 104, "million EUR a season", "What railways and buses would get for all journeys of the holders."],
 	["Cost of sales", 104, "million EUR a season", "Selling and running the tickets."],
 ]
+## The states: the gain is that of all public transport, and the model has no cost of sales for them.
+const STATE_COLUMNS := [
+	["Price", 78, "EUR a year, prices of 2020", "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."],
+	["Passed", 58, "year", ""],
+	["Holders", 74, "thousand people", ""],
+	["Public transport gained", 104, "million km a season", "Railway, buses and trams inside the state. One person who travels one km counts as one km."],
+	["Car travel saved", 104, "million km a season", "One person who travels one km counts as one km."],
+]
+const STATE_MONEY_COLUMNS := [
+	["Paid by holders", 104, "million EUR a season", "Without tax, at the prices of 2020."],
+	["Fares lost", 104, "million EUR a season", "Fares for the journeys that the additional holders would have made without the ticket too."],
+	["Compensation", 104, "million EUR a season", "What railways and buses would get for all journeys of the holders."],
+]
 
 
 ## The part of the tab; nothing in a game without the model of the tickets.
@@ -55,24 +77,55 @@ static func fill(economy, body: Control) -> void:
 		Style.text(body, NONE, "body", true)
 		_law_link(economy, body)
 		return
-	_table(economy, body, "travel", TRAVEL_COLUMNS, list, _travel_cells)
-	for t in list:
-		if t["beyond_evidence"]:
-			Style.text(body, BEYOND % t["evidence_from"], "body", true).name = "BeyondNote"
-			break
-	for t in list:
-		Style.text(body, since(t), "small", true)
-	Style.text(body, " ".join([EFFECT, EVIDENCE, FEWER]), "small", true)
+	var national := list.filter(func(t): return not t.has("state"))
+	var states := list.filter(func(t): return t.has("state"))
+	if national.is_empty():
+		Style.text(body, NO_NATIONAL, "body", true)
+	else:
+		_table(economy, body, "travel", "Ticket", TRAVEL_COLUMNS, national, _travel_cells)
+		_beyond(body, national)
+		for t in national:
+			Style.text(body, since(t), "small", true)
+		Style.text(body, " ".join([EFFECT, EVIDENCE, FEWER]), "small", true)
+		Style.gap(body, Style.SPACE_1)
+		_table(economy, body, "money", "Money of the season", MONEY_COLUMNS, national, _money_cells)
+		Style.text(body, MONEY, "small", true)
+	if not states.is_empty():
+		_states(economy, body, states)
 	Style.gap(body, Style.SPACE_1)
-	_table(economy, body, "money", MONEY_COLUMNS, list, _money_cells)
-	Style.text(body, MONEY, "small", true)
-	Style.gap(body, Style.SPACE_1)
-	# The seats are those of all travellers, so every ticket reports the same lines.
-	Style.text(body, CROWDED % [list[0]["crowded"], list[0]["full"]], "body", true)
+	# The seats are those of all travellers, so the count belongs to no single ticket.
+	var lines: Array = economy._read("ticket_lines")["lines"]
+	Style.text(body, CROWDED % [lines.filter(func(l): return l["crowded"]).size(), lines.filter(func(l): return l["taken"] > 1.0).size()], "body", true)
 	var box: Control = economy._fold(body, "fullest_trains", "The fullest trains")
 	if box != null:
 		_lines(economy, box)
 	_law_link(economy, body)
+
+
+## The tickets of the states: one row each. Only the changes of the player get a sentence, and the money is folded.
+static func _states(economy, body: Control, list: Array) -> void:
+	Style.gap(body, Style.SPACE_1)
+	var title: Control = economy._line(body)
+	title.name = "StateTicketPart"
+	Style.text(title, "Tickets of the states", "title").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	economy._why(title, "state_tickets")
+	_table(economy, body, "travel", "Ticket", STATE_COLUMNS, list, _state_cells)
+	_beyond(body, list)
+	for t in list:
+		if t.get("own", false):
+			Style.text(body, state_since(t), "small", true)
+	Style.text(body, " ".join([STATE_SCOPE, STATE_EFFECT, STATE_EVIDENCE]), "small", true)
+	var box: Control = economy._fold(body, "state_ticket_money", "Money of the state tickets")
+	if box != null:
+		_table(economy, box, "money", "Money of the season", STATE_MONEY_COLUMNS, list, _state_money_cells)
+		Style.text(box, MONEY, "small", true)
+
+
+static func _beyond(body: Control, list: Array) -> void:
+	for t in list:
+		if t["beyond_evidence"]:
+			Style.text(body, (STATE_BEYOND if t.has("state") else BEYOND) % t["evidence_from"], "body", true).name = "BeyondNote"
+			return
 
 
 static func _law_link(economy, body: Control) -> void:
@@ -82,9 +135,9 @@ static func _law_link(economy, body: Control) -> void:
 			economy.panels.show_law_transport(), "LinkLikeButton").name = "ToLaw"
 
 
-static func _table(economy, body: Control, kind: String, columns: Array, list: Array, cells: Callable) -> void:
+static func _table(economy, body: Control, kind: String, first: String, columns: Array, list: Array, cells: Callable) -> void:
 	var head: Control = economy._line(body)
-	economy._cell(head, "Ticket" if kind == "travel" else "Money of the season", 0, "small").size_flags_vertical = Control.SIZE_SHRINK_END
+	economy._cell(head, first, 0, "small").size_flags_vertical = Control.SIZE_SHRINK_END
 	var units := [["", 0.0]]
 	for c in columns:
 		var l: Label = economy._cell(head, c[0], c[1], "small", c[3])
@@ -115,6 +168,21 @@ static func _travel_cells(t: Dictionary) -> Array:
 	]
 
 
+static func _state_cells(t: Dictionary) -> Array:
+	var old: bool = t["price"] < 0.0
+	return [
+		[price(t["before"] if old else t["price"]), "Price of the old yearly pass" if old and t["before"] >= 0.0 else ""],
+		[str(t["passed"]) if t.has("passed") else "-", when(t) if t.has("since_year") else ""],
+		[thousand(t["holders_k"]), "%s thousand more people in the state have the national ticket." % thousand(t["national_k"])],
+		[span(t["public_gained"], 1000.0), ""],
+		[span(t["car_avoided"], 1000.0), ""],
+	]
+
+
+static func _state_money_cells(t: Dictionary) -> Array:
+	return ["revenue_meur", "lost_fares_meur", "compensation_meur"].map(func(k): return [_meur(t[k]), ""])
+
+
 static func _money_cells(t: Dictionary) -> Array:
 	return ["revenue_meur", "lost_fares_meur", "compensation_meur", "sales_meur"].map(func(k): return [_meur(t[k]), ""])
 
@@ -139,10 +207,19 @@ static func since(t: Dictionary) -> String:
 		return REPEALED % name
 	if not t.has("since_year"):
 		return name
+	return OWN % [name, t["passed"], when(t)] if t["own"] else RECORDED % [name, when(t)]
+
+
+static func state_since(t: Dictionary) -> String:
+	if t["price"] >= 0.0:
+		return STATE_OWN % [t["name"], t["passed"], when(t)]
+	return STATE_OLD % [t["name"], price(t["before"])] if t["before"] >= 0.0 else STATE_REPEALED % t["name"]
+
+
+## The season from which a ticket acts. A winter counts to the year of its January.
+static func when(t: Dictionary) -> String:
 	var season: int = t["since_season"]
-	# A winter counts to the year of its January.
-	var when := "%s %d/%02d" % [SEASONS[0], t["since_year"] - 1, t["since_year"] % 100] if season == 0 else "%s %d" % [SEASONS[season], t["since_year"]]
-	return OWN % [name, t["passed"], when] if t["own"] else RECORDED % [name, when]
+	return "%s %d/%02d" % [SEASONS[0], t["since_year"] - 1, t["since_year"] % 100] if season == 0 else "%s %d" % [SEASONS[season], t["since_year"]]
 
 
 static func price(eur: float) -> String:
@@ -247,8 +324,8 @@ static func preview(parent: Control, api, id: String, eur: float, text: String) 
 		line.add_theme_constant_override("separation", Style.SPACE_2)
 		body.add_child(line)
 		_mark(line)
-		Style.text(line, BEYOND % data["evidence_from"], "body", true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Style.text(body, " ".join([EFFECT, PREVIEW_BASIS, MONEY]), "small", true)
+		Style.text(line, (STATE_BEYOND if now.has("public_gained") else BEYOND) % data["evidence_from"], "body", true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Style.text(body, " ".join([STATE_EFFECT, STATE_EVIDENCE, PREVIEW_BASIS, MONEY] if now.has("public_gained") else [EFFECT, PREVIEW_BASIS, MONEY]), "small", true)
 
 
 ## Rows of the preview: name, value now, value then, unit.
@@ -260,10 +337,34 @@ static func rows(now: Dictionary, then: Dictionary) -> Array:
 	# Without a ticket and its last holders there is nothing to gain; every other effect is a range.
 	var effect := func(key: String, scale: float) -> Callable:
 		return func(d): return "-" if d["price"] < 0.0 and d[key]["high"] <= 0.0 else span(d[key], scale)
-	return [
-		row.call("Price", "EUR a year, prices of 2020", func(d): return price(d["price"]) if d["price"] >= 0.0 else "no ticket"),
-		row.call("Holders at the full price", "thousand people", func(d): return thousand(d["holders_k"])),
-		row.call("Holders at the reduced price", "thousand people", func(d): return thousand(d["reduced_k"])),
+	var of_price := func(d: Dictionary) -> String:
+		if d["price"] >= 0.0:
+			return price(d["price"])
+		return "%s, old pass" % price(d["before"]) if d["before"] >= 0.0 else "no ticket"
+	var persons := func(key: String) -> Callable:
+		return func(d): return thousand(d[key])
+	var crowded := [
+		row.call("Trains with more than 60 % of the seats taken", "railway lines", func(d): return str(d["crowded"])),
+		row.call("Trains with every seat taken", "railway lines", func(d): return str(d["full"])),
+	]
+	var out := [row.call("Price", "EUR a year, prices of 2020", of_price)]
+	if now.has("public_gained"):
+		return out + [
+			row.call("Holders", "thousand people", persons.call("holders_k")),
+			row.call("National ticket instead", "thousand people", persons.call("national_k")),
+			row.call("Public transport gained in the state", "million km a year", effect.call("public_gained", 1000.0)),
+			row.call("Car travel saved in the state", "million km a year", effect.call("car_avoided", 1000.0)),
+			row.call("Paid by holders", "million EUR a year", money.call("revenue_meur")),
+			row.call("Fares lost", "million EUR a year", money.call("lost_fares_meur")),
+			row.call("Compensation", "million EUR a year", money.call("compensation_meur")),
+		] + crowded
+	out += [
+		row.call("Holders at the full price", "thousand people", persons.call("holders_k")),
+		row.call("Holders at the reduced price", "thousand people", persons.call("reduced_k")),
+	]
+	if now.has("states_k"):
+		out.append(row.call("Holders of the tickets of the states", "thousand people", persons.call("states_k")))
+	return out + [
 		row.call("Railway travel gained", "million km a year", effect.call("rail_gained", 1000.0)),
 		row.call("Railway travel gained, share", "% of it without the ticket", effect.call("rail_percent", 1.0)),
 		row.call("Car travel saved", "million km a year", effect.call("car_avoided", 1000.0)),
@@ -272,6 +373,4 @@ static func rows(now: Dictionary, then: Dictionary) -> Array:
 		row.call("Fares lost", "million EUR a year", money.call("lost_fares_meur")),
 		row.call("Compensation", "million EUR a year", money.call("compensation_meur")),
 		row.call("Cost of sales", "million EUR a year", money.call("sales_meur")),
-		row.call("Trains with more than 60 % of the seats taken", "railway lines", func(d): return str(d["crowded"])),
-		row.call("Trains with every seat taken", "railway lines", func(d): return str(d["full"])),
-	]
+	] + crowded

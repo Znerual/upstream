@@ -1828,6 +1828,10 @@ msgid "The national ticket (the record does not prove an effect)"
 msgstr "Klimaticket für das ganze Land (die Messwerte belegen keine Wirkung)"
 
 #: regions/common/explain.toml
+msgid "The tickets of the states (the record of Vienna does not prove an effect)"
+msgstr "Klimatickets der Bundesländer (die Messwerte aus Wien belegen keine Wirkung)"
+
+#: regions/common/explain.toml
 msgid "New lines, and other travel times through the traffic"
 msgstr "Neue Strecken und andere Fahrzeiten durch den Verkehr"
 
@@ -1858,6 +1862,10 @@ msgstr "Langsamere Züge auf voller Strecke"
 #: regions/common/explain.toml
 msgid "Railway travel gained by the national ticket"
 msgstr "Zusätzlicher Bahnverkehr durch das Klimaticket"
+
+#: regions/common/explain.toml
+msgid "Travel gained by the tickets of the states"
+msgstr "Zusätzlicher Verkehr durch die Klimatickets der Bundesländer"
 
 #: regions/common/explain.toml
 msgid "National ticket"
@@ -1946,6 +1954,34 @@ msgstr "Kosten für den Verkauf einer Karte"
 #: regions/common/explain.toml
 msgid "Change the price or repeal the ticket"
 msgstr "Preis ändern oder das Klimaticket aufheben"
+
+#: regions/common/explain.toml
+msgid "What the tickets of the states do, and what is known about them"
+msgstr "Was die Klimatickets der Bundesländer bewirken und was man darüber weiß"
+
+#: regions/common/explain.toml
+msgid "The price decides how many people buy the ticket of their state. It is valid only inside the state, and who has the national ticket needs no other. How strongly people react to the price comes from Vienna, which cut its price in 2012. That does not carry over to the other states: for the cut in Vorarlberg in 2014 the simulation predicted 508 % more tickets, and the record shows 237 % more. This test failed. A test on the price rise in Vienna in 2026 is still open. Nor does the record prove that people travel more: after 2012 public transport in Vienna carried 1.4 % more passengers than other causes explain, but anything from 2.4 % less to 5.6 % more fits the record. The simulation gives a range from zero to the upper end. The tickets are therefore an optional part of it."
+msgstr "Der Preis entscheidet, wie viele Menschen das Klimaticket ihres Bundeslandes kaufen. Es gilt nur in diesem Land, und wer die Karte für ganz Österreich hat, braucht keine andere. Wie stark die Menschen auf den Preis reagieren, stammt aus Wien, das seinen Preis 2012 gesenkt hat. Auf die anderen Länder lässt sich das nicht übertragen: Für die Senkung in Vorarlberg 2014 sagte die Simulation 508 % mehr Karten vorher, in Wirklichkeit waren es 237 % mehr. Dieser Test ist nicht bestanden. Ein Test zur Preiserhöhung in Wien 2026 ist noch offen. Die Messwerte belegen auch nicht, dass die Menschen mehr fahren: Nach 2012 hatte der öffentliche Verkehr in Wien 1,4 % mehr Fahrgäste, als andere Ursachen erklären, doch zu den Messwerten passt alles von 2,4 % weniger bis 5,6 % mehr. Die Simulation gibt eine Spanne von null bis zum oberen Ende an. Deshalb sind diese Karten ein wählbarer Teil von ihr."
+
+#: regions/common/explain.toml
+msgid "You set the price of at least one ticket below {limit} EUR a year. No state ever sold its ticket for much less than that in the money of its time, so these figures lie outside all evidence from Austria."
+msgstr "Du hast den Preis mindestens einer Karte unter {1} EUR im Jahr gesetzt. Viel billiger, im Geld der jeweiligen Zeit, hat kein Bundesland seine Karte je verkauft, also liegen diese Zahlen außerhalb aller Belege aus Österreich."
+
+#: regions/common/explain.toml
+msgid "Holders of a ticket of a state"
+msgstr "Klimatickets der Bundesländer, Karten"
+
+#: regions/common/explain.toml
+msgid "Holders of the national ticket in these states"
+msgstr "Karten für ganz Österreich in diesen Ländern"
+
+#: regions/common/explain.toml
+msgid "How the number of holders in Vienna followed the price"
+msgstr "Wie die Zahl der Karten in Wien dem Preis folgte"
+
+#: regions/common/explain.toml
+msgid "Change the price or repeal a ticket"
+msgstr "Preis ändern oder eine Karte aufheben"
 
 #: regions/common/explain.toml
 msgid "Danger level 4 in the simulation"
@@ -3342,6 +3378,74 @@ msgstr "Klimaticket um {1}, in Preisen von 2020"
 #: regions/common/policies.toml
 msgid "No national ticket"
 msgstr "Kein Klimaticket"
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Vienna"
+msgstr "Klimaticket Wien"
+
+#: regions/austria/state_tickets.toml
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz wird wieder die frühere Jahreskarte verkauft. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket for {value}, in prices of 2020"
+msgstr "Klimaticket des Bundeslandes um {1}, in Preisen von 2020"
+
+#: regions/austria/state_tickets.toml
+msgid "No state ticket; the old yearly pass is sold"
+msgstr "Kein Klimaticket des Bundeslandes; die frühere Jahreskarte wird verkauft"
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Lower Austria"
+msgstr "Klimaticket Niederösterreich"
+
+#: regions/austria/state_tickets.toml
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Burgenland and Vienna are not in it. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. Fahrten ins Burgenland und nach Wien sind nicht enthalten. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+
+#: regions/austria/state_tickets.toml
+msgid "No state ticket"
+msgstr "Kein Klimaticket des Bundeslandes"
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Burgenland"
+msgstr "Klimaticket Burgenland"
+
+#: regions/austria/state_tickets.toml
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Lower Austria and Vienna are not in it. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. Fahrten nach Niederösterreich und Wien sind nicht enthalten. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Upper Austria"
+msgstr "Klimaticket Oberösterreich"
+
+#: regions/austria/state_tickets.toml
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz wird wieder die frühere Jahreskarte verkauft. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Styria"
+msgstr "Klimaticket Steiermark"
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Carinthia"
+msgstr "Klimaticket Kärnten"
+
+#: regions/austria/state_tickets.toml
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Salzburg"
+msgstr "Klimaticket Salzburg"
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Tyrol"
+msgstr "Klimaticket Tirol"
+
+#: regions/austria/state_tickets.toml
+msgid "State ticket: Vorarlberg"
+msgstr "Klimaticket Vorarlberg"
 
 #: regions/common/projects.toml
 msgid "Storage reservoir"

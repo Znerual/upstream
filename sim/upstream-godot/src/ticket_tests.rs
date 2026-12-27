@@ -5,6 +5,7 @@ use upstream_game::economy2::passengers::{
     demand::Matrix,
     network::{CLASS_MAIN, CLASS_RAIL, Line, Network, RAIL, ROAD},
     rules::{self, PassengerRules},
+    state_tickets::StateTickets,
     tickets::Tickets,
 };
 
@@ -12,6 +13,8 @@ use super::*;
 
 const RULES: &str = include_str!("../../../regions/common/passengers.toml");
 const RECORD: &str = include_str!("../../../regions/austria/passengers/tickets.csv");
+const STATES: &str = include_str!("../../../regions/austria/passengers/state_tickets.csv");
+const PASSES: &str = include_str!("../../../regions/austria/passengers/state_passes.csv");
 const HISTORY: &str = include_str!("../../../regions/austria/passengers/history.csv");
 
 fn line(id: &str, mode: usize) -> Line {
@@ -36,8 +39,14 @@ fn line(id: &str, mode: usize) -> Line {
 }
 
 fn country(tickets: bool) -> Passengers {
+    with_states(tickets, false)
+}
+
+/// Both towns lie in state 1.
+fn with_states(tickets: bool, states: bool) -> Passengers {
     let mut rules: PassengerRules = rules::parse(RULES).unwrap();
     rules.tickets.enabled = tickets;
+    rules.state_tickets.enabled = states;
     let history = Csv::parse("history", HISTORY).unwrap();
     let t = Tickets::parse(&rules.tickets, || Ok(RECORD.into()), &history).unwrap();
     let lines = vec![line("road:a-b", ROAD), line("rail:a-b", RAIL)];
@@ -46,13 +55,20 @@ fn country(tickets: bool) -> Passengers {
         ((0, 1), 0, [20_000.0, 11_000.0, 300.0], [80.0; 3]),
         ((0, 1), 2, [16_000.0, 7_700.0, 300.0], [80.0; 3]),
     ];
-    Passengers::with_tickets(
+    let s = StateTickets::parse(&rules, t.as_ref(), |name| {
+        Ok(match name {
+            "state_passes.csv" => PASSES.into(),
+            _ => STATES.into(),
+        })
+    });
+    Passengers::with_state_tickets(
         rules,
         Network::new(2, lines).unwrap(),
         Matrix::new(rows),
         vec![(2010.0, [1.0; 3]), (2024.0, [1.0; 3])],
         vec![1, 1],
         t,
+        s.unwrap(),
     )
     .unwrap()
 }
@@ -71,6 +87,7 @@ fn from(season: u32) -> Input<'static> {
         slow: &[],
         warming_k: 0.0,
         ticket: Some(900.0),
+        state_ticket: &|_| Some(400.0),
     }
 }
 
@@ -88,7 +105,13 @@ fn an_outlook_gives_ranges_from_zero_and_leaves_the_state_alone() {
     let p = country(true);
     let s = played(&p);
     let before = s.clone();
-    let at = |price| outlook(&p, &s, &from(2), price).unwrap();
+    let at = |price| {
+        let x = Input {
+            ticket: price,
+            ..from(2)
+        };
+        outlook(&p, &s, &x, Which::National).unwrap()
+    };
     let (same, cheap, none) = (at(Some(900.0)), at(Some(200.0)), at(None));
     assert_eq!(s, before);
     // A cheaper ticket: more holders, a higher upper end, more fares lost, fuller trains, and no evidence below 365 EUR.
@@ -117,6 +140,40 @@ fn an_outlook_gives_ranges_from_zero_and_leaves_the_state_alone() {
     assert_eq!(same, at(Some(900.0)));
 }
 
+/// The outlook of the ticket of a state: its own figures, and nobody counts twice when the national ticket gets cheaper.
+#[test]
+fn a_state_has_an_outlook_of_its_own() {
+    let p = with_states(true, true);
+    let s = played(&p);
+    let at = |national: f64, price: Option<f64>, ticket| {
+        let x = Input {
+            ticket: Some(national),
+            state_ticket: &|code| if code == 1 { price } else { None },
+            ..from(2)
+        };
+        outlook(&p, &s, &x, ticket).unwrap()
+    };
+    let own = Which::State(1);
+    let (dear, cheap, none) = (
+        at(900.0, Some(500.0), own),
+        at(900.0, Some(200.0), own),
+        at(900.0, None, own),
+    );
+    assert!(cheap.holders[0] > dear.holders[0] && dear.holders[0] > 0.0);
+    assert!(cheap.beyond_evidence && !dear.beyond_evidence);
+    assert!(cheap.rail_gained[0] == 0.0 && cheap.rail_gained[1] > dear.rail_gained[1]);
+    assert!(cheap.car_avoided[1] > dear.car_avoided[1] && cheap.lost_fares > dear.lost_fares);
+    // State 1 had no pass before its law: the last holders are gone after a year, while people keep a part of their habits for longer.
+    assert_eq!(none.holders, [0.0; 2]);
+    assert!(none.rail_gained[1] < dear.rail_gained[1]);
+    // The holders of the national ticket need none of the state.
+    let national = at(200.0, Some(500.0), own);
+    assert!(national.others > dear.others && national.holders[0] < dear.holders[0]);
+    // The national ticket knows the holders of all states.
+    let whole = at(900.0, Some(500.0), Which::National);
+    assert!(whole.holders[0] > 0.0 && whole.others >= dear.holders[0]);
+}
+
 #[test]
 fn the_percent_stands_against_the_travel_without_the_ticket() {
     let rules = country(true).tickets.unwrap().rules;
@@ -135,7 +192,9 @@ fn the_percent_stands_against_the_travel_without_the_ticket() {
 #[test]
 fn without_the_switch_there_is_no_outlook() {
     let p = country(false);
-    assert_eq!(outlook(&p, &played(&p), &from(0), Some(900.0)), None);
+    for ticket in [Which::National, Which::State(1)] {
+        assert_eq!(outlook(&p, &played(&p), &from(0), ticket), None);
+    }
 }
 
 /// The record stands behind a ticket until the player passes a law; the last law that acts counts.
@@ -143,7 +202,9 @@ fn without_the_switch_there_is_no_outlook() {
 fn a_decision_of_the_player_dates_the_ticket() {
     use upstream_game::modes::DecisionRecord;
     let (mut c, _) = crate::actions::tests::campaign_with_fixed_intakes(10.0);
-    assert_eq!(passed(&c, "national_ticket"), None);
+    assert_eq!(passed(&c, "national_ticket", &[]), None);
+    let recorded = passed(&c, "national_ticket", &[(2022, 0, 900.0)]).unwrap();
+    assert_eq!((recorded.own, recorded.year), (false, 2021));
     let mut state = c.run().state.clone();
     for (year, in_effect) in [(2025, "MAM 2026"), (2027, "DJF 2029"), (2030, "")] {
         state.decisions.push(DecisionRecord {
@@ -165,5 +226,5 @@ fn a_decision_of_the_player_dates_the_ticket() {
         year: 2027,
         since: (2029, 0),
     };
-    assert_eq!(passed(&c, "national_ticket"), Some(wanted));
+    assert_eq!(passed(&c, "national_ticket", &[]), Some(wanted));
 }

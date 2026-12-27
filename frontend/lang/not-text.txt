@@ -190,3 +190,6 @@ tickets: holders and adults must be shares
 tickets: reduced must be positive and first a share
 tickets: join must be a share
 tickets: effect must rise from zero or more, and model_effect be positive
+state_tickets: they need tickets.enabled
+state_tickets: spread must be positive
+state_tickets: effect must rise from zero or more, and model_effect be positive

@@ -660,3 +660,42 @@ It was not repaired, because the repair would be fitted to the check. *Proposal 
 | All other growth figures, and all verdicts of sections 5 to 11 and of the ticket tests | | same |
 
 Trips between the two towns that the matrix gives to the railway now take the way through Bruck an der Leitha and Vienna, and their number in the base year stays the same.
+
+## 15. Bus and tram inside Vienna: protocol (written before the timetable was evaluated, 2026-12-27)
+
+**Question.** Is the 20 km/h in use for bus, tram and underground inside a node right for Vienna? Source: timetable of Wiener Linien (GTFS, data.gv.at, CC BY 4.0), file of 21 December 2026. Seen: the list of its files. Known: check M5 with the files of the MVO, 18.6 km/h by vehicle-km and 21.8 by places (section 13.1), so this repeats a known result with a source whose values may enter the game; it is no unseen test.
+
+**Rule.** All trips of the week from Monday 2027-01-11 if the calendar covers it, else of the last full week that ends before 24 December 2026. Speed of a trip: length of its shape between the first and the last stop over the time between them, stops included. Mean weighted by vehicle-km (sum of km over sum of hours), by underground, tram and bus and for all; beside it the mean weighted by places (600, 200, 80). Trips without a length or with a time of zero are left out and counted.
+
+**Criterion** as for M5: 16 to 24 km/h for all vehicles by vehicle-km. If it holds, 20 km/h stays, for Vienna with an open source. If not, a value for Vienna only is proposed and not built. Other towns stay a named limit.
+
+### 15.1 Result (run once, 2026-12-27)
+
+Week from 2027-01-11, 223,542 trips, none left out.
+
+| | km/h | Trips |
+|---|---|---|
+| Underground | 31.9 | 18,862 |
+| Tram | 15.6 | 62,924 |
+| Bus | 17.3 | 141,756 |
+| **All, by vehicle-km** | **18.1** | criterion 16 to 24: **passed** |
+| All, by places (estimate) | 21.6 | |
+
+**20 km/h stays** and has an open source for Vienna now; the files of the MVO gave 18.6 and 21.8. For every other town the value is still untested by a source that may enter the game (known miss of M5, section 13.1).
+
+## 16. Trains by line, second protocol (final form, 2026-12-27; **not evaluated**)
+
+Replaces the rule of section 14, which failed around Vienna. Nothing of it has been run.
+
+**Rule.** Timetable of 2024 (ÖBB, CC BY 4.0), the three weeks of section 11. Every stop has its coordinates from `stops.txt`, every line its course from the open network of the ÖBB (GeoNetz 12-2024). A stop belongs to a line if it lies within 500 m of the course; its place is the km along the course. Each line gets **one section** where trains are counted: the two neighbouring stops of the line with calls in the timetable that lie nearest to its middle by km, both at least 10 km from the centre of a node with more than 200,000 people where the line is long enough. A train counts if it calls at stops of this line on both sides of the section, one after the other in its own list of calls. Lines that run side by side (both courses within 500 m of the section) are told apart by the calls that lie on one course only; a train without such a call goes to the faster line if its speed between the two calls is above 130 km/h, else to the other. The count is the mean day of the three weeks, both directions halved.
+
+**Lines for the verdict.** All lines at home with a count of 2020 except those named in section 14.1 (Vienna to St. Pölten old and new, Kittsee, Nickelsdorf, Korneuburg, Mödling and Drasenhofen; Bruck to Wiener Neustadt, Amstetten to Linz, Gleisdorf to Heiligenkreuz): their misses shaped this rule. They are reported apart.
+
+| Check | Criterion |
+|---|---|
+| Z1 against the count of 2020 | half of the lines within 25 %, median ratio 0.9 to 1.3 |
+| Z2 train-km of all lines at home | 55 to 100 % of 138.5 million |
+| Z3 at least 95 % of the trains that stop at both ends | all lines but at most one in twenty |
+| Z4 a line without a section by this rule | at most 10 % of the lines; they keep their value |
+
+**Decision.** The new trains enter only if all four hold; then everything in the list of section 14 is reported before and after. It is run once. The results of the travel model do not decide.

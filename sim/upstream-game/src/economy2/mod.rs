@@ -19,6 +19,7 @@ pub mod chains;
 pub mod costs;
 pub mod csv;
 pub mod cycle;
+pub mod effect;
 pub mod estimate;
 pub mod firms;
 pub mod foreign;
@@ -1600,6 +1601,7 @@ impl Model {
                 slow: &slow,
                 warming_k: summary.line_warming_k,
                 ticket: passengers::tickets::in_force(cfg, st),
+                state_ticket: &|state| passengers::state_tickets::in_force(cfg, st, state),
             },
         );
         if s.active {

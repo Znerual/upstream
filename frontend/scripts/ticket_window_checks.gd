@@ -3,11 +3,14 @@ extends "res://scripts/economy_window_checks.gd"
 ## force (economy_fixture.py and ticket_fixture.py, scenario `ticket-check`), run by ticket_checks.gd (design rules, English) and
 ## ticket_language_checks.gd (German): the tables of the tab "Travel this season" are filled and have units, travel gained and saved are always
 ## a range, the mark of a price without evidence comes and goes with the price, the preview of a price in the Law window, the page Why, a
-## repeal, and that looking changes nothing.
+## repeal, and that looking changes nothing. With UPSTREAM_STATE_TICKETS=on the game also runs the tickets of the nine states, and `_with_states`
+## looks at their rows, their preview beside that of the economy, their evidence and the old pass after a repeal.
 
 const Tickets := preload("res://scripts/tickets.gd")
 const Language := preload("res://scripts/language.gd")
 const LAW := "national_ticket"
+const WorkPreview := preload("res://scripts/work_preview.gd")
+const VIENNA := "state_ticket_vienna"
 const CHEAP := 200.0
 ## Seasons that a law may take until it acts.
 const PATIENCE := 12
@@ -24,6 +27,11 @@ func _with_model() -> void:
 		return
 	for i in 4:
 		_season()
+	var states := OS.get_environment("UPSTREAM_STATE_TICKETS") == "on"
+	_check(api.economy_state_tickets_on() == states, "ticket: the switch of the states")
+	if states:
+		await _with_states(api)
+		return
 	var before := _campaign()
 	_accessors(api)
 	await _tab("recorded", false)
@@ -96,6 +104,7 @@ func _tab(state: String, marked: bool) -> void:
 	var travel := _rows(body, "ticket_travel")
 	var money := _rows(body, "ticket_money")
 	var count: int = main.economy._read("tickets")["list"].size()
+	_check(body.find_child("StateTicketPart", true, false) == null, state + ": tickets of the states without their switch")
 	_check(travel.size() == count and money.size() == count, "%s: %d and %d rows for %d tickets" % [state, travel.size(), money.size(), count])
 	var gone := state == "repealed"
 	for row in travel:
@@ -141,10 +150,7 @@ func _law(api) -> void:
 	await main.action_panels.show_law_transport()
 	await _walk(main, "ticket, Law window")
 	for eur in [CHEAP, 1000.0, 2510.0]:
-		var slider := _slider()
-		slider.value = eur
-		_button("Preview effect").pressed.emit()
-		await _walk(main, "ticket, preview at %.0f" % eur)
+		await _preview("National ticket", eur)
 		var box: Control = main.action_panels._law_preview_box
 		var grid := box.find_child("TicketPreview", true, false)
 		_check(grid != null, "preview at %.0f: no table" % eur)
@@ -162,6 +168,108 @@ func _law(api) -> void:
 	main.action_panels._close_window()
 
 
+## Moves the slider of a law and asks for its preview: the table of the ticket and under it that of the economy, both right below the button.
+func _preview(law: String, eur: float) -> void:
+	var nodes: Array = main.action_panels._window_body.find_children("*", "Control", true, false)
+	var at := -1
+	for i in nodes.size():
+		if nodes[i] is Label and nodes[i].text == law:
+			at = i
+			break
+	_check(at >= 0, "preview: no law " + law)
+	if at < 0:
+		return
+	var after := nodes.slice(at)
+	after.filter(func(n): return n is HSlider)[0].value = eur
+	var button: Button = after.filter(func(n): return n is Button and n.text == "Preview effect")[0]
+	button.pressed.emit()
+	var box: Control = main.action_panels._law_preview_box
+	_check(box.get_index() == button.get_parent().get_index() + 1, "preview of %s: not under its button" % law)
+	var economy: Array = box.get_children().filter(func(n): return n is WorkPreview)
+	_check(economy.size() == 1, "preview of %s: %d tables of the economy" % [law, economy.size()])
+	for i in 100000:
+		if economy.is_empty() or not economy[0].running():
+			break
+		await main.get_tree().process_frame
+	_check(economy[0]._status.text.contains("law were in force"), "preview of %s, the economy: %s" % [law, economy[0]._status.text])
+	await _walk(main, "ticket, preview of %s at %.0f" % [law, eur])
+
+
+# ---------------------------------------------------------------------------------------------
+# The tickets of the states
+# ---------------------------------------------------------------------------------------------
+
+func _with_states(api) -> void:
+	var before := _campaign()
+	var list: Array = api.economy_ticket_list()
+	_check(list.size() == 10 and list[0]["id"] == LAW and list.slice(1).all(func(t): return t.has("state")), "states: %d tickets" % list.size())
+	for t in list.slice(1):
+		_check(t["price"] > 200.0 and not t["own"] and not t["beyond_evidence"] and t["passed"] >= 2012 and t["passed"] <= 2022 and t["national_k"] > 0.0, "states: the recorded one %s" % [t])
+	var vienna: Dictionary = _vienna(list)
+	_check(vienna["passed"] == 2012 and vienna["holders_k"] > 300.0 and vienna["public_gained"]["high"] > 0.0 and vienna["public_gained"]["low"] == 0.0, "states: Vienna %s" % [vienna])
+	await _state_tab("states, recorded", [])
+	_check(main.explain.has_cause("state_tickets"), "states: no page Why")
+	main.explain.open("state_tickets")
+	await _walk(main, "states, page Why")
+	main.explain.close()
+	await main.action_panels.show_law_transport()
+	for eur in [CHEAP, 400.0, 2510.0]:
+		await _preview("State ticket: Vienna", eur)
+		var data: Dictionary = api.economy_ticket_preview(VIENNA, eur)
+		var box: Control = main.action_panels._law_preview_box
+		var grid := box.find_child("TicketPreview", true, false)
+		var rows := Tickets.rows(data["now"], data["then"])
+		_check(grid != null and grid.get_child_count() == 4 * (rows.size() + 1) and rows.all(func(r): return r[1] != "" and r[2] != "" and r[3] != ""), "states, preview at %.0f: rows, units" % eur)
+		for r in rows.filter(func(r): return r[0].contains("in the state")):
+			_check(_range.search(r[1]) != null and (_range.search(r[2]) != null or eur == 2510.0), "states, preview at %.0f: no range: %s" % [eur, r])
+		_check((box.find_child("TicketMark", true, false) != null) == (eur == CHEAP), "states, preview at %.0f: the mark" % eur)
+		_check(_says(box, Tickets.STATE_EFFECT) and _says(box, Tickets.STATE_EVIDENCE), "states, preview: the evidence")
+		_check(eur != 2510.0 or rows[0][2].contains("old pass"), "states, preview: the old pass comes back: %s" % [rows[0]])
+	# A cheaper national ticket takes holders from the states: nobody has both.
+	await _preview("National ticket", CHEAP)
+	var both: Dictionary = api.economy_ticket_preview(LAW, CHEAP)
+	_check(both["then"]["states_k"] < both["now"]["states_k"], "states: a cheaper national ticket")
+	main.action_panels._close_window()
+	_check(_campaign() == before, "states: a view changed the campaign")
+	_check(api.plan_policy(VIENNA, CHEAP, "") == "", "states: the law is refused")
+	_until(func(l): return _vienna(l)["price"] == CHEAP, "the new price of Vienna")
+	vienna = _vienna(api.economy_ticket_list())
+	_check(vienna["own"] and vienna["beyond_evidence"] and vienna["passed"] == 2024, "states: a price of the player %s" % [vienna])
+	await _state_tab("states, cheap", [VIENNA])
+	_check(api.plan_repeal(VIENNA) == "", "states: the repeal is refused")
+	_until(func(l): return _vienna(l).get("price", 0.0) < 0.0, "the repeal in Vienna")
+	var body := await _state_tab("states, repealed", [])
+	_check(_says(body, "the old yearly pass is sold again"), "states: nothing says that the old pass is back")
+	main.action_panels._close_window()
+
+
+func _vienna(list: Array) -> Dictionary:
+	var found := list.filter(func(t): return t["id"] == VIENNA)
+	return found[0] if not found.is_empty() else {}
+
+
+## The tables of the states with their money open; `marked`: laws with the mark.
+func _state_tab(state: String, marked: Array) -> Control:
+	main.economy._open["state_ticket_money"] = true
+	var body := await _open(state)
+	_check(body.find_child("StateTicketPart", true, false) != null, state + ": no part on the states")
+	var list: Array = main.economy._read("tickets")["list"].filter(func(t): return t.has("state"))
+	for kind in ["ticket_travel", "ticket_money"]:
+		var rows := _rows(body, kind).filter(func(r): return r.get_meta(kind) != LAW)
+		_check(rows.size() == list.size() and rows.size() == 9, "%s: %d rows" % [state, rows.size()])
+		for row in rows:
+			var cells := _cells(row, Tickets.STATE_COLUMNS.size() if kind == "ticket_travel" else Tickets.STATE_MONEY_COLUMNS.size())
+			_check(not "" in cells, "%s: an empty cell: %s" % [state, cells])
+			if kind == "ticket_travel":
+				_check(cells.slice(3).all(func(c): return _range.search(c) != null), "%s: a single figure for the travel: %s" % [state, cells])
+				_check((row.find_child("TicketMark", true, false) != null) == (row.get_meta(kind) in marked), state + ": the mark")
+	var units := body.find_children("Units*", "HBoxContainer", true, false).filter(func(u): return u.has_meta("figures"))
+	_check(units.any(func(u): return u.get_meta("figures") == Tickets.STATE_MONEY_COLUMNS.size()), state + ": a column without a unit")
+	for text in [Tickets.STATE_SCOPE, Tickets.STATE_EFFECT, Tickets.STATE_EVIDENCE, Tickets.MONEY]:
+		_check(_says(body, text), state + ": what is not known: " + text)
+	return body
+
+
 ## Ten tickets keep the layout: the list grows by rows.
 func _several() -> void:
 	var real: Dictionary = main.economy._read("tickets")
@@ -173,18 +281,6 @@ func _several() -> void:
 	_check(_rows(body, "ticket_travel").size() == 10 and body.find_children("TicketMark", "PanelContainer", true, false).size() == 1, "ticket: ten rows")
 	main.action_panels._close_window()
 	main.economy._cache["tickets"] = real
-
-
-func _slider() -> HSlider:
-	for s in main.action_panels._window_body.find_children("*", "HSlider", true, false):
-		if s.max_value == 2510.0:
-			return s
-	return null
-
-
-## The last button with this text: the section of the ticket is the last one.
-func _button(text: String) -> Button:
-	return main.action_panels._window_body.find_children("*", "Button", true, false).filter(func(b): return b.text == text)[-1]
 
 
 func _rows(body: Control, meta: String) -> Array:

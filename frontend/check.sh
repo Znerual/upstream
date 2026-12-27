@@ -172,6 +172,17 @@ ticket_steps() {
     step ticket_language "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MODE=scenario:ticket-check "${gd[@]}" res://scripts/ticket_language_checks.gd
     rm -rf "$fixture"
 }
+# The same with the tickets of the nine states.
+state_ticket_steps() {
+    local fixture
+    fixture="$(mktemp -d)"
+    economy_fixture economy_fixture_state_ticket "$fixture"
+    step state_ticket_fixture "ticket fixture" uv run -q --no-project python -I "$here/tools/ticket_fixture.py" "$fixture" states
+    local game=("${economy_game[@]}" UPSTREAM_MODE=scenario:ticket-check UPSTREAM_STATE_TICKETS=on)
+    step state_ticket "ECONOMY OK" env "${game[@]}" "${gd[@]}" res://scripts/ticket_checks.gd
+    step state_ticket_language "ECONOMY OK" env "${game[@]}" "${gd[@]}" res://scripts/ticket_language_checks.gd
+    rm -rf "$fixture"
+}
 # The accessors of the avalanche danger (docs/modules/avalanche.md): a note on a package without its tables, and levels with invented ones.
 avalanche_steps() {
     local fixture
@@ -196,6 +207,7 @@ together step audio "AUDIO OK" "${gd[@]}" res://scripts/audio_checks.gd
 together economy_steps
 together market_steps
 together ticket_steps
+together state_ticket_steps
 together avalanche_steps
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
 # Opponitz one hides; skipped when it has not been exported.

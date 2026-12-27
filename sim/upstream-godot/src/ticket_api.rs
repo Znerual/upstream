@@ -11,12 +11,12 @@
 
 use godot::prelude::*;
 
-use upstream_game::data::PolicyKind;
+use upstream_game::data::{Config, PolicyDef, PolicyKind};
 use upstream_game::economy2::{
     self,
     passengers::{
-        Input, Passengers, Report, State,
-        tickets::{TicketRules, in_force},
+        Input, Passengers, Report, State, state_tickets,
+        tickets::{Step, TicketRules, in_force},
         view::LineView,
     },
 };
@@ -29,16 +29,40 @@ use crate::actions_api::UpstreamActions;
 const OUTLOOK_YEARS: i32 = 3;
 const YEAR: usize = SEASONS_PER_YEAR as usize;
 
+/// The law whose ticket is looked at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Which {
+    National,
+    /// Code of the state.
+    State(u32),
+}
+
+/// The ticket behind a law.
+fn which(law: &PolicyDef) -> Option<Which> {
+    match law.kind {
+        PolicyKind::NationalTicket => Some(Which::National),
+        PolicyKind::StateTicket => law.state.map(Which::State),
+        _ => None,
+    }
+}
+
+pub(crate) fn law_of(cfg: &Config, ticket: Which) -> Option<&PolicyDef> {
+    cfg.policies.iter().find(|l| which(l) == Some(ticket))
+}
+
 /// A year with a ticket at one price. Money in million EUR a year at prices of 2020, reported and not booked.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Outlook {
-    /// Thousand persons at the full and at the reduced price, mean of the year.
+    /// Thousand persons at the full and at the reduced price, mean of the year; the model counts both together for a state (first place).
     pub holders: [f64; 2],
+    /// Thousand persons with the other kind of ticket: all states for the national one, the national one inside the state for that of a state.
+    pub others: f64,
     pub revenue: f64,
     pub lost_fares: f64,
     pub compensation: f64,
     pub sales: f64,
-    /// Least and most that the record allows: bn person-km a year, and percent of the travel without the ticket.
+    /// Least and most that the record allows: bn person-km a year, and percent of the travel without the ticket. For a state `rail_gained` holds
+    /// all public transport inside it, and the percent are not known: the report has no travel by state.
     pub rail_gained: [f64; 2],
     pub car_avoided: [f64; 2],
     pub rail_percent: [f64; 2],
@@ -89,13 +113,17 @@ fn shares(seasons: &[Report], r: &TicketRules) -> [[f64; 2]; 2] {
     ]
 }
 
-/// The last of [`OUTLOOK_YEARS`] years from the season `from` on with a ticket at `price` (`None`: without the law).
+/// The last of [`OUTLOOK_YEARS`] years from the season `from` on, with the prices of `from` in force all the time. `None` without the model of `ticket`.
 pub(crate) fn outlook(
     p: &Passengers,
     state: &State,
     from: &Input,
-    price: Option<f64>,
+    ticket: Which,
 ) -> Option<Outlook> {
+    if let Which::State(code) = ticket {
+        let states = p.state_tickets.as_ref()?;
+        states.areas.iter().find(|a| a.state == code)?;
+    }
     let rules = &p.tickets.as_ref()?.rules;
     let mut s = state.clone();
     let mut o = Outlook::default();
@@ -106,7 +134,6 @@ pub(crate) fn outlook(
             year: from.year + at / SEASONS_PER_YEAR as i32,
             season: (at % SEASONS_PER_YEAR as i32) as u32,
             number: from.number + k,
-            ticket: price,
             ..from.clone()
         };
         let r = p.season(&mut s, &x);
@@ -121,6 +148,24 @@ pub(crate) fn outlook(
     });
     let all: Vec<Report> = seasons.collect();
     let last = &all[all.len() - YEAR..];
+    if let Which::State(code) = ticket {
+        let rows = last.iter().flat_map(|r| &r.state_tickets);
+        for t in rows.filter(|t| t.state == code) {
+            o.holders[0] += t.holders / YEAR as f64;
+            o.others += t.national / YEAR as f64;
+            for k in 0..2 {
+                o.rail_gained[k] += t.public_gained[k];
+                o.car_avoided[k] += t.car_avoided[k];
+            }
+            o.revenue += t.revenue;
+            o.lost_fares += t.lost_fares;
+            o.compensation += t.compensation;
+            o.beyond_evidence |= t.beyond_evidence;
+        }
+        return Some(o);
+    }
+    let states = last.iter().flat_map(|r| &r.state_tickets);
+    o.others = states.map(|t| t.holders).sum::<f64>() / YEAR as f64;
     for t in last.iter().filter_map(|r| r.tickets.as_ref()) {
         for k in 0..2 {
             o.holders[k] += t.holders[k] / YEAR as f64;
@@ -137,9 +182,9 @@ pub(crate) fn outlook(
     Some(o)
 }
 
-/// Both outlooks: with the law as it is now, and at `price`. The people, jobs and income are those the season before used
+/// Both outlooks of `ticket`: with the laws as they are now, and with this one at `price`. The people, jobs and income are those the season before used
 /// (`Model::travel` of `upstream_game::economy2`).
-fn outlooks(c: &Campaign, price: Option<f64>) -> Option<[Outlook; 2]> {
+fn outlooks(c: &Campaign, ticket: Which, price: Option<f64>) -> Option<[Outlook; 2]> {
     let (cfg, st) = (c.config(), c.state());
     let m = economy2::model(cfg)?;
     let p = m.passengers.as_ref()?;
@@ -180,10 +225,25 @@ fn outlooks(c: &Campaign, price: Option<f64>) -> Option<[Outlook; 2]> {
         closed: &[],
         slow: &[],
         warming_k: 0.0,
-        ticket: None,
+        ticket: in_force(cfg, st),
+        state_ticket: &|code| state_tickets::in_force(cfg, st, code),
     };
-    let of = |price| outlook(p, state, &from, price);
-    Some([of(in_force(cfg, st))?, of(price)?])
+    let changed = |code: u32| match ticket == Which::State(code) {
+        true => price,
+        false => state_tickets::in_force(cfg, st, code),
+    };
+    let then = Input {
+        ticket: match ticket {
+            Which::National => price,
+            Which::State(_) => from.ticket,
+        },
+        state_ticket: &changed,
+        ..from.clone()
+    };
+    Some([
+        outlook(p, state, &from, ticket)?,
+        outlook(p, state, &then, ticket)?,
+    ])
 }
 
 /// Since when a law stands as it is now.
@@ -198,7 +258,7 @@ pub(crate) struct Passed {
 }
 
 /// `None` while no decision and no record stands behind a ticket.
-pub(crate) fn passed(c: &Campaign, id: &str) -> Option<Passed> {
+pub(crate) fn passed(c: &Campaign, id: &str, record: &[Step]) -> Option<Passed> {
     let decisions = &c.run().state.decisions;
     let own = decisions
         .iter()
@@ -215,8 +275,7 @@ pub(crate) fn passed(c: &Campaign, id: &str) -> Option<Passed> {
             since: (year.parse().ok()?, season as u32),
         });
     }
-    let t = economy2::model(c.config())?.passengers.as_ref()?;
-    let &(year, season, _) = t.tickets.as_ref()?.record.first()?;
+    let &(year, season, _) = record.first()?;
     Some(Passed {
         own: false,
         // The recorded ticket begins with the winter that holds its first weeks; that winter begins in the year before.
@@ -232,19 +291,28 @@ fn range(d: &mut VarDictionary, name: &str, [low, high]: [f64; 2]) {
     d.set(name, &r);
 }
 
-fn outlook_dict(o: &Outlook, price: Option<f64>) -> VarDictionary {
+/// `states`: whether the game runs the tickets of the states.
+fn outlook_dict(o: &Outlook, price: Option<f64>, ticket: Which, states: bool) -> VarDictionary {
     let mut d = VarDictionary::new();
     d.set("price", price.unwrap_or(-1.0));
     d.set("holders_k", o.holders[0]);
-    d.set("reduced_k", o.holders[1]);
     d.set("revenue_meur", o.revenue);
     d.set("lost_fares_meur", o.lost_fares);
     d.set("compensation_meur", o.compensation);
-    d.set("sales_meur", o.sales);
-    range(&mut d, "rail_gained", o.rail_gained);
     range(&mut d, "car_avoided", o.car_avoided);
-    range(&mut d, "rail_percent", o.rail_percent);
-    range(&mut d, "car_percent", o.car_percent);
+    if ticket == Which::National {
+        d.set("reduced_k", o.holders[1]);
+        d.set("sales_meur", o.sales);
+        range(&mut d, "rail_gained", o.rail_gained);
+        range(&mut d, "rail_percent", o.rail_percent);
+        range(&mut d, "car_percent", o.car_percent);
+        if states {
+            d.set("states_k", o.others);
+        }
+    } else {
+        d.set("national_k", o.others);
+        range(&mut d, "public_gained", o.rail_gained);
+    }
     d.set("crowded", i64::from(o.crowded));
     d.set("full", i64::from(o.full));
     d.set("beyond_evidence", o.beyond_evidence);
@@ -268,37 +336,76 @@ impl UpstreamActions {
         self.ticket_model().is_some()
     }
 
-    /// The tickets that somebody holds or can buy, one entry each: everything of `economy_tickets` for the last season, and `id` and `name` of
+    /// Whether the game also runs the tickets of the states (`state_tickets.enabled`).
+    #[func]
+    fn economy_state_tickets_on(&self) -> bool {
+        self.ticket_model()
+            .is_some_and(|(_, p)| p.state_tickets.is_some())
+    }
+
+    /// The tickets that somebody holds or can buy, one entry each, the national one first: everything of `economy_tickets` for the last season, and `id` and `name` of
     /// the law, `own` (the player passed it or set its price; else the recorded one), `passed` (year of the decision), `since_year` and
     /// `since_season` (0 winter to 3 autumn) from which it acts, `evidence_from` (EUR a year; cheaper lies outside the Austrian evidence),
     /// `rail_percent` and `car_percent` (travel gained and avoided in percent of the travel without the ticket, each `low` and `high`).
+    /// Then the tickets of the states, in the order of their table: everything of `economy_state_tickets` instead (`state` tells them apart), for the
+    /// laws in force and for those that the player repealed (`beyond_evidence` only for a price of the player: a recorded one is evidence); without the law the figures are those of the old yearly pass (`before`).
     #[func]
     fn economy_ticket_list(&self) -> Array<VarDictionary> {
         let mut list = Array::new();
-        let mut d = self.economy_tickets();
-        let (Some((c, p)), false) = (self.ticket_model(), d.is_empty()) else {
+        let Some((c, p)) = self.ticket_model() else {
             return list;
         };
-        let laws = &c.config().policies;
-        let law = laws.iter().find(|l| l.kind == PolicyKind::NationalTicket);
         let last = c.last().and_then(|o| o.turn.economy2.as_ref());
         let report = last.and_then(|r| r.passengers.as_ref());
-        let (Some(law), Some(report), Some(t)) = (law, report, &p.tickets) else {
+        let (Some(report), Some(t)) = (report, &p.tickets) else {
             return list;
         };
-        d.set("id", &GString::from(&law.id));
-        d.set("name", &GString::from(&law.name));
-        d.set("evidence_from", t.rules.evidence_from.get());
-        if let Some(x) = passed(c, &law.id) {
-            d.set("own", x.own);
-            d.set("passed", x.year);
-            d.set("since_year", x.since.0);
-            d.set("since_season", i64::from(x.since.1));
+        let complete = |d: &mut VarDictionary, law: &PolicyDef, x: Option<Passed>| {
+            d.set("id", &GString::from(&law.id));
+            d.set("name", &GString::from(&law.name));
+            d.set("evidence_from", t.rules.evidence_from.get());
+            if let Some(x) = x {
+                d.set("own", x.own);
+                d.set("passed", x.year);
+                d.set("since_year", x.since.0);
+                d.set("since_season", i64::from(x.since.1));
+            }
+        };
+        let mut d = self.economy_tickets();
+        if let (Some(law), false) = (law_of(c.config(), Which::National), d.is_empty()) {
+            complete(&mut d, law, passed(c, &law.id, &t.record));
+            let [rail, car] = shares(std::slice::from_ref(report), &t.rules);
+            range(&mut d, "rail_percent", rail);
+            range(&mut d, "car_percent", car);
+            list.push(&d);
         }
-        let [rail, car] = shares(std::slice::from_ref(report), &t.rules);
-        range(&mut d, "rail_percent", rail);
-        range(&mut d, "car_percent", car);
-        list.push(&d);
+        let Some(states) = &p.state_tickets else {
+            return list;
+        };
+        for (row, r) in self
+            .economy_state_tickets()
+            .iter_shared()
+            .zip(&report.state_tickets)
+        {
+            let area = states.areas.iter().find(|a| a.state == r.state);
+            let (Some(area), Some(law)) = (area, law_of(c.config(), Which::State(r.state))) else {
+                continue;
+            };
+            let x = passed(c, &law.id, &area.record);
+            // Before its first law a state only sells its old pass: that is no flat-rate ticket.
+            if r.price.is_none() && !(x.as_ref().is_some_and(|x| x.own) && r.holders > 0.0) {
+                continue;
+            }
+            let mut d: VarDictionary = row.to();
+            // `evidence_from` is a price of its time and the prices of the game are those of 2020, so recorded tickets lie below it (Vienna 295).
+            // What was sold is evidence; only a price of the player can lie outside.
+            d.set(
+                "beyond_evidence",
+                r.beyond_evidence && x.as_ref().is_some_and(|x| x.own),
+            );
+            complete(&mut d, law, x);
+            list.push(&d);
+        }
         list
     }
 
@@ -336,24 +443,23 @@ impl UpstreamActions {
 
     /// The outlook of a price of the ticket `id` before the law is passed (EUR a year in prices of 2020; the default of the law or more means no
     /// ticket): `now` with the law as it is and `then` with the price, each with `price` (-1 without a ticket), holders, money and ranges as in
-    /// `economy_ticket_list` but for a whole year, `years` (the figures are those of the last of so many
+    /// `economy_ticket_list` but for a whole year (for the national ticket also `states_k`, the holders of all state tickets, where the game runs
+    /// them; for a state `national_k`, those who have the national ticket in its place, and `before`, the price of the old pass), `years` (the figures are those of the last of so many
     /// years) and `evidence_from` as in the list. Empty without the model,
-    /// before the first season and for another law. It runs the travel of 24 seasons: ask on a click.
+    /// before the first season and for a law on something else. It runs the travel of 24 seasons: ask on a click.
     #[func]
     fn economy_ticket_preview(&self, id: GString, price: f64) -> VarDictionary {
         let mut d = VarDictionary::new();
         let Some((c, p)) = self.ticket_model() else {
             return d;
         };
-        let laws = &c.config().policies;
-        let Some(law) = laws
-            .iter()
-            .find(|l| l.kind == PolicyKind::NationalTicket && *l.id == id.to_string())
-        else {
+        let (cfg, id) = (c.config(), id.to_string());
+        let law = cfg.policies.iter().find(|l| l.id == id);
+        let Some((law, ticket)) = law.and_then(|l| Some((l, which(l)?))) else {
             return d;
         };
         let then = (price < law.default).then_some(price.max(0.0));
-        let Some([a, b]) = outlooks(c, then) else {
+        let Some([a, b]) = outlooks(c, ticket, then) else {
             return d;
         };
         d.set("years", OUTLOOK_YEARS);
@@ -362,8 +468,20 @@ impl UpstreamActions {
             "evidence_from",
             rules.map_or(0.0, |r| r.evidence_from.get()),
         );
-        d.set("now", &outlook_dict(&a, in_force(c.config(), c.state())));
-        d.set("then", &outlook_dict(&b, then));
+        let states = p.state_tickets.as_ref();
+        let (now, before) = match ticket {
+            Which::National => (in_force(cfg, c.state()), None),
+            Which::State(code) => {
+                let area = states.and_then(|s| s.areas.iter().find(|a| a.state == code));
+                let now = state_tickets::in_force(cfg, c.state(), code);
+                (now, area.and_then(|a| a.before))
+            }
+        };
+        for (key, o, price) in [("now", a, now), ("then", b, then)] {
+            let mut x = outlook_dict(&o, price, ticket, states.is_some());
+            x.set("before", before.unwrap_or(-1.0));
+            d.set(key, &x);
+        }
         d
     }
 }
