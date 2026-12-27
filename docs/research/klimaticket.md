@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -414,7 +414,7 @@ The country ticket alone takes more than about 1,000 lines with its tests and th
 
 ### 12.1 What is known at this point
 
-Seen and therefore no test: all of sections 1 to 11; the regional tickets by state at the end of 2023, 2024 and 2025 (3707/AB, 6816/AB), with them Vienna's 793,644, 828,205 and 867,182 yearly passes; passes sold in 2019 in Upper Austria (10,595) and Salzburg (34,764); for Vienna 2011 to 2015 passes +100 % and passengers +8 % (Court of Audit), and from a search made for this section passengers of 906.6, 900.0, 931.2 and 939.1 million in 2012 to 2015 and passes of 582,114, 648,227 and 698,968 in 2013 to 2015. The same search said that Vienna's pass costs 467 EUR from January 2026.
+Seen and therefore no test: all of sections 1 to 11; the regional tickets by state at the end of 2023, 2024 and 2025 (3707/AB, 6816/AB), with them Vienna's 793,644, 828,205 and 867,182 yearly passes; passes sold in 2019 in Upper Austria (10,595) and Salzburg (34,764; **correction of section 15.2:** by the footnote of the table this is the end of 2020, after the reform of that year); for Vienna 2011 to 2015 passes +100 % and passengers +8 % (Court of Audit), and from a search made for this section passengers of 906.6, 900.0, 931.2 and 939.1 million in 2012 to 2015 and passes of 582,114, 648,227 and 698,968 in 2013 to 2015. The same search said that Vienna's pass costs 467 EUR from January 2026.
 **Not seen:** any number of Vienna's passes or passengers after 31 December 2025; the passes of Tyrol, Vorarlberg and Salzburg around their own reforms of 2017, 2014 and 2020, except the one of 2019 above. The reports of the states that hold them lie on disk since phase 0; nothing of them on passes is in the notes of the project, and I have not opened them. Prices and the existence of sources were collected by a second agent that was told to keep every number of holders and its direction out of its report.
 
 ### 12.2 Which case estimates and which tests
@@ -843,3 +843,36 @@ I looked for this error because R2 missed. So **R2 is no evidence for the model 
 
 H6 is hard: the count of 2022 holds the summer of the 9-Euro-Ticket, and the Deutschlandticket began in May 2023.
 Programs and logs: `data/logs/mobility/ticket4/` (not in the repository).
+
+### 15.8 Results of the unseen tests (opened once, 2026-12-27, after commit `17d4eca8`)
+
+Opened: `ticket3/cases/outcomes.csv` with its documents, `ticket4/cases/outcomes.csv`, `ticket4/inputs/outcomes_chance.csv`; of the sealed files `eurostat/rail_pa_total.csv` and `schienen-control/sc_jb2025.txt`. All other sealed files stay closed.
+
+| | Count that decides (rule of 15.4) | Record | Prediction | Record over prediction | |
+|---|---|---|---|---|---|
+| H1 Linz | more than 11,600 tickets for residents, 30 October 2017 | +114 % | +201 % | 0.57 | **passed** |
+| H2 Innsbruck | over 12,000 adults with a yearly pass, 24 February 2016 | +140 % | +70 % | 2.01 | **failed**, on the limit |
+| H3 Salzburg | no count of 2022 with the definition of the 34,764 | | +43 % | | **open** |
+| H4 Carinthia | 6,000 tickets sold since the start, 11 January 2023 | +400 % | +236 % | 1.69 | **passed** |
+| H5 Styria | 18,222 tickets, September 2022 | +82 % | +235 % (autumn) | 0.35 | **failed** |
+| H6 Berlin | 2,309,880 tickets in 2023 | +84 % | +144 % | 0.59 | **passed** |
+| H7 mean of the absolute `ln` | five cases | 0.67 | | at most 0.35 | **failed** |
+| R1 railway 2025 against 2024 (weak) | Eurostat 14,842 to 14,978 million person-km; regulator +0.7 % | +0.9 % | +1.5 % | 0.6 points | **passed** |
+
+**Reported and not deciding:**
+
+- Linz, June 2018: 13,274 residents, +145 % against +204 % predicted.
+- Innsbruck counts all yearly tickets another way: 10,090 in 2015, +41 % on 2014; the prediction for the mean of 2015 is +47 %. With 5,000 adults before (6,000 two weeks after the step less about 1,000 sold) the case is uncertain by itself.
+- Salzburg by the yearly statistics of its association, another definition: 20,982 yearly passes of adults in 2021, 45,888 in 2022, 57,542 in 2023. The start was much faster than the model has it. Counted with this, H3 would have failed.
+- Styria: 18,222 in September 2022 and 83,278 at the end of 2023 can hardly be the same kind of count; the price fell by a fifth in March 2023. The case counts as failed, because the rule names it.
+- Tyrol 2017 (spent): 92,700 to 135,000 in three years. Madrid, passes for the young: 2.48 to 5.79 million a year from 2014 to 2016, with a higher age limit.
+
+**What this says.** The direction is right in all five. The size scatters by a factor of two to both sides: too slow in Innsbruck and Carinthia (and Salzburg), too fast in Linz, Styria and Berlin. The error has no common sign, so no change of one constant repairs it. Definitions of the counts, the promotion of a ticket and what else was on sale differ from place to place, and the model knows only price, reach and the count before. In-sample errors of 6 to 7 % (15.6) gave far too good a picture of that.
+
+### 15.9 Verdict
+
+- **Holders fail** by H2, H5 and H7. **Travel fails** by R2 (0.72 against 0.70 points a year from 2015 to 2019), though R1 and R3 to R5 pass. By 15.5 **the coupling `passengers` and both kinds of tickets stay off.** The national ticket cannot go on alone either, because the travel failed. The fourth model is parked on the branch `game/ticket-travel-4-model`, with all its unit tests repaired; the game keeps the second model.
+- **What is better than in round 3:** the effect of the national ticket is inside its bound (+7.5 %; 8.5 before); the Deutschlandticket is met with the rule for monthly tickets (+4.6 %); one elasticity of the trains, 0.476, serves 2004 to 2015 and 2019 to 2025; two errors were found, the half-counted commuters (15.6) and the people and jobs of the test.
+- **The railway of 2015 to 2019** grew by 3 points more than people, jobs, income, prices and trains explain. The model has no quality of the timetable (interval, connections, new trains), and 0.476 comes with a wide interval.
+- **What unseen data is left:** nothing for the holders among the cases collected so far; of the national ticket the sales after July 2026. For the travel the railway from 2026 on. A test on new cities needs new sources; candidates that were not reached: Porto and Lisbon 2019, Hesse 2017, Paris 2015.
+- **Proposal for the owner:** the size of a state's or city's first years cannot be predicted within a factor of 1.4 from price and reach alone. Either the holders are shown as a range of a factor of two, and the test asks whether the record lies in the range, or the law follows the recorded holders and only the response to a *changed* price is modelled. Both are new goals and need a decision; I did not change the goal after the result.
