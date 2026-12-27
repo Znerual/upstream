@@ -228,7 +228,8 @@ impl RegionIrrigation {
         {
             let year = need(h, "year").map_err(|e| format!("history: {e}"))? as i32;
             let share = need(h, "share").map_err(|e| format!("history: {e}"))?;
-            if !(0.0..=1.0).contains(&share) || history.last().is_some_and(|l: &(i32, f64)| l.0 >= year)
+            if !(0.0..=1.0).contains(&share)
+                || history.last().is_some_and(|l: &(i32, f64)| l.0 >= year)
             {
                 return Err("history: needs rising years and shares from 0 to 1".into());
             }

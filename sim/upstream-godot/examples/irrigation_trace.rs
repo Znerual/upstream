@@ -1,13 +1,12 @@
-//! Where the irrigation water of a campaign comes from and where a shortage of it arises (`docs/modules/water-use.md`,
-//! "Irrigation in the record and in the game").
+//! Where the irrigation water of a campaign comes from and where a shortage of it arises
+//! (`docs/research/irrigation-record.md`).
 //!
 //! Usage: irrigation_trace PACKAGE REGIONS.csv SEASONS [START]
 //!
 //! Plays a passive campaign and prints one CSV line per season and region (`unit,region` of REGIONS.csv): the irrigation asked
-//! for, summed over the days as the supply report counts it, the volume the fields newly need, the volume delivered, the water
+//! for, summed over the days as the supply report counts it, the volume delivered, the water
 //! withdrawn from wells, rivers and springs, the shortage by its cause and the mean head of the aquifer, m3 and m.
-//! A field that gets a part of its refill asks for the rest again on the next day; `need` counts each volume once: the request of a day
-//! less what was left open the day before.
+//! `FLOWS=FILE` writes the mean outflow and the lowest 7-day mean of every unit and season, m3/s.
 use std::collections::BTreeMap;
 use std::path::Path;
 use upstream_game::modes::RunSetup;
@@ -17,7 +16,6 @@ use upstream_sim::water_use::allocate::{Sector, ShortageReason, SourceKind};
 #[derive(Default, Clone)]
 struct Sum {
     requested: f64,
-    need: f64,
     delivered: f64,
     wells: f64,
     river: f64,
@@ -55,20 +53,31 @@ fn main() {
     )
     .unwrap();
     println!(
-        "year,season,region,irrigated_ha,requested,need,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m"
+        "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m"
     );
-    // Demand of the day before that stayed open, by unit.
-    let mut open = vec![0.0f64; region_of.len()];
+    let mut flows = String::from("year,season,unit,mean_m3s,low7_m3s\n");
     for _ in 0..seasons {
         c.advance(&mut g).unwrap();
         let last = c.last().unwrap();
+        let daily = &last.report.daily_unit_outflow_m3s;
+        for u in 0..region_of.len() {
+            let q: Vec<f64> = daily.iter().map(|d| d[u]).collect();
+            let low = q
+                .windows(7)
+                .map(|w| w.iter().sum::<f64>() / 7.0)
+                .fold(f64::INFINITY, f64::min);
+            flows.push_str(&format!(
+                "{},{:?},{u},{:.4},{low:.4}\n",
+                last.year,
+                last.season,
+                q.iter().sum::<f64>() / q.len() as f64
+            ));
+        }
         let mut sums: BTreeMap<&str, Sum> = BTreeMap::new();
         for a in &last.report.allocations {
             for k in a.claims.iter().filter(|k| k.sector == Sector::Agriculture) {
                 let s = sums.entry(&region_of[k.node]).or_default();
                 s.requested += k.requested_m3d;
-                s.need += (k.requested_m3d - open[k.node]).max(0.0);
-                open[k.node] = k.requested_m3d - k.delivered_m3d;
                 s.delivered += k.delivered_m3d;
                 for (src, m3) in &k.withdrawals {
                     match a.source_kind[*src] {
@@ -103,12 +112,11 @@ fn main() {
                 s / n
             });
             println!(
-                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3}",
+                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3}",
                 last.year,
                 last.season,
                 of(&ha).0,
                 s.requested,
-                s.need,
                 s.delivered,
                 s.wells,
                 s.river,
@@ -119,5 +127,8 @@ fn main() {
                 s.rest
             );
         }
+    }
+    if let Ok(path) = std::env::var("FLOWS") {
+        std::fs::write(path, flows).unwrap();
     }
 }

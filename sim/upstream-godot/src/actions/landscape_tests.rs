@@ -670,6 +670,39 @@ fn irrigation_fields_ask_for_water_through_the_water_system() {
     assert!(with > without, "irrigation demand {without} -> {with} m3");
 }
 
+/// The table of the districts sets the irrigated area of a unit, and the farms draw from their own
+/// wells, outside the public network and its losses.
+#[test]
+fn irrigation_follows_its_district_and_the_wells_of_the_farms() {
+    let f = Fixture::new("districts", &["irrigation"]);
+    std::fs::write(
+        f.path().join("irrigation/unit_scale.csv"),
+        "unit,scale\n2,0.5\n",
+    )
+    .unwrap();
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let year = g.current_date().unwrap().season_year();
+    // 300 ha of vegetables, irrigated share 0.9.
+    let full = 300.0 * 0.9 * 0.5;
+    let built = |year: i32| {
+        let table = upstream_sim::water_use::irrigation::RegionIrrigation::parse(CROPS, IRRIGATION)
+            .unwrap();
+        full * table.area_share(year)
+    };
+    for _ in 0..4 {
+        c.advance(&mut g).unwrap();
+        assert!(!g.basin().water.as_ref().unwrap().nodes[2].demands[3].public);
+    }
+    let l = g.landscape.as_mut().unwrap();
+    for y in [year, 1950, 1977, 2020] {
+        l.set_field_levers(y, 0.0, 0.0);
+        assert!((l.irrigated_ha() - built(y)).abs() < 1e-6, "{y}");
+    }
+    // The programme raises the area of its year.
+    l.set_field_levers(1950, 0.0, 1.0);
+    assert!((l.irrigated_ha() - 2.0 * built(1950)).abs() < 1e-6);
+}
+
 #[test]
 fn glaciers_run_in_the_season_loop_with_their_year_end() {
     let f = Fixture::new("glaciers", &["glaciers"]);
