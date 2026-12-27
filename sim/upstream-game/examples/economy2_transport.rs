@@ -5,6 +5,7 @@
 //! cargo run --release -p upstream-game --example economy2_transport -- draws INPUTS CELLS
 //! cargo run --release -p upstream-game --example economy2_transport -- time PACKAGE_TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_transport -- closures PACKAGE PACKAGE_TRANSPORT [PACKAGE_WITH_TABLES]
+//! cargo run --release -p upstream-game --example economy2_transport -- works PACKAGE PACKAGE_TRANSPORT
 //! ```
 //! INPUTS: output of `pipeline/transport_tables.py`. CELLS: `economy/cells.csv`. RECORDS: a table `kind,name,links,value` of published tonnes
 //! (`road_kt`, `rail_kt`) and counts (`lorries_day`); the counts are not shipped. REFERENCE: a folder with the random numbers of the prototype
@@ -493,6 +494,113 @@ fn flood_record(path: &Path) -> Result<Vec<Vec<f64>>> {
         .collect()
 }
 
+/// Return period of the largest flow by year from 1961 on and unit, from the fit over the whole record.
+fn return_periods(package: &Path, last_year: i32) -> Result<BTreeMap<i32, BTreeMap<u32, f64>>> {
+    let mut out: BTreeMap<i32, BTreeMap<u32, f64>> = BTreeMap::new();
+    let record = flood_record(&package.join("cache/flood_record.bin"))?;
+    for (u, maxima) in record.iter().enumerate() {
+        let fit = l_moments(maxima)
+            .and_then(|m| FloodFrequency::fit_l_moments(maxima, gev_shape_from_t3(m.2)));
+        let Some(fit) = fit else { continue };
+        for (i, q) in maxima.iter().enumerate() {
+            let year = last_year - (maxima.len() - 1 - i) as i32;
+            if year >= 1961 {
+                let units = out.entry(year).or_default();
+                units.insert(u as u32, fit.return_period(*q));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The dams of the March on the Northern Railway against its closures (`docs/research/transport.md`, section 22). The limits were
+/// fixed before the first run.
+fn works(args: &[String]) -> Result<()> {
+    const LINE: &str = "rail:WIE-DRA";
+    const SEEDS: u64 = 1000;
+    let [package, dir] = args else {
+        return Err("works PACKAGE PACKAGE_TRANSPORT".into());
+    };
+    let package = Path::new(package);
+    let (rules, _) = rules_and_region()?;
+    let t = Transport::load(Path::new(dir), rules)?;
+    let r = &t.rules.closures;
+    let line = t.graph.link(LINE)?;
+    let dates = read(&package.join("dates.txt"))?;
+    let last_year = dates.split_whitespace().last().and_then(|d| d.get(..4));
+    let last_year = last_year
+        .and_then(|y| y.parse().ok())
+        .ok_or("dates.txt: no year")?;
+    let floods = return_periods(package, last_year)?;
+    // Mean days closed of a year at a protection level; 0 without a closure.
+    let days = |year: i32, protection: f64| -> f64 {
+        let mut graph = t.graph.clone();
+        graph.links[line].protection_years = protection;
+        let trigger = Triggers {
+            floods: floods.get(&year).map_or_else(BTreeMap::new, |f| {
+                f.iter().map(|(u, years)| (*u, (*years, 0.0))).collect()
+            }),
+            ..Triggers::default()
+        };
+        let mut sum = 0.0;
+        for seed in 0..SEEDS {
+            let mut s = ClosureState::new(seed);
+            s.add(&graph, &t.exposure, &trigger, r);
+            let on_line = s.closures.iter().filter(|c| usize::from(c.link) == line);
+            sum += on_line.map(|c| c.until - c.from).sum::<f64>();
+        }
+        sum / SEEDS as f64
+    };
+    let (before, after) = (years_of(1997, 2012), years_of(2013, 2023));
+    let mut table: BTreeMap<i32, [f64; 2]> = BTreeMap::new();
+    println!("year, largest return period on the line, mean days closed at 30 and at 100 years");
+    let on_line: Vec<u32> = t
+        .exposure
+        .in_the_open(0.0)
+        .filter(|p| p.0 == line)
+        .map(|p| p.1)
+        .collect();
+    for year in years_of(1961, 2023) {
+        let row = [days(year, 30.0), days(year, 100.0)];
+        let largest = floods.get(&year).map_or(0.0, |f| {
+            let of_line = on_line.iter().filter_map(|u| f.get(u));
+            of_line.copied().fold(0.0, f64::max)
+        });
+        if row[0] > 0.0 || year >= 1997 {
+            println!("{year} {largest:8.1} {:6.1} {:6.1}", row[0], row[1]);
+        }
+        table.insert(year, row);
+    }
+    let closed = |years: &[i32], work: usize| -> Vec<i32> {
+        let hit = years.iter().filter(|y| table[*y][work] > 0.0);
+        hit.copied().collect()
+    };
+    let first = closed(&before, 0);
+    let others = first.iter().filter(|y| ![1997, 2006].contains(*y)).count();
+    let mean = before.iter().map(|y| table[y][0]).sum::<f64>() / before.len() as f64;
+    let (with, without) = (closed(&after, 1), closed(&after, 0));
+    let verdict = |ok: bool| if ok { "passed" } else { "FAILED" };
+    let both = first.contains(&1997) && first.contains(&2006);
+    println!("R1 closed {first:?}: {}", verdict(both && others <= 2));
+    println!(
+        "R2 {mean:.2} days a year: {}",
+        verdict((1.75..=7.0).contains(&mean))
+    );
+    println!(
+        "R3 with the work closed {with:?}: {}",
+        verdict(with.is_empty())
+    );
+    println!(
+        "R4 without the work closed {without:?}: {}",
+        verdict(!without.is_empty())
+    );
+    Ok(())
+}
+
+fn years_of(from: i32, to: i32) -> Vec<i32> {
+    (from..=to).collect()
+}
+
 /// Triggers and closures of the record of weather, by season.
 fn closures(args: &[String]) -> Result<()> {
     let (package, dir, tables) = match args {
@@ -667,23 +775,12 @@ fn closures(args: &[String]) -> Result<()> {
         expected(2012, 2021)
     );
     // Floods: the largest flow of the year, on 1 July.
-    let record = flood_record(&package.join("cache/flood_record.bin"))?;
     let last_year = dates[dates.len() - 1].0;
     let mut floods: BTreeMap<i32, BTreeMap<u32, (f64, f64)>> = BTreeMap::new();
-    for (u, maxima) in record.iter().enumerate() {
-        let fit = l_moments(maxima)
-            .and_then(|m| FloodFrequency::fit_l_moments(maxima, gev_shape_from_t3(m.2)));
-        let Some(fit) = fit else { continue };
-        for (i, q) in maxima.iter().enumerate() {
-            let year = last_year - (maxima.len() - 1 - i) as i32;
-            if year >= 1961
-                && let Some(day) = dates.iter().position(|d| *d == (year, 7, 1))
-            {
-                floods
-                    .entry(year)
-                    .or_default()
-                    .insert(u as u32, (fit.return_period(*q), day as f64));
-            }
+    for (year, units) in return_periods(package, last_year)? {
+        if let Some(day) = dates.iter().position(|d| *d == (year, 7, 1)) {
+            let of_year = units.into_iter().map(|(u, years)| (u, (years, day as f64)));
+            floods.insert(year, of_year.collect());
         }
     }
     let seeds = 20;
@@ -1103,6 +1200,7 @@ fn main() -> Result<()> {
         Some((a, rest)) if a == "draws" => draws(rest),
         Some((a, rest)) if a == "time" => time(rest),
         Some((a, rest)) if a == "closures" => closures(rest),
-        _ => Err("loads, draws, time or closures".into()),
+        Some((a, rest)) if a == "works" => works(rest),
+        _ => Err("loads, draws, time, closures or works".into()),
     }
 }
