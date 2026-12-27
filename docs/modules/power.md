@@ -1,7 +1,8 @@
-# Electricity grid between regions (design note, not built)
+# Electricity grid between regions (tested 2026-12-27, not built)
 
 Stage 4 of the energy extension. The hourly balance (`docs/modules/hydropower.md`, section 4) treats Austria as one node. This note says
-what nine regions would add and how to solve them fast enough. Nothing of the grid is implemented; only the hand-over of the hours below is.
+what nine regions would add and how to solve them fast enough. **Decision of 2026-12-27: not built** (section 5.3). Sections 1 to 4 are the design
+as it stood before the test. Nothing of the grid is implemented; only the hand-over of the hours below is.
 
 ## 0. Hours of the balance for other models
 
@@ -124,3 +125,19 @@ If neither holds, the congestion of the record exists but does not follow from w
 
 Known before the test: the hours of all years by month (the file was read as a whole) and the state balances. Not known: any result of the regions, except the prototype of section 1
 on random hours, whose output was not kept.
+
+### 5.3 Result and decision
+
+Neither rule is met (validation entry 2026-12-27-03). With today's fleet the lines between the states are full in at most 0.3 % of the hours. With the fleet for 2030 they are full in 10 to 15 %, but only on the
+way to Vorarlberg and only because the exchange was shared among the borders by their lines; with a free choice of the border no line is full in any hour. Fitted on 2019 and
+2020 the regions give 1,471 and 1,671 congested hours for 2021 and 2022 against 406 and 54 in the record.
+
+So this is **not** a proof that one node is enough: the congestion of the record is real (about 85 to 140 million EUR a year for all redispatch). It comes from trade through Austria, from
+lines to Germany and from bottlenecks inside states, and the game simulates none of these. A regional grid would show the player full lines that follow from an assumption about the borders.
+Therefore no switch, no line as a build action, no storage placement by region and no price by region. The outage model keeps its use of `grid_ties.csv`.
+
+What would reopen the question: hourly flows over each border with a licence that allows derived values (then transit is an input), and a record of internal congestion after 2022 with power and place.
+The cost of the test is no obstacle: 1 to 2 ms a season for all splits.
+
+Real projects, for a later stage only (APG slides published by BMWET, file dated 25 June 2026; not in any table): Salzburg line, 128 km of 380 kV and 6 substations, about 1,000 million EUR, in service April
+2025; Germany line at St. Peter, 2.5 km of 380 kV and a switching station, about 100 million EUR, April to December 2027.

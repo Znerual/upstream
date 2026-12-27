@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from outage_tables import NO_UNIT, SECTORS, balance, block, state_of_points, tie_sums
+from outage_tables import NO_UNIT, SECTORS, balance, block, state_of_points, tie_sums, year_row
 
 
 def test_a_bus_takes_the_state_of_its_unit_or_of_the_nearest_one():
@@ -34,3 +34,13 @@ def test_blocks_of_a_balance():
     out = balance(rows)
     assert (out["gen_hydro"], out["gen_wind"], out["gen_pv"], out["gen_thermal"]) == (40.0, 20.0, 0.0, 40.0)
     assert (out["energy_sector"], out["losses"], out["services"], out["year"]) == (7.0, 3.0, 2.0, 2025)
+
+def test_a_year_of_the_balance():
+    rows = [["Energiebilanz – in MWh", "2024", "2025"], ["Umwandlungsausstoß", "90", "1"], ["aus Erdgas", "20", "0"],
+            ["aus Wasserkraft", "30", "0"], ["aus Wind", "10", "0"], ["aus PV", "5", "0"], ["aus Erdgas", "10", "0"],
+            ["Verbrauch des Sektors Energie", "7", "0"], ["Transportverluste", "3", "0"], [],
+            ["Sektoraler Energetischer Endverbrauch – in MWh", "2024", "2025"]]
+    rows += [[label, "2", "0"] for label in SECTORS.values()] + [["Lagerstände – in MWh", "2025"]]
+    out = year_row(rows, 2024)
+    assert (out["year"], out["hydro"], out["wind"], out["pv"], out["fossil"], out["other"]) == (2024, 30.0, 10.0, 5.0, 30.0, 15.0)
+    assert out["use"] == 2.0 * len(SECTORS) + 10.0

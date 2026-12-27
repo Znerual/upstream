@@ -29,8 +29,9 @@ const RECORD_MONTHS: [[f64; 12]; 2] = [
     [76., 48., 125., 33., 6., 53., 44., 4., 10., 3., 2., 2.],
     [0., 0., 0., 4., 1., 0., 0., 0., 0., 0., 1., 48.],
 ];
-/// Net feed of a state into the transmission grid that APG named for 2023: month, state, GWh.
-const BALANCES: [(u32, &str, f64); 24] = [
+/// Net feed of a state into the transmission grid that APG named for 2023: month, state, GWh. December 2023 belongs to
+/// a season after the last one played.
+const BALANCES: [(u32, &str, f64); 20] = [
     (3, "3", 243.),
     (3, "1", 217.),
     (3, "6", -269.),
@@ -51,10 +52,6 @@ const BALANCES: [(u32, &str, f64); 24] = [
     (11, "1", 234.),
     (11, "6", -170.),
     (11, "9", -121.),
-    (12, "3", 327.),
-    (12, "4", 210.),
-    (12, "5", -195.),
-    (12, "2", -193.),
 ];
 /// National grid plan (OeNIP 2023): wind and PV generation, TWh a year.
 const PLANS: [(&str, f64, f64); 2] = [("plan 2030", 17.0, 21.0), ("plan 2040", 29.0, 41.0)];
@@ -123,12 +120,19 @@ fn positions(s: &Season, r: &BalanceResult, n: usize) -> (Vec<Vec<f64>>, Vec<f64
 /// Ties between the states and every split of the states into two groups.
 struct Grid {
     border: Vec<f64>,
-    /// Capacity of the ties over the split; the last state is never in the mask.
+    /// Capacity of the ties over the split; the last node is never in the mask.
     cuts: Vec<f64>,
 }
 
 impl Grid {
-    fn new(ties: &[(String, String, f64)], codes: &[String], change: Option<(&str, f64)>) -> Self {
+    /// `free`: the exchange may use any border up to its lines, and power may leave and come back over the
+    /// borders (the abroad is one more node). Else every border takes the share of its lines.
+    fn new(
+        ties: &[(String, String, f64)],
+        codes: &[String],
+        change: Option<(&str, f64)>,
+        free: bool,
+    ) -> Self {
         let at = |c: &str| codes.iter().position(|x| x == c);
         let mut border = vec![0.0; codes.len()];
         let mut inner = Vec::new();
@@ -138,11 +142,12 @@ impl Grid {
                 .map_or(*mva, |c| c.1);
             match (at(a), at(b)) {
                 (Some(a), Some(b)) => inner.push((a, b, mva)),
+                (Some(a), None) if free => inner.push((a, codes.len(), mva)),
                 (Some(a), None) => border[a] += mva,
                 _ => panic!("tie {a}-{b}"),
             }
         }
-        let cuts = (0..1usize << (codes.len() - 1))
+        let cuts = (0..1usize << (codes.len() - usize::from(!free)))
             .map(|m| {
                 inner
                     .iter()
@@ -152,7 +157,7 @@ impl Grid {
             })
             .collect();
         Self {
-            border: normal(border),
+            border: if free { border } else { normal(border) },
             cuts,
         }
     }
@@ -209,7 +214,8 @@ fn test(
                 .map(|(n, b)| n + b * abroad[t])
                 .collect();
             assert!(
-                net.iter().sum::<f64>().abs() < 1.0,
+                (net.iter().sum::<f64>() + abroad[t] * (1.0 - g.border.iter().sum::<f64>())).abs()
+                    < 1.0,
                 "an hour does not close"
             );
             let year = out.entry(y).or_default();
@@ -414,19 +420,22 @@ fn main() {
         .position(|c| *c == args[4])
         .expect("the state of the west");
     let (tie, mva) = args[5].split_once('=').expect("TIE=MVA");
-    let grids = [
-        Grid::new(&ties, &codes, Some((tie, mva.parse().expect("a rating")))),
-        Grid::new(&ties, &codes, None),
-    ];
+    let before = Some((tie, mva.parse().expect("a rating")));
+    let pair = |free| {
+        [
+            Grid::new(&ties, &codes, before, free),
+            Grid::new(&ties, &codes, None, free),
+        ]
+    };
     let (seasons, params) = play(&args, &codes, &states);
-    let run = |scale: &dyn Fn(&BalanceInput) -> BalanceInput| -> Hours {
+    let run = |scale: &dyn Fn(i32, &BalanceInput) -> BalanceInput| -> Hours {
         seasons
             .iter()
             .map(|s| {
                 let s = Season {
                     first_day: s.first_day,
                     year: s.year,
-                    input: scale(&s.input),
+                    input: scale(s.year, &s.input),
                     shares: s.shares.clone(),
                 };
                 let r = balance(&params, &s.input);
@@ -447,81 +456,94 @@ fn main() {
             s.pv[k],
             s.fossil[k],
             s.other[k],
-            grids[0].border[k]
+            pair(false)[0].border[k]
         );
     }
-    let base = run(&|i| i.clone());
-    let clock = Instant::now();
-    let prior = test(&base, |_| 0, &grids, F_PRIOR, west);
-    println!(
-        "cut test: {:.1} ms a season",
-        1000.0 * clock.elapsed().as_secs_f64() / seasons.len() as f64
-    );
-    print(
-        &format!("record years, f = {F_PRIOR}, grid before the last tie"),
-        &codes,
-        &prior,
-    );
-
-    for (name, wind, pv) in PLANS {
-        let years = f64::from(LAST - FIRST + 1);
-        let twh = |v: &dyn Fn(&BalanceInput) -> f64| {
-            seasons.iter().map(|s| v(&s.input)).sum::<f64>() / 1e6 / years
-        };
-        let (w, p) = (
-            twh(&|i| i.wind_mw.iter().sum()),
-            twh(&|i| i.pv_mw.iter().sum()),
-        );
-        let plan = run(&|i| {
-            let mut i = i.clone();
-            i.wind_mw.iter_mut().for_each(|x| *x *= wind / w);
-            i.pv_mw.iter_mut().for_each(|x| *x *= pv / p);
-            i
-        });
-        print(
-            &format!("{name}: wind {wind} and PV {pv} TWh, f = {F_PRIOR}, all ties"),
-            &codes,
-            &test(&plan, |_| 1, &grids, F_PRIOR, west),
-        );
-    }
-
-    let hours = |f: f64| -> f64 {
-        let r = test(&base, |_| 0, &grids, f, west);
-        (r[&2019].congested + r[&2020].congested) as f64
-    };
-    let target = RECORD[0].1 + RECORD[1].1;
-    let (mut lo, mut hi) = (0.0, 2.0);
-    for _ in 0..30 {
-        let mid = 0.5 * (lo + hi);
-        if hours(mid) > target {
-            lo = mid
-        } else {
-            hi = mid
-        }
-    }
-    let fitted = test(&base, |_| 0, &grids, hi, west);
-    print(
-        &format!("record years, fitted f = {hi:.4}"),
-        &codes,
-        &fitted,
-    );
-    for (y, record) in RECORD {
-        let n = fitted[&y].congested as f64;
+    let base = run(&|_, i| i.clone());
+    for free in [false, true] {
         println!(
-            "{y}: {n} hours, record {record}, error {:.0} %",
-            100.0 * (n / record - 1.0)
+            "\n=== exchange with abroad: {}",
+            if free {
+                "over any border"
+            } else {
+                "shared by the lines of the borders"
+            }
+        );
+        let grids = pair(free);
+        let clock = Instant::now();
+        let prior = test(&base, |_| 0, &grids, F_PRIOR, west);
+        println!(
+            "cut test: {:.1} ms a season",
+            1000.0 * clock.elapsed().as_secs_f64() / seasons.len() as f64
+        );
+        print(
+            &format!("record years, f = {F_PRIOR}, grid before the last tie"),
+            &codes,
+            &prior,
+        );
+
+        for (name, wind, pv) in PLANS {
+            // The whole fleet of the plan in the weather of every year.
+            let factor = |year: i32, v: &dyn Fn(&BalanceInput) -> f64, twh: f64| {
+                let of = seasons.iter().filter(|s| s.year == year);
+                let hours: usize = of.clone().map(|s| s.input.load_mw.len()).sum();
+                twh * 1e6 * hours as f64 / 8766.0 / of.map(|s| v(&s.input)).sum::<f64>()
+            };
+            let plan = run(&|year, i| {
+                let (w, p) = (
+                    factor(year, &|i| i.wind_mw.iter().sum(), wind),
+                    factor(year, &|i| i.pv_mw.iter().sum(), pv),
+                );
+                let mut i = i.clone();
+                i.wind_mw.iter_mut().for_each(|x| *x *= w);
+                i.pv_mw.iter_mut().for_each(|x| *x *= p);
+                i
+            });
+            print(
+                &format!("{name}: wind {wind} and PV {pv} TWh, f = {F_PRIOR}, all ties"),
+                &codes,
+                &test(&plan, |_| 1, &grids, F_PRIOR, west),
+            );
+        }
+
+        let hours = |f: f64| -> f64 {
+            let r = test(&base, |_| 0, &grids, f, west);
+            (r[&2019].congested + r[&2020].congested) as f64
+        };
+        let target = RECORD[0].1 + RECORD[1].1;
+        let (mut lo, mut hi) = (0.0, 2.0);
+        for _ in 0..30 {
+            let mid = 0.5 * (lo + hi);
+            if hours(mid) > target {
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+        let fitted = test(&base, |_| 0, &grids, hi, west);
+        print(
+            &format!("record years, fitted f = {hi:.4}"),
+            &codes,
+            &fitted,
+        );
+        for (y, record) in RECORD {
+            let n = fitted[&y].congested as f64;
+            println!(
+                "{y}: {n} hours, record {record}, error {:.0} %",
+                100.0 * (n / record - 1.0)
+            );
+        }
+        let model: Vec<f64> = [2021, 2022]
+            .iter()
+            .flat_map(|y| fitted[y].months)
+            .map(|n| n as f64)
+            .collect();
+        let record: Vec<f64> = RECORD_MONTHS.concat();
+        println!(
+            "months of 2021 and 2022: r = {:.2}",
+            correlation(&model, &record)
         );
     }
-    let model: Vec<f64> = [2021, 2022]
-        .iter()
-        .flat_map(|y| fitted[y].months)
-        .map(|n| n as f64)
-        .collect();
-    let record: Vec<f64> = RECORD_MONTHS.concat();
-    println!(
-        "months of 2021 and 2022: r = {:.2}",
-        correlation(&model, &record)
-    );
 
     let (mut good, mut error) = (0, 0.0);
     for (month, state, record) in BALANCES {
