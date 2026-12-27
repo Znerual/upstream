@@ -27,7 +27,7 @@ The times are whole seasons on a loaded machine; their differences are the load 
 
 **Later merges.** Main 2b6a896e changes the rules and tables of the passenger travel, which is off, and 4b4a9ef0 changes no simulation code. A binary of the merged branch played passive seed 2 again to 2060 in both configurations (131 seasons of the economic model): every column of the season record except the run time equals the campaigns above.
 
-**Merge gate** (`scripts/gate.sh merge --changed-results --economy off --with` the three switches off), `game/chains-6` 860c5742 on main 4b4a9ef0: exit 0. Format, clippy, tests, slow tier, frontend and identity pass, and every resumed run equals the uninterrupted one. With the economic model refused, and on the Ybbs, the branch equals main.
+**Merge gate** (`scripts/gate.sh merge --changed-results --economy off --with` the three switches off), `game/chains-6` 667722de on main 4b4a9ef0: exit 0. Format, clippy, tests, slow tier, frontend and identity pass, and every resumed run equals the uninterrupted one. With the economic model refused, and on the Ybbs, the branch equals main.
 
 **Switched off.** The Austria campaign from 2023 with `firm_network`, `shocks.critical_by_rating` and `shocks.stock_by_materials` set to false resumes identically, and its save is byte-identical to that of main 4b4a9ef0.
 
