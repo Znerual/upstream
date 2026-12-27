@@ -86,6 +86,7 @@ mod travel_api;
 mod trial_api;
 pub mod views;
 mod views_godot;
+mod voters_api;
 pub mod water;
 mod weather_api;
 pub mod weather_links;

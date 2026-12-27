@@ -212,7 +212,8 @@ def settlement(towns: list[dict]) -> list[dict]:
     """Votes of the municipalities by state and size."""
     groups: dict = {}
     for t in towns:
-        size = [n for n, least in SIZES if t["eligible"] >= least][-1]
+        # The capital is one municipality; the ministry lists its districts.
+        size = "large" if t["code"][1] == "9" else [n for n, least in SIZES if t["eligible"] >= least][-1]
         g = groups.setdefault((f"AT-{t['code'][1]}", size), {"valid": 0, "lists": {}})
         g["valid"] += t["valid"]
         for p, v in t["lists"].items():

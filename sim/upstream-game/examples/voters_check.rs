@@ -1,15 +1,18 @@
 //! Estimation and test of the voter model (`docs/modules/politics-voters.md`, section 7):
 //!
-//! `cargo run --release -p upstream-game --example voters_check -- <regions/common> <regions/x> fit|test|fan`
+//! `cargo run --release -p upstream-game --example voters_check -- <regions/common> <regions/x> fit|test|fan|season`
 //!
 //! `fit` prints the values for `voters.toml` from the elections to 2012; `test` compares the frozen values of the table with the later
-//! elections; `fan` prints the range of the next elections of the states.
+//! elections; `fan` prints the range of the next elections of the states; `season` measures the time.
 
 use std::path::Path;
+use std::time::Instant;
 
 use upstream_game::data::Config;
 use upstream_game::economy2::estimate::quantile;
 use upstream_game::rng;
+use upstream_game::state::CountryState;
+use upstream_game::voters;
 use upstream_game::voters::fit::{self, Case};
 use upstream_game::voters::lists;
 use upstream_game::voters::model::{self, CAMPS, JUDGED, N, Params, Shares, chance_deviation};
@@ -19,19 +22,24 @@ type Failure = Box<dyn std::error::Error>;
 /// Last year of the fit.
 const CUT: i32 = 2012;
 const DRAWS: usize = 4000;
+/// Seasons of the measurement of the time.
+const SEASONS: u32 = 200;
 
 fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [common, region, what] = args.as_slice() else {
-        return Err("voters_check <common> <region> fit|test|fan".into());
+        return Err("voters_check <common> <region> fit|test|fan|season".into());
     };
-    let cfg = Config::load(Path::new(common), Path::new(region))?;
+    let mut cfg = Config::load(Path::new(common), Path::new(region))?;
+    if what == "season" {
+        return season(&mut cfg);
+    }
     let v = cfg.voters.as_ref().ok_or("no voters.toml")?;
     match what.as_str() {
         "fit" => estimate(v),
         "test" => test(v),
         "fan" => fan(v),
-        _ => Err("fit|test|fan".into()),
+        _ => Err("fit|test|fan|season".into()),
     }
 }
 
@@ -100,14 +108,14 @@ fn estimate(v: &Voters) -> Result<(), Failure> {
         .iter()
         .filter(|t| (1985..=CUT).contains(&t.0.0))
         .collect();
-    for i in 0..N - 1 {
+    for (i, camp) in CAMPS[..N - 1].iter().enumerate() {
         let s: f64 = tide
             .windows(2)
             .map(|w| (model::ln(w[1].1[i]) - model::ln(w[0].1[i])).powi(2))
             .sum();
         print!(
             "tide {} {:.4}  ",
-            CAMPS[i],
+            camp,
             (s / (tide.len() - 1) as f64).sqrt()
         );
     }
@@ -123,7 +131,7 @@ fn normal(rng: &mut u64) -> f64 {
 /// Sorted draws of the share of every camp.
 fn draws(now: &Shares, sigma: f64, seed: u64) -> Vec<Vec<f64>> {
     let mut rng = seed;
-    let mut out = vec![Vec::with_capacity(DRAWS); N];
+    let mut out: Vec<Vec<f64>> = vec![Vec::new(); N];
     for _ in 0..DRAWS {
         let mut p: Shares = std::array::from_fn(|i| {
             now[i] * (chance_deviation(sigma, now[i]) * normal(&mut rng)).exp()
@@ -324,4 +332,30 @@ fn lead(now: &Shares, sigma: f64, k: usize) -> f64 {
         (0..N).all(|i| p[i] <= p[k])
     });
     first.count() as f64 / DRAWS as f64
+}
+
+/// Time of a season of the model, and of a fan, in a campaign without the economic model.
+fn season(cfg: &mut Config) -> Result<(), Failure> {
+    cfg.voters.as_mut().ok_or("no voters.toml")?.country.enabled = true;
+    let mut st = CountryState::new(cfg, 1);
+    st.start_year = 2023;
+    let start = Instant::now();
+    let mut held = 0;
+    for season in 0..SEASONS {
+        st.season = season + 1;
+        let r = voters::step(cfg, &mut st, season, None).ok_or("off")?;
+        held += r.held.len();
+    }
+    let each = start.elapsed().as_secs_f64() / f64::from(SEASONS);
+    let v = cfg.voters.as_ref().ok_or("off")?;
+    let s = st.voters.as_ref().ok_or("off")?;
+    let start = Instant::now();
+    let fan = v.fan(s, 0, 2023 * 4 + SEASONS as i32);
+    println!(
+        "season {:.3} ms, fan {:.1} ms ({} camps), {held} elections in {SEASONS} seasons",
+        1e3 * each,
+        1e3 * start.elapsed().as_secs_f64(),
+        fan.len()
+    );
+    Ok(())
 }

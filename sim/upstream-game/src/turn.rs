@@ -324,6 +324,9 @@ pub struct TurnResult {
     pub market: Option<crate::market::Report>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub news: Option<crate::news::Report>,
+    /// Support and elections of the voter model (`voters`), a shadow; absent when the game does not run it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voters: Option<crate::voters::Report>,
     /// Large outages of the season (`outage`), written by the adapter; absent, also from the save, without any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outages: Vec<crate::outage::EventReport>,
@@ -436,6 +439,7 @@ pub fn resolve_turn_with(
             economy2: None,
             market: None,
             news: None,
+            voters: None,
             outages: Vec::new(),
             sim_inputs,
             compliance: vec![],
@@ -1035,6 +1039,8 @@ pub fn resolve_turn_with(
         market.as_ref(),
     );
     crate::news::feedback(cfg, &mut st, news.as_ref());
+    // The voter model reads the season and moves nothing, off by default.
+    let voters = crate::voters::step(cfg, &mut st, season, eco2.as_ref());
 
     let sim_inputs = policy::sim_inputs(cfg, &st);
     // Sector order check keeps the arrays honest if the simulation adds sectors.
@@ -1046,6 +1052,7 @@ pub fn resolve_turn_with(
         economy2: eco2,
         market,
         news,
+        voters,
         outages: Vec::new(),
         sim_inputs,
         compliance: check.reports,

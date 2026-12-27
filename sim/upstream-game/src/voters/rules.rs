@@ -425,7 +425,7 @@ impl Voters {
 
     /// Mean of the twelve months before `date` of a yearly series; the last known year stands for later ones.
     fn yearly(&self, date: (i32, u32), f: impl Fn(&Driver) -> Option<f64>) -> Option<f64> {
-        let at = |y: i32| self.drivers.range(..=y).rev().next().and_then(|d| f(d.1));
+        let at = |y: i32| self.drivers.range(..=y).next_back().and_then(|d| f(d.1));
         let w = f64::from(date.1) / 12.0;
         Some(w * at(date.0)? + (1.0 - w) * at(date.0 - 1)?)
     }

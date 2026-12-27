@@ -142,11 +142,9 @@ pub fn effects(p: &Params, i: &Inputs, term: f64) -> Effects {
         x[c(Cause::Economy)][k] += economy * w * term;
     }
     x[c(Cause::Issues)][THIRD] += p.asylum * i.asylum;
-    for k in 0..N {
-        x[c(Cause::Tide)][k] = p.tide * i.tide[k];
-        x[c(Cause::Nation)][k] = p.nation * i.nation[k];
-        x[c(Cause::Return)][k] = p.back * i.distance[k] * term;
-    }
+    x[c(Cause::Tide)] = i.tide.map(|d| p.tide * d);
+    x[c(Cause::Nation)] = i.nation.map(|d| p.nation * d);
+    x[c(Cause::Return)] = i.distance.map(|d| p.back * d * term);
     x
 }
 
