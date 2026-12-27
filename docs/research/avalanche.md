@@ -28,6 +28,8 @@ model result was compared with a record (commit e080d1f), section 11 before the 
 
 - **Danger level on winters never seen** (sections 24 to 26): the same level on 55 % (January to April 2024) and 58 % (2024/25) of the region days. Level 3 is too frequent, and a refit on Tyrol did not cure it.
   Snowfalls of 5 to 20 mm in three days raise the level too often in every state; elevation bands, weather nodes and the border are not the cause.
+- **Display "2 to 3"** (section 27): a law in which small snowfalls count less gained nothing in Tyrol and was given up. Days whose score lies near the limit between 2 and 3 are shown as
+  "2 to 3"; on the winter 2025/26, never seen before, this passed its test: the bulletin lies in the shown range on 64 instead of 58 % of the region days. There was no excess of level 3 in that winter (24 against 25 %), and level 4 was too rare (1.5 against 2.8 %).
 
 ## 1. Test protocol, fixed before the comparison
 
@@ -1665,7 +1667,7 @@ Run once, on 2026-12-27. The ratings of the winter 2025/26 were downloaded after
 | Days at level 4 found; false alarms | 158 of 529 (30 %); 45 % | |
 
 - **There was no excess of level 3 in this winter**: 22.1 against 19.7 % besides Tyrol, and in Tyrol less than in the bulletins (27.0 against 36.1 %). The errors behind it are the same as before: with 5 to 10 mm in three days the model has level 3 or 4 on 58 % and the bulletins on 31 %, below 5 mm 6 against 16 %. In a winter with many days at level 3 without new snow the two errors cancel. The excess is thus a matter of the winter, the errors are not.
-- **Level 4 was too rare, and in one storm it ended too early.** From 17 to 25 February 2026 the bulletins kept 27 to 62 regions at level 4 day after day; the model has 76 on 21 February and 8, 10 and 1 on the last three days. The rule that lets level 4 end with the snowfall (section 22) is wrong in a period with repeated storms.
+- **Level 4 was too rare, and in one storm it ended too early.** From 17 to 25 February 2026 the bulletins kept 27 to 62 regions at level 4 day after day; the model has 76 on 21 February and 8, 10 and 1 on the last three days. The law of section 22 lets level 4 end with the snowfall; that this is the cause was not examined.
 - Step A was given up before this winter was opened, so nothing is known of its variants here, and nothing is to be computed: the winter is spent.
 
 **Decision.** By the protocol the display "2 to 3" enters the game on the present law. The levels themselves do not change. All ratings to April 2026 are spent now; the next unseen winter is 2026/27.

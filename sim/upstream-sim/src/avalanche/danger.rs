@@ -8,6 +8,9 @@
 //!
 //! The highest level may have a logistic law of its own on the same features ([`Extreme`]), a partial proportional odds model (Peterson and Harrell
 //! 1990, J. R. Stat. Soc. C 39, 205): what separates it from the level below need not be what separates the lower levels.
+//!
+//! A level 2 or 3 whose score lies near the limit between them can be shown as "2 to 3" ([`Law::between`]). The half-width of this band is set so that a
+//! fixed share of days is marked, and was tested on a winter never used before (section 27 of the research). It changes no level.
 
 use std::collections::BTreeMap;
 
@@ -56,6 +59,8 @@ pub struct Law {
     pub cuts: Vec<f64>,
     /// Limit and weights of the highest level.
     pub extreme: Option<(f64, [f64; FEATURES.len()])>,
+    /// Half-width of the band around the limit between the levels 2 and 3; 0: no band.
+    band: f64,
 }
 
 impl Law {
@@ -101,7 +106,27 @@ impl Law {
             terms,
             cuts: cuts.to_vec(),
             extreme,
+            band: 0.0,
         })
+    }
+
+    /// The law with a band of this half-width around the limit between the levels 2 and 3. It must end before the neighbouring limits, so that a day
+    /// in it is at level 2 or 3 unless the law of the highest level says otherwise.
+    pub fn with_band(mut self, half_width: f64) -> Result<Self, String> {
+        let Some(&limit) = self.cuts.get(1) else {
+            return Err("a band needs a limit between the levels 2 and 3".into());
+        };
+        let near = |c: &f64| *c != limit && (c - limit).abs() <= half_width;
+        if half_width.is_nan() || half_width < 0.0 || self.cuts.iter().any(near) {
+            return Err("the band must end before the next limit".into());
+        }
+        self.band = half_width;
+        Ok(self)
+    }
+
+    /// Whether a day with this [`Law::score`] and [`Law::level`] is to be shown as "2 to 3".
+    pub fn between(&self, score: f64, level: u8) -> bool {
+        (level == 2 || level == 3) && (score - self.cuts[1]).abs() < self.band
     }
 
     pub fn score(&self, features: &[f64; FEATURES.len()]) -> f64 {
@@ -286,6 +311,36 @@ mod tests {
                 .unwrap_err()
                 .contains("rain_root")
         );
+    }
+
+    #[test]
+    fn days_near_the_limit_between_two_and_three_are_marked() {
+        let f: BTreeMap<String, [f64; 3]> = FEATURES
+            .iter()
+            .map(|n| (n.to_string(), [0.0, 1.0, 0.0]))
+            .collect();
+        let law = Law::new(&f, &[-2.0, 0.0], None).unwrap();
+        assert!(!law.between(0.0, 3));
+        let law = law.with_band(0.5).unwrap();
+        let none = [0.0; FEATURES.len()];
+        let marked = |s: f64| (law.level(s, &none), law.between(s, law.level(s, &none)));
+        assert_eq!(
+            [-2.5, -0.5, -0.4, 0.0, 0.4, 0.5].map(marked),
+            [
+                (1, false),
+                (2, false),
+                (2, true),
+                (3, true),
+                (3, true),
+                (3, false)
+            ]
+        );
+        // The law of the highest level decides first.
+        assert!(!law.between(0.1, 4));
+        for wrong in [2.0, -0.1, f64::NAN] {
+            assert!(law.clone().with_band(wrong).is_err());
+        }
+        assert!(Law::new(&f, &[0.0], None).unwrap().with_band(0.1).is_err());
     }
 
     #[test]

@@ -88,9 +88,31 @@ func run(p_cases) -> void:
 			var why: Dictionary = made.avalanche_why(r, d)
 			_check(_has(words, "No danger level on this day. The simulation gives them from November to April.") == why.is_empty(), "danger: region %d, day %d without a level" % [r, d])
 			if not why.is_empty():
-				_check(_has(words, why["level_name"]) and _has(words, "Likely problem (simulated): %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
+				var near: bool = made.near(r, d)
+				_check(layer.between(r, d) == near and _has(words, DangerPanel.BETWEEN_NAME) == near and _has(words, DangerPanel.BETWEEN), "danger: 2 to 3, region %d, day %d" % [r, d])
+				_check(_has(words, DangerPanel.BETWEEN_NAME if near else why["level_name"]) and _has(words, "Likely problem (simulated): %s" % why["problem_name"]) == (why["level"] > 1), "danger: the level of region %d, day %d" % [r, d])
 				_check(_has(words, DangerPanel.where_text(why)) == (why["level"] > 1), "danger: where, region %d, day %d" % [r, d])
 			_look(layer, "region %d, day %d" % [r, d])
+	# "2 to 3": counted once, on a colour of its own, and gone in a game loaded after the season.
+	for d in MadeLevels.DAYS:
+		var shares: PackedInt32Array = layer.shares(d)
+		_check(Array(shares).reduce(func(a, b): return a + b) == made.regions - layer.levels[d].count(0) and shares[2] == layer.marks[d].count(1), "danger: the shares of day %d" % d)
+	var both: Array = range(MadeLevels.DAYS).filter(func(d): return made.near(0, d))
+	_check(not both.is_empty() and layer.marked_days(0, 2) + layer.marked_days(0, 3) == both.size(), "danger: days at 2 to 3")
+	for r in [0, -1]:
+		layer.select(r)
+		layer.set_day(both[0])
+		await cases._walk(main, "danger, 2 to 3, region %d" % r)
+	var colours: Image = material.get_shader_parameter("find_units").get_image()
+	_check(absf(colours.get_pixel(0, 0).r - 0.55) < 0.01, "danger: the colour of 2 to 3 is %.2f" % colours.get_pixel(0, 0).r)
+	made.loaded = true
+	layer.levels.clear()
+	layer.refresh()
+	_check(not layer.has_marks() and _has(_words(layer), DangerPanel.NO_MARKS) and not _has(_words(layer), DangerPanel.BETWEEN) and not _has(_words(layer), DangerPanel.BETWEEN_KEY), "danger: marks in a loaded game")
+	await cases._walk(main, "danger, loaded game")
+	made.loaded = false
+	layer.levels.clear()
+	layer.refresh()
 	layer.select(1)
 	layer.set_day(MadeLevels.WORST)
 	await cases._walk(main, "danger, bulletin")
@@ -168,13 +190,18 @@ func _figures() -> void:
 			table[cells[1].strip_edges()] = [cells[2].strip_edges(), cells[3].strip_edges()]
 	var same: Array = table.get("Region days with the same level", ["", ""])
 	var high: Array = table.get("Region days at level 4", ["", ""])
-	var lower: Array = table.get("the same, Lower Austria (6 regions); Upper Austria (9)", ["", ""])
 	var unseen: Array = table.get("January to April 2024, never used before: region days with the same level", ["", ""])
 	var found: Array = table.get("January to April 2024: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
 	var later: Array = table.get("Winter 2024/25, never used before: region days with the same level", ["", ""])
 	var later_high: Array = table.get("Winter 2024/25: region days at level 3 or 4", ["", ""])
 	var later_found: Array = table.get("Winter 2024/25: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
-	if "" in [same[0], high[0], high[1], lower[0], lower[1], unseen[0], found[0], found[1], later[0], later_high[0], later_high[1], later_found[0], later_found[1]]:
+	var later_four: Array = table.get("Winter 2024/25: region days at level 4", ["", ""])
+	var last: Array = table.get("Winter 2025/26, never used before: region days with the same level", ["", ""])
+	var last_high: Array = table.get("Winter 2025/26: region days at level 3 or 4", ["", ""])
+	var last_four: Array = table.get("Winter 2025/26: region days at level 4", ["", ""])
+	var last_found: Array = table.get("Winter 2025/26: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
+	var near: Array = table.get("Winter 2025/26: days shown as 2 to 3, and level 2; level 3; another level in the bulletins on them", ["", ""])
+	if "" in [same[0], unseen[0], later[0], last[0], near[0], near[1]] or [high, found, later_high, later_found, later_four, last_high, last_four, last_found].any(func(row): return "" in row):
 		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
 		return
 	var share := "about %.0f %% of days" % float(same[0])
@@ -186,8 +213,12 @@ func _figures() -> void:
 		_check(DangerPanel.UNSEEN_LATER.contains(part), "danger: the details do not say \"%s\"" % part)
 	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
 	_check(rules.count(share) == 4, "danger: the page Why does not say %s" % share)
-	for part in ["on %s of the days" % high[0], "against %s in" % high[1], "to all %s regions of Lower Austria, the bulletin to %s." % [lower[0].get_slice(";", 0), lower[1].get_slice(";", 0)]]:
-		_check(DangerPanel.HIGH_TOO_OFTEN.contains(part), "danger: the details do not say \"%s\"" % part)
+	for part in ["about %.0f %% of the days" % float(last[0]), "on %s of them, against %s in" % last_high, "%s of the %s days at level 4" % last_found]:
+		_check(DangerPanel.UNSEEN_LAST.contains(part), "danger: the details do not say \"%s\"" % part)
+	for part in ["on %s of the days of the regions against %s in" % high, "on %s against %s, and" % later_four, "on %s against %s." % last_four]:
+		_check(DangerPanel.HIGH_SHARE.contains(part), "danger: the details do not say \"%s\"" % part)
+	for part in ["level 2 on %s of" % near[1].get_slice(";", 0), "level 3 on%s and" % near[1].get_slice(";", 1), "another level on%s." % near[1].get_slice(";", 2)]:
+		_check(DangerPanel.BETWEEN.contains(part), "danger: the details do not say \"%s\"" % part)
 
 
 ## The layer reads levels and outlines anew.
@@ -203,7 +234,7 @@ func _forget(layer) -> void:
 ## What the panel says in every state.
 func _look(layer, state: String) -> void:
 	var words := _words(layer)
-	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.UNSEEN, DangerPanel.UNSEEN_LATER, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
+	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.UNSEEN, DangerPanel.UNSEEN_LATER, DangerPanel.UNSEEN_LAST, DangerPanel.HIGH_SHARE, DangerPanel.NO_EFFECT]:
 		_check(_has(words, text), "danger, %s: \"%s\" is missing" % [state, text])
 
 
@@ -244,6 +275,7 @@ class MadeLevels:
 	var summer := false
 	var empty := false
 	var short := false
+	var loaded := false  # from a save, which holds no marks "2 to 3"
 	var release := false
 	var damage := false
 	var grid := Vector2i.ZERO  # the regions are strips of it from west to east; empty: a package without outlines
@@ -328,6 +360,12 @@ class MadeLevels:
 
 	func avalanche_levels(d: int) -> PackedByteArray:
 		return PackedByteArray(range(regions).map(func(r): return _level(r, d)))
+
+	func near(r: int, d: int) -> bool:
+		return _level(r, d) in [2, 3] and (r + d) % 3 == 0
+
+	func avalanche_between(d: int) -> PackedByteArray:
+		return PackedByteArray() if loaded else PackedByteArray(range(regions).map(func(r): return int(near(r, d))))
 
 	func avalanche_why(r: int, d: int) -> Dictionary:
 		var level := _level(r, d)

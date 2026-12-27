@@ -19,6 +19,8 @@ const TOOLTIP := "Simulated danger level of every warning region on a day of the
 const LEVELS := 4
 const TEXELS := 4  # of the areas of the regions, per display cell and side: the outlines are exact to a quarter of a cell
 const BADGE := 8.0  # half the side of a number on the map, px
+const WIDE := 1.7  # width of the badge "2–3" over its height
+const BETWEEN := Color("#ffcc00")  # half way between the colours of 2 and 3, as the ramp of the map gives it
 
 var api  # UpstreamActions, or made-up levels in a check
 var enabled := false
@@ -26,6 +28,7 @@ var day := 0
 var region := -1  # region of the bulletin, -1 for the whole country
 var season := {}  # `avalanche_season`; empty without levels
 var levels: Array[PackedByteArray] = []  # by day, then by region
+var marks: Array[PackedByteArray] = []  # 1 for a level shown as "2 to 3", as `levels`; empty days in a loaded game, whose save does not hold them
 var regions: Array = []
 var links: Array = []  # lines below avalanche paths with their course on the map
 
@@ -158,8 +161,10 @@ func _read(now: Dictionary) -> void:
 	if _outlines == null:
 		_read_outlines()
 	levels.clear()
+	marks.clear()
 	for d in season.get("days", 0):
 		levels.append(api.avalanche_levels(d))
+		marks.append(api.avalanche_between(d))
 	day = highest_day(levels)
 	region = mini(region, regions.size() - 1)
 	var points := PackedVector3Array()
@@ -264,6 +269,31 @@ func level_of(r: int, d: int) -> int:
 	return levels[d][r] if d >= 0 and d < levels.size() and r >= 0 and r < levels[d].size() else 0
 
 
+## The level is shown as "2 to 3".
+func between(r: int, d: int) -> bool:
+	return d >= 0 and d < marks.size() and r >= 0 and r < marks[d].size() and marks[d][r] > 0
+
+
+## The marks "2 to 3" of the season are known: not in a game loaded after it.
+func has_marks() -> bool:
+	return marks.any(func(m): return not m.is_empty())
+
+
+## Days of the season at a level that are shown as "2 to 3".
+func marked_days(r: int, level: int) -> int:
+	return range(levels.size()).filter(func(d): return level_of(r, d) == level and between(r, d)).size()
+
+
+## Regions at 1, 2, "2 to 3", 3 and 4 on a day.
+func shares(d: int) -> PackedInt32Array:
+	var out := PackedInt32Array([0, 0, 0, 0, 0])
+	for r in levels[d].size():
+		var l := levels[d][r]
+		if l > 0:
+			out[2 if between(r, d) else [0, 1, 3, 4][l - 1]] += 1
+	return out
+
+
 func set_day(d: int) -> void:
 	d = clampi(d, 0, maxi(levels.size() - 1, 0))
 	if d != day:
@@ -282,15 +312,16 @@ func _show() -> void:
 	var shown := has_levels()
 	var severity := PackedFloat32Array()
 	for r in regions.size() if _areas != null else _unit_regions:
-		var l := level_of(r, day)
+		var l := 2.5 if between(r, day) else float(level_of(r, day))
 		# The colours of the shader begin at 0.1; 0 stays without colour.
-		severity.append(0.1 + 0.9 * (l - 1) / (LEVELS - 1) if l > 0 else 0.0)
+		severity.append(0.1 + 0.9 * (l - 1.0) / (LEVELS - 1) if l > 0.0 else 0.0)
 	var unknown := PackedByteArray()
 	unknown.resize(severity.size())
 	_views.set_find(severity, unknown, shown, TITLE, Style.DANGER, _area_texture)
 	_outlines.visible = shown
 	_drawing.camera = _camera
 	_drawing.levels = levels[day] if shown else PackedByteArray()
+	_drawing.marks = marks[day] if shown else PackedByteArray()
 	_drawing.selected = region
 	_drawing.links = links
 	_drawing.refresh()
@@ -326,6 +357,7 @@ class Numbers:
 	var camera: Camera3D
 	var points := PackedVector3Array()
 	var levels := PackedByteArray()
+	var marks := PackedByteArray()
 	var links := []
 	var selected := -1
 	var free := Rect2()
@@ -368,17 +400,22 @@ class Numbers:
 			if levels[r] == 0 or not points[r].is_finite() or camera.is_position_behind(points[r]):
 				continue
 			var at := camera.unproject_position(points[r])
-			var box := Rect2(at, Vector2.ZERO).grow(BADGE * (1.4 if r == selected else 1.0))
+			var near: bool = r < marks.size() and marks[r] > 0
+			var half := Vector2(WIDE if near else 1.0, 1.0) * BADGE * (1.4 if r == selected else 1.0)
+			var box := Rect2(at - half, 2.0 * half)
 			if not free.intersects(box) or taken.any(func(t: Rect2): return t.intersects(box)):
 				continue
 			taken.append(box)
-			Map.draw_badge(self, box, levels[r], font, 2.2 if r == selected else 1.0)
+			Map.draw_badge(self, box, levels[r], font, 2.2 if r == selected else 1.0, near)
 
 
-## A danger level: its number on its colour, in a pen outline.
-static func draw_badge(on: CanvasItem, box: Rect2, level: int, font: Font, width := 1.0) -> void:
-	on.draw_rect(box, Style.DANGER[level - 1])
+## A danger level: its number on its colour, in a pen outline; "2–3" on the colours of both.
+static func draw_badge(on: CanvasItem, box: Rect2, level: int, font: Font, width := 1.0, between := false) -> void:
+	on.draw_rect(box, Style.DANGER[1 if between else level - 1])
+	if between:
+		on.draw_rect(Rect2(box.position + Vector2(box.size.x / 2.0, 0.0), box.size * Vector2(0.5, 1.0)), Style.DANGER[2])
 	on.draw_rect(box, Style.INK, false, width)
+	var words := "2–3" if between else str(level)
 	var px := int(box.size.y * 0.8)
-	var extent := font.get_string_size(str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-	on.draw_string(font, box.get_center() + Vector2(-extent.x / 2.0, font.get_ascent(px) - extent.y / 2.0), str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Style.INK)
+	var extent := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+	on.draw_string(font, box.get_center() + Vector2(-extent.x / 2.0, font.get_ascent(px) - extent.y / 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Style.INK)
