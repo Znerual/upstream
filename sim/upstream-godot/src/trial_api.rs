@@ -9,12 +9,11 @@ use std::thread::JoinHandle;
 use godot::classes::Os;
 use godot::prelude::*;
 
-use upstream_game::modes::Prediction;
+use upstream_game::{economy2::effect::Parts, modes::Prediction};
 
 use upstream_sim::observe::{observation::MissingReason, stations::Measurand};
 
-use crate::actions::Action;
-use crate::actions::trial::{self, Outcome, Place, Quantity, Watch};
+use crate::actions::trial::{self, Outcome, Place, Quantity, Subject, Trial, Watch};
 use crate::actions_api::{UpstreamActions, action_of};
 use crate::knowledge_state::relative;
 
@@ -32,8 +31,9 @@ fn open(m: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 }
 
 struct Job {
-    /// The work, and the unit it is for.
-    action: Action,
+    /// The work or law, whether it is played as ordered, and the unit it is for.
+    subject: Subject,
+    ordered: bool,
     here: usize,
     watch: Arc<Watch>,
     shared: Arc<Mutex<Shared>>,
@@ -85,31 +85,20 @@ impl UpstreamActions {
         let job = self.trials.job.as_ref()?;
         let action = action_of(kind, params, self.campaign.as_ref()?.units()).ok()?;
         let s = open(&job.shared);
-        let outcome = s.outcome.as_ref().filter(|_| action == job.action)?;
+        let same = !job.ordered && job.subject == Subject::Work(action);
+        let outcome = s.outcome.as_ref().filter(|_| same)?;
         Some(outcome.predictions(job.here, |q| self.knows(q)))
     }
-}
 
-fn numbers(v: &[f64]) -> PackedFloat64Array {
-    v.iter().copied().collect()
-}
-
-#[godot_api(secondary)]
-impl UpstreamActions {
-    /// Starts the preview of a work, `kind` and `params` as for `quote`; one that runs is stopped. Returns "" or why there is none.
-    /// Neither the campaign nor its save changes.
-    #[func]
-    fn start_trial(&mut self, kind: GString, params: VarDictionary) -> GString {
+    /// Takes the copies and plays them on a thread; "" or why there is no preview.
+    fn launch(&mut self, subject: Subject, ordered: bool) -> GString {
         self.trials.stop();
-        let prepared = self.with(|c, game| {
-            let action = action_of(&kind.to_string(), &params, c.units())?;
-            c.trial(game, &action, trial::COURSES).map(|t| (action, t))
-        });
-        let (action, trial) = match prepared {
+        let trial: Trial = match self.with(|c, game| c.trial_of(game, &subject, trial::COURSES)) {
             Some(Ok(t)) => t,
             Some(Err(e)) => return GString::from(&e),
             None => return "not loaded".into(),
         };
+        let trial = if ordered { trial.as_ordered() } else { trial };
         // -1 or nothing where the system does not tell.
         let free = Os::singleton()
             .get_memory_info()
@@ -136,7 +125,8 @@ impl UpstreamActions {
         match handle {
             Ok(handle) => {
                 self.trials.job = Some(Job {
-                    action,
+                    subject,
+                    ordered,
                     here,
                     watch,
                     shared,
@@ -147,6 +137,42 @@ impl UpstreamActions {
             }
             Err(e) => GString::from(&format!("cannot start the preview: {e}")),
         }
+    }
+}
+
+fn numbers(v: &[f64]) -> PackedFloat64Array {
+    v.iter().copied().collect()
+}
+
+#[godot_api(secondary)]
+impl UpstreamActions {
+    /// Starts the preview of a work, `kind` and `params` as for `quote`; one that runs is stopped. Returns "" or why there is none.
+    /// Neither the campaign nor its save changes. With `as_ordered` true in `params` the work is ordered now and takes its building
+    /// time and cost; else it counts as finished.
+    #[func]
+    fn start_trial(&mut self, kind: GString, params: VarDictionary) -> GString {
+        let ordered = params
+            .get("as_ordered")
+            .and_then(|v| v.try_to::<bool>().ok())
+            .unwrap_or(false);
+        let Some(units) = self.campaign.as_ref().map(|c| c.units()) else {
+            return "not loaded".into();
+        };
+        match action_of(&kind.to_string(), &params, units) {
+            Ok(action) => self.launch(Subject::Work(action), ordered),
+            Err(e) => {
+                self.trials.stop();
+                GString::from(&e)
+            }
+        }
+    }
+
+    /// The same for a law, `level` and `choice` as for `quote_policy`: in force and obeyed from the first day. Rows of the country only.
+    #[func]
+    fn start_law_trial(&mut self, id: GString, level: f64, choice: GString) -> GString {
+        let choice = Some(choice.to_string()).filter(|c| !c.is_empty());
+        let id = id.to_string();
+        self.launch(Subject::Law { id, level, choice }, false)
     }
 
     /// What a planned station would tell about the season just played, `params` as for `quote`: `error`, or `wide` (it serves the
@@ -212,7 +238,9 @@ impl UpstreamActions {
     /// course of the weather is played `courses` (planned), `done` (played), `season` and `year` (first), `seasons`, `capex_meur`,
     /// `build_seasons`, `running_meur_year`, `state` (index into `states` of `economy_places`, -1: none), `rows` and, for a work that
     /// protects a place, `flood` (`years`, `flow_m3s`, `damage_meur` and `people` as `[without, with]`). A row: `id`, `place` ("here",
-    /// "state", "country"), `name`, `unit`, `known` (the player can know the values), `purpose` (the work is built for it), `without` and `with`: one value per course. Empty without a preview.
+    /// "state", "country"), `name`, `unit`, `known` (the player can know the values), `purpose` (the work is built for it), `without` and `with`: one value per course. `law`: it is about a law. `gdp_parts`, only with the economic model: the difference of the output of the
+    /// country, million EUR a year, one value per course: `total` = `capital` (the building itself as public water capital) + `season` (losses of
+    /// the seasons played) + `aftermath` (lasting losses of floods and shortages) + `other`. Empty without a preview.
     #[func]
     fn trial_state(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -266,6 +294,18 @@ impl UpstreamActions {
             rows.push(&x);
         }
         d.set("rows", &rows);
+        d.set("law", matches!(j.subject, Subject::Law { .. }));
+        if !o.gdp_parts.is_empty() {
+            let means: Vec<Parts> = o.gdp_parts.iter().map(|c| Parts::mean(c)).collect();
+            let of = |f: fn(&Parts) -> f64| means.iter().map(f).collect::<PackedFloat64Array>();
+            let mut x = VarDictionary::new();
+            x.set("total", &of(|p| p.total));
+            x.set("capital", &of(|p| p.capital));
+            x.set("season", &of(|p| p.season));
+            x.set("aftermath", &of(|p| p.aftermath));
+            x.set("other", &of(|p| p.other));
+            d.set("gdp_parts", &x);
+        }
         if let Some(f) = &o.design_flood {
             let mut x = VarDictionary::new();
             x.set("years", f.years);
