@@ -54,9 +54,6 @@ pub struct Passengers {
     pub matrix: Matrix,
     /// Year, real price of fuel, real fares, passenger train-km; against the base year.
     pub history: Vec<(f64, [f64; 3])>,
-    /// After-effect of the pandemic by year: public transport against the base year at equal people, trains, fares and income. Recorded as a
-    /// shock (`docs/research/klimaticket.md`, section 14.3); the first and the last year hold beyond the ends, none is 1.
-    pub after: Vec<(i32, f64)>,
     /// State of every node, 0 for none.
     state: Vec<u32>,
     /// Generalised cost of every cell in the base year, and persons a day on every line.
@@ -150,14 +147,6 @@ pub struct State {
     state_tickets: Vec<tickets::Parts>,
 }
 
-fn none_left() -> f64 {
-    1.0
-}
-
-fn is_one(x: &f64) -> bool {
-    *x == 1.0
-}
-
 /// What moves the amount of travel in a season, apart from the times of the lines.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Drivers {
@@ -167,9 +156,6 @@ struct Drivers {
     income: f64,
     prices: Prices,
     trains: f64,
-    /// [`Passengers::after`]; absent from the save where it is 1.
-    #[serde(default = "none_left", skip_serializing_if = "is_one")]
-    after: f64,
     /// The results: [`Report::trips`] and [`Report::km`].
     trips: [f64; 3],
     km: [f64; 3],
@@ -268,14 +254,7 @@ impl Passengers {
         let state = graph.nodes.iter().map(|n| n.state).collect();
         let tickets = Tickets::parse(&rules.tickets, || read(&own, "tickets.csv"), &t)?;
         let states = StateTickets::parse(&rules, tickets.as_ref(), |name| read(&own, name))?;
-        let mut p =
-            Self::with_state_tickets(rules, network, matrix, history, state, tickets, states)?;
-        // A package from before the column has none.
-        if let Ok(after) = t.numbers("after") {
-            let years = p.history.iter().map(|h| h.0 as i32);
-            p.after = years.zip(after).collect();
-        }
-        Ok(p)
+        Self::with_state_tickets(rules, network, matrix, history, state, tickets, states)
     }
 
     pub fn new(
@@ -322,7 +301,6 @@ impl Passengers {
             network,
             matrix,
             history,
-            after: Vec::new(),
             state,
             tickets,
             state_tickets,
@@ -475,13 +453,6 @@ impl Passengers {
             },
             at(2),
         )
-    }
-
-    /// [`Passengers::after`] of a year.
-    fn after(&self, year: i32) -> f64 {
-        let n = self.after.partition_point(|a| a.0 <= year);
-        let at = self.after.get(n.saturating_sub(1));
-        at.map_or(1.0, |a| a.1)
     }
 
     /// Times of the lines with their load against those of the base year.
@@ -650,13 +621,12 @@ impl Passengers {
         }
     }
 
-    /// Trips of the cells with the people, jobs, income and after-effect of the pandemic of a time, at the costs of the base year.
+    /// Trips of the cells with the people, jobs and income of a time, at the costs of the base year.
     fn grown(
         &self,
         people: &dyn Fn(u32) -> f64,
         jobs: &dyn Fn(u32) -> f64,
         income: f64,
-        after: f64,
     ) -> Vec<[f64; 3]> {
         let people: Vec<f64> = self.state.iter().map(|c| people(*c)).collect();
         let jobs: Vec<f64> = self.state.iter().map(|c| jobs(*c)).collect();
@@ -665,11 +635,7 @@ impl Passengers {
             .map(|c| {
                 let ends = self.matrix.pairs[c.pair];
                 let f = demand::growth(c, ends, &people, &jobs, income, &self.rules.demand);
-                [
-                    c.trips[CAR] * f,
-                    c.trips[TRAIN] * f * after,
-                    c.trips[TRANSIT] * f * after,
-                ]
+                c.trips.map(|t| t * f)
             })
             .collect()
     }
@@ -714,7 +680,7 @@ impl Passengers {
             }
         });
         let base = self.uses(&self.base_load, 1.0, 1.0, 1.0);
-        let grown = self.grown(x.people, x.jobs, x.income, self.after(x.year));
+        let grown = self.grown(x.people, x.jobs, x.income);
         let mut felt = s.felt.clone();
         let mut out = None;
         let mut last = felt.clone();

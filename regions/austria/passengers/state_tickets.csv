@@ -19,12 +19,12 @@ state,year,season,price,nominal,status,source
 3,2025,3,415.9,533.0,published,"VOR Region, 1 September 2025 (press)"
 3,2026,0,404.1,533.0,published,"VOR Region, 1 September 2025 (press)"
 3,2026,3,418.5,552.0,published,"VOR Region, 1 September 2026 (press)"
-4,2022,0,422.3,471.4,published,"October 2021, mean of the variants (state of Upper Austria)"
-4,2023,0,392.1,471.4,published,"October 2021, mean of the variants (state of Upper Austria)"
-4,2023,1,349.3,419.9,published,"1 March 2023, mean of the variants (state of Upper Austria)"
-4,2024,0,339.4,419.9,published,"1 March 2023, mean of the variants (state of Upper Austria)"
-4,2025,0,352.9,452.2,published,"1 January 2025, mean of the variants, all variants +7.7 % (OOeVV)"
-4,2026,0,407.0,536.8,published,"1 January 2026, mean of the variants, all variants +18.71 % (OOeVV)"
+4,2022,0,622.7,695.0,published,"With the city zones, October 2021 (Court of Audit 2025/38)"
+4,2023,0,578.1,695.0,published,"With the city zones, October 2021 (Court of Audit 2025/38)"
+4,2023,1,457.5,550.0,published,1 March 2023 (Court of Audit 2025/38)
+4,2024,0,444.5,550.0,published,1 March 2023 (Court of Audit 2025/38)
+4,2025,0,461.9,592.0,published,1 January 2025 (OOeVV)
+4,2026,0,533.0,703.0,published,1 January 2026 (OOeVV)
 5,2022,0,327.0,365.0,published,January 2022 (Court of Audit 2025/38)
 5,2023,0,303.6,365.0,published,January 2022 (Court of Audit 2025/38)
 5,2024,0,295.0,365.0,published,January 2022 (Court of Audit 2025/38)
