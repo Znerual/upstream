@@ -1204,7 +1204,9 @@ impl Landscape {
                     // The farms draw from their own wells: no loss in the pipes of the town.
                     d.public = false;
                     // A quota cuts the volume of the year; the pumps may run at their full rate until then.
-                    d.permit_m3d = left.get(u).copied().flatten();
+                    if let Some(l) = left.get(u) {
+                        d.permit_m3d = *l;
+                    }
                 }
                 // Fields without wells depend on the river: the wells give the share of today's
                 // water that belongs to the fields they stand on.

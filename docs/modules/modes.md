@@ -171,27 +171,29 @@ conditions and the packages it is balanced for. An objective takes a quantity (`
 first year that count, and a direction. The threshold is set per package. The scenario is won when every
 objective is met at the end. The format names no place, so another region writes its own file.
 
-The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-27; the thresholds were set on 2026-12-22 between the
-two runs and have not been changed). The scripted floods in Austria stay 66 to 117 million EUR below the target over seeds 1 to 3:
+The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-28 after the second round of the irrigation; the thresholds lie
+between the two runs). The scripted floods in Austria stay 72 to 123 million EUR below the target over seeds 1 to 3:
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 94.1 % | 94.2 % |
-| | | ecology index | 0.534 | 0.541 | 0.574 |
-| | | debt, share of the GDP, at most | 0.32 % | 0.53 % | 0.25 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 94.7 % | 94.6 % |
+| | | ecology index | 0.553 | 0.541 | 0.574 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.52 % | 0.24 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.680 | 0.617 | 0.725 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.536 | 0.596 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.537 | 0.597 |
 | | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.733 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,632 | 5,230 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,624 | 5,224 |
 | | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,475 | 21 |
-| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 100 % | 100 % |
-| | Greimpersdorf | demand delivered, worst summer | 75 % | 100 % | 100 % |
-| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 100 % | 100 % |
-| | | ecology index | 0.538 | 0.540 | 0.554 |
-| | Greimpersdorf | demand delivered, mean summer | 85 % | 100 % | 100 % |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 99 % | 99.8 % | 99.9 % |
+| | | ecology index | 0.545 | 0.539 | 0.551 |
+| | Greimpersdorf | demand delivered, worst summer | 99 % | 100 % | 100 % |
+| | | ecology index | 0.635 | 0.617 | 0.652 |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 99 % | 99.9 % | 100 % |
+| | | ecology index | 0.547 | 0.540 | 0.554 |
+| | Greimpersdorf | demand delivered, mean summer | 99 % | 100 % | 100 % |
 | | | ecology index | 0.680 | 0.617 | 0.742 |
 | The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 100 % | 100 % |
 | | | standing abroad, mean | 45 | 37.9 | 49.6 |
@@ -201,9 +203,10 @@ Every scenario but the last also limits the debt, which the scripted runs keep. 
 (`laws,floods`), the last of the ice adds climate policy. On the Ybbs the river targets need the reconnected floodplain:
 fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 
-Since the irrigation by district (entry 2026-12-27-18) the delivery objectives are met without any decision. The scripted run meets every target
-with each of the seeds 1 to 3, but the passive run now **wins** "The summer of 2003" on Austria and Greimpersdorf and "The dry years" on Austria.
-In "The last of the ice" only the standing decides. The targets wait for the owner (entry 2026-12-27-22).
+Since the irrigation by district (entry 2026-12-27-18) the towns get their water without any decision, so a passive run won "The summer of 2003" on both packages and "The dry
+years" on Austria. Since 2026-12-28 an ecology target in the middle between the two runs decides there. The targets for delivered water rose to 99 %: they
+do not separate the two runs, they keep the player from saving the rivers at the cost of the taps. The scripted run meets every target with each of the seeds 1 to 3, the passive run
+misses at least one of every scenario (entry 2026-12-28-01).
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).
