@@ -1594,3 +1594,41 @@ A failed criterion fails the step; without a failure, one that could not be judg
 ### After the test
 
 If a step passes, it goes into the game: the law into the region table, the band into the danger view, both for display only, with the proof that campaigns stay identical. If not, the present law and the single level stay, the result is documented as it is, and only the sentence of the panel on level 4 is corrected to what the winter 2024/25 found.
+
+### Result of step 0: the snowfall is not the cause
+
+Run on 2026-12-27 after the protocol was committed (6c3c5472). 108 stations of GeoSphere Austria have a cell of the model, 49 places are left after joining stations at the same place; 725 winter days for most. The day of the station is moved by one day (correlation of the daily values 0.60 against 0.49).
+
+| | Result | Stops at | |
+|---|---|---|---|
+| S1 Station snowfall for each mm of the model, 5 to 20 mm in three days: false days; right days at level 3 or 4 | 0.98 (1,549 station days); 1.01 (1,582); ratio 0.97 | below 0.5 | does not stop |
+| S2 Bias of the snowfall and excess, 49 stations | rank correlation 0.17 (90 % range -0.06 to 0.39) | 0.5 | does not stop |
+| S3 Distance to the nearest station and excess, 140 regions | 0.07 (-0.08 to 0.21) | 0.5 | does not stop |
+
+- In the quarter with the largest excess the bias is 1.30 against 1.16 at the other stations, the nearest station lies 7.9 against 7.7 km away, and 7.1 against 7.6 stations lie within 20 km. None comes near the 0.3 from which a limit would have to be named.
+- The false days at small snowfalls are real snowfalls: the stations measured as much as the model gives, and as much as on the right days.
+- Measured snowfall separates the levels no better: the bulletin has level 3 or 4 on 32 % of the station days with 5 to 10 mm measured and 42 % with 10 to 20 mm, against 34 and 50 % by the snowfall of the model.
+- *Limits.* Stations in valleys and above are set against a cell of 500 m of height, so the bias of a single station says little (0.5 to 2.9). The stations of the hydrographic service are missing. Lower Austria has one station, Upper Austria two.
+
+### Result of the choice: step A is given up without a test
+
+Tyrol, winters 2021/22 to 2024/25 left out in turn, 21,600 region days:
+
+| | Same level | Level 3 or 4 (bulletin 27.3 %) | Missed days below 5 mm | False days at 5 to 20 mm |
+|---|---|---|---|---|
+| Present law | **55.26 %** | 34.7 % | 1,762 | 2,346 |
+| L1, threshold | 54.46 % | 33.4 % | 1,768 (+0 %) | 2,090 (-11 %) |
+| L2, and dry terms | 54.40 % | 33.6 % | 1,829 (+4 %) | 2,266 (-3 %) |
+| L3, from 2005/06 | 54.14 % | 33.1 % | 1,842 (+5 %) | 2,150 (-8 %) |
+| L4, from 2011/12 | 54.14 % | 32.9 % | 1,869 (+6 %) | 2,191 (-7 %) |
+| Asked for | 56.26 % | | at most 1,410 | at most 1,877 |
+
+**No variant gains; every one loses 0.8 to 1.1 points of the same level, and none meets a single condition.** L1 and L2 are better than the present law in one winter each (2021/22 by 2.3 and 2.1 points; L2 in 2024/25 by 0.1), and worse in the others. The dry terms do not find the days at level 3 without new snow: the missed days rise.
+
+Checked after the choice, without effect on it: the present terms fitted again by the same code reach 55.22 %, so the loss comes from the terms and not from the fit. Inside the fit, too, the variants agree less often than the present law (59.2 to 59.7 against 60.7 %), also on the days below 5 mm. So the first millimetres carry information in the fit years that a threshold throws away. With the roots of the present law the step is steep, without them the order of the days gets worse.
+
+**Reading.** Proposal 1 of section 26 is answered: a law of this kind on these 21 features does not cure the excess. What tells a day at level 2 from one at level 3 after 10 mm of snow is not in the features in this form.
+
+### Freeze for step D, before any rating of 2025/26
+
+`docs/research/avalanche-2026/laws.json`, SHA-256 `a74d0f33aa9e365ad868038f566f0d4dc808213c9f00526c8618805592bfbd76`: the present law and its half-width **0.495516** (22 % of the region days of Tyrol, 2021/22 to 2024/25). Features of the model, SHA-256 `c677d68ef610654da5df6f8d0cda8267fa4ad4f7025f0c615c5747605266840a`. The script with the criteria is `pipeline/avalanche_band.py`; it stops when a hash differs. Only the hash of the ratings is entered after the download. A rehearsal of the script on the spent winter 2024/25 passes, with D3 at 81.2 % and D4 at 4.9 points (3.9 in 90 % of the samples); it is no test, because the thresholds were set with that winter known. Besides Tyrol D3 would fail there (76.6 %).
