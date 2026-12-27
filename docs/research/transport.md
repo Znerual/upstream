@@ -1161,3 +1161,24 @@ Floods stay out: no new record tests them.
 ### Part C, does a work pay? (a calculation, no rule)
 
 For the sections with a published cost: avoided closures times closed days, traffic and detour time, with the freight and the repair, against 30 equal payments at 3 %; and the cost-benefit figures of real projects. If works do not pay, the game has to value what they are built for, the safety of travellers and places that are not cut off, with a source for the value.
+
+### Freeze, before the test half and the even roads
+
+**Changes after the protocol, all from the fit half; no limit of a rule was changed.**
+
+1. **Works that do not shield the road are left out**, by words in the remarks: alarms by geophone or radar, and rock bolts, scaling and ice nets without a dam, fence, gallery or tunnel. On the fit half they are 18 works with 15 closures after them against 6 expected: an alarm saves people and closes the road all the same. Works without words count.
+2. **A section does not keep its rate for ever.** With the model of the protocol, never secured sections of the fit half with a closure before had 0.77 of the expected closures later: rule A4 would have failed, and works would have looked better than they are. One more number, `stay`, is the chance that a section keeps its rate; else it draws a new one. Fitted on never secured sections of the fit half only.
+3. An error of loading was repaired before any of these numbers: at first only 422 of 2,999 sections were read.
+
+| Frozen | Value | From |
+|---|---|---|
+| Gamma distribution of the rates: shape, rate | 0.216, 4.96 | 2,553 never secured sections, those of the fit half |
+| `stay` | 0.704 | the same |
+| **`e`**, closures that a work takes away | **0.40** | 140 works of the fit half: 74 closures before, 41.4 expected after, 25 seen |
+| Mean days of a closure | 2.79 | 1,293 dated closures |
+| `T`, snowfall of three days that closes a state road | 80 mm | odd roads of Vorarlberg: 57 closures against 56 on 19 stretches |
+
+The six rules of part A hold on the fit half (A2 with a chance of 0.03, A4 0.98, A5 1.10, A6 0.73). **Seen of part B:** the whole map, because one page shows odd and even roads together. All stretches of the L 197 lie in one unit and have classes from 1 to 14, which a rule by unit cannot tell apart; the
+rules stay as they are. Stretches with a marker count as exposed. Even roads: L 28, L 88, L 90, L 94, L 188, L 192, L 198 and L 200, and twelve stretches of the L 188, L 190 and L 200 below mapped paths without a marker.
+
+Checksums of the scripts and numbers (`data/logs/transport-works-2/`, first 16 digits): `effect.py` 2fdc368270b262b3, `test.py` b2a37bad72af7bf4, `partb.py` 3eb8c78600407945, `stretches.py` b9c6e90f7f55cf73, `lib.py` baf6b9037454e6be, `frozen.json` b62d0a068fb353a6.
