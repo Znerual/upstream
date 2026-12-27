@@ -636,3 +636,56 @@ Out: Greece (closed network), Hungary (no person-km), Belgium and Poland (series
 | Answers 3707/AB and 6816/AB to Parliament | tickets in force | facts |
 | Balcombe et al. 2004 (TRL593); Paulley et al. 2006; Litman (VTPI); Wallimann 2024; Ariadne fact check of the Deutschlandticket 2025; VDV market research 2022; Destatis 2022; Sommer and Bieland 2018 (Vienna); Cats et al. (Tallinn) | size to expect | facts |
 | Unireso reports 2014 to 2016 (Geneva); press on Prague and Graz; VDV (Deutschlandticket) | V1 to V4 | facts, terms not stated |
+
+### 14.7 Fits, two changes of the protocol, and predictions (written before any outcome of V1 to V4 and V7 is read)
+
+**Holders, the three variants of 14.3.** Error with each group left out: A 0.157, B 0.120, C 0.261. By the rule B wins. But none of the three can pass the known figures V5 and V6: A and B miss the holders of the nation by 27 to 33 % in 2026 (one `S` cannot serve a ticket at 1,000 EUR and one at 400 EUR), and B and C miss Carinthia or Upper Austria by more than 25 %.
+
+**Change 1: four more variants, tried after the protocol.** They use only development data, but they were built with the misses in sight, so V5 and V6 are weak evidence from here on: they say that the form *can* hold the figures. V1 to V3 are not touched by this.
+
+| | Difference | Error left out |
+|---|---|---|
+| D | reach, and two `S` | 0.135 |
+| E | D, with a jump at the start only where nothing was sold before | 0.143 |
+| F | D with `S` of the nation held at 2.99 (from the former spending of the buyers, section 11.2); the national holders spread over those who want a ticket of the state, instead of being the first of them | 0.123 |
+| **G** | F, and tickets are given up only while more people hold one than want one | 0.111, with change 2 **0.092** |
+
+**Change 2: price of Upper Austria.** The table held the dearest variant (695, then 550 EUR). The state published on 15 June 2022 that 68 % had bought the variant without the city zones, whose price stayed at 365 EUR, 28 % the one with Linz (621, then 495 EUR), and over 500 persons the dearest. The table now holds the mean of the variants (448.5, 407.8, 439.1 and 521.3 EUR). The change was looked for because the state missed V5 (-20 % for 2023). It is an error of the input, and with it B has 0.136. Without it G fails V5 by this one value.
+
+**Frozen: G.** `S` 2.99 for the nation and 0.493 for the states, `K` 2.825, `first` 0.498, `join` 0.163. All 16 values of V5 lie within 15 % (largest: Upper Austria 2023 -13.8 %, Carinthia 2023 +12.7 %), those of the nation within 5.5 %. `S` and `K` are not well separated: `S` 0.46 to 0.55 and `K` 2.8 to 3.4 when a group is left out.
+
+**Travel.** 216 windows of 25 countries: `E` = **0.489** [0.21, 0.75], trend -0.10 % a year [-0.76, +0.65], so no trend is used. After-effect of the pandemic on the ten donors, quartiles and median against 2019:
+
+| | 2020 | 2021 | 2022 | 2023 | 2024 |
+|---|---|---|---|---|---|
+| Median | 0.613 | 0.630 | 0.846 | 0.910 | **0.941** |
+| Quartiles | 0.571, 0.648 | 0.539, 0.656 | 0.801, 0.926 | 0.883, 0.948 | 0.918, 0.976 |
+
+In 2024 it was 0.991 without the donors' own incomes and fares.
+
+**Predictions, holders.** Reach: Geneva 0.435 (public transport 15.4 % of the trips, microcensus 2010), Prague 1 (more than 35 %), Germany 0.28 (10 %, MiD 2023), Graz 0.56 (about 20 %). Adults as in Austria.
+
+| | Prediction | Passed if the record is in |
+|---|---|---|
+| V1 Geneva, passes for adults sold | 2015 +23 %, 2016 +45 %; **mean +34 %** | +17 to +68 % |
+| V2 Prague, coupons in the window after the cut | **+52 %** | +26 to +104 % |
+| V3 Deutschlandticket, users 2025 against 2024 | **+19 %**, nearly all of it the build-up that goes on; the rise alone -0.3 % | +9.5 to +38 % |
+| V4 Graz, end of 2015 | +195 % of 11,000; +167 % of 14,000 | information |
+
+V3 is the test of the slow build-up more than of the price: the model starts empty in May 2023. I expect that it is hard to pass.
+
+**Predictions, V7** (elementary law of 14.4):
+
+| Event | Real fare | Predicted effect | | Event 2019 to 2024 | Real fare | Predicted effect |
+|---|---|---|---|---|---|---|
+| Slovakia 2014 to 2016 | -16 % | +5.7 % | | Ireland | -31 % | +11.7 % |
+| Croatia 2014 to 2017 | -19 % | +6.9 % | | Spain | -23 % | +8.5 % |
+| Finland 2015 to 2018 | -17 % | +6.1 % | | Slovenia | -45 % | +17.5 % |
+| Czechia 2017 to 2019 | -13 % | +4.6 % | | Luxembourg | -38 % | +14.5 % |
+| Portugal 2018 to 2019 | -6 % | +2.0 % | | Croatia | -20 % | +7.4 % |
+| | | | | Bulgaria | -16 % | +5.7 % |
+| | | | | Estonia | -9 % | +3.2 % |
+| | | | | Latvia | -13 % | +4.7 % |
+| | | | | Portugal | -13 % | +4.6 % |
+
+The slope is taken through zero. Programs and logs: `data/logs/mobility/ticket3/holders/` and `panel/` (not in the repository).

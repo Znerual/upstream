@@ -101,6 +101,13 @@ VOR = [
     [2025, 3, 533.0, "published", "VOR Region, 1 September 2025 (press)"],
     [2026, 3, 552.0, "published", "VOR Region, 1 September 2026 (press)"],
 ]
+
+
+def upper_austria(*prices: float) -> float:
+    """Mean price of the tickets sold: without city zones, with Linz, with Wels or Steyr, with all; shares of 15 June 2022 (state of Upper Austria)."""
+    return round(sum(p * share for p, share in zip(prices, (0.68, 0.28, 0.015, 0.025), strict=True)), 1)
+
+
 STATE_TICKET_STEPS = {
     1: VOR,
     2: [
@@ -110,11 +117,12 @@ STATE_TICKET_STEPS = {
         [2026, 2, 449.0, "published", "1 July 2026 (press)"],
     ],
     3: VOR,
+    # Mean of the variants: the counts of the tickets hold all of them, and in 2023 only those with a city became cheaper.
     4: [
-        [2022, 0, 695.0, "published", "With the city zones, October 2021 (Court of Audit 2025/38)"],
-        [2023, 1, 550.0, "published", "1 March 2023 (Court of Audit 2025/38)"],
-        [2025, 0, 592.0, "published", "1 January 2025 (OOeVV)"],
-        [2026, 0, 703.0, "published", "1 January 2026 (OOeVV)"],
+        [2022, 0, upper_austria(365, 621, 604, 695), "published", "October 2021, mean of the variants (state of Upper Austria)"],
+        [2023, 1, upper_austria(365, 495, 480, 550), "published", "1 March 2023, mean of the variants (state of Upper Austria)"],
+        [2025, 0, 439.1, "published", "1 January 2025, mean of the variants, all variants +7.7 % (OOeVV)"],
+        [2026, 0, 521.3, "published", "1 January 2026, mean of the variants, all variants +18.71 % (OOeVV)"],
     ],
     5: [
         [2022, 0, 365.0, "published", "January 2022 (Court of Audit 2025/38)"],
