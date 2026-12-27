@@ -150,7 +150,7 @@ LINE = [
 ]
 COUNTRY = ["mean_t3", "mean_t15", "mean_t30", "mean_snow_3d"]
 # More of these never lowers the danger or the rate.
-RISING = set(["new_snow", "snow_3d", "snow_7d", "snow_10d", "snow_15d", "drift", "drift_3d", "natural_share", "skier_share", "t3", "t15", "t30"])
+RISING = {"new_snow", "snow_3d", "snow_7d", "snow_10d", "snow_15d", "drift", "drift_3d", "natural_share", "skier_share", "t3", "t15", "t30"}
 RISING |= {f"near_{k}" for k in RISING} | set(COUNTRY)
 STORM = 5
 QUIET = 3  # days without a second damage in a unit
