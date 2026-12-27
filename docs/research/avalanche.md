@@ -1495,7 +1495,7 @@ Recommended order: 3 and 1 side by side, 2 only if the evidence for 1 is missing
 
 ## 27. A law for level 3 with less weight on small snowfalls, and the display "2 to 3": protocol, fixed before any fit
 
-Status: protocol of 2026-12-27, committed before any fit. The coordinator decided on the proposals of section 26: 1 and 3 together, 2 is not pursued and nothing is sent.
+Status: done on 2026-12-27. **Step A was given up at the choice, so the law does not change. Step D passed all six criteria: the display "2 to 3" goes into the game.** Protocol committed before any fit (6c3c5472), freeze before the ratings were downloaded (e88cd3c2). The coordinator decided on the proposals of section 26: 1 and 3 together, 2 is not pursued and nothing is sent.
 
 ### What was looked at before this protocol
 
@@ -1632,3 +1632,40 @@ Checked after the choice, without effect on it: the present terms fitted again b
 ### Freeze for step D, before any rating of 2025/26
 
 `docs/research/avalanche-2026/laws.json`, SHA-256 `a74d0f33aa9e365ad868038f566f0d4dc808213c9f00526c8618805592bfbd76`: the present law and its half-width **0.495516** (22 % of the region days of Tyrol, 2021/22 to 2024/25). Features of the model, SHA-256 `c677d68ef610654da5df6f8d0cda8267fa4ad4f7025f0c615c5747605266840a`. The script with the criteria is `pipeline/avalanche_band.py`; it stops when a hash differs. Only the hash of the ratings is entered after the download. A rehearsal of the script on the spent winter 2024/25 passes, with D3 at 81.2 % and D4 at 4.9 points (3.9 in 90 % of the samples); it is no test, because the thresholds were set with that winter known. Besides Tyrol D3 would fail there (76.6 %).
+
+### Result of step D: passed
+
+Run once, on 2026-12-27. The ratings of the winter 2025/26 were downloaded after the freeze commit e88cd3c2: 181 of 181 files, hash `ed24b010c2971ec38e0285ae7197fbe08d6036736cc818e310ecf5c546beab3c`, committed (873b652b) before the comparison.
+
+*Count without the model:* 18,890 region days with a rating on 157 days, 4,721 of them at level 3 or 4 on 90 days (5,000, 500 and 20 required), 529 at level 4 on 20 days. So the step is judged, and level 4 may be quoted as shares. The present law gives the levels of the model on all 25,340 region days.
+
+| Step D, half-width 0.495516 | Result | Asked for | |
+|---|---|---|---|
+| D1 Region days marked | 16.3 % (3,078) | 5 to 25 % | met |
+| D2 False days among the marked | 43.1 % (705 of 1,636) | at least a third | met |
+| D3 Bulletin 2 or 3 on the marked days | 86.2 % (2,653) | at least 80 % | met |
+| D4 Bulletin inside the shown range against the single level | 64.4 against 58.2 %, **6.2 points more**; 4.9 in 90 % of the samples | 4; 3 points | met |
+| D5 Single level right: marked; other days | 48.3; 60.1 % | at least 5 points less | met |
+| D6 Bulletin 2; 3 on the marked days | 53.9; 32.3 % | at least 10 % each | met |
+
+**What it says, and what not**
+
+- The mark finds days on which the single level is less certain, and there the bulletin has 2 more often than 3 (54 and 32 %). On 14 % of them it has neither, nearly always level 1.
+- The marked days hold 31.6 % of the missed days (595 of 1,883). **More than half of the wrong days between 2 and 3 are not marked.** The band says "near the limit", not "all other days are certain".
+- *By state, no criterion:* the bulletin has 2 or 3 on 91 % of the marked days in Tyrol, 98 % in Vorarlberg, 89 % in Carinthia, 80 % in Salzburg, 77 % in Styria, 69 % in Upper Austria (104 days) and 52 % in Lower Austria (33 days). All states besides Tyrol together have 83 %. So the display is weaker in the north and east. By month it is weakest in December (63 %).
+
+*The present law on this winter, no criterion*
+
+| | Model | Bulletins |
+|---|---|---|
+| Same level | 58.2 % (10,989) | |
+| At most one level apart | 98.1 % | |
+| Level 3 or 4 | 23.7 % | 25.0 % |
+| Level 4 | 1.5 % (287) | 2.8 % (529) |
+| Days at level 4 found; false alarms | 158 of 529 (30 %); 45 % | |
+
+- **There was no excess of level 3 in this winter**: 22.1 against 19.7 % besides Tyrol, and in Tyrol less than in the bulletins (27.0 against 36.1 %). The errors behind it are the same as before: with 5 to 10 mm in three days the model has level 3 or 4 on 58 % and the bulletins on 31 %, below 5 mm 6 against 16 %. In a winter with many days at level 3 without new snow the two errors cancel. The excess is thus a matter of the winter, the errors are not.
+- **Level 4 was too rare, and in one storm it ended too early.** From 17 to 25 February 2026 the bulletins kept 27 to 62 regions at level 4 day after day; the model has 76 on 21 February and 8, 10 and 1 on the last three days. The rule that lets level 4 end with the snowfall (section 22) is wrong in a period with repeated storms.
+- Step A was given up before this winter was opened, so nothing is known of its variants here, and nothing is to be computed: the winter is spent.
+
+**Decision.** By the protocol the display "2 to 3" enters the game on the present law. The levels themselves do not change. All ratings to April 2026 are spent now; the next unseen winter is 2026/27.
