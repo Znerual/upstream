@@ -106,7 +106,7 @@ func _without_model() -> void:
 	_new_game(refused)
 	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0), api.economy_transport(), api.economy_transport_detours(), api.economy_travel(), api.economy_travel_lines(), api.economy_travel_change()]:
 		_check(d.is_empty(), "off: a figure without the model")
-	_check(not api.market_on() and api.market_season().is_empty() and api.news_items().is_empty(), "off: a share market or news")
+	_check(not api.market_on() and api.market_season().is_empty() and api.market_news(0).is_empty() and api.news_items().is_empty(), "off: a share market or news")
 	_check(api.economy_unit_states().is_empty(), "off: states without the model")
 	_check(not _entry().visible, "off: the entry shows")
 	_check(not api.economy_travel_on(), "off: the travel of persons")
@@ -222,7 +222,8 @@ func _market(economy, panels) -> void:
 				for t in 50:
 					h.append(0.0 if failed and t > 40 else 100.0 + 5.0 * k * sin(t / 5.0))
 				firms.append({"name": "Musterwerk %d GmbH" % k, "fictional": k > 6, "label": "(simulated)", "industry": "Chemicals", "state": "Tirol",
-					"financial": k == 1, "index": h[-1], "failed": failed, "from": 2026.0, "history": h})
+					"financial": k == 1, "index": h[-1], "failed": failed, "from": 2026.0, "history": h,
+					"moves": {} if failed else {"sector": 1.5 - k % 3, "business": 0.5 - k % 2, "links": -2.0 if k % 4 == 0 else 0.0, "own": 2.0 - k % 5}})
 		economy.Language.add_names(PackedStringArray(firms.map(func(f): return f["name"])))
 		var fan := {"year": PackedFloat64Array([2039, 2040, 2041])}
 		for q in [["p05", 60.0], ["p25", 90.0], ["p50", 110.0], ["p75", 140.0], ["p95", 200.0]]:
@@ -232,6 +233,8 @@ func _market(economy, panels) -> void:
 			"index": past["index"][-1], "change": change, "profits": 0.7, "reversion": 0.4, "surprises": 1.2 if change > 0.0 else -5.4,
 			"unexplained": 0.1 if change > 0.0 else -21.7, "valuation": -27.9, "dividend_yield": 5.4, "stress": kind == "crash", "crisis": false},
 			"market_past": past, "market_firms": {"firms": firms}, "market_fan": fan}, true)
+		var told := {"record": 0, "simulated": 0, "crash": 3}[kind] as int
+		economy._cache.merge(_market_news(told, 0) if simulated else {"market_news:0": {}}, true)
 		_check("market" in economy.tabs(), "market, %s: no tab" % kind)
 		for sectors in [false, true]:
 			economy._open["sectors"] = sectors
@@ -240,7 +243,8 @@ func _market(economy, panels) -> void:
 			await _walk(main, "market, %s%s" % [kind, ", sectors" if sectors else ""])
 			var found: Array = panels._window_body.find_children("*", "Control", true, false)
 			var charts := found.filter(func(c): return c.has_method("label_problems"))
-			_check(charts.size() == (4 if simulated else 3), "market, %s: %d charts" % [kind, charts.size()])
+			_check(charts.size() == (4 if simulated else 3) + int(told > 0), "market, %s: %d charts" % [kind, charts.size()])
+			_check(found.filter(func(c): return c.has_meta("news")).size() == told, "market, %s: the stories" % kind)
 			var index: Control = charts[0]
 			_check(index.log_y and index.has_data(), "market, %s: the chart of the index" % kind)
 			_check(index.series.any(func(x): return x["kind"] == "band") == (simulated and not sectors), "market, %s: the fan" % kind)
@@ -253,17 +257,56 @@ func _market(economy, panels) -> void:
 			var rows := found.filter(func(c): return c.has_meta("firm"))
 			_check(rows.size() == firms.size(), "market, %s: %d firms" % [kind, rows.size()])
 			for f in firms:
-				var shown := found.filter(func(c): return c is Label and c.text == Economy.firm_name(f["name"], f["fictional"]))
+				var shown := found.filter(func(c): return (c is Label or c is Button) and c.text == Economy.firm_name(f["name"], f["fictional"]))
 				_check(shown.size() == 1, "market, %s: %s" % [kind, f["name"]])
-			var texts := found.filter(func(c): return c is Label and c.text == Style.units(Economy.Market.NOTE))
-			_check(texts.size() == 1, "market, %s: the note that there is no lever" % kind)
+				_check(shown.all(func(c): return (c is Button) != f["failed"]), "market, %s: the link of %s" % [kind, f["name"]])
+			for note in Economy.Market.NOTES:
+				var texts := found.filter(func(c): return c is Label and c.text == Style.units(note))
+				_check(texts.size() == 1, "market, %s: the note \"%s\"" % [kind, note])
 			for button in found.filter(func(c): return c is Button):
-				_check(button.name.begins_with("Tab_") or button.name in ["Index", "Sectors"], "market, %s: a button %s" % [kind, button.text])
+				_check(button.name.begins_with("Tab_") or button.name in ["Index", "Sectors", "NewsBefore", "NewsAfter", "NewsEarlier"] or button.text == "Why?" or button.text.begins_with("Musterwerk"), "market, %s: a button %s" % [kind, button.text])
 			panels._close_window()
 	economy._open.erase("sectors")
+	# An earlier season with stories, two seasons of attention, and its place in the chart of the index.
+	economy._cache.merge(_market_news(2, 3), true)
+	economy.tab = "market"
+	panels.open_window("economy")
+	await _press(panels._window_body.find_children("NewsEarlier", "Button", true, false)[0])
+	for i in 3:
+		await tree.process_frame
+	await _walk(main, "market, news of an earlier season")
+	var body: Array = panels._window_body.find_children("*", "Control", true, false)
+	_check(Economy.Market.News.chosen(economy) == 3 and body.filter(func(c): return c.has_meta("news")).size() == 2, "market: the earlier news")
+	var chart: Control = body.filter(func(c): return c.has_method("label_problems"))[0]
+	_check(chart.markers.any(func(m): return m["label"] == "season of the news below"), "market: the season of the news in the chart")
+	panels._close_window()
+	economy._open.erase("market_news")
 	economy._cache = kept
 	economy.history = history
+	# The name of a share leads to its firm.
+	var firm: String = economy._read("firms")["firms"][0]["name"]
+	economy._section = "K"
+	panels.open_window("economy")
+	economy.open_firm(firm)
+	await tree.process_frame
+	_check(economy.tab == "firms" and economy.found_firms().any(func(x): return x["name"] == firm), "market: the link to " + firm)
+	panels._close_window()
+	economy._search = ""
 	economy.tab = "overview"
+
+
+## Made-up stories of the season `ago` seasons back, as `market_news` gives them; three seasons back there is always one.
+func _market_news(count: int, ago: int) -> Dictionary:
+	var items := []
+	for k in count:
+		var weeks := PackedFloat64Array()
+		for w in 13 if ago == 0 else 26:
+			weeks.append(0.0 if w < 2 * k else 0.7 / (k + 1) * pow(0.4, w - 2 * k))
+		items.append({"id": k, "kind": ["crash", "failure", "flood"][k], "label": ["Share market", "Insolvency", "Flood"][k],
+			"headline": ["Share prices tumble", "Musterwerk 0 GmbH (simulated) is insolvent", "Severe flood: <u1> worst hit"][k],
+			"deck": "Damage of 312 million EUR across the country", "day": 14 * k, "link": "", "attention": weeks})
+	return {"market_news:%d" % ago: {"items": items, "earliest": 12, "seasons": PackedInt32Array([3] if count == 0 or ago > 0 else [0, 3]),
+		"season": "Winter", "year": 2038, "start": "2037-12-01"}}
 
 
 ## The simulated news of the season lead to what explains them.
