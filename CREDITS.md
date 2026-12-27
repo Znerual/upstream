@@ -347,6 +347,8 @@ These feed fits, calibration, validation or the build and leave only derived num
 | SNOWGRID-CL (GeoSphere Austria, CC BY 4.0), snow water equivalent in January and February 1999 and 2019 | only the check of the snowfall (`docs/research/avalanche.md`, section 15) |
 | Snow depth and new snow at stations (GeoSphere Austria `klima-v2-1d`, CC BY 4.0), November 2021 to April 2025 | only the check of the snowfall of the avalanche model (`docs/research/avalanche.md`, section 27) |
 | Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
+| Norwegian road data bank NVDB (Statens vegvesen), slides on roads (type 445) and exposed sections (type 824), read 2026-12-27 | Norwegian Licence for Open Government Data (NLOD) 2.0: any purpose with attribution ("Contains data under the Norwegian licence for Open Government data (NLOD) distributed by Statens vegvesen"); only the test of works on transport lines (`docs/research/transport.md`, section 23), nothing ships |
+| Closures of state roads in Vorarlberg 2005 to 2013 (Brucker 2013, master thesis, University of Innsbruck, figure 13) | counts read from a published map, only the same test; neither map nor table ships |
 | Protection forest map, protected forests | not downloaded: the licence field is empty |
 
 ### Flags for a public release

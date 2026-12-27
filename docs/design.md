@@ -567,6 +567,9 @@ then 19-22):
     road network in place of the corridors: plan with measured sizes in section 17 of the research page, not built; recommended only together with works on single sections.
     Works of the player on the lines (phase 3): **tested and not built** (section 22 of the research page, validation 2026-12-27-13). A line closes as a whole, so a gallery on a short place removes no closure;
     the one project with closures before and after (dams of the March, Northern Railway) failed its test; and no work pays through the freight. Needed first: closures by section and a closure log of the railway or the state roads.
+    Second try with closures by section (section 23, validation 2026-12-27-21): **failed, not built**. New records: 73,920 slides on Norwegian roads (open licence) and the closures by stretch in Vorarlberg 2005 to 2013. After 108 real works never used before
+    there was 1 closure where 59 were expected, so works do act, far more than the frozen 40 %; but the rule by weather unit does not tell which stretch closes (rank correlation 0), and the closed days were 2.9 times the record. Needed: the closure database of the state road department of Vorarlberg (the owner can ask, freedom of information act).
+    Works never pay through the freight, in reality neither: a later game has to value the safety of travellers and places that are not cut off.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
