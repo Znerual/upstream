@@ -339,6 +339,7 @@ Trips by car, railway and other public transport between the nodes of the transp
 | `condition.rs` | condition of the lines, broken and buckled rails, repair cost |
 | `mod.rs` | one season: `Passengers::season(State, Input) -> Report`; `Passengers::crowding` for the freight |
 | `view.rs` | read-only: all lines after a season, and why the travel differs from the year before |
+| `tickets.rs` | the national ticket: holders, fares and money, and the recorded ticket as the default of the law; only with `[tickets] enabled` |
 
 `Economy2` runs it once a season after the closures of the freight model are known (`Model::travel`). Input: people, jobs and income of the game, closed and slow lines of the freight model, and the warming (`SeasonSummary::line_warming_k`), which moves the number of broken and buckled rails. Output: `Report::passengers`. Nothing in the game depends on it, except output by the reach of a state when `[productivity] enabled` is also set (off as well). `State::passengers` is absent from a save without the coupling.
 
@@ -349,7 +350,8 @@ Trips by car, railway and other public transport between the nodes of the transp
 | `economy_travel_on()` | whether there is something to show |
 | `economy_travel_lines()` | by line: persons, cars or trains and lorries or goods trains a day, share of the capacity in use, `counted` (load from a count, else filled by a rule), `new` (opened after the base year), time now and in the base year, condition, days closed and slow, hours lost; `link` is the place in `economy_transport()` |
 | `economy_travel()` | trips and person-km by car, railway and other public transport, hours lost by cause, trips prevented and changed, value of the loss, goods trains without a path (`without_path`) |
-| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times. Runs a part of the model again, so only for an open page; empty in the first year |
+| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times; with `[tickets] enabled` also `tickets`. Runs a part of the model again, so only for an open page; empty in the first year |
+| `economy_tickets()` | the national ticket: price in force, holders at the full and at the reduced price, their km, revenue, lost fares, compensation and cost of sales (reported, not booked), railway travel gained and car travel avoided as `low` and `high`, crowded and full lines, `beyond_evidence`. Empty without the switch and without a valid ticket. **No view yet** |
 
 A view must say:
 
@@ -358,7 +360,11 @@ A view must say:
 - The travel of the years before 2024 grows too slowly against the record.
 - A fault on a single line is drawn, not predicted.
 - A line that opened after the base year has no single number of persons: one of the two tests on new lines failed.
-- Railway travel grows too fast from 2019 to 2024 (+19 % against +13 %), and the Klimaticket test fails (+21 % against +9 %).
+- Railway travel grows too fast from 2019 to 2024 (+20 % against +13 %), and the Klimaticket test fails (+17 % against +9 %, read by whole years).
+
+**National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
+It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.
+Run time: 1.3 ms a season against 0.9 without it. A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024. State tickets are not in the model.
 
 **Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 
@@ -494,7 +500,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 | Trade | Map and table of the deliveries between the states and with the groups of partners abroad, for all products or one section; who lost output and through which cause; the largest suppliers and buyers of an industry with their losses; links of single firms, only with `chains.enabled` (`trade.gd`, `trade_map.gd`) | `economy_trade()`, `economy_links()`, `economy_chain_losses()`, `economy_firm_links()` |
 | Travel this season | Journeys and person-km by car, railway and other public transport against the same season a year before; hours lost by dense roads, closed lines, slow lines and broken rails in one bar; the five lines with the largest loss, each leading to its place on the map (`frontend/scripts/travel.gd`, section 5e). Without the coupling `passengers` one line says that the game does not simulate it | `economy_travel()`, `economy_travel_lines()`, `economy_travel_change()` |
 | Firms | Failed firms of the season and before, insolvency and birth rates by section, named firms with search and filters | `economy_firms()`, `economy_detail()` |
-| Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, valuation, dividends, sectors, listed firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)` |
+| Market | Only with the share market (`market.md`, section 5): index with its record and the fan, what moved it, the news of a chosen season with their attention, valuation, dividends, sectors, listed firms with what moved each and a link to the tab Firms | `market_season()`, `market_history()`, `market_firms()`, `market_fan(15)`, `market_news(ago)` |
 
 - **History.** The front end keeps `economy_season()` and the failed firms of every season and saves them in its part of the save, only with the model on. A campaign that is loaded from an older save starts its history anew.
 - **Cost.** Each result is read once a season and kept. The fan is computed only when the overview is opened.

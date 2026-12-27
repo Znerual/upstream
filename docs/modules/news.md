@@ -1,6 +1,6 @@
 # Simulated news of the campaign
 
-Status (2026-12-25): core, texts and API built, **off by default** (`enabled = false` in `regions/austria/news.toml`). With the switch off no output and no saved state of the game changes.
+Status (2026-12-27): core, texts, API and the list in the tab Market built, **off by default** (`enabled = false` in `regions/austria/news.toml`). With the switch off no output and no saved state of the game changes.
 
 What happens in a campaign becomes news: floods, shortages, outages, insolvencies, elections, laws, crises, jumps of prices and shares. The newspaper prints the strongest items of a season beside
 the historic events (`events.md`), and an API gives all items with the attention to them. News report and change nothing. Research: `docs/research/market-model.md`, sections 3 and 4.
@@ -57,6 +57,8 @@ Before this selection, 80 seasons from 2022 on (seed 1, a law every six seasons 
 page Why has no answer for a crisis, a crash or a record high, which come from the cycle abroad and not from the losses of the season; they open the Economy window (`economy:overview`, `economy:market`). Laws and food open their windows.
 
 `news_items()` gives `index`, `unusual` and `items` (label, headline, deck, story, weight, seasons ago, day, printed, 13 weekly values of attention).
+
+`market_news(ago)` gives the printed items of one season that belong to the moves of the share market, with their attention over that season and the next one. The tab "Market" of the Economy window shows them (`market.md`, section 5; `news/market_view.rs`).
 
 Printed items stay in the save for the archive of the newspaper; others leave after eight seasons. 
 

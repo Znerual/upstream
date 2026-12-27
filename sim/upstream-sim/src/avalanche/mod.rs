@@ -79,6 +79,22 @@ pub struct RegionParams {
     /// A law of its own for the highest level; `cuts` then ends below it.
     #[serde(default)]
     pub extreme: Option<Extreme>,
+    /// Half-width of the band around the limit between the levels 2 and 3 in which a day is shown as "2 to 3"; 0: none. From a file of its own
+    /// ([`Display`]).
+    #[serde(skip)]
+    pub band_2_3: f64,
+}
+
+/// How a region shows the danger level (`avalanche_display.toml`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Display {
+    /// [`RegionParams::band_2_3`].
+    pub band_2_3: f64,
+}
+
+impl Display {
+    pub const FILE: &'static str = "avalanche_display.toml";
 }
 
 /// Release terrain of a unit in an elevation band.
@@ -295,6 +311,8 @@ pub struct CellDay {
 pub struct RegionDay {
     /// Danger level from 1; `None` outside the months of the table.
     pub level: Option<u8>,
+    /// Near the limit between the levels 2 and 3 ([`Law::between`]); for display.
+    pub between: bool,
     pub score: f64,
     pub means: RegionMeans,
     /// Snowfall of three days, mm.
@@ -375,7 +393,8 @@ impl Avalanches {
             return Err("one wind rose per unit".into());
         }
         Ok(Self {
-            law: Law::new(&region.features, &region.cuts, region.extreme.as_ref())?,
+            law: Law::new(&region.features, &region.cuts, region.extreme.as_ref())?
+                .with_band(region.band_2_3)?,
             slope_wind: region.slope_wind,
             sun: sun::table(latitude_deg, region.solar_offset_h),
             snow: vec![[Slope::default(); 4]; tables.cells.len()],
@@ -551,6 +570,7 @@ impl Avalanches {
                 let level = winter.then(|| self.law.level(score, &features));
                 RegionDay {
                     level,
+                    between: level.is_some_and(|l| self.law.between(score, l)),
                     behind: level.map_or(Behind::default(), |level| {
                         let days = (&self.tables.cells[..], &cells[..]);
                         problem::behind(&self.params.problem, &region.cells, days, &before, level)

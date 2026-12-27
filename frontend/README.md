@@ -344,6 +344,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/economy.gd`, `scripts/economy_checks.gd`, `scripts/economy_language_checks.gd` | Economy window (only with the economic model on) and its checks in English and German; the cases are in `economy_window_checks.gd`, the invented tables come from `tools/economy_fixture.py` |
 | `scripts/trade.gd`, `scripts/trade_map.gd` | Tab Trade of the Economy window and its map of the deliveries between the states and abroad |
 | `scripts/market.gd` | Tab "Market" of the Economy window (`docs/modules/market.md`, section 5); only in a game with the share market |
+| `scripts/market_news.gd` | The news of a chosen season in that tab, with the attention to them by week; only with the simulated news on as well |
 | `scripts/market_checks.gd`, `tools/market_fixture.py` | Check of the tab, of the accessors of the share market and of the simulated news (`docs/modules/market.md`) in the same invented game |
 | `scripts/avalanche_checks.gd`, `tools/avalanche_fixture.py` | Check of the accessors of the simulated avalanche danger (`docs/modules/avalanche.md`) on a package without tables and with invented ones |
 | `tools/design_shots.sh` | Screenshots of every screen and state under xvfb (`OUT_DIR [NAME ...]`) |

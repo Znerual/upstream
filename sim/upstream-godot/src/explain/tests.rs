@@ -757,7 +757,7 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let page = b.travel(&change, &rules);
     assert!(page.text.contains("28.2") && page.text.contains("+0.4 %"));
     // Known failures of the model stand on the page.
-    assert!(page.text.contains("19 %") && page.text.contains("21 %"));
+    assert!(page.text.contains("20 %") && page.text.contains("17 %"));
     assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
     assert_eq!(page.links.len(), 5);
     assert_eq!(
@@ -772,6 +772,17 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
         evidence[..3],
         ["set for the game", "estimated", "from the literature"]
     );
+    // The national ticket is a cause only with its switch, and the page says that its effect is not proven.
+    let mut on = rules;
+    on.tickets.enabled = true;
+    let page = b.travel(&change, &on);
+    assert_eq!(
+        (page.links.len(), page.evidence.len()),
+        (6, evidence.len() + 1)
+    );
+    let texts = page.links.iter().map(|l| l.text.as_str());
+    let not_proven = |t: &&str| t.contains("does not prove an effect");
+    assert_eq!(texts.filter(not_proven).count(), 1);
     // Without the coupling there is no page.
     assert!(cause(&ctx, "travel").is_none());
 }

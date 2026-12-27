@@ -1,13 +1,19 @@
 extends RefCounted
 ## Tab "Market" of the Economy window (docs/modules/market.md, section 5): the index of the share market with its record, the fan of
-## possible paths, what moved it, valuation and dividends, and the listed firms. It reads `UpstreamActions.market_season`,
+## possible paths, what moved it, the news of a season (market_news.gd), valuation and dividends, and the listed firms. It reads `UpstreamActions.market_season`,
 ## `market_history`, `market_firms` and `market_fan` (sim/upstream-godot/src/market_api.rs) through the cache of economy.gd and changes
 ## nothing: there is no lever on this tab.
 
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
 
-const NOTE := "The market only mirrors the economy: it moves nothing in the game, and shares cannot be bought. It shows one possible path, not a forecast."
+const News := preload("res://scripts/market_news.gd")
+
+## What the evidence allows to say (docs/modules/market.md, sections 2 and 4), one sentence each.
+const NOTES := [
+	"The market follows the profits and the surprises of the economic model and does not move the economy; shares cannot be bought.",
+	"What you see is one path, drawn by the seed of this game, and not a forecast.",
+]
 ## Parts of a change: key of `market_season`, name, words when it lifted and when it lowered the index, tooltip.
 const PARTS := [
 	["surprises", "News from the economy abroad", "the economy abroad did better than expected", "the economy abroad did worse than expected", "Growth and confidence in the euro area against what was expected of them."],
@@ -15,9 +21,17 @@ const PARTS := [
 	["reversion", "Return to the usual price", "shares had been cheap", "shares had been dear", "Shares that are dear for their profits lose a part of that every season, cheap ones gain it back."],
 	["unexplained", "Moods without a known cause", "the mood of the investors rose without a known cause", "the mood of the investors fell without a known cause", "In the real record too, most of the ups and downs cannot be explained by the economy."],
 ]
+## Parts of the change of a share: key of `moves` in `market_firms`, name in the table, tooltip.
+const FIRM_PARTS := [
+	["sector", "its sector", "The index of its sector, banks and insurers or all other firms."],
+	["business", "its profits", "The output of its industry in its state against that of the economy, and the money that the firm has kept."],
+	["links", "a failed partner", "Deliveries and orders that went missing with a failed supplier or customer."],
+	["own", "chance", "Drawn by the game: no data of single shares are used."],
+]
 ## Changes below this count as none, percent.
 const LEAST_CHANGE := 0.5
-const CURVE := Vector2(120, 24)
+const CURVE := Vector2(96, 24)
+const MOVED_BY := 96.0
 
 var economy  # economy.gd
 
@@ -62,7 +76,8 @@ func fill(p_economy, body: VBoxContainer) -> void:
 	var s: Dictionary = economy._read("market")
 	var past: Dictionary = economy._read("market_past")
 	Style.text(body, headline(s), "headline", true)
-	Style.text(body, NOTE, "small", true)
+	for note in NOTES:
+		Style.text(body, note, "small", true)
 	var figures: Control = economy._line(body, Style.SPACE_5)
 	economy._figure(figures, s["name"], Style.grouped(s["index"]), "points", "All listed firms together, after inflation. 100 points are the start of the record.")
 	economy._figure(figures, "This season", economy.percent(s["change"]), "against the last one", "Change of the index since the last season, after inflation.")
@@ -73,6 +88,7 @@ func fill(p_economy, body: VBoxContainer) -> void:
 	_index_chart(body, s, past)
 	if s["simulated"]:
 		_causes(body, s, past)
+		News.fill(economy, body, past)
 	var pair: Control = economy._pair(body)
 	for c in [["Price for the profits", "Against the mean", "%", "valuation"], ["Dividends", "Dividends", "% of the price a year", "dividend_yield"]]:
 		var chart: Control = economy._chart(pair, c[0], c[1], c[2])
@@ -116,6 +132,9 @@ func _index_chart(body: Control, s: Dictionary, past: Dictionary) -> void:
 	if past["simulated_from"] < past["time"].size():
 		c.add_marker(past["time"][past["simulated_from"]], "simulated from here")
 	_crises(c, past["time"][0])
+	var ago := News.chosen(economy) if s["simulated"] else 0
+	if ago > 0:
+		c.add_marker(past["time"][past["time"].size() - 1 - ago], "chosen season")
 	if s["simulated"] and not sectors:
 		# A value of the fan is the index in the last season of its year.
 		var fan: Dictionary = economy._read("market_fan")
@@ -200,29 +219,84 @@ func _firms(body: Control, past: Dictionary) -> void:
 	economy._cell(head, "Industry", 0, "small")
 	economy._cell(head, "Share price", 90, "small", "100 is the price at the start of the simulated years, or at the listing of a new firm. After inflation.")
 	economy._cell(head, "This season", 84, "small")
+	economy._cell(head, "Moved by", MOVED_BY, "small", "What did most in the direction of the change. Point at a word to see all parts.")
 	economy._cell(head, "So far", CURVE.x, "small", "The course since the start. Click a curve to enlarge it.")
-	economy._units(body, [["", 0.0], ["", 0.0], ["100 at the start", 90.0], ["% change", 84.0], ["", CURVE.x]])
+	economy._units(body, [["", 0.0], ["", 0.0], ["100 at the start", 90.0], ["% change", 84.0], ["", MOVED_BY], ["", CURVE.x]])
 	Style.rule(body, Style.HAIRLINE, Style.INK)
 	for f in firms:
 		var row: Control = economy._line(body)
 		row.set_meta("firm", f["name"])
 		var name: String = economy.firm_name(f["name"], f["fictional"])
-		var l: Label = economy._cell(row, name, 0, "data", "%s, %s" % [f["industry"], f["state"]])
+		var where: String = "%s, %s" % [f["industry"], f["state"]]
+		var l: Label = null
+		if f["failed"]:
+			l = economy._cell(row, name, 0, "data", where)
+		else:
+			_firm_link(row, f["name"], name, where)
 		economy._cell(row, f["industry"], 0, "label", f["industry"])
 		if f["failed"]:
 			l.draw.connect(_strike.bind(l))
-			economy._cell(row, "insolvent", 90 + 84 + Style.SPACE_2, "label", "The share is worthless. After some years a new firm takes its place on the list.")
+			economy._cell(row, "insolvent", 90 + 84 + MOVED_BY + 2 * Style.SPACE_2, "label", "The share is worthless. After some years a new firm takes its place on the list.")
 		else:
 			var h: PackedFloat32Array = f["history"]
 			var before := h[-2] if h.size() > 1 else 100.0
 			economy._cell(row, Style.grouped(f["index"]), 90)
-			economy._cell(row, economy.percent(100.0 * (f["index"] / before - 1.0)) if before > 0.0 else "new", 84)
+			var change: float = 100.0 * (f["index"] / before - 1.0) if before > 0.0 else 0.0
+			economy._cell(row, economy.percent(change) if before > 0.0 else "new", 84)
+			economy._cell(row, moved_by(f["moves"], change), MOVED_BY, "label", moved_tip(f["moves"], change))
 		var curve := Course.new()
 		var part := listing(f["history"])
 		curve.values = f["history"].slice(part.x, part.y)
 		curve.opened.connect(_enlarge.bind(f, name))
 		row.add_child(curve)
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
+
+
+## The name of a listed firm as a link to its row in the tab Firms.
+func _firm_link(row: Control, firm: String, name: String, tip: String) -> void:
+	var b: Button = economy._button(row, name, func(): economy.open_firm(firm), "LinkLikeButton")
+	b.name = "Firm"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(80, 0)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.tooltip_text = tip + "\n" + "Click: show it in the tab Firms"
+
+
+## The parts of the change of a share in percent; they add up to `change`. Empty for a share without them (new or failed).
+static func firm_parts(moves: Dictionary, change: float) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	if moves.is_empty():
+		return out
+	var points := 0.0
+	for p in FIRM_PARTS:
+		points += moves[p[0]]
+	for p in FIRM_PARTS:
+		out.append(moves[p[0]] * (change / points if absf(points) > 1e-6 else 1.0))
+	return out
+
+
+## What did most in the direction of the change, "-" when the share hardly moved.
+static func moved_by(moves: Dictionary, change: float) -> String:
+	var values := firm_parts(moves, change)
+	if values.is_empty() or absf(change) < LEAST_CHANGE:
+		return "-"
+	var most := 0
+	for i in values.size():
+		if values[i] * signf(change) > values[most] * signf(change):
+			most = i
+	return FIRM_PARTS[most][1]
+
+
+## All parts of the change, one a line.
+static func moved_tip(moves: Dictionary, change: float) -> String:
+	var values := firm_parts(moves, change)
+	var lines := PackedStringArray()
+	for i in values.size():
+		if FIRM_PARTS[i][0] != "links" or values[i] != 0.0:
+			lines.append("%s: %+.1f %%. %s" % [FIRM_PARTS[i][1], values[i], FIRM_PARTS[i][2]])
+	return "\n".join(lines)
 
 
 ## The part of the history of a share that belongs to the present listing (or to the last one of a failed firm): first and end.

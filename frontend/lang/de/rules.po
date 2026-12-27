@@ -1780,8 +1780,8 @@ msgid "Why people travel more or less than a year ago"
 msgstr "Warum die Menschen mehr oder weniger unterwegs sind als vor einem Jahr"
 
 #: regions/common/explain.toml
-msgid "All journeys of the season together were {n} billion km long, {share} % against the same season a year ago. The simulation sets one cause after the other back to its value of a year ago; what then changes is the part of this cause. Two tests of the simulation failed: railway travel grew by 19 % from 2019 to 2024 in it and by 13 % in the record, and from 2019 to 2023, with the cheap yearly ticket, by 21 % against 9 %. So the parts of prices and trains are probably too large on the railway."
-msgstr "Alle Wege der Jahreszeit zusammen waren {1} Milliarden km lang, {2} % gegenüber derselben Jahreszeit des Vorjahres. Die Simulation setzt eine Ursache nach der anderen auf ihren Wert vor einem Jahr zurück; was sich dann ändert, ist der Anteil dieser Ursache. Zwei Tests der Simulation sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 19 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %. Die Anteile von Preisen und Zügen sind bei der Bahn daher vermutlich zu groß."
+msgid "All journeys of the season together were {n} billion km long, {share} % against the same season a year ago. The simulation sets one cause after the other back to its value of a year ago; what then changes is the part of this cause. Two tests of the simulation failed: railway travel grew by 20 % from 2019 to 2024 in it and by 13 % in the record, and from 2019 to 2023, with the cheap yearly ticket, by 17 % against 9 %. So the parts of prices and trains are probably too large on the railway."
+msgstr "Alle Wege der Jahreszeit zusammen waren {1} Milliarden km lang, {2} % gegenüber derselben Jahreszeit des Vorjahres. Die Simulation setzt eine Ursache nach der anderen auf ihren Wert vor einem Jahr zurück; was sich dann ändert, ist der Anteil dieser Ursache. Zwei Tests der Simulation sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 20 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 17 % statt 9 %. Die Anteile von Preisen und Zügen sind bei der Bahn daher vermutlich zu groß."
 
 #: regions/common/explain.toml
 msgid "{n}, a year ago {before}"
@@ -1824,6 +1824,10 @@ msgid "Trains offered in the country"
 msgstr "Angebot an Zügen im Land"
 
 #: regions/common/explain.toml
+msgid "The national ticket (the record does not prove an effect)"
+msgstr "Klimaticket für das ganze Land (die Messwerte belegen keine Wirkung)"
+
+#: regions/common/explain.toml
 msgid "New lines, and other travel times through the traffic"
 msgstr "Neue Strecken und andere Fahrzeiten durch den Verkehr"
 
@@ -1850,6 +1854,10 @@ msgstr "Langsamere Straßen im dichten Verkehr"
 #: regions/common/explain.toml
 msgid "Slower trains on a full line"
 msgstr "Langsamere Züge auf voller Strecke"
+
+#: regions/common/explain.toml
+msgid "Railway travel gained by the national ticket"
+msgstr "Zusätzlicher Bahnverkehr durch das Klimaticket"
 
 #: regions/common/explain.toml
 msgid "Danger level 4 in the simulation"
@@ -3234,6 +3242,22 @@ msgstr "Keine Obergrenze für den Bodenverbrauch"
 #: regions/common/policies.toml
 msgid "Federal target"
 msgstr "Bundesziel"
+
+#: regions/common/policies.toml
+msgid "National ticket"
+msgstr "Klimaticket für das ganze Land"
+
+#: regions/common/policies.toml
+msgid "One ticket for every train, bus and tram in the country, at a fixed price a year. The cheaper it is, the more people hold it. They travel more by train and less by car, and the state pays the railways for the fares they lose. The record does not prove an effect on travel: at the price of 2024 the gain may be anything from zero to 18 % of the railway travel. A cheap ticket without more trains fills the trains. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen des Landes zu einem festen Preis im Jahr. Je billiger sie ist, desto mehr Menschen haben sie. Sie fahren öfter mit der Bahn und seltener mit dem Auto, und der Staat ersetzt den Bahnen die entgangenen Fahrpreise. Die Messwerte belegen keine Wirkung auf den Verkehr: Zum Preis von 2024 kann der Gewinn zwischen null und 18 % des Bahnverkehrs liegen. Eine billige Karte ohne mehr Züge füllt die Züge. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: kein Klimaticket."
+
+#: regions/common/policies.toml
+msgid "National ticket for {value}, in prices of 2020"
+msgstr "Klimaticket um {1}, in Preisen von 2020"
+
+#: regions/common/policies.toml
+msgid "No national ticket"
+msgstr "Kein Klimaticket"
 
 #: regions/common/projects.toml
 msgid "Storage reservoir"

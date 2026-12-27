@@ -54,7 +54,7 @@ pub fn item_story(cfg: &upstream_game::Config, item: &news::Item) -> Option<news
 /// Where the player finds the cause of an item: a page of the chain of causes (`flood`, `loss:<cell>`), or a window where the
 /// chain has none (`window:<name>`, a tab of the Economy window as `economy:<tab>`). Empty when nothing explains it. A page may be
 /// missing in a season; the front end asks for it.
-fn item_link(cfg: &upstream_game::Config, item: &news::Item) -> String {
+pub(crate) fn item_link(cfg: &upstream_game::Config, item: &news::Item) -> String {
     match item.kind.as_str() {
         "flood" => "flood".into(),
         "shortage" | "drought" => "shortage".into(),

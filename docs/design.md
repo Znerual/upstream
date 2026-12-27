@@ -428,7 +428,9 @@ then 19-22):
     Since 2026-12-23 the plants are sized against the simulated mean flows of their units: a campaign without decisions generates
     3.2 % less than the record of 2005-2023, before 15 % more (validation entry 2026-12-23-01).
     Extension (stages 1 to 3 done 2026-12-23, opt-in, off): an hourly electricity balance with wind and solar from the weather of every unit and parks the
-    player builds; a grid of nine regions (stage 4) is only a design note (`docs/modules/power.md`).
+    player builds. A grid of nine regions (stage 4) was tested against the redispatch record and not built (2026-12-27, `docs/modules/power.md`,
+    section 5): fitted on 2019 and 2020 it misses the congested hours of 2021 and 2022 by a factor of 3.6 and 31, because the recorded congestion comes
+    from trade through Austria and from bottlenecks inside states, which the game does not simulate. That one node is enough for the fleet of 2030 is not proven.
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
@@ -553,8 +555,8 @@ then 19-22):
 
 27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
     measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves
-    the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
-    (flag 26 of `CREDITS.md`).
+    the economy: no effect was found in Austrian data, so both couplings are switches, off. The tab "Market" of the Economy window shows the index, the sectors, the listed firms with what moved them, and since
+    2026-12-27 the news of a chosen season with their attention. Links between firms are built (`docs/modules/economy.md`, section 6b). Open: the legal check of real names (flag 26 of `CREDITS.md`), at the end of the project.
 
 28. Transport links (`docs/research/transport.md`, validation 2026-12-25-30 to 2026-12-25-33; phase 1 built 2026-12-25, in the economic model): rail, road and Danube
     corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
@@ -565,10 +567,13 @@ then 19-22):
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
     it needs contraction to junctions and routes computed ahead.
 
-29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -58 and 2026-12-26-01), split in two by the owner on 2026-12-25. The **danger level** (snow layers per unit, band and aspect beside the
+29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -58, 2026-12-26-01 and 2026-12-27-01, -02 and -08), split in two by the owner on 2026-12-25. The **danger level** (snow layers per unit, band and aspect beside the
     present snow store, drift, level 1 to 4 by warning region, main problem) is **on**, for display only. **Release and closures** (regional clusters, reach onto transport links) are built and **off**: the release law failed the test of the great winters twice (2 of 7, 5 required) and is no better than plain
-    snowfall on a Swiss record; closures follow the snow rule. A trigger of **damages** that fits the danger level is built and **off** as well. Open: level 4 is too frequent in Lower and Upper Austria; views of the danger level, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
+    snowfall on a Swiss record; closures follow the snow rule. A trigger of **damages** that fits the danger level is built and **off** as well. Two tests on winters never used before (January to April 2024 and winter 2024/25, validation 2026-12-26-36 and 2026-12-27-01) found the same level on 55 and 58 % of the region days, level 4 about as often as in the bulletins (0.5 against 0.5 %, 0.6 against 0.5 %) but often on the wrong days (24 of 81 and 41 of 87 found), and **level 3 too frequent** in nearly every state (level 3 or 4 on 25 against 15 % and 21 against 11 %); a refit on Tyrol did not correct it, and the law is unchanged. The cause is known in part (section 26 of the research: 5 to 20 mm of new snow in three days raise the level too often). A law with less weight on small snowfalls gained nothing in Tyrol and was given up. A level 2 or 3 near the limit between them is **shown as "2 to 3"**: tested once on the winter 2025/26, where the bulletin lies in the shown range on 64 instead of 58 % of the region days; in that winter level 3 was not too frequent (24 against 25 %) and level 4 too rare (1.5 against 2.8 %) (section 27, validation 2026-12-27-08). Open: level 4 in periods with repeated storms, a next unseen winter only from 2026/27 on, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
     Later, only if discharge is matched as well: the layered snow in place of the snow store.
+30. National ticket for all public transport (`docs/research/klimaticket.md`, `docs/modules/economy.md`, section 5e; validation 2026-12-27-03 to -05; built 2026-12-27, **off**, needs the coupling `passengers`, which is off too): a law with a price from 0 to
+    2,500 EUR a year. The recorded ticket is its default, and the player can pass it earlier, change its price or repeal it. The prediction for the price rises of 2025 and 2026 passed for the number of holders (-9.0 % against -10.4 %). **The effect on railway
+    travel is not proven** (range 0 to 18 %), and with the ticket railway travel grows too fast from 2019 to 2024. Open: the view, the state tickets (not built), the test on railway travel in 2026 (no open figures by quarter).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

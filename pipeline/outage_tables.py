@@ -1,6 +1,6 @@
 """Grid ties between the states and electricity balance of every state, for the outage model (docs/modules/outage.md).
 
-Format conversion, spatial join and sums only. Two commands:
+Format conversion, spatial join and sums only. Three commands:
 
 ties   Sums the transfer capacity of the 220 and 380 kV lines between the federal states and to each neighbouring country.
        Input: buses.csv and lines.csv of the "Prebuilt Electricity Network for PyPSA-Eur based on OpenStreetMap Data" v0.7
@@ -11,9 +11,12 @@ ties   Sums the transfer capacity of the 220 and 380 kV lines between the federa
 load   Reads the sheet "Elektrische_Energie" of the energy balance of every state (Statistik Austria, Energiebilanzen der
        Bundeslaender, <State>DatenPublikation.ods) and writes the last year: consumption by sector, use of the energy sector,
        losses and generation by source, MWh.
+years  The same sheets, every year FROM to TO: consumption with the energy sector and losses, and generation by source of every state,
+       MWh, for the test of the grid between regions (docs/modules/power.md, section 5). Not a table of the game.
 
 Usage: uv run --project pipeline python -I pipeline/outage_tables.py ties GRID_DIR LABELS_PREFIX UNITS_ENERGY.csv ISO2 OUT.csv
        uv run --project pipeline python -I pipeline/outage_tables.py load OUT.csv CODE=NAME=FILE.ods [CODE=NAME=FILE.ods ...]
+       uv run --project pipeline python -I pipeline/outage_tables.py years OUT.csv FROM TO CODE=NAME=FILE.ods [...]
 """
 
 import argparse
@@ -101,10 +104,13 @@ def sheet(path: pathlib.Path, name: str) -> list[list[str]]:
     raise SystemExit(f"{path}: no sheet {name}")
 
 
-def block(rows: list[list[str]], title: str) -> tuple[int, list[tuple[str, float]]]:
-    """Last year and its values (label, value) of the block that starts with `title`, up to the next title."""
+def block(rows: list[list[str]], title: str, wanted: int | None = None) -> tuple[int, list[tuple[str, float]]]:
+    """The year `wanted` (None: the last one) and its values (label, value) of the block that starts with `title`, up to the next
+    title."""
     start = next(i for i, r in enumerate(rows) if r and r[0].strip().startswith(title))
-    years = [c for c in rows[start][1:] if c]
+    years = [c for c in rows[start][1:] if c and (wanted is None or float(c) == wanted)]
+    if not years:
+        raise SystemExit(f"{title}: no year {wanted}")
     column = max(i for i, c in enumerate(rows[start]) if c == years[-1])
     values = []
     for row in rows[start + 1:]:
@@ -117,12 +123,12 @@ def block(rows: list[list[str]], title: str) -> tuple[int, list[tuple[str, float
     return int(float(years[-1])), values
 
 
-def balance(rows: list[list[str]]) -> dict[str, float]:
+def balance(rows: list[list[str]], wanted: int | None = None) -> dict[str, float]:
     """Year, consumption by sector, use of the energy sector, losses and generation by source of a state, MWh."""
-    year, sectors = block(rows, SECTORS_MWH)
+    year, sectors = block(rows, SECTORS_MWH, wanted)
     by_label = dict(sectors)
     out = {"year": year} | {key: by_label[label] for key, label in SECTORS.items()}
-    _, lines = block(rows, BALANCE_MWH)
+    _, lines = block(rows, BALANCE_MWH, wanted)
     out["energy_sector"] = dict(lines)["Verbrauch des Sektors Energie"]
     out["losses"] = dict(lines)["Transportverluste"]
     labels = [label for label, _ in lines]
@@ -133,6 +139,20 @@ def balance(rows: list[list[str]]) -> dict[str, float]:
         out["gen_" + key] = sum(v for name, v in output if name == label)
     out["gen_thermal"] = total - out["gen_hydro"] - out["gen_wind"] - out["gen_pv"]
     return out
+
+
+FOSSIL = ("aus Steinkohle", "aus Braunkohle", "aus Öl", "aus Erdgas")
+
+
+def year_row(rows: list[list[str]], year: int) -> dict[str, float]:
+    """Consumption with the energy sector and losses, and generation by source of a state in `year`, MWh."""
+    b = balance(rows, year)
+    lines = block(rows, BALANCE_MWH, year)[1]
+    labels = [label for label, _ in lines]
+    output = lines[labels.index("Umwandlungsausstoß") + 1:labels.index("Verbrauch des Sektors Energie")]
+    fossil = sum(v for name, v in output if name in FOSSIL)
+    return {"year": year, "use": sum(b[k] for k in SECTORS) + b["energy_sector"] + b["losses"], "hydro": b["gen_hydro"],
+            "wind": b["gen_wind"], "pv": b["gen_pv"], "fossil": fossil, "other": b["gen_thermal"] - fossil}
 
 
 def main() -> None:
@@ -146,6 +166,11 @@ def main() -> None:
     load = commands.add_parser("load")
     load.add_argument("out", type=pathlib.Path)
     load.add_argument("states", nargs="+")
+    years = commands.add_parser("years")
+    years.add_argument("out", type=pathlib.Path)
+    years.add_argument("first", type=int)
+    years.add_argument("last", type=int)
+    years.add_argument("states", nargs="+")
     args = parser.parse_args()
 
     if args.command == "ties":
@@ -167,6 +192,15 @@ def main() -> None:
                     "# Written by pipeline/outage_tables.py ties; do not edit.\n")
             table.to_csv(f, index=False, float_format="%.0f")
         print(table.to_string(index=False))
+        return
+
+    if args.command == "years":
+        rows = []
+        for text in args.states:
+            code, _, path = text.split("=", 2)
+            table = sheet(pathlib.Path(path), SHEET)
+            rows += [{"state": code} | year_row(table, y) for y in range(args.first, args.last + 1)]
+        pd.DataFrame(rows).to_csv(args.out, index=False, float_format="%.0f")
         return
 
     records = []
