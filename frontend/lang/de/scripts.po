@@ -1820,6 +1820,10 @@ msgid "In a winter that was never used before, January to April 2024, the level 
 msgstr "In einem zuvor nie verwendeten Winter, Jänner bis April 2024, stimmte die Stufe an etwa 55 % der Tage der Regionen überein, und nur 24 der 81 Tage mit Stufe 4 wurden gefunden."
 
 #: frontend/scripts/danger_panel.gd
+msgid "In the winter 2024/25, also never used before, the level was the same on about 58 % of the days of the regions, and 41 of the 87 days at level 4 were found. Level 3 or 4 came about twice as often as in the official bulletins, on 21.0 % of the days of the regions against 10.7 %. This is a known limit of the simulation."
+msgstr "Im Winter 2024/25, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein, und 41 der 87 Tage mit Stufe 4 wurden gefunden. Stufe 3 oder 4 kam etwa doppelt so oft vor wie in den amtlichen Lageberichten, an 21,0 % der Tage der Regionen gegenüber 10,7 %. Das ist eine bekannte Grenze der Simulation."
+
+#: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
