@@ -12,8 +12,8 @@ extends RefCounted
 ## exporter code the package was made from) with the checkout, and `reexport()` reruns the display
 ## step of `pipeline/build_region.py` for the package and restarts the game once.
 
-const CLASSES := ["UpstreamSim", "UpstreamTerrain", "UpstreamActions", "UpstreamClimate", "UpstreamSites", "UpstreamPackage", "UpstreamLanguage"]
-const CRATES := ["upstream-godot", "upstream-sim", "upstream-game", "upstream-language"]
+const CLASSES := ["UpstreamSim", "UpstreamTerrain", "UpstreamActions", "UpstreamClimate", "UpstreamSites", "UpstreamPackage", "UpstreamLanguage", "UpstreamLicence"]
+const CRATES := ["upstream-godot", "upstream-sim", "upstream-game", "upstream-language", "upstream-licence"]
 ## Set for the restarted process, so a failed rebuild does not loop.
 const REBUILT_ENV := "UPSTREAM_LIBRARY_REBUILT"
 ## Set for the process restarted after a re-export of the package, so a failed one does not loop.

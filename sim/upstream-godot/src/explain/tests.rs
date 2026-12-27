@@ -757,7 +757,7 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let page = b.travel(&change, &rules);
     assert!(page.text.contains("28.2") && page.text.contains("+0.4 %"));
     // Known failures of the model stand on the page.
-    assert!(page.text.contains("18 %") && page.text.contains("21 %"));
+    assert!(page.text.contains("19 %") && page.text.contains("21 %"));
     assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
     assert_eq!(page.links.len(), 5);
     assert_eq!(

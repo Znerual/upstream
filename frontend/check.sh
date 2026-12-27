@@ -38,7 +38,7 @@ failed="$user_data/failed"  # one file per failed step: the steps run in process
 mkdir "$failed"
 clean_up() { rm -rf "$user_data"; [[ -n "${UPSTREAM_CHECK_LOGS:-}" ]] || rm -rf "$logs"; }
 trap clean_up EXIT
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|LICENCE FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # seconds_since START: seconds since a value of EPOCHREALTIME, one decimal.
 seconds_since() { awk -v a="${1/,/.}" -v b="${EPOCHREALTIME/,/.}" 'BEGIN { printf "%.1f", b - a }'; }
@@ -208,6 +208,8 @@ together step preview "PREVIEW OK" "${gd[@]}" res://scripts/preview_checks.gd
 together step preview_de "PREVIEW OK" env UPSTREAM_LANG=de "${gd[@]}" res://scripts/preview_checks.gd
 # The search for regions and the first goals (docs/modules/analysis.md).
 together step analysis "ANALYSIS OK" "${gd[@]}" res://scripts/analysis_checks.gd
+# The licence key in the front end (docs/modules/licence.md); the key itself is checked by the Rust tests.
+together step licence "LICENCE OK" "${gd[@]}" res://scripts/licence_checks.gd
 together step smoke_climate "SMOKE CLIMATE OK" "${gd[@]}" res://scripts/smoke_climate.gd
 together step economy_off "ECONOMY OK" "${gd[@]}" res://scripts/economy_checks.gd
 # Wheel, drag and edge of the map with real input events (docs/ui-design.md 4.7, "Moving the map").

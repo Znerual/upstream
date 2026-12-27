@@ -12,6 +12,8 @@ const Chart := preload("res://scripts/chart.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 
 const SKILL := "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
+## The blind test, beside the figure of the winters that were also used to find the faults of the law.
+const UNSEEN := "In a winter that was never used before, January to April 2024, the level was the same on about 55 % of the days of the regions, and only 24 of the 81 days at level 4 were found."
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 ## With the switch `release` of the snow model (off by default) its avalanches close lines; the level itself still does nothing.
 const NO_EFFECT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
@@ -207,6 +209,7 @@ func _foot() -> void:
 		Style.text(_body, [IN_SHORT, IN_SHORT_RELEASE, IN_SHORT_DAMAGE, IN_SHORT_BOTH][effect], "small", true)
 		return
 	Style.text(_body, SKILL, "small", true)
+	Style.text(_body, UNSEEN, "small", true)
 	Style.text(_body, HIGH_TOO_OFTEN, "small", true)
 	Style.text(_body, [NO_EFFECT, NO_EFFECT_RELEASE, NO_EFFECT_DAMAGE, NO_EFFECT_BOTH][effect], "small", true)
 	if map.region < 0 and not map.links.is_empty():

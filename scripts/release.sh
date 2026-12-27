@@ -17,6 +17,12 @@
 #                    upstream_godot.dll, as it is; it is then not path-remapped, so it may name /home/<user>
 #                    in panic messages)
 #
+# Licence key. The library of a release is built with the feature `licence-required`: the game then loads a
+# map only with a licence key signed by a key of sim/upstream-licence/src/public_keys.txt
+# (docs/modules/licence.md; keys are made with `upstream-cli licence issue --name NAME`). The script refuses
+# to pack a library that asks for no key (--skip-build with the library of the checkout) and puts the library
+# that was in frontend/bin/ before back when it ends, so that the checkout keeps running without a key.
+#
 # Needs: cargo (the Rust toolchain), the Godot 4.7.2 editor binary (GODOT, else .tools/godot-4.7.2/,
 # which in a worktree may be a link into the main checkout), curl and unzip. For Windows also zip,
 # `rustup target add x86_64-pc-windows-gnu`, zig and cargo-zigbuild (`cargo install cargo-zigbuild`; the
@@ -104,20 +110,34 @@ if [[ ! -f "$templates/${templates_wanted[0]}" ]]; then
 fi
 
 # --- the library and the game -----------------------------------------------------------------
+grep -Eq '^[0-9a-f]{64}$' "$root/sim/upstream-licence/src/public_keys.txt" \
+    || { echo "sim/upstream-licence/src/public_keys.txt holds no public key: no licence key could open this release (upstream-cli licence keygen)" >&2; exit 1; }
+# The checkout's own library comes back at the end (also after a failure).
+kept=""
+if [[ $build -eq 1 && -f "$root/frontend/bin/$lib" ]]; then
+    kept="$(mktemp -d)"
+    cp -p "$root/frontend/bin/$lib" "$kept/$lib"
+    trap 'cp -p "$kept/$lib" "$root/frontend/bin/$lib.new" && mv -f "$root/frontend/bin/$lib.new" "$root/frontend/bin/$lib"; rm -rf "$kept"' EXIT
+fi
 # The library is built in its own target folder with the paths of this machine removed from the binary
 # (panic messages would otherwise carry /home/<user>/.cargo/... and the checkout's path).
 remap="--remap-path-prefix=$HOME=/build/home --remap-path-prefix=$root=/build/upstream"
 if [[ $build -eq 1 ]]; then
     if [[ $platform == linux ]]; then
-        CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$root/target/$target_dir" RUSTFLAGS="$remap" "$root/frontend/build.sh"
+        CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$root/target/$target_dir" RUSTFLAGS="$remap" UPSTREAM_FEATURES=licence-required "$root/frontend/build.sh"
     else
         CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$root/target/$target_dir" RUSTFLAGS="$remap" \
-            cargo zigbuild --release -p upstream-godot --target x86_64-pc-windows-gnu --manifest-path "$root/Cargo.toml"
+            cargo zigbuild --release -p upstream-godot --features licence-required --target x86_64-pc-windows-gnu --manifest-path "$root/Cargo.toml"
         mkdir -p "$root/frontend/bin"
         cp "$root/target/$target_dir/x86_64-pc-windows-gnu/release/$lib" "$root/frontend/bin/$lib"
     fi
 fi
 [[ -f "$root/frontend/bin/$lib" ]] || { echo "frontend/bin/$lib is missing" >&2; exit 1; }
+# The library that goes into the release must ask for a licence key (the Linux one can be asked here).
+if [[ $platform == linux ]]; then
+    "$godot" --headless --path "$root/frontend" -s "$here/licence_required.gd" 2> /dev/null | grep -q "^LICENCE REQUIRED$" \
+        || { echo "frontend/bin/$lib asks for no licence key: build it with this script (without --skip-build)" >&2; exit 1; }
+fi
 
 crate_version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/sim/upstream-godot/Cargo.toml" | head -1)"
 commit="$(git -C "$root" rev-parse --short HEAD 2> /dev/null || echo unknown)"
@@ -171,6 +191,9 @@ Choose one:   ./${exe} -- --package NAME      (or UPSTREAM_DATA=data/export/NAME
 The folders regions/ and data/export/ must stay next to ${exe}, together with ${lib} and
 ${exe%.*}.pck. The game writes its settings (sound, map detail) to ~/.local/share/godot/app_userdata/Upstream/ and
 caches computed flood records in ~/.cache/upstream/ (UPSTREAM_CACHE_DIR changes it).
+
+Licence key: the game asks for your personal key at the first start; paste the text you received. It is kept in
+the settings folder (licence.key); a file licence.key next to ${exe} works as well.
 
 Data sources, fonts, pictures and software licences: CREDITS.md and licenses/.
 No licence for the game itself has been chosen yet; see CREDITS.md. This build is for testing: CREDITS.md lists
