@@ -131,6 +131,8 @@ reach (with and without), because a wetland acts on floods and low flows more th
 
 ## Gaps of the society crate
 
+Works on transport lines (galleries, dams along a line, second routes) are not offered: tested and not built, `docs/research/transport.md`, section 22.
+
 Per-project costs for station types (cost factor on `monitoring` units), research as a money item
 with a tree (the crate only has `research_meur`), fixed environmental flow in m3/day (only the
 Tennant fraction), a permit baseline, projects with a unit site, a `Node` role field, and a seasonal

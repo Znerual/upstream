@@ -1032,7 +1032,7 @@ Prices as published, in the money of the building years unless noted. "Line" is 
 | Railway | 55 | 48 | 0.3, 5.4, 35 | 8 | 0.4, 1.1, 14 |
 
 - So a gallery of 0.2 to 0.7 km, the usual real size, changes nothing on most lines. What can be placed honestly is a **raised protection level of a whole line**, as the dams of the March did, and only where a real project covers the exposed km.
-- **Pass Lueg**, the only project of the table that is not yet built and lies on a line and hazard of the model, covers 5 of 54 km. The line has 7 to 12 km under water in four other units and 0.7 km below paths south of it. In the model it would remove no closure.
+- **Pass Lueg**, the only project of the table that is not yet built and lies on a line and hazard of the model, covers 5 of 54 km. The line has another 20 km under water at 200 years in four other units and 0.7 km below paths south of it (first written as 7 to 12 km, corrected after the test; no rule used it). In the model it would remove no closure.
 - Not to be said without the real network (section 17): which place closes a line, how many days a single gallery saves, and whether a parallel road passes the spot.
 - Rockfall closes real lines and is no hazard of the model. The galleries built against it have no effect that can be shown.
 
@@ -1072,3 +1072,26 @@ Line `rail:WIE-DRA`, cause flood, work: dams of the March. Floods as in the reco
 - Closure log of the railway lines (ÖBB-Infrastruktur), and of the state roads (Tyrol, Vorarlberg, Salzburg; Felbertauernstraße AG), by place, cause and hours.
 - Bösch 2010, "Die Lawinenbedrohung der Arlberg Westrampe", and Tiefenthaler 1973, "Natur und Verkehr auf der Arlberg-Westseite" (Vorarlberg state library; both are said to hold counts of interruptions).
 - Design level of the dams of the March before 2006, and the end of the closure of July 1997 (viadonau, ÖBB).
+
+### Result: failed, nothing is built
+
+Run once on 2026-12-27 (`economy2_transport works`, commit after the protocol; validation 2026-12-27-09).
+
+| Rule | Result | |
+|---|---|---|
+| R1 | closed in 2002, 2006 and 2010; **1997 is missed** | **failed** |
+| R2 | 2.51 days a year (1.75 to 7) | passed |
+| R3 | none with the work from 2013 to 2023 | passed |
+| R4 | without the work closed in 2013 | passed, but on the wrong river, see below |
+| R5 | no library code is changed; the record tool prints the same closures | passed |
+
+After the test, to understand it (no second test):
+
+- **1997.** The flow of the March on the line is the eighth or ninth largest of 74 years (594 to 597 m3/s; 2006: 1,042 to 1,049), about a flood of ten years. The line was closed all the same. The old dams were weaker than any protection level that the model gives a line, and how weak they were is in no source found.
+- **The closure of 2013 is the Danube in Vienna**, not the March: unit 432, 13,282 m3/s, the largest of the record. So is that of 2002. The March was near its mean yearly flood in both years (rank 25 to 27). R4 passed by its wording, but **the quiet years after 2013 prove nothing about the dams**: no large flood of the March came. The rule should have named the river.
+- **2006 would close the line in the model also with the finished dams** (113 years against 100).
+- **One protection level for a line is wrong for this line**: it has the March and the Danube, with different protection. At 100 years 2002 and 2013 do not close it, as on main.
+
+**Decision.** No building action for lines, no switch, no preview, no text. Transport works stay out of the build menu, and the closures are those of main. Besides the failed test, three facts of the note above stand against them: the only unbuilt project on a line of the model (Pass Lueg) would remove no closure, avalanche, debris-flow and second-route works have no record, and none can pay through the freight.
+
+**What would change this.** (1) Closures by section instead of whole lines (section 17), with a protection level for each river that a line meets. (2) The closure log of the railway or of the state roads by place and cause. Without the second, the first has nothing to be tested against. New second routes are lines of the passenger model (`mobility-model.md`, section 12), not works against closures.

@@ -562,6 +562,8 @@ then 19-22):
     corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
     model and on by default with it. Phase 1 core, phase 2 hazards, phase 3 views and works of the player (galleries, raised lines, second routes). The real
     road network in place of the corridors: plan with measured sizes in section 17 of the research page, not built; recommended only together with works on single sections.
+    Works of the player on the lines (phase 3): **tested and not built** (section 22 of the research page, validation 2026-12-27-09). A line closes as a whole, so a gallery on a short place removes no closure;
+    the one project with closures before and after (dams of the March, Northern Railway) failed its test; and no work pays through the freight. Needed first: closures by section and a closure log of the railway or the state roads.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
