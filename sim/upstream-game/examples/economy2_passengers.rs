@@ -63,7 +63,9 @@ fn read_states(record: &Path) -> Result<()> {
         };
         table.insert((year as i32, state as u32), [people, jobs]);
     }
-    STATES.set(table).map_err(|_| "states.csv read twice".into())
+    STATES
+        .set(table)
+        .map_err(|_| "states.csv read twice".into())
 }
 
 /// People (0) or jobs (1) of a state in a year; `all`: people of the country, for states without a row.

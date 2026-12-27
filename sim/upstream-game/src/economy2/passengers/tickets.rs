@@ -73,11 +73,7 @@ impl TicketRules {
             (
                 self.holders.value.iter().all(share)
                     && self.adults.value.iter().all(share)
-                    && self
-                        .switched
-                        .value
-                        .iter()
-                        .all(|x| (0.0..=1.0).contains(x)),
+                    && self.switched.value.iter().all(|x| (0.0..=1.0).contains(x)),
                 "tickets: holders, adults and switched must be shares",
             ),
             (

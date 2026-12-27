@@ -70,7 +70,10 @@ fn the_holders_follow_the_sales_they_were_fitted_to() {
         (seasons[14], [174.913, 131.275]),
     ];
     for (x, y) in record {
-        assert!(x.iter().zip(y).all(|(a, b)| (a / b - 1.0).abs() < 0.06), "{x:?} {y:?}");
+        assert!(
+            x.iter().zip(y).all(|(a, b)| (a / b - 1.0).abs() < 0.06),
+            "{x:?} {y:?}"
+        );
     }
 }
 
@@ -87,14 +90,21 @@ fn a_ticket_builds_up_and_is_gone_a_year_after_its_repeal() {
     // The part that moves over in the first season, then a part of the gap in every season.
     let (long, first, join) = (r.holders.value[0], r.first.get(), r.join.get());
     assert!(up.is_sorted() && close(up[0], first * long));
-    assert!(up.iter().zip(1..).all(|(x, n)| close(long - x, long * (1.0 - first) * (1.0 - join).powi(n - 1))));
+    assert!(
+        up.iter()
+            .zip(1..)
+            .all(|(x, n)| close(long - x, long * (1.0 - first) * (1.0 - join).powi(n - 1)))
+    );
     // A price 10 % higher: in every season a quarter of the holders decides again, so a quarter of those too many leaves.
     let dear: Vec<f64> = (40..50).map(|n| share(Some(1001.9), n)).collect();
     let end = r.wanted(0, 1001.9);
     assert!((end / long - 0.946).abs() < 0.003);
     for (x, n) in dear.iter().zip(1..) {
         let left = (up[32] - end) * 0.75f64.powi(n);
-        assert!((x - end - left).abs() < 0.05 * (up[32] - end), "{n}: {x} {end}");
+        assert!(
+            (x - end - left).abs() < 0.05 * (up[32] - end),
+            "{n}: {x} {end}"
+        );
     }
     let gone: Vec<f64> = (50..54).map(|n| share(None, n)).collect();
     assert!(gone[2] > 0.0 && gone.is_sorted_by(|a, b| a > b));
@@ -124,8 +134,14 @@ fn the_base_year_holds_the_recorded_ticket_and_a_repeal_takes_travellers_out() {
     // Holders who stand still since 2022 give back the base year; with the slow build-up they still grow a little.
     let mut at_once = tickets(vec![(2022, 0, 900.0)]);
     (at_once.rules.first.value, at_once.rules.join.value) = (1.0, 1.0);
-    let still = play(&country_with(some_rules(), Some(at_once)), 4, &|_| Some(900.0));
-    assert!(still.iter().all(|r| (r.trips[TRAIN] / base - 1.0).abs() < 1e-3));
+    let still = play(&country_with(some_rules(), Some(at_once)), 4, &|_| {
+        Some(900.0)
+    });
+    assert!(
+        still
+            .iter()
+            .all(|r| (r.trips[TRAIN] / base - 1.0).abs() < 1e-3)
+    );
     assert!(kept[..4].iter().map(|r| r.trips[TRAIN]).is_sorted());
     assert!((0.0..5e-3).contains(&(kept[0].trips[TRAIN] / base - 1.0)));
     let repealed = play(&p, 48, &|n| (n < 4).then_some(900.0));

@@ -97,7 +97,9 @@ fn the_base_year_holds_the_recorded_tickets() {
     let change = |p: &Passengers, m: usize| {
         let base: f64 = p.matrix.cells.iter().map(|c| c.trips[m]).sum::<f64>() * 91.0 / 1e6;
         let r = play(p, 4, &|_| Some(900.0), &recorded);
-        r.iter().map(|r| r.trips[m] / base - 1.0).collect::<Vec<_>>()
+        r.iter()
+            .map(|r| r.trips[m] / base - 1.0)
+            .collect::<Vec<_>>()
     };
     let (still, p) = (small_with(at_once), small());
     for m in [CAR, TRAIN, TRANSIT] {

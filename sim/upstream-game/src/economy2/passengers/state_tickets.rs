@@ -90,7 +90,8 @@ impl Area {
 
     /// Share of the adults that wants a ticket for the whole state in the long run, at the price of its law or, without it, of the old pass.
     pub fn wanted(&self, spread: f64, law: Option<f64>) -> f64 {
-        let at = |eur: f64| self.reached * norm_cdf(self.level - (eur.max(1.0) / self.at).ln() / spread);
+        let at =
+            |eur: f64| self.reached * norm_cdf(self.level - (eur.max(1.0) / self.at).ln() / spread);
         match (law, self.old) {
             (None, Some(old)) => old,
             _ => law.or(self.before).map_or(0.0, at),

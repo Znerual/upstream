@@ -153,8 +153,8 @@ fn main() -> Result<()> {
     let game = drive(&p, (2012, 2040), &national, &recorded);
     for (i, a) in game.iter().enumerate() {
         for area in &states.areas {
-            for n in 0..4 {
-                let x = of(&a[n], area.state);
+            for (n, report) in a.iter().enumerate() {
+                let x = of(report, area.state);
                 let people = area.people * adults;
                 let all = x.holders + x.national;
                 good &= all <= people * (1.0 + 1e-9);
