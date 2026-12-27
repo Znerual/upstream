@@ -364,7 +364,7 @@ A view must say:
 
 **National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
 It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.
-A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024. State tickets are not in the model.
+Run time: 1.3 ms a season against 0.9 without it. A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024. State tickets are not in the model.
 
 **Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 

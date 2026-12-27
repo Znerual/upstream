@@ -812,6 +812,9 @@ fn last_of(x: &[Vec<Report>]) -> f64 {
 fn time(dir: &Path) -> Result<()> {
     let at = Instant::now();
     let p = load(dir, true)?;
+    let on = load_with(dir, true, &|r: &mut PassengerRules| {
+        r.tickets.enabled = true
+    })?;
     println!(
         "load {:.1} ms; {} pairs, {} cells, {} lines",
         at.elapsed().as_secs_f64() * 1e3,
@@ -849,6 +852,22 @@ fn time(dir: &Path) -> Result<()> {
             .collect();
         ms.sort_by(f64::total_cmp);
         println!("{name}: median {:.2} ms, 95 % {:.2} ms", ms[100], ms[190]);
+    }
+    // Four seasons each, with the national ticket off and on.
+    for (name, p) in [("off", &p), ("on", &on)] {
+        let recorded = |y, s| p.tickets.as_ref().and_then(|t| t.recorded(y, s));
+        let mut ms: Vec<f64> = (0..200)
+            .map(|_| {
+                let at = Instant::now();
+                drive(p, &vec![(2024, 1.0, 1.0)], (2024, 2024), &recorded);
+                at.elapsed().as_secs_f64() * 1e3 / 4.0
+            })
+            .collect();
+        ms.sort_by(f64::total_cmp);
+        println!(
+            "ticket {name}: median {:.2} ms a season, 95 % {:.2} ms",
+            ms[100], ms[190]
+        );
     }
     Ok(())
 }
