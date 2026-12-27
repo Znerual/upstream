@@ -10,6 +10,7 @@
 use super::super::csv::Csv;
 use super::super::transport::graph::Graph;
 use super::rules::DemandRules;
+use super::tickets::mixed;
 
 pub const CAR: usize = 0;
 pub const TRAIN: usize = 1;
@@ -17,6 +18,7 @@ pub const TRANSIT: usize = 2;
 
 pub const MARKETS: [&str; 3] = ["work", "other", "long"];
 const WORK: usize = 0;
+const LONG: usize = 2;
 
 /// Minutes beside the ride: to the car and parking; to the station and back; to the bus with its waiting time.
 const CAR_ACCESS: f64 = 10.0;
@@ -101,6 +103,13 @@ impl Matrix {
 pub struct Prices {
     pub fuel: f64,
     pub fare: f64,
+    /// Shares of the daily and of the long travel that pay no fare ([`super::tickets`]); absent from the save without a ticket.
+    #[serde(default, skip_serializing_if = "nobody")]
+    pub free: [f64; 2],
+}
+
+fn nobody(free: &[f64; 2]) -> bool {
+    *free == [0.0; 2]
 }
 
 impl Default for Prices {
@@ -108,6 +117,7 @@ impl Default for Prices {
         Self {
             fuel: 1.0,
             fare: 1.0,
+            free: [0.0; 2],
         }
     }
 }
@@ -120,8 +130,30 @@ pub struct Offer {
     pub trains: f64,
 }
 
+/// Place in [`Prices::free`] of a mode in a market. Only the railway has a figure for long trips.
+pub fn free_market(market: usize, mode: usize) -> usize {
+    usize::from(market == LONG && mode == TRAIN)
+}
+
 /// Generalised cost of a cell by mode, minutes; infinite without a way.
 pub fn cost(cell: &Cell, inside: bool, o: &Offer, p: Prices, r: &DemandRules) -> [f64; 3] {
+    let legs = legs(cell, inside, o, p, r);
+    std::array::from_fn(|m| {
+        let (time, money) = legs[m];
+        let free = match m {
+            CAR => 0.0,
+            _ => p.free[free_market(cell.market, m)],
+        };
+        if time.is_finite() {
+            mixed(time, money, free, r.elasticity.get())
+        } else {
+            f64::INFINITY
+        }
+    })
+}
+
+/// Time with access and waiting, and money at the value of time, by mode, minutes.
+pub fn legs(cell: &Cell, inside: bool, o: &Offer, p: Prices, r: &DemandRules) -> [(f64, f64); 3] {
     let k = cell.market;
     let per_eur = 60.0 / r.value_of_time.value[k];
     let car_eur = r.car_eur_km.get() * p.fuel / r.occupants.value[k];
@@ -129,16 +161,28 @@ pub fn cost(cell: &Cell, inside: bool, o: &Offer, p: Prices, r: &DemandRules) ->
     if inside {
         let km = cell.km;
         return [
-            km[CAR] / CAR_INSIDE_KMH * 60.0 + CAR_ACCESS + km[CAR] * car_eur * per_eur,
-            RAIL_INSIDE + km[TRAIN] * fare * per_eur,
-            km[TRANSIT] / TRANSIT_INSIDE_KMH * 60.0 + TRANSIT_ACCESS + km[TRANSIT] * fare * per_eur,
+            (
+                km[CAR] / CAR_INSIDE_KMH * 60.0 + CAR_ACCESS,
+                km[CAR] * car_eur * per_eur,
+            ),
+            (RAIL_INSIDE, km[TRAIN] * fare * per_eur),
+            (
+                km[TRANSIT] / TRANSIT_INSIDE_KMH * 60.0 + TRANSIT_ACCESS,
+                km[TRANSIT] * fare * per_eur,
+            ),
         ];
     }
     let wait = (0.5 * SERVICE_HOURS * 60.0 / o.trains.max(1e-9)).min(MOST_WAIT);
     [
-        60.0 * o.hours[0] + CAR_ACCESS + o.km[0] * car_eur * per_eur,
-        60.0 * o.hours[1] + RAIL_ACCESS + wait + o.km[1] * fare * per_eur,
-        o.km[0] / TRANSIT_KMH * 60.0 + TRANSIT_ACCESS + o.km[0] * fare * per_eur,
+        (60.0 * o.hours[0] + CAR_ACCESS, o.km[0] * car_eur * per_eur),
+        (
+            60.0 * o.hours[1] + RAIL_ACCESS + wait,
+            o.km[1] * fare * per_eur,
+        ),
+        (
+            o.km[0] / TRANSIT_KMH * 60.0 + TRANSIT_ACCESS,
+            o.km[0] * fare * per_eur,
+        ),
     ]
 }
 

@@ -82,6 +82,12 @@ def test_years_with_a_footnote_mark_have_a_fuel_price():
     assert t.fuel_prices(text) == {2010: pytest.approx(1.175), 2011: pytest.approx(1.362), 2022: pytest.approx(1.766)}
 
 
+def test_a_ticket_loses_real_value_between_the_steps_of_its_price():
+    steps = [[2021, 0, 1000.0, "published", "a"], [2022, 3, 1200.0, "published", "b"]]
+    rows = t.ticket_prices(steps, {2020: 1.0, 2021: 1.0, 2022: 1.25, 2023: 1.5})
+    assert [r[:4] for r in rows] == [[2021, 0, 1000, 1000], [2022, 0, 800, 1000], [2022, 3, 960, 1200], [2023, 0, 800, 1200]]
+
+
 def test_the_tables_of_the_region():
     links, pairs = t.read(TABLES / "links.csv"), t.read(TABLES / "pairs.csv")
     assert len({r["link"] for r in links}) == len(links)

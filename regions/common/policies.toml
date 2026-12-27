@@ -679,3 +679,31 @@ decimals = 1
 text = "Land take capped at {value} a day; retention areas kept free"
 off = "No cap on land take"
 steps = [{ from = 0.0, name = "Loose" }, { from = 0.5, name = "Moderate" }, { from = 0.9, name = "Federal target" }]
+
+# Offered only with `tickets.enabled` of passengers.toml. The level falls with the strength of the law: the default at the upper end means no ticket, so
+# who is for a cheap ticket stands among the opponents of a high level.
+[[policy]]
+id = "national_ticket"
+name = "National ticket"
+kind = "national_ticket"
+unit = "price of the ticket at full price, EUR a year in prices of 2020; the default 2510 = no ticket (economy2/passengers/tickets.rs)"
+min = 0.0
+max = 2510.0
+default = 2510.0
+capital_cost = 20.0
+money_cost_meur = 2.0
+enforcement_cost_meur = 0.0
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = []
+opponents = [{ group = "households", weight = 12.0 }, { group = "environmentalists", weight = 20.0 }, { group = "rural", weight = 6.0 }]
+status = "estimated"
+source = "Klimaticket Oesterreich, from 26 October 2021 (docs/research/klimaticket.md). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
+
+[policy.display]
+explain = "One ticket for every train, bus and tram in the country, at a fixed price a year. The cheaper it is, the more people hold it. They travel more by train and less by car, and the state pays the railways for the fares they lose. The record does not prove an effect on travel: the gain is shown as a range that begins at zero. A cheap ticket without more trains fills the trains. Below about 365 EUR no Austrian ticket shows what happens."
+format = "eur_per_year"
+decimals = 0
+text = "National ticket for {value}, in prices of 2020"
+off = "No national ticket"

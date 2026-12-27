@@ -5,7 +5,7 @@
 //! cargo run --release -p upstream-game --example economy2_passengers -- path TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- time TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- history TRANSPORT RECORD
-//! cargo run --release -p upstream-game --example economy2_passengers -- counterfactual TRANSPORT RECORD
+//! cargo run --release -p upstream-game --example economy2_passengers -- counterfactual|tickets TRANSPORT RECORD
 //! ```
 //! TRANSPORT: the folder `transport/` of a package with the tables of `pipeline/passenger_tables.py`. RECORD: a table by year with
 //! people and real GDP per head against 2024, and the recorded person-km of car and railway, bn (empty where there is no record).
@@ -14,6 +14,8 @@ use std::path::Path;
 use std::time::Instant;
 
 use upstream_game::economy2::passengers::condition::Damage;
+use upstream_game::economy2::passengers::rules::PassengerRules;
+use upstream_game::economy2::passengers::tickets::TicketReport;
 use upstream_game::economy2::passengers::{Input, Passengers, Report, State, rules};
 use upstream_game::economy2::transport::graph::Graph;
 use upstream_game::economy2::transport::rules as transport_rules;
@@ -26,12 +28,17 @@ fn read(path: &Path) -> Result<String> {
 
 /// The tables; with `lag` false people know new times and prices at once, as in the prototype.
 fn load(dir: &Path, lag: bool) -> Result<Passengers> {
+    load_with(dir, lag, &|_| ())
+}
+
+fn load_with(dir: &Path, lag: bool, set: &dyn Fn(&mut PassengerRules)) -> Result<Passengers> {
     let common = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions/common");
     let links = transport_rules::parse(&read(&common.join("transport.toml"))?)?;
     let mut r = rules::parse(&read(&common.join("passengers.toml"))?)?;
     if !lag {
         r.demand.adjust_per_year.value = 1.0 - 1e-12;
     }
+    set(&mut r);
     let (nodes, lines) = (read(&dir.join("nodes.csv"))?, read(&dir.join("links.csv"))?);
     Passengers::load(dir, &Graph::parse(&nodes, &lines, &links)?, r)
 }
@@ -116,6 +123,7 @@ fn run(
                 closed,
                 slow: &[],
                 warming_k: 0.0,
+                ticket: None,
             },
         );
     }
@@ -199,6 +207,7 @@ fn experiments(dir: &Path) -> Result<()> {
             closed: &[],
             slow: &[],
             warming_k: 0.0,
+            ticket: None,
         };
         p.season(&mut s, &x);
         print!(" {:.0}", s.load[k]);
@@ -229,6 +238,7 @@ fn path(dir: &Path) -> Result<()> {
             closed: &[],
             slow: &[],
             warming_k: 0.0,
+            ticket: None,
         };
         let r = p.season(&mut s, &x);
         if n % 40 == 0 {
@@ -293,6 +303,7 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
                     closed: &[],
                     slow: &[],
                     warming_k: 0.0,
+                    ticket: None,
                 };
                 let r = p.season(&mut s, &x);
                 (0..2).for_each(|m| km[m] += r.km[m] * 365.0 / 364.0);
@@ -438,6 +449,7 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
                     closed: &[],
                     slow: &[],
                     warming_k: 0.0,
+                    ticket: None,
                 };
                 let r = p.season(&mut s, &x);
                 km += if lag || n >= 20 { r.km[1] } else { 0.0 };
@@ -506,6 +518,230 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Year, people and income against 2024.
+type Inputs = Vec<(i32, f64, f64)>;
+/// Price of the ticket by year and season.
+type Law<'a> = &'a dyn Fn(i32, u32) -> Option<f64>;
+
+/// Reports of the seasons of these years; the last inputs hold after their end.
+fn drive(p: &Passengers, inputs: &Inputs, (from, to): (i32, i32), law: Law) -> Vec<Vec<Report>> {
+    let mut s = State::default();
+    let year = |year: i32| {
+        let row = inputs.iter().rev().find(|r| r.0 <= year);
+        let (_, people, income) = *row.unwrap_or(&inputs[0]);
+        let persons = move |_: u32| people;
+        let mut season = |season: u32| {
+            let x = Input {
+                year,
+                season,
+                number: 4 * (year - from) + season as i32,
+                seed: 1,
+                people: &persons,
+                jobs: &persons,
+                income,
+                gdp: people * income,
+                closed: &[],
+                slow: &[],
+                warming_k: 0.0,
+                ticket: law(year, season),
+            };
+            p.season(&mut s, &x)
+        };
+        (0..4).map(&mut season).collect()
+    };
+    (from..=to).map(year).collect()
+}
+
+/// The tests T1 and T2 of the national ticket (`docs/research/klimaticket.md`, sections 6 and 10.7).
+fn tickets(dir: &Path, record: &Path) -> Result<()> {
+    let text = read(record)?;
+    let number = |l: &str, k: usize| l.split(',').nth(k).and_then(|x| x.parse::<f64>().ok());
+    let inputs: Inputs = text
+        .lines()
+        .skip(1)
+        .filter_map(|l| Some((number(l, 0)? as i32, number(l, 1)?, number(l, 2)?)))
+        .collect();
+    let on = |r: &mut PassengerRules| r.tickets.enabled = true;
+    let p = load_with(dir, true, &on)?;
+    let t = p.tickets.as_ref().ok_or("no ticket")?.clone();
+    let law = |y: i32, s: u32| t.recorded(y, s);
+    let never = |_: i32, _: u32| None;
+    // Bn person-km of a year by mode, and holders in its mean, thousand.
+    let km = |y: &[Report], m: usize| y.iter().map(|r| r.km[m]).sum::<f64>();
+    let of = |y: &[Report], f: &dyn Fn(&TicketReport) -> f64| -> f64 {
+        y.iter()
+            .filter_map(|r| r.tickets.as_ref())
+            .map(f)
+            .sum::<f64>()
+    };
+    let holders = |y: &[Report]| of(y, &|t| t.holders[0] + t.holders[1]) / 4.0;
+    let percent = |a: f64, b: f64| 100.0 * (a / b - 1.0);
+    let verdict = |ok: bool| if ok { "passed" } else { "FAILED" };
+
+    let settled = load_with(dir, false, &on)?;
+    let one = vec![(2024, 1.0, 1.0)];
+    let fixed = t.recorded(2024, 0);
+    let (with, without) = (
+        drive(&settled, &one, (2024, 2030), &|_, _| fixed),
+        drive(&settled, &one, (2024, 2030), &never),
+    );
+    let last = |x: &[Vec<Report>], m| km(&x[6], m);
+    let effect = percent(last(&with, 1), last(&without, 1));
+    println!(
+        "effect of the ticket of 2024, settled: railway {effect:+.2} %, car {:+.2} %, other {:+.2} %",
+        percent(last(&with, 0), last(&without, 0)),
+        percent(last(&with, 2), last(&without, 2))
+    );
+    let r = &t.rules;
+    println!(
+        "inside the range {:?} of the record: {}",
+        r.effect.value,
+        verdict(100.0 * r.effect.value[0] <= effect && effect <= 100.0 * r.effect.value[1])
+    );
+
+    let base = drive(&load(dir, true)?, &one, (2024, 2024), &never);
+    let same = drive(&p, &one, (2024, 2024), &law);
+    let off = [0, 1, 2].map(|m| percent(km(&same[0], m), km(&base[0], m)));
+    println!(
+        "T1a 2024 with the ticket against the base year, car railway other: {off:+.3?} % (0.1): {}",
+        verdict(off.iter().all(|x| x.abs() <= 0.1))
+    );
+    let game = drive(&p, &inputs, (2023, 2028), &law);
+    let growth = percent(km(&game[1], 1), km(&game[0], 1));
+    println!(
+        "T1b railway 2023 to 2024: {growth:+.1} % (record +2.8, within 2 points): {}",
+        verdict((growth - 2.8).abs() <= 2.0)
+    );
+    let near = |x: f64, y: f64, part: f64| (x / y - 1.0).abs() <= part;
+    let own = holders(&game[0]);
+    println!(
+        "T1c holders 2023: {own:.1} thousand (232.4, 15 %): {}",
+        verdict(near(own, 232.4, 0.15))
+    );
+    let rail = of(&game[0], &|t| t.km[0]);
+    println!(
+        "    their railway km 2023: {rail:.2} bn (2.76, 20 %): {}",
+        verdict(near(rail, 2.76, 0.2))
+    );
+    let level = r.prices.get();
+    let expense = of(&game[1], &|t| t.compensation + t.sales) * level;
+    let revenue = of(&game[1], &|t| t.revenue) * level;
+    println!(
+        "    expense 2024: {expense:.0} MEUR (426, 20 %): {}; revenue {revenue:.0} MEUR (244, 20 %): {}; ordinary fares lost {:.0} MEUR",
+        verdict(near(expense, 426.0, 0.2)),
+        verdict(near(revenue, 244.0, 0.2)),
+        of(&game[1], &|t| t.lost_fares) * level
+    );
+    let long = drive(&p, &inputs, (1996, 2024), &law);
+    let at = |y: i32| &long[(y - 1996) as usize];
+    for (i, y) in [(1, 2023), (2, 2024)] {
+        let g = km(at(y), 1) / km(at(2019), 1);
+        let a = AFTER[1][i];
+        let (low, high) = (percent(g * a[0], 1.0), percent(g * a[2], 1.0));
+        let [x, z] = RECORD[i];
+        println!(
+            "T1d railway 2019 to {y}: {:+.1} %, with the after-effect [{low:+.1}, {high:+.1}] (record {z:+.1} to {x:+.1}): {}",
+            percent(g, 1.0),
+            verdict(low <= z && x <= high)
+        );
+    }
+
+    let repealed = drive(&p, &inputs, (2023, 2028), &|y, s| {
+        law(y, s).filter(|_| y < 2024)
+    });
+    let price = t.recorded(2028, 0);
+    let (a, b) = (
+        drive(&settled, &one, (2028, 2028), &|_, _| price),
+        drive(&settled, &one, (2028, 2028), &never),
+    );
+    let own = percent(km(&a[0], 1), km(&b[0], 1));
+    let lost = percent(km(&game[5], 1), km(&repealed[5], 1));
+    println!(
+        "T2a kept against repealed in 2024, railway of 2028: {lost:+.2} % (the settled effect at this price {own:+.2}, within 1 point; range {:?}): {}",
+        r.effect.value,
+        verdict(
+            (lost - own).abs() <= 1.0
+                && lost >= 100.0 * r.effect.value[0]
+                && lost <= 100.0 * r.effect.value[1]
+        )
+    );
+    let back = drive(&p, &inputs, (2020, 2035), &|y, s| {
+        law(y, s).filter(|_| y < 2025)
+    });
+    let none = drive(&p, &inputs, (2020, 2035), &never);
+    let rest = percent(km(&back[15], 1), km(&none[15], 1));
+    println!(
+        "T2b introduced and repealed in 2025 against never, railway of 2035: {rest:+.3} % (0.5): {}",
+        verdict(rest.abs() <= 0.5)
+    );
+    let price = Some(r.price.get());
+    let from = |start: i32| {
+        drive(&p, &one, (2012, 2028), &move |y, _| {
+            price.filter(|_| y >= start)
+        })
+    };
+    let (early, late) = (from(2016), from(2022));
+    let curve = |x: &[Vec<Report>], start: i32| -> Vec<f64> {
+        (start..start + 6)
+            .map(|y| holders(&x[(y - 2012) as usize]))
+            .collect()
+    };
+    let (x, y) = (curve(&early, 2016), curve(&late, 2022));
+    println!(
+        "T2c holders by year after an introduction in 2016 {x:.1?} and in 2022 {y:.1?}: {}",
+        verdict(x.iter().zip(&y).all(|(a, b)| near(*a, *b, 1e-9)))
+    );
+    let mut last = [f64::INFINITY; 2];
+    let mut good = true;
+    print!("T2d price: holders, thousand; railway with the ticket against none, settled:");
+    for eur in (0..=2500).step_by(125) {
+        let x = drive(&settled, &one, (2024, 2027), &|_, _| Some(f64::from(eur)));
+        let now = [holders(&x[3]), km(&x[3], 1)];
+        let r = x[3][3].tickets.as_ref().unwrap();
+        good &= now
+            .iter()
+            .zip(last)
+            .all(|(a, b)| a.is_finite() && *a <= b + 1e-9)
+            && r.holders.iter().all(|h| *h >= 0.0);
+        last = now;
+        if eur % 250 == 0 {
+            print!(
+                " {eur}: {:.0} {:+.1} %;",
+                now[0],
+                percent(now[1], last_of(&without))
+            );
+        }
+    }
+    println!(" {}", verdict(good));
+    let mut gains = Vec::new();
+    for more in [1.0, 1.5] {
+        let mut p = load_with(dir, false, &on)?;
+        for h in &mut p.history {
+            h.1[2] *= more;
+        }
+        let run = |eur: Option<f64>| drive(&p, &one, (2024, 2027), &|_, _| eur);
+        let (x, y) = (run(Some(100.0)), run(None));
+        let t = x[3][3].tickets.clone().unwrap();
+        gains.push(percent(km(&x[3], 1), km(&y[3], 1)));
+        println!(
+            "T2e ticket of 100 EUR with {more} times the trains: railway {:+.3} %, lines above 60 % of their seats {}, full {}",
+            gains.last().unwrap(),
+            t.crowded,
+            t.full
+        );
+    }
+    println!(
+        "T2e fewer gained without more trains: {}",
+        verdict(gains[0] < gains[1])
+    );
+    Ok(())
+}
+
+/// Railway person-km of the last year.
+fn last_of(x: &[Vec<Report>]) -> f64 {
+    x.last().unwrap().iter().map(|r| r.km[1]).sum()
+}
+
 fn time(dir: &Path) -> Result<()> {
     let at = Instant::now();
     let p = load(dir, true)?;
@@ -556,8 +792,9 @@ fn main() -> Result<()> {
         ["experiments", dir] => experiments(Path::new(dir)),
         ["path", dir] => path(Path::new(dir)),
         ["time", dir] => time(Path::new(dir)),
+        ["tickets", dir, record] => tickets(Path::new(dir), Path::new(record)),
         ["counterfactual", dir, record] => counterfactual(Path::new(dir), Path::new(record)),
         ["history", dir, record] => history(Path::new(dir), Path::new(record)),
-        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT, or history|counterfactual TRANSPORT RECORD".into()),
+        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT, or history|counterfactual|tickets TRANSPORT RECORD".into()),
     }
 }

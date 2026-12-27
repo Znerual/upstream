@@ -16,7 +16,9 @@ links.csv    lines of road and railway: load of the base year by light and heavy
              `time` of the hours: timetable (measured), else estimated from the class of the line; `estimated_hours` keeps the estimate
 pairs.csv    trips a mean day in both directions between two nodes, or inside one, by market and mode, with their mean km
 openings.csv lines that open on a date
-history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year
+history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year; `ordinary`: real fares without the
+             flat-rate tickets (docs/research/klimaticket.md, section 10.3)
+tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
 """
 
 import argparse
@@ -81,6 +83,16 @@ OPENINGS = [
     ["rail:BRU-WRN:semmering", "BRU", "WRN", 98, 0.94, 50, 290, 27, 2030, 0, "yes", "Semmering base tunnel, planned for 2030; 30 minutes less than today, trains as today"],
     ["rail:IBK-BRE:tunnel", "IBK", "BRE", 32, 0.25, 34, 145, 32, 2033, 0, "yes", "Brenner base tunnel, planned for the end of 2032; trains as today"],
 ]
+# Full price of the national ticket, EUR a year. Season 0 is the winter from December: each step stands at the season whose begin is nearest.
+TICKET_STEPS = [
+    # year, season, price as sold, status, source
+    [2022, 0, 1095.0, "published", "In force on 26 October 2021 (Court of Audit 2025/38)"],
+    [2025, 0, 1179.3, "published", "1 January 2025 (ministry)"],
+    [2025, 3, 1300.0, "published", "1 August 2025 (ministry)"],
+    [2026, 0, 1400.0, "published", "1 January 2026 (ministry)"],
+]
+# The ordinary fares follow the price index of railway travel up to this year; later the index holds the tickets.
+LAST_ORDINARY = 2021
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -258,6 +270,17 @@ def fuel_prices(text: str) -> dict[int, float]:
     return {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in rows}
 
 
+def ticket_prices(steps: list[list], prices: dict[int, float]) -> list[list]:
+    """A row for each step and each new year: the price as sold loses value between the steps. `prices`: consumer prices, 2020 = 1."""
+    rows, last = [], max(prices)
+    for year in range(steps[0][0], last + 1):
+        for season in range(4):
+            step = [x for x in steps if (x[0], x[1]) <= (year, season)]
+            if step and (season == 0 or step[-1][:2] == [year, season]):
+                rows.append([year, season, round(step[-1][2] / prices[year], 1), step[-1][2], *step[-1][3:]])
+    return rows
+
+
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     import numpy as np
 
@@ -304,9 +327,14 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     real = lambda y: index["CP00", y] / index["CP00", BASE_YEAR]
     years = sorted(set(fuel) & {y for c, y in index if c == "CP00"} & {y for c, y in index if c == "CP0731"})
     nearest = lambda y: trains[min(trains, key=lambda x: abs(x - y))]
-    write(out / "history.csv", ["year", "fuel", "fare", "trains"], [
-        [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(index["CP0731", y] / index["CP0731", BASE_YEAR] / real(y), 4),
-         round(nearest(y) / nearest(BASE_YEAR), 4)] for y in years])
+    fare = lambda y: index["CP0731", y] / index["CP0731", BASE_YEAR] / real(y)
+    write(out / "history.csv", ["year", "fuel", "fare", "trains", "ordinary"], [
+        [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(fare(y), 4), round(nearest(y) / nearest(BASE_YEAR), 4),
+         round(fare(min(y, LAST_ORDINARY)) / fare(LAST_ORDINARY), 4)] for y in years])
+    level = {y: index["CP00", y] / index["CP00", 2020] for y in range(2020, 2026)}
+    months = [float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat_prices/prc_hicp_minr.csv") if r["TIME_PERIOD"].startswith("2026")]
+    level[2026] = level[2025] * sum(months) / len(months) / 100
+    write(out / "tickets.csv", ["year", "season", "price", "nominal", "status", "source"], ticket_prices(TICKET_STEPS, level))
     print(f"{out}: {len(rows)} pairs, {len(links)} links ({sum(r[8] == 'count' for r in links)} with a count), {len(years)} years")
 
 
@@ -331,7 +359,7 @@ def from_mvo(links: list[dict]) -> list[str]:
 
 def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     source, transport = region / "passengers", folder / "transport"
-    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv"]
+    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv"]
     faults = check(*(read(source / n) for n in names[:3]), read(transport / "links.csv"), read(transport / "nodes.csv"))
     if faults:
         raise SystemExit("\n".join(faults))
