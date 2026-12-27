@@ -6464,20 +6464,64 @@ msgid "Below %.0f EUR a year, in prices of 2020, no ticket of a state was ever s
 msgstr "Unter {1} EUR im Jahr, in Preisen von 2020, wurde noch nie eine Karte eines Bundeslandes verkauft. Diese Zahlen liegen außerhalb aller Belege aus Österreich: Sie zeigen die Richtung, nicht die Größe."
 
 #: frontend/scripts/tickets.gd
-msgid "How many people buy follows Vienna and is too strong elsewhere: for the price cut of 2014 in Vorarlberg the simulation predicted 508 % more tickets, the record shows 237 % more, and the test failed. The test on the price rise of 2026 in Vienna is still open. These tickets are an optional part of the simulation."
-msgstr "Wie viele Menschen kaufen, folgt dem Beispiel Wiens und fällt anderswo zu stark aus: Für die Preissenkung von 2014 in Vorarlberg sagte die Simulation 508 % mehr Karten vorher, in Wirklichkeit waren es 237 % mehr, und der Test ist nicht bestanden. Der Test zur Preiserhöhung von 2026 in Wien ist noch offen. Diese Karten sind ein wählbarer Teil der Simulation."
+msgid "How the simulation reacts to a price below the record follows eight cities and states where a price was cut. The range from half to twice had one test on new figures, the free ticket for pupils in Berlin in 2019: the count was twice the prediction, just outside the range. One case is too few for a verdict. These tickets are an optional part of the simulation."
+msgstr "Wie die Simulation auf einen Preis unter dem echten reagiert, folgt acht Städten und Ländern, in denen ein Preis gesenkt wurde. Für die Spanne von der Hälfte bis zum Doppelten gab es einen Test an neuen Zahlen, die kostenlose Schülerkarte in Berlin von 2019: Gezählt wurden doppelt so viele wie vorhergesagt, knapp außerhalb der Spanne. Ein Fall ist zu wenig für ein Urteil. Diese Karten sind ein wählbarer Teil der Simulation."
 
 #: frontend/scripts/tickets.gd
 msgid "This money is only reported: no purse of the game pays or receives it."
 msgstr "Dieses Geld wird nur ausgewiesen: Keine Kasse im Spiel zahlt oder bekommt es."
 
 #: frontend/scripts/tickets.gd
-msgid "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test; but railway travel from 2019 to 2024 grows too fast in the simulation, which failed that test, so the ticket is an optional part of it."
-msgstr "Nach den Preiserhöhungen von 2025 und 2026 sank die Zahl der Karten zum vollen Preis um 9,0 %, nahe genug an den vorhergesagten 10,4 %, um den Test zu bestehen; der Bahnverkehr wächst in der Simulation von 2019 bis 2024 aber zu schnell, dieser Test ist nicht bestanden, und deshalb ist das Klimaticket ein wählbarer Teil der Simulation."
+msgid "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test."
+msgstr "Nach den Preiserhöhungen von 2025 und 2026 sank die Zahl der Karten zum vollen Preis um 9,0 %, nahe genug an den vorhergesagten 10,4 %, um den Test zu bestehen."
 
 #: frontend/scripts/tickets.gd
-msgid "The simulation counts about a fifth fewer holders than there were in July 2025."
-msgstr "Die Simulation zählt etwa ein Fünftel weniger Karten, als es im Juli 2025 gab."
+msgid "Holders are counted ones up to the last count. The simulation gives only what your own price or date changes. For a ticket that comes before its record there is no count: the simulation gives a range from half to twice its figure, and chance decides where in it the number falls."
+msgstr "Bis zur letzten Zählung sind die Karten gezählt. Die Simulation liefert nur, was dein eigener Preis oder Zeitpunkt ändert. Für eine Karte, die früher kommt als in Wirklichkeit, gibt es keine Zählung: Die Simulation nennt eine Spanne von der Hälfte bis zum Doppelten ihres Werts, und der Zufall entscheidet, wo darin die Zahl liegt."
+
+#: frontend/scripts/tickets.gd
+msgid "a count"
+msgstr "gezählt"
+
+#: frontend/scripts/tickets.gd
+msgid "The holders were counted. Between two counts the number follows a straight line."
+msgstr "Die Karten wurden gezählt. Zwischen zwei Zählungen verläuft die Zahl geradlinig."
+
+#: frontend/scripts/tickets.gd
+msgid "last count"
+msgstr "letzte Zählung"
+
+#: frontend/scripts/tickets.gd
+msgid "After the last count. Only recorded changes of the price move the number."
+msgstr "Nach der letzten Zählung. Nur echte Preisänderungen bewegen die Zahl."
+
+#: frontend/scripts/tickets.gd
+msgid "count and simulation"
+msgstr "Zählung und Simulation"
+
+#: frontend/scripts/tickets.gd
+msgid "Your price or date differs from the record: the count, moved by the simulation."
+msgstr "Dein Preis oder Zeitpunkt weicht von der Wirklichkeit ab: die Zählung, von der Simulation verschoben."
+
+#: frontend/scripts/tickets.gd
+msgid "a range"
+msgstr "Spanne"
+
+#: frontend/scripts/tickets.gd
+msgid "No ticket was counted at this time. The number was drawn between half and twice the figure of the simulation."
+msgstr "Zu dieser Zeit wurde keine Karte gezählt. Die Zahl wurde zwischen der Hälfte und dem Doppelten des simulierten Werts ausgelost."
+
+#: frontend/scripts/tickets.gd
+msgid "With the recorded price and date: %s thousand."
+msgstr "Mit dem echten Preis und Zeitpunkt: {1} Tausend."
+
+#: frontend/scripts/tickets.gd
+msgid "The range: %s thousand."
+msgstr "Die Spanne: {1} Tausend."
+
+#: frontend/scripts/tickets.gd
+msgid "This ticket would come before its record. How many people buy it is known only within a factor of two, so every figure of the ticket is a range."
+msgstr "Diese Karte käme früher als in Wirklichkeit. Wie viele Menschen sie kaufen, ist nur auf den Faktor zwei genau bekannt, deshalb ist jede Zahl zur Karte eine Spanne."
 
 #: frontend/scripts/tickets.gd
 msgid "OUTSIDE EVIDENCE"
@@ -6522,6 +6566,14 @@ msgstr "Karten"
 #: frontend/scripts/tickets.gd
 msgid "thousand people"
 msgstr "Tausend Personen"
+
+#: frontend/scripts/tickets.gd
+msgid "Known from"
+msgstr "Herkunft"
+
+#: frontend/scripts/tickets.gd
+msgid "Whether the holders were counted or come from the simulation."
+msgstr "Ob die Karten gezählt wurden oder aus der Simulation stammen."
 
 #: frontend/scripts/tickets.gd
 msgid "Railway travel gained"
@@ -7448,8 +7500,8 @@ msgid "Broken and buckled rails"
 msgstr "Gebrochene und verbogene Schienen"
 
 #: frontend/scripts/travel.gd
-msgid "The figures come from a simulation. Two of its tests on the railway failed: it grew by 20 % from 2019 to 2024 against 13 % in the record, and by 17 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
-msgstr "Die Zahlen stammen aus einer Simulation. Zwei ihrer Tests zur Bahn sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 20 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 17 % statt 9 %."
+msgid "The figures come from a simulation. Its railway travel grew by 8.7 % from 2015 to 2019, the record by 9.5 %. A test on 14 steps of fares abroad failed: the direction was right in 10 of them, and 11 were needed."
+msgstr "Die Zahlen stammen aus einer Simulation. Ihr Bahnverkehr wuchs von 2015 bis 2019 um 8,7 %, der gemessene um 9,5 %. Ein Test an 14 Preisänderungen im Ausland ist nicht bestanden: Bei 10 davon stimmte die Richtung, 11 waren nötig."
 
 #: frontend/scripts/travel.gd
 msgid "Travellers from abroad are missing."

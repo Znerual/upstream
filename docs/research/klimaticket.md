@@ -1014,3 +1014,47 @@ Population, consumer prices and the shares of public transport of 0.13 (Switzerl
 **(d) Railway of Austria: 2026 against 2025 +0.9 %** (+0.7 without the Koralm line). People +0.31 % and income +0.4 % as from 2024 to 2025, my assumption; recorded prices of the tickets; fuel, other fares and train-km of 2025, because no figure for 2026 was used.
 
 Hashes (SHA-256, first 16) of the files in `data/logs/mobility/ticket5`, not in the repository: `response/law.py` 3003b369456928e7, `response/unseen.py` 29855325e25c763c, `panel/predict.py` b16f03ff6200a4b9, `cases/inputs.csv` c85197b0b580c35e, `cases/examined.csv` 435c99ab77940fd7.
+
+### 16.8 Results of the unseen cases (opened once, on 27 December 2026 after the freeze `2469e9af`)
+
+Opened in `data/logs/mobility/ticket5`: `cases/outcomes.csv`, `panel/sealed/eurostat_pkm.csv`, `panel/national/outcomes.csv`. Nothing in `data/logs/mobility/sealed` was opened in this round.
+
+**(a) open; the only case lies outside the range.** Berlin, pupils, 1 May 2020: 360,186 subscriptions of the two operators against 176,900 predicted, 2.04 times, and above the upper end of 241,900. After a year (1 August 2020) it is 1.9 times. Every pupil holds the free ticket; the model lets only 67 % be reached. A part of the rise is the definition: some 94,000 a month had other tickets of the same tariff before. The case counts as a miss.
+
+**(b) open; the direction is right in one of three cases.**
+
+| Case | Counts | Less the trend | Prediction |
+|---|---|---|---|
+| Switzerland, GA | 460,000 to 480,000 (end of 2017) | **+0.8 %** | -2.25 % |
+| Nuremberg, JahresAbo | 565,770 to 576,647 | **+1.1 %** | -0.5 % |
+| Dresden | 150,100 to 161,100 (2019) | -5.0 % | -0.1 % |
+
+Slope -0.3. The steps are small against the trends, so this says little about the law, but it does not support it. Reported only: Basel 2022 to 2024 (both cantons) +7.7 %, a recovery after the pandemic.
+
+**(c) open; one country fits, the other does not at all.**
+
+| Window | Model | Record | Error, points a year | Error with the people alone |
+|---|---|---|---|---|
+| United Kingdom 2014 to 2019 | +1.64 | +2.11 (Eurostat); +1.19 (national regulator) | -0.47 | -1.51 |
+| North Macedonia 2009 to 2014 | -1.90 | -12.39 | **+10.5** | +12.6 |
+
+Mean absolute error 5.5 against the limit of 0.7; one of two windows within 0.7. Of the six excluded windows two lie within 0.7: Turkey 2004 to 2009 (+0.71 against +0.52) and 2014 to 2019 (+6.69 against +7.27); United Kingdom 2009 to 2014 has +0.96 against +4.17. **The elementary law misses growth that comes from something other than trains, income and fares**, in both directions.
+
+### 16.9 Verdict: everything stays off
+
+| Test | Result |
+|---|---|
+| R1 to R4 | passed (R1 and R2 on data known before) |
+| R5 | **failed**, 10 of 14 signs, 11 needed |
+| R6 | **failed as written** (T2c, S8) |
+| (a0) spent | 5 of 5 within a factor of two |
+| (a) unseen | open, 1 case of 5; that case is a miss |
+| (b) unseen | open, 3 cases of 5; 1 of 3 signs |
+| (c) unseen | open, 2 countries of 3; mean error 5.5 points a year |
+| (d) | 2026 against 2025 +0.9 %, waits for the record |
+
+By 16.4 `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off. The holders that follow the record, the response and the range are built and can be switched on by hand. No constant was changed after the freeze.
+
+**What a next round needs:** a criterion for T2c and S8 that fits holders that follow counts (independent of the calendar only before the record begins); a reach that grows when a ticket is free; more openly published counts before and after (Nuremberg pupils lack one report); and a decision whether R5, which hangs on one event of 0.7 %, is worth a wider set of events.
+
+**Commuters** (amendment 1 of section 15): the growth of commuting now follows the jobs at both ends, `(jobs_a jobs_b)^0.5`, instead of the mean of people and jobs. This is an error of main's switched-off model and is corrected on this branch whatever the tests say.

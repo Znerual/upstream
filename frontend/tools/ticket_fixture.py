@@ -34,7 +34,8 @@ def main() -> int:
     if states:
         changed(common / "passengers.toml", r"(?m)^\[state_tickets\]\nenabled = false$", "[state_tickets]\nenabled = true", 1)
     for package in out.glob("*/transport/passengers"):
-        shutil.copy(ROOT / "regions/austria/passengers/tickets.csv", package)
+        for name in ("tickets.csv", "holders.csv"):
+            shutil.copy(ROOT / "regions/austria/passengers" / name, package)
         (package / "history.csv").write_text("year,fuel,fare,trains,ordinary\n1950,1,1,1,1\n2024,1,1,1,1\n")
         # Cars, railway and other public transport by pair: three times the railway journeys, on the first pairs still more.
         head, *rows = (package / "pairs.csv").read_text().splitlines()
