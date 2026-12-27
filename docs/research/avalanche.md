@@ -1822,3 +1822,33 @@ Part a alone tells nothing: snowfall and even a constant rate meet it, because i
 snowfall (from 30). Other forms were tried on the invented records and dropped: the scale of the other winters (a right law passed in 49 %), and intervals for winters already chosen as great (snowfall passed in 89 %).
 
 R2 to R4, C1 to C3, S1, S2 and L1 to L4 stay. The release passes with **R1b, R2, R3 and R4**. Two points are set more strictly before the freeze: in R3 the law must also beat three-day snowfall times terrain, and R2 is scaled if the register ends before 2025/26 (16 of 19 winters).
+
+## 30. Release, closures, damages and level: laws, frozen before their tests
+
+**Files:** `docs/research/avalanche-2026b/level.json` and `release.json`, SHA-256 in `pipeline/avalanche_forest.py`, which refuses other files and holds the tests. Fitted with scikit-learn 1.10.0 (offline only). New quantities of the snow cover: `column.rs`, `danger.rs` (`RegionMeans`).
+
+**Level.** Three sets of 60 small trees (8 leaves) give the chance of level 2, 3 and 4 or more; a day has the level from 0.65, 0.45 and 0.35 on. Input: 30 quantities of the region (snowfall over 1 to 30 days, drift, stability, crack length, wetness, depth, temperature, day of the season) and four quantities averaged over the
+regions around it (normal weight, 50 km), because a service rates regions together. Weights by winter: before 2006 0.3, to 2021 1, since 2022 4. Rising snowfall, drift and share of slopes near failure never lower the level.
+
+Tyrol, winters 2021/22 to 2025/26 left out in turn, in the search among variants (30 or so, so slightly flattering):
+
+| | Present law | New law |
+|---|---|---|
+| same level | 0.551 | 0.63 |
+| level 4: found of 981 region days, false | 418, 167 | about 510, 175 |
+| other Austrian services, never fitted: same level | 0.577 | about 0.62 |
+
+**Release.** Geometric mean of a log-linear law (25 features, with the local return periods of the snowfall of 3, 15 and 30 days and means of the country) and of 80 trees. Recorded days by decade and province are fitted beside it.
+
+| Austria, winters left out | New law | Law of section 14, refitted | Snowfall times terrain |
+|---|---|---|---|
+| area under the curve, unit days | 0.917 | 0.907 | 0.842 |
+| rank correlation of the winters | 0.77 | 0.69 | 0.65 |
+| loss | 12391 | 12861 | |
+
+Great Austrian winters stay too low in the median (1998/99 0.2, 2018/19 0.2, 2008/09 0.3 of the record).
+
+**Damages.** Trigger from a rate of 0.00346 on, three days without a second one. Austria, winters left out, equal number of triggers: 38.8 % of the recorded avalanches found against 35.4 %, more in 99 % of the samples.
+
+**Details of the tests, fixed here.** *Weather of South Tyrol, checked in the common winters 2015/16 to 2017/18:* sum of three days from stations against Crespi et al. r 0.94, days above 40 mm in the ratio 0.99; the reanalysis alone has r 0.65 and a third of these days, so it only fills 0.3 % of the days. 93 squares, 2,462 km2 of release terrain,
+29 regions. *Register:* place is the centre of the outline; codes without a day are left out. *Sustenstrasse:* one place of 36 km2 of release terrain around the road; snowfall of the stations Meien and Göscheneralp with 93 kg m-3; the means of the country are those of the place. A day counts as closed from the begin to the end of a closure.
