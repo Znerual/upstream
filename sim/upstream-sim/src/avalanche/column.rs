@@ -144,6 +144,25 @@ pub struct Stability {
     /// Share of the pack's volume that is liquid water.
     pub wetness: f64,
     pub depth_m: f64,
+    /// Shortest crack that runs on by itself under a slab, m ([`crack_length`]); [`LONGEST_CRACK_M`] without a slab.
+    pub crack_m: f64,
+    /// Ice above the weakest faceted layer or buried hoar, mm; 0 without one.
+    pub weak_load: f64,
+}
+
+/// Longest critical crack told apart, m.
+pub const LONGEST_CRACK_M: f64 = 5.0;
+
+/// Critical crack length of a weak layer on flat ground, m: Gaume et al. 2017 (The Cryosphere 11, 217) with the fit of Richter et al. 2019 (The
+/// Cryosphere 13, 3353, eq. 1, 2, 8 and 9) for the weak layer. `load`: ice of the slab, mm; `depth`: its thickness, m; `strength`: shear strength
+/// of the layer, kPa. The model has no grain size: 0.5 mm for round grains to 2 mm for facets and hoar (estimate).
+fn crack_length(load: f64, depth: f64, strength: f64, layer: &Layer) -> f64 {
+    // Plane strain, Poisson's ratio 0.2.
+    let slab = 5.07e9 / 0.96 * exp(5.13 * ln(load / depth / ICE_DENSITY));
+    let grain_mm = 0.5 + 1.5 * layer.facets.max(layer.hoar);
+    let weak = layer.density / ICE_DENSITY * grain_mm / 1.25;
+    let length = 0.5 * (slab * depth * 4.6e-9).sqrt() / weak;
+    (length * 1000.0 * strength / (load * GRAVITY)).min(LONGEST_CRACK_M)
 }
 
 impl Slope {
@@ -499,7 +518,10 @@ impl Slope {
 
     /// Stability at every boundary under at least 15 cm of snow.
     pub fn stability(&self) -> Stability {
-        let mut s = Stability::default();
+        let mut s = Stability {
+            crack_m: LONGEST_CRACK_M,
+            ..Stability::default()
+        };
         let (mut load, mut water) = (0.0, 0.0);
         for (i, l) in self.layers().iter().enumerate() {
             let depth = l.depth();
@@ -527,7 +549,11 @@ impl Slope {
                 let ratio = (slab + skier) / strength;
                 s.natural = s.natural.max(slab / strength);
                 s.skier = s.skier.max(ratio);
+                s.crack_m = s.crack_m.min(crack_length(load, s.depth_m, strength, l));
                 if l.facets > 0.4 || l.hoar > 0.3 {
+                    if ratio > s.persistent {
+                        s.weak_load = load;
+                    }
                     s.persistent = s.persistent.max(ratio);
                 }
             }

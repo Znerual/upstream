@@ -4,10 +4,21 @@
 # `danger`: layers of snow and the danger level of the warning regions, for display. `release`: avalanches close transport links in place of the
 # snow rule; needs `danger`. Off, because the release law failed its test (docs/research/avalanche.md, sections 15 and 17).
 # `damage`: avalanches damage the works of a unit on days that fit its danger level and release terrain, in place of the rule of hazards.toml; needs `danger`.
+# `events`: avalanches by unit and day, for information only: they close and damage nothing; needs `danger`. On, because its law passed its test on
+# the register of South Tyrol under the amended protocol (docs/research/avalanche.md, sections 29 and 31). The law for closures failed by one alarm.
 [switches]
 danger = true
 release = false
 damage = false
+events = true
+
+# Law of the avalanches that a cadastre would record (docs/research/avalanche.md, section 30), frozen before its test. The file is the output of
+# pipeline/avalanche_forest.py; it goes back to the event cadastre of the torrent and avalanche control (CREDITS.md, row 81).
+[events]
+law = "avalanche_events.json"
+min_unit_km2 = 2.0
+area_km2 = 20.0
+tree_area = 1.2
 
 # Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
 # quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).

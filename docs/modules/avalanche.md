@@ -1,11 +1,12 @@
 # Avalanche danger, release and closed links from a layered snow cover (roadmap item 29, phases 1 and 2)
 
-State: three switches in `regions/austria/avalanche.toml`, decided by the owner on 2026-12-25.
+State: four switches in `regions/austria/avalanche.toml`. The first, third and fourth were decided by the owner on 2026-12-25, `events` was switched on after its test of 2026-12-27.
 
 | Switch | Default | What it does |
 |---|---|---|
 | `danger` | **on** | layers of snow and drift, danger level 1 to 4 for every warning region and winter day, main problem and its place, a line in the season report at level 4. For display: with the other two off, nothing in the game reads the level |
-| `release` | **off**, needs `danger` | the release law draws avalanches and closes transport links in place of the snow rule. Off until the law passes a fresh test (section 18 of the research) |
+| `events` | **on**, needs `danger` | avalanches by unit and day that a cadastre would record, drawn by a law that passed its test on the register of South Tyrol under an amended protocol (sections 29 to 31 of the research). For information: they close and damage nothing (section 4a) |
+| `release` | **off**, needs `danger` | the release law draws avalanches and closes transport links in place of the snow rule. Off: the older law failed its tests, and the new one failed the test of the closures by one alarm (section 31 of the research) |
 | `damage` | **off**, needs `danger` | avalanches that can damage works come from a common rule with the danger level in place of the one of `hazards.toml` (section 5) |
 
 Every text and view of a level has to say that it is simulated and not an official bulletin (`avalanche_disclaimer`). Research, sources and tests: `docs/research/avalanche.md`.
@@ -17,16 +18,20 @@ Every text and view of a level has to say that it is simulated and not an offici
 | `avalanche/danger.rs`, `problem.rs` | Features and the fitted law of the danger level; main problem, its place and the weather behind it |
 | `avalanche/damage.rs` | Trigger of damages with the danger level (switch `damage`) |
 | `avalanche/release.rs` | Release law, clusters, events on transport links |
+| `avalanche/events.rs` | Avalanches by unit and day: law with trees, clusters, draws (switch `events`) |
 | `avalanche/terrain.rs`, `sim/upstream-cli/src/avalanche_cmd.rs` | Offline: tables of a package from rasters |
 | `pipeline/avalanche_tables.py` | Offline: brings terrain, units, warning regions and mapped paths onto one grid |
 | `sim/upstream-godot/src/avalanche_game.rs` | Switches, tables, weather of the season, start of a loaded game, `SeasonReport::avalanches` |
 | `sim/upstream-godot/src/avalanche_view_api.rs` | Read-only accessors for the views (section 5) |
 | `regions/common/avalanche.toml`, `regions/austria/avalanche.toml` | Physics and terrain rules; switch, wind factors, sources, fitted law |
 | `regions/austria/avalanche_display.toml` | width of the display "2 to 3" |
+| `regions/austria/avalanche_events.json` | law of the events, the output of `pipeline/avalanche_forest.py` as it was tested |
 | `sim/upstream-godot/examples/avalanche_hindcast.rs` | Cost, comparison with the prototype and with recorded danger levels |
 | `sim/upstream-godot/examples/avalanche_campaign.rs` | Cost and danger levels of a campaign to 2100; how a loaded game comes back to them |
 
 ## 0. What the game should use for what
+
+**Law of the events (switch `events`), 2026-12-27.** On the register of South Tyrol, 19 winters never seen, it ranks days (area 0.898 against 0.817) and winters (0.913 against 0.817) better than snowfall. The rest of this section speaks of the older release law and of the danger level.
 
 **Present state.** Plain snowfall ranks the winters and dates the closures at least as well as this model. What the layers add is the order of the days in the danger level.
 
@@ -52,7 +57,8 @@ The gain from 48 to 57 % is thus against the simplest rule and in winters that w
 | When a link closes in winter | the snow rule of the transport model, 95 mm in three days | same dates found, fewer false alarms, no layers needed, works in previews |
 | Which links lie under avalanche paths | `link_release.csv`, as information for the views (`avalanche_links`) | the snow rule of the transport model stays as it is on all links with the mark `avalanche`; no closure depends on the paths |
 | Danger level on the map | this model, for display only, named as simulated | it orders the days better and can name a cause (new snow, drift, weak layer, wet snow). It must not be presented as more accurate than snowfall, and level 4 not as a warning to rely on |
-| Release law and its closures | off | gate of the great winters not met, no better than snowfall on independent records |
+| Release law and its closures | off | gate of the great winters not met, no better than snowfall on independent records. The law of the events found 32 of 50 closures of a Swiss road against 28 by snowfall, but with 19 against 18 false alarms: failed |
+| Avalanches by unit and day | the law of the events, for information only | passed on South Tyrol; the size of great winters is too low (section 4a) |
 | Damages of the game | the present rule of `hazards.toml` | a common rule finds 2.4 points more of the recorded avalanches, but with 18 % more triggers in winter (section 21) |
 
 ## 1. Model
@@ -116,6 +122,7 @@ uv run --project pipeline python -I pipeline/build_country.py regions/austria/co
 | `region_names.csv` | German names of the regions; without the raw file the game shows the codes |
 | `region_lines.json` | outlines of the regions for the map, every line once with the codes of the regions beside it, in display-grid cells, simplified to a quarter of a cell (`pipeline/avalanche_region_lines.py`; Austria 174 KB, a raster of the display grid would have 245 KB). A package without it shows no outlines |
 | `release_units.csv` | warning region group of the unit and the Gumbel law of its largest snowfall sums of 15 and 30 days (`upstream-cli avalanche extremes`, from the weather record of the package) |
+| `event_units.csv` | the same group, and the Gumbel laws of 3, 15 and 30 days without the first winter of the record, which it holds only in part (same command); only for `events` |
 | `link_release.csv` | share of the release terrain of a unit from which avalanches reach a link (`upstream-cli avalanche links`) |
 | `wind_rose.csv` | share of the snow transport by the direction the wind comes from |
 | `paths.csv`, `path_cells.csv` | mapped avalanche paths of the control service and the release terrain inside each, by cell and aspect. Not read by the game |
@@ -144,6 +151,19 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 2. The closures replace the snow rule on **all** links, because the record does not support two causes and no dated closure lies on a link without paths (`docs/research/transport.md`, section 13).
 3. Without the release tables, in previews and with `release` off, the snow rule stays.
 
+## 4a. Avalanches for information
+
+`Events::step` takes the same cells and returns the units with an avalanche on the day, November to April. It decides nothing in the game.
+
+1. **Rate** of a unit with more than 2 km2 of release terrain and a warning region: geometric mean of a log-linear law (26 features) and of 80 small trees (34 features), both read from `avalanche_events.json`. The features are the means of the snow model, snowfall over 1 to 30 days, its local return periods over 3, 15 and
+   30 days (`event_units.csv`) and their means over the country. The rate means days with an avalanche that the Austrian cadastre would have recorded, at its mean completeness since 1961: 30 a winter in the country.
+2. **Clusters** as in section 4. **Draw:** at most one a day and unit.
+3. **Start:** the law needs 30 days of weather. A game that starts in winter replays the autumn when its weather is known; otherwise, and in a save from before the law, there are no avalanches until the next summer has passed (`SeasonDanger::events` is `None`).
+
+The rates agree with the frozen script: within 1 % on 99.6 % of 4.8 million unit days, 0.06 % in the sum; the rest are flips at a limit of a tree. A package needs `event_units.csv` (`upstream-cli avalanche extremes`); without it there are none, and everything else runs as before.
+
+**What may be said:** the order of days, places and winters is better than by snowfall. The number in great winters is too low (0.19 to 0.47 of the record in six of the seven greatest). They are not a forecast and not the avalanches that happened.
+
 ## 5. Accessors for the views
 
 `UpstreamActions` in Godot, read-only, all about the last season played (`avalanche_view_api.rs`):
@@ -160,6 +180,7 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 | `avalanche_levels(day)`, `avalanche_region_levels(region)` | levels of all regions on a day; of a region on all days |
 | `avalanche_between(day)` | 1 for the regions shown as "2 to 3" on a day, else 0; empty in a loaded game until the next season |
 | `avalanche_why(region, day)` | level, main problem with its text, elevation band and aspect where it is largest, snowfall of one and three days, drifted snow, rain, air temperature, wind, depth and wetness of the snow: the inputs for the page Why |
+| `avalanche_events()` | `on`, and one entry for every simulated avalanche of the season: `days` (from 0) and `units`. Information only |
 | `avalanche_links()` | transport links under avalanche paths with the release terrain above them. Information only |
 
 `season` counts from winter (0) to autumn (3). Texts come in English and pass the translation like all others. The message of the season report has the kind `avalanche`.
@@ -193,6 +214,7 @@ The only place to quote from; a change of the law or of the weather changes this
 | Winter 2025/26: region days at level 4 | 1.5 % | 2.8 % |
 | Winter 2025/26: days at level 4 of the bulletins, and those of them that the model finds | 158 | 529 |
 | Winter 2025/26: days shown as 2 to 3, and level 2; level 3; another level in the bulletins on them | 16.3 % | 54 %; 32 %; 14 % |
+| Avalanches in South Tyrol, never used before: winters compared; greatest winters with less than half of the recorded number | 19 | 6 of 7 |
 | Winter 2025/26: bulletin inside the shown range; same as the single level | 64.4 %; 58.2 % | |
 
 With the package before the correction of the temperatures three rows had other values: Tyrol 3.2 %, 108 regions on 4 February 2023, 121 regions in the winter 2022/23 (all rows: validation 2026-12-26-37). `frontend/scripts/danger_window_checks.gd` reads this table, so its columns and the names of its rows stay as they are.
@@ -254,12 +276,15 @@ basin is identical with and without the model. Release: the return period of a G
 - The release law gives 2 of 7 held-out great winters within a factor of 2 (5 were required): winters without a long accumulation of snow come out 3 to 6 times too small.
 - A last refit of the release law without layers is frozen and waits for the event cadastre of the canton of Bern (`pipeline/avalanche_bern.py`, section 18 of the research); its server did not answer again on 2026-12-27. It is not in the region table.
 - On a Swiss record with measured snow the law is no better than the three-day sum of new snow, and it misses short storms on little old snow (1953/54, 1983/84). Before 1961 the weather of the game is reanalysis and too weak in storms (section 17 of the research).
+- **South Tyrol, December 2018 to April 2026** (section 31 of the research), 35,081 region days, never used before: the present law has the same level on 50.5 %, level 3 or 4 on 16.1 against 29.4 % and finds 15.9 % of the days at level 4. The law does not carry over to the drier side of the main ridge. A law with trees that gained 8 points in Tyrol did worse there (47.4 %) and was dropped.
 - The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
 - No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game. Of its winter triggers 97 % fall on level 3 or 4, but 43 % of the region days at level 4 have none; a common rule is built behind the switch `damage`, off.
 
 ## 8. Cost
 
-**On the way of the game**, 2026-12-26, with the memory of the snow depth, the snowfall of each day and the law of level 4: a winter season (December to February) takes **0.15 to 0.24 s, mean 0.19 s**: the winters 2023/24 and 2024/25 in six runs with **3 threads** at load 10 to 12 on 16 cores. That covers all that the game does with the model at the end of the season, levels and reasons included. The budget of 0.2 s is kept in the mean and exceeded in two of the six. March to May takes 0.13 to 0.19 s, autumn 0.07 to 0.15 s, summer 0.02 to 0.04 s.
+**With the events**, 2026-12-27, model alone, winter season with 3 threads at load 15, three runs: 0.189 s against 0.146 s without them. The budget of 0.2 s is kept with little to spare; under more load it is exceeded.
+
+**On the way of the game**, 2026-12-26, without the events, with the memory of the snow depth, the snowfall of each day and the law of level 4: a winter season (December to February) takes **0.15 to 0.24 s, mean 0.19 s**: the winters 2023/24 and 2024/25 in six runs with **3 threads** at load 10 to 12 on 16 cores. That covers all that the game does with the model at the end of the season, levels and reasons included. The budget of 0.2 s is kept in the mean and exceeded in two of the six. March to May takes 0.13 to 0.19 s, autumn 0.07 to 0.15 s, summer 0.02 to 0.04 s.
 The model alone over ten winters: 0.19 s with 3 threads, 0.47 s with one.
 
 Before these additions, model alone with 8 threads: 0.11 to 0.13 s at load 13 to 19, 0.22 s at load 32 (once 0.42 s); 0.43 s of one core. So the additions cost hardly anything, at most a tenth (0.47 against 0.43 s, measured on different days). A passive campaign to 2100 takes 2.9 % longer (3,064 against 2,978 s, both at load 30 to 45, before the additions).

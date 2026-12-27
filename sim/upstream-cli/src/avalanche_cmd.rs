@@ -2,12 +2,13 @@
 //! avalanche model for the folder `avalanche/` of a package (`docs/modules/avalanche.md`). `inputs` is written by
 //! `pipeline/avalanche_tables.py`.
 //! `avalanche links` writes `link_release.csv` for the points of the transport links in `inputs`, `avalanche extremes` the return periods of the
-//! snowfall of the units from the weather record of the package into `release_units.csv`; both need the tables of `build` in `out`. `--wind` is the folder of the hourly reanalysis of the region (`pipeline/export_era5land.py`).
+//! snowfall of the units from the weather record of the package into `release_units.csv` and `event_units.csv`; both need the tables of `build` in `out`. `--wind` is the folder of the hourly reanalysis of the region (`pipeline/export_era5land.py`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::Path;
 
+use upstream_sim::avalanche::events::Events;
 use upstream_sim::avalanche::release::{Gumbel, Release};
 use upstream_sim::avalanche::terrain::{self, CrestWind, LinkPoint, Rasters, Reach, Rules};
 use upstream_sim::avalanche::{
@@ -400,10 +401,11 @@ fn extremes(package: &str, out: &str, o: &Options) -> Result<(), String> {
         }
         daily.push(snow);
     });
-    let mut content = format!("{}\n", Release::UNITS);
+    let part = usize::from(days.first().is_some_and(|d| d.month < 9));
+    let mut release = format!("{}\n", Release::UNITS);
+    let mut events = format!("{}\n", Events::UNITS);
     for u in (0..units.len()).filter(|u| km2[*u] > 0.0) {
-        content.push_str(&format!("{u},{}", group[u].0));
-        for length in [15, 30] {
+        let sums = [3, 15, 30].map(|length| {
             let mut largest: BTreeMap<i32, f64> = BTreeMap::new();
             for (k, day) in days
                 .iter()
@@ -423,12 +425,24 @@ fn extremes(package: &str, out: &str, o: &Options) -> Result<(), String> {
             if days.last().is_some_and(|d| d.month >= 9) {
                 largest.pop_last();
             }
-            let g = Gumbel::fit(&largest.into_values().collect::<Vec<_>>());
-            content.push_str(&format!(",{:.2},{:.3}", g.location, g.scale));
-        }
-        content.push('\n');
+            let all: Vec<f64> = largest.into_values().collect();
+            // The law of the events was fitted without a first winter that the record holds only in part.
+            [&all[part..], &all[..]].map(|maxima| {
+                let g = Gumbel::fit(maxima);
+                format!(",{:.2},{:.3}", g.location, g.scale)
+            })
+        });
+        let start = format!("{u},{}", group[u].0);
+        let row = |which: usize, from: usize| {
+            let sums: String = sums[from..].iter().map(|s| s[which].as_str()).collect();
+            format!("{start}{sums}\n")
+        };
+        events.push_str(&row(0, 0));
+        // Its law has no sum of three days.
+        release.push_str(&row(1, 1));
     }
-    write(&out.join(Release::FILES[0]), &content)
+    write(&out.join(Events::FILE), &events)?;
+    write(&out.join(Release::FILES[0]), &release)
 }
 
 /// `YYYY-MM-DD`.
