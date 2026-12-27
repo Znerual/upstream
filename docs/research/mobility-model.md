@@ -683,9 +683,9 @@ Week from 2027-01-11, 223,542 trips, none left out.
 
 **20 km/h stays** and has an open source for Vienna now; the files of the MVO gave 18.6 and 21.8. For every other town the value is still untested by a source that may enter the game (known miss of M5, section 13.1).
 
-## 16. Trains by line, second protocol (final form, 2026-12-27; **not evaluated**)
+## 16. Trains by line, second protocol (final form, 2026-12-27; evaluated in 16.1: **failed**)
 
-Replaces the rule of section 14, which failed around Vienna. Nothing of it has been run.
+Replaces the rule of section 14, which failed around Vienna. It was written before anything of it was run.
 
 **Rule.** Timetable of 2024 (ÖBB, CC BY 4.0), the three weeks of section 11. Every stop has its coordinates from `stops.txt`, every line its course from the open network of the ÖBB (GeoNetz 12-2024). A stop belongs to a line if it lies within 500 m of the course; its place is the km along the course. Each line gets **one section** where trains are counted: the two neighbouring stops of the line with calls in the timetable that lie nearest to its middle by km, both at least 10 km from the centre of a node with more than 200,000 people where the line is long enough. A train counts if it calls at stops of this line on both sides of the section, one after the other in its own list of calls. Lines that run side by side (both courses within 500 m of the section) are told apart by the calls that lie on one course only; a train without such a call goes to the faster line if its speed between the two calls is above 130 km/h, else to the other. The count is the mean day of the three weeks, both directions halved.
 
@@ -699,3 +699,18 @@ Replaces the rule of section 14, which failed around Vienna. Nothing of it has b
 | Z4 a line without a section by this rule | at most 10 % of the lines; they keep their value |
 
 **Decision.** The new trains enter only if all four hold; then everything in the list of section 14 is reported before and after. It is run once. The results of the travel model do not decide.
+
+### 16.1 Result (run once as written, 2026-12-27; Z2 and Z3 failed)
+
+| Check | Result | |
+|---|---|---|
+| Z1 against the count of 2020, 36 lines | 20 within 25 %; median ratio 0.96 | passed |
+| Z2 train-km of all lines at home | 72.4 million, 52 % of the country (55 asked for; in use 83.7 million) | **failed** |
+| Z3 at least 95 % of the trains that stop at both ends | 7 of 54 lines miss (3 allowed) | **failed** |
+| Z4 lines without a section | none | passed |
+
+**The trains by line stay as they are.** The misses of Z3 are Feldkirch to Dornbirn (46 of 82 trains), Feldkirch to Buchs, Spittal to Villach, Klagenfurt to Wolfsberg, Vienna to Bruck an der Leitha (0 of 65), Linz to Wels (57 of 81) and St. Pölten to Amstetten (24 of 51). Cause, read from the lines: the rule asks for calls at stops of the line on both sides, one after the other. A train that passes a line without a call on it is not counted, and that is every fast train whose stations before and after lie beyond the ends or whose line runs on tracks beside the course. Vienna to Bruck lost its trains to the line to Kittsee, which has the same course and more stops of its own.
+
+**An error of the program, not of the rule, was repaired in between.** The first run took the direction of the edges in the network file as given, so the courses came out about twice as long as the lines (Feldkirch to Dornbirn 69 km for 24); it gave Z1 17 of 36, Z2 42 %, Z3 20 misses, also a failure. The second run turns each edge by the places of its two ends, and the lengths agree with the table. The verdict is the same in both. Script `data/logs/mobility/ticket3/trains16/z16.py` (not in the repository).
+
+Two protocols have now failed on the same question. The counts of trains need the route of each train over the network, not its stops; the timetable of the operator does not hold it. An open source with the passing times (the working timetable) was not found. No third rule is proposed.
