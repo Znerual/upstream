@@ -714,3 +714,17 @@ Replaces the rule of section 14, which failed around Vienna. It was written befo
 **An error of the program, not of the rule, was repaired in between.** The first run took the direction of the edges in the network file as given, so the courses came out about twice as long as the lines (Feldkirch to Dornbirn 69 km for 24); it gave Z1 17 of 36, Z2 42 %, Z3 20 misses, also a failure. The second run turns each edge by the places of its two ends, and the lengths agree with the table. The verdict is the same in both. Script `data/logs/mobility/ticket3/trains16/z16.py` (not in the repository).
 
 Two protocols have now failed on the same question. The counts of trains need the route of each train over the network, not its stops; the timetable of the operator does not hold it. An open source with the passing times (the working timetable) was not found. No third rule is proposed.
+
+### 16.2 Why seven lines miss, and a second error of the program (2026-12-27)
+
+Every train that calls at both ends of a missed line was followed through the rule:
+
+| Line | Trains at both ends | Counted | What happens to the others |
+|---|---|---|---|
+| Feldkirch to Dornbirn, Spittal to Villach, Linz to Wels | 82, 43, 81 | 46, 29, 57 | **error of the program:** a station got one place, its platforms others; a train at a platform some 50 m further on did not reach the section |
+| Vienna to Bruck an der Leitha | 65 | 0 | all given to the line to Kittsee, which has the same course here |
+| St. Pölten to Amstetten | 51 | 24 | call at Melk or Krummnussbaum, on the old line, more than 500 m from the course |
+| Klagenfurt to Wolfsberg | 20 | 2 | call at Bleiburg and St. Michael, beside the course over the new line |
+| Feldkirch to Buchs | 19 | 8 | Buchs itself lies off the course, because the network ends at the border |
+
+With one place for each station the rule was run a third time, unchanged: Z1 21 of 36 and median 1.01 (passed), Z2 54.4 % (55 asked for), Z3 4 of 54 miss (3 allowed), Z4 none. **It still fails, by one line and by half a point, and the trains by line stay as they are.** The other four misses belong to the rule: it knows one course for a line and gives a train to one line only. None of them is an error of the travel model. Scripts `data/logs/mobility/ticket4/trains/` (not in the repository).
