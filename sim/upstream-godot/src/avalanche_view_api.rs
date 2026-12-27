@@ -256,6 +256,23 @@ impl UpstreamActions {
         d
     }
 
+    /// Avalanches of the last season that an event cadastre would record, one entry each: `days` (from 0) and `units`. `on` is false without the law and in
+    /// a loaded game until the first autumn whose weather is known. For information: they close and damage nothing.
+    #[func]
+    fn avalanche_events(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        self.avalanche_view(|_, a| {
+            let events = a.and_then(|a| a.events.as_ref());
+            let list = || events.into_iter().flatten();
+            let days: PackedInt32Array = list().map(|e| e.0 as i32).collect();
+            let units: PackedInt32Array = list().map(|e| e.1 as i32).collect();
+            d.set("on", events.is_some());
+            d.set("days", &days);
+            d.set("units", &units);
+        });
+        d
+    }
+
     /// Outlines of the warning regions, every line once: `a` and `b` (positions in `avalanche_regions` of the regions beside it; -1 outside, or for a
     /// region without danger levels), `outer` (outer edge of all regions, near the national border) and `points` (display-grid cells, x east, y south, as
     /// `border_lines`). Empty in a package from before the outlines.
