@@ -584,6 +584,7 @@ Three of the five national splits of the record won seats. The founding is an in
 | `election_names()` | proper names for `Language.add_names` |
 | `elections()` | `party` (`id`, `name`, `founded`), `last` (national: `year`, `season`, `lists` with `share`, `before`, `expected`, `seats`, `own`; `water` in points), `states`, `president` (`text`, `year`, `name`, `rounds`), `chancellor` |
 | `election_outlook()` | `year`, `season`, `lead` (chance to lead the next government), `lists` with `p10` to `p90` |
+| `state_elections()` | per state `id`, `name`, `year`, `season`, `next_year`, `next_season`, `head`, `lists` with `share`, `seats` (-1: unknown), `p10` to `p90` |
 
 `configure_run` takes `party` ("" , a camp, `split:CAMP`, `outside`) and `party_name`.
 
@@ -615,3 +616,22 @@ Tests: `voters/coupling_tests.rs` (rules, saves, persons), `actions/elections_te
 Gaps: the day of the renaming of the SPÖ in 1991 and of the Greens in 1993 was not found (the table takes 1 July). BZÖ, FPK and Team Stronach are in the table; the camp `nat` keeps the name FPÖ while its votes contain those of the BZÖ, and Team Stronach is among the small lists.
 
 A test holds that every leader in `persons.csv` led a party that has a name at that time, and that no name the game shows contains the family name of such a person.
+
+## 19. State elections, the drift of small camps, positions by date (2026-12-27)
+
+**State elections in the window Politics.** One row for each of the nine states: year of the last election, its three strongest parties, year of the next. The open state shows all its parties with the last result, the seats (only for elections of the campaign: the record has no seats of the states) and the spread of the next election from 200 draws of the frozen rule of section 15. The spread takes the nation as it stands today; a national election before that of the state is not simulated. It draws nothing from the campaign.
+
+**Why small camps drift upwards.** Measured with 150 seeds from 1961, the share of the camp `com` at the 27th national election (median):
+
+| Variant (experiment, not in the game) | Share |
+|---|---|
+| as frozen | 10.1 % |
+| no random walk of the families abroad | 9.4 % |
+| no chance at all | 6.6 % |
+| the same chance with its mean kept: `exp(d z - d^2 / 2)` | 1.0 % |
+
+The chance multiplies a share by `exp(d z)` with `d` proportional to `sqrt((1 - p) / p)`. That form keeps the median of one election and raises the mean, by 1 to 1.5 points for a small camp. In one election this does not matter, and the tests of sections 8 to 15 judge one election. In the game each result is the start of the next, so the surplus adds up over 28 elections. The rest comes from the losses of governing parties and from the pull towards the mean, which both feed small camps.
+
+The adapter of section 16 has no part in it, and the model is frozen until its test. It stays as it is. **Proposal for the next freeze:** the chance with its mean kept, fitted again, and a check of iterated runs in the protocol (share of each camp after 25 elections within the range of the record). The correction alone, without a new fit, is not enough: it moves the median of the third camp to 2 percent.
+
+**Positions by date: not built.** No source was found that says what the parties wanted on water laws at a time and that can be shipped. The Manifesto Project (share of the environment in programmes since 1945) allows no redistribution without written consent. For the Chapel Hill Expert Survey (environment, since 1999) and ParlGov no licence text was found on their pages. V-Party (from 1970) asks only whether the environment matters to a party; its codebook reserves all rights, and the licence of the parent project (CC BY-SA 4.0) is not stated for it. `positions.toml` therefore keeps the positions of one time.

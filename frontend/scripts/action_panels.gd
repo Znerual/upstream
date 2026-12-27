@@ -597,6 +597,11 @@ func show_preview() -> void:
 
 
 ## Opens one of the windows: research, law, supply, budget.
+## Moves the open window to a place of its content.
+func scroll_window(to: int) -> void:
+	(_window.get_meta("scroll") as ScrollContainer).scroll_vertical = to
+
+
 func open_window(id: String) -> void:
 	if id == "economy" and not (economy_panel != null and economy_panel.unlocked()):
 		return

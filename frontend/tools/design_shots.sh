@@ -88,6 +88,9 @@ shots=(
   "72-party-found|UPSTREAM_MODE=ask UPSTREAM_PARTY=split:chr=Klares_Wasser UPSTREAM_DATA=$root/data/export/austria"
   "73-election-result|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=18 UPSTREAM_PANEL=politics UPSTREAM_DATA=$root/data/export/austria"
   "74-founded-start|UPSTREAM_MODE=campaign:2100 UPSTREAM_PARTY=split:chr=Klares_Wasser UPSTREAM_SEASONS=1 UPSTREAM_PANEL=politics UPSTREAM_DATA=$root/data/export/austria"
+  "75-elections-1953|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=16 UPSTREAM_PANEL=politics UPSTREAM_SCROLL=330"
+  "77-seats-1953|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=16 UPSTREAM_PANEL=politics"
+  "76-state-elections|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=16 UPSTREAM_PANEL=politics UPSTREAM_SCROLL=1000"
   "65-new-game|UPSTREAM_MODE=ask"
   "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.

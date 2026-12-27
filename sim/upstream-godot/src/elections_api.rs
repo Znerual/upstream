@@ -252,4 +252,45 @@ impl UpstreamActions {
         d.set("lists", &lists);
         d
     }
+
+    /// The elections of the states, one entry each: `id`, `name`, `year` and `season` of the last one (of the record before the first of
+    /// the campaign), `next_year`, `next_season`, `head` (party that leads the state) and `lists` by votes with `id`, `name`, `share`
+    /// (percent), `seats` (-1: not in the tables) and the spread of the next election `p10` to `p90`. Changes nothing.
+    #[func]
+    fn state_elections(&self) -> Array<VarDictionary> {
+        let campaign = self.campaign.as_ref();
+        let Some((c, (v, s))) = campaign.and_then(|c| Some((c, c.elections()?))) else {
+            return Array::new();
+        };
+        let all = coupling::state_outlooks(c.config(), c.state());
+        all.iter()
+            .map(|o| {
+                let mut d = VarDictionary::new();
+                d.set("id", &g(&v.areas[o.area].id));
+                d.set("name", &g(&v.areas[o.area].name));
+                let ((year, season), (next_year, next_season)) = (when(o.last), when(o.next));
+                d.set("year", i64::from(year));
+                d.set("season", i64::from(season));
+                d.set("next_year", i64::from(next_year));
+                d.set("next_season", i64::from(next_season));
+                d.set("head", coupling::name(v, s, o.head, c.quarter()));
+                let mut order: Vec<usize> = (0..LISTS)
+                    .filter(|i| o.result[*i] > 0.0 || o.lists[*i].p90 > 0.0)
+                    .collect();
+                order.sort_by(|a, b| o.result[*b].total_cmp(&o.result[*a]));
+                let lists: Array<VarDictionary> = order
+                    .into_iter()
+                    .map(|i| {
+                        let mut x = spread(v, s, &o.lists[i], c.quarter());
+                        x.set("share", 100.0 * o.result[i]);
+                        let seats = o.seats.as_ref().map_or(-1, |n| i64::from(n[i]));
+                        x.set("seats", seats);
+                        x
+                    })
+                    .collect();
+                d.set("lists", &lists);
+                d
+            })
+            .collect()
+    }
 }

@@ -2880,6 +2880,22 @@ msgid "{a} to {b} %"
 msgstr "{1} bis {2} %"
 
 #: frontend/scripts/election_result.gd
+msgid "Elections in the states"
+msgstr "Wahlen in den Ländern"
+
+#: frontend/scripts/election_result.gd
+msgid "They change no office of the nation. Select a state to see its parties. The bars show where 80 of 100 results of the model lie. The spread takes the nation as it stands today."
+msgstr "Sie ändern kein Amt im Bund. Ein Land auswählen, um seine Parteien zu sehen. Die Balken zeigen, wo 80 von 100 Ergebnissen des Modells liegen. Die Spanne nimmt den Bund, wie er heute steht."
+
+#: frontend/scripts/election_result.gd
+msgid "next in {year}"
+msgstr "nächste {1}"
+
+#: frontend/scripts/election_result.gd
+msgid "{party} {n} %"
+msgstr "{1} {2} %"
+
+#: frontend/scripts/election_result.gd
 msgid "Federal President"
 msgstr "Bundespräsident"
 

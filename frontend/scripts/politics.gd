@@ -214,23 +214,47 @@ class SeatsBar extends Control:
 		var font := Style.font("sans")
 		var top := HEIGHT - BAR - 2.0
 		var x := 0.0
+		# Between the last seat of a minority and the first of a majority.
+		var at := size.x * (float(majority) - 0.5) / float(seats)
+		var crossed := false
 		for c in camps:
 			var w: float = size.x * float(c["seats"]) / float(seats)
 			var box := Rect2(x, top, w, BAR)
 			if c["governs"]:
 				draw_rect(box, Style.INK_3)
 			draw_rect(box, Style.INK, false, 1.2)
-			var label := Language.text("%s %d" % [c["name"], c["seats"]])
-			if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > w - 8.0:
-				label = "%d" % c["seats"]
-			if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x < w - 4.0:
-				draw_string(font, Vector2(x + 5.0, top + BAR - 6.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.PAPER if c["governs"] else Style.INK)
+			var label := place(c, x, w, at)
+			if not label.is_empty():
+				draw_string(font, Vector2(label["x"], top + BAR - 6.0), label["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.PAPER if c["governs"] else Style.INK)
+				crossed = crossed or (at > label["x"] - 3.0 and at < label["x"] + label["width"] + 3.0)
 			x += w
-		# Between the last seat of a minority and the first of a majority.
-		var at := size.x * (float(majority) - 0.5) / float(seats)
-		draw_line(Vector2(at, top - 6.0), Vector2(at, top + BAR + 2.0), Style.CAUTION, 2.0)
+		# Where a label has no other place the mark leaves the bar free.
+		draw_line(Vector2(at, top - 6.0), Vector2(at, top if crossed else top + BAR + 2.0), Style.CAUTION, 2.0)
+		if crossed:
+			draw_line(Vector2(at, top + BAR), Vector2(at, top + BAR + 2.0), Style.CAUTION, 2.0)
 		var word := Language.text("%s %d" % [T["majority"], majority])
-		draw_string(font, Vector2(at + 5.0, top - 4.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
+		var long := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(font, Vector2(at + 5.0 if at + 5.0 + long < size.x else at - 5.0 - long, top - 4.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
+
+	## Label of a part of the bar from `x` with the width `w`: name and seats, or the seats alone, before or behind the mark at `at`.
+	## Empty when nothing fits.
+	func place(c: Dictionary, x: float, w: float, at: float) -> Dictionary:
+		var font := Style.font("sans")
+		var last := {}
+		for text in ["%s %d" % [c["name"], c["seats"]], "%d" % c["seats"]]:
+			var label := Language.text(text)
+			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			if width > w - 8.0:
+				continue
+			var here := {"text": label, "x": x + 5.0, "width": width}
+			if at < x or at > x + 5.0 + width + 3.0:
+				return here
+			if at + 5.0 + width < x + w - 3.0:
+				here["x"] = at + 5.0
+				return here
+			if last.is_empty():
+				last = here
+		return last
 
 
 # ---------------------------------------------------------------------------------------------

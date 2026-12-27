@@ -666,3 +666,24 @@ fn a_party_has_the_name_of_its_time() {
             .is_err()
     );
 }
+
+#[test]
+fn the_view_of_the_states_moves_nothing() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1995, 50.0, 3, &Choice::Government);
+    let before = st.clone();
+    let all = coupling::state_outlooks(&cfg, &st);
+    assert_eq!(st, before);
+    assert_eq!(all.len(), 9);
+    let now = coupling::at(&st, st.season);
+    for o in &all {
+        assert!(o.last < now && o.next >= now && o.seats.is_none());
+        assert!((o.result.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        for r in &o.lists {
+            assert!(r.p10 <= r.p50 && r.p50 <= r.p90 && r.p90 < 0.8);
+        }
+    }
+    elections(&cfg, &mut st, 2, 50.0);
+    let all = coupling::state_outlooks(&cfg, &st);
+    assert!(all.iter().all(|o| o.seats.is_some()));
+}

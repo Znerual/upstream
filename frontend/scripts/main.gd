@@ -1275,3 +1275,8 @@ func _screenshot_actions() -> void:
 		action_panels.orders_page.ask_first()
 	elif panel != "":
 		action_panels.open_window(panel)
+		# UPSTREAM_SCROLL=PIXELS: a lower part of a long window.
+		if OS.get_environment("UPSTREAM_SCROLL") != "":
+			for i in 3:
+				await get_tree().process_frame
+			action_panels.scroll_window(int(OS.get_environment("UPSTREAM_SCROLL")))

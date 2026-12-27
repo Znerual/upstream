@@ -1015,3 +1015,54 @@ fn ranges(all: &mut [Vec<f64>]) -> Vec<Range> {
     };
     all.iter_mut().enumerate().map(one).collect()
 }
+
+/// The last and the next regular election of a state. Before its first election in the campaign the last one is that of the record,
+/// which has no seats here.
+pub struct StateOutlook {
+    pub area: usize,
+    pub last: i32,
+    pub next: i32,
+    pub result: Votes,
+    pub seats: Option<Vec<u32>>,
+    /// The list that leads its government.
+    pub head: usize,
+    pub lists: Vec<Range>,
+}
+
+/// The fan of the next election of every state, as if the nation did not vote before it. It draws nothing from the campaign.
+pub fn state_outlooks(cfg: &Config, st: &CountryState) -> Vec<StateOutlook> {
+    let (Some(e), Some(s)) = (engine(cfg), st.elections.as_ref()) else {
+        return Vec::new();
+    };
+    let federal = government(st, s);
+    let now = at(st, st.season);
+    let bare = State {
+        held: Vec::new(),
+        presidents: Vec::new(),
+        ..(**s).clone()
+    };
+    (1..e.v.areas.len())
+        .map(|area| {
+            let t = &s.tracks[area];
+            let due = t.next.max(now);
+            let mut all = vec![Vec::new(); LISTS];
+            for k in 0..e.t.rules.draws.get() {
+                let mut rng = Engine::aside(s, k + area * 10_000);
+                let mut path = bare.clone();
+                (now..=due).for_each(|q| e.world(&mut path, q, &mut rng));
+                let h = e.state(&mut path, area, &federal, due, &mut rng);
+                all.iter_mut().zip(h.result).for_each(|(a, x)| a.push(x));
+            }
+            let held = s.held.iter().rfind(|h| h.area == area);
+            StateOutlook {
+                area,
+                last: t.last,
+                next: due,
+                result: votes(&t.base, 0.0),
+                seats: held.map(|h| h.seats.clone()),
+                head: t.government.head,
+                lists: ranges(&mut all),
+            }
+        })
+        .collect()
+}
