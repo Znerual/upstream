@@ -953,3 +953,8 @@ By the unchanged rule of 15.3 with the record of all railways: **`E` = 0.525** [
 **R5 fails by its own criterion.** The slope over the 14 events abroad is 1.21 [0.05, 2.26], inside the limits, but the sign is right in 10 of 14 events and three of four are asked for (11 of 14 with `E` below 0.5). The event that changes sides is Latvia 2019 to 2024, from +0.1 to -0.7 %. The test hangs on a tenth of a point, but the rule for `E` was committed before this was known, and the value 0.476 rests on a record with a break. So `E` stays 0.525, and there is no amendment for R5.
 
 **Consequence by 16.4: everything stays off in this round, whatever the unseen tests give.** They are run all the same, because they say whether the new form of the holders holds.
+
+### 16.6 Amendment 1: the reach of the response (written before it is run and before any unseen outcome is read)
+
+The fit of 16.2 to the eight spent cuts gives `S` 0.551, **`K` 1.643**, `join` 0.401 (error 0.13; 0.23 with a case left out). This `K` contradicts the record: in Tyrol public transport would reach 16 % of the adults and in Vorarlberg 21 %, where 19 and 24 % held a ticket at the end of 2024. The response needs `R < M`, so the form cannot be computed there.
+Change: `K` keeps the 2.489 of section 15.6, which was fitted together with the counts of the states; `S` and `join` are fitted to the eight cuts. One constant fewer, and the same reach in both laws of the game. No other value of `K` was tried.
