@@ -1816,6 +1816,10 @@ msgid "In a winter that was never used before, January to April 2024, the level 
 msgstr "In einem zuvor nie verwendeten Winter, Jänner bis April 2024, stimmte die Stufe an etwa 55 % der Tage der Regionen überein, und nur 24 der 81 Tage mit Stufe 4 wurden gefunden."
 
 #: frontend/scripts/danger_panel.gd
+msgid "In the winter 2024/25, also never used before, the level was the same on about 58 % of the days of the regions, and 41 of the 87 days at level 4 were found. Level 3 or 4 came about twice as often as in the official bulletins, on 21.0 % of the days of the regions against 10.7 %. This is a known limit of the simulation."
+msgstr "Im Winter 2024/25, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein, und 41 der 87 Tage mit Stufe 4 wurden gefunden. Stufe 3 oder 4 kam etwa doppelt so oft vor wie in den amtlichen Lageberichten, an 21,0 % der Tage der Regionen gegenüber 10,7 %. Das ist eine bekannte Grenze der Simulation."
+
+#: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
@@ -4496,8 +4500,12 @@ msgid "Remember my choice (change it later in About this map)"
 msgstr "Wahl merken (später änderbar unter „Über diese Karte“)"
 
 #: frontend/scripts/market.gd
-msgid "The market only mirrors the economy: it moves nothing in the game, and shares cannot be bought. It shows one possible path, not a forecast."
-msgstr "Der Aktienmarkt spiegelt nur die Wirtschaft: Er bewegt nichts im Spiel, und Aktien kann man nicht kaufen. Er zeigt einen möglichen Verlauf, keine Prognose."
+msgid "The market follows the profits and the surprises of the economic model and does not move the economy; shares cannot be bought."
+msgstr "Der Markt folgt den Gewinnen und den Überraschungen des Wirtschaftsmodells und bewegt die Wirtschaft nicht; Aktien kann man nicht kaufen."
+
+#: frontend/scripts/market.gd
+msgid "What you see is one path, drawn by the seed of this game, and not a forecast."
+msgstr "Zu sehen ist ein einziger Verlauf, gezogen mit der Startzahl dieses Spiels, und keine Vorhersage."
 
 #: frontend/scripts/market.gd
 msgid "News from the economy abroad"
@@ -4562,6 +4570,34 @@ msgstr "die Stimmung der Anleger ohne bekannte Ursache sank"
 #: frontend/scripts/market.gd
 msgid "In the real record too, most of the ups and downs cannot be explained by the economy."
 msgstr "Auch in den echten Daten lässt sich das meiste Auf und Ab nicht aus der Wirtschaft erklären."
+
+#: frontend/scripts/market.gd
+msgid "its sector"
+msgstr "sein Sektor"
+
+#: frontend/scripts/market.gd
+msgid "The index of its sector, banks and insurers or all other firms."
+msgstr "Der Index seines Sektors: Banken und Versicherungen oder alle anderen Unternehmen."
+
+#: frontend/scripts/market.gd
+msgid "its profits"
+msgstr "seine Gewinne"
+
+#: frontend/scripts/market.gd
+msgid "The output of its industry in its state against that of the economy, and the money that the firm has kept."
+msgstr "Die Leistung seiner Branche in seinem Bundesland gegenüber der gesamten Wirtschaft und das Geld, das das Unternehmen behalten hat."
+
+#: frontend/scripts/market.gd
+msgid "a failed partner"
+msgstr "ein insolventer Partner"
+
+#: frontend/scripts/market.gd
+msgid "Deliveries and orders that went missing with a failed supplier or customer."
+msgstr "Lieferungen und Aufträge, die mit einem insolventen Lieferanten oder Kunden ausgefallen sind."
+
+#: frontend/scripts/market.gd
+msgid "Drawn by the game: no data of single shares are used."
+msgstr "Vom Spiel gezogen: Daten einzelner Aktien werden nicht verwendet."
 
 #: frontend/scripts/market.gd
 msgid "Share prices hardly moved this season"
@@ -4656,6 +4692,10 @@ msgid "Banks and insurers"
 msgstr "Banken und Versicherungen"
 
 #: frontend/scripts/market.gd
+msgid "chosen season"
+msgstr "gewählte Jahreszeit"
+
+#: frontend/scripts/market.gd
 msgid "The record is computed from the financial accounts of the country. It is not an official index. Equal steps in height are equal changes in percent."
 msgstr "Die Aufzeichnung ist aus den Finanzkonten des Landes berechnet. Sie ist kein offizieller Index. Gleiche Höhenschritte sind gleiche Änderungen in Prozent."
 
@@ -4712,6 +4752,14 @@ msgid "100 is the price at the start of the simulated years, or at the listing o
 msgstr "100 ist der Kurs zu Beginn der simulierten Jahre oder beim Börsengang eines neuen Unternehmens. Nach Abzug der Inflation."
 
 #: frontend/scripts/market.gd
+msgid "Moved by"
+msgstr "Bewegt durch"
+
+#: frontend/scripts/market.gd
+msgid "What did most in the direction of the change. Point at a word to see all parts."
+msgstr "Was am meisten in die Richtung der Änderung wirkte. Alle Teile zeigt der Mauszeiger auf dem Wort."
+
+#: frontend/scripts/market.gd
 msgid "The course since the start. Click a curve to enlarge it."
 msgstr "Der Verlauf seit dem Beginn. Ein Klick auf eine Kurve vergrößert sie."
 
@@ -4732,8 +4780,72 @@ msgid "new"
 msgstr "neu"
 
 #: frontend/scripts/market.gd
+msgid "Click: show it in the tab Firms"
+msgstr "Klick: im Reiter Unternehmen zeigen"
+
+#: frontend/scripts/market.gd
 msgid "Click: enlarge"
 msgstr "Klick: vergrößern"
+
+#: frontend/scripts/market_news.gd
+msgid "Stories of the newspaper on the market, and on events that reach it through the output of the economy. The stories themselves move nothing."
+msgstr "Berichte der Zeitung über den Markt und über Ereignisse, die ihn über die Wirtschaftsleistung erreichen. Die Berichte selbst bewegen nichts."
+
+#: frontend/scripts/market_news.gd
+msgid "News of the season"
+msgstr "Nachrichten der Jahreszeit"
+
+#: frontend/scripts/market_news.gd
+msgid "The newspaper printed no such story in this season."
+msgstr "Die Zeitung druckte in dieser Jahreszeit keinen solchen Bericht."
+
+#: frontend/scripts/market_news.gd
+msgid "Week from the start of the season"
+msgstr "Woche ab Beginn der Jahreszeit"
+
+#: frontend/scripts/market_news.gd
+msgid "Attention"
+msgstr "Aufmerksamkeit"
+
+#: frontend/scripts/market_news.gd
+msgid "% of all attention"
+msgstr "% der gesamten Aufmerksamkeit"
+
+#: frontend/scripts/market_news.gd
+msgid "How long it stayed in the news"
+msgstr "Wie lange es in den Nachrichten blieb"
+
+#: frontend/scripts/market_news.gd
+msgid "Attention falls within days, and a small rest stays for weeks. The rate was measured on 17 real events; the day of a story is drawn by chance."
+msgstr "Die Aufmerksamkeit fällt binnen Tagen, ein kleiner Rest bleibt über Wochen. Das Tempo wurde an 17 echten Ereignissen gemessen; der Tag eines Berichts ist zufällig gezogen."
+
+#: frontend/scripts/market_news.gd
+msgid "◂ Season before"
+msgstr "◂ Jahreszeit davor"
+
+#: frontend/scripts/market_news.gd
+msgid "Season after ▸"
+msgstr "Jahreszeit danach ▸"
+
+#: frontend/scripts/market_news.gd
+msgid "Index %s"
+msgstr "Index {1}"
+
+#: frontend/scripts/market_news.gd
+msgid "Earlier news"
+msgstr "Frühere Nachrichten"
+
+#: frontend/scripts/market_news.gd
+msgid "The next season back with such a story"
+msgstr "Die nächste Jahreszeit davor mit einem solchen Bericht"
+
+#: frontend/scripts/market_news.gd
+msgid "Peak in week %d: %.0f %%."
+msgstr "Höhepunkt in Woche {1}: {2} %."
+
+#: frontend/scripts/market_news.gd
+msgid "Four weeks later: %.1f %%."
+msgstr "Vier Wochen später: {1} %."
 
 #: frontend/scripts/mode_screen.gd
 msgid "Campaign"

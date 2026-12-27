@@ -554,8 +554,8 @@ then 19-22):
 
 27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
     measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves
-    the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
-    (flag 26 of `CREDITS.md`).
+    the economy: no effect was found in Austrian data, so both couplings are switches, off. The tab "Market" of the Economy window shows the index, the sectors, the listed firms with what moved them, and since
+    2026-12-27 the news of a chosen season with their attention. Links between firms are built (`docs/modules/economy.md`, section 6b). Open: the legal check of real names (flag 26 of `CREDITS.md`), at the end of the project.
 
 28. Transport links (`docs/research/transport.md`, validation 2026-12-25-30 to 2026-12-25-33; phase 1 built 2026-12-25, in the economic model): rail, road and Danube
     corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
@@ -566,9 +566,9 @@ then 19-22):
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
     it needs contraction to junctions and routes computed ahead.
 
-29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -58 and 2026-12-26-01), split in two by the owner on 2026-12-25. The **danger level** (snow layers per unit, band and aspect beside the
+29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -58, 2026-12-26-01 and 2026-12-27-01), split in two by the owner on 2026-12-25. The **danger level** (snow layers per unit, band and aspect beside the
     present snow store, drift, level 1 to 4 by warning region, main problem) is **on**, for display only. **Release and closures** (regional clusters, reach onto transport links) are built and **off**: the release law failed the test of the great winters twice (2 of 7, 5 required) and is no better than plain
-    snowfall on a Swiss record; closures follow the snow rule. A trigger of **damages** that fits the danger level is built and **off** as well. Open: level 4 is too frequent in Lower and Upper Austria; views of the danger level, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
+    snowfall on a Swiss record; closures follow the snow rule. A trigger of **damages** that fits the danger level is built and **off** as well. Two tests on winters never used before (January to April 2024 and winter 2024/25, validation 2026-12-26-36 and 2026-12-27-01) found the same level on 55 and 58 % of the region days, level 4 about as often as in the bulletins (0.5 against 0.5 %, 0.6 against 0.5 %) but often on the wrong days (24 of 81 and 41 of 87 found), and **level 3 too frequent** in nearly every state (level 3 or 4 on 25 against 15 % and 21 against 11 %); a refit on Tyrol did not correct it, and the law is unchanged. The cause is known in part (section 26 of the research: 5 to 20 mm of new snow in three days raise the level too often). Open: a law for level 3 with a test on the winter 2025/26, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
     Later, only if discharge is matched as well: the layered snow in place of the snow store.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.

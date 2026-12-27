@@ -321,7 +321,7 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Landsat and Sentinel-2 scenes, ERA5-Land soil temperature, DWD soil data (`soil-temperature`, `satellite-albedo`) | validation and the albedo fit; only the derived `ice-albedo.csv` ships (row 31) |
 | UTrack monthly files | deleted after extraction; only the aggregated links ship (row 16) |
 | Raw eHYD, SPARTACUS, ERA5-Land, HYRAS files | the packages hold per-unit series only (the repository does not say whether per-unit aggregated series are "derived"; see flag 11) |
-| Danger ratings of the services besides Tyrol per micro region (avalanche.report, `eaws-ratings`) | the open data page excludes them from its CC BY licence: **not to be shipped or used for a fit** |
+| Danger ratings and full bulletins of the services besides Tyrol per micro region (avalanche.report, `eaws_bulletins`) | the open data page excludes them from its CC BY licence: **not to be shipped or used for a fit** |
 | Highest danger levels and warning regions of the Alps (EnviDat 53, Techel et al. 2018, ODbL) | only the check of the danger level; use in a package would need the ODbL for the derived database (flag 28) |
 | Event cadastre of the control service (`WLV_Ereignisse`), avalanches | the events do not ship; the fitted numbers of the release law do (row 81, flag 27) |
 | SLF manual stations and fatal accidents (WSL Institute for Snow and Avalanche Research SLF, www.slf.ch, CC BY 4.0), snow avalanche data Davos (EnviDat 134, ODbL) | only the check of the release law (`docs/research/avalanche.md`, section 17); the daily means of 13 SLF stations in `docs/research/avalanche-bern/` are derived from the manual stations |

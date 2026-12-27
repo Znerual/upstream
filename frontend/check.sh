@@ -149,8 +149,8 @@ economy_steps() {
     step economy_language "ECONOMY OK" env "${economy_game[@]}" "${gd[@]}" res://scripts/economy_language_checks.gd
     rm -rf "$fixture"
 }
-# The accessors of the share market and of the simulated news (docs/modules/market.md) in the same game with both on. A
-# fixture of its own, because market_fixture.py changes the rules in the folder.
+# The accessors of the share market and of the simulated news (docs/modules/market.md) and the tab "Market" filled from them
+# (charts, firms, news of every season; MARKET FAIL) in the same game with both on. A fixture of its own, because market_fixture.py changes the rules in the folder.
 market_steps() {
     local fixture
     fixture="$(mktemp -d)"

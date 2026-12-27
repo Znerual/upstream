@@ -65,6 +65,51 @@ fn attention_falls_at_the_measured_rate() {
     assert!((sum / f64::from(n) - mean_attention(&r, 3.0, 10.0)).abs() < 1e-6);
 }
 
+/// The market shows the printed items that report its moves or reach it through the output, and their decay over two seasons.
+#[test]
+fn the_market_gets_the_news_of_its_moves() {
+    let r = rules();
+    let of = |kind: &str, season, peak, printed| Item {
+        kind: kind.into(),
+        season,
+        peak,
+        printed,
+        ..item_of(700.0)
+    };
+    let items = [
+        of("flood", 9, 0.9, true),
+        of("crash", 9, 0.5, true),
+        of("law", 12, 0.2, true),
+        of("flood", 12, 0.3, true),
+        of("crash", 12, 0.6, true),
+        of("failure", 12, 0.1, false),
+        of("high", 14, 0.4, true),
+    ];
+    let news = market_view::MarketNews {
+        rules: &r,
+        items: &items,
+        first: 8,
+        active: 10,
+        last: 14,
+    };
+    assert_eq!(news.seasons(), [14, 12, 9]);
+    let kinds = |s| {
+        let list = news.of(s);
+        list.iter().map(|x| x.0.kind.clone()).collect::<Vec<_>>()
+    };
+    // Before the economic model acts, a flood does not reach the index.
+    assert_eq!(kinds(9), ["crash"]);
+    assert_eq!(kinds(12), ["crash", "flood"]);
+    assert!(kinds(13).is_empty() && kinds(7).is_empty());
+    for (_, w) in news.of(12) {
+        assert_eq!(w.len(), 2 * WEEKS);
+        assert!(w[0] > w[1] && w[12] > w[13] && w[25] > 0.0 && w[25] < 0.05 * w[0]);
+    }
+    // The season after the last one is not known yet.
+    assert_eq!(news.of(14)[0].1.len(), WEEKS);
+    assert_eq!(market_view::season_of(2028 * 4 + 1, 2027), 5);
+}
+
 #[test]
 fn items_share_the_attention_of_a_week() {
     let r = rules();
