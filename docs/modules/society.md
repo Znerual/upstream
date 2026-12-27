@@ -200,7 +200,7 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | Policy | Simulation input |
 |---|---|
 | allocation choice | `Law::model` (`Proportional`, `SectorPriority(order)`, `Seniority`) |
-| env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0); range from Tennant 1976 |
+| env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0) of the mean outflow of the unit, which `Campaign::set_season` gives every river source (until 2026-12-27 the mean was 0 and the law kept nothing); range from Tennant 1976 |
 | pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff`; permits are 1.2 times the demand of the season before policy, at least those of the start |
 | tariff price ratio r | demand multiplier `r^e` per sector, constant elasticity e (rules.toml), closing `adjustment` of the gap per season |
 | building_code q | household demand times `1 - 0.15 q_eff` (the player's units only; the demand multiplier closes `adjustment` of the gap to its target each season) |
@@ -236,8 +236,8 @@ capacities after condition and the sites of operating border stations.
 Potential GDP follows the region's historic real GDP series (`regions/<region>/gdp.csv`, below) or,
 without a table, grows at the trend of `rules.toml`; after the observed and forecast years a population/labour
 factor and a public water-capital factor multiply it, and capital lost to floods and chronic shortages lower it for
-some years (section "Links to the simulation"); the output gap is `sum_s gdp_share * sensitivity * unserved
-share` plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
+some years (section "Links to the simulation"); the output gap is `sum_s gdp_share * water_share * sensitivity * unserved
+share` (`water_share`: the part of a sector that depends on the water it asks for; 0.023 for farming, whose water is irrigation, else 1) plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
 season, so output recovers after a drought. Budget per season: revenue = water levy + tariff
 receipts (`ratio * reference tariff * delivered household and industry volume * (1 -
 corruption)`) + electricity sales + the disaster fund; costs = the mandatory recurring costs (next section), project opex, maintenance,
@@ -261,9 +261,10 @@ infrastructure is a factor of production: it starts at `initial_eur_per_person =
 supply stock per person of `[grants]`, network plus production), depreciates by 2 % a year, and grows with the
 season's water investment: the player's project construction plus the municipal eligible investment of
 `mandatory::step_grants` (new connections, renewal and waterworks). Potential output is multiplied by `(stock / stock
-at the start of the projection) ^ elasticity` with `elasticity = 0.10` (order of magnitude of the public-capital
-literature, estimated). Before the projection years the factor is 1 and the stock still accumulates, so the historic
-and forecast series are not changed.
+at the start of the projection) ^ elasticity` with `elasticity = 0` since 2026-12-27: the factor is 1, the stock is
+counted and has no return of its own. Water works raise output through the floods and shortages they avoid, which the game
+simulates; the former 0.10 belongs to the whole public capital, gave 2.4 EUR of output a year for one EUR of works and counted
+those benefits a second time (`docs/research/work-economy.md`, section 8.1). A table can still give an elasticity.
 
 **Budget scope (decision 2026-12-21).** The budget stays the national water fund's, not the whole state budget. The
 player is the water administration; the water fund's levy, tariffs, grants and debt are the decisions the game is
@@ -378,7 +379,8 @@ uninsured part `L` (`LinksState::lost_capital_meur`) produces nothing until it i
 average productivity of capital, Hallegatte and Vogt-Schilb 2019; Penn World Table 10.01 for Austria). While the GDP
 series observes the year the floods are in the record and add nothing, as for world events. A season's shortage output
 gap above 0.1 % of GDP adds a tenth of its excess to a scar of the potential output that fades to 5 % in two years
-(Zaveri et al. 2023 for the persistence of drought effects; the size is an estimate). The scar, too, starts only after
+(Zaveri et al. 2023 for the persistence of drought effects; the size is an estimate). Missing irrigation alone never reaches
+the threshold: all of it is 0.014 % of GDP (until 2026-12-27 it counted as all farming at 10 % of GDP, up to 7 %). The scar, too, starts only after
 the observed GDP years: the passive replay of the record already has shortage gaps of 1 to 3 % in some seasons (the
 model's own stress), and counted in the record they lowered the replayed GDP by 0.6 % on average (Austria, seed 1,
 first measurement); the season's output gap of a shortage still acts there. Repeated floods or droughts within the recovery time add up. The factor on the

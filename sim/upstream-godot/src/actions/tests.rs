@@ -630,6 +630,50 @@ fn environmental_flow_and_permits_reach_the_water_law() {
     assert!(c.inputs().permit_scale < 1.0);
 }
 
+/// The minimum-flow law keeps its share of the mean flow of the unit in the river: the river sources know that mean (until
+/// 2026-12-27 it was 0 and the law kept nothing).
+#[test]
+fn the_minimum_flow_keeps_a_share_of_the_mean_flow_in_the_river() {
+    use upstream_sim::water_use::allocate::{EnvFlow, Law, Model, SourceKind, allocate};
+    let (mut c, mut g) = campaign();
+    c.advance(&mut g).unwrap();
+    let mut water = g.basin().water.clone().unwrap();
+    let mut rivers = 0;
+    for s in &mut water.sources {
+        if let SourceKind::River { reach } = s.kind {
+            let mean = c.mean_outflow_m3s(reach) * 86_400.0;
+            assert!(mean > 0.0 && (s.mean_flow_m3d - mean).abs() < 1e-9);
+            // A river at half of its mean, and nothing else to draw on.
+            s.available_m3d = 0.5 * mean;
+            s.capacity_m3d = f64::INFINITY;
+            rivers += 1;
+        } else {
+            s.available_m3d = 0.0;
+        }
+    }
+    assert!(rivers > 0);
+    for n in &mut water.nodes {
+        n.treatment_capacity_m3d = f64::INFINITY;
+        n.links.iter_mut().for_each(|l| l.max_m3d = f64::INFINITY);
+        n.demands.iter_mut().for_each(|d| d.demand_m3d = 1e9);
+    }
+    let taken = |env_flow| {
+        let law = Law {
+            model: Model::Proportional,
+            enforce_permits: false,
+            env_flow,
+        };
+        allocate(&water.sources, &water.nodes, &law).source_withdrawal_m3d
+    };
+    let (free, kept) = (taken(EnvFlow::Off), taken(EnvFlow::FractionOfMean(0.4)));
+    for (i, s) in water.sources.iter().enumerate() {
+        if matches!(s.kind, SourceKind::River { .. }) && free[i] > 0.0 {
+            assert!(free[i] > 0.4 * s.mean_flow_m3d);
+            assert!(s.available_m3d - kept[i] >= 0.4 * s.mean_flow_m3d - 1e-6);
+        }
+    }
+}
+
 #[test]
 fn society_budget_pays_for_construction_and_approval_has_a_why() {
     let (mut c, mut g) = campaign();

@@ -28,6 +28,8 @@ fn acting(name: &str, dry: bool) -> (Campaign, Game) {
     let (mut c, g) = on_economy(base, &package);
     std::fs::remove_dir_all(&package).unwrap();
     c.cfg.gdp = None;
+    // The tables give the capital no return of its own; here it has one, because the preview has to follow the rule.
+    c.cfg.rules.water_capital.elasticity = 0.1;
     // A river far below its floods: levees can be built and are never tried.
     c.flood_stats[2] = Some(upstream_game::summary::FloodFrequency {
         loc: 1e4,
