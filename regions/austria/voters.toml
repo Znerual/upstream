@@ -1,0 +1,135 @@
+# Voters of Austria (docs/modules/politics-voters.md). Rules: regions/common/voters.toml. Record: the folder politics/, written by
+# pipeline/politics_tables.py; governments.csv and new_lists.csv are compiled by hand.
+
+# Off: nothing of the module is computed or saved. On: a shadow that moves nothing of the game.
+enabled = false
+
+# Real parties, by decision of the owner (2026-12-27). `camp` is the column of the record.
+[[party]]
+camp = "soc"
+short = "SPÖ"
+name = "Sozialdemokratische Partei Österreichs"
+
+[[party]]
+camp = "chr"
+short = "ÖVP"
+name = "Österreichische Volkspartei"
+
+[[party]]
+camp = "nat"
+short = "FPÖ"
+name = "Freiheitliche Partei Österreichs"
+
+[[party]]
+camp = "eco"
+short = "GRÜNE"
+name = "Die Grünen"
+
+[[party]]
+camp = "lib"
+short = "NEOS"
+name = "NEOS"
+
+[[party]]
+camp = "com"
+short = "KPÖ"
+name = "Kommunistische Partei Österreichs"
+
+# `years` between regular elections; `seats` and `threshold` (percent) of the seat rule.
+[[area]]
+id = "AT"
+name = "National Council"
+years = 5
+seats = 183
+threshold = 4.0
+
+[[area]]
+id = "AT-1"
+name = "Burgenland"
+years = 5
+seats = 36
+threshold = 4.0
+
+[[area]]
+id = "AT-2"
+name = "Kärnten"
+years = 5
+seats = 36
+threshold = 5.0
+
+[[area]]
+id = "AT-3"
+name = "Niederösterreich"
+years = 5
+seats = 56
+threshold = 4.0
+
+[[area]]
+id = "AT-4"
+name = "Oberösterreich"
+years = 6
+seats = 56
+threshold = 4.0
+
+[[area]]
+id = "AT-5"
+name = "Salzburg"
+years = 5
+seats = 36
+threshold = 5.0
+
+[[area]]
+id = "AT-6"
+name = "Steiermark"
+years = 5
+seats = 48
+threshold = 0.0
+
+[[area]]
+id = "AT-7"
+name = "Tirol"
+years = 5
+seats = 36
+threshold = 5.0
+
+[[area]]
+id = "AT-8"
+name = "Vorarlberg"
+years = 5
+seats = 36
+threshold = 5.0
+
+[[area]]
+id = "AT-9"
+name = "Wien"
+years = 5
+seats = 100
+threshold = 5.0
+
+# Estimated by `voters_check fit` on the elections to 2012 (protocol: docs/modules/politics-voters.md, section 7), frozen before the
+# test. The effect of asylum applications has the sign opposite to the literature; it is kept as estimated.
+[nation]
+status = "estimated"
+source = "18 National Council elections 1953 to 2008, regions/austria/politics/elections.csv; example voters_check fit."
+value = { effects = { head = -0.0705, partner = -0.1076, federal = 0.0, growth = 0.0073, unemployment = 0.0, inflation = -0.0010, asylum = -0.2128, tide = 0.3318, nation = 0.0, back = 0.2039 }, sigma = 0.1283, turnout_change = -0.0580, turnout_deviation = 0.2324 }
+
+[states]
+status = "estimated"
+source = "122 state elections 1949 to 2010, same table and example."
+value = { effects = { head = -0.0062, partner = 0.0, federal = -0.1375, growth = 0.0113, unemployment = 0.0, inflation = 0.0, asylum = -0.1445, tide = 0.0, nation = 0.0540, back = 0.3097 }, sigma = 0.1161, turnout_change = -0.0661, turnout_deviation = 0.3912 }
+
+[lists]
+status = "estimated"
+source = "14 new lists 1949 to 2008, regions/austria/politics/new_lists.csv; logarithms of percent."
+value = { deputies = 1.4627, known = 1.0503, other = -0.2586, deviation = 0.6392 }
+
+[president]
+status = "estimated"
+source = "First rounds of the 12 elections 1951 to 2010, regions/austria/politics/president.csv."
+value = { effects = { camp = 0.7450, incumbent = 0.7235 }, sigma = 0.2313 }
+
+# Yearly process of the logarithm of asylum applications (1985 to 2012) and half-yearly deviation of the families abroad (1985 to 2012).
+[world]
+status = "estimated"
+source = "regions/austria/politics/drivers.csv and tide.csv; example voters_check fit."
+value = { asylum_mean = 9.5537, asylum_persistence = 0.7524, asylum_deviation = 0.3596, tide_deviation = [0.0197, 0.0151, 0.1003, 0.0639, 0.0305, 0.0507] }
