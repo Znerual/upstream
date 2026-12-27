@@ -177,7 +177,7 @@ impl UpstreamActions {
     /// taken), `beyond_evidence` (cheaper than every Austrian ticket). Money at prices of 2020; it is reported and not booked.
     /// **A view must say:** the record does not prove an effect on travel, so it shows both ends and no single figure.
     #[func]
-    fn economy_tickets(&self) -> VarDictionary {
+    pub(crate) fn economy_tickets(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
         let Some(t) = self.travel().and_then(|(_, _, r)| r.tickets.as_ref()) else {
             return d;
