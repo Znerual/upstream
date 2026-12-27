@@ -135,6 +135,8 @@ func _cases() -> void:
 		await _walk(main, "preview " + tool)
 		if api.economy_on():
 			await _closed_lines(tool, s)
+			await _own_capital(tool, s)
+	await _law()
 	await _ends()
 
 
@@ -173,6 +175,84 @@ func _closed_lines(tool: String, state: Dictionary) -> void:
 		_expect(text.contains(note) == links, "%s: the note on closed roads and railways with links %s: %s" % [tool, links, text])
 	preview.api = later.api
 	preview._fill(state)
+
+
+## The output of the country and, under it, what the building itself is worth, once the work moves the output.
+func _own_capital(tool: String, state: Dictionary) -> void:
+	var preview = main.action_panels.work_preview
+	var later := LaterYear.new()
+	later.api = preview.api
+	preview.api = later
+	var note: String = Language.text(WorkPreview.CAPITAL)
+	for meur in [65.2, 0.0]:
+		var s := state.duplicate()
+		var each := PackedFloat64Array([meur, meur, meur])
+		s["gdp_parts"] = {"total": each, "capital": each, "season": each, "aftermath": each, "other": each}
+		preview._fill(s)
+		await _frames(2)
+		_expect(_text().contains(note) == (meur > 0.0), "%s: the row of the building itself at %.1f million EUR: %s" % [tool, meur, _text()])
+	await _walk(main, "preview capital " + tool)
+	preview.api = later.api
+	preview._fill(state)
+
+
+## A law: rows of the country only, the save untouched, and the preview of a work does not read its result.
+func _law() -> void:
+	var api = main.actions.api
+	_place("wells")
+	main.action_panels.show_preview()
+	await _frames(2)
+	var before := _state()
+	_expect(api.start_law_trial("no_such_law", 1.0, "") != "", "an unknown law has a preview")
+	_expect(api.start_law_trial("road_salt_limit", 1.0, "") == "", "a law has no preview")
+	var law := WorkPreview.new(main.actions)
+	law.law = ["road_salt_limit", 1.0, ""]
+	root.add_child(law)
+	law.start()
+	await _frames(2)
+	_expect(not main.action_panels.work_preview.running(), "the preview of the wells goes on with that of a law")
+	for i in 100000:
+		await process_frame
+		if not law.running():
+			break
+	var s: Dictionary = api.trial_state()
+	_expect(s.get("law", false) and s.get("error", "none") == "" and s.get("done", 0) == s.get("courses", -1), "law: not finished: %s" % s)
+	_expect(s.has("gdp_parts") == api.economy_on(), "law: the parts of the output")
+	for r in s.get("rows", []):
+		_expect(r["place"] == "country", "law: a row of a place: %s" % r["id"])
+	_expect(before == _state(), "the preview of a law changed the campaign")
+	law.queue_free()
+	main.actions.select_tool("")
+	await _law_window()
+
+
+## The button of a law shows the same table under the water, in games with the economic model.
+func _law_window() -> void:
+	var panels = main.action_panels
+	panels.open_window("law")
+	await _frames(2)
+	# Another setting than the one in force: the first slider, then the button that follows it.
+	var moved := false
+	for n in panels._window_body.find_children("*", "Control", true, false):
+		if n is Slider and not moved:
+			n.value = n.max_value
+			moved = true
+		elif moved and n is Button and n.text == "Preview effect":
+			n.pressed.emit()
+			break
+	_expect(moved, "no law with a slider")
+	await _frames(2)
+	var found: Array = panels._law_preview_box.get_children().filter(func(n): return n is WorkPreview)
+	_expect(found.size() == (1 if main.actions.api.economy_on() else 0), "the window of the laws has %d previews of the seasons" % found.size())
+	for preview in found:
+		for i in 100000:
+			await process_frame
+			if not preview.running():
+				break
+		_expect(preview._status.text.contains("law were in force"), "the window of the laws: " + preview._status.text)
+	await _walk(main, "preview law")
+	panels._toggle_window("law")
+	await _frames(2)
 
 
 ## What ends a preview, and what has none.

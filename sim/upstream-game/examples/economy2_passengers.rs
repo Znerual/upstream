@@ -124,6 +124,7 @@ fn run(
                 slow: &[],
                 warming_k: 0.0,
                 ticket: None,
+                state_ticket: &|_| None,
             },
         );
     }
@@ -208,6 +209,7 @@ fn experiments(dir: &Path) -> Result<()> {
             slow: &[],
             warming_k: 0.0,
             ticket: None,
+            state_ticket: &|_| None,
         };
         p.season(&mut s, &x);
         print!(" {:.0}", s.load[k]);
@@ -239,6 +241,7 @@ fn path(dir: &Path) -> Result<()> {
             slow: &[],
             warming_k: 0.0,
             ticket: None,
+            state_ticket: &|_| None,
         };
         let r = p.season(&mut s, &x);
         if n % 40 == 0 {
@@ -304,6 +307,7 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
                     slow: &[],
                     warming_k: 0.0,
                     ticket: None,
+                    state_ticket: &|_| None,
                 };
                 let r = p.season(&mut s, &x);
                 (0..2).for_each(|m| km[m] += r.km[m] * 365.0 / 364.0);
@@ -450,6 +454,7 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
                     slow: &[],
                     warming_k: 0.0,
                     ticket: None,
+                    state_ticket: &|_| None,
                 };
                 let r = p.season(&mut s, &x);
                 km += if lag || n >= 20 { r.km[1] } else { 0.0 };
@@ -544,6 +549,7 @@ fn drive(p: &Passengers, inputs: &Inputs, (from, to): (i32, i32), law: Law) -> V
                 slow: &[],
                 warming_k: 0.0,
                 ticket: law(year, season),
+                state_ticket: &|_| None,
             };
             p.season(&mut s, &x)
         };

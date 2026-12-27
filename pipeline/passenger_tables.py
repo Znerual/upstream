@@ -19,6 +19,8 @@ openings.csv lines that open on a date
 history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year; `ordinary`: real fares without the
              flat-rate tickets (docs/research/klimaticket.md, section 10.3)
 tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
+state_tickets.csv  the same for the ticket of each state
+state_passes.csv   by state: people, tickets in force at the end of the base year, and price of the yearly pass before the ticket of the state
 """
 
 import argparse
@@ -92,6 +94,61 @@ TICKET_STEPS = [
     [2025, 3, 1300.0, "published", "1 August 2025 (ministry)"],
     [2026, 0, 1400.0, "published", "1 January 2026 (ministry)"],
 ]
+# Full price of the ticket of a state, by code of the state (docs/research/klimaticket.md, section 12). Seasons as above.
+VOR = [
+    [2022, 0, 550.0, "published", "VOR Region, October 2021 (Court of Audit 2025/38)"],
+    [2023, 0, 495.0, "published", "VOR Region, 1 November 2022 (Court of Audit 2025/38)"],
+    [2025, 3, 533.0, "published", "VOR Region, 1 September 2025 (press)"],
+    [2026, 3, 552.0, "published", "VOR Region, 1 September 2026 (press)"],
+]
+STATE_TICKET_STEPS = {
+    1: VOR,
+    2: [
+        [2022, 0, 550.0, "published", "January 2022 (Court of Audit 2025/38)"],
+        [2023, 0, 399.0, "published", "1 January 2023 (Court of Audit 2025/38; press)"],
+        [2025, 0, 430.0, "published", "1 January 2025 (press)"],
+        [2026, 2, 449.0, "published", "1 July 2026 (press)"],
+    ],
+    3: VOR,
+    4: [
+        [2022, 0, 695.0, "published", "With the city zones, October 2021 (Court of Audit 2025/38)"],
+        [2023, 1, 550.0, "published", "1 March 2023 (Court of Audit 2025/38)"],
+        [2025, 0, 592.0, "published", "1 January 2025 (OOeVV)"],
+        [2026, 0, 703.0, "published", "1 January 2026 (OOeVV)"],
+    ],
+    5: [
+        [2022, 0, 365.0, "published", "January 2022 (Court of Audit 2025/38)"],
+        [2025, 0, 393.0, "published", "1 January 2025 (city of Salzburg)"],
+        [2026, 0, 399.0, "published", "1 January 2026 (city of Salzburg)"],
+    ],
+    6: [
+        [2022, 0, 588.0, "published", "January 2022 (state of Styria)"],
+        [2023, 1, 468.0, "published", "1 March 2023 (state of Styria)"],
+        [2024, 2, 499.0, "published", "1 July 2024 (Court of Audit 2025/38)"],
+        [2025, 2, 514.0, "published", "1 July 2025 (press)"],
+        [2026, 2, 532.0, "published", "1 July 2026 (press)"],
+    ],
+    7: [
+        [2022, 1, 519.6, "published", "March 2022 (Court of Audit 2025/38)"],
+        [2024, 1, 561.8, "published", "1 April 2024 (VVT)"],
+        [2025, 1, 590.0, "published", "1 April 2025 (press)"],
+        [2026, 1, 625.6, "published", "1 April 2026 (VVT)"],
+    ],
+    8: [
+        [2022, 0, 355.0, "published", "November 2021 (Court of Audit 2025/38)"],
+        [2024, 0, 421.0, "estimated", "Price of August 2024 (Court of Audit 2025/38); its begin in January 2024 is inferred"],
+        [2025, 0, 434.0, "published", "January 2025 (press)"],
+        [2026, 2, 448.0, "published", "1 June 2026 (press)"],
+    ],
+    9: [
+        [2012, 2, 365.0, "published", "1 May 2012 (Wiener Linien)"],
+        [2026, 0, 467.0, "published", "1 January 2026 (Wiener Linien)"],
+    ],
+}
+# Yearly pass for the whole state before that (year of its price, EUR), and tickets in force at the end of 2024.
+PASSES_BEFORE = {4: (2021, 2340.0), 5: (2021, 595.0), 6: (2021, 2398.0), 7: (2021, 509.4), 8: (2021, 385.0), 9: (2011, 449.0)}
+TICKETS_2024 = {(1, 3): 68026, (2,): 15691, (4,): 40928, (5,): 64243, (6,): 95965, (7,): 123827, (8,): 80406, (9,): 828205}
+NUTS = {"AT11": 1, "AT21": 2, "AT12": 3, "AT31": 4, "AT32": 5, "AT22": 6, "AT33": 7, "AT34": 8, "AT13": 9}
 # The ordinary fares follow the price index of railway travel up to this year; later the index holds the tickets.
 LAST_ORDINARY = 2021
 
@@ -282,6 +339,38 @@ def ticket_prices(steps: list[list], prices: dict[int, float]) -> list[list]:
     return rows
 
 
+def state_passes(people: dict[int, float], prices: dict[int, float]) -> list[list]:
+    """A row by state; a count for several states is split by their people. `people`: mean of the base year; `prices`: 2020 = 1."""
+    rows = []
+    for states, count in TICKETS_2024.items():
+        for s in states:
+            year, nominal = PASSES_BEFORE.get(s, (None, None))
+            before = "" if year is None else round(nominal / prices[year], 1)
+            part = count * people[s] / sum(people[x] for x in states)
+            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or ""])
+    return sorted(rows)
+
+
+def price_level(folder: pathlib.Path) -> dict[int, float]:
+    """Consumer prices by year, 2020 = 1; the last year is the mean of its published months."""
+    rows = [r for r in read(folder / "raw/eurostat/prc_hicp_aind.csv") if r["unit"] == "INX_A_AVG" and r["coicop"] == "CP00" and r["OBS_VALUE"]]
+    index = {int(r["TIME_PERIOD"]): float(r["OBS_VALUE"]) for r in rows}
+    level = {y: v / index[2020] for y, v in index.items() if y <= 2025}
+    months = [float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat_prices/prc_hicp_minr.csv") if r["TIME_PERIOD"].startswith("2026")]
+    level[2026] = level[2025] * sum(months) / len(months) / 100
+    return level
+
+
+def states(folder: pathlib.Path, out: pathlib.Path) -> None:
+    """Tables of the tickets of the states."""
+    level = price_level(folder)
+    january = {(NUTS[r["geo"]], int(r["TIME_PERIOD"])): float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat/demo_r_d2jan.csv")}
+    people = {s: (january[s, BASE_YEAR] + january[s, BASE_YEAR + 1]) / 2 for s in STATE_TICKET_STEPS}
+    rows = [[s, *r] for s, steps in STATE_TICKET_STEPS.items() for r in ticket_prices(steps, level)]
+    write(out / "state_tickets.csv", ["state", "year", "season", "price", "nominal", "status", "source"], rows)
+    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal"], state_passes(people, level))
+
+
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     import numpy as np
 
@@ -332,10 +421,8 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     write(out / "history.csv", ["year", "fuel", "fare", "trains", "ordinary"], [
         [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(fare(y), 4), round(nearest(y) / nearest(BASE_YEAR), 4),
          round(fare(min(y, LAST_ORDINARY)) / fare(LAST_ORDINARY), 4)] for y in years])
-    level = {y: index["CP00", y] / index["CP00", 2020] for y in range(2020, 2026)}
-    months = [float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat_prices/prc_hicp_minr.csv") if r["TIME_PERIOD"].startswith("2026")]
-    level[2026] = level[2025] * sum(months) / len(months) / 100
-    write(out / "tickets.csv", ["year", "season", "price", "nominal", "status", "source"], ticket_prices(TICKET_STEPS, level))
+    write(out / "tickets.csv", ["year", "season", "price", "nominal", "status", "source"], ticket_prices(TICKET_STEPS, price_level(folder)))
+    states(folder, out)
     print(f"{out}: {len(rows)} pairs, {len(links)} links ({sum(r[8] == 'count' for r in links)} with a count), {len(years)} years")
 
 
@@ -361,7 +448,7 @@ def from_mvo(links: list[dict]) -> list[str]:
 
 def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     source, transport = region / "passengers", folder / "transport"
-    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv"]
+    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv", "state_tickets.csv", "state_passes.csv"]
     faults = check(*(read(source / n) for n in names[:3]), read(transport / "links.csv"), read(transport / "nodes.csv"))
     if faults:
         raise SystemExit("\n".join(faults))
@@ -379,6 +466,9 @@ def main() -> None:
     a = s.add_parser("study")
     a.add_argument("--study", type=pathlib.Path, required=True)
     a.add_argument("--out", type=pathlib.Path, required=True)
+    a = s.add_parser("states", help="only the tables of the tickets of the states")
+    a.add_argument("--study", type=pathlib.Path, required=True)
+    a.add_argument("--out", type=pathlib.Path, required=True)
     a = s.add_parser("timetable")
     a.add_argument("--gtfs", type=pathlib.Path, required=True)
     a.add_argument("--nodes", type=pathlib.Path, required=True)
@@ -390,6 +480,8 @@ def main() -> None:
     args = p.parse_args()
     if args.step == "study":
         study(args.study, args.out)
+    elif args.step == "states":
+        states(args.study, args.out)
     elif args.step == "timetable":
         timetable(args.gtfs, args.nodes, args.study, args.mvo)
     else:

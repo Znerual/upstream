@@ -58,7 +58,8 @@ threads, once with the work and once without it. These are whole seasons of the 
 politics and, when it runs, the economic model. The front end (`work_preview.gd`) polls `trial_state` and goes on drawing.
 
 - **The work counts as finished** on the first day (phase `Operating`). Its building cost and building time are named beside
-  the table; the fund row holds its running cost only. A reservoir starts empty. The open plan of the player is not part of either run.
+  the table; the fund row holds its running cost only. What was built counts as public water capital, as in the campaign. A reservoir starts empty.
+  A caller can ask for the work as ordered instead, with its building time (`as_ordered`). A law is in force and obeyed from the first day (`start_law_trial`). The open plan of the player is not part of either run.
 - **Weather.** A course is one contiguous stretch of the weather record from the same day of the year, warmed to the climate
   of the game years. Years next to the present one are left out: the campaign itself plays the record, and the preview would
   show the weather that really comes. Three courses are played, the first alone and shown at once, the others after it; the
@@ -73,6 +74,7 @@ politics and, when it runs, the economic model. The front end (`work_preview.gd`
   electricity. With the economic model also the lost output and the output of the state and of the country,
   for the years that its data cover (`economy.md`, 8a): from 2022, the output of the country from 1995. Before that one line says so. The rows of the
   state are always there, also when next to nothing changes: a single work in a small place is far below 0.1 % of a state.
+- **Output of the country.** Its difference is split by cause (`economy.md`, 8c). The part that the building itself is worth as public water capital has a row of its own under it.
 - **Floods are rare**, and four seasons mostly hold none. For levees the panel therefore adds the flood of the design return
   period from the damage rule: damage and people without and with the work.
 - **Knowledge.** Nitrate, phosphorus, water temperature, silt, river status, tap water and illness show "?" for both values while the map view of the

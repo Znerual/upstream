@@ -1291,7 +1291,7 @@ impl UpstreamActions {
                 d.set(
                     "step",
                     match p.kind {
-                        PolicyKind::NationalTicket => 10.0,
+                        PolicyKind::NationalTicket | PolicyKind::StateTicket => 10.0,
                         _ => (p.max - p.min) / 40.0,
                     },
                 );
@@ -1382,7 +1382,10 @@ impl UpstreamActions {
                             | PolicyKind::Renewables
                     ),
                 );
-                d.set("transport", matches!(p.kind, PolicyKind::NationalTicket));
+                d.set(
+                    "transport",
+                    matches!(p.kind, PolicyKind::NationalTicket | PolicyKind::StateTicket),
+                );
                 // Food and trade (section "Food and trade"): crop choice, irrigation
                 // programme, domestic sourcing, food reserve.
                 d.set(

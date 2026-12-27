@@ -1223,6 +1223,11 @@ func _law_row(p: Dictionary) -> void:
 		var result: Dictionary = api.preview_policy(id, v[0], v[1])
 		if result["ok"]:
 			_draw_preview(_law_preview_box, result)
+			if api.economy_on():
+				var economy := WorkPreview.new(controller)
+				economy.law = [id, v[0], v[1]]
+				_law_preview_box.add_child(economy)
+				economy.start()
 		else:
 			_label(_law_preview_box, "Preview: " + result["error"], 12, BAD, true))
 	var opposition: bool = p["by_motion"]

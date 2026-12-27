@@ -1075,7 +1075,7 @@ Line `rail:WIE-DRA`, cause flood, work: dams of the March. Floods as in the reco
 
 ### Result: failed, nothing is built
 
-Run once on 2026-12-27 (`economy2_transport works`, commit after the protocol; validation 2026-12-27-09).
+Run once on 2026-12-27 (`economy2_transport works`, commit after the protocol; validation 2026-12-27-13).
 
 | Rule | Result | |
 |---|---|---|

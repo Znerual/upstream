@@ -35,6 +35,7 @@ func run(p_cases) -> void:
 	_check("travel" in economy.tabs(), "no tab")
 	_check(layer.reading == "closures", "the layer does not start with the closures")
 	_check(api.economy_tickets().is_empty(), "a ticket before its law")  # the fixture plays in 1950
+	_check(api.economy_state_tickets().is_empty(), "tickets of the states without their switch")
 	_check(api.economy_travel_on() == (OS.get_environment("UPSTREAM_MARKET_CHECK") == "on"), "the switch")
 	if api.economy_travel_on():
 		_accessors(api)
@@ -79,7 +80,7 @@ func _accessors(api) -> void:
 	var c: Dictionary = api.economy_travel_change()
 	for mode in Travel.MODES:
 		var parts := 0.0
-		for cause in ["people", "income", "prices", "tickets", "trains", "lines"]:
+		for cause in ["people", "income", "prices", "tickets", "state_tickets", "trains", "lines"]:
 			parts += c[cause][mode] if c.has(cause) else 0.0
 		_check(absf(parts - (c["now"][mode] - c["before"][mode])) < 1e-9, "the parts of the change of " + mode)
 		_check(absf(c["now"][mode] - s["km"][mode]) < 1e-9 and absf(c["trips_now"][mode] - s["trips"][mode]) < 1e-9, "two figures for " + mode)

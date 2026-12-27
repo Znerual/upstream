@@ -100,6 +100,12 @@ impl TicketRules {
 /// A price of the record: year, season, EUR in prices of 2020.
 pub type Step = (i32, u32, f64);
 
+/// Price of a record in a season; `None` before its first step.
+pub(super) fn recorded(record: &[Step], year: i32, season: u32) -> Option<f64> {
+    let n = record.partition_point(|s| (s.0, s.1) <= (year, season));
+    n.checked_sub(1).map(|i| record[i].2)
+}
+
 /// Rules with the tables of the package.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tickets {
@@ -146,10 +152,7 @@ impl Tickets {
 
     /// Recorded price in a season; `None` before the introduction.
     pub fn recorded(&self, year: i32, season: u32) -> Option<f64> {
-        let n = self
-            .record
-            .partition_point(|s| (s.0, s.1) <= (year, season));
-        n.checked_sub(1).map(|i| self.record[i].2)
+        recorded(&self.record, year, season)
     }
 
     /// The holders at the begin of a season if the recorded ticket was in force until then.
@@ -180,18 +183,18 @@ impl Tickets {
 }
 
 /// Shares of the km of the daily and the long market that the holders make at ordinary behaviour.
-fn free(r: &TicketRules, holders: f64) -> [f64; 2] {
+pub(super) fn free(r: &TicketRules, holders: f64) -> [f64; 2] {
     if holders <= 0.0 {
         return [0.0; 2];
     }
-    let u = norm_inv(holders);
+    let u = norm_inv(holders.min(1.0 - 1e-9));
     r.km.value.map(|c| norm_cdf(u + c))
 }
 
 /// Tickets in force by category: four parts, each bought in another season, with the share that wanted one then.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Holders {
-    parts: [[[f64; 2]; 4]; CATEGORIES],
+    parts: [Parts; CATEGORIES],
 }
 
 impl Holders {
@@ -202,24 +205,39 @@ impl Holders {
 
     /// One season; `number` counts the seasons, `price` is `None` without the law.
     pub fn season(&mut self, r: &TicketRules, price: Option<f64>, number: i32) {
-        let now = number.rem_euclid(4) as usize;
         for (k, parts) in self.parts.iter_mut().enumerate() {
             let wanted = price.map_or(0.0, |p| r.wanted(k, p));
-            let [old, then] = parts[now];
-            let kept = if then > 0.0 {
-                old * (wanted / then).min(1.0)
-            } else {
-                0.0
-            };
-            parts[now] = [kept, wanted];
-            let have: f64 = parts.iter().map(|p| p[0]).sum();
-            if have <= 0.0 && wanted > 0.0 {
-                // A new ticket: who had a dear pass before buys at once; these tickets run out over the next year.
-                *parts = [[r.first.get() * wanted / 4.0, wanted]; 4];
-            } else {
-                parts[now][0] += r.join.get() * (wanted - have).max(0.0);
-            }
+            renew(parts, wanted, r, number);
         }
+    }
+
+    /// Mean of the categories: share of all adults with a ticket.
+    pub(super) fn mean(&self, r: &TicketRules) -> f64 {
+        let adults = &r.adults.value;
+        let sum: f64 = (0..CATEGORIES).map(|k| self.share(k) * adults[k]).sum();
+        sum / adults.iter().sum::<f64>()
+    }
+}
+
+/// Tickets by the season in which they were bought, with the share that wanted one then.
+pub(super) type Parts = [[f64; 2]; 4];
+
+/// One season of a kind of tickets: those of a year ago run out, and a part of the gap to the share that wants one joins.
+pub(super) fn renew(parts: &mut Parts, wanted: f64, r: &TicketRules, number: i32) {
+    let now = number.rem_euclid(4) as usize;
+    let [old, then] = parts[now];
+    let kept = if then > 0.0 {
+        old * (wanted / then).min(1.0)
+    } else {
+        0.0
+    };
+    parts[now] = [kept, wanted];
+    let have: f64 = parts.iter().map(|p| p[0]).sum();
+    if have <= 0.0 && wanted > 0.0 {
+        // A new ticket: who had a dear pass before buys at once; these tickets run out over the next year.
+        *parts = [[r.first.get() * wanted / 4.0, wanted]; 4];
+    } else {
+        parts[now][0] += r.join.get() * (wanted - have).max(0.0);
     }
 }
 
@@ -232,10 +250,10 @@ pub fn mixed(time: f64, fare: f64, share: f64, elasticity: f64) -> f64 {
     whole * (1.0 - share + share * (whole / time).powf(elasticity)).powf(-1.0 / elasticity)
 }
 
-/// Part of the trips at this cost that the holders make.
-fn part_of_holders(time: f64, fare: f64, share: f64, elasticity: f64) -> f64 {
-    let w = share * ((time + fare) / time).powf(elasticity);
-    w / (1.0 - share + w)
+/// Part of the trips at this cost that a group of holders makes; `all`: the share of the holders of every ticket.
+pub(super) fn part_of_holders(time: f64, fare: f64, share: f64, all: f64, elasticity: f64) -> f64 {
+    let gain = ((time + fare) / time).powf(elasticity);
+    share * gain / (1.0 - all + all * gain)
 }
 
 /// Results of a season, only with a ticket in force or holders left. Money in million EUR of the season at prices of 2020; it is reported and not booked.
@@ -304,7 +322,7 @@ impl Passengers {
         &self,
         known: &[Ways; 2],
         felt: &[f64],
-        s: &State,
+        (s, x): (&State, &Input),
         grown: &[[f64; 3]],
         trips: &[[f64; 3]],
     ) -> Option<Effect> {
@@ -312,13 +330,16 @@ impl Passengers {
         let rules = &self.tickets.as_ref()?.rules;
         let held = free(rules, s.tickets.as_ref().map_or(0.0, |h| h.share(0)));
         let d = &self.rules.demand;
+        let n = s.tickets.as_ref().map_or(0.0, |h| h.share(0));
         let without = Prices {
             free: [0.0; 2],
+            areas: self.without_national(s, x, n),
             ..s.prices
         };
         let cost = self.costs(known, felt, without, s.trains);
         let (base, _) = self.choice(grown, &cost, s.trains);
         let offers = self.offers(known, felt, s.trains);
+        let both = self.unions(s, n);
         let mut e = Effect::default();
         for (i, c) in self.matrix.cells.iter().enumerate() {
             let (a, b) = self.matrix.pairs[c.pair];
@@ -330,7 +351,10 @@ impl Passengers {
                 let share = held[demand::free_market(c.market, m)];
                 let (time, fare) = legs[m];
                 if share > 0.0 && time.is_finite() {
-                    let part = part_of_holders(time, fare, share, d.elasticity.get());
+                    let all = c.area.map_or(share, |a| {
+                        both[usize::from(a)][demand::free_market(c.market, m)]
+                    });
+                    let part = part_of_holders(time, fare, share, all, d.elasticity.get());
                     e.holders[k] += trips[i][m] * part * c.km[m];
                     e.before += base[i][m] * share * c.km[m];
                 }
@@ -414,36 +438,34 @@ pub fn follow_record(cfg: &Config, st: &mut CountryState) -> Option<String> {
         .find(|p| p.kind == PolicyKind::NationalTicket)?;
     let (time, start) = ((st.year(), st.season_of_year()), st.season == 0);
     let law = st.policies.iter_mut().find(|p| p.id == def.id)?;
-    t.default_law(law, def, time, start).then(|| def.id.clone())
+    default_law(&t.record, law, def, time, start).then(|| def.id.clone())
 }
 
-impl Tickets {
-    /// True when the record brings the law into force in this season.
-    pub(super) fn default_law(
-        &self,
-        law: &mut PolicyState,
-        def: &PolicyDef,
-        (year, season): (i32, u32),
-        start: bool,
-    ) -> bool {
-        let Some(now) = self.recorded(year, season) else {
-            return false;
-        };
-        if !law.in_force(def) {
-            let comes = start || (self.record[0].0, self.record[0].1) == (year, season);
-            if comes {
-                law.level = now;
-                law.pending = None;
-            }
-            return comes;
-        }
-        let before = match season {
-            0 => self.recorded(year - 1, 3),
-            _ => self.recorded(year, season - 1),
-        };
-        if before == Some(law.level) {
+/// True when a record brings its law into force in this season. The price follows the record until the player sets another one.
+pub(super) fn default_law(
+    record: &[Step],
+    law: &mut PolicyState,
+    def: &PolicyDef,
+    (year, season): (i32, u32),
+    start: bool,
+) -> bool {
+    let Some(now) = recorded(record, year, season) else {
+        return false;
+    };
+    if !law.in_force(def) {
+        let comes = start || (record[0].0, record[0].1) == (year, season);
+        if comes {
             law.level = now;
+            law.pending = None;
         }
-        false
+        return comes;
     }
+    let before = match season {
+        0 => recorded(record, year - 1, 3),
+        _ => recorded(record, year, season - 1),
+    };
+    if before == Some(law.level) {
+        law.level = now;
+    }
+    false
 }

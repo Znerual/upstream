@@ -34,6 +34,8 @@ const QUANTITIES := {
 	"lost_output": [2, -1],
 	"gdp": [1, 1],
 }
+## Under the output of the country: what the building itself adds to it (docs/research/work-economy.md).
+const CAPITAL := "Of this: the work itself as public water capital"
 ## Rows of the economic model: shown for the years that its data cover, like the Economy window (docs/modules/economy.md, 8a).
 const ECONOMY := ["lost_output", "gdp"]
 ## A difference below this share of the value is not shown for what the work is not built for.
@@ -45,6 +47,8 @@ var api
 var more := Callable()
 ## What the preview is about: the kind of work and its parameters.
 var about := []
+## A law instead of a work: [id, level, choice].
+var law := []
 var _version := -1
 var _running := false
 var _progress: ProgressBar
@@ -70,12 +74,12 @@ func start() -> void:
 	_table = VBoxContainer.new()
 	_table.add_theme_constant_override("separation", 3)
 	add_child(_table)
-	about = [controller.kind(), controller.params()]
-	if controller.tool == "station":
+	about = law if not law.is_empty() else [controller.kind(), controller.params()]
+	if law.is_empty() and controller.tool == "station":
 		_progress.visible = false
 		_station(controller.station_preview())
 		return
-	var err: String = controller.start_trial()
+	var err: String = controller.start_trial() if law.is_empty() else api.start_law_trial(law[0], law[1], law[2])
 	if err != "":
 		_progress.visible = false
 		_status.text = Style.units("No preview: " + err)
@@ -110,6 +114,12 @@ func _poll() -> void:
 		if _version < 0:
 			_status.text = "The season went on before the preview was ready."
 		return
+	if s["law"] == law.is_empty():
+		# There is one preview at a time: a law took the place of a work, or the other way round.
+		_end()
+		if _version < 0:
+			_status.text = "Another preview was started."
+		return
 	_progress.max_value = s["steps"]
 	_progress.value = s["played"]
 	if s["error"] != "":
@@ -122,7 +132,7 @@ func _poll() -> void:
 		if s.has("rows"):
 			_fill(s)
 	if _version == 0:
-		_status.text = "Playing the next seasons with and without the work …"
+		_status.text = "Playing the next seasons with and without the work …" if law.is_empty() else "Playing the next seasons with and without the law …"
 	if not s["running"]:
 		_end()
 
@@ -194,7 +204,7 @@ func _fill(s: Dictionary) -> void:
 	var done := int(s["done"])
 	var left := int(s["courses"]) - done
 	var from := Layout.season_name(s["season"], s["year"], "%d-12-01" % (s["year"] - 1) if s["season"] == "Winter" else "")
-	_status.text = "%d seasons from %s, as if the work were finished." % [s["seasons"], from]
+	_status.text = ("%d seasons from %s, as if the work were finished." if law.is_empty() else "%d seasons from %s, as if the law were in force and obeyed.") % [s["seasons"], from]
 	if done == 1:
 		_label(_table, "One possible course of the weather, not a forecast.", 12, Style.INK_2, true)
 	else:
@@ -220,8 +230,11 @@ func _fill(s: Dictionary) -> void:
 		if r["id"] in ECONOMY and not _economy_known(r):
 			continue
 		# The state of the work always shows its economy, also when next to nothing changes.
-		if r["purpose"] or differs(r) or (r["id"] in ECONOMY and r["place"] == "state"):
+		var output_of_country: bool = r["id"] == "gdp" and r["place"] == "country" and s.has("gdp_parts") and _counts(s["gdp_parts"]["total"])
+		if r["purpose"] or differs(r) or output_of_country or (r["id"] in ECONOMY and r["place"] == "state"):
 			hidden = _row(grid, r, s) or hidden
+			if output_of_country and _counts(s["gdp_parts"]["capital"]):
+				_capital_row(grid, r["unit"], s["gdp_parts"]["capital"])
 			shown += 1
 			output = output or r["id"] == "lost_output"
 	grid.visible = shown > 0
@@ -232,6 +245,9 @@ func _fill(s: Dictionary) -> void:
 		_label(_table, CHANCE_CLOSES, 11, Style.INK_2, true)
 	if hidden:
 		_label(_table, "Without measurements only the calculated difference is shown.", 11, Style.INK_2, true)
+	if not law.is_empty():
+		_label(_table, "What is not listed changes hardly or not at all.", 11, Style.INK_2, true)
+		return
 	_label(_table, "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build." % [
 		controller.meur(s["capex_meur"]), "one season" if int(s["build_seasons"]) == 1 else "%d seasons" % s["build_seasons"]], 11, Style.INK_2, true)
 	if more.is_valid():
@@ -242,6 +258,31 @@ func _fill(s: Dictionary) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(more)
 		_table.add_child(b)
+
+
+## The part of the difference in the output that the building itself is worth, by the rule on public water capital.
+func _capital_row(grid: GridContainer, unit: String, values: PackedFloat64Array) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", -2)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(box)
+	var title := _label(box, CAPITAL, 12, Style.INK_2, true)
+	title.custom_minimum_size = Vector2(150, 0)
+	_label(box, unit, 11, Style.INK_2)
+	for i in 2:
+		grid.add_child(Control.new())
+	var sorted := values.duplicate()
+	sorted.sort()
+	_number(grid, spread([mean(values), sorted[0], sorted[sorted.size() - 1]], QUANTITIES["gdp"][0]), Style.INK_2)
+	grid.add_child(Control.new())
+
+
+## Whether any course shows a difference in the figures of the output.
+static func _counts(values: PackedFloat64Array) -> bool:
+	for v in values:
+		if signed(v, QUANTITIES["gdp"][0]) != "0":
+			return true
+	return false
 
 
 ## One line of the table; true when its values are not measured and stay hidden.
@@ -268,10 +309,7 @@ func _row(grid: GridContainer, r: Dictionary, s: Dictionary) -> bool:
 	var color: Color = Style.INK
 	if q[1] != 0 and signed(d[0], q[0]) != "0":
 		color = Style.INK if d[0] * q[1] > 0.0 else Style.ALERT
-	var text := signed(d[0], q[0])
-	if signed(d[1], q[0]) != signed(d[2], q[0]):
-		text += " (%s … %s)" % [signed(d[1], q[0]), signed(d[2], q[0])]
-	_number(grid, text, color)
+	_number(grid, spread(d, q[0]), color)
 	grid.add_child(Control.new())
 	return secret
 
@@ -332,6 +370,14 @@ static func figure(v: float, digits: int) -> String:
 	if absf(v) >= 1000.0:
 		return Style.grouped(v)
 	return String.num(v, digits).pad_decimals(digits)
+
+
+## Mean of a difference with its range in brackets, from [mean, least, largest].
+static func spread(d: Array, digits: int) -> String:
+	var text := signed(d[0], digits)
+	if signed(d[1], digits) != signed(d[2], digits):
+		text += " (%s … %s)" % [signed(d[1], digits), signed(d[2], digits)]
+	return text
 
 
 ## "+1.2", "-0.4", "0".
