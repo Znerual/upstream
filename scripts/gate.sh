@@ -19,7 +19,8 @@
 # from 2023 into the years in which the economic model acts on the game (from 2028). The last one must have met a closed transport
 # link, an economic loss, two winters and a summer after its save, else it fails, because it would prove nothing.
 # "Main" is the commit of main the branch contains (the merge base), so merge main first. Its program and its runs are made once
-# for all worktrees ("The cache of main" below, docs/testing.md); the summary says what was kept and what was made.
+# for all worktrees and for all commits with the same sources ("The cache of main" below, docs/testing.md); the summary says what
+# was kept and what was made.
 # Options of merge and identity:
 #   --changed-results   for a branch that is meant to change results: a difference from main is reported and does not fail, but a
 #                       campaign that reaches the simulated economy and equals main does
@@ -51,13 +52,15 @@ kilobytes() { du -sk "$@" 2> /dev/null | awk '{ n += $1 } END { print n + 0 }'; 
 gigabytes() { awk -v k="$1" 'BEGIN { printf "%.1f GB", k / 1048576 }'; }
 # The entries of the cache, the last used first.
 entries() { find "$store/builds" -mindepth 2 -maxdepth 2 -name used -printf '%T@ %h\n' 2> /dev/null | sort -rn | cut -d' ' -f2-; }
-# One line for each entry: commit, last use, size, number of campaigns.
+# One line for each entry: the first seven digits of its sources, last use, size, number of campaigns, the commits of main it serves
+# (an entry of the older layout has the commit in its name).
 cache_state() {
     local entry
     echo "cache $store: $(gigabytes "$(kilobytes "$store")") of at most $limit_gb GB, $(entries | wc -l) builds of at most $limit_builds"
     entries | while read -r entry; do
         echo "  $(basename "$entry" | cut -c1-7)  used $(date -r "$entry/used" '+%Y-%m-%d %H:%M')  $(gigabytes "$(kilobytes "$entry")")" \
-            " $(find "$entry/runs" -mindepth 1 -maxdepth 1 | wc -l) campaigns  $(cat "$entry/made")"
+            " $(find "$entry/runs" -mindepth 1 -maxdepth 1 | wc -l) campaigns  $(cat "$entry/made")" \
+            " commits: $(if [[ -f "$entry/commits" ]]; then cut -c1-7 "$entry/commits" | paste -sd' '; else basename "$entry" | cut -c1-7; fi)"
     done
 }
 
@@ -167,16 +170,25 @@ slow_tests() {
 }
 
 # The cache of main, for all worktrees:
-#   builds/<commit>-<how it was built>/   save_check, regions/, records/ (flood records), made, sums, used (time of the last use)
+#   builds/<sources>-<how built>/         save_check, regions/, records/ (flood records), made, sums, used (time of the last use),
+#                                         commits (those of main with these sources that a gate has asked for)
 #       runs/<key>/                       last states, run.log, key.txt, sums: one campaign
 #   locks/, tmp/, source/, target/        locks (never removed), unfinished entries, sources and cargo folder of the builds
 # An entry is made in tmp/ and moved into place when it is complete, and its files are compared with their checksums at every use.
 # The key of a campaign holds all the program reads: the contents of the package, the command, the variables; the regions and the
-# program are those of the commit. Whatever is in doubt is made again. While a run uses a build it holds a lock on it, against removal.
+# program are those of the sources. Whatever is in doubt is made again. While a run uses a build it holds a lock on it, against removal.
+#
+# The sources are the whole commit without docs/ and the *.md files of the top folder: commits that differ in these alone share an entry.
+# The build gets no other files, so a program that needed one of those left out would not build. Checks that read docs/ (the index of
+# the validation log, the table of the danger panel) run in the worktree of the branch at every gate and are not kept here.
 
-# How the program was built, beside the commit: compiler, linker settings, library of the mathematical functions.
+# The names, modes and contents of the sources of commit $1.
+sources() { git ls-tree -r --full-tree "$1" | grep -vP '\t"?(docs/|[^/]*\.md"?$)' | sha256sum | cut -c1-40; }
+unpack() { git archive "$1" -- . ':(top,exclude)docs' ':(top,exclude,glob)*.md'; }
+
+# How the program was built, beside the sources: compiler, linker settings, library of the mathematical functions.
 how_built() {
-    { echo "layout 2, --release -p upstream-godot --bin save_check"; rustc -vV; cargo -V; cc --version; getconf GNU_LIBC_VERSION
+    { echo "layout 3, --release -p upstream-godot --bin save_check"; rustc -vV; cargo -V; cc --version; getconf GNU_LIBC_VERSION
       env | grep -E '^(RUSTFLAGS|RUSTC|RUSTUP_TOOLCHAIN|CARGO_|CC|CXX|CFLAGS|CXXFLAGS|LDFLAGS)' | grep -vE '^CARGO_(BUILD_JOBS|HOME|TARGET_DIR|TERM_)' | sort
       cat "${CARGO_HOME:-$HOME/.cargo}"/config "${CARGO_HOME:-$HOME/.cargo}"/config.toml 2> /dev/null; } | sha256sum | cut -c1-12
 }
@@ -191,21 +203,24 @@ locked() {
 whole() { [[ -f "$1/sums" ]] && (cd "$1" && sha256sum --check --status --strict sums); }
 # discard FOLDER: out of its place first, so that nobody finds half of it.
 discard() { local to; to="$(mktemp -d "$store/tmp/old.XXXXXX")" && mv "$1" "$to/" && rm -rf "$to"; }
-# The save_check and the regions of main at commit $base, built from an archive of the commit.
+# Notes that the entry serves commit $base (under the lock of the build).
+serves() { grep -qx "$base" "$main/commits" 2> /dev/null || echo "$base" >> "$main/commits"; }
+# The save_check and the regions of main at commit $base, built from an archive of its sources.
 build_main() {
     local source="$store/source" new start=$SECONDS
-    if whole "$main"; then echo "main ${base:0:7} program kept: $(cat "$main/made")"; return; fi
+    if whole "$main"; then echo "main ${base:0:7} program kept: $(cat "$main/made")"; serves; return; fi
     [[ ! -e "$main" ]] || { echo "main ${base:0:7} program damaged, made again"; discard "$main" || return 1; }
     rm -rf "$source"
     new="$(mktemp -d "$store/tmp/build.XXXXXX")" && mkdir -p "$source" "$new/runs" "$new/records" || return 1
     # -m: the unpacked files take the time of unpacking, not the commit time. With commit times cargo
     # reused a library built later from another commit of main, because its sources looked older.
-    git archive "$base" | tar -x -m -C "$source" || return 1
+    unpack "$base" | tar -x -m -C "$source" || return 1
     CARGO_TARGET_DIR="$store/target" cargo build --release --manifest-path "$source/Cargo.toml" -p upstream-godot --bin save_check || return 1
     cp -r "$source/regions" "$new/regions" && cp "$store/target/release/save_check" "$new/save_check" || return 1
-    echo "made $(date '+%Y-%m-%d %H:%M') by $(basename "$root") in $((SECONDS - start)) s" > "$new/made"
+    echo "made $(date '+%Y-%m-%d %H:%M') by $(basename "$root") from ${base:0:7} in $((SECONDS - start)) s" > "$new/made"
     touch "$new/used"
     (cd "$new" && find save_check regions made -type f -print0 | sort -z | xargs -0 sha256sum > sums) && mv -T "$new" "$main" || return 1
+    serves
     echo "main ${base:0:7} program made in $((SECONDS - start)) s"
 }
 # Removes what was not used for $limit_days days, then the builds longest unused beyond $limit_builds and $limit_gb; never one in use.
@@ -334,14 +349,15 @@ switched() {
 identity() {
     # Austria from 2023, the latest start the record allows: 22 seasons to the summer of 2028, then 6 to the winter of 2029/30.
     # The closures of the autumn of 2028 are the first after the save.
-    local status=0 i program="$logs/save_check" late="austria-2023" seasons=(22 6 campaign:2023-2100)
+    local status=0 i program="$logs/save_check" from late="austria-2023" seasons=(22 6 campaign:2023-2100)
     if [[ $tier != warm ]]; then
         cargo build --release -p upstream-godot --bin save_check || return 1
         # A copy, so that a build beside the run does not change the program.
         cp "$root/target/release/save_check" "$program"
     fi
     mkdir -p "$store"/{builds,locks,tmp}
-    main="$store/builds/$base-$(how_built)"
+    from="$(sources "$base")" || { echo "FAIL main ${base:0:7}: its sources cannot be listed"; return 1; }
+    main="$store/builds/$from-$(how_built)"
     # In use until this run ends, so that nobody removes it.
     exec 7> "$store/locks/use-$(basename "$main").lock"
     flock -s 7
