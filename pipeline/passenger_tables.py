@@ -58,7 +58,6 @@ SEGMENTS = {
     "rail:BRU-WRN": [92], "rail:BRU-GRZ": [91], "rail:GRZ-LEI": [46], "rail:GRZ-GLE": [47], "rail:LEO-BRU": [48], "rail:JUD-LEO": [51],
     "rail:KLU-JUD": [52], "rail:VIL-KLU": [53], "rail:VIL-TAR": [55], "rail:VIL-KAR": [21], "rail:LNZ-FRE": [56], "rail:FRE-WUL": [58],
     "rail:WIE-BRL": [61], "rail:BRL-NIC": [64], "rail:WIE-DRA": [77], "rail:WIE-MIS": [76], "rail:KID-LNZ": [93], "rail:SEL-KID": [94],
-    "rail:WRN-EIS": [73],
 }
 # Minutes at a node on the way (change, stop), part of the time of every railway line (estimate).
 STOP_MIN = 3.0
@@ -70,6 +69,8 @@ STATIONS = {"RIE": "Ried im Innkreis Bahnhof", "WIE": "Wien Hauptbahnhof"}
 PARALLEL = {"rail:STP-WIE:new": (0, 40), "rail:STP-WIE:old": (40, 999)}
 # Keeps its estimate: today only stopping trains use it, but it is the only line until 2012 and the detour since.
 NOT_TIMETABLE = {"rail:STP-WIE:old"}
+# No direct train in the timetables of 2024, 2026 and 2027 (docs/research/mobility-model.md, section 14.1): no line for passengers.
+NO_TRAINS = {"rail:WRN-EIS"}
 # Weeks of the timetable of 2026 of all operators (MVO), whose times are taken only for lines that the timetable of the base year lacks.
 # Their licence has conditions (CREDITS.md, row 98): such a value has the mark "mvo" in the column `time`, and `package` counts them.
 WEEKS_MVO = ["2026-09-07", "2026-10-05", "2026-11-09"]
@@ -313,7 +314,7 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     links = [road_row(r, counts.get(r["link"], []), model[r["link"]] / occupants) for r in read(base / "road.csv")]
     times, mvo = ({r["link"]: float(r["minutes"]) for r in read(base / name) if float(r["trains"]) >= LEAST_TRAINS and r["link"] not in NOT_TIMETABLE}
                   for name in ("timetable.csv", "timetable_mvo.csv"))
-    links += [rail_row(r, goods, people, times, mvo) for r in read(base / "rail.csv")]
+    links += [rail_row(r, goods, people, times, mvo) for r in read(base / "rail.csv") if r["link"] not in NO_TRAINS]
     write(out / "links.csv", LINK_HEADER, links)
     write(out / "openings.csv", ["link", "from", "to", "km", "hours", "trains", "capacity", "tunnel_km", "year", "season", "opens", "source"], OPENINGS)
 
@@ -344,7 +345,8 @@ def check(links: list[dict], pairs: list[dict], openings: list[dict], graph: lis
     out = [f"links.csv: {r['link']} is no link of the package" for r in links if r["link"] not in ids]
     out += [f"links.csv: {r['link']} has other ends in the package" for r in links
             if r["link"] in ids and (r["from"], r["to"]) != (ids[r["link"]]["from"], ids[r["link"]]["to"])]
-    out += [f"links.csv: {g} is missing" for g, r in ids.items() if r["mode"] in ("road", "rail") and g not in {x["link"] for x in links}]
+    out += [f"links.csv: {g} is missing" for g, r in ids.items()
+            if r["mode"] in ("road", "rail") and g not in {x["link"] for x in links} | NO_TRAINS]
     out += [f"pairs.csv: unknown node {n}" for n in sorted({r[k] for r in pairs for k in ("from", "to")} - known)]
     out += [f"pairs.csv: unknown market {m}" for m in sorted({r["market"] for r in pairs} - set(MARKETS))]
     own = {r["link"] for r in links}

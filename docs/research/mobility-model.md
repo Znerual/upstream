@@ -631,3 +631,32 @@ Decided by the coordinator: the trains of a line come from the timetable of 2024
 **Reported before and after, with the verdicts of the old criteria:** railway 2008 to 2015, 2015 to 2019 and 2019 to 2024, car 2012 to 2017 and 2017 to 2024, the Klimaticket test by whole years, the new line of 2012 (N1), the Koralm railway, the lines with the largest change of trains, goods trains without a path, and the tests T1 and T2 of the ticket (`klimaticket.md`, section 11.3). The prediction of the ticket holders does not depend on trains and stays. A test that fails afterwards is reported as failed.
 
 **Bus and tram inside a node** stay at 20 km/h. The miss of M5 (28.8 km/h in the west, 36.1 in the east without Vienna) is a known limit. Its figures come from files of the MVO, and no value derived from them enters the game (licence, section 7d). An open source that could settle Vienna: the timetable of Wiener Linien (GTFS, data.gv.at, CC BY 4.0). For the other towns no open file has been confirmed yet.
+
+### 14.1 Result (run once, 2026-12-27)
+
+| Check | Result | |
+|---|---|---|
+| Z1 against the count of 2020 | 20 of 44 lines within 25 % (22 needed); median ratio 1.12 | **failed** |
+| Z2 sum | 87.7 million train-km, 63 % of the country (in use: 83.7) | passed |
+| Z3 plausible | fails on Vienna to Kittsee (2 trains against 18 that stop at both ends) and the old line Vienna to St. Pölten (0.5 against 32) | **failed** |
+
+**The trains by line stay as they are.** The rule sees what the old one missed: Bruck to Wiener Neustadt 55 trains instead of 32 (50 in use), Amstetten to Linz 60 instead of 24 (62 counted), Gleisdorf to Heiligenkreuz 22 instead of 3. Around Vienna it fails, probably for three reasons (read from the figures, not looked up in the timetable):
+
+- Two lines that share stops or ends take each other's trains: the old and the new line to St. Pölten, Kittsee and Nickelsdorf.
+- The city railway counts for the line beside it: Vienna to Korneuburg 297 trains against 88 in use, Mödling to Vienna 270 against 190.
+- Trains that start at another station of Vienna than the main station have no way: Vienna to Drasenhofen 0 against 30 counted.
+
+It was not repaired, because the repair would be fitted to the check. *Proposal for a new protocol:* places of the stops from the coordinates and the course of the line, and counts at a fixed section outside of the city, tested on lines not named here.
+
+**Wiener Neustadt to Eisenstadt** has no direct train in the timetable of 2024 either, so the line has left the passenger model (decision of the coordinator; it does not depend on Z1 to Z3). The freight model keeps it. What moves:
+
+| | With the line | Without |
+|---|---|---|
+| Koralm railway, settled, passengers a day | 9,567 | 9,555 |
+| New western line of 2012 (N1), passengers added in 2014 | 9,287 | 9,341 |
+| Vienna to Bruck an der Leitha, persons a day in 2014 | 5,178 | 7,027 |
+| Railway 2008 to 2015 | +13.8 % | +13.9 % |
+| Railway travel of 2034 | 14.0 bn | 13.9 bn person-km |
+| All other growth figures, and all verdicts of sections 5 to 11 and of the ticket tests | | same |
+
+Trips between the two towns that the matrix gives to the railway now take the way through Bruck an der Leitha and Vienna, and their number in the base year stays the same.

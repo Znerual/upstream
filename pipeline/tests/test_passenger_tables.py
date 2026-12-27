@@ -91,6 +91,8 @@ def test_a_ticket_loses_real_value_between_the_steps_of_its_price():
 def test_the_tables_of_the_region():
     links, pairs = t.read(TABLES / "links.csv"), t.read(TABLES / "pairs.csv")
     assert len({r["link"] for r in links}) == len(links)
+    # A line without a direct train is none for passengers, and its absence from the package is no fault.
+    assert not t.NO_TRAINS & {r["link"] for r in links}
     assert all(float(r["capacity"]) > 0 and float(r["hours"]) > 0 for r in links)
     # Values under the licence of the MVO (CREDITS.md, row 98) are known by number; a new one needs a decision and a change here.
     print(f"{len(t.from_mvo(links))} values under the MVO licence: {t.from_mvo(links)}")
