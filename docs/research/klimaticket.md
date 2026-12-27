@@ -635,6 +635,8 @@ Out: Greece (closed network), Hungary (no person-km), Belgium and Poland (series
 | infas, KlimaTicket report 2023/24; Court of Audit 2025/38 | ticket held before, new travel | facts |
 | Answers 3707/AB and 6816/AB to Parliament | tickets in force | facts |
 | Balcombe et al. 2004 (TRL593); Paulley et al. 2006; Litman (VTPI); Wallimann 2024; Ariadne fact check of the Deutschlandticket 2025; VDV market research 2022; Destatis 2022; Sommer and Bieland 2018 (Vienna); Cats et al. (Tallinn) | size to expect | facts |
+| State of Upper Austria, press releases of 15 June 2022 and 20 January 2023; OÖVV, fares of 2025 and 2026 | variants, shares and prices of its ticket | facts, no licence stated |
+| Microcensus 2010 (canton of Geneva, statistical office); MiD 2023 (Germany), short report | share of public transport for V1 and V3; both from search results, not read in the document | facts |
 | Unireso reports 2014 to 2016 (Geneva); press on Prague and Graz; VDV (Deutschlandticket) | V1 to V4 | facts, terms not stated |
 
 ### 14.7 Fits, two changes of the protocol, and predictions (written before any outcome of V1 to V4 and V7 is read)
@@ -703,7 +705,7 @@ The slope is taken through zero. Programs and logs: `data/logs/mobility/ticket3/
 | V7 travel, 14 events | slope 0.5 to 2, lower end above 0, right sign in 3 of 4 | slope 1.22, 90 % interval [0.05, 2.26], right sign in 11 of 14 | **passed**, only just |
 
 **V1, V2 and V4.** One curve with one spread, fitted to Vienna, Vorarlberg and the states of today, meets three foreign cities within a fifth of the growth or better. The first year is a little too slow (Prague, Geneva 2015), the second in Geneva too fast.
-**V3.** The rise in price did little, as predicted. What fails is the build-up of a ticket for a whole country: Germany had 13 million users within a year, because the associations moved their subscribers over at the start. The model lets the ticket go on growing by a fifth in its second year.
+**V3.** The rise in price did little, as predicted. What fails is the build-up of a ticket for a whole country: Germany had more than 13 million users within its second year. The likely reason is that many held a subscription before and were moved over; no figure for it was read. The model lets the ticket go on growing by a fifth in its second year.
 **V7** is weak evidence. The events scatter by some 25 % around the prediction, which is many times the effect looked for.
 
 ### 14.9 Results of the tests in the game model, V5, V6 and V8 to V12
@@ -731,6 +733,6 @@ The railway of 2008 to 2015 is also worse: +12.4 against +18.0 % (second model +
 - **What stands in the way:**
   1. The weaker effect of the trains that fits 2019 to 2024 is too weak for 2008 to 2019. The interval of `E`, 0.21 to 0.75, holds both. The other countries cannot settle it.
   2. The effect of the ticket lies at the upper edge. The constants `c` (km of the holders) are still those of the second model; they were fitted when every holder gained on the daily way. They were not refitted, because the protocol did not name them.
-  3. The start of a ticket for a whole country depends on how many subscribers are moved over. Austria did not do it, Germany did.
+  3. The start of a ticket for a whole country depends on how many subscribers are moved over. The model has one start for all, taken from Austria.
 - **For a fourth round:** fit `c` anew under the rule of point 3 of 14.3 (development data: infas 2023); give the start of a national ticket a part that is moved over; choose `E` on the Austrian years 2004 to 2015 together with the panel. Unread and still usable for the holders: Tyrol 2017, Salzburg 2020 and 2022, Carinthia 2022, Styria 2022, Linz 2013, Innsbruck 2015. For the travel no unread case is left except the railway of 2025 and later; the panel of V7 is spent.
 - **Sealed files of section 7:** none was opened. The two files that 14.5 allows were not needed.
