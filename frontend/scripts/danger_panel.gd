@@ -39,6 +39,9 @@ const IN_SHORT := "For information only: the level closes no line and causes no 
 const HIGH_SHARE := "From November 2021 to December 2023 level 4 came too often, on 3.1 % of the days of the regions against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. In the winter 2024/25 it came about as often as there, on 0.6 % against 0.5 %, and in the winter 2025/26 too rarely, on 1.5 % against 2.8 %."
 ## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
 const PROBLEM_SKILL := "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
+## Avalanches of the switch `events`: on the day, in the season, days with any. The test behind the note: research, section 31.
+const EVENTS := "Simulated avalanches on this day: %d; in the season: %d; days with any: %d"
+const EVENTS_NOTE := "Counted are avalanches large enough to enter an official register, at most one a day in each unit of the map, drawn by chance from the snow and the weather. Against 19 winters of a register that was never used before, the simulation found the right days and winters better than the snowfall alone. In winters with many avalanches it gives too few: in six of the seven greatest winters less than half of the recorded number. They close no line and cause no damage."
 const NO_HISTORY := "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
 const SHORT_HISTORY := "This saved game held no snow history: the levels of the first two to three weeks of the season are too low."
 const NO_LEVELS := "No danger levels in this season. The simulation gives them from November to April."
@@ -96,6 +99,8 @@ func show_day() -> void:
 		_country()
 	else:
 		_bulletin()
+	if detailed and not map.events.is_empty():
+		_avalanches()
 
 
 func _highest() -> int:
@@ -179,6 +184,13 @@ func _bulletin() -> void:
 		Style.text(grid, line[1], "data").horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
+## The avalanches of the day and of the season, for the country or the region.
+func _avalanches() -> void:
+	var by_day: Array = range(map.events.size()).map(func(d): return map.avalanches(map.region, d))
+	var sum: int = by_day.reduce(func(a, b): return a + b, 0)
+	Style.text(_detail, EVENTS % [by_day[map.day], sum, by_day.size() - by_day.count(0)], "data", true)
+
+
 ## The heights at which the danger is largest.
 static func where_text(why: Dictionary) -> String:
 	if why["to_m"] < 0.0:
@@ -246,6 +258,8 @@ func _foot() -> void:
 	Style.text(_body, UNSEEN_LATER, "small", true)
 	Style.text(_body, UNSEEN_LAST, "small", true)
 	Style.text(_body, HIGH_SHARE, "small", true)
+	if not map.events.is_empty():
+		Style.text(_body, EVENTS_NOTE, "small", true)
 	Style.text(_body, [NO_EFFECT, NO_EFFECT_RELEASE, NO_EFFECT_DAMAGE, NO_EFFECT_BOTH][effect], "small", true)
 	if map.region < 0 and not map.links.is_empty():
 		Style.text(_body, LINES % map.links.size(), "small", true)
