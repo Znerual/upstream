@@ -846,7 +846,7 @@ fn the_national_ticket_has_a_page_with_ranges() {
     );
     // Without the model there is no page.
     assert!(cause(&ctx, "ticket").is_none());
-    // The tickets of the states: the largest first, both tests and the mark of a cheap one.
+    // The tickets of the states: the largest first, the test of the range and the mark of a cheap one.
     use upstream_game::economy2::passengers::state_tickets::StateTicketReport;
     let small = StateTicketReport {
         holders: 60.0,
@@ -865,7 +865,7 @@ fn the_national_ticket_has_a_page_with_ranges() {
         (2, "Large")
     );
     assert!(page.figures[0].value.contains("860") && page.figures[1].value.contains("20"));
-    assert!(page.text.contains("This test failed") && page.text.contains("still open"));
+    assert!(page.text.contains("One case is too few") && page.text.contains("just outside"));
     assert!(!page.text.contains("below 285 EUR"));
     let cheap = StateTicketReport {
         beyond_evidence: true,

@@ -423,7 +423,7 @@ mod tests {
         assert!((early[59].share() - 0.075).abs() < 1e-4);
         assert!((low - 0.025).abs() < 1e-4 && (high - 0.1).abs() < 1e-4);
         // Only a new start after the record began is a response.
-        let again = play(60, &|n| Some(900.0).filter(|_| !(4..20).contains(&n)));
+        let again = play(60, &|n| (!(4..20).contains(&n)).then_some(900.0));
         assert_eq!(again[3].basis(), Basis::Range);
         assert_eq!(again[30].basis(), Basis::Response);
         assert!((again[59].share() / 0.03 - 1.0).abs() < 1e-3);
