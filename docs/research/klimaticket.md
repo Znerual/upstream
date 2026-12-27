@@ -804,3 +804,13 @@ Berlin's 29-euro subscription of 2022 is left out: the published figure is not a
 - All pass: `passengers`, `tickets.enabled` and `state_tickets.enabled` go on (decision of the coordinator). Travel passes and only cases of cities and states fail while V6 holds: the national ticket may go on alone. Travel fails: all stay off.
 - No variant after this commit. If one is needed, an amendment is committed before any outcome is read. Constants and predictions are frozen by a commit; then each outcome is read once.
 - Sealed files to be opened after the freeze: `eurostat/rail_pa_total.csv` and `schienen-control/sc_jb2025.txt` for R1. The others stay closed.
+
+### 15.6 First fits, and amendment 1 (written before it is run and before any unseen outcome is read)
+
+**Holders** (15.3, no change): `S` of the states 0.453, `K` 2.489, `join` 0.151, start 0.49. Mean error with a group left out 0.080 (variant G of round 3: 0.092, on four groups).
+
+**Trains** (15.3, no change): `E` = 0.488 [0.335, 0.638], so the value of round 3 stays. With people and jobs by state the railway grows by 9.4 % from 2004 to 2007 (record 8.3), 12.9 % from 2008 to 2015 (18.0; 0.64 points a year too low, inside the limit) and **8.1 % from 2015 to 2019 (11.6; 0.80 points a year too low, limit 0.7: R2 would fail).**
+
+**Amendment 1: a commuter for every job.** The search for the reason led to the growth of the way to work, `(people_a people_b jobs_a jobs_b)^0.25`. If the jobs of the whole country grow by 10 % and the people do not, this makes 5 % more commuters. But every job that is taken is one commuter. The form breaks a balance and is an error, whatever the test says. New form: `(jobs_a jobs_b)^0.5`; for equal growth everywhere the commuters grow with the jobs. No constant is added. `E` is fitted again by the rule of 15.3.
+
+I looked for this error because R2 missed. So **R2 is no evidence for the model any more, only a condition**; R1 is what remains for the travel. The limits do not change. If R2 still fails, the travel fails and there is no second amendment for it.
