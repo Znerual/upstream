@@ -3095,6 +3095,7 @@ impl Campaign {
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
         messages.extend(self.transport_message(turn.economy2.as_ref()));
+        messages.extend(self.travel_message(turn.economy2.as_ref()));
         let danger = report.avalanches.as_ref();
         if let Some(text) = danger.and_then(|a| a.message(&game.avalanche_facts.names)) {
             messages.push(Message {
@@ -3135,6 +3136,7 @@ impl Campaign {
             .collect();
         let output = turn.economy.gdp_meur_year / 4.0;
         fired.extend(self.closure_news(turn.economy2.as_ref(), output));
+        fired.extend(self.opening_news(turn.economy2.as_ref(), date));
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
@@ -4516,6 +4518,7 @@ mod tap_water_tests;
 pub(crate) mod tests;
 mod transport;
 mod transport_news;
+mod travel_news;
 pub(crate) use transport::{closure_word, slow_word};
 pub mod trial;
 #[cfg(test)]
