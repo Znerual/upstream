@@ -49,13 +49,16 @@ impl Builder<'_, '_> {
             page.figures
                 .push(self.figure(key, Some(text), Source::Estimated));
         }
-        let mut parts = [
+        let mut parts = vec![
             ("link.travel_people", &c.people_and_jobs),
             ("link.travel_income", &c.income),
             ("link.travel_prices", &c.prices),
             ("link.travel_trains", &c.trains),
             ("link.travel_lines", &c.lines),
         ];
+        if rules.tickets.enabled {
+            parts.push(("link.travel_tickets", &c.tickets));
+        }
         parts.sort_by(|a, b| sum(b.1).abs().total_cmp(&sum(a.1).abs()));
         // The largest part has a full bar: against the whole change, parts of both signs would pass 100 %.
         let most = sum(parts[0].1).abs().max(1e-9);
@@ -89,6 +92,12 @@ impl Builder<'_, '_> {
             ("evidence.travel_rail", kind(&s.rail_delay)),
         ]
         .into_iter()
+        .chain(
+            rules
+                .tickets
+                .enabled
+                .then(|| ("evidence.travel_tickets", kind(&rules.tickets.effect))),
+        )
         .map(|(key, (status, _))| (self.ctx.text(key, &[]), self.ctx.text(status, &[])))
         .collect();
         page

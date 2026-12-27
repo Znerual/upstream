@@ -1084,6 +1084,7 @@ func _fill_law() -> void:
 		["land", "Land, fields and roads", all.filter(func(p): return p.get("land", false))],
 		["energy", "Energy and hydropower", all.filter(func(p): return p.get("energy", false))],
 		["food", "Food and trade", all.filter(func(p): return p.get("food", false))],
+		["transport", "Public transport", all.filter(func(p): return p.get("transport", false))],
 	]
 	_law_buildings_anchor = null
 	_law_health_anchor = null
@@ -1167,7 +1168,7 @@ func _law_row(p: Dictionary) -> void:
 		slider = HSlider.new()
 		slider.min_value = p["min"]
 		slider.max_value = p["max"]
-		slider.step = (p["max"] - p["min"]) / 40.0
+		slider.step = p["step"]
 		slider.value = p["level"]
 		# Screenshots: UPSTREAM_LAW_SLIDER=id=level moves the slider of one law (the quote shows).
 		var wanted := OS.get_environment("UPSTREAM_LAW_SLIDER").split("=")
