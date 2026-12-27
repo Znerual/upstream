@@ -29,7 +29,7 @@ import avalanche_blind as blind
 FROZEN = blind.ROOT / "docs/research/avalanche-2026"
 LAWS = "a74d0f33aa9e365ad868038f566f0d4dc808213c9f00526c8618805592bfbd76"  # SHA-256 of laws.json; empty until the laws are frozen
 FEATURES = "c677d68ef610654da5df6f8d0cda8267fa4ad4f7025f0c615c5747605266840a"  # SHA-256 of the features of the model that the test reads; frozen with the laws
-RATINGS = ""  # hash of the ratings of the winter 2025/26 (rule of section 25); empty until they are downloaded
+RATINGS = "ed24b010c2971ec38e0285ae7197fbe08d6036736cc818e310ecf5c546beab3c"  # hash of the ratings of the winter 2025/26 (rule of section 25); downloaded after the freeze e88cd3c2
 RAW = blind.ROOT / "data/logs/avalanche/raw"
 DATA = blind.ROOT / "data/processed/austria/avalanche-2026"
 URL = "https://static.avalanche.report/eaws_bulletins/{0}/{0}.ratings.json"
