@@ -185,3 +185,8 @@ condition: life_years must be positive and start a share
 faults.hours must be positive and rise
 weather: a factor must not be negative
 demand: elsewhere must not lie below usable
+tickets: price, spread and prices must be positive
+tickets: holders and adults must be shares
+tickets: reduced must be positive and first a share
+tickets: join must be a share
+tickets: effect must rise from zero or more, and model_effect be positive

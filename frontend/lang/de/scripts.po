@@ -688,6 +688,10 @@ msgid "Food and trade"
 msgstr "Ernährung und Handel"
 
 #: frontend/scripts/action_panels.gd
+msgid "Public transport"
+msgstr "Öffentlicher Verkehr"
+
+#: frontend/scripts/action_panels.gd
 msgid "%s  %s (%d law%s)"
 msgstr "{1}  {2} ({3} {3|Gesetz|Gesetze})"
 
@@ -6980,8 +6984,8 @@ msgid "Broken and buckled rails"
 msgstr "Gebrochene und verbogene Schienen"
 
 #: frontend/scripts/travel.gd
-msgid "The figures come from a simulation. Two of its tests on the railway failed: it grew by 19 % from 2019 to 2024 against 13 % in the record, and by 21 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
-msgstr "Die Zahlen stammen aus einer Simulation. Zwei ihrer Tests zur Bahn sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 19 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %."
+msgid "The figures come from a simulation. Two of its tests on the railway failed: it grew by 20 % from 2019 to 2024 against 13 % in the record, and by 17 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
+msgstr "Die Zahlen stammen aus einer Simulation. Zwei ihrer Tests zur Bahn sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 20 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 17 % statt 9 %."
 
 #: frontend/scripts/travel.gd
 msgid "Travellers from abroad are missing."

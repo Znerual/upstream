@@ -4380,6 +4380,10 @@ msgid "{} EUR per tonne of CO2"
 msgstr "{1} EUR pro Tonne CO2"
 
 #: sim/upstream-game/src/policy_text.rs
+msgid "{} EUR a year"
+msgstr "{1} EUR im Jahr"
+
+#: sim/upstream-game/src/policy_text.rs
 msgid "{} ha"
 msgstr "{1} ha"
 

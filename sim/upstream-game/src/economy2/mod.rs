@@ -1599,6 +1599,7 @@ impl Model {
                 closed: &closed,
                 slow: &slow,
                 warming_k: summary.line_warming_k,
+                ticket: passengers::tickets::in_force(cfg, st),
             },
         );
         if s.active {
