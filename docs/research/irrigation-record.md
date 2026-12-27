@@ -232,3 +232,46 @@ The nine criteria of section 4 stay as they are. *Baseline* is main at dde7f138.
 
 Fixed for the reading of the result: a parameter may be fitted to a **mean** of the record (criteria 1 and 3), never to a ratio or to a single year; criteria 10 to 12 are then a test. Criterion 16 is expected to fail, since the cases of the record are hamlets with one spring and a unit of the map holds 10 km2 and more; it
 is listed so that "towns are never short" is judged and not assumed. Criterion 8 of the first round keeps its first reference (the campaign before round 1).
+
+## 8. Result of the second round
+
+**What was repaired.** (a) Inside a district the irrigated land is weighted by the water that its groundwater body gives for irrigation (`irrigation_bodies.csv`), plus 2 mm for rivers. (b) The farms have wells of their own on the
+cell of the unit; towns and fields compete through its level. (c) Irrigation starts at 30 % (field crops) or 45 % (vegetables, potatoes) of the usable water left in the root zone, the reduced irrigation of LBEG (2018). (d) The rule by groundwater level
+of the district Neusiedl am See, from 1998; the player can set it as a law for the country. (e) A pumping quota cuts the yearly volume of the permits (133 mm, from the Seewinkel) instead of the daily rate. (f) The programme stops at the irrigable area. (g) Old
+saves keep their fields.
+
+**Which criteria were a blind test.** An interim run printed all criteria while the start of irrigation was still open. After it only the mean depth was looked at to decide, and the start then came from the source, without a fit. Criteria 1 to 5, 10 to 12 and 14 were seen before the last change all the same.
+The quota was changed after its first run failed criterion 22 (a fall of 2 to 3 %).
+
+| No. | Criterion | Bound | Round 1 | Round 2 | |
+|---|---|---|---:|---:|---|
+| 1 | Mean 2002 to 2023, million m3 | 46 to 104 | 70.2 | 65.1 | passes |
+| 2 | 2022 | 36 to 82 | 77.3 | 83.8 | **fails** |
+| 3 | Marchfeld, mean | 14 to 39 | 21.7 | 32.3 | passes |
+| 4 | Seewinkel, Parndorfer Platte, Heideboden, 2022 | 8 to 18 | 18.1 | 16.6 | passes |
+| 5 | Weinviertel, mean | 1.7 to 6.8 | 11.2 | 3.7 | passes |
+| 6 | Unserved in summer | 10 %, drought years 20 % | 0 | at most 0.4 % | passes |
+| 7 | The same in three regions | 15 % | 0 | 0, 0, 0.4 % | passes |
+| 8 | Error of the yearly groundwater level, m, Marchfeld, Seewinkel, Weinviertel | 0.346, 0.287, 0.438 | 0.246, 0.217, 0.342 | 0.250, 0.217, 0.336 | passes |
+| 9 | Nitrate, log ratio, halves 0 and 1 | at most +0.01 | 0.47, 0.41 | @NIT@ | @NITR@ |
+| 10 | 2022 over 2010 | 2.0 to 4.5 | 1.5 | 2.22 | passes |
+| 11 | 2010, million m3 | 9 to 36 | 53.1 | 37.8 | **fails** |
+| 12 | Marchfeld, largest over smallest year | 3.1 to 6.9 | 1.21 | 1.83 | **fails** |
+| 13 | Gänserndorf outside the body Marchfeld | at most 15 % | 26 % | 5 % | passes |
+| 14 | Share of wells, 2022 | 70 to 95 % | 93 % | 93 % | passes |
+| 15 | Household water not delivered | 1 %, other years 0.2 % | 0 | at most 0.05 %, 0.02 % | passes |
+| 16 | People of Lower Austria short of water, summer 2015 | 1 to 9 % | 0 | 2.5 % | passes, see below |
+| 17 | Correlation of the yearly level | at most 0.03 lower | 0.56, 0.63, 0.62 | 0.59, 0.67, 0.62 | passes |
+| 18 | Standard deviation, model over wells | 0.5 to 2 | | 1.5, 1.2, 1.9 | passes |
+| 19 | Seewinkel restricted, 1 September 2022 | 11 to 44 % | no rule | 58 % | **fails** |
+| 20 | The same in 2018, 2019, 2020 | at most 5 % | no rule | 0, 0, 18 % | **fails** (2020) |
+| 21 | Area with the programme, ha | at most 155,084 | 131,000 more | 117,979 | passes |
+| 22 | Quota: irrigation of the first summer | -10 to -65 % | not run | -55 % (summer of 2003: -66 %) | passes |
+| 23 | Play time of a season | at most +5 % | | @T@ | @TR@ |
+
+- **The spread between years is still too small** (2, 11, 12). The fields of vegetables and potatoes reach the season limit almost every year, and the irrigated area is constant. In the record the area itself swings by 2.6 times. An area that answers the weather of the year is the next step; the season limit must then be examined with it.
+- **The rule by level closes too much of the Seewinkel** (19, 20). Each unit has one level; the authority closes 4 of 18 sub-regions. The limit is the lowest month of the model's own campaign from 1970 to 1997, because no gauge stands for a unit.
+- **Criterion 16 passes for a doubtful reason.** 2.3 to 2.5 % of the people of Lower Austria are short in every summer from 2003 to 2005 and 2013 to 2015, wet or dry. These are the same units with weak wells, not the villages of a drought year.
+
+**Nitrate of the Seewinkel and the Heideboden: diagnosis, no repair.** Neither the irrigation nor the recharge is the cause. Thirty times more irrigation in round 1 moved the Seewinkel from 19.16 to 19.12 mg N/L (measured 7.50). The model washes 7.8 kg N/ha into 57 mm of recharge, 13.7 mg N/L. The Parndorfer Platte
+beside it, with the same inputs, measures 20.6 (model 15.9), so the load is not too high in general. Two causes are likely and untested: denitrification in the reduced parts of the gravels, which the model sets as oxic, and in the Heideboden dilution by bank water of the Danube and the Leitha.
