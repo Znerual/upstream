@@ -26,7 +26,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipeline"))
 
-from politics_tables import CAMPS, FAMILIES, ameco  # noqa: E402
+from politics_tables import CAMPS, FAMILIES, ameco
 
 WEST = ["DNK", "FIN", "NOR", "ISL", "DEU", "CHE", "FRA", "ITA", "IRL", "GBR", "LUX", "ESP", "PRT", "GRC"]
 CHOICE = [*WEST, "AUS", "JPN", "MLT", "BGR", "CZE", "EST", "SVN"]
@@ -213,7 +213,7 @@ class World:
                 except StopIteration:
                     pass
             out[name] = s
-        growth = lambda s: {y: 100 * (v / s[y - 1] - 1) for y, v in s.items() if s.get(y - 1)}  # noqa: E731
+        growth = lambda s: {y: 100 * (v / s[y - 1] - 1) for y, v in s.items() if s.get(y - 1)}
         g = growth(out["gdp"])
         if country == "DEU":  # The level of the whole country does not continue that of the West.
             g.pop(1991, None)

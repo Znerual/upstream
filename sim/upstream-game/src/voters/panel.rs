@@ -46,7 +46,7 @@ pub const GROUPS: [(&str, &[usize]); 7] = [
     ("pull", &[0]),
     ("incumbency", &[1, 2]),
     ("economy", &[3, 4, 5]),
-    ("families abroad", &[6]),
+    ("tide", &[6]),
     ("migration", &[7]),
     ("environment", &[8]),
     ("asylum", &[9]),
@@ -123,7 +123,7 @@ fn year(date: &str) -> Result<f64, String> {
     let p: Vec<f64> = date.split('-').filter_map(|x| x.parse().ok()).collect();
     match p[..] {
         [y, m, d] => Ok(y + (m - 1.0) / 12.0 + (d - 1.0) / 365.0),
-        _ => Err(format!("panel: bad date {date}")),
+        _ => Err(format!("panel.csv: bad date {date}")),
     }
 }
 
@@ -402,7 +402,7 @@ pub fn range(
     seed: u64,
 ) -> Vec<Vec<f64>> {
     let mut rng = seed;
-    let mut all = vec![Vec::with_capacity(draws); N];
+    let mut all = vec![Vec::new(); N];
     for _ in 0..draws {
         let w = scale(freedom, &mut rng);
         let mut x: Shares = std::array::from_fn(|i| {
