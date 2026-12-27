@@ -4688,8 +4688,8 @@ msgid "Banks and insurers"
 msgstr "Banken und Versicherungen"
 
 #: frontend/scripts/market.gd
-msgid "season of the news below"
-msgstr "Jahreszeit der Nachrichten unten"
+msgid "chosen season"
+msgstr "gewählte Jahreszeit"
 
 #: frontend/scripts/market.gd
 msgid "The record is computed from the financial accounts of the country. It is not an official index. Equal steps in height are equal changes in percent."
@@ -4836,8 +4836,12 @@ msgid "The next season back with such a story"
 msgstr "Die nächste Jahreszeit davor mit einem solchen Bericht"
 
 #: frontend/scripts/market_news.gd
-msgid "Most attention in week %d: %.0f %%. In week %d: %.1f %%."
-msgstr "Größte Aufmerksamkeit in Woche {1}: {2} %. In Woche {3}: {4} %."
+msgid "Peak in week %d: %.0f %%."
+msgstr "Höhepunkt in Woche {1}: {2} %."
+
+#: frontend/scripts/market_news.gd
+msgid "Four weeks later: %.1f %%."
+msgstr "Vier Wochen später: {1} %."
 
 #: frontend/scripts/mode_screen.gd
 msgid "Campaign"

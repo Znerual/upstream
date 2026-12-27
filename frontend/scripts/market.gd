@@ -134,7 +134,7 @@ func _index_chart(body: Control, s: Dictionary, past: Dictionary) -> void:
 	_crises(c, past["time"][0])
 	var ago := News.chosen(economy) if s["simulated"] else 0
 	if ago > 0:
-		c.add_marker(past["time"][past["time"].size() - 1 - ago], "season of the news below")
+		c.add_marker(past["time"][past["time"].size() - 1 - ago], "chosen season")
 	if s["simulated"] and not sectors:
 		# A value of the fan is the index in the last season of its year.
 		var fan: Dictionary = economy._read("market_fan")

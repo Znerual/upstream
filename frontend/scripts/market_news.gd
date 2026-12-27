@@ -10,6 +10,8 @@ const Layout := preload("res://scripts/layout.gd")
 const Words := preload("res://scripts/explain_words.gd")
 
 const NOTE := "Stories of the newspaper on the market, and on events that reach it through the output of the economy. The stories themselves move nothing."
+## Weeks after the largest attention that the text compares with it.
+const LATER := 4
 const COLORS := [Style.SERIES_PLAYER, Style.SERIES_WARM, Style.SERIES_MODEL, Style.SERIES_EXTRA]
 
 
@@ -51,7 +53,8 @@ static func fill(economy, body: Control, past: Dictionary) -> void:
 		_story(economy, list, item)
 		var y := PackedFloat64Array()
 		for v in item["attention"]:
-			y.append(100.0 * v)
+			# The line begins with the story.
+			y.append(100.0 * v if v > 0.0 else NAN)
 		chart.add_line(range(1, y.size() + 1), y, COLORS[i % COLORS.size()], item["label"])
 	pair.add_child(chart)
 	Style.text(body, "Attention falls within days, and a small rest stays for weeks. The rate was measured on 17 real events; the day of a story is drawn by chance.", "small", true)
@@ -99,5 +102,8 @@ static func _story(economy, list: Control, item: Dictionary) -> void:
 	for i in weeks.size():
 		if weeks[i] > weeks[most]:
 			most = i
-	Style.text(words, "Most attention in week %d: %.0f %%. In week %d: %.1f %%." % [most + 1, 100.0 * weeks[most], weeks.size(), 100.0 * weeks[-1]], "small", true)
+	var most_text := "Peak in week %d: %.0f %%." % [most + 1, 100.0 * weeks[most]]
+	if most + LATER < weeks.size():
+		most_text += " " + "Four weeks later: %.1f %%." % (100.0 * weeks[most + LATER])
+	Style.text(words, most_text, "small", true)
 	economy._why(row, item["link"])

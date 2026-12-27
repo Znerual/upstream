@@ -278,7 +278,7 @@ func _market(economy, panels) -> void:
 	var body: Array = panels._window_body.find_children("*", "Control", true, false)
 	_check(Economy.Market.News.chosen(economy) == 3 and body.filter(func(c): return c.has_meta("news")).size() == 2, "market: the earlier news")
 	var chart: Control = body.filter(func(c): return c.has_method("label_problems"))[0]
-	_check(chart.markers.any(func(m): return m["label"] == "season of the news below"), "market: the season of the news in the chart")
+	_check(chart.markers.any(func(m): return m["label"] == "chosen season"), "market: the season of the news in the chart")
 	panels._close_window()
 	economy._open.erase("market_news")
 	economy._cache = kept
