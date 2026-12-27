@@ -301,6 +301,10 @@ Language (done 2026-12-16, `docs/modules/language.md`): the game in English or G
 About, changed at once in a running game. The sources stay English; a finished sentence is translated when it is shown,
 so saves and the simulation do not depend on the language.
 
+Licence keys (done 2026-12-25, `docs/modules/licence.md`): a release opens only with a personal key, a signed text with the name of
+the holder and a last day (90 days by default), checked without a network. A checkout, the checks and the campaigns of the gate need
+none, and the key has no part in the simulation or in a save. An activation server that binds a key to a machine is not built.
+
 Computing paths (done 2026-12-16, `docs/modules/gpu.md`): the seasons run on the CPU on every machine, so a campaign has the same
 bits everywhere; the preview ensembles run on a graphics adapter where that is faster or allows more members.
 

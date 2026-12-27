@@ -3752,6 +3752,10 @@ msgid "Package"
 msgstr "Karte"
 
 #: frontend/scripts/hud.gd
+msgid "Licence"
+msgstr "Lizenz"
+
+#: frontend/scripts/hud.gd
 msgid "The map shows only what your research and monitoring network allow; the model state underneath stays hidden. Developer mode: UPSTREAM_DEV_TRUTH=1 shows the true state in the Season tab."
 msgstr "Die Karte zeigt nur, was Forschung und Messnetz erlauben; der Zustand des Modells darunter bleibt verborgen. Entwicklermodus: UPSTREAM_DEV_TRUTH=1 zeigt den wahren Zustand im Bericht."
 
@@ -4303,13 +4307,57 @@ msgstr "◂ Bericht"
 msgid "▾ Report, projects, inspector"
 msgstr "▾ Bericht, Projekte, Auskunft"
 
+#: frontend/scripts/licence.gd
+msgid "This is not a complete licence key. Copy the whole text, from UPSTREAM1 to the last character."
+msgstr "Das ist kein vollständiger Lizenzschlüssel. Kopiere den ganzen Text, von UPSTREAM1 bis zum letzten Zeichen."
+
+#: frontend/scripts/licence.gd
+msgid "This licence key was changed or was not made for this game."
+msgstr "Dieser Lizenzschlüssel wurde verändert oder ist nicht für dieses Spiel ausgestellt."
+
+#: frontend/scripts/licence.gd
+msgid "This licence key was withdrawn."
+msgstr "Dieser Lizenzschlüssel wurde zurückgezogen."
+
+#: frontend/scripts/licence.gd
+msgid "This licence key expired on %s. Ask for a new one."
+msgstr "Dieser Lizenzschlüssel ist am {1} abgelaufen. Bitte um einen neuen."
+
+#: frontend/scripts/licence.gd
+msgid "This licence key needs a newer version of the game."
+msgstr "Dieser Lizenzschlüssel braucht eine neuere Version des Spiels."
+
+#: frontend/scripts/licence.gd
+msgid "Licensed to %s until %s"
+msgstr "Lizenziert für {1} bis {2}"
+
+#: frontend/scripts/licence_screen.gd
+msgid "A game about water"
+msgstr "Ein Spiel über Wasser"
+
+#: frontend/scripts/licence_screen.gd
+msgid "Upstream"
+msgstr "Upstream"
+
+#: frontend/scripts/licence_screen.gd
+msgid "Licence key"
+msgstr "Lizenzschlüssel"
+
+#: frontend/scripts/licence_screen.gd
+msgid "This copy of the game opens with a personal licence key. Paste the key you received and press Unlock."
+msgstr "Diese Kopie des Spiels öffnet sich mit einem persönlichen Lizenzschlüssel. Füge den Schlüssel ein, den du erhalten hast, und drücke Entsperren."
+
+#: frontend/scripts/licence_screen.gd
+msgid "Quit"
+msgstr "Beenden"
+
+#: frontend/scripts/licence_screen.gd
+msgid "Unlock"
+msgstr "Entsperren"
+
 #: frontend/scripts/loading.gd
 msgid "Drawing the map"
 msgstr "Karte wird gezeichnet"
-
-#: frontend/scripts/loading.gd
-msgid "Upstream"
-msgstr "Upstream"
 
 #: frontend/scripts/loading.gd
 msgid "Starting"
@@ -6062,10 +6110,6 @@ msgstr "Eine geführte Tour durch ein kleines Tal. Du kannst sie jederzeit verla
 #: frontend/scripts/start_screen.gd
 msgid "First time here? Take the guided tour in a small valley."
 msgstr "Zum ersten Mal hier? Mach die geführte Tour durch ein kleines Tal."
-
-#: frontend/scripts/start_screen.gd
-msgid "A game about water"
-msgstr "Ein Spiel über Wasser"
 
 #: frontend/scripts/start_screen.gd
 msgid "Continue"
