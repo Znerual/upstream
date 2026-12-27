@@ -939,3 +939,17 @@ Decided by the coordinator: holders of a recorded ticket follow the record; the 
 - Constants and predictions are frozen by a commit; then every outcome is read once. No variant after this commit without an amendment committed before an unseen outcome is read.
 
 **Trains by line: no third rule, the limit is stated.** The table in use holds the count of 2020 on nearly all lines that have one. The four misses (section 16.2 of `mobility-model.md`) could be repaired by giving a line every train that calls at both of its ends, but that is the check Z3 itself: it would then be true by construction, and nothing would be left to test the rule with. On the largest miss, Vienna to Bruck an der Leitha, the repaired rule would give 65 trains, the table has 78 and the count 80.
+
+### 16.5 First fits of the baseline: R2 passes, R5 fails (written before any unseen outcome is read)
+
+By the unchanged rule of 15.3 with the record of all railways: **`E` = 0.525** [0.373, 0.678] (0.476 with the series that has the break). After-effect of the pandemic 0.614, 0.631, 0.847, 0.909 and 0.940 for 2020 to 2024.
+
+| | Model | Record | Error, points a year |
+|---|---|---|---|
+| 2004 to 2007 | +10.1 % | +10.8 % | -0.22 |
+| 2008 to 2015 | +13.2 % | +16.8 % | -0.44 |
+| 2015 to 2019 | +8.7 % | +9.5 % | **-0.18** (limit 0.7; round 4 -0.72 against the other series) |
+
+**R5 fails by its own criterion.** The slope over the 14 events abroad is 1.21 [0.05, 2.26], inside the limits, but the sign is right in 10 of 14 events and three of four are asked for (11 of 14 with `E` below 0.5). The event that changes sides is Latvia 2019 to 2024, from +0.1 to -0.7 %. The test hangs on a tenth of a point, but the rule for `E` was committed before this was known, and the value 0.476 rests on a record with a break. So `E` stays 0.525, and there is no amendment for R5.
+
+**Consequence by 16.4: everything stays off in this round, whatever the unseen tests give.** They are run all the same, because they say whether the new form of the holders holds.
