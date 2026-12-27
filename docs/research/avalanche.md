@@ -1830,7 +1830,7 @@ R2 to R4, C1 to C3, S1, S2 and L1 to L4 stay. The release passes with **R1b, R2,
 **Level.** Three sets of 60 small trees (8 leaves) give the chance of level 2, 3 and 4 or more; a day has the level from 0.65, 0.45 and 0.35 on. Input: 30 quantities of the region (snowfall over 1 to 30 days, drift, stability, crack length, wetness, depth, temperature, day of the season) and four quantities averaged over the
 regions around it (normal weight, 50 km), because a service rates regions together. Weights by winter: before 2006 0.3, to 2021 1, since 2022 4. Rising snowfall, drift and share of slopes near failure never lower the level.
 
-Tyrol, winters 2021/22 to 2025/26 left out in turn, in the search among variants (30 or so, so slightly flattering):
+Tyrol, winters 2021/22 to 2025/26 left out in turn, in the search among variants (corrected after the freeze: more than 60 combinations of law and limits, so these figures flatter the law):
 
 | | Present law | New law |
 |---|---|---|
@@ -1852,3 +1852,49 @@ Great Austrian winters stay too low in the median (1998/99 0.2, 2018/19 0.2, 200
 
 **Details of the tests, fixed here.** *Weather of South Tyrol, checked in the common winters 2015/16 to 2017/18:* sum of three days from stations against Crespi et al. r 0.94, days above 40 mm in the ratio 0.99; the reanalysis alone has r 0.65 and a third of these days, so it only fills 0.3 % of the days. 93 squares, 2,462 km2 of release terrain,
 29 regions. *Register:* place is the centre of the outline; codes without a day are left out. *Sustenstrasse:* one place of 36 km2 of release terrain around the road; snowfall of the stations Meien and Göscheneralp with 93 kg m-3; the means of the country are those of the place. A day counts as closed from the begin to the end of a closure.
+
+## 31. Results of the tests of 2026-12-27: release passed, closures, damages and level failed
+
+Freeze da519fe7; every test was run once (`pipeline/avalanche_forest.py test ...`, logs in `data/logs/avalanche/r13/test_*.log`).
+
+**Release, register of South Tyrol:** 1,400 avalanches, 1,304 with a day, 734 days and squares, 19 winters. **Passed, under the amended protocol.**
+
+| | Result | Asked for | |
+|---|---|---|---|
+| R1 (does not decide) | **1 of 7** great winters within a factor of 2 | 5 of 7 | **not met** |
+| R1b, a | 6 of 7 inside the 90 % interval (2020/21 outside: 105 days, interval 7 to 99) | 5 of 7 | met |
+| R1b, b | width 14.8 | at most 20 | met |
+| R1b, c | logarithm of the chance -75.0 against -83.9 and -86.8 (snowfall), -98.9 (no weather) | largest | met |
+| R2 | 16 of 19 winters in the spread | 16 | met, at the limit |
+| R3 | area under the curve 0.898 against 0.812 (snowfall) and 0.817 (times terrain), larger in all samples | above, 95 % | met |
+| R4 | rank correlation of the winters 0.913 against 0.817 | above | met |
+
+With the protocol as first written the release would have **failed**, by R1. The amendment was made before the record was opened, but it decides the result. What is shown is the order of days, places and winters. The **size of great winters is too low**: the median is 0.19 to 0.47 of the record in six of the seven
+(2008/09: 57 against 180 days), as in Austria. Any text on the number of avalanches has to say so.
+
+**Closures, Sustenstrasse:** 50 closures (pauses of up to three days joined), 1993/94 to 2013/14. **Failed, by one alarm.**
+
+| | Law | Snowfall | |
+|---|---|---|---|
+| C1 closures found | 32 of 50 | 28 of 50 | met (more in 90 % of the samples, 80 asked for) |
+| C2 alarms without a closure | 19 | 18 | **not met** |
+| C3 rank correlation of the winters | 0.867 | 0.825 | met |
+
+Two things were done after the freeze and before this test was run, with the dates of the document in sight. The weather had been prepared to 2010 only and was extended to 2014 with the same script, because the protocol asks for all winters of the document. Two dates of April 2009 that the document gives as 4 March and 5 May were read as
+4 and 5 April: the lines stand in a daily series and their ends are 5 and 6 April. No other choice was changed. The test was not repeated without them.
+
+**Damages, register of South Tyrol: failed.** The new rule finds 19.9 % of the avalanches, the present one 21.9 % (more in 29 % of the samples, 95 asked for), with 723 against 1,178 triggers. Each trigger is worth more (0.20 against 0.14), but the limit from Austria is too high for the drier province.
+
+**Level, South Tyrol,** 35,081 region days, winters 2018/19 to 2025/26. **Failed on all four criteria.**
+
+| | New law | Present law | Bulletin | |
+|---|---|---|---|---|
+| L1 same level | 47.4 % | **50.5 %** | | not met |
+| L2 share of level 3 or 4 | 9.6 % | 16.1 % | 29.4 % | not met |
+| L3 days at level 3 or 4 found | 28.4 % | 40.4 % | | not met |
+| L4 days at level 4 found; false alarms | 19.4; 34.9 % | 15.9; 33.3 % | 904 region days | not met |
+
+The gain in Tyrol (0.63 against 0.55) did not carry over the main ridge. Looked at afterwards: it is not only a matter of the limits. The new law also orders the days no better (area under the curve for level 3 or more 0.788 against 0.800, for level 4 0.927 against 0.943), and with limits set on the test itself both give the same level on
+about 55 %. The snow cover there is thinner (0.7 against 1.25 m on days at level 2), and the bulletins give level 3 at half the new snow. The trees learned the snow of Tyrol. The present law stays, and it too gives level 3 or 4 much too rarely in South Tyrol. The **winter 2026/27 stays closed** for a later round.
+
+**Consequences.** The release law draws avalanches in the game, for information (switch `events`). Closures keep the snow rule, damages and level stay as they are. The records of the register, of the Sustenstrasse and of the levels of South Tyrol are spent. The older spent records (Swiss winters, Arlberg railway) were not run again with the new law.
