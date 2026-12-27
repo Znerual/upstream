@@ -337,3 +337,48 @@ T0 to T2 as in section 6, with these changes, made before any run: T1c compares 
 - **The range contains zero in every year. The record does not prove an effect of the tickets on railway travel, and it does not disprove one of up to a sixth.** The spread of the donor countries alone is larger than any plausible effect.
 - Without the after-effect of the pandemic the effect would be -1.8 % in 2023: the sign of the middle rests on the donors.
 - **Range in the game** by section 10.4: 0 to 18 % of the railway travel without tickets. It holds national and state tickets together.
+
+### 11.2 Holders, and the national ticket in the model
+
+- **Curve:** `S` = 2.99 (2.32 to 3.04 when one share is left out); shares of the buyers 9.6 / 78.7 / 90.7 % against 10 / 73 / 90 % in the survey. The number of holders falls by 0.77 % for a price 1 % higher.
+- **Build-up:** 0.427 of the gap joins in a season; 52 % of the long-run number in the first season. The sales of 2022 and 2023 are met by construction.
+- **Check on 2024, not fitted: failed.** The model has 246,000 holders, 84 % of the 293,742 tickets; the criterion was 85 to 100 %. A part of the 2024 tickets was free (persons of 18), their number is unknown. Nothing was changed after this.
+- **Checks of the form, not fitted: passed.** New travel is 28 % of the km of the holders (survey 30 %, criterion 20 to 40 %). A holder who joins at the margin travels 61 % (long) and 73 % (daily) of the mean holder's km (survey 72 %).
+- **Effect in the model:** the national ticket at the price of 2024 against none, settled: railway **+8.3 %**, car -0.4 %, other public transport +1.3 %. This lies inside the range of 11.1 (0 to 18 %) and above the survey (5 to 7 %, which counts travel new to public transport only). No constant was moved to reach it.
+
+The game shows travellers gained and car km saved as the range 0 to 18 % scaled by the model, never as one figure (`economy_tickets()`).
+
+### 11.3 Tests T1 and T2 (run on 2026-12-27, example `economy2_passengers tickets`)
+
+| Test | Result | |
+|---|---|---|
+| T1a year 2024 with the ticket against the base year | -0.001 / +0.020 / +0.006 % (car, railway, other) | passed |
+| T1b railway 2023 to 2024 | +1.5 % (record +2.8, within 2 points) | passed |
+| T1c holders 2023; their railway km | 232,400; 2.95 bn (2.76) | passed (holders by construction) |
+| T1c expense and revenue 2024 | 434 (426) and 219 (244) MEUR | passed |
+| T1d railway 2019 to 2023 with the after-effect | +8.5 to +23.6 % (record 9.0 to 9.9) | passed, at the lower edge |
+| **T1d railway 2019 to 2024 with the after-effect** | **+14.9 to +26.6 % (record 12.0 to 12.8)** | **failed** |
+| T2a kept against repealed in 2024, railway of 2028 | +7.1 % (settled at that price +7.6) | passed |
+| T2b introduced and repealed against never, ten years later | +0.008 % | passed |
+| T2c introduced in 2016 against 2022 | the same curve | passed |
+| T2d price from 0 to 2,500 EUR | monotone and finite; holders 5.0 million at 0 EUR, 109,000 at 2,500 EUR | passed |
+| T2e a ticket of 100 EUR without and with 1.5 times the trains | +18.90 and +19.11 % | passed, by a small margin |
+
+**T1d fails because the model without any ticket already grows as fast as the record (section 11.1); a ticket on top makes it too fast.** The gap of the state tickets (section 10.7) does not explain it: they were in the fares before 2021 and stay there. The switch stays off.
+T2e shows that the crowding of the model is weak: 1.5 times the trains gain 0.2 points. A free ticket (0 EUR) gives +37 % railway travel; no Austrian or foreign figure supports a value below 365 EUR.
+
+### 11.4 Prediction for U1 to U3 (written before any figure after July 2025 was read)
+
+Example `economy2_passengers prediction`, at the real prices of `regions/austria/passengers/tickets.csv`: 920.2 EUR until August 2025, 1,014.4 in autumn 2025, 1,061.5 from January 2026 (prices of 2020; consumer prices of 2026 = mean of January to November). At equal population: a record is divided by the growth of the population. Free tickets are not in it. Ends: the lowest and the highest `S`.
+
+| Tickets in force against July 2025 | Full price | Range | Reduced price | Range |
+|---|---|---|---|---|
+| Autumn 2025 (September to November) | -2.0 % | -2.5 to -2.0 | -1.9 % | -2.4 to -1.9 |
+| Winter 2026 (December 2025 to February) | -4.1 % | -5.1 to -4.0 | -3.8 % | -4.8 to -3.8 |
+| Spring 2026 | -7.7 % | -9.9 to -7.6 | -7.3 % | -9.3 to -7.2 |
+| Summer 2026 | -10.4 % | -13.2 to -10.2 | -9.8 % | -12.5 to -9.6 |
+| **Autumn 2026 / end of 2026** | **-10.8 %** | -13.8 to -10.6 | **-10.2 %** | -13.1 to -10.0 |
+
+- Level in July 2025: 139,800 at the full and 102,600 at the reduced price, 242,400 paying holders. The model is probably too low here, as in 2024.
+- **U1 passes** if the change of the full-price tickets at the end of 2026 lies between -5.4 and -21.6 %; **U2 passes** between -5.1 and -20.4 %. For another last month: half to twice the value of its season.
+- **U3:** railway person-km of the first half of 2026 against that of 2025, less people (one to one) and train-km (elasticity 0.75): **-0.5 to +1.1 %**, middle +0.4 %. The price steps make up -0.06 points of it (0 to -0.13); the rest is cheaper fuel and fares, and the error of the model is 0.7 points. So U3 cannot tell whether the ticket works.

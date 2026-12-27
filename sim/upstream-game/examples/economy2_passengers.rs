@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! cargo run --release -p upstream-game --example economy2_passengers -- experiments TRANSPORT
-//! cargo run --release -p upstream-game --example economy2_passengers -- path TRANSPORT
+//! cargo run --release -p upstream-game --example economy2_passengers -- path|prediction TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- time TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- history TRANSPORT RECORD
 //! cargo run --release -p upstream-game --example economy2_passengers -- counterfactual|tickets TRANSPORT RECORD
@@ -624,6 +624,11 @@ fn tickets(dir: &Path, record: &Path) -> Result<()> {
         verdict(near(rail, 2.76, 0.2))
     );
     let level = r.prices.get();
+    let new = 100.0 * (1.0 - of(&game[0], &|t| t.lost_fares) / of(&game[0], &|t| t.compensation));
+    println!(
+        "    part of the holders' km that is new, 2023: {new:.0} % (survey 30, 20 to 40): {}",
+        verdict((20.0..=40.0).contains(&new))
+    );
     let expense = of(&game[1], &|t| t.compensation + t.sales) * level;
     let revenue = of(&game[1], &|t| t.revenue) * level;
     println!(
@@ -737,6 +742,68 @@ fn tickets(dir: &Path, record: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Prediction for the unseen test U1 to U3 (`docs/research/klimaticket.md`, sections 7, 10.7 and 11.4): holders by season from summer 2025 on and the
+/// railway of the first half of 2026 against 2025 at equal people, income and trains, for the fitted spread of the price and its two ends.
+fn prediction(dir: &Path) -> Result<()> {
+    // Spread; long-run holders at full and reduced price; part that buys at once; part of the gap that joins in a season: fitted together.
+    let fits = [
+        ("fitted", 2.98949, [0.02826917, 0.03979544], 0.4273880),
+        ("low spread", 2.32274, [0.02817851, 0.03967301], 0.4534120),
+        ("high spread", 3.04238, [0.02827454, 0.0398027], 0.4259076),
+    ];
+    let one = vec![(2024, 1.0, 1.0)];
+    for (name, spread, holders, join) in fits {
+        let p = load_with(dir, true, &|r: &mut PassengerRules| {
+            r.tickets.enabled = true;
+            r.tickets.spread.value = spread;
+            r.tickets.holders.value = holders;
+            r.tickets.join.value = join;
+        })?;
+        let t = p.tickets.as_ref().ok_or("no ticket")?;
+        let price = |x: &TicketReport| x.price.unwrap_or(0.0);
+        let steps = drive(&p, &one, (2023, 2027), &|y, s| t.recorded(y, s));
+        // The same with the real price of summer 2025 held: what the steps alone do.
+        let flat = drive(&p, &one, (2023, 2027), &|y, s| {
+            t.recorded(y, s).map(|now| {
+                if (y, s) < (2025, 3) {
+                    now
+                } else {
+                    t.recorded(2025, 2).unwrap()
+                }
+            })
+        });
+        let start = steps[2][2].tickets.clone().ok_or("no report")?;
+        println!("{name}: spread {spread}");
+        for (y, s) in [
+            (2025, 2),
+            (2025, 3),
+            (2026, 0),
+            (2026, 1),
+            (2026, 2),
+            (2026, 3),
+            (2027, 0),
+        ] {
+            let x = steps[y - 2023][s].tickets.as_ref().ok_or("no report")?;
+            let change = |k: usize| 100.0 * (x.holders[k] / start.holders[k] - 1.0);
+            println!(
+                "  {y} season {s}: price {:.1}; full {:.1} thousand ({:+.2} % against summer 2025), reduced {:.1} ({:+.2} %)",
+                price(x),
+                x.holders[0],
+                change(0),
+                x.holders[1],
+                change(1)
+            );
+        }
+        let half = |x: &[Vec<Report>], y: usize| x[y - 2023][0].km[1] + x[y - 2023][1].km[1];
+        let now = 100.0 * (half(&steps, 2026) / half(&steps, 2025) - 1.0);
+        let none = 100.0 * (half(&flat, 2026) / half(&flat, 2025) - 1.0);
+        println!(
+            "  railway, first half of 2026 against 2025: {now:+.2} %; without the steps from August 2025 {none:+.2} %"
+        );
+    }
+    Ok(())
+}
+
 /// Railway person-km of the last year.
 fn last_of(x: &[Vec<Report>]) -> f64 {
     x.last().unwrap().iter().map(|r| r.km[1]).sum()
@@ -792,9 +859,10 @@ fn main() -> Result<()> {
         ["experiments", dir] => experiments(Path::new(dir)),
         ["path", dir] => path(Path::new(dir)),
         ["time", dir] => time(Path::new(dir)),
+        ["prediction", dir] => prediction(Path::new(dir)),
         ["tickets", dir, record] => tickets(Path::new(dir), Path::new(record)),
         ["counterfactual", dir, record] => counterfactual(Path::new(dir), Path::new(record)),
         ["history", dir, record] => history(Path::new(dir), Path::new(record)),
-        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT, or history|counterfactual|tickets TRANSPORT RECORD".into()),
+        _ => Err("usage: economy2_passengers experiments|path|time|prediction TRANSPORT, or history|counterfactual|tickets TRANSPORT RECORD".into()),
     }
 }
