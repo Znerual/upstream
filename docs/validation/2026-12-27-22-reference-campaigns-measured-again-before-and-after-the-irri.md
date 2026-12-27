@@ -80,3 +80,8 @@ a function beside `package_id` reads it with the folder name as fallback, and re
 save header keeps the folder name, so saves are unaffected.
 
 Logs: `data/logs/refs/` (A), `data/logs/refs2/` (B): `jobs.txt`, `one.sh`, `meas/`, `eval.py`, `eval.txt`, `commit.txt`.
+
+**Later merges and gate.** After the measurement main gained the elections by the voter model behind a switch (off), transport and power work, and
+documents, up to b6cc67a5; the campaigns to 2100 were not played again. `scripts/gate.sh merge` without `--changed-results`, commit 663ff06a on
+main b6cc67a5: format, clippy, tests, slow tier, frontend and identity pass, and the ybbs, austria and austria-2023 campaigns of the gate equal
+main, resumed and uninterrupted.
