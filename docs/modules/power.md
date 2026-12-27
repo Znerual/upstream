@@ -1,8 +1,9 @@
-# Electricity grid between regions (tested 2026-12-27, not built)
+# Electricity grid between regions (tested twice on 2026-12-27, not built)
 
 Stage 4 of the energy extension. The hourly balance (`docs/modules/hydropower.md`, section 4) treats Austria as one node. This note says
 what nine regions would add and how to solve them fast enough. **Decision of 2026-12-27: not built** (section 5.3). Sections 1 to 4 are the design
 as it stood before the test. Nothing of the grid is implemented; only the hand-over of the hours below is.
+A second round with transit, the lines to Germany and one internal bottleneck (section 6) met every rule at the border and failed inside the country: also not built.
 
 ## 0. Hours of the balance for other models
 
@@ -141,3 +142,74 @@ The cost of the test is no obstacle: 1 to 2 ms a season for all splits.
 
 Real projects, for a later stage only (APG slides published by BMWET, file dated 25 June 2026; not in any table): Salzburg line, 128 km of 380 kV and 6 substations, about 1,000 million EUR, in service April
 2025; Germany line at St. Peter, 2.5 km of 380 kV and a switching station, about 100 million EUR, April to December 2027.
+
+## 6. Second round: transit, borders and two bottlenecks (protocol of 2026-12-27, written before the final fit and before any look at the test years)
+
+### 6.1 Model
+
+Sources and licences: `docs/research/power-grid-data.md`. The missing causes enter as follows.
+
+1. **Network.** All 220 and 380 kV lines and transformers of Austria (OpenStreetMap through PyPSA-Eur) as a DC power flow with the six neighbours as nodes. Load, wind, sun, hydropower and gas sit at the bus nearest
+   to their unit or plant. Before April 2025 the 380 kV line Salzburg - Tauern is replaced by the 220 kV double line. A border is no capacity but a set of lines, and transit is the flow that the neighbours put into them.
+2. **Market flow.** The recorded flow contains the effect of the measures. The flow of an element *before* measures is therefore a linear function, fitted by least squares in the hours without any measure, of quantities that
+   no measure changes: the scheduled exchange with each neighbour, Austria's load, wind, sun and run-of-river, and Germany's load, wind and sun. Realised thermal and storage generation is banned (finding 1 of the research page).
+3. **Two elements**, those that APG names and the record can be compared with:
+   - *border*: the lines St. Peter - Germany with Jochenstein, flow from Germany to Austria, plus `k` times the scheduled import from Germany for the German lines behind them. Record: `AT>DE Tennet`.
+   - *internal*: Tauern (from April 2025 Pongau) - Weissenbach, flow from west to east. Record: `AT>AT`.
+4. **Congestion.** Probability of a measure in an hour: logistic in (flow - capacity) / spread. The spread stands for outages, forecasts and dynamic ratings. Free constants fitted to the record: border `k`, capacity, spread; internal
+   capacity before March 2021, capacity after July 2021, spread. Six in all.
+
+After the record the schedules would come from recorded seasons drawn as blocks; that part has no test and is built only if the rest passes.
+
+### 6.2 What was seen before this protocol
+
+- The years 2015 to 2022 of the record in full, and **the form of the model was chosen on 2019 to 2022**: about twenty variants were compared by leaving out one year at a time. This is a departure from "protocol before any fit": the exploration came first, the
+  final fit comes after. These years therefore prove nothing. For orientation, left-out years gave area under the curve 0.74 to 0.86 (border) and 0.83 to 0.89 (internal). Trees on all inputs do no better at the border, so the ceiling of these inputs is near 0.8.
+- Of 2023 to 2026: the numbers in 5.1 (days, energy, cost, main causes), seven rows of the record of 10 to 12 January 2023 (printed when the export was tried), the hours that EPA26 describes in its text (21 January, 19 February and 1 July
+  2025, 23 and 24 January 2026), and the state balances listed in `pipeline/grid_congestion.py` (20 of 2023, 12 of April, May, July and August 2025). The rest of the record of 2023 to 2026 was saved unread; SHA-256 of the files:
+  2023 `916e91861f33`, 2024 `3f74b4dbecf7`, 2025 `4a829b412287`, 2026 `8012a8fb7e67`.
+- The difference of finding 1 was not computed for any hour after 2022.
+
+**Amendment before the freeze (same day, the test years still unread).** The first fit of the border as written in 6.1 (three constants) showed what the comparison on 2019 to 2022 had said already: with one
+year left out this form gives 1.19, 1.55, 0.85 and 0.59 times the recorded hours of 2019 to 2022, so it breaks rule (a) in one year of four, and it has a falling trend where the record rises. The same thirteen drivers with free weights give 1.02,
+1.20, 0.96 and 0.80 times, and a larger area under the curve (mean 0.81 instead of 0.80). The border element therefore takes free weights on the drivers of the market flow (fourteen constants instead of three); its direction, rule (d), is still judged by the
+market flow at St. Peter. This is sensible because `AT>DE Tennet` also holds calls for lines inside Germany, which the flow at St. Peter alone does not see. The internal element stays as written, its line flow is better than free weights
+(0.76 and 1.29 times against 0.68 and 1.44). The rules of 6.3 are unchanged.
+
+### 6.3 Fit and test
+
+Fit: 2019 to 2022 (internal without March to July 2021, when the line was rebuilt; the capacity after it so that the expected hours of August 2021 to December 2022 equal the record). Freeze by commit. Test, once: 1 January 2023 to 26 December 2026,
+finished measures with the reason load flow, hours in UTC, years and months in local time. **The regions pass when every rule holds:**
+
+| Rule | Limit | In 5.2 |
+|---|---|---|
+| (a) expected hours of **each** year 2023, 2024, 2025, 2026, for the border and for the internal element | within 50 % of the record | same, one element |
+| (b) hours by month over the 48 months, for each element | r at least 0.5 | same |
+| (c) monthly state balances that APG named and that were not seen (2024, from September 2025) | right sign in 80 %, mean absolute error at most 100 GWh | same |
+| (d) direction: in the recorded hours of each element its market flow runs the way the measure says | at least 80 % | more than half |
+| (e) place: in hours with exactly one of the two kinds, the model ranks the right element higher | area under the curve at least 0.7 | new |
+| (f) hours: area under the curve for each element | at least 0.7 and above the mean of the same month and hour in 2019 to 2022 | new |
+| (g) game: 2023 with load, wind, sun and run-of-river of the game's hourly balance in place of the recorded ones | (a) and (b) for both elements | new |
+
+A year with few recorded hours gets no allowance. If one rule fails, nothing is built in the game.
+
+**Rule (g), settled before the freeze.** A campaign without decisions keeps the recorded schedules as boundary; only the difference between the run with the player's levers and the reference run would move them, by the usual part of every border
+(`border_part`). The game counts load and hydropower of the whole country, the public series a part of it, so each of the four quantities gets one factor, the ratio of the sums of 2019 to 2022 (`public_part`). The game's record ends with
+its autumn 2023, so (g) covers January to November 2023.
+
+**Frozen:** `data/research/power-grid/frozen-2026-12-27.json` (git-ignored, not in the repository, which is public; sha256 `9bd686ac50824349ddb40a2ab17f0657410b7bd712883ba4f0dc81db259711b7`; the commits of the protocol, the amendment and the freeze are on the local branch `game/power-grid-2`, tag `evidence/power-grid-2`), written by `pipeline/grid_congestion.py fit`. It holds weights derived from the OpenStreetMap network (ODbL) and constants fitted to counts of APG's record: a file for
+the check, not for the game. In the years of the fit it meets every rule with the recorded drivers and with the game's drivers, which proves nothing. Seen of the sealed files before the freeze: checksums, column heads and the list of the
+borders, states and reasons that occur, without counts.
+
+### 6.4 Result and decision
+
+**Failed, so nothing is built** (validation entry 2026-12-27-21). The border element met every rule on four unseen years: 1,163, 957, 1,784 and 2,414 expected hours against 1,324, 1,104, 1,760 and 2,185 recorded, r 0.83 over 48 months, and as good with the
+drivers of the game's own balance. The internal element failed (42 against 363 hours in 2023, r -0.27): after the new conductors of 2021 the internal measures no longer come from Tauern - Weissenbach. The state balances have the right sign in 80 %
+but an error of 126 GWh a month (limit 100).
+
+So the first cause that section 5.3 named, trade through Austria over the lines to Germany, is now explained and predictable from open data. The bottlenecks inside the country are not, and a regional grid lives from them: the place of a park or a
+store matters only if the right internal line fills. There is no switch, no line as a build action and no redispatch cost in the game.
+
+Needed: the element and the power of each measure and the line outages (ENTSO-E Transparency 13.1.A, 10.1.A/B), hourly output of the large plants (16.1.A), all with the token that the owner does not have yet. A smaller scope is a decision of the
+owner: the border alone (hours, power and cost of redispatch against Germany, the Germany line at St. Peter as a work). It was not a passing outcome of this protocol, it would not make the place of a plant matter, and its constants are fitted to
+APG's record, whose terms do not allow use in a game; they would have to be fitted again to the open difference of schedules and flows (CC BY).

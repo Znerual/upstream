@@ -431,6 +431,8 @@ then 19-22):
     player builds. A grid of nine regions (stage 4) was tested against the redispatch record and not built (2026-12-27, `docs/modules/power.md`,
     section 5): fitted on 2019 and 2020 it misses the congested hours of 2021 and 2022 by a factor of 3.6 and 31, because the recorded congestion comes
     from trade through Austria and from bottlenecks inside states, which the game does not simulate. That one node is enough for the fleet of 2030 is not proven.
+    Second round (2026-12-27, `docs/modules/power.md`, section 6): with recorded schedules and flows over the borders as transit (open data) the hours of redispatch towards Germany of 2023 to 2026 are
+    predicted within 13 % a year, but the internal line and the balances of the states failed the test on the same years. Not built; it needs a record by line and the line outages (ENTSO-E token).
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
