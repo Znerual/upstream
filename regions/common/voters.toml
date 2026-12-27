@@ -1,0 +1,43 @@
+# Voter model (docs/modules/politics-voters.md): priors of the fit and the assumptions that no record supports. The fitted values
+# are in regions/<region>/voters.toml. Effects are in logarithms of a share.
+
+# mean and deviation of the prior of each effect; a deviation of 0 fixes the effect.
+[priors.nation]
+status = "published"
+source = "docs/modules/politics-voters.md, section 7, point 2; fixed before the fit."
+value = { head = [-0.05, 0.05], partner = [-0.05, 0.05], federal = [0.0, 0.0], growth = [0.0175, 0.0175], unemployment = [-0.03, 0.03], inflation = [-0.01, 0.01], asylum = [0.15, 0.15], tide = [0.5, 0.5], nation = [0.0, 0.0], back = [0.2, 0.2] }
+
+[priors.states]
+status = "published"
+source = "As above. `head` is the party of the governor, `federal` each party of the federal government."
+value = { head = [0.02, 0.04], partner = [0.0, 0.0], federal = [-0.04, 0.04], growth = [0.01, 0.01], unemployment = [0.0, 0.0], inflation = [0.0, 0.0], asylum = [0.05, 0.1], tide = [0.0, 0.0], nation = [0.6, 0.3], back = [0.2, 0.2] }
+
+[priors.president]
+status = "game design"
+source = "Votes of a candidate follow the camp behind him less than fully; a sitting President has a bonus. Fixed before the fit."
+value = { camp = [0.8, 0.4], incumbent = [0.4, 0.3] }
+
+[error_points]
+value = 3.0
+status = "game design"
+source = "Deviation of the errors in the likelihood of the fit, points; the published structural model of Austria has 2.4 (docs/research/politics.md, 6.3)."
+
+[partner_weight]
+value = 0.5
+status = "game design"
+source = "Share of the economic effect that a partner of the government carries; the party of the head carries more (docs/research/politics.md, 2)."
+
+[usual_inflation]
+value = 2.0
+status = "game design"
+source = "Inflation above this value costs votes; target of the European Central Bank."
+
+[news]
+status = "game design"
+source = "No open record. Loss of a governing party per season with full attention to bad stories on water, power and prices, and the upper limit of a season."
+value = { loss = 0.03, limit = 0.02, kinds = ["shortage", "drought", "outage", "failure", "prices", "food", "epidemic"] }
+
+[fan_paths]
+value = 400
+status = "game design"
+source = "Enough for quantiles of 5 and 95 percent within about 0.3 points."

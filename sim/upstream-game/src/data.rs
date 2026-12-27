@@ -963,6 +963,8 @@ pub struct Config {
     pub economy2: Option<crate::economy2::Economy2>,
     /// Share market (`market.toml` of common and region, `market_record.csv` of the region); runs only with the economic model.
     pub market: Option<crate::market::Market>,
+    /// Voter model (`voters.toml` of common and region, folder `politics/` of the region); a shadow, off by default.
+    pub voters: Option<crate::voters::rules::Voters>,
     /// Simulated news (`news.toml` of common and region); `None` unless the region enables them.
     pub news: Option<crate::news::rules::Rules>,
     /// Laws of `policies.toml` whose model is switched off: the national ticket without `tickets.enabled`.
@@ -1004,6 +1006,7 @@ impl Config {
             population: None,
             economy2: None,
             market: None,
+            voters: None,
             news: None,
             held_back: Vec::new(),
         };
@@ -1153,7 +1156,24 @@ impl Config {
         .with_news(
             &optional(common.join("news.toml"))?,
             &optional(region.join("news.toml"))?,
+        )?
+        .with_voters(
+            &optional(common.join("voters.toml"))?,
+            &optional(region.join("voters.toml"))?,
+            &region.join("politics"),
         )
+    }
+
+    /// Adds the voter model (texts of the common and the region's `voters.toml`; empty = none) with the record in `folder`.
+    pub fn with_voters(
+        mut self,
+        common: &str,
+        region: &str,
+        folder: &Path,
+    ) -> Result<Config, String> {
+        let texts = crate::voters::rules::Texts::read(folder)?;
+        self.voters = crate::voters::rules::parse(common, region, &texts)?;
+        Ok(self)
     }
 
     /// Adds the rules and the record of the share market (empty = none). It runs only after `Market::attach`.

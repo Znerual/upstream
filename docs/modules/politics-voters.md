@@ -70,7 +70,7 @@ A new list takes votes from the camps in proportion to their shares, except a sp
 
 ### 2.5 The Federal President
 
-Share of the first round: logarithm of the last national share of the camp behind the candidate times a factor, plus a bonus for the sitting President, scaled over the candidates. The two leading candidates meet in a second round unless one has more than half. Fourteen elections with 46 candidates exist, so only the first factor and the bonus are estimated.
+Share of the first round: logarithm of the last national share of the camp behind the candidate times a factor, plus a bonus for the sitting President, scaled over the candidates. The two leading candidates meet in a second round unless one has more than half. Fourteen elections with 51 candidates exist, so only the first factor and the bonus are estimated.
 
 ### 2.6 Seats
 
@@ -144,4 +144,4 @@ The origin loses voters by the share of section 2.4 and the deputies as a count.
 
 **Decision.** The coupling may be on by default if P1, P2, P3 and P6 are passed. Entry of new lists is offered if P7 and P8 are passed. No criterion is loosened, and nothing is fitted again on the test elections. A fit on all elections for use in the game after the test is allowed only as a later, separately recorded step.
 
-**Unseen test.** The first election is Upper Austria 2027. The fan is committed with the results of this round. Judged: how many of the five camps lie in the 80 percent range, and the error against both naive rules. One election proves little; the elections of 2027 to 2029 together (six states and the National Council) give the first judgement by P1 to P4.
+**Unseen test.** The first election is Upper Austria 2027. The fan is committed with the results of this round. Judged: how many of the five camps lie in the 80 percent range, and the error against both naive rules. One election proves little; the elections of 2027 to 2029 together (seven states and the National Council) give the first judgement by P1 to P4.
