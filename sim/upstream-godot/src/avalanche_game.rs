@@ -13,7 +13,7 @@ use upstream_sim::avalanche::damage::DamageTrigger;
 use upstream_sim::avalanche::problem::{Behind, Problem};
 use upstream_sim::avalanche::release::{LinkClosure, Release, ReleaseParams};
 use upstream_sim::avalanche::{
-    Avalanches, CellDay, DayOf, Params, RegionParams, Tables, WEATHER, Weather,
+    Avalanches, CellDay, DayOf, Display, Params, RegionParams, Tables, WEATHER, Weather,
 };
 use upstream_sim::hazards::{HazardEvent, HazardKind};
 
@@ -74,6 +74,10 @@ pub struct SeasonDanger {
     /// Behind the levels, by day and region; a day without levels is empty.
     #[serde(default)]
     pub reasons: Vec<Vec<Reason>>,
+    /// Days near the limit between the levels 2 and 3, shown as "2 to 3", by day and region as `levels`. For display and not in a save, so that saves stay
+    /// as they were: empty in a loaded game until the next season, and the panel then says so.
+    #[serde(skip)]
+    pub between: Vec<Vec<bool>>,
     /// The game was loaded from a save without layers and without the weather behind them: the slopes began this season with the snow store of
     /// their unit as one settled layer, so the levels of its first two to three weeks are too low.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -206,6 +210,15 @@ fn part<T: serde::de::DeserializeOwned>(t: &toml::Table, key: &str) -> Result<T,
         .map_err(|e| format!("avalanche.toml: {e}"))
 }
 
+/// How the region shows the levels; plain levels without the file.
+fn display(region: &Path) -> Result<Display, String> {
+    let file = region.join(Display::FILE);
+    if !file.exists() {
+        return Ok(Display::default());
+    }
+    toml::from_str(&read(&file)?).map_err(|e| format!("{}: {e}", file.display()))
+}
+
 /// The model of a package. Nothing when `regions/<region>/avalanche.toml` is missing or `danger` is off; a reason in [`Facts::missing`] when the
 /// package has no tables or wrong ones. The release needs tables of the transport links; without them the snow rule of the links stays.
 pub fn load(
@@ -229,7 +242,8 @@ pub fn load(
     }
     let common = table(&regions_dir.join("common/avalanche.toml"))?;
     let params: Params = part(&common, "snow")?;
-    let rules: RegionParams = part(&own, "region")?;
+    let mut rules: RegionParams = part(&own, "region")?;
+    rules.band_2_3 = display(&regions_dir.join(region))?.band_2_3;
     let release = on
         .release
         .then(|| part::<ReleaseParams>(&own, "release"))
@@ -465,6 +479,8 @@ impl Game {
                     .extend(links.into_iter().map(|l| (k as u32, l)));
                 out.levels
                     .push(day.regions.iter().map(|r| r.level.unwrap_or(0)).collect());
+                out.between
+                    .push(day.regions.iter().map(|r| r.between).collect());
                 let winter = day.regions.iter().any(|r| r.level.is_some());
                 let reasons = day.regions.iter().filter(|_| winter);
                 out.reasons.push(reasons.map(|r| pack(&r.behind)).collect());
@@ -566,7 +582,12 @@ mod tests {
         let own: toml::Table = text.parse().unwrap();
         let on: Switches = part(&own, "switches").unwrap();
         assert!(on.danger && !on.release && !on.damage);
-        part::<RegionParams>(&own, "region").unwrap();
+        let rules = part::<RegionParams>(&own, "region").unwrap();
         part::<ReleaseParams>(&own, "release").unwrap();
+        // The width of the test of section 27 of the research, for the limit of this law.
+        let austria = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions/austria");
+        let shown = display(&austria).unwrap();
+        assert_eq!((shown.band_2_3, rules.cuts[1]), (0.495516, -0.2469));
+        assert_eq!(display(Path::new("nowhere")).unwrap(), Display::default());
     }
 }
