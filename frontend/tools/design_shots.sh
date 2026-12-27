@@ -83,6 +83,11 @@ shots=(
   "63-law-camps|UPSTREAM_SEASONS=1 UPSTREAM_DEV_OFFERS=1 UPSTREAM_ACCEPT_OFFER=1 UPSTREAM_PANEL=law UPSTREAM_LAW_SLIDER=tariff=1.5"
   "64-summary-offers|UPSTREAM_SEASONS=16 UPSTREAM_SUMMARY=1"
   "69-politics-lost|UPSTREAM_SEASONS=96 UPSTREAM_PANEL=politics"
+  # Elections of real parties (docs/modules/politics-voters.md, section 17): need UPSTREAM_REGIONS with coupling.elections = true.
+  "71-party-choice|UPSTREAM_MODE=ask UPSTREAM_DATA=$root/data/export/austria"
+  "72-party-found|UPSTREAM_MODE=ask UPSTREAM_PARTY=split:chr=Klares_Wasser UPSTREAM_DATA=$root/data/export/austria"
+  "73-election-result|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=18 UPSTREAM_PANEL=politics UPSTREAM_DATA=$root/data/export/austria"
+  "74-founded-start|UPSTREAM_MODE=campaign:2100 UPSTREAM_PARTY=split:chr=Klares_Wasser UPSTREAM_SEASONS=1 UPSTREAM_PANEL=politics UPSTREAM_DATA=$root/data/export/austria"
   "65-new-game|UPSTREAM_MODE=ask"
   "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.

@@ -55,7 +55,10 @@ impl Promise {
 pub struct Offer {
     pub camp: String,
     pub junior: bool,
-    /// Seats of both together.
+    /// Further camps of the same government, where one partner is not enough (real parties only).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+    /// Seats of all together.
     pub seats: u32,
     /// Demands and vetoes (empty for a junior offer).
     pub promises: Vec<Promise>,
@@ -129,7 +132,7 @@ pub fn largest(seats: &[(String, u32)], skip: usize) -> Option<String> {
 }
 
 /// The other camps, the largest first.
-fn by_size(seats: &[(String, u32)]) -> Vec<(String, u32)> {
+pub(super) fn by_size(seats: &[(String, u32)]) -> Vec<(String, u32)> {
     let mut v: Vec<(String, u32)> = seats.iter().filter(|s| s.0 != PLAYER).cloned().collect();
     v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     v
@@ -305,6 +308,7 @@ pub fn after_election(
                     promises: conditions(cfg, t, st, &camp),
                     camp,
                     junior: false,
+                    also: Vec::new(),
                     seats: own + s,
                 })
                 .collect();
@@ -332,6 +336,7 @@ pub fn after_election(
             st.politics.offers.push(Offer {
                 camp: lead.clone(),
                 junior: true,
+                also: Vec::new(),
                 seats: together,
                 promises: Vec::new(),
             });
@@ -359,6 +364,7 @@ pub fn lose_office(cfg: &Config, st: &mut CountryState) {
 
 /// The event that names the government in office.
 pub fn government_event(st: &CountryState, t: &PoliticsTables) -> Event {
+    let (all, majority) = super::chamber(t, st);
     Event::Government {
         role: st.politics.role,
         camps: st.politics.camps.clone(),
@@ -367,8 +373,8 @@ pub fn government_event(st: &CountryState, t: &PoliticsTables) -> Event {
         } else {
             st.politics.government_seats()
         },
-        all: t.parliament.seats,
-        majority: st.politics.government_seats() >= t.parliament.majority,
+        all,
+        majority: st.politics.government_seats() >= majority,
     }
 }
 
@@ -383,7 +389,9 @@ pub fn accept(cfg: &Config, st: &mut CountryState, camp: &str) -> Result<Event, 
         .cloned()
         .ok_or("no offer of this camp")?;
     st.politics.offers.clear();
-    st.politics.camps = vec![camp.to_string()];
+    st.politics.camps = std::iter::once(camp.to_string())
+        .chain(offer.also)
+        .collect();
     if offer.junior {
         st.politics.role = Role::Junior;
         st.opposition_since = None;

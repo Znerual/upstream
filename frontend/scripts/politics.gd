@@ -6,6 +6,7 @@
 extends RefCounted
 
 const Style := preload("res://scripts/style.gd")
+const ElectionResult := preload("res://scripts/election_result.gd")
 const Audio := preload("res://scripts/audio.gd")
 const Language := preload("res://scripts/language.gd")
 const TEXT := Style.INK
@@ -85,6 +86,7 @@ var _panels
 
 func _init(p_api) -> void:
 	api = p_api
+	Language.add_names(api.election_names())
 
 
 static func say(key: String, values := {}) -> String:
@@ -112,6 +114,7 @@ func fill(panels, body: VBoxContainer) -> void:
 		_programme(body, p)
 	elif p["role"] == "coalition":
 		_promises(body, p["promises"])
+	ElectionResult.fill(panels, body, api)
 	_history(body, p)
 
 

@@ -1,0 +1,45 @@
+# Elections of the game by the voter model (docs/modules/politics-voters.md, sections 16 and 17). Read only by the coupling, whose switch
+# is [coupling] elections in the voters.toml of a region. The model itself is frozen in voters_panel.toml and voters_entry.toml.
+
+# Effect of the water policy on the vote for the player's party: value x (mean approval - 50) / 50, logarithm of the share.
+[water]
+value = 0.10
+status = "game design"
+source = "No open estimate for water policy in a national vote. At the extremes (approval 0 or 100) 10 percent of the share, 2 points for a party with 30 percent. Upper bound: the flood relief of 2002 brought the party of the German chancellor about 7 points in the flooded constituencies alone, and a quarter of that three years later (Bechtel and Hainmueller 2011, American Journal of Political Science 55)."
+
+# Chance that the largest party leads the next government; else the second one.
+[lead]
+value = 0.92
+status = "measured"
+source = "22 of the 24 National Council elections 1945 to 2024: not after 1999 and 2024 (elections.csv, governments.csv)."
+
+# Draws for the chance to lead the next government that the game shows.
+[draws]
+value = 200
+status = "game design"
+source = "Sampling error of the chance below 4 points."
+
+# Part of the voters of a split that comes from the party it leaves; drawn evenly between the two values.
+[origin]
+value = [0.3, 0.8]
+status = "estimated"
+source = "Range, not an estimate: no open table of voter flows for all splits. The joint share of both lists gives 21 (LIF), 27 (BZÖ) and 54 percent (Liste Pilz) to the split (docs/modules/politics-voters.md, 2.4)."
+
+# Second round for the President: logit of the leader's share = pull x ln(first round, leader / second) + deviation x a normal number.
+[second_round]
+status = "estimated"
+source = "Four second rounds only (1951, 1986, 1992, 2016); the leader of the first round lost three of them. Pull set, deviation from the four."
+value = { pull = 0.5, deviation = 0.27 }
+
+# Share of the last national result from which a party puts up a candidate for the President after the record.
+[candidate]
+value = 0.05
+status = "game design"
+source = "Smaller parties have rarely stood (president.csv)."
+
+# Added to the agreement on laws (-1 to 1), by which a leading party chooses its partners, when the two parties have
+# governed together in the record.
+[partners_before]
+value = 0.5
+status = "game design"
+source = "Governments repeat: soc and chr, chr and nat, chr and eco, soc and nat (governments.csv)."

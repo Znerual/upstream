@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-27: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14). **Two models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed, so it does not drive the elections of the game (section 13).** What runs in the game, when switched on, is still the first model as a shadow; it moves nothing. Validation 2026-12-27-14 and 2026-12-27-17. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-27: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **frozen, its test waits for the ParlGov release of January 2027**), elections of the game by the model (16) and the player's party (17), **both built and off**. **Two models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish and is not tested. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until it passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -87,7 +87,7 @@ National Council every five years since 2008 (four before), states every five ye
 
 **Next elections (after 2026-12-27; press and state pages):** Upper Austria autumn 2027 (26 September 2027 most probable), Tyrol by autumn 2027 (about 10 October); Lower Austria, Carinthia and Salzburg in the first months of 2028, Federal President autumn 2028; National Council by September 2029, Vorarlberg and Styria autumn 2029; Burgenland January 2030.
 
-## 5. Coupling (phase 2, designed, not built)
+## 5. Coupling (first design, replaced by section 16)
 
 | Today | With the coupling |
 |---|---|
@@ -102,7 +102,7 @@ National Council every five years since 2008 (four before), states every five ye
 - **Old saves:** `CountryState::voters` is absent in a save of an older version. The state is then built from the last recorded or simulated election before the season, with the chance of a fixed seed. Seats of the four fictional camps in an old save are kept until the next election; a coalition of the old camps ends there.
 - **State elections** change no office of the player in phase 2. They move the political capital a little (open, a scoring question).
 
-## 6. The player's party (phase 2, designed, not built)
+## 6. The player's party (first design, replaced by section 17)
 
 **Lead an existing party.** Chosen at the start of the campaign among the parties with seats. The player gets its share, its strongholds, its record in office and its positions. No bonus.
 
@@ -393,4 +393,201 @@ Decided on 2026-12-27: real politicians by name (owner); how (coordinator), bind
 3. **Events that the simulation invents** (a scandal, a defection, a split, a quote, a resignation in disgrace) are **never** attached to a named living person. They use a role ("a deputy of the party", "a regional leader") or an invented name that is marked as invented.
 4. **Persons are a table with sources, not code.**
 
-State: only the candidates for the presidency are in a table (`president.csv`), and the game does not show them. The table of leaders and office holders belongs to the coupling and is not built. The legal and editorial check is in flag 33 of `CREDITS.md`, deferred to the end of the project with the names of companies.
+State: the table is `persons.csv` (party leaders and chancellors, 95 rows, each with a source) beside `president.csv`. The game shows names only with the switch of section 16 on. A named person appears as party leader (start of a game), chancellor (accessor) or winner of a presidential election, and only while the game continues the record.
+
+**How it is enforced** (`voters/persons.rs`, `coupling_tests.rs`, test `an_invented_event_never_names_a_person`): the sentences of invented events stand in one table (`INVENTED`). They are filled through the type `Part`, which has a variant for a number and one for the name of a party and none for a person. The test fails if a sentence has a placeholder outside the allowed list, or if a name of the persons tables stands in the texts of the news, the camps, the interest groups or the laws. The name of a new party is refused if it contains the family name of a person of the tables as a word ("a real person has this name"). Limits: the test sees these tables only, so a new sentence about an invented event has to be written into `INVENTED`, and a `Part::Party` filled with a person in new code would not be noticed. Names outside the tables are not known to the game.
+
+The legal and editorial check is in flag 33 of `CREDITS.md`, deferred to the end of the project with the names of companies.
+
+## 15. Third round: camps that enter and vanish, wider ranges. Protocol (fixed before any fit)
+
+Decided by the owner on 2026-12-27: improve the model until it can drive the elections of the game. This round adds what section 13 found missing and changes nothing else.
+
+**Evidence.** Development on the choice set of section 12 only (381 elections of 22 countries, hash `c25bf7471cfec8d7`). Hold-outs A and B are spent: they are reported again and decide nothing. That their ranges failed, and why (section 13), was known when this protocol was written, so a good value there is no evidence.
+
+**The unspent test:** elections to the national parliament after 2023-11-04, the date of the ParlGov copy in use, in the 36 countries of section 12, from the CC0 release of ParlGov. The release cannot be downloaded before the week of 2027-01-04. None of these results is in a table of the project, and none was looked up for this round. The author knows some of them in outline from the news, as anybody does. Austria is left out of the judgement: its election of 2024 was used in the fans of section 13.2. It is reported apart.
+
+**What stays frozen:** the effects, the form and the volatility of `regions/common/voters_panel.toml` (commit `be48ee1c`).
+
+**New parts.** Unit is one of the six camps at one election.
+
+| Part | Form | Causes |
+|---|---|---|
+| Entry of a camp that had no votes at the last election | logistic | logarithm of the mean share of the family abroad (floor 0.5 percent); whether the camp had votes at an earlier election |
+| Size at the entry | normal in the logarithm of the share, one deviation, at most 60 percent | the same two |
+| Exit of a camp that had votes | logistic | logarithm of its last share; logarithm of the number of elections in a row at which it has stood |
+| Volatility of the country (logarithm of its past volatility over the usual one) | added to entry and to exit | each only if it raises the log score with each country left out |
+
+The constants are free; each slope has a prior with mean 0 and deviation 1. An exit removes the camp, an entry takes its share, and the other camps are scaled to the rest, with the chance of section 12.
+
+**Point forecast.** Two candidates: (a) as in section 12, nobody enters or vanishes; (b) a camp with a chance of 50 percent or more to vanish is set to zero, and one with such a chance to enter to its median size. The one with the lower error on the choice set, each country left out; (a) on a tie.
+
+**Range.** The prior deviation `s0` of the chance is estimated from the errors of the camps that stood before and stand now. Three forms: one value; a constant growth per decade; the same and a factor for countries whose first election in the table is of 1989 or later. Earlier errors of a country are taken in units of the `s0` of their own time. Then the grid of section 12 for `k`, `g` and `n`. The lowest mean interval score of the 80 percent range decides, each country left out, over **all six camps** of each election. (Scoring only the camps that had or have votes would reward a model for the outcome.) The 10 and 90 percent quantiles are those of the whole mixture, with its mass at zero.
+
+**Criteria of the test**
+
+| No. | Criterion | Threshold |
+|---|---|---|
+| K1 | Error of section 12 against the better naive rule | at most 0.97 times (the margin of H1) |
+| K2 | Share of results within the 80 percent range, over the camps that had votes before or have them now (as H3, the strict count: a camp that enters counts only when it does) | 70 to 90 percent |
+| K3 | Number of entries | within the central 95 percent of the number that the chances give |
+| K4 | Number of exits | the same |
+
+Reported, without a decision: K2 over all six camps; the range by entry, exit and rest; the log score of the chances against the plain rates of the choice set; the right sign; the share of samples of countries in which the model wins; Austria 2024.
+
+**Judged only with** at least 20 elections of at least 15 countries and 80 counted values. With fewer the result is "not judged", nothing is decided, and the test waits for the next release. It is run once on the first release that meets this. No criterion is changed and nothing is fitted again before.
+
+**Decision.** With K1 to K4 passed, the default of the coupling (`[coupling] elections`) may be turned on. Until then it stays off.
+
+**State elections** (nothing unspent before autumn 2027). The effects stay those of section 12. Entry and exit take the values of the parliaments, with the share of the camp in the nation in the place of the family abroad. The deviation of the chance grows by the same factor per decade as in the parliaments. Reported for 1986 to 2025, spent.
+
+**Third fan.** After the freeze the form is fitted on the choice set and all Austrian elections to 2025, as in section 13.2, and its ranges for Upper Austria and Tyrol 2027 stand beside the two older ones.
+
+### 15.1 Choice and frozen values (committed before the test)
+
+Protocol: commit `9458240b`. **Freeze: commit `4ce32ecd`**, table `regions/common/voters_entry.toml` with `voters_panel.toml` unchanged. Choice set, each country left out:
+
+| Part | Result |
+|---|---|
+| Entry | 82 in 682 empty places (12.0 %). Log score 0.3576 against 0.3674 for the plain rate. More likely where the family is strong abroad and for a camp that had votes before; less likely in a volatile country |
+| Size at the entry | median 1.8 % with a family of 5 % abroad (2.0 % for a camp that returns), deviation 1.09 in the logarithm: about one entry in four passes 4 % |
+| Exit | 57 of 1604 camps (3.6 %). Log score 0.1065 against 0.1535. A camp with 5 % at its first election vanishes with 11 %, one with 20 % after ten elections with 0.6 %; more likely in a volatile country |
+| Point forecast | nobody enters or vanishes (3.5030 points against 3.5047 with the threshold) |
+| Deviation | 0.143 in 1990, 9 % more per decade, 1.65 times as large in the young democracies |
+| Range, `k` 20, `g` 2, `n` 5 | holds 79.0 % of 1,686 counted values (enter 21 of 82, vanish 38 of 57, stand 1,273 of 1,547), 84.5 % of all six camps |
+
+Entry is close to chance: the fundamentals say little about it. Exit is not.
+
+### 15.2 Spent sets (reported again, they decide nothing)
+
+| | A, 137 elections | B, 63 elections |
+|---|---|---|
+| Error over the better naive rule | 0.950 | 0.951 |
+| 80 % range, counted values | **70.9 %** (62.3 in round 2) | 82.5 % (81.6) |
+| of these: enter, vanish, stand | 6 of 45, 27 of 42, 387 of 505 | 3 of 9, 3 of 4, 268 of 319 |
+| Entries: seen, expected, central 95 % | 45, 33.7, 24 to 44 | 9, 4.4, 1 to 9 |
+| Exits: seen, expected, central 95 % | 42, 32.7, 24 to 42 | 4, 6.9, 2 to 12 |
+
+**Warning for the test.** In A the range only just reaches 70 percent, and there was one entry more than the central 95 percent allow. K2 and K3 can fail.
+
+**State elections of Austria (spent).** The range holds 70.6 percent of 211 values in 1986 to 2012 and 64.3 percent of 126 from 2013 on. The entry chance of the parliaments is far too low there: 24 entries were seen and 5.2 expected. The protocol fixed this transfer, so it stays; it needs a rule of its own.
+
+### 15.3 Third fan for 2027 (committed 2026-12-27)
+
+`voters_entry refit`: the form fitted on the choice set and all elections of Austria to 2025. Percent of the valid votes. The fans of sections 8.2 and 13.2 stay. The expected shares are those of the second fan; the ranges are new, with the chance to vanish.
+
+| Election | Camp | Last | 10 % | 50 % | 90 % | Expected | Chance to vanish |
+|---|---|---|---|---|---|---|---|
+| **Upper Austria, 2027-09** | soc | 18.6 | 13.5 | 19.1 | 25.7 | 19.7 | 0.5 % |
+| | chr | 37.6 | 25.2 | 32.3 | 39.2 | 33.1 | 0.3 % |
+| | nat | 19.8 | 18.8 | 25.1 | 31.9 | 25.9 | 0.5 % |
+| | eco | 12.3 | 5.0 | 8.9 | 14.6 | 9.2 | 1.3 % |
+| | lib | 4.2 | 0.7 | 3.4 | 7.7 | 3.7 | 8.2 % |
+| **Tyrol, 2027-10** | soc | 17.5 | 11.3 | 16.5 | 23.1 | 17.1 | 0.5 % |
+| | chr | 34.7 | 24.1 | 30.7 | 37.8 | 31.7 | 0.2 % |
+| | nat | 18.8 | 17.6 | 23.7 | 30.5 | 24.4 | 0.5 % |
+| | eco | 9.2 | 3.3 | 6.5 | 11.8 | 6.7 | 1.6 % |
+| | lib | 6.3 | 1.8 | 4.9 | 9.9 | 5.2 | 5.6 % |
+
+By section 15.2 the range of a state election probably holds about 65 percent of the results and not 80.
+
+### 15.4 How to run the test
+
+Once, when the CC0 release of ParlGov can be downloaded (Harvard Dataverse, week of 2027-01-04). It needs `data/politics` (AMECO, Eurostat, `panel/`).
+
+1. Put the files of the release (`view_election`, `view_cabinet`, `view_party` as `.csv` or `.tab`, or the `.xlsx` or `.db`) into a new folder, for example `data/politics/release`.
+2. Check that the frozen files are untouched: `git diff 4ce32ecd -- regions/common/voters_panel.toml regions/common/voters_entry.toml` prints nothing.
+3. `uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py --release data/politics/release` writes `data/politics/panel/test.csv` and prints the number of elections after 2023-11-04, no result.
+4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel test | tee data/logs/voters-entry-test.log` prints K1 to K4, or "NOT JUDGED". In that case nothing is decided and the test waits.
+5. Record the output here and in a validation entry, whatever it says. With K1 to K4 passed, set `elections = true` under `[coupling]` in `regions/austria/voters.toml`.
+
+## 16. Elections of the game by the model (built 2026-12-27, off)
+
+Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.
+
+**When it runs.** Only in a campaign or scenario with camps. "Simple elections", the sandbox, free play and the levers `UPSTREAM_DEV_*` of `docs/modules/society.md` keep their meaning: with simple elections or a kept office the old draw decides. A save without the field keeps the old draw to its end.
+
+| Question | Rule | Kind |
+|---|---|---|
+| Result of an election | the frozen model of section 15 (`voters_panel.toml`, `voters_entry.toml`): prediction, entries and exits, chance with heavy tails. The states use their own rule (section 15). Nothing is fitted here | model |
+| Economy | growth, unemployment and inflation of the game once it has a year of them, before that the record | model |
+| Water policy | the share of the player's party is multiplied by `exp(0.10 x (approval - 50) / 50)`, approval as the mean of the interest groups | rule of the game, no estimate |
+| Seats | D'Hondt with the threshold of 4 percent; 165 seats before 1971, 183 after. The start has the real seats of the record (`seats.csv`) | law, record |
+| Who leads the next government | the party with the most seats, with a chance of 92 percent (22 of 24 elections), else the second | record |
+| Partners | agreement on the water laws, plus a bonus for parties that governed together in the record; two partners when one does not suffice | rule of the game |
+| "Won" | the player's party leads the government. A smaller party can join as junior partner through the offers of `coalition.rs` | rule of the game |
+| Federal President | the office holder may stand once more; candidates of the parties from 5 percent; two rounds. **The model for it could not be judged** (four second rounds in the record), and the window says so | estimate |
+| Random numbers | a stream of its own. The old draw is still taken and thrown away, so weather and events stay as they were | |
+
+**How much water decides.** The player sees the part of the water policy in points after every election. Measured over 1,800 elections for each row (300 seeds, six elections from 1995, approval held constant):
+
+| Approval | Effect of water, points | Typical move of the party, points | Part of the variance |
+|---|---|---|---|
+| 45 or 55 | 0.2 | 6.5 | 0.1 % |
+| 40 or 60 | 0.4 | 6.5 | 0.4 % |
+| 30 or 70 | 0.9 | 6.5 | 2 % |
+| 0 or 100 | 2.0 to 2.3 | 6.5 | 10 to 12 % |
+
+There is no open estimate for water policy in a national vote. The upper bound is the flood relief of 2002 in Germany, worth about 7 points in the flooded constituencies alone (Bechtel and Hainmueller 2011). The consequence is wanted: a good water policy does not keep the player in office, and a bad one rarely costs it.
+
+**Positions of the parties** (`positions.toml`) are derived: a party wants what the interest groups that vote for it want. The shares come from the election of 2024 and from the elections to the chambers. The table quotes no programme and states no party's opinion on a law.
+
+**Time.** 0.3 ms for each season in the debug build, elections included (240,000 seasons in 73 s).
+
+**Losing office** (six campaigns to 2100, three passive and three steady, validation 2026-12-27-19-voter): the player's party loses the lead in 60 percent of the elections, against 24 percent with today's draw, and spends 51 percent of the seasons in opposition, against 13 percent. The score of 2100 moves by +0.1 to -2.8 points. No score, grade or target was changed.
+
+### 16.1 Decisions
+
+| Decision | Reason |
+|---|---|
+| Off by default | the protocol of section 15 asks for the test first |
+| The effect of water is far smaller than in today's draw | realism before scores: today approval alone decides whether the player stays |
+| A draw that moves more than 45 percent of the votes is drawn again | no election of the record moved more; the heavy tail of the fitted chance has no end |
+| The deviation stops growing in 2023 | the growth was fitted to 2023; carried on to 2100 it gives nonsense |
+| Simulated errors do not feed the deviation of a camp | they are draws of the same rule and would let the range run away |
+| State elections change no office and no capital | the player governs the nation; their results feed the model of the states and are news |
+| The term is the one of the time (four years until 2007) | the election of 1949 was followed by one after four years |
+| No rule excludes a coalition (no "cordon sanitaire") | such a rule would state something about real parties that no table supports |
+
+### 16.2 Limits
+
+- The model is not tested in this form (section 15.4), and a campaign to 2100 leaves every record.
+- A camp has the name of today at all times: the third camp of 1950 reads FPÖ (then VdU), the Green lists of 1983 GRÜNE.
+- Camps contain their offshoots, so a party of the game can stand for two lists of the record.
+- The communists drift to about 9 percent (median) in long runs from 1961, against 0.5 percent in reality: the pull towards the mean and the rule for entries hold small camps too high.
+- The positions of one time stand for all years. The mayors by party are known from a search result only; the shares of the environmental group are set.
+- The seats ignore the regional constituencies.
+
+## 17. The player's party (built 2026-12-27, with the switch of section 16)
+
+At the start of a campaign the player chooses (`RunSetup::party`): the party of the head of government (default), another party with seats, a split from one, or a party founded outside parliament. **No bonus anywhere.** The own list stands in national elections only.
+
+**A split.** Ten splits and new lists with sitting deputies are in `splits.csv`, 1966 to 2020, each with its source: DFP, LIF, BZÖ (nation, Styria, Vienna, Carinthia), Liste Pilz, FLÖ, FPS and Team HC. Line of the logarithm of (share of the split / last share of the origin): `-2.67 + 2.20 x (part of the deputies who left)`, deviation 1.15. The part of the deputies is drawn from the seven splits without the party leadership (1 to 43 percent). The part of the votes that the origin alone loses has no open estimate for all splits: **marked range, 30 to 80 percent**. The rest comes from all lists in proportion.
+
+**From outside.** The entry rule for lists without a known founder (section 2.4).
+
+| Chance to win seats at the first election | 1950 | 1975 | 1992 | 2010 | 2025 |
+|---|---|---|---|---|---|
+| Split from the largest party | 53 % | 57 % | 56 % | 39 % | 37 % |
+| Split from a party below 10 percent | 5 % | 7 % | 9 % | | 10 to 12 % |
+| Founded outside | 0.7 % | 1.8 % | 1.0 % | 1.3 % | 1.8 % |
+
+Three of the five national splits of the record won seats. The founding is an invented event: its sentence names parties and a number of deputies, never a person (section 14). A new party cannot take the name of a real one, nor the family name of a person of the tables; a common word that is also such a name ("Klima" as a word of its own) is refused too.
+
+### 17.1 Interface for a view
+
+`sim/upstream-godot/src/elections_api.rs`. Every dictionary is empty when the switch is off or the run has simple elections.
+
+| Accessor | Gives |
+|---|---|
+| `party_choices(regions, region, year)` | `parties` by seats (`id`, `name`, `long`, `share`, `seats`, `governs`, `leader`, `split`), `outside`, `error` |
+| `party_refused(regions, region, party, name)` | why the choice cannot stand, else "" |
+| `election_names()` | proper names for `Language.add_names` |
+| `elections()` | `party` (`id`, `name`, `founded`), `last` (national: `year`, `season`, `lists` with `share`, `before`, `expected`, `seats`, `own`; `water` in points), `states`, `president` (`text`, `year`, `name`, `rounds`), `chancellor` |
+| `election_outlook()` | `year`, `season`, `lead` (chance to lead the next government), `lists` with `p10` to `p90` |
+
+`configure_run` takes `party` ("" , a camp, `split:CAMP`, `outside`) and `party_name`.
+
+Screens built: the choice under New game (`party_choice.gd`), the last result, the spread of the next election and the President in the window Politics (`election_result.gd`). Shots 71 to 74 of `frontend/tools/design_shots.sh`, with `UPSTREAM_REGIONS` on a copy of `regions/` with the switch on. Not built: a view of the state elections on the map and an own screen on election day.
+
+Tests: `voters/coupling_tests.rs` (rules, saves, persons), `actions/elections_tests.rs` (start, names, messages in German, free play).

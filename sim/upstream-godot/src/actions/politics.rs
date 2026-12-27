@@ -432,8 +432,8 @@ impl Campaign {
             .iter()
             .map(|(id, seats)| CampView {
                 id: id.clone(),
-                name: text::camp(t, id),
-                about: t.camp(id).map_or_else(String::new, |c| c.about.clone()),
+                name: self.party_name(t, id),
+                about: self.about_party(t, id),
                 seats: *seats,
                 governs: if id == PLAYER {
                     now.role != Role::Opposition
@@ -458,8 +458,8 @@ impl Campaign {
         Some(PoliticsView {
             role: now.role,
             camps,
-            seats: t.parliament.seats,
-            majority: t.parliament.majority,
+            seats: politics::chamber(t, &self.state).0,
+            majority: politics::chamber(t, &self.state).1,
             government: government(now.role, &now.camps),
             bills: st
                 .politics
@@ -472,7 +472,7 @@ impl Campaign {
                 .iter()
                 .map(|o| OfferView {
                     camp: o.camp.clone(),
-                    name: text::camp(t, &o.camp),
+                    name: text::camps(t, &politics::formation::members(o)),
                     junior: o.junior,
                     seats: o.seats,
                     promises: o

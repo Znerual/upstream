@@ -1,0 +1,61 @@
+# Positions of the real parties on water laws (docs/modules/politics-voters.md, section 16), read only by the coupling. A party wants what the
+# interest groups that vote for it want: `share` is the part of a group's vote that goes to the party, so the shares of a group sum to 1.
+# This is a derivation from results of elections, not a quotation of a programme: the table states no party's opinion on any law.
+#   households         National Council election 2024 (elections.csv), without the small lists
+#   rural              the same election in the small municipalities (settlement.csv)
+#   industry           elections to the Economic Chamber 2025 (wko.at): Wirtschaftsbund 61.3, Freiheitliche Wirtschaft 13.6, Sozialdemokratischer
+#                      Wirtschaftsverband 9.7, Grüne Wirtschaft 8.4, UNOS 5.3 percent
+#   farmers            mean of the elections to the chambers of agriculture of Lower Austria 2025 (noe.gv.at) and Carinthia 2026 (preliminary,
+#                      topagrar.com), without the lists that stand near no party
+#   utilities          mayors by party, about 2016 (ÖVP 1128, SPÖ 442, FPÖ 33, Greens 4; press agency figures known from a search result only,
+#                      page not read): most utilities belong to municipalities
+#   environmentalists  no open share: half to the Greens, half as the households (set)
+# The table of one time stands for all years.
+
+[[party]]
+id = "soc"
+name = "SPÖ"
+about = "Sozialdemokratische Partei Österreichs"
+groups = [{ group = "households", share = 0.22 }, { group = "farmers", share = 0.063 }, { group = "industry", share = 0.099 }, { group = "environmentalists", share = 0.11 }, { group = "rural", share = 0.178 }, { group = "utilities", share = 0.275 }]
+status = "estimated"
+source = "Shares of the votes of the groups named at the head of this file."
+
+[[party]]
+id = "chr"
+name = "ÖVP"
+about = "Österreichische Volkspartei"
+groups = [{ group = "households", share = 0.274 }, { group = "farmers", share = 0.734 }, { group = "industry", share = 0.624 }, { group = "environmentalists", share = 0.137 }, { group = "rural", share = 0.333 }, { group = "utilities", share = 0.702 }]
+status = "estimated"
+source = "Shares of the votes of the groups named at the head of this file."
+
+[[party]]
+id = "nat"
+name = "FPÖ"
+about = "Freiheitliche Partei Österreichs"
+groups = [{ group = "households", share = 0.3 }, { group = "farmers", share = 0.182 }, { group = "industry", share = 0.138 }, { group = "environmentalists", share = 0.15 }, { group = "rural", share = 0.337 }, { group = "utilities", share = 0.021 }]
+status = "estimated"
+source = "Shares of the votes of the groups named at the head of this file."
+
+[[party]]
+id = "eco"
+name = "GRÜNE"
+about = "Die Grünen"
+groups = [{ group = "households", share = 0.086 }, { group = "farmers", share = 0.021 }, { group = "industry", share = 0.085 }, { group = "environmentalists", share = 0.543 }, { group = "rural", share = 0.058 }, { group = "utilities", share = 0.002 }]
+status = "estimated"
+source = "Shares of the votes of the groups named at the head of this file."
+
+[[party]]
+id = "lib"
+name = "NEOS"
+about = "NEOS – Das Neue Österreich und Liberales Forum"
+groups = [{ group = "households", share = 0.095 }, { group = "industry", share = 0.054 }, { group = "environmentalists", share = 0.048 }, { group = "rural", share = 0.079 }]
+status = "estimated"
+source = "Shares of the votes of the groups named at the head of this file."
+
+[[party]]
+id = "com"
+name = "KPÖ"
+about = "Kommunistische Partei Österreichs"
+groups = [{ group = "households", share = 0.025 }, { group = "environmentalists", share = 0.012 }, { group = "rural", share = 0.015 }]
+status = "estimated"
+source = "Shares of the votes of the groups named at the head of this file."

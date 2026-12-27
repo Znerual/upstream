@@ -292,6 +292,8 @@ noted in the use column.
 | 109 | European Commission, AMECO: unemployment rate `ZUTN`, national consumer price index `ZCPIN`; Eurostat: asylum applicants `migr_asyctz`, `migr_asyappctza` | `regions/austria/politics/drivers.csv` | CC BY 4.0 (Commission Decision 2011/833/EU) | "Source: European Commission, AMECO; Eurostat; modified" | all (as row 105) | read 2026-12-27 |
 | 110 | Standard Eurobarometer 63 to 106, volumes A (European Commission), data.europa.eu | choice of the second voter model only (`docs/modules/politics-voters.md`, section 12): share of people who name immigration or the environment as an important issue | CC BY 4.0 or COM_REUSE (Commission Decision 2011/833/EU), stated for each file on the portal | "Source: European Commission, Standard Eurobarometer; modified" | **nothing shipped (0 values)** | read 2026-12-27 |
 | 111 | ParlGov, AMECO and Eurostat (rows 108 and 109) for 36 more countries | fitted values in `regions/common/voters_panel.toml`; the table of the elections is not in the repository | as rows 108 and 109; the ParlGov file is **provisional and open** (flag 32) | as rows 108 and 109 | the fitted values only, read by no part of the game | read 2026-12-27 |
+| 112 | Wikidata (dates of birth, party leaders and office holders) and German Wikipedia (lists of party chairs, chancellors, seats of the National Council, pages of the lists that split) | `regions/austria/politics/persons.csv`, `seats.csv`, `splits.csv` | Wikidata CC0 1.0; Wikipedia CC BY-SA 4.0, single facts only, no text; share-alike decision **open** (flag 5) | "Wikipedia contributors, CC BY-SA 4.0; Wikidata, CC0" | all (region tables of the coupling, off by default) | read 2026-12-27 |
+| 113 | Economic Chamber elections 2025 (wko.at); chamber of agriculture of Lower Austria 2025 (noe.gv.at) and Carinthia 2026, preliminary (topagrar.com) | shares in `regions/austria/politics/positions.toml` | no licence for reuse stated; published figures used as facts, **open** (flag 32) | "Wirtschaftskammer Österreich; Land Niederösterreich; top agrar" | all (as row 112) | read 2026-12-27 |
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
 "unverified (stated only)". The number of distinct shipped data sources is 47 (rows 52 to 58 belong to the opt-in hourly electricity balance,
@@ -475,8 +477,8 @@ fallback removal is needed. Keep the written consent with the release records.
 33. Names of real politicians (voter model, off by default). **Open, deferred to the end of the project with the names of companies
     (flag 26).** The owner decided for real names after the record (2026-12-27). The rule of `docs/modules/politics-voters.md`,
     section 14, keeps invented events away from named living persons. Needed before a release: a legal check (right of personality,
-    right to the own name, credit damage, data protection) and an editorial check of every text that can name a person. Today only
-    the candidates for the presidency are in a table, and nothing of it is shown.
+    right to the own name, credit damage, data protection) and an editorial check of every text that can name a person. The
+    tables `persons.csv` and `president.csv` hold the names; the game shows them only with `[coupling] elections` on, which is off.
 
 ### Unresolved shipped-or-offline decisions
 

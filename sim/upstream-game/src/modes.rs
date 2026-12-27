@@ -18,6 +18,7 @@
 //! - The sandbox and the free play after an end have no lose conditions and no score
 //!   ([`RunState::no_loss`] goes to [`crate::turn::Decisions::no_loss`]).
 
+use crate::voters::founding::Choice;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -572,6 +573,9 @@ pub struct RunSetup {
     /// Elections without camps, government programmes and coalitions (`politics`).
     #[serde(default)]
     pub simple_elections: bool,
+    /// The player's party where the voter model holds the elections (`voters::coupling`).
+    #[serde(default, skip_serializing_if = "Choice::is_default")]
+    pub party: Choice,
     #[serde(
         default = "EconomyModel::off",
         skip_serializing_if = "EconomyModel::is_off"

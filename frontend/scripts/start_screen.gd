@@ -95,6 +95,7 @@ func setup(title: String, dir: String) -> void:
 	_box_header(_new_box, "New game: %s" % title)
 	_modes = ModeScreen.new()
 	if info.get("available", false) and not info.has("error"):
+		info["parties"] = Native.make("UpstreamActions").party_choices(Actions.regions_dir(), Actions.region(), info["first_year"])
 		_modes.setup(info)
 	_modes.chosen.connect(func(setup_dict: Dictionary):
 		run_setup = setup_dict

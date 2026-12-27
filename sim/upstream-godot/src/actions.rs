@@ -3102,6 +3102,7 @@ impl Campaign {
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
+        messages.extend(self.election_messages(turn.elections.as_ref()));
         messages.extend(self.transport_message(turn.economy2.as_ref()));
         messages.extend(self.travel_message(turn.economy2.as_ref()));
         let danger = report.avalanches.as_ref();
@@ -4477,6 +4478,9 @@ pub mod debrief;
 pub mod desalination;
 pub mod diplomacy;
 mod ecology;
+pub mod elections;
+#[cfg(test)]
+mod elections_tests;
 pub mod enforcement;
 mod facts;
 pub mod flood_land;

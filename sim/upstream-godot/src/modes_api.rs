@@ -265,6 +265,8 @@ impl UpstreamActions {
     /// `emissions_path`, `demand_factor`, `free_money`, `free_capital`, `all_knowledge`, `amoc`
     /// (a collapse of the Atlantic circulation), `amoc_year`, `amoc_strength` (share lost, 0 to 1).
     /// `simple_elections`: no camps, programmes and coalitions. `economy`: the economic model, on when missing.
+    /// `party` with elections of real parties: "" (the party of the head of government), a camp (`soc`), `split:CAMP` or `outside`, the
+    /// last two with `party_name`.
     /// Returns "" or why the choice is not valid; the load checks it against the package.
     #[func]
     fn configure_run(&mut self, d: VarDictionary) -> GString {
@@ -282,6 +284,7 @@ impl UpstreamActions {
             seed: 0,
             levers: levers_of(&d),
             simple_elections: flag(&d, "simple_elections"),
+            party: crate::elections_api::choice(&text(&d, "party"), &text(&d, "party_name")),
             economy: EconomyModel::from_on(!d.contains_key("economy") || flag(&d, "economy")),
         };
         GString::new()

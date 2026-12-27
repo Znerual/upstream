@@ -317,6 +317,8 @@ source = "Game design: a ministry of its own against silence on the rest of the 
 # --- sentences ----------------------------------------------------------------------------------------
 [text]
 "camp.player" = "Your camp"
+# The small lists together, with real parties only.
+"camp.other" = "Small lists"
 # The last two of a list of camps; commas before them.
 "and" = "{a} and {b}"
 
