@@ -312,3 +312,28 @@ T0 to T2 as in section 6, with these changes, made before any run: T1c compares 
 **If only the national ticket is built** (section 8), the state tickets stay in the ordinary fares of the base year. Then T2a repeals the national ticket alone, the holders fall back to ordinary fares, and T1d is read with this gap named: before October 2021 the model has the state tickets in its fares.
 
 **U1 to U3** as in section 7. The prediction gets its own commit before a figure after July 2025 is read. It holds: the number at the full and at the reduced price for July 2025 and for the end of 2026, relative to July 2025, with its range from the range of `S`; the railway in the first half of 2026 against that of 2025. Accepted as a source: figures of the ministry, One Mobility GmbH, the Court of Audit, Parliament or Eurostat that are open without a request or a registration. A figure for all categories together that contains free tickets does not decide U1. **If the figures by category are not open, U1 and U2 stay open.** The test runs once.
+
+## 11. Results
+
+### 11.1 Counterfactual (run once after the protocol)
+
+**Donors.** In: Switzerland, Czechia, Denmark, Finland, France, Italy, Norway, Romania, Sweden, Slovakia (10). Left out by the rules: the eight countries of the protocol; Belgium and Poland (person-km and train-km not published), the Netherlands (train-km missing); Bulgaria, Estonia, Croatia, Lithuania, Latvia (below 2 bn person-km).
+
+| After-effect `A`, train-km elasticity 0.75 | Quartile | Median | Quartile | Full span |
+|---|---|---|---|---|
+| 2022 | 0.843 | 0.860 | 0.953 | 0.82 (Slovakia) to 1.01 (Romania) |
+| 2023 | 0.903 | 0.943 | 1.028 | 0.86 (Slovakia) to 1.09 (Finland) |
+| 2024 | 0.930 | 0.991 | 1.025 | 0.75 (Slovakia) to 1.11 (Finland) |
+
+**Effect of the national and state tickets together on railway person-km** (example `economy2_passengers counterfactual`):
+
+| | Record against 2019 | Model without tickets | Effect, middle | Range |
+|---|---|---|---|---|
+| 2022 | -3.1 % | +8.1 % [4.9, 9.1] | +4.3 % | -8.7 to +12.2 % |
+| 2023 | +9.5 % | +11.5 % [6.6, 13.2] | **+4.1 %** | **-8.9 to +18.2 %** |
+| 2024 | +12.4 % | +14.3 % [7.9, 16.4] | **-0.8 %** | **-9.3 to +15.8 %** |
+| 2023 / 2024, settled | | +11.0 / +14.2 % | +4.6 / -0.7 % | -8.9 to +19.4 / -9.4 to +16.4 % |
+
+- **The range contains zero in every year. The record does not prove an effect of the tickets on railway travel, and it does not disprove one of up to a sixth.** The spread of the donor countries alone is larger than any plausible effect.
+- Without the after-effect of the pandemic the effect would be -1.8 % in 2023: the sign of the middle rests on the donors.
+- **Range in the game** by section 10.4: 0 to 18 % of the railway travel without tickets. It holds national and state tickets together.

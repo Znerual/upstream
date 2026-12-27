@@ -4,8 +4,9 @@
 //! cargo run --release -p upstream-game --example economy2_passengers -- experiments TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- path TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- time TRANSPORT
-//! ```
 //! cargo run --release -p upstream-game --example economy2_passengers -- history TRANSPORT RECORD
+//! cargo run --release -p upstream-game --example economy2_passengers -- counterfactual TRANSPORT RECORD
+//! ```
 //! TRANSPORT: the folder `transport/` of a package with the tables of `pipeline/passenger_tables.py`. RECORD: a table by year with
 //! people and real GDP per head against 2024, and the recorded person-km of car and railway, bn (empty where there is no record).
 
@@ -164,8 +165,15 @@ fn experiments(dir: &Path) -> Result<()> {
         );
     }
     let rail = |y| settled(&p, y).0.km[1];
+    // The tables are interpolated between the middles of the years, so an autumn holds a part of the next year.
+    let whole = |y: i32| -> Result<f64> {
+        let mut p = load(dir, false)?;
+        p.history.retain(|h| h.0 == f64::from(y));
+        Ok(settled(&p, y).0.km[1])
+    };
     println!(
-        "E3 railway-km 2023 against 2019: {:+.1} % (record +9.0, prototype +11.2)",
+        "E3 railway-km 2023 against 2019: whole years {:+.1} %, autumn to autumn {:+.1} % (record +9.0, prototype +11.2); failed when it was tested (klimaticket.md, section 9)",
+        100.0 * (whole(2023)? / whole(2019)? - 1.0),
         100.0 * (rail(2023) / rail(2019) - 1.0)
     );
 
@@ -355,6 +363,149 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
     Ok(())
 }
 
+/// After-effect of the pandemic: quartiles over the donor countries for 2022, 2023 and 2024 with the train-km elasticities 0.40 and 0.75
+/// (`docs/research/klimaticket.md`, section 11.1).
+const AFTER: [[[f64; 3]; 3]; 2] = [
+    [
+        [0.842, 0.862, 0.939],
+        [0.897, 0.957, 1.033],
+        [0.936, 0.995, 1.024],
+    ],
+    [
+        [0.843, 0.860, 0.953],
+        [0.903, 0.943, 1.028],
+        [0.930, 0.991, 1.025],
+    ],
+];
+/// Growth of the railway person-km from 2019: Eurostat and the regulator (none for 2022).
+const RECORD: [[f64; 2]; 3] = [[0.0, 0.0], [9.9, 9.0], [12.8, 12.0]];
+/// Elasticity of car-km to the fuel price and part of the train-km elasticity that comes from waiting, both of the model.
+const FUEL: f64 = 0.23;
+const WAITING: f64 = 0.08;
+
+/// The effect of the tickets as the record over a run without them, with the bounds of the protocol (section 10.3).
+fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
+    let text = read(record)?;
+    let rows: Vec<Vec<Option<f64>>> = text
+        .lines()
+        .skip(1)
+        .map(|l| l.split(',').map(|x| x.parse().ok()).collect())
+        .collect();
+    let of = |y: i32, k: usize| {
+        let row = rows.iter().find(|r| r[0] == Some(f64::from(y)));
+        row.and_then(|r| r[k])
+            .ok_or(format!("no value for {y} in the record"))
+    };
+    // Railway person-km by year from 1996 with the delay of the game, or settled.
+    let play = |trains: f64, fuel: f64, fare: f64, income: f64, lag: bool| -> Result<Vec<f64>> {
+        let mut p = load(dir, true)?;
+        p.rules.demand.service.value = trains - WAITING;
+        p.rules.demand.income.value[2] = income;
+        let ordinary = p.history.iter().find(|h| h.0 == 2021.0).ok_or("no 2021")?.1[1];
+        for h in &mut p.history {
+            h.1[0] = h.1[0].powf(fuel / FUEL);
+            if h.0 > 2021.0 {
+                h.1[1] = ordinary * fare;
+            }
+        }
+        if !lag {
+            p.rules.demand.adjust_per_year.value = 1.0 - 1e-12;
+        }
+        let mut out = Vec::new();
+        let mut s = State::default();
+        let years: Vec<i32> = if lag {
+            (1996..=2024).collect()
+        } else {
+            vec![2019, 2022, 2023, 2024]
+        };
+        for (i, y) in years.into_iter().enumerate() {
+            let (people, income) = (of(y, 1)?, of(y, 2)?);
+            let persons = |_: u32| people;
+            // Settled: the values of this year alone.
+            let all = p.history.clone();
+            p.history.retain(|h| lag || h.0 == f64::from(y));
+            let mut km = 0.0;
+            for n in 0..if lag { 4 } else { 24 } {
+                let x = Input {
+                    year: y,
+                    season: n % 4,
+                    number: 24 * i as i32 + n as i32,
+                    seed: 1,
+                    people: &persons,
+                    jobs: &persons,
+                    income,
+                    gdp: people * income,
+                    closed: &[],
+                    slow: &[],
+                    warming_k: 0.0,
+                };
+                let r = p.season(&mut s, &x);
+                km += if lag || n >= 20 { r.km[1] } else { 0.0 };
+            }
+            p.history = all;
+            if [2019, 2022, 2023, 2024].contains(&y) {
+                out.push(km);
+            }
+        }
+        Ok(out)
+    };
+    let eurostat = |y: i32| Ok::<f64, String>(of(y, 5)? / of(2019, 5)?);
+    for lag in [true, false] {
+        println!(
+            "{}",
+            if lag {
+                "with the delay of the game"
+            } else {
+                "settled"
+            }
+        );
+        let middle = play(0.75, FUEL, 1.0, 0.8, lag)?;
+        let mut ends = Vec::new();
+        for (e, trains) in [0.40, 0.75].into_iter().enumerate() {
+            for fuel in [0.1, 0.3] {
+                for fare in [0.95, 1.05] {
+                    for income in [0.35, 1.0] {
+                        ends.push((e, play(trains, fuel, fare, income, lag)?));
+                    }
+                }
+            }
+        }
+        for (i, y) in [2022, 2023, 2024].into_iter().enumerate() {
+            let n = f64::from(y - 2019);
+            let records: Vec<f64> = match i {
+                0 => vec![eurostat(y)?],
+                _ => RECORD[i].iter().map(|x| 1.0 + x / 100.0).collect(),
+            };
+            let mean = records.iter().sum::<f64>() / records.len() as f64;
+            let growth = |m: &[f64]| m[i + 1] / m[0];
+            let of_all = |g: f64, a: f64, err: f64, r: f64| 100.0 * (r / (g * a * err) - 1.0);
+            let mid = of_all(growth(&middle), AFTER[1][i][1], 1.0, mean);
+            let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+            let (mut least, mut most) = (f64::INFINITY, f64::NEG_INFINITY);
+            for (e, m) in &ends {
+                (least, most) = (least.min(growth(m)), most.max(growth(m)));
+                for a in [AFTER[*e][i][0], AFTER[*e][i][2]] {
+                    for err in [1.0 - 0.007 * n, 1.0 + 0.007 * n] {
+                        for r in &records {
+                            let x = of_all(growth(m), a, err, *r);
+                            (low, high) = (low.min(x), high.max(x));
+                        }
+                    }
+                }
+            }
+            println!(
+                "{y}: record {:+.1} %; model without tickets {:+.1} % [{:+.1}, {:+.1}]; effect {mid:+.1} % [{low:+.1}, {high:+.1}]; without the after-effect of the pandemic {:+.1} %",
+                100.0 * (mean - 1.0),
+                100.0 * (growth(&middle) - 1.0),
+                100.0 * (least - 1.0),
+                100.0 * (most - 1.0),
+                of_all(growth(&middle), 1.0, 1.0, mean)
+            );
+        }
+    }
+    Ok(())
+}
+
 fn time(dir: &Path) -> Result<()> {
     let at = Instant::now();
     let p = load(dir, true)?;
@@ -405,7 +556,8 @@ fn main() -> Result<()> {
         ["experiments", dir] => experiments(Path::new(dir)),
         ["path", dir] => path(Path::new(dir)),
         ["time", dir] => time(Path::new(dir)),
+        ["counterfactual", dir, record] => counterfactual(Path::new(dir), Path::new(record)),
         ["history", dir, record] => history(Path::new(dir), Path::new(record)),
-        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT, or history TRANSPORT RECORD".into()),
+        _ => Err("usage: economy2_passengers experiments|path|time TRANSPORT, or history|counterfactual TRANSPORT RECORD".into()),
     }
 }
