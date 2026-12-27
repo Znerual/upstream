@@ -1950,6 +1950,7 @@ pub(crate) mod tests {
                 .collect(),
             cuts: vec![0.1, 1.0, 2.0],
             extreme: None,
+            band_2_3: 0.5,
         };
         Avalanches::new(params, region, tables, vec![(900.0, 1.2); 3], 47.6, 1).unwrap()
     }
@@ -1991,7 +1992,7 @@ pub(crate) mod tests {
         let (mut off, mut on, mut late) = (new(), new(), new());
         on.avalanches = Some(avalanches());
         on.avalanche_release = Some(avalanche_release());
-        let (mut levels, mut closures) = (Vec::new(), 0);
+        let (mut levels, mut closures, mut marked) = (Vec::new(), 0, 0);
         for season in 0..6 {
             if season == 4 {
                 // Switched on later: the winter so far runs first, so that the snow is the same.
@@ -2015,6 +2016,15 @@ pub(crate) mod tests {
                     on.avalanches().unwrap().snow()
                 );
             }
+            // The marks "2 to 3" are for display: none outside the levels 2 and 3, and none in a save.
+            assert_eq!(danger.between.len(), b.days);
+            for (level, mark) in danger.levels.iter().zip(&danger.between) {
+                assert!(!mark[0] || [2, 3].contains(&level[0]));
+                marked += usize::from(mark[0]);
+            }
+            let saved = rmp_serde::to_vec_named(&danger).unwrap();
+            let kept: crate::avalanche_game::SeasonDanger = rmp_serde::from_slice(&saved).unwrap();
+            assert!(kept.between.is_empty() && kept.levels == danger.levels);
             for (day, link) in &danger.closures {
                 assert!(link == "rail:A-B" && danger.levels[*day as usize][0] > 0);
             }
@@ -2025,7 +2035,7 @@ pub(crate) mod tests {
             levels.contains(&0) && levels.contains(&1) && levels.contains(&2),
             "{levels:?}"
         );
-        assert!(closures > 0);
+        assert!(closures > 0 && marked > 0, "{closures} {marked}");
     }
 
     fn hazard_params() -> upstream_sim::hazards::HazardParams {

@@ -1,0 +1,7 @@
+# How the danger level is shown (docs/modules/avalanche.md, section 5). Beside avalanche.toml, because the tables of a package depend on that file and not
+# on this one.
+
+# A day at level 2 or 3 whose score lies nearer to the limit between them than this is shown as "2 to 3". Set so that 22 % of the region days of Tyrol,
+# winters 2021/22 to 2024/25, are marked; tested once on the winter 2025/26 (docs/research/avalanche.md, section 27). It belongs to the law in
+# avalanche.toml: another law needs another width and another test.
+band_2_3 = 0.495516

@@ -11,7 +11,8 @@
 //! - `--release`: writes the chance of a closure without clusters, float32, days x links, and beside it `<FILE>.csv` with the drawn closures of
 //!   20 seeds (`seed,day,link`); the time then includes one seed.
 //! - `--problems`: writes problem, band and aspect behind the level, bytes, days x regions x 3, from the first day played.
-//! - `--dump`: writes the features of the law, float32, days x regions x 21 (zero in summer), and beside it `<FILE>.levels`, bytes, days x regions.
+//! - `--dump`: writes the features of the law, float32, days x regions x 21 (zero in summer), and beside it `<FILE>.levels` and
+//!   `<FILE>.between` (shown as "2 to 3"), bytes, days x regions.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -25,7 +26,7 @@ use upstream_sim::avalanche::danger::{FEATURES, RegionMeans, RegionSnow};
 use upstream_sim::avalanche::problem::Behind;
 use upstream_sim::avalanche::release::{Release, ReleaseParams};
 use upstream_sim::avalanche::{
-    Avalanches, CellDay, Day, DayOf, Params, RegionParams, Tables, Weather,
+    Avalanches, CellDay, Day, DayOf, Display, Params, RegionParams, Tables, Weather,
 };
 
 fn read(p: &Path) -> String {
@@ -101,13 +102,15 @@ fn main() {
     let units = package.units();
     let texts = Tables::FILES.map(|f| read(&Path::new(&args[1]).join(f)));
     let tables = Tables::parse(texts.each_ref().map(String::as_str), units).unwrap();
-    let toml = |p: PathBuf, key: &str| read(&p).parse::<toml::Table>().unwrap()[key].clone();
-    let params: Params = toml(root.join("common/avalanche.toml"), "snow")
+    let table = |p: PathBuf, key: &str| read(&p).parse::<toml::Table>().unwrap()[key].clone();
+    let params: Params = table(root.join("common/avalanche.toml"), "snow")
         .try_into()
         .unwrap();
-    let own: RegionParams = toml(region.join("avalanche.toml"), "region")
+    let mut own: RegionParams = table(region.join("avalanche.toml"), "region")
         .try_into()
         .unwrap();
+    let shown: Display = toml::from_str(&read(&region.join(Display::FILE))).unwrap();
+    own.band_2_3 = shown.band_2_3;
     let correction = package.params.land.snow_correction;
     let places = package
         .geometry
@@ -136,6 +139,7 @@ fn main() {
         .map_or(0, |f| f.len() / model.cells().len() / 10);
     let mut pairs = [Pair::default(); 10];
     let mut levels: Vec<Vec<u8>> = Vec::with_capacity(days);
+    let mut between: Vec<Vec<u8>> = Vec::with_capacity(days);
     let mut dump: Vec<u8> = Vec::new();
     let mut cells = options
         .get("--cells")
@@ -143,7 +147,7 @@ fn main() {
     // The first has no clusters and one closure per release, the others are draws.
     let mut releases: Vec<Release> = Vec::new();
     if options.contains_key("--release") {
-        let p: ReleaseParams = toml(region.join("avalanche.toml"), "release")
+        let p: ReleaseParams = table(region.join("avalanche.toml"), "release")
             .try_into()
             .unwrap();
         let texts = Release::FILES.map(|f| read(&Path::new(&args[1]).join(f)));
@@ -174,6 +178,7 @@ fn main() {
         .unwrap();
     let first = if from == 0 { 0 } else { first };
     levels.resize(first, vec![0; model.regions().len()]);
+    between.resize(first, vec![0; model.regions().len()]);
     let n = units * VARIABLES;
     let mut d0 = first;
     // Month by month, as the game runs a season in one piece.
@@ -273,6 +278,7 @@ fn main() {
                 }
             }
             levels.push(out.regions.iter().map(|r| r.level.unwrap_or(0)).collect());
+            between.push(out.regions.iter().map(|r| r.between as u8).collect());
         }
         d0 = d1;
     }
@@ -350,5 +356,6 @@ fn main() {
     if let Some(p) = options.get("--dump") {
         std::fs::write(p, dump).unwrap();
         std::fs::write(format!("{p}.levels"), levels.concat()).unwrap();
+        std::fs::write(format!("{p}.between"), between.concat()).unwrap();
     }
 }
