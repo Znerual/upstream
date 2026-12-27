@@ -573,7 +573,8 @@ then 19-22):
     Later, only if discharge is matched as well: the layered snow in place of the snow store.
 30. National ticket for all public transport (`docs/research/klimaticket.md`, `docs/modules/economy.md`, section 5e; validation 2026-12-27-03 to -05; built 2026-12-27, **off**, needs the coupling `passengers`, which is off too): a law with a price from 0 to
     2,500 EUR a year. The recorded ticket is its default, and the player can pass it earlier, change its price or repeal it. The prediction for the price rises of 2025 and 2026 passed for the number of holders (-9.0 % against -10.4 %). **The effect on railway
-    travel is not proven** (range 0 to 18 %), and with the ticket railway travel grows too fast from 2019 to 2024. Open: the view, the state tickets (not built), the test on railway travel in 2026 (no open figures by quarter).
+    travel is not proven** (range 0 to 18 %), and with the ticket railway travel grows too fast from 2019 to 2024. The tickets of the nine states (validation 2026-12-27-09 to -11) are built as laws of their own and **off** as well:
+    the response of Vienna 2012 to the price does not carry over to the other states (test on Vorarlberg 2014 failed, +508 % against +237 %), and the effect on travel in Vienna is not proven (range -2.4 to +5.6 %). Open: the view, a response for the states outside Vienna with a new test, Vienna 2026 (no open number of passes yet), the test on railway travel in 2026 (no open figures by quarter), trains by line (protocol in `docs/research/mobility-model.md`, section 16, not evaluated).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

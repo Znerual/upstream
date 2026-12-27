@@ -159,6 +159,9 @@ pub enum PolicyKind {
     /// Flat-rate ticket for all public transport of the country: the level is its price, EUR a year in prices of 2020, and the default means
     /// no ticket (`economy2/passengers/tickets.rs`). Offered only with `tickets.enabled` of `passengers.toml`.
     NationalTicket,
+    /// The same for the public transport of one state (`PolicyDef::state`; `economy2/passengers/state_tickets.rs`). The laws are in the region's
+    /// `state_tickets.toml` and offered only with `state_tickets.enabled` of `passengers.toml`.
+    StateTicket,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -241,6 +244,9 @@ pub struct PolicyDef {
     pub id: String,
     pub name: String,
     pub kind: PolicyKind,
+    /// Code of the state that the law belongs to; none for a law of the country.
+    #[serde(default)]
+    pub state: Option<u32>,
     /// Developer description of the level (model units); the player sees `display`.
     pub unit: String,
     #[serde(default)]
@@ -1145,6 +1151,7 @@ impl Config {
         )?
         .with_transport(&optional(common.join("transport.toml"))?)?
         .with_passengers(&optional(common.join("passengers.toml"))?)?
+        .with_state_tickets(&optional(region.join("state_tickets.toml"))?)?
         .with_market(
             &optional(common.join("market.toml"))?,
             &optional(region.join("market.toml"))?,
@@ -1198,6 +1205,32 @@ impl Config {
         let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
         if rules.is_some_and(|r| r.tickets.enabled) {
             self.policies.append(&mut self.held_back);
+        }
+        Ok(self)
+    }
+
+    /// Adds the laws on the tickets of the states, after the rules of the passenger travel (text of the region's `state_tickets.toml`; empty =
+    /// none). Without `state_tickets.enabled` they are checked and left out.
+    pub fn with_state_tickets(mut self, region: &str) -> Result<Config, String> {
+        if region.is_empty() {
+            return Ok(self);
+        }
+        let laws = toml::from_str::<PoliciesFile>(region)
+            .map_err(|e| format!("state_tickets.toml: {e}"))?
+            .policy;
+        let own = |p: &PolicyDef| p.kind == PolicyKind::StateTicket && p.state.is_some();
+        if !laws.iter().all(own) {
+            return Err(
+                "state_tickets.toml: every law needs the kind state_ticket and a state".into(),
+            );
+        }
+        let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
+        let on = rules.is_some_and(|r| r.state_tickets.enabled);
+        let before = self.policies.len();
+        self.policies.extend(laws);
+        self.validate()?;
+        if !on {
+            self.policies.truncate(before);
         }
         Ok(self)
     }

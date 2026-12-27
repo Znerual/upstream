@@ -64,6 +64,8 @@ pub struct Change {
     pub prices: Km,
     /// The national ticket: the model's own value, which the record does not prove ([`super::tickets`]).
     pub tickets: Km,
+    /// The tickets of the states, likewise ([`super::state_tickets`]).
+    pub state_tickets: Km,
     /// Trains offered in the country.
     pub trains: Km,
     /// The rest: new lines, and other times of the lines by their traffic.
@@ -159,11 +161,20 @@ impl Passengers {
             prices: part(&|d| {
                 d.prices = super::Prices {
                     free: d.prices.free,
+                    areas: d.prices.areas,
                     ..before.prices
                 }
             }),
             tickets: if self.tickets.is_some() {
-                part(&|d| d.prices.free = before.prices.free)
+                part(&|d| {
+                    // Inside a state with a ticket of its own the holders of both are one group: its change is that of the state tickets.
+                    d.prices.free = before.prices.free;
+                })
+            } else {
+                [0.0; 3]
+            },
+            state_tickets: if self.state_tickets.is_some() {
+                part(&|d| d.prices.areas = before.prices.areas)
             } else {
                 [0.0; 3]
             },
@@ -178,6 +189,7 @@ impl Passengers {
                 - c.prices[m]
                 - c.trains[m]
                 - c.tickets[m]
+                - c.state_tickets[m]
         });
         Some(c)
     }

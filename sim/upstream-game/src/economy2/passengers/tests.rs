@@ -40,6 +40,14 @@ fn country() -> Passengers {
 }
 
 pub(super) fn country_with(rules: PassengerRules, tickets: Option<Tickets>) -> Passengers {
+    small_country(rules, tickets, None)
+}
+
+pub(super) fn small_country(
+    rules: PassengerRules,
+    tickets: Option<Tickets>,
+    states: Option<StateTickets>,
+) -> Passengers {
     let mut lines = vec![
         line("road:0-1", ROAD, 0, 1, 80.0, 0.9),
         line("road:1-2", ROAD, 1, 2, 120.0, 1.2),
@@ -61,13 +69,14 @@ pub(super) fn country_with(rules: PassengerRules, tickets: Option<Tickets>) -> P
         ((1, 2), 1, [3_000.0, 400.0, 100.0], [120.0; 3]),
         ((0, 2), 2, [2_000.0, 900.0, 0.0], [200.0; 3]),
     ];
-    Passengers::with_tickets(
+    Passengers::with_state_tickets(
         rules,
         Network::new(3, lines).unwrap(),
         Matrix::new(rows),
         vec![(2010.0, [1.2, 1.1, 0.8]), (2024.0, [1.0; 3])],
         vec![1, 1, 2],
         tickets,
+        states,
     )
     .unwrap()
 }
@@ -90,6 +99,7 @@ pub(super) fn input<'a>(year: i32, season: u32) -> Input<'a> {
         slow: &[],
         warming_k: 0.0,
         ticket: None,
+        state_ticket: &|_| None,
     }
 }
 

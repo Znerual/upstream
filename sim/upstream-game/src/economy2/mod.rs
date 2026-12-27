@@ -1600,6 +1600,7 @@ impl Model {
                 slow: &slow,
                 warming_k: summary.line_warming_k,
                 ticket: passengers::tickets::in_force(cfg, st),
+                state_ticket: &|state| passengers::state_tickets::in_force(cfg, st, state),
             },
         );
         if s.active {
