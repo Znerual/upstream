@@ -8,7 +8,7 @@ Page: `docs/modules/politics-voters.md`, section 15. **Frozen, not tested.** The
 
 | | Elections | Error over the better naive rule | 80 % range, counted values | Entries seen, expected (central 95 %) | Exits |
 |---|---|---|---|---|---|
-| Choice set, countries left out | 381 | 0.961 | 79.0 % of 1,686 | 82, 84.8 (constants fitted with volatility left out) | 57, 58.5 |
+| Choice set, countries left out | 381 | 0.961 | 79.0 % of 1,686 | 82, 84.8 | 57, 58.5 |
 | Hold-out A, **spent** | 137 | 0.950 | 70.9 % of 592 (62.3 before) | 45, 33.7 (24 to 44) | 42, 32.7 (24 to 42) |
 | Hold-out B, **spent** | 63 | 0.951 | 82.5 % of 332 (81.6 before) | 9, 4.4 (1 to 9) | 4, 6.9 (2 to 12) |
 
