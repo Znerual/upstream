@@ -4,7 +4,10 @@
 
 use upstream_game::economy2::{
     self,
-    passengers::{rules::PassengerRules, state_tickets::StateTicketReport, tickets::TicketReport},
+    passengers::{
+        holders::Basis, rules::PassengerRules, state_tickets::StateTicketReport,
+        tickets::TicketReport,
+    },
 };
 
 use super::transport::kind;
@@ -36,7 +39,23 @@ pub(super) fn states(b: &Builder) -> Option<Page> {
     (!rows.is_empty()).then(|| b.state_tickets(rows, &p.rules, from))
 }
 
+/// How sure a number of holders is.
+fn source(basis: Basis) -> Source {
+    match basis {
+        Basis::Record => Source::Measured,
+        Basis::After => Source::Estimated,
+        Basis::Response | Basis::Range => Source::Model,
+    }
+}
+
 impl Builder<'_, '_> {
+    /// What stands behind a number of holders, in words.
+    fn basis(&self, basis: Basis, range: Option<[f64; 2]>) -> String {
+        let [low, high] = range.unwrap_or_default().map(|x| format!("{x:.0}"));
+        let key = format!("basis.{}", basis.name());
+        self.ctx.text(&key, &[("low", &low), ("high", &high)])
+    }
+
     /// `rows`: the laws in force with their names; `evidence_from`: the lowest recorded price of a ticket of a state.
     pub(in crate::explain) fn state_tickets(
         &self,
@@ -66,6 +85,14 @@ impl Builder<'_, '_> {
             page.figures
                 .push(self.figure(key, Some(thousand(x)), Source::Model));
         }
+        if rows.iter().any(|r| r.1.basis != Basis::Record) {
+            let recorded = thousand(sum(|t| t.recorded));
+            page.figures.push(self.figure(
+                "figure.ticket_recorded",
+                Some(recorded),
+                Source::Estimated,
+            ));
+        }
         rows.sort_by(|a, b| b.1.holders.total_cmp(&a.1.holders));
         for (name, t) in rows {
             page.links.push(Link {
@@ -73,7 +100,7 @@ impl Builder<'_, '_> {
                 text: name,
                 value: thousand(t.holders),
                 share: Some(t.holders / all.max(1e-9)),
-                source: Source::Model,
+                source: source(t.basis),
                 units: Vec::new(),
                 open: String::new(),
             });
@@ -111,14 +138,31 @@ impl Builder<'_, '_> {
         let thousand = |x: f64| self.ctx.text("ticket.thousand", &[("n", &whole(x))]);
         for (key, value, source) in [
             ("figure.ticket_price", price, Source::Books),
-            ("figure.ticket_full", thousand(t.holders[0]), Source::Model),
+            (
+                "figure.ticket_full",
+                thousand(t.holders[0]),
+                source(t.basis),
+            ),
             (
                 "figure.ticket_reduced",
                 thousand(t.holders[1]),
-                Source::Model,
+                source(t.basis),
+            ),
+            (
+                "figure.ticket_basis",
+                self.basis(t.basis, t.range),
+                source(t.basis),
             ),
         ] {
             page.figures.push(self.figure(key, Some(value), source));
+        }
+        if t.basis == Basis::Response && t.recorded > 0.0 {
+            let recorded = thousand(t.recorded);
+            page.figures.push(self.figure(
+                "figure.ticket_recorded",
+                Some(recorded),
+                Source::Estimated,
+            ));
         }
         // Million person-km, and never one figure for what the record leaves open.
         let km = |x: f64| whole(two_digits(1e3 * x));

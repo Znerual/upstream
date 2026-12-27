@@ -873,7 +873,7 @@ fn holders(dir: &Path, record: &Path, trial: [f64; 3]) -> Result<()> {
     Ok(())
 }
 
-/// Railway of 2025 against 2024 with the recorded inputs and tickets of the country and the states (test R1 of section 15.4).
+/// Railway of 2025 against 2024 and of 2026 against 2025 (prediction, section 16.7) with the recorded inputs and tickets of the country and the states (test R1 of section 15.4).
 fn next(dir: &Path, record: &Path) -> Result<()> {
     let text = read(record)?;
     let number = |l: &str, k: usize| l.split(',').nth(k).and_then(|x| x.parse::<f64>().ok());
@@ -895,14 +895,15 @@ fn next(dir: &Path, record: &Path) -> Result<()> {
         let x = drive_with(
             &p,
             &inputs,
-            (2011, 2025),
+            (2011, 2026),
             &|y, s| t.recorded(y, s).filter(|_| law),
             states,
         );
         let km = |y: i32| x[(y - 2011) as usize].iter().map(|r| r.km[1]).sum::<f64>();
         println!(
-            "{name}: railway 2025 against 2024 {:+.2} %",
-            100.0 * (km(2025) / km(2024) - 1.0)
+            "{name}: railway 2025 against 2024 {:+.2} %, 2026 against 2025 {:+.2} %",
+            100.0 * (km(2025) / km(2024) - 1.0),
+            100.0 * (km(2026) / km(2025) - 1.0)
         );
     }
     Ok(())

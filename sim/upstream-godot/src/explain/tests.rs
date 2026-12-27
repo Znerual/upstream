@@ -757,7 +757,7 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let page = b.travel(&change, &rules);
     assert!(page.text.contains("28.2") && page.text.contains("+0.4 %"));
     // Known failures of the model stand on the page.
-    assert!(page.text.contains("20 %") && page.text.contains("17 %"));
+    assert!(page.text.contains("8.7 %") && page.text.contains("9.5 %"));
     assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
     assert_eq!(page.links.len(), 5);
     assert_eq!(
@@ -816,7 +816,20 @@ fn the_national_ticket_has_a_page_with_ranges() {
     assert_eq!(page.links[1].value, "0 to 550 million km");
     assert_eq!(page.links[2].value, "0 to 190 million km");
     assert!(page.figures[0].value.starts_with("885 EUR"));
-    assert!(page.text.contains("not proven") && page.text.contains("That test failed"));
+    assert!(page.text.contains("not proven") && page.text.contains("abroad failed"));
+    // What stands behind the holders.
+    assert!(page.figures[3].value == "Counted" && page.figures.len() == 4);
+    use upstream_game::economy2::passengers::holders::Basis;
+    let mut own = t.clone();
+    (own.basis, own.recorded) = (Basis::Response, 300.0);
+    assert!(
+        b.ticket(&own, &rules, 885.0).figures[4]
+            .value
+            .contains("300")
+    );
+    (own.basis, own.range) = (Basis::Range, Some([90.4, 361.6]));
+    let drawn = b.ticket(&own, &rules, 885.0);
+    assert!(drawn.figures[3].value.contains("90 to 362"));
     assert!(!page.text.contains("less than 885 EUR"));
     assert!(texts(&page).iter().all(|x| !x.contains(['{', '['])));
     (t.price, t.beyond_evidence) = (Some(200.0), true);
