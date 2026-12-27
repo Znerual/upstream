@@ -1671,3 +1671,118 @@ Run once, on 2026-12-27. The ratings of the winter 2025/26 were downloaded after
 - Step A was given up before this winter was opened, so nothing is known of its variants here, and nothing is to be computed: the winter is spent.
 
 **Decision.** By the protocol the display "2 to 3" enters the game on the present law. The levels themselves do not change. All ratings to April 2026 are spent now; the next unseen winter is 2026/27.
+
+## 28. Diagnosis: what limits the model, and what agreement can be reached (2026-12-27, no unseen data opened)
+
+### What others reach
+
+| Chain | Input | Compared with | Agreement |
+|---|---|---|---|
+| Swiss random forest (Pérez-Guillén et al. 2022, NHESS 22, 2031, read) | measured weather of 124 stations, SNOWPACK, 20 winters | bulletin; checked levels | 0.72 to 0.74; 0.76 to 0.78. Stations between 0.5 and 0.87, below 0.7 in the east. Level 2 is raised to 3 on 20 to 24 % of its days; F1 of level 4 at most 0.64 |
+| Troms, Norway (Eiselt and Graversen 2025, TC 19, 1849, abstract) | reanalysis of 3 km, no observations | regional bulletin, four levels | **0.57**; level 4 often given as 3 |
+| Ski area (Fromm and Schönberger 2022, search summary) | weather and snow of one area | local level | precision 0.52 on test data |
+| Crocus and MEPRA with a random forest (Viallon-Galinier et al. 2023, TC 17, 2245, search summary) | SAFRAN reanalysis | observed avalanches 1960 to 2018 | no figure read |
+| **This model** | daily grids, wind of a reanalysis | bulletins of three unseen winters | **0.55 to 0.58** |
+| People: observers in the same region (Techel et al. 2016, ISSW, search summary) | the day in the field | each other | 0.79 |
+| People: bulletin against local observers (Pérez-Guillén et al. 2022) | | 5,099 cases | 0.75 |
+| Services on both sides of a border (Techel et al. 2018, section 3) | | each other | about 0.60 |
+
+**A realistic target.** Nobody reaches more than 0.75 to 0.80, because people do not agree more often. A model without measurements in the snow reaches 0.57 in Norway and here. Between them lies what stations at the height of the release areas give. A goal of 0.60 to 0.65 is ambitious for a game that
+has daily weather; 0.75 is out of reach. At level 4 even the best chain has an F1 of 0.64.
+
+### Which input is the limit
+
+| Input | What is known | Verdict |
+|---|---|---|
+| Amount and place of new snow | agrees with stations, also on the false days (sections 15, 27); too weak before 1961 only | not the limit since 1961 |
+| Wind and drift | daily mean of a reanalysis, rank correlation with stations about 0.4 (section 5); drift gives 1.6 to 1.9 points | a limit that the data of the game cannot remove |
+| Weak layers and structure | two boundaries matter to the law (worst and mean ratio); no slab stiffness, no depth of the weak layer, no share of terrain in a bad state. 38 % of the missed days at level 3 are old weak layers | **limit, can be improved** |
+| Warmth, rain on snow | one mean liquid share; 36 % of the missed days at level 3 are wet snow | **limit, can be improved** |
+| Storms that follow each other | the law of level 4 sees three days; in February 2026 level 4 ended nine days too early (section 27) | **limit, can be improved** |
+| Shape of the law | one straight line in the features, the same at 10 mm of snow on a weak and on a firm base. Section 27 ended with "what tells the days apart is not in the features in this form" | **limit, can be improved** |
+| Bands, aspects, size of the regions | tested in sections 20, 26 | not the limit |
+| The target | practice changed (level 3 at 5 to 10 mm: 52 % of the days before 2020, 25 % after) | limit of every fit |
+| Release: the record | complete to 16 to 77 % by decade; 11 great winters, all seen; half of the avalanches of February 1999 without a day | **the main limit of the release law**: it needs another record |
+
+### New sources, licences read at the source on 2026-12-27
+
+| Source | Content | Licence | Use |
+|---|---|---|---|
+| Civil protection agency of South Tyrol, event register of avalanches LAKA (`geoservices2.civis.bz.it`, WFS `pczs-Hazards`) | 1,400 mapped avalanches since the winter 2007/08, the day in the code of the event, with outlines | CC0 1.0 (metadata of the geocatalogue) | **test of the release and of the damages** |
+| Avalanche.report, South Tyrol, from December 2018 | danger level by warning region | CC BY 4.0, the open data page of section 4 covers the Euregio | **test of the level** |
+| Canton of Uri, annex 9 of a report of its building department (`ur.ch/_doc/57473`) | dated closures of the road Wassen to Meien (Sustenstrasse) for avalanche danger, 21 winters, begin and duration | official document, no licence stated; only dates read, nothing ships | **test of the closures** |
+| Crespi et al. 2021, PANGAEA 924502 | daily precipitation and temperature of Trentino and South Tyrol, 250 m, 1980 to 2018 | CC BY 4.0 | weather of the tests |
+| Weather service of South Tyrol, measurements | precipitation at 61 stations, 5 minutes, from 2014 | CC0 1.0 | weather of the tests from 2018 |
+| SLF manual stations (envidat.408) | new snow by day | CC BY 4.0 | snow of the test of the closures |
+| ERA5-Land, single nodes | hours, 35 nodes in South Tyrol, 2 at the Sustenstrasse | Copernicus licence, in use | the same |
+| Not used: natural avalanches and simulations for them (Mayer et al. 2023, envidat) | | CC BY-SA 4.0 | share-alike |
+| Weather, snowpack and danger ratings (Pérez-Guillén et al. 2022, envidat); wet-snow activity (Hendrick et al. 2023) | | "WSL data policy", no open licence | not used |
+| LAWIS (incidents, profiles) | download without a login | no licence stated on the page | not used |
+| Piedmont SIVA, Aosta Valley, France EPA | events | no licence found for the events | not used |
+| Sentinel-1 detections for Austria; closure logs of Austrian roads | | none found | |
+| Canton of Bern (section 18) | | one more try, no connection | still open |
+
+## 29. Release, closures, damages and level: protocol, fixed before any fit
+
+**What was seen of the test data when this was written.** *LAKA:* the number of outlines (1,400 and 1,968 without a day), the names of the columns and the form of their entries with every digit replaced by 9; names of some paths. No date, no number by winter. *South Tyrol, danger level:* the codes of the regions in two winters of files; no level.
+*Sustenstrasse:* the page with every digit masked, so the number of lines a winter in part, and the sentence that the road was closed for about a week a year. No date and no winter. The great winters of the Alps are general knowledge. The storms of South Tyrol are partly those of Tyrol, whose bulletins to 2026 are in the fit: the **records** are new, not all of the weather. The winter 2026/27 was not opened.
+
+### Development data (all spent)
+
+- Release, closures, damages: event cadastre of Austria, winters 1961/62 to 2022/23, all of them now; the eight closures of the Arlberg railway for the frequency.
+- Level: Tyrol, 1994 to 2020 and November 2021 to April 2026. The other Austrian services are looked at and never fitted.
+
+### Candidates
+
+New quantities of the snow cover, from the layers that the model has: critical length of a crack in the worst layer (Gaume et al. 2017; Richter et al. 2019), load above it, share of the release terrain in a bad state, liquid water of the wettest slopes, snowfall over 5, 10, 15 and 30 days, snowfall against what the region is used to.
+Forms of the law: log-linear or ordered as now; and small boosted trees, with a direction fixed where physics gives one (more new snow never lowers the danger). Choice by winters left out, never by the test.
+
+- *Release:* the rate of recorded avalanches by unit and day. The completeness of the cadastre by decade and province is fitted beside it. Choice: likelihood of the winters left out in ten groups, with clustering.
+- *Closures:* a line closes when its release rate passes a limit; the limit follows from the frequency.
+- *Damages:* a unit is hit when its release rate passes a limit that gives in Austria, November to April, as many triggers as the present rule.
+- *Level 1 to 3, and level 4 on its own.* Left out in turn: the five winters 2021/22 to 2025/26 of Tyrol. A candidate goes to the test only with at least 1 point more of the same level than the present law there; one for level 4 only when it finds more days with a share of false alarms that is not higher.
+
+For the test of the level the frozen law is there in one version for each winter, fitted without that winter, because Tyrol has the same storms.
+
+### Tests, each once, after a freeze by commit
+
+*Weather in South Tyrol:* squares of 10 km inside the province, release terrain from the surface model, precipitation and temperature of Crespi et al. to 2018, after that precipitation of the stations and temperature of the reanalysis, both brought to the level of Crespi et al. in the common winters; snowfall correction, wind and laws as in Austria. It is checked against itself in the common winters before the freeze.
+
+**Release** on LAKA, winters 2007/08 to 2025/26, squares and days with a dated avalanche, November to April. One scale for the number of records, from the winters that are not among the seven.
+
+| | Criterion |
+|---|---|
+| R1 | the seven winters with the most recorded avalanche days: median of the draws within a factor of 2 in at least **5 of 7** |
+| R2 | record in the 90 % spread of the draws in at least 16 of 19 winters (10 of 12 before) |
+| R3 | days: area under the curve above that of the three-day snowfall, in at least 95 % of 2,000 samples of whole winters |
+| R4 | winters: rank correlation of the totals above that of the largest three-day snowfall |
+
+**Closures** on the Sustenstrasse, all winters of the document, November to April. Law and the present rule (snowfall of three days) both get the limit that gives as many closures as the record has; a pause of up to three days is one closure; found is a closure with an alarm on its first day or the day before or after.
+
+| | Criterion |
+|---|---|
+| C1 | more closures found than by the snowfall, and more in at least 80 % of the samples of winters |
+| C2 | not more alarms without a closure |
+| C3 | rank correlation of the closures by winter not below that of the snowfall |
+
+The closures of a line also need the release law: they are switched on only if **R1 to R4 and C1 to C3** hold.
+
+**Damages** on LAKA, criteria of section 21 unchanged.
+
+| | Criterion |
+|---|---|
+| S1 | a larger share of the recorded avalanches found than by the present rule, in at least 95 % of the samples of winters |
+| S2 | at most 10 % more triggers (November to April), and not fewer found for each trigger |
+
+**Level** on South Tyrol, December 2018 to April 2026, against the present law.
+
+| | Criterion |
+|---|---|
+| L1 | the same level on at least 1 point more of the region days, and more in at least 90 % of 2,000 samples of five-day blocks |
+| L2 | level 3 or 4: distance of the share from that of the bulletins smaller by a third if the present law is off by 2 points or more, else at most 1 point larger |
+| L3 | days at level 3 or 4 found: at most 5 points fewer |
+| L4 | level 4: at least 5 points more of its days found, more in at least 80 % of the samples, share of false alarms not higher; at least 60 region days on 4 days needed |
+
+L1 to L3 decide about levels 1 to 3, L4 about level 4. If the levels pass, a second lock follows before the display changes: the ratings of the winter 2026/27 to the day of the test, all Austrian states, downloaded after that; the new law must not have the same level less often. If they fail, that winter stays closed.
+
+A criterion that fails, fails the part; one that cannot be judged leaves the present state. Spent records are reported again and decide nothing. What passes is switched on by default; what fails stays off, as it is.
