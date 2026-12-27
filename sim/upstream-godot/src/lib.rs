@@ -80,6 +80,7 @@ pub mod start;
 pub mod subdaily_game;
 pub mod supply_quality;
 pub mod terrain;
+mod ticket_api;
 pub mod time;
 mod transport_api;
 mod travel_api;

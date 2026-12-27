@@ -16,7 +16,8 @@
 //! | `prices`, `price:k` | why works cost more or less than at the prices of 2020, by kind `k` of `projects.toml` | percent |
 //! | `loss`, `loss:c` | output that the economy lost, by cell `c` of the economic model (state and industry) | million EUR |
 //!
-//! `travel` (why people travel more or less than a year ago) starts no chain of its own: the tab "Travel this season" leads to it.
+//! `travel` (why people travel more or less than a year ago) starts no chain of its own: the tab "Travel this season" leads to it,
+//! and to `ticket` and `state_tickets` (what the flat-rate tickets do and what is known about them).
 //!
 //! The parts of `flow` follow from the closed water balance ([`upstream_sim::water_balance`]): the
 //! difference of the river's flow to the usual one is the sum of the differences of all other terms.
@@ -27,6 +28,7 @@
 pub(super) mod avalanche;
 mod outage;
 pub(super) mod prices;
+pub(super) mod ticket;
 pub(super) mod transport;
 pub(super) mod travel;
 
@@ -153,6 +155,8 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         ("loss", Some(c)) => b.loss_of(&LossView::new(ctx)?, c),
         ("transport", None) => transport::page(&b),
         ("travel", None) => travel::page(&b),
+        ("ticket", None) => ticket::page(&b),
+        ("state_tickets", None) => ticket::states(&b),
         ("avalanche", None) => avalanche::page(&b),
         _ => None,
     }?;
