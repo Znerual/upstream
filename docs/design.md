@@ -548,7 +548,8 @@ then 19-22):
     the join with the hourly electricity balance, and new reference campaigns with the model on.
     Supply chains (2026-12-25, `docs/research/supply-chains.md`, validation 2026-12-25-02 to -04): the trade between the states is checked against two published tables and kept
     (switch `split.trade_prior`); imports by product and group of partners can be closed in the solver, seeded closures are built and off (`foreign.events`); a synthetic network of
-    1,233 large firms follows the failure of a named firm, off (`chains.enabled`), because its effect rests on an unmeasured share. No open source names supplier links of Austrian firms.
+    1,233 large firms follows the failure of a named firm. It is on for Austria since 2026-12-26 by decision of the owner (`firm_network`, validation 2026-12-25-09 and 2026-12-26-22), with the capacity
+    bound and the rated inputs and materials stocks of the solver. It is illustrative, not calibrated: its effect rests on unmeasured shares, and no open source names supplier links of Austrian firms.
 
 27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
     measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves

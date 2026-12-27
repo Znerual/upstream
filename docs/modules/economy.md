@@ -26,8 +26,8 @@ A new run has the model when all three hold:
 
 **What the default turns on**: all eleven couplings of section 8, that is GDP, losses in the supply chains, firms, industrial water, electricity, the levy, the costs of the water fund and of the
 player's works, prices, migration and employment, with the trend of the Ageing Report and crises. This is the configuration "economy" of the campaigns of the validation entries 2026-12-23-19 and 2026-12-25-01, with the irrigated farming of entry
-2026-12-25-20. `electricity` changes nothing without the hourly balance. **Off** stay the hourly balance, outages, the share market, the news, `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `chains.capacity_bound`, `foreign.events`,
-`shocks.stock_by_product`, `shocks.stock_by_materials` and `shocks.critical_by_rating` (test `the_default_is_the_measured_configuration`).
+2026-12-25-20. `electricity` changes nothing without the hourly balance. Since entry 2026-12-26-22 (evidence: 2026-12-25-09) the default also holds the firm network (`firm_network = true`: `chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `chains.capacity_bound`) and the two tables of the solver,
+`shocks.critical_by_rating` and `shocks.stock_by_materials`. **Off** stay the hourly balance, outages, the share market, the news, `foreign.events` and `shocks.stock_by_product` (test `the_default_is_the_measured_configuration`).
 
 **Saves** keep what they were made with: section 8, "Save".
 
@@ -39,7 +39,7 @@ player's works, prices, migration and employment, with the trend of the Ageing R
    existing package in less than a minute. `[sources] economy` in `region.toml` also gives it to the packages of the catchments. The flood record stays valid, its key leaves `economy/` out.
 
 **Firm network.** `firm_network = true` in the same file of the region turns on the synthetic links between firms (section 6b) as one
-set: `chains.enabled`, `chains.share_by_link`, `chains.slow_links` and `chains.capacity_bound`. It is off, it needs the model, and it is illustrative, not
+set: `chains.enabled`, `chains.share_by_link`, `chains.slow_links` and `chains.capacity_bound`. It is on for Austria (entry 2026-12-26-22), it needs the model, and it is illustrative, not
 calibrated. The rules of the solver (`shocks.critical_by_rating`, `shocks.stock_by_materials`, `shocks.stock_by_product`) are not part of it; a `[replace]` table of the region sets them.
 
 | Table | Content | Made by |
@@ -190,9 +190,9 @@ part of what is missing, stocks, and a slow change of suppliers. The equations a
 - Stocks by product (`shocks.stock_by_product`, off): the inputs of an industry are held for the days of `shocks.stock_days_by_product`, stocks over turnover by division from the Annual Business Survey of the United Kingdom (the
   measure of Pichler et al. 2022), 0.4 to 57 days. A stock below one week counts as one week: the solver steps in weeks and an industry makes at most what its stock holds at the start of a week, so less would stop it
   with every delivery on time. That was 97 % of the 300-fold growth of the losses of entry 2026-12-25-06; the rest is the next two rules (entry 2026-12-25-09).
-- Rated inputs (`shocks.critical_by_rating`, off): a good or energy above `critical_share` stops an industry only where `shocks.input_ratings` rates it critical (ratings of IHS Markit analysts for Pichler et al. 2022, Zenodo 7113762,
+- Rated inputs (`shocks.critical_by_rating`, on): a good or energy above `critical_share` stops an industry only where `shocks.input_ratings` rates it critical (ratings of IHS Markit analysts for Pichler et al. 2022, Zenodo 7113762,
   CC BY 4.0; `critical_rating` 0.5 adds the inputs rated important). An industry without ratings keeps the share alone.
-- Materials stocks (`shocks.stock_by_materials`, off): a manufacturing industry holds its inputs for the days of `shocks.materials_days_by_product`, inventories of materials over the cost of materials in the Annual Survey of Manufactures of
+- Materials stocks (`shocks.stock_by_materials`, on): a manufacturing industry holds its inputs for the days of `shocks.materials_days_by_product`, inventories of materials over the cost of materials in the Annual Survey of Manufactures of
   the United States, 2018 and 2019: 8 days (C19) to 67 days (C21). It goes before `stock_days_by_product`, whose figures include finished goods. `shocks.stock_days` (30 days) is the figure of all manufacturing (27 to 34 days, 2018 to 2021).
 - Goods can be stored (30 days), services cannot; electricity (`D`) and water (`E36`) stop their users in the same week. Users cover a shortage below the spare capacity by saving.
 - Stocks and orders carry over to the next season until everything is within 0.1 % of normal.
@@ -398,24 +398,24 @@ A **synthetic** network of the large firms, drawn from the seed of the campaign;
 - **A failure** (`Network::expand`): the failed firm becomes a state of its own with its part of the cell, its customers likewise; the customers buy the share of the link from it and all others what is left of its sales. Every sum
   of the regional table stays, so with nobody closed the solver loses nothing. `shock.rs` then runs on the larger table with all its rules, and `Expansion::collapse` adds the result up to the cells: cause `FIRM` for the firm's
   own closed capacity, `Loss::firms` for the deliveries that its customers miss ("Of these, from the failed firm ..." on the page Why).
-- **In the campaign** (`chains.enabled`, off): a named firm that fails in the firm layer is closed by `1 - takeover_share`, opens with `recovery_per_quarter` and is followed while `least_closure` of it is closed; at most
+- **In the campaign** (`chains.enabled`, on with the firm network): a named firm that fails in the firm layer is closed by `1 - takeover_share`, opens with `recovery_per_quarter` and is followed while `least_closure` of it is closed; at most
   `firms_at_once` firms, one per product. Its own lost output stays with the firm layer. Without a failed named firm the solver of the cells runs, to the last bit.
 - **For a stock market**: `Model::network(seed)`, `Network::sales(node)` and `purchases(node)` (counterparts with million EUR a year), `chains::failure` (loss by cell and cause of a closure of a firm, and the share of a season that every
   customer loses), `Model::node_name`. The switch `firms.names = "generated"` covers the named firms here as everywhere.
 - **Result**: with the stocks and the change of suppliers of the solver the failure of a firm costs what the same closure of its cell costs while its customers buy less than about four fifths of an input from it; above that the loss
-  rises steeply (factor 1.3 at 0.85, 3.5 at 1.0; Diem et al. 2024 find 1.24). The share is not measured, so the coupling is off.
-- **Speed of the links** (`chains.slow_links`, off): the customers with a link to the failed firm move orders away from it at `chains.link_change_per_week` (0.0122: half of the supply links between firms are gone after 13 months,
+  rises steeply (factor 1.3 at 0.85, 3.5 at 1.0; Diem et al. 2024 find 1.24). The share is not measured; the coupling is on all the same by the decision of the owner (entry 2026-12-26-22).
+- **Speed of the links** (`chains.slow_links`, on with the firm network): the customers with a link to the failed firm move orders away from it at `chains.link_change_per_week` (0.0122: half of the supply links between firms are gone after 13 months,
   Reisch et al. 2026) and not at `shocks.supplier_change_per_week`; all other buyers and the return to a supplier keep the speed of the states (`Baseline::change`, empty on the table of the states). Result (entry 2026-12-25-05):
   the factor stays 0.99 up to a share of 0.65 at every speed; the steep rise only moves from a share of about 0.8 to about 0.7 (1.09 at 0.7, 1.43 at 0.75, 2.20 at 0.85). Its place is set by the stock of the input
-  (`shocks.stock_days`): with 15 days it lies below a share of 0.5, with 60 days above 0.95. A single share and a single stock for all links make the result a step, so both switches stay off.
-- **Shares by link** (`chains.share_by_link`, off): every link draws its share from a beta distribution with the median 0.028 and the mean 0.22 of the share of a supplier in its buyer's purchases from the supplier's sector
+  (`shocks.stock_days`): with 15 days it lies below a share of 0.5, with 60 days above 0.95. A single share and a single stock for all links make the result a step; with shares by link (below) it is smooth.
+- **Shares by link** (`chains.share_by_link`, on with the firm network): every link draws its share from a beta distribution with the median 0.028 and the mean 0.22 of the share of a supplier in its buyer's purchases from the supplier's sector
   (`chains.share_alpha`, `share_beta`; Dhyne, Kikkawa and Magerman 2022, Belgium). On the table of a failure the customers of a state are followed in `chains.share_classes` groups by share. Result (entry 2026-12-25-06, seeds 1 to
   5): the factor is a smooth function of the mean share; at the published values the 40 largest firms cost 1.10 to 1.18 times the same closure of their cells in sum (1.15 to 1.25 with `slow_links`), 1.21 (1.34) in the mean
   of the firms, 1.01 to 1.06 for the median firm and up to 6.6 for single ones. Diem et al. (2024) find 1.24, which was not used. The factor still moves with `shocks.stock_days`: 1.4 at 20 days, 1.0 at 45.
-- **As one set** (`firm_network = true` in the table of the region, section 1): `enabled`, `share_by_link` and `slow_links`. In twelve campaigns of Austria to 2100 (entry 2026-12-25-07) the set changes almost nothing:
+- **As one set** (`firm_network = true` in the table of the region, section 1): `enabled`, `share_by_link`, `slow_links` and `capacity_bound`. Without the capacity bound, in twelve campaigns of Austria to 2100 (entry 2026-12-25-07) the set changes almost nothing:
   a failed firm is closed by 0.3 in the solver, and with stocks of 30 days none of the 40 largest firms then lets a customer miss deliveries in twelve seasons, on any of three seeds. `takeover_share` (0.7) is game design, so
   the takeover at once is what removes the effect, not a measurement.
-- **Capacity bound** (`chains.capacity_bound`, off): a failed named firm is either continued or closed as a whole (`chains::liquidated`, a draw by campaign, firm and generation; `1 - takeover_share` of the failures close). A continued
+- **Capacity bound** (`chains.capacity_bound`, on with the firm network): a failed named firm is either continued or closed as a whole (`chains::liquidated`, a draw by campaign, firm and generation; `1 - takeover_share` of the failures close). A continued
   firm closes nothing in the solver. A closed one opens again at `recovery_per_quarter`, and its competitors take over what `shocks.spare_capacity` and the speed of the links allow. The firm layer books the same case (`Firms::step_with`): the group of a closed firm loses the value added of the firm (`Firms::named_value`), the group of a continued one
   nothing; the failures of the sample keep the mean `1 - takeover_share`. The solver leaves the closed capacity of the firm itself out and adds what its customers lose and its competitors take over. With a firm closed as a whole 22 to 25 of the 40 largest firms let customers miss deliveries, and the country loses 4.8 to 4.9 times the value added of the firm in a season
   over three years (1.16 with the closure by 0.3), at most 0.19 % of the value added of a year in the first year (example, section "A failure followed for twelve seasons"). The share that closes is not calibrated: about three
@@ -562,7 +562,7 @@ Every value is in `regions/common/economy2.toml` with its status (`measured`, `p
 - Named real firms can fail in the simulation, for example Österreichische Post in 2068 in a campaign with seed 1. The interface marks every real name "(simulated)" and gives no reason for the failure, but the sentence still names a real company. This belongs to flag 26 of
   `CREDITS.md`: before a public release the owner decides between real and generated names (`firms.names = "generated"`).
 - A closure of imports hits every user of the product alike and after the stocks at once; the record of 2021 (vehicles down, electronics up) is not reproduced, and the size and frequency of closures are not estimated (section 3c). Imports for final demand do not fall with a closure. The partner shares of imports and exports are those of the country in every state.
-- Firm-to-firm links are synthetic and off (section 6b): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths, and with a change of suppliers as slow as the turnover of links between firms above about two thirds (`chains.slow_links`, off). The time a firm needs to replace a failed supplier has no reviewed source, and the stock of an input is one value for all goods: stocks by industry exist (`shocks.stock_by_product`) but cannot be used without knowing which inputs stop an industry, and with shares by link the factor of a single failure runs from 1.4 to 1.0 between 20 and 45 days of stock. One failed firm per product is followed.
+- Firm-to-firm links are synthetic (section 6b; on for Austria since entry 2026-12-26-22): no open source holds supplier links of Austrian firms, and the share of an input that a firm buys from one supplier, on which the effect of a single failure depends, is not measured. A table by sector understates that effect (Diem et al. 2022, 2024); the solver with stocks and a change of suppliers shows it only above a share of about four fifths, and with a change of suppliers as slow as the turnover of links between firms above about two thirds (`chains.slow_links`). The time a firm needs to replace a failed supplier has no reviewed source, and the stock of an input is one value for all goods: stocks by industry exist (`shocks.stock_by_product`) but cannot be used without knowing which inputs stop an industry, and with shares by link the factor of a single failure runs from 1.4 to 1.0 between 20 and 45 days of stock. One failed firm per product is followed.
 
 ## 11. Decisions of 2026-12-23 and phase 2
 
