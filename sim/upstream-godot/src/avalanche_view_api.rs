@@ -208,6 +208,18 @@ impl UpstreamActions {
             .unwrap_or_default()
     }
 
+    /// Regions near the limit between the levels 2 and 3 on a day of the last season (from 0), shown as "2 to 3": 1, else 0. Empty in a loaded game until
+    /// the next season, because a save does not hold it.
+    #[func]
+    fn avalanche_between(&self, day: i64) -> PackedByteArray {
+        let day = usize::try_from(day).unwrap_or(usize::MAX);
+        self.avalanche_view(|_, a| {
+            Some(a?.between.get(day)?.iter().map(|b| u8::from(*b)).collect())
+        })
+        .flatten()
+        .unwrap_or_default()
+    }
+
     /// Level of a region on every day of the last season.
     #[func]
     fn avalanche_region_levels(&self, region: i64) -> PackedByteArray {

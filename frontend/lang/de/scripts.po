@@ -1824,6 +1824,26 @@ msgid "In the winter 2024/25, also never used before, the level was the same on 
 msgstr "Im Winter 2024/25, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein, und 41 der 87 Tage mit Stufe 4 wurden gefunden. Stufe 3 oder 4 kam etwa doppelt so oft vor wie in den amtlichen Lageberichten, an 21,0 % der Tage der Regionen gegenüber 10,7 %. Das ist eine bekannte Grenze der Simulation."
 
 #: frontend/scripts/danger_panel.gd
+msgid "In the winter 2025/26, also never used before, the level was the same on about 58 % of the days of the regions. Level 3 or 4 came on 23.7 % of them, against 25.0 % in the official bulletins, and only 158 of the 529 days at level 4 were found."
+msgstr "Im Winter 2025/26, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein. Stufe 3 oder 4 kam an 23,7 % dieser Tage vor, in den amtlichen Lageberichten an 25,0 %, und nur 158 der 529 Tage mit Stufe 4 wurden gefunden."
+
+#: frontend/scripts/danger_panel.gd
+msgid "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winter 2025/26 the official bulletins had level 2 on 54 % of these days, level 3 on 32 % and another level on 14 %. The days without this mark can be wrong as well."
+msgstr "2 bis 3 steht dort, wo die Simulation nahe an der Grenze zwischen den Stufen 2 und 3 liegt und sie nicht gut unterscheiden kann. Im Winter 2025/26 hatten die amtlichen Lageberichte an 54 % dieser Tage Stufe 2, an 32 % Stufe 3 und an 14 % eine andere Stufe. Auch Tage ohne dieses Zeichen können falsch sein."
+
+#: frontend/scripts/danger_panel.gd
+msgid "Moderate to considerable danger"
+msgstr "Mäßige bis erhebliche Gefahr"
+
+#: frontend/scripts/danger_panel.gd
+msgid "2 to 3, near the limit"
+msgstr "2 bis 3, nahe der Grenze"
+
+#: frontend/scripts/danger_panel.gd
+msgid "This season comes from a saved game, which does not keep the mark 2 to 3. It returns with the next season between November and April."
+msgstr "Diese Jahreszeit stammt aus einem Spielstand, der das Zeichen 2 bis 3 nicht enthält. Es kommt mit der nächsten Jahreszeit zwischen November und April zurück."
+
+#: frontend/scripts/danger_panel.gd
 msgid "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 msgstr "Nur zur Information: Die Stufe sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden. Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
@@ -1856,8 +1876,8 @@ msgid "For information only: the level closes no line and causes no damage. It m
 msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Level 4 is still shown too often: on 3.1 % of the days of the regions, against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. For 4 February 2023 the model gives level 4 to all 6 regions of Lower Austria, the bulletin to 1."
-msgstr "Stufe 4 erscheint noch zu oft: an 3,1 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Für den 4. Februar 2023 gibt das Modell allen 6 Regionen Niederösterreichs Stufe 4, der Lagebericht einer."
+msgid "From November 2021 to December 2023 level 4 came too often, on 3.1 % of the days of the regions against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. In the winter 2024/25 it came about as often as there, on 0.6 % against 0.5 %, and in the winter 2025/26 too rarely, on 1.5 % against 2.8 %."
+msgstr "Von November 2021 bis Dezember 2023 kam Stufe 4 zu oft vor, an 3,1 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Im Winter 2024/25 kam sie etwa so oft vor wie dort, an 0,6 % gegenüber 0,5 %, und im Winter 2025/26 zu selten, an 1,5 % gegenüber 2,8 %."
 
 #: frontend/scripts/danger_panel.gd
 msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
@@ -1896,8 +1916,16 @@ msgid "No danger level on this day. The simulation gives them from November to A
 msgstr "Keine Gefahrenstufe an diesem Tag. Die Simulation gibt sie von November bis April."
 
 #: frontend/scripts/danger_panel.gd
+msgid "Regions at 2 to 3, the highest of the day: %d of %d"
+msgstr "Regionen mit 2 bis 3, dem Höchsten des Tages: {1} von {2}"
+
+#: frontend/scripts/danger_panel.gd
 msgid "Regions at the highest level of the day, %d: %d of %d"
 msgstr "Regionen mit der höchsten Stufe des Tages, {1}: {2} von {3}"
+
+#: frontend/scripts/danger_panel.gd
+msgid "Regions at the highest level of the day, %d: %d of %d; at 2 to 3: %d"
+msgstr "Regionen mit der höchsten Stufe des Tages, {1}: {2} von {3}; mit 2 bis 3: {4}"
 
 #: frontend/scripts/danger_panel.gd
 msgid "A click on the map or on a name opens the bulletin of a region."
@@ -1964,8 +1992,8 @@ msgid "Liquid water in the snow"
 msgstr "Flüssiges Wasser im Schnee"
 
 #: frontend/scripts/danger_panel.gd
-msgid "%d day%s"
-msgstr "{1} {1|Tag|Tage}"
+msgid "Days at"
+msgstr "Tage mit"
 
 #: frontend/scripts/danger_panel.gd
 msgid "Day with the highest danger"
@@ -6958,6 +6986,10 @@ msgstr "{1} {1|Stunde|Stunden}"
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
 msgstr "noch {1} {1|Tag|Tage}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%d day%s"
+msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s at %.0f %%"
