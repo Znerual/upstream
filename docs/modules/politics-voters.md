@@ -228,6 +228,6 @@ Tests (`voters/tests.rs`): off by default; a campaign with the shadow equals one
 - Elections after the record come on regular dates. Turnout has no effect on the shares; switching and staying at home are not told apart.
 - Settlement groups all move alike. Age, education and the interest groups have no open data.
 - The effect of the game's news on the governing parties is an assumption. It needs the news to be on.
-- The European families stand still from mid-2023 to the end of 2023 and are simulated from then on. Asylum applications are simulated from 2026.
+- The European families are known to mid-2023 and simulated from autumn 2023 on. Asylum applications are simulated from 2026.
 - State seats ignore the constituencies. In Styria no threshold is set, because a seat in a constituency is needed there.
 - Turnout is missing for 10 state elections in the source.
