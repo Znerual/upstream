@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -414,7 +414,7 @@ The country ticket alone takes more than about 1,000 lines with its tests and th
 
 ### 12.1 What is known at this point
 
-Seen and therefore no test: all of sections 1 to 11; the regional tickets by state at the end of 2023, 2024 and 2025 (3707/AB, 6816/AB), with them Vienna's 793,644, 828,205 and 867,182 yearly passes; passes sold in 2019 in Upper Austria (10,595) and Salzburg (34,764); for Vienna 2011 to 2015 passes +100 % and passengers +8 % (Court of Audit), and from a search made for this section passengers of 906.6, 900.0, 931.2 and 939.1 million in 2012 to 2015 and passes of 582,114, 648,227 and 698,968 in 2013 to 2015. The same search said that Vienna's pass costs 467 EUR from January 2026.
+Seen and therefore no test: all of sections 1 to 11; the regional tickets by state at the end of 2023, 2024 and 2025 (3707/AB, 6816/AB), with them Vienna's 793,644, 828,205 and 867,182 yearly passes; passes sold in 2019 in Upper Austria (10,595) and Salzburg (34,764; **correction of section 15.2:** by the footnote of the table this is the end of 2020, after the reform of that year); for Vienna 2011 to 2015 passes +100 % and passengers +8 % (Court of Audit), and from a search made for this section passengers of 906.6, 900.0, 931.2 and 939.1 million in 2012 to 2015 and passes of 582,114, 648,227 and 698,968 in 2013 to 2015. The same search said that Vienna's pass costs 467 EUR from January 2026.
 **Not seen:** any number of Vienna's passes or passengers after 31 December 2025; the passes of Tyrol, Vorarlberg and Salzburg around their own reforms of 2017, 2014 and 2020, except the one of 2019 above. The reports of the states that hold them lie on disk since phase 0; nothing of them on passes is in the notes of the project, and I have not opened them. Prices and the existence of sources were collected by a second agent that was told to keep every number of holders and its direction out of its report.
 
 ### 12.2 Which case estimates and which tests
@@ -542,3 +542,337 @@ Rule: settled before the step, `n` = 3.1 % in Vienna and 0 in Vorarlberg, renewa
 ### 13.6 Limits
 
 The joint ticket of Vienna, Lower Austria and Burgenland, free tickets, and journeys between Lower Austria and Burgenland on their common ticket are left out. Each state has one curve for the full and the reduced price. The old passes keep their last price in real terms back to 1950. A state ticket takes no buyers from the national ticket. The money that a state pays for its ticket is the ordinary fares of the holders, an estimate that no published figure by state tests.
+
+## 14. Third round: diagnosis, and protocol (written before any fit, 2026-12-27)
+
+### 14.1 What went wrong
+
+**Railway travel grows too fast with the ticket (T1d).** From the runs of sections 11.1 and 8.1 of `mobility-model.md`; no new figure was needed.
+
+| 2019 to 2024, railway person-km | Points |
+|---|---|
+| Record | +12.0 to +12.8 |
+| Model without tickets | +14.3 |
+| of it trains offered (train-km +15.2 %, elasticity 0.75) | +9.7 |
+| of it people | +3.2 |
+| Ticket on top | +8.3 |
+
+1. **Trains.** The elasticity 0.75 is the mean of only three short-run estimates (Balcombe et al. 2004; Paulley et al. 2006). It is not known to be causal: trains are added where travel grows. No value for the railway that corrects for this was found. Swiss lines gave 0.40 (Infras). It makes two thirds of the growth.
+2. **After the pandemic.** Its after-effect was taken from countries whose real fares fell in the same years (Italy, Czechia, Romania, Slovakia: the fares lagged behind inflation). So it was estimated too mild. And the game itself does not know it at all.
+3. **Many new holders gain nothing on their daily trips.** Of the buyers of 2023, 49 % had a weekly, monthly or yearly ticket before (infas, chart 8). Their next ride on the daily way cost nothing already. The model lets all of them react as if each km had cost the mean fare.
+4. **Saturation is not the cause**: with 3 % of the adults holding a ticket there is none.
+
+**Size to expect** (literature up to 2024; sources in 14.6): holders' railway km that are new 20 to 30 % (survey; the Court of Audit books 25 %), so 0.4 to 0.8 bn person-km or 3 to 6 % of the railway; two synthetic controls +3 and +6 points of passengers, with intervals that nearly or fully include zero (Wallimann 2024). Germany 2023: rail trips above 30 km +30 to +34 %, but surveys disagree on new travel (4 to 15 % of the trips with the ticket); old subscribers changed little (7 % from the car, 1 % new), new ones more (26 and 10 %). Vienna and Tallinn: hardly any effect on travel. The 8.3 % of the model lie above all of the Austrian evidence.
+
+**Holders outside Vienna.** Vorarlberg +508 % for +237 %, and seven of sixteen known figures by state missed:
+
+1. **People learn slowly.** Tickets went on growing by 2 to 48 % from the end of 2023 to that of 2024 at nearly constant prices, and most went on growing in 2025 although the prices rose. The model has nearly finished the build-up after a year (43 % of the gap in a season), so it reads slow growth as a response to the price.
+2. **Few people can use it.** Public transport makes 38 % of the trips on working days in Vienna, 13 % in Vorarlberg and 6 % in Carinthia (Österreich unterwegs 2013/14). The curve lets every adult become a holder.
+3. **Vienna 2012 was more than a price.** Parking fees came in the same months, and the record cannot tell them apart.
+
+### 14.2 What is seen and what is not
+
+**Seen, and so development data:** everything in sections 1 to 13, with Vienna 2012, Vorarlberg 2014, the tickets by state 2023 to 2025 and the national ones to July 2026; railway person-km of the ten donor countries in 2019 and 2022 to 2024, of Germany in 2024 (+8.9 % on 2019, in a report of a second agent), and of Austria.
+**Not seen in this project:** passes sold after the price cuts in Geneva (December 2014), Prague (July 2015) and Graz (January 2015); users of the Deutschlandticket after its price rises of 2025 and 2026; railway person-km of all countries before 2019, and after it of those that are not donors, except Germany. They were collected by a second agent into files without read permission, or lie in tables that the programs read with a cut-off. **From general knowledge** I expect strong growth in Slovakia after 2014 and growth in Portugal, Spain and Ireland; I know no figure well enough to use it. The number of users of the Deutschlandticket is roughly known to me as "13 to 14 million".
+**The sealed files** of section 7 stay closed. A prediction for railway travel after the rises exists (U3, commit `46706d76`) and has no figure; section 14.5 says when they may be opened.
+
+### 14.3 Model: what changes
+
+**Holders.** `h*(P) = M Phi(u - ln(P / P0) / S)`, with one `S` and one speed of the build-up for the nation and all states. `M` is the share of the adults that public transport can reach: `M = min(1, K x s)`, `s` the share of public transport in the trips on all days (Österreich unterwegs: Burgenland 6.8, Carinthia 5.4, Lower Austria 10.6, Upper Austria 7.7, Salzburg 9.6, Styria 9.5, Tyrol 9.8, Vorarlberg 12.8, Vienna 35.4, Austria 14.6 %). Renewal as before: a quarter runs out in a season, and a part `join` of the gap joins; `first` in the first season of a new ticket.
+
+- **Development data**, each group with the same weight, error in the logarithm: (a) Vienna 2011 to 2013, 2014 and 2015; (b) Vorarlberg, passes for the whole state sold in 2013 and 2014; (c) national ticket, full and reduced price: means of 2022 and 2023, ends of 2023 and 2024, July 2025, November 2025 to July 2026; (d) eight rows of the states, ends of 2023, 2024 and 2025. Every ticket has its own level `u`, which carries no information on the response.
+- **Three variants:** A, `M = 1`; B, `K` fitted; C, the old form with one `S` for the nation and one for the states, `M = 1`. All with `join` and `first` fitted. **Choice:** the smallest mean error when each of the groups (a) to (d) is left out in turn (levels of the group fitted on its first figure). A difference below a tenth goes to the variant with fewer constants.
+
+**Travel.**
+
+1. **Trains and trend from other countries.** Eurostat, all countries but Austria, 2004 to 2019, differences over four years: `ln(person-km / people) - 0.47 ln(income) + 0.34 ln(real fare) = trend + E ln(train-km)`. The two elasticities are those of the game (income: mean of its markets). Two constants are fitted, `E` and `trend`; interval from resampled countries. Windows that hold an event of 14.4 are left out, and so are jumps of more than 25 % in a year in person-km or train-km (change of statistics). `E` replaces the 0.75 whatever it is. The trend enters the recorded years up to 2024 only if its interval of 90 % excludes zero, and it never goes on after 2024.
+   This is no causal value either: trains follow travel. It is an upper end, with ten times the data.
+2. **The pandemic as a recorded shock.** After-effect of the ten donors for 2020 to 2024 as in section 10.2, now less their income, their real fares and the trend, with the new `E`. Median by year, relative to 2024, enters `history.csv` as a factor on railway and other public transport. The base year stays as recorded.
+3. **Who held a pass before gains nothing on daily trips.** `switched` = 0.49 of the holders (infas). Only the others see their fare fall to zero in the daily market. On long trips all of them do. Money and km of the holders count all, as before. The same for the tickets of the states.
+4. **Seats.** The crowding of the model stays (section 11.3 shows that it is weak). No new constant: no load by line is published.
+
+### 14.4 Tests
+
+| | Test | Passed if |
+|---|---|---|
+| **V1** unseen | Geneva: yearly passes for adults sold in 2015 and in 2016 against 2014, 700 to 500 CHF | mean of the two changes between half and twice the prediction, with the right sign |
+| **V2** unseen | Prague: yearly coupons in the window published by the city against the 170,000 before, 4,750 to 3,650 CZK | the same |
+| **V3** unseen | Deutschlandticket: users of 2025 against 2024, 49 to 58 EUR | the same; if the predicted change is below 2 %, inside the predicted range |
+| V4 unseen, information | Graz: 399 to 228 EUR; two published numbers before (11,000 and 14,000) | reported against both; decides nothing |
+| V5 | known figures by state (S10): 16 values | each within 15 % |
+| V6 | known: paying holders of the nation 2024 (ends of 2023 and 2024, mean) and July 2025 | within 15 % |
+| **V7** unseen | **Travel and price, other countries.** Events below | slope of the record on the prediction between 0.5 and 2, lower end of its 90 % interval (resampled events) above zero, and the right sign in three of four events |
+| V8 | T1d as in section 10.7, with the new constants: railway 2019 to 2023 and 2019 to 2024 with the quartiles of the after-effect | contains the record, **and the middle lies within 5 points of it** (new, stricter) |
+| V9 | railway 2015 to 2019 (section 8 of `mobility-model.md`) | still passed: between half and one and a half times the record, yearly error below 0.7 points |
+| V10 | new travel among the holders' km | 20 to 40 % as before |
+| V11 | national ticket 2024 against none | inside 0 to 18 % and inside or within 2 points of the 3 to 6 % of the surveys |
+| V12 | T0 to T2 and S3 to S9 of the earlier sections | as there |
+
+**V7, events:** a country and year, not a donor in the years after 2019, whose real price index of the railway (CP0731 over all items) fell by at least 8 % in one year or 12 % in two. Read from the table of prices, before any person-km:
+
+| Before the pandemic (from the year before to the year after the fall ends) | After it (2019 to 2024) |
+|---|---|
+| Slovakia 2014 to 2016 (-16 %, free for students and pensioners); Croatia 2014 to 2017 (-20 %); Finland 2015 to 2018 (-16 %, a donor, but its years before 2019 are unseen); Czechia 2017 to 2019 (-13 %, the same); Portugal 2018 to 2019 (-6 %: below the limit, taken because the reform of the passes of April 2019 is the nearest case to a flat-rate ticket) | Ireland, Spain, Slovenia, Luxembourg, Croatia, Bulgaria, Estonia, Latvia, Portugal |
+
+Out: Greece (closed network), Hungary (no person-km), Belgium and Poland (series ends), the Netherlands and Germany after 2019 (no train-km; seen).
+**Prediction** of an event: `-1.6 ln(1 - 0.2125 (1 - r))`, `r` the real fare after over before. It is the formula of the game for a fare of 21 % of the cost, elasticity -0.34. **Record:** change of `ln person-km`, less people, less `E` times trains, less 0.47 times income, less the median of the same for the countries without an event in the same span (the ten donors after 2019).
+
+**No criterion is looser than the one that failed:** V1 to V3 as S2, V5 as S10, V8 as T1d with an addition.
+
+### 14.5 Decision
+
+- **Holders pass** with V1, V2, V3, V5 and V6. **Travel passes** with V7 to V11. V12 must hold for anything to be switched on. S1 stays open; it has no published number and no longer decides, because V1 to V3 take its place. That is decided here, before they are read.
+- Both pass: the coupling `passengers`, `tickets.enabled` and `state_tickets.enabled` go on. Holders pass and travel fails, or the reverse: all three stay off, because the ticket has no part that works without the other. The coupling alone (without tickets) may go on only if V8 without the ticket and V9 pass.
+- The model and the predictions for V1 to V4 and V7 are frozen by a commit. Then each outcome is read once.
+- **Sealed files.** After the freeze, with a prediction for the holders' railway km of 2024 and the part of them that is new, `klimaticket/infas_2025.pdf` may be opened, and `schienen-control/sc_jb2025.*` with a prediction for the railway of 2025 against 2024 (its yearly total from Eurostat is known, so this is information and no test). The German files may be opened after the prediction for V3. The others stay closed.
+
+### 14.6 Sources of this round
+
+| Source | Used for | Terms |
+|---|---|---|
+| Eurostat `rail_pa_total`, `rail_tf_trainmv`, `demo_gind`, `nama_10_pc`, `prc_hicp_aind`, 1996 to 2024 | `E`, trend, after-effect, V7 | CC BY 4.0 |
+| Österreich unterwegs 2013/14, report and annex C | reach of public transport by state | facts; no licence stated. The microdata need a signed declaration and may not be passed on: not used |
+| infas, KlimaTicket report 2023/24; Court of Audit 2025/38 | ticket held before, new travel | facts |
+| Answers 3707/AB and 6816/AB to Parliament | tickets in force | facts |
+| Balcombe et al. 2004 (TRL593); Paulley et al. 2006; Litman (VTPI); Wallimann 2024; Ariadne fact check of the Deutschlandticket 2025; VDV market research 2022; Destatis 2022; Sommer and Bieland 2018 (Vienna); Cats et al. (Tallinn) | size to expect | facts |
+| State of Upper Austria, press releases of 15 June 2022 and 20 January 2023; OÖVV, fares of 2025 and 2026 | variants, shares and prices of its ticket | facts, no licence stated |
+| Microcensus 2010 (canton of Geneva, statistical office); MiD 2023 (Germany), short report | share of public transport for V1 and V3; both from search results, not read in the document | facts |
+| Unireso reports 2014 to 2016 (Geneva); press on Prague and Graz; VDV (Deutschlandticket) | V1 to V4 | facts, terms not stated |
+
+### 14.7 Fits, two changes of the protocol, and predictions (written before any outcome of V1 to V4 and V7 is read)
+
+**Holders, the three variants of 14.3.** Error with each group left out: A 0.157, B 0.120, C 0.261. By the rule B wins. But none of the three can pass the known figures V5 and V6: A and B miss the holders of the nation by 27 to 33 % in 2026 (one `S` cannot serve a ticket at 1,000 EUR and one at 400 EUR), and B and C miss Carinthia or Upper Austria by more than 25 %.
+
+**Change 1: four more variants, tried after the protocol.** They use only development data, but they were built with the misses in sight, so V5 and V6 are weak evidence from here on: they say that the form *can* hold the figures. V1 to V3 are not touched by this.
+
+| | Difference | Error left out |
+|---|---|---|
+| D | reach, and two `S` | 0.135 |
+| E | D, with a jump at the start only where nothing was sold before | 0.143 |
+| F | D with `S` of the nation held at 2.99 (from the former spending of the buyers, section 11.2); the national holders spread over those who want a ticket of the state, instead of being the first of them | 0.123 |
+| **G** | F, and tickets are given up only while more people hold one than want one | 0.111, with change 2 **0.092** |
+
+**Change 2: price of Upper Austria.** The table held the dearest variant (695, then 550 EUR). The state published on 15 June 2022 that 68 % had bought the variant without the city zones, whose price stayed at 365 EUR, 28 % the one with Linz (621, then 495 EUR), and over 500 persons the dearest. The table now holds the mean of the variants (448.5, 407.8, 439.1 and 521.3 EUR). The change was looked for because the state missed V5 (-20 % for 2023). It is an error of the input, and with it B has 0.136. Without it G fails V5 by this one value.
+
+**Frozen: G.** `S` 2.99 for the nation and 0.493 for the states, `K` 2.825, `first` 0.498, `join` 0.163. All 16 values of V5 lie within 15 % (largest: Upper Austria 2023 -13.8 %, Carinthia 2023 +12.7 %), those of the nation within 5.5 %. `S` and `K` are not well separated: `S` 0.46 to 0.55 and `K` 2.8 to 3.4 when a group is left out.
+
+**Travel.** 216 windows of 25 countries: `E` = **0.489** [0.21, 0.75], trend -0.10 % a year [-0.76, +0.65], so no trend is used. After-effect of the pandemic on the ten donors, quartiles and median against 2019:
+
+| | 2020 | 2021 | 2022 | 2023 | 2024 |
+|---|---|---|---|---|---|
+| Median | 0.613 | 0.630 | 0.846 | 0.910 | **0.941** |
+| Quartiles | 0.571, 0.648 | 0.539, 0.656 | 0.801, 0.926 | 0.883, 0.948 | 0.918, 0.976 |
+
+In 2024 it was 0.991 without the donors' own incomes and fares.
+
+**Predictions, holders.** Reach: Geneva 0.435 (public transport 15.4 % of the trips, microcensus 2010), Prague 1 (more than 35 %), Germany 0.28 (10 %, MiD 2023), Graz 0.56 (about 20 %). Adults as in Austria.
+
+| | Prediction | Passed if the record is in |
+|---|---|---|
+| V1 Geneva, passes for adults sold | 2015 +23 %, 2016 +45 %; **mean +34 %** | +17 to +68 % |
+| V2 Prague, coupons in the window after the cut | **+52 %** | +26 to +104 % |
+| V3 Deutschlandticket, users 2025 against 2024 | **+19 %**, nearly all of it the build-up that goes on; the rise alone -0.3 % | +9.5 to +38 % |
+| V4 Graz, end of 2015 | +195 % of 11,000; +167 % of 14,000 | information |
+
+V3 is the test of the slow build-up more than of the price: the model starts empty in May 2023. I expect that it is hard to pass.
+
+**Predictions, V7** (elementary law of 14.4):
+
+| Event | Real fare | Predicted effect | | Event 2019 to 2024 | Real fare | Predicted effect |
+|---|---|---|---|---|---|---|
+| Slovakia 2014 to 2016 | -16 % | +5.7 % | | Ireland | -31 % | +11.7 % |
+| Croatia 2014 to 2017 | -19 % | +6.9 % | | Spain | -23 % | +8.5 % |
+| Finland 2015 to 2018 | -17 % | +6.1 % | | Slovenia | -45 % | +17.5 % |
+| Czechia 2017 to 2019 | -13 % | +4.6 % | | Luxembourg | -38 % | +14.5 % |
+| Portugal 2018 to 2019 | -6 % | +2.0 % | | Croatia | -20 % | +7.4 % |
+| | | | | Bulgaria | -16 % | +5.7 % |
+| | | | | Estonia | -9 % | +3.2 % |
+| | | | | Latvia | -13 % | +4.7 % |
+| | | | | Portugal | -13 % | +4.6 % |
+
+The slope is taken through zero. Programs and logs: `data/logs/mobility/ticket3/holders/` and `panel/` (not in the repository).
+
+### 14.8 Results of the unseen tests V1 to V4 and V7 (opened once, 2026-12-27, after commit `944a10cb`)
+
+`cases/outcomes.csv` (rows Geneva, Prague, Graz and Germany) and the railway person-km of the events. The other rows of that file (Tyrol, Salzburg, Carinthia, Styria, Linz, Innsbruck) were not read.
+
+| | Prediction | Record | Result |
+|---|---|---|---|
+| V1 Geneva | +34 % (2015 +23, 2016 +45) | +30 % (45,696 to 57,763 and 61,394 passes: +26, +34) | **passed** |
+| V2 Prague | +52 % | +66 % (about 170,000 to 282,223) | **passed** |
+| V3 Deutschlandticket | +19 %; at least +9.5 % needed | 13.4 M in 2024; 13.5 M in February and 14.6 M at the end of 2025: +1 to +9 % | **failed** |
+| V4 Graz, information | +195 % or +167 % | 34,000 sold: +209 % or +143 % | close |
+| V7 travel, 14 events | slope 0.5 to 2, lower end above 0, right sign in 3 of 4 | slope 1.22, 90 % interval [0.05, 2.26], right sign in 11 of 14 | **passed**, only just |
+
+**V1, V2 and V4.** One curve with one spread, fitted to Vienna, Vorarlberg and the states of today, meets three foreign cities within a fifth of the growth or better. The first year is a little too slow (Prague, Geneva 2015), the second in Geneva too fast.
+**V3.** The rise in price did little, as predicted. What fails is the build-up of a ticket for a whole country: Germany had more than 13 million users within its second year. The likely reason is that many held a subscription before and were moved over; no figure for it was read. The model lets the ticket go on growing by a fifth in its second year.
+**V7** is weak evidence. The events scatter by some 25 % around the prediction, which is many times the effect looked for.
+
+### 14.9 Results of the tests in the game model, V5, V6 and V8 to V12
+
+Model with the frozen constants in Rust, branch `game/ticket-travel-3-model` (examples `economy2_passengers tickets|history|counterfactual` and `economy2_state_tickets`; log `data/logs/mobility/ticket3/v8_v12.log`). No constant was changed after the freeze.
+
+| | Result | |
+|---|---|---|
+| V5 known figures by state | largest miss Upper Austria 2023 -13.9 %, Carinthia 2023 +12.8 % | **passed**, in sample, with change 2 |
+| V6 holders of the nation | within 5.5 % (section 14.7) | **passed**, in sample |
+| V8 railway 2019 to 2023 | +7.1 % [+3.9, +11.5], record +9.0 to +9.9 % | **passed** |
+| V8 railway 2019 to 2024 | **+12.9 %** [+10.1, +17.1], record +12.0 to +12.8 %; second model +21 % in the middle | **passed** |
+| V9 railway 2015 to 2019 | +7.5 %, record +11.6 %: 0.96 points a year too low, 0.7 allowed | **failed** (the second model passed with +8.8 %) |
+| V10 new travel among the holders' km | 25 % | **passed** |
+| V11 national ticket of 2024 against none | +8.5 %; at most +8.0 % allowed | **failed** |
+| V12 T1a, T1b, T1c, T2a to T2e, S3, S5, S7 to S9 | as before | **passed** |
+| V12 S6, no double counting | passed when run to 2040; the check of 2030 comes too early for the slower build-up, and its formula follows the new rule for the national holders | passed, with a changed check |
+
+The railway of 2008 to 2015 is also worse: +12.4 against +18.0 % (second model +13.9 %). Counterfactual with the new constants: effect of all tickets on the railway in 2024 +7.1 % [-5.1, +20.1]. It still contains zero.
+
+### 14.10 Verdict
+
+- **Holders fail** by V3. **Travel fails** by V9 and V11. By 14.5 **the coupling `passengers` and both kinds of tickets stay off**, and the model of the game stays as it was. The third model is parked on its branch. So is the corrected price of Upper Austria, because the figures of section 13 rest on the old table.
+- **What is better understood:** the growth after 2019 is explained once the pandemic is taken against incomes and fares and the trains count less. The response to the price carries over between cities. The reach of public transport and slow learning explain why Vorarlberg and Carinthia are not Vienna.
+- **What stands in the way:**
+  1. The weaker effect of the trains that fits 2019 to 2024 is too weak for 2008 to 2019. The interval of `E`, 0.21 to 0.75, holds both. The other countries cannot settle it.
+  2. The effect of the ticket lies at the upper edge. The constants `c` (km of the holders) are still those of the second model; they were fitted when every holder gained on the daily way. They were not refitted, because the protocol did not name them.
+  3. The start of a ticket for a whole country depends on how many subscribers are moved over. The model has one start for all, taken from Austria.
+- **For a fourth round:** fit `c` anew under the rule of point 3 of 14.3 (development data: infas 2023); give the start of a national ticket a part that is moved over; choose `E` on the Austrian years 2004 to 2015 together with the panel. Unread and still usable for the holders: Tyrol 2017, Salzburg 2020 and 2022, Carinthia 2022, Styria 2022, Linz 2013, Innsbruck 2015. For the travel no unread case is left except the railway of 2025 and later; the panel of V7 is spent.
+- **Sealed files of section 7:** none was opened. The two files that 14.5 allows were not needed.
+
+## 15. Fourth round: protocol (written before any fit, 2026-12-27)
+
+### 15.1 What went wrong, from figures already known
+
+1. **Subscribers who move over do not explain Germany.** Section 14.8 took them for the likely reason. But 45 to 50 % of the first users of the Deutschlandticket held a subscription before (VDV, 2023 and 2024), and in Austria 49 % of the buyers of 2023 and 55 % of those of 2021 held a pass (infas, chart 8). The fitted start of 0.498 already *is* this group. What differs is the contract: the German ticket is bought by the month and can be given up every month, the Austrian one is paid for a year.
+2. **States without a pass of their own started from the wrong place.** Upper Austria and Styria began from a computed sum of all zones (2,340 and 2,398 EUR) that hardly anybody paid, so from almost no holders. In fact 10,595 and about 10,000 people held passes for a route or some zones and moved over.
+3. **The new travel of the holders is too large on the railway.** V10 counted railway and buses together (25 %). On the railway alone it is about a third, because on long trips every holder gains the whole fare. The Court of Audit books 729 of 2,915 million person-km in 2023 as new (25 %) and 429 of 2,144 in 2022 (20 %; report 2025/38, table 2).
+4. **The test on 2008 to 2019 was run with too little growth put in.** The program gave every state the people of the country and set the jobs equal to the people. From 2015 to 2019 the jobs grew by 6.0 % and the people by 2.7 %; from 2008 to 2015 Vienna grew by twice the rate of the country. The game itself has people and jobs by state. This is a fault of the test, not of the model, and it was found by reading the program, before a run.
+5. **The trains cannot settle 2008 to 2015:** train-km grew by 6 % only, so a change of `E` by 0.26 moves the railway by 1.5 points.
+
+### 15.2 What is seen and what is not
+
+| Case | Seen | Not seen |
+|---|---|---|
+| Linz 2013 | price 385 to 285 EUR for residents; 5,413 residents with a yearly pass before; all kinds of passes at the end of 2012 | every count after July 2013 |
+| Innsbruck 2015 | price 462 to 330 EUR; 6,000 adults with a pass two weeks after, about 1,000 of them new | every later count |
+| Salzburg 2022 | tickets at the ends of 2023 to 2025 (they set the level); 34,764 passes at the **end of 2020** (section 12.1 wrongly says 2019), so **the reform of 2020 is spent**; and, read in this round, the sentence of the Court of Audit that more tickets were sold than forecast | any count of 2021 and 2022 |
+| Carinthia 2022, Styria 2022 | ends of 2023 to 2025; 1,200 and 10,000 passes that moved over | any count of 2022 |
+| Tyrol 2017 | **spent in this round:** the address of a source, in the list of inputs, holds the result (from 92,700 to 135,000, "over 45 %") | reported, decides nothing |
+| **Berlin, social ticket 2023** (new) | 27.50 to 9 EUR a month from January 2023; sold 1,252,872 in 2022 (2.15 million in 2019); 503,000 adults entitled | sales from January 2023 on |
+| Madrid, youth pass 2015 (new) | prices, sales before | sales after; the age limit changed too, so it decides nothing |
+
+Berlin's 29-euro subscription of 2022 is left out: the published figure is not a count. Other cities had no count before in an open primary source; the list of what was examined is in `data/logs/mobility/ticket4/cases/`.
+
+**The railway from 2025 on is a weak test.** The yearly total of 2025 was written into `mobility.md` in phase 0. I have not read it in this round, but the project cannot call it unseen. **Two sealed files are copies of documents that were read before the sealing or in round 3** (same size to the byte): `infas_2025.pdf` is the report on 2023/24, `pik_dticket.*` the fact check of Ariadne. They hold nothing unseen.
+
+### 15.3 Model: one form, no variants
+
+**Holders.** `h* = M Phi(u - ln(P / P0) / S)`, `M = min(1, K s)`, renewal and the spread of the national holders as in variant G of section 14.7.
+
+- **Start.** National ticket: 49 % of the long-run holders move over in the first season (infas; measured, no longer fitted). State tickets: the counted passes before the law move over, column `old_k` (Carinthia 1.2, Upper Austria 10.6, Salzburg 34.8, Styria 10.0 thousand); without a count, those who want the old pass for the whole state; Lower Austria and Burgenland, without either, 49 % as the nation. After a repeal the old passes come back.
+- **A ticket sold by the month** gives three occasions to join in a season: `join_m = 1 - (1 - join)^3`. No constant of its own. The game sells tickets by the year and does not use it; it serves Germany (known) and Berlin (unseen).
+- **Shares of public transport, now read in the documents:** Geneva 18 % (microcensus 2015), Germany 11 % (MiD 2023), Prague 42 % (yearbook of transport 2016, working days), Graz 19.8 % (2013), Linz 20.7 % (2012, working days), Innsbruck 16 % (2011, working days), Berlin 27 % (2018, Senate).
+- **Upper Austria keeps a mean price, now with a record:** 68, 28 and 2.5 % (without cities, with Linz, all) in June 2022 and 52, 37 and 9 % on 1 October 2024. Weights fixed at the mean of the two dates.
+- **Fitted: `S` of the states, `K`, `join`.** Five groups with the same weight: (a) to (d) of section 14.3 and (e) Geneva, Prague and Graz, which are known now. `S` of the nation stays 2.99.
+
+**Travel of the holders.** `c` of the daily and of the long market, and the part of the long travel without a gain (`switched`, second value), from three figures of 2023: 11,959 railway km a holder (2,915 million over 243,754), 70 % of it long, 25 % of it new. Exactly determined. Check, not fitted: 12,243 km and 20 % in 2022.
+
+**Trains.** One value of `E` for all years: the minimum of `((E - 0.489) / 0.164)^2` (25 countries, section 14.7) plus `(yearly error / 0.7 points)^2` of the Austrian railway in 2004 to 2007 and 2008 to 2015, with people and jobs by state. 2015 to 2019 and 2019 to 2024 do not enter. The after-effect of the pandemic is computed again with this `E` (14.3, point 2).
+
+### 15.4 Tests
+
+| | Test | Passed if |
+|---|---|---|
+| **H1 to H6** unseen | Linz, Innsbruck, Salzburg, Carinthia, Styria, Berlin: change against the count before | between half and twice the predicted change, right sign |
+| **H7** unseen | mean of the absolute `ln(record / predicted change)` over H1 to H6 | at most 0.35 (a factor of 1.4; new) |
+| H8 | known: the 16 values by state (V5), the nation (V6), Geneva and Prague (V1, V2) | as in section 14.4 |
+| H9 | known: Deutschlandticket 2025 against 2024, with the rule for monthly tickets | half to twice of +5 % (middle of the record of +1 to +9 %) |
+| **R1** weak | railway person-km 2025 against 2024 | within 2 points (as T1b) |
+| R2 | known: railway 2008 to 2015 and 2015 to 2019 | V9 for both |
+| R3 | known: 2019 to 2023 and 2019 to 2024 | V8 |
+| R4 | known: new travel among the holders' km; national ticket of 2024 against none | V10; V11, **at most +8.0 %** |
+| R5 | known: slope of the 14 events abroad with the new `E` | V7 |
+| R6 | T0 to T2, S3 to S9 | as before |
+
+**Bound of R4, restated and not moved:** 3 to 6 % of the railway, with 2 points of room. Sources: 0.43 and 0.73 bn new person-km in 2022 and 2023 (Court of Audit 2025/38, table 2), which is 3.6 and 5.5 % of the railway without them; up to 30 % of the holders' trips (infas); +3.3 and +6.8 points in two synthetic controls (Wallimann 2024). Since the new part is fitted to the first source, R4 checks the size in 2024 and is no independent proof.
+
+**Which count decides.** Linz and Innsbruck: the first count dated nine months or more after the step with the definition of the count before; Salzburg, Carinthia and Styria: the count nearest to the end of 2022 between June 2022 and March 2023; Berlin: tickets sold in 2023. The prediction is given by season. If the definition does not fit, the case is open. **Holders are decided only if four of the six cases are.** Every other count of the cases is reported.
+
+**Trains by line.** Diagnosis only, no third rule: there is no count left that has not shaped a rule.
+
+### 15.5 Decision
+
+- **Holders** pass with H1 to H8. H9 is a condition for saying that the monthly rule holds; the game does not use it. **Travel** passes with R1 to R5. R6 must hold for anything.
+- All pass: `passengers`, `tickets.enabled` and `state_tickets.enabled` go on (decision of the coordinator). Travel passes and only cases of cities and states fail while V6 holds: the national ticket may go on alone. Travel fails: all stay off.
+- No variant after this commit. If one is needed, an amendment is committed before any outcome is read. Constants and predictions are frozen by a commit; then each outcome is read once.
+- Sealed files to be opened after the freeze: `eurostat/rail_pa_total.csv` and `schienen-control/sc_jb2025.txt` for R1. The others stay closed.
+
+### 15.6 First fits, and amendment 1 (written before it is run and before any unseen outcome is read)
+
+**Holders** (15.3, no change): `S` of the states 0.453, `K` 2.489, `join` 0.151, start 0.49. Mean error with a group left out 0.080 (variant G of round 3: 0.092, on four groups).
+
+**Trains** (15.3, no change): `E` = 0.488 [0.335, 0.638], so the value of round 3 stays. With people and jobs by state the railway grows by 9.4 % from 2004 to 2007 (record 8.3), 12.9 % from 2008 to 2015 (18.0; 0.64 points a year too low, inside the limit) and **8.1 % from 2015 to 2019 (11.6; 0.80 points a year too low, limit 0.7: R2 would fail).**
+
+**Amendment 1: a commuter for every job.** The search for the reason led to the growth of the way to work, `(people_a people_b jobs_a jobs_b)^0.25`. If the jobs of the whole country grow by 10 % and the people do not, this makes 5 % more commuters. But every job that is taken is one commuter. The form breaks a balance and is an error, whatever the test says. New form: `(jobs_a jobs_b)^0.5`; for equal growth everywhere the commuters grow with the jobs. No constant is added. `E` is fitted again by the rule of 15.3.
+
+I looked for this error because R2 missed. So **R2 is no evidence for the model any more, only a condition**; R1 is what remains for the travel. The limits do not change. If R2 still fails, the travel fails and there is no second amendment for it.
+
+### 15.7 Constants and predictions (frozen by the commit of this section, before any unseen outcome is read)
+
+**With amendment 1:** `E` = 0.476 [0.324, 0.628]; after-effect of the pandemic 0.613, 0.630, 0.846, 0.910 and 0.942 for 2020 to 2024. Railway 2004 to 2007 +9.8 % (record 8.3), 2008 to 2015 +12.9 % (18.0; 0.63 points a year too low), **2015 to 2019 +8.5 % (11.6; 0.72 points a year too low, limit 0.7). R2 fails, by a hair, and stays failed.** By 15.6 there is no further change for it. So **the travel fails before the seals are opened**, and the unseen cases below decide only what is known about the model, not whether it goes on.
+
+**Travel of the holders:** `c` 0.897 (daily) and 1.062 (long), part of the long travel without a gain 0.164. Check, not fitted, 2022: 12,380 km a holder (12,243) and 26 % new (20 %).
+
+| Test on known data | Result | |
+|---|---|---|
+| R3 railway 2019 to 2023 and to 2024 | +6.5 % [+3.5, +11.1]; +12.3 % [+9.4, +16.3] | passed |
+| R4 new part of the holders' km (railway and other); national ticket of 2024 against none | 21 % (railway alone 25 %); **+7.5 %** (limit 8.0; round 3: 8.5) | passed |
+| R5 slope of the 14 events with the new `E` | 1.23 [0.06, 2.27], right sign in 11 | passed |
+| H8 states; nation; Geneva and Prague | largest error 12 %; 5.3 %; -2 to +10 % and -7 % | passed, in sample |
+| H9 Deutschlandticket 2025 against 2024 | **+4.6 %** (2.5 to 10 wanted; +15.6 % without the rule for monthly tickets) | passed, known |
+
+**Predictions, unseen.** Seasons count from the step on; all in change against the count before.
+
+| | Before | Prediction |
+|---|---|---|
+| H1 Linz, residents with a yearly pass | 5,413 | by season +32, +59, +82, **+102 (12 months)**, +119, +133, +145, +155 % (24 months), +171 % (30 months) |
+| H2 Innsbruck, adults with a yearly pass | 5,000 | +22, +41, +56, **+70 (12 months)**, +81, +91, +99, +106 % (24 months) |
+| H3 Salzburg, end of 2022 | 34.8 thousand | **49.8 (+43 %)**; summer 43.8, autumn 47.1 |
+| H4 Carinthia, end of 2022 | 1.2 thousand | **4.0 (+236 %)**; summer 2.9, autumn 3.5 |
+| H5 Styria, end of 2022 | 10.0 thousand | **38.8 (+288 %)**; summer 27.0, autumn 33.5 |
+| H6 Berlin, tickets sold in 2023 | 1.253 million | **3.06 million (+144 %)** |
+| R1 railway 2025 against 2024 | | **+1.5 %** (people +0.3 %, jobs 0.0 %, GDP per head +0.4 %, trains +0.3 %, recorded tickets and fares) |
+
+H6 is hard: the count of 2022 holds the summer of the 9-Euro-Ticket, and the Deutschlandticket began in May 2023.
+Programs and logs: `data/logs/mobility/ticket4/` (not in the repository).
+
+### 15.8 Results of the unseen tests (opened once, 2026-12-27, after commit `17d4eca8`)
+
+Opened: `ticket3/cases/outcomes.csv` with its documents, `ticket4/cases/outcomes.csv`, `ticket4/inputs/outcomes_chance.csv`; of the sealed files `eurostat/rail_pa_total.csv` and `schienen-control/sc_jb2025.txt`. All other sealed files stay closed.
+
+| | Count that decides (rule of 15.4) | Record | Prediction | Record over prediction | |
+|---|---|---|---|---|---|
+| H1 Linz | more than 11,600 tickets for residents, 30 October 2017 | +114 % | +201 % | 0.57 | **passed** |
+| H2 Innsbruck | over 12,000 adults with a yearly pass, 24 February 2016 | +140 % | +70 % | 2.01 | **failed**, on the limit |
+| H3 Salzburg | no count of 2022 with the definition of the 34,764 | | +43 % | | **open** |
+| H4 Carinthia | 6,000 tickets sold since the start, 11 January 2023 | +400 % | +236 % | 1.69 | **passed** |
+| H5 Styria | 18,222 tickets, September 2022 | +82 % | +235 % (autumn) | 0.35 | **failed** |
+| H6 Berlin | 2,309,880 tickets in 2023 | +84 % | +144 % | 0.59 | **passed** |
+| H7 mean of the absolute `ln` | five cases | 0.67 | | at most 0.35 | **failed** |
+| R1 railway 2025 against 2024 (weak) | Eurostat 14,842 to 14,978 million person-km; regulator +0.7 % | +0.9 % | +1.5 % | 0.6 points | **passed** |
+
+**Reported and not deciding:**
+
+- Linz, June 2018: 13,274 residents, +145 % against +204 % predicted.
+- Innsbruck counts all yearly tickets another way: 10,090 in 2015, +41 % on 2014; the prediction for the mean of 2015 is +47 %. With 5,000 adults before (6,000 two weeks after the step less about 1,000 sold) the case is uncertain by itself.
+- Salzburg by the yearly statistics of its association, another definition: 20,982 yearly passes of adults in 2021, 45,888 in 2022, 57,542 in 2023. The start was much faster than the model has it. Counted with this, H3 would have failed.
+- Styria: 18,222 in September 2022 and 83,278 at the end of 2023 can hardly be the same kind of count; the price fell by a fifth in March 2023. The case counts as failed, because the rule names it.
+- Tyrol 2017 (spent): 92,700 to 135,000 in three years. Madrid, passes for the young: 2.48 to 5.79 million a year from 2014 to 2016, with a higher age limit.
+
+**What this says.** The direction is right in all five. The size scatters by a factor of two to both sides: too slow in Innsbruck and Carinthia (and Salzburg), too fast in Linz, Styria and Berlin. The error has no common sign, so no change of one constant repairs it. Definitions of the counts, the promotion of a ticket and what else was on sale differ from place to place, and the model knows only price, reach and the count before. In-sample errors of 6 to 7 % (15.6) gave far too good a picture of that.
+
+### 15.9 Verdict
+
+- **Holders fail** by H2, H5 and H7. **Travel fails** by R2 (0.72 against 0.70 points a year from 2015 to 2019), though R1 and R3 to R5 pass. By 15.5 **the coupling `passengers` and both kinds of tickets stay off.** The national ticket cannot go on alone either, because the travel failed. The fourth model is parked on the branch `game/ticket-travel-4-model`, with all its unit tests repaired; the game keeps the second model.
+- **What is better than in round 3:** the effect of the national ticket is inside its bound (+7.5 %; 8.5 before); the Deutschlandticket is met with the rule for monthly tickets (+4.6 %); one elasticity of the trains, 0.476, serves 2004 to 2015 and 2019 to 2025; two errors were found, the half-counted commuters (15.6) and the people and jobs of the test.
+- **The railway of 2015 to 2019** grew by 3 points more than people, jobs, income, prices and trains explain. The model has no quality of the timetable (interval, connections, new trains), and 0.476 comes with a wide interval.
+- **What unseen data is left:** nothing for the holders among the cases collected so far; of the national ticket the sales after July 2026. For the travel the railway from 2026 on. A test on new cities needs new sources; candidates that were not reached: Porto and Lisbon 2019, Hesse 2017, Paris 2015.
+- **Proposal for the owner:** the size of a state's or city's first years cannot be predicted within a factor of 1.4 from price and reach alone. Either the holders are shown as a range of a factor of two, and the test asks whether the record lies in the range, or the law follows the recorded holders and only the response to a *changed* price is modelled. Both are new goals and need a decision; I did not change the goal after the result.

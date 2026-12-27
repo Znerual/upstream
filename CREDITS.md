@@ -328,6 +328,8 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Groundwater bodies of the plan of 2021 (Umweltbundesamt, `gwk-ngp`), CC BY 4.0 | validation only (`quality_groundwater_at.py`); not shipped |
 | E-Control operating statistics (`e-control`) | "none stated; please reference E-Control; offline validation only" (`econtrol_national.py`: not shipped); `hydropower_national.csv` is model output, not E-Control data |
 | Austrian Power Grid (APG), historical data on redispatching 2014 to 2022, annual and monthly press releases, report on the grid reserve 2026, system analysis, grid plan 2023 | terms of use of apg.at (read 2026-12-27): texts and images for personal, non-commercial and non-public use only, no licence for the data; single published figures quoted in `docs/modules/power.md` and as test values in `sim/upstream-godot/examples/power_regions.rs`; in no package and no table |
+| Fraunhofer ISE, energy-charts API: border flows, scheduled exchange, generation and load of Austria and Germany, 2018 to 2026 | CC BY 4.0, attribution "energy-charts.info" (read 2026-12-27) | second test of the regional grid (`docs/modules/power.md`, section 6; `docs/research/power-grid-data.md`); not shipped, the grid was not built |
+| APG redispatching 2023 to 2026 (export of transparency.apg.at) and press releases 2024 to 2026; network of OpenStreetMap through PyPSA-Eur (ODbL 1.0) | as above; ODbL | `data/research/power-grid/frozen-2026-12-27.json` (git-ignored, not published) holds weights derived from the network and constants fitted to counts of the APG record: in the repository for the check only, never in a package |
 | Statistik Austria, Energiebilanzen der Bundeslaender, years 2018 to 2023 | shares of the states for the test of the electricity grid (`pipeline/outage_tables.py years`); not shipped; terms as row 65 |
 | Statistik Austria Energiebilanz folder (`statistik-austria-energiebilanz`) | the raw file is offline; the table `energy_history.csv` is row 33 |
 | German and Czech water supply publications (`de-water-supply`, `cz-water-supply`) | "not stated; do not redistribute": cited figures only, nothing reads the folder |
@@ -349,6 +351,8 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Daily precipitation and temperature of Trentino and South Tyrol (Crespi et al. 2021, PANGAEA 924502, CC BY 4.0) | only the weather of these tests |
 | Closures of the Sustenstrasse (Baudirektion of the canton of Uri, no licence stated) | only the test of the closures; dates read, nothing ships |
 | Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
+| Norwegian road data bank NVDB (Statens vegvesen), slides on roads (type 445) and exposed sections (type 824), read 2026-12-27 | Norwegian Licence for Open Government Data (NLOD) 2.0: any purpose with attribution ("Contains data under the Norwegian licence for Open Government data (NLOD) distributed by Statens vegvesen"); only the test of works on transport lines (`docs/research/transport.md`, section 23), nothing ships |
+| Closures of state roads in Vorarlberg 2005 to 2013 (Brucker 2013, master thesis, University of Innsbruck, figure 13) | counts read from a published map, only the same test; neither map nor table ships |
 | Protection forest map, protected forests | not downloaded: the licence field is empty |
 
 ### Flags for a public release
