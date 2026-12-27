@@ -114,10 +114,15 @@ fn an_outlook_gives_ranges_from_zero_and_leaves_the_state_alone() {
     };
     let (same, cheap, none) = (at(Some(900.0)), at(Some(200.0)), at(None));
     assert_eq!(s, before);
-    // A cheaper ticket: more holders, a higher upper end, more fares lost, fuller trains, and no evidence below 365 EUR.
+    // A cheaper ticket: more holders, a higher upper end, more fares lost, fuller trains, and no evidence below the lowest recorded price (885 EUR).
     assert!(cheap.holders[0] > same.holders[0] && same.holders[0] > 0.0);
     assert!(cheap.rail_gained[1] > same.rail_gained[1] && cheap.lost_fares > same.lost_fares);
-    assert!(cheap.beyond_evidence && !same.beyond_evidence && !at(Some(365.0)).beyond_evidence);
+    assert!(
+        cheap.beyond_evidence
+            && !same.beyond_evidence
+            && !at(Some(885.0)).beyond_evidence
+            && at(Some(884.0)).beyond_evidence
+    );
     for o in [same, cheap] {
         for r in [o.rail_gained, o.car_avoided, o.rail_percent, o.car_percent] {
             assert!(r[0] == 0.0 && r[1] > 0.0, "{r:?}");

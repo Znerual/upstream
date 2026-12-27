@@ -6348,8 +6348,8 @@ msgid "The record does not prove that these tickets make people travel more: aft
 msgstr "Die Messwerte belegen nicht, dass die Menschen mit diesen Karten mehr fahren: Nach der Preissenkung von 2012 hatte Wien 1,4 % mehr Fahrgäste, als andere Ursachen erklären, doch zu den Messwerten passt alles von 2,4 % weniger bis 5,6 % mehr."
 
 #: frontend/scripts/tickets.gd
-msgid "You set a price below %.0f EUR a year. No state ever sold its ticket for much less than that in the money of its time, so these figures lie outside all evidence from Austria: read the direction, not the amount."
-msgstr "Dein Preis liegt unter {1} EUR im Jahr. Viel billiger, im Geld der jeweiligen Zeit, hat kein Bundesland seine Karte je verkauft, also liegen diese Zahlen außerhalb aller Belege aus Österreich: Sie zeigen die Richtung, nicht die Größe."
+msgid "Below %.0f EUR a year, in prices of 2020, no ticket of a state was ever sold. These figures lie outside all evidence from Austria: read the direction, not the amount."
+msgstr "Unter {1} EUR im Jahr, in Preisen von 2020, wurde noch nie eine Karte eines Bundeslandes verkauft. Diese Zahlen liegen außerhalb aller Belege aus Österreich: Sie zeigen die Richtung, nicht die Größe."
 
 #: frontend/scripts/tickets.gd
 msgid "How many people buy follows Vienna and is too strong elsewhere: for the price cut of 2014 in Vorarlberg the simulation predicted 508 % more tickets, the record shows 237 % more, and the test failed. The test on the price rise of 2026 in Vienna is still open. These tickets are an optional part of the simulation."
@@ -6372,8 +6372,8 @@ msgid "OUTSIDE EVIDENCE"
 msgstr "OHNE BELEGE"
 
 #: frontend/scripts/tickets.gd
-msgid "Below %.0f EUR a year no Austrian ticket shows what happens. These figures lie outside all evidence from Austria: read the direction, not the amount."
-msgstr "Unter {1} EUR im Jahr zeigt keine österreichische Karte, was geschieht. Diese Zahlen liegen außerhalb aller Belege aus Österreich: Sie zeigen die Richtung, nicht die Größe."
+msgid "Below %.0f EUR a year, in prices of 2020, the national ticket was never sold. These figures lie outside all evidence from Austria: read the direction, not the amount."
+msgstr "Unter {1} EUR im Jahr, in Preisen von 2020, wurde die Karte für ganz Österreich nie verkauft. Diese Zahlen liegen außerhalb aller Belege aus Österreich: Sie zeigen die Richtung, nicht die Größe."
 
 #: frontend/scripts/tickets.gd
 msgid "Railway lines with more than 60 %% of their seats taken: %d. With every seat taken: %d."

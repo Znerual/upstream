@@ -232,7 +232,7 @@ The owner gave the open questions to the coordinator, who decided:
 4. **States.** Nine policies. The joint ticket of Vienna, Lower Austria and Burgenland is left out; this is a limit of the model.
 5. **Price** in the prices of the game (2020), rising with consumer prices; the record is converted.
 6. **Categories.** One price for the player; reduced categories at 75 %; free tickets left out.
-7. **Range of the price** 0 to 2,500 EUR. Below about 365 EUR the view marks the result as outside Austrian evidence.
+7. **Range of the price** 0 to 2,500 EUR. The view marks a result as outside Austrian evidence below the lowest price of a yearly ticket in the record, in prices of 2020: for the national ticket below its own lowest recorded price (885 EUR, 2024), for a state ticket below the lowest of any state (284.8 EUR, Vienna 2025). Both are computed from `passengers/tickets.csv` and `state_tickets.csv`, whose prices are those as sold over the consumer prices of their year. (Changed later on 2026-12-27: the first version marked below a fixed 365 EUR, a price in the money of its time, which recorded state tickets undercut in prices of 2020. The mark changes, no response of the model does. Sections 11 and 12 are kept as written and name the old figure.)
 8. **Sides** (game design): households and environmentalists for it; rural people for the national and weakly against the state ticket of a city; industry neutral.
 9. **Money.** Lost fares and compensation are reported and not booked, as the passenger model does today. Never the water fund. Booking follows with the second purse.
 10. **Fuel prices of 2011 and 2022** were repaired first, in a commit of their own (section 10.1).

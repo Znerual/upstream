@@ -242,3 +242,22 @@ fn bad_ticket_rules_are_refused() {
         .contains("effect")
     );
 }
+
+#[test]
+fn no_recorded_price_of_the_national_ticket_lies_outside_the_evidence() {
+    let t = austria();
+    let from = t.evidence_from();
+    assert_eq!(from, 885.0);
+    for year in 2022..=2035 {
+        for season in 0..4 {
+            assert!(t.recorded(year, season).is_none_or(|p| p >= from));
+        }
+    }
+    let p = country_with(some_rules(), Some(t.clone()));
+    let marked = |price: f64| {
+        let r = play(&p, 1, &|_| Some(price));
+        r[0].tickets.as_ref().unwrap().beyond_evidence
+    };
+    assert!(t.record.iter().all(|s| !marked(s.2)));
+    assert!(marked(from - 1.0));
+}
