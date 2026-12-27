@@ -182,6 +182,9 @@ The only place to quote from; a change of the law or of the weather changes this
 | Regions that reach level 4 in the winter 2022/23 | 122 | 107 |
 | January to April 2024, never used before: region days with the same level | 54.9 % | |
 | January to April 2024: days at level 4 of the bulletins, and those of them that the model finds | 24 | 81 |
+| Winter 2024/25, never used before: region days with the same level | 57.8 % | |
+| Winter 2024/25: region days at level 3 or 4 | 21.0 % | 10.7 % |
+| Winter 2024/25: days at level 4 of the bulletins, and those of them that the model finds | 41 | 87 |
 
 With the package before the correction of the temperatures three rows had other values: Tyrol 3.2 %, 108 regions on 4 February 2023, 121 regions in the winter 2022/23 (all rows: validation 2026-12-26-37). `frontend/scripts/danger_window_checks.gd` reads this table, so its columns and the names of its rows stay as they are.
 
