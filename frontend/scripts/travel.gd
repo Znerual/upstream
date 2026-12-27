@@ -21,7 +21,7 @@ const LOSSES := {
 const ROWS := 5
 ## Least loss of a line worth a row, thousand hours.
 const LEAST_KH := 0.05
-const TESTS := "The figures come from a simulation. Two of its tests on the railway failed: it grew by 20 % from 2019 to 2024 against 13 % in the record, and by 17 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
+const TESTS := "The figures come from a simulation. Its railway travel grew by 8.7 % from 2015 to 2019, the record by 9.5 %. A test on 14 steps of fares abroad failed: the direction was right in 10 of them, and 11 were needed."
 const ABROAD := "Travellers from abroad are missing."
 const DRAWN := "Which rail breaks is drawn by chance and is no forecast for a line."
 const EARLY := "The years before 2024 are only a rough background: travel grows too slowly in them against the record."

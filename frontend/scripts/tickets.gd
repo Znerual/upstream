@@ -6,6 +6,8 @@ extends RefCounted
 ## The tables have one row for each ticket of the list, so another ticket needs no new layout. The tickets of the states have tables of their own,
 ## because their travel is that of railway, buses and trams inside the state, and the evidence is another one. The record does not prove an effect on
 ## travel: travel gained and saved always stand as "low to high" (`span`), never as one figure.
+## The holders say where they come from (`BASIS`): a count, the last count, a count moved by the simulation, or a range. The outlook of a ticket
+## that nobody ever counted gives every figure as a range, so the draw of the campaign shows only after the law.
 
 const Style := preload("res://scripts/style.gd")
 const TransportMap := preload("res://scripts/transport_map.gd")
@@ -25,10 +27,20 @@ const STATE_OLD := "%s, repealed by you: the old yearly pass is sold again for %
 const STATE_SCOPE := "A ticket of a state is valid only inside it. Who has the national ticket needs no other, so nobody counts twice. Travel gained and saved stand against the old yearly pass, or no pass where there was none."
 const STATE_EFFECT := "The record does not prove that these tickets make people travel more: after the price cut of 2012 Vienna had 1.4 % more passengers than other causes explain, but anything from 2.4 % less to 5.6 % more fits the record."
 const STATE_BEYOND := "Below %.0f EUR a year, in prices of 2020, no ticket of a state was ever sold. These figures lie outside all evidence from Austria: read the direction, not the amount."
-const STATE_EVIDENCE := "How many people buy follows Vienna and is too strong elsewhere: for the price cut of 2014 in Vorarlberg the simulation predicted 508 % more tickets, the record shows 237 % more, and the test failed. The test on the price rise of 2026 in Vienna is still open. These tickets are an optional part of the simulation."
+const STATE_EVIDENCE := "How the simulation reacts to a price below the record follows eight cities and states where a price was cut. The range from half to twice had one test on new figures, the free ticket for pupils in Berlin in 2019: the count was twice the prediction, just outside the range. One case is too few for a verdict. These tickets are an optional part of the simulation."
 const MONEY := "This money is only reported: no purse of the game pays or receives it."
-const EVIDENCE := "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test; but railway travel from 2019 to 2024 grows too fast in the simulation, which failed that test, so the ticket is an optional part of it."
-const FEWER := "The simulation counts about a fifth fewer holders than there were in July 2025."
+const EVIDENCE := "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test."
+const HOLDERS := "Holders are counted ones up to the last count. The simulation gives only what your own price or date changes. For a ticket that comes before its record there is no count: the simulation gives a range from half to twice its figure, and chance decides where in it the number falls."
+## By `basis` of a ticket: word in the table and explanation.
+const BASIS := {
+	"record": ["a count", "The holders were counted. Between two counts the number follows a straight line."],
+	"after": ["last count", "After the last count. Only recorded changes of the price move the number."],
+	"response": ["adjusted count", "A price or date of yours, for this ticket or the national one, differs from the record. The simulation moves the count."],
+	"range": ["a range", "No ticket was counted at this time. The number was drawn between half and twice the figure of the simulation."],
+}
+const AT_RECORD := "With the recorded price and date: %s thousand."
+const IN_RANGE := "The range: %s thousand."
+const PREVIEW_RANGE := "This ticket would come before its record. How many people buy it is known only within a factor of two, so every figure of the ticket is a range."
 const MARK := "OUTSIDE EVIDENCE"
 const BEYOND := "Below %.0f EUR a year, in prices of 2020, the national ticket was never sold. These figures lie outside all evidence from Austria: read the direction, not the amount."
 const CROWDED := "Railway lines with more than 60 %% of their seats taken: %d. With every seat taken: %d."
@@ -39,6 +51,7 @@ const TRAVEL_COLUMNS := [
 	["Price", 78, "EUR a year, prices of 2020", "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."],
 	["Passed", 58, "year", ""],
 	["Holders", 74, "thousand people", ""],
+	["Known from", 92, "", "Whether the holders were counted or come from the simulation."],
 	["Railway travel gained", 104, "million km a season", "One person who travels one km counts as one km."],
 	["Car travel saved", 104, "million km a season", "One person who travels one km counts as one km."],
 ]
@@ -53,6 +66,7 @@ const STATE_COLUMNS := [
 	["Price", 78, "EUR a year, prices of 2020", "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."],
 	["Passed", 58, "year", ""],
 	["Holders", 74, "thousand people", ""],
+	["Known from", 92, "", "Whether the holders were counted or come from the simulation."],
 	["Public transport gained", 104, "million km a season", "Railway, buses and trams inside the state. One person who travels one km counts as one km."],
 	["Car travel saved", 104, "million km a season", "One person who travels one km counts as one km."],
 ]
@@ -86,7 +100,7 @@ static func fill(economy, body: Control) -> void:
 		_beyond(body, national)
 		for t in national:
 			Style.text(body, since(t), "small", true)
-		Style.text(body, " ".join([EFFECT, EVIDENCE, FEWER]), "small", true)
+		Style.text(body, " ".join([HOLDERS, EVIDENCE, EFFECT]), "small", true)
 		Style.gap(body, Style.SPACE_1)
 		_table(economy, body, "money", "Money of the season", MONEY_COLUMNS, national, _money_cells)
 		Style.text(body, MONEY, "small", true)
@@ -163,6 +177,7 @@ static func _travel_cells(t: Dictionary) -> Array:
 		[price(t["price"]), ""],
 		[str(t["passed"]) if t.has("passed") else "-", ""],
 		[thousand(t["holders_k"] + t["reduced_k"]), "%s thousand at the full price, %s thousand at the reduced price." % [thousand(t["holders_k"]), thousand(t["reduced_k"])]],
+		_basis(t),
 		[span(t["rail_gained"], 1000.0), "%s %% of the railway travel without the ticket" % span(t["rail_percent"])],
 		[span(t["car_avoided"], 1000.0), "%s %% of the car travel without the ticket" % span(t["car_percent"])],
 	]
@@ -174,9 +189,21 @@ static func _state_cells(t: Dictionary) -> Array:
 		[price(t["before"] if old else t["price"]), "Price of the old yearly pass" if old and t["before"] >= 0.0 else ""],
 		[str(t["passed"]) if t.has("passed") else "-", when(t) if t.has("since_year") else ""],
 		[thousand(t["holders_k"]), "%s thousand more people in the state have the national ticket." % thousand(t["national_k"])],
+		_basis(t),
 		[span(t["public_gained"], 1000.0), ""],
 		[span(t["car_avoided"], 1000.0), ""],
 	]
+
+
+## Where the holders come from, with the count or the range to compare in the tooltip.
+static func _basis(t: Dictionary) -> Array:
+	var words: Array = BASIS[t["basis"]]
+	var more := ""
+	if t.has("holders_range"):
+		more = " " + IN_RANGE % span(t["holders_range"])
+	elif t["basis"] == "response" and t["recorded_k"] > 0.0:
+		more = " " + AT_RECORD % thousand(t["recorded_k"])
+	return [words[0], words[1] + more]
 
 
 static func _state_money_cells(t: Dictionary) -> Array:
@@ -237,6 +264,11 @@ static func _meur(v: float) -> String:
 ## "0 to 550": both ends with two digits, never one figure.
 static func span(ends: Dictionary, scale := 1.0) -> String:
 	return "%s to %s" % [_two_digits(scale * ends["low"]), _two_digits(scale * ends["high"])]
+
+
+## A figure of a ticket without a record at both ends of its range.
+static func _ends(d: Dictionary, key: String) -> String:
+	return span({"low": d[key] * d["spread"]["low"], "high": d[key] * d["spread"]["high"]})
 
 
 static func _two_digits(v: float) -> String:
@@ -325,24 +357,30 @@ static func preview(parent: Control, api, id: String, eur: float, text: String) 
 		body.add_child(line)
 		_mark(line)
 		Style.text(line, (STATE_BEYOND if now.has("public_gained") else BEYOND) % data["evidence_from"], "body", true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if then.has("spread"):
+		Style.text(body, PREVIEW_RANGE, "body", true).name = "RangeNote"
 	Style.text(body, " ".join([STATE_EFFECT, STATE_EVIDENCE, PREVIEW_BASIS, MONEY] if now.has("public_gained") else [EFFECT, PREVIEW_BASIS, MONEY]), "small", true)
 
 
 ## Rows of the preview: name, value now, value then, unit.
 static func rows(now: Dictionary, then: Dictionary) -> Array:
+	# The travel gained begins at zero, so the range of the holders moves its upper end only.
 	var row := func(name: String, unit: String, of: Callable) -> Array:
 		return [name, of.call(now), of.call(then), unit]
 	var money := func(key: String) -> Callable:
-		return func(d): return _meur(d[key])
+		return func(d): return _ends(d, key) if d.has("spread") else _meur(d[key])
 	# Without a ticket and its last holders there is nothing to gain; every other effect is a range.
 	var effect := func(key: String, scale: float) -> Callable:
-		return func(d): return "-" if d["price"] < 0.0 and d[key]["high"] <= 0.0 else span(d[key], scale)
+		return func(d): return "-" if d["price"] < 0.0 and d[key]["high"] <= 0.0 else span(d[key], scale * (d["spread"]["high"] if d.has("spread") else 1.0))
 	var of_price := func(d: Dictionary) -> String:
 		if d["price"] >= 0.0:
 			return price(d["price"])
 		return "%s, old pass" % price(d["before"]) if d["before"] >= 0.0 else "no ticket"
 	var persons := func(key: String) -> Callable:
 		return func(d): return thousand(d[key])
+	# Holders of the ticket itself; those of another ticket are no part of its range.
+	var holders := func(key: String) -> Callable:
+		return func(d): return _ends(d, key) if d.has("spread") else thousand(d[key])
 	var crowded := [
 		row.call("Trains with more than 60 % of the seats taken", "railway lines", func(d): return str(d["crowded"])),
 		row.call("Trains with every seat taken", "railway lines", func(d): return str(d["full"])),
@@ -350,7 +388,7 @@ static func rows(now: Dictionary, then: Dictionary) -> Array:
 	var out := [row.call("Price", "EUR a year, prices of 2020", of_price)]
 	if now.has("public_gained"):
 		return out + [
-			row.call("Holders", "thousand people", persons.call("holders_k")),
+			row.call("Holders", "thousand people", holders.call("holders_k")),
 			row.call("National ticket instead", "thousand people", persons.call("national_k")),
 			row.call("Public transport gained in the state", "million km a year", effect.call("public_gained", 1000.0)),
 			row.call("Car travel saved in the state", "million km a year", effect.call("car_avoided", 1000.0)),
@@ -359,8 +397,8 @@ static func rows(now: Dictionary, then: Dictionary) -> Array:
 			row.call("Compensation", "million EUR a year", money.call("compensation_meur")),
 		] + crowded
 	out += [
-		row.call("Holders at the full price", "thousand people", persons.call("holders_k")),
-		row.call("Holders at the reduced price", "thousand people", persons.call("reduced_k")),
+		row.call("Holders at the full price", "thousand people", holders.call("holders_k")),
+		row.call("Holders at the reduced price", "thousand people", holders.call("reduced_k")),
 	]
 	if now.has("states_k"):
 		out.append(row.call("Holders of the tickets of the states", "thousand people", persons.call("states_k")))

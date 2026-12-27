@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -876,3 +876,185 @@ Opened: `ticket3/cases/outcomes.csv` with its documents, `ticket4/cases/outcomes
 - **The railway of 2015 to 2019** grew by 3 points more than people, jobs, income, prices and trains explain. The model has no quality of the timetable (interval, connections, new trains), and 0.476 comes with a wide interval.
 - **What unseen data is left:** nothing for the holders among the cases collected so far; of the national ticket the sales after July 2026. For the travel the railway from 2026 on. A test on new cities needs new sources; candidates that were not reached: Porto and Lisbon 2019, Hesse 2017, Paris 2015.
 - **Proposal for the owner:** the size of a state's or city's first years cannot be predicted within a factor of 1.4 from price and reach alone. Either the holders are shown as a range of a factor of two, and the test asks whether the record lies in the range, or the law follows the recorded holders and only the response to a *changed* price is modelled. Both are new goals and need a decision; I did not change the goal after the result.
+
+## 16. Fifth round: protocol (written before any fit, 2026-12-27)
+
+Decided by the coordinator: holders of a recorded ticket follow the record; the model gives only the response to what the player changes; a ticket where none was recorded is shown as a range of a factor of two, and the seed draws the outcome inside it; after the record the holders follow the response from the last recorded value.
+
+### 16.1 What is known when this is written
+
+1. **The railway of 2015 to 2019 was tested against a series with a break.** The record of R2 was `rail_pa_typepas` (+11.6 %). It holds only the undertakings with detailed reporting: above 200 million person-km a year by Regulation 91/2003, article 4, and above 100 million since Regulation 2016/2032. `rail_pa_total` holds all railways, and grows by 9.5 %. The difference of the two is 605, 616, 636 and 671 million person-km in 2012 to 2015 and 476, 485, 441 and 491 in 2016 to 2019: some 0.2 bn entered the detailed series in 2016 (+5.1 against +3.2 % in that year). The panel of 25 countries behind `E` and test R1 use `rail_pa_total` already; only the Austrian record did not. That the 0.2 bn are undertakings which passed the lower threshold is an inference from dates and size; the names are not published.
+   **The right record is `rail_pa_total` for every year** (2004 to 2007 +10.8 instead of +8.3 %, 2008 to 2015 +16.8 instead of +18.0 %, 2019 to 2024 +12.0 instead of +12.8 %).
+   The fourth model gave +8.5 % for 2015 to 2019, so I can see that R2 will probably pass. **R2 is therefore a condition and no evidence**, as in amendment 1. The evidence for the baseline is test (c).
+2. **Most holder cases of rounds 3 and 4 lie within a factor of two when the holders are compared, not the change of the holders** (record over prediction for Linz 0.71, Innsbruck 1.41, Carinthia 1.49, Styria 0.54, Berlin 0.75). On the change two of these five lie outside. The range is defined on the holders, because this is what the coordinator decided and what the player reads; that is the wider of the two measures, and both are reported.
+3. The record of the price rises of 2025 and 2026 (section 11.5) is spent. It is not used for any fit here.
+
+### 16.2 Model
+
+**Record.** `R(t)`: holders by ticket and season, linear between the counts; before the first law of a state its old passes; after the last count the last value. Nation by category, without free tickets.
+
+**Response.** Two stocks with the same law: one under the law in force (`act`), one under the recorded law (`ref`). Holders `H = R x act / ref`, at most those whom public transport reaches. If the player changes nothing, `H = R` exactly. The stock moves towards
+
+`w = M Phi(Phi^-1(R / M) - ln(P / P_rec) / S)`,
+
+`P_rec` the recorded price (after the last count, the price at the last count); without the law, the old passes. A quarter of the tickets runs out in a season and is renewed by `min(1, w now / w when bought)`, and a part `join` of the gap joins: the law of round 1, whose unseen test was passed.
+
+- **Price above the record: `S` = 2.99 for every ticket.** It is the only value whose response to a rise was tested on unseen figures (U1, U2). No fit.
+- **Price below the record:** the nation 2.99, because nothing else is known for it; the states `S`, `K` and `join` fitted to the spent cases of price cuts with a count before: Vienna 2012, Vorarlberg 2014, Geneva 2014, Prague 2015, Graz 2015, Linz 2013, Innsbruck 2015, Berlin 2023; each case the same weight, error in the logarithm. One form, no variants.
+- `join` of the nation 0.427 as in round 1.
+- **A later start** and a new start after a repeal are responses: `act` begins with 49 % of `w` (nation) or with the old passes (states).
+
+**Range.** A ticket that comes into force before its recorded introduction has no record. Its holders are `F x` the model of section 15.3 (price, reach, build-up; levels from the tickets of 2024), `F = 2^x` with `x` drawn once from -1 to 1 by the seed of the campaign; never fewer than the old passes and never more than those reached. It keeps `F` as long as it is in force. The view gives both ends and never `F`.
+
+**Travel.** As in section 15, with the recorded holders. Fitted again by the rules of 15.3, unchanged: `E` with the record of 16.1; the after-effect of the pandemic; `c` and the part without a gain from the three figures of 2023. No quality of the timetable is added and no factor for a period. The share of people, jobs, income, prices, trains and new lines in the growth of 2015 to 2019 is reported.
+
+### 16.3 Tests
+
+| | Test | Passed if |
+|---|---|---|
+| **(a)** unseen | holders after an introduction or a price cut of a quarter or more, cases from new sources | the record lies between half and twice the model's holders in **at least 80 % of the cases**; at least five cases, else open |
+| (a0) calibration, spent | the same for the cases of rounds 3 and 4 | reported, 80 % |
+| **(b)** unseen | holders after a smaller change of the price of an existing pass | right sign in three of four; slope of the record on the prediction (through zero, logarithms) between 0.5 and 2; lower end of its 90 % interval (resampled cases) above zero; at least five cases, else open. This is the criterion of V7 |
+| **(c)** unseen | growth of railway person-km over five years to 2019 in countries never used for a fit | mean absolute error, every country with the same weight, at most **0.7 points a year**; at least three countries, else open |
+| (d) | railway of Austria in 2026 | prediction only; no figure exists |
+| R1 to R5 | section 15.4 | as written there, limits unchanged; the record by 16.1 |
+| R6 | T0 to T2, S3 to S9 | as before. T1c (holders) is true by construction now |
+
+**Rules for the cases, fixed before I know any.** A second agent collects them; the counts after the change lie in files without read permission.
+
+- (a) and (b): every case with an open count after the change counts, whatever its result. The count that decides is the first one nine months or more after the step with the definition of the count before; if there is none, the first with a comparable definition, marked. Reach by 15.3 (`K` times the share of public transport in the trips). A monthly ticket by the monthly rule of 15.3.
+- (a) without a pass before: the level is the mean of the levels of the nine states, at the price in Austrian purchasing power of 2020.
+- (b): the record is the change less the trend of the counts before (at least three yearly counts in up to five years), else less the growth of the people. A case whose window contains 2020 or 2021 is left out.
+- (c): elementary law of 14.3, `ln(person-km / people) = E ln(trains) + 0.47 ln(income) - 0.34 ln(real fare)`; windows of five years that do not overlap, counted back from 2019. Out: windows with a recorded change of the statistics, a line closed for months or opened for high speed, or a jump of more than 25 % in a year in the trains; and countries without one of the series. The reason is written down before the freeze.
+- A case that is dropped is named with its reason before the freeze.
+
+**Reported and not deciding:** the measure of (a) on the change; how often "nothing changes" would lie within a factor of two, because a wide range is easy to meet; the share of windows of (c) within 0.7 points; the error of (c) for a guess of growth with the people alone.
+
+### 16.4 Decision
+
+- R1 to R6, (a), (b) and (c) pass: `passengers`, `tickets.enabled` and `state_tickets.enabled` go on.
+- The nation goes on alone, with `passengers`, if R1 to R6, (a) and (c) pass and (b) fails or stays open: the response to its own price has its own unseen test (U1, U2), the states have none.
+- (c) or one of R1 to R6 fails, or (a) fails: everything stays off.
+- An open test is not a passed one.
+- Constants and predictions are frozen by a commit; then every outcome is read once. No variant after this commit without an amendment committed before an unseen outcome is read.
+
+**Trains by line: no third rule, the limit is stated.** The table in use holds the count of 2020 on nearly all lines that have one. The four misses (section 16.2 of `mobility-model.md`) could be repaired by giving a line every train that calls at both of its ends, but that is the check Z3 itself: it would then be true by construction, and nothing would be left to test the rule with. On the largest miss, Vienna to Bruck an der Leitha, the repaired rule would give 65 trains, the table has 78 and the count 80.
+
+### 16.5 First fits of the baseline: R2 passes, R5 fails (written before any unseen outcome is read)
+
+By the unchanged rule of 15.3 with the record of all railways: **`E` = 0.525** [0.373, 0.678] (0.476 with the series that has the break). After-effect of the pandemic 0.614, 0.631, 0.847, 0.909 and 0.940 for 2020 to 2024.
+
+| | Model | Record | Error, points a year |
+|---|---|---|---|
+| 2004 to 2007 | +10.1 % | +10.8 % | -0.22 |
+| 2008 to 2015 | +13.2 % | +16.8 % | -0.44 |
+| 2015 to 2019 | +8.7 % | +9.5 % | **-0.18** (limit 0.7; round 4 -0.72 against the other series) |
+
+**R5 fails by its own criterion.** The slope over the 14 events abroad is 1.21 [0.05, 2.26], inside the limits, but the sign is right in 10 of 14 events and three of four are asked for (11 of 14 with `E` below 0.5). The event that changes sides is Latvia 2019 to 2024, from +0.1 to -0.7 %. The test hangs on a tenth of a point, but the rule for `E` was committed before this was known, and the value 0.476 rests on a record with a break. So `E` stays 0.525, and there is no amendment for R5.
+
+**Consequence by 16.4: everything stays off in this round, whatever the unseen tests give.** They are run all the same, because they say whether the new form of the holders holds.
+
+### 16.6 Amendment 1: the reach of the response (written before it is run and before any unseen outcome is read)
+
+The fit of 16.2 to the eight spent cuts gives `S` 0.551, **`K` 1.643**, `join` 0.401 (error 0.13; 0.23 with a case left out). This `K` contradicts the record: in Tyrol public transport would reach 16 % of the adults and in Vorarlberg 21 %, where 19 and 24 % held a ticket at the end of 2024. The response needs `R < M`, so the form cannot be computed there.
+Change: `K` keeps the 2.489 of section 15.6, which was fitted together with the counts of the states; `S` and `join` are fitted to the eight cuts. One constant fewer, and the same reach in both laws of the game. No other value of `K` was tried.
+
+### 16.7 Freeze: results on known data and predictions for the unseen cases (no unseen outcome has been read)
+
+**Known data.** Constants: response of the states `S` 0.601, `join` 0.260, `K` 2.489; of the nation 2.99 and 0.427; `E` 0.525; `c` 0.895 and 1.057; part without a gain on long travel 0.165.
+
+| | Result | |
+|---|---|---|
+| Fit to the eight spent cuts | error in the logarithm 0.18; 0.23 with the case left out | no criterion |
+| R1 | 2025 against 2024 +1.8 %, record +0.9 % (spent) | passed |
+| R2 | section 16.5 | passed |
+| R3 | 2019 to 2023 +6.6 % [+3.5, +11.0], record +8.9; 2019 to 2024 +12.6 % [+9.9, +16.9], record +12.0 | passed |
+| R4 | national ticket +7.5 % of the railway (limit 8.0), new travel 21 % | passed |
+| R5 | 10 of 14 signs, 11 needed | **failed** |
+| R6, T2c and S8 | the effect must depend only on the time since the decision, not on the calendar | **failed as written** |
+| R6, others | T0, T1a to T1d, T2a, T2b, T2d, T2e; S3 to S7, S9 | passed |
+
+**T2c and S8 contradict the task of this round, which I overlooked in the protocol.** A ticket that follows its counts depends on the calendar, because the counts do. Two introductions before the record give the same curve; that part passes. The criteria were not rewritten: R6 counts as failed.
+S3 and S6 were adapted to the new model in the code of the test: S3 now starts from the old passes and runs to the count of 2015, S6 is bounded by the people whom public transport reaches. Their figures are therefore not the same test as in round 4.
+The spent case of Vorarlberg is weak: 5,375 and 18,281 hold only the full and the reduced price, while the state reported 41,195 state-wide passes for January to October 2014, and the source of the two figures was not found again.
+
+**Growth of the railway from 2015 to 2019, each cause alone:** people and jobs +3.5, trains +3.0, income +3.3, opened lines +0.4, fares -0.5, fuel price -1.0 %; model +8.7, record +9.5 %.
+
+**(a) Introductions and cuts of a quarter or more.** One case can be computed, five are needed: **open**.
+
+| Case | Prediction | |
+|---|---|---|
+| Berlin, pupils, free from 1 August 2019 | from 81,429 subscriptions to 176,900 on 1 May 2020 (nine months), 193,800 after twelve | range 88,500 to 241,900 at nine months; the upper end is the number of those reached |
+
+Marked: the count before holds two operators and no monthly cards (about 30,000) and no tickets for low incomes (about 64,000). Share of public transport 0.27, as for Berlin in 16.2; a free ticket is wanted by all who are reached.
+Dropped before the freeze: Paris region 2015 (price before the change missing; a single price for zones is no cut of a quarter for all); Brussels pupils 2021 (the only count is 16 days into the school year, against whole years; those entitled and the share of public transport missing); Strasbourg 2021 (the count before is only a lower bound of another definition; share of public transport missing); Porto, Lisbon, Hesse, Munich and Nuremberg pupils (no count before or no count after).
+
+(a0), spent: holders of the record over those of the model. Introductions of rounds 3 and 4: Linz 0.71, Innsbruck 1.41, Carinthia 1.49, Styria 0.54, Berlin 0.75: 5 of 5 within a factor of two; on the change 0.57, 2.01, 1.69, 0.35, 0.59: 3 of 5. These figures come from the law of round 4.
+
+**(b) Smaller changes of the price.** Three cases can be computed, five are needed: **open**.
+
+| Case | Real price | Prediction | Count that decides | Trend before |
+|---|---|---|---|---|
+| Switzerland, GA, December 2016 | +5.0 % | -2.25 % | end of 2017 | +1.7 % a year (2013 to 2015) |
+| Nuremberg, JahresAbo, January 2019 | +1.3 % | -0.5 % (mean of the year) | 2019, only comparable count | +0.8 % a year (2016 to 2018) |
+| Dresden, August 2018 | +0.4 % | -0.12 % | 2019 on the base of 2017 with the new definition, marked | +6.1 % a year (2015 to 2017) |
+
+Dropped: Basel, December 2023 (trend and level before touched by 2020 and 2021; reported only, prediction -0.4 % for 2024); Cologne 2019 (price change missing); Vienna 2026 (no open count found); Stuttgart 2019, BahnCard, Halbtax and other years of the GA (series missing or overlapping).
+Population, consumer prices and the shares of public transport of 0.13 (Switzerland, Nuremberg) and 0.20 (Basel) are entered from general knowledge, without a source. Two of the three predictions are smaller than any count can show. The set is therefore too weak to support the law even if it had five cases.
+
+**(c) Railway abroad.** Two windows remain, three countries are needed: **open**.
+
+| Window | People | Trains | Income | Real fare | Prediction |
+|---|---|---|---|---|---|
+| United Kingdom 2014 to 2019 | +3.0 | +6.4 | +7.0 | +4.4 | **+1.64 % a year** (people alone +0.60) |
+| North Macedonia 2009 to 2014 | +0.8 | -11.2 | +13.9 | +32.5 | **-1.90 % a year** (people alone +0.16) |
+
+(Causes: logarithms times 100.) Out: United Kingdom 2004 to 2009 (high-speed lines 2007 and 2009) and 2009 to 2014 (measure of the train-km changed in 2010); North Macedonia 2014 to 2019 and Turkey, all windows (trains jump by more than 25 %; high-speed lines in Turkey from general knowledge); Netherlands (trains missing 2012 to 2017); Japan, all windows (high-speed openings 2010, 2011, 2015 and 2016, closures of 2011, trains missing in 2004).
+
+**(d) Railway of Austria: 2026 against 2025 +0.9 %** (+0.7 without the Koralm line). People +0.31 % and income +0.4 % as from 2024 to 2025, my assumption; recorded prices of the tickets; fuel, other fares and train-km of 2025, because no figure for 2026 was used.
+
+Hashes (SHA-256, first 16) of the files in `data/logs/mobility/ticket5`, not in the repository: `response/law.py` 3003b369456928e7, `response/unseen.py` 29855325e25c763c, `panel/predict.py` b16f03ff6200a4b9, `cases/inputs.csv` c85197b0b580c35e, `cases/examined.csv` 435c99ab77940fd7.
+
+### 16.8 Results of the unseen cases (opened once, on 27 December 2026 after the freeze `2469e9af`)
+
+Opened in `data/logs/mobility/ticket5`: `cases/outcomes.csv`, `panel/sealed/eurostat_pkm.csv`, `panel/national/outcomes.csv`. Nothing in `data/logs/mobility/sealed` was opened in this round.
+
+**(a) open; the only case lies outside the range.** Berlin, pupils, 1 May 2020: 360,186 subscriptions of the two operators against 176,900 predicted, 2.04 times, and above the upper end of 241,900. After a year (1 August 2020) it is 1.9 times. Every pupil holds the free ticket; the model lets only 67 % be reached. A part of the rise is the definition: some 94,000 a month had other tickets of the same tariff before. The case counts as a miss.
+
+**(b) open; the direction is right in one of three cases.**
+
+| Case | Counts | Less the trend | Prediction |
+|---|---|---|---|
+| Switzerland, GA | 460,000 to 480,000 (end of 2017) | **+0.8 %** | -2.25 % |
+| Nuremberg, JahresAbo | 565,770 to 576,647 | **+1.1 %** | -0.5 % |
+| Dresden | 150,100 to 161,100 (2019) | -5.0 % | -0.1 % |
+
+Slope -0.3. The steps are small against the trends, so this says little about the law, but it does not support it. Reported only: Basel 2022 to 2024 (both cantons) +7.7 %, a recovery after the pandemic.
+
+**(c) open; one country fits, the other does not at all.**
+
+| Window | Model | Record | Error, points a year | Error with the people alone |
+|---|---|---|---|---|
+| United Kingdom 2014 to 2019 | +1.64 | +2.11 (Eurostat); +1.19 (national regulator) | -0.47 | -1.51 |
+| North Macedonia 2009 to 2014 | -1.90 | -12.39 | **+10.5** | +12.6 |
+
+Mean absolute error 5.5 against the limit of 0.7; one of two windows within 0.7. Of the six excluded windows two lie within 0.7: Turkey 2004 to 2009 (+0.71 against +0.52) and 2014 to 2019 (+6.69 against +7.27); United Kingdom 2009 to 2014 has +0.96 against +4.17. **The elementary law misses growth that comes from something other than trains, income and fares**, in both directions.
+
+### 16.9 Verdict: everything stays off
+
+| Test | Result |
+|---|---|
+| R1 to R4 | passed (R1 and R2 on data known before) |
+| R5 | **failed**, 10 of 14 signs, 11 needed |
+| R6 | **failed as written** (T2c, S8) |
+| (a0) spent | 5 of 5 within a factor of two |
+| (a) unseen | open, 1 case of 5; that case is a miss |
+| (b) unseen | open, 3 cases of 5; 1 of 3 signs |
+| (c) unseen | open, 2 countries of 3; mean error 5.5 points a year |
+| (d) | 2026 against 2025 +0.9 %, waits for the record |
+
+By 16.4 `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off. The holders that follow the record, the response and the range are built and can be switched on by hand. No constant was changed after the freeze.
+
+**What a next round needs:** a criterion for T2c and S8 that fits holders that follow counts (independent of the calendar only before the record begins); a reach that grows when a ticket is free; more openly published counts before and after (Nuremberg pupils lack one report); and a decision whether R5, which hangs on one event of 0.7 %, is worth a wider set of events.
+
+**Commuters** (amendment 1 of section 15): the growth of commuting now follows the jobs at both ends, `(jobs_a jobs_b)^0.5`, instead of the mean of people and jobs. This is an error of main's switched-off model and is corrected on this branch whatever the tests say.

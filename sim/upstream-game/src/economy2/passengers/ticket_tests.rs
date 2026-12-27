@@ -1,5 +1,6 @@
 //! The national ticket in the small country of [`super::tests`], and its rules against the sales they were fitted to.
 
+use super::holders::{Basis, Counts, middle};
 use super::tests::{RULES, close, country_with, input, some_rules};
 use super::tickets::{Holders, Step, TicketRules, Tickets, default_law, mixed};
 use super::*;
@@ -7,6 +8,7 @@ use crate::data::{PolicyDef, test_config};
 use crate::state::PolicyState;
 
 const TABLE: &str = include_str!("../../../../../regions/austria/passengers/tickets.csv");
+const COUNTS: &str = include_str!("../../../../../regions/austria/passengers/holders.csv");
 const HISTORY: &str = include_str!("../../../../../regions/austria/passengers/history.csv");
 
 fn rules() -> TicketRules {
@@ -18,15 +20,17 @@ fn rules() -> TicketRules {
 
 fn austria() -> Tickets {
     let history = Csv::parse("history", HISTORY).unwrap();
-    let t = Tickets::parse(&rules(), || Ok(TABLE.into()), &history);
+    let read = |name: &str| Ok(if name == "tickets.csv" { TABLE } else { COUNTS }.to_string());
+    let t = Tickets::parse(&rules(), read, &history);
     t.unwrap().unwrap()
 }
 
-/// The recorded ticket at one price from winter 2022 on.
+/// A ticket with these recorded prices and always the same number of holders.
 fn tickets(record: Vec<Step>) -> Tickets {
     Tickets {
         rules: rules(),
         record,
+        counts: [0.035, 0.05].map(|share| Counts::new(vec![(2022.0, share)]).unwrap()),
         fares: vec![(2010.0, 1.0), (2024.0, 1.0)],
     }
 }
@@ -47,52 +51,46 @@ fn play(p: &Passengers, seasons: i32, price: &dyn Fn(i32) -> Option<f64>) -> Vec
 }
 
 #[test]
-fn the_holders_follow_the_sales_they_were_fitted_to() {
+fn the_holders_are_the_counted_ones_and_the_model_gives_only_the_response() {
     let t = austria();
-    let mut h = Holders::default();
-    let mut mean = |year: i32| {
-        let mut sum = [0.0; 2];
-        for season in 0..4 {
-            let n = 4 * year + season as i32;
-            h.season(&t.rules, t.recorded(year, season), n);
-            (0..2).for_each(|k| sum[k] += h.share(k) / 4.0);
-        }
-        // Thousand persons, with the people of the year against 2023.
-        let people = [0.9902, 1.0, 1.0051][(year - 2022) as usize] * 9131.761;
-        std::array::from_fn::<f64, 2, _>(|k| sum[k] * t.rules.adults.value[k] * people)
+    let run = |price: &dyn Fn(i32) -> Option<f64>| {
+        let mut h = Holders::default();
+        let one = |n: i32| {
+            let time = (2020 + n / 4, n as u32 % 4);
+            t.season(&mut h, price(n), time, 7);
+            (h.share(0), h.share(1), h.basis())
+        };
+        (0..48).map(one).collect::<Vec<_>>()
     };
-    let near = |x: [f64; 2], y: [f64; 2]| x.iter().zip(y).all(|(a, b)| (a / b - 1.0).abs() < 0.03);
-    let sales = [mean(2022), mean(2023), mean(2024)];
-    assert!(near(sales[0], [96.3, 74.1]), "{sales:?}");
-    assert!(near(sales[1], [133.9, 98.5]), "{sales:?}");
-    // The check that failed: 293.7 thousand tickets of 2024, some of them free.
-    let part = (sales[2][0] + sales[2][1]) / 293.742;
-    assert!((0.82..0.85).contains(&part), "{part}");
-}
-
-#[test]
-fn a_ticket_builds_up_and_is_gone_a_year_after_its_repeal() {
-    let r = rules();
-    let mut h = Holders::default();
-    let mut share = |price: Option<f64>, n: i32| {
-        h.season(&r, price, n);
-        h.share(0)
-    };
-    assert_eq!(share(None, 6), 0.0);
-    let up: Vec<f64> = (7..40).map(|n| share(Some(910.8), n)).collect();
-    assert!(up.is_sorted() && close(up[0], 0.52 * 0.02827));
-    assert!((up[32] - 0.02827).abs() < 1e-6);
-    // A price 10 % higher takes a year to act in full.
-    let dear: Vec<f64> = (40..50).map(|n| share(Some(1001.9), n)).collect();
-    assert!((dear[3] / up[32] - 0.93).abs() < 0.01 && close(dear[9], dear[3]));
-    let gone: Vec<f64> = (50..54).map(|n| share(None, n)).collect();
-    assert!(gone[2] > 0.0 && gone.is_sorted_by(|a, b| a > b));
-    assert_eq!(gone[3], 0.0);
+    let law = |n: i32| t.recorded(2020 + n / 4, n as u32 % 4);
+    let kept = run(&law);
+    for (n, x) in (0..).zip(&kept) {
+        let time = middle(2020 + n / 4, n as u32 % 4);
+        let count = |k: usize| if n < 8 { 0.0 } else { t.counts[k].at(time) };
+        assert!(close(1.0 + x.0, 1.0 + count(0)) && close(1.0 + x.1, 1.0 + count(1)));
+        assert_eq!(x.2 == Basis::After, time > t.counts[0].end());
+    }
+    // Ends of 2023 and 2024 (Court of Audit; ministry), thousand persons at the full price.
+    let people =
+        |year: usize| 0.5418 * 9177.982 * 0.5 * (kept[4 * year + 3].0 + kept[4 * year + 4].0);
+    assert!((people(3) / 142.945 - 1.0).abs() < 0.03 && (people(4) / 169.78 - 1.0).abs() < 0.03);
+    // 10 % more from 2024 on: 5 % fewer in the long run. The count goes on moving both.
+    let dear = run(&|n| law(n).map(|p| if n >= 16 { 1.1 * p } else { p }));
+    assert!(dear[15] == kept[15] && dear[16].2 == Basis::Response);
+    let ratio = dear[47].0 / kept[47].0;
+    assert!((0.94..0.955).contains(&ratio), "{ratio}");
+    let gone = run(&|n| law(n).filter(|_| n < 16));
+    assert!(gone[18].0 > 0.0 && gone[19].0 == 0.0);
+    // Before the record: a range, drawn by the seed.
+    let early = run(&|_| Some(900.0));
+    assert!(early.iter().all(|x| x.2 == Basis::Range));
+    let model = t.rules.wanted(0, 900.0);
+    assert!((0.5..=2.0).contains(&(early[47].0 / model)));
     // Free, very dear and nothing: always a share.
     for price in [0.0, 0.5, 2500.0, 1e9] {
-        let mut h = Holders::default();
-        (0..9).for_each(|n| h.season(&r, Some(price), n));
-        assert!((0.0..=1.0).contains(&h.share(0)) && h.share(1).is_finite());
+        for x in run(&|n| (n >= 4).then_some(price)) {
+            assert!((0.0..=1.0).contains(&x.0) && x.1.is_finite());
+        }
     }
 }
 
@@ -110,7 +108,12 @@ fn the_base_year_holds_the_recorded_ticket_and_a_repeal_takes_travellers_out() {
     let p = small();
     let kept = play(&p, 48, &|_| Some(900.0));
     let base: f64 = p.matrix.cells.iter().map(|c| c.trips[TRAIN]).sum::<f64>() * 91.0 / 1e6;
-    assert!((kept[0].trips[TRAIN] / base - 1.0).abs() < 1e-3);
+    // As many holders as in the base year give back its travel.
+    assert!(
+        kept[..4]
+            .iter()
+            .all(|r| (r.trips[TRAIN] / base - 1.0).abs() < 1e-3)
+    );
     let repealed = play(&p, 48, &|n| (n < 4).then_some(900.0));
     let never = play(&p, 48, &|_| None);
     assert_eq!(kept[3], repealed[3]);
@@ -124,6 +127,8 @@ fn the_base_year_holds_the_recorded_ticket_and_a_repeal_takes_travellers_out() {
     // The report: holders, money, and a range from zero.
     let t = kept[47].tickets.as_ref().unwrap();
     assert!(t.holders[0] > t.holders[1] && t.revenue > 0.0 && t.compensation > t.lost_fares);
+    assert!(t.basis == Basis::After && t.range.is_none());
+    assert!(close(t.recorded, t.holders.iter().sum::<f64>()));
     assert!(t.rail_gained[0] == 0.0 && t.rail_gained[1] > 0.0 && t.car_avoided[1] > 0.0);
     assert!(!t.beyond_evidence && never[0].tickets.is_none() && repealed[47].tickets.is_none());
     // After a repeal the money ends with the last tickets, though the travel falls more slowly.
@@ -169,7 +174,7 @@ fn without_the_switch_the_price_does_nothing_and_the_save_has_no_field() {
     assert!(!has(b"tickets") && !has(b"free") && has(b"fuel"));
     let off = Tickets::parse(
         &some_rules().tickets,
-        || Err("read".into()),
+        |_| Err("read".into()),
         &Csv::parse("h", HISTORY).unwrap(),
     );
     assert_eq!(off, Ok(None));

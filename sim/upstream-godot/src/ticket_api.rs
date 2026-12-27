@@ -15,7 +15,9 @@ use upstream_game::data::{Config, PolicyDef, PolicyKind};
 use upstream_game::economy2::{
     self,
     passengers::{
-        Input, Passengers, Report, State, state_tickets,
+        Input, Passengers, Report, State,
+        holders::Basis,
+        state_tickets,
         tickets::{Step, TicketRules, in_force},
         view::LineView,
     },
@@ -57,6 +59,10 @@ pub(crate) struct Outlook {
     pub holders: [f64; 2],
     /// Thousand persons with the other kind of ticket: all states for the national one, the national one inside the state for that of a state.
     pub others: f64,
+    /// What stands behind the holders at the end, and for a ticket without a record both ends of their range against the holders: the draw of the
+    /// campaign shows in no outlook, so a view scales every figure of the ticket to both ends.
+    pub basis: Basis,
+    pub spread: Option<[f64; 2]>,
     pub revenue: f64,
     pub lost_fares: f64,
     pub compensation: f64,
@@ -113,6 +119,13 @@ fn shares(seasons: &[Report], r: &TicketRules) -> [[f64; 2]; 2] {
     ]
 }
 
+/// Both ends of a range of holders against the holders.
+fn spread(range: Option<[f64; 2]>, holders: f64) -> Option<[f64; 2]> {
+    range
+        .filter(|_| holders > 0.0)
+        .map(|r| r.map(|x| x / holders))
+}
+
 /// The last of [`OUTLOOK_YEARS`] years from the season `from` on, with the prices of `from` in force all the time. `None` without the model of `ticket`.
 pub(crate) fn outlook(
     p: &Passengers,
@@ -161,6 +174,7 @@ pub(crate) fn outlook(
             o.lost_fares += t.lost_fares;
             o.compensation += t.compensation;
             o.beyond_evidence |= t.beyond_evidence;
+            (o.basis, o.spread) = (t.basis, spread(t.range, t.holders));
         }
         return Some(o);
     }
@@ -177,6 +191,7 @@ pub(crate) fn outlook(
         o.compensation += t.compensation;
         o.sales += t.sales;
         o.beyond_evidence |= t.beyond_evidence;
+        (o.basis, o.spread) = (t.basis, spread(t.range, t.holders.iter().sum()));
     }
     [o.rail_percent, o.car_percent] = shares(last, rules);
     Some(o)
@@ -316,6 +331,10 @@ fn outlook_dict(o: &Outlook, price: Option<f64>, ticket: Which, states: bool) ->
     d.set("crowded", i64::from(o.crowded));
     d.set("full", i64::from(o.full));
     d.set("beyond_evidence", o.beyond_evidence);
+    d.set("basis", o.basis.name());
+    if let Some(ends) = o.spread {
+        range(&mut d, "spread", ends);
+    }
     d
 }
 
@@ -440,7 +459,7 @@ impl UpstreamActions {
     /// The outlook of a price of the ticket `id` before the law is passed (EUR a year in prices of 2020; the default of the law or more means no
     /// ticket): `now` with the law as it is and `then` with the price, each with `price` (-1 without a ticket), holders, money and ranges as in
     /// `economy_ticket_list` but for a whole year (for the national ticket also `states_k`, the holders of all state tickets, where the game runs
-    /// them; for a state `national_k`, those who have the national ticket in its place, and `before`, the price of the old pass), `years` (the figures are those of the last of so many
+    /// them; `basis` as in `economy_tickets`, and for "range" `spread`: factors `low` and `high` that take every figure of the ticket to the ends of its range; for a state `national_k`, those who have the national ticket in its place, and `before`, the price of the old pass), `years` (the figures are those of the last of so many
     /// years) and `evidence_from` as in the list. Empty without the model,
     /// before the first season and for a law on something else. It runs the travel of 24 seasons: ask on a click.
     #[func]

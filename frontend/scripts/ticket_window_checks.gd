@@ -45,6 +45,7 @@ func _with_model() -> void:
 	_until(func(t): return not t.is_empty() and t[0]["price"] == CHEAP, "the new price")
 	var t: Dictionary = api.economy_ticket_list()[0]
 	_check(t["own"] and t["beyond_evidence"] and t["passed"] == 2024 and t["since_year"] >= 2024, "ticket: a price of the player %s" % [t])
+	_check(t["basis"] == "response", "ticket: the holders at a price of the player come from %s" % t["basis"])
 	await _tab("cheap", true)
 	await _why_page()
 	_check(api.plan_repeal(LAW) == "", "ticket: the repeal is refused")
@@ -80,6 +81,7 @@ func _accessors(api) -> void:
 	_check(t["id"] == LAW and t["price"] > 800.0 and t["holders_k"] > 10.0 and not t["own"] and t["passed"] == 2021, "ticket: the recorded one %s" % [t])
 	for key in ["rail_gained", "car_avoided", "rail_percent", "car_percent"]:
 		_check(t[key]["low"] == 0.0 and t[key]["high"] > 0.0, "ticket: the range %s %s" % [key, t[key]])
+	_check(t["basis"] == "record", "ticket: the recorded ticket comes from %s" % t["basis"])
 	_check(t["rail_percent"]["high"] < 40.0, "ticket: the upper end %s" % t["rail_percent"]["high"])
 	# The fullest trains agree with the numbers of the season.
 	var lines: Array = api.economy_ticket_lines()
@@ -109,16 +111,16 @@ func _tab(state: String, marked: bool) -> void:
 	var gone := state == "repealed"
 	for row in travel:
 		var cells := _cells(row, Tickets.TRAVEL_COLUMNS.size())
-		_check(cells.slice(3).all(func(c): return _range.search(c) != null), "%s: a single figure for the travel: %s" % [state, cells])
+		_check(cells.slice(4).all(func(c): return _range.search(c) != null), "%s: a single figure for the travel: %s" % [state, cells])
 		_check(cells.all(func(c): return c != "" and (c != "-" or gone)), "%s: an empty cell: %s" % [state, cells])
 		_check((row.find_child("TicketMark", true, false) != null) == marked, state + ": the mark")
 	for row in money:
 		var cells := _cells(row, Tickets.MONEY_COLUMNS.size())
 		_check(cells.all(func(c): return c != "" and (c != "-" or gone)), "%s: an empty cell: %s" % [state, cells])
 	var units := body.find_children("Units*", "HBoxContainer", true, false).filter(func(u): return u.has_meta("figures"))
-	_check(units.any(func(u): return u.get_meta("figures") == Tickets.TRAVEL_COLUMNS.size()) and units.any(func(u): return u.get_meta("figures") == Tickets.MONEY_COLUMNS.size()), state + ": a column without a unit")
+	_check(units.any(func(u): return u.get_meta("figures") == Tickets.TRAVEL_COLUMNS.filter(func(c): return c[2] != "").size()) and units.any(func(u): return u.get_meta("figures") == Tickets.MONEY_COLUMNS.size()), state + ": a column without a unit")
 	_check((body.find_child("BeyondNote", true, false) != null) == marked, state + ": the sentence on the evidence")
-	for text in [Tickets.EFFECT, Tickets.EVIDENCE, Tickets.MONEY]:
+	for text in [Tickets.EFFECT, Tickets.EVIDENCE, Tickets.HOLDERS, Tickets.MONEY]:
 		_check(_says(body, text), state + ": what is not known: " + text)
 	main.action_panels._close_window()
 
@@ -261,24 +263,33 @@ func _state_tab(state: String, marked: Array) -> Control:
 			var cells := _cells(row, Tickets.STATE_COLUMNS.size() if kind == "ticket_travel" else Tickets.STATE_MONEY_COLUMNS.size())
 			_check(not "" in cells, "%s: an empty cell: %s" % [state, cells])
 			if kind == "ticket_travel":
-				_check(cells.slice(3).all(func(c): return _range.search(c) != null), "%s: a single figure for the travel: %s" % [state, cells])
+				_check(cells.slice(4).all(func(c): return _range.search(c) != null), "%s: a single figure for the travel: %s" % [state, cells])
 				_check((row.find_child("TicketMark", true, false) != null) == (row.get_meta(kind) in marked), state + ": the mark")
 	var units := body.find_children("Units*", "HBoxContainer", true, false).filter(func(u): return u.has_meta("figures"))
 	_check(units.any(func(u): return u.get_meta("figures") == Tickets.STATE_MONEY_COLUMNS.size()), state + ": a column without a unit")
-	for text in [Tickets.STATE_SCOPE, Tickets.STATE_EFFECT, Tickets.STATE_EVIDENCE, Tickets.MONEY]:
+	for text in [Tickets.STATE_SCOPE, Tickets.HOLDERS, Tickets.STATE_EFFECT, Tickets.STATE_EVIDENCE, Tickets.MONEY]:
 		_check(_says(body, text), state + ": what is not known: " + text)
 	return body
 
 
-## Ten tickets keep the layout: the list grows by rows.
+## Ten tickets keep the layout: the list grows by rows. One of them has a range instead of a count.
 func _several() -> void:
 	var real: Dictionary = main.economy._read("tickets")
 	var list := []
 	for i in 10:
 		list.append(real["list"][0].merged({"id": "t%d" % i, "beyond_evidence": i == 3}, true))
+	# One that was never counted, and its preview: every figure that rests on the holders is a range.
+	var never := {"basis": "range", "holders_range": {"low": 90.0, "high": 360.0}}
+	list[5].merge(never, true)
 	main.economy._cache["tickets"] = {"list": list}
 	var body := await _open("ten tickets")
 	_check(_rows(body, "ticket_travel").size() == 10 and body.find_children("TicketMark", "PanelContainer", true, false).size() == 1, "ticket: ten rows")
+	var known := _rows(body, "ticket_travel").map(func(r): return _cells(r, Tickets.TRAVEL_COLUMNS.size())[3])
+	_check(known[5] != known[4] and known.count(known[5]) == 1, "ticket: the range is not named: %s" % [known])
+	var now: Dictionary = main.actions.api.economy_ticket_preview(LAW, 1000.0)["now"]
+	var rows := Tickets.rows(now, now.merged({"spread": {"low": 0.5, "high": 2.0}}, true))
+	for r in rows.filter(func(r): return r[0].begins_with("Holders") or r[0] == "Paid by holders" or r[0].contains("travel")):
+		_check(_range.search(r[2]) != null, "ticket: a single figure without a count: %s" % [r])
 	main.action_panels._close_window()
 	main.economy._cache["tickets"] = real
 
