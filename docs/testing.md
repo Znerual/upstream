@@ -188,6 +188,7 @@ the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
 The whole merge tier took 1406 s right after a merge of a new main (load about 20), 977 s of it the identity.
 With main kept by `warm` or by another gate it took 1138 s after a merge that changed the library, 386 s of it the identity, and 561 s
 with nothing to compile (2026-12-26, load 13 to 19; the slow tier had grown to 191 to 208 s by then).
+With the short flood record of the sediment test the slow tier takes 41 to 54 s (2026-12-27, load 8 to 15).
 
 Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
 package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
