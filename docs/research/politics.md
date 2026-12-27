@@ -88,7 +88,7 @@ Used, with terms: `CREDITS.md`, rows 105 to 109 and flag 32. Not used:
 
 | Source | Why |
 |---|---|
-| Eurobarometer microdata (most important issue) | free, but only after registration at GESIS; would give the salience of issues from 2002 on. **For the owner to register** |
+| Eurobarometer microdata (most important issue) | registration at GESIS; not needed since the tables by country are open (section 9) |
 | ParlGov release 2026 (CC0) | Harvard Dataverse refuses scripts; a download by hand is enough. Extends the European tide beyond June 2023. **For the owner** |
 | AUTNES voter surveys at AUSSDA | scientific purposes only; not usable in a game |
 | Chapel Hill Expert Survey, MARPOR | not needed; terms not checked |
@@ -96,3 +96,13 @@ Used, with terms: `CREDITS.md`, rows 105 to 109 and flag 32. Not used:
 | SORA/Foresight and OGM transition estimates | published in press texts, no licence |
 
 The economic series start in 1960 (unemployment, prices) and 1950 (output), asylum applications in 1985. Before that the model has no input from them.
+
+## 9. Second round (2026-12-27): evidence from 37 countries
+
+Protocol and results: `docs/modules/politics-voters.md`, sections 11 to 13. Sources: ParlGov (development copy, provisional), AMECO, Eurostat, Standard Eurobarometer.
+
+- **Aggregate Eurobarometer tables are open.** The volumes A of the Standard Eurobarometer on data.europa.eu have the two most important issues by country, twice a year. The licence is stated for each file: CC BY 4.0 or the reuse decision of the Commission. Read: 44 waves from June 2005 to November 2026, 28 or 29 countries each. In Austria immigration was named by 12 percent in 2012, by 56 percent in November 2015 and by 18 percent in November 2026.
+- **Attention to migration did not help to predict the third camp** across the countries of the choice set, although the term acts only on a party that does not govern. Neither did asylum applications. This does not contradict section 3: the studies there explain the support of parties from month to month or between places, while here the change over a whole term is predicted, with 84 elections at most that have the series.
+- **Cost of governing:** 7 percent of the own votes for the party of the head of government and 12 percent for a partner, 381 elections. This is the most useful cause.
+- **Economy:** only the change of unemployment counts (5 percent of the own votes for each point); growth and inflation are close to zero once it is in.
+- **Size of the gain:** 5 percent of the error of the last result, on unseen countries. A structural model without polls does not get far beyond the last result.
