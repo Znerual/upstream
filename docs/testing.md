@@ -46,7 +46,8 @@ fn land_phase_on_the_gpu_matches_the_cpu() {
 
 `cargo test` skips it. `scripts/gate.sh` finds the marks, runs exactly those tests and fails when fewer ran than are marked.
 By hand: `cargo test -p upstream-gpu --tests -- --ignored`. Today: seven comparisons of the GPU with the CPU in
-`sim/upstream-gpu/tests/`. They pass without a comparison on a machine without a graphics adapter.
+`sim/upstream-gpu/tests/`, which pass without a comparison on a machine without a graphics adapter, and the bound on the suspended
+sediment of a campaign (`sim/upstream-godot/src/actions/sediment_tests.rs`), which passes without a test when there is no Austria package.
 
 Tests of determinism, saves, the water balance, licences, the language and published reference values stay in the default run.
 
@@ -86,9 +87,18 @@ says for each "kept", "made" or "played", and how long it waited for another gat
 
 | Entry | Made again when one of these differs |
 |---|---|
-| Program and regions | commit of main, compiler, linker, C library, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
+| Program and regions | sources of the commit of main, compiler, linker, C library, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
 | Campaign | the program, names and contents of the files of the package (without its `cache/`), start, seasons, variables such as `UPSTREAM_ECONOMY=off` |
 
+- The sources are the names, modes and contents of all files of the commit except `docs/` and the `*.md` files of the top folder.
+  Commits of main that differ in these alone share one entry, and `status` lists the commits that each entry has served. Everything else
+  counts, also `frontend/`, `pipeline/`, `scripts/` and a `*.md` file further down, although the campaigns read none of them. A merge of
+  such a branch therefore still builds main again.
+- Leaving `docs/` out is safe: the build gets only the files of the key, so a program that needed another one would not build, and
+  `save_check` opens nothing but the package, the regions and its flood records. The checks that do read `docs/` (the index of the
+  validation log, the table of the danger panel) run in the worktree of the branch at every gate and are never kept.
+- Gates of branches with the older `scripts/gate.sh`, which names an entry by its commit, work in the same folder: neither reuses the
+  entries of the other, and both list and remove them by the same rules.
 - File times do not count, contents do: a copy of a package gives the same key, a new export with other contents does not. The seed
   is part of the program. `--with` has no campaign of main.
 - An entry is made in `tmp/` and moved into place when it is complete; its checksums are compared at every use, and a damaged one is
@@ -178,6 +188,7 @@ the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
 The whole merge tier took 1406 s right after a merge of a new main (load about 20), 977 s of it the identity.
 With main kept by `warm` or by another gate it took 1138 s after a merge that changed the library, 386 s of it the identity, and 561 s
 with nothing to compile (2026-12-26, load 13 to 19; the slow tier had grown to 191 to 208 s by then).
+With the short flood record of the sediment test the slow tier takes 41 to 54 s (2026-12-27, load 8 to 15).
 
 Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
 package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
