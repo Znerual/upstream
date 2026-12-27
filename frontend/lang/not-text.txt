@@ -183,4 +183,5 @@ supply: seats and crowding
 supply.rounds must be at least one
 condition: life_years must be positive and start a share
 faults.hours must be positive and rise
+weather: a factor must not be negative
 demand: elsewhere must not lie below usable

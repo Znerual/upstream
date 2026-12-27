@@ -6824,8 +6824,8 @@ msgid "Broken and buckled rails"
 msgstr "Gebrochene und verbogene Schienen"
 
 #: frontend/scripts/travel.gd
-msgid "The figures come from a simulation. Two of its tests on the railway failed: it grew by 18 % from 2019 to 2024 against 13 % in the record, and by 21 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
-msgstr "Die Zahlen stammen aus einer Simulation. Zwei ihrer Tests zur Bahn sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 18 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %."
+msgid "The figures come from a simulation. Two of its tests on the railway failed: it grew by 19 % from 2019 to 2024 against 13 % in the record, and by 21 % from 2019 to 2023, with the cheap yearly ticket, against 9 %."
+msgstr "Die Zahlen stammen aus einer Simulation. Zwei ihrer Tests zur Bahn sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 19 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %."
 
 #: frontend/scripts/travel.gd
 msgid "Travellers from abroad are missing."
@@ -6980,8 +6980,8 @@ msgid "This line has no count. A rule fills its traffic, and it is probably too 
 msgstr "Für diese Strecke gibt es keine Zählung. Eine Regel füllt ihren Verkehr, und er ist vermutlich zu hoch."
 
 #: frontend/scripts/travel_map.gd
-msgid "Counts, timetable and rules are those of 2024; the simulation moves them on."
-msgstr "Zählungen, Fahrplan und Regeln gelten für 2024; die Simulation schreibt sie fort."
+msgid "Counts, timetable and rules are those of 2024; the simulation moves them on. Railway times are the mean of all trains in that timetable; lines abroad and four lines at home have estimates."
+msgstr "Zählungen, Fahrplan und Regeln gelten für 2024; die Simulation schreibt sie fort. Die Bahnzeiten sind Mittelwerte aller Züge in diesem Fahrplan; Strecken im Ausland und vier Strecken im Inland haben Schätzwerte."
 
 #: frontend/scripts/travel_map.gd
 msgid "A new line has no count yet, and in one of two tests on new lines the simulation was far too high. The number of persons is therefore a range from half to twice its figure. That is the limit within which a test counts as passed, not a computed interval."

@@ -53,6 +53,7 @@ use crate::summary::SeasonSummary;
 use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
 use passengers::Passengers;
+use passengers::Weather;
 use passengers::condition::Damage;
 use passengers::rules::PassengerRules;
 use prices::{Drivers, PriceState, Prices};
@@ -1571,7 +1572,17 @@ impl Model {
             .and_then(|f| f.report.as_ref())
             .iter()
             .flat_map(|r| &r.slowed)
-            .map(|x| (usize::from(x.link), x.days, x.speed))
+            .map(|x| passengers::Slow {
+                link: usize::from(x.link),
+                weather: match x.cause {
+                    Cause::Snow => Weather::Snow,
+                    Cause::Heat => Weather::Heat,
+                    _ => Weather::Other,
+                },
+                days: x.days,
+                speed: x.speed,
+                capacity: x.capacity,
+            })
             .collect();
         let mut state = s.passengers.take().unwrap_or_default();
         let mut report = p.season(
