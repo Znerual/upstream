@@ -511,8 +511,9 @@ impl Campaign {
         let s = &self.state;
         let ahead = s.next_election_season.checked_sub(s.season)?;
         let season = i64::from(s.season) + i64::from(ahead);
-        let year =
-            i64::from(s.start_year) + season / i64::from(upstream_game::state::SEASONS_PER_YEAR);
+        const PER: i64 = upstream_game::state::SEASONS_PER_YEAR as i64;
+        // Elections of real parties fall in any season: the first spring at or after it.
+        let year = i64::from(s.start_year) + (season + PER - 1) / PER;
         let run = &self.run.state;
         (!run.no_loss() && year <= i64::from(run.setup.end_year)).then_some(year as i32)
     }

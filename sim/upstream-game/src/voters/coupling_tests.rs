@@ -464,7 +464,7 @@ fn an_invented_event_never_names_a_person() {
             ("list", Part::Party("X")),
         ],
     );
-    assert_eq!(s, "5 deputies leave the FPÖ and found a new party, X.");
+    assert_eq!(s, "5 deputies leave FPÖ and found a new party, X.");
 }
 
 /// The events of the turn tell the same story as the state.
@@ -490,6 +490,43 @@ fn the_turn_reports_the_election() {
     assert_eq!(won, h.head == s.party);
     assert!((0.0..=1.0).contains(&p));
     assert_eq!(r.state.politics.role.leads(), won);
+}
+
+#[test]
+fn the_first_term_is_that_of_its_time() {
+    let cfg = config();
+    // Elections of October 1949 (four years) and September 2017 (five).
+    for (year, next) in [(1950, 1953 * PER + 2), (2018, 2022 * PER + 2)] {
+        let st = campaign(&cfg, year, 50.0, 1, &Choice::Government);
+        let last = coupling::at(&st, st.next_election_season);
+        assert!((last - next).abs() <= 1, "{year}: {last} for {next}");
+    }
+}
+
+/// Part of the move of the player's party that the water policy explains, from the held elections: the root mean square of both in points
+/// and the share of the squares.
+#[test]
+#[ignore = "report"]
+fn report_share_of_water() {
+    let cfg = config();
+    for approval in [0.0, 30.0, 40.0, 45.0, 55.0, 60.0, 70.0, 100.0] {
+        let (mut water, mut moved, mut n) = (0.0, 0.0, 0.0);
+        for seed in 0..300 {
+            let mut st = campaign(&cfg, 1995, approval, seed, &Choice::Government);
+            let party = st.elections.as_ref().expect("on").party;
+            for (_, h) in elections(&cfg, &mut st, 6, approval) {
+                water += h.water.powi(2);
+                moved += (100.0 * (h.result[party] - h.before[party])).powi(2);
+                n += 1.0;
+            }
+        }
+        println!(
+            "approval {approval:3}: water {:.2}, move {:.2} points, {:.1} percent",
+            f64::sqrt(water / n),
+            f64::sqrt(moved / n),
+            100.0 * water / moved
+        );
+    }
 }
 
 #[test]

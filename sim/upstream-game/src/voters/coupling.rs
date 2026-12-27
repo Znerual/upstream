@@ -689,6 +689,7 @@ pub fn water(t: &Tables, approval: f64) -> f64 {
 
 /// The state at the start of a campaign at the quarter `now`, the seats of the last election before it, and the recorded government.
 fn fresh(
+    cfg: &Config,
     e: &Engine,
     now: i32,
     seed: u64,
@@ -704,10 +705,13 @@ fn fresh(
     choice.check(&taken)?;
     let mut rng = seed ^ STREAM.rotate_left(29);
     rng::next_u64(&mut rng);
-    let tracks = (0..v.areas.len())
+    let mut tracks = (0..v.areas.len())
         .map(|a| e.track(a, now))
         .collect::<Option<Vec<_>>>()
         .ok_or("the campaign starts before the first election of the record")?;
+    // The term of parliament at that time (four years until 2007).
+    let term = cfg.election_interval(tracks[0].last.div_euclid(PER));
+    tracks[0].next = (tracks[0].last + term * PER).max(now);
     let recorded = tracks[0].government.clone();
     let mut s = State {
         chamber: e.chamber(tracks[0].last),
@@ -769,7 +773,7 @@ pub fn begin(
     choice: &Choice,
 ) -> Result<(), String> {
     let e = engine(cfg).ok_or("no tables of the parties")?;
-    let (s, seats, recorded) = fresh(&e, at(st, st.season), seed, choice)?;
+    let (s, seats, recorded) = fresh(cfg, &e, at(st, st.season), seed, choice)?;
     let next = s.tracks[0].next;
     st.next_election_season = (next - at(st, 0)).max(st.season as i32 + 1) as u32;
     let list = seat_list(&s, &seats);
@@ -794,12 +798,12 @@ pub struct Standing {
 /// What the player can choose at the quarter `now`, by seats, and the chance of a party from outside to win seats at its first election.
 pub fn standings(cfg: &Config, now: i32) -> Result<(Vec<Standing>, f64), String> {
     let e = engine(cfg).ok_or("no tables of the parties")?;
-    let (s, seats, g) = fresh(&e, now, 0, &Choice::Government)?;
+    let (s, seats, g) = fresh(cfg, &e, now, 0, &Choice::Government)?;
     let shares = s.nation();
     let chance = |choice: Choice| -> Result<f64, String> {
         let mut hits = 0;
         for k in 0..TRIES {
-            let (mut s, _, _) = fresh(&e, now, k, &choice)?;
+            let (mut s, _, _) = fresh(cfg, &e, now, k, &choice)?;
             let due = s.tracks[0].next;
             let mut rng = s.rng;
             (now..due).for_each(|q| e.world(&mut s, q, &mut rng));
