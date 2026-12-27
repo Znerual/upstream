@@ -1320,3 +1320,27 @@ Of 29 real assessments of avalanche projects in Austria, 83 % showed a gain over
 | C2 | it pays more often there than on the sections not secured |
 
 **The test fails if any rule of A, B or C fails.** No limit of section 23 is changed; A3, B2 and part C are stricter or new. The model is frozen by a commit, then each test runs once. If it passes, works against avalanches on road sections enter the game behind a switch that is off. If it fails, no game code is built.
+
+### Freeze, before any unseen outcome
+
+**Changes after the protocol, all from the fit half or from spent records; no limit of a rule was changed.**
+
+1. **The older snow is 200 mm, not 25 mm, and `T` is 40 mm.** Tried on the fit half with every cell of one degree left out in turn: `T` 20 to 80, older snow 25, 100 and 200. Water equivalents of ERA5-Land.
+2. **Five terrain numbers** of a stretch: release area in the open and in forest (summed over the road, logarithm), the largest drop to the road, the height of the release area and of the road. About 60 combinations were looked at; the choice is one of several with nearly the same result, so the figures of the fit half are a little too good.
+3. A stretch is exposed from 3 ha of release area. A message of DriveBC up to 2018 is read by its words (closed, planned, reopened), from 2019 by the time a message held.
+4. **Few works for two kinds.** Among the spent works are 46 tunnels or moved roads, 63 dams, 4 galleries and 7 sites of snow bridges. Each `e` is drawn to the mean of all works with the weight of five expected closures.
+5. **Value.** The rate of closures of a section is its published expert value; clearing 1,200 m3; people on the road after Wilhelm (1.6 a car, 100 m width, 60 km/h, 18 % die). This formula alone would give 20.7 deaths on Norwegian roads from 2012 to 2022, the record has 3 (NGI), so it is multiplied with 0.145: few people drive when
+   an avalanche comes. Period 80 years, 3.5 %, upkeep 0.2 %, factor for what has no price 1.1, 8 crowns a euro. Works that shield nothing in the model (rock bolts, alarms) are left out of C1 and C2. No ratio was computed before the freeze.
+
+| Frozen | Value | From |
+|---|---|---|
+| `e` tunnel or moved road; dam, fence, basin; gallery; snow bridges | 0.91; 0.71; 0.21; 0.19 | 266 spent works: closures after against expected 1 of 22.0, 5 of 17.6, 5 of 3.3, 4 of 1.8 |
+| Mean days of a closure: avalanche on the road, danger, control | 0.50, 0.91, 0.34 | British Columbia, fit half |
+| Gamma distribution there: shape, rate; `stay` | 0.113, 0.425; 0.998 | 199 stretches |
+| Place: standard coefficients of the five numbers | 0.04, 0.29, 0.20, 0.68, 2.18 | 1,068 closures on 70 of 199 stretches |
+
+On the fit half with each cell left out: B1 1.07, B2 0.53, B3 0.31, all inside the limits by little. The height of the road has by far the largest weight, which stands for the passes. **Against the spent map of Vorarlberg** the terrain numbers alone have no relation to the closures (rank correlation of the release area 0.0, of the height of the road
+0.44), nor has the number of avalanches in the event register of the control service (-0.2 within 300 m).
+
+Checksums (`data/logs/transport-works-3/`, first 16 digits):
+`norway.py` 83d81c5b40ca9c70, `bc.py` 17345fefd6ea4bcf, `closures.py` d14830d613ca43c7, `stretches.py` 5b31c264b8c1340e, `terrain.py` f96f82ad11635756, `weather.py` 52cb92ffef33c0ab, `place.py` 100a53ad2d5f65aa, `placefit.py` 9e4e155833727119, `bcrate.py` 520fb4367d0fdc43, `freeze.py` 3be76a7efa0bdf0b, `southtyrol.py` af2034438c775be2, `value.py` 3d13d4086f3bfb24, `test.py` 8d311d6a303bb0fc, `frozen.json` 2f2aa5a0850ee4ad.
