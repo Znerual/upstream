@@ -1,6 +1,6 @@
 //! The avalanche model over the weather record of a package: its cost, and the agreement with a record of danger levels.
 //!
-//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--problems FILE] [--cells FILE] [--means FILE] [--release FILE] [--from YEAR]`
+//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--problems FILE] [--cells FILE] [--means FILE] [--release FILE] [--events FILE [--seeds N]] [--from YEAR]`
 //!
 //! - `tables`: a folder with the files of `avalanche/`; `--region`: the folder with `avalanche.toml` (default `regions/austria`).
 //! - `--wind`: wind at 10 m of the two steps instead of the daily wind of the package, float32, days x units x 2 x (speed, direction).
@@ -12,6 +12,8 @@
 //!   (regions + units) x 18 (zero in summer), and the units with their release terrain in `<FILE>.csv`.
 //! - `--release`: writes the chance of a closure without clusters, float32, days x links, and beside it `<FILE>.csv` with the drawn closures of
 //!   20 seeds (`seed,day,link`); the time then includes one seed.
+//! - `--events`: writes the expected avalanches without clusters, float32, days x units with a law, and beside it `<FILE>.csv` with the drawn
+//!   avalanches of 20 (`--seeds`) seeds (`seed,day,unit`); the time then includes one seed.
 //! - `--problems`: writes problem, band and aspect behind the level, bytes, days x regions x 3, from the first day played.
 //! - `--dump`: writes the features of the law, float32, days x regions x 21 (zero in summer), and beside it `<FILE>.levels` and
 //!   `<FILE>.between` (shown as "2 to 3"), bytes, days x regions.
@@ -25,6 +27,7 @@ use std::time::Instant;
 use upstream_godot::avalanche_game::day_of;
 use upstream_godot::package::{Package, VARIABLES};
 use upstream_sim::avalanche::danger::{FEATURES, RegionMeans, RegionSnow};
+use upstream_sim::avalanche::events::{EventParams, Events};
 use upstream_sim::avalanche::problem::Behind;
 use upstream_sim::avalanche::release::{Release, ReleaseParams};
 use upstream_sim::avalanche::{
@@ -185,6 +188,19 @@ fn main() {
         releases.push(new(&plain, 0));
         releases.extend((1..=20).map(|seed| new(&p, seed)));
     }
+    // The first writes the rates, the others draw.
+    let mut events: Vec<Events> = Vec::new();
+    if options.contains_key("--events") {
+        let p: EventParams = table(region.join("avalanche.toml"), "events")
+            .try_into()
+            .unwrap();
+        let law = serde_json::from_str(&read(&region.join(&p.law))).unwrap();
+        let text = read(&Path::new(&args[1]).join(Events::FILE));
+        let new = |seed| Events::new(&p, &law, &months, model.cells(), &text, seed).unwrap();
+        let seeds = options.get("--seeds").map_or(20, |n| n.parse().unwrap());
+        events.extend((0..=seeds).map(new));
+    }
+    let (mut rates, mut drawn) = (Vec::<u8>::new(), String::from("seed,day,unit\n"));
     let mut problems: Vec<u8> = Vec::new();
     let mut chances: Vec<u8> = Vec::new();
     let mut closures = String::from("seed,day,link\n");
@@ -255,6 +271,21 @@ fn main() {
                 for c in closed {
                     let id = &r.links()[c.link].id;
                     closures.push_str(&format!("{seed},{d},{id}\n"));
+                }
+            }
+            for (seed, e) in events.iter_mut().enumerate() {
+                if seed == 0 {
+                    let of_day = e.rates(dates[k], &means);
+                    rates.extend(of_day.iter().flat_map(|r| (*r as f32).to_le_bytes()));
+                    continue;
+                }
+                let t = Instant::now();
+                let units = e.step(dates[k], &means);
+                if seed == 1 && matches!(month, 12 | 1 | 2) {
+                    winter_time += t.elapsed().as_secs_f64();
+                }
+                for u in units {
+                    drawn.push_str(&format!("{seed},{d},{u}\n"));
                 }
             }
             if let (Some(f), true) = (&features, d + compared >= days && !out.cells.is_empty()) {
@@ -379,6 +410,12 @@ fn main() {
         for l in releases[0].links() {
             println!("link {}", l.id);
         }
+    }
+    if let Some(p) = options.get("--events") {
+        std::fs::write(p, rates).unwrap();
+        std::fs::write(format!("{p}.csv"), drawn).unwrap();
+        let units: Vec<String> = events[0].units().map(|u| u.to_string()).collect();
+        std::fs::write(format!("{p}.units"), units.join("\n")).unwrap();
     }
     if let Some(p) = options.get("--problems") {
         std::fs::write(p, problems).unwrap();

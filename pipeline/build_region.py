@@ -613,7 +613,8 @@ def install_transport(out: pathlib.Path, country: str) -> None:
 
 
 AVALANCHE_CODE = ["pipeline/avalanche_tables.py", "pipeline/avalanche_region_lines.py", "sim/upstream-cli/src/avalanche_cmd.rs",
-                  "sim/upstream-sim/src/avalanche/terrain.rs", "sim/upstream-sim/src/avalanche/release.rs"]
+                  "sim/upstream-sim/src/avalanche/terrain.rs", "sim/upstream-sim/src/avalanche/release.rs",
+                  "sim/upstream-sim/src/avalanche/events.rs"]
 
 
 def install_avalanche(out: pathlib.Path, country: str, labels: pathlib.Path, wind: pathlib.Path, work: pathlib.Path) -> None:

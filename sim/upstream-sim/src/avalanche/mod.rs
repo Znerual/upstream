@@ -19,6 +19,7 @@
 pub mod column;
 pub mod damage;
 pub mod danger;
+pub mod events;
 mod fast;
 pub mod problem;
 pub mod release;

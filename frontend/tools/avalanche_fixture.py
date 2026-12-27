@@ -24,6 +24,9 @@ def main() -> int:
         "region_names.csv": ["id,name", "XX-01,Nordberge"],
         "wind_rose.csv": ["unit,n,ne,e,se,s,sw,w,nw", *(f"{u},0,0,0,0,0,0,1,0" for u in units)],
         "link_release.csv": ["link,unit,share", "rail:A-B,0,0.5"],
+        # Sums that any winter exceeds, so that the units have avalanches.
+        "event_units.csv": ["unit,group,snow_3d_mm,scale_3d_mm,snow_15d_mm,scale_15d_mm,snow_30d_mm,scale_30d_mm",
+                            *(f"{u},XX-01,10,3,20,6,30,9" for u in units)],
     }
     (target / "avalanche").mkdir(exist_ok=True)
     for name, lines in tables.items():

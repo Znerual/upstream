@@ -508,6 +508,8 @@ pub struct Game {
     pub(crate) avalanches: Option<upstream_sim::avalanche::Avalanches>,
     /// Avalanches onto the transport links, `None` while the model is off or the package has no tables of them.
     pub(crate) avalanche_release: Option<upstream_sim::avalanche::release::Release>,
+    /// Avalanches by unit for the views; `None` while they are off.
+    pub(crate) avalanche_events: Option<upstream_sim::avalanche::events::Events>,
     /// Avalanches that damage works by the danger level, `None` while the rule of `hazards.toml` does it.
     pub(crate) avalanche_damage: Option<upstream_sim::avalanche::damage::DamageTrigger>,
     pub(crate) avalanche_weather: Vec<(usize, Vec<f32>)>,
@@ -969,6 +971,7 @@ impl Game {
             snow_watch: None,
             avalanches: None,
             avalanche_release: None,
+            avalanche_events: None,
             avalanche_damage: None,
             avalanche_weather: Vec::new(),
             avalanche_facts: Default::default(),
@@ -1786,6 +1789,7 @@ upstream_sim::snapshot! { Game {
     optional {
         avalanches: upstream_sim::avalanche::Avalanches,
         avalanche_release: upstream_sim::avalanche::release::Release,
+        avalanche_events: upstream_sim::avalanche::events::Events,
         avalanche_damage: upstream_sim::avalanche::damage::DamageTrigger,
     }
     runtime { compute, flood_record_tables, facts, recorder, natural_day, season_water, hazard_season, snow_watch, avalanche_weather, avalanche_facts, household_heat, last_heat, trial }
@@ -1986,18 +1990,55 @@ pub(crate) mod tests {
         .unwrap()
     }
 
+    /// Avalanches in the unit of [`avalanches`]; most days of the winter have one.
+    pub(crate) fn avalanche_events() -> upstream_sim::avalanche::events::Events {
+        use upstream_sim::avalanche::events::{
+            EventParams, Events, ForestTable, Law, LineTable, Variances,
+        };
+        let rule = EventParams {
+            law: String::new(),
+            min_unit_km2: 1.0,
+            area_km2: 4.0,
+            tree_area: 1.0,
+        };
+        let split = vec![0.0, 20.0, 1.0, 2.0];
+        let law = Law {
+            line: LineTable {
+                base: -1.0,
+                area: 1.0,
+                features: [("l30".to_string(), [0.0, 1.0, 1.0])].into(),
+            },
+            tree_features: vec!["snow_30d".into()],
+            forest: ForestTable {
+                base: -1.0,
+                trees: vec![vec![split, vec![0.0], vec![1.0]]],
+            },
+            variance: Variances {
+                winter: 0.2,
+                storm: 0.5,
+                group: 0.5,
+            },
+        };
+        let units = format!("{}\n0,A,20,10,50,20,80,30\n", Events::UNITS);
+        let months = [11, 12, 1, 2, 3, 4];
+        Events::new(&rule, &law, &months, avalanches().cells(), &units, 1).unwrap()
+    }
+
     #[test]
     fn avalanches_run_beside_the_basin_and_catch_up_with_the_winter() {
         let new = || Game::new(package(4, 6.0, false), 1).unwrap();
         let (mut off, mut on, mut late) = (new(), new(), new());
         on.avalanches = Some(avalanches());
         on.avalanche_release = Some(avalanche_release());
+        on.avalanche_events = Some(avalanche_events());
         let (mut levels, mut closures, mut marked) = (Vec::new(), 0, 0);
+        let mut fallen = Vec::new();
         for season in 0..6 {
             if season == 4 {
                 // Switched on later: the winter so far runs first, so that the snow is the same.
                 late.avalanches = Some(avalanches());
                 late.avalanche_release = Some(avalanche_release());
+                late.avalanche_events = Some(avalanche_events());
             }
             let (a, b, c) = (
                 off.advance_season().unwrap(),
@@ -2029,6 +2070,11 @@ pub(crate) mod tests {
                 assert!(link == "rail:A-B" && danger.levels[*day as usize][0] > 0);
             }
             closures += danger.closures.len();
+            // The record starts in January without the autumn before: nothing until the first summer.
+            fallen.push(danger.events.as_ref().map(Vec::len));
+            for (day, unit) in danger.events.iter().flatten() {
+                assert!(*unit == 0 && danger.levels[*day as usize][0] > 0);
+            }
             levels.extend(danger.levels.into_iter().flatten());
         }
         assert!(
@@ -2036,6 +2082,9 @@ pub(crate) mod tests {
             "{levels:?}"
         );
         assert!(closures > 0 && marked > 0, "{closures} {marked}");
+        assert_eq!(fallen[0], None, "{fallen:?}");
+        assert!(fallen.iter().flatten().any(|n| *n > 0), "{fallen:?}");
+        assert!(fallen.contains(&Some(0)), "{fallen:?}");
     }
 
     fn hazard_params() -> upstream_sim::hazards::HazardParams {

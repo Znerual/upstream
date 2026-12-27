@@ -1,7 +1,8 @@
-//! The avalanche model in the game (`upstream_sim::avalanche`, `docs/modules/avalanche.md`): the two switches, the tables of the package, the
+//! The avalanche model in the game (`upstream_sim::avalanche`, `docs/modules/avalanche.md`): the switches, the tables of the package, the
 //! weather of every day and the danger levels of the season.
 //!
 //! - `danger` (on): layers of snow, drift and the danger level of the warning regions, for display.
+//! - `events` (on, needs `danger`): avalanches by unit and day that a cadastre would record, for display.
 //! - `release` (off, needs `danger`): avalanches close transport links in place of the snow rule.
 //!
 //! It runs beside the basin and nothing reads the levels back, so discharge does not depend on them. Previews step copies of the basin only and
@@ -10,6 +11,7 @@
 use std::path::Path;
 
 use upstream_sim::avalanche::damage::DamageTrigger;
+use upstream_sim::avalanche::events::{EventParams, Events};
 use upstream_sim::avalanche::problem::{Behind, Problem};
 use upstream_sim::avalanche::release::{LinkClosure, Release, ReleaseParams};
 use upstream_sim::avalanche::{
@@ -85,6 +87,10 @@ pub struct SeasonDanger {
     /// Transport links that avalanches close: day after `start`, name of the link.
     #[serde(default)]
     pub closures: Vec<(u32, String)>,
+    /// Avalanches that a cadastre would record, for information: day after `start`, unit. `None` without the law, and until the first summer after its
+    /// start when the weather of the autumn before is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub events: Option<Vec<(u32, u32)>>,
 }
 
 impl SeasonDanger {
@@ -178,6 +184,7 @@ pub const NAMES: &str = "region_names.csv";
 pub struct Loaded {
     pub danger: Option<Avalanches>,
     pub release: Option<Release>,
+    pub events: Option<Events>,
     pub damage: Option<DamageTrigger>,
     pub facts: Facts,
 }
@@ -190,6 +197,8 @@ struct Switches {
     release: bool,
     #[serde(default)]
     damage: bool,
+    #[serde(default)]
+    events: bool,
 }
 
 fn read(p: &Path) -> Result<String, String> {
@@ -234,8 +243,8 @@ pub fn load(
     }
     let own = table(&file)?;
     let on: Switches = part(&own, "switches")?;
-    if (on.release || on.damage) && !on.danger {
-        return Err("avalanche.toml: release and damage need danger".into());
+    if (on.release || on.damage || on.events) && !on.danger {
+        return Err("avalanche.toml: release, damage and events need danger".into());
     }
     if !on.danger {
         return Ok(Loaded::default());
@@ -261,9 +270,19 @@ pub fn load(
     if !folder.join(Tables::FILES[0]).exists() {
         return Ok(without(Missing::NoTables));
     }
+    let months = params.months.clone();
     match with_tables(&folder, game, seed, (params, rules, release)) {
         Ok(mut loaded) => {
             loaded.facts.band_from_m = band_from_m;
+            let units = folder.join(Events::FILE);
+            // A package from before the table shows no avalanches.
+            if let (true, Some(model), true) = (on.events, &loaded.danger, units.exists()) {
+                let rule: EventParams = part(&own, "events")?;
+                let law = serde_json::from_str(&read(&regions_dir.join(region).join(&rule.law))?)
+                    .map_err(|e| format!("{}: {e}", rule.law))?;
+                let (cells, text) = (model.cells(), read(&units)?);
+                loaded.events = Some(Events::new(&rule, &law, &months, cells, &text, seed)?);
+            }
             if let (true, Some(model), Some(hazards)) = (on.damage, &loaded.danger, &game.hazards) {
                 let (rule, units) = (part(&common, "damage")?, game.package().units());
                 loaded.damage = Some(DamageTrigger::new(&rule, &hazards.params, model, units));
@@ -327,6 +346,7 @@ fn with_tables(
     Ok(Loaded {
         danger: Some(model),
         release: drawn,
+        events: None,
         damage: None,
         facts,
     })
@@ -431,6 +451,7 @@ impl Game {
             return;
         };
         let mut release = self.avalanche_release.take();
+        let mut events = self.avalanche_events.take();
         let dates = &self.package().dates;
         let date = |d: usize| day_of(dates[d]);
         if let Some(before) = first.checked_sub(1)
@@ -441,8 +462,15 @@ impl Game {
             if weather.iter().all(|v| v[0].is_finite()) {
                 let days: Vec<DayOf> = earlier.iter().map(|d| date(*d)).collect();
                 let weather: Vec<Weather> = weather.into_iter().map(plain).collect();
+                let bare = days
+                    .first()
+                    .is_some_and(|d| d.day_of_year == model.first_day());
+                if let (true, Some(events)) = (bare, &mut events) {
+                    events.begin();
+                }
                 model.run(&days, &weather, |k, day| {
                     closed(release.as_mut(), days[k], &day.cells);
+                    fallen(events.as_mut(), days[k], &day.cells);
                 });
             } else {
                 let swe: Vec<f64> = self.basin().columns.iter().map(|c| c.snow).collect();
@@ -452,6 +480,7 @@ impl Game {
         }
         self.avalanches = Some(model);
         self.avalanche_release = release;
+        self.avalanche_events = events;
     }
 
     /// Steps the avalanche model through the days of the season and returns their danger levels; `None` while it is off. The season runs in one
@@ -464,6 +493,7 @@ impl Game {
         let season = std::mem::take(&mut self.avalanche_weather);
         let mut model = self.avalanches.take()?;
         let mut release = self.avalanche_release.take();
+        let mut events = self.avalanche_events.take();
         let mut out = SeasonDanger {
             short_history: std::mem::take(&mut self.avalanche_facts.laid),
             ..SeasonDanger::default()
@@ -477,6 +507,10 @@ impl Game {
                 let links = closed(release.as_mut(), days[k], &day.cells);
                 out.closures
                     .extend(links.into_iter().map(|l| (k as u32, l)));
+                if let Some(units) = fallen(events.as_mut(), days[k], &day.cells) {
+                    let list = out.events.get_or_insert_default();
+                    list.extend(units.into_iter().map(|u| (k as u32, u as u32)));
+                }
                 out.levels
                     .push(day.regions.iter().map(|r| r.level.unwrap_or(0)).collect());
                 out.between
@@ -488,6 +522,7 @@ impl Game {
         }
         self.avalanches = Some(model);
         self.avalanche_release = release;
+        self.avalanche_events = events;
         if let Some(mut damage) = self.avalanche_damage.take() {
             // In place of the avalanches of the daily rule, which does not know the danger level.
             hazards.retain(|(_, e)| e.kind != HazardKind::Avalanche);
@@ -540,6 +575,14 @@ fn closed(release: Option<&mut Release>, day: DayOf, cells: &[CellDay]) -> Vec<S
     closures.iter().map(name).collect()
 }
 
+/// Units with an avalanche on a day; `None` without the law or while its memory is not whole.
+fn fallen(events: Option<&mut Events>, day: DayOf, cells: &[CellDay]) -> Option<Vec<usize>> {
+    let events = events?;
+    let means: Vec<_> = cells.iter().map(|c| c.means).collect();
+    let units = events.step(day, &means);
+    events.ready().then_some(units)
+}
+
 fn plain(values: &[f32]) -> Weather<'_> {
     Weather { values, wind: None }
 }
@@ -581,7 +624,15 @@ mod tests {
         let text = include_str!("../../../regions/austria/avalanche.toml");
         let own: toml::Table = text.parse().unwrap();
         let on: Switches = part(&own, "switches").unwrap();
-        assert!(on.danger && !on.release && !on.damage);
+        assert!(on.danger && on.events && !on.release && !on.damage);
+        // The law of the game is the one that was tested.
+        let law = include_str!("../../../regions/austria/avalanche_events.json");
+        let frozen = include_str!("../../../docs/research/avalanche-2026b/release.json");
+        assert_eq!(law, frozen);
+        assert_eq!(
+            part::<EventParams>(&own, "events").unwrap().law,
+            "avalanche_events.json"
+        );
         let rules = part::<RegionParams>(&own, "region").unwrap();
         part::<ReleaseParams>(&own, "release").unwrap();
         // The width of the test of section 27 of the research, for the limit of this law.
