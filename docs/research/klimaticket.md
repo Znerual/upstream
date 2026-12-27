@@ -689,3 +689,19 @@ V3 is the test of the slow build-up more than of the price: the model starts emp
 | | | | | Portugal | -13 % | +4.6 % |
 
 The slope is taken through zero. Programs and logs: `data/logs/mobility/ticket3/holders/` and `panel/` (not in the repository).
+
+### 14.8 Results of the unseen tests V1 to V4 and V7 (opened once, 2026-12-27, after commit `944a10cb`)
+
+`cases/outcomes.csv` (rows Geneva, Prague, Graz and Germany) and the railway person-km of the events. The other rows of that file (Tyrol, Salzburg, Carinthia, Styria, Linz, Innsbruck) were not read.
+
+| | Prediction | Record | Result |
+|---|---|---|---|
+| V1 Geneva | +34 % (2015 +23, 2016 +45) | +30 % (45,696 to 57,763 and 61,394 passes: +26, +34) | **passed** |
+| V2 Prague | +52 % | +66 % (about 170,000 to 282,223) | **passed** |
+| V3 Deutschlandticket | +19 %; at least +9.5 % needed | 13.4 M in 2024; 13.5 M in February and 14.6 M at the end of 2025: +1 to +9 % | **failed** |
+| V4 Graz, information | +195 % or +167 % | 34,000 sold: +209 % or +143 % | close |
+| V7 travel, 14 events | slope 0.5 to 2, lower end above 0, right sign in 3 of 4 | slope 1.22, 90 % interval [0.05, 2.26], right sign in 11 of 14 | **passed**, only just |
+
+**V1, V2 and V4.** One curve with one spread, fitted to Vienna, Vorarlberg and the states of today, meets three foreign cities within a fifth of the growth or better. The first year is a little too slow (Prague, Geneva 2015), the second in Geneva too fast.
+**V3.** The rise in price did little, as predicted. What fails is the build-up of a ticket for a whole country: Germany had 13 million users within a year, because the associations moved their subscribers over at the start. The model lets the ticket go on growing by a fifth in its second year.
+**V7** is weak evidence. The events scatter by some 25 % around the prediction, which is many times the effect looked for.
