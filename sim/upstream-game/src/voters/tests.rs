@@ -178,3 +178,68 @@ fn the_fan_is_ordered() {
         assert!(r.p10 <= r.p25 && r.p25 <= r.p50 && r.p50 <= r.p75 && r.p75 <= r.p90);
     }
 }
+
+/// Two countries of the second round: a table without inputs, and one election with every cause.
+const PANEL: &str = "group,country,date,soc,chr,nat,eco,lib,com,other,\
+head_soc,head_chr,head_nat,head_eco,head_lib,head_com,head_other,\
+partner_soc,partner_chr,partner_nat,partner_eco,partner_lib,partner_com,partner_other,\
+growth,unemployment,inflation,tide_soc,tide_chr,tide_nat,tide_eco,tide_lib,tide_com,immigration,environment,asylum
+x,AAA,2000-01-01,40,40,10,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,,,,30,30,5,5,10,10,,,
+x,AAA,2004-01-01,30,50,10,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,,,,30,30,5,5,10,10,,,
+x,AAA,2008-01-01,35,45,10,10,0,0,0,0,1,0,0,0,0,0,0,0,0.5,0,0,0,0,1,2,5,30,30,10,5,10,10,,,
+x,BBB,2000-01-01,40,40,10,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,,,,30,30,5,5,10,10,,,
+";
+
+#[test]
+fn a_case_of_the_panel_reads_only_earlier_elections() {
+    let cases = panel::read(PANEL).expect("table");
+    assert_eq!(cases.len(), 1);
+    let c = &cases[0];
+    assert_eq!((c.last[0], c.result[0]), (0.3, 0.35));
+    // The last election counts twice as much as the one before it at a half-life of one election.
+    assert!((c.mean[0][0] - (0.3 + 0.5 * 0.4) / 1.5).abs() < 1e-12);
+    // Inflation above 2 percent; the change of the first two elections is the past volatility of four camps.
+    assert_eq!((c.economy, c.past.1), ([1.0, 2.0, 3.0], 4.0));
+}
+
+#[test]
+fn the_second_model_moves_each_cause_in_its_direction() {
+    let c = &panel::read(PANEL).expect("table")[0];
+    let mut form = panel::Form {
+        groups: [true; 7],
+        half: 0,
+        pull_in_points: true,
+        tide_in_points: false,
+        scaled: false,
+    };
+    let still = panel::predict(&form, &[0.0; panel::EFFECTS], 0.1, c);
+    assert!((0..N).all(|i| (still[i] - c.last[i]).abs() < 1e-12));
+    let only = |form: &panel::Form, k: usize, value: f64| {
+        let mut a = [0.0; panel::EFFECTS];
+        a[k] = value;
+        panel::predict(form, &a, 0.1, c)
+    };
+    assert!(only(&form, 0, 0.2)[0] > c.last[0]);
+    assert!(only(&form, 1, -0.1)[1] < c.last[1]);
+    assert!(only(&form, 2, -0.1)[2] < c.last[2]);
+    assert!(only(&form, 4, -0.1)[1] < c.last[1]);
+    assert!(only(&form, 6, 0.5)[2] > c.last[2]);
+    form.pull_in_points = false;
+    assert!(only(&form, 0, 0.2)[0] > c.last[0]);
+}
+
+/// The frozen values of the second round are read, and the range widens after large errors in the country.
+#[test]
+fn the_frozen_second_model_is_read() {
+    let m: panel::Frozen =
+        toml::from_str(include_str!("../../../../regions/common/voters_panel.toml"))
+            .expect("table");
+    assert_eq!(m.effects[7..], [0.0; 3]);
+    let c = panel::read(PANEL).expect("table").remove(0);
+    let d = panel::deviations(&m.spread, &[c.last, c.last], &[c.clone(), c.clone()]);
+    assert!((d[0] - m.spread.deviation).abs() < 1e-12 && d[1] < d[0]);
+    let q = panel::range(&c.last, d[0], m.spread.freedom, &[0.1, 0.9], 500, 1);
+    assert!(q[0][0] < c.last[0] && c.last[0] < q[0][1]);
+    // A camp without votes has no range: the reason why the test of the range failed.
+    assert_eq!(q[4], [0.0, 0.0]);
+}

@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-27: design (sections 1 to 6), protocol (section 7, committed before any fit), results (section 8), interface (section 9), limits (section 10). **The model failed its test: the last result is a better guess (section 8). It is a shadow: computed, and it moves nothing.** Validation 2026-12-27-14. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-27: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14). **Two models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed, so it does not drive the elections of the game (section 13).** What runs in the game, when switched on, is still the first model as a shadow; it moves nothing. Validation 2026-12-27-14 and 2026-12-27-17. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -12,7 +12,7 @@ Decided by the owner on 2026-12-27:
 | Elections | National Council, nine state elections, and the election of the Federal President in two rounds. European elections stay data for the tide |
 | Coupling | wanted: later the voter model drives the elections of the game in place of the single draw from approval. First the shadow and its test. The coupling is designed here (section 5) |
 | The player's camp | no bonus. The player leads an existing party or founds a new one, which must be very hard. A split and a founding from outside are different things |
-| Politicians | counts and roles, no names of living persons beyond the record |
+| Politicians | real politicians by name for what the record states; the rule for the time after it is in section 14 |
 
 Decided here, with the reason:
 
@@ -116,7 +116,7 @@ National Council every five years since 2008 (four before), states every five ye
 
 The origin loses voters by the share of section 2.4 and the deputies as a count. Politicians are roles ("a club chairman", "a former minister"). A new party starts in opposition; none in the record has led a government after its first election. Its share returns towards its own mean, so most fall out again after one or two terms (LIF, BZÖ, Team Stronach, Liste Pilz), as in the record.
 
-**Open question: real persons after the record.** Recommendation: none. Offices are named by role, and the record keeps the names of past candidates only in the table of the Presidents. The reason is the right of personality of living persons and the wrong statements a simulation would make about them.
+**Real persons after the record:** decided, see section 14.
 
 ## 7. Protocol (fixed before any fit)
 
@@ -170,7 +170,7 @@ By the decision rule the coupling may **not** be on by default. Whether and how 
 
 - **The fit period itself holds little.** In the sample the model gains 0.08 points on the last result for the nation and 0.24 for the states. The effects of unemployment and inflation are zero.
 - **Asylum applications have the wrong sign** (-0.21). In the fit period the peaks of 1992 and 2002 fell together with a split and with the collapse of the FPÖ after governing. In 2015 to 2017 the effect was the other way round.
-- **Return to the mean pulled against real movements:** the FPÖ in 2024, the ÖVP under a new leader in 2017, the SPÖ in the states.
+- **Return to the mean pulled against real movements** in single elections: the FPÖ in 2024, the ÖVP under a new leader in 2017, the SPÖ in the states. Over all elections from 2013 it helped (corrected in section 11).
 - **The four largest errors have causes outside the inputs:** Ibiza (2019), the pandemic (Vienna 2020), the change of leader (2017), the end of the camp's split in Carinthia (2013). NEOS did not exist in the fit period, so every first result of it counts as an error of all three rules.
 - **The range is too narrow** because elections after 2012 moved more than those before.
 
@@ -204,6 +204,8 @@ The rule gives the seats of the National Council of 2019 (71, 40, 31, 26, 15) an
 3. Leave the single draw of today and keep the shadow.
 4. Try a new model with open data on the salience of issues (Eurobarometer, needs a registration). It can then only be judged on elections from 2027 on.
 
+The owner chose on 2026-12-27 to improve the model: sections 11 to 13. The tables of the Eurobarometer turned out to be open without a registration, and other countries give a test before 2027.
+
 ## 9. Code and interface
 
 `sim/upstream-game/src/voters/`: `model.rs` (effects, parts, seats), `rules.rs` (tables), `fit.rs` (estimation, not called by the game), `lists.rs` (new lists, President), `mod.rs` (season, fan). State: `CountryState::voters`, absent when off. Report: `TurnResult::voters`. Example: `cargo run --release -p upstream-game --example voters_check -- regions/common regions/austria fit|test|fan|season`. **Time:** 0.008 ms a season, 1.4 ms a fan of 400 paths (release build).
@@ -231,3 +233,164 @@ Tests (`voters/tests.rs`): off by default; a campaign with the shadow equals one
 - The European families are known to mid-2023 and simulated from autumn 2023 on. Asylum applications are simulated from 2026.
 - State seats ignore the constituencies. In Styria no threshold is set, because a seat in a constituency is needed there.
 - Turnout is missing for 10 state elections in the source.
+
+## 11. Second round: why the first model lost (2026-12-27)
+
+The owner chose to improve the model until it can drive the elections of the game. **All Austrian results to 2025 are spent**: they were used for the fit, for the test or for this diagnosis. Nothing in this section is evidence that a new model works. The frozen values were taken apart; no effect was estimated.
+
+Mean error in points of the frozen model with one cause switched off:
+
+| | Nation to 2012 (18) | Nation from 2013 (4) | States to 2012 (122) | States from 2013 (26) |
+|---|---|---|---|---|
+| Last result | 2.46 | 4.59 | 2.73 | 4.88 |
+| Model | 2.38 | 4.92 | 2.49 | 5.19 |
+| without asylum | 2.47 | **4.44** | 2.54 | **4.66** |
+| without the pull to the mean | 2.37 | 5.00 | 2.60 | 5.25 |
+| without the economy | 2.37 | 4.94 | 2.53 | 5.20 |
+| without incumbency | 2.45 | 5.10 | 2.69 | 5.42 |
+| without the families abroad | 2.39 | 4.94 | 2.49 | 5.19 |
+
+(The states differ by 0.03 from section 8 because of one election: the federal government of January 2020 counts for Burgenland, which voted 19 days later. The first model compares dates by month and still takes the government before it.)
+
+1. **The term for asylum applications lost the test.** Without it the frozen model beats the last result in both kinds of election. Its sign comes from two elections: 1994 (applications -1.5 in logarithms, third camp +5.9 points) and 2002 (+0.7, -16.9 points). In 2002 and 2019 the third camp governed and collapsed, whatever the applications did. An issue can only help a party that is not blamed for it, so the term needs the question who governs.
+2. **The pull to the mean was not the cause.** Without it the model is worse in both test columns. This corrects section 8.1.
+3. **The economy adds nothing** once incumbency is in: 0.01 to 0.04 points either way.
+4. **The national change in the states is far too small** (0.05). To 1985 the states did not follow the nation, from 1986 they do. The last result plus *half* of the national change *in points* has 3.33 against 3.98 points in 1986 to 2012, and 4.62 against 4.88 from 2013; with a pull of 0.2 to the mean of four elections 3.24 and 4.56. **This simple benchmark beats both the last result and the first model.**
+5. **The range:** the deviation of the last result, in units of `sqrt(p (1 - p))`, was 0.04 to 0.07 in the nation from 1950 to 1979, 0.10 in the 1980s and 1990s, and 0.14 to 0.21 since 2000. One value for all decades is too narrow today and too wide for 1970.
+
+## 12. Second round: protocol (fixed before any new fit)
+
+**New evidence.** The same structure is fitted and tested on the parliaments of 36 other democracies. Source: ParlGov (Döring and Manow), development copy of 2023-11-04, **provisional**: the CC0 release cannot be downloaded until January 2027, and the numbers are to be computed again with it. The table made from it stays in `data/politics` and is not shipped.
+
+**Known beforehand.** All results are public. The author has general knowledge of many of them, as anybody has. No result of these countries was printed or evaluated in this project before this commit; seen were the number and the dates of the elections. Phase 1 used 17 Western countries for the mean of the party families (`tide.csv`), so their results went into one number a half-year.
+
+| Set | Countries | Use |
+|---|---|---|
+| Choice | Western, in the mean of phase 1: DNK, FIN, NOR, ISL, DEU, CHE, FRA, ITA, IRL, GBR, LUX, ESP, PRT, GRC; not touched before: AUS, JPN, MLT, BGR, CZE, EST, SVN; **AUT to 2012** | form, hyper-parameters, effects |
+| Hold-out A, never touched, **decides** | CAN, NZL, ISR, TUR, CYP, HRV, HUN, LVA, LTU, POL, ROU, SVK | tested once |
+| Hold-out B, only in the mean of phase 1, close to Austria | BEL, NLD, SWE | tested once, second condition |
+
+**Unit.** The camps of section 2 by the family of the party in ParlGov: soc; chr with con; nat (right); eco; lib; com; all else is `other` (agrarian, regional and single-issue parties, and what is missing to 100 percent). A case is an election to the national parliament from the third one after 1944 on. An election whose listed parties have less than 80 percent of the votes is left out, before and after.
+
+**Causes.** Effects add up in logarithms as in section 2. A cause given in points, `d`, enters as `ln((p0 + d) / p0)`, so the parts of a move stay exact. A camp at zero stays at zero. `H` and `P` are the parts of the votes of a camp that belong to the party of the head of government and to its partners in the last cabinet before the election that was no caretaker. Incumbency and pull count in full after four years and in proportion before.
+
+| Group | Effect | Prior (mean, deviation) |
+|---|---|---|
+| Pull | share of the distance to the own mean, elections weighted by half for every `h` elections of age | 0.2, 0.2 |
+| Incumbency | `H` and `P` | -0.05, 0.05 each |
+| Economy, on `H + P / 2` | growth less the own mean of five years; change of unemployment; inflation above 2 percent | 0.0175, 0.0175; -0.03, 0.03; -0.01, 0.01 |
+| Families abroad | change of the mean share over the 14 Western countries of the choice set without the own one | 0.5, 0.5 |
+| Migration | change of the logarithm of the share of people who name immigration as one of the two most important issues (Standard Eurobarometer), on nat, in proportion to the part of the camp that does not govern | 0.1, 0.1 |
+| Environment | the same for the environment, on eco | 0.1, 0.1 |
+| Asylum | change of the logarithm of applications (Eurostat), as migration | 0.15, 0.15 |
+
+An input that is missing has no effect. Economic series: AMECO only (Israel has none). Issues: volumes A of the Standard Eurobarometer 57 to 106 on data.europa.eu, licence CC BY 4.0 or Commission reuse by file; member states and candidates only, from 2002.
+
+**Hyper-parameters:** `h` in 1, 2, 4, 8; pull and families in logarithms or in points; incumbency equal everywhere or in proportion to the past volatility of the country.
+
+**Fit.** Pseudo-Huber loss of the errors in points over the seven camps, with the bend at 3 points and a deviation of 3 points, plus the distance from the prior. Every election has the same weight.
+
+**Choice.** Mean absolute error with each country left out. Begin with the last result. Add the group, with its best hyper-parameters, that lowers the error most; stop when the gain is below 0.3 percent of the error of the last result. No other form is tried.
+
+**Range.** The chance has the deviation `s sqrt(p (1 - p))`, where `s²` is a mean of the prior value `s0²` with weight `k` and of the squares of the earlier errors of the model in the same country, weighted by half for every `g` elections of age. Its distribution is Student's with `n` degrees of freedom and one common scale for an election. `k` in 5, 10, 20, 40 (values), `g` in 2, 4, 8, none, `n` in 3, 5, 10, normal: the lowest mean interval score of the 80 percent range with each country left out.
+
+**Error of an election:** mean absolute error in points over the camps soc, chr, nat, eco, lib and com that had votes before or have them now. **Naive rules:** the last result; the last result plus the change of the families abroad in points, scaled to 100. "Better naive rule" is the one with the lower mean on the same set.
+
+| No. | Criterion | Threshold |
+|---|---|---|
+| H1 | Hold-out A: error of the model | at most 0.97 times the better naive rule |
+| H2 | Hold-out A, 10,000 samples of countries with replacement: share in which the model beats the better naive rule | at least 90 percent |
+| H3 | Hold-out A: share of results within the 80 percent range | 70 to 90 percent |
+| H4 | Hold-out B: error of the model | below both naive rules |
+| H5 | Hold-out B: share of results within the 80 percent range | 70 to 90 percent |
+| H6 | Both: right sign of moves of 1 point and more | 60 percent, reported, does not decide (as P4) |
+
+The values counted in H3 and H5 are those in the error, so a camp that enters from zero counts as a miss.
+
+**Decision.** The coupling is built only if H1 to H5 are all passed. Otherwise the shadow stays, and the owner gets the result. The values are frozen by a commit before the test; the test is run once.
+
+**Austria from 2013** is reported with the frozen values and decides nothing.
+
+**State elections.** No open record of regions elsewhere is at hand, so nothing unspent can judge them before 2027. Causes: pull (with the same `h`), national change in points (prior 0.5, 0.3), governor (0.02, 0.04), parties of the federal government (-0.04, 0.04). Fit on 1986 to 2012 and reported from 2013. This choice of form and period comes from section 11 and is therefore spent evidence.
+
+**Fans.** The fans of section 8.2 stay. After the test, and whatever its outcome, the improved model is fitted on all elections of the choice set and all Austrian ones to 2025, as a step of its own, and commits its fans for Upper Austria and Tyrol beside them. The elections of 2027 judge both by the mean error and by the number of the five camps in the 80 percent range.
+
+### 12.1 Choice and frozen values (committed before the test)
+
+Two notes on the data. ParlGov gives the votes of some alliances (CDU/CSU) to an entry that the cabinets do not name; a cabinet party without votes of its own gets its part of the seats of the camp. This was found on the choice set and applied to all countries by one rule before the choice was run again. The Eurobarometer has the question on the most important issues in one layout from wave 63 (June 2005) on; the older volumes were not read.
+
+Mean error with each country left out, 381 elections of 22 countries: last result 3.647 points, last result with the families abroad 3.799. Added in this order: incumbency 3.560, economy 3.536, pull (half-life 8 elections, in points) 3.517, families abroad (logarithms) 3.503. **Not added:** environment (3.495, gain below the threshold), migration (3.502), asylum (3.502). The error is 0.961 of that of the last result, so the threshold of H1 (0.97) is close.
+
+**Issues.** With open data of 44 waves, attention to migration has almost no use for the third camp across countries. The model therefore has no issue term.
+
+State elections 1986 to 2012, each state left out (spent): 2.92 points against 3.98.
+
+The values are in `regions/common/voters_panel.toml`. Hashes (SHA-256, first 16 digits) of the tables: choice `c25bf7471cfec8d7`, hold-out `5c4b45a14ef19219`.
+
+## 13. Second round: results (test run once, 2026-12-27)
+
+Protocol: commit `298bd5fc`. Frozen values: commit `be48ee1c`. The run is `voters_panel test`.
+
+| No. | Result | Model | Last result | Families abroad |
+|---|---|---|---|---|
+| H1 Hold-out A, 12 countries, 137 elections | **passed**: 0.950 of the better rule (limit 0.97) | 4.97 points | 5.23 | 5.34 |
+| H2 The same, samples of countries | **passed**: better in 99.9 % (limit 90) | | | |
+| H3 The same, 80 percent range | **failed**: holds 62.3 % (70 to 90) | | | |
+| H4 Hold-out B, BEL, NLD, SWE, 63 elections | **passed**: 0.951 | 2.80 points | 2.94 | 3.04 |
+| H5 The same, 80 percent range | **passed**: 81.6 % | | | |
+| H6 Right sign, reported | A 56.7 % of 457, B 61.3 % of 238 | | | |
+
+**Decision by the protocol: no coupling.** The five criteria were needed together. The game keeps its single draw, and the shadow stays off. No criterion was changed after the test.
+
+**What the model can do.** It is better than the last result in nine of the twelve countries of A (worse in Cyprus and Slovakia, equal in Israel) and in all three of B. The gain is small: 0.26 and 0.14 points of a camp. Governing costs votes (about 7 percent of the own votes for the party of the head of government, 12 percent for a partner), and rising unemployment costs more (5 percent for each point). Growth and inflation have almost no effect. It does not know who wins a close election.
+
+**Why H3 failed (made after the test, no evidence).** The range has no rule for camps that come from zero or vanish. That is 87 of the 592 values in A (45 enter, 42 vanish), and none of them can lie in the range. Of the camps that stood in both elections it holds 73.1 % in A and 85.0 % in B. The errors in A are also larger than in the choice set (deviation 0.194 against 0.166), most of all since 1990 in the young democracies.
+
+### 13.1 Austria from 2013 (spent, decides nothing)
+
+| | Second model | First model | Last result |
+|---|---|---|---|
+| National Council, 4 elections | 4.47 points | 4.92 | 4.59 |
+| States, 26 elections | 4.42 points | 5.16 | 4.88 |
+| 80 percent range, 150 values | 59 % | 53 % | |
+| Right sign in the states, 110 values | 60 % | 44 % | |
+
+The largest gain is in the states. It comes from the change of the nation in points, and that form was chosen in section 11 with these same elections in view. The range is too narrow here as well.
+
+### 13.2 Second fan for 2027 (committed 2026-12-27)
+
+A step of its own after the test: the frozen form fitted on the choice set and all elections of Austria to 2025 (`voters_panel refit`). State elections: pull 0.202, nation 0.357, governor 0.013, federal government -0.182; deviation 0.131. Percent of the valid votes; the fan of section 8.2 stays.
+
+| Election | Camp | Last | 10 % | 50 % | 90 % | Expected | Expected by the first model |
+|---|---|---|---|---|---|---|---|
+| **Upper Austria, 2027-09** | soc | 18.6 | 14.4 | 19.2 | 24.6 | 19.7 | 19.1 |
+| | chr | 37.6 | 26.4 | 32.4 | 38.3 | 33.1 | 35.4 |
+| | nat | 19.8 | 20.0 | 25.4 | 31.1 | 25.9 | 23.9 |
+| | eco | 12.3 | 5.7 | 9.0 | 13.7 | 9.2 | 12.0 |
+| | lib | 4.2 | 1.7 | 3.6 | 7.3 | 3.7 | 3.1 |
+| **Tyrol, 2027-10** | soc | 17.5 | 12.1 | 16.7 | 22.2 | 17.1 | 15.1 |
+| | chr | 34.7 | 24.9 | 30.9 | 37.0 | 31.7 | 31.5 |
+| | nat | 18.8 | 18.4 | 23.9 | 29.7 | 24.4 | 23.2 |
+| | eco | 9.2 | 3.7 | 6.6 | 11.0 | 6.7 | 9.5 |
+| | lib | 6.3 | 2.8 | 5.2 | 9.3 | 5.2 | 4.4 |
+
+Judged for both models: mean error of the expected shares of the five camps against the last result, and the number of camps within 10 to 90 percent. Section 13 warns that the range is probably too narrow.
+
+### 13.3 What could be tried next
+
+The hold-out is spent. A range with a rule for entering and vanishing camps is a new model part and needs new evidence. The elections after 2023-11-04 in the 36 countries are in no table of this project. The CC0 release of ParlGov, expected to be available again in the week of 2027-01-04, should hold them, probably 30 to 40 elections. A third round could fix the rule on the 581 elections used so far and test the range on those alone, with the same limit of 70 to 90 percent. That release also allows the numbers of this section to be computed again without the provisional copy. **This is for the owner to decide; nothing of it is built.**
+
+### 13.4 Code
+
+`voters/panel.rs` (parliaments of many countries), `voters/regions.rs` (state elections), `examples/voters_panel.rs` with `choose`, `states`, `test`, `austria`, `why`, `refit`; table `regions/common/voters_panel.toml`. The game reads none of them. Tables: `pipeline/politics_panel.py` writes `data/politics/panel`, which is not in the repository, because the page of the development copy of ParlGov states no licence.
+
+## 14. Rule on real persons
+
+Decided on 2026-12-27: real politicians by name (owner); how (coordinator), binding:
+
+1. **The record:** real names for what the record states: party leaders, lead candidates, holders of an office, candidates for the presidency, each with dates and a source.
+2. **After the record** a named living person appears only in a neutral role that continues the record: leads a party, stands as a candidate, holds an office. The model replaces the person by rule (age, lost election, end of the term).
+3. **Events that the simulation invents** (a scandal, a defection, a split, a quote, a resignation in disgrace) are **never** attached to a named living person. They use a role ("a deputy of the party", "a regional leader") or an invented name that is marked as invented.
+4. **Persons are a table with sources, not code.**
+
+State: only the candidates for the presidency are in a table (`president.csv`), and the game does not show them. The table of leaders and office holders belongs to the coupling and is not built. The legal and editorial check is in flag 33 of `CREDITS.md`, deferred to the end of the project with the names of companies.

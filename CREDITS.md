@@ -290,6 +290,8 @@ noted in the use column.
 | 107 | Open data of Burgenland, Carinthia, Tyrol and Vorarlberg: results of state elections, data.gv.at | check of row 106 only | CC BY 4.0 | "Datenquelle: Land Burgenland, Land Kaernten, Land Tirol, Land Vorarlberg, data.gv.at" | nothing shipped | read 2026-12-27 |
 | 108 | ParlGov (Doering and Manow), elections, parties and cabinets | `regions/austria/politics/tide.csv` (mean share of six party families over 17 countries), dates of cabinets in `governments.csv` | releases 2010 to 2026 on Harvard Dataverse CC0 1.0 (read at DataCite, doi:10.7910/DVN/2VZ5ZC); the file used is the development version of 2023-11-04 from parlgov.org, whose page states no licence; **open** (flag 32) | "Doering, H., Huber, C., Manow, P.: Parliaments and governments database (ParlGov)" | all (as row 105) | read 2026-12-27 |
 | 109 | European Commission, AMECO: unemployment rate `ZUTN`, national consumer price index `ZCPIN`; Eurostat: asylum applicants `migr_asyctz`, `migr_asyappctza` | `regions/austria/politics/drivers.csv` | CC BY 4.0 (Commission Decision 2011/833/EU) | "Source: European Commission, AMECO; Eurostat; modified" | all (as row 105) | read 2026-12-27 |
+| 110 | Standard Eurobarometer 63 to 106, volumes A (European Commission), data.europa.eu | choice of the second voter model only (`docs/modules/politics-voters.md`, section 12): share of people who name immigration or the environment as an important issue | CC BY 4.0 or COM_REUSE (Commission Decision 2011/833/EU), stated for each file on the portal | "Source: European Commission, Standard Eurobarometer; modified" | **nothing shipped (0 values)** | read 2026-12-27 |
+| 111 | ParlGov, AMECO and Eurostat (rows 108 and 109) for 36 more countries | fitted values in `regions/common/voters_panel.toml`; the table of the elections is not in the repository | as rows 108 and 109; the ParlGov file is **provisional and open** (flag 32) | as rows 108 and 109 | the fitted values only, read by no part of the game | read 2026-12-27 |
 
 Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
 "unverified (stated only)". The number of distinct shipped data sources is 47 (rows 52 to 58 belong to the opt-in hourly electricity balance,
@@ -468,7 +470,13 @@ fallback removal is needed. Keep the written consent with the release records.
     the data, except for research and development. No value is shipped; a test fails when one is. Fallback: the estimated times of the three lines, as today.
 32. Record of the voter model (rows 105 to 109, off by default). The results of the elections are facts, but the pages of the
     ministry state no licence, and the ParlGov file is the development version without one. Before the module ships: take the 2026
-    release of ParlGov (CC0) by hand from Harvard Dataverse and the results from data.gv.at.
+    release of ParlGov (CC0) by hand from Harvard Dataverse and the results from data.gv.at. The fitted values of row 111 rest on
+    the same development copy and are to be computed again with the release.
+33. Names of real politicians (voter model, off by default). **Open, deferred to the end of the project with the names of companies
+    (flag 26).** The owner decided for real names after the record (2026-12-27). The rule of `docs/modules/politics-voters.md`,
+    section 14, keeps invented events away from named living persons. Needed before a release: a legal check (right of personality,
+    right to the own name, credit damage, data protection) and an editorial check of every text that can name a person. Today only
+    the candidates for the presidency are in a table, and nothing of it is shown.
 
 ### Unresolved shipped-or-offline decisions
 
