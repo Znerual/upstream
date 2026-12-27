@@ -128,7 +128,7 @@ on random hours, whose output was not kept.
 
 ### 5.3 Result and decision
 
-Neither rule is met (validation entry 2026-12-27-03). With today's fleet the lines between the states are full in at most 0.3 % of the hours. With the fleet for 2030 they are full in 10 to 15 %, but only on the
+Neither rule is met (validation entry 2026-12-27-07). With today's fleet the lines between the states are full in at most 0.3 % of the hours. With the fleet for 2030 they are full in 10 to 15 %, but only on the
 way to Vorarlberg and only because the exchange was shared among the borders by their lines; with a free choice of the border no line is full in any hour. Fitted on 2019 and
 2020 the regions give 1,471 and 1,671 congested hours for 2021 and 2022 against 406 and 54 in the record.
 

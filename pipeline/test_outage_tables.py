@@ -2,7 +2,15 @@
 
 import numpy as np
 import pandas as pd
-from outage_tables import NO_UNIT, SECTORS, balance, block, state_of_points, tie_sums, year_row
+from outage_tables import (
+    NO_UNIT,
+    SECTORS,
+    balance,
+    block,
+    state_of_points,
+    tie_sums,
+    year_row,
+)
 
 
 def test_a_bus_takes_the_state_of_its_unit_or_of_the_nearest_one():
