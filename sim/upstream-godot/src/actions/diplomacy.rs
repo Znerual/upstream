@@ -434,6 +434,7 @@ impl Campaign {
     /// Queues a diplomatic step for the end of the season, replacing an earlier one of the same
     /// kind (the same treaty, the payment, the complaint, the sanction to that neighbour).
     pub fn plan_diplomacy(&mut self, game: &Game, step: DiplomacyAction) -> Result<(), String> {
+        self.need_office()?;
         let known = |id: &str| {
             self.cfg
                 .neighbour(id)

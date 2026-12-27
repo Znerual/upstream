@@ -22,6 +22,8 @@ const T := {
 	"choose_none": "If you choose nobody this season, you govern without a majority: every law costs half as much political capital again.",
 	"join": "An offer to join the government",
 	"join_note": "You lost the election, but the {camp} offers you a place in its government. You then pass the laws on water supply and water rights yourself, and table motions for all others. You get back half of the political capital you lost. You cannot fight the bills of your own government.",
+	"join_note_office": "You lost the election, but the government of {camp} offers you a place. Your party gets the water portfolio: you run the water administration and pass the laws on water supply and water rights yourself. You get back half of the political capital you lost. You cannot fight the bills of your own government.",
+	"join_note_seat": "You lost the election, but the government of {camp} offers you a place. Another party keeps the water portfolio: you do not run the water administration, but your partners listen to your proposals. You get back half of the political capital you lost. You cannot fight the bills of your own government.",
 	"join_none": "If you do not answer this season, you stay in opposition.",
 	"together": "{seats} of {all} seats together",
 	"asks": "It asks for",
@@ -36,6 +38,21 @@ const T := {
 	"election": "The next election is before spring {year}.",
 	"no_election": "There is no further election in this run.",
 	"governs": "in government",
+	"office": "Water administration",
+	"office_yours": "Your party runs it since {when}. You decide on works, money, research, treaties and enforcement.",
+	"office_theirs": "{party} runs it since {when}. That party decides on works, money, research, treaties and enforcement.",
+	"office_count": "You ran it in {own} of {all} seasons so far. The score judges the water of the country in all of them.",
+	"works": "Works that the government ordered in {when}",
+	"works_none": "The government has ordered no works yet. It decides on them every spring.",
+	"works_row": "{n} for {cost}",
+	"works_rule": "Each spring the government spends about half of what it may still borrow: first where most people gain for the money. The rest of its policy is its programme below.",
+	"means": "What you can do",
+	"means_law": "Propose laws in the window Law. You see how each party would vote.",
+	"means_bills": "Turn the bills of the government, or trade votes for them. See its programme below.",
+	"rally": "Campaign for your party",
+	"rally_effect": "costs {capital} political capital, brings about {votes} percent of the votes; half of it is forgotten each season",
+	"rally_now": "The effect of your campaign so far: {n} of 10 points.",
+	"rally_refused": "No election campaign: {why}.",
 	"programme": "Programme of the government",
 	"programme_note": "The government brings these bills to a vote. You can turn a bill, trade your votes, or let it pass. Select a bill to see what you can do.",
 	"programme_junior": "The {n} bills of the government you belong to. You vote for them. You can offer a compromise.",
@@ -110,6 +127,8 @@ func fill(panels, body: VBoxContainer) -> void:
 	if not p["offers"].is_empty():
 		_offers(body, p)
 	_government(body, p)
+	if p.has("office"):
+		_office(body, p)
 	if p["role"] in ["opposition", "junior"]:
 		_programme(body, p)
 	elif p["role"] == "coalition":
@@ -131,7 +150,7 @@ func _head(body: Control, text: String) -> void:
 func _offers(body: VBoxContainer, p: Dictionary) -> void:
 	var junior: bool = p["offers"][0]["junior"]
 	_head(body, say("join" if junior else "choose"))
-	_panels._label(body, say("join_note" if junior else "choose_note", {"camp": p["offers"][0]["name"]}), 13, TEXT, true)
+	_panels._label(body, say(_join_key(p) if junior else "choose_note", {"camp": p["offers"][0]["name"]}), 13, TEXT, true)
 	var cards := GridContainer.new()
 	cards.columns = 2
 	cards.add_theme_constant_override("h_separation", Style.SPACE_3)
@@ -140,6 +159,13 @@ func _offers(body: VBoxContainer, p: Dictionary) -> void:
 	for o in p["offers"]:
 		_offer(cards, p, o)
 	_panels._label(body, say("join_none" if junior else "choose_none"), 12, DIM_TEXT, true)
+
+
+## With real parties the water portfolio decides what a junior partner gets.
+static func _join_key(p: Dictionary) -> String:
+	if not p.has("office"):
+		return "join_note"
+	return "join_note_office" if p["office"]["with_offer"] else "join_note_seat"
 
 
 func _offer(cards: Control, p: Dictionary, o: Dictionary) -> void:
@@ -196,6 +222,41 @@ func _government(body: VBoxContainer, p: Dictionary) -> void:
 		_panels._cell(row, "%d" % c["seats"], 40.0)
 		_panels._cell(row, say("governs") if c["governs"] else "", 110.0, DIM_TEXT)
 		_panels._cell(row, c["about"], 420.0, DIM_TEXT)
+
+
+## Who runs the water administration, what the government did with it, and the means of a party without it.
+func _office(body: VBoxContainer, p: Dictionary) -> void:
+	var o: Dictionary = p["office"]
+	_head(body, say("office"))
+	_panels._label(body, say("office_yours" if o["player"] else "office_theirs", {"party": o["holder"], "when": o["since"]}), 13, TEXT if o["player"] else WARN, true)
+	if o["handover"] != "":
+		_panels._label(body, o["handover"], 12, DIM_TEXT, true)
+	if o["seasons"] > 0:
+		_panels._label(body, say("office_count", {"own": o["own_seasons"], "all": o["seasons"]}), 12, DIM_TEXT, true)
+	if not o["player"]:
+		if o["works"].is_empty():
+			_panels._label(body, say("works_none"), 12, DIM_TEXT, true)
+		else:
+			Style.text(body, say("works", {"when": o["when"]}), "label")
+			for w in o["works"]:
+				var row: HBoxContainer = _panels._row(body)
+				_panels._cell(row, w["name"], 230.0)
+				_panels._cell(row, say("works_row", {"n": w["count"], "cost": _panels.controller.meur(w["meur"])}), 170.0)
+				var why: Label = _panels._label(row, _first_up(w["reason"]), 12, DIM_TEXT, true)
+				why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_panels._label(body, say("works_rule"), 12, DIM_TEXT, true)
+		Style.text(body, say("means"), "label")
+		_panels._label(body, say("means_law"), 13, TEXT, true)
+		if p["role"] == "opposition" and not p["bills"].is_empty():
+			_panels._label(body, say("means_bills"), 13, TEXT, true)
+	var c: Dictionary = o["campaign"]
+	if c["refused"] == "":
+		var m := {"done": false, "planned": c["planned"], "capital": c["capital"], "chance": 0.0}
+		_means(body, say("rally"), "", m, {"kind": "election"}, say("rally_effect", {"capital": "%.0f" % c["capital"], "votes": "%.1f" % c["votes"]}))
+	elif not o["player"]:
+		_panels._label(body, say("rally_refused", {"why": c["refused"]}), 12, DIM_TEXT, true)
+	if c["now"] > 0.0:
+		_panels._label(body, say("rally_now", {"n": "%.1f" % c["now"]}), 12, DIM_TEXT, true)
 
 
 ## The seats as one ruled bar, the government first and shaded, with the mark of the majority.
@@ -334,7 +395,7 @@ func _responses(body: VBoxContainer, b: Dictionary) -> void:
 			_means(box, say("trade_for", {"bill": m["text"]}), "", m, {"kind": "compromise", "bill": id, "support": int(m["id"])}, "trade_effect")
 
 
-## One means: its button, what it costs and what it does.
+## One means: its button, what it costs and what it does; `effect` is a key of [constant T] or a sentence.
 func _means(box: VBoxContainer, label: String, note: String, m: Dictionary, order: Dictionary, effect: String) -> void:
 	var row: HBoxContainer = _panels._row(box)
 	if m["done"]:
@@ -350,7 +411,7 @@ func _means(box: VBoxContainer, label: String, note: String, m: Dictionary, orde
 	b.clip_text = true
 	b.tooltip_text = label
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var text := say("planned") if m["planned"] else say(effect, {"capital": "%.0f" % m["capital"], "p": "%.0f" % (100.0 * m["chance"])})
+	var text := say("planned") if m["planned"] else effect if not T.has(effect) else say(effect, {"capital": "%.0f" % m["capital"], "p": "%.0f" % (100.0 * m["chance"])})
 	if note != "":
 		text = note + ", " + text
 	var l: Label = _panels._label(row, _first_up(text), 12, TEXT if m["planned"] else DIM_TEXT, true)
@@ -365,6 +426,20 @@ static func stands_text(camps: Array) -> String:
 		var key := "law_neutral" if absf(n) < 0.5 else ("law_for" if n > 0.0 else "law_against")
 		out.append(say(key, {"camp": c["name"], "n": "%+.0f" % n}) + (say("law_governs") if c.get("governs", false) else ""))
 	return say("law_stands", {"list": "; ".join(out)})
+
+
+## How the parties would vote on a proposal: `blocks`, `own_votes` and `petition` of `UpstreamActions.quote_policy`; empty without real parties.
+static func vote_text(q: Dictionary) -> String:
+	if not q.has("blocks"):
+		return ""
+	var out := PackedStringArray()
+	for b in q["blocks"]:
+		var line := "%s (%d seats): %.0f %%" % [b["name"], b["seats"], 100.0 * b["chance"]]
+		if b["veto"] != "":
+			line = "%s (%d seats): no, it is against the voters of %s" % [b["name"], b["seats"], b["veto"]]
+		out.append(line)
+	var head := "Your party has too few members for a motion. A petition of the people costs as much as a law." if q["petition"] else "Your %d seats vote for it." % q["own_votes"]
+	return "\n%s\nVotes in favour, by chance: %s." % [head, "; ".join(out)]
 
 
 ## Lines for a law change in the law window: promises it touches, a bill on the same law, the camps.

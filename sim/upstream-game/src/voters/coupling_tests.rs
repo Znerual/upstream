@@ -5,7 +5,7 @@ use super::founding::{self, Choice};
 use super::persons::{self, ALLOWED, INVENTED, Office, Part};
 use super::*;
 use crate::data::test_config;
-use crate::politics::{self, Offer, PLAYER, Role, chamber, formation};
+use crate::politics::{self, Offer, PLAYER, Role, chamber, formation, office};
 use crate::summary::SeasonSummary;
 use crate::turn::{Decisions, Event, TurnResult, resolve_turn};
 
@@ -686,4 +686,229 @@ fn the_view_of_the_states_moves_nothing() {
     elections(&cfg, &mut st, 2, 50.0);
     let all = coupling::state_outlooks(&cfg, &st);
     assert!(all.iter().all(|o| o.seats.is_some()));
+}
+
+fn regions_file(name: &str) -> String {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions/austria/politics");
+    std::fs::read_to_string(path.join(name)).expect(name)
+}
+
+/// The rule of the portfolio names the party of every minister of agriculture and water of the record.
+#[test]
+fn the_party_of_the_farmers_holds_the_water() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1990, 50.0, 1, &Choice::Government);
+    st.elections.as_mut().unwrap().party = OWN;
+    st.politics.role = Role::Opposition;
+    let ministers = regions_file("water_ministers.csv");
+    let ministers: Vec<Vec<&str>> = ministers
+        .lines()
+        .skip(1)
+        .map(|l| l.splitn(4, ',').collect())
+        .collect();
+    let governments = regions_file("governments.csv");
+    let mut checked = 0;
+    for g in governments.lines().filter(|l| l.contains(",AT,")) {
+        let c: Vec<&str> = g.split(',').collect();
+        st.politics.camps = [c[2]]
+            .into_iter()
+            .chain(c[3].split(' '))
+            .filter(|x| !x.is_empty())
+            .map(String::from)
+            .collect();
+        // The minister at the end of the first year.
+        let at = format!("{}{}", c[0][..4].parse::<i32>().unwrap() + 1, &c[0][4..]);
+        let of = |m: &&Vec<&str>| *m[0] <= *at && (m[1].is_empty() || *at <= *m[1]);
+        let Some(m) = ministers.iter().find(of) else {
+            panic!("no minister on {at}")
+        };
+        assert_eq!(office::portfolio(&cfg, &st).as_deref(), Some(m[2]), "{g}");
+        checked += 1;
+    }
+    assert!(checked >= 10, "{checked}");
+}
+
+#[test]
+fn the_player_runs_the_water_only_in_government() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("chr".into()));
+    for role in [Role::Alone, Role::Coalition, Role::Minority] {
+        st.politics.role = role;
+        assert!(office::administers(&cfg, &st));
+        assert_eq!(office::portfolio(&cfg, &st).as_deref(), Some(PLAYER));
+    }
+    st.politics.role = Role::Opposition;
+    st.politics.camps = vec!["soc".into()];
+    assert!(!office::administers(&cfg, &st));
+    // The party of the farmers has the portfolio as junior partner, another one has not.
+    st.politics.role = Role::Junior;
+    assert!(office::administers(&cfg, &st));
+    assert!(
+        !politics::by_motion(&cfg, &st, "water_tax")
+            || !cfg
+                .politics
+                .as_ref()
+                .unwrap()
+                .junior
+                .field
+                .contains(&"water_tax".into())
+    );
+    st.elections.as_mut().unwrap().party = 0;
+    st.politics.camps = vec!["chr".into()];
+    assert!(!office::administers(&cfg, &st));
+    for law in &cfg.politics.as_ref().unwrap().junior.field {
+        assert!(politics::by_motion(&cfg, &st, law), "{law}");
+    }
+    let off = test_config();
+    let draw = CountryState::new(&off, 1);
+    assert!(office::administers(&off, &draw));
+}
+
+#[test]
+fn a_proposal_needs_the_seats() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("nat".into()));
+    st.politics.role = Role::Opposition;
+    st.politics.camps = vec!["soc".into(), "chr".into()];
+    let def = cfg.policy("env_flow").unwrap();
+    let v = office::vote(&cfg, &st, def, def.max, None).unwrap();
+    let others: u32 = v.blocks.iter().map(|b| b.seats).sum();
+    let (all, majority) = chamber(cfg.politics.as_ref().unwrap(), &st);
+    assert_eq!(others + v.own, all);
+    assert!(!v.petition && v.blocks[0].governs && (0.0..=1.0).contains(&v.chance));
+    if v.blocks[0].veto.is_some() {
+        assert_eq!(v.blocks[0].chance, 0.0);
+    }
+    // A block that has the majority alone decides, whatever the others do.
+    let rest = all - v.own - v.blocks[0].seats;
+    if v.own + rest < majority && v.blocks[0].seats >= majority {
+        assert!((v.chance - v.blocks[0].chance).abs() < 1e-12);
+    }
+    // Members a motion needs.
+    assert_eq!(
+        (
+            office::members_needed(&cfg, 1987),
+            office::members_needed(&cfg, 1988)
+        ),
+        (8, 5)
+    );
+    let own = st
+        .politics
+        .seats
+        .iter_mut()
+        .find(|x| x.0 == PLAYER)
+        .unwrap();
+    own.1 = 4;
+    let v = office::vote(&cfg, &st, def, def.max, None).unwrap();
+    assert!(v.petition && v.own == 0);
+    let ask = || crate::opposition::Ask::Change {
+        level: def.max,
+        choice: None,
+    };
+    let few = crate::opposition::motion(&cfg, &st, "env_flow", ask()).unwrap();
+    st.politics
+        .seats
+        .iter_mut()
+        .find(|x| x.0 == PLAYER)
+        .unwrap()
+        .1 = 5;
+    let enough = crate::opposition::motion(&cfg, &st, "env_flow", ask()).unwrap();
+    assert!((few.capital - 2.0 * enough.capital).abs() < 1e-9);
+}
+
+#[test]
+fn a_campaign_is_dear_small_and_forgotten() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("nat".into()));
+    st.next_election_season = st.season + 5;
+    assert!(office::campaign(&cfg, &mut st).is_err(), "too early");
+    st.next_election_season = st.season + 4;
+    let before = st.political_capital;
+    office::campaign(&cfg, &mut st).unwrap();
+    assert_eq!(before - st.political_capital, 10.0);
+    assert!(office::campaign(&cfg, &mut st).is_err(), "once a season");
+    for _ in 0..3 {
+        office::fade(&cfg, &mut st);
+        st.season += 1;
+        office::campaign(&cfg, &mut st).unwrap();
+        assert!(st.elections.as_ref().unwrap().office.campaign <= 10.0);
+    }
+    // At most what 10 points of approval are worth: 2 percent of the share.
+    let push = office::pushes(&cfg, &st, 50.0);
+    assert!(push.own > 0.0 && push.own <= 0.0201, "{push:?}");
+    for _ in 0..8 {
+        office::fade(&cfg, &mut st);
+    }
+    assert_eq!(st.elections.as_ref().unwrap().office.campaign, 0.0);
+}
+
+/// Voters judge the party that ran the water, not the player's when it was out of office.
+#[test]
+fn the_water_counts_for_who_ran_it() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("nat".into()));
+    st.politics.role = Role::Coalition;
+    let own = office::pushes(&cfg, &st, 90.0);
+    assert!(own.own > 0.0 && own.other.is_none());
+    st.politics.role = Role::Opposition;
+    st.politics.camps = vec!["soc".into(), "chr".into()];
+    let away = office::pushes(&cfg, &st, 90.0);
+    assert_eq!(away.own, 0.0);
+    assert_eq!(away.other, Some((1, own.own)));
+}
+
+/// A disaster under another government ends that government and not the run.
+#[test]
+fn another_government_falls_and_the_run_goes_on() {
+    let cfg = config();
+    let mut st = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("nat".into()));
+    st.politics.role = Role::Opposition;
+    st.politics.camps = vec!["soc".into(), "chr".into()];
+    st.next_election_season = st.season + 14;
+    st.unrest_streak = 1;
+    let mut own = st.clone();
+    own.politics.role = Role::Coalition;
+    own.politics.camps = vec!["soc".into()];
+    let mut s = SeasonSummary::calm(9.0e6);
+    s.capital.requested_m3 = 100.0;
+    s.capital.water_shortage_m3 = 90.0;
+    s.capital.reserve_m3 = 0.0;
+    let turn = |st: &CountryState| resolve_turn(&cfg, st, &s, &Decisions::default());
+    let lost = |r: &TurnResult| r.events.iter().any(|e| matches!(e, Event::GameLost { .. }));
+    let a = turn(&own);
+    assert!(lost(&a), "{:?}", a.events);
+    let b = turn(&st);
+    assert!(!lost(&b));
+    assert!(
+        b.events
+            .iter()
+            .any(|e| matches!(e, Event::GovernmentFalls { .. }))
+    );
+    assert!(b.state.next_election_season <= st.season + 1 + SEASONS_PER_YEAR);
+    assert_eq!(b.state.unrest_streak, 0);
+}
+
+/// A save of round 3 has no office: it loads, and who runs the water is noted at the next turn.
+#[test]
+fn a_save_without_the_office_loads() {
+    let cfg = config();
+    let st = campaign(&cfg, 1990, 50.0, 1, &Choice::Party("nat".into()));
+    // The field under a name that nothing reads is the same as a save without it.
+    let mut bytes = rmp_serde::to_vec_named(&st).unwrap();
+    let key = b"\xa6office";
+    let at = bytes
+        .windows(key.len())
+        .position(|w| w == key)
+        .expect("the field");
+    bytes[at + 1..at + key.len()].copy_from_slice(b"unread");
+    let old: CountryState = rmp_serde::from_slice(&bytes).unwrap();
+    assert!(old.elections.as_ref().unwrap().office.changes.is_empty());
+    let r = resolve_turn(
+        &cfg,
+        &old,
+        &SeasonSummary::calm(9.0e6),
+        &Decisions::default(),
+    );
+    assert_eq!(r.state.elections.unwrap().office.changes.len(), 1);
 }

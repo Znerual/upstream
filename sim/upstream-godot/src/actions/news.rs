@@ -113,7 +113,8 @@ impl Campaign {
             Some(e) => Some(e.headline.clone()),
             None => (self.news_item(id).map(|(_, s)| s.headline))
                 .or_else(|| self.closure_headline(id))
-                .or_else(|| self.opening_headline(id)),
+                .or_else(|| self.opening_headline(id))
+                .or_else(|| self.office_headline(id)),
         }
     }
 
@@ -155,7 +156,8 @@ impl Campaign {
                 last.is_some_and(|d| (d.season_year(), d.season()) == (page.year, page.season));
             return self
                 .closure_story(id, page, latest)
-                .or_else(|| self.opening_story(id, page, latest));
+                .or_else(|| self.opening_story(id, page, latest))
+                .or_else(|| self.office_story(id, page));
         };
         let tree = &game.knowledge.tree;
         let name = |n: &str| tree.node(n).map_or(n.to_string(), |x| x.name.clone());

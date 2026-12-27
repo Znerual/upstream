@@ -571,6 +571,118 @@ msgstr "Schaden in der Region {1}; nichts davon trägt der Wasserfonds."
 msgid "Damage {damage} across the region; the water fund pays {fund} for repairs."
 msgstr "Schaden in der Region {1}; der Wasserfonds zahlt {2} für Reparaturen."
 
+#: sim/upstream-godot/src/actions/government.rs
+msgid "your party does not run the water administration: the government decides on works, money, research, treaties and enforcement"
+msgstr "die eigene Partei führt die Wasserverwaltung nicht: Über Bauten, Geld, Forschung, Abkommen und Vollzug entscheidet die Regierung"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "drinking water without treatment is a danger to health"
+msgstr "Trinkwasser ohne Aufbereitung gefährdet die Gesundheit"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "the supply failed there"
+msgstr "dort fiel die Versorgung aus"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "the water law asks for clean rivers"
+msgstr "das Wasserrecht verlangt saubere Flüsse"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "fields along the river lose soil and fertiliser"
+msgstr "Felder am Fluss verlieren Boden und Dünger"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Your party runs the water administration again. You take over {}; works under construction: {building}."
+msgstr "Die eigene Partei führt wieder die Wasserverwaltung. Sie übernimmt {1}; Bauten in Arbeit: {2}."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "{} takes over the water administration, with {}; works under construction: {building}. They go on. You propose laws and campaign."
+msgstr "{1} übernimmt die Wasserverwaltung, dazu {2}; Bauten in Arbeit: {3}. Sie gehen weiter. Du schlägst Gesetze vor und wirbst um Stimmen."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "The government of {} falls over the state of the water supply. The country votes within a year."
+msgstr "Die Regierung aus {1} stürzt über den Zustand der Wasserversorgung. Das Land wählt binnen eines Jahres."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Election lost (approval {approval:.0}, chance {:.0} percent): your party does not form the government."
+msgstr "Wahl verloren (Zustimmung {1}, Wahrscheinlichkeit {2} Prozent): Die eigene Partei bildet nicht die Regierung."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Election won (approval {approval:.0}, chance {:.0} percent): your party forms the government."
+msgstr "Wahl gewonnen (Zustimmung {1}, Wahrscheinlichkeit {2} Prozent): Die eigene Partei bildet die Regierung."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "You join the government of {} as junior partner: {own} of {all} seats. Your party does not hold the water portfolio: you propose laws, and your partners listen to you."
+msgstr "Die eigene Partei tritt als Juniorpartner in die Regierung aus {1} ein: {2} von {3} Sitzen. Das Wasserressort hat eine andere Partei: Die eigene schlägt Gesetze vor, und die Partner hören auf sie."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Parliament votes down your proposal \"{law}\" (chance {chance:.0} percent)."
+msgstr "Das Parlament lehnt deinen Vorschlag „{1}“ ab (Wahrscheinlichkeit {2} Prozent)."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Parliament votes down your proposal to repeal \"{law}\" (chance {chance:.0} percent)."
+msgstr "Das Parlament lehnt deinen Vorschlag ab, „{1}“ aufzuheben (Wahrscheinlichkeit {2} Prozent)."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Parliament adopts your proposal to repeal \"{law}\" (chance {chance:.0} percent)."
+msgstr "Das Parlament nimmt deinen Vorschlag an, „{1}“ aufzuheben (Wahrscheinlichkeit {2} Prozent)."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Parliament adopts your proposal \"{law}\" as a compromise (chance {chance:.0} percent). Seasons until it is in force: {delay_seasons}."
+msgstr "Das Parlament nimmt deinen Vorschlag „{1}“ als Kompromiss an (Wahrscheinlichkeit {2} Prozent). Jahreszeiten bis zum Inkrafttreten: {3}."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "The government ({holder}) orders its water works of the year: {count} for {meur:.1} million EUR. The window Politics lists them."
+msgstr "Die Regierung ({1}) beauftragt ihre Wasserbauten des Jahres: {2} für {3} Mio. EUR. Das Fenster Politik listet sie auf."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "The government of {camps} falls"
+msgstr "Die Regierung aus {1} stürzt"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "The state of the water supply has cost it its majority"
+msgstr "Der Zustand der Wasserversorgung hat sie die Mehrheit gekostet"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Parliament has voted to end its term. The country votes within a year, and until then the government stays in office."
+msgstr "Das Parlament hat seine Auflösung beschlossen. Das Land wählt binnen eines Jahres, bis dahin bleibt die Regierung im Amt."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "{party} takes over the water administration"
+msgstr "{1} übernimmt die Wasserverwaltung"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Your party is back in office"
+msgstr "Die eigene Partei ist wieder im Amt"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "The new government sets the course for rivers and pipes"
+msgstr "Die neue Regierung stellt die Weichen für Flüsse und Leitungen"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "The new administration takes over {}. Works under construction: {building}. The contracts stand, and the works go on."
+msgstr "Die neue Verwaltung übernimmt {1}. Bauten in Arbeit: {2}. Die Verträge gelten, und die Arbeiten gehen weiter."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Who runs the water administration decides on works, money, research, treaties and enforcement."
+msgstr "Wer die Wasserverwaltung führt, entscheidet über Bauten, Geld, Forschung, Abkommen und Vollzug."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "events of this campaign, simulated"
+msgstr "Ereignisse dieser Kampagne, simuliert"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "a debt of {debt_meur:.0} million EUR"
+msgstr "Schulden von {1} Mio. EUR"
+
+#: sim/upstream-game/src/modes.rs
+msgid "a reserve of {:.0} million EUR"
+msgstr "eine Rücklage von {1} Mio. EUR"
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Handed over: {}; works under construction: {}."
+msgstr "Übergeben: {1}; Bauten in Arbeit: {2}."
+
 #: sim/upstream-godot/src/actions/hazards.rs
 msgid "ice jams"
 msgstr "Eisstöße"
@@ -626,10 +738,6 @@ msgstr "Auf Moorboden: Dann sind {1} ha des Moors entwässert und {2} ha wiederv
 #: sim/upstream-godot/src/actions/news.rs
 msgid "The report itself changes nothing; what happened is already counted."
 msgstr "Der Bericht selbst ändert nichts; das Ereignis ist schon eingerechnet."
-
-#: sim/upstream-godot/src/actions/news.rs
-msgid "events of this campaign, simulated"
-msgstr "Ereignisse dieser Kampagne, simuliert"
 
 #: sim/upstream-godot/src/actions/news.rs
 msgid "No direct effect on the game."
@@ -779,7 +887,7 @@ msgstr "Ein Windpark mit {1} MW: etwa {2} GWh in einem mittleren Jahr an diesem 
 msgid "A solar park of {capacity_mw:.0} MW: about {gwh:.0} GWh in an average year at this site ({hours:.0} full-load hours), most of it around noon in the summer half-year; its power is sold, half of the sales go to the fund"
 msgstr "Ein Solarpark mit {1} MW: etwa {2} GWh in einem mittleren Jahr an diesem Ort ({3} Volllaststunden), das meiste davon um die Mittagszeit im Sommerhalbjahr; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
 
-#: sim/upstream-godot/src/actions/politics.rs
+#: sim/upstream-game/src/politics/office.rs
 msgid "elections are simple in this run"
 msgstr "in diesem Lauf sind die Wahlen einfach"
 
@@ -790,6 +898,10 @@ msgstr "zu wenig politisches Kapital ({1} nötig, {2} vorhanden)"
 #: sim/upstream-godot/src/actions/politics.rs
 msgid "you cannot support and fight the same bill"
 msgstr "dasselbe Vorhaben lässt sich nicht zugleich stützen und bekämpfen"
+
+#: sim/upstream-godot/src/actions/politics.rs
+msgid "Election campaign of your party"
+msgstr "Wahlkampf der eigenen Partei"
 
 #: sim/upstream-godot/src/actions/recharge.rs
 msgid "Infiltration basins"
@@ -4356,10 +4468,6 @@ msgid "a reserve of {:.2} % of GDP"
 msgstr "eine Rücklage von {1} % des BIP"
 
 #: sim/upstream-game/src/modes.rs
-msgid "a reserve of {:.0} million EUR"
-msgstr "eine Rücklage von {1} Mio. EUR"
-
-#: sim/upstream-game/src/modes.rs
 msgid "{:.2} % of GDP"
 msgstr "{1} % des BIP"
 
@@ -4462,6 +4570,18 @@ msgstr "die Regierung hat abgelehnt, dieses Vorhaben aufzugeben"
 #: sim/upstream-game/src/politics/coalition.rs
 msgid "no offer of this camp"
 msgstr "von diesem Lager gibt es kein Angebot"
+
+#: sim/upstream-game/src/politics/office.rs
+msgid "the election is too far away for a campaign"
+msgstr "die Wahl ist noch zu weit weg"
+
+#: sim/upstream-game/src/politics/office.rs
+msgid "your campaign of this season is ordered already"
+msgstr "der Wahlkampf dieser Jahreszeit ist schon beauftragt"
+
+#: sim/upstream-game/src/politics/office.rs
+msgid "more campaigning has no effect"
+msgstr "mehr Wahlkampf bringt nichts"
 
 #: sim/upstream-game/src/population_path.rs
 msgid "wrong number of fields"

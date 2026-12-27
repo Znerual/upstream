@@ -103,7 +103,7 @@ pub fn in_office(cfg: &Config, st: &mut CountryState, seats: Vec<(String, u32)>,
     if !st.politics.role.leads() {
         agenda::write_programme(cfg, st);
     }
-    if st.politics.role == Role::Junior {
+    if st.politics.role == Role::Junior && super::office::administers(cfg, st) {
         let field = &t.junior.field;
         st.politics.bills.retain(|b| !field.contains(&b.law));
     }

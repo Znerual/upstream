@@ -594,7 +594,7 @@ Tests: `voters/coupling_tests.rs` (rules, saves, persons), `actions/elections_te
 
 ## 18. Names of the parties by date (built 2026-12-27)
 
-`regions/austria/politics/names.csv`: 27 rows with camp, kind, first day, day after the last, short and long name, how exact the date is, source. Code: `voters/names.rs`, `Voters::party_at`. The rows of kind `party` follow each other without a gap in every camp and give the name that the game shows; rows of kind `list` record offshoots, joint lists and names on a ballot. The game does not show those, except that no new party can take one of these names.
+`regions/austria/politics/names.csv`: 26 rows with camp, kind, first day, day after the last, short and long name, how exact the date is, source. Code: `voters/names.rs`, `Voters::party_at`. The rows of kind `party` follow each other without a gap in every camp and give the name that the game shows; rows of kind `list` record offshoots, joint lists and names on a ballot. The game does not show those, except that no new party can take one of these names.
 
 | Camp | Names shown |
 |---|---|
@@ -635,3 +635,56 @@ The chance multiplies a share by `exp(d z)` with `d` proportional to `sqrt((1 - 
 The adapter of section 16 has no part in it, and the model is frozen until its test. It stays as it is. **Proposal for the next freeze:** the chance with its mean kept, fitted again, and a check of iterated runs in the protocol (share of each camp after 25 elections within the range of the record). The correction alone, without a new fit, is not enough: it moves the median of the third camp to 2 percent.
 
 **Positions by date: not built.** No source was found that says what the parties wanted on water laws at a time and that can be shipped. The Manifesto Project (share of the environment in programmes since 1945) allows no redistribution without written consent. For the Chapel Hill Expert Survey (environment, since 1999) and ParlGov no licence text was found on their pages. V-Party (from 1970) asks only whether the environment matters to a party; its codebook reserves all rights, and the licence of the parent project (CC BY-SA 4.0) is not stated for it. `positions.toml` therefore keeps the positions of one time.
+
+## 20. Play in opposition (design and build, 2026-12-27, behind the switch of section 16)
+
+Decision of the owner: the player runs the water administration only while the player's party is in government. Until now the player kept works, research, treaties and enforcement at all times and only lost the laws. With real parties and the frozen model a party is out of office for about half of a campaign, so this is half of the game.
+
+### 20.1 Who holds the water administration
+
+| Role of the player's party | Water administration |
+|---|---|
+| leads the government | the player. The party that forms the government claims the portfolio (decision of the owner) |
+| junior partner | the player only if the party holds the water portfolio by the rule below; else laws by proposal, with the bonus of a partner, and no works |
+| opposition | the government |
+
+**Rule of the portfolio.** The party of the coalition for which water law matters most to its voters holds it: the largest sum of its shares among the farmers and among the utilities (`positions.toml`). Portfolios go to the parties that stress their subject (Bäck, Debus and Dumont 2011, European Journal of Political Research 50). Checked against the ministers of agriculture and water since 1945 (`water_ministers.csv`): the rule names the party of every minister who had one. One case departs from the record: a head of government from the SPÖ with the ÖVP as partner left the portfolio to the ÖVP (1987 to 2000, 2007 to 2017). Where the player leads, the decision of the owner comes first; the player would otherwise lead a government and have no part in the game.
+
+### 20.2 What the government does
+
+It runs a default policy that is cheap to compute and explains itself:
+
+- **Laws:** the programme of the governing parties, as before (`agenda.rs`).
+- **Works:** once a year, in spring, from the budget rule of the steady strategy: 48 percent of the distance between the debt and the limit of 0.3 percent of the output (the strategy takes 15 percent every season). First the duties of any government (treatment where there is none, wells or a reservoir where the supply fails more than 3 percent of the demand, wastewater plants), by people per euro as in the steady strategy; buffer strips beside them. The weight of rivers follows the governing parties: 1 plus a tenth of the points that the minimum flow of rivers would bring their voters, between 0.5 and 2.
+- **Upkeep** in full. Enforcement, treaties and running research go on. Each year it may start one piece of research that the world has known for five years (`start.knowledge_lag_years` of `modes.toml`).
+- **Climate summits:** it pledges nine tenths of the cut that the trend of the last five years gives, as the steady strategy does.
+- River restoration is left out: the search for the best set of works for a reach takes most of the time of the steady strategy.
+
+The window Politics lists what it ordered, by kind, with the sum and the reason.
+
+### 20.3 What the player does in opposition
+
+| Means | Rule | Reason |
+|---|---|---|
+| Propose a law | any law, half of the capital of a law, one vote. The parties vote as blocks: the government as one, each other party for itself. The chance of a block is that of a motion before (`opposition.rs`), from what its voters and the country want; a partner that would lose more than the tolerance of the programme blocks the government. The law passes when the blocks that agree have a majority of the seats with the player's. What passes is the compromise of 60 percent, as before | the game shows how each party would vote, and a government without a majority can be outvoted |
+| Too few seats | below the number of members that a motion needs (five, eight before 1988: rules of procedure of the National Council, section 26) the proposal is a petition of the people: full capital, same vote, without own votes | a new party needs something to do; the petition is Article 41 of the constitution (recalled, not read) |
+| Fight a bill, trade votes, campaign in a group | as before | |
+| Election campaign | in the last four seasons before an election, once a season: 10 capital for 5 points of approval on the path of section 16 (water policy to votes), half of it lost each season, at most 10 points. Ten points are 2 percent of the share, 0.4 to 0.6 points for a party with 20 to 30 percent. Open to a player in government too | **rule of the game.** Persuasion by campaigns in general elections is near zero (Kalla and Broockman 2018, American Political Science Review 112: 49 field experiments, mean effect zero) and what there is fades. The ceiling stays inside what section 16 allows water policy as a whole |
+
+**Capital.** In opposition the capital grows with what the country holds against the government's water policy: the mirrored approval, 100 minus the mean, at the half rate that applied before. A government whose water policy is liked leaves the opposition little weight.
+
+**Votes.** The effect of the water policy (section 16) goes to the party that holds the administration at the election, not to the player: voters judge who governed (retrospective voting, Healy and Malhotra 2009, recalled). A party in opposition moves by its campaign only.
+
+### 20.4 Change of office
+
+- Works under construction go on: the contracts bind the state. Reserve, debt, stations, knowledge and treaties belong to the country and stay. Open orders of the player lapse.
+- The handover is an event with a message and a story in the newspaper: who takes over, debt or reserve, works under construction.
+- The player gets everything back in the season after an election that brings the party into government, or on joining as junior partner with the portfolio, and finds what the government left.
+- An offer to join a government is open for one season, as before. During it the old administration has ended and the government acts, unless the player has ordered to accept.
+
+### 20.5 Score and defeat
+
+**The score stays as it is: the water of the country over the whole run.** Reasons: the river does not know who governs; a score of the own seasons alone would reward leaving office before a drought; and scores, grades and targets are not to change. The debrief says how many seasons the player ran the water administration and gives the means of safe water, ecology and debt for both parts, so the player sees the difference.
+
+A disaster under another government (unrest, Day Zero, a long epidemic) does not end the run: that government falls and an early election follows within a year. Under the player it ends the run as before.
+

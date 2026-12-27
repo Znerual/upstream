@@ -24,6 +24,7 @@ pub mod agenda;
 pub mod auto;
 pub mod coalition;
 pub mod formation;
+pub mod office;
 pub mod tables;
 pub mod text;
 
@@ -147,6 +148,8 @@ pub enum PoliticsAction {
     Campaign { bill: u32, group: String },
     /// Vote for `support` when the government gives up `drop`.
     Compromise { drop: u32, support: u32 },
+    /// The election campaign of the player's party (real parties only).
+    ElectionCampaign,
 }
 
 impl PoliticsAction {
@@ -264,12 +267,13 @@ pub fn chamber(t: &PoliticsTables, st: &CountryState) -> (u32, u32) {
 /// Whether an order for the law `id` is a motion that others vote on.
 pub fn by_motion(cfg: &Config, st: &CountryState, id: &str) -> bool {
     st.in_opposition()
-        || (st.politics.enabled
-            && st.politics.role == Role::Junior
-            && cfg
-                .politics
-                .as_ref()
-                .is_some_and(|t| !t.junior.field.iter().any(|f| f == id)))
+        || (st.politics.enabled && st.politics.role == Role::Junior && !own_field(cfg, st, id))
+}
+
+/// Whether a junior partner passes the law `id` itself: a law of the field that comes with the water administration.
+pub(crate) fn own_field(cfg: &Config, st: &CountryState, id: &str) -> bool {
+    let field = cfg.politics.as_ref().map(|t| &t.junior.field);
+    field.is_some_and(|f| f.iter().any(|f| f == id)) && office::administers(cfg, st)
 }
 
 /// Factor on the political capital that changing the law `id` to `level`/`choice` costs in
@@ -287,7 +291,7 @@ pub fn law_capital_factor(
     match st.politics.role {
         Role::Alone | Role::Opposition => 1.0,
         Role::Minority => t.coalition.minority_factor,
-        Role::Junior if t.junior.field.iter().any(|f| f == id) => t.junior.law_factor,
+        Role::Junior if own_field(cfg, st, id) => t.junior.law_factor,
         Role::Junior => 1.0,
         Role::Coalition => {
             let asked = st.politics.promises.iter().any(|p| {

@@ -404,6 +404,9 @@ func _fill_pledge(plan: float) -> void:
 	if controller == null:
 		return
 	var api = controller.api
+	if not api.treasury().get("administers", true):
+		_label(_body, "The government speaks for the country at this summit. It pledges what the trend of the last five years gives.", 12, DIM_TEXT, true)
+		return
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_body.add_child(row)

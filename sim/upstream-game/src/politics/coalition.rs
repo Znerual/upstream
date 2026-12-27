@@ -399,8 +399,10 @@ pub fn accept(cfg: &Config, st: &mut CountryState, camp: &str) -> Result<Event, 
             + t.junior.capital_returned * st.politics.capital_lost)
             .min(cfg.rules.capital.cap);
         // The leading camp keeps its programme, but the player's field is the player's.
-        let field = &t.junior.field;
-        st.politics.bills.retain(|b| !field.contains(&b.law));
+        if super::office::administers(cfg, st) {
+            let field = &t.junior.field;
+            st.politics.bills.retain(|b| !field.contains(&b.law));
+        }
     } else {
         st.politics.role = Role::Coalition;
         st.politics.promises = offer.promises;

@@ -25,6 +25,8 @@ pub(super) fn is_event(e: &Event) -> bool {
             | Event::Compromise { .. }
             | Event::PromiseKept { .. }
             | Event::PromiseBroken { .. }
+            | Event::Administration { .. }
+            | Event::GovernmentFalls { .. }
             | Event::CoalitionEnded { .. }
     )
 }
@@ -200,7 +202,7 @@ impl Campaign {
     }
 
     /// "autumn 1987" for a season index of the country.
-    fn season_label(&self, season: u32) -> String {
+    pub(super) fn season_label(&self, season: u32) -> String {
         let year = self.state.start_year + (season / SEASONS_PER_YEAR) as i32;
         // Season 0 is a spring; winter counts to the year of its January.
         match season % SEASONS_PER_YEAR {
@@ -246,6 +248,7 @@ impl Campaign {
                 st.political_capital -= capital;
                 Ok(())
             }
+            PoliticsAction::ElectionCampaign => politics::office::campaign(&self.cfg, st),
         }
     }
 
@@ -269,7 +272,7 @@ impl Campaign {
                     |o| matches!(o, PoliticsAction::Compromise { support, .. } if support == bill),
                 )
             }
-            PoliticsAction::Accept { .. } => false,
+            PoliticsAction::Accept { .. } | PoliticsAction::ElectionCampaign => false,
         };
         if clash {
             return Err("you cannot support and fight the same bill".into());
@@ -289,6 +292,10 @@ impl Campaign {
     pub fn unplan_politics(&mut self, a: &PoliticsAction) -> bool {
         let n = self.plan_politics.len();
         self.plan_politics.retain(|o| o != a);
+        if !self.in_office() {
+            // The answer to an offer was taken back, and with it the administration.
+            self.drop_office_orders();
+        }
         self.plan_politics.len() != n
     }
 
@@ -618,6 +625,7 @@ impl Campaign {
                 "order.compromise",
                 &[("dropped", &bill(drop)), ("supported", &bill(support))],
             ),
+            PoliticsAction::ElectionCampaign => "Election campaign of your party".into(),
         }
     }
 

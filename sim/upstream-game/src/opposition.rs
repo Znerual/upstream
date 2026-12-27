@@ -10,6 +10,7 @@
 
 use crate::data::{Config, PolicyDef, PolicyKind};
 use crate::policy;
+use crate::politics::office::{self, Vote};
 use crate::rng;
 use crate::state::{CountryState, Pending};
 
@@ -38,6 +39,8 @@ pub struct Motion {
     pub delay_seasons: u32,
     /// Paid by the fund when the law is passed.
     pub money_meur: f64,
+    /// How the parties vote; `None` without real parties.
+    pub vote: Option<Vote>,
 }
 
 /// Change of the mean target approval (points, weighted by size and influence of the groups) when
@@ -126,21 +129,33 @@ pub fn motion(cfg: &Config, st: &CountryState, id: &str, ask: Ask) -> Result<Mot
             (def.default, def.default_choice.clone(), cost)
         }
     };
-    let capital = cost * o.motion_capital_factor;
+    // Real parties vote as blocks; a party with too few members needs a petition of the people, which costs as much as a law.
+    let vote = office::vote(cfg, st, def, level, choice.as_deref());
+    let capital = if vote.as_ref().is_some_and(|v| v.petition) {
+        cost
+    } else {
+        cost * o.motion_capital_factor
+    };
     if st.political_capital < capital {
         return Err(format!(
             "not enough political capital for a motion ({capital:.1} needed, {:.1} available)",
             st.political_capital
         ));
     }
-    let (approval, support) = vote_terms(cfg, st, def, level, choice.as_deref());
+    let probability = match &vote {
+        Some(v) => v.chance,
+        None => {
+            let (approval, support) = vote_terms(cfg, st, def, level, choice.as_deref());
+            adoption_probability(cfg, approval, support)
+        }
+    };
     let delay = match ask {
         Ask::Change { .. } => policy::law_delay(cfg, st, def),
         Ask::Repeal => 0,
     };
     Ok(Motion {
         capital,
-        probability: adoption_probability(cfg, approval, support),
+        probability,
         level,
         choice,
         delay_seasons: delay,
@@ -148,6 +163,7 @@ pub fn motion(cfg: &Config, st: &CountryState, id: &str, ask: Ask) -> Result<Mot
             Ask::Change { .. } => def.money_cost_meur,
             Ask::Repeal => 0.0,
         },
+        vote,
     })
 }
 
