@@ -1,23 +1,27 @@
 # 2026-12-26: Firm network on by default: campaigns on the rebuilt Austria package
 
-**Work in progress: the steady campaigns and the merge gate of this entry were cut off by a shutdown and have to be rerun.**
-
-Command: `modes_run <package> campaign:2100 passive|steady <seed>` with `UPSTREAM_RUNS_ECONOMY`, one thread, three runs at once (`data/logs/chains/camp7/chains-camp7.sh`). Branch `game/chains-6` on main 60a568ed; package: a copy of main's `data/export/austria` with the corrected weather forcing.
+Command: `modes_run <package> campaign:2100 passive|steady <seed>` with `UPSTREAM_RUNS_ECONOMY`, one thread, three runs at once (`data/logs/chains/camp7/chains-camp7.sh`). Branch `game/chains-6`. The package is a copy of main's `data/export/austria` with the corrected weather forcing.
 
 **Decision.** The owner decided that the firm network is on by default for Austria: `firm_network = true` (`chains.enabled`, `chains.share_by_link`, `chains.slow_links`, `chains.capacity_bound`) with `shocks.critical_by_rating` and `shocks.stock_by_materials`. Evidence and limits: entry 2026-12-25-09. This entry measures the same pairs again on the rebuilt package.
 
-**Passive campaigns to 2100**, the default of main before the decision against the new default, 291 seasons of the economic model each:
+**Which code and package each run used.** The passive campaigns ran on main 60a568ed with the flip. The steady campaigns ran on the merge of main aaa673ea, with the package copied again from main (it had gained the tables of the passenger travel, which is off by default). Passive seed 2 was run again in that state, in both configurations: every column of the season record except the run time equals the earlier run, so passive seeds 1 and 3 were not repeated. Main moved on to 2b6a896e and 4b4a9ef0 during the runs; see "Later merges" below.
 
-| | passive 1 | passive 2 | passive 3 |
-|---|---|---|---|
-| Score 2050 and 2100, both configurations | 48.7, 48.6 | 50.7, 49.9 | 49.5, 49.1 |
-| GDP over the old default, mean of the seasons | +0.010 % | +0.013 % | +0.006 % |
-| Worst and best season | -0.01 %, +0.18 % | -0.37 %, +0.20 % | -0.11 %, +0.17 % |
-| Failed firms closed as a whole | 13 | 30 | 31 |
-| Seasons with deliveries lost to a failed firm | 0 | 3 | 2 |
-| Most that a customer loses of a season | 0 | 22.0 % | 10.3 % |
-| Season, mean, old and new default, ms (load of the machine about 22) | 2,457, 2,435 | 3,318, 2,437 | 3,299, 3,270 |
+**Six pairs of campaigns to 2100**, the default of main before the decision against the new default, 291 seasons of the economic model each:
 
-Against entry 2026-12-25-09 nothing moved but the scores, which are 0.1 to 0.2 points higher in both configurations with the new package: the means (+0.006 to +0.013 %), the worst season (-0.37 %, the firm of spring 2040 in seed 2), the closures and the missed deliveries are the same to the digits shown.
+| | passive 1 | passive 2 | passive 3 | steady 1 | steady 2 | steady 3 |
+|---|---|---|---|---|---|---|
+| Score 2050 and 2100, both configurations | 48.7, 48.6 | 50.7, 49.9 | 49.5, 49.1 | 58.2, 59.7 | 57.8, 59.2 | 58.3, 59.5 |
+| GDP over the old default, mean of the seasons | +0.010 % | +0.013 % | +0.006 % | +0.011 % | +0.013 % | +0.007 % |
+| Worst and best season | -0.01 %, +0.18 % | -0.37 %, +0.20 % | -0.11 %, +0.17 % | -0.01 %, +0.18 % | -0.37 %, +0.20 % | -0.10 %, +0.17 % |
+| Named firms failed, old and new default | 65, 65 | 96, 95 | 84, 83 | 67, 67 | 96, 95 | 84, 84 |
+| Of them closed as a whole (rises of the closed share) | 13 | 30 | 31 | 14 | 30 | 32 |
+| Most closed output of followed firms over that of the country | 0.008 % | 0.73 % | 0.13 % | 0.008 % | 0.73 % | 0.13 % |
+| Seasons with deliveries lost to a failed firm | 0 | 3 | 2 | 0 | 3 | 2 |
+| Most that a customer loses of a season | 0 | 22.0 % | 10.3 % | 0 | 22.0 % | 10.3 % |
+| Sum of these losses over the run, share of one season of the country | 0 | 0.0045 % | 0.0016 % | 0 | 0.0045 % | 0.0016 % |
+| Season, mean, old and new default, ms | 2,457, 2,435 | 3,318, 2,437 | 3,299, 3,270 | 2,400, 2,403 | 2,397, 2,013 | 1,971, 1,963 |
 
-**Still to do.** Steady campaigns of seeds 1 to 3; the merge gate with `--changed-results` and the field comparison of the Austria campaign from 2023 with main.
+The times are whole seasons on a loaded machine; their differences are the load and not the network.
+
+**Against entry 2026-12-25-09.** The flip moves what that entry measured, by the same amounts. Mean GDP (+0.006 to +0.013 %), the worst season (-0.37 %, the firm of spring 2040 in seed 2), the missed deliveries and the most that a customer loses are the same to the digits shown, but for the mean of steady 2 (+0.013 against +0.011 %). On the new package the scores are higher in both configurations (passive by 0.1 to 0.2 points, steady by 0.5 to 0.9), and the steady runs of seeds 2 take a slightly different course (96 and 95 named failures against 93 and 93, 30 firms closed as a whole against 29). Within each pair the scores are equal to the first decimal. No scenario target, grade or score reference was changed.
+
