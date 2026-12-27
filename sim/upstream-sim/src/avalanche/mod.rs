@@ -702,8 +702,11 @@ fn cell_means(cell: &Cell, day: &CellDay) -> RegionMeans {
         rain: day.rain,
         natural_worst: floor,
         skier_worst: floor,
+        air_c: day.air_c,
+        crack_worst: fast::ln(column::LONGEST_CRACK_M),
         ..RegionMeans::default()
     };
+    let near_failure = |ratio: f64| (2.0 * ratio - 1.0).clamp(0.0, 1.0);
     for (slope, km2) in day.slopes.iter().zip(cell.release_km2) {
         let s = &slope.stability;
         let share = km2 / area;
@@ -713,10 +716,17 @@ fn cell_means(cell: &Cell, day: &CellDay) -> RegionMeans {
         m.persistent += share * ln(s.persistent);
         m.wet += share * s.wetness;
         m.depth += share * s.depth_m;
+        let crack = fast::ln(s.crack_m);
+        m.crack += share * crack;
+        m.weak_load += share * s.weak_load;
+        m.natural_share += share * near_failure(s.natural);
+        m.skier_share += share * near_failure(s.skier);
         if km2 > MIN_ASPECT_KM2 {
             m.natural_worst = m.natural_worst.max(natural);
             m.skier_worst = m.skier_worst.max(skier);
             m.drift = m.drift.max(slope.drift);
+            m.wet_worst = m.wet_worst.max(s.wetness);
+            m.crack_worst = m.crack_worst.min(crack);
         }
     }
     m.natural_exp = fast::exp(m.natural_worst.min(1.5));

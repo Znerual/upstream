@@ -1,6 +1,6 @@
 //! The avalanche model over the weather record of a package: its cost, and the agreement with a record of danger levels.
 //!
-//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--problems FILE] [--cells FILE] [--release FILE] [--from YEAR]`
+//! Usage: `avalanche_hindcast <package> <tables> [--region DIR] [--wind FILE] [--features FILE] [--records FILE] [--dump FILE] [--problems FILE] [--cells FILE] [--means FILE] [--release FILE] [--from YEAR]`
 //!
 //! - `tables`: a folder with the files of `avalanche/`; `--region`: the folder with `avalanche.toml` (default `regions/austria`).
 //! - `--wind`: wind at 10 m of the two steps instead of the daily wind of the package, float32, days x units x 2 x (speed, direction).
@@ -8,6 +8,8 @@
 //! - `--records`: `day,region,level,set`, the danger levels to compare with, by set.
 //! - `--from`: starts on 1 September of this year instead of the start of the record (for timing).
 //! - `--cells`: writes the ten numbers of every cell ([`prototype_features`]), float32, days x cells x 10 (zero in summer), for fits.
+//! - `--means`: writes the means of the day ([`RegionMeans::values`]) of all regions, then of all units with release terrain, float32, days x
+//!   (regions + units) x 18 (zero in summer), and the units with their release terrain in `<FILE>.csv`.
 //! - `--release`: writes the chance of a closure without clusters, float32, days x links, and beside it `<FILE>.csv` with the drawn closures of
 //!   20 seeds (`seed,day,link`); the time then includes one seed.
 //! - `--problems`: writes problem, band and aspect behind the level, bytes, days x regions x 3, from the first day played.
@@ -144,6 +146,24 @@ fn main() {
     let mut cells = options
         .get("--cells")
         .map(|p| BufWriter::new(File::create(p).unwrap()));
+    let mut means_file = options
+        .get("--means")
+        .map(|p| BufWriter::new(File::create(p).unwrap()));
+    // Cells of every unit with their share of its release terrain.
+    let mut of_unit: BTreeMap<usize, Vec<(usize, f64)>> = BTreeMap::new();
+    for (k, c) in model.cells().iter().enumerate() {
+        let km2: f64 = c.release_km2.iter().sum();
+        of_unit.entry(c.unit).or_default().push((k, km2));
+    }
+    let mut unit_table = String::from("unit,km2\n");
+    for (u, cells) in &mut of_unit {
+        let km2: f64 = cells.iter().map(|c| c.1).sum();
+        cells.iter_mut().for_each(|c| c.1 /= km2);
+        unit_table.push_str(&format!("{u},{km2}\n"));
+    }
+    if let Some(p) = options.get("--means") {
+        std::fs::write(format!("{p}.csv"), unit_table).unwrap();
+    }
     // The first has no clusters and one closure per release, the others are draws.
     let mut releases: Vec<Release> = Vec::new();
     if options.contains_key("--release") {
@@ -246,6 +266,16 @@ fn main() {
                     {
                         pairs[i].add(f64::from(f[row + k * 10 + i]), x);
                     }
+                }
+            }
+            if let Some(file) = &mut means_file {
+                let of_region = out.regions.iter().map(|r| r.means);
+                let of_unit = of_unit.values().map(|cells| {
+                    let cells = cells.iter().filter(|_| !means.is_empty());
+                    RegionMeans::mix(cells.map(|(c, w)| (*w, &means[*c])))
+                });
+                for v in of_region.chain(of_unit).flat_map(|m| m.values()) {
+                    file.write_all(&(v as f32).to_le_bytes()).unwrap();
                 }
             }
             if let Some(file) = &mut cells {
