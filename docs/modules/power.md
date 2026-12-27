@@ -75,3 +75,52 @@ the first thing to measure.
 
 Open: the split of the exchange by border, the load key, thermal plants per state, the licence of the line data, and whether prices per state appear in the
 game at all (Austria has one price zone; the operator pays for redispatch instead).
+
+## 5. Evidence and protocol of the decision (2026-12-27, written before any regional result)
+
+### 5.1 What the record says
+
+All sources read on 2026-12-27. The terms of use of apg.at allow its texts and images for "personal, non-commercial and non-public use" only and name no licence
+for the data, so nothing of APG is shipped or enters a table of the game; single published figures are quoted here and used for this check only.
+
+| Quantity | Record | Source |
+|---|---|---|
+| Hours with a measure inside Austria (`AT>AT`) | none before July 2018; 208 in 2018, 1,241 in 2019, 968 in 2020, 406 in 2021, 54 in 2022 | APG, historical data on redispatching 2014 to 2022 (quarter hours, markt.apg.at) |
+| Hours with a measure on the border to Germany | 3,523 in 2018, 2,541, 2,023, 2,739, 2,924 in 2022 | the same file |
+| Days with redispatch | 237 (2022), 217 (2023), 203 (2024), 215 (2025) | APG press releases of the annual balances |
+| Energy of redispatch | 722 GWh (2023: storage plants 366.8, thermal 354.9), 667 GWh (2025, increases) | APG annual balance 2023; APG report on the grid reserve, 13 August 2026 (EPA26), 3.1.4 |
+| Cost | about 94 (2022), 141.6 (2023), 84.0 (2024), 87.2 million EUR (2025) | APG annual balances |
+| Main causes 2025 and 2026 | the lines St. Peter - Pleinting and St. Peter - Altheim (Germany) and the transformers at Zell am Ziller; calls of German operators are the largest part of all measures in Austria | EPA26, 3.1.2 and 3.1.4 |
+| Direction | overload from west to east and north to south, driven by trade through Austria from western to south-eastern Europe with little wind in Austria | EPA26, 2 and 4; APG system analysis Q4 2021 to Q3 2023 |
+| Corridors inside Austria | Tauern - Weissenbach (both 220 kV systems), Inn valley (220 kV), Danube line St. Peter - Ernsthofen (220 kV) | APG system analysis Q4 2021 to Q3 2023 |
+| Known gap of the 380 kV ring | Salzburg line St. Peter - Tauern, 128 km, about 1,000 million EUR, in full service since April 2025 | APG, BMWET |
+| Renewable energy curtailed | 9 GWh in March 2026 (mostly run of river), 10.1 GWh in June 2026 (run of river only), 3.0 GWh in August 2026 (mostly wind), none from October to December 2025; wind at most 225 MW (2025) and 440 MW (2026) | APG monthly reports, March and June through trade press; EPA26, 3.1.1 |
+
+No yearly sum of curtailed wind and no transfer capacity between the states was found; APG publishes capacities for the borders of the country only. The capacities
+between states are therefore the thermal ratings of `grid_ties.csv` times one security factor `f`. The file gives power for few of the internal measures (most say 0 MW), so
+the energy moved inside Austria cannot be tested.
+
+### 5.2 Test
+
+Diagnosis first: the one-node dispatch is the market result of a country with one price zone. An hour is congested when the net positions of the states in that dispatch
+exceed the capacity of a cut between two groups of states (section 3, all 255 splits). This needs no solver and gives the lower bound of the energy to move.
+
+- Input: the seasons of a campaign without decisions, hourly balance with prices by year. States share the hourly series of the country by their part in the year's
+  consumption and generation by source (Statistik Austria, energy balances of the states), storage by plant capacity, exchange with abroad by the ratings of the lines
+  over each border. Transit through Austria is not in the balance and is not added.
+- Grid before 2025: the tie Salzburg - Upper Austria counts with one 220 kV double line (983 MVA). The gap lay inside Salzburg, so this puts it at the border of the state, to the
+  disadvantage of the one-node model.
+- `f` is the only constant. A priori 0.7 (n-1 margin of PyPSA-Eur). Fit: hours of 2019 and 2020. Test, once: 2021 and 2022, and the 21 monthly state balances that APG named for
+  March and August to December 2023.
+
+**One node is enough** when, with `f = 0.7`, fewer than 1 % of the hours of each year 2021 to 2023 are congested and the energy to move is below 0.1 % of the consumption, and the same
+holds for the fleet of the national grid plan for 2030 (wind 17 TWh, PV 21 TWh a year, OeNIP 2023). Reported beside it, without a rule: the fleet for 2040 (29 and 41 TWh).
+
+**The nine regions pass** when, with the fitted `f`, (a) the congested hours of 2021 and of 2022 are each within 50 % of the record; (b) the hours by month correlate with
+r of at least 0.5 over the 24 months; (c) at least 80 % of the state balances have the right sign and their mean absolute error is at most 100 GWh a month; (d) the flow over
+the full cut goes from west to east in most congested hours.
+
+If neither holds, the congestion of the record exists but does not follow from what the game simulates; then nothing is built either.
+
+Known before the test: the hours of all years by month (the file was read as a whole) and the state balances. Not known: any result of the regions, except the prototype of section 1
+on random hours, whose output was not kept.
