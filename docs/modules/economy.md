@@ -325,7 +325,7 @@ the freight the longer time on a line with less capacity (`transport::effect::Cr
 
 **A season can gain.** After a season with losses, stocks are filled up and some orders have not gone back, so the loss of a season can be negative, up to 0.008 % of its output in two campaigns. The part of transport never is.
 
-**No works on lines.** Galleries, raised lines and second routes against closures are not building actions: the test on the record failed (`docs/research/transport.md`, section 22).
+**No works on lines.** Galleries, raised lines and second routes against closures are not building actions: two tests on records failed (`docs/research/transport.md`, sections 22 and 23). Real works do remove closures of their section (Norwegian roads: tunnels and galleries nearly all, dams and fences about half), but the model does not find which section closes, and no work pays through the freight.
 
 Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 21.
 

@@ -431,6 +431,8 @@ then 19-22):
     player builds. A grid of nine regions (stage 4) was tested against the redispatch record and not built (2026-12-27, `docs/modules/power.md`,
     section 5): fitted on 2019 and 2020 it misses the congested hours of 2021 and 2022 by a factor of 3.6 and 31, because the recorded congestion comes
     from trade through Austria and from bottlenecks inside states, which the game does not simulate. That one node is enough for the fleet of 2030 is not proven.
+    Second round (2026-12-27, `docs/modules/power.md`, section 6): with recorded schedules and flows over the borders as transit (open data) the hours of redispatch towards Germany of 2023 to 2026 are
+    predicted within 13 % a year, but the internal line and the balances of the states failed the test on the same years. Not built; it needs a record by line and the line outages (ENTSO-E token).
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
@@ -565,6 +567,9 @@ then 19-22):
     road network in place of the corridors: plan with measured sizes in section 17 of the research page, not built; recommended only together with works on single sections.
     Works of the player on the lines (phase 3): **tested and not built** (section 22 of the research page, validation 2026-12-27-13). A line closes as a whole, so a gallery on a short place removes no closure;
     the one project with closures before and after (dams of the March, Northern Railway) failed its test; and no work pays through the freight. Needed first: closures by section and a closure log of the railway or the state roads.
+    Second try with closures by section (section 23, validation 2026-12-27-21): **failed, not built**. New records: 73,920 slides on Norwegian roads (open licence) and the closures by stretch in Vorarlberg 2005 to 2013. After 108 real works never used before
+    there was 1 closure where 59 were expected, so works do act, far more than the frozen 40 %; but the rule by weather unit does not tell which stretch closes (rank correlation 0), and the closed days were 2.9 times the record. Needed: the closure database of the state road department of Vorarlberg (the owner can ask, freedom of information act).
+    Works never pay through the freight, in reality neither: a later game has to value the safety of travellers and places that are not cut off.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
