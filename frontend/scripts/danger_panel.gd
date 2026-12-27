@@ -211,6 +211,8 @@ static func inputs(why: Dictionary) -> Array:
 ## The four levels and "2 to 3"; for a region with its days at each of them in the season.
 func _key() -> void:
 	var row := Parts.key(_body)
+	if map.region >= 0:
+		Style.text(row, "Days at", "small")
 	var names: PackedStringArray = map.api.avalanche_level_names()
 	for l in names.size():
 		var box := Parts.entry(row, Badge.new(l + 1, 14.0), names[l])
@@ -225,7 +227,7 @@ func _key() -> void:
 
 
 func _days(box: Control, days: int) -> void:
-	Style.text(box, "%d day%s" % [days, "" if days == 1 else "s"], "data")
+	Style.text(box, str(days), "data")
 
 
 func _foot() -> void:
@@ -350,7 +352,7 @@ class Strip:
 					var part := h * shares[k] / maxf(1.0, map.levels[d].size())
 					y -= part
 					if part > 0.0:
-						_column(Rect2(x, y, w, part), [Style.DANGER[0], Style.DANGER[1], map.BETWEEN, Style.DANGER[2], Style.DANGER[3]][k])
+						_column(Rect2(x, y, w, part), [Style.DANGER[0], Style.DANGER[1], Style.DANGER_BETWEEN, Style.DANGER[2], Style.DANGER[3]][k])
 		var font := Style.font("sans")
 		for d in days:
 			var date: Dictionary = Panel_._date_of(map.season["start"], d)

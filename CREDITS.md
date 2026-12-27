@@ -326,6 +326,7 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Event cadastre of the control service (`WLV_Ereignisse`), avalanches | the events do not ship; the fitted numbers of the release law do (row 81, flag 27) |
 | SLF manual stations and fatal accidents (WSL Institute for Snow and Avalanche Research SLF, www.slf.ch, CC BY 4.0), snow avalanche data Davos (EnviDat 134, ODbL) | only the check of the release law (`docs/research/avalanche.md`, section 17); the daily means of 13 SLF stations in `docs/research/avalanche-bern/` are derived from the manual stations |
 | SNOWGRID-CL (GeoSphere Austria, CC BY 4.0), snow water equivalent in January and February 1999 and 2019 | only the check of the snowfall (`docs/research/avalanche.md`, section 15) |
+| Snow depth and new snow at stations (GeoSphere Austria `klima-v2-1d`, CC BY 4.0), November 2021 to April 2025 | only the check of the snowfall of the avalanche model (`docs/research/avalanche.md`, section 27) |
 | Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
 | Protection forest map, protected forests | not downloaded: the licence field is empty |
 

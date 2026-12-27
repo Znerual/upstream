@@ -1988,8 +1988,8 @@ msgid "Liquid water in the snow"
 msgstr "Flüssiges Wasser im Schnee"
 
 #: frontend/scripts/danger_panel.gd
-msgid "%d day%s"
-msgstr "{1} {1|Tag|Tage}"
+msgid "Days at"
+msgstr "Tage mit"
 
 #: frontend/scripts/danger_panel.gd
 msgid "Day with the highest danger"
@@ -6874,6 +6874,10 @@ msgstr "{1} {1|Stunde|Stunden}"
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
 msgstr "noch {1} {1|Tag|Tage}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%d day%s"
+msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s at %.0f %%"

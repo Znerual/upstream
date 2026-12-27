@@ -20,7 +20,6 @@ const LEVELS := 4
 const TEXELS := 4  # of the areas of the regions, per display cell and side: the outlines are exact to a quarter of a cell
 const BADGE := 8.0  # half the side of a number on the map, px
 const WIDE := 1.7  # width of the badge "2–3" over its height
-const BETWEEN := Color("#ffcc00")  # half way between the colours of 2 and 3, as the ramp of the map gives it
 
 var api  # UpstreamActions, or made-up levels in a check
 var enabled := false
