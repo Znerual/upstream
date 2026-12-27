@@ -28,6 +28,10 @@
 #   --with SWITCHES     also Austria from 2023 with switches set, e.g. austria/market:enabled=true,austria/news:enabled=true
 #                       (scripts/region_switches.py): the resumed run equals the uninterrupted one, and it differs from the
 #                       defaults, else the switches did nothing. Can be given several times
+#   --with-elections SWITCHES
+#                       as --with, for switches that act only on elections: the other campaigns keep the office whatever the
+#                       election says (UPSTREAM_DEV_KEEP_OFFICE), these do not. The defaults are played the same way for the
+#                       comparison
 #   --start YEAR, --seasons N
 #                       one more Austria campaign against main, and the two options above on it: from this year (default 2023, not
 #                       after the last year of the record of the package) and this long (default 28, at least 7), the last 6 seasons
@@ -80,15 +84,17 @@ options=("$@")
 changed_results=0
 economy_off=0
 switches=()
+elections=()
 first_year=""
 length=""
 while (($#)); do
     [[ $tier != fast ]] || usage
-    [[ $tier != warm || "$1" != --changed-results && "$1" != --with ]] || usage
+    [[ $tier != warm || "$1" != --changed-results && "$1" != --with && "$1" != --with-elections ]] || usage
     case "$1" in
         --changed-results) changed_results=1 ;;
         --economy) [[ "${2:-}" == off ]] || usage; economy_off=1; shift ;;
         --with) [[ -n "${2:-}" ]] || usage; switches+=("$2"); shift ;;
+        --with-elections) [[ -n "${2:-}" ]] || usage; elections+=("$2"); shift ;;
         --start) [[ "${2:-}" =~ ^[0-9]{4}$ ]] || usage; first_year="$2"; shift ;;
         --seasons) [[ "${2:-}" =~ ^[0-9]+$ && "$2" -ge 7 ]] || usage; length="$2"; shift ;;
         *) usage ;;
@@ -377,6 +383,13 @@ identity() {
     fi
     if [[ $economy_off == 1 ]]; then as_main "$late-economy-off" austria "${seasons[@]}" UPSTREAM_ECONOMY=off || status=1; fi
     for i in "${!switches[@]}"; do switched "with-$((i + 1))" "${switches[i]}" "${seasons[@]}" "$late" || status=1; done
+    if (( ${#elections[@]} )); then
+        # Elections count: without UPSTREAM_DEV_KEEP_OFFICE, the defaults too.
+        local settings=(UPSTREAM_COMPUTE=cpu) office="$logs/identity-$late-elections"
+        rm -rf "$office"
+        play "$program" "$root/regions" "$logs/records" "$root/data/export/austria" "${seasons[@]:0:2}" "$office" "${seasons[2]}" || { echo "FAIL $late with elections: the resumed run differs"; status=1; }
+        for i in "${!elections[@]}"; do switched "elections-$((i + 1))" "${elections[i]}" "${seasons[@]}" "$late-elections" || status=1; done
+    fi
     prune
     return $status
 }

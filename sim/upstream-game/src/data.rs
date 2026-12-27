@@ -1176,7 +1176,31 @@ impl Config {
             &optional(common.join("voters.toml"))?,
             &optional(region.join("voters.toml"))?,
             &region.join("politics"),
-        )
+        )?
+        .with_coupling(common, &region.join("politics"))
+    }
+
+    /// Adds the frozen voter model and the tables by which it holds the elections of the game (folder of the common tables and of
+    /// the record); a region without positions of its parties has none.
+    pub fn with_coupling(mut self, common: &Path, folder: &Path) -> Result<Config, String> {
+        let Some(v) = self.voters.as_mut() else {
+            return Ok(self);
+        };
+        v.coupling = crate::voters::coupling::Tables::read(common, folder)?.map(Box::new);
+        let on = v.country.coupling.elections;
+        if on && (v.coupling.is_none() || self.politics.is_none()) {
+            return Err("voters.toml: coupling.elections needs politics/positions.toml".into());
+        }
+        if let (Some(c), Some(t)) = (&v.coupling, self.politics.as_mut()) {
+            t.parties.clone_from(&c.parties);
+        }
+        if let Some(t) = &self.politics {
+            let errs = t.validate(&self);
+            if !errs.is_empty() {
+                return Err(errs.join("; "));
+            }
+        }
+        Ok(self)
     }
 
     /// Adds the voter model (texts of the common and the region's `voters.toml`; empty = none) with the record in `folder`.

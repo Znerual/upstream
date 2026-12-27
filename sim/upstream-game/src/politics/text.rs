@@ -8,9 +8,13 @@ use crate::data::{Config, PolicyKind};
 use crate::policy_text::{TextContext, level_text};
 use crate::turn::{BillText, Event};
 
+/// The small lists together, at elections of real parties.
+const OTHER: &str = "other";
+
 /// Every key the code asks for; the table must have them all.
 pub const KEYS: &[&str] = &[
     "camp.player",
+    "camp.other",
     "and",
     "bill.introduce",
     "bill.tighten",
@@ -75,6 +79,9 @@ pub fn plain(t: &PoliticsTables, key: &str) -> String {
 pub fn camp(t: &PoliticsTables, id: &str) -> String {
     if id == PLAYER {
         return plain(t, "camp.player");
+    }
+    if id == OTHER {
+        return plain(t, "camp.other");
     }
     t.camp(id)
         .map_or_else(|| id.to_string(), |c| c.name.clone())

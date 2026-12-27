@@ -23,6 +23,7 @@
 pub mod agenda;
 pub mod auto;
 pub mod coalition;
+pub mod formation;
 pub mod tables;
 pub mod text;
 
@@ -250,6 +251,14 @@ pub fn start(cfg: &Config, st: &mut CountryState, seed: u64) {
         st.politics.camps = partner.into_iter().collect();
     }
     st.politics.note_term(st.season);
+}
+
+/// Seats of the parliament and those a government needs: of the real chamber when the voter model holds the elections.
+pub fn chamber(t: &PoliticsTables, st: &CountryState) -> (u32, u32) {
+    match &st.elections {
+        Some(e) => (e.chamber, e.chamber / 2 + 1),
+        None => (t.parliament.seats, t.parliament.majority),
+    }
 }
 
 /// Whether an order for the law `id` is a motion that others vote on.

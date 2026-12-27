@@ -853,6 +853,19 @@ fn main() {
             .collect();
         let out = s.samples.iter().filter(|x| x.in_opposition).count();
         println!("    elections lost: {defeats:?}, {out} seasons in opposition");
+        if let Some((_, e)) = c.elections() {
+            let list = e.held.iter().filter(|h| h.area == 0);
+            let v: Vec<String> = list
+                .map(|h| {
+                    let moved = 100.0 * (h.result[e.party] - h.before[e.party]);
+                    format!("{} {moved:+.1} ({:+.1})", h.at.div_euclid(4), h.water)
+                })
+                .collect();
+            println!(
+                "    last elections, points of the player (of them water): {}",
+                v.join(", ")
+            );
+        }
         let p = &c.state().politics;
         if p.enabled {
             let mut seasons = std::collections::BTreeMap::new();

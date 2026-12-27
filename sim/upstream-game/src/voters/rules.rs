@@ -107,6 +107,32 @@ pub struct Area {
     pub seats: u32,
     /// Percent of the votes below which a list gets no seat.
     pub threshold: f64,
+    #[serde(default)]
+    pub earlier: Vec<Earlier>,
+}
+
+/// Seats at the elections before a year.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Earlier {
+    pub before: i32,
+    pub seats: u32,
+}
+
+impl Area {
+    pub fn seats_in(&self, year: i32) -> u32 {
+        let past = self.earlier.iter().filter(|e| year < e.before);
+        past.min_by_key(|e| e.before)
+            .map_or(self.seats, |e| e.seats)
+    }
+}
+
+/// What of the model moves the game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Switches {
+    /// The elections of new campaigns.
+    pub elections: bool,
 }
 
 /// The layer of a country.
@@ -114,6 +140,8 @@ pub struct Area {
 #[serde(deny_unknown_fields)]
 pub struct Country {
     pub enabled: bool,
+    #[serde(default)]
+    pub coupling: Switches,
     pub party: Vec<Party>,
     /// The nation first, then the states.
     pub area: Vec<Area>,
@@ -226,6 +254,8 @@ pub struct Voters {
     pub tide: Vec<((i32, u32), Shares)>,
     pub candidates: Vec<Candidate>,
     pub lists: Vec<NewList>,
+    /// The frozen model and the tables of the coupling; absent when a region has none.
+    pub coupling: Option<Box<super::coupling::Tables>>,
 }
 
 pub fn camp(name: &str) -> Result<usize, String> {
@@ -235,7 +265,7 @@ pub fn camp(name: &str) -> Result<usize, String> {
         .ok_or(format!("elections.csv: unknown camp {name}"))
 }
 
-fn date(text: &str) -> Result<(i32, u32), String> {
+pub(super) fn date(text: &str) -> Result<(i32, u32), String> {
     let mut p = text.split('-');
     let mut next = || p.next().and_then(|x| x.parse::<i32>().ok());
     match (next(), next()) {
@@ -401,6 +431,7 @@ pub fn parse(common: &str, region: &str, texts: &Texts) -> Result<Option<Voters>
         tide,
         candidates,
         lists,
+        coupling: None,
     };
     if (0..v.areas.len()).any(|a| !v.governments.iter().any(|g| g.1 == a)) {
         return Err("governments.csv: an area without a government".into());
