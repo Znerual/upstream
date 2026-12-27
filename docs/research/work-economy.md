@@ -1,6 +1,6 @@
 # The effect of a planned work on the economy
 
-Item 26 of `docs/design.md`. Measurements: validation entry 2026-12-27-11. Tool: `cargo run --release -p upstream-godot --example work_economy`.
+Item 26 of `docs/design.md`. Measurements: validation entry 2026-12-27-12. Tool: `cargo run --release -p upstream-godot --example work_economy`.
 
 ## 1. What existed
 
