@@ -17,7 +17,7 @@ links.csv    lines of road and railway: load of the base year by light and heavy
 pairs.csv    trips a mean day in both directions between two nodes, or inside one, by market and mode, with their mean km
 openings.csv lines that open on a date
 history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year; `ordinary`: real fares without the
-             flat-rate tickets (docs/research/klimaticket.md, section 10.3)
+             flat-rate tickets (docs/research/klimaticket.md, section 10.3); `after`: after-effect of the pandemic on public transport (section 14.7)
 tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
 state_tickets.csv  the same for the ticket of each state
 state_passes.csv   by state: people, tickets in force at the end of the base year, and price of the yearly pass before the ticket of the state
@@ -86,6 +86,8 @@ OPENINGS = [
     ["rail:BRU-WRN:semmering", "BRU", "WRN", 98, 0.94, 50, 290, 27, 2030, 0, "yes", "Semmering base tunnel, planned for 2030; 30 minutes less than today, trains as today"],
     ["rail:IBK-BRE:tunnel", "IBK", "BRE", 32, 0.25, 34, 145, 32, 2033, 0, "yes", "Brenner base tunnel, planned for the end of 2032; trains as today"],
 ]
+# After-effect of the pandemic on railway travel, against 2019: median of ten countries at equal people, trains, income and fares (klimaticket.md, 14.7).
+PANDEMIC = {2019: 1.0, 2020: 0.613, 2021: 0.630, 2022: 0.846, 2023: 0.910, 2024: 0.941}
 # Full price of the national ticket, EUR a year. Season 0 is the winter from December: each step stands at the season whose begin is nearest.
 TICKET_STEPS = [
     # year, season, price as sold, status, source
@@ -369,6 +371,11 @@ def price_level(folder: pathlib.Path) -> dict[int, float]:
     return level
 
 
+def after_pandemic(year: int) -> float:
+    """Against the base year; no change before the pandemic and after the last year of the record."""
+    return round(PANDEMIC[min(max(year, min(PANDEMIC)), max(PANDEMIC))] / PANDEMIC[BASE_YEAR], 4)
+
+
 def states(folder: pathlib.Path, out: pathlib.Path) -> None:
     """Tables of the tickets of the states."""
     level = price_level(folder)
@@ -426,9 +433,9 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     years = sorted(set(fuel) & {y for c, y in index if c == "CP00"} & {y for c, y in index if c == "CP0731"})
     nearest = lambda y: trains[min(trains, key=lambda x: abs(x - y))]
     fare = lambda y: index["CP0731", y] / index["CP0731", BASE_YEAR] / real(y)
-    write(out / "history.csv", ["year", "fuel", "fare", "trains", "ordinary"], [
+    write(out / "history.csv", ["year", "fuel", "fare", "trains", "ordinary", "after"], [
         [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(fare(y), 4), round(nearest(y) / nearest(BASE_YEAR), 4),
-         round(fare(min(y, LAST_ORDINARY)) / fare(LAST_ORDINARY), 4)] for y in years])
+         round(fare(min(y, LAST_ORDINARY)) / fare(LAST_ORDINARY), 4), after_pandemic(y)] for y in years])
     write(out / "tickets.csv", ["year", "season", "price", "nominal", "status", "source"], ticket_prices(TICKET_STEPS, price_level(folder)))
     states(folder, out)
     print(f"{out}: {len(rows)} pairs, {len(links)} links ({sum(r[8] == 'count' for r in links)} with a count), {len(years)} years")

@@ -112,3 +112,4 @@ def test_the_tables_of_the_region():
     history = {int(r["year"]): r for r in t.read(TABLES / "history.csv")}
     assert all(float(history[t.BASE_YEAR][k]) == 1 for k in ("fuel", "fare", "trains"))
     assert set(range(1996, t.BASE_YEAR + 1)) <= set(history)
+    assert all(float(r["after"]) == t.after_pandemic(y) for y, r in history.items())
