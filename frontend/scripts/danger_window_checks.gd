@@ -171,7 +171,10 @@ func _figures() -> void:
 	var lower: Array = table.get("the same, Lower Austria (6 regions); Upper Austria (9)", ["", ""])
 	var unseen: Array = table.get("January to April 2024, never used before: region days with the same level", ["", ""])
 	var found: Array = table.get("January to April 2024: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
-	if "" in [same[0], high[0], high[1], lower[0], lower[1], unseen[0], found[0], found[1]]:
+	var later: Array = table.get("Winter 2024/25, never used before: region days with the same level", ["", ""])
+	var later_high: Array = table.get("Winter 2024/25: region days at level 3 or 4", ["", ""])
+	var later_found: Array = table.get("Winter 2024/25: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
+	if "" in [same[0], high[0], high[1], lower[0], lower[1], unseen[0], found[0], found[1], later[0], later_high[0], later_high[1], later_found[0], later_found[1]]:
 		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
 		return
 	var share := "about %.0f %% of days" % float(same[0])
@@ -179,6 +182,8 @@ func _figures() -> void:
 		_check(text.contains(share), "danger: \"%s\" does not say %s" % [text, share])
 	for part in ["about %.0f %% of the days" % float(unseen[0]), "only %s of the %s days at level 4" % found]:
 		_check(DangerPanel.UNSEEN.contains(part), "danger: the details do not say \"%s\"" % part)
+	for part in ["about %.0f %% of the days" % float(later[0]), "%s of the %s days at level 4" % later_found, "on %s of the days of the regions against %s." % later_high]:
+		_check(DangerPanel.UNSEEN_LATER.contains(part), "danger: the details do not say \"%s\"" % part)
 	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
 	_check(rules.count(share) == 4, "danger: the page Why does not say %s" % share)
 	for part in ["on %s of the days" % high[0], "against %s in" % high[1], "to all %s regions of Lower Austria, the bulletin to %s." % [lower[0].get_slice(";", 0), lower[1].get_slice(";", 0)]]:
@@ -198,7 +203,7 @@ func _forget(layer) -> void:
 ## What the panel says in every state.
 func _look(layer, state: String) -> void:
 	var words := _words(layer)
-	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.UNSEEN, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
+	for text in [layer.api.avalanche_disclaimer(), DangerPanel.SKILL, DangerPanel.UNSEEN, DangerPanel.UNSEEN_LATER, DangerPanel.HIGH_TOO_OFTEN, DangerPanel.NO_EFFECT]:
 		_check(_has(words, text), "danger, %s: \"%s\" is missing" % [state, text])
 
 
