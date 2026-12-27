@@ -1492,3 +1492,105 @@ Winter 2025/26 stays the unseen test. Each proposal needs its own frozen protoco
    - *Protocol sketch:* pass if on the winter 2025/26, all states, the marked days are at most a quarter, hold at least a third of the false days, and the bulletin has 2 or 3 on at least 80 % of them. It takes no excess away and may go with 1 or 2.
 
 Recommended order: 3 and 1 side by side, 2 only if the evidence for 1 is missing.
+
+## 27. A law for level 3 with less weight on small snowfalls, and the display "2 to 3": protocol, fixed before any fit
+
+Status: protocol of 2026-12-27, committed before any fit. The coordinator decided on the proposals of section 26: 1 and 3 together, 2 is not pursued and nothing is sent.
+
+### What was looked at before this protocol
+
+Winters 2021/22 to 2024/25 only, all spent: the tables of section 26, and for the display the present law with two widths of the band. Region days November to April; "in the band" means a level 2 or 3 of the model whose score lies nearer to the limit between 2 and 3 than the half-width.
+
+| Present law, half-width 0.50 | Days in the band | Share of the false days in it | Bulletin 2 or 3 in the band | Bulletin 3 in the band | Same level, all days | Bulletin inside the shown range, all days |
+|---|---|---|---|---|---|---|
+| Tyrol | 22.2 % | 38 % | 91 % | 28 % | 55.3 % | 64.3 % |
+| Other states | 15.2 % | 38 % | 82 % | 15 % | 56.8 % | 62.2 % |
+| All, winter 2024/25 | 13.8 % | 36 % | 81 % | 14 % | 57.8 % | 62.8 % |
+
+So the thresholds for the display below are not blind to these winters. They are those of the sketch in section 26 where it gives one. The new law has not been fitted or tried in any form. A range of two levels always contains the bulletin more often than one level; this alone is no merit, and D4 and D5 are there for it.
+
+### Data
+
+- **Fit and choice: Tyrol only** (CC BY 4.0), 1994 to 2020 and November 2021 to April 2025. Tyrol has no record for 2020/21 in the fit, as before.
+- **The other services until April 2025:** for the check of the snowfall below and for the table above. They choose no variant, no limit and no width.
+- **Test: winter 2025/26**, 1 November 2025 to 30 April 2026, all services, used once. Its weather is in main (`nodes-2026` to May 2026; `austria-2026`: SPARTACUS 2026 has all days to 25 December 2026, none empty until April) and in the features of section 25, made by the same code of the model. Before the freeze commit no rating after April 2025 is downloaded, printed, plotted or compared, and no level of the model after April 2025 is printed. The ratings are downloaded after the freeze commit; the hash of the files (rule of section 25) is recorded at the download and before the comparison.
+
+### Step 0. Is it an error of the snowfall in single regions? (before the fit)
+
+The rival explanation left open in section 26: the snowfall of the model could be wrong where SPARTACUS has few stations, and the excess would follow it. Spent winters 2021/22 to 2024/25, all states.
+
+*Station snowfall.* All stations of GeoSphere Austria from 1,000 to 2,700 m with daily data in these winters: measured new snow (`shneu_manu`, cm) and, where it is missing, the daily rise of the snow depth (`sh_manu`, else `sh`), 1 cm counted as 1 mm. Model: snowfall of the cell of the station (unit, nearest height band). Sums of three days. The label of the day of the station is moved by 0 or 1 day, whichever gives the higher correlation over all stations together. Stations with fewer than 200 common winter days are left out; stations at the same place count once.
+
+*Station density.* SPARTACUS does not publish its list of stations by day. As a stand-in: distance from the units of a region (weighted with release terrain) to the nearest station of GeoSphere Austria that was active in the four winters, and the number within 20 km. The stations of the hydrographic service, which SPARTACUS also uses, are missing in it; that is a limit of the check.
+
+**Proposal 1 stops without a fit** if one of these holds:
+
+- **S1.** On the false days (model 3 or 4, bulletin 1 or 2) with 5 to 20 mm of model snowfall in three days the stations have, for each mm of the model, less than half of what they have on the days with level 3 or 4 in both and the same 5 to 20 mm. Then the bulletins saw less snow, and a law cannot cure it. Judged with at least 300 station days in both groups.
+- **S2.** The bias of the snowfall (sum of the model over sum of the station, November to April) has a rank correlation of at least 0.5 with the excess of level 3 or 4 of the region of the station, and the lower end of its 90 % range (2,000 samples of stations) lies above zero. Judged with at least 20 stations.
+- **S3.** The distance to the nearest station has a rank correlation of at least 0.5 with the excess over the 140 regions, with the same condition on its 90 % range.
+
+Reported besides: the quarter of the regions with the largest excess against the others in S2 and S3. A value between 0.3 and 0.5 does not stop the step and is reported as a limit. The display is not touched by step 0.
+
+### Step A. The law
+
+Levels 1 to 3 only; the law of level 4 stays as it is and still decides first. All terms come from the 21 features the model already has, so no state of the game changes. Let `s0`, `s1`, `s2` be the snowfall of the day and of the two days before in mm, `S` their sum, and `q = max(0, 1 - S / 5 mm)`, which is 1 without new snow and 0 from 5 mm.
+
+- *Threshold:* the root of the three-day sum becomes `sqrt(max(0, S - 5) / 40)`, the roots of the three days become `sqrt(max(0, s - 2) / 20)`. The two linear terms stay.
+- *Dry terms:* `q`, and `q` times the standardised value of each of `persistent`, `skier_worst`, `natural_mean`, `wet`, `wetting`, `season_sin`, `season_cos`: eight more terms.
+
+The thresholds of 5 and 2 mm are set here by the table of section 26 and are not varied. New terms get mean and deviation from the winters of the fit; the others keep those of the present law. Ordered logistic law with ridge penalty 1, as before. Limits: shares of the bulletin in Tyrol in the winters of the fit from 2006 on.
+
+| Variant | Terms | Winters of the fit |
+|---|---|---|
+| L1 | threshold | all |
+| L2 | threshold, dry terms | all |
+| L3 | as L2 | from 2005/06 |
+| L4 | as L2 | from 2011/12 |
+
+**Choice.** Each of the winters 2021/22, 2022/23, 2023/24 and 2024/25 is left out in turn, Tyrol only; weights, means and limits come from the other data. The four winters are counted together. A variant may go to the test when it has, against the present law,
+
+1. at least 1 point more of the same level,
+2. at least a fifth fewer missed days (bulletin 3 or 4, model 1 or 2) with less than 5 mm in three days,
+3. at least a fifth fewer false days with 5 to 20 mm in three days.
+
+These are the conditions named in section 26. Of the variants that meet all three the one with the most region days at the same level is frozen, fitted on all data; with equal counts the first in the table. **If none meets them, step A is given up without a test.**
+
+### Step D. The display "2 to 3"
+
+- **Rule of the band.** A region day of level 2 or 3 is shown as "2 to 3" when its score lies nearer to the limit between 2 and 3 than the half-width `h`. `h` is the value at which **22 %** of the region days of Tyrol, November to April 2021/22 to 2024/25, are marked. This share is that of the half-width 0.5 proposed in section 26. No rating enters the rule. Levels 1 and 4 are never marked.
+- Two widths are frozen: for the present law, and for the law of step A if there is one. The band is judged on the law that is valid after step A.
+- The level itself stays one number everywhere else; the band is a second piece of information of the display.
+
+### Test, once
+
+**Count without the model.** The script first reads the ratings alone and counts the region days with a rating, those at level 3 or 4, and those at level 4, with the number of days they lie on. A and D are judged only with at least 5,000 rated region days and at least 500 at level 3 or 4 on at least 20 days. With at least 60 region days at level 4 on at least 4 days the share found and the false alarms at level 4 may be quoted as shares, otherwise only as counts; no criterion rests on level 4, because its law does not change. There is no further winter in reserve.
+
+*Step A against the present law.* It passes when all hold:
+
+| | Criterion | Judged with at least |
+|---|---|---|
+| A1 | Level 3 or 4: distance of the share from that of the bulletins falls by at least a third | an excess of 2 points with the present law |
+| A2 | The distance falls in at least 90 % of 2,000 samples of five-day blocks | the same |
+| A3 | Same level, all regions: at least 1 point more | 5,000 region days |
+| A4 | Days at level 3 or 4 in the bulletins that the model has at 3 or 4: at most 5 points fewer | 500 such days |
+| A5 | Same level in no state more than 1 point lower | states with 1,000 region days |
+| A6 | A1 for the states besides Tyrol together | an excess of 2 points there with the present law |
+
+*Step D on the law after step A.* The display is honest when all hold, all states together:
+
+| | Criterion | Judged with at least |
+|---|---|---|
+| D1 | Between 5 and 25 % of the region days are marked | 5,000 region days |
+| D2 | The marked days hold at least a third of the false days | 300 false days |
+| D3 | The bulletin has 2 or 3 on at least 80 % of the marked days | 500 marked days |
+| D4 | The bulletin lies inside the shown range at least 4 points more often than it has the single level, over all region days, and at least 3 points more often in 90 % of the samples of five-day blocks | 5,000 region days |
+| D5 | The single level is right on the marked days at least 5 points less often than on the days not marked | 500 marked days |
+| D6 | On the marked days the bulletin has 2 on at least 10 % and 3 on at least 10 % | 500 marked days |
+
+A failed criterion fails the step; without a failure, one that could not be judged leaves the step open, and the state before it stays. The steps are judged apart: D can enter the game on the present law when A fails or was given up. Reported besides, no criterion: all figures by state and month, missed days in the band, the figures of the present law on the winter.
+
+**What to expect.** A has to gain a point in Tyrol where four earlier attempts gained next to nothing; it is likely to end at the choice. D3 and D4 are close: on the winter 2024/25 the band has 81 % and 5.0 points. D6 is a low bar, because outside Tyrol the bulletins have 2 far more often than 3 in the band. If D passes, the text of the display has to say which of the two came more often, with the figures of the test.
+
+### After the test
+
+If a step passes, it goes into the game: the law into the region table, the band into the danger view, both for display only, with the proof that campaigns stay identical. If not, the present law and the single level stay, the result is documented as it is, and only the sentence of the panel on level 4 is corrected to what the winter 2024/25 found.
