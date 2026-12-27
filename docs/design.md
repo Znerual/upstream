@@ -553,8 +553,8 @@ then 19-22):
 
 27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
     measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves
-    the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
-    (flag 26 of `CREDITS.md`).
+    the economy: no effect was found in Austrian data, so both couplings are switches, off. The tab "Market" of the Economy window shows the index, the sectors, the listed firms with what moved them, and since
+    2026-12-27 the news of a chosen season with their attention. Links between firms are built (`docs/modules/economy.md`, section 6b). Open: the legal check of real names (flag 26 of `CREDITS.md`), at the end of the project.
 
 28. Transport links (`docs/research/transport.md`, validation 2026-12-25-30 to 2026-12-25-33; phase 1 built 2026-12-25, in the economic model): rail, road and Danube
     corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic

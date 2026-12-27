@@ -19,7 +19,7 @@ use crate::economy2::cycle::{self, CycleState, GAP};
 use crate::economy2::{self, Economy2, Model, estimate};
 use crate::rng;
 use crate::state::{CountryState, SEASONS_PER_YEAR};
-use listed::{Change, LinkLoss, Share};
+use listed::{Change, LinkLoss, Share, ShareMove};
 use process::{Level, Move, News, Process, drawn};
 use rules::{CountryRules, RecordRow, Rules};
 
@@ -102,6 +102,9 @@ pub struct Report {
     /// Listed firms that failed, and successors listed anew.
     pub failed: Vec<Quote>,
     pub entered: Vec<Quote>,
+    /// What moved the shares that were listed before and after the season.
+    #[serde(default)]
+    pub moves: Vec<ShareMove>,
 }
 
 /// One year of the fan: quantiles of the index at its end.
@@ -428,6 +431,7 @@ pub fn step(
         high,
         failed: Vec::new(),
         entered: Vec::new(),
+        moves: Vec::new(),
     };
     // No share of a real firm in years that are known.
     if e.active {
@@ -442,8 +446,11 @@ pub fn step(
                 let was = share.generation;
                 let losses = links.iter().filter(|l| l.firm == share.firm);
                 let link = losses.map(|l| l.points).sum();
+                let old = (share.index, share.own());
                 let data = (&**model, e, r.cells.as_slice());
                 let change = share.step(data, of(share.firm), link, rules, &mut s.firm_rng);
+                let sector = sectors[listed::sector(model, share.firm)];
+                out.moves.extend(share.moved(old, sector, link));
                 let quote = |generation| {
                     let (name, fictional) = model.firm_name(share.firm, generation);
                     Quote {

@@ -115,10 +115,12 @@ impl UpstreamActions {
 
     /// The listed firms, once the simulated years have begun: `name`, `fictional` (a generated name), `product`, `industry` (its name), `state`, `financial`, `index` (100 at its
     /// listing, 0 after a failure), `failed`, `from` (`time` of the first entry) and `history` (one entry a season). The past and the future of
-    /// every share are simulated, also those under a real name: `label` has the word to print beside it.
+    /// every share are simulated, also those under a real name: `label` has the word to print beside it. `moves`: what moved the share in
+    /// the last season, log points that add up to its change (`sector`, `business`: output of its industry and its equity, `links`:
+    /// failed counterparts, `own`: chance); empty in the season of a listing and after a failure.
     #[func]
     fn market_firms(&self) -> Array<VarDictionary> {
-        let Some((_, model, st, _)) = self.share_market() else {
+        let Some((_, model, st, r)) = self.share_market() else {
             return Array::new();
         };
         let shares = st.market.iter().flat_map(|x| &x.shares);
@@ -139,6 +141,14 @@ impl UpstreamActions {
                 d.set("index", x.index);
                 d.set("failed", x.failed.is_some());
                 d.set("from", time(x.from));
+                let mut moves = VarDictionary::new();
+                if let Some(m) = r.moves.iter().find(|m| m.firm == x.firm) {
+                    moves.set("sector", m.sector);
+                    moves.set("business", m.business);
+                    moves.set("links", m.links);
+                    moves.set("own", m.own);
+                }
+                d.set("moves", &moves);
                 let history: Vec<f32> = x.history.clone();
                 d.set("history", &PackedFloat32Array::from(history.as_slice()));
                 d
@@ -166,7 +176,7 @@ impl UpstreamActions {
 }
 
 impl UpstreamActions {
-    fn share_market(&self) -> Option<(&Market, &Model, &CountryState, &Report)> {
+    pub(crate) fn share_market(&self) -> Option<(&Market, &Model, &CountryState, &Report)> {
         let c = self.campaign.as_ref()?;
         let (m, _, model) = market::active(c.config())?;
         Some((m, model, c.state(), c.last()?.turn.market.as_ref()?))

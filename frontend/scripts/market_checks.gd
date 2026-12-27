@@ -35,6 +35,7 @@ func _init() -> void:
 func _run(actions) -> void:
 	_check(actions.market_on(), "the market is off")
 	_check(actions.market_season().is_empty(), "a market before the record")
+	_check(actions.market_news(0).is_empty(), "news of a market before the record")
 	for i in SEASONS:
 		if not actions.advance_season():
 			_check(false, "season %d: %s" % [i, actions.last_error()])
@@ -86,8 +87,54 @@ func _tab(actions, now: Dictionary) -> void:
 		var window := VBoxContainer.new()
 		economy.fill(null, window)
 		var found := window.find_children("*", "Control", true, false)
-		_check(found.filter(func(c): return c.has_method("label_problems") and c.has_data()).size() == 4, "tab: charts")
+		_charts(found, 4)
 		_check(found.filter(func(c): return c.has_meta("firm")).size() == 3, "tab: firms")
 		window.free()
-	_check(economy.calls == 5, "tab: %d calls of the extension" % economy.calls)
+	_check(economy.calls == 6, "tab: %d calls of the extension" % economy.calls)
+	for f in economy._read("market_firms")["firms"]:
+		if f["failed"] or f["moves"].is_empty():
+			continue
+		var change: float = 100.0 * (f["history"][-1] / f["history"][-2] - 1.0)
+		var points := 0.0
+		for key in f["moves"]:
+			points += f["moves"][key]
+		_check(absf(100.0 * (exp(points / 100.0) - 1.0) - change) < 0.01, "the parts of %s give %f of %f" % [f["name"], points, change])
+	_news(economy)
 	economy.free()
+
+
+## Every chart of the tab has data and names its axes and units.
+func _charts(found: Array, count: int) -> void:
+	var charts := found.filter(func(c): return c.has_method("label_problems"))
+	_check(charts.size() == count, "tab: %d of %d charts" % [charts.size(), count])
+	for c in charts:
+		_check(c.has_data() and c.enlargeable, "tab: the chart %s is empty" % c.title)
+		_check(c.label_problems().is_empty(), "tab: the chart %s: %s" % [c.title, c.label_problems()])
+
+
+## The news beside the market: the seasons with stories, the stories in the list, and their attention as the model gives it.
+func _news(economy) -> void:
+	var now: Dictionary = economy._read("market_news:0")
+	var past: Dictionary = economy._read("market_past")
+	_check(now["earliest"] == past["time"].size() - past["simulated_from"] - 1, "market news: they begin %d seasons ago" % now["earliest"])
+	_check(not now["seasons"].is_empty(), "market news: no season with any")
+	var stories := 0
+	for ago in now["seasons"]:
+		var d: Dictionary = economy._read("market_news:%d" % ago)
+		_check(not d["items"].is_empty() and d["season"] != "" and d["year"] == int(past["time"][-1 - ago] + (0.25 if d["season"] == "Winter" else 0.0)), "market news, %d seasons ago: %s" % [ago, d])
+		for item in d["items"]:
+			stories += 1
+			var w: PackedFloat64Array = item["attention"]
+			_check(item["headline"] != "" and item["label"] != "" and w.size() == (13 if ago == 0 else 26), "market news: " + str(item))
+			var most := Array(w).max() as float
+			_check(most > 0.0 and most <= 1.0 and (ago == 0 or w[-1] < 0.1 * most), "market news: the attention does not fall: " + str(w))
+		economy._open["market_news"] = [economy._read("market")["time"], ago]
+		var window := VBoxContainer.new()
+		economy.fill(null, window)
+		var found := window.find_children("*", "Control", true, false)
+		_charts(found, 5)
+		_check(found.filter(func(c): return c.has_meta("news")).size() == d["items"].size(), "tab: stories")
+		for item in d["items"]:
+			_check(found.any(func(c): return c.has_method("label_problems") and c.series.any(func(s): return s["name"] == item["label"])), "tab: no line for " + item["label"])
+		window.free()
+	print("market news: %d stories in %d seasons" % [stories, now["seasons"].size()])

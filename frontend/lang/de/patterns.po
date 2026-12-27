@@ -774,3 +774,7 @@ msgstr "Brünn"
 
 msgid "Tarvisio"
 msgstr "Tarvis"
+
+#. Tab Market: what moved a share, a single word in small letters
+msgid "chance"
+msgstr "der Zufall"

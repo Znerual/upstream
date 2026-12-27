@@ -23,6 +23,7 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | season (a turn) | Jahreszeit | not "Saison" |
 | Next season | Nächste Jahreszeit | |
 | season report | Bericht | |
+| seed (of a game) | Startzahl | |
 | unit, unit catchment | Teilgebiet | a Teileinzugsgebiet |
 | catchment | Einzugsgebiet | |
 | map view | Ansicht | "Kartenansichten" as a heading |

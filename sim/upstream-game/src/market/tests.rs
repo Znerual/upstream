@@ -195,6 +195,39 @@ fn a_failed_firm_leaves_the_market() {
     assert_eq!(share.history.len(), 6);
 }
 
+/// The parts of the change of a share add up to it, and a loss by the counterparts is a part of its own.
+#[test]
+fn the_parts_of_a_share_add_up() {
+    let cfg = with_market(|_| ());
+    let r = play(&cfg, &projection(&cfg, 7), 24);
+    let mut seen = 0;
+    for pair in r.windows(2) {
+        let report = pair[1].market.as_ref().expect("report");
+        let (a, b) = (pair[0].state.market.as_ref(), pair[1].state.market.as_ref());
+        let (a, b) = (&a.expect("state").shares, &b.expect("state").shares);
+        for m in &report.moves {
+            let of = |s: &[Share]| s.iter().find(|x| x.firm == m.firm).expect("share").index;
+            let all = m.sector + m.business + m.links + m.own;
+            assert!((all - 100.0 * (of(b) / of(a)).ln()).abs() < 1e-9);
+            seen += 1;
+        }
+        let listed = |s: &&Share| s.index > 0.0;
+        assert!(report.moves.len() <= b.iter().filter(listed).count());
+    }
+    assert!(seen > 24, "{seen} moves");
+    let (market, _, model) = active(&cfg).expect("market");
+    let e = *r[0].state.economy2.clone().expect("economy");
+    let cells = &r[0].economy2.as_ref().expect("report").cells;
+    let rules = &market.rules.listed;
+    let mut share = Share::new(model, &e, cells, (0, 0), 0.0, rules);
+    let old = (share.index, share.own());
+    share.step((model, &e, cells), 3.0, -20.0, rules, &mut 1);
+    let m = share.moved(old, 3.0, -20.0).expect("listed");
+    assert_eq!((m.sector, m.links), (3.0, -20.0));
+    // The same cells and equity: the business did not change.
+    assert!(m.business.abs() < 1e-9 && m.own != 0.0);
+}
+
 #[test]
 fn weekly_points_and_fan_draw_nothing() {
     let cfg = with_market(|_| ());
