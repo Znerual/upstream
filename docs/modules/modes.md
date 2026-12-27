@@ -53,7 +53,7 @@ against the default and cannot play the scenarios (`actions/run.rs`, `package_id
 | | 2050 | 51.2 | 55.9 |
 | | 2100 | 50.3 | 57.2 |
 
-Measured on 2026-12-27 on main 70752dcf (validation entry 2026-12-27-21), with the default settings of a new run, so with the economic model and
+Measured on 2026-12-27 on main 70752dcf (validation entry 2026-12-27-22), with the default settings of a new run, so with the economic model and
 the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". The seeds agree within 0.4 points on the
 Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.9 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
 seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.0 points apart,
@@ -159,7 +159,7 @@ answer offers, trade bills and keep promises by the rules of `politics/auto.rs`;
 
 The page New game has the switch "Economic model" in all three modes, on by default since 2026-12-25 (`economy.md`, section 1; `RunSetup::economy`, `UPSTREAM_ECONOMY=off`
 for `modes_run`, `save_check` and the game). On a map without the tables of the model it is off, cannot be set and gives the reason. The scores,
-references and scenario runs on this page were measured with the default, model on where the package has its tables (entry 2026-12-27-21); a run
+references and scenario runs on this page were measured with the default, model on where the package has its tables (entry 2026-12-27-22); a run
 with the model off is graded against the same references, which were not measured for it. Validation entry 2026-12-25-40 says what the default moves.
 
 ## 2. Scenarios
@@ -203,7 +203,7 @@ fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 
 Since the irrigation by district (entry 2026-12-27-18) the delivery objectives are met without any decision. The scripted run meets every target
 with each of the seeds 1 to 3, but the passive run now **wins** "The summer of 2003" on Austria and Greimpersdorf and "The dry years" on Austria.
-In "The last of the ice" only the standing decides. The targets wait for the owner (entry 2026-12-27-21).
+In "The last of the ice" only the standing decides. The targets wait for the owner (entry 2026-12-27-22).
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).
