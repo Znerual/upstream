@@ -984,7 +984,10 @@ pub fn resolve_turn_with(
     }
 
     let mut trouble = agenda::trouble(cfg, &st, summary, flood_damage, outbreak, debt_years);
-    trouble.debt |= !administers && office::over_the_limit(cfg, &st);
+    if !administers && office::over_the_limit(cfg, &st) {
+        trouble.debt = true;
+        office::answer_debt_again(&mut st);
+    }
     agenda::react(cfg, &mut st, trouble, &mut events);
 
     // Real parties: the state elections and the President by the voter model, off by default.

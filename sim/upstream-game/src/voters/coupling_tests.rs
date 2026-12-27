@@ -902,15 +902,21 @@ fn a_government_in_debt_changes_its_programme() {
     let mut st = turn(&start).state;
     st.next_election_season = st.season + 14;
     let limit = office::government_rules(&cfg).unwrap().debt_limit * st.gdp_meur_year;
-    let changed = |debt: f64| {
+    // Answers within ten seasons while the debt stays.
+    let answers = |debt: f64| {
         let mut st = st.clone();
-        st.debt_meur = debt;
-        let debt =
-            |e: &Event| matches!(e, Event::ProgrammeChanged { reason, .. } if reason == "debt");
-        turn(&st).events.iter().any(debt)
+        let mut n = 0;
+        for _ in 0..10 {
+            st.debt_meur = debt;
+            let r = turn(&st);
+            let debt = |e: &&Event| matches!(e, Event::ProgrammeChanged { reason, .. } if reason == "debt");
+            n += r.events.iter().filter(debt).count();
+            st = r.state;
+        }
+        n
     };
-    assert!(!changed(0.5 * limit));
-    assert!(changed(1.5 * limit));
+    assert_eq!(answers(0.1 * limit), 0);
+    assert!(answers(1.5 * limit) > 1, "{}", answers(1.5 * limit));
 }
 
 /// A save of round 3 has no office: it loads, and who runs the water is noted at the next turn.

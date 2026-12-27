@@ -376,12 +376,20 @@ pub fn government_rules(cfg: &Config) -> Option<GovernmentRules> {
     rules(cfg).map(|r| r.government.get())
 }
 
-/// The fund owes more than the limit up to which a government without the player borrows: it then changes its programme because of the debt
-/// (`agenda::react`), and does not wait for the higher debt at which the budget of the state is in danger.
+/// The fund owes more than the limit up to which a government without the player borrows.
 pub fn over_the_limit(cfg: &Config, st: &CountryState) -> bool {
     st.elections.is_some()
         && rules(cfg)
             .is_some_and(|r| st.debt_meur > r.government.get().debt_limit * st.gdp_meur_year)
+}
+
+/// A government answers a debt once in a term (`agenda::react`). Beyond its own limit it does so every year, until no answer is left that its
+/// voters bear: first cuts, then the levy, then the tariff.
+pub fn answer_debt_again(st: &mut CountryState) {
+    let open = st.politics.bills.iter().any(|b| b.reason == "debt");
+    if st.season.is_multiple_of(SEASONS_PER_YEAR) && !open {
+        st.politics.reacted.retain(|e| e != "debt");
+    }
 }
 
 /// A disaster under another government: it falls, and the country votes within a year.
