@@ -812,17 +812,25 @@ fn the_national_ticket_has_a_page_with_ranges() {
         car_avoided: [0.0, 0.1874],
         ..TicketReport::default()
     };
-    let page = b.ticket(&t, &rules);
+    let page = b.ticket(&t, &rules, 885.0);
     assert_eq!(page.links[1].value, "0 to 550 million km");
     assert_eq!(page.links[2].value, "0 to 190 million km");
     assert!(page.figures[0].value.starts_with("885 EUR"));
     assert!(page.text.contains("not proven") && page.text.contains("That test failed"));
-    assert!(!page.text.contains("less than 365 EUR"));
+    assert!(!page.text.contains("less than 885 EUR"));
     assert!(texts(&page).iter().all(|x| !x.contains(['{', '['])));
     (t.price, t.beyond_evidence) = (Some(200.0), true);
-    assert!(b.ticket(&t, &rules).text.contains("less than 365 EUR"));
+    assert!(
+        b.ticket(&t, &rules, 885.0)
+            .text
+            .contains("less than 885 EUR")
+    );
     t.price = None;
-    assert!(b.ticket(&t, &rules).figures[0].value.contains("repealed"));
+    assert!(
+        b.ticket(&t, &rules, 885.0).figures[0]
+            .value
+            .contains("repealed")
+    );
     // Without the model there is no page.
     assert!(cause(&ctx, "ticket").is_none());
     // The tickets of the states: the largest first, both tests and the mark of a cheap one.
@@ -838,16 +846,20 @@ fn the_national_ticket_has_a_page_with_ranges() {
         ..small.clone()
     };
     let rows = || vec![("Small".to_string(), &small), ("Large".to_string(), &large)];
-    let page = b.state_tickets(rows(), &rules, false);
+    let page = b.state_tickets(rows(), &rules, 284.8);
     assert_eq!(
         (page.links.len(), page.links[0].text.as_str()),
         (2, "Large")
     );
     assert!(page.figures[0].value.contains("860") && page.figures[1].value.contains("20"));
     assert!(page.text.contains("This test failed") && page.text.contains("still open"));
-    assert!(!page.text.contains("below 365 EUR"));
-    let marked = b.state_tickets(rows(), &rules, true);
-    assert!(marked.text.contains("below 365 EUR"));
+    assert!(!page.text.contains("below 285 EUR"));
+    let cheap = StateTicketReport {
+        beyond_evidence: true,
+        ..small.clone()
+    };
+    let marked = b.state_tickets(vec![("Cheap".to_string(), &cheap)], &rules, 284.8);
+    assert!(marked.text.contains("below 285 EUR"));
     assert!(cause(&ctx, "state_tickets").is_none());
 }
 

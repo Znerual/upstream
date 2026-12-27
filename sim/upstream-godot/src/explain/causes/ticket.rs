@@ -10,20 +10,22 @@ use upstream_game::economy2::{
 use super::transport::kind;
 use super::{Builder, Link, Page};
 use crate::explain::{fog::Source, two_digits};
-use crate::ticket_api::{Which, law_of, passed};
+use crate::ticket_api::{Which, law_of};
 
 /// The page `ticket`; `None` without the switch and without a valid ticket.
 pub(super) fn page(b: &Builder) -> Option<Page> {
     let model = economy2::model(b.ctx.campaign.config())?;
-    let rules = &model.passengers.as_ref()?.rules;
+    let p = model.passengers.as_ref()?;
     let report = b.ctx.outcome.turn.economy2.as_ref()?.passengers.as_ref()?;
-    Some(b.ticket(report.tickets.as_ref()?, rules))
+    let from = p.tickets.as_ref()?.evidence_from();
+    Some(b.ticket(report.tickets.as_ref()?, &p.rules, from))
 }
 
 /// The page `state_tickets`; `None` without the switch and before the first law of a state.
 pub(super) fn states(b: &Builder) -> Option<Page> {
     let cfg = b.ctx.campaign.config();
-    let rules = &economy2::model(cfg)?.passengers.as_ref()?.rules;
+    let p = economy2::model(cfg)?.passengers.as_ref()?;
+    let from = p.state_tickets.as_ref()?.evidence_from();
     let report = b.ctx.outcome.turn.economy2.as_ref()?.passengers.as_ref()?;
     let name = |state: u32| {
         let law = law_of(cfg, Which::State(state));
@@ -31,26 +33,20 @@ pub(super) fn states(b: &Builder) -> Option<Page> {
     };
     let rows = report.state_tickets.iter().filter(|t| t.price.is_some());
     let rows: Vec<_> = rows.map(|t| (name(t.state), t)).collect();
-    // As in `economy_ticket_list`: a recorded price is evidence, whatever it is in prices of 2020.
-    let own = |state: u32| {
-        let law = law_of(cfg, Which::State(state));
-        law.and_then(|l| passed(b.ctx.campaign, &l.id, &[]))
-            .is_some()
-    };
-    let beyond = rows.iter().any(|r| r.1.beyond_evidence && own(r.1.state));
-    (!rows.is_empty()).then(|| b.state_tickets(rows, rules, beyond))
+    (!rows.is_empty()).then(|| b.state_tickets(rows, &p.rules, from))
 }
 
 impl Builder<'_, '_> {
-    /// `rows`: the laws in force with their names; `beyond`: the player set a price below all evidence.
+    /// `rows`: the laws in force with their names; `evidence_from`: the lowest recorded price of a ticket of a state.
     pub(in crate::explain) fn state_tickets(
         &self,
         mut rows: Vec<(String, &StateTicketReport)>,
         rules: &PassengerRules,
-        beyond: bool,
+        evidence_from: f64,
     ) -> Page {
         let whole = |x: f64| format!("{x:.0}");
-        let evidence_from = whole(rules.tickets.evidence_from.get());
+        let beyond = rows.iter().any(|r| r.1.beyond_evidence);
+        let evidence_from = whole(evidence_from);
         let limit = [("limit", evidence_from.as_str())];
         let mut page = self.page("state_tickets", &limit, Vec::new());
         if beyond {
@@ -95,9 +91,14 @@ impl Builder<'_, '_> {
         page
     }
 
-    pub(in crate::explain) fn ticket(&self, t: &TicketReport, rules: &PassengerRules) -> Page {
+    pub(in crate::explain) fn ticket(
+        &self,
+        t: &TicketReport,
+        rules: &PassengerRules,
+        evidence_from: f64,
+    ) -> Page {
         let whole = |x: f64| format!("{x:.0}");
-        let evidence_from = whole(rules.tickets.evidence_from.get());
+        let evidence_from = whole(evidence_from);
         let mut page = self.page("ticket", &[("limit", &evidence_from)], Vec::new());
         if t.beyond_evidence {
             let more = self.ctx.text("ticket.beyond", &[("limit", &evidence_from)]);

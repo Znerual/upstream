@@ -23,7 +23,7 @@ use super::demand::{self, Areas, CAR, MOST_AREAS, Matrix, Prices, TRAIN, TRANSIT
 use super::network::Ways;
 use super::rules::PassengerRules;
 use super::tickets::{
-    Holders, Parts, Step, TicketRules, Tickets, free, part_of_holders, recorded, renew,
+    Holders, Parts, Step, TicketRules, Tickets, cheapest, free, part_of_holders, recorded, renew,
 };
 use super::{Flow, Input, Passengers, SEASON_DAYS, State};
 use crate::data::{Config, PolicyDef, PolicyKind};
@@ -105,6 +105,11 @@ fn share(parts: &Parts) -> f64 {
 }
 
 impl StateTickets {
+    /// Below this price a ticket of a state lies outside the record: the lowest price that any of them had.
+    pub fn evidence_from(&self) -> f64 {
+        cheapest(self.areas.iter().flat_map(|a| &a.record))
+    }
+
     /// `None` with the switch off. `read` gives a table of the package by its name.
     pub fn parse(
         rules: &PassengerRules,
@@ -288,7 +293,7 @@ pub struct StateTicketReport {
     /// Least and most that the record allows, bn person-km against the old pass: public transport gained, travel by car avoided.
     pub public_gained: [f64; 2],
     pub car_avoided: [f64; 2],
-    /// The price lies below every Austrian ticket.
+    /// The price lies below every price of a ticket of a state in the record ([`StateTickets::evidence_from`]).
     pub beyond_evidence: bool,
 }
 
@@ -484,7 +489,7 @@ impl Passengers {
                     compensation: e.holders.iter().sum::<f64>() * bn * fare * 1e3,
                     public_gained: range.map(|x| x * gained * bn),
                     car_avoided: range.map(|x| x * (e.without[CAR] - e.now[CAR]) * bn),
-                    beyond_evidence: price.is_some_and(|p| p < r.evidence_from.get()),
+                    beyond_evidence: price.is_some_and(|p| p < states.evidence_from()),
                 }
             })
             .collect()

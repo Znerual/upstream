@@ -345,10 +345,11 @@ impl UpstreamActions {
 
     /// The tickets that somebody holds or can buy, one entry each, the national one first: everything of `economy_tickets` for the last season, and `id` and `name` of
     /// the law, `own` (the player passed it or set its price; else the recorded one), `passed` (year of the decision), `since_year` and
-    /// `since_season` (0 winter to 3 autumn) from which it acts, `evidence_from` (EUR a year; cheaper lies outside the Austrian evidence),
+    /// `since_season` (0 winter to 3 autumn) from which it acts, `evidence_from` (EUR a year in prices of 2020: the lowest recorded price of the
+    /// national ticket, for a state the lowest of any ticket of a state; cheaper lies outside the Austrian evidence),
     /// `rail_percent` and `car_percent` (travel gained and avoided in percent of the travel without the ticket, each `low` and `high`).
     /// Then the tickets of the states, in the order of their table: everything of `economy_state_tickets` instead (`state` tells them apart), for the
-    /// laws in force and for those that the player repealed (`beyond_evidence` only for a price of the player: a recorded one is evidence); without the law the figures are those of the old yearly pass (`before`).
+    /// laws in force and for those that the player repealed; without the law the figures are those of the old yearly pass (`before`).
     #[func]
     fn economy_ticket_list(&self) -> Array<VarDictionary> {
         let mut list = Array::new();
@@ -360,10 +361,10 @@ impl UpstreamActions {
         let (Some(report), Some(t)) = (report, &p.tickets) else {
             return list;
         };
-        let complete = |d: &mut VarDictionary, law: &PolicyDef, x: Option<Passed>| {
+        let complete = |d: &mut VarDictionary, law: &PolicyDef, x: Option<Passed>, from: f64| {
             d.set("id", &GString::from(&law.id));
             d.set("name", &GString::from(&law.name));
-            d.set("evidence_from", t.rules.evidence_from.get());
+            d.set("evidence_from", from);
             if let Some(x) = x {
                 d.set("own", x.own);
                 d.set("passed", x.year);
@@ -373,7 +374,8 @@ impl UpstreamActions {
         };
         let mut d = self.economy_tickets();
         if let (Some(law), false) = (law_of(c.config(), Which::National), d.is_empty()) {
-            complete(&mut d, law, passed(c, &law.id, &t.record));
+            let x = passed(c, &law.id, &t.record);
+            complete(&mut d, law, x, t.evidence_from());
             let [rail, car] = shares(std::slice::from_ref(report), &t.rules);
             range(&mut d, "rail_percent", rail);
             range(&mut d, "car_percent", car);
@@ -397,13 +399,7 @@ impl UpstreamActions {
                 continue;
             }
             let mut d: VarDictionary = row.to();
-            // `evidence_from` is a price of its time and the prices of the game are those of 2020, so recorded tickets lie below it (Vienna 295).
-            // What was sold is evidence; only a price of the player can lie outside.
-            d.set(
-                "beyond_evidence",
-                r.beyond_evidence && x.as_ref().is_some_and(|x| x.own),
-            );
-            complete(&mut d, law, x);
+            complete(&mut d, law, x, states.evidence_from());
             list.push(&d);
         }
         list
@@ -463,12 +459,12 @@ impl UpstreamActions {
             return d;
         };
         d.set("years", OUTLOOK_YEARS);
-        let rules = p.tickets.as_ref().map(|t| &t.rules);
-        d.set(
-            "evidence_from",
-            rules.map_or(0.0, |r| r.evidence_from.get()),
-        );
         let states = p.state_tickets.as_ref();
+        let from = match ticket {
+            Which::National => p.tickets.as_ref().map(|t| t.evidence_from()),
+            Which::State(_) => states.map(|s| s.evidence_from()),
+        };
+        d.set("evidence_from", from.unwrap_or(0.0));
         let (now, before) = match ticket {
             Which::National => (in_force(cfg, c.state()), None),
             Which::State(code) => {
