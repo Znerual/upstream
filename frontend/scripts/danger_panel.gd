@@ -40,7 +40,7 @@ const HIGH_SHARE := "From November 2021 to December 2023 level 4 came too often,
 ## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
 const PROBLEM_SKILL := "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
 ## Avalanches of the switch `events`: on the day, in the season, days with any. The test behind the note: research, section 31.
-const EVENTS := "Simulated avalanches on this day: %d; in the season: %d, on %d days"
+const EVENTS := "Simulated avalanches on this day: %d; in the season: %d; days with any: %d"
 const EVENTS_NOTE := "Counted are avalanches large enough to enter an official register, at most one a day in each unit of the map, drawn by chance from the snow and the weather. Against 19 winters of a register that was never used before, the simulation found the right days and winters better than the snowfall alone. In winters with many avalanches it gives too few: in six of the seven greatest winters less than half of the recorded number. They close no line and cause no damage."
 const NO_HISTORY := "This saved game holds no snow history, so the season played has no danger levels. They return with the next season between November and April."
 const SHORT_HISTORY := "This saved game held no snow history: the levels of the first two to three weeks of the season are too low."
