@@ -5,12 +5,15 @@
 //! cargo run --release -p upstream-game --example economy2_passengers -- path|prediction TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- time TRANSPORT
 //! cargo run --release -p upstream-game --example economy2_passengers -- history TRANSPORT RECORD
-//! cargo run --release -p upstream-game --example economy2_passengers -- counterfactual|tickets TRANSPORT RECORD
+//! cargo run --release -p upstream-game --example economy2_passengers -- counterfactual|tickets|trains|next|holders TRANSPORT RECORD
 //! ```
 //! TRANSPORT: the folder `transport/` of a package with the tables of `pipeline/passenger_tables.py`. RECORD: a table by year with
 //! people and real GDP per head against 2024, and the recorded person-km of car and railway, bn (empty where there is no record).
+//! The file `states.csv` beside RECORD holds people and jobs by year and state against 2024; without it all states have the people of the country.
 
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use upstream_game::economy2::passengers::condition::Damage;
@@ -41,6 +44,32 @@ fn load_with(dir: &Path, lag: bool, set: &dyn Fn(&mut PassengerRules)) -> Result
     set(&mut r);
     let (nodes, lines) = (read(&dir.join("nodes.csv"))?, read(&dir.join("links.csv"))?);
     Passengers::load(dir, &Graph::parse(&nodes, &lines, &links)?, r)
+}
+
+/// People and jobs by year and state against the base year, once read ([`read_states`]).
+static STATES: OnceLock<HashMap<(i32, u32), [f64; 2]>> = OnceLock::new();
+
+/// Reads `states.csv` beside the record, where there is one.
+fn read_states(record: &Path) -> Result<()> {
+    let path = record.with_file_name("states.csv");
+    if !path.exists() {
+        return Ok(());
+    }
+    let mut table = HashMap::new();
+    for l in read(&path)?.lines().skip(1) {
+        let v: Vec<f64> = l.split(',').filter_map(|x| x.parse().ok()).collect();
+        let [year, state, people, jobs] = v[..] else {
+            return Err(format!("states.csv: {l:?}"));
+        };
+        table.insert((year as i32, state as u32), [people, jobs]);
+    }
+    STATES.set(table).map_err(|_| "states.csv read twice".into())
+}
+
+/// People (0) or jobs (1) of a state in a year; `all`: people of the country, for states without a row.
+fn in_state(year: i32, state: u32, what: usize, all: f64) -> f64 {
+    let row = STATES.get().and_then(|t| t.get(&(year, state)));
+    row.map_or(all, |r| r[what])
 }
 
 struct Year {
@@ -290,17 +319,22 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
             let of = |k: usize| row[k].unwrap_or(1.0);
             let people = if terms[0] { of(1) } else { 1.0 };
             let income = if terms[1] { of(2) } else { 1.0 };
-            let persons = |_: u32| people;
+            let year = of(0) as i32;
+            let by = |state: u32, what: usize| match terms[0] {
+                true => in_state(year, state, what, people),
+                false => 1.0,
+            };
+            let (persons, jobs) = (|s: u32| by(s, 0), |s: u32| by(s, 1));
             let mut km = [0.0; 2];
             for season in 0..4 {
                 let n = 4 * i as i32 + season as i32;
                 let x = Input {
-                    year: of(0) as i32,
+                    year,
                     season,
                     number: n,
                     seed: 1,
                     people: &persons,
-                    jobs: &persons,
+                    jobs: &jobs,
                     income,
                     gdp: people * income,
                     closed: &[],
@@ -382,11 +416,11 @@ fn history(dir: &Path, record: &Path) -> Result<()> {
 /// (`docs/research/klimaticket.md`, section 14.7).
 const AFTER: [[f64; 2]; 3] = [
     [0.801 / 0.846, 0.926 / 0.846],
-    [0.883 / 0.910, 0.948 / 0.910],
-    [0.918 / 0.941, 0.976 / 0.941],
+    [0.884 / 0.910, 0.949 / 0.910],
+    [0.918 / 0.942, 0.976 / 0.942],
 ];
 /// Elasticity of railway travel to the train-km with its interval (the same section).
-const TRAINS: [f64; 3] = [0.489, 0.21, 0.75];
+const TRAINS: [f64; 3] = [0.476, 0.21, 0.75];
 /// Growth of the railway person-km from 2019: Eurostat and the regulator (none for 2022).
 const RECORD: [[f64; 2]; 3] = [[0.0, 0.0], [9.9, 9.0], [12.8, 12.0]];
 /// Elasticity of car-km to the fuel price and part of the train-km elasticity that comes from waiting, both of the model.
@@ -430,7 +464,8 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
         };
         for (i, y) in years.into_iter().enumerate() {
             let (people, income) = (of(y, 1)?, of(y, 2)?);
-            let persons = |_: u32| people;
+            let persons = |s: u32| in_state(y, s, 0, people);
+            let jobs = |s: u32| in_state(y, s, 1, people);
             // Settled: the values of this year alone.
             let all = p.history.clone();
             p.history.retain(|h| lag || h.0 == f64::from(y));
@@ -442,7 +477,7 @@ fn counterfactual(dir: &Path, record: &Path) -> Result<()> {
                     number: 24 * i as i32 + n as i32,
                     seed: 1,
                     people: &persons,
-                    jobs: &persons,
+                    jobs: &jobs,
                     income,
                     gdp: people * income,
                     closed: &[],
@@ -523,12 +558,24 @@ type Inputs = Vec<(i32, f64, f64)>;
 type Law<'a> = &'a dyn Fn(i32, u32) -> Option<f64>;
 
 /// Reports of the seasons of these years; the last inputs hold after their end.
-fn drive(p: &Passengers, inputs: &Inputs, (from, to): (i32, i32), law: Law) -> Vec<Vec<Report>> {
+fn drive(p: &Passengers, inputs: &Inputs, span: (i32, i32), law: Law) -> Vec<Vec<Report>> {
+    drive_with(p, inputs, span, law, false)
+}
+
+/// [`drive`], and with `states` the recorded tickets of the states too.
+fn drive_with(
+    p: &Passengers,
+    inputs: &Inputs,
+    (from, to): (i32, i32),
+    law: Law,
+    states: bool,
+) -> Vec<Vec<Report>> {
     let mut s = State::default();
     let year = |year: i32| {
         let row = inputs.iter().rev().find(|r| r.0 <= year);
-        let (_, people, income) = *row.unwrap_or(&inputs[0]);
-        let persons = move |_: u32| people;
+        let (at, people, income) = *row.unwrap_or(&inputs[0]);
+        let persons = move |s: u32| in_state(at, s, 0, people);
+        let jobs = move |s: u32| in_state(at, s, 1, people);
         let mut season = |season: u32| {
             let x = Input {
                 year,
@@ -536,14 +583,18 @@ fn drive(p: &Passengers, inputs: &Inputs, (from, to): (i32, i32), law: Law) -> V
                 number: 4 * (year - from) + season as i32,
                 seed: 1,
                 people: &persons,
-                jobs: &persons,
+                jobs: &jobs,
                 income,
                 gdp: people * income,
                 closed: &[],
                 slow: &[],
                 warming_k: 0.0,
                 ticket: law(year, season),
-                state_ticket: &|_| None,
+                state_ticket: &|code| {
+                    let all = p.state_tickets.as_ref().filter(|_| states)?;
+                    let area = all.areas.iter().find(|a| a.state == code)?;
+                    area.recorded(year, season)
+                },
             };
             p.season(&mut s, &x)
         };
@@ -741,6 +792,115 @@ fn tickets(dir: &Path, record: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Growth of the railway in the recorded years by the elasticity to the train-km: input of the fit of `service` (section 15.3).
+fn trains(dir: &Path, record: &Path) -> Result<()> {
+    let text = read(record)?;
+    let number = |l: &str, k: usize| l.split(',').nth(k).and_then(|x| x.parse::<f64>().ok());
+    let inputs: Inputs = text
+        .lines()
+        .skip(1)
+        .filter_map(|l| Some((number(l, 0)? as i32, number(l, 1)?, number(l, 2)?)))
+        .collect();
+    for i in 0..=12 {
+        let e = 0.2 + 0.1 * f64::from(i);
+        let p = load_with(dir, true, &|r: &mut PassengerRules| {
+            r.demand.service.value = e - WAITING;
+        })?;
+        let x = drive(&p, &inputs, (1996, 2024), &|_, _| None);
+        let km = |y: i32| x[(y - 1996) as usize].iter().map(|r| r.km[1]).sum::<f64>();
+        let g = |a: i32, b: i32| km(b) / km(a);
+        println!(
+            "{e:.1} {:.4} {:.4} {:.4} {:.4}",
+            g(2004, 2007),
+            g(2008, 2015),
+            g(2015, 2019),
+            g(2019, 2024)
+        );
+    }
+    Ok(())
+}
+
+/// Railway travel of the holders of the national ticket in 2022 to 2024 with trial constants (daily `c`, long `c`, long part without a gain): km a
+/// holder, long share, new share. Input of the fit of section 15.3. The parts come from runs in which only one market has holders.
+fn holders(dir: &Path, record: &Path, trial: [f64; 3]) -> Result<()> {
+    let text = read(record)?;
+    let number = |l: &str, k: usize| l.split(',').nth(k).and_then(|x| x.parse::<f64>().ok());
+    let inputs: Inputs = text
+        .lines()
+        .skip(1)
+        .filter_map(|l| Some((number(l, 0)? as i32, number(l, 1)?, number(l, 2)?)))
+        .collect();
+    let with = |km: [f64; 2]| {
+        load_with(dir, true, &move |r: &mut PassengerRules| {
+            r.tickets.enabled = true;
+            r.tickets.km.value = km;
+            r.tickets.switched.value[1] = trial[2];
+        })
+    };
+    let run = |p: &Passengers, law: bool| {
+        let t = p.tickets.clone().unwrap();
+        drive(p, &inputs, (2019, 2024), &|y, s| {
+            t.recorded(y, s).filter(|_| law)
+        })
+    };
+    let (both, long) = (with([trial[0], trial[1]])?, with([-9.0, trial[1]])?);
+    let (x, none, only) = (run(&both, true), run(&both, false), run(&long, true));
+    for y in [3, 4, 5] {
+        let of = |x: &[Vec<Report>], f: &dyn Fn(&TicketReport) -> f64| {
+            let t = x[y].iter().filter_map(|r| r.tickets.as_ref());
+            t.map(f).sum::<f64>()
+        };
+        let rail = |x: &[Vec<Report>]| x[y].iter().map(|r| r.km[1]).sum::<f64>();
+        let (own, far) = (of(&x, &|t| t.km[0]), of(&only, &|t| t.km[0]));
+        let people = of(&x, &|t| t.holders[0] + t.holders[1]) / 4.0;
+        println!(
+            "{} {:.1} {:.5} {:.5} {:.5} {:.5}",
+            2019 + y,
+            people,
+            own * 1e6 / people,
+            far / own,
+            (rail(&x) - rail(&none)) / own,
+            rail(&x) / rail(&none) - 1.0
+        );
+    }
+    Ok(())
+}
+
+/// Railway of 2025 against 2024 with the recorded inputs and tickets of the country and the states (test R1 of section 15.4).
+fn next(dir: &Path, record: &Path) -> Result<()> {
+    let text = read(record)?;
+    let number = |l: &str, k: usize| l.split(',').nth(k).and_then(|x| x.parse::<f64>().ok());
+    let inputs: Inputs = text
+        .lines()
+        .skip(1)
+        .filter_map(|l| Some((number(l, 0)? as i32, number(l, 1)?, number(l, 2)?)))
+        .collect();
+    let p = load_with(dir, true, &|r: &mut PassengerRules| {
+        r.tickets.enabled = true;
+        r.state_tickets.enabled = true;
+    })?;
+    let t = p.tickets.clone().ok_or("no ticket")?;
+    for (name, law, states) in [
+        ("all tickets", true, true),
+        ("national ticket", true, false),
+        ("no ticket", false, false),
+    ] {
+        let x = drive_with(
+            &p,
+            &inputs,
+            (2011, 2025),
+            &|y, s| t.recorded(y, s).filter(|_| law),
+            states,
+        );
+        let km = |y: i32| x[(y - 2011) as usize].iter().map(|r| r.km[1]).sum::<f64>();
+        println!(
+            "{name}: railway 2025 against 2024 {:+.2} %",
+            100.0 * (km(2025) / km(2024) - 1.0)
+        );
+    }
+    Ok(())
+}
+
 /// Prediction for the unseen test U1 to U3 (`docs/research/klimaticket.md`, sections 7, 10.7 and 11.4): holders by season from summer 2025 on and the
 /// railway of the first half of 2026 against 2025 at equal people, income and trains, for the fitted spread of the price and its two ends.
 fn prediction(dir: &Path) -> Result<()> {
@@ -873,6 +1033,9 @@ fn time(dir: &Path) -> Result<()> {
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(record) = args.get(2) {
+        read_states(Path::new(record))?;
+    }
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["experiments", dir] => experiments(Path::new(dir)),
         ["path", dir] => path(Path::new(dir)),
@@ -880,7 +1043,13 @@ fn main() -> Result<()> {
         ["prediction", dir] => prediction(Path::new(dir)),
         ["tickets", dir, record] => tickets(Path::new(dir), Path::new(record)),
         ["counterfactual", dir, record] => counterfactual(Path::new(dir), Path::new(record)),
+        ["next", dir, record] => next(Path::new(dir), Path::new(record)),
+        ["trains", dir, record] => trains(Path::new(dir), Path::new(record)),
+        ["holders", dir, record, a, b, c] => {
+            let x = [a, b, c].map(|x| x.parse::<f64>().unwrap_or(f64::NAN));
+            holders(Path::new(dir), Path::new(record), x)
+        }
         ["history", dir, record] => history(Path::new(dir), Path::new(record)),
-        _ => Err("usage: economy2_passengers experiments|path|time|prediction TRANSPORT, or history|counterfactual|tickets TRANSPORT RECORD".into()),
+        _ => Err("usage: economy2_passengers experiments|path|time|prediction TRANSPORT, or history|counterfactual|tickets|trains|next TRANSPORT RECORD, or holders TRANSPORT RECORD C_DAILY C_LONG NO_GAIN_LONG".into()),
     }
 }

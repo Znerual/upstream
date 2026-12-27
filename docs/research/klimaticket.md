@@ -814,3 +814,32 @@ Berlin's 29-euro subscription of 2022 is left out: the published figure is not a
 **Amendment 1: a commuter for every job.** The search for the reason led to the growth of the way to work, `(people_a people_b jobs_a jobs_b)^0.25`. If the jobs of the whole country grow by 10 % and the people do not, this makes 5 % more commuters. But every job that is taken is one commuter. The form breaks a balance and is an error, whatever the test says. New form: `(jobs_a jobs_b)^0.5`; for equal growth everywhere the commuters grow with the jobs. No constant is added. `E` is fitted again by the rule of 15.3.
 
 I looked for this error because R2 missed. So **R2 is no evidence for the model any more, only a condition**; R1 is what remains for the travel. The limits do not change. If R2 still fails, the travel fails and there is no second amendment for it.
+
+### 15.7 Constants and predictions (frozen by the commit of this section, before any unseen outcome is read)
+
+**With amendment 1:** `E` = 0.476 [0.324, 0.628]; after-effect of the pandemic 0.613, 0.630, 0.846, 0.910 and 0.942 for 2020 to 2024. Railway 2004 to 2007 +9.8 % (record 8.3), 2008 to 2015 +12.9 % (18.0; 0.63 points a year too low), **2015 to 2019 +8.5 % (11.6; 0.72 points a year too low, limit 0.7). R2 fails, by a hair, and stays failed.** By 15.6 there is no further change for it. So **the travel fails before the seals are opened**, and the unseen cases below decide only what is known about the model, not whether it goes on.
+
+**Travel of the holders:** `c` 0.897 (daily) and 1.062 (long), part of the long travel without a gain 0.164. Check, not fitted, 2022: 12,380 km a holder (12,243) and 26 % new (20 %).
+
+| Test on known data | Result | |
+|---|---|---|
+| R3 railway 2019 to 2023 and to 2024 | +6.5 % [+3.5, +11.1]; +12.3 % [+9.4, +16.3] | passed |
+| R4 new part of the holders' km (railway and other); national ticket of 2024 against none | 21 % (railway alone 25 %); **+7.5 %** (limit 8.0; round 3: 8.5) | passed |
+| R5 slope of the 14 events with the new `E` | 1.23 [0.06, 2.27], right sign in 11 | passed |
+| H8 states; nation; Geneva and Prague | largest error 12 %; 5.3 %; -2 to +10 % and -7 % | passed, in sample |
+| H9 Deutschlandticket 2025 against 2024 | **+4.6 %** (2.5 to 10 wanted; +15.6 % without the rule for monthly tickets) | passed, known |
+
+**Predictions, unseen.** Seasons count from the step on; all in change against the count before.
+
+| | Before | Prediction |
+|---|---|---|
+| H1 Linz, residents with a yearly pass | 5,413 | by season +32, +59, +82, **+102 (12 months)**, +119, +133, +145, +155 % (24 months), +171 % (30 months) |
+| H2 Innsbruck, adults with a yearly pass | 5,000 | +22, +41, +56, **+70 (12 months)**, +81, +91, +99, +106 % (24 months) |
+| H3 Salzburg, end of 2022 | 34.8 thousand | **49.8 (+43 %)**; summer 43.8, autumn 47.1 |
+| H4 Carinthia, end of 2022 | 1.2 thousand | **4.0 (+236 %)**; summer 2.9, autumn 3.5 |
+| H5 Styria, end of 2022 | 10.0 thousand | **38.8 (+288 %)**; summer 27.0, autumn 33.5 |
+| H6 Berlin, tickets sold in 2023 | 1.253 million | **3.06 million (+144 %)** |
+| R1 railway 2025 against 2024 | | **+1.5 %** (people +0.3 %, jobs 0.0 %, GDP per head +0.4 %, trains +0.3 %, recorded tickets and fares) |
+
+H6 is hard: the count of 2022 holds the summer of the 9-Euro-Ticket, and the Deutschlandticket began in May 2023.
+Programs and logs: `data/logs/mobility/ticket4/` (not in the repository).

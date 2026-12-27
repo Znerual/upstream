@@ -20,8 +20,8 @@ history.csv  real prices of fuel and railway travel, and passenger train-km, aga
              flat-rate tickets (docs/research/klimaticket.md, section 10.3); `after`: after-effect of the pandemic on public transport (section 14.7)
 tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
 state_tickets.csv  the same for the ticket of each state
-state_passes.csv   by state: people, tickets in force at the end of the base year, price of the yearly pass before the ticket of the state, and
-             share of public transport in the trips
+state_passes.csv   by state: people, tickets in force at the end of the base year, price of the yearly pass for the whole state before the ticket,
+             share of public transport in the trips, and passes of any kind that were counted before the ticket (`old_k`)
 """
 
 import argparse
@@ -88,7 +88,7 @@ OPENINGS = [
     ["rail:IBK-BRE:tunnel", "IBK", "BRE", 32, 0.25, 34, 145, 32, 2033, 0, "yes", "Brenner base tunnel, planned for the end of 2032; trains as today"],
 ]
 # After-effect of the pandemic on railway travel, against 2019: median of ten countries at equal people, trains, income and fares (klimaticket.md, 14.7).
-PANDEMIC = {2019: 1.0, 2020: 0.613, 2021: 0.630, 2022: 0.846, 2023: 0.910, 2024: 0.941}
+PANDEMIC = {2019: 1.0, 2020: 0.613, 2021: 0.630, 2022: 0.846, 2023: 0.910, 2024: 0.942}
 # Full price of the national ticket, EUR a year. Season 0 is the winter from December: each step stands at the season whose begin is nearest.
 TICKET_STEPS = [
     # year, season, price as sold, status, source
@@ -107,8 +107,9 @@ VOR = [
 
 
 def upper_austria(*prices: float) -> float:
-    """Mean price of the tickets sold: without city zones, with Linz, with Wels or Steyr, with all; shares of 15 June 2022 (state of Upper Austria)."""
-    return round(sum(p * share for p, share in zip(prices, (0.68, 0.28, 0.015, 0.025), strict=True)), 1)
+    """Mean price of the tickets sold: without city zones, with Linz, with Wels or Steyr, with all; mean of the shares of 15 June 2022 and of
+    1 October 2024 (state of Upper Austria: 68, 28, 1.5, 2.5 and 52, 37, 2, 9 %)."""
+    return round(sum(p * share for p, share in zip(prices, (0.60, 0.325, 0.0175, 0.0575), strict=True)), 1)
 
 
 STATE_TICKET_STEPS = {
@@ -124,8 +125,8 @@ STATE_TICKET_STEPS = {
     4: [
         [2022, 0, upper_austria(365, 621, 604, 695), "published", "October 2021, mean of the variants (state of Upper Austria)"],
         [2023, 1, upper_austria(365, 495, 480, 550), "published", "1 March 2023, mean of the variants (state of Upper Austria)"],
-        [2025, 0, 439.1, "published", "1 January 2025, mean of the variants, all variants +7.7 % (OOeVV)"],
-        [2026, 0, 521.3, "published", "1 January 2026, mean of the variants, all variants +18.71 % (OOeVV)"],
+        [2025, 0, 452.2, "published", "1 January 2025, mean of the variants, all variants +7.7 % (OOeVV)"],
+        [2026, 0, 536.8, "published", "1 January 2026, mean of the variants, all variants +18.71 % (OOeVV)"],
     ],
     5: [
         [2022, 0, 365.0, "published", "January 2022 (Court of Audit 2025/38)"],
@@ -157,7 +158,11 @@ STATE_TICKET_STEPS = {
     ],
 }
 # Yearly pass for the whole state before that (year of its price, EUR), and tickets in force at the end of 2024.
-PASSES_BEFORE = {4: (2021, 2340.0), 5: (2021, 595.0), 6: (2021, 2398.0), 7: (2021, 509.4), 8: (2021, 385.0), 9: (2011, 449.0)}
+PASSES_BEFORE = {5: (2021, 595.0), 7: (2021, 509.4), 8: (2021, 385.0), 9: (2011, 449.0)}
+# Passes of the association counted before the ticket of the state, for a route, zones or the state; their holders moved over (klimaticket.md, 15.3).
+# Carinthia: route passes of January 2022 (associations). Upper Austria: sold in 2019, Salzburg: end of 2020 (Court of Audit 2025/38). Styria:
+# passes turned into the new ticket at its start (ORF, December 2021).
+OLD_PASSES = {2: 1200, 4: 10595, 5: 34764, 6: 10000}
 TICKETS_2024 = {(1, 3): 68026, (2,): 15691, (4,): 40928, (5,): 64243, (6,): 95965, (7,): 123827, (8,): 80406, (9,): 828205}
 NUTS = {"AT11": 1, "AT21": 2, "AT12": 3, "AT31": 4, "AT32": 5, "AT22": 6, "AT33": 7, "AT34": 8, "AT13": 9}
 # The ordinary fares follow the price index of railway travel up to this year; later the index holds the tickets.
@@ -362,7 +367,7 @@ def state_passes(people: dict[int, float], prices: dict[int, float]) -> list[lis
             year, nominal = PASSES_BEFORE.get(s, (None, None))
             before = "" if year is None else round(nominal / prices[year], 1)
             part = count * people[s] / sum(people[x] for x in states)
-            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or "", PUBLIC[s]])
+            rows.append([s, round(people[s] / 1e3, 1), round(part / 1e3, 1), before, nominal or "", PUBLIC[s], OLD_PASSES[s] / 1e3 if s in OLD_PASSES else ""])
     return sorted(rows)
 
 
@@ -388,7 +393,7 @@ def states(folder: pathlib.Path, out: pathlib.Path) -> None:
     people = {s: (january[s, BASE_YEAR] + january[s, BASE_YEAR + 1]) / 2 for s in STATE_TICKET_STEPS}
     rows = [[s, *r] for s, steps in STATE_TICKET_STEPS.items() for r in ticket_prices(steps, level)]
     write(out / "state_tickets.csv", ["state", "year", "season", "price", "nominal", "status", "source"], rows)
-    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal", "public"], state_passes(people, level))
+    write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal", "public", "old_k"], state_passes(people, level))
 
 
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:

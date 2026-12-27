@@ -43,13 +43,13 @@ pub struct TicketRules {
     /// Share of the adults that public transport reaches: `reach` times its share `public` in the trips, at most all of them.
     pub reach: Sourced<f64>,
     pub public: Sourced<f64>,
-    /// Part of the long-run holders that buys in the first season, and part of the gap that joins in each later one.
+    /// Part of the long-run holders that moves over from another pass in the first season, and part of the gap that joins in each later one.
     pub first: Sourced<f64>,
     pub join: Sourced<f64>,
     /// `c` of the daily and of the long market.
     pub km: Sourced<[f64; 2]>,
-    /// Share of the holders who had a pass for their daily way before: a ride there cost them nothing already.
-    pub switched: Sourced<f64>,
+    /// Part of the holders' daily and of their long travel that cost nothing before either, because they held a pass for it.
+    pub switched: Sourced<[f64; 2]>,
     /// Railway travel gained in the recorded years, against railway travel without the ticket: least and most that the record allows, and the
     /// value of this model for the year 2024.
     pub effect: Sourced<[f64; 2]>,
@@ -73,7 +73,11 @@ impl TicketRules {
             (
                 self.holders.value.iter().all(share)
                     && self.adults.value.iter().all(share)
-                    && (0.0..=1.0).contains(&self.switched.get()),
+                    && self
+                        .switched
+                        .value
+                        .iter()
+                        .all(|x| (0.0..=1.0).contains(x)),
                 "tickets: holders, adults and switched must be shares",
             ),
             (
@@ -119,12 +123,12 @@ impl TicketRules {
 
     /// Shares of the daily and the long travel whose fare falls to nothing, from the shares of the km that the holders make.
     pub(super) fn felt(&self, held: [f64; 2]) -> [f64; 2] {
-        [held[0] * (1.0 - self.switched.get()), held[1]]
+        std::array::from_fn(|k| held[k] * (1.0 - self.switched.value[k]))
     }
 
     /// Share of the holders without a gain in the daily and in the long travel.
     pub(super) fn no_gain(&self) -> [f64; 2] {
-        [self.switched.get(), 0.0]
+        self.switched.value
     }
 }
 
@@ -281,7 +285,7 @@ pub(super) fn renew(parts: &mut Parts, wanted: f64, r: &TicketRules, number: i32
     parts[now] = [kept, wanted];
     let have: f64 = parts.iter().map(|p| p[0]).sum();
     if have <= 0.0 && wanted > 0.0 {
-        // A new ticket: who had a dear pass before buys at once; these tickets run out over the next year.
+        // A new ticket: who held a pass before moves over at once; these tickets run out over the next year.
         *parts = [[r.first.get() * wanted / 4.0, wanted]; 4];
     } else {
         parts[now][0] += r.join.get() * (wanted - have).max(0.0);

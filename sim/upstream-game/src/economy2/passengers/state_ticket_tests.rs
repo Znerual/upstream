@@ -1,7 +1,7 @@
 //! The tickets of the states in the small country of [`super::tests`], and their laws.
 
 use super::demand::MOST_AREAS;
-use super::state_tickets::{Area, StateTicketRules, StateTickets};
+use super::state_tickets::{Area, Row, StateTicketRules, StateTickets};
 use super::tests::{RULES, close, input, small_country, some_rules};
 use super::tickets::{TicketRules, Tickets, default_law};
 use super::*;
@@ -33,15 +33,24 @@ fn own_rules() -> StateTicketRules {
 /// Two states: the first with an old pass, the second without one.
 fn small() -> Passengers {
     let rows = vec![
-        (
-            1,
-            1000.0,
-            300.0,
-            Some(500.0),
-            vec![(2012, 2, 400.0), (2022, 0, 300.0)],
-            0.3,
-        ),
-        (2, 500.0, 20.0, None, vec![(2022, 1, 350.0)], 0.1),
+        Row {
+            state: 1,
+            people: 1000.0,
+            tickets: 300.0,
+            old: None,
+            before: Some(500.0),
+            record: vec![(2012, 2, 400.0), (2022, 0, 300.0)],
+            public: 0.3,
+        },
+        Row {
+            state: 2,
+            people: 500.0,
+            tickets: 20.0,
+            old: None,
+            before: None,
+            record: vec![(2022, 1, 350.0)],
+            public: 0.1,
+        },
     ];
     let (rules, national) = (own_rules(), national());
     let states = StateTickets::new(&rules, &national, 2024, rows).unwrap();
@@ -210,7 +219,9 @@ fn the_tables_of_the_region_give_the_tickets_of_the_base_year() {
     let at = |code: u32| -> &Area { t.areas.iter().find(|a| a.state == code).unwrap() };
     assert_eq!(at(9).recorded(2012, 1), None);
     assert_eq!(at(9).recorded(2020, 0), Some(365.0));
-    assert!(at(2).before.is_none() && at(2).wanted(0.5, None) == 0.0);
+    // The counted passes for a route stand before the law; two states have no count.
+    assert!(at(2).before.is_none() && close(at(2).wanted(0.5, None), at(2).old.unwrap()));
+    assert!(at(1).old.is_none() && at(1).wanted(0.5, None) == 0.0);
     let price = at(7).price_for(0.5, 0.2);
     assert!(close(at(7).wanted(0.5, Some(price)), 0.2));
     // Off: the tables are not read.
@@ -307,7 +318,15 @@ fn bad_rules_are_refused() {
         &own_rules(),
         &national(),
         2024,
-        vec![(1, 10.0, 20.0, None, vec![], 0.1)],
+        vec![Row {
+            state: 1,
+            people: 10.0,
+            tickets: 20.0,
+            old: None,
+            before: None,
+            record: vec![],
+            public: 0.1,
+        }],
     );
     assert!(p.is_err());
 }

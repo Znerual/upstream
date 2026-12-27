@@ -92,7 +92,9 @@ def test_a_count_for_two_states_is_split_by_their_people():
     people = {s: 1e6 for s in t.STATE_TICKET_STEPS} | {1: 0.25e6, 3: 0.75e6}
     rows = {r[0]: r for r in t.state_passes(people, {2021: 1.25, 2011: 0.5})}
     assert len(rows) == 9 and rows[1][2] == pytest.approx(17.0) and rows[3][2] == pytest.approx(51.0)
-    assert rows[3][3:] == ["", ""] and rows[9][3:] == [898.0, 449.0] and rows[5][3] == 476.0
+    assert rows[3][3:5] == ["", ""] and rows[9][3:5] == [898.0, 449.0] and rows[5][3] == 476.0
+    # Passes counted before the ticket, in thousand; none where no count is known.
+    assert rows[5][6] == pytest.approx(34.764) and rows[4][3] == "" and rows[1][6] == ""
 
 
 def test_the_tables_of_the_region():
