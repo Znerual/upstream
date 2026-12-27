@@ -61,3 +61,92 @@ The four seasons were played before; the split and the capital are arithmetic on
 6. **No multiplier for construction spending** (section 6): the campaign has none, and a preview must not promise what the game does not do.
 7. **Laws show the rows of the country only**, below their water preview, and only in games with the economic model.
 8. **No rule was changed**, although two look wrong (section 6): that would change campaigns.
+
+## 8. Evidence on the two doubts and the minimum flow (2026-12-27)
+
+Written before any rule was changed. Sources marked *read* were read in the text itself; the others are named with what was seen.
+
+### 8.1 Return on public water capital
+
+**What the rule implies.** `potential x (K / K_2028) ^ 0.10` with `K` = 17,335 million EUR and an output of about 420,000: one more EUR of water works adds `0.10 x 420,000 / 17,335` = 2.4 EUR of output every year. At the rules of the federal water engineering administration (real interest 3.5 %, 40 years) that is a benefit of 52 EUR for every EUR.
+
+**What the elasticity was estimated for.**
+
+| Source | Estimate | For |
+|---|---|---|
+| Bom and Ligthart 2008, CESifo Working Paper 2206, table 1 (*read*) | 0.081 (0.053 to 0.109) after correction for publication bias; core infrastructure alone 0.083 (-0.046 to 0.211), not significant | whole public capital |
+| Bom and Ligthart 2014, J. Econ. Surveys 28(5) (abstract only) | mean 0.106; central government 0.083 in the short and 0.122 in the long run | whole public capital |
+| Munnell 1990, New England Economic Review, Sept./Oct., table 6 (*read*) | water and sewers 0.12, highways 0.06 | 48 states in levels, without effects of the states |
+| Garcia-Mila, McGuire and Porter 1993/1996, UPF Working Paper 36, tables 1 and 2 (*read*) | water and sewers 0.064 in levels with state effects; -0.029 (t = 1.07) in first differences with state effects, the specification their tests select | the same 48 states, 1970 to 1983 |
+
+Garcia-Mila et al. conclude that the earlier positive estimates "reflect spurious correlation". Bom and Ligthart (2008, section 2.4) use `theta x Y / G` as the return and cite Gramlich (1994), who found returns of 60 to 80 % a year too large to be credible; the rule gives 240 %.
+Munnell's 0.12 is the only estimate that supports the present value for water capital alone, and it does not survive the control for differences between the states.
+
+**The stock.** The net fixed assets of the Austrian general government were 203 billion EUR in 2021, about half of the GDP (Eurostat `nama_10_nfa_st`, sector S13). An elasticity of 0.106 on that stock is a return of 0.21 EUR a year for one EUR, a tenth of what the game gives. On the water capital alone it corresponds to an exponent of `0.106 x 17.3 / 203` = 0.009.
+
+**Is a second return a double count?** Traced in the code:
+
+| Work | Its service | Reaches the output through |
+|---|---|---|
+| Levees, retention | flood damage avoided | `flood_effects`, `closed_capacity` (season) and `links::step_capital` (lost capital) |
+| Wells, reservoirs, pipelines, desalination | shortage avoided | `closed_capacity` (season) and `links::step_capital` (lasting) |
+| Fish passes, river restoration | ecology | nothing, and no source gives them an output |
+| Municipal renewal, connections, waterworks | keeps the supply that the water balance takes for granted | contained in the trend: the Ageing Report's potential growth includes the growth of all capital |
+
+An estimated production function contains the avoided floods and shortages: they are how the capital produces. A return through the capital on top of the simulated ones counts them twice for the first two rows, and counts the ordinary investment of the municipalities a second time for the last one. For the third row it is an invention: a fish pass of 71 million EUR "yields" 167 million a year.
+What is lost without it: better health through clean water, time saved, and the attraction of a safe supply. The game does not turn these into output, and no source found gives a figure for Austria.
+
+**Austrian figures on flood protection.** The guideline for cost-benefit studies (KNU-Richtlinie, BMLFUW, July 2009, *read*) asks for a ratio above 1 at 3.5 % real interest, accepts less with other benefits, and wants cheaper variants below 0.5: ratios near 1 are the normal case. It counts avoided damage, not a return on capital.
+Damage was about 3 billion EUR in 2002 and 0.87 in 2013, a flood of similar or greater size on the Danube (Zurich 2014 and the EU Solidarity Fund case study, *read*). The two floods hit different rivers, so the difference of 2.1 billion is more than protection can have saved. The federal government states 2.2 billion EUR of investment since 2002, about 0.1 a year (search result, page not read), hence 1.1 up to 2013.
+
+**Rule proposed.** `[water_capital] elasticity = 0`. The stock stays in the state and the interface; the return of a work is the damage and the shortage it avoids. The alternative, 0.009, is right for public capital as a whole and still counts twice here.
+
+### 8.2 Lasting loss from missing irrigation water
+
+**Where the factor arises.** `economy::output_gap` multiplies the unserved share of the sector agriculture by its share of GDP and a sensitivity: `0.10 x 0.7 x 0.68` = 4.8 %. The solver multiplies the same unserved share by the sensitivity, by the irrigated share of the farming and by the value added of the farming.
+
+| | `output_gap` | Solver | Factor |
+|---|---:|---:|---:|
+| Farming in the output | 10 % ("10 to 15 % of GDP around 1950", recollection) | 0.94 % | 11 |
+| Part that depends on irrigation | 100 % | 2.3 % of the area | 43 |
+| Sensitivity | 0.7 | 0.7 | 1 |
+
+Together 460; the measured 4.8 against 0.013 % is 370, because the solver adds the losses of the customers of farming.
+
+**Records** (Eurostat, supplied by Statistik Austria, read from the data service). Gross value added of agriculture over GDP: 1.08 % in 2003, 0.80 % in 2015, 0.99, 0.90 and 0.86 % in 2022 to 2024. Irrigated: 65,338 ha or 2.3 % in 2009 (BML study of INVEKOS data, *read*), 67,840 ha in 2023 (`ef_mp_irri`). Irrigable is more, 155,084 ha or 6 % in 2022; what is not watered cannot miss water.
+
+**Yield response.** The FAO-56 and FAO-33 field model (`irrigation-seasons.csv`, 1991 to 2020): without irrigation the yield of the irrigated crops is lower by 9 % (vegetables, potatoes) to 13 % (spring cereals) of the full yield on average, and by 8 to 18 % in 2003 and 2015.
+With the areas of 2009 and rough values per hectare (2,000 EUR for cereals and maize, 3,000 for beet, 6,000 for potatoes, 10,000 for wine, 20,000 for vegetables and strawberries; estimated) the loss without any irrigation is about 50 million EUR a year. The rule `0.009 x 0.023 x 0.7` gives 0.0145 % of GDP, 70 million. The sensitivity of 0.7 on a share of the *area* is therefore about right, because irrigated crops are worth more than the average hectare and lose less than 70 % of their yield.
+
+**Rule proposed.** The share of agriculture in GDP becomes 0.009, and the sector gets a second number, the part of it that depends on the water it asks for (`water_share`, 0.023; 1 where a sector does not give it). Sensitivity, threshold and recovery stay. The same function gives the season's gap in games without the economic model; it is corrected with it, because the fault is the same.
+Limit: the share is that of today. In 1950 farming was 10 to 15 % of the output, but hardly irrigated; neither product is large.
+
+### 8.3 Minimum flow
+
+A fault. The law keeps `level x mean flow` in a river (`EnvFlow::FractionOfMean`, `Source::mean_flow_m3d`), and the game builds every river source with a mean flow of 0 (`water.rs`, `big_source`) and never sets it. The law therefore keeps `level x 0` = nothing, in every package and since the first version of the player's actions. The law reaches the simulation and the allocation is right: its own tests give the mean flow by hand, which hid the fault.
+It is neither a missing diversion reach nor a threshold.
+
+**Rule proposed.** `WaterModel::sync`, which runs every season and in every preview, gives each river source the mean outflow of its unit, which it already has for the reservoirs. Old saves are repaired by their next season. Without the law nothing changes but this number in the save.
+
+### 8.4 What the rules would give on the examples
+
+| Example | Now, million EUR a year | Expected |
+|---|---|---|
+| Levees, no flood | 65 to 67, all capital | 0; with a flood the avoided loss |
+| Wells of 20,000 m3 a day | 5.8 to 8.2 | the losses of the season alone, 0.04 to 0.08; the lasting part only where other sectors are short |
+| Reservoir | 147 to 153 | about 0.1 to 0.2 |
+| Pumping quota 0.5 | -2,591 to -5,440 | smaller, but still in the thousands: households and industry are short |
+| Gap of summer 2030 | 4.8 % of GDP | 0.010 % (solver 0.013 %), below the threshold of 0.1 %, so nothing lasts |
+
+### 8.5 Checks fixed in advance, run once
+
+**A. Irrigation, drought years 2003, 2015, 2018 and 2022.** Record: value of the crops times the shortfall of their volume below the mean of the years before and after, over GDP (Eurostat `aact_eaa01`, `aact_eaa05`): 0.119, 0.048, -0.001 and -0.012 %. This is the loss of *all* crops, rain-fed ones included, so it is an upper bound for the irrigated ones. Its scatter over 1996 to 2024 is 0.058 %.
+Model: mean over the four seasons of the year of the agricultural term of `output_gap`, from a passive campaign from 2002. The rule passes if
+1. in each of the four years the model lies at or below the record (0 where it is negative) plus one scatter, and
+2. the mean of the four years lies at or below that of the record with negative years as 0, 0.042 %.
+
+The check can show a rule that is too large. It cannot show one that is too small: the irrigated part is below the scatter. For that stands the comparison with the field model in 8.2.
+
+**B. Capital, floods of 2002 and 2013.** Upper bound from the record: 2.1 billion EUR avoided in one event for 1.1 billion invested, two such events in twelve years, 0.3 EUR a year for one EUR. The rule passes if its return without any flood or shortage is at or below that. The check separates 2.4 from the proposals; it does not separate 0.009 from 0. For that stands the argument of the double count.
+
+**C. Minimum flow.** With the law at 0.4 no governed river source may be drawn below 40 % of its mean flow by the allocation, and a campaign with the law must differ from one without it.
