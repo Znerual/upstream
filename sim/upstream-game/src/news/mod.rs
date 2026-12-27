@@ -5,6 +5,7 @@
 //! a season move the confidence of the households in the economic model ([`feedback`]). The day of an item comes from a random
 //! stream of its own.
 
+pub mod market_view;
 pub mod rules;
 #[cfg(test)]
 mod tests;

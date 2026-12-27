@@ -244,9 +244,11 @@ func _read(what: String) -> Dictionary:
 				_cache[what] = api.economy_chain_losses()
 				Language.add_names(PackedStringArray((_cache[what]["firms"] + _cache[what]["closed"]).map(func(f): return f["name"])))
 			_:
-				# "links:<state>:<industry>" and "firm_links:<firm>": one entry for every choice of the player.
+				# "links:<state>:<industry>", "firm_links:<firm>" and "market_news:<seasons ago>": one entry for every choice of the player.
 				var parts := what.split(":")
-				if parts[0] == "links":
+				if parts[0] == "market_news":
+					_cache[what] = api.market_news(int(parts[1]))
+				elif parts[0] == "links":
 					_cache[what] = api.economy_links(int(parts[1]), int(parts[2]))
 				else:
 					_cache[what] = api.economy_firm_links(int(parts[1]))
@@ -319,6 +321,15 @@ func show_tab(id: String) -> void:
 func open_tab(id: String) -> void:
 	tab = id
 	_again(false)
+
+
+## Opens the tab Firms with the firm `firm` alone in the list (the tab Market).
+func open_firm(firm: String) -> void:
+	_search = firm
+	_state = -1
+	_section = ""
+	_all_firms = false
+	open_tab("firms")
 
 
 ## Fills the window again after a click; a tab starts at its top.

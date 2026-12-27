@@ -3,6 +3,7 @@
 use serde::Deserialize;
 
 use super::super::rules::Sourced;
+use super::tickets::TicketRules;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -14,6 +15,7 @@ pub struct PassengerRules {
     pub faults: FaultRules,
     pub repair: RepairRules,
     pub productivity: ProductivityRules,
+    pub tickets: TicketRules,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -141,8 +143,9 @@ pub fn parse(text: &str) -> Result<PassengerRules, String> {
             "faults.hours must be positive and rise",
         ),
     ];
-    match checks.iter().find(|c| !c.0) {
-        Some((_, text)) => Err(format!("passengers.toml: {text}")),
+    let fault = checks.iter().find(|c| !c.0).map(|c| c.1);
+    match fault.or(r.tickets.fault()) {
+        Some(text) => Err(format!("passengers.toml: {text}")),
         None => Ok(r),
     }
 }

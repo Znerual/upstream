@@ -142,8 +142,8 @@ impl UpstreamActions {
 
     /// Why the travel differs from the same season of the year before; empty in the first year. `trips_now`, `trips_before` (million),
     /// `now`, `before` (bn person-km) and the parts of the change of the person-km, which add up to it: `people` (people and jobs), `income`,
-    /// `prices`, `trains` (offered in the country) and `lines` (new lines, and other times by the traffic). Each by `car`, `rail` and
-    /// `transit`. It runs a part of the model again: ask only when the page is open, once a season.
+    /// `prices`, `trains` (offered in the country), `lines` (new lines, and other times by the traffic) and, only with `tickets.enabled`,
+    /// `tickets` (the national ticket). Each by `car`, `rail` and `transit`. It runs a part of the model again: ask only when the page is open, once a season.
     #[func]
     fn economy_travel_change(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -163,6 +163,46 @@ impl UpstreamActions {
         ] {
             d.set(name, &by_mode(km));
         }
+        if self.travel().is_some_and(|(p, _, _)| p.tickets.is_some()) {
+            d.set("tickets", &by_mode(&x.tickets));
+        }
+        d
+    }
+
+    /// The flat-rate ticket for the whole country in the last season; empty without `tickets.enabled` and without a valid ticket. `price` (EUR a
+    /// year at full price, -1 after a repeal), `holders_k` and `reduced_k` (thousand persons at the full and at the reduced price), `rail_km` and
+    /// `transit_km` (bn person-km of the holders); million EUR of the season: `revenue_meur`, `lost_fares_meur` (fares that the holders would have
+    /// paid for the travel they would have made anyway), `compensation_meur` (paid for all their travel), `sales_meur`; `rail_gained` and
+    /// `car_avoided` (bn person-km, each `low` and `high`); `crowded` and `full` (railway lines with more than 60 % and with all of their seats
+    /// taken), `beyond_evidence` (cheaper than every Austrian ticket). Money at prices of 2020; it is reported and not booked.
+    /// **A view must say:** the record does not prove an effect on travel, so it shows both ends and no single figure.
+    #[func]
+    fn economy_tickets(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some(t) = self.travel().and_then(|(_, _, r)| r.tickets.as_ref()) else {
+            return d;
+        };
+        d.set("price", t.price.unwrap_or(-1.0));
+        d.set("holders_k", t.holders[0]);
+        d.set("reduced_k", t.holders[1]);
+        d.set("rail_km", t.km[0]);
+        d.set("transit_km", t.km[1]);
+        d.set("revenue_meur", t.revenue);
+        d.set("lost_fares_meur", t.lost_fares);
+        d.set("compensation_meur", t.compensation);
+        d.set("sales_meur", t.sales);
+        for (name, [low, high]) in [
+            ("rail_gained", t.rail_gained),
+            ("car_avoided", t.car_avoided),
+        ] {
+            let mut range = VarDictionary::new();
+            range.set("low", low);
+            range.set("high", high);
+            d.set(name, &range);
+        }
+        d.set("crowded", i64::from(t.crowded));
+        d.set("full", i64::from(t.full));
+        d.set("beyond_evidence", t.beyond_evidence);
         d
     }
 }

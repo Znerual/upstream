@@ -16,7 +16,9 @@ links.csv    lines of road and railway: load of the base year by light and heavy
              `time` of the hours: timetable (measured), else estimated from the class of the line; `estimated_hours` keeps the estimate
 pairs.csv    trips a mean day in both directions between two nodes, or inside one, by market and mode, with their mean km
 openings.csv lines that open on a date
-history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year
+history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year; `ordinary`: real fares without the
+             flat-rate tickets (docs/research/klimaticket.md, section 10.3)
+tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
 """
 
 import argparse
@@ -56,7 +58,6 @@ SEGMENTS = {
     "rail:BRU-WRN": [92], "rail:BRU-GRZ": [91], "rail:GRZ-LEI": [46], "rail:GRZ-GLE": [47], "rail:LEO-BRU": [48], "rail:JUD-LEO": [51],
     "rail:KLU-JUD": [52], "rail:VIL-KLU": [53], "rail:VIL-TAR": [55], "rail:VIL-KAR": [21], "rail:LNZ-FRE": [56], "rail:FRE-WUL": [58],
     "rail:WIE-BRL": [61], "rail:BRL-NIC": [64], "rail:WIE-DRA": [77], "rail:WIE-MIS": [76], "rail:KID-LNZ": [93], "rail:SEL-KID": [94],
-    "rail:WRN-EIS": [73],
 }
 # Minutes at a node on the way (change, stop), part of the time of every railway line (estimate).
 STOP_MIN = 3.0
@@ -68,6 +69,8 @@ STATIONS = {"RIE": "Ried im Innkreis Bahnhof", "WIE": "Wien Hauptbahnhof"}
 PARALLEL = {"rail:STP-WIE:new": (0, 40), "rail:STP-WIE:old": (40, 999)}
 # Keeps its estimate: today only stopping trains use it, but it is the only line until 2012 and the detour since.
 NOT_TIMETABLE = {"rail:STP-WIE:old"}
+# No direct train in the timetables of 2024, 2026 and 2027 (docs/research/mobility-model.md, section 14.1): no line for passengers.
+NO_TRAINS = {"rail:WRN-EIS"}
 # Weeks of the timetable of 2026 of all operators (MVO), whose times are taken only for lines that the timetable of the base year lacks.
 # Their licence has conditions (CREDITS.md, row 98): such a value has the mark "mvo" in the column `time`, and `package` counts them.
 WEEKS_MVO = ["2026-09-07", "2026-10-05", "2026-11-09"]
@@ -81,6 +84,16 @@ OPENINGS = [
     ["rail:BRU-WRN:semmering", "BRU", "WRN", 98, 0.94, 50, 290, 27, 2030, 0, "yes", "Semmering base tunnel, planned for 2030; 30 minutes less than today, trains as today"],
     ["rail:IBK-BRE:tunnel", "IBK", "BRE", 32, 0.25, 34, 145, 32, 2033, 0, "yes", "Brenner base tunnel, planned for the end of 2032; trains as today"],
 ]
+# Full price of the national ticket, EUR a year. Season 0 is the winter from December: each step stands at the season whose begin is nearest.
+TICKET_STEPS = [
+    # year, season, price as sold, status, source
+    [2022, 0, 1095.0, "published", "In force on 26 October 2021 (Court of Audit 2025/38)"],
+    [2025, 0, 1179.3, "published", "1 January 2025 (ministry)"],
+    [2025, 3, 1300.0, "published", "1 August 2025 (ministry)"],
+    [2026, 0, 1400.0, "published", "1 January 2026 (ministry)"],
+]
+# The ordinary fares follow the price index of railway travel up to this year; later the index holds the tickets.
+LAST_ORDINARY = 2021
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -252,6 +265,23 @@ def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path, mvo
     print(f"{len(found)} of {len(links)} lines at home in the timetable, {sum(r[3] >= LEAST_TRAINS for r in found)} with enough trains")
 
 
+def fuel_prices(text: str) -> dict[int, float]:
+    """Yearly mean price of petrol and diesel, EUR a litre, from the list of the ÖAMTC; a year may have a footnote mark ("2022**")."""
+    rows = re.finditer(r"^\s+((?:19|20)\d\d)\**\s+(\d,\d+)\s+(\d,\d+)", text, re.MULTILINE)
+    return {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in rows}
+
+
+def ticket_prices(steps: list[list], prices: dict[int, float]) -> list[list]:
+    """A row for each step and each new year: the price as sold loses value between the steps. `prices`: consumer prices, 2020 = 1."""
+    rows, last = [], max(prices)
+    for year in range(steps[0][0], last + 1):
+        for season in range(4):
+            step = [x for x in steps if (x[0], x[1]) <= (year, season)]
+            if step and (season == 0 or step[-1][:2] == [year, season]):
+                rows.append([year, season, round(step[-1][2] / prices[year], 1), step[-1][2], *step[-1][3:]])
+    return rows
+
+
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     import numpy as np
 
@@ -284,7 +314,7 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     links = [road_row(r, counts.get(r["link"], []), model[r["link"]] / occupants) for r in read(base / "road.csv")]
     times, mvo = ({r["link"]: float(r["minutes"]) for r in read(base / name) if float(r["trains"]) >= LEAST_TRAINS and r["link"] not in NOT_TIMETABLE}
                   for name in ("timetable.csv", "timetable_mvo.csv"))
-    links += [rail_row(r, goods, people, times, mvo) for r in read(base / "rail.csv")]
+    links += [rail_row(r, goods, people, times, mvo) for r in read(base / "rail.csv") if r["link"] not in NO_TRAINS]
     write(out / "links.csv", LINK_HEADER, links)
     write(out / "openings.csv", ["link", "from", "to", "km", "hours", "trains", "capacity", "tunnel_km", "year", "season", "opens", "source"], OPENINGS)
 
@@ -294,14 +324,18 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
             index[r["coicop"], int(r["TIME_PERIOD"])] = float(r["OBS_VALUE"])
     trains = {int(r["TIME_PERIOD"]): float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat/rail_tf_trainmv.csv")
               if r["train"] == "TRN_PAS" and r["OBS_VALUE"]}
-    fuel = {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in
-            re.finditer(r"^\s+((?:19|20)\d\d)\s+(\d,\d+)\s+(\d,\d+)", (folder / "raw/oeamtc/jahreswerte.txt").read_text(), re.MULTILINE)}
+    fuel = fuel_prices((folder / "raw/oeamtc/jahreswerte.txt").read_text())
     real = lambda y: index["CP00", y] / index["CP00", BASE_YEAR]
     years = sorted(set(fuel) & {y for c, y in index if c == "CP00"} & {y for c, y in index if c == "CP0731"})
     nearest = lambda y: trains[min(trains, key=lambda x: abs(x - y))]
-    write(out / "history.csv", ["year", "fuel", "fare", "trains"], [
-        [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(index["CP0731", y] / index["CP0731", BASE_YEAR] / real(y), 4),
-         round(nearest(y) / nearest(BASE_YEAR), 4)] for y in years])
+    fare = lambda y: index["CP0731", y] / index["CP0731", BASE_YEAR] / real(y)
+    write(out / "history.csv", ["year", "fuel", "fare", "trains", "ordinary"], [
+        [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(fare(y), 4), round(nearest(y) / nearest(BASE_YEAR), 4),
+         round(fare(min(y, LAST_ORDINARY)) / fare(LAST_ORDINARY), 4)] for y in years])
+    level = {y: index["CP00", y] / index["CP00", 2020] for y in range(2020, 2026)}
+    months = [float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat_prices/prc_hicp_minr.csv") if r["TIME_PERIOD"].startswith("2026")]
+    level[2026] = level[2025] * sum(months) / len(months) / 100
+    write(out / "tickets.csv", ["year", "season", "price", "nominal", "status", "source"], ticket_prices(TICKET_STEPS, level))
     print(f"{out}: {len(rows)} pairs, {len(links)} links ({sum(r[8] == 'count' for r in links)} with a count), {len(years)} years")
 
 
@@ -311,7 +345,8 @@ def check(links: list[dict], pairs: list[dict], openings: list[dict], graph: lis
     out = [f"links.csv: {r['link']} is no link of the package" for r in links if r["link"] not in ids]
     out += [f"links.csv: {r['link']} has other ends in the package" for r in links
             if r["link"] in ids and (r["from"], r["to"]) != (ids[r["link"]]["from"], ids[r["link"]]["to"])]
-    out += [f"links.csv: {g} is missing" for g, r in ids.items() if r["mode"] in ("road", "rail") and g not in {x["link"] for x in links}]
+    out += [f"links.csv: {g} is missing" for g, r in ids.items()
+            if r["mode"] in ("road", "rail") and g not in {x["link"] for x in links} | NO_TRAINS]
     out += [f"pairs.csv: unknown node {n}" for n in sorted({r[k] for r in pairs for k in ("from", "to")} - known)]
     out += [f"pairs.csv: unknown market {m}" for m in sorted({r["market"] for r in pairs} - set(MARKETS))]
     own = {r["link"] for r in links}
@@ -326,7 +361,7 @@ def from_mvo(links: list[dict]) -> list[str]:
 
 def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     source, transport = region / "passengers", folder / "transport"
-    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv"]
+    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv"]
     faults = check(*(read(source / n) for n in names[:3]), read(transport / "links.csv"), read(transport / "nodes.csv"))
     if faults:
         raise SystemExit("\n".join(faults))

@@ -62,6 +62,8 @@ pub struct Change {
     pub people_and_jobs: Km,
     pub income: Km,
     pub prices: Km,
+    /// The national ticket: the model's own value, which the record does not prove ([`super::tickets`]).
+    pub tickets: Km,
     /// Trains offered in the country.
     pub trains: Km,
     /// The rest: new lines, and other times of the lines by their traffic.
@@ -129,7 +131,7 @@ impl Passengers {
     }
 
     /// Why the travel of the last season differs from that of a year before; `None` in the first year. `year` and `season` of the last season.
-    /// It runs the choice of the travellers five times, so a view asks for it only when it is open.
+    /// It runs the choice of the travellers five or six times, so a view asks for it only when it is open.
     pub fn change(&self, s: &State, year: i32, season: u32) -> Option<Change> {
         let now = s.past.last().filter(|_| s.past.len() == KEPT)?;
         let before = &s.past[0];
@@ -154,12 +156,28 @@ impl Passengers {
                 d.jobs.clone_from(&before.jobs);
             }),
             income: part(&|d| d.income = before.income),
-            prices: part(&|d| d.prices = before.prices),
+            prices: part(&|d| {
+                d.prices = super::Prices {
+                    free: d.prices.free,
+                    ..before.prices
+                }
+            }),
+            tickets: if self.tickets.is_some() {
+                part(&|d| d.prices.free = before.prices.free)
+            } else {
+                [0.0; 3]
+            },
             trains: part(&|d| d.trains = before.trains),
             lines: [0.0; 3],
         };
         c.lines = std::array::from_fn(|m| {
-            c.now[m] - c.before[m] - c.people_and_jobs[m] - c.income[m] - c.prices[m] - c.trains[m]
+            c.now[m]
+                - c.before[m]
+                - c.people_and_jobs[m]
+                - c.income[m]
+                - c.prices[m]
+                - c.trains[m]
+                - c.tickets[m]
         });
         Some(c)
     }

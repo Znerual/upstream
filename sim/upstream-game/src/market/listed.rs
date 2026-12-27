@@ -37,6 +37,21 @@ pub struct Share {
     pub history: Vec<f32>,
 }
 
+/// What moved a share in a season, log points; the parts add up to the change of 100 ln(share).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ShareMove {
+    /// Index in the table of the named firms.
+    pub firm: usize,
+    /// The index of its sector.
+    pub sector: f64,
+    /// Output of its industry against the economy, and its equity.
+    pub business: f64,
+    /// Failed counterparts ([`LinkLoss`]).
+    pub links: f64,
+    /// Its own part, drawn by chance.
+    pub own: f64,
+}
+
 /// What happened to a share.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -111,6 +126,27 @@ impl Share {
         self.own = 0.0;
         self.equity = s.firms.equity[self.firm];
         self.start = level + fundamentals(m, s, cells, self.firm, self.equity, r);
+    }
+
+    /// The parts of the last step, from the `index` and [`Share::own`] before it, the change of the sector and the loss by its
+    /// counterparts. `None` when the share was not listed before and after the step.
+    pub fn moved(&self, (index, own): (f64, f64), sector: f64, links: f64) -> Option<ShareMove> {
+        if index <= 0.0 || self.index <= 0.0 || self.failed.is_some() {
+            return None;
+        }
+        let own = self.own - own - links;
+        Some(ShareMove {
+            firm: self.firm,
+            sector,
+            business: 100.0 * (self.index / index).ln() - sector - links - own,
+            links,
+            own,
+        })
+    }
+
+    /// The own part of the level, log points.
+    pub fn own(&self) -> f64 {
+        self.own
     }
 
     /// One season. `link` is the loss by its counterparts. Draws two numbers in every season, listed or not.

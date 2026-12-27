@@ -52,6 +52,7 @@ mod licence_api;
 pub mod load_progress;
 mod load_thread;
 mod market_api;
+mod market_news_api;
 mod modes_api;
 mod news_api;
 mod news_items_api;

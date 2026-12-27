@@ -157,7 +157,6 @@ rail:KID-LNZ,rail,KID,LNZ,52.2,0.922,35,27.0,count,69,0,0.0,1,timetable,0.756
 rail:BRU-WRN,rail,BRU,WRN,111.5,1.427,50,37.9,count,145,0,1.8,1,timetable,1.64
 rail:MOD-WRN,rail,MOD,WRN,34.4,0.607,126,8.5,count,148,0,0.0,1,timetable,0.471
 rail:MOD-WIE,rail,MOD,WIE,14.8,0.415,190,7.9,count,290,0,0.0,1,timetable,0.223
-rail:WRN-EIS,rail,WRN,EIS,34.7,0.546,25,1.4,count,45,0,0.0,1,estimated,0.546
 rail:EIS-BRL,rail,EIS,BRL,35.3,0.692,14,3.5,rule,45,0,0.0,1,timetable,0.53
 rail:WIE-BRL,rail,WIE,BRL,48.1,0.605,78,34.5,count,145,0,0.0,1,timetable,0.678
 rail:BRL-NIC,rail,BRL,NIC,19.2,0.28,21,21.2,count,145,0,0.0,1,timetable,0.37
