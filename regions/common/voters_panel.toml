@@ -1,0 +1,36 @@
+# Second round of the voter model (docs/modules/politics-voters.md, section 12). Written by the example voters_panel (choose, states)
+# and frozen before the test on the countries held out. Status: estimated; source: 381 parliamentary elections of 22 countries
+# (ParlGov, development copy of 2023-11-04, provisional; AMECO) and 47 state elections of Austria 1986 to 2012.
+volatility = 0.1747
+effects = [
+  0.1489, # pull
+  -0.0737, # head
+  -0.1285, # partner
+  0.0013, # growth
+  -0.0477, # unemployment
+  -0.0020, # inflation
+  0.2729, # tide
+  0.0000, # immigration
+  0.0000, # environment
+  0.0000, # asylum
+]
+states = [
+  0.2438, # pull
+  0.3558, # nation
+  0.0235, # governor
+  -0.1738, # federal
+]
+states_deviation = 0.1111
+
+[form]
+groups = [true, true, true, true, false, false, false]
+half = 3
+pull_in_points = true
+tide_in_points = false
+scaled = false
+
+[spread]
+deviation = 0.1660
+weight = 10.0
+half = 2.0
+freedom = 5.0

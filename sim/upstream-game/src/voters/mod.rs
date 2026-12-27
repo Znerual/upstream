@@ -8,6 +8,8 @@
 pub mod fit;
 pub mod lists;
 pub mod model;
+pub mod panel;
+pub mod regions;
 pub mod rules;
 #[cfg(test)]
 mod tests;
