@@ -369,6 +369,9 @@ func open_target(target: String, units := PackedInt32Array()) -> void:
 			# The rest of the target is the id of a link, which holds a ":" itself.
 			action_panels._close_window()
 			transport.show_link(id)
+		"travel":
+			action_panels._close_window()
+			transport.show_travel(id)
 		"danger":
 			action_panels._close_window()
 			danger.show_target(id)

@@ -93,7 +93,7 @@ account, a signature or accepted terms; **test only** = comparison, nothing deri
 | Statistik Austria, commuters 2024: matrix of the states, 2,112 sheets by municipality (flows from 20 persons) | Held-out flows | Site terms, source must be named | facts; test only |
 | Eurostat: passenger-km, passengers by quarter, trains by line segment 2010, 2015, 2020, cars, nights by region and month | Totals, frequency, tourism | CC BY 4.0 | ships |
 | ÖBB-Infrastruktur: GeoNetz 12-2024, list of lines | Railway graph, stations, tracks, electrification | CC BY 3.0 AT, "Datenquelle: ÖBB-Infrastruktur AG" | ships |
-| ÖBB timetable (GTFS), observed runs ("Zuglaufdaten") | Times, frequency, **delays by train** | CC BY 4.0 and CC BY 3.0 AT, but behind a step that accepts terms | **owner** |
+| ÖBB timetable (GTFS), observed runs ("Zuglaufdaten") | Times, frequency, **delays by train** | CC BY 4.0 (ÖBB-Personenverkehr AG) and CC BY 3.0 AT ("Datenquelle: ÖBB-Infrastruktur AG"); terms of the portal accepted on 2026-12-26 with the go of the owner, no account | checks only so far (`mobility-model.md`, 10.1); may ship |
 | Mobilitätsverbünde Österreich, GTFS of all operators | Times, frequency | "Datenlizenz Mobilitätsverbünde Österreich", account needed | **owner** |
 | GIP | Road times | CC BY 4.0 | ships |
 | ASFINAG permanent counts 2022 to 2025 | Light and heavy vehicles by station | Not stated | facts; test only |
@@ -350,7 +350,7 @@ one winter are related, so the true intervals are wider.
 
 ### 5.7 What to ask ÖBB and Schienen-Control for
 
-No Austrian record by train is open without accepted terms, and none of freight trains was found. The request below closes both gaps. It is written so that the owner can send it.
+**Not used.** The owner decided on 2026-12-26 that no request will be sent. The text stays as a list of what is missing. Since then the open file of train runs has been read (`mobility-model.md`, section 10.1): it holds delays and cancellations by train for one year, but neither stops, causes, closures nor goods trains.
 
 **To ÖBB-Infrastruktur AG** (first step: the published file "Zuglaufdaten" behind its terms; it may cover the first block already):
 
@@ -581,5 +581,23 @@ Roadmap items: (1) passenger tables and base year; (2) passenger step with share
 5. **Base year from the record,** the model gives changes only? *Recommended: yes.*
 6. **Accessibility into productivity:** elasticity 0.01? *Recommended: yes, shown to the player as uncertain.*
 7. **Carbon price at the pump:** move the cars' part out of `nonpower_cut_max`? *Recommended: yes, in phase 2, with a check of the emission path.*
-8. **ÖBB observed runs and timetable, MVO timetable, microdata of the travel survey:** will you accept the terms and place the files in `data/raw`? *Recommended: the ÖBB runs first, with the request of section 5.7;* they would replace the Swiss and German values for Austria.
+8. **ÖBB observed runs and timetable, MVO timetable, microdata of the travel survey:** will you accept the terms and place the files in `data/raw`? *Answered on 2026-12-26:* open sets are taken, no request is sent, and the owner registers where a data set needs it; list in section 13.
 9. **Free new lines** between any two neighbouring nodes, beside the real projects? *Recommended: yes, at the cost per km of the terrain, marked as rough.*
+
+## 13. Data behind a registration
+
+Checked on 2026-12-26. Nothing was filled in or sent. In the order of their value for the model. **None of them settles the two failed tests since 2019** (Klimaticket, car travel 2017 to 2024): no set with trips by means of transport before and after 2021 was found that a private game may use.
+
+| | Data set | What it would settle | Page | The form asks for | Terms | Size | Use after the files are here |
+|---|---|---|---|---|---|---|---|
+| 1 | Mobilitätsverbünde Österreich (MVO): timetable of all railways, and of the seven transport associations (GTFS) | trains by line of **all** operators and the times that miss in D4; time from door to door by bus and tram, now a rule | <https://data.mobilitaetsverbuende.at/de/registration> | not readable without a browser; an account with e-mail, protected by reCAPTCHA | "Datenlizenz Mobilitätsverbünde Österreich", close to CC BY 4.0; credit "Datenquelle: Mobilitätsverbünde Österreich OG"; to be accepted by data set. Its text could not be opened here and must be read before use | railway 185 MB (2027) or 268 MB (timetable of 2026), associations 419 MB together | replace the estimated times and trains by line, then repeat D4 and the tests of section 6 |
+| 2 | Network Rail (Great Britain): historic delay attribution since 2015 | delay by cause (broken rail, points, weather), the unsourced waiting time and duration of a fault | <https://raildata.org.uk> | according to a user's report of 2024: name, phone, address, kind of organisation; private persons had difficulties | Open Government Licence 3 according to a community wiki; not confirmed at the source | not found | minutes and duration by cause; fit on the years to 2021, test on the later ones |
+| 3 | "Mobilität in Deutschland" 2023, single trips | means of transport by distance; working from home. Germany, so only a comparison | via <https://www.bast.de/cs-verkehr> to the Mobilithek | not found | not found; must be read first | not found | check of the rule for trips by distance |
+| 4 | ASFINAG traffic data interface | nothing at once: only present values, no archive. Months of recording would give speed by load | <https://contentportal.asfinag.at> | account; purpose and service in which the data are used | CC BY 4.0 with additional terms for non-commercial use; commercial use needs a contract | stream | not recommended |
+
+**Not suited, whatever the form.**
+
+- Statistik Austria, travel behaviour of residents 2012 to 2025 (single trips with means of transport): it would show the ticket in long trips. Its terms admit only members of a university or scientific institution, for one named project, with deletion afterwards. A private game does not meet them. The published yearly reports give the shares by means of transport and were used instead.
+- "Österreich unterwegs" 2013/14, single trips: a signed declaration, not a registration. The survey of 2026/27 is to be published as an anonymous data set after its end.
+- STATcube: the free account only adds saved tables; larger tables cost a subscription.
+- Archives of older timetables (Mobility Database, Transitland): not needed, the provider itself still serves 2023 to 2027.

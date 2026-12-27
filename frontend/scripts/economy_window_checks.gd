@@ -11,6 +11,7 @@ const Views := preload("res://scripts/views.gd")
 const DangerCases := preload("res://scripts/danger_window_checks.gd")
 const PanelCases := preload("res://scripts/panel_checks.gd")
 const TransportCases := preload("res://scripts/transport_window_checks.gd")
+const TravelCases := preload("res://scripts/travel_window_checks.gd")
 const SEASONS := 4
 ## Place of the length of the header in a save (sim/upstream-godot/src/save.rs).
 const HEADER_AT := 12
@@ -103,11 +104,12 @@ func _without_model() -> void:
 	_check((api.economy_note() == "") == refused, "off: the note is \"%s\"" % api.economy_note())
 	_check(refused or main.saves._notice_label.text == api.economy_note(), "off: the note is not on the screen")
 	_new_game(refused)
-	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0), api.economy_transport(), api.economy_transport_detours()]:
+	for d in [api.economy_season(), api.economy_places(), api.economy_exposure(PackedInt32Array([0])), api.economy_trade(), api.economy_chain_losses(), api.economy_links(0, 0), api.economy_firm_links(0), api.economy_transport(), api.economy_transport_detours(), api.economy_travel(), api.economy_travel_lines(), api.economy_travel_change()]:
 		_check(d.is_empty(), "off: a figure without the model")
 	_check(not api.market_on() and api.market_season().is_empty() and api.news_items().is_empty(), "off: a share market or news")
 	_check(api.economy_unit_states().is_empty(), "off: states without the model")
 	_check(not _entry().visible, "off: the entry shows")
+	_check(not api.economy_travel_on(), "off: the travel of persons")
 	_check(not api.economy_transport_on() and main.transport._drawing == null, "off: the layer of the transport links")
 	main.action_panels.open_window("economy")
 	_check(main.action_panels._open_window == "", "off: the window opens")
@@ -138,7 +140,8 @@ func _with_model() -> void:
 		economy.tab = id
 		panels.open_window("economy")
 		await _walk(main, "tab " + id)
-		_check(panels._window_body.find_children("*", "Label", true, false).size() > 8, "tab %s is empty" % id)
+		if id != "travel":  # one line without the travel of persons (travel_window_checks.gd)
+			_check(panels._window_body.find_children("*", "Label", true, false).size() > 8, "tab %s is empty" % id)
 		_units_named(panels, id)
 		panels._close_window()
 	await _overviews(economy, panels)
@@ -166,6 +169,7 @@ func _with_model() -> void:
 	economy.history = []
 	economy.restore_state(state)
 	_check(economy.history.size() == SEASONS, "the history is not in the save")
+	await TravelCases.new().run(self)  # last, because it plays another season
 
 
 ## Nothing shows figures of years without data: the window opens with the quarterly accounts, what rests on the table of the
@@ -173,7 +177,7 @@ func _with_model() -> void:
 func _years(economy, panels) -> void:
 	var season: Dictionary = economy._read("season")
 	var kept := season.duplicate()
-	for case in [[1994.75, false, false, 0], [1995.75, true, true, 1], [2021.75, true, true, 1], [2022.0, true, true, 5]]:
+	for case in [[1994.75, false, false, 0], [1995.75, true, true, 1], [2021.75, true, true, 1], [2022.0, true, true, 6]]:
 		season.merge({"time": case[0], "cycle": case[1], "cycle_from": 1995, "opens": 1995, "structure_from": 2022, "loss": 50.0, "causes": PackedFloat64Array([50.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])}, true)
 		_check(economy.unlocked() == case[2], "%s: the window" % case[0])
 		_check(not economy.unlocked() or economy.tabs().filter(func(id): return id != "market").size() == case[3], "%s: tabs %s" % [case[0], economy.tabs()])
@@ -184,8 +188,8 @@ func _years(economy, panels) -> void:
 		if case[2]:
 			var words: Array = panels._window_body.find_children("*", "Label", true, false).map(func(l): return l.text)
 			for word in ["Jobs", "Lost output"]:
-				_check((word.to_upper() in words or Economy.Language.text(word.to_upper()) in words or Economy.Language.text(word).to_upper() in words) == (case[3] == 5), "%s: %s" % [case[0], word])
-			_check((economy.exposure_text("wells", PackedInt32Array([0])) != "") == (case[3] == 5), "%s: the build panel" % case[0])
+				_check((word.to_upper() in words or Economy.Language.text(word.to_upper()) in words or Economy.Language.text(word).to_upper() in words) == (case[3] > 1), "%s: %s" % [case[0], word])
+			_check((economy.exposure_text("wells", PackedInt32Array([0])) != "") == (case[3] > 1), "%s: the build panel" % case[0])
 			panels._close_window()
 	season.clear()
 	season.merge(kept)
