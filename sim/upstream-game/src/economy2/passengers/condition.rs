@@ -15,6 +15,9 @@ use super::network::{CLASS_MAIN, CLASS_RAIL, Line};
 use super::rules::PassengerRules;
 use crate::rng;
 
+/// Shares of the closures that are shorter than the points of `faults.hours`.
+const LENGTH_AT: [f64; 7] = [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0];
+
 /// A broken or buckled rail.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fault {
@@ -25,10 +28,18 @@ pub struct Fault {
     pub hours: f64,
 }
 
-/// Factor of the condition on the number and the length of faults.
+/// Factor of the condition on the number of faults: a power of the part of the life that is used up, against that of the start.
 pub fn wear(condition: f64, class: usize, r: &PassengerRules) -> f64 {
     let c = &r.condition;
-    (1.0 + c.faults.get() * (c.start.value[class] - condition)).max(0.5)
+    let used = |x: f64| (1.0 - x).max(0.01);
+    (used(condition) / used(c.start.value[class])).powf(c.faults.get())
+}
+
+/// Length of a closure with the share `p` of all closures below it: straight between the points of the record on a logarithmic scale.
+fn length(p: f64, hours: &[f64; 7]) -> f64 {
+    let i = (1..6).find(|i| p < LENGTH_AT[*i]).unwrap_or(6);
+    let (low, high) = (LENGTH_AT[i - 1], LENGTH_AT[i]);
+    hours[i - 1] * (hours[i] / hours[i - 1]).powf((p - low) / (high - low))
 }
 
 /// Faults of a season; every draw depends only on the seed, the line and the season of the campaign.
@@ -68,8 +79,7 @@ pub fn faults(
             // Waiting times of a Poisson process.
             let mut at = -(1.0 - rng::next_f64(&mut state)).ln();
             while at < mean {
-                let [low, high] = f.hours.value;
-                let hours = low * (high / low).powf(rng::next_f64(&mut state)) * worn;
+                let hours = length(rng::next_f64(&mut state), &f.hours.value);
                 out.push(Fault {
                     line: i as u16,
                     buckle,
@@ -111,5 +121,20 @@ pub fn repair(class: usize, damage: Damage, days: f64, r: &PassengerRules) -> f6
         (Damage::Flood, CLASS_RAIL) => r.repair.rail_flood_meur_day.get() * days,
         (Damage::Debris, CLASS_RAIL | CLASS_MAIN) => r.repair.debris_meur_day.get() * days,
         _ => 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_length_of_a_closure_goes_through_the_points_of_the_record() {
+        let hours = [0.1, 0.3, 1.0, 2.6, 7.8, 16.1, 100.0];
+        for (p, h) in LENGTH_AT.iter().zip(hours) {
+            assert!((length(*p, &hours) / h - 1.0).abs() < 1e-12, "{p}");
+        }
+        let between = length(0.375, &hours);
+        assert!((between / (1.0f64 * 2.6).sqrt() - 1.0).abs() < 1e-12);
     }
 }

@@ -236,7 +236,14 @@ fn slow_lines_cost_time_but_no_trips() {
     let p = country();
     let mut x = input(2025, 0);
     let base = p.season(&mut State::default(), &x);
-    let slow = [(10, 10.0, 0.5)];
+    let on = |link, weather, capacity| Slow {
+        link,
+        weather,
+        days: 10.0,
+        speed: 0.5,
+        capacity,
+    };
+    let slow = [on(10, Weather::Snow, 0.9)];
     x.slow = &slow;
     let r = p.season(&mut State::default(), &x);
     let hours = 30_000.0 * p.persons_in_a_car() * 0.9 * 10.0 / 1e6;
@@ -246,6 +253,13 @@ fn slow_lines_cost_time_but_no_trips() {
         r.slow_hours
     );
     assert_eq!((r.trips, r.lost), (base.trips, 0.0));
+    // A passenger train loses its own part of the time in the weather that its record has, and what a goods train loses in other weather.
+    let w = &p.rules.weather;
+    let loss = |w: Slow| p.longer(RAIL, &w);
+    assert!(close(loss(on(12, Weather::Snow, 0.98)), w.snow.get()));
+    assert!(close(loss(on(12, Weather::Heat, 0.98)), w.heat.get()));
+    assert_eq!(loss(on(12, Weather::Snow, 0.95)), 1.0);
+    assert_eq!(loss(on(12, Weather::Other, 0.98)), 1.0);
     // The freight learns from the traffic of the last season what less capacity does; an unknown link costs nothing.
     let mut state = State::default();
     let before = p.crowding(None)(10, 0.5);
@@ -254,6 +268,18 @@ fn slow_lines_cost_time_but_no_trips() {
     assert!(c(10, 0.5) > 1.0 && c(10, 0.25) > c(10, 0.5) && close(c(10, 1.0), 1.0));
     assert!((c(10, 0.5) / before - 1.0).abs() < 0.05);
     assert_eq!(c(99, 0.5), 1.0);
+}
+
+#[test]
+fn the_least_capacity_tells_the_tested_weather_apart() {
+    // The classes of the freight model: snow from 30 cm has no record of passenger trains, all other snow and all heat has one.
+    let text = include_str!("../../../../../regions/common/transport.toml");
+    let winter = super::super::transport::rules::parse(text).unwrap().winter;
+    let least = some_rules().weather.tested.get();
+    for c in &winter.rail {
+        assert_eq!(c.capacity >= least, c.from < 30.0, "{}", c.from);
+    }
+    assert!(winter.heat.iter().all(|c| c.capacity >= least));
 }
 
 #[test]
@@ -282,13 +308,14 @@ fn lines_wear_without_money_and_then_break_more() {
     }
     // Ten years at 70 % of the need: 10 * 0.3 / 35.
     assert!((s.condition[2] - (0.73 - 3.0 / 35.0)).abs() < 1e-9);
-    assert!(close(s.condition[0], 0.7));
+    assert!(close(s.condition[0], 0.8));
     // The new line was new in 2026.
     assert!(s.condition[5] > 0.9);
     assert!(close(last.money.paid[0] / last.money.need[0], 0.7));
     let r = &p.rules;
     assert!(condition::wear(0.5, 0, r) > condition::wear(0.73, 0, r));
-    assert_eq!(condition::wear(1.0, 0, r), 0.5);
+    assert!(close(condition::wear(0.46, 0, r), 2f64.powf(0.32)));
+    assert!(condition::wear(1.0, 0, r) > 0.0);
 
     // Mean number of faults: 200 km of railway at the start value.
     let lines = &p.network.lines;
@@ -301,7 +328,7 @@ fn lines_wear_without_money_and_then_break_more() {
     let summer = count(0.73, 2, 0.0, true);
     assert!((summer / (310.0 * 0.0075) - 1.0).abs() < 0.05, "{summer}");
     assert!((count(0.73, 2, 2.0, true) / summer - 1.38 * 1.38).abs() < 0.1);
-    assert!((count(0.48, 2, 0.0, true) / summer - 1.5).abs() < 0.08);
+    assert!((count(0.46, 2, 0.0, true) / summer - 2f64.powf(0.32)).abs() < 0.08);
     assert_eq!(count(0.73, 0, 0.0, true), 0.0);
 }
 
@@ -317,9 +344,9 @@ fn nobody_waits_longer_for_a_broken_rail_than_it_takes_to_find_another_way() {
         seen = [seen[0] + r.faults[0], seen[1] + r.faults[1]];
         let most = 1.5 * f64::from(r.faults[0] + r.faults[1]);
         let persons = s.load[2].max(s.load[3]).max(s.load[5]);
-        // At most 24 hours of a day come into the closure of 16 hours and the factor of a worn line.
-        assert!(r.fault_hours <= most * persons * 2.0 / 1e6);
-        assert!(close(r.money.repair_faults, most / 1.5 * 0.02));
+        // The longest closure of the record has 100 hours.
+        assert!(r.fault_hours <= most * persons * 100.0 / 24.0 / 1e6);
+        assert!(close(r.money.repair_faults, most / 1.5 * 0.0025));
     }
     assert!(seen[1] > 50, "{seen:?}");
 }
@@ -385,8 +412,8 @@ fn bad_rules_are_refused() {
     assert!(bad("rounds = { value = 3", "rounds = { value = 0").contains("rounds"));
     assert!(
         bad(
-            "hours = { value = [3.0, 16.0]",
-            "hours = { value = [30.0, 16.0]"
+            "hours = { value = [0.1, 0.3,",
+            "hours = { value = [30.0, 0.3,"
         )
         .contains("hours")
     );
