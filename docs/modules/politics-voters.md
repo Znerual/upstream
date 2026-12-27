@@ -145,3 +145,61 @@ The origin loses voters by the share of section 2.4 and the deputies as a count.
 **Decision.** The coupling may be on by default if P1, P2, P3 and P6 are passed. Entry of new lists is offered if P7 and P8 are passed. No criterion is loosened, and nothing is fitted again on the test elections. A fit on all elections for use in the game after the test is allowed only as a later, separately recorded step.
 
 **Unseen test.** The first election is Upper Austria 2027. The fan is committed with the results of this round. Judged: how many of the five camps lie in the 80 percent range, and the error against both naive rules. One election proves little; the elections of 2027 to 2029 together (seven states and the National Council) give the first judgement by P1 to P4.
+
+## 8. Results (test run once, 2026-12-27)
+
+Protocol: commit `fe39dcdf`. Frozen values: commit `b04107e0`. The run is `voters_check test`.
+
+**The model failed. It predicts elections worse than "everything stays as it was".**
+
+| No. | Result | Model | Last result | Family abroad |
+|---|---|---|---|---|
+| P1 National Council, 4 elections | **failed** | 4.92 points | 4.59 | 4.78 |
+| P2 States, 26 elections | **failed** | 5.16 points | 4.88 | 4.94 |
+| P3 80 percent range | **failed**: 80 of 150 values = 53 % | | | |
+| P4 Right sign | **failed**: 48 of 110 = 44 % | | | |
+| P5 Turnout, 26 elections | passed, by a small margin | 3.75 points | 3.84 | |
+| P6 Seat rule 2019 and 2024 | see 8.3 | | | |
+| P7 New lists, 11 | passed | 0.106 | plain rate 0.199 | |
+| P8 New lists, range | passed: 7 of 11 = 64 % | | | |
+| P9 Federal President, 2 | not judged: 10 of 13 candidates in the range | | | |
+
+By the decision rule the coupling may **not** be on by default. Whether and how it goes on is now the owner's decision (8.4).
+
+### 8.1 Why it failed
+
+- **The fit period itself holds little.** In the sample the model gains 0.08 points on the last result for the nation and 0.24 for the states. The effects of unemployment and inflation are zero.
+- **Asylum applications have the wrong sign** (-0.21). In the fit period the peaks of 1992 and 2002 fell together with a split and with the collapse of the FPÖ after governing. In 2015 to 2017 the effect was the other way round.
+- **Return to the mean pulled against real movements:** the FPÖ in 2024, the ÖVP under a new leader in 2017, the SPÖ in the states.
+- **The four largest errors have causes outside the inputs:** Ibiza (2019), the pandemic (Vienna 2020), the change of leader (2017), the end of the camp's split in Carinthia (2013). NEOS did not exist in the fit period, so every first result of it counts as an error of all three rules.
+- **The range is too narrow** because elections after 2012 moved more than those before.
+
+### 8.2 The fan of the next elections (committed 2026-12-27, before the elections)
+
+Judged camps, percent of the valid votes. Drivers: last known values (economy and asylum 2025, families abroad mid-2023). Known from P3: the range holds about half of the results and not 80 percent.
+
+| Election | Camp | Last | 10 % | 50 % | 90 % |
+|---|---|---|---|---|---|
+| **Upper Austria, 2027-09** | soc | 18.6 | 14.1 | 18.6 | 24.3 |
+| | chr | 37.6 | 28.7 | 34.5 | 40.8 |
+| | nat | 19.8 | 18.4 | 23.5 | 29.4 |
+| | eco | 12.3 | 7.9 | 11.7 | 17.1 |
+| | lib | 4.2 | 1.4 | 3.0 | 6.5 |
+| Tyrol, 2027-10 | soc | 17.5 | 10.5 | 14.8 | 20.4 |
+| | chr | 34.7 | 25.0 | 30.7 | 36.9 |
+| | nat | 18.8 | 17.7 | 22.7 | 28.7 |
+| | eco | 9.2 | 6.0 | 9.4 | 14.5 |
+| | lib | 6.3 | 2.2 | 4.3 | 8.3 |
+
+Expected shares for the error (soc, chr, nat, eco, lib): Upper Austria 19.1, 35.4, 23.9, 12.0, 3.1; Tyrol 15.1, 31.5, 23.2, 9.5, 4.4. Largest camp by the model: chr with 91 percent in Upper Austria and 84 percent in Tyrol. A poll of September 2026 (M&R for the ÖVP, German Wikipedia) has chr 32 and nat 31 percent in Upper Austria. It was not used, and it suggests that the model underrates the third camp.
+
+### 8.3 Seat rule
+
+The rule gives the seats of the National Council of 2019 (71, 40, 31, 26, 15) and of 2024 (57, 51, 41, 18, 16) exactly from the votes: test `seats_of_two_real_elections`. **P6 passed.**
+
+### 8.4 Choices for the owner
+
+1. **Recommended:** couple the *mechanism* and not the claim. In place of the estimated effects the game takes the last result as the expectation, a wide chance measured on the whole record, and the effect of the player's water policy as a rule of the game. The causes of the shadow stay as a view only.
+2. Couple the model as it is, with the text that it is a rule of the game.
+3. Leave the single draw of today and keep the shadow.
+4. Try a new model with open data on the salience of issues (Eurobarometer, needs a registration). It can then only be judged on elections from 2027 on.
