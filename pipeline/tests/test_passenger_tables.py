@@ -77,6 +77,11 @@ def test_tables_that_do_not_fit_the_package_are_refused():
     assert len(faults) == 5, faults
 
 
+def test_years_with_a_footnote_mark_have_a_fuel_price():
+    text = "   1984      0,749\n   2010     1,218    1,132\n   2011*    1,379    1,345\n  2022**    1,716    1,816\n* a note 2011 1,000 1,000\n"
+    assert t.fuel_prices(text) == {2010: pytest.approx(1.175), 2011: pytest.approx(1.362), 2022: pytest.approx(1.766)}
+
+
 def test_the_tables_of_the_region():
     links, pairs = t.read(TABLES / "links.csv"), t.read(TABLES / "pairs.csv")
     assert len({r["link"] for r in links}) == len(links)
@@ -91,3 +96,4 @@ def test_the_tables_of_the_region():
     assert year("rail") == pytest.approx(13.05, abs=0.1)
     history = {int(r["year"]): r for r in t.read(TABLES / "history.csv")}
     assert all(float(history[t.BASE_YEAR][k]) == 1 for k in ("fuel", "fare", "trains"))
+    assert set(range(1996, t.BASE_YEAR + 1)) <= set(history)

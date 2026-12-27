@@ -252,6 +252,12 @@ def timetable(gtfs: pathlib.Path, nodes: pathlib.Path, folder: pathlib.Path, mvo
     print(f"{len(found)} of {len(links)} lines at home in the timetable, {sum(r[3] >= LEAST_TRAINS for r in found)} with enough trains")
 
 
+def fuel_prices(text: str) -> dict[int, float]:
+    """Yearly mean price of petrol and diesel, EUR a litre, from the list of the ÖAMTC; a year may have a footnote mark ("2022**")."""
+    rows = re.finditer(r"^\s+((?:19|20)\d\d)\**\s+(\d,\d+)\s+(\d,\d+)", text, re.MULTILINE)
+    return {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in rows}
+
+
 def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     import numpy as np
 
@@ -294,8 +300,7 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
             index[r["coicop"], int(r["TIME_PERIOD"])] = float(r["OBS_VALUE"])
     trains = {int(r["TIME_PERIOD"]): float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat/rail_tf_trainmv.csv")
               if r["train"] == "TRN_PAS" and r["OBS_VALUE"]}
-    fuel = {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in
-            re.finditer(r"^\s+((?:19|20)\d\d)\s+(\d,\d+)\s+(\d,\d+)", (folder / "raw/oeamtc/jahreswerte.txt").read_text(), re.MULTILINE)}
+    fuel = fuel_prices((folder / "raw/oeamtc/jahreswerte.txt").read_text())
     real = lambda y: index["CP00", y] / index["CP00", BASE_YEAR]
     years = sorted(set(fuel) & {y for c, y in index if c == "CP00"} & {y for c, y in index if c == "CP0731"})
     nearest = lambda y: trains[min(trains, key=lambda x: abs(x - y))]
