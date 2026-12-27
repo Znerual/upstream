@@ -240,6 +240,10 @@ func _read(what: String) -> Dictionary:
 				Language.add_names(ends)
 			"travel_change":
 				_cache[what] = api.economy_travel_change()
+			"tickets":
+				_cache[what] = {"list": api.economy_ticket_list()}
+			"ticket_lines":
+				_cache[what] = {"lines": api.economy_ticket_lines()}
 			"chain_losses":
 				_cache[what] = api.economy_chain_losses()
 				Language.add_names(PackedStringArray((_cache[what]["firms"] + _cache[what]["closed"]).map(func(f): return f["name"])))

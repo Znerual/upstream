@@ -793,6 +793,76 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     assert!(cause(&ctx, "travel").is_none());
 }
 
+/// The page of the national ticket: ranges for what the record leaves open, the failed and the passed test, and the mark of a very cheap ticket.
+#[test]
+fn the_national_ticket_has_a_page_with_ranges() {
+    use upstream_game::economy2::passengers::{rules, tickets::TicketReport};
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "ticket",
+    };
+    let rules = rules::parse(include_str!("../../../../regions/common/passengers.toml")).unwrap();
+    let mut t = TicketReport {
+        price: Some(885.0),
+        holders: [140.2, 101.0],
+        km: [0.74, 0.1],
+        rail_gained: [0.0, 0.5532],
+        car_avoided: [0.0, 0.1874],
+        ..TicketReport::default()
+    };
+    let page = b.ticket(&t, &rules, 885.0);
+    assert_eq!(page.links[1].value, "0 to 550 million km");
+    assert_eq!(page.links[2].value, "0 to 190 million km");
+    assert!(page.figures[0].value.starts_with("885 EUR"));
+    assert!(page.text.contains("not proven") && page.text.contains("That test failed"));
+    assert!(!page.text.contains("less than 885 EUR"));
+    assert!(texts(&page).iter().all(|x| !x.contains(['{', '['])));
+    (t.price, t.beyond_evidence) = (Some(200.0), true);
+    assert!(
+        b.ticket(&t, &rules, 885.0)
+            .text
+            .contains("less than 885 EUR")
+    );
+    t.price = None;
+    assert!(
+        b.ticket(&t, &rules, 885.0).figures[0]
+            .value
+            .contains("repealed")
+    );
+    // Without the model there is no page.
+    assert!(cause(&ctx, "ticket").is_none());
+    // The tickets of the states: the largest first, both tests and the mark of a cheap one.
+    use upstream_game::economy2::passengers::state_tickets::StateTicketReport;
+    let small = StateTicketReport {
+        holders: 60.0,
+        national: 10.0,
+        price: Some(400.0),
+        ..Default::default()
+    };
+    let large = StateTicketReport {
+        holders: 800.0,
+        ..small.clone()
+    };
+    let rows = || vec![("Small".to_string(), &small), ("Large".to_string(), &large)];
+    let page = b.state_tickets(rows(), &rules, 284.8);
+    assert_eq!(
+        (page.links.len(), page.links[0].text.as_str()),
+        (2, "Large")
+    );
+    assert!(page.figures[0].value.contains("860") && page.figures[1].value.contains("20"));
+    assert!(page.text.contains("This test failed") && page.text.contains("still open"));
+    assert!(!page.text.contains("below 285 EUR"));
+    let cheap = StateTicketReport {
+        beyond_evidence: true,
+        ..small.clone()
+    };
+    let marked = b.state_tickets(vec![("Cheap".to_string(), &cheap)], &rules, 284.8);
+    assert!(marked.text.contains("below 285 EUR"));
+    assert!(cause(&ctx, "state_tickets").is_none());
+}
+
 /// A season with danger level 4: the day with most regions at it, the reasons, and that it is no official bulletin.
 #[test]
 fn a_level_4_day_says_what_stands_behind_it() {

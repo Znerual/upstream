@@ -346,6 +346,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/market.gd` | Tab "Market" of the Economy window (`docs/modules/market.md`, section 5); only in a game with the share market |
 | `scripts/market_news.gd` | The news of a chosen season in that tab, with the attention to them by week; only with the simulated news on as well |
 | `scripts/market_checks.gd`, `tools/market_fixture.py` | Check of the tab, of the accessors of the share market and of the simulated news (`docs/modules/market.md`) in the same invented game |
+| `scripts/tickets.gd` | The flat-rate tickets (`docs/modules/economy.md`, section 5e): a part of the tab "Travel this season", and the preview of a price in the Law window; only in a game that runs their model |
+| `scripts/ticket_checks.gd`, `scripts/ticket_language_checks.gd`, `tools/ticket_fixture.py` | Check of the view of the tickets in English and German, in the invented game from 2023 on (scenario `ticket-check`), with `UPSTREAM_STATE_TICKETS=on` also with the tickets of the states; the cases are in `ticket_window_checks.gd` |
 | `scripts/avalanche_checks.gd`, `tools/avalanche_fixture.py` | Check of the accessors of the simulated avalanche danger (`docs/modules/avalanche.md`) on a package without tables and with invented ones |
 | `tools/design_shots.sh` | Screenshots of every screen and state under xvfb (`OUT_DIR [NAME ...]`) |
 | `scripts/explain.gd`, `scripts/explain_words.gd` | Page Why of the right dock: the chain of causes (`docs/modules/explain.md`); opens the orders, windows and views that texts point to |

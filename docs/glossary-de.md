@@ -163,3 +163,9 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | confidence | Zuversicht | |
 | insolvent, founded | insolvent, gegründet | |
 | possible path | möglicher Weg | Not Prognose |
+| national ticket, flat-rate ticket | Klimaticket für das ganze Land, Klimaticket | in running text about one ticket: die Karte |
+| holders (of a ticket) | Karten (Personen mit Karte) | counted as cards |
+| fares lost, compensation | entgangene Fahrpreise, Ausgleich | |
+| outside evidence | ohne Belege | mark of a price below every recorded price of its kind of ticket |
+| ticket of a state | Klimaticket des Bundeslandes | the national one beside it: Karte für ganz Österreich |
+| old yearly pass | alte Jahreskarte | |

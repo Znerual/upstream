@@ -189,10 +189,10 @@ impl UpstreamActions {
     /// `transit_km` (bn person-km of the holders); million EUR of the season: `revenue_meur`, `lost_fares_meur` (fares that the holders would have
     /// paid for the travel they would have made anyway), `compensation_meur` (paid for all their travel), `sales_meur`; `rail_gained` and
     /// `car_avoided` (bn person-km, each `low` and `high`); `crowded` and `full` (railway lines with more than 60 % and with all of their seats
-    /// taken), `beyond_evidence` (cheaper than every Austrian ticket). Money at prices of 2020; it is reported and not booked.
+    /// taken), `beyond_evidence` (cheaper than the national ticket ever was in the record). Money at prices of 2020; it is reported and not booked.
     /// **A view must say:** the record does not prove an effect on travel, so it shows both ends and no single figure.
     #[func]
-    fn economy_tickets(&self) -> VarDictionary {
+    pub(crate) fn economy_tickets(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
         let Some(t) = self.travel().and_then(|(_, _, r)| r.tickets.as_ref()) else {
             return d;
@@ -226,10 +226,10 @@ impl UpstreamActions {
     /// -1 where there was none), `holders_k` (thousand persons with the ticket or the old pass), `national_k` (those with the national ticket in
     /// its place; nobody has both), `rail_km` and `transit_km` (bn person-km of the holders inside the state); million EUR of the season at prices
     /// of 2020, reported and not booked: `revenue_meur`, `lost_fares_meur`, `compensation_meur`; `public_gained` and `car_avoided` (bn person-km
-    /// against the old pass, each `low` and `high`), `beyond_evidence` (cheaper than every Austrian ticket).
+    /// against the old pass, each `low` and `high`), `beyond_evidence` (cheaper than any ticket of a state ever was in the record).
     /// **A view must say:** the record does not prove an effect on travel, and the numbers of holders outside Vienna failed their test.
     #[func]
-    fn economy_state_tickets(&self) -> VarArray {
+    pub(crate) fn economy_state_tickets(&self) -> VarArray {
         let mut out = VarArray::new();
         let Some((_, _, r)) = self.travel() else {
             return out;

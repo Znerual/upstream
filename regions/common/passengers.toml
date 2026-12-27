@@ -79,7 +79,6 @@ join = { value = 0.427, status = "estimated", source = "Part of the gap that joi
 km = { value = [0.738, 1.07], status = "estimated", source = "Daily and long travel: the holders made 2.9 bn person-km by railway in 2023, 70 % of them long, 30 % of the trips new (infas). The holders are 2.7 % of the adults and make 12 and 20 % of the km." }
 effect = { value = [0.0, 0.18], status = "estimated", source = "Railway travel gained by the tickets of 2023 and 2024, national and state together: envelope of the counterfactual (-9 to +18 %) and of the survey (5 to 7 %), from zero because the counterfactual contains it." }
 model_effect = { value = 0.083, status = "estimated", source = "The same of this model for the national ticket of 2024, settled." }
-evidence_from = { value = 365.0, status = "published", source = "The cheapest ticket for all lines of an area in Austria (Vienna, Salzburg)." }
 vat = { value = 0.1, status = "published", source = "Value added tax on public transport." }
 sales_eur = { value = 48.5, status = "estimated", source = "17.7 MEUR for marketing, service and sales of 294,000 tickets in 2024 (Court of Audit, table 4)." }
 prices = { value = 1.2373, status = "measured", source = "HICP of Austria, 2024 against 2020 (Eurostat)." }

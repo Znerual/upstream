@@ -49,8 +49,6 @@ pub struct TicketRules {
     /// value of this model for the year 2024.
     pub effect: Sourced<[f64; 2]>,
     pub model_effect: Sourced<f64>,
-    /// Below this price no Austrian ticket stands behind the result.
-    pub evidence_from: Sourced<f64>,
     pub vat: Sourced<f64>,
     /// Sales and administration, EUR a ticket and year in prices of 2020.
     pub sales_eur: Sourced<f64>,
@@ -106,6 +104,15 @@ pub(super) fn recorded(record: &[Step], year: i32, season: u32) -> Option<f64> {
     n.checked_sub(1).map(|i| record[i].2)
 }
 
+/// The cheapest of these recorded prices, EUR a year in prices of 2020: below it no Austrian ticket stands behind a result. The one place of the
+/// threshold; the tables hold the prices as sold over the consumer prices of their year (`pipeline/passenger_tables.py`).
+pub(super) fn cheapest<'a>(record: impl IntoIterator<Item = &'a Step>) -> f64 {
+    record
+        .into_iter()
+        .map(|s| s.2)
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// Rules with the tables of the package.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tickets {
@@ -148,6 +155,11 @@ impl Tickets {
             record,
             fares: years.into_iter().zip(fares).collect(),
         }))
+    }
+
+    /// Below this price the national ticket lies outside the record: its lowest price so far.
+    pub fn evidence_from(&self) -> f64 {
+        cheapest(&self.record)
     }
 
     /// Recorded price in a season; `None` before the introduction.
@@ -277,7 +289,7 @@ pub struct TicketReport {
     /// Railway lines at home with more than 60 % and with all of their seats taken.
     pub crowded: u32,
     pub full: u32,
-    /// The price lies below every Austrian ticket.
+    /// The price lies below every price of the national ticket in the record ([`Tickets::evidence_from`]).
     pub beyond_evidence: bool,
 }
 
@@ -409,7 +421,7 @@ impl Passengers {
             car_avoided: range.map(|x| x * (e.without[CAR] - now[CAR]) * bn),
             crowded: taken(self.rules.supply.crowding.value[0]),
             full: taken(1.0),
-            beyond_evidence: x.ticket.is_some_and(|p| p < r.evidence_from.get()),
+            beyond_evidence: x.ticket.is_some_and(|p| p < t.evidence_from()),
         })
     }
 }

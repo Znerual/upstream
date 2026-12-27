@@ -310,3 +310,36 @@ fn bad_rules_are_refused() {
     );
     assert!(p.is_err());
 }
+
+#[test]
+fn no_recorded_price_of_a_state_ticket_lies_outside_the_evidence() {
+    let mut rules = some_rules();
+    rules.state_tickets.enabled = true;
+    let read = |name: &str| {
+        let table = if name == "state_passes.csv" {
+            PASSES
+        } else {
+            TABLE
+        };
+        Ok(table.to_string())
+    };
+    let t = StateTickets::parse(&rules, Some(&national()), read);
+    let t = t.unwrap().unwrap();
+    let from = t.evidence_from();
+    // Vienna in 2025.
+    assert_eq!(from, 284.8);
+    for a in &t.areas {
+        for year in 2012..=2035 {
+            for season in 0..4 {
+                assert!(a.recorded(year, season).is_none_or(|p| p >= from));
+            }
+        }
+    }
+    let p = small();
+    let from = p.state_tickets.as_ref().unwrap().evidence_from();
+    let marked = |price: f64| {
+        let r = play(&p, 1, &|_| Some(900.0), &|_, _| Some(price));
+        r[0].state_tickets.iter().all(|t| t.beyond_evidence)
+    };
+    assert!(!marked(from) && marked(from - 1.0));
+}

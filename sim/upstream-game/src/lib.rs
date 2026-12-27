@@ -34,6 +34,7 @@ pub mod rng;
 pub mod state;
 pub mod summary;
 pub mod turn;
+pub mod voters;
 pub mod world_events;
 pub mod zoning;
 
