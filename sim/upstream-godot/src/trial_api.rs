@@ -234,11 +234,11 @@ impl UpstreamActions {
         d
     }
 
-    /// The preview now: `running`, `played` of `steps` seasons, `error`, `version` (changes with every new result), and once the first
+    /// The preview now: `law` (it is about a law, not a work), `running`, `played` of `steps` seasons, `error`, `version` (changes with every new result), and once the first
     /// course of the weather is played `courses` (planned), `done` (played), `season` and `year` (first), `seasons`, `capex_meur`,
     /// `build_seasons`, `running_meur_year`, `state` (index into `states` of `economy_places`, -1: none), `rows` and, for a work that
     /// protects a place, `flood` (`years`, `flow_m3s`, `damage_meur` and `people` as `[without, with]`). A row: `id`, `place` ("here",
-    /// "state", "country"), `name`, `unit`, `known` (the player can know the values), `purpose` (the work is built for it), `without` and `with`: one value per course. `law`: it is about a law. `gdp_parts`, only with the economic model: the difference of the output of the
+    /// "state", "country"), `name`, `unit`, `known` (the player can know the values), `purpose` (the work is built for it), `without` and `with`: one value per course. `gdp_parts`, only with the economic model: the difference of the output of the
     /// country, million EUR a year, one value per course: `total` = `capital` (the building itself as public water capital) + `season` (losses of
     /// the seasons played) + `aftermath` (lasting losses of floods and shortages) + `other`. Empty without a preview.
     #[func]
@@ -249,6 +249,7 @@ impl UpstreamActions {
         };
         let running = !j.handle.is_finished();
         let s = open(&j.shared);
+        d.set("law", matches!(j.subject, Subject::Law { .. }));
         d.set("running", running);
         d.set("played", j.watch.played.load(Ordering::Relaxed) as i64);
         d.set("steps", j.steps as i64);
@@ -294,7 +295,6 @@ impl UpstreamActions {
             rows.push(&x);
         }
         d.set("rows", &rows);
-        d.set("law", matches!(j.subject, Subject::Law { .. }));
         if !o.gdp_parts.is_empty() {
             let means: Vec<Parts> = o.gdp_parts.iter().map(|c| Parts::mean(c)).collect();
             let of = |f: fn(&Parts) -> f64| means.iter().map(f).collect::<PackedFloat64Array>();

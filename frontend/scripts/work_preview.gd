@@ -114,6 +114,12 @@ func _poll() -> void:
 		if _version < 0:
 			_status.text = "The season went on before the preview was ready."
 		return
+	if s["law"] == law.is_empty():
+		# There is one preview at a time: a law took the place of a work, or the other way round.
+		_end()
+		if _version < 0:
+			_status.text = "Another preview was started."
+		return
 	_progress.max_value = s["steps"]
 	_progress.value = s["played"]
 	if s["error"] != "":

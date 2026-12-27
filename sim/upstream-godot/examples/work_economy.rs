@@ -6,7 +6,8 @@
 //! Plays a campaign from 2023 for SEASONS seasons. `WORK=KIND:UNIT:SIZE` (`wells`, `reservoir`, `levees`, `desalination`; none: no
 //! work) is ordered then, and four more seasons are played and printed with all digits; the difference between two such runs is
 //! the effect in the campaign (`AFTER=N`: N seasons). `PREVIEW=1` prints the preview of the work instead, `ORDERED=1` as ordered and not
-//! as finished, `LUCK=N` with N further chances of the economic model. `WORK=law:ID:LEVEL` or `WORK=law:ID::CHOICE` is a law.
+//! as finished, `LUCK=N` with N further chances of the economic model,
+//! `COURSES=N` with N courses of the weather and not three. `WORK=law:ID:LEVEL` or `WORK=law:ID::CHOICE` is a law.
 use std::path::Path;
 use std::time::Instant;
 use upstream_game::{economy2::effect::Parts, modes::RunSetup};
@@ -103,10 +104,14 @@ fn main() {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
+        let courses = std::env::var("COURSES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(3);
         for luck in 0..=lucks {
             let t = Instant::now();
             let mut trial = c
-                .trial_of(&g, &work, 3)
+                .trial_of(&g, &work, courses)
                 .unwrap()
                 .with_luck(luck.wrapping_mul(0x9E37_79B9_7F4A_7C15));
             if std::env::var("ORDERED").is_ok() {
@@ -160,6 +165,12 @@ fn main() {
     for _ in 0..after {
         let o = c.advance(&mut g).unwrap().clone();
         let r = o.turn.economy2.as_ref().unwrap();
+        println!(
+            "  water asked by sector {:.0?} m3, given {:.0?}, gap of the rule on lasting losses {:.9}",
+            o.summary.requested_m3,
+            o.summary.delivered_m3,
+            upstream_game::economy::output_gap(c.config(), &o.summary)
+        );
         println!(
             "{} {:?} active {} gdp {:.6} lost {:.6} firm {:.9} jobs {:.3} capital {:.4} factor {:.9} aftermath {:.9} loss {:.9}",
             o.year,

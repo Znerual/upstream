@@ -7944,6 +7944,10 @@ msgid "Lost output holds roads and railways that chance closes in these courses.
 msgstr "Der Verlust enthält Straßen und Bahnen, die in diesen Verläufen der Zufall sperrt. Das ist ein möglicher Verlauf, keine Vorhersage."
 
 #: frontend/scripts/work_preview.gd
+msgid "Of this: the work itself as public water capital"
+msgstr "Davon: das Bauwerk selbst als öffentliches Wasserkapital"
+
+#: frontend/scripts/work_preview.gd
 msgid "No preview:"
 msgstr "Keine Vorschau:"
 
@@ -7952,8 +7956,16 @@ msgid "The season went on before the preview was ready."
 msgstr "Die Jahreszeit ging weiter, bevor die Vorschau fertig war."
 
 #: frontend/scripts/work_preview.gd
+msgid "Another preview was started."
+msgstr "Eine andere Vorschau wurde gestartet."
+
+#: frontend/scripts/work_preview.gd
 msgid "Playing the next seasons with and without the work …"
 msgstr "Die nächsten Jahreszeiten werden mit und ohne das Bauwerk durchgespielt …"
+
+#: frontend/scripts/work_preview.gd
+msgid "Playing the next seasons with and without the law …"
+msgstr "Die nächsten Jahreszeiten werden mit und ohne das Gesetz durchgespielt …"
 
 #: frontend/scripts/work_preview.gd
 msgid "A station changes what you know, not the water. Its uncertainty for the season that ended:"
@@ -8004,6 +8016,10 @@ msgid "%d seasons from %s, as if the work were finished."
 msgstr "{1} Jahreszeiten ab {2}, als wäre das Bauwerk schon fertig."
 
 #: frontend/scripts/work_preview.gd
+msgid "%d seasons from %s, as if the law were in force and obeyed."
+msgstr "{1} Jahreszeiten ab {2}, als wäre das Gesetz schon in Kraft und würde befolgt."
+
+#: frontend/scripts/work_preview.gd
 msgid "One possible course of the weather, not a forecast."
 msgstr "Ein möglicher Verlauf des Wetters, keine Prognose."
 
@@ -8026,6 +8042,10 @@ msgstr "Die Wirkung auf die Wirtschaft folgt ab {1}, dem Jahr der Tabellen dahin
 #: frontend/scripts/work_preview.gd
 msgid "Without measurements only the calculated difference is shown."
 msgstr "Ohne Messungen wird nur der berechnete Unterschied gezeigt."
+
+#: frontend/scripts/work_preview.gd
+msgid "What is not listed changes hardly or not at all."
+msgstr "Was hier fehlt, ändert sich kaum oder gar nicht."
 
 #: frontend/scripts/work_preview.gd
 msgid "What is not listed changes hardly or not at all. The building cost of %s comes on top, and the work takes %s to build."
