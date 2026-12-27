@@ -186,11 +186,30 @@ passes the trigger, and the sum of the requests exceeds the need several times (
 
 **Irrigated area.** The class shares hold inside an irrigation district. In the country package each district of
 `regions/austria/irrigation_districts.csv` has one factor on them, such that its irrigated area is the one of the record
-(`pipeline/irrigation_districts.py`, package file `landscape/irrigation/unit_scale.csv`). Units without a row and the catchment
+(`pipeline/irrigation_districts.py`, package file `landscape/irrigation/unit_scale.csv`). Inside a district the land is weighted by the water that the
+groundwater body below it gives for irrigation (`irrigation_bodies.csv`, m3 a year over the body's irrigable crops) plus `[place] floor_mm` for water
+from rivers; the floor over the sum is the share of the land without wells (`well_share`). Units without a row and the catchment
 packages take `default_unit_scale`. `[[history]]` of `irrigation.toml` gives the share of this area in each year (Austria: 8 % up to 1960, all
 from 1995); `Landscape::set_field_levers` applies it every season, together with the irrigation programme, and gives the rest to the rainfed fields.
 
-**Own wells.** In the game the irrigation is claim 3 of a unit. It is no claim on the public network, so it bears no pipe loss.
+**Start and depth by crop.** `[crop_rule.<crop>]` overrides `[rule]`: `start_at_usable_capacity` is the share of the usable water left in the root zone when
+irrigation starts (trigger = `(1 - x) / p` of RAW), `season_limit_mm` the depth of a season. Austria starts at 30 % for field crops and 45 % for vegetables and
+potatoes, the reduced irrigation of LBEG (2018).
+
+**Own wells.** In the game the irrigation is claim 3 of a unit. It is no claim on the public network, so it bears no pipe loss. The farms have wells of their own:
+a second source on the unit's aquifer cell, open to agriculture only (`Node::link_sectors`), sized for `farm_wells_mm_day` over the land with wells. Towns cannot use these pumps, and
+fields cannot use the town's wells, springs and supply lines. Both draw on one cell, so they compete through its level; where the cell cannot give both what they ask on a day, `shared_cell.rs` splits it in proportion
+or by the rank of the law. Land without wells takes from the river, whose intake is raised by the farms' pumps. A pumping quota cuts the volume of the year
+that the farms' permits grant (`[model] permit_mm_year`, 133 mm in Austria); until it is used up the pumps may run at their full rate.
+
+**Limits by the groundwater level** (`level_rule.rs`, `[restriction]`): a unit enters the restrictive phase when its head falls below the limit level and leaves it above the middle between
+limit and warning level. Cereals, sunflower and vines without drip lines lose their water until the end of the calendar year, afterwards everything but drip lines. The rule acts from 1998 in the units of the district Neusiedl
+am See (`level_rule` of `unit_scale.csv`) and, with the law `well_level_rule`, for the enforced share of the farms in every unit of the country. The levels are the lowest monthly mean and the lowest tenth of the months
+of a passive campaign from 1970 to 1997 (`export_well_limits`, package file `level_limits.csv`): the model's own levels, because no gauge stands for a unit.
+
+**Bound of the programme.** `[model] irrigable_ha` (155,084 ha in Austria) caps `irrigation_max_expansion` of `food.toml` at the load, for the area and the cost.
+
+**Old saves** keep the fields they were saved with (areas, start and depth of irrigation, no limits by level). Their farms get wells of their own at the next season; the town keeps its own part.
 
 Coupling (the caller owns the loop, as for the other demands): before `Basin::step`, call
 `demand_m3d(doy)` and put each unit's value into its agriculture `NodeDemand` (`node_demand`
@@ -312,14 +331,11 @@ and that every shortage has a reason.
 6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice
    paddies, salinity leaching, capillary rise, multiple cropping, a soil map (one soil per
    region), climate adjustment of Kcb (standard u2 = 2 m/s, RHmin = 45 %), stage-wise Ky.
-7. Irrigated area per unit: inside a district the irrigation is spread evenly over the crops. Large
-   districts hide a contrast: Gänserndorf holds the Marchfeld and dry hills of the Weinviertel, which get too much. A map of
-   irrigation areas or permits (Wasserbuch) is the next data step.
-8. Farmer practice: the agronomic requirement is about three times the reported use, the model
-   caps the net depth per season (`season_limit_mm`). A behavioural rule (irrigate at critical
-   stages only, economics) would restore the sensitivity of use to weather: the record swings by a factor of
-   3 to 8 between years, the model by 1.5.
-9. With a pumping quota in force the irrigation keeps the permit of the small public demand of agriculture
-   (`agriculture_public` of `water_use.toml`), whose volume it replaces.
-10. The farm wells grow with the irrigated area and are never too small, and the restriction of irrigation by the
-   authority at a low groundwater level (Seewinkel 2022) is not modelled. So irrigation is short only where a source is dry or a law cuts it.
+7. Place of the irrigation inside a district: weighted by the water of the groundwater bodies, not by permits. The water register
+   (Wasserbuch) holds them; it is not open as data.
+8. Farmer practice: every field of a crop in a unit starts on the same day, and the irrigated area is the same in every year of a
+   period. In the record the area itself swings by 2.6 times between a wet and a dry year. The volume in the Marchfeld therefore varies by
+   1.8 times in the model and 4.6 in the record (`docs/research/irrigation-record.md`, section 8).
+9. The volume of the permits is one value for the country, taken from the Seewinkel. It binds only under a pumping quota.
+10. The farm wells grow with the irrigated area and are never too small, so irrigation is short only where a source is dry, a law cuts it or
+   the level rule closes it. The limit levels are statistics of the model; the rule closes a whole unit where the authority closes one of 18 sub-regions.

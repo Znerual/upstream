@@ -65,7 +65,7 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
 
 - **Levers** (Law window, section Food and trade; `policies.toml`): protein crops instead of maize (up to 30 % of the maize
   area to soybean and sunflower; the fields and their irrigation follow), an irrigation programme (up to three times the
-  irrigated field area; the irrigation demand on the rivers and aquifers rises), domestic sourcing (up to 30 % less trade
+  irrigated field area, at most the irrigable land of the region; the irrigation demand on the rivers and aquifers rises), domestic sourcing (up to 30 % less trade
   both ways), a strategic food reserve (buffers half of a consumer price spike). Their cost enters the budget
   (`food_programmes`).
 - **Society**: households feel the consumer food price (driver `food_price`), farmers the farm income (`farm_income`);

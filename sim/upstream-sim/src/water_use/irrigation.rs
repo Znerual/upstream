@@ -79,6 +79,9 @@ pub struct RegionIrrigation {
     /// Land with irrigation equipment in the country, ha: the bound of an irrigation programme
     /// (`[model] irrigable_ha`; `None` = no bound).
     pub irrigable_ha: Option<f64>,
+    /// Volume a permit grants in a calendar year, mm at the well over the irrigated land
+    /// (`[model] permit_mm_year`); a pumping quota cuts it. `None` = the daily rate of the pumps only.
+    pub permit_mm_year: Option<f64>,
     /// Multiplier of every class's irrigated share where no per-unit scale is given: the share
     /// of farmland that lies in an irrigation district (1 = the shares apply everywhere).
     pub default_unit_scale: f64,
@@ -320,6 +323,9 @@ impl RegionIrrigation {
             irrigable_ha: region_doc
                 .get("model")
                 .and_then(|m| get_num(m, "irrigable_ha")),
+            permit_mm_year: region_doc
+                .get("model")
+                .and_then(|m| get_num(m, "permit_mm_year")),
             default_unit_scale: region_doc
                 .get("model")
                 .and_then(|m| get_num(m, "default_unit_scale"))

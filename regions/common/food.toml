@@ -92,7 +92,7 @@ domestic_expectation_years = 5
 crop_choice_max_shift = 0.3
 crop_choice_to = "oil_protein"
 crop_choice_eur_per_ha = 250.0
-# Irrigation programme (law `irrigation_programme`): up to three times the irrigated area of the fields (estimate; the
+# Irrigation programme (law `irrigation_programme`): up to three times the irrigated area of the fields, at most the irrigable land of the region (`irrigable_ha` of its irrigation.toml; estimate; the
 # farm structure surveys count far more irrigable than irrigated land), 400 EUR per added hectare and year
 # (estimate: annuity of wells, pipes and sprinklers).
 irrigation_max_expansion = 2.0

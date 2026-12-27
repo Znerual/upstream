@@ -131,6 +131,13 @@ struct Irrigation {
     irrigable_ha: Option<f64>,
     /// Share of the irrigated land of every unit that has wells; the rest takes from the river.
     well_share: Vec<f64>,
+    /// Volume a permit grants in a calendar year, mm over the irrigated land (`[model] permit_mm_year`).
+    permit_mm: Option<f64>,
+    /// Factor on that volume under a pumping quota, in the units the player governs; `None` without a quota.
+    quota: Option<f64>,
+    /// Water every unit has drawn for irrigation in the year `drawn_year`, m3.
+    drawn_m3: Vec<f64>,
+    drawn_year: i32,
     /// Monthly mean heads for `export_well_limits`; `None` in the game.
     head_log: Option<HeadLog>,
 }
@@ -734,6 +741,10 @@ impl Landscape {
                 own: Vec::new(),
                 irrigable_ha: table.irrigable_ha,
                 well_share,
+                permit_mm: table.permit_mm_year,
+                quota: None,
+                drawn_m3: vec![0.0; units],
+                drawn_year: i32::MIN,
                 head_log: None,
             });
             landscape.components.push("irrigation".into());
@@ -873,6 +884,13 @@ impl Landscape {
         if let Some(i) = self.irrigation.as_mut() {
             i.limits_law = kept;
             i.own = own;
+        }
+    }
+
+    /// Factor of the pumping quota on the yearly volume of the farms' permits (`None`: no quota in force).
+    pub fn set_quota(&mut self, scale: Option<f64>) {
+        if let Some(i) = self.irrigation.as_mut() {
+            i.quota = scale;
         }
     }
 
@@ -1165,12 +1183,31 @@ impl Landscape {
             }
             irr.demand =
                 (irr.system).demand_under(date.day_of_year(), date.year, irr.limits.as_ref());
+            if irr.drawn_year != date.year || irr.drawn_m3.len() != irr.demand.len() {
+                irr.drawn_year = date.year;
+                irr.drawn_m3 = vec![0.0; irr.demand.len()];
+            }
+            // Water left of today's permit under a quota, m3 per unit.
+            let left: Vec<f64> = match (irr.quota, irr.permit_mm) {
+                (Some(q), Some(mm)) => (irr.system.irrigated_area_ha().iter().enumerate())
+                    .map(|(u, ha)| {
+                        if irr.own.get(u).copied().unwrap_or(true) {
+                            (q * mm * 10.0 * ha - irr.drawn_m3[u]).max(0.0)
+                        } else {
+                            f64::INFINITY
+                        }
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
             for (u, node) in water.nodes.iter_mut().enumerate() {
                 if let Some(d) = node.demands.get_mut(irr.claim) {
                     d.demand_m3d = irr.demand[u];
                     d.consumptive_fraction = irr.system.efficiency(u);
                     // The farms draw from their own wells: no loss in the pipes of the town.
                     d.public = false;
+                    // A quota cuts the volume of the year; the pumps may run at their full rate until then.
+                    d.permit_m3d = left.get(u).copied().filter(|l| l.is_finite());
                 }
                 // Fields without wells depend on the river: the wells give the share of today's
                 // water that belongs to the fields they stand on.
@@ -1207,6 +1244,9 @@ impl Landscape {
                 {
                     if c.requested_m3d > 0.0 && c.node < delivered.len() {
                         delivered[c.node] = c.delivered_m3d / c.requested_m3d;
+                        if let Some(m3) = irr.drawn_m3.get_mut(c.node) {
+                            *m3 += c.delivered_m3d;
+                        }
                     }
                 }
             }
@@ -1713,8 +1753,11 @@ upstream_sim::snapshot! { Irrigation {
         #[serde(default)] limits: Option<LevelRule>,
         #[serde(default)] limits_law: f64,
         #[serde(default)] own: Vec<bool>,
+        #[serde(default)] quota: Option<f64>,
+        #[serde(default)] drawn_m3: Vec<f64>,
+        #[serde(default)] drawn_year: i32,
     }
-    fixed { history, irrigable_ha, well_share }
+    fixed { history, irrigable_ha, well_share, permit_mm }
     runtime { head_log }
 } }
 

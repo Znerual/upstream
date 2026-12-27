@@ -2592,6 +2592,12 @@ impl Campaign {
             });
             let year = date.map_or(i32::MAX, |d| d.season_year());
             l.set_field_levers(year, shift, expansion);
+            l.set_quota(
+                self.inputs
+                    .law
+                    .enforce_permits
+                    .then_some(self.inputs.permit_scale),
+            );
             l.set_level_rule(self.inputs.well_level_rule_level, self.owners.own_mask());
         }
         self.prepare_landscape(game, &rows);
