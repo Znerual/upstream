@@ -3,9 +3,10 @@
 use super::demand::MOST_AREAS;
 use super::state_tickets::{Area, StateTicketRules, StateTickets};
 use super::tests::{RULES, close, input, small_country, some_rules};
-use super::tickets::{TicketRules, Tickets};
+use super::tickets::{TicketRules, Tickets, default_law};
 use super::*;
 use crate::data::{Config, PolicyKind, test_config};
+use crate::state::PolicyState;
 
 const PASSES: &str = include_str!("../../../../../regions/austria/passengers/state_passes.csv");
 const TABLE: &str = include_str!("../../../../../regions/austria/passengers/state_tickets.csv");
@@ -257,6 +258,39 @@ fn every_state_has_a_law_and_only_with_the_switch() {
     assert_eq!(rural.map(|p| p.state).collect::<Vec<_>>(), [Some(9)]);
     let bad = LAWS.replacen("state = 9\n", "", 1);
     assert!(test_config().with_state_tickets(&bad).is_err());
+}
+
+#[test]
+fn every_law_comes_with_its_record() {
+    let cfg = config(true);
+    let mut rules = some_rules();
+    rules.state_tickets.enabled = true;
+    let read = |name: &str| {
+        Ok(if name == "state_passes.csv" {
+            PASSES
+        } else {
+            TABLE
+        }
+        .to_string())
+    };
+    let t = StateTickets::parse(&rules, Some(&national()), read);
+    for a in &t.unwrap().unwrap().areas {
+        let mut own = cfg.policies.iter().filter(|p| p.state == Some(a.state));
+        let def = own.next().unwrap();
+        let mut law = PolicyState::new(def);
+        for n in 0..80 {
+            let time = (2010 + n / 4, n as u32 % 4);
+            let comes = default_law(&a.record, &mut law, def, time, false);
+            assert_eq!(comes, (a.record[0].0, a.record[0].1) == time);
+            let price = a.recorded(time.0, time.1);
+            assert_eq!(
+                law.in_force(def).then_some(law.level),
+                price,
+                "{}: {time:?}",
+                def.id
+            );
+        }
+    }
 }
 
 #[test]
