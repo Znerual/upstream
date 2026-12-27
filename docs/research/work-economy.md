@@ -128,7 +128,7 @@ Limit: the share is that of today. In 1950 farming was 10 to 15 % of the output,
 A fault. The law keeps `level x mean flow` in a river (`EnvFlow::FractionOfMean`, `Source::mean_flow_m3d`), and the game builds every river source with a mean flow of 0 (`water.rs`, `big_source`) and never sets it. The law therefore keeps `level x 0` = nothing, in every package and since the first version of the player's actions. The law reaches the simulation and the allocation is right: its own tests give the mean flow by hand, which hid the fault.
 It is neither a missing diversion reach nor a threshold.
 
-**Rule proposed.** `WaterModel::sync`, which runs every season and in every preview, gives each river source the mean outflow of its unit, which it already has for the reservoirs. Old saves are repaired by their next season. Without the law nothing changes but this number in the save.
+**Rule proposed.** `Campaign::set_season`, which runs every season and in every preview, gives each river source the mean outflow of its unit, which the campaign already has for the reservoirs. Old saves are repaired by their next season. Without the law nothing changes but this number in the save.
 
 ### 8.4 What the rules would give on the examples
 

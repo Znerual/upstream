@@ -277,7 +277,7 @@ Nothing below is a game constant; the game takes values from region data.
 | Application efficiency sprinkler 0.75, drip 0.90, surface 0.60 | FAO Irrigation Water Management Training Manual 4 (Brouwer et al. 1989) | not retrieved, estimated |
 | Marchfeld: about 60,000 ha developed, 20,000 ha (30 %) irrigated, 25 Mm3/year, Austria 69 Mm3/year; 100-120 mm per irrigated field, 200 mm in dry years; 40 mm/year over 65,000 ha (26 Mm3, 1992-2005) | Umweltbundesamt AREAL report (BMLUK), Wasserzukunft NOe 2050 (Neudorfer 2018, Deissenberger 2021, BMLRT 2021b) | read in the reports (2026-11), secondary to the cited studies |
 
-In the game the mean flow of a river source is the mean outflow of its unit (`WaterModel::sync`), so the minimum-flow law keeps its share of that.
+In the game the mean flow of a river source is the mean outflow of its unit (`Campaign::set_season`), so the minimum-flow law keeps its share of that.
 
 ## Tests
 

@@ -2701,6 +2701,7 @@ impl Campaign {
     /// player's demand multipliers and permit scale apply to the player's units only, foreign
     /// units keep the demand of the table, and the law (allocation rule, permits, environmental
     /// flow) does not apply to their nodes (`Node::governed`, `upstream_sim::water_use::allocate`).
+    /// The river sources get the mean outflow of their unit, a share of which the environmental flow keeps in the river.
     fn set_season(
         &self,
         model: &WaterModel,
@@ -2709,6 +2710,9 @@ impl Campaign {
         season: Season,
         inputs: &SimInputs,
     ) {
+        for (s, q) in model.river_source.iter().zip(&self.mean_outflow_m3s) {
+            water.sources[*s].mean_flow_m3d = q * 86_400.0;
+        }
         let setup = SeasonSetup::new(rows, season, inputs);
         for (u, node) in water.nodes.iter_mut().enumerate() {
             node.governed = self.owners.is_own(u);

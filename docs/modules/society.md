@@ -200,7 +200,7 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | Policy | Simulation input |
 |---|---|
 | allocation choice | `Law::model` (`Proportional`, `SectorPriority(order)`, `Seniority`) |
-| env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0) of the mean outflow of the unit, which `WaterModel::sync` gives every river source (until 2026-12-27 the mean was 0 and the law kept nothing); range from Tennant 1976 |
+| env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0) of the mean outflow of the unit, which `Campaign::set_season` gives every river source (until 2026-12-27 the mean was 0 and the law kept nothing); range from Tennant 1976 |
 | pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff`; permits are 1.2 times the demand of the season before policy, at least those of the start |
 | tariff price ratio r | demand multiplier `r^e` per sector, constant elasticity e (rules.toml), closing `adjustment` of the gap per season |
 | building_code q | household demand times `1 - 0.15 q_eff` (the player's units only; the demand multiplier closes `adjustment` of the gap to its target each season) |
