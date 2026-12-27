@@ -134,6 +134,10 @@ What the results prove:
 - **Views.** The frontend checks load the views on `ybbs-opponitz` without a window and read their texts and the size of their boxes. The
   economic windows run on invented tables. Only the borders and the continent are checked on the country package too. No check looks at a
   picture. A change of a view needs a look at a screenshot (`frontend/README.md`).
+- **The release and its licence key.** Every tier builds without the feature `licence-required`, as a checkout does, so no check needs a
+  key. The gate runs the tests of the key and the step `licence` of `frontend/check.sh`. The library that asks for a key is built only by
+  `scripts/release.sh` and played by `scripts/release_test.sh`, without a key and with one; run both after a change of the licence, the
+  start of the game or the loading (`docs/modules/licence.md`, section 5).
 - **Right results.** Equal to main means unchanged, not right. That is what `docs/validation/` is for.
 - **Later years and other runs.** Austria is not played beyond the winter of 2029/30, and only seed 1 and the standard campaign are
   played, no scenario and no sandbox. The frame rate, the memory and the time of a season are not measured.
@@ -198,7 +202,7 @@ What decides the time:
 - A new test program costs a link of about 300 MB. Put tests into the crate or into an existing file in `tests/`; a program
   in `src/bin` without tests gets `test = false`.
 - `frontend/build.sh` builds the library optimised, without the incremental cache, which takes longer than all the tests. It is
-  needed after every change to `upstream-sim`, `upstream-game`, `upstream-godot` or `upstream-language`, because the game compares
+  needed after every change to `upstream-sim`, `upstream-game`, `upstream-godot`, `upstream-language` or `upstream-licence`, because the game compares
   a fingerprint of their sources. Files named `tests.rs` or `*_tests.rs` do not count, so tests in a file of their own cost
   no build of the library; tests inside a source file do.
 - The packages hold a fingerprint of the files of their exporters, their tests included (`sim/upstream-godot/build.rs`). An edit in the tests

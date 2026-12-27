@@ -9,6 +9,10 @@ description = "Godot 4 GDExtension: adapts upstream-sim and the exported terrain
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# A library that loads a package only with a licence key (src/licence.rs); set by scripts/release.sh.
+licence-required = []
+
 # The programs have no tests of their own: without this each is linked once more as an empty test program.
 [[bin]]
 name = "export_climate"
@@ -50,6 +54,7 @@ upstream-sim = { path = "../upstream-sim" }
 upstream-gpu = { path = "../upstream-gpu" }
 upstream-game = { path = "../upstream-game" }
 upstream-language = { path = "../upstream-language" }
+upstream-licence = { path = "../upstream-licence" }
 
 [dev-dependencies]
 upstream-language = { path = "../upstream-language", features = ["testing"] }

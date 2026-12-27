@@ -32,25 +32,27 @@ affected by the data flags; see the "Packages" column of the data table.
 | Godot Engine 4.7.2 (the exported game binary) | MIT, with bundled third-party components | `licenses/godot-engine.txt` holds the licence of the engine and of every bundled component (written by `scripts/dump_godot_licenses.gd` from the engine itself) |
 | godot-rust (gdext) 0.5.6: `godot`, `godot-core`, `godot-ffi`, `godot-macros`, `godot-cell` | MPL-2.0 | file-level copyleft; the sources of these crates are public (<https://github.com/godot-rust/gdext>), nothing of them is modified |
 | wgpu 30 and its dependencies (GPU preview ensembles) | MIT OR Apache-2.0 | see the crate table |
+| ed25519-dalek 3 and curve25519-dalek 5 (check of the licence key, `docs/modules/licence.md`) | BSD-3-Clause | see the crate table |
 
-Rust crates linked into `libupstream_godot.so` (the Linux target, `cargo tree -p upstream-godot`, 94 crates besides the five of
+Rust crates linked into `libupstream_godot.so` (the Linux target, `cargo tree -p upstream-godot`, 107 crates besides the six of
 this project; versions in `Cargo.lock`). All are permissive except the MPL-2.0 godot-rust crates above. Their licence texts are
 in the crate sources (<https://crates.io>); a release that wants them in one place can generate them with `cargo about` or
 `cargo license`.
 
 | Licence (SPDX) | Crates | Names |
 |---|---|---|
-| MIT OR Apache-2.0 | 62 | allocator-api2 0.2.21, arrayvec 0.7.8, ash 0.38.0+1.3.281, bitflags 2.13.2, block-buffer 0.10.4, cfg-if 1.0.5, cpufeatures 0.2.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, digest 0.10.7, document-features 0.2.12, either 1.19.0, glam 0.32.1, gpu-allocator 0.28.0, half 2.7.1, hashbrown 0.16.1, hashbrown 0.17.2, itoa 1.0.19, libc 0.2.191, litrs 1.1.0, lock_api 0.4.14, log 0.4.35, naga 30.0.2, naga-types 30.0.2, num-traits 0.2.19, once_cell 1.21.4, parking_lot 0.12.5, parking_lot_core 0.9.12, pollster 1.0.3, presser 0.3.1, proc-macro2 1.0.107, profiling 1.0.18, quote 1.0.47, rayon 1.12.0, rayon-core 1.13.0, renderdoc-sys 1.1.0, scopeguard 1.2.0, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_spanned 1.1.3, sha2 0.10.9, smallvec 1.16.6, static_assertions 1.1.0, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0, typenum 1.20.1, unicode-width 0.2.3, wgpu 30.0.2, wgpu-core 30.0.2, wgpu-core-deps-windows-linux-android 30.0.2, wgpu-hal 30.0.2, wgpu-naga-bridge 30.0.2, wgpu-types 30.0.2 |
+| MIT OR Apache-2.0 | 68 | allocator-api2 0.2.21, arrayvec 0.7.8, ash 0.38.0+1.3.281, bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.3, cfg-if 1.0.5, cpufeatures 0.2.17, cpufeatures 0.3.2, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, crypto-common 0.2.2, digest 0.10.7, digest 0.11.3, document-features 0.2.12, either 1.19.0, glam 0.32.1, gpu-allocator 0.28.0, half 2.7.1, hashbrown 0.16.1, hashbrown 0.17.2, hybrid-array 0.4.16, itoa 1.0.19, libc 0.2.191, litrs 1.1.0, lock_api 0.4.14, log 0.4.35, naga 30.0.2, naga-types 30.0.2, num-traits 0.2.19, once_cell 1.21.4, parking_lot 0.12.5, parking_lot_core 0.9.12, pollster 1.0.3, presser 0.3.1, proc-macro2 1.0.107, profiling 1.0.18, quote 1.0.47, rayon 1.12.0, rayon-core 1.13.0, renderdoc-sys 1.1.0, scopeguard 1.2.0, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_spanned 1.1.3, sha2 0.10.9, sha2 0.11.3, smallvec 1.16.6, static_assertions 1.1.0, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0, typenum 1.20.1, unicode-width 0.2.3, wgpu 30.0.2, wgpu-core 30.0.2, wgpu-core-deps-windows-linux-android 30.0.2, wgpu-hal 30.0.2, wgpu-naga-bridge 30.0.2, wgpu-types 30.0.2 |
 | MIT | 8 | generic-array 0.14.7, libm 0.2.16, ordered-float 5.5.1, rmp 0.8.15, rmp-serde 1.3.1, venial 0.6.1, winnow 1.0.5, zmij 1.0.23 |
-| BSD-3-Clause | 2 | zstd 0.14.5, zstd-safe 8.4.0 |
+| BSD-3-Clause | 5 | curve25519-dalek 5.1.0, ed25519-dalek 3.0.0, subtle 2.6.1, zstd 0.14.5, zstd-safe 8.4.0 |
 | BSD-3-Clause AND BSD-2-Clause | 1 | zstd-sys 2.2.0+zstd.1.6.0 (compiles in the Zstandard C library, Copyright (c) Meta Platforms, Inc. and affiliates) |
 | MPL-2.0 | 5 | godot 0.5.6, godot-cell 0.5.6, godot-core 0.5.6, godot-ffi 0.5.6, godot-macros 0.5.6 |
-| Apache-2.0 OR MIT | 4 | bit-set 0.10.0, bit-vec 0.9.1, equivalent 1.0.3, indexmap 2.14.2 |
+| Apache-2.0 OR MIT | 7 | bit-set 0.10.0, bit-vec 0.9.1, ed25519 3.0.0, equivalent 1.0.3, indexmap 2.14.2, signature 3.0.0, zeroize 1.9.2 |
 | Apache-2.0 | 2 | codespan-reporting 0.13.1, spirv 0.4.0+sdk-1.4.341.0 |
 | BSD-2-Clause OR Apache-2.0 OR MIT | 2 | zerocopy 0.8.64, zerocopy-derive 0.8.64 |
 | Zlib OR Apache-2.0 OR MIT | 2 | bytemuck 1.25.2, bytemuck_derive 1.12.1 |
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 | unicode-ident 1.0.27 |
 | Apache-2.0/MIT | 1 | rustc-hash 1.1.0 |
+| MIT/Apache-2.0 | 1 | curve25519-dalek-derive 0.1.1 |
 | ISC | 1 | libloading 0.8.9 |
 | MIT OR Apache-2.0 OR Zlib | 1 | raw-window-handle 0.6.2 |
 | Unlicense OR MIT | 1 | memchr 2.8.3 |

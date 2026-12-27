@@ -1,0 +1,1 @@
+# Withdrawn licence keys, one id per line (`U-0007`). A build made after a line was added refuses that key.
