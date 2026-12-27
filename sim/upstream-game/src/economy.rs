@@ -4,8 +4,8 @@
 //! grows at the trend rate; after the observed and forecast years a population/labour factor and
 //! a public water-capital factor multiply it, and capital lost to floods and the scars of chronic
 //! shortages lower it for some years (`links.rs`). The output gap is
-//! `sum_s gdp_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
-//! less) plus the GDP hit of sanctions and the output effects of historic world events
+//! `sum_s gdp_share_s * water_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
+//! less; `water_share` is the part of a sector that depends on its water, of farming the irrigated part) plus the GDP hit of sanctions and the output effects of historic world events
 //! (`world_events.rs`, a boom makes it negative down to -0.1); actual output closes `gap_smoothing` of the distance to
 //! `potential * (1 - gap)` each season, so it recovers when the shortage ends.
 //!
@@ -79,10 +79,14 @@ impl Default for EconomyState {
 /// Output gap from the shortages of the season (0 to 1).
 pub fn output_gap(cfg: &Config, s: &SeasonSummary) -> f64 {
     let share = cfg.sector_gdp_share();
+    let wet = cfg.sector_water_share();
     let sens = cfg.sector_sensitivity();
     Sector::ALL
         .iter()
-        .map(|sec| share[*sec as usize] * sens[*sec as usize] * s.shortage_frac(*sec))
+        .map(|sec| {
+            let i = *sec as usize;
+            share[i] * wet[i] * sens[i] * s.shortage_frac(*sec)
+        })
         .sum::<f64>()
         .clamp(0.0, 1.0)
 }
@@ -496,8 +500,8 @@ mod tests {
         agri.delivered_m3[Sector::Agriculture as usize] = 0.5e8;
         let gi = output_gap(&cfg, &s);
         let ga = output_gap(&cfg, &agri);
-        // 0.30 * 0.5 * 0.5 vs 0.10 * 0.7 * 0.5
-        assert!((gi - 0.075).abs() < 1e-12 && (ga - 0.035).abs() < 1e-12);
+        // 0.30 * 0.5 * 0.5 vs 0.009 * 0.023 (irrigated part) * 0.7 * 0.5
+        assert!((gi - 0.075).abs() < 1e-12 && (ga - 7.245e-5).abs() < 1e-12);
         let base = st.gdp_meur_year;
         for _ in 0..4 {
             let e = step_economy(&cfg, &st, &s, 0.0);
@@ -643,7 +647,8 @@ mod tests {
     /// decays, grows with investment, and raises potential output after the projection start.
     #[test]
     fn water_capital_investment_raises_potential_after_the_projection() {
-        let cfg = test_config();
+        let mut cfg = test_config();
+        cfg.rules.water_capital.elasticity = 0.1;
         let g = cfg.gdp.as_ref().expect("series");
         let start = g.projection_start_year();
         let mut st = CountryState::new(&cfg, 1);
@@ -672,6 +677,27 @@ mod tests {
         // The factor multiplies the potential.
         let (base, _) = potential_parts(&cfg, &st);
         assert!((base - g.at(season_time(&st)) * want).abs() < 1e-9);
+        // With the tables as they are the stock is counted and returns nothing of its own: works act through the floods and
+        // shortages they avoid (`docs/research/work-economy.md`, section 8.1).
+        let shipped = test_config();
+        step_water_capital(&shipped, &mut st, &s, 1000.0);
+        assert!(st.economy.water_capital_meur > before);
+        assert_eq!(st.economy.public_capital_factor, 1.0);
+    }
+
+    /// The water of farming is irrigation. All of it missing stops the irrigated part of about 1 % of the output: less than the
+    /// record lost with all crops in the drought of 2003 (0.119 % of GDP), and too little to last.
+    #[test]
+    fn missing_irrigation_is_no_loss_of_all_farming() {
+        let cfg = test_config();
+        let mut dry = SeasonSummary::calm(7e6);
+        dry.delivered_m3[Sector::Agriculture as usize] = 0.0;
+        let gap = output_gap(&cfg, &dry);
+        assert!(gap > 0.0 && gap < 0.00119, "{gap}");
+        let mut st = CountryState::new(&cfg, 1);
+        at_year(&mut st, cfg.gdp.as_ref().unwrap().projection_start_year());
+        crate::links::step_capital(&cfg, &mut st, 0.0, gap);
+        assert_eq!(st.links.shortage_scar, 0.0);
     }
 
     /// Stress test of the sector sensitivities: the full-shortage output gap is bounded by the
@@ -685,7 +711,7 @@ mod tests {
             full.delivered_m3[s as usize] = 0.0;
         }
         let base = output_gap(&cfg, &full);
-        assert!((base - 0.325).abs() < 1e-12, "{base}");
+        assert!((base - 0.255_144_9).abs() < 1e-12, "{base}");
         for scale in [0.5, 1.0, 2.0] {
             let mut c = cfg.clone();
             c.rules.economy.sensitivity_household *= scale;

@@ -7,7 +7,8 @@
 //! work) is ordered then, and four more seasons are played and printed with all digits; the difference between two such runs is
 //! the effect in the campaign (`AFTER=N`: N seasons). `PREVIEW=1` prints the preview of the work instead, `ORDERED=1` as ordered and not
 //! as finished, `LUCK=N` with N further chances of the economic model,
-//! `COURSES=N` with N courses of the weather and not three. `WORK=law:ID:LEVEL` or `WORK=law:ID::CHOICE` is a law.
+//! `COURSES=N` with N courses of the weather and not three. `START=YEAR` starts the campaign earlier,
+//! `REGIONS=DIR` reads the region tables from there. `WORK=law:ID:LEVEL` or `WORK=law:ID::CHOICE` is a law.
 use std::path::Path;
 use std::time::Instant;
 use upstream_game::{economy2::effect::Parts, modes::RunSetup};
@@ -58,9 +59,14 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let seasons: usize = args[2].parse().unwrap();
     let seed: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
-    let regions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    let start = std::env::var("START").ok().and_then(|v| v.parse().ok());
+    let start = start.unwrap_or(2023);
+    let regions = std::env::var("REGIONS").map_or_else(
+        |_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions"),
+        std::path::PathBuf::from,
+    );
     let setup = RunSetup {
-        start_year: Some(2023),
+        start_year: Some(start),
         end_year: 2100,
         seed,
         ..RunSetup::default()

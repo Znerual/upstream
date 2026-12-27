@@ -74,7 +74,7 @@ politics and, when it runs, the economic model. The front end (`work_preview.gd`
   electricity. With the economic model also the lost output and the output of the state and of the country,
   for the years that its data cover (`economy.md`, 8a): from 2022, the output of the country from 1995. Before that one line says so. The rows of the
   state are always there, also when next to nothing changes: a single work in a small place is far below 0.1 % of a state.
-- **Output of the country.** Its difference is split by cause (`economy.md`, 8c). The part that the building itself is worth as public water capital has a row of its own under it.
+- **Output of the country.** Its difference is split by cause (`economy.md`, 8c). The part that the building itself is worth as public water capital has a row of its own under it, if the tables give that capital a return (they do not since 2026-12-27).
 - **Floods are rare**, and four seasons mostly hold none. For levees the panel therefore adds the flood of the design return
   period from the damage rule: damage and people without and with the work.
 - **Knowledge.** Nitrate, phosphorus, water temperature, silt, river status, tap water and illness show "?" for both values while the map view of the

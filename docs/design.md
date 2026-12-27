@@ -533,7 +533,7 @@ then 19-22):
       `migration` and the other population paths now move total GDP as well as water demand.
     - **Public water capital.** A water-infrastructure stock (1,600 EUR per connected person at the start, 2 %/yr
       depreciation) grows with project construction and municipal eligible investment and raises potential output with
-      elasticity 0.10 after the projection start.
+      elasticity 0.10 after the projection start (0 since 2026-12-27, item 26).
     - **Stress tests.** Sector sensitivities and the migration response are swept over bounded ranges in tests and
       `examples/economy_stress.rs`: full-shortage gap 0.325, scaling linearly to 0.1625/0.65 at 0.5x/2x; migration
       factor 0.30 to 1.20 across the growth/debt grid; 2080 population 7.52 to 11.62 million across factor 0 to 1.5.
@@ -547,7 +547,7 @@ then 19-22):
     are founded, employment, industrial water and electricity. In the record it is a shadow; from 2028 each coupling has its switch.
     The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
     choices are values in `regions/common/economy2.toml`. The Economy window (overview, states, industries, firms; `economy.md`, section 8a) shows it in games that run it. The effect of a planned work or law on the economy is in the
-    preview, which plays the seasons twice, and is split by cause (2026-12-27, `docs/research/work-economy.md`, `economy.md`, section 8c). For the owner: the return on public water capital and the lasting loss of irrigation shortages look far too high (section 6 there). Open: supplier names from procurement notices, equity of real firms from the company register,
+    preview, which plays the seasons twice, and is split by cause (2026-12-27, `docs/research/work-economy.md`, `economy.md`, section 8c). Since 2026-12-27 water works raise the output only through the floods and shortages they avoid (no return on the water capital itself), a lasting loss of missing irrigation counts the irrigated farming only, and the minimum-flow law keeps its share of the mean flow (section 8 there). Open: supplier names from procurement notices, equity of real firms from the company register,
     the join with the hourly electricity balance, and new reference campaigns with the model on.
     Supply chains (2026-12-25, `docs/research/supply-chains.md`, validation 2026-12-25-02 to -04): the trade between the states is checked against two published tables and kept
     (switch `split.trade_prior`); imports by product and group of partners can be closed in the solver, seeded closures are built and off (`foreign.events`); a synthetic network of

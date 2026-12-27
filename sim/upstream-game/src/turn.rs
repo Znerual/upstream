@@ -1090,7 +1090,8 @@ mod tests {
     /// links: a population jump and water investment raise the factors and GDP per head is set.
     #[test]
     fn economic_links_move_output_after_the_gdp_projection() {
-        let cfg = test_config();
+        let mut cfg = test_config();
+        cfg.rules.water_capital.elasticity = 0.1;
         let g = cfg.gdp.as_ref().expect("series");
         let start = g.projection_start_year();
         let mut st = CountryState::new(&cfg, 1);
