@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::cycle::quarter_index;
+use super::tables::StateInfo;
 
 /// How a value is known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -57,12 +58,19 @@ pub struct Couplings {
     pub water_fund: Sourced<bool>,
     /// The recurring costs of the water fund follow wages, prices and the age of the networks (`costs.rs`).
     pub water_costs: Sourced<bool>,
+    /// The player's own works follow the same prices (`work_costs.rs`; needs `water_costs`).
+    pub work_costs: Sourced<bool>,
     /// Prices act on the firms, the interest rate and the confidence of the households.
     pub prices: Sourced<bool>,
     /// The net migration follows the simulated growth.
     pub migration: Sourced<bool>,
     /// The net migration follows the simulated employment instead of GDP (needs `migration`).
     pub employment: Sourced<bool>,
+    /// Closed roads, railways and waterways stop deliveries and make them dearer (`transport/effect.rs`; needs the folder `transport/` of the
+    /// package).
+    pub transport: Sourced<bool>,
+    /// Passenger travel on the same lines (`passengers/mod.rs`; needs `transport` and the folder `transport/passengers/` of the package).
+    pub passengers: Sourced<bool>,
 }
 
 /// Source of the growth of potential output after the record.
@@ -104,6 +112,24 @@ pub struct CycleRules {
 pub struct SplitRules {
     pub location_quotient_exponent: Sourced<f64>,
     pub distance_exponent: Sourced<f64>,
+    /// What spreads the trade between the states before the fit to supply and use (`trade.rs`).
+    pub trade_prior: Sourced<TradePrior>,
+    /// Exponents `[location quotient, distance]` by product or prefix that replace the two above.
+    pub exponents: Sourced<BTreeMap<String, (f64, f64)>>,
+    /// Products whose trade between the states follows the tonnes by road (`state_road.csv`), with their group of goods.
+    pub freight: Sourced<BTreeMap<String, u8>>,
+}
+
+/// Prior of the trade between the states.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TradePrior {
+    /// Supply over a power of the distance.
+    Gravity,
+    /// The shares of `state_trade.csv` of the inputs for the products that it covers, gravity for the others.
+    Table,
+    /// The radiation model.
+    Radiation,
 }
 
 impl SplitRules {
@@ -112,6 +138,23 @@ impl SplitRules {
             delta: self.location_quotient_exponent.get(),
             beta: self.distance_exponent.get(),
         }
+    }
+
+    /// The prior of the rules; `table` is the text of `state_trade.csv`, read only for [`TradePrior::Table`].
+    pub fn prior(
+        &self,
+        table: impl FnOnce() -> Result<String, String>,
+        codes: &[u32],
+    ) -> Result<super::trade::Prior, String> {
+        Ok(super::trade::Prior {
+            exponents: self.exponents.value.clone(),
+            table: match self.trade_prior.value {
+                TradePrior::Table => Some(super::trade::Table::parse(&table()?, codes)?),
+                _ => None,
+            },
+            radiation: self.trade_prior.value == TradePrior::Radiation,
+            freight: BTreeMap::new(),
+        })
     }
 }
 
@@ -128,6 +171,15 @@ pub struct StateRules {
 #[serde(deny_unknown_fields)]
 pub struct ShockRules {
     pub stock_days: Sourced<f64>,
+    /// The stock follows the industry that holds it (`stock_days_by_product`), not `stock_days` for all.
+    pub stock_by_product: Sourced<bool>,
+    /// Days of stock of the inputs by prefix of the product of the industry ([`by_prefix`]); `stock_days` where none fits.
+    pub stock_days_by_product: Sourced<BTreeMap<String, f64>>,
+    /// The stock of a manufacturing industry is its stock of materials (`materials_days_by_product`); it goes before
+    /// `stock_days_by_product`, and an industry without a figure keeps what the other rules give.
+    pub stock_by_materials: Sourced<bool>,
+    /// Days that the materials of an industry last, by prefix of its product ([`by_prefix`]).
+    pub materials_days_by_product: Sourced<BTreeMap<String, f64>>,
     pub spare_capacity: Sourced<f64>,
     pub import_replacement: Sourced<f64>,
     pub supplier_change_per_week: Sourced<f64>,
@@ -135,6 +187,16 @@ pub struct ShockRules {
     pub stock_refill_weeks: Sourced<f64>,
     /// Smallest technical coefficient of a critical input.
     pub critical_share: Sourced<f64>,
+    /// An input is critical for an industry only where analysts rate it so (`input_ratings`, at least `critical_rating`); an
+    /// industry without ratings keeps the rule of the share alone.
+    pub critical_by_rating: Sourced<bool>,
+    /// Least rating of a critical input: 1 critical, 0.5 important.
+    pub critical_rating: Sourced<f64>,
+    /// Rating of the inputs of an industry, both by prefix of the product code: industry, then input. An input without a
+    /// rating is not critical.
+    pub input_ratings: Sourced<BTreeMap<String, BTreeMap<String, f64>>>,
+    /// Share of a missing import that other sources replace (`foreign.rs`).
+    pub foreign_replacement: Sourced<f64>,
     /// Section letters of products that can be stored.
     pub storable_sections: Sourced<String>,
     /// Products that cannot be stored although their section can.
@@ -277,6 +339,16 @@ pub struct WaterCostRules {
     pub life_spread: Sourced<f64>,
 }
 
+/// What the works of the player are made of, by the id of `projects.toml`; a work without an entry has the share 0.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkCostRules {
+    /// Share of machines and equipment in the cost of building; the rest is building work.
+    pub equipment_share: BTreeMap<String, Sourced<f64>>,
+    /// Share of electricity in the cost of operation, without maintenance.
+    pub electricity_share: BTreeMap<String, Sourced<f64>>,
+}
+
 /// `regions/common/economy2.toml`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -292,6 +364,9 @@ pub struct Rules {
     pub water: WaterRules,
     pub jobs: JobRules,
     pub water_costs: WaterCostRules,
+    pub work_costs: WorkCostRules,
+    pub foreign: super::foreign::ForeignRules,
+    pub chains: super::chains::ChainRules,
 }
 
 /// Firm demography of a section.
@@ -328,14 +403,41 @@ pub struct NameParts {
 pub struct CountryRules {
     /// Switch of the whole model.
     pub enabled: bool,
+    /// The synthetic firm network as one switch: `chains.enabled`, `chains.share_by_link` and `chains.slow_links` on.
+    #[serde(default)]
+    pub firm_network: bool,
     /// Rules of the common table that the country replaces (same layout, any part of it).
     #[serde(default)]
     pub replace: toml::Table,
+    /// Year of the accounts behind the tables of industries, states, trade and firms; earlier years show no figures of them.
+    pub structure_year: Sourced<i32>,
     pub sections: Sourced<BTreeMap<String, SectionRules>>,
     /// Growth of the public networks, for their age; without it the renewal keeps its share.
     #[serde(default)]
     pub networks: Option<Sourced<Vec<NetworkRow>>>,
+    /// Irrigated share of the farming by code of the state: what a shortage of irrigation water can close.
+    pub irrigated_farming: Sourced<BTreeMap<String, f64>>,
     pub names: NameParts,
+}
+
+impl CountryRules {
+    /// [`Self::irrigated_farming`] in the order of the states.
+    pub fn irrigated(&self, states: &[StateInfo]) -> Result<Vec<f64>, String> {
+        states
+            .iter()
+            .map(|s| {
+                self.irrigated_farming
+                    .value
+                    .get(&s.code.to_string())
+                    .copied()
+                    .filter(|x| (0.0..=1.0).contains(x))
+                    .ok_or(format!(
+                        "economy2.toml: irrigated_farming needs a share from 0 to 1 for {} ({})",
+                        s.name, s.code
+                    ))
+            })
+            .collect()
+    }
 }
 
 fn merge(base: &mut toml::Table, layer: &toml::Table) {
@@ -363,11 +465,25 @@ pub fn parse(common: &str, region: &str) -> Result<Option<(Rules, CountryRules)>
         toml::from_str(common).map_err(|e| format!("economy2.toml: {e}"))?;
     merge(&mut table, &country.replace);
     no_empty_source("", &table)?;
-    let rules: Rules = table
+    let mut rules: Rules = table
         .try_into()
         .map_err(|e| format!("economy2.toml: {e}"))?;
+    if country.firm_network {
+        let c = &mut rules.chains;
+        for switch in [
+            &mut c.enabled,
+            &mut c.share_by_link,
+            &mut c.slow_links,
+            &mut c.capacity_bound,
+        ] {
+            switch.value = true;
+        }
+    }
     if country.sections.source.trim().is_empty() {
         return Err("economy2.toml: sections without a source".into());
+    }
+    if country.irrigated_farming.source.trim().is_empty() {
+        return Err("economy2.toml: irrigated_farming without a source".into());
     }
     check(&rules)?;
     if let Some(n) = &country.networks
@@ -410,6 +526,17 @@ fn check(r: &Rules) -> Result<(), String> {
         ),
         ("shocks.spare_capacity", s.spare_capacity.value),
         ("shocks.import_replacement", s.import_replacement.value),
+        ("shocks.foreign_replacement", s.foreign_replacement.value),
+        ("foreign.event_share", r.foreign.event_share.value),
+        ("chains.supplier_share", r.chains.supplier_share.value),
+        ("chains.cell_cap", r.chains.cell_cap.value),
+        ("chains.least_closure", r.chains.least_closure.value),
+        ("chains.share_alpha", r.chains.share_alpha.value),
+        ("chains.share_beta", r.chains.share_beta.value),
+        (
+            "chains.link_change_per_week",
+            r.chains.link_change_per_week.value,
+        ),
         (
             "shocks.supplier_change_per_week",
             s.supplier_change_per_week.value,
@@ -453,7 +580,18 @@ fn check(r: &Rules) -> Result<(), String> {
     {
         return bad("cycle.excluded_quarters");
     }
-    if s.stock_days.value < 0.0 || s.stock_refill_weeks.value < 1.0 {
+    if s.stock_days.value < 0.0
+        || s.stock_refill_weeks.value < 1.0
+        || s.stock_days_by_product.value.values().any(|x| *x < 0.0)
+        || s.materials_days_by_product.value.values().any(|x| *x < 0.0)
+        || !(0.0..=1.0).contains(&s.critical_rating.value)
+        || s.critical_rating.value == 0.0
+        || s.input_ratings
+            .value
+            .values()
+            .flat_map(BTreeMap::values)
+            .any(|x| !(0.0..=1.0).contains(x))
+    {
         return bad("shocks");
     }
     if [&s.electricity_dependence, &s.water_dependence]
@@ -461,6 +599,13 @@ fn check(r: &Rules) -> Result<(), String> {
         .any(|d| d.value.values().any(|x| !(0.0..=1.0).contains(x)))
     {
         return bad("shocks.dependence");
+    }
+    let w = &r.work_costs;
+    if [&w.equipment_share, &w.electricity_share]
+        .iter()
+        .any(|t| t.values().any(|x| !share(x.value)))
+    {
+        return bad("work_costs");
     }
     let p = &r.prices;
     if p.pass_through.value.values().any(|w| w.len() > 3)

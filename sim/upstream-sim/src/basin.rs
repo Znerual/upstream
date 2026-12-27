@@ -2700,7 +2700,8 @@ impl Basin {
                     inflow: *mass,
                     volume_m3: volume,
                     downstream_m3: released,
-                    withdrawn_m3: river.withdrawn_m3[i],
+                    // The water of a transfer tunnel leaves like that of an intake.
+                    withdrawn_m3: river.withdrawn_m3[i] + river.diverted_out_m3[i],
                     air_temp_c: forcing[i].temperature,
                 });
                 lake_days[i] = Some(ld);
@@ -4947,6 +4948,59 @@ mod tests {
         assert!(lake_out <= lake_in + 1e-6 * lake_in + q.lakes[1].as_ref().unwrap().mass.tds_g);
         assert!(p_out_lake < p_in);
         assert!(q.lakes[1].as_ref().unwrap().state.tp_g > 0.0);
+    }
+
+    /// A tunnel takes the salt of its water out of the lake: without that the lake kept it, and its concentration grew
+    /// without end where the tunnel takes most of the outflow.
+    #[test]
+    fn a_tunnel_takes_the_solids_of_the_lake_water() {
+        use crate::lakes::{Bathymetry, Lake, LakeParams as WaterLakeParams, Waterbody};
+        use crate::quality::river::RiverParams;
+        let end = |share: f64| {
+            let params = BasinParams {
+                land: Params::default(),
+                velocity_ms: 0.8,
+            };
+            let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+            let mut layer = QualityLayer::new(
+                RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+                vec![Loads::default(); 3],
+                vec![8.0; 3],
+            );
+            layer.loads[1].tds_g = 3.0e6;
+            let (area, volume) = (4.0e5, 2.0e6);
+            layer.lakes[1] = Some(LakeReach::from_geometry(area, volume, 3.0e4, 10.0, 6.0));
+            let state = State {
+                soil: 60.0,
+                ..State::default()
+            };
+            let mut basin = Basin::new(reaches(), params, state).with_quality(layer);
+            basin.set_waterbody(
+                1,
+                Waterbody::Lake(Lake::new(WaterLakeParams {
+                    bathymetry: Bathymetry::from_volume_area(volume, area, 1.3),
+                    sill_level_m: 15.0,
+                    weir_width_m: 6.0,
+                    weir_coefficient: 1.7,
+                })),
+            );
+            basin.river.add_diversion(crate::diversion::Diversion {
+                id: "t".into(),
+                name: "Tunnel".into(),
+                year: 1900,
+                from: 1,
+                to: 2,
+                capacity_m3s: 1000.0,
+                share,
+            });
+            for day in 0..3000 {
+                basin.step(&quality_test_forcing(day));
+            }
+            let lake = basin.quality.as_ref().unwrap().lakes[1].as_ref().unwrap();
+            lake.mass.tds_g / basin.river.waterbodies[1].as_ref().unwrap().storage_m3()
+        };
+        let (without, with) = (end(0.0), end(1.0));
+        assert!((with / without - 1.0).abs() < 1e-6, "{without} {with}");
     }
 
     #[test]

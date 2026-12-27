@@ -32,7 +32,7 @@ fn preview(c: &mut Campaign, g: &Game, what: &str) -> Preview {
 
 /// A sandbox on the synthetic package with a climate (record 1990 to 2001, then generated
 /// weather), started in `start` or in its first spring.
-fn climate_sandbox(start: Option<i32>) -> (Campaign, Game) {
+pub(super) fn climate_sandbox(start: Option<i32>) -> (Campaign, Game) {
     let mut p = climate::package();
     if let Some(year) = start {
         p.set_start(StartAt {
@@ -54,7 +54,7 @@ fn climate_sandbox(start: Option<i32>) -> (Campaign, Game) {
     (c, g)
 }
 
-fn sandbox(c: &mut Campaign) {
+pub(super) fn sandbox(c: &mut Campaign) {
     c.set_run_state(RunState::new(RunSetup {
         mode: Mode::Sandbox,
         ..RunSetup::default()

@@ -73,7 +73,7 @@ func setup(p_terrain, terrain_material: ShaderMaterial, basin: String) -> bool:
 	_names(data["labels"])
 	# A country map is named by its country; a catchment gets its own name once it is a spot on the continent.
 	if _grid.x * _km < 200.0:
-		_name({"en": basin, "de": Language.text(basin), "kind": "basin", "rank": 0}, Vector2(_grid) / 2.0, true)
+		_name({"en": basin, "kind": "basin", "rank": 0}, Vector2(_grid) / 2.0, true)
 	var fade := Image.create_from_data(_grid.x + 1, _grid.y + 1, false, Image.FORMAT_RF, _fade.to_byte_array())
 	terrain_material.set_shader_parameter("margin_fade", ImageTexture.create_from_image(fade))
 	terrain_material.set_shader_parameter("sheet_level", _level)
@@ -249,30 +249,48 @@ func _names(labels: Array) -> void:
 func _name(entry: Dictionary, at: Vector2, waits: bool) -> void:
 	var kind: String = entry["kind"]
 	var label := Label3D.new()
-	var text: String = entry["de"] if Language.current() == "de" else entry["en"]
 	# Proper names, not texts of the interface.
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.font = Style.font("hand")
 	label.modulate = Style.INK_2
 	label.outline_modulate = Color(Style.MAP_PAPER, 0.75)
 	match kind:
-		"country":
-			# Set wide, as the names of countries on a printed map.
-			text = "   ".join(Array(text.to_upper().split(" ")).map(func(word): return " ".join(word.split(""))))
 		"sea", "river":
 			label.modulate = Style.RIVER_HIGH.lerp(Style.RIVER_LOW, 0.35)
 		"city", "basin":
-			# The dot of the town lies on its place, the name above it.
-			text += "\n•"
 			label.line_spacing = -7.0
 			if kind == "basin":
 				label.font = Style.font("hand_bold")
 				label.modulate = Style.ALERT
-	label.text = text
+	label.text = _text(entry)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.visible = false
 	var share := _share(at)
 	label.position = Vector3(at.x, _height(at, share), at.y)
 	add_child(label)
-	names.append({"label": label, "rank": int(entry["rank"]), "kind": kind, "waits": waits})
+	names.append({"label": label, "rank": int(entry["rank"]), "kind": kind, "waits": waits, "entry": entry})
+
+
+## A name as it stands on the map, in the language of the interface.
+func _text(entry: Dictionary) -> String:
+	var text: String = entry["en"]
+	if entry["kind"] == "basin":
+		text = Language.text(text)
+	elif Language.current() == "de":
+		text = entry["de"]
+	match entry["kind"]:
+		"country":
+			# Set wide, as the names of countries on a printed map.
+			return "   ".join(Array(text.to_upper().split(" ")).map(func(word): return " ".join(word.split(""))))
+		"city", "basin":
+			# The dot of the town lies on its place, the name above it.
+			return text + "\n•"
+	return text
+
+
+## The language changed in the running game.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		for n in names:
+			n["label"].text = _text(n["entry"])

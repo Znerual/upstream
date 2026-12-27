@@ -49,6 +49,8 @@ const HEADER: &str = "upstream flood record 1\n";
 const DIR: &str = "cache";
 /// Optional folder of the economic model (`upstream_game::economy2`).
 const ECONOMY: &str = "economy";
+/// Optional folder of the transport links (`upstream_game::economy2::transport`).
+const TRANSPORT: &str = "transport";
 const FILE: &str = "flood_record.bin";
 /// The usual water of the units from the same run ([`crate::explain::normals`]), same key and format:
 /// the rows of [`crate::explain::normals::Normals::to_rows`] in the place of the maxima.
@@ -179,8 +181,8 @@ fn files(dir: &Path) -> Option<Vec<(String, u64, u128)>> {
                 .ok()?
                 .to_string_lossy()
                 .replace('\\', "/");
-            // The tables of the economic model cannot change the water of the record.
-            if rel == DIR || rel == ECONOMY {
+            // The tables of the economic model, the transport links and the avalanches cannot change the water of the record.
+            if [DIR, ECONOMY, TRANSPORT, crate::avalanche_game::FOLDER].contains(&rel.as_str()) {
                 continue;
             }
             let meta = fs::metadata(&p).ok()?;
@@ -221,9 +223,10 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
 }
 
 /// Region tables that cannot change the hydrology of the record (score, grades, scenario texts and targets,
-/// the political camps, the advisors, the texts of the explanations, the economic model, the hourly electricity balance and large outages, the sandbox collapse of the Atlantic circulation):
+/// the political camps, the advisors, the texts of the explanations, the economic model, the transport links, the share market, the simulated news, the hourly electricity balance and large outages, the avalanches, the sandbox collapse of the Atlantic circulation):
 /// left out of the key, so that a new scenario does not cost a new record.
-const NOT_HYDROLOGY: [&str; 18] = [
+const NOT_HYDROLOGY: [&str; 23] = [
+    "avalanche.toml",
     "outage.toml",
     "outage_sectors.csv",
     "outage_services.csv",
@@ -235,6 +238,10 @@ const NOT_HYDROLOGY: [&str; 18] = [
     "power_parks.toml",
     "economy2.toml",
     "economy_tables.toml",
+    "transport.toml",
+    "market.toml",
+    "market_record.csv",
+    "news.toml",
     "modes.toml",
     "politics.toml",
     "scenarios.toml",

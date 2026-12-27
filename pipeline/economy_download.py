@@ -53,7 +53,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-USER_AGENT = "upstream-pipeline/0.1 (reproducible data fetch)"
+USER_AGENT = "generic-data-fetch/0.1"
 
 ESTAT = "https://ec.europa.eu/eurostat/api/dissemination"
 AT_NUTS = (

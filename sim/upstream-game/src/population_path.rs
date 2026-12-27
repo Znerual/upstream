@@ -347,6 +347,14 @@ impl PopulationPath {
         ratio(s, base, t) * self.district_ratio(state, zone, base, t)
     }
 
+    /// Growth of the people of a state from `base` to `t` against that of all states together; 1 for a state without a projection.
+    pub fn share_index(&self, state: u32, base: f64, t: f64) -> f64 {
+        let all = self.total_population_at(t) / self.total_population_at(base);
+        self.states
+            .get(&state)
+            .map_or(1.0, |s| ratio(s, base, t) / all)
+    }
+
     /// Factor of every unit at time `t` relative to `base`: the index of its zones weighted by
     /// their people of the base year; 1 for a unit without people at home.
     pub fn unit_factors(&self, zones: &[UnitZone], units: usize, base: f64, t: f64) -> Vec<f64> {

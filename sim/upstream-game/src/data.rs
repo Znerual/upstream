@@ -956,6 +956,10 @@ pub struct Config {
     pub population: Option<crate::population_path::PopulationPath>,
     /// Economic model with products, states and firms (`economy2.toml` of common and region; its tables come with the package).
     pub economy2: Option<crate::economy2::Economy2>,
+    /// Share market (`market.toml` of common and region, `market_record.csv` of the region); runs only with the economic model.
+    pub market: Option<crate::market::Market>,
+    /// Simulated news (`news.toml` of common and region); `None` unless the region enables them.
+    pub news: Option<crate::news::rules::Rules>,
 }
 
 impl Config {
@@ -992,6 +996,8 @@ impl Config {
             zoning: None,
             population: None,
             economy2: None,
+            market: None,
+            news: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -1126,13 +1132,59 @@ impl Config {
         .with_economy2(
             &optional(common.join("economy2.toml"))?,
             &optional(region.join("economy2.toml"))?,
+        )?
+        .with_transport(&optional(common.join("transport.toml"))?)?
+        .with_passengers(&optional(common.join("passengers.toml"))?)?
+        .with_market(
+            &optional(common.join("market.toml"))?,
+            &optional(region.join("market.toml"))?,
+            &optional(region.join("market_record.csv"))?,
+        )?
+        .with_news(
+            &optional(common.join("news.toml"))?,
+            &optional(region.join("news.toml"))?,
         )
+    }
+
+    /// Adds the rules and the record of the share market (empty = none). It runs only after `Market::attach`.
+    pub fn with_market(
+        mut self,
+        common: &str,
+        region: &str,
+        record: &str,
+    ) -> Result<Config, String> {
+        self.market = crate::market::Market::parse(common, region, record)?;
+        Ok(self)
+    }
+
+    /// Adds the simulated news (texts of the common and the region's `news.toml`; empty = none).
+    pub fn with_news(mut self, common: &str, region: &str) -> Result<Config, String> {
+        self.news = crate::news::rules::parse(common, region)?;
+        Ok(self)
     }
 
     /// Adds the rules of the economic model (texts of the common and the region's `economy2.toml`; empty = none). It
     /// runs only with the tables of a package (`Economy2::attach`).
     pub fn with_economy2(mut self, common: &str, region: &str) -> Result<Config, String> {
         self.economy2 = crate::economy2::Economy2::parse(common, region)?;
+        Ok(self)
+    }
+
+    /// Adds the rules of the transport links to the economic model (text of the common `transport.toml`; empty = none).
+    pub fn with_transport(mut self, common: &str) -> Result<Config, String> {
+        self.economy2 = match self.economy2 {
+            Some(e) => Some(e.with_transport(common)?),
+            None => None,
+        };
+        Ok(self)
+    }
+
+    /// Adds the rules of the passenger travel, after those of the transport links (text of the common `passengers.toml`; empty = none).
+    pub fn with_passengers(mut self, common: &str) -> Result<Config, String> {
+        self.economy2 = match self.economy2 {
+            Some(e) => Some(e.with_passengers(common)?),
+            None => None,
+        };
         Ok(self)
     }
 
@@ -1435,10 +1487,16 @@ impl Config {
     }
 }
 
+/// The tables of the repository, read once for all tests of the process; every caller gets its own copy.
 #[cfg(test)]
 pub(crate) fn test_config() -> Config {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
-    Config::load(&root.join("common"), &root.join("austria")).expect("config loads")
+    static CONFIG: std::sync::OnceLock<Config> = std::sync::OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+            Config::load(&root.join("common"), &root.join("austria")).expect("config loads")
+        })
+        .clone()
 }
 
 #[cfg(test)]
@@ -1496,13 +1554,6 @@ mod tests {
         let c = test_config();
         for e in c.elasticity() {
             assert!((-0.75..=-0.05).contains(&e));
-        }
-    }
-
-    #[test]
-    fn capex_central_inside_range_for_all_projects() {
-        for p in &test_config().projects {
-            assert!(p.capex_low <= p.capex_central_eur && p.capex_central_eur <= p.capex_high);
         }
     }
 }

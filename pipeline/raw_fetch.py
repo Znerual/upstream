@@ -27,7 +27,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = pathlib.Path(__file__).resolve().parent / "raw_sources.toml"
-USER_AGENT = "upstream-pipeline/0.1 (reproducible data fetch)"
+USER_AGENT = "generic-data-fetch/0.1"
 
 
 def load() -> list[dict]:

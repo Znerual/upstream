@@ -9,6 +9,9 @@
 pub mod actions;
 pub mod actions_api;
 mod analysis_api;
+pub mod avalanche_game;
+mod avalanche_outlines;
+mod avalanche_view_api;
 pub mod borders;
 pub mod calendar;
 pub mod climate_api;
@@ -19,6 +22,8 @@ mod ecology_api;
 pub mod ecology_game;
 pub mod ecology_views;
 mod economy2_api;
+mod economy2_trade_api;
+mod economy2_view_api;
 mod energy_api;
 pub mod explain;
 mod explain_api;
@@ -40,15 +45,16 @@ pub mod landscape_actions;
 mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
-pub mod language;
 mod language_api;
 mod levers_api;
 pub mod licence;
 mod licence_api;
 pub mod load_progress;
 mod load_thread;
+mod market_api;
 mod modes_api;
 mod news_api;
+mod news_items_api;
 pub mod outages;
 pub mod ownership;
 pub mod package;
@@ -74,6 +80,9 @@ pub mod subdaily_game;
 pub mod supply_quality;
 pub mod terrain;
 pub mod time;
+mod transport_api;
+mod travel_api;
+mod trial_api;
 pub mod views;
 mod views_godot;
 pub mod water;
@@ -926,5 +935,65 @@ impl UpstreamTerrain {
             let p = t.centre_world();
             Vector3::new(p[0], p[1], p[2])
         })
+    }
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    /// `build.rs` and `native.gd` leave `tests.rs` and `*_tests.rs` out of the fingerprint of the library, so every such
+    /// file must belong to a module that only tests compile.
+    #[test]
+    fn test_files_are_left_out_of_the_library() {
+        let sim = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let mut files = Vec::new();
+        for name in [
+            "upstream-godot",
+            "upstream-sim",
+            "upstream-game",
+            "upstream-language",
+        ] {
+            let mut folders = vec![sim.join(name).join("src")];
+            while let Some(folder) = folders.pop() {
+                for entry in std::fs::read_dir(folder).unwrap() {
+                    let path = entry.unwrap().path();
+                    if path.is_dir() {
+                        folders.push(path);
+                    } else if path.extension().is_some_and(|e| e == "rs") {
+                        files.push(path);
+                    }
+                }
+            }
+        }
+        let texts: Vec<String> = files
+            .iter()
+            .map(|f| std::fs::read_to_string(f).unwrap())
+            .collect();
+        let mut checked = 0;
+        for file in &files {
+            let stem = file.file_stem().unwrap().to_str().unwrap();
+            if stem != "tests" && !stem.ends_with("_tests") {
+                continue;
+            }
+            checked += 1;
+            for text in &texts {
+                let lines: Vec<&str> = text.lines().map(str::trim).collect();
+                for (i, line) in lines.iter().enumerate() {
+                    let name = line
+                        .trim_start_matches("pub(crate) ")
+                        .trim_start_matches("pub ");
+                    if name != format!("mod {stem};") {
+                        continue;
+                    }
+                    let above = lines[..i].iter().rev().take_while(|l| l.starts_with("#["));
+                    assert!(
+                        above.clone().any(|l| *l == "#[cfg(test)]"),
+                        "mod {stem} without #[cfg(test)]"
+                    );
+                }
+            }
+        }
+        assert!(checked > 30, "{checked} files");
     }
 }

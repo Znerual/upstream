@@ -156,6 +156,52 @@ in the simulation reads it.
   height of the view. Beyond 2.6 times the first view (`FAR_ZOOM`) the names of the basin disappear, and a catchment gets
   its own name in red at its place in the continent.
 
+## Transport links
+
+The layer "Transport" stands under "Over the map" in Map views, in games that run the economic model with a package that has the folder `transport/` (`docs/research/transport.md`). Files: `frontend/scripts/transport_map.gd` (layer), `sim/upstream-godot/src/transport_api.rs` (accessors), `sim/upstream-game/src/economy2/transport/view.rs` and `detour_view.rs`.
+
+- **Lines.** Corridors between places: a road is a full stroke, a railway a thin stroke with sleepers, the Danube a wash of water. Links abroad are paler. The places come as longitude and latitude; the accessor turns them into ETRS89-LAEA (EPSG:3035), so the layer needs a package in this reference system. The lines are drawn over the map at the same width at every scale.
+- **Closed links.** Red, broken when the link is open again at the end of the season. A sign in the middle names the cause, and beside it stand the days left, or the days that it was closed. Avalanches and avalanche danger share a sign; the words name them apart.
+- **Slow links.** Snow slows a line until the winter service has cleared it. Such a line is open, so it is not red: it has a violet wash, wider from 4 and from 10 days. The three with the highest cost carry their days and their speed. A line that snow blocked for some hours has the sign and the hours, and no red stroke (`ClosedLink::is_brief`: cause snow, one day at most). It counts as a closed line nowhere: not in the headline, the Trade tab, the page Why, the season report or the newspaper.
+- **Detours.** An ochre band under every link that carried at least 5 thousand t more than without the closures. It is wider from 50 and from 200 thousand t. A link whose tonnes are too uncertain has the narrow band whatever the model says.
+- **Panel.** Number of closed lines, key, number and speeds of the slow lines, number of the blocked ones, the list of closed and slow lines on demand, a link to the page Why, and the line that this is a graph and that closures are drawn by chance. It gives way to the build panel.
+- **Under the mouse** a link names its places, length, freight and closures, and for a slow line days, speed and capacity. Links with less than `effect.shown_kt` a year say that their freight is too uncertain to be shown. A link that avalanche danger can close says so (`snow`, from the column `avalanche` of `links.csv`).
+
+- **Below avalanche paths.** With the avalanche tables of a package the lines in `avalanche_links` have short strokes on one side, like the foot of a slope. It says where a line lies and nothing on closures: snow closes a line by the rule of the transport model.
+
+The freight is that of recent years, so nothing is drawn before the year of the table of the industries (`structure_year`). In a year of the record the panel says that the closures change nothing.
+
+The layer reads its data through the cache of the Economy window, once a season and only while it is on. Nothing in a save depends on it.
+
+**Readings.** Buttons at the top of the panel change what the lines show; "Closures" is the one described above. The other two need the travel of persons (`economy.md`, section 5e) and say in one line when the game does not simulate it. Code: `frontend/scripts/travel_map.gd`.
+
+| Reading | Width | Colour |
+|---|---|---|
+| Traffic load | persons a day, wider from 5,000, 20,000 and 50,000 | share of the capacity in use: free, dense from 60 %, full from 85 % |
+| Condition | the same for all | good, fair below 65 of 100, worn below 45 |
+
+- A line whose traffic a rule fills is broken. A line abroad is a thin grey stroke, because its traffic is not known. Red stays with the closures.
+- Under the mouse a line gives its main figure and what is uncertain about it. A click lists all figures, each with its basis: count, timetable, rule, estimate or simulated.
+- A line that opened after the base year shows a range of persons, from half to twice the figure of the model. One of two tests on new lines was far too high (`docs/research/mobility-model.md`).
+- The steps are chosen for the display. In a campaign from 2023 with seed 1, 25 of 135 lines at home are full and 31 dense in autumn 2024, 28 and 31 of 139 in autumn 2034; 8 and 9 of the full ones have no count.
+- Nothing pays less than the full upkeep yet, so "Condition" shows the start value by the kind of line. The panel says so.
+
+## Avalanche danger
+
+The layer "Avalanche danger" stands under "Over the map" in games with the danger level of the snow model (`avalanche.md`). Files: `frontend/scripts/danger_map.gd` (layer), `danger_panel.gd` (day, country, bulletin). It reads the `avalanche_*` accessors once a season and only while it is on; nothing in a save depends on it.
+
+- **Regions.** Every warning region has the colour of its level inside its official outline (`avalanche/region_lines.json`): the colours of the European scale, green, yellow, orange, red (`Style.DANGER`), without steps between them, and the outlines as thin ink lines. Every region has its number, because green and red alone do not tell levels apart for everyone. Numbers that would cover each other stay away; the highest level goes first. All 140 regions appear, also the 9 that no unit counts to. A region without release terrain has no level and no colour.
+- **How the areas reach the map.** `avalanche_region_areas` fills the outlines on a raster of four texels per display cell and side (exact to a quarter of a cell, as the outlines) and gives a point inside every region for its number and for the way to it. `views.gd set_find` takes the raster as `areas`; then a texel of `find_units` in the terrain shader is a region, not a unit. A click asks the raster, so it opens the region under the pointer also where a unit lies in several regions. Without outlines in the package the units take the colour of the region that holds most of their release terrain, and no line is drawn between regions.
+- **Day.** A strip of the season, one column a day: the shares of the regions at each level, or the level of the chosen region. A click or a drag chooses the day. The layer opens on the first day on which most regions have the highest level of the season. While the weather of the season is replayed, the day follows it.
+- **Bulletin of a region**, after a click on the map or on a name: level and the heights at which the danger is largest, the weather and the snow behind it (`avalanche_why`), and the days of the season at each level.
+- **Roads and railways** below avalanche paths, with the mark of the layer "Transport". The two layers take turns, so that no closed line looks like the result of a level.
+
+- **Height of the panel.** It opens low, about 210 px, so that at 1440 x 810 the whole country lies free below it: day, strip, levels, the level with its heights, the note that it is no official bulletin, and one line with the share of days and "closes no line, causes no damage". This note follows the switches `release` and `damage` of the snow model through the accessors `avalanches_close_lines` and `avalanches_damage_works`: with a switch on, avalanches of the same model close lines, or damage works from level 3 on, and panel and page Why say so. "Details" unfolds the weather behind the level, the named regions, the weak parts and the full notes; the choice stays from region to region. The check holds the folded panel to 230 px in both languages.
+- **Weak parts of the model** stand small, in the details, with their skill: level 4 is shown too often (3.1 % of the region days against 2.5 % in the bulletins, most in Lower and Upper Austria); the likely problem and the likely slope direction (`avalanche.md`, section 5). There is no compass rose, and the page Why names neither.
+- **Saves from before the model.** The season played has no levels, and the panel says that the snow history is missing. When the next season began without its layers (`short_history`), the panel says that the levels of the first two to three weeks are too low. They are shown all the same.
+
+The panel says in every state, in short while it is folded and in full in the details: simulated and not an official bulletin; the level matches the official ones on about 56 % of days (56.2 % of the region days of all states from November 2021 to December 2023, `avalanche.md`, "Figures the views may quote", to which `danger_window_checks.gd` holds the texts); it predicts no single avalanche (details only); with both switches off, as by default, it closes no line and causes no damage, because closures and avalanche damage follow rules of their own (`transport.md` in the research folder, `hazards.toml`). Seasons without levels (summer, most of autumn) say so.
+
 ## Charts
 
 Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so all look and behave the same
@@ -178,6 +224,8 @@ Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so
   least doubles); otherwise the axis spans only the data, so a town that grows from 21,000 to 25,000 people shows
   its growth instead of a flat line. Such an axis carries a break mark at its foot (two
   slanted strokes), and the hover box says "The axis does not start at zero". A zero line is drawn stronger.
+- **Logarithmic axis.** `log_y` draws positive values so that equal heights are equal changes in percent (the index of the
+  share market); the text beside the chart has to say so.
 - **Reading values.** Hover shows a guide and a box with the time (or the season name) and the value of every
   series; markers label a year (the year of the map, the end of the weather record); end labels give the last
   value; two or more named series get a legend row (the preview stack names its two colours once in its heading).

@@ -39,7 +39,10 @@ impl Campaign {
             .ok_or("no such work")?;
         let action = &self.meta.get(&uid).ok_or("this work is not yours")?.action;
         let def = self.cfg.project(&p.def).ok_or("no such project")?;
-        let capex = projects::capex_meur(def, p.units, p.length_km);
+        let base = projects::capex_meur(def, p.units, p.length_km);
+        let price = self.work_price(&def.id);
+        // At the prices of today, also for what is already built.
+        let capex = base * price.building;
         let (building, spent) = match p.phase {
             ProjectPhase::Building { seasons_left } => {
                 let left = f64::from(seasons_left) / f64::from(def.build_seasons.max(1));
@@ -68,9 +71,12 @@ impl Campaign {
             running_meur_year: if building {
                 0.0
             } else {
-                capex
-                    * (def.opex_frac_year
-                        + def.upkeep_frac_year * self.state.maintenance_level.clamp(0.0, 1.0))
+                super::running_meur_year(
+                    def,
+                    base,
+                    price,
+                    self.state.maintenance_level.clamp(0.0, 1.0),
+                )
             },
             consequences: if building {
                 vec!["The building site is closed; nothing of the work remains.".into()]

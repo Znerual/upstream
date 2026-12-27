@@ -233,10 +233,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			quick_save()
 		KEY_F9:
 			quick_load()
-		KEY_ESCAPE:
-			if not is_open():
-				return
-			close()
 		_:
 			return
 	get_viewport().set_input_as_handled()

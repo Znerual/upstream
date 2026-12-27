@@ -1,0 +1,52 @@
+# Avalanche danger from a layered snow cover with wind drift (sim/upstream-sim/src/avalanche/, docs/modules/avalanche.md). The switch, the
+# wind factors and the fitted law are in regions/<region>/avalanche.toml. The physics of the layers is in column.rs with its sources.
+
+[snow]
+# Fall of the air temperature with height, K per m (estimate: mean winter value of the Alps), and relative fall of the vapour pressure per m (estimate).
+lapse_k_m = 0.0055
+vapour_lapse_m = 0.0004
+# Rain and snow mix between 0 degrees C and this temperature (estimate; at the time step of half a day).
+rain_above_c = 1.5
+# Drift: length of the lee slope that takes the snow, m, and share that sublimates (estimates).
+lee_length_m = 150.0
+drift_loss = 0.15
+# Days of the year without a snow cover (1 July to 30 August); the slopes start bare on the last.
+summer = [182, 244]
+# Months with a danger level: the season of the bulletins to which the law is fitted.
+months = [11, 12, 1, 2, 3, 4]
+
+# Main avalanche problem shown beside the level (problem.rs), checked in this order: wet snow, large snowfall, wind slab, new snow, else old snow.
+# Fitted to the first problem of Tyrolean bulletins of two winters, checked on the next (docs/research/avalanche.md, section 19).
+[snow.problem]
+wet = 0.01
+drift_mm = 0.05
+snow_mm = 10.0
+large_snow_mm = 20.0
+over_drift = 8.0
+
+# Days on which avalanches can damage the works of a unit (damage.rs), with the switch `damage` of the region: the snowfall of three days of [avalanche] in
+# hazards.toml, on a day with this danger level in the region of the unit, and with this release terrain in the unit in place of its mean height. Estimates,
+# compared with dated avalanches (docs/research/avalanche.md, sections 20 and 21).
+[damage]
+least_level = 3
+least_release_km2 = 2.0
+
+# Release terrain, used when the tables of a package are built (upstream-cli avalanche build).
+[terrain]
+band_from_m = [1000.0, 1500.0, 2000.0, 2500.0]
+band_height_m = [1250.0, 1750.0, 2250.0, 2700.0]
+# Slopes of 28 to 55 degrees (common range of release areas).
+slope_deg = [28.0, 55.0]
+min_release_km2 = 0.2
+# Height above the mean of a square of 4.2 km; its 90 % quantile in a cell stands for the crests.
+surroundings_m = 4200.0
+crest_quantile = 0.9
+
+# Reach of an avalanche where a country has no mapped paths: alpha = 0.946 beta - 0.83 degrees (Lied et al. 1995 for the Austrian Alps, 80 paths, standard
+# deviation 1.5 degrees, in Oller et al. 2021, J. Glaciol. 67, table 1); beta is measured to the point where the track gets flatter than 10 degrees.
+[reach]
+slope = 0.946
+intercept_deg = -0.83
+beta_point_deg = 10.0
+# Mapped paths above this size are collections of many avalanches under one name; there the track counts, km2.
+collective_km2 = 10.0

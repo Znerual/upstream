@@ -649,6 +649,17 @@ func _why_link(parent: Control, story: Dictionary) -> void:
 		hide_summary()
 		explain.open(id))
 	parent.add_child(link)
+	var target: String = {"transport": "transport:", "avalanche": "danger:"}.get(id, "")
+	if target != "":
+		var map := Button.new()
+		map.name = "ToMap"
+		map.theme_type_variation = "LinkLikeButton"
+		map.text = "Show on the map"
+		map.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		map.pressed.connect(func():
+			hide_summary()
+			explain.open_target(target))
+		parent.add_child(map)
 
 
 ## Key figures in a 2 x 2 grid: serif numerals, coloured only past an alert threshold, with the
@@ -901,11 +912,11 @@ func season_stories() -> Array:
 			order.append(kind)
 		by_kind[kind].append(str(m["text"]))
 	for kind in order:
-		var cause: String = {"flood": "flood", "health": "disease", "blackout": "outage"}.get(kind, "")
+		var cause: String = {"flood": "flood", "health": "disease", "blackout": "outage", "transport": "transport", "avalanche": "avalanche"}.get(kind, "")
 		var level := Style.Level.NOTE
 		if kind in ["day_zero", "health"]:
 			level = Style.Level.CRITICAL
-		elif kind in ["flood", "flash_flood", "turbidity", "hazard", "blackout"]:
+		elif kind in ["flood", "flash_flood", "turbidity", "hazard", "blackout", "transport", "avalanche"]:
 			level = Style.Level.CAUTION
 		elif kind in ["finished", "research", "law", "politics"]:
 			level = Style.Level.NOTICE
@@ -1106,14 +1117,17 @@ func _summary_buttons() -> void:
 	var dismiss := Button.new()
 	dismiss.theme_type_variation = "LinkLikeButton"
 	dismiss.text = "Dismiss"
-	dismiss.pressed.connect(func():
-		hide_summary()
-		focus_requested.emit(PackedInt32Array(), "", ""))
+	dismiss.pressed.connect(dismiss_summary)
 	row.add_child(dismiss)
 
 
 func hide_summary() -> void:
 	_summary_panel.visible = false
+
+
+func dismiss_summary() -> void:
+	hide_summary()
+	focus_requested.emit(PackedInt32Array(), "", "")
 
 
 func summary_visible() -> bool:

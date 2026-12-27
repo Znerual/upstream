@@ -13,7 +13,10 @@
 //! | `rain:u`, `snow:u`, `evap:u`, `ground:u` | one term of that balance | |
 //! | `warming:u` | what the warming adds | |
 //! | `disease`, `disease:u`, `flood`, `flood:u` | sick people, a flooded town | |
+//! | `prices`, `price:k` | why works cost more or less than at the prices of 2020, by kind `k` of `projects.toml` | percent |
 //! | `loss`, `loss:c` | output that the economy lost, by cell `c` of the economic model (state and industry) | million EUR |
+//!
+//! `travel` (why people travel more or less than a year ago) starts no chain of its own: the tab "Travel this season" leads to it.
 //!
 //! The parts of `flow` follow from the closed water balance ([`upstream_sim::water_balance`]): the
 //! difference of the river's flow to the usual one is the sum of the differences of all other terms.
@@ -21,7 +24,11 @@
 //! difference is named as not explained, with what would measure it. Nothing else is called a cause:
 //! for disease, where the simulation gives no split, the page lists conditions and says so.
 
+pub(super) mod avalanche;
 mod outage;
+pub(super) mod prices;
+pub(super) mod transport;
+pub(super) mod travel;
 
 use std::collections::BTreeMap;
 
@@ -29,9 +36,10 @@ use upstream_game::{
     data::Driver,
     economy2::{
         self, Losses,
-        shock::{CAUSES, ELECTRICITY, FLOOD, SHORTAGE},
+        shock::{CAUSES, ELECTRICITY, FLOOD, SHORTAGE, TRANSPORT},
     },
     groups,
+    state::SEASONS_PER_YEAR,
 };
 use upstream_sim::{
     observe::stations::Measurand,
@@ -96,6 +104,8 @@ pub struct Page {
     pub text: String,
     pub figures: Vec<Figure>,
     pub links: Vec<Link>,
+    /// The rules behind the page and what each rests on: name, kind of evidence.
+    pub evidence: Vec<(String, String)>,
     /// What remains unexplained, empty when the parts add up.
     pub rest: String,
     pub needs: Vec<Need>,
@@ -108,6 +118,9 @@ pub struct Page {
 pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
     if id.starts_with("outage") {
         return outage::page(ctx, id);
+    }
+    if id == "prices" || id.starts_with("price:") {
+        return prices::page(ctx, id);
     }
     let (kind, unit) = match id.split_once(':') {
         Some((k, u)) => (k, Some(u.parse::<usize>().ok()?)),
@@ -138,6 +151,9 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
         ("flood", Some(u)) => b.flood_of(u),
         ("loss", None) => b.loss(&LossView::new(ctx)?),
         ("loss", Some(c)) => b.loss_of(&LossView::new(ctx)?, c),
+        ("transport", None) => transport::page(&b),
+        ("travel", None) => travel::page(&b),
+        ("avalanche", None) => avalanche::page(&b),
         _ => None,
     }?;
     // A law against it that a government without the player gave up.
@@ -160,12 +176,23 @@ pub fn cause(ctx: &Ctx, id: &str) -> Option<Page> {
     Some(page)
 }
 
-/// The pages that start a chain this season: shortage, large outages, floods, disease, losses of the economy, approval.
+/// The pages that start a chain this season: shortage, large outages, floods, disease, losses of the economy, closed transport links, avalanche danger, approval.
 pub fn roots(ctx: &Ctx) -> Vec<Page> {
-    ["shortage", "outage", "flood", "disease", "loss", "approval"]
-        .iter()
-        .filter_map(|id| cause(ctx, id))
-        .collect()
+    [
+        "shortage",
+        "outage",
+        "flood",
+        "disease",
+        "loss",
+        "transport",
+        "avalanche",
+        "approval",
+    ]
+    .iter()
+    // Slow lines alone are no question of the season: snow slows some in every winter.
+    .filter(|id| **id != "transport" || transport::has_closed(ctx))
+    .filter_map(|id| cause(ctx, id))
+    .collect()
 }
 
 /// The id of the page behind a driver or event of the approval, with the window that shows it when
@@ -277,15 +304,40 @@ pub(super) struct LossView<'a> {
     pub losses: &'a Losses,
     /// False: a year of the record, whose output does not change.
     pub active: bool,
+    /// Missing deliveries of a failed firm: `(cell, name of the firm, million EUR)`.
+    pub firms: Vec<(usize, String, f64)>,
+}
+
+/// The season lies in the years of the table of the industries; earlier industries are in no table.
+fn has_structure(ctx: &Ctx) -> Option<bool> {
+    let quarter = &ctx.outcome.turn.economy2.as_ref()?.quarter;
+    let year = economy2::cycle::quarter_index(quarter)?.div_euclid(SEASONS_PER_YEAR as i32);
+    Some(ctx.campaign.economy_structure_year()? <= year)
 }
 
 impl<'a> LossView<'a> {
     fn new(ctx: &Ctx<'a>) -> Option<Self> {
         let model = economy2::model(ctx.campaign.config())?;
+        if !has_structure(ctx)? {
+            return None;
+        }
         let report = ctx.outcome.turn.economy2.as_ref()?;
         let losses = report.losses.as_ref()?;
         let size = losses.total_meur.abs().max(losses.direct_meur);
+        // The firm that failed is the one before the successor of today.
+        let generation = ctx.campaign.state().economy2.as_deref();
+        let firms = losses
+            .firms
+            .iter()
+            .filter(|f| f.1 < model.tables.firms.len())
+            .map(|(cell, firm, x)| {
+                let now = generation.and_then(|s| s.firms.generation.get(*firm).copied());
+                let before = now.unwrap_or(0).saturating_sub(1);
+                (*cell, model.firm_name(*firm, before).0, *x)
+            })
+            .collect();
         (size >= LEAST_LOSS_MEUR).then(|| Self {
+            firms,
             products: &model.tables.products,
             states: model
                 .tables
@@ -311,6 +363,9 @@ const LOSS_FIGURES: [&str; CAUSES] = [
     "figure.loss_water",
     "figure.loss_input",
     "figure.loss_orders",
+    "figure.loss_foreign",
+    "figure.loss_firm",
+    "figure.loss_transport",
 ];
 
 pub(super) struct Builder<'a, 'b> {
@@ -328,6 +383,7 @@ impl Builder<'_, '_> {
             text: t("text"),
             figures: Vec::new(),
             links: Vec::new(),
+            evidence: Vec::new(),
             rest: String::new(),
             needs: Vec::new(),
             units,
@@ -501,7 +557,7 @@ impl Builder<'_, '_> {
                 .ctx
                 .text(key, &[("industry", &industry), ("state", state)]),
             value: self.ctx.text("meur", &[("n", &meur(x))]),
-            share: Some(x / all.max(1e-9)),
+            share: (all > 0.0).then(|| x / all),
             source: Source::Estimated,
             units: Vec::new(),
             open: String::new(),
@@ -516,6 +572,10 @@ impl Builder<'_, '_> {
         let mut page = self.page("loss", &values, Vec::new());
         if l.direct_meur < 0.05 {
             page.text = self.ctx.text("loss.after", &values);
+        }
+        if l.total_meur < 0.0 {
+            let n = meur(-l.total_meur);
+            page.text = self.ctx.text("loss.gain", &[("n", &n)]);
         }
         if !v.active {
             page.text = format!("{} {}", page.text, self.ctx.text("loss.shadow", &[]));
@@ -555,6 +615,7 @@ impl Builder<'_, '_> {
             (FLOOD, "flood", "link.loss_flood"),
             (SHORTAGE, "shortage", "link.loss_shortage"),
             (ELECTRICITY, "outage", "link.loss_outage"),
+            (TRANSPORT, "transport", "link.loss_transport"),
         ] {
             if parts[cause] >= 0.05 && cause_exists(self.ctx, id) {
                 page.links.push(Link {
@@ -576,6 +637,34 @@ impl Builder<'_, '_> {
             } else {
                 rest += x;
             }
+        }
+        for (_, firm, x) in v.firms.iter().filter(|f| f.0 == cell).take(MOST) {
+            page.links.push(Link {
+                id: String::new(),
+                text: self.ctx.text("link.supplier_firm", &[("firm", firm)]),
+                value: self.ctx.text("meur", &[("n", &meur(*x))]),
+                share: Some(x / all.max(1e-9)),
+                source: Source::Estimated,
+                units: Vec::new(),
+                open: String::new(),
+            });
+        }
+        // The products whose imports did not arrive (`foreign.rs`).
+        let imports = v.losses.imports.iter().filter(|i| i.0 == cell);
+        for (_, product, x) in imports.take(MOST) {
+            let Some(code) = v.products.get(*product) else {
+                continue;
+            };
+            let industry = self.ctx.text(&format!("industry.{code}"), &[]);
+            page.links.push(Link {
+                id: String::new(),
+                text: self.ctx.text("link.import", &[("industry", &industry)]),
+                value: self.ctx.text("meur", &[("n", &meur(*x))]),
+                share: Some(x / all.max(1e-9)),
+                source: Source::Estimated,
+                units: Vec::new(),
+                open: String::new(),
+            });
         }
         if rest >= 0.05 {
             page.rest = self.ctx.text("loss_of.others", &[("n", &meur(rest))]);

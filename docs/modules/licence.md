@@ -100,10 +100,14 @@ prints `upstream: no valid licence key`, saves the picture of the licence screen
   and that every line of the two list files parses.
 - `cargo test -p upstream-cli licence`: ids, names, and that `issue` writes a key its public key accepts and a ledger line.
 - `cargo test -p upstream-godot licence` (also with `--features licence-required`): the gate.
-- `frontend/check.sh`, step `licence`: every refusal has a sentence, a text that is no key is refused and not stored, the
-  screen says why and stays.
+- `frontend/check.sh`, step `licence` (not in its fast tier): every refusal has a sentence, a text that is no key is refused
+  and not stored, the screen says why and stays. The step has a `user://` folder of its own, as every step, so a key of the
+  player is neither read nor changed. `language.py check` (step `language_files`) covers the German text of the screen.
 - `scripts/release_test.sh ARCHIVE`: the release stops at the licence screen without a key and plays two seasons with
   one (a key for one day made with the signing key of the machine, not written to the ledger).
+
+`scripts/gate.sh` builds without the feature `licence-required` in every tier, so no gate, check or campaign asks for a key, and
+the save identity compares the game without the licence with main. The two release scripts are not part of the gate.
 
 ## 6. Limits
 

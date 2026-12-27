@@ -47,7 +47,7 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 QUERY = ('[out:json][timeout:600];area["ISO3166-1"="{iso2}"][admin_level=2]->.a;'
          'node(area.a)["power"="generator"]["generator:source"="wind"];out body;')
 PV_URL = "https://zenodo.org/api/records/18152782/files/PV_panels_AT_2023-21.gpkg/content"
-USER_AGENT = "upstream-pipeline/0.1 (reproducible data fetch)"
+USER_AGENT = "generic-data-fetch/0.1"
 NO_UNIT = 0xFFFFFFFF
 
 

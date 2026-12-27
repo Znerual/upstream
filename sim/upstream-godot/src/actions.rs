@@ -55,8 +55,13 @@ use std::sync::Arc;
 
 use upstream_game::{
     Config, CountryState, Decisions, SeasonSummary, TurnResult,
-    data::PolicyKind,
+    data::{PolicyKind, ProjectDef},
+    economy2::{
+        self,
+        work_costs::{self, WorkPrice, WorkPrices},
+    },
     groups::ApprovalChange,
+    modes::EconomyModel,
     opposition::{self, Ask, Motion},
     policy::{self, SimInputs},
     policy_text,
@@ -490,6 +495,27 @@ pub struct Quote {
     pub effect: String,
     /// Things that do not forbid the action but matter.
     pub warnings: Vec<String>,
+    /// How the prices moved since 2020; `None` where the costs keep them.
+    pub price: Option<PriceNote>,
+}
+
+/// The cost of an order against the prices of 2020 (`upstream_game::economy2::work_costs`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PriceNote {
+    /// Cost of building at the prices of 2020, million EUR.
+    pub base_meur: f64,
+    /// Levels of the cost of building and of running it, 1 at the prices of 2020.
+    pub building: f64,
+    pub running: f64,
+    /// Page that explains it (`explain::causes`).
+    pub page: String,
+}
+
+/// Operation and maintenance (at the level `maintenance`, 0 to 1) of a work that costs `base` million EUR at the prices of 2020,
+/// million EUR a year.
+fn running_meur_year(def: &ProjectDef, base: f64, price: WorkPrice, maintenance: f64) -> f64 {
+    base * (def.opex_frac_year * price.operation
+        + def.upkeep_frac_year * price.maintenance * maintenance)
 }
 
 /// What a finished project is, to apply it to the simulation.
@@ -703,6 +729,7 @@ pub fn centroids_km(unit: &[u16], width: usize, cell_m: f64, units: usize) -> Ve
 /// are the whole country and the national figures take the package's own people (`k = 1`).
 pub const COUNTRY_COVER: f64 = 0.9;
 
+#[derive(Clone)]
 pub struct Campaign {
     cfg: Config,
     params: ActionParams,
@@ -795,6 +822,10 @@ pub struct Campaign {
     /// What the zoning laws have done: growth kept out of the flood zones, people moved, the
     /// abstraction of the intakes (`actions/zoning.rs`).
     zoning: zoning::ZoningState,
+    /// A copy for a trial run (`actions/trial.rs`): it cannot lose, and tells the player nothing.
+    trial: bool,
+    /// Why the run goes without the economic model that it asked for.
+    economy_missing: Option<economy2::Missing>,
 }
 
 impl Campaign {
@@ -1007,8 +1038,11 @@ impl Campaign {
             weather_normals: None,
             population_zones: Vec::new(),
             zoning: zoning::ZoningState::default(),
+            trial: false,
+            economy_missing: None,
         };
         let mut campaign = campaign;
+        campaign.run.state.setup.economy = campaign.economy_model();
         // Before a save can put offsets into the record days (`ClimateGame::restore_offsets`).
         campaign.weather_normals(&game);
         campaign.init_flood_land(&mut game);
@@ -1044,14 +1078,15 @@ impl Campaign {
             region,
             seed,
             plain,
+            EconomyModel::default(),
             None,
             progress,
         )
     }
 
     /// [`Campaign::load_with_progress`] that starts in another year of the record and runs on
-    /// another emissions path (`(None, None)`: the first year, the path of the package); the
-    /// mode of the run is set by [`Campaign::load_run`]. With `saved` the campaign of a save:
+    /// another emissions path (`(None, None)`: the first year, the path of the package), with or
+    /// without the economic model; the mode of the run is set by [`Campaign::load_run`]. With `saved` the campaign of a save:
     /// everything is read and built the same way but not simulated, then the saved state is put
     /// in.
     #[allow(clippy::too_many_arguments)]
@@ -1061,6 +1096,7 @@ impl Campaign {
         region: &str,
         seed: u64,
         (start, baseline): (Option<crate::start::StartAt>, Option<&str>),
+        economy: EconomyModel,
         saved: Option<crate::save::SavedCampaign>,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
@@ -1080,9 +1116,22 @@ impl Campaign {
         if let Some(s) = other_start {
             cfg.country.country.start_year = s.year;
         }
-        // The economic model runs only where the region enables it and the package has its tables.
-        if let Some(e) = cfg.economy2.as_mut() {
-            e.attach(package_dir)?;
+        // The economic model runs where the region enables it, the run wants it and the package has its tables. A new run goes
+        // on without tables that cannot be read; a save made with the model does not lose it that way.
+        let economy_missing = match cfg.economy2.as_mut().filter(|_| economy.is_on()) {
+            None => None,
+            Some(e) => match e.attach(package_dir) {
+                Ok(missing) => missing,
+                Err(error) if saved.is_some() => return Err(error),
+                Err(error) => {
+                    eprintln!("upstream: {error}; the game runs without the economic model");
+                    Some(economy2::Missing::Unreadable)
+                }
+            },
+        };
+        // The share market runs only on the economic model.
+        if let Some(m) = cfg.market.as_mut() {
+            m.attach(cfg.economy2.as_ref());
         }
         // The people after the last demand table follow the region's projection.
         let population_zones =
@@ -1146,6 +1195,7 @@ impl Campaign {
             progress,
         )?;
         campaign.population_zones = population_zones.unwrap_or_default();
+        campaign.economy_missing = economy_missing;
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
             let transfers = crate::water::Transfer::parse_table(&text, units)?;
@@ -1223,6 +1273,11 @@ impl Campaign {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);
         }
+        let avalanches =
+            crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
+        (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
+        game.avalanche_damage = avalanches.damage;
+        game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         if let Some(climate) = game.climate.as_mut() {
@@ -1887,7 +1942,9 @@ impl Campaign {
         }
         order.units = self.retention_priced(action, order.units);
         let def = self.cfg.project(&order.project).ok_or("project missing")?;
-        let capex = projects::capex_meur(def, order.units, order.length_km);
+        let base = projects::capex_meur(def, order.units, order.length_km);
+        let price = self.work_price(&def.id);
+        let capex = base * price.building;
         if let (Some(last), true) = (self.last.as_ref(), capex > 0.0) {
             let revenue = (last.turn.budget.tax_revenue + last.turn.budget.tariff_revenue) * 4.0;
             let limit = self.cfg.rules.budget.debt_limit_years_revenue * revenue;
@@ -1904,7 +1961,8 @@ impl Campaign {
         Ok(Quote {
             capex_meur: capex,
             build_seasons: def.build_seasons.max(1),
-            running_meur_year: capex * (def.opex_frac_year + def.upkeep_frac_year),
+            running_meur_year: running_meur_year(def, base, price, 1.0),
+            price: self.price_note(def, base, price),
             length_km,
             effect,
             warnings,
@@ -2100,6 +2158,7 @@ impl Campaign {
                         _ => 0.0,
                     };
                     projects::capex_meur(d, o.units, if d.per_100km { len } else { o.length_km })
+                        * self.work_price(&d.id).building
                 });
             v.push(ProjectView {
                 uid: 0,
@@ -2120,10 +2179,9 @@ impl Campaign {
             let Some(meta) = self.meta.get(&p.uid) else {
                 continue;
             };
-            let capex = self
-                .cfg
-                .project(&p.def)
-                .map_or(0.0, |d| projects::capex_meur(d, p.units, p.length_km));
+            let capex = self.cfg.project(&p.def).map_or(0.0, |d| {
+                projects::capex_meur(d, p.units, p.length_km) * self.work_price(&d.id).building
+            });
             let (building, left) = match p.phase {
                 ProjectPhase::Building { seasons_left } => (true, seasons_left),
                 ProjectPhase::Operating => (false, 0),
@@ -2141,6 +2199,29 @@ impl Campaign {
             });
         }
         v
+    }
+
+    /// Cost of a kind of work this season against the prices of 2020.
+    pub(crate) fn work_price(&self, project: &str) -> WorkPrice {
+        work_costs::work_price(&self.cfg, &self.state, project)
+    }
+
+    fn price_note(&self, def: &ProjectDef, base: f64, price: WorkPrice) -> Option<PriceNote> {
+        WorkPrices::new(&self.cfg, &self.state)?;
+        let running = running_meur_year(def, base, WorkPrice::BASE, 1.0);
+        Some(PriceNote {
+            base_meur: base,
+            building: price.building,
+            running: if running > 0.0 {
+                running_meur_year(def, base, price, 1.0) / running
+            } else {
+                1.0
+            },
+            page: format!(
+                "price:{}",
+                self.cfg.projects.iter().position(|d| d.id == def.id)?
+            ),
+        })
     }
 
     // ----- research ----------------------------------------------------------------------
@@ -2845,6 +2926,7 @@ impl Campaign {
         self.prepare(game)?;
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
+        self.watch_snow(game);
         let mut report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
@@ -2895,7 +2977,7 @@ impl Campaign {
         }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
         let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
-        if self.owners.has_foreign() {
+        if self.owners.has_foreign() && !self.trial {
             supply.sectors = SupplyReport::from_allocations(
                 &self.own_allocations(&report.allocations),
                 &self.model,
@@ -2936,6 +3018,10 @@ impl Campaign {
         // River ice jams, debris flows and avalanches that hit the supply works of the season.
         let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
         summary.costs.hazards = self.hazard_damage(&report, &connected);
+        summary.transport = self.transport_triggers(game, &report);
+        if economy2::model(&self.cfg).is_some_and(|m| m.passengers.is_some()) {
+            summary.line_warming_k = game.line_warming_k(report.year);
+        }
         // The harvest year of the food system: after the autumn, when the fields of the year are
         // harvested (`upstream_game::food`).
         if self.cfg.food.is_some() && date.season() == Season::Autumn {
@@ -2952,7 +3038,8 @@ impl Campaign {
         decisions.no_loss = self.run.state.no_loss();
         // Development lever: automated runs through decades without decisions stay in office and
         // go on after a loss.
-        decisions.keep_office = std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some();
+        decisions.keep_office =
+            self.trial || std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some();
         let keep_office = decisions.keep_office;
         let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
         decisions.pledge = climate_pledge;
@@ -3007,6 +3094,15 @@ impl Campaign {
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
         messages.extend(self.outage_messages(&turn.outages));
+        messages.extend(self.transport_message(turn.economy2.as_ref()));
+        messages.extend(self.travel_message(turn.economy2.as_ref()));
+        let danger = report.avalanches.as_ref();
+        if let Some(text) = danger.and_then(|a| a.message(&game.avalanche_facts.names)) {
+            messages.push(Message {
+                kind: "avalanche".into(),
+                text,
+            });
+        }
         messages.extend(removed.iter().map(|(_, action, operating)| Message {
             kind: "finished".into(),
             text: if *operating {
@@ -3030,7 +3126,7 @@ impl Campaign {
             }
         }
         self.finish_research(game, &mut messages);
-        let fired: Vec<String> = turn
+        let mut fired: Vec<String> = turn
             .events
             .iter()
             .filter_map(|e| match e {
@@ -3038,9 +3134,13 @@ impl Campaign {
                 _ => None,
             })
             .collect();
+        let output = turn.economy.gdp_meur_year / 4.0;
+        fired.extend(self.closure_news(turn.economy2.as_ref(), output));
+        fired.extend(self.opening_news(turn.economy2.as_ref(), date));
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
+        let playing = self.run.state.phase == upstream_game::modes::Phase::Playing;
         self.record_season(game, date, &mut turn, &summary, &new_uids);
         if self.state.status == GameStatus::Completed {
             messages.push(Message {
@@ -3049,7 +3149,9 @@ impl Campaign {
             });
         }
         self.reserve_prev_m3 = capital.reserve_m3;
-        self.publish_facts(game);
+        if !self.trial {
+            self.publish_facts(game);
+        }
         self.last = Some(SeasonOutcome {
             year: date.season_year(),
             season: date.season(),
@@ -3062,7 +3164,12 @@ impl Campaign {
             safe_share,
             summary,
         });
-        self.ask_advisors(game);
+        if !self.trial {
+            if playing {
+                self.compare_trials(game);
+            }
+            self.ask_advisors(game);
+        }
         Ok(self.last.as_ref().expect("just set"))
     }
 
@@ -3440,8 +3547,10 @@ impl Campaign {
             });
         }
         // Shortages and their causes.
+        let requested = supply.sectors.iter().map(|s| s.requested_m3).sum();
+        let rounding = upstream_game::summary::rounding_m3(requested);
         for s in &supply.sectors {
-            if s.reliability() < 0.99 && s.requested_m3 > 0.0 {
+            if s.reliability() < 0.99 && s.requested_m3 > rounding {
                 let why = s
                     .reasons
                     .first()
@@ -3824,9 +3933,7 @@ impl Campaign {
             | Action::BufferStrip { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
-        let p = self.run_preview(game, (with, extra), without, &action.label())?;
-        self.remember_preview(Self::action_key(action), &p);
-        Ok(p)
+        self.run_preview(game, (with, extra), without, &action.label())
     }
 
     /// Preview of a law: the policy at `level`/`choice` in force from the next season, against
@@ -3885,7 +3992,9 @@ impl Campaign {
             .filter_map(|id| {
                 let t = types.get(&id)?;
                 let f = self.params.station_cost_factor(&id)?;
-                let c = self.cfg.project("monitoring")?.capex_meur_per_unit * f;
+                let c = self.cfg.project("monitoring")?.capex_meur_per_unit
+                    * f
+                    * self.work_price("monitoring").building;
                 Some((id, t.name.clone(), c, !t.wide_area))
             })
             .collect()
@@ -4054,7 +4163,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "hazard",
             format!(
-                "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR.",
+                "Damage to the water supply works of unit {unit} (cause: {}); repairs cost {repair_meur:.1} million EUR.",
                 kind.replace('_', " ")
             ),
         ),
@@ -4149,7 +4258,7 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "flood",
             format!(
-                "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs.",
+                "Flood at unit {unit}: {} overtopped the protection. {}",
                 {
                     let cap = cfg.rules.flood.max_shown_return_years;
                     if return_years.is_finite() && *return_years <= cap {
@@ -4157,7 +4266,8 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
                     } else {
                         format!("a flood beyond the record (more than {cap:.0} years)")
                     }
-                }
+                },
+                flood_text::damage(*damage_meur, *fund_meur)
             ),
         ),
         Event::DayZero => (
@@ -4361,6 +4471,7 @@ mod flood_land_tests;
 pub mod flood_maps;
 #[cfg(test)]
 mod flood_maps_tests;
+mod flood_text;
 pub mod hazards;
 mod health;
 pub mod land_levers;
@@ -4368,6 +4479,8 @@ pub mod land_levers;
 mod land_levers_tests;
 #[cfg(test)]
 mod landscape_tests;
+#[cfg(test)]
+mod language_tests;
 #[cfg(test)]
 mod levers_tests;
 pub mod news;
@@ -4396,18 +4509,27 @@ mod run_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]
+mod sediment_tests;
+#[cfg(test)]
 mod subdaily_tests;
 #[cfg(test)]
 mod tap_water_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+mod transport;
+mod transport_news;
+mod travel_news;
+pub(crate) use transport::{closure_word, slow_word};
+pub mod trial;
+#[cfg(test)]
+mod trial_tests;
 mod weather;
 pub mod zoning;
 #[cfg(test)]
 mod zoning_tests;
 
 /// What a station measures, in the player's words.
-fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
+pub(crate) fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
     use upstream_sim::observe::stations::Measurand as M;
     match m {
         M::Precipitation => "rain and snowfall",
@@ -4431,6 +4553,11 @@ fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static st
 }
 
 // `history` and `preview_base` are caches of the preview; `Game::facts` is published again after a restore.
+/// The saved campaign holds a state of the economic model.
+pub(crate) fn saved_economy(saved: &<Campaign as upstream_sim::snapshot::Snapshot>::Owned) -> bool {
+    saved.state.economy2.is_some()
+}
+
 upstream_sim::snapshot! { Campaign {
     saved {
         model: WaterModel,
@@ -4474,5 +4601,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones, power, outages }
+    runtime { history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing }
 } }

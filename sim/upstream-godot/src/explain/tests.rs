@@ -124,6 +124,9 @@ fn every_key_of_the_code_is_in_the_table() {
     let code = [
         include_str!("causes.rs"),
         include_str!("causes/outage.rs"),
+        include_str!("causes/prices.rs"),
+        include_str!("causes/transport.rs"),
+        include_str!("causes/travel.rs"),
         include_str!("balance.rs"),
         include_str!("fog.rs"),
         include_str!("mod.rs"),
@@ -133,8 +136,22 @@ fn every_key_of_the_code_is_in_the_table() {
     for literal in code.split('"').skip(1).step_by(2) {
         let group = literal.split('.').next().unwrap_or("");
         if ![
-            "need", "act", "figure", "link", "why", "term", "usual", "source", "balance", "outage",
-            "limit", "origin",
+            "need",
+            "act",
+            "figure",
+            "link",
+            "why",
+            "term",
+            "usual",
+            "source",
+            "balance",
+            "outage",
+            "limit",
+            "origin",
+            "transport",
+            "travel",
+            "avalanche",
+            "evidence",
         ]
         .contains(&group)
             || literal.split('.').count() != 2
@@ -529,14 +546,16 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
         direct_meur: 40.0,
         total_meur: 52.0,
         parts: vec![
-            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0],
-            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0],
-            [0.0; 6],
-            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-            [0.0; 6],
-            [0.0; 6],
+            [0.0, 0.0, 0.0, 0.0, 0.0, -3.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 14.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0; shock::CAUSES],
+            [40.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0],
+            [0.0; shock::CAUSES],
         ],
         links: [((1, 3), 13.0), ((1, 0), 1.0)].into(),
+        imports: [((4, 0), 6.0)].into(),
+        ..shock::Loss::default()
     };
     let losses = Losses::new(&loss, 1.0).unwrap();
     let view = |active| causes::LossView {
@@ -544,6 +563,7 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
         states: vec!["West", "East"],
         losses: &losses,
         active,
+        firms: vec![(1, "Papier AG".into(), 9.0)],
     };
     let b = |id| causes::Builder { ctx: &ctx, id };
     let page = b("loss").loss(&view(true)).unwrap();
@@ -557,6 +577,23 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     assert_eq!(printers.figures.len(), 1);
     assert_eq!(printers.links[0].id, "loss:3");
     assert!(printers.links[0].text.contains("Paper and cardboard, East"));
+    // A failed firm among the suppliers is named.
+    assert!(printers.links.iter().any(|l| l.text.contains("Papier AG")));
+    // Missing imports name their product.
+    let shops = b("loss:4").loss_of(&view(true), 4).unwrap();
+    let link = shops
+        .links
+        .iter()
+        .find(|l| l.text.starts_with("No imports of: "));
+    let link = link.expect("the product of the missing imports");
+    assert_eq!(link.text, "No imports of: Paper and cardboard");
+    assert!(link.id.is_empty() && link.value.contains("6.0"));
+    assert!(
+        printers
+            .links
+            .iter()
+            .all(|l| !l.text.starts_with("No imports"))
+    );
     let gain = b("loss:0").loss_of(&view(true), 0).unwrap();
     assert!(gain.text.contains("3.0") && gain.links.is_empty());
     assert!(b("loss:5").loss_of(&view(true), 5).is_none());
@@ -569,4 +606,305 @@ fn a_loss_of_the_economy_names_the_supplier_that_failed() {
     }
     // Without the economic model there is no page.
     assert!(cause(&ctx, "loss").is_none() && cause(&ctx, "loss:1").is_none());
+}
+
+/// Closed lines: the costliest first, the parts of the cost, and what is still closed.
+#[test]
+fn closed_lines_have_a_page_with_their_cost_and_days() {
+    use upstream_game::economy2::transport::{
+        closures::Cause,
+        effect::{SlowedLink, TransportReport},
+        graph::Mode,
+        view::{ClosureView, LinkView, PlaceView},
+    };
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let place = |name| PlaceView {
+        id: name,
+        name,
+        lon: 0.0,
+        lat: 0.0,
+    };
+    let line = |id, mode, cause, days_left, extra_meur| LinkView {
+        id,
+        mode,
+        from: place("West"),
+        to: place("East"),
+        km: 50.0,
+        abroad: false,
+        snow: true,
+        kt_year: None,
+        slowed: Vec::new(),
+        blocked: Vec::new(),
+        closures: vec![ClosureView {
+            cause,
+            days: 2.4 + days_left,
+            days_now: 2.4,
+            days_left,
+            kt: None,
+            extra_meur,
+        }],
+    };
+    let mut links = vec![
+        line("a", Mode::Road, Cause::Snow, 0.0, 0.2),
+        line("b", Mode::Rail, Cause::DebrisFlow, 9.0, 4.0),
+    ];
+    let report = TransportReport {
+        extra_meur: 4.2,
+        ..TransportReport::default()
+    };
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "transport",
+    };
+    let table = include_str!("../../../../regions/common/transport.toml");
+    let rules = upstream_game::economy2::transport::rules::parse(table).unwrap();
+    let show = |links: &[LinkView], active| {
+        b.transport(&causes::transport::TransportView {
+            links: links.to_vec(),
+            report: &report,
+            lost: 7.0,
+            active,
+            rules: Some(&rules),
+        })
+    };
+    let page = show(&links, true).unwrap();
+    assert!(page.text.contains('2') && page.text.contains("7.0"));
+    assert_eq!(
+        page.links[0].text,
+        "Railway between West and East, cause: debris flow"
+    );
+    assert_eq!(page.links[0].value, "Days: 3, still closed");
+    assert_eq!(page.links[1].value, "Days: 3");
+    assert_eq!(page.figures.len(), 2);
+    assert!(page.figures[1].value.contains("2.8"));
+    assert!(show(&links, false).unwrap().text.len() > page.text.len());
+    let first = links[0].clone();
+    links.extend((0..8).map(|_| first.clone()));
+    assert!(show(&links, true).unwrap().rest.contains('4'));
+    assert!(show(&[], true).is_none());
+    // Slow lines: a figure for each kind, which add up to their part of the loss.
+    let slowed = |cause, extra_meur| SlowedLink {
+        link: 0,
+        cause,
+        days: 2.0,
+        speed: 0.9,
+        capacity: 0.9,
+        extra_meur,
+    };
+    links.truncate(2);
+    links[0].slowed = vec![slowed(Cause::Snow, 3.0)];
+    links[1].slowed = vec![slowed(Cause::Heat, 1.0)];
+    let slow = TransportReport {
+        extra_meur: 4.0,
+        delay_meur: 2.0,
+        ..TransportReport::default()
+    };
+    let page = b.transport(&causes::transport::TransportView {
+        links: links.clone(),
+        report: &slow,
+        lost: 7.0,
+        active: true,
+        rules: None,
+    });
+    let page = page.unwrap();
+    assert!(page.text.contains("5.0"));
+    let values: Vec<&str> = page.figures.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(values.len(), 4);
+    assert!(values[2].contains("1.5") && values[3].contains("0.5"));
+    // Snow that slows a line or blocks it for hours is no closure, and the page says what its rules rest on.
+    let mut slow = line("c", Mode::Rail, Cause::Snow, 0.0, 0.1);
+    slow.blocked = std::mem::take(&mut slow.closures);
+    slow.slowed.push(SlowedLink {
+        link: 0,
+        cause: Cause::Snow,
+        days: 11.2,
+        speed: 0.94,
+        capacity: 0.9,
+        extra_meur: 0.3,
+    });
+    let page = show(&[slow], true).unwrap();
+    assert!(page.text.starts_with("No line was closed") && page.text.contains("some hours"));
+    assert_eq!(page.links.len(), 1);
+    assert!(page.links[0].text.ends_with("cause: snow"));
+    assert_eq!(page.links[0].value, "Days: 12, speed 94 %, capacity 90 %");
+    let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
+    let trains = "measured on freight trains in Finland";
+    assert_eq!(evidence, ["estimated", trains, "estimated"]);
+    assert!(page.evidence[2].0.contains("15 cm"));
+    // Without the links in the game there is no page.
+    assert!(cause(&ctx, "transport").is_none());
+}
+
+/// The travel against a year ago: the largest cause first, parts with their sign, and what the rules rest on.
+#[test]
+fn the_travel_of_a_year_has_a_page_with_its_causes() {
+    use upstream_game::economy2::passengers::{rules, view::Change};
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "travel",
+    };
+    let rules = rules::parse(include_str!("../../../../regions/common/passengers.toml")).unwrap();
+    let change = Change {
+        now: [22.0, 3.2, 3.0],
+        before: [21.8, 3.3, 3.0],
+        income: [0.3, 0.02, 0.01],
+        prices: [-0.1, -0.12, -0.01],
+        ..Change::default()
+    };
+    let page = b.travel(&change, &rules);
+    assert!(page.text.contains("28.2") && page.text.contains("+0.4 %"));
+    // Known failures of the model stand on the page.
+    assert!(page.text.contains("18 %") && page.text.contains("21 %"));
+    assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
+    assert_eq!(page.links.len(), 5);
+    assert_eq!(
+        page.links[0].text,
+        "Income: car +300, railway +20, other +10"
+    );
+    assert_eq!(page.links[0].value, "+330 million km");
+    assert_eq!(page.links[0].share, Some(1.0));
+    assert!(page.links[1].share.unwrap() < -0.6);
+    let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
+    assert_eq!(
+        evidence[..3],
+        ["set for the game", "estimated", "from the literature"]
+    );
+    // Without the coupling there is no page.
+    assert!(cause(&ctx, "travel").is_none());
+}
+
+/// A season with danger level 4: the day with most regions at it, the reasons, and that it is no official bulletin.
+#[test]
+fn a_level_4_day_says_what_stands_behind_it() {
+    use crate::avalanche_game::SeasonDanger;
+    let (c, mut g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let names: Vec<String> = (0..9).map(|r| format!("Region {r}")).collect();
+    // Packed: problem 1 (new snow), band, aspect, then snowfall of one and three days in tenths of a mm.
+    let reason = |snow: i16| [1, 2, 0, 50, 10 * snow, 0, 0, 0, 0, 0, 0];
+    let mut danger = SeasonDanger {
+        start: Some(crate::calendar::Date::new(2030, 12, 1)),
+        levels: vec![vec![3; 9]; 40],
+        reasons: vec![(0..9).map(|r| reason(20 + r)).collect(); 40],
+        ..SeasonDanger::default()
+    };
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "avalanche",
+    };
+    assert!(b.avalanche(&danger, &names).is_none(), "no level 4");
+    danger.levels[10][1] = 4;
+    danger.levels[20] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
+    danger.levels[21] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
+    let page = b.avalanche(&danger, &names).unwrap();
+    assert!(page.text.contains("2030-12-21") && page.text.contains("8 of 9"));
+    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(page.text.contains("closes no road") && !page.text.contains("snow model"));
+    assert_eq!(page.figures[0].value, "3");
+    // Most new snow first.
+    assert_eq!(page.links.len(), 6);
+    assert_eq!(page.links[0].text, "Region 7");
+    assert!(page.links[0].value.contains("27 mm"));
+    assert_eq!(page.links[0].open, "danger:7:20");
+    assert!(page.rest.contains('2'));
+    // Without the model there is no page.
+    assert!(cause(&ctx, "avalanche").is_none());
+    // With the switch `release` avalanches close lines, and the page no longer says that nothing does.
+    g.avalanche_release = Some(crate::game::tests::avalanche_release());
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let b = causes::Builder {
+        ctx: &ctx,
+        id: "avalanche",
+    };
+    let page = b.avalanche(&danger, &names).unwrap();
+    assert!(
+        page.text
+            .contains("avalanches of the same snow model can close roads")
+    );
+    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(!page.text.contains("closes no road"));
+    // With the switch `damage` avalanches damage works from level 3 on, with or without closures.
+    g.avalanche_damage = Some(crate::game::tests::avalanche_damage());
+    let rule = include_str!("../../../../regions/common/avalanche.toml");
+    assert!(rule.contains("least_level = 3"));
+    for release in [true, false] {
+        if !release {
+            g.avalanche_release = None;
+        }
+        let ctx = Ctx::new(&c, &g).unwrap();
+        let b = causes::Builder {
+            ctx: &ctx,
+            id: "avalanche",
+        };
+        let text = b.avalanche(&danger, &names).unwrap().text;
+        assert!(text.contains("From level 3 on") && text.contains("56 %"));
+        assert!(!text.contains("causes no damage") && !text.contains("rules of its own"));
+        assert_eq!(text.contains("closes no road"), !release);
+        assert_eq!(text.contains("same snow model can close"), release);
+    }
+}
+
+/// Why a work costs more than at the prices of 2020: its parts, then the wages behind them, with the level of earlier years.
+#[test]
+fn the_price_of_a_work_leads_to_the_wages() {
+    use upstream_game::economy2::{
+        costs::{CostYear, WaterCosts},
+        work_costs::WorkPrices,
+    };
+    let (c, g) = dry(2);
+    let ctx = Ctx::new(&c, &g).unwrap();
+    let cfg = c.config();
+    let find = |id: &str| cfg.projects.iter().position(|p| p.id == id).unwrap();
+    let k = find("treatment_plant");
+    let years = [2028, 2030, 2040].map(|year| CostYear {
+        year,
+        building: 1.0 + f64::from(year - 2028) / 100.0,
+        operation: 1.0,
+    });
+    let view = causes::prices::PriceView {
+        prices: WorkPrices {
+            rules: &cfg.economy2.as_ref().unwrap().rules.work_costs,
+            now: WaterCosts {
+                labour: 1.3,
+                construction: 1.2,
+                materials: 0.9,
+                operation: 1.1,
+                offices: 1.2,
+            },
+            electricity: 1.5,
+        },
+        works: vec![(k, &cfg.projects[k])],
+        trend: 1.25,
+        years: &years,
+    };
+    let b = |id| causes::Builder { ctx: &ctx, id };
+    let all = b("prices").prices(&view);
+    let values: Vec<_> = all.figures.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(
+        values,
+        ["+30 %", "+20 %", "-10 %", "+50 %", "+10 %", "+2 %", "+12 %"]
+    );
+    assert_eq!(all.links[2].id, format!("price:{k}"));
+    // Productivity raised the building price, the swing of the prices took a part back.
+    assert!(all.links[0].share > Some(0.5) && all.links[1].share < Some(0.0));
+    let plant = b("price").price_of(&view, &cfg.projects[k]);
+    assert!(plant.title.contains("treatment plant"));
+    // Half building work, half machines; electricity is 15 % of the operation, 5 of 8 % of the running cost.
+    assert_eq!(plant.figures[0].value, "+5 %");
+    assert_eq!(plant.figures[1].value, "+14 %");
+    let values: Vec<_> = plant.links.iter().map(|l| l.value.as_str()).collect();
+    assert_eq!(values, ["+20 %", "-10 %", "+10 %", "+50 %"]);
+    assert_eq!(plant.links[0].id, "prices");
+    assert_eq!(plant.links[3].open, "window:energy");
+    for page in [&all, &plant] {
+        for t in texts(page) {
+            assert!(!t.is_empty() || page.rest.is_empty());
+            assert!(!t.contains(['{', '}', '[', ']']), "{t}");
+        }
+    }
+    // Without the model a work costs what the table says.
+    assert!(cause(&ctx, "prices").is_none() && cause(&ctx, "price:0").is_none());
 }

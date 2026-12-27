@@ -63,12 +63,14 @@ scripts (group `exp`). `--threads N` sets the thread budget of the pipeline step
 
 `pipeline/raw_sources.toml` lists every folder of `data/raw/` with how a fresh machine obtains it, its licence and the
 consumers; `uv run --project pipeline python -I pipeline/raw_fetch.py --list` prints it, `--check` compares a data folder
-with it. Four ways:
+with it. Five ways:
 
 - **Build steps** download their own inputs when they run: eHYD gauges, SPARTACUS, ERA5-Land, RGI 7, the Austrian glacier
   inventories, CORINE, HILDA+, WorldCover, GLHYMPS, UTrack, HydroWASTE, OSM, Eurostat, population (GHSL, Statistik
   Austria), INVEKOS, GLWD v2, CMIP6 (Pangeo), EURO-CORDEX (ESGF), RCMIP and PRIMAP-hist, and for the country Copernicus
   GLO-90, HYRAS-DE, GKD Bayern, GeoNames and GHSL built-up.
+- **Economic model**: the folders `economy-*` come from `pipeline/economy_download.py` (standalone, about 1.5 GB). Without `economy-eurostat` the
+  country package is built without the tables of the model, says so, and the game runs without it.
 - **`pipeline/raw_fetch.py`** (step `downloads`): the EEA Industrial Reporting v16 tables (Zenodo copy), the geology map of Austria (GeoSphere), Global Dam Watch, HydroLAKES,
   GLOBathy, Natural Earth, the hydropower plant lists (JRC, OPSD, WRI), the NGP 2021 river layers (Umweltbundesamt), the river biology and
   chemistry of Upper Austria and Carinthia (validation), and

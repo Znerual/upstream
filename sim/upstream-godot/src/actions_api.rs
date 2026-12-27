@@ -35,6 +35,8 @@ pub(crate) struct UpstreamActions {
     pub(crate) setup: upstream_game::modes::RunSetup,
     /// Saving and the save the campaign came from (`save_api.rs`).
     pub(crate) saves: crate::save_api::Saves,
+    /// The preview of a work with and without it (`trial_api.rs`).
+    pub(crate) trials: crate::trial_api::Trials,
     base: Base<RefCounted>,
 }
 
@@ -127,7 +129,7 @@ fn unit_arg(d: &VarDictionary, key: &str, units: usize) -> Result<usize, String>
 }
 
 /// Builds an [`Action`] from the kind string and the parameter dictionary.
-fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, String> {
+pub(crate) fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, String> {
     Ok(match kind {
         "reservoir" => Action::Reservoir {
             unit: unit_arg(d, "unit", units)?,
@@ -299,6 +301,7 @@ impl UpstreamActions {
                 let Some(campaign) = loaded.campaign else {
                     return g("the load has no campaign");
                 };
+                self.trials.stop();
                 let mut s = sim.clone();
                 {
                     let mut b = s.bind_mut();
@@ -569,6 +572,8 @@ impl UpstreamActions {
     /// `last_error()` says why.
     #[func]
     fn advance_season(&mut self) -> bool {
+        // The season has the processor for itself, and what a preview still computes is about a state that is gone.
+        self.trials.stop();
         let Some(result) = self.with(|c, game| c.advance(game).map(|o| o.report.clone())) else {
             self.error = "not loaded".into();
             return false;
@@ -742,7 +747,9 @@ impl UpstreamActions {
     // ----- build actions ------------------------------------------------------------------
 
     /// Cost, time and validity of an action. `{"ok": true, capex_meur, build_seasons,
-    /// running_meur_year, length_km, effect, warnings}` or `{"ok": false, "error"}`.
+    /// running_meur_year, length_km, effect, warnings}`, after the record with the economic model also
+    /// `price` (`base_meur` at the prices of 2020, `building` and `running` in percent against them,
+    /// `page` of the explanation), or `{"ok": false, "error"}`.
     #[func]
     fn quote(&mut self, kind: GString, params: VarDictionary) -> VarDictionary {
         let kind = kind.to_string();
@@ -763,6 +770,14 @@ impl UpstreamActions {
                     d.set("effect", &g(&q.effect));
                     let w: VarArray = q.warnings.iter().map(|x| g(x).to_variant()).collect();
                     d.set("warnings", &w);
+                    if let Some(p) = &q.price {
+                        let mut x = VarDictionary::new();
+                        x.set("base_meur", p.base_meur);
+                        x.set("building", 100.0 * (p.building - 1.0));
+                        x.set("running", 100.0 * (p.running - 1.0));
+                        x.set("page", &g(&p.page));
+                        d.set("price", &x);
+                    }
                     d
                 }
                 Err(e) => error_dict(&e),
@@ -774,9 +789,15 @@ impl UpstreamActions {
     #[func]
     fn plan(&mut self, kind: GString, params: VarDictionary) -> GString {
         let kind = kind.to_string();
+        let expected = self.expected(&kind, &params);
         let r = self.with(|c, game| {
             let action = action_of(&kind, &params, c.units())?;
-            c.plan(game, action).map(|_| ())
+            c.plan(game, action.clone())?;
+            // What the preview of this very work expected, for the debrief.
+            if let Some(p) = expected {
+                c.expect(&action, p);
+            }
+            Ok::<(), String>(())
         });
         match r {
             Some(Ok(())) => GString::new(),

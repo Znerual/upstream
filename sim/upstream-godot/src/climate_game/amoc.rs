@@ -96,7 +96,7 @@ pub struct AmocState {
     /// The collapse chosen, if any.
     pub(super) collapse: Option<Collapse>,
     /// Loss already in the record days of the package: first index, end index, share.
-    applied: Vec<(usize, usize, f64)>,
+    pub(super) applied: Vec<(usize, usize, f64)>,
     /// Messages told so far: 1 the decline has begun, 2 half of it has passed, 3 it is over.
     told: u8,
 }
@@ -186,7 +186,7 @@ impl ClimateGame {
             return;
         };
         let extra = self.amoc_extra(first.season_year(), self.warming_offset_k);
-        if extra == 0.0 {
+        if extra == 0.0 || self.lent_years.is_some() {
             return;
         }
         let end = end_exclusive.min(self.record_end.next_day());

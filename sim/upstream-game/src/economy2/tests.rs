@@ -10,7 +10,8 @@ use super::price_fit;
 use super::prices::{self, Costs, Drivers, PriceState, Prices};
 use super::rules::TrendSource;
 use super::shock::{
-    Baseline, Disturbance, ELECTRICITY, FLOOD, INPUT, ORDERS, Outage, SHORTAGE, WATER, WEEKS,
+    Baseline, Disturbance, ELECTRICITY, FLOOD, FOREIGN, INPUT, ORDERS, Outage, SHORTAGE, WATER,
+    WEEKS,
 };
 use super::split::{self, National, Regions, SplitSettings};
 use super::tables::{NamedFirm, Ratios, StateInfo};
@@ -144,6 +145,8 @@ fn tables() -> Tables {
         partners: Default::default(),
         world: Vec::new(),
         builders: vec![("Alpha Bau AG".into(), 3.0), ("Beta Bau GmbH".into(), 1.0)],
+        foreign: None,
+        sizes: Vec::new(),
         states: ["West", "Mid", "East"]
             .iter()
             .enumerate()
@@ -171,7 +174,7 @@ fn tables() -> Tables {
     }
 }
 
-fn config(change: impl Fn(&mut Rules)) -> Config {
+pub(crate) fn config(change: impl Fn(&mut Rules)) -> Config {
     let mut cfg = test_config();
     let e = cfg.economy2.as_mut().expect("economy2.toml");
     // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
@@ -183,7 +186,7 @@ fn config(change: impl Fn(&mut Rules)) -> Config {
     cfg
 }
 
-fn projection(cfg: &Config, seed: u64) -> CountryState {
+pub(crate) fn projection(cfg: &Config, seed: u64) -> CountryState {
     let mut st = CountryState::new(cfg, seed);
     let start = cfg.gdp.as_ref().expect("series").projection_start_year();
     st.next_election_season = u32::MAX;
@@ -191,7 +194,7 @@ fn projection(cfg: &Config, seed: u64) -> CountryState {
     st
 }
 
-fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
+pub(crate) fn play(cfg: &Config, st: &CountryState, seasons: u32) -> Vec<TurnResult> {
     let mut out: Vec<TurnResult> = Vec::new();
     for _ in 0..seasons {
         let now = out.last().map_or(st, |r| &r.state).clone();
@@ -497,6 +500,27 @@ fn floods_hit_the_states_of_the_workplaces() {
     assert!((loss - national).abs() < 1e-9);
 }
 
+/// Without any irrigation water a state loses at most the irrigated share of its farming; rain-fed fields go on. The other
+/// industries, whose water is their own, are closed as before.
+#[test]
+fn missing_irrigation_closes_only_irrigated_farming() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let sensitivity = cfg.sector_sensitivity();
+    let share = [0.0485, 0.0113, 0.0382];
+    let mut s = SeasonSummary::calm(8.0e6);
+    s.requested_m3 = [100.0; 5];
+    s.delivered_m3 = [0.0; 5];
+    let d = model.closed_capacity(&cfg, &s, &[], 4.0e5);
+    for (state, share) in share.iter().enumerate() {
+        let farming = d.shortage[state * 5];
+        assert!(farming > 0.0 && farming <= *share);
+        assert!((farming - sensitivity[Sector::Agriculture as usize] * share).abs() < 1e-12);
+        let food = d.shortage[state * 5 + 1];
+        assert!((food - sensitivity[Sector::Industry as usize]).abs() < 1e-12);
+    }
+}
+
 /// What a large outage closes (`outage::EconomyOutage::closed_cells`, written into the summary by the adapter) reaches the
 /// solver, spreads beyond the state it hit, and leaves a game without outages alone.
 #[test]
@@ -537,6 +561,101 @@ fn large_outages_close_cells_and_spread() {
     let hit = resolve_turn(&cfg, &st, &s, &Decisions::default());
     let quiet = play(&cfg, &st, 1).remove(0);
     assert!(hit.state.gdp_meur_year < quiet.state.gdp_meur_year);
+}
+
+/// With the fate of a failed named firm known, its group loses all of a firm that closes and nothing of one that is continued.
+#[test]
+fn a_closed_firm_costs_its_group_all_of_it_and_a_continued_one_nothing() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let rules = &model.rules.firms;
+    let lost = 1.0 - rules.takeover_share.get();
+    let slump = Conditions {
+        demand: -0.3,
+        ..Conditions::default()
+    };
+    let conditions = vec![slump; model.firms.groups.len()];
+    let all: &dyn Fn(usize, u16) -> bool = &|_, _| true;
+    let none: &dyn Fn(usize, u16) -> bool = &|_, _| false;
+    let (mut seen, mut failures) = (0, 0);
+    for seed in 0..5 {
+        let mut s = model.firms.start(seed, rules);
+        for _ in 0..40 {
+            // The same quarter from the same state, with the three rules.
+            let (mut mean, mut closed, mut kept) = (s.clone(), s.clone(), s.clone());
+            let q = model.firms.step(&mut mean, &conditions, true, rules);
+            failures += q.failures.len();
+            let same = model
+                .firms
+                .step_with(&mut s.clone(), &conditions, true, rules, None);
+            assert_eq!(q, same);
+            assert_eq!(
+                model
+                    .firms
+                    .step_with(&mut closed, &conditions, true, rules, Some(all)),
+                q
+            );
+            assert_eq!(
+                model
+                    .firms
+                    .step_with(&mut kept, &conditions, true, rules, Some(none)),
+                q
+            );
+            // Nothing but the capacity of the groups differs.
+            for k in 0..model.firms.groups.len() {
+                let of = |v: &[f64]| -> f64 {
+                    q.failures
+                        .iter()
+                        .filter(|f| model.firms.named_group[f.named] == Some(k))
+                        .map(|f| v[f.named])
+                        .sum()
+                };
+                // The mean is counted on output, a whole firm on its value added (`Firms::named_value`).
+                let (named, value) = (of(&model.firms.named_weight), of(&model.firms.named_value));
+                let free = |c: f64| c.abs() < 0.5;
+                let (a, b, c) = (kept.capacity[k], mean.capacity[k], closed.capacity[k]);
+                if named == 0.0 {
+                    assert!(a == b && b == c);
+                    continue;
+                }
+                // The capacity of a group stays within a half; inside it the differences are the shares of the firms.
+                assert!(a >= b && a > c, "{a} {b} {c}");
+                seen += 1;
+                if free(a) && free(b) {
+                    assert!((a - b - lost * named).abs() < 1e-12);
+                    // The group effect of a closed firm is its own value added.
+                    let group: f64 = model.firms.groups[k]
+                        .cells
+                        .iter()
+                        .map(|c| model.weight[c.0])
+                        .sum();
+                    let f = q
+                        .failures
+                        .iter()
+                        .find(|f| model.firms.named_group[f.named] == Some(k))
+                        .expect("one");
+                    let x = &model.tables.firms[f.named];
+                    let cell = x.state * model.tables.products.len() + x.product;
+                    if q.failures
+                        .iter()
+                        .filter(|f| model.firms.named_group[f.named] == Some(k))
+                        .count()
+                        == 1
+                        && free(c)
+                    {
+                        assert!(((a - c) * group - f.share * model.weight[cell]).abs() < 1e-12);
+                    }
+                }
+                if free(b) && free(c) {
+                    assert!((b - c - (value - lost * named)).abs() < 1e-12);
+                }
+            }
+            closed.capacity.clone_from(&mean.capacity);
+            assert_eq!(closed, mean);
+            s = mean;
+        }
+    }
+    assert!(seen > 0, "a named firm failed: {failures}");
 }
 
 #[test]
@@ -583,14 +702,76 @@ fn insolvencies_rise_in_a_slump_and_named_firms_wait_for_the_projection() {
     assert!(super::model(&generated).expect("model").firm_name(0, 0).1);
 }
 
-/// Without the model (the default) a turn neither saves nor reports anything of it.
+/// The region enables the model for new runs. Without the tables of a package a turn neither saves nor reports anything of it.
 #[test]
-fn off_by_default() {
+fn on_by_default_and_off_without_tables() {
     let cfg = test_config();
     let e = cfg.economy2.as_ref().expect("economy2.toml");
-    assert!(!e.country.enabled && e.model.is_none());
+    assert!(e.country.enabled && e.model.is_none());
     let r = play(&cfg, &projection(&cfg, 3), 1).remove(0);
     assert!(r.economy2.is_none() && r.state.economy2.is_none());
+}
+
+/// The default turns on the couplings that the campaigns of 2026-12-24 measured, and none of the switches that wait for evidence.
+#[test]
+fn the_default_is_the_measured_configuration() {
+    let cfg = test_config();
+    let r = &cfg.economy2.as_ref().expect("economy2.toml").rules;
+    let c = &r.couplings;
+    let on = [
+        &c.gdp,
+        &c.shocks,
+        &c.firms,
+        &c.industrial_water,
+        &c.electricity,
+        &c.water_fund,
+        &c.water_costs,
+        &c.work_costs,
+        &c.prices,
+        &c.migration,
+        &c.employment,
+        &c.transport,
+    ];
+    assert!(on.iter().all(|s| s.get()));
+    let off = [
+        &r.chains.enabled,
+        &r.chains.slow_links,
+        &r.chains.share_by_link,
+        &r.foreign.events,
+        &r.shocks.stock_by_product,
+        &r.chains.capacity_bound,
+        &r.shocks.stock_by_materials,
+        &r.shocks.critical_by_rating,
+    ];
+    let country = &cfg.economy2.as_ref().expect("economy2.toml").country;
+    assert!(
+        !country.firm_network,
+        "the preset of the firm network is off"
+    );
+    assert!(off.iter().all(|s| !s.get()));
+    assert!(!cfg.market.as_ref().expect("market.toml").country.enabled);
+    assert!(cfg.news.is_none());
+    assert!(cfg.energy.as_ref().is_none_or(|e| e.hourly.is_none()));
+}
+
+/// A package without the tables, and one with tables that do not fit, leave the model off with a reason and without a panic.
+#[test]
+fn a_package_without_usable_tables_leaves_the_model_off() {
+    let mut e = test_config().economy2.expect("economy2.toml");
+    let dir = std::env::temp_dir().join(format!("upstream-economy-off-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(e.attach(&dir), Ok(Some(Missing::NoTables)));
+    assert!(e.model.is_none());
+    std::fs::create_dir_all(dir.join("economy")).expect("folder");
+    let error = e.attach(&dir).expect_err("an empty folder");
+    assert!(error.contains("states.csv"), "{error}");
+    std::fs::write(dir.join("economy/states.csv"), "code,name\n1,West\n").expect("table");
+    let error = e.attach(&dir).expect_err("an older package");
+    assert!(error.contains("cells.csv"), "{error}");
+    assert!(e.model.is_none());
+    e.country.enabled = false;
+    assert_eq!(e.attach(&dir), Ok(None));
+    std::fs::remove_dir_all(&dir).expect("clean");
 }
 
 /// In the years of the record the model changes no result of the game.
@@ -817,6 +998,17 @@ fn tables_without_a_source_are_refused() {
     );
     assert!(rules::parse(&bad, &region).is_err());
     assert_eq!(rules::parse("", "").expect("absent"), None);
+    // The firm network is off, and one switch of the region turns its four rules on.
+    let c = &rules.chains;
+    assert!(!c.enabled.get() && !c.share_by_link.get() && !c.slow_links.get());
+    assert!(!c.capacity_bound.get() && !rules.shocks.stock_by_product.get());
+    let on = region.replacen("firm_network = false", "firm_network = true", 1);
+    assert_ne!(on, region);
+    let (with, country) = rules::parse(&common, &on).expect("valid").expect("present");
+    let c = &with.chains;
+    assert!(country.firm_network && c.enabled.get() && c.share_by_link.get() && c.slow_links.get());
+    assert!(c.capacity_bound.get() && !with.shocks.stock_by_product.get());
+    assert!(!with.shocks.stock_by_materials.get() && !with.shocks.critical_by_rating.get());
 }
 
 #[test]
@@ -1128,4 +1320,868 @@ fn renewal_follows_the_age_of_the_network() {
             .iter()
             .all(|r| r.1 == 0.0)
     );
+}
+
+/// The works of the player follow the drivers of the water costs: a treatment plant, half machines, rises less than a dyke; the
+/// electricity of the energy model counts with its share; what is built does not depend on its price.
+#[test]
+fn works_of_the_player_follow_the_prices() {
+    use super::work_costs::{WorkPrice, WorkPrices, work_price};
+    use crate::projects::{self, BuildOrder};
+    let cfg = config(|_| ());
+    let start = projection(&cfg, 21);
+    // The first season of the forecast still pays the prices of 2020.
+    assert_eq!(work_price(&cfg, &start, "well"), WorkPrice::BASE);
+    let last = play(&cfg, &start, 160).pop().expect("season").state;
+    let p = WorkPrices::new(&cfg, &last).expect("prices");
+    let (dyke, plant) = (p.of("flood_protection"), p.of("treatment_plant"));
+    assert_eq!(dyke.building, p.now.construction);
+    assert!(p.now.materials < 1.0 && dyke.building > 1.05 && plant.building < dyke.building);
+    let middle = (p.now.construction + p.now.materials) / 2.0;
+    assert!((plant.building - middle).abs() < 1e-12);
+    assert_eq!(plant.maintenance, p.now.operation);
+    let mut dear = p;
+    dear.electricity = p.electricity + 1.0;
+    assert!((dear.of("treatment_plant").operation - plant.operation - 0.15).abs() < 1e-12);
+    assert_eq!(dear.of("flood_protection"), dyke);
+
+    // One level a year, the first at the start of the forecast.
+    let costs = &last.economy2.as_ref().expect("state").costs;
+    assert_eq!(costs.history.len(), 40);
+    assert!(costs.history.windows(2).all(|w| w[0].year + 1 == w[1].year));
+
+    // The same order at both prices.
+    let off = config(|r| r.couplings.work_costs.value = false);
+    let season = |cfg: &Config| {
+        let mut st = last.clone();
+        st.projects.clear();
+        for project in ["flood_protection", "treatment_plant"] {
+            let order = BuildOrder {
+                project: project.into(),
+                units: 1.0,
+                length_km: 0.0,
+                site: String::new(),
+            };
+            projects::start(cfg, &mut st, &order).expect("order");
+        }
+        projects::step(cfg, &mut st, false)
+    };
+    let (on, off) = (season(&cfg), season(&off));
+    assert_eq!(on.built_meur, off.built_meur);
+    assert_eq!(off.construction_meur, off.built_meur);
+    assert!(on.construction_meur > off.construction_meur);
+    // Every entry of the table names a work.
+    let rules = &cfg.economy2.as_ref().expect("rules").rules.work_costs;
+    let named = rules
+        .equipment_share
+        .keys()
+        .chain(rules.electricity_share.keys());
+    assert!(named.into_iter().all(|id| cfg.project(id).is_some()));
+}
+
+/// Foreign links of the small country: every industry uses imported food products, half of them from each of two groups.
+pub(crate) fn with_imports(model: &Model) -> (Tables, Baseline) {
+    let mut t = model.tables.clone();
+    let n = t.products.len();
+    let mut imports = vec![0.0; n * n];
+    imports[n..2 * n].iter_mut().for_each(|x| *x = 0.05);
+    t.foreign = Some(foreign::Foreign {
+        groups: vec!["near".into(), "far".into()],
+        imports,
+        import_share: [0.5, 0.5].repeat(n),
+        export_share: [1.0, 0.0].repeat(n),
+    });
+    let base = Baseline::new(&t, &model.rules.shocks);
+    (t, base)
+}
+
+#[test]
+fn imports_matter_only_while_some_are_closed() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (t, base) = with_imports(model);
+    let rules = &model.rules.shocks;
+    // Nothing closed abroad: the same losses to the last bit as without the foreign tables.
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    let (mut a, mut b) = (None, None);
+    for k in 0..4 {
+        let calm = Disturbance::flood(vec![0.0; 15]);
+        let d = if k == 0 { &d } else { &calm };
+        assert_eq!(
+            base.season(&mut a, d, rules),
+            model.baseline.season(&mut b, d, rules)
+        );
+    }
+    // Imports closed: output falls after the stocks, the loss is that of missing imports, and its parts add up.
+    let f = t.foreign.as_ref().expect("foreign");
+    let closure = f.close(&t.products, &["C10"], "far", 1.0);
+    let closed = Disturbance {
+        foreign: Some(closure.clone()),
+        ..Disturbance::flood(vec![0.0; 15])
+    };
+    let mut state = None;
+    let mut lost = 0.0;
+    for _ in 0..3 {
+        let l = base.season(&mut state, &closed, rules);
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+        assert_eq!(l.direct_meur, 0.0);
+        for (c, p) in l.parts.iter().enumerate() {
+            let named: f64 = l
+                .imports
+                .iter()
+                .filter(|(k, _)| k.0 == c)
+                .map(|x| x.1)
+                .sum();
+            assert!((named - p[FOREIGN]).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+            assert!(l.imports.keys().all(|k| k.1 == 1));
+        }
+        // The report of the season names the product, largest loss first.
+        if let Some(report) = super::Losses::new(&l, 2.0) {
+            let named: f64 = report.imports.iter().map(|x| x.2).sum();
+            assert!(named <= 2.0 * l.imports.values().sum::<f64>() + 1e-9);
+            assert!(report.imports.iter().all(|x| x.1 == 1 && x.2 > 0.0));
+            assert!(report.imports.windows(2).all(|w| w[0].2 >= w[1].2));
+            assert_eq!(report.imports.is_empty(), l.imports.is_empty());
+        }
+        lost += l.parts.iter().map(|p| p[FOREIGN]).sum::<f64>();
+    }
+    assert!(lost > 0.0, "closed imports cost output");
+    // Open again: the stocks fill up and the state is dropped.
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let mut seasons = 0;
+    while state.is_some() && seasons < 40 {
+        base.season(&mut state, &calm, rules);
+        seasons += 1;
+    }
+    assert!(state.is_none(), "the closure ends");
+    // Less demand of a group of partners: orders are missing, nothing else.
+    let fewer = Disturbance {
+        foreign: Some(foreign::Closure {
+            demand: vec![0.2, 0.0],
+            ..foreign::Closure::default()
+        }),
+        ..Disturbance::flood(vec![0.0; 15])
+    };
+    let l = base.season(&mut None, &fewer, rules);
+    assert!(l.total_meur > 0.0);
+    assert!(
+        l.parts
+            .iter()
+            .all(|p| p[..ORDERS].iter().chain(&p[FOREIGN..]).all(|x| *x == 0.0))
+    );
+}
+
+#[test]
+fn seeded_closures_come_at_their_rate_and_only_with_the_switch() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (t, base) = with_imports(model);
+    let f = t.foreign.as_ref().expect("foreign");
+    let (goods, output) = base.goods_and_output();
+    let r = &model.rules.foreign;
+    assert!(!r.events.get(), "off until the evidence is there");
+    let mut e = foreign::EventState::default();
+    let seasons = 40_000;
+    let closed = (0..seasons)
+        .filter(|_| e.step(f, r, &goods, &output, 7).is_some())
+        .count();
+    // A closure of event_seasons starts with the chance 1 / (4 x interval) in a free season.
+    let (length, wait) = (
+        f64::from(r.event_seasons.get()),
+        4.0 * r.event_interval_years.get(),
+    );
+    let expected = length / (length + wait);
+    assert!((closed as f64 / f64::from(seasons) / expected - 1.0).abs() < 0.15);
+    assert!(goods[e.product]);
+}
+
+/// A firm network on the small country: four firms with a place, and large food firms from the size table.
+fn network(model: &Model, share: f64, seed: u64) -> chains::Network {
+    let mut rules = model.rules.chains.clone();
+    rules.supplier_share.value = share;
+    let named = [
+        (5 + 1, 0.3),
+        (0, 0.4),
+        (10 + 1, 0.2),
+        (5 + 3, 0.3),
+        (10 + 4, 0.2),
+    ];
+    chains::Network::new(&model.baseline, &named, &[(1, 8.0, 0.9)], &rules, seed)
+}
+
+#[test]
+fn the_firm_network_keeps_the_table_and_names_the_failed_supplier() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let net = network(model, 1.0, 3);
+    assert_eq!(net, network(model, 1.0, 3), "a seed gives one network");
+    assert_ne!(net.links, network(model, 1.0, 4).links);
+    assert!(net.nodes.len() > 5, "synthetic firms beside the named ones");
+    // Every link is a sale of the supplier and a purchase of the buyer.
+    let sold: f64 = (0..net.nodes.len())
+        .flat_map(|k| net.sales(k))
+        .map(|x| x.1)
+        .sum();
+    let bought: f64 = (0..net.nodes.len())
+        .flat_map(|k| net.purchases(k))
+        .map(|x| x.1)
+        .sum();
+    assert!(sold > 0.0 && (sold - bought).abs() < 1e-9 * sold);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    assert!(!net.sales(node).is_empty());
+    // Nothing closed: the larger table loses nothing.
+    let e = net.expand(base, &[node]);
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let still = e.base.season(&mut None, &e.disturb(&calm, &[]), rules);
+    assert!(still.parts.iter().flatten().all(|x| x.abs() < 1e-9));
+    assert!(still.total_meur.abs() < 1e-9);
+    // The firm closed for a season: its own loss is that of the same closure of its cell, the parts add up, and the customers
+    // that miss its deliveries name it.
+    let x = net.nodes[node];
+    let (losses, customers) = chains::failure(&net, base, rules, node, 1.0, 4);
+    let mut closed = vec![0.0; 15];
+    closed[x.cell] = x.share;
+    let cell = four_seasons(model, &Disturbance::flood(closed));
+    let own: f64 = losses
+        .iter()
+        .map(|l| l.parts[x.cell][super::shock::FIRM])
+        .sum();
+    assert!((own / cell[0].direct_meur - 1.0).abs() < 1e-9);
+    let mut named = 0.0;
+    for l in &losses {
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9 * own);
+        for (c, p) in l.parts.iter().enumerate() {
+            let week = model.tables.cells.value_added[c] / 52.0 * WEEKS as f64;
+            assert!((p.iter().sum::<f64>() - l.cells[c] * week).abs() < 1e-9 * own);
+            let by_supplier: f64 = l.links.iter().filter(|(k, _)| k.0 == c).map(|x| x.1).sum();
+            assert!((by_supplier - p[INPUT]).abs() < 1e-9 * own);
+        }
+        assert!(l.firms.keys().all(|k| k.1 == node));
+        named += l.firms.values().sum::<f64>();
+    }
+    assert!(named > 0.0, "the failed supplier is named");
+    assert!(customers.values().any(|x| *x > 0.0));
+    // With the whole input from one supplier the loss is larger than that of the cells.
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    assert!(total(&losses) > total(&cell));
+}
+
+#[test]
+fn customers_of_a_failed_firm_change_suppliers_at_their_own_speed() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let with = |change: Option<f64>| {
+        let mut r = model.rules.chains.clone();
+        r.supplier_share.value = 0.7;
+        if let Some(c) = change {
+            r.slow_links.value = true;
+            r.link_change_per_week.value = c;
+        }
+        let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+        chains::Network::new(base, &named, &[(1, 8.0, 0.9)], &r, 3)
+    };
+    let net = with(None);
+    assert!(!model.rules.chains.slow_links.get(), "off in the rules");
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    assert!(net.expand(base, &[node]).base.change.is_empty());
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    let state_speed = chains::failure(&net, base, rules, node, 1.0, 4);
+    // The speed of the states on the links: the same loss to the last bit.
+    let same = with(Some(rules.supplier_change_per_week.get()));
+    assert!(!same.expand(base, &[node]).base.change.is_empty());
+    assert_eq!(
+        chains::failure(&same, base, rules, node, 1.0, 4),
+        state_speed
+    );
+    // Slower: the customers stay with the firm that does not deliver, and lose more.
+    let mut last = state_speed.1.clone();
+    let mut slowest = 0.0;
+    for change in [0.05, 0.0122, 0.0] {
+        let slow = with(Some(change));
+        let e = slow.expand(base, &[node]);
+        let calm = Disturbance::flood(vec![0.0; 15]);
+        let still = e.base.season(&mut None, &e.disturb(&calm, &[]), rules);
+        assert!(still.parts.iter().flatten().all(|x| x.abs() < 1e-9));
+        let (losses, customers) = chains::failure(&slow, base, rules, node, 1.0, 4);
+        for l in &losses {
+            let sum: f64 = l.parts.iter().flatten().sum();
+            assert!((sum - l.total_meur).abs() < 1e-9 * total(&losses));
+            assert!(l.parts.iter().flatten().all(|x| x.is_finite()));
+        }
+        assert!(customers.values().any(|x| *x > 0.0) || change > 0.02);
+        assert!(customers.iter().all(|(k, x)| *x >= last[k]));
+        assert_ne!(customers, last);
+        last = customers;
+        slowest = total(&losses);
+    }
+    assert!(slowest > total(&state_speed.0));
+}
+
+#[test]
+fn failed_firms_are_followed_until_they_are_open_again() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let net = network(model, 1.0, 3);
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[2] = 0.3;
+    // Nobody failed: the solver of the cells, to the last bit.
+    let mut chain = chains::ChainState::default();
+    let (mut a, mut b) = (None, None);
+    assert_eq!(
+        chain.season(&net, base, &mut a, &d, rules, 2),
+        base.season(&mut b, &d, rules)
+    );
+    assert_eq!(a, b);
+    // A failure in a season with a flood under way: the state of the solver moves to the larger table and back.
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    chain.step(&[node], 0.3, 0.15, 0.05);
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let mut seasons = 0;
+    let mut lost = 0.0;
+    while (a.is_some() || !chain.closed.is_empty()) && seasons < 80 {
+        let l = chain.season(&net, base, &mut a, &calm, rules, 2);
+        // The closed capacity of the firm itself is left to the firm layer.
+        assert!(l.parts.iter().all(|p| p[super::shock::FIRM] == 0.0));
+        let total: f64 = l.parts.iter().flatten().sum();
+        assert!((total - l.total_meur).abs() < 1e-9);
+        lost += l.total_meur;
+        chain.step(&[], 0.3, 0.15, 0.05);
+        seasons += 1;
+    }
+    assert!(chain.closed.is_empty() && a.is_none(), "it ends");
+    assert!(seasons >= 11 && lost.is_finite());
+    // The layout is that of the cells again.
+    let l = chain.season(&net, base, &mut a, &d, rules, 2);
+    assert_eq!(l, base.season(&mut None, &d, rules));
+    assert!(chain.key.is_empty());
+}
+
+#[test]
+fn a_saved_state_continues_with_closed_imports_and_the_firm_network() {
+    let mut cfg = config(|r| {
+        r.foreign.events.value = true;
+        r.foreign.event_interval_years.value = 1.0;
+        r.foreign.event_share.value = 1.0;
+        r.chains.enabled.value = true;
+    });
+    let e = cfg.economy2.as_mut().expect("economy2.toml");
+    let (mut tables, _) = with_imports(e.model.as_ref().expect("model"));
+    tables.sizes = vec![(1, 8.0, 0.9)];
+    e.model = Some(Arc::new(
+        Model::new(&e.rules, &e.country, tables).expect("model"),
+    ));
+    let long = play(&cfg, &projection(&cfg, 7), 60);
+    let state = |r: &TurnResult| r.state.economy2.clone().expect("state");
+    // Imports were closed, and that cost output.
+    assert!(long.iter().any(|r| state(r).foreign.seasons > 0));
+    let foreign = |r: &TurnResult| {
+        r.economy2
+            .as_ref()
+            .and_then(|e| e.losses.as_ref())
+            .map_or(0.0, |l| l.causes()[FOREIGN])
+    };
+    assert!(long.iter().any(|r| foreign(r) > 0.0));
+    // The state in the middle of a closure holds the stocks of imports, the stream of the closures and the failed firms.
+    let k = long
+        .iter()
+        .position(|r| state(r).foreign.seasons > 0)
+        .expect("a closure");
+    assert_same(&play(&cfg, &long[k].state, 59 - k as u32), &long[k + 1..]);
+    // The switches off: the path without them.
+    let off = config(|_| ());
+    assert!(
+        play(&off, &projection(&off, 7), 60)
+            .iter()
+            .all(|r| foreign(r) == 0.0)
+    );
+}
+
+#[test]
+fn a_saved_state_continues_with_slow_links() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    let with = |slow: bool| {
+        let mut r = model.rules.chains.clone();
+        r.supplier_share.value = 0.9;
+        r.slow_links.value = slow;
+        let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+        chains::Network::new(base, &named, &[(1, 8.0, 0.9)], &r, 3)
+    };
+    let net = with(true);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let run = |net: &chains::Network, cut: bool| {
+        let mut chain = chains::ChainState::default();
+        chain.step(&[node], 0.3, 0.15, 0.05);
+        let mut state = None;
+        let mut losses = Vec::new();
+        // After a load the network is built again from the rules and the seed; the state holds no speed of a link.
+        let again = with(!net.expand(base, &[node]).base.change.is_empty());
+        for k in 0..12 {
+            let net = if cut && k >= 2 { &again } else { net };
+            losses.push(chain.season(net, base, &mut state, &calm, rules, 2));
+            chain.step(&[], 0.3, 0.15, 0.05);
+        }
+        (losses, state, chain)
+    };
+    let whole = run(&net, false);
+    assert!(whole.0.iter().any(|l| l.total_meur != 0.0));
+    assert_eq!(run(&net, true), whole);
+    // The rule acts: with the speed of the states the seasons are others.
+    assert_ne!(run(&with(false), false).0, whole.0);
+}
+
+#[test]
+fn the_capacity_bound_closes_a_failed_firm_fully() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    assert!(!model.rules.chains.capacity_bound.get(), "off in the rules");
+    let mut r = model.rules.chains.clone();
+    r.supplier_share.value = 0.9;
+    let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+    let net = chains::Network::new(base, &named, &[(1, 8.0, 0.9)], &r, 3);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    // What the solver closes of the firm: the share that no competitor takes over at once, or all of it with the rule.
+    let run = |lost: f64| {
+        let mut chain = chains::ChainState::default();
+        chain.step(&[node], lost, 0.15, 0.05);
+        assert_eq!(chain.closed, vec![(node, lost)]);
+        let mut state = None;
+        let losses: Vec<_> = (0..8)
+            .map(|_| {
+                let l = chain.season(&net, base, &mut state, &calm, rules, 2);
+                chain.step(&[], lost, 0.15, 0.05);
+                l
+            })
+            .collect();
+        for l in &losses {
+            let parts: f64 = l.parts.iter().flatten().sum();
+            assert!((parts - l.total_meur).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+        }
+        let input: f64 = losses.iter().flat_map(|l| &l.parts).map(|p| p[INPUT]).sum();
+        (input, chain.closed.first().map_or(0.0, |x| x.1))
+    };
+    let (part, full) = (run(0.3), run(1.0));
+    assert!(full.0 > part.0, "{full:?} {part:?}");
+    assert!(full.0 > 0.0);
+    // The firm opens again at the same rate.
+    assert!((full.1 - 0.85f64.powi(8)).abs() < 1e-12);
+    // The solver counts the share of the firm's own closed capacity that it is asked for, as the cause `FIRM`, and nothing else moves.
+    let own = |share: f64| {
+        let mut chain = chains::ChainState::default();
+        chain.step(&[node], 1.0, 0.15, 0.05);
+        chain.season_with(&net, base, &mut None, &calm, rules, 2, share)
+    };
+    let (none, most, all) = (own(0.0), own(0.7), own(1.0));
+    let firm = |l: &super::shock::Loss| l.parts.iter().map(|p| p[super::shock::FIRM]).sum::<f64>();
+    assert!(firm(&none) == 0.0 && firm(&all) > 0.0);
+    assert!((firm(&most) - 0.7 * firm(&all)).abs() < 1e-9 * firm(&all));
+    assert!((most.total_meur - none.total_meur - firm(&most)).abs() < 1e-9 * firm(&all));
+    assert_eq!(most.firms, none.firms);
+    assert_eq!(most.customers, none.customers);
+    // A failed firm is closed as a whole or continued: the same answer for a campaign, and the share of the rules over many.
+    let closed = |seed: u64, share: f64| {
+        (0..4000)
+            .filter(|k| chains::liquidated(seed, k / 4, (k % 4) as u16, share))
+            .count()
+    };
+    assert_eq!(closed(7, 0.0), 0);
+    assert_eq!(closed(7, 1.0), 4000);
+    assert_eq!(closed(7, 0.3), closed(7, 0.3));
+    assert_ne!(closed(7, 0.3), closed(8, 0.3));
+    for seed in [1, 7, 8] {
+        assert!(
+            (1080..1320).contains(&closed(seed, 0.3)),
+            "{}",
+            closed(seed, 0.3)
+        );
+    }
+    // In a campaign the rule changes nothing while the firm network is off.
+    let off = config(|r| r.chains.capacity_bound.value = true);
+    assert_same(
+        &play(&off, &projection(&off, 7), 12),
+        &play(&cfg, &projection(&cfg, 7), 12),
+    );
+}
+
+#[test]
+fn links_with_shares_of_their_own_keep_the_table() {
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    let (base, rules) = (&model.baseline, &model.rules.shocks);
+    assert!(!model.rules.chains.share_by_link.get(), "off in the rules");
+    let with = |classes: usize, seed: u64| {
+        let mut r = model.rules.chains.clone();
+        r.share_by_link.value = true;
+        r.share_classes.value = classes;
+        let named = [(5 + 1, 0.3), (0, 0.4), (10 + 1, 0.2), (5 + 3, 0.3)];
+        chains::Network::new(base, &named, &[(1, 8.0, 0.9), (3, 8.0, 0.9)], &r, seed)
+    };
+    // The draws follow the distribution of the rules: median 0.028 and mean 0.22.
+    let shape = (
+        model.rules.chains.share_alpha.get(),
+        model.rules.chains.share_beta.get(),
+    );
+    let mut rng = 11;
+    let mut draws: Vec<f64> = (0..20_000).map(|_| chains::beta(&mut rng, shape)).collect();
+    draws.sort_by(f64::total_cmp);
+    let mean = draws.iter().sum::<f64>() / draws.len() as f64;
+    assert!((mean - 0.22).abs() < 0.01, "{mean}");
+    assert!((draws[draws.len() / 2] - 0.028).abs() < 0.006);
+    assert!(draws[0] >= 0.0 && draws[draws.len() - 1] <= 1.0);
+    // The links carry them, and differ.
+    let shares: Vec<f64> = with(4, 0).links.iter().map(|l| l.share).collect();
+    assert!(shares.len() > 3 && shares.iter().all(|x| (0.0..=1.0).contains(x)));
+    assert!(shares.iter().any(|x| *x != shares[0]));
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    let mut differ = false;
+    for seed in 0..6 {
+        let net = with(4, seed);
+        assert_eq!(net, with(4, seed), "a seed gives one network");
+        let node = (0..net.nodes.len())
+            .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+            .expect("nodes");
+        // Nothing closed: the table with the customers in groups loses nothing.
+        let e = net.expand(base, &[node]);
+        let still = e.base.season(&mut None, &e.disturb(&calm, &[]), rules);
+        assert!(still.parts.iter().flatten().all(|x| x.abs() < 1e-9));
+        // Closed: the firm's own loss is that of its cell, and the parts add up.
+        let x = net.nodes[node];
+        let (losses, _) = chains::failure(&net, base, rules, node, 1.0, 4);
+        let mut closed = vec![0.0; 15];
+        closed[x.cell] = x.share;
+        let cell = four_seasons(model, &Disturbance::flood(closed));
+        let own: f64 = losses
+            .iter()
+            .map(|l| l.parts[x.cell][super::shock::FIRM])
+            .sum();
+        assert!((own / cell[0].direct_meur - 1.0).abs() < 1e-9);
+        for l in &losses {
+            let sum: f64 = l.parts.iter().flatten().sum();
+            assert!((sum - l.total_meur).abs() < 1e-9 * own);
+        }
+        // One group holds the customers with their mean share: another table, the same closed capacity.
+        let one = with(1, seed);
+        assert_eq!(one.links, net.links);
+        differ |= total(&chains::failure(&one, base, rules, node, 1.0, 4).0) != total(&losses);
+        // A failure that begins under a flood and ends: the state moves to the larger table and back.
+        let mut chain = chains::ChainState::default();
+        let mut d = Disturbance::flood(vec![0.0; 15]);
+        d.flood[2] = 0.3;
+        let mut state = None;
+        chain.season(&net, base, &mut state, &d, rules, 2);
+        chain.step(&[node], 0.3, 0.15, 0.05);
+        let mut seasons = 0;
+        while (state.is_some() || !chain.closed.is_empty()) && seasons < 80 {
+            let l = chain.season(&net, base, &mut state, &calm, rules, 2);
+            assert!(l.total_meur.is_finite());
+            chain.step(&[], 0.3, 0.15, 0.05);
+            seasons += 1;
+        }
+        assert!(chain.closed.is_empty() && state.is_none(), "it ends");
+    }
+    assert!(differ, "the groups matter");
+}
+
+#[test]
+fn stocks_by_product_follow_the_industry_that_holds_them() {
+    let off = config(|_| ());
+    let plain = model(&off).expect("model");
+    assert!(
+        !plain.rules.shocks.stock_by_product.get(),
+        "off in the rules"
+    );
+    assert!(plain.baseline.stock.is_empty());
+    let products = plain.tables.products.clone();
+    let with = |days: &dyn Fn(usize) -> f64| {
+        let map: std::collections::BTreeMap<String, f64> = products
+            .iter()
+            .enumerate()
+            .map(|(k, p)| (p.clone(), days(k)))
+            .collect();
+        config(move |r| {
+            r.shocks.stock_by_product.value = true;
+            r.shocks.stock_days_by_product.value = map.clone();
+        })
+    };
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    let all = plain.rules.shocks.stock_days.get();
+    // The stock of the rule for every product: the same seasons to the last bit.
+    let same = with(&|_| all);
+    let same = model(&same).expect("model");
+    assert_eq!(same.baseline.stock.len(), products.len());
+    assert_eq!(four_seasons(same, &d), four_seasons(plain, &d));
+    // A product without a figure keeps the stock of the rule.
+    let none = config(|r| {
+        r.shocks.stock_by_product.value = true;
+        r.shocks.stock_days_by_product.value.clear();
+    });
+    assert_eq!(
+        four_seasons(model(&none).expect("model"), &d),
+        four_seasons(plain, &d)
+    );
+    // Smaller stocks of some industries: nothing is lost in a calm season, and more under the flood.
+    let small = with(&|k| if k % 2 == 0 { 3.0 } else { all });
+    let small = model(&small).expect("model");
+    let calm = Disturbance::flood(vec![0.0; 15]);
+    assert!(
+        four_seasons(small, &calm)
+            .iter()
+            .all(|l| l.total_meur.abs() < 1e-9)
+    );
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    let lost = four_seasons(small, &d);
+    assert!(total(&lost) > total(&four_seasons(plain, &d)));
+    for l in &lost {
+        let sum: f64 = l.parts.iter().flatten().sum();
+        assert!((sum - l.total_meur).abs() < 1e-9 * total(&lost));
+    }
+}
+
+#[test]
+fn rated_inputs_and_materials_stocks_narrow_the_rules_of_the_solver() {
+    use std::collections::BTreeMap;
+    let off = config(|_| ());
+    let plain = model(&off).expect("model");
+    let r = &plain.rules.shocks;
+    assert!(
+        !r.critical_by_rating.get() && !r.stock_by_materials.get(),
+        "off in the rules"
+    );
+    // The tables of the rules: goods, energy and water as inputs, ratings of a half and of one.
+    let ratings = &r.input_ratings.value;
+    assert!(ratings.len() > 40);
+    assert!(
+        ratings
+            .values()
+            .flatten()
+            .all(|(k, x)| "ABCDE".contains(&k[..1]) && (*x == 0.5 || *x == 1.0))
+    );
+    assert_eq!(ratings["C29"]["C24"], 1.0);
+    assert!(!ratings["K64"].contains_key("C24"));
+    assert!(
+        r.materials_days_by_product
+            .value
+            .keys()
+            .all(|k| k.starts_with('C'))
+    );
+    let products = plain.tables.products.clone();
+    let critical =
+        |m: &Model| -> usize { m.baseline.inputs.iter().flatten().filter(|x| x.2).count() };
+    let mut d = Disturbance::flood(vec![0.0; 15]);
+    d.flood[5 + 1] = 0.6;
+    let total = |l: &[super::shock::Loss]| l.iter().map(|l| l.total_meur).sum::<f64>();
+    // Every input rated critical for every industry: the solver of before, to the last bit.
+    let rated = |rating: f64, least: f64| {
+        let inner: BTreeMap<String, f64> = products.iter().map(|p| (p.clone(), rating)).collect();
+        let map: BTreeMap<String, BTreeMap<String, f64>> = products
+            .iter()
+            .map(|p| (p.clone(), inner.clone()))
+            .collect();
+        config(move |r| {
+            r.shocks.critical_by_rating.value = true;
+            r.shocks.critical_rating.value = least;
+            r.shocks.input_ratings.value = map.clone();
+        })
+    };
+    let all = rated(1.0, 1.0);
+    let all = model(&all).expect("model");
+    assert_eq!(critical(all), critical(plain));
+    assert_eq!(four_seasons(all, &d), four_seasons(plain, &d));
+    // An industry without ratings keeps the share alone.
+    let none = config(|r| {
+        r.shocks.critical_by_rating.value = true;
+        r.shocks.input_ratings.value.clear();
+    });
+    assert_eq!(
+        four_seasons(model(&none).expect("model"), &d),
+        four_seasons(plain, &d)
+    );
+    // Rated important only: critical at a least rating of a half, not at one; then no input stops anything and the loss is
+    // no larger.
+    let half = rated(0.5, 0.5);
+    assert_eq!(critical(model(&half).expect("model")), critical(plain));
+    let low = rated(0.5, 1.0);
+    let low = model(&low).expect("model");
+    assert_eq!(critical(low), 0);
+    assert!(total(&four_seasons(low, &d)) <= total(&four_seasons(plain, &d)) + 1e-9);
+    for l in &four_seasons(low, &d) {
+        let sum: f64 = l.parts.iter().flatten().sum();
+        assert!((sum - l.total_meur).abs() < 1e-9 * l.total_meur.abs().max(1.0));
+        assert!(l.parts.iter().all(|p| p[INPUT].abs() < 1e-12));
+    }
+    // Materials stocks go before the stocks by product, and only where they have a figure.
+    let days = |materials: bool, both: bool| {
+        let (first, second) = (products[1].clone(), products[2].clone());
+        let cfg = config(move |r| {
+            r.shocks.stock_by_materials.value = materials;
+            r.shocks.stock_by_product.value = both;
+            r.shocks.materials_days_by_product.value = [(first.clone(), 7.0)].into();
+            r.shocks.stock_days_by_product.value =
+                [(first.clone(), 14.0), (second.clone(), 21.0)].into();
+        });
+        model(&cfg).expect("model").baseline.stock.clone()
+    };
+    let rule = r.stock_days.get() / 7.0;
+    assert!(days(false, false).is_empty());
+    let m = days(true, false);
+    assert!(m[1] == 1.0 && m[2] == rule && m[0] == rule);
+    let b = days(true, true);
+    assert!(b[1] == 1.0 && b[2] == 3.0 && b[0] == rule);
+    let p = days(false, true);
+    assert!(p[1] == 2.0 && p[2] == 3.0);
+    // A stock below a week counts as a week: the solver steps in weeks, and less would stop an industry whose deliveries
+    // all come.
+    let all: BTreeMap<String, f64> = plain
+        .tables
+        .products
+        .iter()
+        .map(|p| (p.clone(), 0.5))
+        .collect();
+    let short = config(move |r| {
+        r.shocks.stock_by_product.value = true;
+        r.shocks.stock_days_by_product.value = all.clone();
+    });
+    let short = model(&short).expect("model");
+    assert!(short.baseline.stock.iter().all(|w| *w == 1.0));
+    let week = config(|r| r.shocks.stock_days.value = 7.0);
+    assert_eq!(
+        four_seasons(short, &d),
+        four_seasons(model(&week).expect("model"), &d)
+    );
+}
+
+#[test]
+fn the_views_of_the_chains_keep_the_sums_of_the_table() {
+    let cfg = config(|_| ());
+    let small = model(&cfg).expect("model");
+    let (tables, _) = with_imports(small);
+    let e = cfg.economy2.as_ref().expect("rules");
+    let model = Model::new(&e.rules, &e.country, tables).expect("model");
+    // All flows into a state are what its industries and buyers take from the country.
+    let all = model.state_flows(None);
+    let by_section: f64 = model
+        .product_sections()
+        .iter()
+        .flat_map(|c| model.state_flows(Some(*c)))
+        .sum();
+    assert!((all.iter().sum::<f64>() / by_section - 1.0).abs() < 1e-12);
+    let sold: f64 = model.tables.cells.output.iter().sum::<f64>()
+        - model.tables.cells.demand[3].iter().sum::<f64>();
+    assert!((all.iter().sum::<f64>() / sold - 1.0).abs() < 1e-6);
+    // Imports: one product, critical, half from each group.
+    let imports = model.import_dependence();
+    assert_eq!(model.partner_groups(), ["near", "far"]);
+    assert_eq!(imports.len(), 1);
+    assert!(imports[0].critical && imports[0].product == 1 && imports[0].groups == [0.5, 0.5]);
+    assert!(imports[0].imported > 0.0 && imports[0].imported < 1.0);
+    // The links of a firm are those of the network, with names.
+    let played = play(&cfg, &projection(&cfg, 7), 1);
+    let s = played[0].state.economy2.as_deref().expect("state");
+    let net = model.network_of(s);
+    // The network kept by the model is no change of the model: the checksum of the static data reads its printed form.
+    let fresh = Model::new(&e.rules, &e.country, model.tables.clone()).expect("model");
+    assert_eq!(format!("{fresh:?}"), format!("{model:?}"));
+    // One network for the whole campaign.
+    let later = play(&cfg, &played[0].state, 12);
+    let then = later[11].state.economy2.as_deref().expect("state");
+    assert!(Arc::ptr_eq(&net, &model.network_of(then)));
+    for firm in 0..net.nodes.len() {
+        let (sales, purchases) = model.firm_links(s, firm);
+        assert_eq!(sales.len(), net.sales(firm).len());
+        assert_eq!(purchases.len(), net.purchases(firm).len());
+        assert!(
+            sales
+                .iter()
+                .chain(&purchases)
+                .all(|l| !l.name.is_empty() && l.meur > 0.0)
+        );
+        assert!(sales.windows(2).all(|w| w[0].meur >= w[1].meur));
+    }
+    assert_eq!(model.loss_without(s, 0, usize::MAX), 0.0);
+    // A failed counterpart is found while it is closed, and nobody without the firm network.
+    assert!((0..net.nodes.len()).all(|k| model.failed_counterpart(s, k).is_none()));
+    if let Some(link) = net.links.first() {
+        let mut with = s.clone();
+        with.chains.step(&[link.supplier as usize], 0.3, 0.15, 0.05);
+        let found = model.failed_counterpart(&with, link.buyer as usize);
+        assert_eq!(found.map(|f| f.1), Some(true));
+        let back = model.failed_counterpart(&with, link.supplier as usize);
+        assert!(back.is_none_or(|f| f.0 != link.supplier as usize));
+        // The orders that the supplier loses with the closed part of its customer, over its output.
+        let (a, b) = (link.supplier as usize, link.buyer as usize);
+        assert_eq!(model.lost_orders(s, a, b), 0.0);
+        assert_eq!(model.lost_orders(&with, b, a), 0.0);
+        let mut other = s.clone();
+        other.chains.step(&[b], 0.5, 0.15, 0.05);
+        let part = model.lost_orders(&other, a, b);
+        let sold: f64 = net.sales(a).iter().filter(|l| l.0 == b).map(|l| l.1).sum();
+        let output = 52.0 * net.nodes[a].share * model.baseline.output[net.nodes[a].cell];
+        assert!(part > 0.0 && part <= 0.5 && (part - 0.5 * sold / output).abs() < 1e-12);
+        // The firm that the solver follows, with its closed share and its part of the output of the country.
+        assert!(model.followed(s).is_empty());
+        let followed = model.followed(&with);
+        assert_eq!(followed.len(), 1);
+        let (node, closed, part) = followed[0];
+        assert_eq!(node, link.supplier as usize);
+        assert!((closed - 0.3).abs() < 1e-12);
+        let x = net.nodes[node];
+        let all: f64 = model.baseline.output.iter().sum();
+        assert!((part - x.share * model.baseline.output[x.cell] / all).abs() < 1e-12 && part > 0.0);
+        // Every node closed at once: the parts are those of all nodes.
+        let mut every = s.clone();
+        every.chains.closed = (0..net.nodes.len()).map(|k| (k, 1.0)).collect();
+        let held: f64 = model.followed(&every).iter().map(|f| f.2).sum();
+        assert!(held > 0.0 && held <= 1.0 + 1e-9);
+    }
+}
+
+#[test]
+fn the_share_market_gets_link_losses_only_from_the_firm_network() {
+    // Without the firm network the list is empty in every season, so the market runs as with no links at all.
+    let cfg = config(|_| ());
+    let model = model(&cfg).expect("model");
+    for r in play(&cfg, &projection(&cfg, 7), 40) {
+        assert!(model.link_losses(r.economy2.as_ref()).is_empty());
+    }
+    assert!(model.link_losses(None).is_empty());
+    // A customer of a failed firm that loses a tenth of the season: about -10.5 log points; synthetic firms have no share.
+    let net = network(model, 1.0, 3);
+    let node = (0..net.nodes.len())
+        .max_by(|a, b| net.sales(*a).len().cmp(&net.sales(*b).len()))
+        .expect("nodes");
+    let (losses, customers) =
+        chains::failure(&net, &model.baseline, &model.rules.shocks, node, 1.0, 1);
+    assert_eq!(losses[0].customers, customers);
+    let mut loss = losses[0].clone();
+    loss.customers = [(0, 0.1), (1, 0.0), (10_000, 0.5)].into();
+    let mut report = play(&cfg, &projection(&cfg, 7), 1)[0]
+        .economy2
+        .clone()
+        .expect("report");
+    report.losses = Losses::new(&loss, 1.0);
+    let links = model.link_losses(Some(&report));
+    assert_eq!(links.len(), 1);
+    assert!(links[0].firm == 0 && (links[0].points - 100.0 * 0.9f64.ln()).abs() < 1e-12);
 }

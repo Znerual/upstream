@@ -21,7 +21,7 @@ extends Node3D
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
 ##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
 ##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
-##                          Energy and Food windows)
+##                          Energy and Food windows); economy: the Economy window (only with the economic model on)
 ##                          diplomacy, politics: the windows of these names;
 ##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
 ##                          balance[:country|above:N|unit:N][,year][,m3]: the water balance (water_balance.gd);
@@ -71,6 +71,9 @@ const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
 const Diplomacy := preload("res://scripts/diplomacy.gd")
 const Politics := preload("res://scripts/politics.gd")
+const Economy := preload("res://scripts/economy.gd")
+const DangerMap := preload("res://scripts/danger_map.gd")
+const TransportMap := preload("res://scripts/transport_map.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
@@ -81,6 +84,7 @@ const ModeScreen := preload("res://scripts/mode_screen.gd")
 const RunPanel := preload("res://scripts/run_panel.gd")
 const Native := preload("res://scripts/native.gd")
 const Sites := preload("res://scripts/sites.gd")
+const EscapeKey := preload("res://scripts/escape.gd")
 const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
@@ -118,6 +122,9 @@ var sites  # settlements and industry (sites.gd) or null when the package has no
 var actions  # player actions (actions.gd) or null when the package has no demand tables
 var build_mode
 var action_panels
+var danger  # simulated avalanche danger on the map (danger_map.gd) or null without player actions
+var transport  # roads, railways and the Danube on the map (transport_map.gd) or null without player actions
+var economy  # Economy window (economy.gd), empty without the economic model; null without player actions
 var climate_panel  # era badge and climate window (climate_panel.gd)
 var intro  # introduction (intro.gd)
 var news  # newspaper of world events (news.gd) or null without player actions
@@ -288,7 +295,10 @@ func _ready() -> void:
 		_build_explanations()
 		news = News.new()
 		add_child(news)
+		news.explain = explain
+		news.economy = economy
 		news.setup(actions.api, layout)
+		actions.tool_changed.connect(func(): news.make_room(actions.tool != ""))
 		run_panel = RunPanel.new()
 		add_child(run_panel)
 		run_panel.setup(actions.api, layout, hud.season_page)
@@ -301,6 +311,11 @@ func _ready() -> void:
 		saves.load_requested.connect(load_save)
 		_build_menu()
 		_restore_interface()
+		# A game that asked for the economic model and goes without it says so (docs/modules/economy.md, section 1).
+		if actions.api.economy_note() != "":
+			saves.notice(actions.api.economy_note())
+		elif actions.api.avalanche_note() != "":
+			saves.notice(actions.api.avalanche_note())
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame
@@ -316,6 +331,7 @@ func _ready() -> void:
 	add_child(intro)
 	intro.setup(layout, hud.catchment, actions != null)
 	hud.intro_requested.connect(intro.open)
+	add_child(EscapeKey.new(self))
 	if tutorial != null:
 		hud.tour_requested.connect(tutorial.start)
 		intro.tour_requested.connect(tutorial.start)
@@ -369,9 +385,13 @@ func _restart_scene() -> void:
 ## State of the interface that a save keeps beside the campaign (histories of the charts, what the
 ## player has seen). Only plain data; given back by `_restore_interface`.
 func interface_state() -> Dictionary:
-	return {"hud": hud.save_state(), "views": views.save_state(), "news": news.save_state(),
+	var state := {"hud": hud.save_state(), "views": views.save_state(), "news": news.save_state(),
 		"explain": explain.save_state(), "balance": balance.save_state(), "tutorial": tutorial.save_state(),
 		"analysis": analysis.save_state(), "goals": goals.save_state()}
+	# Only a game with the economic model has a history of it; other saves stay as they were.
+	if economy != null and economy.on():
+		state["economy"] = economy.save_state()
+	return state
 
 
 func _restore_interface() -> void:
@@ -389,6 +409,9 @@ func _restore_interface() -> void:
 		analysis.restore_state(state.get("analysis", {}))
 		goals.restore_state(state.get("goals", {}))
 		tutorial.restore_state(state.get("tutorial", {}))
+		economy.restore_state(state.get("economy", {}))
+	economy.refresh()
+	danger.refresh()
 	climate_panel.refresh()
 	action_panels.refresh()
 	if loaded["path_warning"] != "":
@@ -492,6 +515,8 @@ func _advance(refresh := true) -> void:
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
+		if economy != null:
+			economy.record_season()
 		Audio.on_season(sim.last_season())
 	if not refresh:
 		return  # screenshot runs of many seasons redraw once at the end
@@ -521,6 +546,10 @@ func _refresh_all() -> void:
 	hud.refresh()
 	if climate_panel != null:
 		climate_panel.refresh()
+	if economy != null:
+		economy.refresh()
+	if danger != null:
+		danger.refresh()
 	if action_panels != null:
 		action_panels.refresh()
 	if news != null:
@@ -538,6 +567,8 @@ func _build_explanations() -> void:
 	explain = Explain.new()
 	add_child(explain)
 	explain.setup(actions, layout, sites)
+	if sites != null:
+		sites.anchors = build_mode.anchors
 	explain.focus_requested.connect(func(units: PackedInt32Array, kicker: String, line: String): views.set_focus(units, kicker, line))
 	balance = WaterBalance.new()
 	add_child(balance)
@@ -548,6 +579,25 @@ func _build_explanations() -> void:
 	explain.views = views
 	explain.balance = balance
 	action_panels.explain = explain
+	economy.explain = explain
+	transport = TransportMap.new()
+	add_child(transport)
+	transport.explain = explain
+	transport.setup(economy, terrain, camera, layout, views, continent)
+	transport.fly_requested.connect(fly_to)
+	danger = DangerMap.new()
+	add_child(danger)
+	danger.setup(actions.api, camera, layout, views, weather, transport)
+	danger.fly_requested.connect(func(point: Vector3):
+		fly_to(point)
+		# The place stands below the panel of the layer, not under it.
+		if _flight.is_finite():
+			_flight.z -= 0.2 * _zoom_target)
+	explain.danger = danger
+	actions.tool_changed.connect(func(): danger.set_quiet(actions.tool != ""))
+	economy.transport = transport
+	explain.transport = transport
+	actions.tool_changed.connect(func(): transport.set_quiet(actions.tool != ""))
 	action_panels.add_world_button(WaterBalance.TEXTS["title"], func():
 		hud.hide_summary()
 		balance.toggle())
@@ -556,6 +606,7 @@ func _build_explanations() -> void:
 	add_child(analysis)
 	analysis.explain = explain
 	analysis.setup(actions.api, layout, views, sites)
+	economy.analysis = analysis
 	analysis.region_chosen.connect(func(unit: int):
 		hud.hide_summary()
 		views.select_unit(unit)
@@ -611,6 +662,12 @@ func _build_actions() -> void:
 	action_panels.energy_panel = energy
 	# Food and virtual water: the Food window.
 	action_panels.food_panel = Food.new(actions.api)
+	# The economic model, in games that run it: the Economy window and the colours of the states.
+	economy = Economy.new()
+	add_child(economy)
+	economy.setup(actions.api, layout, views)
+	action_panels.economy_panel = economy
+	action_panels.economy_entry()
 	# Neighbours and treaties: the Diplomacy window.
 	action_panels.diplomacy_panel = Diplomacy.new(actions.api)
 	# Camps, governments and coalitions: the Politics window.

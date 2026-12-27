@@ -1,8 +1,8 @@
 //! Economy of the country and its cycle: 64 products in the federal states, demand driven by confidence and the euro area, supply
 //! shocks, firms with balance sheets (`docs/modules/economy.md`).
 //!
-//! **Opt-in.** The model runs only when `regions/<region>/economy2.toml` enables it and the package has the folder `economy/`.
-//! Without it nothing of the game changes. In the years of the record and of the official forecast it runs as a shadow: it is computed and
+//! **When it runs.** In every new run of a region whose `economy2.toml` enables it, unless the player switched it off
+//! (`modes::RunSetup::economy`) or the package has no folder `economy/`. Without it nothing of the game changes. In the years of the record and of the official forecast it runs as a shadow: it is computed and
 //! reported, the game keeps the GDP series. From the first year of the projection of `gdp.csv` on, the couplings of the rules
 //! table apply, each with its own switch.
 //!
@@ -13,13 +13,18 @@
 //! The path of a campaign is one of many: it depends on the seed of the campaign, and [`Model::fan`] shows the spread. In the
 //! backtest the model does not beat an autoregression (`docs/modules/economy.md`, section 7), so no single path is a forecast.
 
+pub mod causes;
+pub mod chain_view;
+pub mod chains;
 pub mod costs;
 pub mod csv;
 pub mod cycle;
 pub mod estimate;
 pub mod firms;
+pub mod foreign;
 pub mod longrun;
 pub mod partners;
+pub mod passengers;
 pub mod price_fit;
 pub mod prices;
 pub mod regional;
@@ -28,8 +33,13 @@ pub mod shock;
 pub mod split;
 pub mod tables;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+pub mod trade;
+pub mod trade_view;
+pub mod transport;
+pub mod view;
 pub mod water;
+pub mod work_costs;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -42,10 +52,17 @@ use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
 use cycle::{Cycle, CycleState, GAP, GDP};
 use firms::{Conditions, FirmState, Firms};
+use passengers::Passengers;
+use passengers::condition::Damage;
+use passengers::rules::PassengerRules;
 use prices::{Drivers, PriceState, Prices};
 use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
 use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, Outage, ShockState, WEEKS};
 use tables::Tables;
+use transport::Transport;
+use transport::closures::{Cause, ClosureState};
+use transport::effect::{Effect, TransportReport};
+use transport::rules::TransportRules;
 use upstream_sim::water_use::allocate::Sector;
 
 /// Mixed into the seed of the campaign, so that the model draws from a stream of its own.
@@ -61,8 +78,40 @@ pub struct Economy2 {
     pub country: CountryRules,
     /// Need for renewal of the public networks by year, also used without the model.
     pub renewal: costs::Renewal,
-    /// `None` until a package with `economy/` is loaded, and always when the region does not enable the model.
+    /// Rules of the transport links (`transport.toml`); read only with the coupling `transport`.
+    pub transport: Option<TransportRules>,
+    /// Rules of the passenger travel (`passengers.toml`); read only with the couplings `transport` and `passengers`.
+    pub passengers: Option<PassengerRules>,
+    /// `None` until a package with `economy/` is loaded, and always when the region or the run does not want the model.
     pub model: Option<Arc<Model>>,
+}
+
+/// What keeps the model out of a run that asked for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// The package has no folder `economy/` (a small catchment, an older package).
+    NoTables,
+    /// The tables of the package do not fit the rules.
+    Unreadable,
+    /// The model runs, but the package has no folder `transport/`: closed roads and railways do not act on it.
+    NoTransport,
+}
+
+impl Missing {
+    /// One sentence for the player.
+    pub fn text(&self) -> &'static str {
+        match self {
+            Self::NoTables => {
+                "This map has no tables of the economy, so this game runs without the economic model."
+            }
+            Self::Unreadable => {
+                "The economy tables of this map cannot be read, so this game runs without the economic model."
+            }
+            Self::NoTransport => {
+                "This map has no tables of roads, railways and rivers for freight, so closed lines cost the economy nothing in this game."
+            }
+        }
+    }
 }
 
 /// Rules, tables and everything derived from them once.
@@ -76,6 +125,8 @@ pub struct Model {
     /// `None` for a package without `prices.csv`.
     pub prices: Option<Prices>,
     names: NameParts,
+    /// Irrigated share of the farming of every state.
+    irrigated: Vec<f64>,
     /// Value added of every cell embodied in a component of final demand, share of the country's value added.
     embodied: [Vec<f64>; 5],
     /// Share of a cell in the value added.
@@ -84,6 +135,12 @@ pub struct Model {
     water: Vec<f64>,
     electricity: Vec<f64>,
     electricity_homes: f64,
+    /// The firm network of the last seed (`chains.rs`).
+    network: chains::Cache,
+    /// `None` without the coupling `transport` and for a package without the folder `transport/`.
+    pub transport: Option<Effect>,
+    /// `None` without the coupling `passengers` and for a package without the folder `transport/passengers/`.
+    pub passengers: Option<Passengers>,
 }
 
 fn one() -> f64 {
@@ -132,6 +189,18 @@ pub struct State {
     pub electricity_factor: f64,
     #[serde(default)]
     pub costs: costs::CostState,
+    /// Failed firms that the network follows (`chains.rs`).
+    #[serde(default)]
+    pub chains: chains::ChainState,
+    /// Seeded closures of imports (`foreign.rs`).
+    #[serde(default)]
+    pub foreign: foreign::EventState,
+    /// Closed transport links (`transport/closures.rs`); absent from the save without them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<ClosureState>,
+    /// Passenger travel (`passengers/mod.rs`); absent from the save without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passengers: Option<passengers::State>,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -180,6 +249,12 @@ pub struct Report {
     /// Causes of the losses, only in seasons with some.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub losses: Option<Losses>,
+    /// Closed transport links, only in seasons with some.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<TransportReport>,
+    /// Passenger travel; absent without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passengers: Option<passengers::Report>,
     /// Output of every cell against its trend, share (`state * products + product`).
     pub cells: Vec<f64>,
     /// Value added of every state, million EUR a year.
@@ -209,6 +284,21 @@ pub struct Report {
     pub water_costs: Option<costs::WaterCosts>,
 }
 
+impl State {
+    /// Draws of the cycle from here on from another stream (a trial run must not show the luck of the campaign).
+    /// Transport links that are closed now stay closed as long as they do in the campaign; the next ones are drawn anew.
+    pub fn reseed(&mut self, seed: u64) {
+        self.rng = seed ^ STREAM;
+        // Without the links in the game the next season takes the empty state out again.
+        self.transport
+            .get_or_insert_default()
+            .reseed(seed ^ STREAM.rotate_left(41));
+        if let Some(p) = &mut self.passengers {
+            p.reseed(seed ^ STREAM.rotate_left(13));
+        }
+    }
+}
+
 /// Prices of a season against a path with normal inflation, percent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PriceReport {
@@ -230,11 +320,23 @@ pub struct Losses {
     pub direct_meur: f64,
     pub total_meur: f64,
     /// Cells (`state * products + product`) by falling loss, with their causes (`shock::FLOOD` and following).
+    #[serde(with = "causes::cells")]
     pub cells: Vec<(usize, [f64; CAUSES])>,
+    #[serde(with = "causes")]
     pub rest: [f64; CAUSES],
     /// Loss of a cell by missing deliveries of another, `(cell, supplier, million EUR)`, by falling loss.
     pub links: Vec<(usize, usize, f64)>,
     pub rest_links: f64,
+    /// Of the missing deliveries, those of a failed firm: `(cell, node of the firm network, million EUR)` (`chains.rs`).
+    #[serde(default)]
+    pub firms: Vec<(usize, usize, f64)>,
+    /// Share of the output of the season that a customer with a link to a failed firm loses: `(node, share)` (`chains.rs`).
+    #[serde(default)]
+    pub customers: Vec<(usize, f64)>,
+    /// Loss of a cell by imports that did not arrive, `(cell, product, million EUR)`, by falling loss (`foreign.rs`). Not
+    /// written when empty, so a save without closed imports is that of before the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imports: Vec<(usize, usize, f64)>,
 }
 
 /// Cells and links that [`Losses`] names, and the least part of the sum of all losses that is worth a name.
@@ -276,6 +378,22 @@ impl Losses {
                 out.rest_links += l.2;
             }
         }
+        out.firms = loss
+            .firms
+            .iter()
+            .filter(|x| *x.1 >= LOSS_SHARE * all)
+            .map(|((c, node), x)| (*c, *node, x * scale))
+            .collect();
+        out.customers = loss.customers.iter().map(|(k, x)| (*k, *x)).collect();
+        out.imports = loss
+            .imports
+            .iter()
+            .filter(|x| *x.1 >= LOSS_SHARE * all)
+            .map(|((c, i), x)| (*c, *i, x * scale))
+            .collect();
+        out.imports
+            .sort_by(|a, b| b.2.total_cmp(&a.2).then((a.0, a.1).cmp(&(b.0, b.1))));
+        out.imports.truncate(LOSS_LINKS);
         out.direct_meur *= scale;
         out.total_meur *= scale;
         let parts = out.cells.iter_mut().flat_map(|c| c.1.iter_mut());
@@ -342,24 +460,63 @@ impl Economy2 {
                 rules,
                 country,
                 renewal,
+                transport: None,
+                passengers: None,
                 model: None,
             }
         }))
     }
 
-    /// Loads the tables of a package when the region enables the model and the package has them.
-    pub fn attach(&mut self, package_dir: &Path) -> Result<(), String> {
+    /// Reads the rules of the transport links when the coupling `transport` is on (empty text = none).
+    pub fn with_transport(mut self, common: &str) -> Result<Self, String> {
+        if self.rules.couplings.transport.get() && !common.is_empty() {
+            self.transport = Some(transport::rules::parse(common)?);
+        }
+        Ok(self)
+    }
+
+    /// Reads the rules of the passenger travel when the couplings `transport` and `passengers` are on (empty text = none).
+    pub fn with_passengers(mut self, common: &str) -> Result<Self, String> {
+        if self.transport.is_some() && self.rules.couplings.passengers.get() && !common.is_empty() {
+            self.passengers = Some(passengers::rules::parse(common)?);
+        }
+        Ok(self)
+    }
+
+    /// Loads the tables of a package when the region enables the model, with those of the transport links when their coupling is
+    /// on. Gives the reason when the package has none; tables that do not fit are an error.
+    pub fn attach(&mut self, package_dir: &Path) -> Result<Option<Missing>, String> {
+        self.model = None;
         let dir = package_dir.join("economy");
-        self.model = if self.country.enabled && dir.is_dir() {
-            Some(Arc::new(Model::new(
-                &self.rules,
-                &self.country,
-                Tables::load(&dir).map_err(|e| format!("economy: {e}"))?,
-            )?))
-        } else {
-            None
-        };
-        Ok(())
+        if !self.country.enabled {
+            return Ok(None);
+        }
+        if !dir.is_dir() {
+            return Ok(Some(Missing::NoTables));
+        }
+        let mut model = Tables::load(&dir)
+            .and_then(|t| Model::new(&self.rules, &self.country, t))
+            .map_err(|e| format!("economy: {e}"))?;
+        let links = package_dir.join("transport");
+        let mut missing = None;
+        if let Some(rules) = &self.transport {
+            if links.is_dir() {
+                Transport::load(&links, rules.clone())
+                    .and_then(|t| model.join_transport(t))
+                    .map_err(|e| format!("transport: {e}"))?;
+                // A package without these tables plays without passenger travel.
+                if let (Some(rules), Some(t)) = (&self.passengers, &model.transport)
+                    && links.join("passengers").is_dir()
+                {
+                    let p = Passengers::load(&links, &t.transport.graph, rules.clone())?;
+                    model.passengers = Some(p);
+                }
+            } else {
+                missing = Some(Missing::NoTransport);
+            }
+        }
+        self.model = Some(Arc::new(model));
+        Ok(missing)
     }
 }
 
@@ -440,6 +597,7 @@ impl Model {
             firms: Firms::new(
                 &tables.products,
                 &c.output,
+                &c.value_added,
                 &tables.firms,
                 &tables.ratios,
                 &country.sections.value,
@@ -447,6 +605,9 @@ impl Model {
                 &rules.firms,
             ),
             baseline: Baseline::new(&tables, &rules.shocks),
+            network: chains::Cache::default(),
+            transport: None,
+            passengers: None,
             prices: tables
                 .prices
                 .clone()
@@ -458,9 +619,22 @@ impl Model {
             electricity_homes: homes / used.max(1e-12),
             cycle: process,
             names: country.names.clone(),
+            irrigated: country.irrigated(&tables.states)?,
             rules: rules.clone(),
             tables,
         })
+    }
+
+    /// Joins the transport links of the package to the industries and states.
+    pub fn join_transport(&mut self, t: Transport) -> Result<(), String> {
+        let codes: Vec<u32> = self.tables.states.iter().map(|s| s.code).collect();
+        self.transport = Some(Effect::new(
+            t,
+            &self.baseline,
+            &self.tables.products,
+            &codes,
+        )?);
+        Ok(())
     }
 
     fn n(&self) -> usize {
@@ -498,6 +672,10 @@ impl Model {
         );
         State {
             rng,
+            foreign: foreign::EventState::default(),
+            transport: None,
+            passengers: None,
+            chains: chains::ChainState::default(),
             cycle: CycleState::default(),
             levels: [0.0; 5],
             area_level: 0.0,
@@ -696,12 +874,14 @@ impl Model {
                     continue;
                 };
                 let (asked, got) = volume[st][sector as usize];
-                let unserved = if asked > 0.0 {
+                let unserved = if asked > s.rounding_m3() {
                     (1.0 - got / asked).clamp(0.0, 1.0)
+                } else if asked > 0.0 {
+                    0.0
                 } else {
                     s.shortage_frac(sector)
                 };
-                shortage[st * n + i] = sensitivity[sector as usize] * unserved;
+                shortage[st * n + i] = self.water_share(&sensitivity, st, sector) * unserved;
             }
         }
         Disturbance {
@@ -713,6 +893,8 @@ impl Model {
                 closed: Some(s.power_closed.clone()),
                 ..Outage::default()
             }),
+            foreign: None,
+            transport: None,
         }
     }
 
@@ -720,6 +902,45 @@ impl Model {
     pub fn state_weight(&self, state: usize) -> f64 {
         let n = self.n();
         self.weight[state * n..(state + 1) * n].iter().sum()
+    }
+
+    /// The firm network of a campaign: that of a seed which stays the same in all its seasons.
+    pub fn network_of(&self, s: &State) -> Arc<chains::Network> {
+        self.network(s.names_seed)
+    }
+
+    /// The firm network of a seed (`chains.rs`): the named firms first, then synthetic ones.
+    pub fn network(&self, seed: u64) -> Arc<chains::Network> {
+        self.network.get(seed, || {
+            let n = self.n();
+            let named: Vec<(usize, f64)> = self
+                .tables
+                .firms
+                .iter()
+                .zip(&self.firms.named_share)
+                .map(|(f, share)| (f.state * n + f.product, *share))
+                .collect();
+            chains::Network::new(
+                &self.baseline,
+                &named,
+                &self.tables.sizes,
+                &self.rules.chains,
+                seed,
+            )
+        })
+    }
+
+    /// Name of a node of the firm network, and whether it is generated; synthetic firms always are.
+    pub fn node_name(&self, net: &chains::Network, node: usize) -> (String, bool) {
+        let x = &net.nodes[node];
+        match x.named {
+            Some(firm) => self.firm_name(firm, 0),
+            None => {
+                let section = &self.tables.products[x.cell % self.n()][..1];
+                let seed = STREAM.rotate_left(29) ^ node as u64;
+                (firms::generated_name(seed, section, &self.names), true)
+            }
+        }
     }
 
     /// Name of a named firm after `generation` successors, and whether it is generated.
@@ -967,8 +1188,44 @@ pub fn step(
         *v *= s.states[c / n].exp();
     }
     let scale = (now[GAP] / 100.0).exp() / value.iter().sum::<f64>();
-    let closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
-    let loss = model.baseline.season(&mut s.shock, &closed, &r.shocks);
+    let mut closed = model.closed_capacity(cfg, summary, floods, st.gdp_meur_year);
+    if let (Some(f), true) = (&model.tables.foreign, r.foreign.events.get() && s.active) {
+        let (goods, output) = model.baseline.goods_and_output();
+        closed.foreign = s.foreign.step(f, &r.foreign, &goods, &output, s.names_seed);
+    }
+    let size = st.gdp_meur_year * WEEKS as f64 / 52.0 / model.baseline.season_value_added();
+    let crowding = (model.passengers.as_ref()).map(|p| p.crowding(s.passengers.as_ref()));
+    let lines = model.transport.as_ref().map(|t| {
+        let crowding = crowding.as_ref().map(|c| c as transport::effect::Crowding);
+        let state = s
+            .transport
+            .get_or_insert_with(|| ClosureState::new(s.names_seed ^ STREAM.rotate_left(41)));
+        t.season(state, st.season as i32, &summary.transport, size, crowding)
+    });
+    if lines.is_none() {
+        s.transport = None;
+    }
+    let travel = model.travel(cfg, st, &mut s, summary, lines.as_ref());
+    let mut lines = lines.unwrap_or_default();
+    closed.transport = lines.carriage.take();
+    let mut loss = if r.chains.enabled.get() {
+        let net = model.network_of(&s);
+        let most = r.chains.firms_at_once.get();
+        let mut chain = std::mem::take(&mut s.chains);
+        let loss = chain.season(
+            &net,
+            &model.baseline,
+            &mut s.shock,
+            &closed,
+            &r.shocks,
+            most,
+        );
+        s.chains = chain;
+        loss
+    } else {
+        model.baseline.season(&mut s.shock, &closed, &r.shocks)
+    };
+    loss.charge(&lines.extra, &model.baseline);
     let demand: Vec<f64> = value
         .iter()
         .zip(&model.weight)
@@ -1014,9 +1271,35 @@ pub fn step(
             }
         })
         .collect();
-    let q = model
-        .firms
-        .step(&mut s.firms, &conditions, s.active, &r.firms);
+    // Without the capacity bound every failed firm loses what no competitor takes over at once. With it a failed named firm is
+    // continued or closed as a whole: the firm layer counts all of a closed one and nothing of a continued one, and the solver
+    // follows the closed one.
+    let bound = r.chains.enabled.get() && r.chains.capacity_bound.get();
+    let lost = 1.0 - r.firms.takeover_share.get();
+    let seed = s.names_seed;
+    let whole =
+        move |firm: usize, generation: u16| chains::liquidated(seed, firm, generation, lost);
+    let q = model.firms.step_with(
+        &mut s.firms,
+        &conditions,
+        s.active,
+        &r.firms,
+        bound.then_some(&whole as &dyn Fn(usize, u16) -> bool),
+    );
+    if r.chains.enabled.get() {
+        let failed: Vec<usize> = q
+            .failures
+            .iter()
+            .filter(|f| !bound || whole(f.named, f.generation))
+            .map(|f| f.named)
+            .collect();
+        s.chains.step(
+            &failed,
+            if bound { 1.0 } else { lost },
+            r.firms.recovery_per_quarter.get(),
+            r.chains.least_closure.get(),
+        );
+    }
     let mut cells = demand;
     for (g, c) in model.firms.groups.iter().zip(&s.firms.capacity) {
         g.cells.iter().for_each(|(cell, _)| cells[*cell] *= 1.0 + c);
@@ -1060,6 +1343,7 @@ pub fn step(
             &r.water_costs,
             potential - people,
             priced.then_some((&s.prices, model.tables.products.as_slice())),
+            st.year(),
         );
     }
 
@@ -1147,6 +1431,10 @@ pub fn step(
             None => by_section.push((g.section, size, size * q.rate[k], size * births)),
         }
     }
+    let by_reach = match (&model.passengers, &travel) {
+        (Some(p), Some(t)) if s.active && p.rules.productivity.enabled => t.productivity,
+        _ => 1.0,
+    };
     let part = |on: bool, x: f64| if on { x } else { 0.0 };
     let use_shocks = r.couplings.shocks.get();
     let mut report = Report {
@@ -1165,7 +1453,7 @@ pub fn step(
         gdp_factor: (gap / 100.0).exp()
             * (1.0 - part(use_shocks, shock_loss))
             * (1.0 + part(r.couplings.firms.get(), firm_effect)),
-        potential_factor: s.trend.exp(),
+        potential_factor: s.trend.exp() * by_reach,
         shock_direct: loss.direct_meur / model.baseline.season_value_added(),
         shock_loss,
         firm_effect,
@@ -1187,10 +1475,9 @@ pub fn step(
                     / all.max(1e-12),
             }
         }),
-        losses: Losses::new(
-            &loss,
-            st.gdp_meur_year * WEEKS as f64 / 52.0 / model.baseline.season_value_added(),
-        ),
+        losses: Losses::new(&loss, size),
+        transport: lines.report,
+        passengers: travel,
         cells,
         state_value_added: Vec::new(),
         state_jobs: Vec::new(),
@@ -1224,6 +1511,97 @@ pub fn step(
 }
 
 impl Model {
+    /// Passenger travel of the season, after the closures of the lines are known.
+    fn travel(
+        &self,
+        cfg: &Config,
+        st: &CountryState,
+        s: &mut State,
+        summary: &SeasonSummary,
+        freight: Option<&transport::effect::Season>,
+    ) -> Option<passengers::Report> {
+        let Some(p) = &self.passengers else {
+            s.passengers = None;
+            return None;
+        };
+        let d = &p.rules.demand;
+        let base = f64::from(d.base_year.get()) + 0.5;
+        let now = f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / 4.0;
+        let nation = st.population / d.base_people.get();
+        let people = |code: u32| {
+            let path = cfg.population.as_ref();
+            nation * path.map_or(1.0, |x| x.share_index(code, base, now))
+        };
+        let (n, m) = (self.n(), self.m());
+        // Employed persons of a state against the people there.
+        let work: Vec<(u32, f64)> = (0..m)
+            .map(|k| {
+                let cells = k * n..(k + 1) * n;
+                let persons = &self.tables.persons;
+                let all: f64 = persons[cells.clone()].iter().sum();
+                let more: f64 = cells.map(|c| persons[c] * s.jobs[c]).sum();
+                (self.tables.states[k].code, 1.0 + more / all.max(1e-9))
+            })
+            .collect();
+        let jobs = |code: u32| {
+            let own = work.iter().find(|w| w.0 == code);
+            people(code) * own.map_or(1.0, |w| w.1)
+        };
+        let gdp = cfg
+            .gdp
+            .as_ref()
+            .map_or(1.0, |g| st.gdp_meur_year / g.at(base));
+        let season = st.season as i32;
+        let start = f64::from(season * passengers::SEASON_DAYS);
+        let closed: Vec<_> = s
+            .transport
+            .iter()
+            .flat_map(|t| &t.closures)
+            .map(|c| {
+                let damage = match c.cause {
+                    Cause::Flood => Damage::Flood,
+                    Cause::DebrisFlow => Damage::Debris,
+                    _ => Damage::None,
+                };
+                (usize::from(c.link), damage, c.from - start, c.until - start)
+            })
+            .collect();
+        // The freight has cut the snow, heat and cold into one time for each line, with the denser traffic on what is left of it.
+        let slow: Vec<_> = freight
+            .and_then(|f| f.report.as_ref())
+            .iter()
+            .flat_map(|r| &r.slowed)
+            .map(|x| (usize::from(x.link), x.days, x.speed))
+            .collect();
+        let mut state = s.passengers.take().unwrap_or_default();
+        let mut report = p.season(
+            &mut state,
+            &passengers::Input {
+                year: st.year(),
+                season: st.season_of_year(),
+                number: season,
+                seed: s.names_seed ^ STREAM.rotate_left(13),
+                people: &people,
+                jobs: &jobs,
+                income: gdp / nation,
+                gdp,
+                closed: &closed,
+                slow: &slow,
+                warming_k: summary.line_warming_k,
+            },
+        );
+        if s.active {
+            let weight = |code: u32| {
+                let states = self.tables.states.iter();
+                let k = states.enumerate().find(|x| x.1.code == code);
+                k.map_or(0.0, |(k, _)| self.weight[k * n..(k + 1) * n].iter().sum())
+            };
+            p.output(&mut state, &mut report, &weight);
+        }
+        s.passengers = Some(state);
+        Some(report)
+    }
+
     /// Growth of potential output and of the population in the outlook, percent a year; the last year holds after it.
     fn trend(&self, year: i32) -> (i32, f64, f64) {
         let t = &self.tables.trend;

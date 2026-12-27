@@ -13,6 +13,35 @@ crate-type = ["cdylib", "rlib"]
 # A library that loads a package only with a licence key (src/licence.rs); set by scripts/release.sh.
 licence-required = []
 
+# The programs have no tests of their own: without this each is linked once more as an empty test program.
+[[bin]]
+name = "export_climate"
+test = false
+
+[[bin]]
+name = "export_demand"
+test = false
+
+[[bin]]
+name = "export_flood_cache"
+test = false
+
+[[bin]]
+name = "export_landscape"
+test = false
+
+[[bin]]
+name = "export_package"
+test = false
+
+[[bin]]
+name = "export_sites"
+test = false
+
+[[bin]]
+name = "save_check"
+test = false
+
 [dependencies]
 godot = "0.5"
 rmp-serde = "1.3"
@@ -24,7 +53,11 @@ zstd = { version = "0.14", default-features = false }
 upstream-sim = { path = "../upstream-sim" }
 upstream-gpu = { path = "../upstream-gpu" }
 upstream-game = { path = "../upstream-game" }
+upstream-language = { path = "../upstream-language" }
 upstream-licence = { path = "../upstream-licence" }
+
+[dev-dependencies]
+upstream-language = { path = "../upstream-language", features = ["testing"] }
 
 [build-dependencies]
 sha2 = "0.10"

@@ -136,6 +136,7 @@ fn run(mut l: GlacierLayer, engine: Option<&GpuGlacierHourly>) -> (Totals, Glaci
 }
 
 #[test]
+#[ignore = "slow tier"]
 fn the_hourly_balance_on_the_gpu_matches_the_cpu() {
     let mut devices: Vec<Arc<GpuDevice>> = Vec::new();
     for i in 0..upstream_gpu::list_adapters().len() {

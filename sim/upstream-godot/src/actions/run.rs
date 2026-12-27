@@ -171,6 +171,23 @@ pub fn scenario_blocked(scenario: &Scenario, dir: &Path) -> String {
     }
 }
 
+/// Whether the region offers the economic model to a new run, and why the package in `dir` cannot run it (empty: it can).
+pub fn economy_offer(
+    regions_dir: &Path,
+    region: &str,
+    dir: &Path,
+) -> Result<(bool, &'static str), String> {
+    let read = |folder: &str| {
+        std::fs::read_to_string(regions_dir.join(folder).join("economy2.toml")).unwrap_or_default()
+    };
+    let rules = upstream_game::economy2::rules::parse(&read("common"), &read(region))?;
+    let offered = rules.is_some_and(|(_, country)| country.enabled);
+    Ok(match offered && !dir.join("economy").is_dir() {
+        true => (true, upstream_game::economy2::Missing::NoTables.text()),
+        false => (offered, ""),
+    })
+}
+
 /// `setup` checked against the tables and completed with the years of its scenario.
 pub fn resolve_setup(
     tables: &ModeTables,
@@ -230,6 +247,9 @@ impl Campaign {
         let tables = ModeTables::load(&regions_dir.join("common"), &regions_dir.join(region))?;
         let mut setup = resolve_setup(&tables, package_dir, setup)?;
         setup.seed = seed;
+        if std::env::var("UPSTREAM_ECONOMY").is_ok_and(|v| v == "off") {
+            setup.economy = EconomyModel::Off;
+        }
         let start = setup.start_year.map(|year| StartAt {
             year,
             lead_years: tables.rules.start.lead_years,
@@ -242,9 +262,11 @@ impl Campaign {
             region,
             seed,
             (start, baseline),
+            setup.economy,
             None,
             progress,
         )?;
+        setup.economy = campaign.economy_model();
         campaign.run = Run {
             package: package_id(package_dir),
             state: RunState::new(setup),
@@ -273,18 +295,37 @@ impl Campaign {
             lead_years: tables.rules.start.lead_years,
         });
         let path = &setup.levers.emissions_path;
+        let economy = saved.economy_model(setup);
         let (mut campaign, game) = Self::load_from(
             package_dir,
             regions_dir,
             region,
             seed,
             (start, (!path.is_empty()).then_some(path.as_str())),
+            economy,
             Some(saved),
             progress,
         )?;
         campaign.run.tables = tables;
         campaign.run.package = package_id(package_dir);
+        campaign.run.state.setup.economy = campaign.economy_model();
         Ok((campaign, game))
+    }
+
+    /// Whether this campaign runs the economic model.
+    pub fn economy_model(&self) -> EconomyModel {
+        EconomyModel::from_on(upstream_game::economy2::model(&self.cfg).is_some())
+    }
+
+    /// First year whose figures by industry, state and firm the tables of the economic model cover.
+    pub fn economy_structure_year(&self) -> Option<i32> {
+        let e = self.cfg.economy2.as_ref()?;
+        Some(e.country.structure_year.value)
+    }
+
+    /// Why a run that asked for the economic model goes without it, in words for the player; empty when nothing is missing.
+    pub fn economy_note(&self) -> &'static str {
+        self.economy_missing.map_or("", |m| m.text())
     }
 
     /// Starting conditions of the scenario, knowledge of the start year, levers of the sandbox.
@@ -477,7 +518,7 @@ impl Campaign {
 
     // ----- record of a season --------------------------------------------------------------
 
-    /// Keeps the preview of an action or a law for the decision record.
+    /// Keeps the preview of a law for the decision record; that of a work comes from its trial ([`Campaign::expect`]).
     pub(super) fn remember_preview(&mut self, key: String, p: &Preview) {
         let predictions = p
             .series
@@ -502,6 +543,61 @@ impl Campaign {
             .collect();
         self.run.seen.retain(|s| s.key != key);
         self.run.seen.push(Seen { key, predictions });
+    }
+
+    /// Keeps what the trial of a work expected, when the work is ordered.
+    pub(crate) fn expect(&mut self, action: &Action, predictions: Vec<Prediction>) {
+        let key = Self::action_key(action);
+        self.run.seen.retain(|s| s.key != key);
+        if !predictions.is_empty() {
+            self.run.seen.push(Seen { key, predictions });
+        }
+    }
+
+    /// Sets the season just played (`last`) beside what the trials of the works in effect during it expected,
+    /// in the first year of each work: every season once.
+    pub(super) fn compare_trials(&mut self, game: &Game) {
+        let Some(o) = self.last.as_ref() else {
+            return;
+        };
+        let (year, season) = (o.year, o.season.code());
+        let next = game
+            .current_date()
+            .map(|d| format!("{} {}", d.season().code(), d.season_year()));
+        let mut found = Vec::new();
+        for (k, d) in self.run.state.decisions.iter().enumerate() {
+            if d.in_effect.is_empty()
+                || Some(&d.in_effect) == next.as_ref()
+                || d.outcomes.iter().any(|x| x.season == season)
+            {
+                continue;
+            }
+            for p in &d.predictions {
+                let Some(i) = p.seasons.iter().position(|s| s == season) else {
+                    continue;
+                };
+                let Some(actual) = self.trial_target(game, &p.target, p.index) else {
+                    continue;
+                };
+                found.push((
+                    k,
+                    Outcome {
+                        label: p.label.clone(),
+                        unit: p.unit.clone(),
+                        year,
+                        season: season.to_string(),
+                        p05: p.p05[i],
+                        p50: p.p50[i],
+                        p95: p.p95[i],
+                        without_p50: p.without_p50[i],
+                        actual,
+                    },
+                ));
+            }
+        }
+        for (k, o) in found {
+            self.run.state.decisions[k].outcomes.push(o);
+        }
     }
 
     pub(super) fn action_key(action: &Action) -> String {
@@ -550,6 +646,7 @@ impl Campaign {
         for (a, order) in accepted.iter().zip(&decisions.builds) {
             let cost = self.cfg.project(&order.project).map_or(0.0, |p| {
                 projects::capex_meur(p, order.units, order.length_km)
+                    * self.work_price(&p.id).building
             });
             let mut d = base("build", a.project_id(), a.label(), cost);
             d.predictions = self.predictions_for(&Self::action_key(a));

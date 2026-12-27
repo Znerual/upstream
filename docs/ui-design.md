@@ -264,7 +264,7 @@ hatching; foreign units; land outside the catchment; focus dimming; focus outlin
 build pick and hover tint; paper grain; national borders (drawn last in the terrain shader, so they
 stay readable over a dimmed map); then the separate geometry: rivers and lakes, catchment outline,
 settlements and industry, station markers, map labels (Kalam Bold on a paper halo); the callout on
-canvas layer 3. Canvas layers: docks, legend and bars 2; callout and folded newspaper 3; windows and
+canvas layer 3. Canvas layers: marks of the weather replay 1 (under every panel); docks, legend and bars 2; callout and folded newspaper 3; windows and
 their scrim 4; enlarged charts 6; loading screen 100.
 
 ## 5. Attention
@@ -292,6 +292,18 @@ largest town (`sites.gd place_of`).
 
 **Windows and enlarged charts take the stage** with a paper scrim over everything behind them.
 
+**Panels of the map layers.** The replay of the weather, "Avalanche danger", "Transport" and the regions coloured from
+the Economy window look and behave alike (`panel_parts.gd`, `escape.gd`; check: `panel_checks.gd`):
+
+- From top to bottom: a Kalam title, the key, the finding, small notes, a row of quiet buttons. The last button is "Hide".
+- A key is one flow of entries: the swatch, 4 px, then the word in "small" with a capital first letter. An entry wraps as
+  a whole. A plain colour is a wash of 26 x 14 px in a pen outline. The map in the tab Trade uses the same key.
+- Made by the game: a name or a heading takes "(simulated)" behind it; a sentence says "simulated".
+- Under "Over the map" the layers stand in the order weather, avalanche danger, transport (`views.gd OVERLAYS`).
+- Escape closes one thing with every press, the topmost first: an enlarged chart, a window, the build tool, the summary of
+  the season, the replay of the weather, a layer, the colours of the Economy window. It does the same as the button
+  "Close", "Dismiss" or "Hide" there. The docks stay, and so does a search for regions, because ending it loses its conditions.
+
 **Progressive disclosure.** Top bar, one row in three zones: the season with Next season; the figures
 (reserve, approval, influence, stations); the tools Find, Build, Research, Law, Supply, Budget, World,
 News and Menu (section 10). Build, World and Menu unfold a tray. Report: headline, figures, at most six briefs (many messages of
@@ -317,7 +329,7 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Inspector | Kicker, place headline, figure with badge, ruled table, caption source; town inspector the same with its population chart |
 | Legend | Kicker (map view, detail level), Kalam title, the design ramps, swatches in pen outlines |
 | Map | Section 4.7 |
-| Build panel | Kalam header, controls and the preview charts in ink; the picked unit in the model blue |
+| Build panel | Kalam header, controls and the comparison without / with / difference as a table in ink, worse differences in the alert colour; the charts of the flow range on demand; the picked unit in the model blue |
 | Law, Budget, Research, Supply, Health, Climate windows | Paper window with a pen outline over the scrim; Kalam titles, sans tables; research nodes as washed cards with a pen line in ink (owned), model blue (open) or rule (locked); supply meters as ink washes; climate figures in the figure face; all graphs on the shared chart |
 | Newspaper | Its printed faces (Fraktur masthead, Old Standard), in the paper and ink tokens, with pen rules, a pen-drawn frame, the effects in a story box and the archive as links; toolbar buttons of the interface |
 | Folded newspaper | Paper and ink tokens |
@@ -326,6 +338,10 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Loading screen | Paper, the catchment in the display role, ink progress bar and stage list |
 | Start screen | Paper, the game's name in the display role over a heavy pen line; Continue, New game and Load as cards in pen outlines, the likeliest one with the ink button |
 | Page Why (`explain.gd`) | Tab of the right dock, so the map keeps its focus; the trail as links, the question in the display face, each part as a row with its value and a thin bar of its share (ink for more, rust for less), the source of a number as a caption |
+| Economy (`economy.gd`, only with the economic model) | Tabs as toggle buttons; the overview leads with one line and at most five figures, then the chart of the output gap; tables sort by their heads; a line under the heads names the unit of every column of figures; ink alone, series colours only in charts and on the map |
+| Economy, tab Trade (`trade.gd`, `trade_map.gd`) | One sentence on what the supply chains passed on, then the line that the trade is an estimate; a map with bands as wide as their value (blue between the states, green from abroad, ochre to other countries), a red state lost output; the same figures as a table below; in the lists of suppliers and buyers a loss stands in red under its row with Why |
+| Economy, tab Market (`market.gd`, only with the share market) | One sentence with the main cause, then the calm note that there is no lever; the record in grey, the simulated years in ink, the fan as bands; a logarithmic axis says so under the chart; rows of the listed firms with a small curve, which a click enlarges; a failed firm struck out |
+| Newspaper, simulated news (`news.gd`) | A link in the box "What it means" to the page or window that explains the event, only in its own season; towns instead of numbers of units |
 | Water balance (`water_balance.gd`, `sankey.gd`) | Paper window; ink boxes, streams as washes between two pen lines, hatched where nobody measured |
 | Advisors (`advisors.gd`) | Section of the season report: name as a kicker, the sentence in the story face behind a pen line at the left |
 | Guided tour (`tutorial.gd`) | Paper card in the top slot, at most four lines of text, the task of the step in a story box; a pen frame around the part of the screen and an arrow to it |
@@ -411,7 +427,7 @@ the start, the summary and several views on the country package (`frontend/tools
   wastewater, Groundwater recharge, Hydropower; a theme shows only the tools the package allows. A tool
   chosen elsewhere (a link, a story) opens its theme.
 - **Windows.** Research, Law, Supply and Budget stand in the top bar; Climate, Energy, Food, Health,
-  Neighbours, Politics and Water balance stand in the tray "World" (section 10).
+  Neighbours, Politics and Water balance stand in the tray "World" (section 10), and Economy before them in a game that runs the economic model.
 - **Laws.** The water rules are open, the other sections folded (Towns and buildings, Public health,
   Land, Energy and hydropower, Food and trade).
 - **Report.** A lead, four figures, at most six briefs, then folds.

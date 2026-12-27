@@ -12,6 +12,7 @@ const Chart := preload("res://scripts/chart.gd")
 const Orders := preload("res://scripts/orders.gd")
 const Enforcement := preload("res://scripts/enforcement.gd")
 const Politics := preload("res://scripts/politics.gd")
+const WorkPreview := preload("res://scripts/work_preview.gd")
 
 const PANEL_BG := Style.PAPER_PANEL
 const TEXT := Style.INK
@@ -31,6 +32,7 @@ const KIND_COLORS := {
 	"flood": Style.CAUTION,
 	"flash_flood": Style.CAUTION,
 	"blackout": Style.CAUTION,
+	"transport": Style.CAUTION,
 	"diplomacy": Style.INK,
 }
 ## Short state after the figures of the top line, by role (politics.gd).
@@ -50,9 +52,14 @@ var world: HFlowContainer  # tray "World" of the top bar
 var _tool_panel: PanelContainer
 var _tool_box: VBoxContainer
 var _quote_label: Label
+## Opens the page on the price of the quoted work; shown when prices have moved since 2020.
+var _price_button: Button
+var _price_page := ""
 var _hover_label: Label
 var _order_button: Button
 var _preview_box: VBoxContainer
+var work_preview  # the comparison with and without the work (work_preview.gd)
+var _flow_box: VBoxContainer
 var _capacity_label: Label
 var _queue_box: VBoxContainer
 var hud  # hud.gd: its season summary gives way to the windows (set by main.gd)
@@ -62,10 +69,12 @@ var _window_subtitle: Label
 var _window_body: VBoxContainer
 var _open_window := ""
 var _hover_unit := -1
+var _economy_label: Label
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
 var food_panel  # food.gd (Food window), set by main.gd
+var economy_panel  # economy.gd (Economy window), set by main.gd
 var explain  # explain.gd (chain of causes), set by main.gd
 var diplomacy_panel  # diplomacy.gd (Diplomacy window), set by main.gd
 var politics_panel  # politics.gd (Politics window), set by main.gd
@@ -170,6 +179,10 @@ func _build_bar() -> void:
 	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"], ["politics", "Politics"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(world, entry[1], func(): _toggle_window(id), true)
+	# Only a game with the economic model has the entry; it opens with the quarterly accounts (`refresh`).
+	_window_buttons["economy"] = _button(world, "Economy", func(): _toggle_window("economy"), true)
+	_window_buttons["economy"].visible = false
+	world.move_child(_window_buttons["economy"], 0)
 
 
 ## The approval over the seasons played; before there are two, the window that explains it.
@@ -347,6 +360,7 @@ func refresh() -> void:
 		layout.set_figure(_figures["capital"], "%.0f" % t["political_capital"], Style.Level.CAUTION if weak else Style.Level.NOTICE, role if weak and role != "" else "Influence")
 		_figures["capital"].tooltip_text = CAPITAL_TEXT if role == "" else "%s\n%s." % [CAPITAL_TEXT, role]
 		layout.set_figure(_figures["stations"], "%d" % t["stations"], Style.Level.CAUTION if int(t["stations"]) == 0 else Style.Level.NOTICE)
+	economy_entry()
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":
@@ -469,7 +483,20 @@ func _rebuild_tool() -> void:
 			controller.station_type = stations[0]["id"]
 	_hover_label = _label(_tool_box, "", 12, DIM_TEXT, true)
 	_quote_label = _label(_tool_box, "", 12, TEXT, true)
-	_label(_preview_col, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
+	_price_button = _button(_tool_box, "Why this price?", func():
+		if explain != null and _price_page != "":
+			explain.open(_price_page))
+	_price_button.theme_type_variation = "LinkLikeButton"
+	_price_button.visible = false
+	# What the economy has to lose stands above the preview, which fills its own box (`_clear`).
+	_economy_label = _label(_preview_col, "", 12, DIM_TEXT, true)
+	_economy_label.visible = false
+	_economy_label.tooltip_text = "What closes when water is missing, by the rules of the economy. Preview effect shows what this work changes in it."
+	_economy_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_preview_box = VBoxContainer.new()
+	_preview_box.add_theme_constant_override("separation", 2)
+	_preview_col.add_child(_preview_box)
+	_label(_preview_box, "Preview effect plays the next seasons with and without the work and compares them.", 12, DIM_TEXT, true)
 	_update_quote()
 
 
@@ -499,6 +526,9 @@ func _treatment_text(level: String) -> String:
 
 
 func _update_quote() -> void:
+	# A comparison for another place or size is out of date.
+	if work_preview != null and is_instance_valid(work_preview) and work_preview.about != [controller.kind(), controller.params()]:
+		_clear(_preview_box)
 	if controller == null or controller.tool == "" or _quote_label == null or not is_instance_valid(_quote_label):
 		return
 	if _capacity_label != null and is_instance_valid(_capacity_label):
@@ -507,19 +537,33 @@ func _update_quote() -> void:
 	_hover_label.text = Style.units(_unit_text(_hover_unit) if _hover_unit >= 0 else _tool_hint)
 	var q: Dictionary = controller.quote(_hover_unit)
 	var complete: Dictionary = api.quote(controller.kind(), controller.params())
+	var exposed := ""  # what the economy there has to lose (economy.gd)
 	if q["ok"]:
 		var lines := PackedStringArray()
 		var seasons := int(q["build_seasons"])
 		lines.append("Cost %s, built in %d season%s, running cost %s a year." % [
 			controller.meur(q["capex_meur"]), seasons, "" if seasons == 1 else "s", controller.meur(q["running_meur_year"])])
+		if q.has("price"):
+			lines.append(price_line(q["price"], controller))
 		lines.append(q["effect"])
 		for w in q["warnings"]:
 			lines.append("Note: " + w)
+		if economy_panel != null:
+			var p: Dictionary = controller.params(_hover_unit)
+			var at := int(p.get("to", p.get("unit", -1)))
+			exposed = economy_panel.exposure_text(controller.tool, PackedInt32Array([at] if at >= 0 else []))
 		_quote_label.text = Style.units("\n".join(lines))
 		_quote_label.add_theme_color_override("font_color", GOOD)
+		_price_page = q.get("price", {}).get("page", "")
 	else:
+		_price_page = ""
 		_quote_label.text = Style.units("Cannot place: " + q["error"])
 		_quote_label.add_theme_color_override("font_color", BAD)
+	if _price_button != null and is_instance_valid(_price_button):
+		_price_button.visible = _price_page != ""
+	if _economy_label != null and is_instance_valid(_economy_label):
+		_economy_label.text = Style.units(exposed)
+		_economy_label.visible = exposed != ""
 	_order_button.disabled = not complete["ok"]
 
 
@@ -537,6 +581,14 @@ func _on_order() -> void:
 	refresh()
 
 
+## The entry of the Economy window: only with the economic model, fixed with the reason until the window opens.
+func economy_entry() -> void:
+	var economy: Button = _window_buttons["economy"]
+	economy.visible = economy_panel != null and economy_panel.on()
+	economy.disabled = economy.visible and not economy_panel.unlocked()
+	economy.tooltip_text = economy_panel.entry_tip() if economy.visible else ""
+
+
 ## Runs the preview of the current tool and shows it in the build panel.
 func show_preview() -> void:
 	_on_preview()
@@ -544,19 +596,51 @@ func show_preview() -> void:
 
 ## Opens one of the windows: research, law, supply, budget.
 func open_window(id: String) -> void:
+	if id == "economy" and not (economy_panel != null and economy_panel.unlocked()):
+		return
 	if _open_window != id:
 		_toggle_window(id)
+
+
+## Fills the open window again and keeps its place (a tab or a fold of it changed: economy.gd).
+func refill(keep_place := true) -> void:
+	var scroll: ScrollContainer = _window.get_meta("scroll")
+	var at := scroll.scroll_vertical if keep_place else 0
+	if _open_window != "":
+		_fill_window()
+		await get_tree().process_frame
+		scroll.scroll_vertical = at
 
 
 func _on_preview() -> void:
 	if _tool_collapsed:
 		_set_tool_collapsed(false)
 	_clear(_preview_box)
+	work_preview = WorkPreview.new(controller)
+	if controller.tool != "station":
+		work_preview.more = _on_flow_range
+	_preview_box.add_child(work_preview)
+	work_preview.start()
+
+
+## The range of the river flow over many courses of the weather, below the comparison.
+func _on_flow_range() -> void:
+	if _flow_box != null and is_instance_valid(_flow_box):
+		return
+	_flow_box = VBoxContainer.new()
+	_flow_box.add_theme_constant_override("separation", 2)
+	_preview_box.add_child(_flow_box)
+	var wait := _label(_flow_box, "Computing the range of the river flow …", 12, DIM_TEXT, true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(wait):
+		return
+	wait.queue_free()
 	var result: Dictionary = controller.preview()
 	if not result["ok"]:
-		_label(_preview_box, "Preview: " + result["error"], 12, BAD, true)
+		_label(_flow_box, "Preview: " + result["error"], 12, BAD, true)
 		return
-	_draw_preview(_preview_box, result, true)
+	_draw_preview(_flow_box, result, true)
 
 
 ## Charts of a preview with the notes on the bands. `compact` (build panel): shorter charts and
@@ -665,6 +749,10 @@ func _fill_window() -> void:
 			_set_title("Food", "Harvests, food trade and the water in it")
 			if food_panel != null:
 				food_panel.fill(self, _window_body)
+		"economy":
+			_set_title("Economy", "Output, states, industries and firms")
+			if economy_panel != null:
+				economy_panel.fill(self, _window_body)
 
 
 ## "+1.25", "-0.40", "0.00" (never "-0.00").
@@ -703,6 +791,24 @@ static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs, levees, reconnected floodplains and polders lower it."],
 		["Drought emergency supply", -b.get("drought_response", 0.0), "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."],
 	]
+
+
+## The price of a quoted work against the prices of 2020 (`quote()["price"]`).
+static func price_line(p: Dictionary, controller) -> String:
+	return "At the prices of 2020 it would cost %s. Building it costs %s %% against then, running it %s %%, without general inflation." % [
+		controller.meur(p["base_meur"]), _percent(p["building"]), _percent(p["running"])]
+
+
+## Tooltip of the player's own works in the budget, by `t["economy"]["water_costs"]`: empty without the economic model.
+static func own_works_tip(t: Dictionary, building: bool) -> String:
+	var levels: Dictionary = t.get("economy", {}).get("water_costs", {})
+	if not levels.has("electricity"):
+		return ""
+	if building:
+		return "Works under construction pay the prices of the season. Against the prices of 2020, without inflation: building work %s %%, because wages changed by %s %%; machines and materials %s %%." % [
+			_percent(levels["construction"]), _percent(levels["labour"]), _percent(levels["materials"])]
+	return "Against the prices of 2020, without inflation: staff, contractors and materials %s %%, because wages changed by %s %%; electricity %s %%." % [
+		_percent(levels["operation"]), _percent(levels["labour"]), _percent(levels["electricity"])]
 
 
 ## "+12", "-3", "0": a change in percent.
@@ -1188,6 +1294,8 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
+	if economy_panel != null:
+		economy_panel.add_supply_line(_window_body, self)
 	if not idle.is_empty():
 		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
 	_fill_abroad()
@@ -1249,14 +1357,18 @@ func _fill_budget() -> void:
 	_budget_rows(mandatory_lines(b, t))
 	_label(_window_body, "Your decisions", 13, DIM_TEXT)
 	_budget_rows([
-		["Operation of new projects", -b["project_opex"], ""], ["Maintenance", -b["maintenance"], ""],
-		["Construction", -b["construction"], ""], ["Law enforcement", -b["enforcement"], ""],
+		["Operation of new projects", -b["project_opex"], own_works_tip(t, false)],
+		["Maintenance", -b["maintenance"], own_works_tip(t, false)],
+		["Construction", -b["construction"], own_works_tip(t, true)], ["Law enforcement", -b["enforcement"], ""],
 		["Research", -b["research"], ""], ["New laws", -b["admin"], ""], ["Interest", -b["interest"], ""],
 		["Wind and solar programme", -b.get("renewables_programme", 0.0), "The fund's share of the market premium for the generation the programme added."],
 		["Food laws", -b.get("food_programmes", 0.0), "Crop-choice premiums, the irrigation programme, domestic sourcing and the food reserve (Food window)."],
 		["Repairs after ice jams, debris flows, avalanches", -b.get("hazard_repair", 0.0), "Supply works damaged by natural hazards this season; protection works (build tool Protection) lower the risk."],
 	])
 	_label(_window_body, "Lines without money this season are left out.", 11, DIM_TEXT, true)
+	if own_works_tip(t, true) != "":
+		_label(_window_body, "Prices have moved since 2020: what works cost, and why.", 11, DIM_TEXT, true)
+		_why_link(_window_body, "prices")
 	var total: float = b["debt_before"] - b["debt_after"]
 	var total_row := _row(_window_body)
 	_cell(total_row, "Balance of the season", 280)

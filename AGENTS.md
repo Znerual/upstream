@@ -23,7 +23,12 @@ taken so far.
   one check against a published reference value.
 - Units: mm and mm per day for water depths and fluxes, degrees C, days. State units in doc
   comments.
-- Run `cargo fmt`, `cargo clippy --all-targets` and `cargo test` before committing.
+- Checks come in two tiers (`docs/testing.md`): run `scripts/gate.sh fast` while working on a change and before a commit;
+  merge main, then run `scripts/gate.sh merge` before a merge into main (format, clippy, all Rust tests with the slow tier,
+  pipeline checks, every step of `frontend/check.sh`, save identity against main; `--changed-results` when results change
+  on purpose). Do not build main yourself for the save comparison: the script caches it per commit for all worktrees.
+  Mark long tests `#[ignore = "slow tier"]`. When `target/` grows, delete `target/debug/incremental` instead of running
+  `cargo clean`.
 - Builds: incremental compilation stays on (do not set `CARGO_INCREMENTAL=0` outside `scripts/release.sh`). The build folders
   of the checkout and all worktrees are limited by `scripts/target-guard.sh` (limits at its head), installed as a user timer
   with `scripts/install-target-guard.sh`. Each worktree keeps its own `target/`: a shared compiler cache (sccache) was

@@ -6,8 +6,11 @@
 //! full maintenance (which costs `capex * upkeep_frac_year / 4` per season) holds it; past the
 //! lifetime condition is capped at 0.5, decays at twice the rate whatever the maintenance, and
 //! the asset retires when it reaches 0. Operating cost is `capex * opex_frac_year / 4` per season.
+//! With the economic model on, all three costs follow its prices after the record
+//! (`economy2::work_costs`); the table holds the prices of 2020.
 
 use crate::data::{Config, InitialProject, ProjectDef, ProjectKind};
+use crate::economy2::work_costs::{WorkPrice, WorkPrices};
 use crate::state::{CountryState, ProjectInstance, ProjectPhase, SEASONS_PER_YEAR};
 
 /// A request to build.
@@ -104,6 +107,8 @@ pub fn decommission(st: &mut CountryState, uid: u32) -> Result<(), String> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProjectsStep {
     pub construction_meur: f64,
+    /// Construction at the prices of 2020: what is built, not what it costs.
+    pub built_meur: f64,
     pub opex_meur: f64,
     pub maintenance_meur: f64,
     pub completed: Vec<String>,
@@ -115,17 +120,21 @@ pub struct ProjectsStep {
 pub fn step(cfg: &Config, st: &mut CountryState, stalled: bool) -> ProjectsStep {
     let m = st.maintenance_level.clamp(0.0, 1.0);
     let mut out = ProjectsStep::default();
+    let prices = WorkPrices::new(cfg, st);
     for p in &mut st.projects {
         let Some(def) = cfg.project(&p.def) else {
             continue;
         };
         let capex = capex_of(def, p);
+        let price = prices.map_or(WorkPrice::BASE, |x| x.of(&def.id));
         match &mut p.phase {
             ProjectPhase::Building { seasons_left } => {
                 if stalled {
                     continue;
                 }
-                out.construction_meur += capex / f64::from(def.build_seasons.max(1));
+                let built = capex / f64::from(def.build_seasons.max(1));
+                out.built_meur += built;
+                out.construction_meur += built * price.building;
                 *seasons_left -= 1;
                 if *seasons_left == 0 {
                     p.phase = ProjectPhase::Operating;
@@ -135,9 +144,11 @@ pub fn step(cfg: &Config, st: &mut CountryState, stalled: bool) -> ProjectsStep 
             }
             ProjectPhase::Operating => {
                 p.age_seasons += 1;
-                out.opex_meur += capex * def.opex_frac_year / f64::from(SEASONS_PER_YEAR);
-                out.maintenance_meur +=
-                    capex * def.upkeep_frac_year / f64::from(SEASONS_PER_YEAR) * m;
+                out.opex_meur +=
+                    capex * def.opex_frac_year / f64::from(SEASONS_PER_YEAR) * price.operation;
+                out.maintenance_meur += capex * def.upkeep_frac_year / f64::from(SEASONS_PER_YEAR)
+                    * m
+                    * price.maintenance;
                 let old = p.age_seasons > def.lifetime_years * SEASONS_PER_YEAR;
                 if old {
                     p.condition = p.condition.min(0.5) - 2.0 * def.decay_per_season;

@@ -5,6 +5,7 @@ Code: `sim/upstream-game/src/world_events.rs` (events, firing, effects), `sim/up
 `frontend/shaders/newsprint.gdshader` (picture print). Data: `regions/common/world_events.toml` (events of global
 reach) and `regions/<region>/world_events.toml` (events of one country and its neighbourhood); both optional.
 Pictures: `frontend/assets/news/` (`credits.cfg`, `CREDITS.md`).
+The simulated news of a campaign (`news.md`, off by default) print on the same front pages.
 
 ## Design
 
@@ -63,9 +64,33 @@ reads the news after the season; `seasons = 0` means lasting. Events dated befor
 make no front page. A test checks that every `research_open` event falls in the `earliest_year` of its node and
 that every node named by an effect exists in `regions/common/knowledge_tree.toml`.
 
+## Closed transport links
+
+A season of the simulated years whose closed links cost the economy enough gives a story of weight 2 (`actions/transport_news.rs`). Lines that are only slow do not count, neither in the cost nor in the number, and the story says so. A line that snow blocked for some hours is not told and not in the number; the cost of the waiting is in the sum. The least cost is a share of the output of the country in the season (`LEAST_SHARE`): EUR 5 M in 2028, 9.6 M in 2100 with the growth of a campaign without decisions. The story names the costliest line, cause and length of its closure, the number of closed lines, and the cost of all of them. It needs the transport links of the economic model (`economy.md`, section 5d), not the simulated news.
+
+A line that stays closed into the next season comes back:
+
+- "still closed", when its new season costs at least twice what was told and the line does not open in it;
+- "open again", in the season in which it opens, with the cost of all closed lines over the seasons since the first story. The model knows no cost of a single line in the economy, so the story does not claim one.
+
+In campaigns from 1950 to 2100 without decisions, Austria, 73 simulated years, seeds 1, 2 and 3 give 15, 13 and 10 stories on a closed line (2.1, 1.8 and 1.4 in ten years) and 5, 8 and 6 on an open one, on 19, 20 and 15 front pages. "Still closed" did not occur: the longest closures of the rules last 110 days, so nearly all end in their second season.
+
+These counts are from before snow only slowed the lines (`docs/research/transport.md`, section 20). With seed 1 the seasons over the limit went from 17 to 14 since; the stories have not been counted again.
+
+The link "Show on the map" leads to the line in the layer "Transport" (`views.md`) as long as the season is the last one played.
+
+The page keeps the id of a story only. The id of a closure holds its figures (`closure:<cause>:<first day>:<days>:<closed links>:<cost>:<link>`, with `closure-on:` and `closure-end:` for a line that comes back), so a save has no new field, and an older build leaves the story out. When the package changes and has no such link any more, the story is missing on its page.
+
+## Travel of persons
+
+Both only with the coupling `passengers` (`actions/travel_news.rs`); nothing reads them back.
+
+- **Season report:** one line when closed, slow and broken lines cost the travellers at least 3 million hours in a season, with the main cause and the line with the largest loss. In a campaign from 2023 with seed 1 this happens in 3 of 60 seasons (winters 2024, 2033 and 2037); a usual winter costs 1 to 3 million hours.
+- **Newspaper:** a story of weight 2 when a line of `transport/passengers/openings.csv` opens (id `opening:<work>`). Lines of one work share the story. It gives length and time, and no number of passengers. Works of the player have none yet.
+
 ## Newspaper
 
-After a season with news a folded paper lies at the lower left of the map; a click opens the front page, the cross
+After a season with news a folded paper lies at the lower left of the map (hidden while a build tool is open); a click opens the front page, the cross
 puts it away (the News button of the top bar opens the latest front page again). A front page has the
 masthead, the edition number and the season, the lead story (the event with the highest `weight`, then the
 earliest) with headline, deck, picture, caption, credit line, dateline and text, the box "What it means for your

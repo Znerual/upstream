@@ -111,6 +111,7 @@ var _history_slider: HSlider
 var _history_label: Label
 var _history_note: Label
 var _history_now: Button
+var anchors := PackedVector3Array()  # unit -> its place on the map (nearest_place)
 var _places := {}  # unit -> name of its largest main settlement (place_of)
 var _places_year := -1
 var _preview_wanted := -1
@@ -291,6 +292,26 @@ func place_of(unit: int) -> String:
 				_places[u] = info["name"] if info.get("main", false) else "near " + str(info["name"])
 		_places_year = year
 	return _places.get(unit, "")
+
+
+## Name of the main settlement that lies closest to `unit`, for a unit without a place of its own (newspaper); "" without
+## `anchors` (the places of the units on the map, main.gd).
+func nearest_place(unit: int) -> String:
+	if unit < 0 or unit >= anchors.size():
+		return ""
+	var year := current_year()
+	var at := Vector2(anchors[unit].x, anchors[unit].z)
+	var best := ""
+	var least := INF
+	for i in data.settlement_count():
+		var info: Dictionary = data.settlement_info(i, year)
+		if info.is_empty() or not info.get("main", false):
+			continue
+		var d := at.distance_squared_to(Vector2(info["x"], info["z"]))
+		if d < least:
+			least = d
+			best = info["name"]
+	return best
 
 
 ## Marker of the discharge point: a flat disc on the river and a pin above it, each with a dark

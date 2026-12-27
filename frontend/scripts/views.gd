@@ -24,6 +24,13 @@ extends Node
 
 ## The unit under the mouse changed (-1: none); hud.gd shows it in the status line.
 signal hover_changed(unit: int)
+## Order of the layers under "Over the map": the weather, what follows from it, then the lines of the country.
+const OVERLAYS := ["Weather of the season", "Avalanche danger", "Transport"]
+
+## The regions in colour (`set_find`) changed; `by`: who colours the map ("search", "Economy").
+signal find_changed(by: String)
+## A click on the ground, in display-grid cells; infinite beside the map.
+signal ground_clicked(at: Vector2)
 
 const Style := preload("res://scripts/style.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
@@ -109,6 +116,7 @@ var _new_views := {}  # views opened by research during the game, not looked at 
 var _legend_hidden := false
 var glance := Callable()  # (box, unit): adds the state of a region to its inspector (analysis.gd)
 var finding := false  # a search for regions colours the map (set_find)
+var _find_by := "search"  # who colours it
 var _legend_wanted := false
 var _hover_position := Vector2(-1, -1)
 var _hover_dirty := false
@@ -552,6 +560,7 @@ func _refresh_selector() -> void:
 ## `toggled(bool)`); `extra(row)` may add controls to its row.
 func add_overlay(name: String, tooltip: String, is_on: Callable, toggled: Callable, extra := Callable()) -> void:
 	_overlays.append({"name": name, "tooltip": tooltip, "is_on": is_on, "toggled": toggled, "extra": extra})
+	_overlays.sort_custom(func(a, b): return OVERLAYS.find(a["name"]) < OVERLAYS.find(b["name"]))
 	_refresh_selector()
 
 
@@ -1076,19 +1085,31 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 
 ## The search for regions (analysis.gd) colours the map: `severity` per unit (0: no match, else to 1) and
 ## `unknown` 1 where the value is not known. While it is on, a selected unit gets its outline only, so the
-## found regions stay in colour, and the legend of the view gives way.
-func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool) -> void:
+## found regions stay in colour, and the legend of the view gives way. The Economy window (economy.gd) colours the
+## states in the same way: `by` names who colours the map, with a `ramp` of its own; the last one wins, and only
+## that one can end it (`find_changed` tells the others). A `ramp` of four colours is a scale of four steps, and
+## `groups` the region that a unit counts to (from 0, below 0 none): a thin line runs between two of them (danger_map.gd).
+func set_find(severity: PackedFloat32Array, unknown: PackedByteArray, on: bool, by := "search", ramp: Array = Style.RAMP_FIND, areas: Texture2D = null) -> void:
+	if not on and by != _find_by:
+		return
 	var was := finding
 	finding = on
+	_find_by = by
+	for i in ramp.size():
+		terrain_material.set_shader_parameter(["find_low", "find_mid", "find_high", "find_top"][i], ramp[i])
+	terrain_material.set_shader_parameter("find_steps", ramp.size() == 4)
 	terrain_material.set_shader_parameter("has_find", on)
+	terrain_material.set_shader_parameter("find_areas", areas)
+	terrain_material.set_shader_parameter("has_find_areas", areas != null)
 	if on:
-		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGF)
+		var image := Image.create(maxi(severity.size(), 1), 1, false, Image.FORMAT_RGBF)
 		for u in severity.size():
 			image.set_pixel(u, 0, Color(severity[u], float(unknown[u]), 0.0))  # ink: data
 		terrain_material.set_shader_parameter("find_units", ImageTexture.create_from_image(image))
 	if was != on:
 		_focus_selection()
 		_legend_panel.visible = _legend_wanted and not _legend_hidden and not finding
+	find_changed.emit(by)
 
 
 func clear_focus() -> void:
@@ -1185,6 +1206,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			select_site(hit)
 		else:
 			select_unit(_pick(button.position))
+		ground_clicked.emit(Vector2(ground.x, ground.z))
 
 
 ## Point of the terrain surface under a screen position (marches the camera ray down);

@@ -12,6 +12,9 @@ extends Node
 ## `assets/news/CREDITS.md`), printed in newsprint by `shaders/newsprint.gdshader`. Fonts: Old
 ## Standard TT and UnifrakturMaguntia (SIL OFL, `assets/fonts/`). The masthead is fictional.
 ##
+## The strongest items of the simulated news (docs/modules/news.md) stand on the same pages. Those of the last season have a link
+## to what explains them: a page Why, the Economy window or another window.
+##
 ## Automated runs (UPSTREAM_SEASONS) show no paper unless UPSTREAM_NEWS asks for it:
 ##   UPSTREAM_NEWS=paper     the folded paper on the map
 ##   UPSTREAM_NEWS=1         the latest front page
@@ -21,6 +24,7 @@ extends Node
 const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Audio := preload("res://scripts/audio.gd")
+const Words := preload("res://scripts/explain_words.gd")
 # The paper keeps its printed faces, in the colours and pen lines of the interface (style.gd).
 const PAPER := Style.PAPER
 const PAPER_DARK := Style.PAPER_SUNK
@@ -37,6 +41,8 @@ const ARCHIVE := -2
 
 var api  # UpstreamActions
 var layout  # layout.gd
+var explain  # explain.gd, for the links of the simulated news and the names of places
+var economy  # economy.gd
 var fonts := {}
 var _credits := ConfigFile.new()
 var _shader: Shader
@@ -48,6 +54,7 @@ var _archive_button: Button
 var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _folded: FoldedPaper
+var _folded_layer: CanvasLayer
 var _top_button: Button
 var _page := -1  # page shown, ARCHIVE for the archive
 var _seen := 0  # front pages the player has opened or dismissed
@@ -144,10 +151,10 @@ func setup(p_api, p_layout) -> void:
 	_folded.visible = false
 	_folded.open_requested.connect(func(): open_page(-1))
 	_folded.dismissed.connect(_dismiss)
-	var layer := CanvasLayer.new()
-	layer.layer = 3  # above the map interface, below the windows
-	add_child(layer)
-	layer.add_child(_folded)
+	_folded_layer = CanvasLayer.new()
+	_folded_layer.layer = Style.LAYER_MAP_NOTES
+	add_child(_folded_layer)
+	_folded_layer.add_child(_folded)
 	_top_button = layout.add_tool("News", "news", "The newspaper: front page of the latest season with world news, and the archive", func(): open_page(-1))
 	_top_button.disabled = true
 
@@ -159,18 +166,36 @@ func _load_fonts() -> void:
 			fonts[pair[0]] = font
 
 
+## Front page `index` with the names of its places.
+func page_of(index: int) -> Dictionary:
+	var page: Dictionary = api.news_page(index)
+	for s in page.get("stories", []):
+		for key in ["headline", "deck", "story"]:
+			s[key] = _places(s[key])
+	return page
+
+
+func _places(text: String) -> String:
+	return Words.places(text, explain.sites if explain != null else null, true) if "<u" in text else text
+
+
 ## Called after every season: a new front page puts the folded paper on the map.
 func refresh() -> void:
 	var count: int = api.news_count()
 	_top_button.disabled = count == 0
 	if count > _seen and (not _automated or OS.get_environment("UPSTREAM_NEWS") != ""):
-		var page: Dictionary = api.news_page(-1)
+		var page: Dictionary = page_of(-1)
 		var stories: Array = page.get("stories", [])
 		if not stories.is_empty():
 			_folded.set_news(stories[0]["headline"], _season_name(page), stories.size() - 1)
 			_folded.visible = true
 	else:
 		_folded.visible = false
+
+
+## The folded paper makes room for the build panel and comes back when it closes.
+func make_room(building: bool) -> void:
+	_folded_layer.visible = not building
 
 
 ## What a save keeps of the newspaper: the front pages the player has seen.
@@ -200,7 +225,12 @@ func _process(_delta: float) -> void:
 	if _folded == null or not _folded.visible or layout == null:
 		return
 	var free: Rect2 = layout.free_rect()
-	_folded.position = Vector2(free.position.x + 18.0, free.end.y - _folded.size.y - 22.0)
+	var at := Vector2(free.position.x + 18.0, free.end.y - _folded.size.y - 22.0)
+	# It lies above a panel at the bottom of the map (the key of a view or a layer), not on it.
+	for r in layout.covered_rects():
+		if r.end.y > free.get_center().y and r.intersects(Rect2(at, _folded.size)):
+			at.y = maxf(r.position.y - _folded.size.y - 14.0, free.position.y)
+	_folded.position = at
 
 
 func _dismiss() -> void:
@@ -316,7 +346,7 @@ func open_page(index: int) -> void:
 	if index < 0:
 		index += count
 	index = clampi(index, 0, count - 1)
-	var page: Dictionary = api.news_page(index)
+	var page: Dictionary = page_of(index)
 	if page.is_empty():
 		return
 	_page = index
@@ -400,10 +430,47 @@ func _effects(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 	_text(lines, "WHAT IT MEANS FOR YOUR TERM" if lead else "IN THE GAME", "bold", 12, ACCENT)
 	for line in s["effects"]:
 		_text(lines, "\u2022 " + line, "regular", 15 if lead else 13)
+	_link(lines, s.get("link", ""))
 	if lead:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 4)
 		box.add_child(gap)
+
+
+## The link of a simulated story to what explains it, when that exists this season (`NewsStory::link`).
+func _link(parent: Control, link: String) -> void:
+	if link == "" or explain == null:
+		return
+	var kind := link.get_slice(":", 0)
+	var target := link.get_slice(":", 1)
+	var text := "Why?"
+	var go: Callable = explain.open.bind(link)
+	if kind == "economy":
+		if economy == null or not economy.unlocked() or not target in economy.tabs():
+			return
+		text = "To the share market" if target == "market" else "To the economy"
+		go = economy.show_tab.bind(target)
+	elif kind == "window":
+		text = {"law": "To the laws", "food": "To the food supply"}[target]
+		go = explain.open_target.bind(link)
+	elif kind in ["transport", "travel"]:
+		# The name of the line holds a ":" itself.
+		if explain.transport == null or not explain.transport.available():
+			return
+		text = "Show on the map"
+		go = explain.open_target.bind(link)
+	elif not explain.has_cause(link):
+		return
+	elif kind == "loss":
+		# Not why the firm failed: what its industry lost.
+		text = "What its industry lost"
+	var b := _paper_button(parent, text, func():
+		close()
+		go.call())
+	b.name = "Link"
+	b.set_meta("link", link)
+	b.theme_type_variation = "LinkLikeButton"
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
 ## The picture of an event, printed in newsprint, with caption and credit; nothing (false) when
@@ -487,7 +554,7 @@ func _archive_entry(parent: Control, entry: Dictionary, font_size: int) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for h in heads:
-		_text(box, h, "bold", font_size)
+		_text(box, _places(h), "bold", font_size)
 
 
 ## The archive: every front page so far, newest first.

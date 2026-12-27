@@ -15,7 +15,7 @@ Usage: uv run --project pipeline python -I pipeline/era5land_points.py CATCHMENT
 `--lattice 0.2,0.3` takes the nodes of a coarser lattice (multiples of the steps, still nodes of the 0.1 degree
 grid) nearest to the cells, for a country model with a few hundred nodes instead of more than a thousand
 (docs/modules/country.md); export_era5land.py maps the cells with the same lattice. `--workers N` sends N
-requests at a time.
+requests at a time. `--nodes FILE` takes the nodes of a file (one `lat lon` a line) instead of those of CATCHMENT.
 Each node lands in OUT_DIR/<lat>_<lon>/ as the unzipped NetCDF files. Existing nodes are
 skipped, so the script can be rerun after an interruption.
 """
@@ -76,9 +76,13 @@ def main() -> None:
     parser.add_argument("--list", action="store_true", help="only list the nodes")
     parser.add_argument("--lattice", default=f"{STEP},{STEP}", help="node spacing LAT,LON in degrees")
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--nodes", type=pathlib.Path, help="file with the nodes, one `lat lon` a line")
     args = parser.parse_args()
     lattice = tuple(float(v) for v in args.lattice.split(","))
-    nodes = catchment_nodes(args.catchment, lattice)
+    if args.nodes:
+        nodes = [(float(a), float(o)) for a, o in (line.split() for line in args.nodes.read_text().splitlines())]
+    else:
+        nodes = catchment_nodes(args.catchment, lattice)
     print(f"{len(nodes)} nodes", flush=True)
     if args.list:
         for node in nodes:

@@ -1,0 +1,132 @@
+# Avalanche danger of Austria (docs/modules/avalanche.md). The physics is in regions/common/avalanche.toml; the tables come with a package that
+# has the folder avalanche/ (pipeline step `avalanche`).
+
+# `danger`: layers of snow and the danger level of the warning regions, for display. `release`: avalanches close transport links in place of the
+# snow rule; needs `danger`. Off, because the release law failed its test (docs/research/avalanche.md, sections 15 and 17).
+# `damage`: avalanches damage the works of a unit on days that fit its danger level and release terrain, in place of the rule of hazards.toml; needs `danger`.
+[switches]
+danger = true
+release = false
+damage = false
+
+# Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
+# quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).
+[crest_wind]
+a = 1.30
+b_per_km = 1.15
+max_km = 0.7
+
+# Sources of the tables (pipeline/avalanche_tables.py): warning regions in force on this day, folders below data/raw.
+[tables]
+regions = "eaws-regions"
+# Names of the regions for the player; without the file the game shows their codes.
+region_names = "eaws-regions/names-de.json"
+regions_on = "2026-10-01"
+paths = "wlv-avalanche/WLV_EZG_LA_GPKG.gpkg"
+path_id = "WLK-ID"
+# Paths with this text in the column are fully built up: nothing reaches a link from them.
+works_column = "Verbauungsgrad"
+built = "Vollverbaut"
+
+[region]
+# Wind over open slopes against ERA5-Land at 10 m (exp(1.30), the crest factor at the height of the surroundings).
+slope_wind = 3.67
+# Solar time minus UTC at 12 degrees east, hours.
+solar_offset_h = 0.8
+# Law of the danger level: limits between the levels and weights of the features. Fitted on the danger levels of the
+# Avalanche Warning Service of the Province of Tyrol (CC BY 4.0, modified) with the weather of the game: weights from 1994 to 2020, limits from 2006
+# to 2020, because the bulletins have given the high levels less often since the 1990s (docs/research/avalanche.md, sections 20 and 22).
+# The result is a simulation and no official bulletin.
+cuts = [-2.0002, -0.2469]
+
+[region.features]
+new_snow_1d = [0.137936, 0.321162, 0.161511]
+new_snow_3d = [0.209546, 0.357843, -0.0696102]
+new_snow_3d_root = [0.33158, 0.315595, -0.159557]
+season_sin = [0.550167, 0.461277, -0.0529245]
+season_cos = [0.514368, 0.469005, -0.022886]
+natural_mean = [-0.820007, 0.411563, 0.762803]
+natural_worst = [-0.650162, 0.403977, -1.18077]
+skier_mean = [-0.271106, 0.31216, -0.368559]
+skier_worst = [-0.0892038, 0.270786, 0.517438]
+persistent = [-0.952496, 0.843214, 0.502632]
+wet = [0.00560437, 0.00727922, 0.12847]
+wetting = [0.0169814, 0.0522631, 0.162732]
+depth = [1.27452, 0.505545, -1.01198]
+natural_worst_exp = [0.583958, 0.212495, 0.677262]
+rain_root = [0.106464, 0.215172, -0.101462]
+drift_1d_root = [0.0929688, 0.192025, -0.03258]
+drift_3d_root = [0.149725, 0.215359, 0.360722]
+old_depth_log = [0.13877, 0.452026, 1.03762]
+snow_today_root = [0.224659, 0.295745, 0.415825]
+snow_yesterday_root = [0.227413, 0.297497, 0.770805]
+snow_day_before_root = [0.228568, 0.29781, 0.690966]
+
+# Law of its own for level 4 (section 22): level 4 from this limit on, whatever the first law says.
+[region.extreme]
+limit = 4.02435
+
+[region.extreme.weights]
+new_snow_1d = 0.0987009
+new_snow_3d = -0.218817
+new_snow_3d_root = 0.284436
+season_sin = 0.07937
+season_cos = 0.194282
+natural_mean = 0.31427
+natural_worst = 0.20957
+skier_mean = -0.0433707
+skier_worst = 0.142912
+persistent = 0.269739
+wet = -0.35357
+wetting = 0.222493
+depth = -0.435862
+natural_worst_exp = -0.207658
+rain_root = -0.131374
+drift_1d_root = -0.00903441
+drift_3d_root = 0.28298
+old_depth_log = 0.457202
+snow_today_root = 0.437065
+snow_yesterday_root = 0.797098
+snow_day_before_root = 0.535768
+
+# Release of avalanches onto transport links (docs/research/avalanche.md, sections 14 and 15). Rate of days with a recorded avalanche in a unit, fitted
+# to the event cadastre of the torrent and avalanche control service (50 development winters) with the features of this model.
+[release]
+base = -13.0752
+area_exponent = 1.2503
+min_unit_km2 = 2.0
+extent_years = 5.0
+# Scatter of the record against the law, from left-out winters.
+winter_variance = 0.24
+storm_variance = 0.96
+group_variance = 0.88
+# Closures of a line for every avalanche that reaches it: set so that the Arlberg railway has 0.7 closures a winter, as its record.
+closures_per_release = 4.5
+
+# Differences of the record between provinces, by the start of the name of a warning region.
+[release.provinces]
+AT-02 = -1.064
+AT-03 = 0.244
+AT-04 = 0.103
+AT-05 = -0.563
+AT-06 = 0.467
+AT-07 = -0.304
+AT-08 = 1.004
+
+[release.features]
+snow_1d = [0.181297, 0.329228, 0.182362]
+snow_3d = [0.439138, 0.538783, 0.656241]
+snow_30d = [0.87652, 0.453464, -0.203929]
+depth = [1.64669, 0.63001, 0.511289]
+season_sin = [0.318353, 0.629192, 0.373272]
+season_cos = [0.559558, 0.435503, 0.36838]
+rain_root = [0.378705, 0.801335, 0.140198]
+wet = [0.00757071, 0.00912766, -0.780447]
+natural_mean = [-1.13264, 0.770605, 0.549482]
+skier_mean = [-0.580333, 0.819186, -0.632671]
+skier_worst = [-0.315726, 0.791515, 0.490066]
+persistent = [-1.44117, 1.12609, 0.219896]
+period_15d = [0.088644, 0.331946, 0.0980537]
+period_30d = [0.14664, 0.408502, 0.235766]
+load = [0.120956, 0.567063, -0.171222]
+extent_load = [0.0140892, 0.0890158, 0.0788844]

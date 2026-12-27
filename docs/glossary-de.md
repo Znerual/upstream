@@ -141,6 +141,9 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | desalination plant | Entsalzungsanlage | |
 | torrent and avalanche protection | Wildbach- und Lawinenverbauung | |
 | debris flow, avalanche, ice jam | Mure, Lawine, Eisstoß | |
+| avalanche danger, danger level | Lawinengefahr, Stufe (gering, mäßig, erheblich, groß) | words of the Austrian warning services |
+| new snow, wind slab, old snow, wet snow | Neuschnee, Triebschnee, Altschnee, Nassschnee | avalanche problems |
+| warning region, avalanche bulletin | Warnregion, Lawinenlagebericht | |
 | run-of-river, storage, pumped-storage plant | Laufkraftwerk, Speicherkraftwerk, Pumpspeicherkraftwerk | |
 | capacity (MW), head, design flow | Leistung, Fallhöhe, Ausbauwassermenge | |
 | station, monitoring network | Messstelle, Messnetz | |
@@ -149,3 +152,13 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | municipality | Gemeinde | |
 | water association | Wasserverband | |
 | licence key | Lizenzschlüssel | the personal key that opens a release (`docs/modules/licence.md`) |
+| economic output (GDP) | Wirtschaftsleistung | |
+| economic model | Wirtschaftsmodell | the switch on the page New game |
+| value added, lost output | Wertschöpfung, Verlust an Wertschöpfung | Not "Erzeugung", which is electricity |
+| state (of Austria) | Bundesland | "Public sector" is Öffentliche Hand |
+| industry (branch) | Branche | "Industrie" only for the sector that uses water |
+| firm | Unternehmen | |
+| against normal, against the trend | gegen normal, gegen den Trend | |
+| confidence | Zuversicht | |
+| insolvent, founded | insolvent, gegründet | |
+| possible path | möglicher Weg | Not Prognose |

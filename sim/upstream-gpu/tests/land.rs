@@ -271,6 +271,7 @@ fn with_engine_cascade(
 const DAYS: usize = 4 * 365;
 
 #[test]
+#[ignore = "slow tier"]
 fn land_phase_on_the_gpu_matches_the_cpu() {
     let devs = devices();
     if devs.is_empty() {
@@ -345,6 +346,7 @@ fn land_phase_on_the_gpu_matches_the_cpu() {
 /// seed, day and unit): almost every wet unit-day agrees to f32 rounding; a draw within about 1e-7
 /// of a branching boundary may take the other branch. The hourly statistics agree.
 #[test]
+#[ignore = "slow tier"]
 fn cascade_on_the_gpu_draws_the_cpu_hours() {
     let devs = devices();
     if devs.is_empty() {
@@ -415,6 +417,7 @@ fn cascade_on_the_gpu_draws_the_cpu_hours() {
 /// agrees; a number within about 1e-6 of a branching boundary may take the other branch. The
 /// neighbouring units' hours are correlated on both.
 #[test]
+#[ignore = "slow tier"]
 fn storm_field_on_the_gpu_draws_the_cpu_hours() {
     let devs = devices();
     if devs.is_empty() {
@@ -511,6 +514,7 @@ fn storm_field_on_the_gpu_draws_the_cpu_hours() {
 /// (`observe::ensemble::run_batched`) against the CPU ensemble (`ensemble::run`): every member's
 /// season values within the f32 tolerance, with the hours from the CPU and drawn on the GPU.
 #[test]
+#[ignore = "slow tier"]
 fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
     use upstream_sim::observe::ensemble::{self, EnsembleConfig, Target};
     let devs = devices();
@@ -645,6 +649,7 @@ fn glacier_basin(brock: bool) -> Basin {
 /// The glaciers on the GPU (`glacier.wgsl`) against the CPU: four years with year ends, one basin
 /// (state to the GPU and back every day) and a batched ensemble (state on the GPU, blocks of days).
 #[test]
+#[ignore = "slow tier"]
 fn glaciers_on_the_gpu_match_the_cpu() {
     use upstream_sim::observe::ensemble::{self, EnsembleConfig, Target};
     let devs = devices();

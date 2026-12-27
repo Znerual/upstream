@@ -17,6 +17,7 @@ const TEXTS := {
 	"questions": "What do you want to know?",
 	"none": "Nothing to explain yet. Press Next season.",
 	"gone": "This question has no answer this season.",
+	"evidence": "What the rules rest on",
 	"rest": "What remains",
 	"needs": "What would tell more",
 	"act": "What you can do",
@@ -38,6 +39,8 @@ var action_panels
 var climate_panel
 var views
 var balance  # water_balance.gd
+var transport  # transport_map.gd
+var danger  # danger_map.gd
 var trail := PackedStringArray()  # ids of the pages from the question to the one shown
 
 var _page: VBoxContainer
@@ -161,6 +164,17 @@ func _fill(focus: bool) -> void:
 		Style.rule(_page, Style.HAIRLINE, Style.INK)
 		for l in page["links"]:
 			_link(l)
+	if not page["evidence"].is_empty():
+		Style.gap(_page, Style.SPACE_1)
+		Style.text(_page, TEXTS["evidence"], "kicker")
+		Style.rule(_page, Style.HAIRLINE, Style.INK)
+		for e in page["evidence"]:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", Style.SPACE_2)
+			_page.add_child(row)
+			Style.text(row, e["label"], "small", true).size_flags_stretch_ratio = 1.6
+			var kind := Style.text(row, _words(e["value"]), "small", true)
+			kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if page["rest"] != "":
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", Style.story_box(Style.Level.NOTE))
@@ -265,6 +279,8 @@ func _link(l: Dictionary) -> void:
 		var bar := ShareBar.new()
 		bar.share = share
 		box.add_child(bar)
+	if id != "" and target.begins_with("transport:"):
+		_link_button(box, "Show on the map", func(): open_target(target, units))
 	if l["known"]:
 		panel.tooltip_text = Style.units("%s: %s" % [l["source"], l["value"]])
 
@@ -349,6 +365,16 @@ func open_target(target: String, units := PackedInt32Array()) -> void:
 		"cause":
 			action_panels._close_window()
 			open(id if has_cause(id) else id.get_slice(":", 0))
+		"transport":
+			# The rest of the target is the id of a link, which holds a ":" itself.
+			action_panels._close_window()
+			transport.show_link(id)
+		"travel":
+			action_panels._close_window()
+			transport.show_travel(id)
+		"danger":
+			action_panels._close_window()
+			danger.show_target(id)
 		"diagram":
 			balance.open("above:" + id)
 

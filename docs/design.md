@@ -301,6 +301,10 @@ Language (done 2026-12-16, `docs/modules/language.md`): the game in English or G
 About, changed at once in a running game. The sources stay English; a finished sentence is translated when it is shown,
 so saves and the simulation do not depend on the language.
 
+Licence keys (done 2026-12-25, `docs/modules/licence.md`): a release opens only with a personal key, a signed text with the name of
+the holder and a last day (90 days by default), checked without a network. A checkout, the checks and the campaigns of the gate need
+none, and the key has no part in the simulation or in a save. An activation server that binds a key to a machine is not built.
+
 Computing paths (done 2026-12-16, `docs/modules/gpu.md`): the seasons run on the CPU on every machine, so a campaign has the same
 bits everywhere; the preview ensembles run on a graphics adapter where that is faster or allows more members.
 
@@ -536,12 +540,34 @@ then 19-22):
     The reference campaign scores were measured again on 2026-12-23 (validation entry 2026-12-23-06), the post-2028 GDP
     path included; the scenario targets still hold.
 
-26. Economic model with products, states and firms (core done 2026-12-23, `docs/modules/economy.md`; opt-in, off): a seeded business cycle driven by the
+26. Economic model with products, states and firms (core done 2026-12-23, `docs/modules/economy.md`; on by default since 2026-12-25 on packages with its tables): a seeded business cycle driven by the
     euro area and confidence, demand through 64 products in nine states, a weekly solver for seasons with floods and shortages, firms with balance sheets that fail and
     are founded, employment, industrial water and electricity. In the record it is a shadow; from 2028 each coupling has its switch.
     The model does not beat an autoregression in the backtest, so the campaign shows one seeded path and a fan, not a forecast. All open
-    choices are values in `regions/common/economy2.toml`. Open: a window for the economy, supplier names from procurement notices, equity of real firms from the company register,
-    the join with the hourly electricity balance, and new reference campaigns if the model becomes the default.
+    choices are values in `regions/common/economy2.toml`. The Economy window (overview, states, industries, firms; `economy.md`, section 8a) shows it in games that run it. Open: the effect of a planned work on the economy (a second run of the season), supplier names from procurement notices, equity of real firms from the company register,
+    the join with the hourly electricity balance, and new reference campaigns with the model on.
+    Supply chains (2026-12-25, `docs/research/supply-chains.md`, validation 2026-12-25-02 to -04): the trade between the states is checked against two published tables and kept
+    (switch `split.trade_prior`); imports by product and group of partners can be closed in the solver, seeded closures are built and off (`foreign.events`); a synthetic network of
+    1,233 large firms follows the failure of a named firm, off (`chains.enabled`), because its effect rests on an unmeasured share. No open source names supplier links of Austrian firms.
+
+27. Simulated news and share market (core and API done 2026-12-25, `docs/modules/news.md`, `docs/modules/market.md`; opt-in, off): the events of a campaign become items with a
+    measured decay of attention in the existing newspaper; a real price index, two sectors and the listed firms follow the profits and surprises of the economic model. Neither moves
+    the economy: no effect was found in Austrian data, so both couplings are switches, off. Open: a tab in the window of the economy, links between firms, the legal check of real names
+    (flag 26 of `CREDITS.md`).
+
+28. Transport links (`docs/research/transport.md`, validation 2026-12-25-30 to 2026-12-25-33; phase 1 built 2026-12-25, in the economic model): rail, road and Danube
+    corridors carry the trade between the states, the foreign trade and the transit; floods, debris flows, avalanches and snow close links. Part of the economic
+    model and on by default with it. Phase 1 core, phase 2 hazards, phase 3 views and works of the player (galleries, raised lines, second routes). The real
+    road network in place of the corridors: plan with measured sizes in section 17 of the research page, not built; recommended only together with works on single sections.
+    Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
+    ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
+    the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
+    it needs contraction to junctions and routes computed ahead.
+
+29. Avalanches from a layered snowpack and wind drift (`docs/research/avalanche.md`, `docs/modules/avalanche.md`, validation 2026-12-25-50 to -58 and 2026-12-26-01), split in two by the owner on 2026-12-25. The **danger level** (snow layers per unit, band and aspect beside the
+    present snow store, drift, level 1 to 4 by warning region, main problem) is **on**, for display only. **Release and closures** (regional clusters, reach onto transport links) are built and **off**: the release law failed the test of the great winters twice (2 of 7, 5 required) and is no better than plain
+    snowfall on a Swiss record; closures follow the snow rule. A trigger of **damages** that fits the danger level is built and **off** as well. Open: level 4 is too frequent in Lower and Upper Austria; views of the danger level, the frozen refit on the record of the canton of Bern, settlements, power lines, intakes, works of the player.
+    Later, only if discharge is matched as well: the layered snow in place of the snow store.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

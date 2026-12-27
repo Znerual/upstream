@@ -12,7 +12,7 @@ translator edits without touching code.
 | `frontend/lang/not-text.txt` | Strings that the search of `language.py` finds and no player reads |
 | `frontend/lang/english.txt` | Texts on the screen that stay English (names, paths), as patterns |
 | `docs/glossary-de.md` | One German term per thing. Change it first |
-| `sim/upstream-godot/src/language.rs` | The catalogue and the matching, with tests |
+| `sim/upstream-language/src/lib.rs` | The catalogue and the matching, with tests |
 | `sim/upstream-godot/src/language_api.rs` | `UpstreamLanguage`, a Godot `Translation` |
 | `frontend/scripts/language.gd` | Which language, loading of the catalogues, the choice on the start screen and in About |
 | `frontend/tools/language.py` | Finds the text in the sources and compares it with the catalogues |
@@ -76,23 +76,33 @@ to `NAME.misses` beside each picture; `UPSTREAM_LANG_MISSES=FILE` does this for 
 ## 4. To add a language
 
 Add it to `LANGUAGES` in `language.gd`, copy the folder `frontend/lang/de`, translate. The form of numbers, dates and quotation marks is
-German in `language.rs` (`german_numbers`) and needs a switch for a language with other rules.
+German in `upstream-language` (`german_numbers`) and needs a switch for a language with other rules.
 
 ## 5. Checks
 
 - `language.py check` (step `language_files`): every text in the sources has an entry, no entry is empty, its
-  placeholders exist.
+  placeholders exist. A word in small letters counts as text when it is one of two answers (`"met" if done else "missed"`,
+  `if done { "met" } else { "missed" }`) or the value of a variable called `word`, `text`, `line` or `label`; names of the
+  code among such words stand in `not-text.txt`.
+- `actions/language_tests.rs` (Rust): the message of every event, with every branch of its sentence and every law, camp, group,
+  neighbour and treaty, in the three forms of the season report: whole, without its full stop, and before "; and 12 more in
+  All messages below.". A new event does not compile there until it has a sample. Also every objective of a scenario with every
+  word for its state, and the motions in the record of a run.
+- `upstream-language/src/tests.rs` (Rust): every sentence of the catalogues with inserts, in the same three forms.
 - `language_checks.gd` (step `language`): opens every view, window and report in German. It fails on a text that was not
   translated in full, on a cut-off text, on a text wider than its panel and on a scroll bar from side to side.
-  At the end it changes the running game to English and back.
-- The smoke test runs once more in German (step `smoke_de`).
+  At the end it changes the running game to English and back, the names on the map too.
 
 ## 6. Limits
 
 - English stays: faults of files and tables (for whoever makes a package), the sources and references of news and
   figures, the names of graphics cards, and names that a player gave to a save.
-- The walk covers the states it opens. A rare message of the simulation is covered by `language.py` alone, which knows
-  its sentence but not every combination of inserts.
+- The walk covers the states it opens. A rare message that is no event (works, plants, sites) is covered by `language.py` and by
+  the test of the sentences, which know its sentence but not every word that the code puts into it.
+- A single word in small letters that a `match` or a list of the code gives to a sentence is not found by `language.py`: there it
+  looks like a name of the code. Write such a word as a whole sentence, or add its entry by hand.
+- An order that the rules refuse only when the season is resolved names the law by its id, in English too
+  ("Not done: enact tariff: ..."). The windows refuse such an order before.
 - German nouns in an insert keep the nominative and take no article; only countries with an article have a choice. An entry must
   be worded so that this is right ("Versprechen an {1}").
 - The German text was written by a language model. No person has proofread it yet.

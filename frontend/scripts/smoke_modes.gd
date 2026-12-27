@@ -160,7 +160,11 @@ func _run() -> int:
 		return _fail("starts in %s, not in %d" % [sim.current_year(), scenario["start_year"]])
 	# One decision with a preview, for the debrief.
 	var town: int = actions.treasury()["capital_unit"]
-	actions.preview("wells", {"unit": town, "capacity_m3d": 1000.0})
+	err = actions.start_trial("wells", {"unit": town, "capacity_m3d": 1000.0})
+	if err != "":
+		return _fail("preview: " + err)
+	while actions.trial_state()["running"]:
+		OS.delay_msec(20)
 	err = actions.plan("wells", {"unit": town, "capacity_m3d": 1000.0})
 	if err != "":
 		return _fail("plan wells: " + err)

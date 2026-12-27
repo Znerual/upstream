@@ -1,8 +1,14 @@
 # Economic model with products, states and firms for Austria (docs/modules/economy.md). The rules are in
 # regions/common/economy2.toml; the tables come with a package that has the folder economy/ (pipeline step `economy`).
 
-# Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
-enabled = false
+# On: every new run has the model when its package has the tables; the player can switch it off on the page New game, and a save
+# keeps what it was made with. Off: the game keeps the GDP path of gdp.csv, and nothing of the model is computed or saved.
+enabled = true
+
+# The synthetic firm network (docs/modules/economy.md, section 6b) as one switch: failures of named firms pass to their customers
+# over links with shares of their own, the customers leave a failed supplier slowly, and a failed firm is continued or closed as a
+# whole (chains.enabled, chains.share_by_link, chains.slow_links and chains.capacity_bound of the common table). Illustrative, not calibrated: no source names the suppliers of Austrian firms.
+firm_network = false
 
 # Replaces rules of the common table, same layout, e.g.
 # [replace.trend_source]
@@ -12,11 +18,24 @@ enabled = false
 [replace.firms]
 profit_tax = { value = 0.23, status = "published", source = "Corporate income tax of Austria from 2024 (Koerperschaftsteuergesetz 1988, section 22; eco-social tax reform 2022): 23 %. From knowledge, statute not re-read." }
 
+# Year of the accounts behind the tables of industries, states, trade and firms. The game shows no figures of them for earlier years.
+[structure_year]
+value = 2022
+status = "measured"
+source = "Input-output table of Austria (Eurostat naio_10_cp1700) and regional accounts of 2022."
+
 # Million people on the public water supply and on public sewers by year, for the age of the pipes.
 [networks]
 value = [[1870, 0.2, 0.0], [1900, 1.5, 0.4], [1951, 3.34, 1.04], [1971, 5.53, 3.0], [1991, 6.97, 5.81], [2011, 7.83, 7.48], [2020, 8.4, 8.54], [2025, 8.8, 8.86]]
 status = "estimated"
 source = "People (Statistik Austria) times the connected share: supply 48, 74, 90, 93 and 95 to 96 % in 1951, 1971, 1991, 2011 and 2023 (demand tables of the country package), sewers of quality.toml ([sewer] connection_rate; 1951 to 1991 estimated there). 1870 and 1900 are guesses from the start of the networks of the large towns."
+
+# Irrigated share of the farmland by state (code of the municipality numbers), taken as the share of the farming that a shortage of
+# irrigation water can close (closed_capacity in economy2/mod.rs; docs/modules/economy.md, section 5).
+[irrigated_farming]
+value = { "1" = 0.0485, "2" = 0.0113, "3" = 0.0382, "4" = 0.0292, "5" = 0.0006, "6" = 0.0206, "7" = 0.0010, "8" = 0.0011, "9" = 0.0853 }
+status = "estimated"
+source = "Country: 2.3 % of the agricultural land, 65,338 ha in 2009 (BML study of INVEKOS data, cited in water_use.toml and irrigation.toml). Spread over the states like the irrigated fields of the country package: areas of the crop classes by unit (INVEKOS parcels, landscape/irrigation/class_areas.csv) times the irrigated share of each class (irrigation.toml), over all farmland of the state with alpine pastures. The game itself waters 18,600 ha, 0.59 %; its shares are raised by 3.9 to meet the published one."
 
 # insolvency_rate: insolvencies in normal times, percent of the firms a year; birth_rate: births, percent of the firms a year;
 # refill: share of missing equity and cash restored in a quarter.

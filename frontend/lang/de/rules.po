@@ -203,10 +203,6 @@ msgstr "Nachbarländer"
 msgid "Major economies"
 msgstr "Große Volkswirtschaften"
 
-#: regions/common/climate_game.toml
-msgid "Rest of the world"
-msgstr "Übrige Welt"
-
 #: regions/common/explain.toml
 msgid "{now} (usual {usual})"
 msgstr "{1} (üblich {2})"
@@ -286,10 +282,6 @@ msgstr "{1} des fehlenden Wassers sind nicht erklärt."
 #: regions/common/explain.toml
 msgid "measured"
 msgstr "gemessen"
-
-#: regions/common/explain.toml
-msgid "estimate"
-msgstr "Schätzung"
 
 #: regions/common/explain.toml
 msgid "records"
@@ -916,20 +908,12 @@ msgid "How much each condition adds is not known. The list does not claim shares
 msgstr "Wie viel jeder Umstand beiträgt, ist nicht bekannt. Die Liste nennt daher keine Anteile."
 
 #: regions/common/explain.toml
-msgid "none"
-msgstr "keine"
-
-#: regions/common/explain.toml
 msgid "basic"
 msgstr "einfach"
 
 #: regions/common/explain.toml
 msgid "advanced"
 msgstr "weitgehend"
-
-#: regions/common/explain.toml
-msgid "Power cuts"
-msgstr "Stromausfälle"
 
 #: regions/common/explain.toml
 msgid "Power cuts this season"
@@ -1128,10 +1112,6 @@ msgid "in {n} states"
 msgstr "in {1} Bundesländern"
 
 #: regions/common/explain.toml
-msgid "Water"
-msgstr "Wasser"
-
-#: regions/common/explain.toml
 msgid "Tanks and pumps without electricity"
 msgstr "Behälter und Pumpen ohne Strom"
 
@@ -1196,10 +1176,6 @@ msgid "Agriculture"
 msgstr "Landwirtschaft"
 
 #: regions/common/explain.toml
-msgid "Mining"
-msgstr "Bergbau"
-
-#: regions/common/explain.toml
 msgid "Food industry"
 msgstr "Lebensmittelindustrie"
 
@@ -1248,28 +1224,8 @@ msgid "Water and waste"
 msgstr "Wasser und Abfall"
 
 #: regions/common/explain.toml
-msgid "Trade"
-msgstr "Handel"
-
-#: regions/common/explain.toml
-msgid "Transport"
-msgstr "Verkehr"
-
-#: regions/common/explain.toml
-msgid "Hotels and restaurants"
-msgstr "Hotels und Gaststätten"
-
-#: regions/common/explain.toml
 msgid "Media and telecommunication"
 msgstr "Medien und Telekommunikation"
-
-#: regions/common/explain.toml
-msgid "Banks and insurance"
-msgstr "Banken und Versicherungen"
-
-#: regions/common/explain.toml
-msgid "Real estate"
-msgstr "Immobilien"
 
 #: regions/common/explain.toml
 msgid "Offices and research"
@@ -1326,10 +1282,6 @@ msgstr "Notstrom der Krankenhäuser"
 #: regions/common/explain.toml
 msgid "Emergency power of food stores"
 msgstr "Notstrom der Lebensmittellager"
-
-#: regions/common/explain.toml
-msgid "Flood"
-msgstr "Hochwasser"
 
 #: regions/common/explain.toml
 msgid "Flooded places this season"
@@ -1406,10 +1358,6 @@ msgstr "Hier nicht gemessen: {1}."
 #: regions/common/explain.toml
 msgid "what happens in soil and groundwater"
 msgstr "was in Boden und Grundwasser geschieht"
-
-#: regions/common/explain.toml
-msgid "Rain"
-msgstr "Regen"
 
 #: regions/common/explain.toml
 msgid "Land"
@@ -1540,8 +1488,76 @@ msgid "From users elsewhere"
 msgstr "Von Nutzern anderswo"
 
 #: regions/common/explain.toml
-msgid "Economy"
-msgstr "Wirtschaft"
+msgid "Prices"
+msgstr "Preise"
+
+#: regions/common/explain.toml
+msgid "Why works do not cost what they did"
+msgstr "Warum Bauwerke nicht mehr kosten, was sie einmal gekostet haben"
+
+#: regions/common/explain.toml
+msgid "All amounts are in the money of 2020, so general inflation is left out. What remains is real: when people produce more per hour, their wages rise. Building sites and waterworks need many hours, so they become dearer; machines and materials are made with fewer hours each year and become cheaper. The numbers compare with the prices of 2020, which hold until the forecast begins."
+msgstr "Alle Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Was bleibt, sind echte Änderungen: Wenn Menschen je Stunde mehr erzeugen, steigen ihre Löhne. Baustellen und Wasserwerke brauchen viele Arbeitsstunden und werden daher teurer; Maschinen und Material entstehen jedes Jahr mit weniger Stunden und werden billiger. Die Zahlen vergleichen mit den Preisen von 2020, die bis zum Beginn der Vorhersage gelten."
+
+#: regions/common/explain.toml
+msgid "The price of a work: {work}"
+msgstr "Der Preis eines Bauwerks: {1}"
+
+#: regions/common/explain.toml
+msgid "The parts of the cost move with different prices. The amounts are in the money of 2020, so general inflation is left out. While a work is built, it pays the prices of each season."
+msgstr "Die Teile der Kosten folgen verschiedenen Preisen. Die Beträge sind in Geld von 2020, die allgemeine Teuerung ist also herausgerechnet. Solange gebaut wird, gelten die Preise der jeweiligen Saison."
+
+#: regions/common/explain.toml
+msgid "Building work"
+msgstr "Bauarbeiten"
+
+#: regions/common/explain.toml
+msgid "Machines and materials"
+msgstr "Maschinen und Material"
+
+#: regions/common/explain.toml
+msgid "Electricity"
+msgstr "Strom"
+
+#: regions/common/explain.toml
+msgid "Running a waterworks, without electricity"
+msgstr "Betrieb eines Wasserwerks, ohne Strom"
+
+#: regions/common/explain.toml
+msgid "Building work in {year}"
+msgstr "Bauarbeiten im Jahr {1}"
+
+#: regions/common/explain.toml
+msgid "Building it"
+msgstr "Der Bau"
+
+#: regions/common/explain.toml
+msgid "Running it, with maintenance"
+msgstr "Der Betrieb, mit Instandhaltung"
+
+#: regions/common/explain.toml
+msgid "Building prices: people produce more, and wages follow"
+msgstr "Baupreise: Die Menschen erzeugen mehr, und die Löhne folgen"
+
+#: regions/common/explain.toml
+msgid "Building prices: swings of wages, energy and materials in good and bad years"
+msgstr "Baupreise: Schwankungen von Löhnen, Energie und Material in guten und schlechten Jahren"
+
+#: regions/common/explain.toml
+msgid "Building work, {share} of the cost"
+msgstr "Bauarbeiten, {1} der Kosten"
+
+#: regions/common/explain.toml
+msgid "Machines and equipment, {share} of the cost"
+msgstr "Maschinen und Ausrüstung, {1} der Kosten"
+
+#: regions/common/explain.toml
+msgid "Staff, contractors and materials, {share} of the running cost"
+msgstr "Personal, Fremdleistungen und Material, {1} der Betriebskosten"
+
+#: regions/common/explain.toml
+msgid "Electricity, {share} of the running cost"
+msgstr "Strom, {1} der Betriebskosten"
 
 #: regions/common/explain.toml
 msgid "What floods and shortages cost the economy"
@@ -1554,6 +1570,10 @@ msgstr "In dieser Saison gingen {1} Mio. EUR an Wertschöpfung verloren. {2} Mio
 #: regions/common/explain.toml
 msgid "Nothing stands still any more, but the losses of the last seasons still act: {total} million EUR of output this season, because stocks are low and customers have changed their suppliers."
 msgstr "Nichts steht mehr still, aber die Verluste der letzten Saisonen wirken nach: {1} Mio. EUR an Wertschöpfung in dieser Saison, weil die Lager leer sind und Kunden den Lieferanten gewechselt haben."
+
+#: regions/common/explain.toml
+msgid "{n} million EUR of output more than usual this season. Companies fill up stocks that shrank in the losses of earlier seasons, and producers that took over orders still have some of them. Such a gain is smaller than the losses before it."
+msgstr "{1} Millionen EUR mehr Produktion als üblich in dieser Saison. Betriebe füllen Lager auf, die in den Ausfällen früherer Saisonen kleiner wurden, und Hersteller, die Aufträge übernommen haben, behalten einen Teil davon noch. Ein solcher Gewinn ist kleiner als die Verluste davor."
 
 #: regions/common/explain.toml
 msgid "The recorded output of this year already contains such losses. This page is an estimate and changes nothing."
@@ -1596,16 +1616,20 @@ msgid "Closed because the waterworks failed"
 msgstr "Durch Ausfall der Wasserwerke stillgelegt"
 
 #: regions/common/explain.toml
-msgid "Missing deliveries"
-msgstr "Fehlende Lieferungen"
-
-#: regions/common/explain.toml
-msgid "Missing orders"
-msgstr "Fehlende Aufträge"
+msgid "Closed and slow roads, railways and rivers"
+msgstr "Gesperrte und langsame Straßen, Bahnstrecken und Flüsse"
 
 #: regions/common/explain.toml
 msgid "No deliveries from: {industry}, {state}"
 msgstr "Keine Lieferungen von: {1}, {2}"
+
+#: regions/common/explain.toml
+msgid "Of these, from the failed firm {firm} (simulated)"
+msgstr "Davon vom ausgefallenen Unternehmen {1} (simuliert)"
+
+#: regions/common/explain.toml
+msgid "No imports of: {industry}"
+msgstr "Keine Importe von: {1}"
 
 #: regions/common/explain.toml
 msgid "The floods of this season"
@@ -1618,6 +1642,270 @@ msgstr "Der Wassermangel"
 #: regions/common/explain.toml
 msgid "The power cut"
 msgstr "Der Stromausfall"
+
+#: regions/common/explain.toml
+msgid "Closed and slow roads, railways and river sections"
+msgstr "Gesperrte und langsame Straßen, Bahnstrecken und Flussabschnitte"
+
+#: regions/common/explain.toml
+msgid "Snow on roads, not in the sum above"
+msgstr "Schnee auf Straßen, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Snow on railways, not in the sum above"
+msgstr "Schnee auf Bahnstrecken, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Heat on railways, not in the sum above"
+msgstr "Hitze auf Bahnstrecken, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Cold on railways, not in the sum above"
+msgstr "Kälte auf Bahnstrecken, nicht in der Summe oben"
+
+#: regions/common/explain.toml
+msgid "Closed lines this season: {n}. They cost the economy about {total} million EUR. The weather of the simulation decides where a closure is possible, and chance decides whether it happens. In reality the same storm can close another line, or none."
+msgstr "Gesperrte Verbindungen in dieser Jahreszeit: {1}. Sie kosten die Wirtschaft rund {2} Millionen EUR. Das Wetter der Simulation bestimmt, wo eine Sperre möglich ist, und der Zufall, ob sie eintritt. In Wirklichkeit kann dasselbe Unwetter eine andere Verbindung sperren oder gar keine."
+
+#: regions/common/explain.toml
+msgid "No line was closed for a day or longer this season."
+msgstr "In dieser Jahreszeit war keine Strecke einen Tag oder länger gesperrt."
+
+#: regions/common/explain.toml
+msgid "Snow blocked lines for some hours, by stuck lorries or fallen trees: {n}."
+msgstr "Schnee blockierte Strecken für einige Stunden, durch hängengebliebene Lkw oder umgestürzte Bäume: {1}."
+
+#: regions/common/explain.toml
+msgid "Open lines that were slower for a time: {n}. Snow slows a line until the winter service has cleared it; great heat and cold slow railways."
+msgstr "Offene Strecken, die eine Zeit lang langsamer waren: {1}. Schnee bremst eine Strecke, bis der Winterdienst sie geräumt hat; große Hitze und Kälte bremsen Bahnen."
+
+#: regions/common/explain.toml
+msgid "Days: {n}, speed {speed} %, capacity {capacity} %"
+msgstr "Tage: {1}, Tempo {2} %, Kapazität {3} %"
+
+#: regions/common/explain.toml
+msgid "Days: {n}"
+msgstr "Tage: {1}"
+
+#: regions/common/explain.toml
+msgid "still closed"
+msgstr "noch gesperrt"
+
+#: regions/common/explain.toml
+msgid "Water from which a flood closes a line"
+msgstr "Wasser, ab dem ein Hochwasser eine Strecke sperrt"
+
+#: regions/common/explain.toml
+msgid "How often a debris flow hits a line"
+msgstr "Wie oft eine Mure eine Strecke trifft"
+
+#: regions/common/explain.toml
+msgid "Snowfall from which avalanche danger closes a line"
+msgstr "Schneefall, ab dem Lawinengefahr eine Strecke sperrt"
+
+#: regions/common/explain.toml
+msgid "Days closed for avalanche danger"
+msgstr "Dauer der Sperren wegen Lawinengefahr"
+
+#: regions/common/explain.toml
+msgid "How often snow blocks a line for hours"
+msgstr "Wie oft Schnee eine Strecke für Stunden blockiert"
+
+#: regions/common/explain.toml
+msgid "Speed on other cleared roads in snowfall"
+msgstr "Tempo auf anderen geräumten Straßen bei Schneefall"
+
+#: regions/common/explain.toml
+msgid "Speed on other roads under snow"
+msgstr "Tempo auf anderen Straßen mit Schneedecke"
+
+#: regions/common/explain.toml
+msgid "Speed on main roads in snow"
+msgstr "Tempo auf Hauptstraßen bei Schnee"
+
+#: regions/common/explain.toml
+msgid "Speed on main roads from {n} cm of new snow a day"
+msgstr "Tempo auf Hauptstraßen ab {1} cm Neuschnee am Tag"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in snow"
+msgstr "Tempo der Züge bei Schnee"
+
+#: regions/common/explain.toml
+msgid "Speed of trains from {n} cm of new snow a day"
+msgstr "Tempo der Züge ab {1} cm Neuschnee am Tag"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in heat"
+msgstr "Tempo der Züge bei Hitze"
+
+#: regions/common/explain.toml
+msgid "Speed of trains in cold"
+msgstr "Tempo der Züge bei Kälte"
+
+#: regions/common/explain.toml
+msgid "measured on lorries in Finland"
+msgstr "an Lastwagen in Finnland gemessen"
+
+#: regions/common/explain.toml
+msgid "measured on freight trains in Finland"
+msgstr "an Güterzügen in Finnland gemessen"
+
+#: regions/common/explain.toml
+msgid "measured on trains in Finland and Switzerland"
+msgstr "an Zügen in Finnland und der Schweiz gemessen"
+
+#: regions/common/explain.toml
+msgid "from the literature"
+msgstr "aus der Literatur"
+
+#: regions/common/explain.toml
+msgid "set for the game"
+msgstr "für das Spiel gesetzt"
+
+#: regions/common/explain.toml
+msgid "{kind}, provisional"
+msgstr "{1}, vorläufig"
+
+#: regions/common/explain.toml
+msgid "Other closures, each with a smaller cost: {n}."
+msgstr "Weitere Sperren mit jeweils geringeren Kosten: {1}."
+
+#: regions/common/explain.toml
+msgid "Travel"
+msgstr "Reisen"
+
+#: regions/common/explain.toml
+msgid "Why people travel more or less than a year ago"
+msgstr "Warum die Menschen mehr oder weniger unterwegs sind als vor einem Jahr"
+
+#: regions/common/explain.toml
+msgid "All journeys of the season together were {n} billion km long, {share} % against the same season a year ago. The simulation sets one cause after the other back to its value of a year ago; what then changes is the part of this cause. Two tests of the simulation failed: railway travel grew by 18 % from 2019 to 2024 in it and by 13 % in the record, and from 2019 to 2023, with the cheap yearly ticket, by 21 % against 9 %. So the parts of prices and trains are probably too large on the railway."
+msgstr "Alle Wege der Jahreszeit zusammen waren {1} Milliarden km lang, {2} % gegenüber derselben Jahreszeit des Vorjahres. Die Simulation setzt eine Ursache nach der anderen auf ihren Wert vor einem Jahr zurück; was sich dann ändert, ist der Anteil dieser Ursache. Zwei Tests der Simulation sind misslungen: Der Bahnverkehr wuchs in ihr von 2019 bis 2024 um 18 %, gemessen wurden 13 %, und von 2019 bis 2023, mit der günstigen Jahreskarte, um 21 % statt 9 %. Die Anteile von Preisen und Zügen sind bei der Bahn daher vermutlich zu groß."
+
+#: regions/common/explain.toml
+msgid "{n}, a year ago {before}"
+msgstr "{1}, vor einem Jahr {2}"
+
+#: regions/common/explain.toml
+msgid "{cause}: car {car}, railway {rail}, other {other}"
+msgstr "{1}: Auto {2}, Bahn {3}, andere {4}"
+
+#: regions/common/explain.toml
+msgid "{n} million km"
+msgstr "{1} Millionen km"
+
+#: regions/common/explain.toml
+msgid "By car, billion km"
+msgstr "Mit dem Auto, Milliarden km"
+
+#: regions/common/explain.toml
+msgid "By railway, billion km"
+msgstr "Mit der Bahn, Milliarden km"
+
+#: regions/common/explain.toml
+msgid "By other public transport, billion km"
+msgstr "Mit anderem öffentlichem Verkehr, Milliarden km"
+
+#: regions/common/explain.toml
+msgid "People and jobs"
+msgstr "Menschen und Arbeitsplätze"
+
+#: regions/common/explain.toml
+msgid "Income"
+msgstr "Einkommen"
+
+#: regions/common/explain.toml
+msgid "Prices of fuel and tickets"
+msgstr "Preise von Treibstoff und Fahrkarten"
+
+#: regions/common/explain.toml
+msgid "Trains offered in the country"
+msgstr "Angebot an Zügen im Land"
+
+#: regions/common/explain.toml
+msgid "New lines, and other travel times through the traffic"
+msgstr "Neue Strecken und andere Fahrzeiten durch den Verkehr"
+
+#: regions/common/explain.toml
+msgid "More journeys with more income"
+msgstr "Mehr Wege bei mehr Einkommen"
+
+#: regions/common/explain.toml
+msgid "Choice of the way to travel by time and price"
+msgstr "Wahl des Verkehrsmittels nach Zeit und Preis"
+
+#: regions/common/explain.toml
+msgid "More railway journeys with more trains"
+msgstr "Mehr Bahnfahrten bei mehr Zügen"
+
+#: regions/common/explain.toml
+msgid "How fast people react to a change"
+msgstr "Wie schnell die Menschen auf eine Änderung reagieren"
+
+#: regions/common/explain.toml
+msgid "Slower roads in dense traffic"
+msgstr "Langsamere Straßen im dichten Verkehr"
+
+#: regions/common/explain.toml
+msgid "Slower trains on a full line"
+msgstr "Langsamere Züge auf voller Strecke"
+
+#: regions/common/explain.toml
+msgid "Danger level 4 in the simulation"
+msgstr "Gefahrenstufe 4 in der Simulation"
+
+#: regions/common/explain.toml
+msgid "On {date} the simulated danger was at level 4 in {n} of {all} warning regions, the most of this season. New snow, wind, warmth and weak layers in the snow stand behind it. Beside a region stands its new snow of three days, as water."
+msgstr "Am {1} lag die simulierte Gefahr in {2} von {3} Warnregionen auf Stufe 4, so vielen wie an keinem anderen Tag dieser Jahreszeit. Dahinter stehen Neuschnee, Wind, Wärme und schwache Schichten im Schnee. Neben einer Region steht ihr Neuschnee von drei Tagen, als Wasser."
+
+#: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
+
+#: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 56 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
+
+#: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke; Sperren folgen im Spiel einer eigenen Regel. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+
+#: regions/common/explain.toml
+msgid "The level matches the official bulletins of past winters on about 56 % of days. Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
+msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+
+#: regions/common/explain.toml
+msgid "Days of the season with level 4 in a region"
+msgstr "Tage der Jahreszeit mit Stufe 4 in einer Region"
+
+#: regions/common/explain.toml
+msgid "{n} mm"
+msgstr "{1} mm"
+
+#: regions/common/explain.toml
+msgid "Other regions at level 4 on this day: {n}."
+msgstr "Weitere Regionen auf Stufe 4 an diesem Tag: {1}."
+
+#: regions/common/explain.toml
+msgid "Cost of the detours and of waiting"
+msgstr "Kosten der Umwege und des Wartens"
+
+#: regions/common/explain.toml
+msgid "Goods that arrived too late"
+msgstr "Zu spät angekommene Güter"
+
+#: regions/common/explain.toml
+msgid "Road between {from} and {to}, cause: {cause}"
+msgstr "Straße zwischen {1} und {2}, Ursache: {3}"
+
+#: regions/common/explain.toml
+msgid "Railway between {from} and {to}, cause: {cause}"
+msgstr "Bahnstrecke zwischen {1} und {2}, Ursache: {3}"
+
+#: regions/common/explain.toml
+msgid "River between {from} and {to}, cause: {cause}"
+msgstr "Fluss zwischen {1} und {2}, Ursache: {3}"
 
 #: regions/common/explain.toml
 msgid "Farming"
@@ -1820,14 +2108,6 @@ msgid "Security, cleaning and office services"
 msgstr "Sicherheits-, Reinigungs- und Bürodienste"
 
 #: regions/common/explain.toml
-msgid "Public administration"
-msgstr "Öffentliche Verwaltung"
-
-#: regions/common/explain.toml
-msgid "Schools and universities"
-msgstr "Schulen und Hochschulen"
-
-#: regions/common/explain.toml
 msgid "Health care"
 msgstr "Gesundheitswesen"
 
@@ -1854,10 +2134,6 @@ msgstr "Reparatur von Gebrauchsgütern"
 #: regions/common/explain.toml
 msgid "Other personal services"
 msgstr "Sonstige persönliche Dienste"
-
-#: regions/common/explain.toml
-msgid "Household staff"
-msgstr "Hauspersonal"
 
 #: regions/common/food.toml
 msgid "Cereals"
@@ -2174,10 +2450,6 @@ msgstr "Ausgezeichnet"
 #: regions/common/modes.toml
 msgid "Safe water for nearly everyone, living rivers, sound finances and a voice abroad."
 msgstr "Sicheres Wasser für fast alle, lebendige Flüsse, gesunde Finanzen und eine Stimme im Ausland."
-
-#: regions/common/modes.toml
-msgid "Good"
-msgstr "Gut"
 
 #: regions/common/modes.toml
 msgid "The country's water is in better shape than history left it."
@@ -3707,6 +3979,578 @@ msgstr "Choleratote pro 100.000 in jedem Teilgebiet, eine Jahreszeit später gem
 msgid "Laboratory-confirmed cholera cases per 100,000 per unit in the season they happen, with the deaths."
 msgstr "Im Labor bestätigte Cholerafälle pro 100.000 in jedem Teilgebiet noch in derselben Jahreszeit, dazu die Toten."
 
+#: regions/common/news.toml
+msgid "Flood hits {place}"
+msgstr "Hochwasser trifft {1}"
+
+#: regions/common/news.toml
+msgid "Damage across the country is put at {size} million EUR"
+msgstr "Die Schäden im ganzen Land werden auf {1} Mio. EUR geschätzt"
+
+#: regions/common/news.toml
+msgid "Rivers rose above the protection in {count} units. {place} suffered most. Cellars are being pumped out and roads cleared of mud."
+msgstr "In {1} Teilgebieten stiegen die Flüsse über den Schutz. Am schwersten getroffen: {2}. Keller werden ausgepumpt, Straßen vom Schlamm befreit."
+
+#: regions/common/news.toml
+msgid "High water: {place} counts the damage"
+msgstr "Hochwasser: {1} zählt die Schäden"
+
+#: regions/common/news.toml
+msgid "Flooded units across the country: {count}"
+msgstr "Überflutete Teilgebiete im ganzen Land: {1}"
+
+#: regions/common/news.toml
+msgid "The water is falling again. The damage is put at {size} million EUR in all, the largest part of it here."
+msgstr "Das Wasser geht zurück. Der Schaden wird insgesamt auf {1} Mio. EUR geschätzt, der größte Teil davon hier."
+
+#: regions/common/news.toml
+msgid "River over its banks: {place}"
+msgstr "Fluss über den Ufern: {1}"
+
+#: regions/common/news.toml
+msgid "The protection was too low for the water of this season"
+msgstr "Der Schutz war zu niedrig für das Wasser dieser Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Damage of {size} million EUR is reported from {count} units. Those who live by the river ask for higher levees."
+msgstr "Aus {2} Teilgebieten wird ein Schaden von {1} Mio. EUR gemeldet. Wer am Fluss wohnt, verlangt höhere Dämme."
+
+#: regions/common/news.toml
+msgid "Severe flood: {place} worst hit"
+msgstr "Schweres Hochwasser: {1} am stärksten betroffen"
+
+#: regions/common/news.toml
+msgid "Damage of {size} million EUR across the country"
+msgstr "Schäden von {1} Mio. EUR im ganzen Land"
+
+#: regions/common/news.toml
+msgid "Rivers broke through or rose above the protection in {count} units. Helpers are clearing houses, roads and fields."
+msgstr "In {1} Teilgebieten durchbrachen oder überstiegen die Flüsse den Schutz. Helfer räumen Häuser, Straßen und Felder."
+
+#: regions/common/news.toml
+msgid "Towns under water"
+msgstr "Orte unter Wasser"
+
+#: regions/common/news.toml
+msgid "Flooded units: {count}. Damage: {size} million EUR"
+msgstr "Überflutete Teilgebiete: {1}. Schaden: {2} Mio. EUR"
+
+#: regions/common/news.toml
+msgid "The worst reports come from here: {place}. The country will repair houses and roads for months."
+msgstr "Die schlimmsten Meldungen kommen von hier: {1}. Das Land wird noch Monate an Häusern und Straßen reparieren."
+
+#: regions/common/news.toml
+msgid "Flood disaster across the country"
+msgstr "Hochwasserkatastrophe im ganzen Land"
+
+#: regions/common/news.toml
+msgid "Damage of {size} million EUR, {count} units flooded"
+msgstr "Schäden von {1} Mio. EUR, {2} Teilgebiete überflutet"
+
+#: regions/common/news.toml
+msgid "River after river rose above its protection. {place} suffered most. The country asks how it can protect itself better next time."
+msgstr "Ein Fluss nach dem anderen stieg über den Schutz. Am schwersten getroffen: {1}. Das Land fragt, wie es sich beim nächsten Mal besser schützt."
+
+#: regions/common/news.toml
+msgid "Great flood devastates river valleys"
+msgstr "Großes Hochwasser verwüstet Flusstäler"
+
+#: regions/common/news.toml
+msgid "{count} units under water, damage of {size} million EUR"
+msgstr "{1} Teilgebiete unter Wasser, Schäden von {2} Mio. EUR"
+
+#: regions/common/news.toml
+msgid "Bridges, houses and harvests are lost. The worst damage is reported from here: {place}."
+msgstr "Brücken, Häuser und Ernten sind verloren. Der größte Schaden wird von hier gemeldet: {1}."
+
+#: regions/common/news.toml
+msgid "Water shortage"
+msgstr "Wassermangel"
+
+#: regions/common/news.toml
+msgid "Taps run dry in some places"
+msgstr "Mancherorts bleiben die Wasserhähne trocken"
+
+#: regions/common/news.toml
+msgid "Households went without {size} % of the water they needed"
+msgstr "Den Haushalten fehlten {1} % des Wassers, das sie brauchten"
+
+#: regions/common/news.toml
+msgid "The public supply could not deliver everywhere. Some homes got water for a few hours a day only."
+msgstr "Die öffentliche Versorgung konnte nicht überall liefern. Manche Haushalte hatten nur wenige Stunden am Tag Wasser."
+
+#: regions/common/news.toml
+msgid "Not enough water for every home"
+msgstr "Nicht genug Wasser für alle Haushalte"
+
+#: regions/common/news.toml
+msgid "The supply fell short by {size} % this season"
+msgstr "Der Versorgung fehlten in dieser Jahreszeit {1} %"
+
+#: regions/common/news.toml
+msgid "Wells and springs gave less than the towns asked for. The waterworks promise to look for new sources."
+msgstr "Brunnen und Quellen gaben weniger, als die Orte brauchten. Die Wasserwerke wollen nach neuen Quellen suchen."
+
+#: regions/common/news.toml
+msgid "Water emergency in the towns"
+msgstr "Wassernot in den Städten"
+
+#: regions/common/news.toml
+msgid "{size} % of the water that households need is missing"
+msgstr "{1} % des Wassers, das Haushalte brauchen, fehlen"
+
+#: regions/common/news.toml
+msgid "Tank lorries stand in the squares and people queue with buckets. Nobody can say yet when it will end."
+msgstr "Auf den Plätzen stehen Tankwagen, die Menschen warten mit Eimern. Noch kann niemand sagen, wann das endet."
+
+#: regions/common/news.toml
+msgid "Still no relief for thirsty towns"
+msgstr "Noch immer keine Hilfe für durstige Städte"
+
+#: regions/common/news.toml
+msgid "{size} % of the water that households need was missing again"
+msgstr "Wieder fehlten {1} % des Wassers, das Haushalte brauchen"
+
+#: regions/common/news.toml
+msgid "People have learned to live with buckets and tank lorries. They ask how long it will last."
+msgstr "Die Menschen haben gelernt, mit Eimern und Tankwagen zu leben. Sie fragen, wie lange das noch dauert."
+
+#: regions/common/news.toml
+msgid "Water shortage drags on"
+msgstr "Der Wassermangel zieht sich hin"
+
+#: regions/common/news.toml
+msgid "The supply falls short again, this time by {size} %"
+msgstr "Wieder reicht die Versorgung nicht, diesmal fehlen {1} %"
+
+#: regions/common/news.toml
+msgid "Mayors call for new wells and pipelines. Dry taps have become part of everyday life."
+msgstr "Bürgermeister fordern neue Brunnen und Leitungen. Trockene Wasserhähne gehören inzwischen zum Alltag."
+
+#: regions/common/news.toml
+msgid "\"When will the water come back?\""
+msgstr "„Wann kommt das Wasser zurück?“"
+
+#: regions/common/news.toml
+msgid "Households are {size} % short, and the shortage goes on"
+msgstr "Den Haushalten fehlen {1} %, und der Mangel hält an"
+
+#: regions/common/news.toml
+msgid "The question is heard in every town. New sources and pipelines would take years to build."
+msgstr "Diese Frage hört man in jeder Stadt. Neue Quellen und Leitungen brauchen Jahre, bis sie fertig sind."
+
+#: regions/common/news.toml
+msgid "Towns ration water again"
+msgstr "Städte teilen das Wasser wieder ein"
+
+#: regions/common/news.toml
+msgid "Supply {size} % below the need of the households"
+msgstr "Versorgung {1} % unter dem Bedarf der Haushalte"
+
+#: regions/common/news.toml
+msgid "Some districts get water by the hour. The end of the shortage is not in sight."
+msgstr "Manche Viertel bekommen Wasser nur stundenweise. Ein Ende des Mangels ist nicht in Sicht."
+
+#: regions/common/news.toml
+msgid "Water flows again"
+msgstr "Das Wasser fließt wieder"
+
+#: regions/common/news.toml
+msgid "The shortage ends after {count} seasons"
+msgstr "Der Mangel endet nach {1} Jahreszeiten"
+
+#: regions/common/news.toml
+msgid "The public supply met the need of the households again. The tank lorries have gone."
+msgstr "Die öffentliche Versorgung hat den Bedarf der Haushalte wieder gedeckt. Die Tankwagen sind abgezogen."
+
+#: regions/common/news.toml
+msgid "The taps run again"
+msgstr "Die Wasserhähne laufen wieder"
+
+#: regions/common/news.toml
+msgid "Homes have enough water for the first time in {count} seasons"
+msgstr "Die Haushalte haben erstmals seit {1} Jahreszeiten genug Wasser"
+
+#: regions/common/news.toml
+msgid "Relief in the towns: the supply kept up with demand this season."
+msgstr "Erleichterung in den Städten: Die Versorgung hielt in dieser Jahreszeit mit dem Bedarf Schritt."
+
+#: regions/common/news.toml
+msgid "Drought"
+msgstr "Dürre"
+
+#: regions/common/news.toml
+msgid "Drought brings limits on water use"
+msgstr "Dürre: Wasser wird eingeschränkt"
+
+#: regions/common/news.toml
+msgid "Households are to save {size} % of their water next season"
+msgstr "Haushalte sollen in der nächsten Jahreszeit {1} % Wasser sparen"
+
+#: regions/common/news.toml
+msgid "After weeks without enough rain the authorities restrict watering, washing and pools."
+msgstr "Nach Wochen mit zu wenig Regen schränken die Behörden Gießen, Waschen und Poolfüllen ein."
+
+#: regions/common/news.toml
+msgid "Lawns must stay brown"
+msgstr "Der Rasen muss braun bleiben"
+
+#: regions/common/news.toml
+msgid "New limits are to save {size} % of the household water"
+msgstr "Neue Einschränkungen sollen {1} % des Haushaltswassers sparen"
+
+#: regions/common/news.toml
+msgid "No sprinklers and no full pools: rivers and wells are low, and the towns save what they can."
+msgstr "Keine Rasensprenger, keine vollen Pools: Flüsse und Brunnen stehen niedrig, und die Städte sparen, wo sie können."
+
+#: regions/common/news.toml
+msgid "Power outage"
+msgstr "Stromausfall"
+
+#: regions/common/news.toml
+msgid "Large power outage stops plants"
+msgstr "Großer Stromausfall legt Betriebe still"
+
+#: regions/common/news.toml
+msgid "Closed industry cost {size} % of the season's production"
+msgstr "Stillstehende Betriebe kosteten {1} % der Produktion dieser Jahreszeit"
+
+#: regions/common/news.toml
+msgid "The grid failed over a wide area. Factories and shops had to close until supply returned."
+msgstr "Das Netz fiel großflächig aus. Fabriken und Geschäfte mussten schließen, bis der Strom wieder da war."
+
+#: regions/common/news.toml
+msgid "Lights out"
+msgstr "Licht aus"
+
+#: regions/common/news.toml
+msgid "A failure of the grid costs {size} % of the season's production"
+msgstr "Ein Ausfall des Netzes kostet {1} % der Produktion dieser Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Trains stood still, pumps stopped and factories sent their workers home."
+msgstr "Züge standen, Pumpen fielen aus, und Fabriken schickten ihre Leute nach Hause."
+
+#: regions/common/news.toml
+msgid "Insolvency"
+msgstr "Insolvenz"
+
+#: regions/common/news.toml
+msgid "It had lost deliveries after its supplier {cause} failed."
+msgstr "Nach dem Ausfall des Lieferanten {1} hatten Lieferungen gefehlt."
+
+#: regions/common/news.toml
+msgid "It had lost orders after its customer {cause} failed."
+msgstr "Nach dem Ausfall des Kunden {1} hatten Aufträge gefehlt."
+
+#: regions/common/news.toml
+msgid "{name} is insolvent"
+msgstr "{1} ist insolvent"
+
+#: regions/common/news.toml
+msgid "{industry}, {state}: the company can no longer pay its debts"
+msgstr "{1}, {2}: Das Unternehmen kann seine Schulden nicht mehr zahlen"
+
+#: regions/common/news.toml
+msgid "It made {size} % of the output of its industry in its state. {next}, newly founded, takes over its market."
+msgstr "Es lieferte {1} % der Produktion seiner Branche im Bundesland. {2}, neu gegründet, übernimmt den Markt."
+
+#: regions/common/news.toml
+msgid "End of the road for {name}"
+msgstr "Aus für {1}"
+
+#: regions/common/news.toml
+msgid "The company from this state files for insolvency: {state}"
+msgstr "Das Unternehmen aus diesem Bundesland meldet Insolvenz an: {1}"
+
+#: regions/common/news.toml
+msgid "Industry: {industry}. {next}, a new company, takes its customers."
+msgstr "Branche: {1}. {2}, ein neues Unternehmen, übernimmt die Kunden."
+
+#: regions/common/news.toml
+msgid "{name} files for insolvency"
+msgstr "{1} meldet Insolvenz an"
+
+#: regions/common/news.toml
+msgid "Creditors wait for their money ({industry}, {state})"
+msgstr "Gläubiger warten auf ihr Geld ({1}, {2})"
+
+#: regions/common/news.toml
+msgid "Talks with the banks failed. The orders go to a newcomer: {next}."
+msgstr "Gespräche mit den Banken scheiterten. Die Aufträge gehen an einen Neuling: {1}."
+
+#: regions/common/news.toml
+msgid "{name} collapses"
+msgstr "{1} bricht zusammen"
+
+#: regions/common/news.toml
+msgid "A heavyweight of its industry is gone ({industry}, {state})"
+msgstr "Ein Schwergewicht der Branche ist weg ({1}, {2})"
+
+#: regions/common/news.toml
+msgid "The company made {size} % of the output of its industry in its state. {next}, newly founded, is to fill the gap."
+msgstr "Das Unternehmen lieferte {1} % der Produktion seiner Branche im Bundesland. {2}, neu gegründet, soll die Lücke füllen."
+
+#: regions/common/news.toml
+msgid "Shock in {state}: {name} is insolvent"
+msgstr "Schock im Bundesland {1}: {2} ist insolvent"
+
+#: regions/common/news.toml
+msgid "The industry loses one of its largest names: {industry}"
+msgstr "Die Branche verliert einen ihrer größten Namen: {1}"
+
+#: regions/common/news.toml
+msgid "{size} % of the output of the industry there came from this company. Suppliers fear for their money. {next} is founded as successor."
+msgstr "{1} % der Produktion der Branche dort kamen von diesem Unternehmen. Zulieferer bangen um ihr Geld. {2} wird als Nachfolger gegründet."
+
+#: regions/common/news.toml
+msgid "New company"
+msgstr "Neues Unternehmen"
+
+#: regions/common/news.toml
+msgid "{name} takes over a market"
+msgstr "{1} übernimmt einen Markt"
+
+#: regions/common/news.toml
+msgid "A new company fills the place of an insolvent one"
+msgstr "Ein neues Unternehmen tritt an die Stelle eines insolventen"
+
+#: regions/common/news.toml
+msgid "The new company starts with fresh capital. Its name is invented."
+msgstr "Das neue Unternehmen startet mit frischem Kapital. Sein Name ist erfunden."
+
+#: regions/common/news.toml
+msgid "Election"
+msgstr "Wahl"
+
+#: regions/common/news.toml
+msgid "Election confirms the government"
+msgstr "Wahl bestätigt die Regierung"
+
+#: regions/common/news.toml
+msgid "Mean approval before the vote was {size} %"
+msgstr "Die mittlere Zustimmung vor der Wahl lag bei {1} %"
+
+#: regions/common/news.toml
+msgid "The voters decided on the record of the last years, water supply included."
+msgstr "Die Wähler urteilten über die Bilanz der letzten Jahre, auch über die Wasserversorgung."
+
+#: regions/common/news.toml
+msgid "Voters give the government another term"
+msgstr "Wähler geben der Regierung eine weitere Amtszeit"
+
+#: regions/common/news.toml
+msgid "The government stays in office and can go on with its plans for rivers, wells and levees."
+msgstr "Die Regierung bleibt im Amt und kann ihre Pläne für Flüsse, Brunnen und Dämme fortsetzen."
+
+#: regions/common/news.toml
+msgid "Government voted out"
+msgstr "Regierung abgewählt"
+
+#: regions/common/news.toml
+msgid "Voters want a change"
+msgstr "Wähler wollen den Wechsel"
+
+#: regions/common/news.toml
+msgid "The government loses the election. Others now decide on laws and money."
+msgstr "Die Regierung verliert die Wahl. Über Gesetze und Geld entscheiden nun andere."
+
+#: regions/common/news.toml
+msgid "In force: {name}"
+msgstr "In Kraft: {1}"
+
+#: regions/common/news.toml
+msgid "The new law applies from this season on"
+msgstr "Das neue Gesetz gilt ab dieser Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Offices and companies now have to apply the new rules."
+msgstr "Behörden und Betriebe müssen die neuen Regeln nun anwenden."
+
+#: regions/common/news.toml
+msgid "New law: {name}"
+msgstr "Neues Gesetz: {1}"
+
+#: regions/common/news.toml
+msgid "What was passed in the capital now reaches farms, offices and factories"
+msgstr "Was in der Hauptstadt beschlossen wurde, erreicht nun Höfe, Ämter und Fabriken"
+
+#: regions/common/news.toml
+msgid "Critics ask who is to check it, supporters call it overdue."
+msgstr "Kritiker fragen, wer das prüfen soll, Befürworter halten es für überfällig."
+
+#: regions/common/news.toml
+msgid "{count} new laws in force"
+msgstr "{1} neue Gesetze in Kraft"
+
+#: regions/common/news.toml
+msgid "Among them: {name}"
+msgstr "Darunter: {1}"
+
+#: regions/common/news.toml
+msgid "Repealed: {name}"
+msgstr "Aufgehoben: {1}"
+
+#: regions/common/news.toml
+msgid "The law no longer applies"
+msgstr "Das Gesetz gilt nicht mehr"
+
+#: regions/common/news.toml
+msgid "Offices and companies no longer have to follow its rules."
+msgstr "Behörden und Betriebe müssen sich nicht mehr an die Regeln halten."
+
+#: regions/common/news.toml
+msgid "{count} laws repealed"
+msgstr "{1} Gesetze aufgehoben"
+
+#: regions/common/news.toml
+msgid "Economic crisis"
+msgstr "Wirtschaftskrise"
+
+#: regions/common/news.toml
+msgid "Economy slides into a crisis"
+msgstr "Wirtschaft rutscht in die Krise"
+
+#: regions/common/news.toml
+msgid "Output is {size} % below normal"
+msgstr "Die Produktion liegt {1} % unter dem Normalwert"
+
+#: regions/common/news.toml
+msgid "Demand from abroad breaks away and companies cut their orders."
+msgstr "Die Nachfrage aus dem Ausland bricht weg, und Unternehmen streichen Aufträge."
+
+#: regions/common/news.toml
+msgid "Order books are empty"
+msgstr "Die Auftragsbücher sind leer"
+
+#: regions/common/news.toml
+msgid "The economy falls {size} % below its normal level"
+msgstr "Die Wirtschaft fällt {1} % unter ihr normales Niveau"
+
+#: regions/common/news.toml
+msgid "Factories go over to short-time work. Buyers abroad hold back."
+msgstr "Fabriken gehen zur Kurzarbeit über. Käufer im Ausland halten sich zurück."
+
+#: regions/common/news.toml
+msgid "The worst of the crisis is over"
+msgstr "Das Schlimmste der Krise ist vorbei"
+
+#: regions/common/news.toml
+msgid "The economic crisis has ended"
+msgstr "Die Wirtschaftskrise ist zu Ende"
+
+#: regions/common/news.toml
+msgid "The economy needs time to recover what it has lost, but companies dare to plan again."
+msgstr "Die Wirtschaft braucht Zeit, um das Verlorene aufzuholen, doch die Unternehmen planen wieder."
+
+#: regions/common/news.toml
+msgid "Prices jump"
+msgstr "Preise springen nach oben"
+
+#: regions/common/news.toml
+msgid "Inflation is {size} points above normal"
+msgstr "Die Inflation liegt {1} Punkte über dem Normalwert"
+
+#: regions/common/news.toml
+msgid "Energy, imports and wages push up what households pay."
+msgstr "Energie, Importe und Löhne treiben hinauf, was Haushalte bezahlen."
+
+#: regions/common/news.toml
+msgid "Everything costs more"
+msgstr "Alles wird teurer"
+
+#: regions/common/news.toml
+msgid "Inflation runs {size} points above its usual level"
+msgstr "Die Inflation liegt {1} Punkte über ihrem üblichen Wert"
+
+#: regions/common/news.toml
+msgid "Wages follow later. Building works cost more too, those on rivers and pipes included."
+msgstr "Die Löhne ziehen erst später nach. Auch Bauarbeiten werden teurer, die an Flüssen und Leitungen eingeschlossen."
+
+#: regions/common/news.toml
+msgid "Food prices"
+msgstr "Lebensmittelpreise"
+
+#: regions/common/news.toml
+msgid "Food becomes expensive"
+msgstr "Lebensmittel werden teuer"
+
+#: regions/common/news.toml
+msgid "Import prices are {size} % above normal"
+msgstr "Importpreise liegen {1} % über dem Normalwert"
+
+#: regions/common/news.toml
+msgid "Poor harvests or crises in the exporting countries raise the price of imported food."
+msgstr "Schlechte Ernten oder Krisen in den Exportländern verteuern importierte Lebensmittel."
+
+#: regions/common/news.toml
+msgid "Bread and oil cost more"
+msgstr "Brot und Öl kosten mehr"
+
+#: regions/common/news.toml
+msgid "Food from abroad is {size} % dearer than usual"
+msgstr "Lebensmittel aus dem Ausland sind {1} % teurer als üblich"
+
+#: regions/common/news.toml
+msgid "Households with little money feel it first."
+msgstr "Haushalte mit wenig Geld spüren es zuerst."
+
+#: regions/common/news.toml
+msgid "Epidemic"
+msgstr "Epidemie"
+
+#: regions/common/news.toml
+msgid "Cholera epidemic declared"
+msgstr "Cholera-Epidemie ausgerufen"
+
+#: regions/common/news.toml
+msgid "{size} deaths per 100,000 people so far"
+msgstr "Bisher {1} Tote je 100.000 Einwohner"
+
+#: regions/common/news.toml
+msgid "The authorities ask people to boil water and to report every case."
+msgstr "Die Behörden bitten, Wasser abzukochen und jeden Fall zu melden."
+
+#: regions/common/news.toml
+msgid "Share market"
+msgstr "Aktienmarkt"
+
+#: regions/common/news.toml
+msgid "Share prices tumble"
+msgstr "Aktienkurse stürzen ab"
+
+#: regions/common/news.toml
+msgid "The index lost {size} % in one season"
+msgstr "Der Index verlor {1} % in einer Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Listed companies lost value across all industries. The share market is part of the simulation."
+msgstr "Börsennotierte Unternehmen verloren in allen Branchen an Wert. Der Aktienmarkt ist Teil der Simulation."
+
+#: regions/common/news.toml
+msgid "Black season for shares"
+msgstr "Schwarze Jahreszeit für Aktien"
+
+#: regions/common/news.toml
+msgid "A loss of {size} % since the last season"
+msgstr "Ein Verlust von {1} % seit der letzten Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Investors sold what they could. The share market is part of the simulation."
+msgstr "Anleger verkauften, was sie konnten. Der Aktienmarkt ist Teil der Simulation."
+
+#: regions/common/news.toml
+msgid "Shares at a record high"
+msgstr "Aktien auf Rekordhoch"
+
+#: regions/common/news.toml
+msgid "The index gained {size} % in one season"
+msgstr "Der Index gewann {1} % in einer Jahreszeit"
+
+#: regions/common/news.toml
+msgid "Never before were the listed companies worth more. The share market is part of the simulation."
+msgstr "Nie zuvor waren die börsennotierten Unternehmen mehr wert. Der Aktienmarkt ist Teil der Simulation."
+
 #: regions/common/world_events.toml
 msgid "WMO founded"
 msgstr "WMO gegründet"
@@ -4351,6 +5195,10 @@ msgstr "Traun bei Steeg"
 msgid "Austria"
 msgstr "Österreich"
 
+#: regions/austria/market.toml
+msgid "Upstream Share Index"
+msgstr "Upstream-Aktienindex"
+
 #: regions/austria/population_abroad.toml
 msgid "Bavaria"
 msgstr "Bayern"
@@ -4578,10 +5426,6 @@ msgstr "Wien"
 #: regions/austria/society.toml
 msgid "Germany"
 msgstr "Deutschland"
-
-#: regions/austria/society.toml
-msgid "Danube"
-msgstr "Donau"
 
 #: regions/austria/society.toml
 msgid "Inn"

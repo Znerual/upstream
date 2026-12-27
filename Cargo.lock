@@ -1213,6 +1213,7 @@ dependencies = [
 name = "upstream-game"
 version = "0.1.0"
 dependencies = [
+ "rmp-serde",
  "serde",
  "toml",
  "upstream-sim",
@@ -1230,6 +1231,7 @@ dependencies = [
  "toml",
  "upstream-game",
  "upstream-gpu",
+ "upstream-language",
  "upstream-licence",
  "upstream-sim",
  "zstd",
@@ -1245,6 +1247,10 @@ dependencies = [
  "upstream-sim",
  "wgpu",
 ]
+
+[[package]]
+name = "upstream-language"
+version = "0.1.0"
 
 [[package]]
 name = "upstream-licence"

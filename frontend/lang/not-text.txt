@@ -103,3 +103,84 @@ product {p} in no group of sections
 ^Industrial area near |^Wastewater plant | (coal |district heating )*power plant| (coal|iron ore|salt|lead-zinc) mine( and saline| and brine pipeline)?| lead smelter| magnesite (mine and )?works| (aluminium|steel) works| sugar factory
 outage: the balance was run without keep_hours
 outage: the package has no wind record in the years of [storm]
+{name}: unknown group {}
+{name}: no rows from {first} on
+Units
+Sectors
+Link
+transport: {} links and {} nodes are too many
+transport: link {} has the cost {}
+routes.draws must be at least one
+routes.spread must not be negative
+closures: hours must be positive and rise
+paths.return_periods must rise
+winter: classes must go to more extreme days, with shares between 0 and 1
+winter: every class needs a share between 0 and 1
+winter: hours and service must be positive
+paths.ruggedness_factors must have one value more than the limits
+closures.snow_days must not be empty
+closures: days must be positive and rise
+closures.most_sets must be at least one
+cost: load_t and eur_km must be positive
+short = [0.6, 9.5]
+short = [9.9, 9.5]
+Town {i}
+a list of at most {CAUSES} causes
+transport: unknown state {}
+
+# Small words that are names of the code (views, sounds, styles, tabs, keys of a table) or parts of a sentence with an entry of its own.
+austria
+and
+or
+.wav
+.ogg
+stamp
+warn
+loss
+data
+label
+page
+now
+todo
+coarse
+fine
+campaign
+campaigns
+simple
+join
+choose
+pick
+auto
+quick
+named
+save
+near
+terrain
+town
+works
+motion
+repeal
+prices
+watertemp
+power
+between
+Flows
+Products
+country
+transport
+Links
+List
+Levels
+Highest
+Strip
+Whole
+passengers: too many lines
+passengers: line {} has bad numbers
+demand: value_of_time and occupants must be positive
+demand.base_people must be positive
+demand.adjust_per_year must be from 0 to below 1
+supply: seats and crowding
+supply.rounds must be at least one
+condition: life_years must be positive and start a share
+faults.hours must be positive and rise
+demand: elsewhere must not lie below usable

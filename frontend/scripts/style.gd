@@ -117,6 +117,12 @@ const RAMP_SOIL := [Color("#ece3c8"), Color("#8db08e"), Color("#2d5f56")]
 ## Diverging (temperature, changes): blue, paper, red-brown.
 const RAMP_DIVERGING := [Color("#3b5c98"), Color("#efe9d8"), Color("#a3402a")]
 
+## Units that a search finds (analysis.gd) or a loss colours (economy.gd), from little to much: marker yellow to signal red.
+const RAMP_FIND := [FOCUS, SERIES_WARM, ALERT]
+
+## The levels 1 to 4 of the European avalanche danger scale in its colours (danger_map.gd); level 4 stands for 4 and 5. Always with the number.
+const DANGER := [Color("#ccff66"), Color("#ffff00"), Color("#ff9900"), Color("#ff0000")]
+
 ## Ramp family of every view with a continuous legend; views not listed keep their table ramp.
 ## `true` as the second element reverses the ramp (depth to the water table: shallow is wet).
 const VIEW_RAMPS := {
@@ -205,6 +211,7 @@ const Z_ORDER := [
 	"focus callout (canvas layer 3)",
 ]
 ## Canvas layers of the 2D interface.
+const LAYER_MAP_MARKS := 1  # marks of the weather replay on the map (weather.gd): under every panel
 const LAYER_UI := 2  # docks, legend, top bar, status line (layout.gd)
 const LAYER_MAP_NOTES := 3  # callout, folded newspaper
 const LAYER_WINDOWS := 4  # windows (layout.gd overlay)

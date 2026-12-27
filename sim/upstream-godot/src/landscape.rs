@@ -89,6 +89,7 @@ fn co2_of(series: &[(i32, f64)], year: i32) -> Option<f64> {
 }
 
 /// Irrigation fields with the daily demand they set on the water system.
+#[derive(Clone)]
 struct Irrigation {
     system: IrrigationSystem,
     irrigated_ha: f64,
@@ -179,7 +180,7 @@ pub struct Setup {
 }
 
 /// The landscape and supply layers of a game (see the module documentation).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Landscape {
     landcover: Option<LandCoverData>,
     /// CO2 series that replaces the package's (the climate layer sets it); `(year, ppm)`.

@@ -21,8 +21,10 @@ per year and the hourly wind of the states in energy/, copied into the package; 
 or `--energy SOURCE`; build_region.energy_tables, install_energy), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
 climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
 a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
-fit), economy (the tables of the economic model in economy/ of the package; only with `[sources] economy` in region.toml or
-`--economy SOURCE`; build_region.install_economy), display (the game package in data/export/<name>/ or --out: 1 km display
+fit), economy (the tables of the economic model in economy/ of the package, when economy2.toml of the region enables it or with
+`--economy SOURCE`; build_region.install_economy), transport (the transport links in transport/ of the package, when the
+package has economy/ and the rules want them, or with `--transport SOURCE`; build_region.install_transport), avalanche (the tables of the avalanche model in avalanche/ of the package, when
+avalanche.toml of the region switches the danger levels on, or with `--avalanche SOURCE`; after transport, whose link points it reads; build_region.install_avalanche), display (the game package in data/export/<name>/ or --out: 1 km display
 terrain, national borders, units with their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
@@ -54,7 +56,8 @@ STEPS = ["terrain", "network", "links", "glaciers", "gauges", "climate", "homoge
          "glacier_balance", "zones",
          "seeds", "sets", "validate", "population", "energy",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
-         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "display"]
+         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "flood", "economy", "transport", "avalanche",
+         "display"]
 
 
 def merged(base: dict, over: dict) -> dict:
@@ -102,6 +105,17 @@ def difference(plus: pathlib.Path, minus: pathlib.Path, out: pathlib.Path) -> pa
         handle.write("date,q_m3s\n")
         handle.writelines(f"{d},{float(q) - float(b[d]):.3f}\n" for d, q in a.items() if d in b)
     return out
+
+
+def elevation_stale(forcing_json: pathlib.Path) -> bool:
+    """True for a forcing package whose temperatures were not moved from the covered part of a border unit to the elevation
+    of the whole unit (no `covered_elevation_m`; docs/validation, entry 2026-12-26-11)."""
+    if not forcing_json.exists():
+        return False
+    stale = json.loads(forcing_json.read_text()).get("covered_elevation_m") is None
+    if stale:
+        print(f"{forcing_json} has temperatures of the covered part of border units: rebuilding")
+    return stale
 
 
 class Country:
@@ -498,11 +512,12 @@ class Country:
         second = self.second_gridded()
         forcing = self.units() / "forcing"
         rain_day = br.rain_day_start(self.config, self.region)
-        if self.missing(f"{self.units().name}/forcing/forcing.json") or br.rain_day_stale(forcing / "forcing.json",
-                                                                                          rain_day):
+        if (self.missing(f"{self.units().name}/forcing/forcing.json")
+                or br.rain_day_stale(forcing / "forcing.json", rain_day)
+                or elevation_stale(forcing / "forcing.json")):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
-                   "--rain-day-start", rain_day,
+                   "--rain-day-start", rain_day, "--elevation-raster", self.dir / "grid/dem",
                    "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []),
                    *(["--gridded-2-match-km", c["second_gridded_match_km"]]
                      if second and "second_gridded_match_km" in c else []),
@@ -1146,6 +1161,10 @@ class Country:
             br.install_energy(out, self.dir)
         if self.with_economy():
             br.install_economy(out, self.config["country"])
+        if self.with_transport():
+            br.install_transport(out, self.config["country"])
+        if self.with_avalanche():
+            self.install_avalanche(out)
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
@@ -1153,14 +1172,63 @@ class Country:
                    "--out", out, "--regions", ROOT / "regions", "--region", self.config["country"])
 
     def economy(self):
-        """Tables of the economic model (build_region.install_economy, opt-in), put into an existing package."""
+        """Tables of the economic model (build_region.install_economy), put into an existing package."""
         out = self.out or ROOT / "data/export" / self.name
         if self.with_economy() and (out / br.MANIFEST).exists():
             br.install_economy(out, self.config["country"], self.force)
 
+    def transport(self):
+        """Tables of the transport links (build_region.install_transport), put into an existing package."""
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_transport() and (out / br.MANIFEST).exists():
+            br.install_transport(out, self.config["country"])
+
+    def avalanche(self):
+        """Tables of the avalanche model (build_region.install_avalanche), put into an existing package."""
+        out = self.out or ROOT / "data/export" / self.name
+        if self.with_avalanche() and (out / br.MANIFEST).exists():
+            self.install_avalanche(out)
+
+    def install_avalanche(self, out: pathlib.Path):
+        br.install_avalanche(out, self.config["country"], self.units(), self.dir / "era5land-raw", self.dir / "avalanche")
+
+    def with_avalanche(self) -> bool:
+        """Whether the package gets the tables of the avalanche model: when the danger levels are switched on (`avalanche.toml` of the region) and
+        the raw data are there, or when asked for (`[sources] avalanche` in region.toml, `--avalanche`)."""
+        if "avalanche" in self.region["sources"]:
+            return True
+        if not br.avalanche_enabled(ROOT / "regions" / self.config["country"]):
+            return False
+        if (ROOT / "data/raw/eaws-regions").exists() and (self.dir / "era5land-raw").exists():
+            return True
+        print("avalanche: no data/raw/eaws-regions or no hourly reanalysis, the package gets no danger levels (docs/modules/avalanche.md)")
+        return False
+
+    def with_transport(self) -> bool:
+        """Whether the package gets the transport links: with the economic model, when its rules want them (`couplings.transport`), the
+        region has a transport.toml and the raw data are there, or when asked for (`[sources] transport` in region.toml, `--transport`)."""
+        if "transport" in self.region["sources"]:
+            return True
+        if not br.transport_enabled(ROOT / "regions" / self.config["country"]) or not self.with_economy():
+            return False
+        if all((ROOT / "data/raw" / f"transport-{k}").exists() for k in ("gip", "eurostat", "comext")):
+            return True
+        print("transport: no data/raw/transport-*, the package gets no transport links (pipeline/transport_download.py)")
+        return False
+
     def with_economy(self) -> bool:
-        """Whether the country opted in to the economic model (`[sources] economy` in region.toml or `--economy`)."""
-        return "economy" in self.region["sources"]
+        """Whether the package gets the tables of the economic model: when its rules enable it (economy2.toml) and its raw
+        data or converted inputs are there, or when asked for (`[sources] economy` in region.toml, `--economy`)."""
+        if "economy" in self.region["sources"]:
+            return True
+        country = self.config["country"]
+        if not br.economy_enabled(ROOT / "regions" / country):
+            return False
+        ready = (ROOT / "data/processed" / country / "economy/inputs/firms.csv", ROOT / "data/raw/economy-eurostat")
+        if any(p.exists() for p in ready):
+            return True
+        print("economy: no data/raw/economy-eurostat, the package gets no economic model (pipeline/economy_download.py)")
+        return False
 
     # --- landscape layers of the catchment packages (docs/modules/country.md, section 5) -----------------------
 
@@ -1396,12 +1464,22 @@ def main() -> None:
     parser.add_argument("--economy", metavar="SOURCE",
                         help="opt in to the tables of the economic model (eurostat-figaro) without [sources] economy in "
                              "region.toml: steps economy and display")
+    parser.add_argument("--transport", metavar="SOURCE",
+                        help="opt in to the tables of the transport links (gip-eurostat) without [sources] transport in "
+                             "region.toml: steps transport and display")
+    parser.add_argument("--avalanche", metavar="SOURCE",
+                        help="build the tables of the avalanche model (eaws-wlv) even when regions/<region>/avalanche.toml "
+                             "has the danger levels off: steps avalanche and display")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     if args.energy:
         country.region["sources"]["energy"] = args.energy
     if args.economy:
         country.region["sources"]["economy"] = args.economy
+    if args.transport:
+        country.region["sources"]["transport"] = args.transport
+    if args.avalanche:
+        country.region["sources"]["avalanche"] = args.avalanche
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     country.threads, country.batch = args.threads, args.batch
     if args.validation_folder:

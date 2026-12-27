@@ -133,6 +133,11 @@ func _check_scales() -> void:
 	_expect(Chart.format_value(2.5, 0.5) == "2.5", "format 2.5")
 	_expect(Chart.format_value(0.25, 0.25) == "0.25", "format 0.25")
 	_expect(Chart.format_value(25000.0, 5000.0) == "25,000", "format 25,000: %s" % Chart.format_value(25000.0, 5000.0))
+	# A logarithmic axis: ticks inside the range, a few of them, whatever the span.
+	for case in [[70.0, 295.0], [96.0, 106.0], [3.0, 9000.0]]:
+		r = Chart.log_range(case[0], case[1], 6)
+		var marks := Chart.tick_values(r)
+		_expect(r["low"] < case[0] and r["high"] > case[1] and marks.size() >= 2 and marks.size() <= 6 and marks[0] >= r["low"] and marks[-1] <= r["high"], "logarithmic axis of %s: %s" % [case, r])
 	# Time: dates in years, year ticks for decades, month ticks for a season.
 	_expect(is_equal_approx(Chart.year_of_date("1951-01-01"), 1951.0), "1 January in years")
 	_expect(absf(Chart.year_of_date("1951-07-02") - 1951.5) < 0.003, "2 July in years")
