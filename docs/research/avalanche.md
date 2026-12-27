@@ -1301,3 +1301,22 @@ The protocol leaves these open; `pipeline/avalanche_blind.py` fixes them.
 - *Choice.* Same level and found days are counted over the three winters together. With equal counts the variant named first wins. For step B a variant has to find more days at level 4 than the present law with a share of false alarms that is not higher.
 - *Snowfall of the next day.* The model has no snow in May, so 30 April counts as a day before none.
 - *Test.* The limits of B1 to B3 count the region days that also have a level of the model. B3 needs 30 region days at level 4 in both laws. The blocks of the samples start on 1 November of each season, and a sample draws as many blocks as there are. The law of level 4 does not depend on the other limits, so "B on A" is the same law of level 4 with the first law of A.
+
+### Fit and choice, frozen before the test
+
+Fitted on 2026-12-27 on Tyrol only (1994 to 2020 and November 2021 to April 2024). The weather after the package agrees with it in December 2023 without a difference (446 units, 29 days), and the two new pieces agree in May 2024 as well; 38 of 4,200 levels of that month change (0.9 %), by the units abroad. The present law gives the levels of the model on all 786,660 region days from 1993 to April 2024.
+
+Tyrol, each of the three winters left out in turn, 15,800 region days, 470 of them at level 4 (bulletin: level 3 or 4 on 31.4 %, level 4 on 3.0 %):
+
+| | Same level | Level 3 or 4 | Level 4 | Days at level 4 found | False alarms at 4 |
+|---|---|---|---|---|---|
+| Present law | 56.08 % | 37.6 % | 2.5 % | 57.9 % | 30.4 % |
+| A1, limits from the added winters | 54.04 % | 31.3 % | | | |
+| A2, limits from 2006 on | 55.98 % | 36.8 % | | | |
+| **A3**, weights and limits | **56.11 %** | 37.1 % | | | |
+| B1, level 4 fitted again | 56.09 % | | 2.5 % | 59.4 % | 30.6 % |
+| **B2**, and the snowfall of the next day | 56.10 % | | 2.5 % | **59.1 %** | **30.3 %** |
+
+By the rule **A3** and **B2** go to the test. B1 finds more days but has more false alarms than the present law. **Both gains are next to nothing:** 0.03 points of the same level are about 5 region days, and 1.3 points of the days found are 6. A3 takes away 0.4 of the 6.1 points of excess at level 3 or 4 in Tyrol. A1, which removes the excess there, loses 2 points of the same level. So A is likely to fail at A1, and B at B1.
+
+Frozen in `docs/research/avalanche-2025/laws.json` (SHA-256 `8606e0c344f0574473c962d041241c730072005c1ec66ff3c017c932f92c5c82`, checked by the script): the present law, A3, B2 on the present law and B2 on A3. The hash of the ratings of the winter 2024/25 stands above and in the script. No level after April 2024 was printed or compared until this commit.
