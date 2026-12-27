@@ -456,6 +456,17 @@ fn an_invented_event_never_names_a_person() {
             assert!(!text.contains(n.as_str()), "{file} names {n}");
         }
     }
+    // Nor does the name of the new party.
+    for (name, stands) in [
+        ("Liste Kickl", false),
+        ("KREISKY-Partei", false),
+        ("fpö", false),
+        ("Klimaliste", true),
+        ("Klares Wasser", true),
+    ] {
+        let c = Choice::Outside { name: name.into() };
+        assert_eq!(c.check(v).is_ok(), stands, "{name}");
+    }
     let s = persons::invented(
         "split",
         &[
@@ -558,5 +569,29 @@ fn report_long_runs() {
             }
             println!();
         }
+    }
+}
+
+/// What the start screen offers in some years, and the fitted rule for splits.
+#[test]
+#[ignore = "report"]
+fn report_founding() {
+    let cfg = config();
+    let t = cfg.voters.as_ref().and_then(|v| v.coupling.as_ref());
+    println!("{:?}", t.expect("tables").split);
+    for year in [1950, 1975, 1992, 2010, 2025] {
+        let (list, outside) = coupling::standings(&cfg, year * PER).expect("a start");
+        for p in list {
+            println!(
+                "{year} camp {} {:.1} percent, {} seats, governs {}, {:?}, split {:.2}",
+                p.camp,
+                100.0 * p.share,
+                p.seats,
+                p.governs,
+                p.leader,
+                p.split
+            );
+        }
+        println!("{year} outside {outside:.3}");
     }
 }

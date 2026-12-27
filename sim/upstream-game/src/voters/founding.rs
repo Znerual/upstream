@@ -5,7 +5,7 @@ use super::coupling::{SMALL, Tables};
 use super::entry::Camp;
 use super::model::chance_deviation;
 use super::normal;
-use super::rules::{ListRules, camp};
+use super::rules::{ListRules, Voters, camp};
 use crate::economy2::csv::Csv;
 use crate::rng;
 
@@ -41,8 +41,9 @@ impl Choice {
         }
     }
 
-    /// Whether the name can stand: not empty, not too long, and not the name of a real party.
-    pub fn check(&self, taken: &[&str]) -> Result<(), String> {
+    /// Whether the name can stand: not empty, not too long, not the name of a real party, and without the family name of a person of the
+    /// record: founding a party is an invented event (section 14).
+    pub fn check(&self, v: &Voters) -> Result<(), String> {
         let Some(name) = self.name() else {
             return Ok(());
         };
@@ -54,9 +55,22 @@ impl Choice {
                 "the name of the party has more than {LONGEST} letters"
             ));
         }
-        let same = |t: &&str| t.to_lowercase() == name.to_lowercase();
-        if taken.iter().any(same) {
+        let lower = name.to_lowercase();
+        let mut parties = v.country.party.iter().flat_map(|p| [&p.short, &p.name]);
+        if parties.any(|t| t.to_lowercase() == lower) {
             return Err("a real party has this name".into());
+        }
+        let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
+        let tables = v.coupling.iter().flat_map(|t| &t.persons);
+        let mut persons = tables
+            .map(|p| p.name.as_str())
+            .chain(v.candidates.iter().map(|c| c.name.as_str()));
+        if persons.any(|n| {
+            n.split([' ', '-'])
+                .next_back()
+                .is_some_and(|n| words.contains(&n.to_lowercase().as_str()))
+        }) {
+            return Err("a real person has this name".into());
         }
         Ok(())
     }

@@ -343,9 +343,9 @@ impl Track {
             entry::gather(spread, growth, &mut self.errors, e);
         }
         let keep = 0.5f64.powf(1.0 / half);
-        for i in 0..N {
-            self.sum[i] = keep * self.sum[i] + result[i];
-            let votes = result[i] > 0.0;
+        for (i, share) in result.iter().enumerate() {
+            self.sum[i] = keep * self.sum[i] + share;
+            let votes = *share > 0.0;
             self.stood[i] = if votes { self.stood[i] + 1 } else { 0 };
             self.ever[i] |= votes;
         }
@@ -696,13 +696,7 @@ fn fresh(
     choice: &Choice,
 ) -> Result<(State, Vec<u32>, Government), String> {
     let (v, t) = (e.v, e.t);
-    let taken: Vec<&str> = v
-        .country
-        .party
-        .iter()
-        .flat_map(|p| [p.short.as_str(), p.name.as_str()])
-        .collect();
-    choice.check(&taken)?;
+    choice.check(v)?;
     let mut rng = seed ^ STREAM.rotate_left(29);
     rng::next_u64(&mut rng);
     let mut tracks = (0..v.areas.len())
@@ -983,7 +977,7 @@ pub fn outlook(cfg: &Config, st: &CountryState) -> Option<Outlook> {
     let now = at(st, st.season);
     let due = at(st, st.next_election_season.max(st.season + 1)) - 1;
     let n = e.t.rules.draws.get();
-    let mut all = vec![Vec::with_capacity(n); LISTS];
+    let mut all = vec![Vec::new(); LISTS];
     let mut won = 0;
     for k in 0..n {
         let mut rng = Engine::aside(s, k + n);

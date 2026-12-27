@@ -2852,6 +2852,10 @@ msgid "Votes"
 msgstr "Stimmen"
 
 #: frontend/scripts/election_result.gd
+msgid "Gain, loss"
+msgstr "Plus, minus"
+
+#: frontend/scripts/election_result.gd
 msgid "Seats"
 msgstr "Mandate"
 

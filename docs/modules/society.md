@@ -91,7 +91,9 @@ passed before the defeat stay in force and pending ones still come into force.
 
 The law and climate windows show the chance and the compromise before the order (`Campaign::quote_motion`), the preview
 computes the compromise, and the decision record of the debrief says whether the motion was adopted. This is the whole game of a run with simple elections; the next section adds a
-government with a programme and coalitions. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
+government with a programme and coalitions. With `[coupling] elections` in the `voters.toml` of the region (off by default)
+the voter model holds the elections with the real parties instead of the draw (`docs/modules/politics-voters.md`, sections 16 and 17);
+the rules of this page for motions, programmes, promises and offers stay. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
 (checks, screenshots); `UPSTREAM_DEV_KEEP_OFFICE=1` takes the consequence out of elections.
 
 ### Camps, governments and coalitions

@@ -104,6 +104,7 @@ fn every_message_of_an_election_is_german() {
         }
     }
     assert_eq!(kinds, [true; 3]);
+    assert!(coupling::outlook(&c.cfg, &c.state).is_some());
 }
 
 #[test]

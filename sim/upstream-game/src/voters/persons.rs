@@ -69,7 +69,7 @@ pub fn parse(text: &str) -> Result<Vec<Person>, String> {
 
 /// Who held `office` in a month of the record. After its end the last one stays until the next regular election of the nation; from
 /// then on the game speaks of roles.
-pub fn holder<'a>(v: &'a Voters, office: Office, at: (i32, u32)) -> Option<&'a Person> {
+pub fn holder(v: &Voters, office: Office, at: (i32, u32)) -> Option<&Person> {
     let last = v.elections.iter().rfind(|e| e.area == 0)?;
     if quarter(at) >= quarter(last.date) + v.areas[0].years as i32 * PER {
         return None;

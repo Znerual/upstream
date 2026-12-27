@@ -132,13 +132,8 @@ impl UpstreamActions {
         let Ok(cfg) = Config::load(&root.join("common"), &root.join(region.to_string())) else {
             return GString::new();
         };
-        let taken: Vec<&str> = cfg
-            .voters
-            .iter()
-            .flat_map(|v| &v.country.party)
-            .flat_map(|p| [p.short.as_str(), p.name.as_str()])
-            .collect();
-        c.check(&taken).map_or_else(|e| g(&e), |()| GString::new())
+        let refused = cfg.voters.as_ref().and_then(|v| c.check(v).err());
+        refused.map_or_else(GString::new, |e| g(&e))
     }
 
     /// Proper names (parties, persons of the record, the player's party) that no translation changes, for `Language.add_names`.

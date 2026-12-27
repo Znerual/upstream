@@ -8,7 +8,7 @@ const T := {
 	"result": "National Council election {year}",
 	"party": "Party",
 	"share": "Votes",
-	"change": "Change",
+	"change": "Gain, loss",
 	"seats": "Seats",
 	"small": "Small lists",
 	"water": "Your water policy moved {party} by {n} points. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
@@ -53,6 +53,11 @@ static func _number(panels, row: Control, text: String, color := Style.INK) -> v
 	panels._cell(row, text, CELL, color).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
+## With its sign, zero without one.
+static func _signed(x: float) -> String:
+	return "0.0" if absf(x) < 0.05 else "%+.1f" % x
+
+
 static func _result(panels, body: VBoxContainer, h: Dictionary, party: String) -> void:
 	_head(body, say("result", {"year": h["year"]}))
 	var top: HBoxContainer = panels._row(body)
@@ -67,9 +72,9 @@ static func _result(panels, body: VBoxContainer, h: Dictionary, party: String) -
 		if x["own"]:
 			name.add_theme_font_override("font", Style.font("sans_bold"))
 		_number(panels, row, "%.1f %%" % x["share"])
-		_number(panels, row, "%+.1f" % (x["share"] - x["before"]), Style.INK_2)
+		_number(panels, row, _signed(x["share"] - x["before"]), Style.INK_2)
 		_number(panels, row, "%d" % x["seats"])
-	panels._label(body, say("water", {"party": party, "n": "%+.1f" % h["water"]}), 12, Style.INK_2, true)
+	panels._label(body, say("water", {"party": party, "n": _signed(h["water"])}), 12, Style.INK_2, true)
 
 
 static func _outlook(panels, body: VBoxContainer, o: Dictionary, party: String) -> void:
@@ -79,7 +84,8 @@ static func _outlook(panels, body: VBoxContainer, o: Dictionary, party: String) 
 	for x in o["lists"]:
 		most = maxf(most, x["p90"])
 	for x in o["lists"]:
-		if x["p90"] < 1.0:
+		# A camp that stood at no election yet has no name that fits the time.
+		if x["p50"] < 0.05:
 			continue
 		var row: HBoxContainer = panels._row(body)
 		panels._cell(row, x["name"] if x["name"] != "" else T["small"], NAME_WIDTH)

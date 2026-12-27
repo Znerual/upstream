@@ -4511,6 +4511,10 @@ msgstr "Der Name der Partei hat mehr als {1} Zeichen"
 msgid "a real party has this name"
 msgstr "Eine echte Partei trägt diesen Namen"
 
+#: sim/upstream-game/src/voters/founding.rs
+msgid "a real person has this name"
+msgstr "Eine echte Person trägt diesen Namen"
+
 #: sim/upstream-game/src/voters/persons.rs
 msgid "{count} deputies leave {party} and found a new party, {list}."
 msgstr "{1} Abgeordnete verlassen ihre Partei ({2}) und gründen eine neue: {3}."
