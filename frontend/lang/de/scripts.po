@@ -2880,6 +2880,10 @@ msgid "Your water policy moved {party} by {n} points. Most of a result has other
 msgstr "Deine Wasserpolitik hat {1} um {2} Prozentpunkte bewegt. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
 
 #: frontend/scripts/election_result.gd
+msgid "Your election campaign moved {party} by {n} points. The water policy counted for the party that ran the water administration. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance."
+msgstr "Dein Wahlkampf hat {1} um {2} Prozentpunkte bewegt. Die Wasserpolitik zählte für die Partei, die die Wasserverwaltung führte. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
+
+#: frontend/scripts/election_result.gd
 msgid "The next election"
 msgstr "Die nächste Wahl"
 
@@ -5588,8 +5592,8 @@ msgid "Campaign for your party"
 msgstr "Wahlkampf für die eigene Partei"
 
 #: frontend/scripts/politics.gd
-msgid "costs {capital} political capital, brings about {votes} percent of the votes; half of it is forgotten each season"
-msgstr "kostet {1} politisches Kapital, bringt etwa {2} Prozent der Stimmen; die Hälfte davon ist nach jeder Jahreszeit vergessen"
+msgid "costs {capital} political capital, brings about {votes} percentage points at an election now; half of it is forgotten each season"
+msgstr "kostet {1} politisches Kapital, bringt bei einer Wahl jetzt etwa {2} Prozentpunkte; die Hälfte davon ist nach jeder Jahreszeit vergessen"
 
 #: frontend/scripts/politics.gd
 msgid "The effect of your campaign so far: {n} of 10 points."
@@ -5836,12 +5840,16 @@ msgid "State of the rivers"
 msgstr "Zustand der Flüsse"
 
 #: frontend/scripts/run_panel.gd
-msgid "Debt, share of the output"
-msgstr "Schulden, Anteil an der Wirtschaftsleistung"
+msgid "Debt (or reserve) of the water fund, share of the output"
+msgstr "Schulden (oder Rücklage) des Wasserfonds, Anteil an der Wirtschaftsleistung"
 
 #: frontend/scripts/run_panel.gd
 msgid "Other governments"
 msgstr "Andere Regierungen"
+
+#: frontend/scripts/run_panel.gd
+msgid "%.2f %% in reserve"
+msgstr "{1} % Rücklage"
 
 #: frontend/scripts/run_panel.gd
 msgid "The score judges the water of the country in all seasons."

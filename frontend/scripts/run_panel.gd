@@ -129,11 +129,11 @@ func _office(parts: Array) -> void:
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
 	_body.add_child(grid)
-	for word in ["", "Seasons", "Safe drinking water", "State of the rivers", "Debt, share of the output"]:
+	for word in ["", "Seasons", "Safe drinking water", "State of the rivers", "Debt (or reserve) of the water fund, share of the output"]:
 		Style.text(grid, word, "small")
 	for x in parts:
 		Style.text(grid, "Your party" if x["yours"] else "Other governments", "label")
-		for word in ["%d" % x["seasons"], "%.1f %%" % x["safe_percent"], "%.2f" % x["ecology"], "%.2f %%" % x["debt_percent"]]:
+		for word in ["%d" % x["seasons"], "%.1f %%" % x["safe_percent"], "%.2f" % x["ecology"], "%.2f %%" % x["debt_percent"] if x["debt_percent"] >= 0.0 else "%.2f %% in reserve" % -x["debt_percent"]]:
 			Style.text(grid, word, "small")
 	Style.text(_body, "The score judges the water of the country in all seasons.", "small", true)
 

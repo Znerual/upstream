@@ -586,9 +586,15 @@ Three of the five national splits of the record won seats. The founding is an in
 | `election_outlook()` | `year`, `season`, `lead` (chance to lead the next government), `lists` with `p10` to `p90` |
 | `state_elections()` | per state `id`, `name`, `year`, `season`, `next_year`, `next_season`, `head`, `lists` with `share`, `seats` (-1: unknown), `p10` to `p90` |
 
+| `politics()` | with real parties also `office`: `player`, `holder`, `since`, `handover`, `own_seasons`, `seasons`, `when`, `works` (`name`, `count`, `meur`, `reason`), `with_offer`, `campaign` (`capital`, `now`, `after`, `votes`, `planned`, `refused`) |
+| `plan_politics({kind = "election"})`, `unplan_politics` | the election campaign of the own party |
+| `quote_policy(id, level, choice)` | for a proposal also `blocks` (`name`, `seats`, `chance`, `governs`, `veto`), `own_votes`, `petition` |
+| `treasury()`, `run_status()` | `administers`: the player runs the water administration (always true without real parties) |
+| `debrief()` | `office`: `yours`, `seasons`, `safe_percent`, `ecology`, `debt_percent` for the seasons with and without the administration |
+
 `configure_run` takes `party` ("" , a camp, `split:CAMP`, `outside`) and `party_name`.
 
-Screens built: the choice under New game (`party_choice.gd`), the last result, the spread of the next election and the President in the window Politics (`election_result.gd`). Shots 71 to 77 of `frontend/tools/design_shots.sh`, with `UPSTREAM_REGIONS` on a copy of `regions/` with the switch on. Not built: a map of the state elections and an own screen on election day.
+Screens built: the choice under New game (`party_choice.gd`), the last result, the spread of the next election and the President in the window Politics (`election_result.gd`). Shots 71 to 82 of `frontend/tools/design_shots.sh`, with `UPSTREAM_REGIONS` on a copy of `regions/` with the switch on. Not built: a map of the state elections and an own screen on election day.
 
 Tests: `voters/coupling_tests.rs` (rules, saves, persons), `actions/elections_tests.rs` (start, names, messages in German, free play).
 
@@ -675,6 +681,8 @@ The window Politics lists what it ordered, by kind, with the sum and the reason.
 
 **Votes.** The effect of the water policy (section 16) goes to the party that holds the administration at the election, not to the player: voters judge who governed (retrospective voting, Healy and Malhotra 2009, recalled). A party in opposition moves by its campaign only.
 
+What the proposals can reach (`report_proposals`, approval 50, 26 changes of laws to their lowest or highest level, parties out of office between 1950 and 2024): against a government with a majority 10 to 15 changes have a chance above 10 percent and 11 or 12 one above 30 percent (one case of 1971 with six seats only 2); against a single party without a majority all 26 have a chance above 10 percent. Cheap water passes most easily, laws against the farmers fail while their party governs. The ceiling of 0.7 for a block is the old rule of the game; a share of adopted opposition motions of the record was not found, so the level of these chances is a game rule and no estimate.
+
 ### 20.4 Change of office
 
 - Works under construction go on: the contracts bind the state. Reserve, debt, stations, knowledge and treaties belong to the country and stay. Open orders of the player lapse.
@@ -688,3 +696,8 @@ The window Politics lists what it ordered, by kind, with the sum and the reason.
 
 A disaster under another government (unrest, Day Zero, a long epidemic) does not end the run: that government falls and an early election follows within a year. Under the player it ends the run as before.
 
+### 20.6 Code
+
+`politics/office.rs` (who administers, portfolio, vote, campaign, change of office, fall of a government; state in `voters::coupling::State::office`, absent in older saves), `actions/government.rs` (refusal of orders, works of the government, view, texts, stories), rules `[campaign]`, `[motion]` and `[government]` in `regions/common/voters_coupling.toml`. All orders of the administration pass `Campaign::need_office`. Without `CountryState::elections` every function returns what held before. Shots 78 to 82 of `frontend/tools/design_shots.sh`.
+
+Limits: the government builds no river restoration, signs no new treaties and changes no enforcement; its works do not differ between parties except by the weight of the rivers; the petition of the people has no threshold of signatures; a government falls by a disaster only, or by the rules for coalitions of the player.

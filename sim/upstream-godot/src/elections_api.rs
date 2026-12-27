@@ -80,6 +80,7 @@ fn election(v: &Voters, s: &State, h: &Held) -> VarDictionary {
     d.set("lists", &lists(v, s, h));
     d.set("seats", i64::from(h.seats.iter().sum::<u32>()));
     d.set("water", h.water);
+    d.set("out_of_office", h.out_of_office);
     d
 }
 

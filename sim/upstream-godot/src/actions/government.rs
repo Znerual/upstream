@@ -295,8 +295,9 @@ impl Campaign {
                 building,
                 ..
             } => format!(
-                "Your party runs the water administration again. You take over {}; works under construction: {building}.",
-                money(*debt_meur)
+                "Your party runs the water administration again. You take over {}. {}",
+                money(*debt_meur),
+                contracts(*building)
             ),
             Event::Administration {
                 holder,
@@ -304,9 +305,10 @@ impl Campaign {
                 building,
                 ..
             } => format!(
-                "{} takes over the water administration, with {}; works under construction: {building}. They go on. You propose laws and campaign.",
+                "{} takes over the water administration, with {}. {} You propose laws and campaign.",
                 self.holder_name(t, holder),
-                money(*debt_meur)
+                money(*debt_meur),
+                contracts(*building)
             ),
             Event::GovernmentFalls { camps, .. } => format!(
                 "The government of {} falls over the state of the water supply. The country votes within a year.",
@@ -527,8 +529,9 @@ impl Campaign {
             }
             .into(),
             format!(
-                "The new administration takes over {}. Works under construction: {building}. The contracts stand, and the works go on.",
-                money(debt)
+                "The new administration takes over {}. {}",
+                money(debt),
+                contracts(building)
             ),
         ])
     }
@@ -565,10 +568,19 @@ fn money(debt_meur: f64) -> String {
     }
 }
 
+/// What happens to the works under construction at a change of office.
+fn contracts(building: u32) -> String {
+    if building == 0 {
+        "No works are under construction.".into()
+    } else {
+        format!("Works under construction: {building}. The contracts stand, and the works go on.")
+    }
+}
+
 fn handover(c: &Change) -> String {
     format!(
-        "Handed over: {}; works under construction: {}.",
+        "Handed over: {}. {}",
         money(c.debt_meur),
-        c.building
+        contracts(c.building)
     )
 }

@@ -50,7 +50,7 @@ const T := {
 	"means_law": "Propose laws in the window Law. You see how each party would vote.",
 	"means_bills": "Turn the bills of the government, or trade votes for them. See its programme below.",
 	"rally": "Campaign for your party",
-	"rally_effect": "costs {capital} political capital, brings about {votes} percent of the votes; half of it is forgotten each season",
+	"rally_effect": "costs {capital} political capital, brings about {votes} percentage points at an election now; half of it is forgotten each season",
 	"rally_now": "The effect of your campaign so far: {n} of 10 points.",
 	"rally_refused": "No election campaign: {why}.",
 	"programme": "Programme of the government",
@@ -456,7 +456,7 @@ static func law_tail(q: Dictionary) -> String:
 		out.append(say("law_bill", {"bill": q["bill"]}))
 	if not q["camps"].is_empty():
 		out.append(stands_text(q["camps"]))
-	return "" if out.is_empty() else "\n" + "\n".join(out)
+	return vote_text(q) + ("" if out.is_empty() else "\n" + "\n".join(out))
 
 
 # ---------------------------------------------------------------------------------------------

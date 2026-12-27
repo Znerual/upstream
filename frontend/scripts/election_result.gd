@@ -12,6 +12,7 @@ const T := {
 	"seats": "Seats",
 	"small": "Small lists",
 	"water": "Your water policy moved {party} by {n} points. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
+	"campaign": "Your election campaign moved {party} by {n} points. The water policy counted for the party that ran the water administration. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
 	"outlook": "The next election",
 	"lead": "{party} leads the next government in {p} of 100 cases. The bars show where 80 of 100 results of the model lie. This is a spread and no poll.",
 	"range": "{a} to {b} %",
@@ -81,7 +82,10 @@ static func _result(panels, body: VBoxContainer, h: Dictionary, party: String) -
 		_number(panels, row, "%.1f %%" % x["share"])
 		_number(panels, row, _signed(x["share"] - x["before"]), Style.INK_2)
 		_number(panels, row, "%d" % x["seats"])
-	panels._label(body, say("water", {"party": party, "n": _signed(h["water"])}), 12, Style.INK_2, true)
+	var cause := "water"
+	if h.get("out_of_office", false):
+		cause = "campaign"
+	panels._label(body, say(cause, {"party": party, "n": _signed(h["water"])}), 12, Style.INK_2, true)
 
 
 static func _outlook(panels, body: VBoxContainer, o: Dictionary, party: String) -> void:

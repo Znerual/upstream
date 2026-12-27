@@ -912,3 +912,44 @@ fn a_save_without_the_office_loads() {
     );
     assert_eq!(r.state.elections.unwrap().office.changes.len(), 1);
 }
+
+/// What a party out of office can expect from its proposals at an approval of 50: `cargo test -- --ignored --nocapture report_proposals`.
+#[test]
+#[ignore = "report"]
+fn report_proposals() {
+    let cfg = config();
+    for year in [1950, 1971, 1990, 2001, 2010, 2021, 2024] {
+        for party in ["soc", "chr", "nat", "eco", "lib"] {
+            let choice = Choice::Party(party.into());
+            let Ok(st) = std::panic::catch_unwind(|| campaign(&cfg, year, 50.0, 1, &choice)) else {
+                continue;
+            };
+            if office::administers(&cfg, &st) || st.politics.seats_of(PLAYER) == 0 {
+                continue;
+            }
+            let mut list = Vec::new();
+            for def in cfg.policies.iter().filter(|d| d.choices.is_empty()) {
+                for level in [def.min, def.max] {
+                    let ask = crate::opposition::Ask::Change {
+                        level,
+                        choice: None,
+                    };
+                    if let Ok(m) = crate::opposition::motion(&cfg, &st, &def.id, ask) {
+                        list.push((m.probability, format!("{} {level}", def.id)));
+                    }
+                }
+            }
+            list.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let over = |x: f64| list.iter().filter(|l| l.0 > x).count();
+            println!(
+                "{year} {party}: {} seats against {:?}, {} changes, over 10 %: {}, over 30 %: {}, best {:?}",
+                st.politics.seats_of(PLAYER),
+                st.politics.camps,
+                list.len(),
+                over(0.1),
+                over(0.3),
+                &list[..list.len().min(3)]
+            );
+        }
+    }
+}

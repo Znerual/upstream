@@ -1288,7 +1288,7 @@ static func law_cost(q: Dictionary, controller, level_text: String) -> String:
 		text = "The proposal costs %.1f political capital (you have %.0f); parliament adopts it with a chance of %.0f %%." % [q["capital"], q["have_capital"], 100.0 * q["chance"]]
 	if level_text != "":
 		text += " It would pass: %s." % level_text.trim_suffix(".")
-	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])]) + Politics.vote_text(q)
+	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])])
 
 
 func _fill_supply() -> void:

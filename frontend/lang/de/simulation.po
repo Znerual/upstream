@@ -592,12 +592,12 @@ msgid "fields along the river lose soil and fertiliser"
 msgstr "Felder am Fluss verlieren Boden und Dünger"
 
 #: sim/upstream-godot/src/actions/government.rs
-msgid "Your party runs the water administration again. You take over {}; works under construction: {building}."
-msgstr "Die eigene Partei führt wieder die Wasserverwaltung. Sie übernimmt {1}; Bauten in Arbeit: {2}."
+msgid "Your party runs the water administration again. You take over {}. {}"
+msgstr "Die eigene Partei führt wieder die Wasserverwaltung. Sie übernimmt {1}. {2}"
 
 #: sim/upstream-godot/src/actions/government.rs
-msgid "{} takes over the water administration, with {}; works under construction: {building}. They go on. You propose laws and campaign."
-msgstr "{1} übernimmt die Wasserverwaltung, dazu {2}; Bauten in Arbeit: {3}. Sie gehen weiter. Du schlägst Gesetze vor und wirbst um Stimmen."
+msgid "{} takes over the water administration, with {}. {} You propose laws and campaign."
+msgstr "{1} übernimmt die Wasserverwaltung, dazu {2}. {3} Du schlägst Gesetze vor und wirbst um Stimmen."
 
 #: sim/upstream-godot/src/actions/government.rs
 msgid "The government of {} falls over the state of the water supply. The country votes within a year."
@@ -660,8 +660,8 @@ msgid "The new government sets the course for rivers and pipes"
 msgstr "Die neue Regierung stellt die Weichen für Flüsse und Leitungen"
 
 #: sim/upstream-godot/src/actions/government.rs
-msgid "The new administration takes over {}. Works under construction: {building}. The contracts stand, and the works go on."
-msgstr "Die neue Verwaltung übernimmt {1}. Bauten in Arbeit: {2}. Die Verträge gelten, und die Arbeiten gehen weiter."
+msgid "The new administration takes over {}. {}"
+msgstr "Die neue Verwaltung übernimmt {1}. {2}"
 
 #: sim/upstream-godot/src/actions/government.rs
 msgid "Who runs the water administration decides on works, money, research, treaties and enforcement."
@@ -680,8 +680,16 @@ msgid "a reserve of {:.0} million EUR"
 msgstr "eine Rücklage von {1} Mio. EUR"
 
 #: sim/upstream-godot/src/actions/government.rs
-msgid "Handed over: {}; works under construction: {}."
-msgstr "Übergeben: {1}; Bauten in Arbeit: {2}."
+msgid "No works are under construction."
+msgstr "Es sind keine Bauten in Arbeit."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Works under construction: {building}. The contracts stand, and the works go on."
+msgstr "Bauten in Arbeit: {1}. Die Verträge gelten, und die Arbeiten gehen weiter."
+
+#: sim/upstream-godot/src/actions/government.rs
+msgid "Handed over: {}. {}"
+msgstr "Übergeben: {1}. {2}"
 
 #: sim/upstream-godot/src/actions/hazards.rs
 msgid "ice jams"

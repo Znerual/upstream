@@ -190,7 +190,13 @@ fn the_government_runs_the_water_when_the_player_is_out() {
     assert!(!blocks.is_empty() && blocks.iter().all(|b| !b.name.is_empty()));
     // Back in office the player has the orders again; what was planned falls with the answer.
     c.state.politics.role = Role::Coalition;
-    assert!(c.in_office() && c.plan(&g, order).is_ok());
+    assert!(c.in_office());
+    // The government may have built the strip meanwhile; the order is not refused for the office.
+    if let Err(e) = c.plan(&g, order) {
+        assert!(!e.contains("does not run the water"), "{e}");
+    }
+    c.plan_maintenance_level(0.3);
+    assert_eq!(c.maintenance_level(), 0.3);
 }
 
 #[test]

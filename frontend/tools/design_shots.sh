@@ -91,6 +91,12 @@ shots=(
   "75-elections-1953|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=16 UPSTREAM_PANEL=politics UPSTREAM_SCROLL=330"
   "77-seats-1953|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=16 UPSTREAM_PANEL=politics"
   "76-state-elections|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=16 UPSTREAM_PANEL=politics UPSTREAM_SCROLL=1000"
+  # Play in opposition (section 20): the view, a proposal, the campaign before an election, a change of office.
+  "78-opposition|UPSTREAM_MODE=campaign:2100 UPSTREAM_PARTY=nat UPSTREAM_SEASONS=11 UPSTREAM_PANEL=politics"
+  "79-opposition-law|UPSTREAM_MODE=campaign:2100 UPSTREAM_PARTY=nat UPSTREAM_SEASONS=11 UPSTREAM_PANEL=law UPSTREAM_LAW_SLIDER=env_flow=0.3 UPSTREAM_SCROLL=545"
+  "80-opposition-programme|UPSTREAM_MODE=campaign:2100 UPSTREAM_PARTY=nat UPSTREAM_SEASONS=11 UPSTREAM_PANEL=politics UPSTREAM_SCROLL=420"
+  "81-change-of-office|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=95 UPSTREAM_NEWS=1"
+  "82-office-debrief|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=110 UPSTREAM_PANEL=run"
   "65-new-game|UPSTREAM_MODE=ask"
   "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.
