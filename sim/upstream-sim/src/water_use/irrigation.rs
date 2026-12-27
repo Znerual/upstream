@@ -74,6 +74,9 @@ pub struct RegionIrrigation {
     /// Multiplier of every class's irrigated share where no per-unit scale is given: the share
     /// of farmland that lies in an irrigation district (1 = the shares apply everywhere).
     pub default_unit_scale: f64,
+    /// Growth of the irrigated area: (year, share of the area of the tables), by year. Empty = the
+    /// area of the tables in every year ([`Self::area_share`]).
+    pub history: Vec<(i32, f64)>,
     /// Class name -> rule (`None` for a class that is not simulated).
     pub class_names: Vec<String>,
     pub classes: Vec<Option<ClassRule>>,
@@ -217,6 +220,21 @@ impl RegionIrrigation {
                 rule.stop_in_late_stage = v;
             }
         }
+        let mut history = Vec::new();
+        for h in region_doc
+            .get("history")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+        {
+            let year = need(h, "year").map_err(|e| format!("history: {e}"))? as i32;
+            let share = need(h, "share").map_err(|e| format!("history: {e}"))?;
+            if !(0.0..=1.0).contains(&share)
+                || history.last().is_some_and(|l: &(i32, f64)| l.0 >= year)
+            {
+                return Err("history: needs rising years and shares from 0 to 1".into());
+            }
+            history.push((year, share));
+        }
         let (mut class_names, mut classes) = (Vec::new(), Vec::new());
         for c in region_doc
             .get("class")
@@ -264,15 +282,39 @@ impl RegionIrrigation {
                 .and_then(|m| get_num(m, "default_unit_scale"))
                 .unwrap_or(1.0)
                 .clamp(0.0, 1.0),
+            history,
             class_names,
             classes,
         })
+    }
+
+    /// Share of the irrigated area of the tables that is irrigated in `year`: linear between the
+    /// years of [`Self::history`], constant outside them, 1 without a history.
+    pub fn area_share(&self, year: i32) -> f64 {
+        area_share(&self.history, year)
     }
 
     /// Index of a class name in the region table.
     pub fn class_index(&self, name: &str) -> Option<usize> {
         self.class_names.iter().position(|n| n == name)
     }
+}
+
+/// See [`RegionIrrigation::area_share`].
+pub fn area_share(history: &[(i32, f64)], year: i32) -> f64 {
+    let (Some(first), Some(last)) = (history.first(), history.last()) else {
+        return 1.0;
+    };
+    if year <= first.0 {
+        return first.1;
+    }
+    history
+        .windows(2)
+        .find(|w| year <= w[1].0)
+        .map_or(last.1, |w| {
+            let f = f64::from(year - w[0].0) / f64::from(w[1].0 - w[0].0);
+            w[0].1 + f * (w[1].1 - w[0].1)
+        })
 }
 
 /// A finished season of one field group.
@@ -336,8 +378,9 @@ pub struct IrrigationSystem {
 impl IrrigationSystem {
     /// Builds the fields. `area_ha[unit][class]` is the area of each class table entry per
     /// unit (see [`unit_class_area_ha`]); `unit_scale[unit]` multiplies the irrigated share of
-    /// the unit (the share of its farmland in irrigation districts, from a map of irrigable
-    /// land); without it the table's `default_unit_scale` applies.
+    /// the unit (from the irrigated area of its districts; above 1 where a district irrigates more
+    /// than the class shares say, the share itself stays at most 1); without it the table's
+    /// `default_unit_scale` applies.
     pub fn new(table: &RegionIrrigation, area_ha: &[Vec<f64>], unit_scale: Option<&[f64]>) -> Self {
         let units = area_ha.len();
         // One group per (unit, crop, method, irrigated).
@@ -345,7 +388,7 @@ impl IrrigationSystem {
         for (u, row) in area_ha.iter().enumerate() {
             let scale = unit_scale
                 .map_or(table.default_unit_scale, |s| s[u])
-                .clamp(0.0, 1.0);
+                .max(0.0);
             for (c, &a) in row.iter().enumerate() {
                 let Some(Some(rule)) = table.classes.get(c) else {
                     continue;
@@ -434,9 +477,11 @@ impl IrrigationSystem {
     /// Applies the levers to the areas as built: `crop_factor[crop]` scales the area of every
     /// field of a crop (crop choice; missing entries count 1), and `irrigation_expansion` adds
     /// that multiple of the irrigated area of every (unit, crop) to it, taken from the rainfed
-    /// field of the same unit and crop as far as it has area (an irrigation programme).
+    /// field of the same unit and crop as far as it has area (an irrigation programme). A negative
+    /// expansion (down to -1) gives that share of the irrigated area back to the rainfed fields (the
+    /// years before the irrigation was built, [`RegionIrrigation::area_share`]).
     pub fn set_levers(&mut self, crop_factor: &[f64], irrigation_expansion: f64) {
-        let e = irrigation_expansion.max(0.0);
+        let e = irrigation_expansion.max(-1.0);
         let factor = |c: usize| crop_factor.get(c).copied().unwrap_or(1.0).max(0.0);
         // Rainfed area available per (unit, crop) and the area the irrigated fields ask for.
         let mut rainfed: BTreeMap<(usize, usize), f64> = BTreeMap::new();
@@ -455,7 +500,14 @@ impl IrrigationSystem {
             .iter()
             .map(|(k, w)| {
                 let r = rainfed.get(k).copied().unwrap_or(0.0);
-                (*k, if *w > 0.0 { (r / w).min(1.0) } else { 0.0 })
+                let take = if *w > 0.0 {
+                    (r / w).min(1.0)
+                } else if *w < 0.0 {
+                    1.0
+                } else {
+                    0.0
+                };
+                (*k, take)
             })
             .collect();
         for g in &mut self.groups {
@@ -773,6 +825,65 @@ name = "C"
             (d.sector, d.demand_m3d, d.seniority),
             (Sector::Agriculture, 12.0, 1900)
         );
+    }
+
+    /// Before the irrigation was built its area is rainfed: the crop area stays, the irrigated
+    /// area follows the history of the table.
+    #[test]
+    fn the_history_gives_irrigated_area_back_to_the_rainfed_fields() {
+        let region = format!(
+            "{REGION}\n[[history]]\nyear = 1960\nshare = 0.1\n[[history]]\nyear = 1980\nshare = 0.9\n"
+        );
+        let t = RegionIrrigation::parse(CROPS, &region).unwrap();
+        assert_eq!((t.area_share(1950), t.area_share(2000)), (0.1, 0.9));
+        assert!((t.area_share(1970) - 0.5).abs() < 1e-12);
+        assert_eq!(table().area_share(1950), 1.0);
+        let falling = region.replace("year = 1980", "year = 1950");
+        assert!(RegionIrrigation::parse(CROPS, &falling).is_err());
+        // Class A irrigates half of its area at scale 1; a scale of 1.5 gives three quarters, and
+        // the share never passes the area of the class.
+        for (scale, share) in [(1.5, 0.75), (4.0, 1.0)] {
+            let mut sys = IrrigationSystem::new(&t, &[vec![100.0, 0.0, 0.0]], Some(&[scale]));
+            assert!((sys.irrigated_area_ha()[0] - 100.0 * share).abs() < 1e-9);
+            sys.set_levers(&[], t.area_share(1950) - 1.0);
+            assert!((sys.irrigated_area_ha()[0] - 10.0 * share).abs() < 1e-9);
+            let rainfed: f64 = sys
+                .groups
+                .iter()
+                .filter(|g| !g.irrigated)
+                .map(|g| g.area_ha)
+                .sum();
+            if share < 1.0 {
+                assert!((rainfed - 92.5).abs() < 1e-9);
+            }
+        }
+    }
+
+    /// With a daily depth a field asks for what the equipment can apply, day after day, and not
+    /// for the whole refill again and again: what is asked is what is applied, and the season
+    /// still gets most of the depth of the full refill.
+    #[test]
+    fn a_daily_depth_spreads_the_refill_and_is_asked_once() {
+        let mut t = table();
+        t.rule.season_limit_mm = 100.0;
+        let run = |t: &RegionIrrigation, wells_mm: f64| {
+            let mut sys = IrrigationSystem::new(t, &[vec![100.0, 0.0, 0.0]], None);
+            let (mut asked, mut got) = (0.0, 0.0);
+            for doy in 100..280 {
+                let d = sys.demand_m3d(doy)[0];
+                let supply = wells_mm * 10.0 * sys.irrigated_area_ha()[0];
+                let f = if d > 0.0 { (supply / d).min(1.0) } else { 1.0 };
+                asked += d;
+                got += sys.step(doy, &[5.0], &[0.5], &[f])[0].applied_gross_m3;
+            }
+            (asked, got)
+        };
+        let (asked, got) = run(&t, 10.0);
+        assert!(got < 0.6 * asked, "{got} of {asked}");
+        t.rule.max_net_mm = 7.5;
+        let (asked_daily, got_daily) = run(&t, 10.0);
+        assert!((got_daily / asked_daily - 1.0).abs() < 1e-9);
+        assert!((got_daily / got - 1.0).abs() < 0.1, "{got_daily} {got}");
     }
 
     #[test]

@@ -531,7 +531,7 @@ draw nothing.
 | Lakes and reservoirs (Lakes view, storage, rule curves, lake quality boxes) | Lunzer See | no | 78 lakes, 29 reservoirs | step `waterbodies` (HydroLAKES, GDW, GLOBathy) with national volumes for five Upper Austrian lakes (`reservoirs.csv`) |
 | Water quality (Quality, Nitrate, Faecal bacteria, River temperature views; lab stations; tap water; sites coloured by quality) | yes | no | yes | step `loads`: HydroWASTE plants of Austria and the neighbours in the domain (764 plants), land use from the WorldCover raster, Eurostat surplus, OSM roads, 300 eHYD temperature gauges; E-PRTR industry: `loads-eprtr/industry.csv` of branch `infra/data-sources` (53 facilities, 2026-11-25), not yet in the package |
 | Health view (cholera, death registry, surveillance) | yes | unavailable | yes | needs the drinking-water chain of the quality layer (`has_layer`: `quality.supply`) |
-| Irrigation (FAO-56 fields, agricultural demand) | yes | no | yes | step `irrigation`: INVEKOS parcels of 2024 for the whole country (fiboa GeoParquet copy), rasterised, `irrigation units` run |
+| Irrigation (FAO-56 fields, agricultural demand) | yes | no | yes | step `irrigation`: INVEKOS parcels of 2024 for the whole country (fiboa GeoParquet copy), rasterised, irrigated area by district (`irrigation_districts.py`), `irrigation units` run |
 | Wetlands | yes | yes | yes, potential without lakes | the potential was computed before the lakes existed; rerun with the lake mask (2,584 instead of 2,680 km2) |
 | Glaciers, boundary inflows | no (Ybbs) | yes | yes | unchanged |
 | Climate patterns | Ybbs CMIP6 + EURO-CORDEX | copied from the Ybbs | fitted over the country box when the downloads finish (step `climate_patterns`) | see 6.3 |

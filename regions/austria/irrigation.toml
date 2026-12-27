@@ -21,7 +21,8 @@
 [model]
 coefficient = "dual"
 # Share of farmland in irrigation districts, applied to every class share when a unit has no
-# entry in the --irrigable table. The class shares below describe a district (Marchfeld); about
+# entry in the --irrigable table: the units abroad and the catchment packages. The units of the country take
+# their share from irrigation_districts.csv (pipeline/irrigation_districts.py). The class shares below describe a district (Marchfeld); about
 # 2.3 % of Austria's agricultural land is irrigated ([AREAL], BML study of INVEKOS data 2009,
 # see water_use.toml), against 33 % in the Marchfeld, so 0.07 is the national average.
 default_unit_scale = 0.07
@@ -37,6 +38,22 @@ stop_in_late_stage = true
 # vegetables). Taken as the lower end, 100 mm; the cap is the model's practice parameter.
 # status: estimated (a calibrated cap, see docs/validation.md).
 season_limit_mm = 100.0
+# Net depth the equipment of a field applies in a day, mm: 10 mm at the well with sprinklers, the pace the farm
+# wells are sized for (farm_wells_mm_day in water_use.toml). Without it a field asks for its whole refill (40 to
+# 70 mm) again on every day it passes the trigger, and the water report counted 49 to 70 % of every summer as
+# unserved (docs/research/irrigation-record.md). status: derived (from the capacity of the farm wells).
+max_net_mm_day = 7.5
+
+# Growth of the irrigated area, as a share of the area of irrigation_districts.csv; linear between the years,
+# constant outside them. 1960: about 1,500 of 19,000 ha in the Marchfeld (Land NOe, conference paper of July 2003:
+# 1,500 ha before 1945, trials of about 400 ha in the 1950s). 1995: 45,000 ha in Austria (Wasserschatz 2021), against
+# a mean of 46,000 ha in the surveys of 2010 to 2022. status: estimated (the ends from the record, the line between not).
+[[history]]
+year = 1960
+share = 0.08
+[[history]]
+year = 1995
+share = 1.0
 
 [soil]
 # Loam, midpoints of FAO-56 table 19: FC 0.20-0.30, WP 0.07-0.17, REW 8-10 mm, Ze 0.10 m.
