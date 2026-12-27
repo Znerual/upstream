@@ -1,6 +1,6 @@
 # The effect of a planned work on the economy
 
-Item 26 of `docs/design.md`. Measurements: validation entry "effect of a planned work on the economy" (2026-12-27). Tool: `cargo run --release -p upstream-godot --example work_economy`.
+Item 26 of `docs/design.md`. Measurements: validation entry 2026-12-27-07. Tool: `cargo run --release -p upstream-godot --example work_economy`.
 
 ## 1. What existed
 
@@ -33,7 +33,8 @@ The parts are `capital`, `season` (losses of the season), `aftermath` (lasting l
 ## 4. How many runs
 
 The chance of the economic model (cycle, crises, firms) moves the difference by 1 to 2 %, because it is in both runs. The weather moves it by far more. More seeds of the economy therefore tell nothing; more courses of the weather would.
-Three courses stay: each further one costs as much as the others, and the range in brackets is named as a range of three possible courses and not as a forecast. It is too narrow for a dry year (section 6).
+Three courses stay, at 6 to 9 s after the first on three cores: each further one costs about 3 s. The price is known: for the wells three courses give 5.8 to 8.2 million EUR a year, twelve give 5.9 to 18.0 (mean 11.5). The range in brackets is one of three possible courses, not a forecast, and too narrow
+for whatever depends on dry seasons. What does not depend on the weather, the capital, is right to a few percent with one course.
 
 ## 5. Time
 
@@ -56,7 +57,7 @@ The four seasons were played before; the split and the capital are arithmetic on
 2. **A finished work brings its capital.** Without it the preview contradicted the campaign: zero for levees, where the campaign gains output from the first season of their construction. Realism of the preview is agreement with the game.
 3. **The capital has its own row**, so that a player can tell a rule on investment from the water that the work brings.
 4. **"As if finished" stays the default; "as ordered" is an option of the accessor** (`as_ordered`). Four seasons are shorter than most building times, so a preview of the order would mostly show a building site.
-5. **Three courses of the weather, one chance of the economy each** (section 4).
+5. **Three courses of the weather, one chance of the economy each** (section 4): short computation before a better range. `trial::COURSES` holds the number.
 6. **No multiplier for construction spending** (section 6): the campaign has none, and a preview must not promise what the game does not do.
 7. **Laws show the rows of the country only**, below their water preview, and only in games with the economic model.
 8. **No rule was changed**, although two look wrong (section 6): that would change campaigns.

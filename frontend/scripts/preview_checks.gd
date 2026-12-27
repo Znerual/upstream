@@ -223,6 +223,35 @@ func _law() -> void:
 	_expect(before == _state(), "the preview of a law changed the campaign")
 	law.queue_free()
 	main.actions.select_tool("")
+	await _law_window()
+
+
+## The button of a law shows the same table under the water, in games with the economic model.
+func _law_window() -> void:
+	var panels = main.action_panels
+	panels.open_window("law")
+	await _frames(2)
+	# Another setting than the one in force: the first slider, then the button that follows it.
+	var moved := false
+	for n in panels._window_body.find_children("*", "Control", true, false):
+		if n is Slider and not moved:
+			n.value = n.max_value
+			moved = true
+		elif moved and n is Button and n.text == "Preview effect":
+			n.pressed.emit()
+			break
+	_expect(moved, "no law with a slider")
+	await _frames(2)
+	var found: Array = panels._law_preview_box.get_children().filter(func(n): return n is WorkPreview)
+	_expect(found.size() == (1 if main.actions.api.economy_on() else 0), "the window of the laws has %d previews of the seasons" % found.size())
+	for preview in found:
+		for i in 100000:
+			await process_frame
+			if not preview.running():
+				break
+		_expect(preview._status.text.contains("law were in force"), "the window of the laws: " + preview._status.text)
+	await _walk(main, "preview law")
+	panels._toggle_window("law")
 	await _frames(2)
 
 
