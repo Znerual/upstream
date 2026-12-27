@@ -171,9 +171,48 @@ pub struct RegionMeans {
     /// Liquid share of the volume and depth in m.
     pub wet: f64,
     pub depth: f64,
+    /// Liquid share on the wettest aspect.
+    pub wet_worst: f64,
+    /// Logarithm of the critical crack length in m: mean over the aspects and the shortest.
+    pub crack: f64,
+    pub crack_worst: f64,
+    /// Ice above the weakest faceted layer, mm.
+    pub weak_load: f64,
+    /// Share of the slopes near failure: from 0 at half to 1 at the whole of the strength, by the weight of the slab and with a skier.
+    pub natural_share: f64,
+    pub skier_share: f64,
+    /// Temperature of the air, degrees C.
+    pub air_c: f64,
 }
 
 impl RegionMeans {
+    /// Number of fields.
+    pub const N: usize = 18;
+
+    /// The fields in their order, for fits.
+    pub fn values(&self) -> [f64; Self::N] {
+        [
+            self.new_snow,
+            self.rain,
+            self.drift,
+            self.natural_mean,
+            self.natural_worst,
+            self.skier_mean,
+            self.skier_worst,
+            self.persistent,
+            self.natural_exp,
+            self.wet,
+            self.depth,
+            self.wet_worst,
+            self.crack,
+            self.crack_worst,
+            self.weak_load,
+            self.natural_share,
+            self.skier_share,
+            self.air_c,
+        ]
+    }
+
     /// Sum of weighted parts.
     pub fn mix<'a>(parts: impl Iterator<Item = (f64, &'a Self)>) -> Self {
         let mut m = Self::default();
@@ -189,6 +228,13 @@ impl RegionMeans {
             m.natural_exp += w * p.natural_exp;
             m.wet += w * p.wet;
             m.depth += w * p.depth;
+            m.wet_worst += w * p.wet_worst;
+            m.crack += w * p.crack;
+            m.crack_worst += w * p.crack_worst;
+            m.weak_load += w * p.weak_load;
+            m.natural_share += w * p.natural_share;
+            m.skier_share += w * p.skier_share;
+            m.air_c += w * p.air_c;
         }
         m
     }
