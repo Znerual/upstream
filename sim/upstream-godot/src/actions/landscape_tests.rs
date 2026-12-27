@@ -676,7 +676,7 @@ fn irrigation_fields_ask_for_water_through_the_water_system() {
 fn irrigation_follows_its_district_and_the_wells_of_the_farms() {
     let f = Fixture::new("districts", &["irrigation"]);
     std::fs::write(
-        f.path().join("irrigation/unit_scale.csv"),
+        f.path().join("landscape/irrigation/unit_scale.csv"),
         "unit,scale\n2,0.5\n",
     )
     .unwrap();
