@@ -89,7 +89,11 @@ pub fn camp(t: &PoliticsTables, id: &str) -> String {
 
 /// "Town camp, Industry camp and River camp".
 pub fn camps(t: &PoliticsTables, ids: &[String]) -> String {
-    let names: Vec<String> = ids.iter().map(|id| camp(t, id)).collect();
+    list(t, &ids.iter().map(|id| camp(t, id)).collect::<Vec<_>>())
+}
+
+/// Names as one list.
+pub fn list(t: &PoliticsTables, names: &[String]) -> String {
     match names.split_last() {
         None => String::new(),
         Some((last, [])) => last.clone(),

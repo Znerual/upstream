@@ -4515,6 +4515,18 @@ msgstr "Eine echte Partei trägt diesen Namen"
 msgid "a real person has this name"
 msgstr "Eine echte Person trägt diesen Namen"
 
+#: sim/upstream-game/src/voters/names.rs
+msgid "Independent list"
+msgstr "Liste der Unabhängigen"
+
+#: sim/upstream-game/src/voters/names.rs
+msgid "Green list"
+msgstr "Grüne Liste"
+
+#: sim/upstream-game/src/voters/names.rs
+msgid "Liberal list"
+msgstr "Liberale Liste"
+
 #: sim/upstream-game/src/voters/persons.rs
 msgid "{count} deputies leave {party} and found a new party, {list}."
 msgstr "{1} Abgeordnete verlassen ihre Partei ({2}) und gründen eine neue: {3}."

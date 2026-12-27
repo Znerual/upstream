@@ -56,7 +56,13 @@ impl Choice {
             ));
         }
         let lower = name.to_lowercase();
-        let mut parties = v.country.party.iter().flat_map(|p| [&p.short, &p.name]);
+        let past = v.coupling.iter().flat_map(|t| &t.names);
+        let mut parties = v
+            .country
+            .party
+            .iter()
+            .flat_map(|p| [&p.short, &p.name])
+            .chain(past.flat_map(|n| [&n.short, &n.name]));
         if parties.any(|t| t.to_lowercase() == lower) {
             return Err("a real party has this name".into());
         }

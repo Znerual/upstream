@@ -3158,6 +3158,7 @@ impl Campaign {
             });
         }
         self.reserve_prev_m3 = capital.reserve_m3;
+        self.sync_party_names();
         if !self.trial {
             self.publish_facts(game);
         }

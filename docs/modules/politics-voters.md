@@ -552,9 +552,8 @@ There is no open estimate for water policy in a national vote. The upper bound i
 ### 16.2 Limits
 
 - The model is not tested in this form (section 15.4), and a campaign to 2100 leaves every record.
-- A camp has the name of today at all times: the third camp of 1950 reads FPÖ (then VdU), the Green lists of 1983 GRÜNE.
 - Camps contain their offshoots, so a party of the game can stand for two lists of the record.
-- The communists drift to about 9 percent (median) in long runs from 1961, against 0.5 percent in reality: the pull towards the mean and the rule for entries hold small camps too high.
+- Small camps drift upwards in long runs: the communists reach 9 to 10 percent (median) in runs of a century from 1961, against 0.5 percent in reality. The cause is the form of the frozen chance (section 19).
 - The positions of one time stand for all years. The mayors by party are known from a search result only; the shares of the environmental group are set.
 - The seats ignore the regional constituencies.
 
@@ -588,6 +587,31 @@ Three of the five national splits of the record won seats. The founding is an in
 
 `configure_run` takes `party` ("" , a camp, `split:CAMP`, `outside`) and `party_name`.
 
-Screens built: the choice under New game (`party_choice.gd`), the last result, the spread of the next election and the President in the window Politics (`election_result.gd`). Shots 71 to 74 of `frontend/tools/design_shots.sh`, with `UPSTREAM_REGIONS` on a copy of `regions/` with the switch on. Not built: a view of the state elections on the map and an own screen on election day.
+Screens built: the choice under New game (`party_choice.gd`), the last result, the spread of the next election and the President in the window Politics (`election_result.gd`). Shots 71 to 77 of `frontend/tools/design_shots.sh`, with `UPSTREAM_REGIONS` on a copy of `regions/` with the switch on. Not built: a map of the state elections and an own screen on election day.
 
 Tests: `voters/coupling_tests.rs` (rules, saves, persons), `actions/elections_tests.rs` (start, names, messages in German, free play).
+
+## 18. Names of the parties by date (built 2026-12-27)
+
+`regions/austria/politics/names.csv`: 27 rows with camp, kind, first day, day after the last, short and long name, how exact the date is, source. Code: `voters/names.rs`, `Voters::party_at`. The rows of kind `party` follow each other without a gap in every camp and give the name that the game shows; rows of kind `list` record offshoots, joint lists and names on a ballot. The game does not show those, except that no new party can take one of these names.
+
+| Camp | Names shown |
+|---|---|
+| soc | SPÖ, Sozialistische Partei Österreichs; from 1991 SPÖ, Sozialdemokratische Partei Österreichs |
+| chr | ÖVP throughout ("Die neue Volkspartei" of 2017 to 2022 was an appearance, not the official name) |
+| nat | from March 1949 VdU; from April 1956 FPÖ |
+| eco | from March 1982 VGÖ/ALÖ (two lists); from November 1986 GA; from 1993 GRÜNE |
+| lib | from February 1993 LIF; from October 2012 NEOS (both stood together in 2013 and merged in January 2014) |
+| com | KPÖ throughout. The names on the ballot of 1949, 1953, 1956 to 1966 and 2017 are rows of kind `list` |
+
+| Decision | Reason |
+|---|---|
+| Before its first row a camp is called "Independent list", "Green list" or "Liberal list" | the model can let a camp enter before its party existed; the name of a later party would be wrong, an invented one would look real |
+| Every election keeps the name of its own time, a spread of the next election has the name of today | the player must not read a change of name in advance |
+| The names of the texts are set when a season ends and when a save is loaded, not stored | a save holds camps only, so old saves get the right names |
+| After the record the last name stays | the game invents no change of name |
+| Only names of kind `party` are shown | two offshoots carry the family name of a person ("Liste Peter Pilz", "Jetzt – Liste Pilz"); section 14 |
+
+Gaps: the day of the renaming of the SPÖ in 1991 and of the Greens in 1993 was not found (the table takes 1 July). BZÖ, FPK and Team Stronach are in the table; the camp `nat` keeps the name FPÖ while its votes contain those of the BZÖ, and Team Stronach is among the small lists.
+
+A test holds that every leader in `persons.csv` led a party that has a name at that time, and that no name the game shows contains the family name of such a person.

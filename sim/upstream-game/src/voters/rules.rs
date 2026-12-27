@@ -484,7 +484,22 @@ impl Voters {
             .map_or(0.0, |(a, b)| b - a)
     }
 
-    /// The party of a camp; `None` for the small lists.
+    /// Short and long name of the party of a camp at a time (`names.csv`); empty for the small lists.
+    pub fn party_at(&self, camp: usize, at: (i32, u32)) -> (&str, &str) {
+        let now = self.party(camp).map(|p| (&*p.short, &*p.name));
+        let Some(t) = self.coupling.as_ref().filter(|_| camp < N - 1) else {
+            return now.unwrap_or_default();
+        };
+        super::names::at(&t.names, camp, at).map_or_else(
+            || {
+                let word = super::names::before(camp);
+                (word, word)
+            },
+            |n| (&n.short, &n.name),
+        )
+    }
+
+    /// The party of a camp today; `None` for the small lists.
     pub fn party(&self, camp: usize) -> Option<&Party> {
         self.country.party.iter().find(|p| p.camp == CAMPS[camp])
     }

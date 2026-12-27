@@ -444,8 +444,8 @@ impl Campaign {
             .collect();
         // Government first, then by seats.
         camps.sort_by(|a, b| b.governs.cmp(&a.governs).then(b.seats.cmp(&a.seats)));
-        let government = |role: Role, camps: &[String]| {
-            let names = text::camps(t, camps);
+        let government = |role: Role, camps: &[String], season: u32| {
+            let names = self.camps_at(t, camps, season);
             let key = match role {
                 Role::Alone => "who.alone",
                 Role::Coalition => "who.coalition",
@@ -460,7 +460,7 @@ impl Campaign {
             camps,
             seats: politics::chamber(t, &self.state).0,
             majority: politics::chamber(t, &self.state).1,
-            government: government(now.role, &now.camps),
+            government: government(now.role, &now.camps, self.state.season),
             bills: st
                 .politics
                 .bills
@@ -495,7 +495,7 @@ impl Campaign {
                 .iter()
                 .map(|h| Line {
                     when: self.season_label(h.from),
-                    text: government(h.role, &h.camps),
+                    text: government(h.role, &h.camps, h.from),
                 })
                 .collect(),
             fallen: now
@@ -509,7 +509,7 @@ impl Campaign {
                         (false, true) => "fallen.weakened.yours",
                         (false, false) => "fallen.weakened",
                     };
-                    let names = text::camps(t, &f.camps);
+                    let names = self.camps_at(t, &f.camps, f.season);
                     Line {
                         when: self.season_label(f.season),
                         text: text::fill(t, key, &[("law", name), ("camps", &names)]),
@@ -570,7 +570,7 @@ impl Campaign {
                 .cfg
                 .policy(&f.law)
                 .map_or_else(|| f.law.clone(), |d| d.name.clone()),
-            camps: text::camps(t, &f.camps),
+            camps: self.camps_at(t, &f.camps, f.season),
             when: self.season_label(f.season),
             repealed: f.repealed,
             fresh: 1.0 - f64::from(st.season - f.season) / f64::from(REMEMBERED + 1),

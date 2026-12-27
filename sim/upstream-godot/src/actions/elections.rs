@@ -3,6 +3,7 @@
 
 use upstream_game::politics::{PLAYER, PoliticsTables, text};
 use upstream_game::voters::coupling::{self, OWN, Report, State};
+use upstream_game::voters::model::CAMPS;
 use upstream_game::voters::persons::{self, Part};
 use upstream_game::voters::rules::Voters;
 use upstream_game::voters::{PER, president};
@@ -17,7 +18,9 @@ impl Campaign {
         }
         let seed = self.state.rng;
         let choice = self.run.state.setup.party.clone();
-        coupling::begin(&self.cfg, &mut self.state, seed, &choice)
+        coupling::begin(&self.cfg, &mut self.state, seed, &choice)?;
+        self.sync_party_names();
+        Ok(())
     }
 
     /// The voter model with the state of the campaign; `None` when one draw decides the elections.
@@ -30,7 +33,7 @@ impl Campaign {
         let Some((v, s)) = self.elections() else {
             return Vec::new();
         };
-        let parties = v.country.party.iter();
+        let parties = v.coupling.iter().flat_map(|t| &t.names);
         let persons = v.coupling.iter().flat_map(|t| &t.persons);
         parties
             .flat_map(|p| [p.short.clone(), p.name.clone()])
@@ -46,11 +49,54 @@ impl Campaign {
             .collect()
     }
 
+    /// The present quarter of the voter model.
+    pub fn quarter(&self) -> i32 {
+        coupling::at(&self.state, self.state.season)
+    }
+
+    /// Gives the parties in the texts the names of the present season. Call it whenever the season or the state changes.
+    pub(crate) fn sync_party_names(&mut self) {
+        let at = upstream_game::voters::date(self.quarter());
+        if self.state.elections.is_none() {
+            return;
+        }
+        if let (Some(t), Some(v)) = (self.cfg.politics.as_mut(), &self.cfg.voters) {
+            for (camp, id) in CAMPS.iter().enumerate() {
+                if let Some(p) = t.parties.iter_mut().find(|p| p.id == *id) {
+                    let (short, long) = v.party_at(camp, at);
+                    p.name = short.into();
+                    p.about = long.into();
+                }
+            }
+        }
+    }
+
+    /// Names of camps or parties at a past season of the campaign.
+    pub(super) fn camps_at(&self, t: &PoliticsTables, ids: &[String], season: u32) -> String {
+        let Some((v, s)) = self.elections() else {
+            return text::camps(t, ids);
+        };
+        let at = coupling::at(&self.state, season);
+        let known = |id: &String| CAMPS.iter().position(|c| c == id);
+        text::list(
+            t,
+            &ids.iter()
+                .map(|id| match known(id) {
+                    Some(camp) => coupling::name(v, s, camp, at).to_string(),
+                    None => text::camp(t, id),
+                })
+                .collect::<Vec<_>>(),
+        )
+    }
+
     /// Name of a camp or party in the window Politics; the player's own with its real name.
     pub(super) fn party_name(&self, t: &PoliticsTables, id: &str) -> String {
         match self.elections() {
             Some((v, s)) if id == PLAYER => {
-                format!("{} (your party)", coupling::name(v, s, s.party))
+                format!(
+                    "{} (your party)",
+                    coupling::name(v, s, s.party, self.quarter())
+                )
             }
             _ => text::camp(t, id),
         }
@@ -69,7 +115,7 @@ impl Campaign {
             return String::new();
         };
         let w = &h.entries[0];
-        let party = coupling::name(v, s, w.camp);
+        let party = coupling::name(v, s, w.camp, h.at);
         let percent = 100.0 * w.second.unwrap_or(w.first);
         let round = if w.second.is_some() {
             "second"
@@ -100,7 +146,7 @@ impl Campaign {
         let mut out: Vec<String> = Vec::new();
         for h in &r.held {
             let first = coupling::by_size(&h.result, &h.seats)[0];
-            let party = coupling::name(v, s, first);
+            let party = coupling::name(v, s, first, h.at);
             let (percent, seats) = (100.0 * h.result[first], h.seats[first]);
             let all: u32 = h.seats.iter().sum();
             out.push(if h.area == 0 {
@@ -136,7 +182,9 @@ impl Campaign {
             Some(from) => {
                 let first = self.state.politics.history.first();
                 let count = ("count", Part::Count(first.map_or(0, |h| h.own_seats)));
-                let party = ("party", Part::Party(coupling::name(v, s, from)));
+                let start = first.map_or(0, |h| h.from);
+                let start = coupling::at(&self.state, start);
+                let party = ("party", Part::Party(coupling::name(v, s, from, start)));
                 persons::invented("split", &[count, party, list])
             }
             None => persons::invented("founded", &[list]),

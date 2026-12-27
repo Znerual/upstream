@@ -15,6 +15,7 @@ use serde::Deserialize;
 use super::entry::{self, Camp, Rule};
 use super::founding::{self, Choice, Own, Split, SplitRule};
 use super::model::{self, CAMPS, FLOOR, Government, JUDGED, N, Shares};
+use super::names::{self, Name};
 use super::panel::{self, Case, Frozen, HALVES, SIX, Spread};
 use super::persons::{self, Person};
 use super::president::{self, President};
@@ -87,6 +88,8 @@ pub struct Tables {
     pub splits: Vec<Split>,
     pub split: SplitRule,
     pub persons: Vec<Person>,
+    /// What the parties were called at a time.
+    pub names: Vec<Name>,
     pub parties: Vec<CampDef>,
     /// Seats of the national parliament by election of the record.
     pub seats: Vec<((i32, u32), [u32; N])>,
@@ -125,6 +128,7 @@ impl Tables {
             split: founding::fit(&splits),
             splits,
             persons: persons::parse(&text(folder.join("persons.csv"))?)?,
+            names: names::parse(&text(folder.join("names.csv"))?)?,
             parties: positions.party,
             seats,
         }))
@@ -674,12 +678,12 @@ pub fn at(st: &CountryState, season: u32) -> i32 {
     st.start_year * PER + season as i32
 }
 
-/// Short name of a list for the player; the small lists have none.
-pub fn name<'a>(v: &'a Voters, s: &'a State, list: usize) -> &'a str {
+/// Short name of a list for the player at a quarter; the small lists have none.
+pub fn name<'a>(v: &'a Voters, s: &'a State, list: usize, at: i32) -> &'a str {
     if list == OWN {
         return s.own.as_ref().map_or("", |o| o.name.as_str());
     }
-    v.party(list).map_or("", |p| p.short.as_str())
+    v.party_at(list, date(at)).0
 }
 
 /// Effect of the water policy on the player's party, logarithm: linear in the mean approval of the interest groups.
@@ -988,25 +992,26 @@ pub fn outlook(cfg: &Config, st: &CountryState) -> Option<Outlook> {
         won += usize::from(e.head(&r.votes, &seats, rng::next_f64(&mut rng)) == s.party);
         all.iter_mut().zip(r.votes).for_each(|(a, x)| a.push(x));
     }
-    let lists = all
-        .iter_mut()
-        .enumerate()
-        .map(|(camp, d)| {
-            d.sort_by(f64::total_cmp);
-            let [p10, p25, p50, p75, p90] = [0.1, 0.25, 0.5, 0.75, 0.9].map(|q| quantile(d, q));
-            Range {
-                camp,
-                p10,
-                p25,
-                p50,
-                p75,
-                p90,
-            }
-        })
-        .collect();
     Some(Outlook {
         at: due,
-        lists,
+        lists: ranges(&mut all),
         lead: won as f64 / n as f64,
     })
+}
+
+/// The range of every list over the draws.
+fn ranges(all: &mut [Vec<f64>]) -> Vec<Range> {
+    let one = |(camp, d): (usize, &mut Vec<f64>)| {
+        d.sort_by(f64::total_cmp);
+        let [p10, p25, p50, p75, p90] = [0.1, 0.25, 0.5, 0.75, 0.9].map(|q| quantile(d, q));
+        Range {
+            camp,
+            p10,
+            p25,
+            p50,
+            p75,
+            p90,
+        }
+    };
+    all.iter_mut().enumerate().map(one).collect()
 }

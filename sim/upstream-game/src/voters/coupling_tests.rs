@@ -595,3 +595,74 @@ fn report_founding() {
         println!("{year} outside {outside:.3}");
     }
 }
+
+#[test]
+fn a_party_has_the_name_of_its_time() {
+    let cfg = config();
+    let v = cfg.voters.as_ref().unwrap();
+    let camp = |id: &str| model::CAMPS.iter().position(|c| *c == id).unwrap();
+    for (id, at, short, long) in [
+        (
+            "soc",
+            (1990, 10),
+            "SPÖ",
+            "Sozialistische Partei Österreichs",
+        ),
+        (
+            "soc",
+            (1994, 10),
+            "SPÖ",
+            "Sozialdemokratische Partei Österreichs",
+        ),
+        ("nat", (1949, 10), "VdU", "Verband der Unabhängigen"),
+        ("nat", (1953, 2), "VdU", "Verband der Unabhängigen"),
+        ("nat", (1956, 5), "FPÖ", "Freiheitliche Partei Österreichs"),
+        ("eco", (1961, 3), "Green list", "Green list"),
+        ("eco", (1986, 11), "GA", "Die Grüne Alternative"),
+        (
+            "eco",
+            (2023, 3),
+            "GRÜNE",
+            "Die Grünen – Die Grüne Alternative",
+        ),
+        ("lib", (1980, 3), "Liberal list", "Liberal list"),
+        ("lib", (1994, 10), "LIF", "Liberales Forum"),
+        ("lib", (2013, 9), "NEOS", "NEOS – Das Neue Österreich"),
+        ("other", (2013, 9), "", ""),
+    ] {
+        assert_eq!(v.party_at(camp(id), at), (short, long), "{id} {at:?}");
+    }
+    // The names of today are those of the table of the voter model.
+    for (i, id) in model::CAMPS.iter().enumerate().take(model::N - 1) {
+        assert_eq!(
+            v.party_at(i, (2100, 1)).0,
+            v.party(i).unwrap().short,
+            "{id}"
+        );
+    }
+    let t = v.coupling.as_ref().unwrap();
+    assert!(
+        t.names
+            .iter()
+            .all(|n| n.source.len() > 5 && !n.short.is_empty())
+    );
+    // Every leader of the record led a party that has a name then; no name of a party that the game shows holds a person.
+    for p in &t.persons {
+        if let Office::Leader(c) = p.office {
+            // A year alone counts from January: the party may be founded later in it.
+            assert!(
+                names::at(&t.names, c, (p.from.0, 12)).is_some(),
+                "{}",
+                p.name
+            );
+        }
+        let last = p.name.split(' ').next_back().unwrap();
+        for n in t.names.iter().filter(|n| n.kind == names::Kind::Party) {
+            assert!(!n.name.contains(last), "{} holds {last}", n.name);
+        }
+    }
+    assert!(
+        names::parse("camp,kind,from,to,short,name,source\nsoc,party,1945-04,1991-07,A,A,x\n")
+            .is_err()
+    );
+}
