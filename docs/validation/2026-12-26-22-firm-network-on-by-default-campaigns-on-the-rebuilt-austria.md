@@ -25,3 +25,10 @@ The times are whole seasons on a loaded machine; their differences are the load 
 
 **Against entry 2026-12-25-09.** The flip moves what that entry measured, by the same amounts. Mean GDP (+0.006 to +0.013 %), the worst season (-0.37 %, the firm of spring 2040 in seed 2), the missed deliveries and the most that a customer loses are the same to the digits shown, but for the mean of steady 2 (+0.013 against +0.011 %). On the new package the scores are higher in both configurations (passive by 0.1 to 0.2 points, steady by 0.5 to 0.9), and the steady runs of seeds 2 take a slightly different course (96 and 95 named failures against 93 and 93, 30 firms closed as a whole against 29). Within each pair the scores are equal to the first decimal. No scenario target, grade or score reference was changed.
 
+**Later merges.** Main 2b6a896e changes the rules and tables of the passenger travel, which is off, and 4b4a9ef0 changes no simulation code. A binary of the merged branch played passive seed 2 again to 2060 in both configurations (131 seasons of the economic model): every column of the season record except the run time equals the campaigns above.
+
+**Merge gate** (`scripts/gate.sh merge --changed-results --economy off --with` the three switches off), `game/chains-6` 860c5742 on main 4b4a9ef0: exit 0. Format, clippy, tests, slow tier, frontend and identity pass, and every resumed run equals the uninterrupted one. With the economic model refused, and on the Ybbs, the branch equals main.
+
+**Switched off.** The Austria campaign from 2023 with `firm_network`, `shocks.critical_by_rating` and `shocks.stock_by_materials` set to false resumes identically, and its save is byte-identical to that of main 4b4a9ef0.
+
+**Switched on, against main**, the same campaign at its last season (28 seasons from 2023): GDP 413,860 to 413,954 million EUR a year (+0.023 %), potential output equal, mean approval 48.74 to 48.77, debt -2,107.08 to -2,107.12 million EUR. The other differing fields of the save follow from the changed demand for water. The save holds no score.
