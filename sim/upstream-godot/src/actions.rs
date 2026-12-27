@@ -3951,6 +3951,17 @@ impl Campaign {
             .policy(id)
             .ok_or_else(|| format!("unknown policy {id}"))?
             .clone();
+        let st = self.with_law(id, level, choice)?;
+        let with_inputs = policy::sim_inputs(&self.cfg, &st);
+        let (without, _) = self.scenario(game, None, &self.inputs.clone());
+        let (with, _) = self.scenario(game, None, &with_inputs);
+        let p = self.run_preview(game, (with, None), without, &def.name)?;
+        self.remember_preview(Self::law_key(id), &p);
+        Ok(p)
+    }
+
+    /// The state with the policy in force and obeyed in full, for a preview; in opposition the compromise.
+    fn with_law(&self, id: &str, level: f64, choice: Option<&str>) -> Result<CountryState, String> {
         let mut st = self.scratch_state();
         let level = match self.quote_motion(id, level, choice) {
             Some(m) => m?.level,
@@ -3968,12 +3979,7 @@ impl Campaign {
             }
             ps.enforcement = 1.0;
         }
-        let with_inputs = policy::sim_inputs(&self.cfg, &st);
-        let (without, _) = self.scenario(game, None, &self.inputs.clone());
-        let (with, _) = self.scenario(game, None, &with_inputs);
-        let p = self.run_preview(game, (with, None), without, &def.name)?;
-        self.remember_preview(Self::law_key(id), &p);
-        Ok(p)
+        Ok(st)
     }
 
     // ----- views for the interface -------------------------------------------------------
@@ -4521,6 +4527,8 @@ mod transport_news;
 mod travel_news;
 pub(crate) use transport::{closure_word, slow_word};
 pub mod trial;
+#[cfg(test)]
+mod trial_economy_tests;
 #[cfg(test)]
 mod trial_tests;
 mod weather;

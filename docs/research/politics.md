@@ -84,7 +84,7 @@ Status 2026-12-27: research note for the module in `docs/modules/politics-voters
 
 ## 8. Data: used, and not usable
 
-Used, with terms: `CREDITS.md`, rows 100 to 104 and flag 32. Not used:
+Used, with terms: `CREDITS.md`, rows 104 to 108 and flag 32. Not used:
 
 | Source | Why |
 |---|---|

@@ -10,7 +10,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use upstream_game::{modes::Prediction, rng};
+use upstream_game::{economy2::effect, modes::Prediction, rng};
 
 use super::*;
 use crate::game::fork::{Parts, Stretch};
@@ -159,6 +159,28 @@ impl Quantity {
     }
 }
 
+/// What a trial is about.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Subject {
+    Work(Action),
+    /// A law at a level or choice, as for `Campaign::plan_policy`.
+    Law {
+        id: String,
+        level: f64,
+        choice: Option<String>,
+    },
+}
+
+/// From when on the run with the work has it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Timing {
+    /// As if it were finished, or the law in force and obeyed, on the first day.
+    #[default]
+    Finished,
+    /// Ordered now, as the player would: with its building time and cost, or the delay of the law.
+    Ordered,
+}
+
 /// A quantity without and with the work, one value per course of the weather.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -197,6 +219,8 @@ pub struct Outcome {
     pub running_meur_year: f64,
     pub rows: Vec<Row>,
     pub design_flood: Option<DesignFlood>,
+    /// What the GDP has more with the work, by path, per course and season; empty without the economic model.
+    pub gdp_parts: Vec<Vec<effect::Parts>>,
     /// The state around the place, for its name.
     pub state: Option<usize>,
 }
@@ -231,11 +255,14 @@ fn give_back_memory() {
 
 /// What all runs of a trial share.
 struct Plan {
-    action: Action,
+    subject: Subject,
+    timing: Timing,
     here: usize,
     state: Option<usize>,
     seasons: usize,
     seed: u64,
+    /// Moves the chance of the economic model alone, to measure what it does to a difference (0: that of the trial).
+    luck: u64,
 }
 
 /// What the player sees of a trial while it runs.
@@ -248,6 +275,9 @@ pub struct Watch {
 
 /// Quantities of one run at its end.
 type Values = Vec<(Quantity, Place, f64)>;
+
+/// A run at its end: all seasons together, every season, and the factors of its GDP (only with the economic model).
+type Played = (Values, Vec<Values>, Vec<effect::Factors>);
 
 /// Sums of one run.
 #[derive(Clone, Debug, Default)]
@@ -475,8 +505,11 @@ impl Outcome {
 }
 
 /// The quantities a work is built for, the first the most important.
-fn purpose(action: &Action) -> &'static [(Quantity, bool)] {
+fn purpose(subject: &Subject) -> &'static [(Quantity, bool)] {
     use Quantity as Q;
+    let Subject::Work(action) = subject else {
+        return &[];
+    };
     // `true`: at the place of the work, `false`: in the country.
     match action {
         Action::Reservoir { .. }
@@ -512,7 +545,13 @@ fn purpose(action: &Action) -> &'static [(Quantity, bool)] {
 }
 
 /// The parts of the game a work acts on beside the water balance.
-fn parts(action: &Action) -> Parts {
+fn parts(subject: &Subject) -> Parts {
+    let Subject::Work(action) = subject else {
+        return Parts {
+            quality: false,
+            natural: false,
+        };
+    };
     let river = matches!(
         action,
         Action::FishPass { .. } | Action::RiverRestoration { .. }
@@ -561,6 +600,11 @@ impl Campaign {
         for p in self.state.projects.iter_mut().filter(|p| p.uid == uid) {
             p.phase = ProjectPhase::Operating;
         }
+        // What is built counts as public water capital, as it does in the seasons of its construction (`turn.rs`).
+        if let Some(def) = self.cfg.project(&order.project) {
+            self.state.economy.water_capital_meur +=
+                projects::capex_meur(def, order.units, order.length_km);
+        }
         let ordered_season = self.state.season;
         self.meta.insert(
             uid,
@@ -569,6 +613,13 @@ impl Campaign {
                 ordered_season,
             },
         );
+        Ok(())
+    }
+
+    /// Puts the law into force, obeyed in full, without the delay of its passage.
+    fn enforce_now(&mut self, id: &str, level: f64, choice: Option<&str>) -> Result<(), String> {
+        self.state.policies = self.with_law(id, level, choice)?.policies;
+        self.inputs = policy::sim_inputs(&self.cfg, &self.state);
         Ok(())
     }
 
@@ -639,12 +690,31 @@ impl Campaign {
 
     /// Prepares the trial of `action` with up to `courses` courses of the weather. Reads the campaign and the game only.
     pub fn trial(&self, game: &Game, action: &Action, courses: usize) -> Result<Trial, String> {
-        if matches!(action, Action::Station { .. }) {
-            return Err(
-                "a station changes what you know about the water, not the water itself".into(),
-            );
-        }
-        let quote = self.quote(game, action)?;
+        self.trial_of(game, &Subject::Work(action.clone()), courses)
+    }
+
+    /// [`Self::trial`] of a work or a law.
+    pub fn trial_of(
+        &self,
+        game: &Game,
+        subject: &Subject,
+        courses: usize,
+    ) -> Result<Trial, String> {
+        let quote = match subject {
+            Subject::Work(Action::Station { .. }) => {
+                return Err(
+                    "a station changes what you know about the water, not the water itself".into(),
+                );
+            }
+            Subject::Work(action) => {
+                let q = self.quote(game, action)?;
+                (q.capex_meur, q.build_seasons, q.running_meur_year)
+            }
+            Subject::Law { id, level, choice } => {
+                let (_, delay, _) = self.quote_policy(id, *level, choice.as_deref())?;
+                (0.0, delay, 0.0)
+            }
+        };
         let last = game.climate.as_ref().map(|c| c.last_playable_year());
         let now = game.current_date().ok_or("the forcing series has ended")?;
         let seasons = (1..=SEASONS)
@@ -666,34 +736,35 @@ impl Campaign {
         }
         let games = chosen
             .into_iter()
-            .map(|s| game.fork(s, seasons, parts(action)))
+            .map(|s| game.fork(s, seasons, parts(subject)))
             .collect::<Result<Vec<_>, _>>()?;
-        let here = match action {
-            Action::Pipeline { to, .. } => *to,
-            a => a.site_unit().ok_or("the work has no place")?,
+        // A law has no place: its trial has the rows of the country only.
+        let (here, placed) = match subject {
+            Subject::Work(Action::Pipeline { to, .. }) => (*to, true),
+            Subject::Work(a) => (a.site_unit().ok_or("the work has no place")?, true),
+            Subject::Law { .. } => (0, false),
         };
         let state = upstream_game::economy2::model(&self.cfg)
+            .filter(|_| placed)
             .and_then(|m| m.unit_states(self.units).get(here).copied().flatten());
         Ok(Trial {
             plan: Plan {
-                action: action.clone(),
+                subject: subject.clone(),
+                timing: Timing::default(),
                 here,
                 state,
                 seasons,
                 seed,
+                luck: 0,
             },
             campaign: {
                 let mut c = self.fork();
                 // Without its reference the status of the rivers cannot be scored.
-                c.ecology = c.ecology.filter(|_| parts(action).natural);
+                c.ecology = c.ecology.filter(|_| parts(subject).natural);
                 c
             },
             games,
-            quote: (
-                quote.capex_meur,
-                quote.build_seasons,
-                quote.running_meur_year,
-            ),
+            quote,
             at_once: std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).max(1)),
         })
     }
@@ -708,6 +779,18 @@ impl Trial {
         if free < AT_ONCE_BYTES {
             self.at_once = 1;
         }
+        self
+    }
+
+    /// The work ordered now instead of finished.
+    pub fn as_ordered(mut self) -> Self {
+        self.plan.timing = Timing::Ordered;
+        self
+    }
+
+    /// Another chance for the economic model in both runs; water, floods and politics keep theirs.
+    pub fn with_luck(mut self, luck: u64) -> Self {
+        self.plan.luck = luck;
         self
     }
 
@@ -730,7 +813,8 @@ impl Trial {
     ) -> Result<Outcome, String> {
         let first = self.games[0].current_date().ok_or("no weather")?;
         let courses = self.games.len();
-        let wanted = purpose(&self.plan.action);
+        let wanted = purpose(&self.plan.subject);
+        let law = matches!(self.plan.subject, Subject::Law { .. });
         let rank = |r: &Row| {
             wanted
                 .iter()
@@ -746,6 +830,7 @@ impl Trial {
             running_meur_year: self.quote.2,
             rows: Vec::new(),
             design_flood: self.design_floods()?,
+            gdp_parts: Vec::new(),
             state: self.plan.state,
         };
         let mut next = 0;
@@ -753,7 +838,7 @@ impl Trial {
             let batch = if next == 0 { 1 } else { self.at_once };
             let end = (next + batch).min(courses);
             let games: Vec<Game> = self.games.drain(..batch.min(courses - next)).collect();
-            let results: Vec<Result<(Values, Vec<Values>), String>> = std::thread::scope(|s| {
+            let results: Vec<Result<Played, String>> = std::thread::scope(|s| {
                 let mut hands = Vec::new();
                 for (k, g) in (next..end).zip(games) {
                     let (plan, copy) = (&self.plan, g.copy());
@@ -769,6 +854,10 @@ impl Trial {
             });
             let results = results.into_iter().collect::<Result<Vec<_>, _>>()?;
             for pair in results.chunks(2) {
+                if !pair[0].2.is_empty() {
+                    let both = pair[0].2.iter().zip(&pair[1].2);
+                    out.gdp_parts.push(both.map(|(a, b)| a.parts(b)).collect());
+                }
                 for (i, (quantity, place, value)) in pair[0].0.iter().enumerate() {
                     if out.rows.len() == i {
                         out.rows.push(Row {
@@ -798,9 +887,11 @@ impl Trial {
             }
             next = end;
             let mut shown = out.clone();
+            shown.rows.retain(|r| !law || r.place == Place::Country);
             shown.rows.sort_by_key(rank);
             show(&shown);
         }
+        out.rows.retain(|r| !law || r.place == Place::Country);
         out.rows.sort_by_key(rank);
         drop(self);
         give_back_memory();
@@ -809,12 +900,12 @@ impl Trial {
 
     /// The design flood without and with the work, only for works that protect a place.
     fn design_floods(&self) -> Result<Option<DesignFlood>, String> {
-        if !matches!(self.plan.action, Action::FloodProtection { .. }) {
+        let Subject::Work(action @ Action::FloodProtection { .. }) = &self.plan.subject else {
             return Ok(None);
-        }
+        };
         let g = &self.games[0];
         let mut with = self.campaign.clone();
-        with.finish_now(g, &self.plan.action)?;
+        with.finish_now(g, action)?;
         Ok(self
             .campaign
             .design_flood(g, self.plan.here)
@@ -837,27 +928,48 @@ impl Plan {
         k: usize,
         work: bool,
         watch: &Watch,
-    ) -> Result<(Values, Vec<Values>), String> {
+    ) -> Result<Played, String> {
         if work {
-            c.finish_now(&g, &self.action)?;
+            match (&self.subject, self.timing) {
+                (Subject::Work(a), Timing::Finished) => c.finish_now(&g, a)?,
+                (Subject::Work(a), Timing::Ordered) => {
+                    c.plan(&g, a.clone())?;
+                }
+                (Subject::Law { id, level, choice }, Timing::Finished) => {
+                    c.enforce_now(id, *level, choice.as_deref())?;
+                }
+                (Subject::Law { id, level, choice }, Timing::Ordered) => {
+                    c.plan_policy(id, *level, choice.as_deref())?;
+                }
+            }
         }
-        let quality = parts(&self.action).quality;
+        let quality = parts(&self.subject).quality;
         let mut t = Tally::default();
         let mut seasons = Vec::new();
+        let mut factors = Vec::new();
         for _ in 0..self.seasons {
             if watch.stop.load(Ordering::Relaxed) {
                 return Err("stopped".into());
             }
-            c.reseed(self.seed ^ (k as u64).rotate_left(48));
+            let seed = self.seed ^ (k as u64).rotate_left(48);
+            c.reseed(seed);
+            if let Some(e) = c.state.economy2.as_mut().filter(|_| self.luck != 0) {
+                let mut s = seed ^ self.luck ^ u64::from(c.state.season).rotate_left(32);
+                e.reseed(rng::next_u64(&mut s));
+            }
             c.advance(&mut g)?;
             let o = c.last.take().expect("a season was played");
             t.add(&o, &g, &c, self.here, self.state);
             let mut one = Tally::default();
             one.add(&o, &g, &c, self.here, self.state);
             seasons.push(one.values(&c, self.here, self.state, quality));
+            if let Some(r) = &o.turn.economy2 {
+                factors.push(effect::Factors::of(&c.cfg, &c.state, r));
+            }
             c.last = Some(o);
             watch.played.fetch_add(1, Ordering::Relaxed);
         }
-        Ok((t.values(&c, self.here, self.state, quality), seasons))
+        let all = t.values(&c, self.here, self.state, quality);
+        Ok((all, seasons, factors))
     }
 }

@@ -83,3 +83,11 @@ evidence_from = { value = 365.0, status = "published", source = "The cheapest ti
 vat = { value = 0.1, status = "published", source = "Value added tax on public transport." }
 sales_eur = { value = 48.5, status = "estimated", source = "17.7 MEUR for marketing, service and sales of 294,000 tickets in 2024 (Court of Audit, table 4)." }
 prices = { value = 1.2373, status = "measured", source = "HICP of Austria, 2024 against 2020 (Eurostat)." }
+
+# Flat-rate tickets of the states, each a law of its own (docs/research/klimaticket.md, sections 12 and 13). Off, and only together with the national
+# ticket, whose values for prices, categories and the build-up they share. Prices and tickets by state: state_tickets.csv and state_passes.csv.
+[state_tickets]
+enabled = false
+spread = { value = 0.575, status = "estimated", source = "Spread of the logarithm of the price at which people buy, from Vienna: 371,600 yearly passes in 2011, 698,968 in 2015, price against the ordinary fares 25 % lower, half of the earlier growth going on; 0.33 to 0.86 over the bounds." }
+effect = { value = [0.0, 0.056], status = "estimated", source = "Passengers of the city lines of Vienna 2011 to 2015 less people, new lines, parking rules and fuel price: -2.4 to +5.6 %, middle +1.4 %. From zero because the range contains it." }
+model_effect = { value = 0.015, status = "estimated", source = "The same step in this model (docs/research/klimaticket.md, section 13.2, S3)." }

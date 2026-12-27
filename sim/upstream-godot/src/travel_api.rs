@@ -47,6 +47,15 @@ impl UpstreamActions {
         let state = c.state().economy2.as_ref()?.passengers.as_ref()?;
         Some((m.passengers.as_ref()?, state, r.passengers.as_ref()?))
     }
+
+    /// Id of the law on the ticket of a state; empty without one.
+    fn state_law(&self, state: u32) -> String {
+        let laws = self.economy2().map(|(c, _, _)| &c.config().policies);
+        let own = laws.into_iter().flatten().find(|p| {
+            p.kind == upstream_game::data::PolicyKind::StateTicket && p.state == Some(state)
+        });
+        own.map(|p| p.id.clone()).unwrap_or_default()
+    }
 }
 
 #[godot_api(secondary)]
@@ -143,7 +152,7 @@ impl UpstreamActions {
     /// Why the travel differs from the same season of the year before; empty in the first year. `trips_now`, `trips_before` (million),
     /// `now`, `before` (bn person-km) and the parts of the change of the person-km, which add up to it: `people` (people and jobs), `income`,
     /// `prices`, `trains` (offered in the country), `lines` (new lines, and other times by the traffic) and, only with `tickets.enabled`,
-    /// `tickets` (the national ticket). Each by `car`, `rail` and `transit`. It runs a part of the model again: ask only when the page is open, once a season.
+    /// `tickets` (the national ticket) and, only with `state_tickets.enabled`, `state_tickets`. Each by `car`, `rail` and `transit`. It runs a part of the model again: ask only when the page is open, once a season.
     #[func]
     fn economy_travel_change(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -165,6 +174,12 @@ impl UpstreamActions {
         }
         if self.travel().is_some_and(|(p, _, _)| p.tickets.is_some()) {
             d.set("tickets", &by_mode(&x.tickets));
+        }
+        if self
+            .travel()
+            .is_some_and(|(p, _, _)| p.state_tickets.is_some())
+        {
+            d.set("state_tickets", &by_mode(&x.state_tickets));
         }
         d
     }
@@ -204,5 +219,46 @@ impl UpstreamActions {
         d.set("full", i64::from(t.full));
         d.set("beyond_evidence", t.beyond_evidence);
         d
+    }
+
+    /// The tickets of the states in the last season, one row by state; empty without `state_tickets.enabled`. `state` (code), `law` (id of the law
+    /// in `policies`), `price` (EUR a year at full price, -1 without the law), `before` (price of the old yearly pass that is sold without the law,
+    /// -1 where there was none), `holders_k` (thousand persons with the ticket or the old pass), `national_k` (those with the national ticket in
+    /// its place; nobody has both), `rail_km` and `transit_km` (bn person-km of the holders inside the state); million EUR of the season at prices
+    /// of 2020, reported and not booked: `revenue_meur`, `lost_fares_meur`, `compensation_meur`; `public_gained` and `car_avoided` (bn person-km
+    /// against the old pass, each `low` and `high`), `beyond_evidence` (cheaper than every Austrian ticket).
+    /// **A view must say:** the record does not prove an effect on travel, and the numbers of holders outside Vienna failed their test.
+    #[func]
+    fn economy_state_tickets(&self) -> VarArray {
+        let mut out = VarArray::new();
+        let Some((_, _, r)) = self.travel() else {
+            return out;
+        };
+        for t in &r.state_tickets {
+            let mut d = VarDictionary::new();
+            d.set("state", i64::from(t.state));
+            d.set("law", &GString::from(&self.state_law(t.state)));
+            d.set("price", t.price.unwrap_or(-1.0));
+            d.set("before", t.before.unwrap_or(-1.0));
+            d.set("holders_k", t.holders);
+            d.set("national_k", t.national);
+            d.set("rail_km", t.km[0]);
+            d.set("transit_km", t.km[1]);
+            d.set("revenue_meur", t.revenue);
+            d.set("lost_fares_meur", t.lost_fares);
+            d.set("compensation_meur", t.compensation);
+            for (name, [low, high]) in [
+                ("public_gained", t.public_gained),
+                ("car_avoided", t.car_avoided),
+            ] {
+                let mut range = VarDictionary::new();
+                range.set("low", low);
+                range.set("high", high);
+                d.set(name, &range);
+            }
+            d.set("beyond_evidence", t.beyond_evidence);
+            out.push(&d.to_variant());
+        }
+        out
     }
 }

@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-27: design (sections 1 to 6), protocol (section 7, committed before any fit), results (section 8). **Phase 1: the model is computed and shown, and it moves nothing.** The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-27: design (sections 1 to 6), protocol (section 7, committed before any fit), results (section 8), interface (section 9), limits (section 10). **The model failed its test: the last result is a better guess (section 8). It is a shadow: computed, and it moves nothing.** Validation 2026-12-27-13. The switch `enabled` in `regions/<region>/voters.toml` is off. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -203,3 +203,31 @@ The rule gives the seats of the National Council of 2019 (71, 40, 31, 26, 15) an
 2. Couple the model as it is, with the text that it is a rule of the game.
 3. Leave the single draw of today and keep the shadow.
 4. Try a new model with open data on the salience of issues (Eurobarometer, needs a registration). It can then only be judged on elections from 2027 on.
+
+## 9. Code and interface
+
+`sim/upstream-game/src/voters/`: `model.rs` (effects, parts, seats), `rules.rs` (tables), `fit.rs` (estimation, not called by the game), `lists.rs` (new lists, President), `mod.rs` (season, fan). State: `CountryState::voters`, absent when off. Report: `TurnResult::voters`. Example: `cargo run --release -p upstream-game --example voters_check -- regions/common regions/austria fit|test|fan|season`. **Time:** 0.008 ms a season, 1.4 ms a fan of 400 paths (release build).
+
+For a view (`sim/upstream-godot/src/voters_api.rs`; no view is built):
+
+| Accessor | Gives |
+|---|---|
+| `voters_on()` | whether the game runs the model |
+| `voters_season()` | `camps` (`id`, `short`, `name`); `areas` with `support` in percent, `parts` in points by cause, `last`, `next`, `turnout`, `groups` by size of the municipality; `held`, the elections of the season with `recorded`, `before`, `result`, `parts`, `turnout`, `seats` |
+| `voters_fan(area)` | `time` of the next regular election and `p10` to `p90` by camp in percent |
+
+Causes in `parts`: `incumbency`, `economy`, `issues`, `tide`, `nation`, `return`, `chance`. The view must print: "A value of the model, not a poll. The model did not beat the last result in its test."
+
+Tests (`voters/tests.rs`): off by default; a campaign with the shadow equals one without it; a saved state continues its path; parts add up; no cause, no move; seats of two real elections; states and groups add up.
+
+## 10. Limits
+
+- **No predictive skill** (section 8). The range is too narrow.
+- **Not simulated in a campaign:** new lists and the election of the President. Their rules are estimated and tested only (`lists.rs`). A camp at zero stays at zero.
+- After the record the largest camp governs, in the nation with the next largest ones up to a majority. The rules of `coalition.rs` replace this in phase 2.
+- Elections after the record come on regular dates. Turnout has no effect on the shares; switching and staying at home are not told apart.
+- Settlement groups all move alike. Age, education and the interest groups have no open data.
+- The effect of the game's news on the governing parties is an assumption. It needs the news to be on.
+- The European families stand still from mid-2023 to the end of 2023 and are simulated from then on. Asylum applications are simulated from 2026.
+- State seats ignore the constituencies. In Styria no threshold is set, because a seat in a constituency is needed there.
+- Turnout is missing for 10 state elections in the source.

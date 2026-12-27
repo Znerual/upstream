@@ -340,6 +340,7 @@ Trips by car, railway and other public transport between the nodes of the transp
 | `mod.rs` | one season: `Passengers::season(State, Input) -> Report`; `Passengers::crowding` for the freight |
 | `view.rs` | read-only: all lines after a season, and why the travel differs from the year before |
 | `tickets.rs` | the national ticket: holders, fares and money, and the recorded ticket as the default of the law; only with `[tickets] enabled` |
+| `state_tickets.rs` | the tickets of the nine states inside each state, beside the national ticket; only with `[state_tickets] enabled` |
 
 `Economy2` runs it once a season after the closures of the freight model are known (`Model::travel`). Input: people, jobs and income of the game, closed and slow lines of the freight model, and the warming (`SeasonSummary::line_warming_k`), which moves the number of broken and buckled rails. Output: `Report::passengers`. Nothing in the game depends on it, except output by the reach of a state when `[productivity] enabled` is also set (off as well). `State::passengers` is absent from a save without the coupling.
 
@@ -350,8 +351,9 @@ Trips by car, railway and other public transport between the nodes of the transp
 | `economy_travel_on()` | whether there is something to show |
 | `economy_travel_lines()` | by line: persons, cars or trains and lorries or goods trains a day, share of the capacity in use, `counted` (load from a count, else filled by a rule), `new` (opened after the base year), time now and in the base year, condition, days closed and slow, hours lost; `link` is the place in `economy_transport()` |
 | `economy_travel()` | trips and person-km by car, railway and other public transport, hours lost by cause, trips prevented and changed, value of the loss, goods trains without a path (`without_path`) |
-| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times; with `[tickets] enabled` also `tickets`. Runs a part of the model again, so only for an open page; empty in the first year |
+| `economy_travel_change()` | the same season of the year before, and the change of the person-km by cause: people and jobs, income, prices, trains offered, new lines and other times; with `[tickets] enabled` also `tickets`, with `[state_tickets] enabled` also `state_tickets`. Runs a part of the model again, so only for an open page; empty in the first year |
 | `economy_tickets()` | the national ticket: price in force, holders at the full and at the reduced price, their km, revenue, lost fares, compensation and cost of sales (reported, not booked), railway travel gained and car travel avoided as `low` and `high`, crowded and full lines, `beyond_evidence`. Empty without the switch and without a valid ticket. **No view yet** |
+| `economy_state_tickets()` | one row by state: `state` (code), `law` (id in `policies`), `price` (EUR a year, -1 without the law), `before` (old yearly pass that is sold without the law, -1 where there was none), `holders_k`, `national_k` (thousand persons; nobody is in both), `rail_km`, `transit_km` (bn person-km), `revenue_meur`, `lost_fares_meur`, `compensation_meur` (season, prices of 2020, reported, not booked), `public_gained` and `car_avoided` (bn person-km, each `low` and `high`), `beyond_evidence`. Empty without the switch. **No view yet** |
 
 A view must say:
 
@@ -364,7 +366,12 @@ A view must say:
 
 **National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
 It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.
-Run time: 1.3 ms a season against 0.9 without it. A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024. State tickets are not in the model.
+Run time: 1.3 ms a season against 0.9 without it. A view must say: the record does not prove an effect on travel, so it shows the range from `low` to `high` and no single figure; below 365 EUR no Austrian ticket stands behind the result; the number of holders was 16 % too low in 2024.
+
+**State tickets** (`[state_tickets]` in `passengers.toml`, **off**, needs `tickets.enabled`; method, tests and limits: `docs/research/klimaticket.md`, sections 12 and 13). Nine laws in `regions/austria/state_tickets.toml` (`state_ticket_<state>`, kind `StateTicket`, field `state`), each with its price as level like the national ticket. They exist only with the switch.
+Each comes into force by itself in the season of the record (Vienna summer 2012, the first whole season after 1 May; the others from 2021 on) and follows the recorded prices until the player changes it. Without the law the old yearly pass of the state is sold, where there was one. A ticket counts only on journeys that begin and end in the state.
+**Nobody counts twice:** the share of adults who want any ticket valid in the whole state contains the holders of the national ticket; the state sells the rest.
+A view must say: the record of Vienna does not prove an effect on travel (range 0 to 5.6 %, no single figure); the number of holders outside Vienna reacts too strongly to the price (the test on Vorarlberg 2014 failed: +508 % against +237 %); below 365 EUR no Austrian ticket stands behind the result. Left out: the joint ticket of Vienna, Lower Austria and Burgenland, and free tickets.
 
 **Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 
@@ -521,7 +528,7 @@ record; the first line says that they change nothing in the game. From 2028 on i
 - **Firms.** The links are synthetic (section 6b), so the part appears only when failures pass through them, under "(simulated)" and a note. A linked firm has its name of today, a failed one the name before its successor; the switch `firms.names` holds here too.
 
 **Water decisions.** The build panel names what is at stake where a work is planned (`economy_exposure`): the output that a missing percent of water stops in the state in a season, its three most exposed industries, what missing water or floods cost there last season, and for flood works the output lost per flood damage.
-This is the rule of the loss model (section 5), not the effect of the work. That effect is in the preview, which plays the next four seasons with and without the work and shows lost output and value added of the state and of the country (`actions.md`, "With and without the work"). The Supply window says what missing water cost, with links to the causes and the states.
+This is the rule of the loss model (section 5), not the effect of the work. That effect is in the preview, which plays the next four seasons with and without the work and shows lost output and value added of the state and of the country (`actions.md`, "With and without the work"; section 8c). The Supply window says what missing water cost, with links to the causes and the states.
 
 **Room for more.** `TABS` in `economy.gd` takes further tabs. The tab "Market" exists only when the game also runs the share market and its record has begun (`tabs()`); it is described in `market.md`, section 5. A step of the guided tour would come after the one about the Supply window: open World, Economy, and read the line on lost output.
 
@@ -548,6 +555,20 @@ Read-only accessors. The tab Trade reads `product_sections`, `state_flows`, `par
 | `Model::suppliers_of(state, product)`, `buyers_of(state, product)` | Every supplier and buyer of an industry of a state or of all states: an industry of a state, a product or a sale abroad by group of partners, final demand of a state; million EUR a year, and for a supplier whether the industry stops without it |
 
 The losses by cell, supplier and failed firm are in `Report::losses` (`Losses::links`, `Losses::firms`) and `view.rs`.
+
+## 8c. The effect of a planned work or law (`effect.rs`)
+
+The preview "with and without the work" (`actions.md`) is the second run of the seasons. Method, sizes, noise, limits and decisions: `docs/research/work-economy.md`.
+
+| Accessor | Content |
+|---|---|
+| `start_trial(kind, params)` | The preview of a work as finished; with `as_ordered` true in `params` as ordered now, with its building time and cost |
+| `start_law_trial(id, level, choice)` | The same for a law, in force and obeyed from the first day; rows of the country only |
+| `trial_state()["law"]` | Whether the preview is about a law. There is one preview at a time |
+| `trial_state()["gdp_parts"]` | Only with the economic model: difference of the output of the country, million EUR a year, one value per course of the weather. `total` = `capital` (the building itself as public water capital) + `season` (losses of the seasons played) + `aftermath` (lasting losses of floods and shortages) + `other`. All zero before the projection |
+| `effect::Factors`, `effect::Parts` | The factors of the output of a season and the split of a difference, in Rust; `trial::Outcome::gdp_parts` holds it by course and season |
+
+The build panel shows the output of the country when the work moves it by 0.1 million EUR a year, and under it the part `capital`. The window of the laws shows the same table under the water preview, only in games with the model. The other parts have no row yet.
 
 ## 9. Parameters
 

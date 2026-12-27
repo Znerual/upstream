@@ -88,6 +88,13 @@ def test_a_ticket_loses_real_value_between_the_steps_of_its_price():
     assert [r[:4] for r in rows] == [[2021, 0, 1000, 1000], [2022, 0, 800, 1000], [2022, 3, 960, 1200], [2023, 0, 800, 1200]]
 
 
+def test_a_count_for_two_states_is_split_by_their_people():
+    people = {s: 1e6 for s in t.STATE_TICKET_STEPS} | {1: 0.25e6, 3: 0.75e6}
+    rows = {r[0]: r for r in t.state_passes(people, {2021: 1.25, 2011: 0.5})}
+    assert len(rows) == 9 and rows[1][2] == pytest.approx(17.0) and rows[3][2] == pytest.approx(51.0)
+    assert rows[3][3:] == ["", ""] and rows[9][3:] == [898.0, 449.0] and rows[5][3] == 476.0
+
+
 def test_the_tables_of_the_region():
     links, pairs = t.read(TABLES / "links.csv"), t.read(TABLES / "pairs.csv")
     assert len({r["link"] for r in links}) == len(links)
