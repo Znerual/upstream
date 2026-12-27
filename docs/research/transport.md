@@ -995,3 +995,80 @@ The comparison of round 5 had up to 3 % more suspended sediment at some units fo
 
 **Capacity.** `Effect::season` takes an optional `Crowding`: link and share of the capacity in, longer time out. The passenger model gives `load_factor(line, traffic, share) / load_factor(line, traffic, 1)` with the traffic of the season before, in which the lorries count as two cars and the goods trains as paths. The freight multiplies the time of its slow days by it. The value is then in the cost of the slow lines, and in nothing
 else: the passengers count the time of persons, the freight that of goods. Without the coupling the freight gets `None`, and a lower capacity costs nothing, as until now. Not covered: a closed line sends its lorries to other lines, whose load the freight does not raise.
+
+## 22. Works of the player on the lines (roadmap item 28, phase 3)
+
+Question: can a gallery, a raised line or a second route be a building action whose effect on the closures is supported by a record? Written on 2026-12-27 before any code and before the simulated floods of the test line were looked at.
+
+### Real projects
+
+Prices as published, in the money of the building years unless noted. "Line" is the line of the model; press sites that exclude automated use (OTS, ORF, vol.at; `mobility.md`) are not used, so some projects have fewer facts than are known.
+
+| Project | Line, hazard | Years | Length | Cost, million EUR | Closed before and after | Source |
+|---|---|---|---|---|---|---|
+| Dams of the March and Thaya | `rail:WIE-DRA`, flood | 2006 to 2013 | 80 km | 122 to 130 | before: July 1997 (from the 21st, end not known), April 2006 (about eight weeks to the first track, 12 km under water, repair above 40 million); after: none known | viadonau; Lower Austria, 2006-11-10; Austrian ministry of transport, 2016-04-02; Green party study of the floods of 1997 |
+| Pass Lueg, new line Golling-Abtenau to Sulzau | `rail:SBG-BHF`, avalanche and flood | open 2037, now 2039 | about 5 km, 3 in tunnels | 516 (plan 2025 to 2030), 531 (plan 2027 to 2032) | not built | annex to III-173 d.B.; ÖBB-Infrastruktur, 2026-06-10 |
+| Blisadona tunnel, Langen to Klösterle | `rail:LAN-BLU`, avalanche | 1998 to 2003 | 2.4 km | about 108 | no count; the line still closes, eight closures 1999 to 2021 (section 10) | Wikipedia (Arlbergbahn) |
+| Avalanche roofs of the Arlberg west ramp | `rail:LAN-BLU`, avalanche | after 1954 | 0.5 km in five roofs, 0.6 km before | not found | no count | arlbergbahn.at |
+| Snow bridges, walls and dam above Böckstein | `rail:BHF-SPI`, avalanche | to 2007 (plan) | 3.5 km of bridges | not found | closed three days in April 2001 although built up; BOKU report 128: other paths close the line all the same | Rachoy 2004; BOKU report 128 |
+| Arlberg road tunnel | `road:LAN-BLU`, second route | 1974 to 1978 | 14.0 km | ATS 4,000 to 4,800 million | no count for the pass | Wikipedia; ÖAMTC |
+| Kanzel gallery, B180 | `road:LAN-RES`, **rockfall** | 2024 to 2026 | 0.4 km | 35 | "repeated", no count | State of Tyrol |
+| Schloss gallery, L76 | not a line, rockfall | 2020 to 2022 | 0.7 km | 38 | no count | State of Tyrol, 2022-10-15 |
+| Moosergraben and Mellitzgraben galleries, L25 | not a line, avalanche | to 2023 | 0.35 km | 13.5 | "often", no count | State of Tyrol, 2023-07-28 |
+| Haslach gallery, L26 | not a line, avalanche | 2025 to 2026 | 0.2 km | 9.8 | no count | State of Tyrol, 2026-08-21 |
+| Untergrimming gallery, B145 | not a line, avalanche | 2007 to 2008 | 0.12 km added | 5.0 planned | closed 1999, 2005 (4 to 10 March), 2006; after: no count | Styrian court of audit, 2009 |
+| Koralm line | second route of the Southern line | 2008 to 2025 | 130 km | about 6,000 | a new line of the passenger model already | `mobility-model.md`, 12.2 |
+
+**One of twelve has closures before and after on a line and for a hazard of the model: the dams of the March.** For avalanches there is a calculation only (Gonda, Switzerland, ISSW 2014: 1.67 days a winter with blasting, 0 with a gallery). For debris flows and second routes there is nothing.
+
+### What a work can mean on a corridor
+
+- A line closes as a whole. A flood closes it when its units above the protection level have more than 0.2 km under water together, and avalanche danger when a mapped path reaches any part of it. The closure is a union over all places, so **a work removes a closure only if it covers nearly all exposed km of the line**. A rule "half of the length protected, half of the days" would be wrong: Böckstein and the Arlberg after 2003 show that the other places close the line.
+- Exposure of the lines at home (`link_units.csv`, at the first map above their protection):
+
+| | Lines | Exposed to flood | km under water: least, median, most | Exposed to avalanches | km below paths: least, median, most |
+|---|---|---|---|---|---|
+| Road | 80 | 59 | 0.2, 3.1, 36 | 11 | 0.1, 1.7, 14 |
+| Railway | 55 | 48 | 0.3, 5.4, 35 | 8 | 0.4, 1.1, 14 |
+
+- So a gallery of 0.2 to 0.7 km, the usual real size, changes nothing on most lines. What can be placed honestly is a **raised protection level of a whole line**, as the dams of the March did, and only where a real project covers the exposed km.
+- **Pass Lueg**, the only project of the table that is not yet built and lies on a line and hazard of the model, covers 5 of 54 km. The line has 7 to 12 km under water in four other units and 0.7 km below paths south of it. In the model it would remove no closure.
+- Not to be said without the real network (section 17): which place closes a line, how many days a single gallery saves, and whether a parallel road passes the spot.
+- Rockfall closes real lines and is no hazard of the model. The galleries built against it have no effect that can be shown.
+
+### Can a work pay?
+
+All closures of all lines cost about EUR 4 million a year (section 13), the worst season EUR 49 million. Thirty equal payments at 3 % are 5.1 % of the cost a year:
+
+| Work | Cost, million EUR | A year for 30 years | Against all closures of the country |
+|---|---|---|---|
+| Haslach gallery | 9.8 | 0.5 | 13 % |
+| Kanzel gallery | 35 | 1.8 | 45 % |
+| Dams of the March | 125 | 6.4 | 160 % |
+| Pass Lueg | 531 | 27 | 680 % |
+
+**No work on one line can pay through the freight that the model counts**, not even if it removed every closure of its line, unless that line had a large part of all losses. Real works pay through lives, towns behind the dam, travel time and repair, none of which the closure model counts. The dams of the March protect 18,000 people. If works enter the game, the preview must say so.
+
+### The test, fixed in advance
+
+Line `rail:WIE-DRA`, cause flood, work: dams of the March. Floods as in the record tool (`economy2_transport closures`): simulated largest flow of the year by unit, its return period from the fit over the record, the rule of `closures.rs`; 1,000 seeds for the days.
+
+- **Without the work** the protection is 30 years, the value of the model for lines without a design level. It is not fitted: no source gives the state of the old dams. **With the work** it is 100 years, the design flood; the 0.7 m above it are not counted.
+- **Years:** before 1997 to 2012, after 2013 to 2023 (dams complete in 2013).
+- **Known when this was written:** April 2006 is above 100 years in the simulation (section 10). It is therefore no independent hit, and with 100 years the model would still close the line in a second flood like it.
+
+| Rule | Passed if |
+|---|---|
+| R1 closures before | 1997 and 2006 both close the line, and at most 2 of the other 14 years do |
+| R2 days before | mean days closed a year between 1.75 and 7 (record at least 56 days in 16 years, 3.5 a year, within a factor of 2) |
+| R3 after, with the work | no flood closure from 2013 to 2023 |
+| R4 power | without the work at least one flood closure from 2013 to 2023; otherwise the quiet years prove nothing about the work |
+| R5 no work | all closures of all lines as on main, draw by draw |
+
+**The test fails if any rule fails.** It is run once; no value is changed afterwards. Then no work enters the build menu. If it passes, only works that raise the flood protection of a whole line may enter, and only for a real project. Avalanche, debris-flow and second-route works stay out in either case, because no record tests them.
+
+### Data that only the owner can ask for (nothing sent)
+
+- Closure log of the railway lines (ÖBB-Infrastruktur), and of the state roads (Tyrol, Vorarlberg, Salzburg; Felbertauernstraße AG), by place, cause and hours.
+- Bösch 2010, "Die Lawinenbedrohung der Arlberg Westrampe", and Tiefenthaler 1973, "Natur und Verkehr auf der Arlberg-Westseite" (Vorarlberg state library; both are said to hold counts of interruptions).
+- Design level of the dams of the March before 2006, and the end of the closure of July 1997 (viadonau, ÖBB).
