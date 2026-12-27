@@ -543,7 +543,7 @@ Fuel gets no law of its own: the carbon price reaches the pump. Laws keep politi
 
 **During play:** the season report names the line with the most lost hours and its cause (closure, snow, heat, fault, load). The budget page shows both purses side by side. News for the opening of a line, for a year in which the bound payments pass half of the purse, and for a condition below 0.6.
 
-### 12.6 Open before the code
+### 12.6 Open before the code (decided on 2026-12-27: the recommended answer in all five; `klimaticket.md`, section 9)
 
 1. The Klimaticket error: show the ticket as the upper end (recommended), or leave the law out until a second test exists?
 2. Payments over 30 years as in the record (recommended), or the whole cost while building, as with the works of the water fund?
