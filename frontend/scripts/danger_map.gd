@@ -28,6 +28,7 @@ var region := -1  # region of the bulletin, -1 for the whole country
 var season := {}  # `avalanche_season`; empty without levels
 var levels: Array[PackedByteArray] = []  # by day, then by region
 var marks: Array[PackedByteArray] = []  # 1 for a level shown as "2 to 3", as `levels`; empty days in a loaded game, whose save does not hold them
+var events: Array[PackedInt32Array] = []  # units with a simulated avalanche by day, a unit once a day; empty without them
 var regions: Array = []
 var links: Array = []  # lines below avalanche paths with their course on the map
 
@@ -164,6 +165,13 @@ func _read(now: Dictionary) -> void:
 	for d in season.get("days", 0):
 		levels.append(api.avalanche_levels(d))
 		marks.append(api.avalanche_between(d))
+	events.clear()
+	var drawn: Dictionary = api.avalanche_events()
+	if drawn.get("on", false):
+		for d in levels.size():
+			events.append(PackedInt32Array())
+		for k in drawn["days"].size():
+			events[drawn["days"][k]].append(drawn["units"][k])
 	day = highest_day(levels)
 	region = mini(region, regions.size() - 1)
 	var points := PackedVector3Array()
@@ -281,6 +289,13 @@ func has_marks() -> bool:
 ## Days of the season at a level that are shown as "2 to 3".
 func marked_days(r: int, level: int) -> int:
 	return range(levels.size()).filter(func(d): return level_of(r, d) == level and between(r, d)).size()
+
+
+## Simulated avalanches on a day in a region, or in the country for -1. A unit counts for the region that holds most of its release terrain.
+func avalanches(r: int, d: int) -> int:
+	if d < 0 or d >= events.size():
+		return 0
+	return events[d].size() if r < 0 else Array(events[d]).filter(func(u): return _unit_regions[u] == r).size()
 
 
 ## Regions at 1, 2, "2 to 3", 3 and 4 on a day.

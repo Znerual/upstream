@@ -37,7 +37,7 @@ pub const FEATURES: [&str; 16] = [
 /// Days of snowfall that a unit remembers.
 const DAYS: usize = 30;
 /// Days that share a storm.
-const STORM_DAYS: i64 = 5;
+pub(super) const STORM_DAYS: i64 = 5;
 /// Longest return period told apart, years.
 const LONGEST_PERIOD: f64 = 1e4;
 
@@ -147,12 +147,12 @@ fn bits(seed: u64, keys: &[u64]) -> u64 {
 }
 
 /// Uniform number above 0 and below 1.
-fn uniform(seed: u64, keys: &[u64]) -> f64 {
+pub(super) fn uniform(seed: u64, keys: &[u64]) -> f64 {
     ((bits(seed, keys) >> 12) as f64 + 0.5) / (1u64 << 52) as f64
 }
 
 /// Gamma number with mean 1 (Marsaglia and Tsang 2000, ACM Trans. Math. Softw. 26, 363; shapes below 1 with their section 6).
-fn gamma(seed: u64, keys: &[u64], variance: f64) -> f64 {
+pub(super) fn gamma(seed: u64, keys: &[u64], variance: f64) -> f64 {
     if variance <= 0.0 {
         return 1.0;
     }
@@ -186,7 +186,7 @@ fn gamma(seed: u64, keys: &[u64], variance: f64) -> f64 {
 }
 
 /// Number of a day, without gaps from year to year, for the blocks of a storm.
-fn day_number(day: DayOf) -> i64 {
+pub(super) fn day_number(day: DayOf) -> i64 {
     let y = i64::from(day.year) - 1;
     y * 365 + y.div_euclid(4) - y.div_euclid(100) + y.div_euclid(400) + i64::from(day.day_of_year)
 }

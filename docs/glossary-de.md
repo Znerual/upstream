@@ -143,6 +143,7 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | torrent and avalanche protection | Wildbach- und Lawinenverbauung | |
 | debris flow, avalanche, ice jam | Mure, Lawine, Eisstoß | |
 | avalanche danger, danger level | Lawinengefahr, Stufe (gering, mäßig, erheblich, groß) | words of the Austrian warning services |
+| recorded avalanche, official register (of avalanches) | erfasste Lawine, amtliches Verzeichnis | the simulated avalanches of the danger panel |
 | new snow, wind slab, old snow, wet snow | Neuschnee, Triebschnee, Altschnee, Nassschnee | avalanche problems |
 | warning region, avalanche bulletin | Warnregion, Lawinenlagebericht | |
 | run-of-river, storage, pumped-storage plant | Laufkraftwerk, Speicherkraftwerk, Pumpspeicherkraftwerk | |

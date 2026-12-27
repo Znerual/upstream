@@ -57,6 +57,8 @@ func run(p_cases) -> void:
 	await cases._walk(main, "danger, country")
 	_look(layer, "country")
 	_check(layer.day == MadeLevels.WORST, "danger: opens on day %d" % layer.day)
+	_check(_has(_words(layer), DangerPanel.EVENTS % [2, 3, 2]) and _has(_words(layer), DangerPanel.EVENTS_NOTE), "danger: the avalanches of the country")
+	_check([-1, 0, 1, made.regions - 1].map(func(r): return layer.avalanches(r, MadeLevels.WORST)) == [2, 1, 0, 1], "danger: the avalanches of the regions")
 	_check(layer.has_levels() and main.views.finding, "danger: the regions have no colour")
 	# The colours fill the outlines of the regions, one texel of severity a region, and the lines stand over them.
 	var material: ShaderMaterial = main.views.terrain_material
@@ -108,6 +110,7 @@ func run(p_cases) -> void:
 	made.loaded = true
 	layer.levels.clear()
 	layer.refresh()
+	_check(layer.events.is_empty() and not _has(_words(layer), DangerPanel.EVENTS_NOTE), "danger: avalanches of a save without them")
 	_check(not layer.has_marks() and _has(_words(layer), DangerPanel.NO_MARKS) and not _has(_words(layer), DangerPanel.BETWEEN) and not _has(_words(layer), DangerPanel.BETWEEN_KEY), "danger: marks in a loaded game")
 	await cases._walk(main, "danger, loaded game")
 	made.loaded = false
@@ -217,6 +220,9 @@ func _figures() -> void:
 		_check(DangerPanel.UNSEEN_LAST.contains(part), "danger: the details do not say \"%s\"" % part)
 	for part in ["on %s of the days of the regions against %s in" % high, "on %s against %s, and" % later_four, "on %s against %s." % last_four]:
 		_check(DangerPanel.HIGH_SHARE.contains(part), "danger: the details do not say \"%s\"" % part)
+	var great: Array = table.get("Avalanches in South Tyrol, never used before: winters compared; greatest winters with less than half of the recorded number", ["", ""])
+	for part in ["19 winters", "in six of the seven greatest winters"]:
+		_check(DangerPanel.EVENTS_NOTE.contains(part) and great == ["19", "6 of 7"], "danger: the details do not say \"%s\"" % part)
 	for part in ["level 2 on %s of" % near[1].get_slice(";", 0), "level 3 on%s and" % near[1].get_slice(";", 1), "another level on%s." % near[1].get_slice(";", 2)]:
 		_check(DangerPanel.BETWEEN.contains(part), "danger: the details do not say \"%s\"" % part)
 
@@ -298,6 +304,12 @@ class MadeLevels:
 
 	func avalanches_close_lines() -> bool:
 		return release
+
+	## Two avalanches on the worst day, in the first and the last unit, and one the day after; none in a save from before them.
+	func avalanche_events() -> Dictionary:
+		if loaded or summer or empty:
+			return {"on": false, "days": PackedInt32Array(), "units": PackedInt32Array()}
+		return {"on": true, "days": PackedInt32Array([WORST, WORST, WORST + 1]), "units": PackedInt32Array([0, _units - 1, 0])}
 
 	func avalanches_damage_works() -> bool:
 		return damage
