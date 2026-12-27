@@ -1,0 +1,4 @@
+# Public keys that sign licence keys, one per line as 64 hexadecimal digits (Ed25519).
+# A key of the game is accepted when any of them made its signature. The private keys never enter the repository
+# (docs/modules/licence.md). Print the public key of a private one with `upstream-cli licence pubkey`.
+5fa68b8dbb394ae39e2539f5f16a32f11772a0f48b4acb27bcacd6e52a975ada

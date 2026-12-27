@@ -42,8 +42,31 @@ def test_a_road_takes_its_count_only_as_a_motorway():
 
 def test_a_line_has_a_path_for_every_train():
     link = {"link": "rail:X-Y", "from": "X", "to": "Y", "km": "50", "ph": "0.6", "trains": "80", "abroad": "0", "tunnel_km": "0"}
-    row = dict(zip(t.LINK_HEADER, t.rail_row(link, {"rail:X-Y": 20.0}, {})))
+    row = dict(zip(t.LINK_HEADER, t.rail_row(link, {"rail:X-Y": 20.0}, {}, {}, {})))
     assert row["capacity"] >= row["own"] + row["heavy"] and row["kind"] == "count"
+    assert (row["hours"], row["time"]) == (0.65, "estimated")
+    row = dict(zip(t.LINK_HEADER, t.rail_row(link, {}, {}, {"rail:X-Y": 42.0}, {"rail:X-Y": 60.0})))
+    assert (row["hours"], row["time"], row["estimated_hours"]) == (0.75, "timetable", 0.65)
+    row = dict(zip(t.LINK_HEADER, t.rail_row(link, {}, {}, {}, {"rail:X-Y": 60.0})))
+    assert (row["hours"], row["time"], row["estimated_hours"]) == (1.05, "mvo", 0.65)
+
+
+def test_the_time_of_a_line_is_the_mean_of_its_trains():
+    calendar = [{"service_id": "x", "start_date": "20240101", "end_date": "20241231"} | dict.fromkeys(
+        ["monday", "tuesday", "wednesday", "thursday", "friday"], "1") | {"saturday": "0", "sunday": "0"}]
+    share = t.service_days(calendar, [{"service_id": "x", "date": "20240909", "exception_type": "2"}], ["2024-09-09"])
+    assert share == {"x": pytest.approx(4 / 7)}
+    trips = {"there": [("a", 0, 10), ("m", 20, 21), ("b", 40, 41)], "back": [("b", 0, 100), ("a", 150, 150)], "other": [("a", 0, 0)], "never": [("a", 0, 0), ("b", 9, 9)]}
+    ends, link = {"A": {"a"}, "B": {"b"}}, {"link": "rail:A-B", "from": "A", "to": "B"}
+    assert t.line_times(trips, {"there": 1, "back": 3, "other": 1}, ends, [link]) == [["rail:A-B", 45, 30, 2]]
+    assert t.minutes("24:30:30") == 1470.5
+
+
+def test_the_main_station_of_a_node():
+    stops = {"1": ("Town Hbf", (15.0, 48.0)), "2": ("Town Hbf", (15.0, 48.0)), "3": ("Suburb", (15.02, 48.0)), "4": ("Far", (17.0, 48.0))}
+    use = {"1": 30, "2": 30, "3": 100, "4": 500}
+    assert t.main_station((15.0, 48.0), None, stops, use) == {"1", "2"}
+    assert t.main_station((15.0, 48.0), "Suburb", stops, use) == {"3"} and t.main_station((10.0, 48.0), None, stops, use) == set()
 
 
 def test_tables_that_do_not_fit_the_package_are_refused():
@@ -58,6 +81,10 @@ def test_the_tables_of_the_region():
     links, pairs = t.read(TABLES / "links.csv"), t.read(TABLES / "pairs.csv")
     assert len({r["link"] for r in links}) == len(links)
     assert all(float(r["capacity"]) > 0 and float(r["hours"]) > 0 for r in links)
+    # Values under the licence of the MVO (CREDITS.md, row 98) are known by number; a new one needs a decision and a change here.
+    print(f"{len(t.from_mvo(links))} values under the MVO licence: {t.from_mvo(links)}")
+    assert t.from_mvo(links) == [] and {r["time"] for r in links} == {"timetable", "estimated"}
+    assert all(r["hours"] == r["estimated_hours"] for r in links if r["time"] == "estimated")
     year = lambda mode: sum(float(r[mode]) * float(r[f"{mode}_km"]) for r in pairs) * 365 / 1e9
     # Residents in 2024, bn person-km: the totals of the base year.
     assert year("car") == pytest.approx(86.3, abs=0.5)

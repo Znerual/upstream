@@ -17,6 +17,7 @@ const ModeScreen := preload("res://scripts/mode_screen.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Native := preload("res://scripts/native.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")
+const Licence := preload("res://scripts/licence.gd")
 const ENV_VAR := "UPSTREAM_START"
 const MENU_WIDTH := 620
 const TOUR_TITLE := "Your first game"
@@ -85,6 +86,8 @@ func setup(title: String, dir: String) -> void:
 	if not entries.is_empty():
 		_card("Load a campaign", "%d saved %s." % [entries.size(), "campaign" if entries.size() == 1 else "campaigns"], "Choose", "", show_saves)
 	Language.choice_into(_menu).alignment = BoxContainer.ALIGNMENT_END
+	if Licence.line() != "":
+		Style.text(_menu, Licence.line(), "small").horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_new_box = VBoxContainer.new()
 	_new_box.add_theme_constant_override("separation", Style.SPACE_2)
 	_new_box.visible = false

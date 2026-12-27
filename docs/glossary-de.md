@@ -151,6 +151,7 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | boil-water notice | Abkochgebot | |
 | municipality | Gemeinde | |
 | water association | Wasserverband | |
+| licence key | Lizenzschlüssel | the personal key that opens a release (`docs/modules/licence.md`) |
 | economic output (GDP) | Wirtschaftsleistung | |
 | economic model | Wirtschaftsmodell | the switch on the page New game |
 | value added, lost output | Wertschöpfung, Verlust an Wertschöpfung | Not "Erzeugung", which is electricity |

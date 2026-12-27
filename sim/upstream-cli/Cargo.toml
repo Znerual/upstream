@@ -11,6 +11,7 @@ serde_json = "1.0.154"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 upstream-game = { path = "../upstream-game" }
 upstream-gpu = { path = "../upstream-gpu" }
+upstream-licence = { path = "../upstream-licence" }
 upstream-sim = { path = "../upstream-sim" }
 
 [dev-dependencies]
