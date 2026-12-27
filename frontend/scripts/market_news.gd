@@ -52,9 +52,10 @@ static func fill(economy, body: Control, past: Dictionary) -> void:
 		var item: Dictionary = d["items"][i]
 		_story(economy, list, item)
 		var y := PackedFloat64Array()
-		for v in item["attention"]:
-			# The line begins with the story.
-			y.append(100.0 * v if v > 0.0 else NAN)
+		var w: PackedFloat64Array = item["attention"]
+		for k in w.size():
+			# The line begins at zero in the week before the story.
+			y.append(100.0 * w[k] if w[k] > 0.0 or (k + 1 < w.size() and w[k + 1] > 0.0) else NAN)
 		chart.add_line(range(1, y.size() + 1), y, COLORS[i % COLORS.size()], item["label"])
 	pair.add_child(chart)
 	Style.text(body, "Attention falls within days, and a small rest stays for weeks. The rate was measured on 17 real events; the day of a story is drawn by chance.", "small", true)
@@ -107,3 +108,4 @@ static func _story(economy, list: Control, item: Dictionary) -> void:
 		most_text += " " + "Four weeks later: %.1f %%." % (100.0 * weeks[most + LATER])
 	Style.text(words, most_text, "small", true)
 	economy._why(row, item["link"])
+	row.get_child(-1).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
