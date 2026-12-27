@@ -35,7 +35,7 @@ const HOLDERS := "Holders are counted ones up to the last count. The simulation 
 const BASIS := {
 	"record": ["a count", "The holders were counted. Between two counts the number follows a straight line."],
 	"after": ["last count", "After the last count. Only recorded changes of the price move the number."],
-	"response": ["count and simulation", "Your price or date differs from the record: the count, moved by the simulation."],
+	"response": ["adjusted count", "A price or date of yours, for this ticket or the national one, differs from the record. The simulation moves the count."],
 	"range": ["a range", "No ticket was counted at this time. The number was drawn between half and twice the figure of the simulation."],
 }
 const AT_RECORD := "With the recorded price and date: %s thousand."

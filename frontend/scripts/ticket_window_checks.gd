@@ -118,7 +118,7 @@ func _tab(state: String, marked: bool) -> void:
 		var cells := _cells(row, Tickets.MONEY_COLUMNS.size())
 		_check(cells.all(func(c): return c != "" and (c != "-" or gone)), "%s: an empty cell: %s" % [state, cells])
 	var units := body.find_children("Units*", "HBoxContainer", true, false).filter(func(u): return u.has_meta("figures"))
-	_check(units.any(func(u): return u.get_meta("figures") == Tickets.TRAVEL_COLUMNS.size()) and units.any(func(u): return u.get_meta("figures") == Tickets.MONEY_COLUMNS.size()), state + ": a column without a unit")
+	_check(units.any(func(u): return u.get_meta("figures") == Tickets.TRAVEL_COLUMNS.filter(func(c): return c[2] != "").size()) and units.any(func(u): return u.get_meta("figures") == Tickets.MONEY_COLUMNS.size()), state + ": a column without a unit")
 	_check((body.find_child("BeyondNote", true, false) != null) == marked, state + ": the sentence on the evidence")
 	for text in [Tickets.EFFECT, Tickets.EVIDENCE, Tickets.HOLDERS, Tickets.MONEY]:
 		_check(_says(body, text), state + ": what is not known: " + text)
@@ -272,15 +272,24 @@ func _state_tab(state: String, marked: Array) -> Control:
 	return body
 
 
-## Ten tickets keep the layout: the list grows by rows.
+## Ten tickets keep the layout: the list grows by rows. One of them has a range instead of a count.
 func _several() -> void:
 	var real: Dictionary = main.economy._read("tickets")
 	var list := []
 	for i in 10:
 		list.append(real["list"][0].merged({"id": "t%d" % i, "beyond_evidence": i == 3}, true))
+	# One that was never counted, and its preview: every figure that rests on the holders is a range.
+	var never := {"basis": "range", "holders_range": {"low": 90.0, "high": 360.0}}
+	list[5].merge(never, true)
 	main.economy._cache["tickets"] = {"list": list}
 	var body := await _open("ten tickets")
 	_check(_rows(body, "ticket_travel").size() == 10 and body.find_children("TicketMark", "PanelContainer", true, false).size() == 1, "ticket: ten rows")
+	var known := _rows(body, "ticket_travel").map(func(r): return _cells(r, Tickets.TRAVEL_COLUMNS.size())[3])
+	_check(known[5] != known[4] and known.count(known[5]) == 1, "ticket: the range is not named: %s" % [known])
+	var now: Dictionary = main.actions.api.economy_ticket_preview(LAW, 1000.0)["now"]
+	var rows := Tickets.rows(now, now.merged({"spread": {"low": 0.5, "high": 2.0}}, true))
+	for r in rows.filter(func(r): return r[0].begins_with("Holders") or r[0] == "Paid by holders" or r[0].contains("travel")):
+		_check(_range.search(r[2]) != null, "ticket: a single figure without a count: %s" % [r])
 	main.action_panels._close_window()
 	main.economy._cache["tickets"] = real
 

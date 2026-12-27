@@ -6496,12 +6496,12 @@ msgid "After the last count. Only recorded changes of the price move the number.
 msgstr "Nach der letzten Zählung. Nur echte Preisänderungen bewegen die Zahl."
 
 #: frontend/scripts/tickets.gd
-msgid "count and simulation"
-msgstr "Zählung und Simulation"
+msgid "adjusted count"
+msgstr "angepasst"
 
 #: frontend/scripts/tickets.gd
-msgid "Your price or date differs from the record: the count, moved by the simulation."
-msgstr "Dein Preis oder Zeitpunkt weicht von der Wirklichkeit ab: die Zählung, von der Simulation verschoben."
+msgid "A price or date of yours, for this ticket or the national one, differs from the record. The simulation moves the count."
+msgstr "Ein Preis oder Zeitpunkt von dir, für diese Karte oder für die ganz Österreichs, weicht von der Wirklichkeit ab. Die Simulation passt die Zählung an."
 
 #: frontend/scripts/tickets.gd
 msgid "a range"
