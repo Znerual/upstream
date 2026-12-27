@@ -32,6 +32,10 @@ fn own_rules() -> StateTicketRules {
 
 /// Two states: the first with an old pass, the second without one.
 fn small() -> Passengers {
+    small_with(national())
+}
+
+fn small_with(national: Tickets) -> Passengers {
     let rows = vec![
         Row {
             state: 1,
@@ -52,8 +56,7 @@ fn small() -> Passengers {
             public: 0.1,
         },
     ];
-    let (rules, national) = (own_rules(), national());
-    let states = StateTickets::new(&rules, &national, 2024, rows).unwrap();
+    let states = StateTickets::new(&own_rules(), &national, 2024, rows).unwrap();
     small_country(some_rules(), Some(national), Some(states))
 }
 
@@ -88,12 +91,23 @@ fn public(r: &Report) -> f64 {
 
 #[test]
 fn the_base_year_holds_the_recorded_tickets() {
-    let p = small();
-    let r = play(&p, 4, &|_| Some(900.0), &recorded);
-    for m in [CAR, TRAIN, TRANSIT] {
+    // Where everybody who wants a ticket buys it at once, the holders stand still from 2024 on, and so does travel.
+    let mut at_once = national();
+    (at_once.rules.first.value, at_once.rules.join.value) = (1.0, 1.0);
+    let change = |p: &Passengers, m: usize| {
         let base: f64 = p.matrix.cells.iter().map(|c| c.trips[m]).sum::<f64>() * 91.0 / 1e6;
-        assert!((r[0].trips[m] / base - 1.0).abs() < 2e-3, "{m}: {r:?}");
+        let r = play(p, 4, &|_| Some(900.0), &recorded);
+        r.iter().map(|r| r.trips[m] / base - 1.0).collect::<Vec<_>>()
+    };
+    let (still, p) = (small_with(at_once), small());
+    for m in [CAR, TRAIN, TRANSIT] {
+        let x = change(&still, m);
+        assert!(x.iter().all(|x| x.abs() < 1e-3), "{m}: {x:?}");
     }
+    // With the slow build-up the tickets, and travel with them, still grow a little in 2025.
+    let (car, rail) = (change(&p, CAR), change(&p, TRAIN));
+    assert!(car.is_sorted_by(|a, b| a > b) && rail.is_sorted());
+    assert!(rail[0] > 0.0 && rail[3] < 5e-3, "{rail:?}");
     // Only cells with both ends in one state are marked.
     let marked: Vec<_> = p.matrix.cells.iter().map(|c| c.area).collect();
     assert_eq!(marked, [Some(0), Some(0), Some(0), None, None]);
@@ -114,7 +128,11 @@ fn nobody_counts_twice() {
             &alone.last().unwrap().state_tickets[k],
         );
         assert!(x.national > 0.0 && y.national == 0.0);
-        assert!((x.holders + x.national - wanted.max(x.national)).abs() < 1e-3 * wanted);
+        // The holders of the national ticket are spread evenly over those who may hold a ticket: of the ones who want the ticket of the state, this
+        // part has it already.
+        let part = x.national / (a.reached * a.people * adults);
+        assert!((x.holders - wanted * (1.0 - part)).abs() < 1e-3 * wanted);
+        assert!(x.holders + x.national <= a.reached * a.people * adults);
         assert!((y.holders - wanted).abs() < 1e-3 * wanted);
     }
     // A free national ticket that spreads over a state full of its own tickets: never more holders than adults.
@@ -313,7 +331,7 @@ fn bad_rules_are_refused() {
     };
     let on = "[state_tickets]\nenabled = true";
     assert!(bad("[state_tickets]\nenabled = false", on).contains("tickets.enabled"));
-    assert!(bad("spread = { value = 0.493", "spread = { value = 0.0").contains("spread"));
+    assert!(bad("spread = { value = 0.453", "spread = { value = 0.0").contains("spread"));
     let p = StateTickets::new(
         &own_rules(),
         &national(),

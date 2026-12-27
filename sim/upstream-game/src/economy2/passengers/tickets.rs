@@ -109,7 +109,7 @@ impl TicketRules {
     }
 
     /// Share of the adults of a category that holds a ticket at the full price `eur` in the long run.
-    fn wanted(&self, category: usize, eur: f64) -> f64 {
+    pub(super) fn wanted(&self, category: usize, eur: f64) -> f64 {
         // A free ticket is one of a euro: the logarithm needs a price.
         let most = self.reached(self.public.get());
         let u = norm_inv(self.holders.value[category] / most);
