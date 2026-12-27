@@ -1379,7 +1379,8 @@ class Country:
         if "districts" in s:
             # Always written: it takes seconds and follows two tables of the region.
             br.python("irrigation_districts.py", ROOT / s["districts"], ROOT / s["region_table"], out / "crops",
-                      self.dir / "population/zones.bin", units / "labels.bin", out / "unit_scale.csv")
+                      self.dir / "population/zones.bin", units / "labels.bin", out / "unit_scale.csv",
+                      *(["--bodies", ROOT / s["bodies"], "--body-map", ROOT / s["body_map"]] if "bodies" in s else []))
             districts = ["--irrigable", out / "unit_scale.csv"]
         if self.missing("irrigation/irrigation-units.csv"):
             self.outlet_discharge()

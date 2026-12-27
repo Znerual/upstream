@@ -27,6 +27,13 @@ coefficient = "dual"
 # see water_use.toml), against 33 % in the Marchfeld, so 0.07 is the national average.
 default_unit_scale = 0.07
 
+# Place of the irrigated land inside a district (pipeline/irrigation_districts.py): the share of a field is weighted by the
+# irrigation water of its groundwater body over the body's irrigable crops (irrigation_bodies.csv), plus this floor for water
+# from rivers and ponds. status: derived (10 % of the 54.5 Mm3 of 2022 came from surface water, Statistik Austria; over
+# the 267,000 ha of the class shares below that is 2 mm).
+[place]
+floor_mm = 2.0
+
 [rule]
 # Irrigate when the root-zone depletion reaches the allowable depletion p x TAW and refill to field
 # capacity (FAO-56 ch. 8); no irrigation in the late season.
