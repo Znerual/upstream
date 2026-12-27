@@ -4,7 +4,7 @@
     uv run -q --no-project python -I frontend/tools/economy_fixture.py PACKAGE OUT
 
 Copies the package PACKAGE to OUT under its own name (the scenarios go by it) and the region tables to OUT/regions (the model on
-in each), and writes the tables of the model (`economy/`, `transport/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
+in each), and writes the tables of the model (`economy/`, `transport/` with `transport/passengers/`) with invented numbers: all industries of `regions/common/explain.toml`, nine states, a quarterly
 record of made-up waves, invented firms. The real tables come with a country package and stay out of git; these exist so that the
 window can be checked with every package. Nothing here is a figure of a real economy.
 """
@@ -112,6 +112,15 @@ def transport(out: Path, units: list[int]) -> None:
     write("flows.csv", "layer,group,from,to,kt", [
         *(("road", group, f"N{a}", f"N{b}", 100) for group in (1, 4, 6, 10) for a, b in pairs), *(("rail", 0, f"N{a}", f"N{b}", 60) for a, b in pairs),
         ("road", 0, "X", "N0", 300), ("road", 0, "N0", "X", 300), ("water", 0, "N2", "N3", 200)])
+    # The travel of persons on the same roads and railways (docs/modules/economy.md, 5e); market_fixture.py switches it on. Every second line has a count.
+    (out / "passengers").mkdir()
+    write("passengers/links.csv", "link,mode,from,to,km,hours,own,heavy,kind,capacity,abroad,tunnel_km,main",
+        [(f"{mode}:{a}-{b}", mode, a, b, 100, 1.2, *((20000 + 5000 * k, 2000) if mode == "road" else (40, 30)), "count" if k % 2 == 0 else "rule",
+            80000 if mode == "road" else 145, int(b == "X"), 0, 1) for k, (mode, a, b) in enumerate(lines) if mode != "water"])
+    write("passengers/pairs.csv", "market,from,to,car,rail,transit,car_km,rail_km,transit_km",
+        [(market, f"N{a}", f"N{b}", 3000, 400, 300, 100, 100, 100) for market in ("work", "long") for a, b in pairs if a < b])
+    write("passengers/openings.csv", "link,from,to,km,hours,trains,capacity,tunnel_km,year,season,opens,source", [])
+    write("passengers/history.csv", "year,fuel,fare,trains", [(1950, 1, 1, 1), (2024, 1, 1, 1)])
 
 
 def main() -> int:

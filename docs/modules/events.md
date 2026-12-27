@@ -81,6 +81,13 @@ The link "Show on the map" leads to the line in the layer "Transport" (`views.md
 
 The page keeps the id of a story only. The id of a closure holds its figures (`closure:<cause>:<first day>:<days>:<closed links>:<cost>:<link>`, with `closure-on:` and `closure-end:` for a line that comes back), so a save has no new field, and an older build leaves the story out. When the package changes and has no such link any more, the story is missing on its page.
 
+## Travel of persons
+
+Both only with the coupling `passengers` (`actions/travel_news.rs`); nothing reads them back.
+
+- **Season report:** one line when closed, slow and broken lines cost the travellers at least 3 million hours in a season, with the main cause and the line with the largest loss. In a campaign from 2023 with seed 1 this happens in 3 of 60 seasons (winters 2024, 2033 and 2037); a usual winter costs 1 to 3 million hours.
+- **Newspaper:** a story of weight 2 when a line of `transport/passengers/openings.csv` opens (id `opening:<work>`). Lines of one work share the story. It gives length and time, and no number of passengers. Works of the player have none yet.
+
 ## Newspaper
 
 After a season with news a folded paper lies at the lower left of the map (hidden while a build tool is open); a click opens the front page, the cross

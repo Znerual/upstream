@@ -111,9 +111,9 @@ impl Campaign {
     pub fn news_headline(&self, id: &str) -> Option<String> {
         match self.cfg.world_events.get(id) {
             Some(e) => Some(e.headline.clone()),
-            None => {
-                (self.news_item(id).map(|(_, s)| s.headline)).or_else(|| self.closure_headline(id))
-            }
+            None => (self.news_item(id).map(|(_, s)| s.headline))
+                .or_else(|| self.closure_headline(id))
+                .or_else(|| self.opening_headline(id)),
         }
     }
 
@@ -153,7 +153,9 @@ impl Campaign {
             let last = self.last().map(|o| o.report.start);
             let latest =
                 last.is_some_and(|d| (d.season_year(), d.season()) == (page.year, page.season));
-            return self.closure_story(id, page, latest);
+            return self
+                .closure_story(id, page, latest)
+                .or_else(|| self.opening_story(id, page, latest));
         };
         let tree = &game.knowledge.tree;
         let name = |n: &str| tree.node(n).map_or(n.to_string(), |x| x.name.clone());

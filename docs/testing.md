@@ -62,8 +62,7 @@ Tests of determinism, saves, the water balance, licences, the language and publi
 | `austria` from 2023 | 22 and 6 | the years in which the economic model acts on the game, from spring 2028, with the transport links |
 
 The resumed run must equal the uninterrupted one, and both must equal the runs of main byte by byte. Main is the merge base of the
-branch with `main`; its program and its runs are made once per commit, package and length and kept in `~/.cache/upstream-gate`
-(`UPSTREAM_GATE_CACHE`) for all worktrees, the last five commits.
+branch with `main`; its program and its runs are made once for all worktrees ("The cache of main" below).
 
 The third campaign starts in 2023 because the game takes no later start than the last year of the record. The save lies before the
 autumn of 2028, which has the first closures of transport links with this seed. `save_check` counts what the simulated economy did after
@@ -79,6 +78,29 @@ of the weather or of the draws leaves the campaign without a closure, choose oth
 
 `--start` takes the years of the record of the package (1950 to 2023); the script refuses others at once. The simulated economy begins
 in spring 2028, so 16 seasons from 2023 meet nothing of it, and 28 are the least with two winters.
+
+### The cache of main
+
+`~/.cache/upstream-gate/v2` (`UPSTREAM_GATE_CACHE`) holds the program and the campaigns of main for all worktrees. The summary of a gate
+says for each "kept", "made" or "played", and how long it waited for another gate; `scripts/gate.sh status` lists the builds.
+
+| Entry | Made again when one of these differs |
+|---|---|
+| Program and regions | commit of main, compiler, linker, C library, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
+| Campaign | the program, names and contents of the files of the package (without its `cache/`), start, seasons, variables such as `UPSTREAM_ECONOMY=off` |
+
+- File times do not count, contents do: a copy of a package gives the same key, a new export with other contents does not. The seed
+  is part of the program. `--with` has no campaign of main.
+- An entry is made in `tmp/` and moved into place when it is complete; its checksums are compared at every use, and a damaged one is
+  made again. When the package changes during a run, the run fails and nothing is kept.
+- Two gates that need the same build or campaign make it once: the second waits. A build in use is not removed.
+- Variables `UPSTREAM_*` of the calling shell do not reach the campaigns.
+- After each run what was not used for 7 days goes, then the longest unused beyond 12 builds or 8 GB (`UPSTREAM_GATE_CACHE_GB`), the
+  cargo folder included.
+
+`scripts/gate.sh warm`, run in main after a merge, builds the head of main and plays its three campaigns, with `--economy off`,
+`--start` or `--seasons` those too. Without it the first gate on the new main does the same and the others wait for it. It uses the
+package of the worktree it runs in. A branch with a package of its own content needs its own runs of main all the same.
 
 What the results prove:
 
@@ -150,6 +172,8 @@ the cache. The run with 1 thread met the higher load, 25 to 48 against 10 to 28:
 | all of the merge tier | 431 s | not measured; about 16 minutes without the campaign from 2023 |
 
 The whole merge tier took 1406 s right after a merge of a new main (load about 20), 977 s of it the identity.
+With main kept by `warm` or by another gate it took 1138 s after a merge that changed the library, 386 s of it the identity, and 561 s
+with nothing to compile (2026-12-26, load 13 to 19; the slow tier had grown to 191 to 208 s by then).
 
 Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
 package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
