@@ -26,6 +26,9 @@ model result was compared with a record (commit e080d1f), section 11 before the 
   over 15 and 30 days brings 1998/99 into place when that winter is left out (155 against 138 unit days), but only 2 of 7 held-out great winters are within a factor
   of 2. **Failed**; the model stays off. On an independent Swiss record with measured snow the law is no better than the three-day sum of new snow (section 17). A last refit is frozen and waits for a record not seen before (section 18). Since 2026-12-25 the danger level is on by default for display and the release law off (section 19). Closures of the Arlberg railway come with the right frequency, which was set, but not on better dates than with the snow rule (section 15).
 
+- **Danger level on winters never seen** (sections 24 to 26): the same level on 55 % (January to April 2024) and 58 % (2024/25) of the region days. Level 3 is too frequent, and a refit on Tyrol did not cure it.
+  Snowfalls of 5 to 20 mm in three days raise the level too often in every state; elevation bands, weather nodes and the border are not the cause.
+
 ## 1. Test protocol, fixed before the comparison
 
 **Records**
@@ -685,7 +688,7 @@ The rule of section 16 for the record (recorded number over the rate of the deca
 
 ## 18. Last refit, frozen before its test
 
-**State.** Fitted and frozen; **not tested**. No file of the cadastre of the canton of Bern was in a working copy of this project when law, predictions, criteria and script were committed (its server did not answer). This section replaces addition S3 of section 16.
+**State.** Fitted and frozen; **not tested**. No file of the cadastre of the canton of Bern was in a working copy of this project when law, predictions, criteria and script were committed (its server did not answer, last tried on 2026-12-27). This section replaces addition S3 of section 16.
 
 **Refit.** The snowfall part of the law with one more feature, the local return period of the three-day sum (`t3`), fitted on the 50 Austrian development winters of section 11. One variant, no choice among several.
 
@@ -1359,3 +1362,133 @@ Frozen in `docs/research/avalanche-2025/laws.json` (SHA-256 `8606e0c344f0574473c
 | Vorarlberg | 1,297 | 58.1 % | 24; 16 % | 0.6; 0.3 % |
 
 **Decision.** By the protocol no law changes. The winter 2024/25 is spent as a test. The excess of level 3 is a known limit; a correction fitted on Tyrol alone did not work, and the ratings of the other services are kept out of a fit by their licence. The snowfall of the next day is the only lead for level 4. It would need a test on the winter 2025/26 with a protocol of its own, and an answer to where the game takes the next day from at the end of a season.
+
+## 26. Level 3 too frequent: which input drives it (diagnosis on spent winters, nothing fitted)
+
+Status: 2026-12-27. Data: November 2021 to April 2025, November to April, 71,372 region days with a rating, all of them spent (sections 20 to 25). Present law, weather of section 25. The ratings of the services besides Tyrol are used to look, not to fit. The winter 2025/26 was not opened. The elevation ranges and aspects come from the full bulletins of all seven services (`static.avalanche.report/eaws_bulletins/<date>/<date>-<state>.json`, offline only); they were found for every region day, with the same highest level as in the rating files.
+
+**Finding.** Small and moderate snowfalls drive it, in all states alike. About 10 mm of new snow are enough to lift a usual day at level 2 to level 3. In Tyrol these false days are partly balanced by days at level 3 without new snow, which the model misses; outside Tyrol there are few such days, so the same error shows as an excess. Neither the elevation, nor the aspect, nor the weather nodes, nor the border explain it. Drift adds to it in Upper and Lower Austria and Styria.
+
+### False and missed days
+
+"False": model 3 or 4, bulletin 1 or 2. "Missed": the reverse. The excess is their difference. Shares of all region days; the last column is the share of the days at level 2 to which the model gives 3 or 4.
+
+| | Region days | Model 3 or 4 | Bulletin 3 or 4 | False | Missed | Bulletin 2, model 3 or 4 |
+|---|---|---|---|---|---|---|
+| Tyrol | 21,600 | 34.7 % | 27.3 % | 16.5 % | 9.1 % | 28.7 % |
+| Vorarlberg | 4,782 | 34.1 % | 31.3 % | 13.1 % | 10.4 % | 23.7 % |
+| Salzburg | 11,442 | 33.1 % | 16.7 % | 19.6 % | 3.2 % | 31.9 % |
+| Carinthia | 14,399 | 22.2 % | 14.2 % | 12.2 % | 4.2 % | 23.4 % |
+| Styria | 12,829 | 17.6 % | 9.0 % | 10.2 % | 1.6 % | 21.4 % |
+| Upper Austria | 4,229 | 30.5 % | 12.8 % | 19.2 % | 1.6 % | 32.9 % |
+| Lower Austria | 2,091 | 16.8 % | 8.1 % | 10.4 % | 1.7 % | 26.7 % |
+| All besides Tyrol | 49,772 | 25.1 % | 14.7 % | 14.0 % | 3.6 % | 26.2 % |
+
+- **There are not more false days outside Tyrol but fewer** (14.0 against 16.5 %; difference -4.2 to -1.1 points in 90 % of 2,000 samples of five-day blocks). What differs is the missed days (3.6 against 9.1 %; -7.5 to -3.6 points). It holds in each of the four winters.
+- The limits of the law were set so that false and missed days balance in Tyrol, 12.8 % each in 2006 to 2020. Where a region has few missed days, the same limits must give an excess. This is why limits and weights fitted on Tyrol do not remove it.
+- In Tyrol 90 % of the missed days have less than 5 mm of new snow in three days. Their first problem in the bulletin is an old weak layer (38 %) or wet snow (36 %); 52 % of the missed days fall in March and April.
+
+### Inputs
+
+Bulletin 2 and model 3 (9,276 region days) against 2 in both (19,915). Means; in brackets the days with 3 in both. The contribution is the difference of the score of the law between the first two groups; the limit between 2 and 3 lies 0.90 above the median of the days with 2 in both.
+
+| State | New snow in 3 days, mm | Drifted snow in 3 days, mm | Air temperature, °C | Its change in 3 days, K | Weak-layer measure (log) |
+|---|---|---|---|---|---|
+| Tyrol | 11.7; 1.8 (17.3) | 1.3; 0.5 (2.1) | -3.6; -0.7 (-3.7) | -1.5; 0.8 (-0.7) | -1.12; -1.27 (-0.99) |
+| Vorarlberg | 13.5; 2.6 (21.9) | 1.5; 0.6 (1.4) | -1.5; 0.5 (-2.8) | -0.6; 0.9 (-1.6) | -1.87; -1.83 (-1.59) |
+| Salzburg | 11.7; 2.2 (18.7) | 1.8; 0.6 (4.2) | -3.2; -0.2 (-3.6) | -1.4; 0.8 (-0.6) | -1.17; -1.45 (-1.13) |
+| Carinthia | 13.4; 2.4 (19.8) | 1.6; 0.3 (2.6) | -3.0; -0.3 (-3.5) | -1.5; 0.7 (-0.7) | -1.03; -1.32 (-1.00) |
+| Styria | 12.8; 3.2 (21.0) | 5.3; 1.5 (10.6) | -2.4; -0.6 (-2.7) | -1.0; 0.3 (-0.4) | -1.49; -1.74 (-1.43) |
+| Upper Austria | 12.4; 3.4 (23.8) | 5.5; 1.4 (13.1) | -1.9; 0.4 (-2.0) | -0.9; 0.6 (-0.3) | -2.04; -2.29 (-1.99) |
+| Lower Austria | 16.3; 6.7 (26.3) | 21.8; 7.7 (31.8) | -1.6; -1.2 (-2.2) | 0.4; -0.7 (-0.9) | -2.19; -2.65 (-2.43) |
+
+| Contribution to the score | New snow | Drift | Stability | Weak layer | Warmth and wetness | Depth | All |
+|---|---|---|---|---|---|---|---|
+| Tyrol | 1.53 | 0.13 | 0.16 | 0.09 | 0.00 | -0.18 | 1.75 |
+| Vorarlberg | 1.62 | 0.14 | 0.24 | -0.03 | 0.08 | -0.17 | 1.90 |
+| Salzburg | 1.44 | 0.19 | 0.14 | 0.17 | 0.03 | -0.18 | 1.79 |
+| Carinthia | 1.48 | 0.17 | 0.18 | 0.17 | 0.06 | -0.24 | 1.84 |
+| Styria | 1.35 | 0.33 | 0.14 | 0.15 | 0.07 | -0.26 | 1.80 |
+| Upper Austria | 1.33 | 0.41 | 0.13 | 0.15 | 0.08 | -0.18 | 1.94 |
+| Lower Austria (139 days) | 0.93 | 0.67 | 0.22 | 0.27 | 0.14 | -0.12 | 2.14 |
+
+| Month, all states | New snow in 3 days, mm | Drifted snow, mm | Air temperature, °C | Weak-layer measure | Share of new snow in the difference of the score | Days |
+|---|---|---|---|---|---|---|
+| November | 15.8; 6.1 | 4.2; 2.8 | -6.2; -5.9 | -2.15; -2.36 | 0.91 of 1.64 | 93 |
+| December | 14.5; 2.7 | 3.3; 1.1 | -3.5; -1.8 | -0.93; -1.03 | 1.66 of 1.90 | 1,990 |
+| January | 11.4; 2.2 | 2.9; 1.0 | -4.1; -3.8 | -1.07; -1.12 | 1.37 of 1.81 | 2,517 |
+| February | 10.8; 1.9 | 3.1; 0.6 | -3.4; -1.1 | -0.96; -1.06 | 1.34 of 1.65 | 1,524 |
+| March | 11.6; 2.4 | 1.6; 0.5 | -1.1; 1.4 | -1.38; -1.67 | 1.46 of 1.76 | 1,410 |
+| April | 13.0; 2.5 | 1.4; 0.5 | -1.7; 2.8 | -2.17; -2.32 | 1.56 of 1.84 | 1,742 |
+
+- **New snow makes 81 % of the difference**, in every month from December on at least three quarters. Two groups that are split by the score always differ most in the feature with the largest weights, so this alone proves little. The next table does not have this fault: it compares model and bulletin at the same snowfall.
+- The days are colder and follow a cooling. That belongs to the snowfall: the right days at level 3 are as cold. The law does not read the air temperature.
+- The weak-layer measure hardly differs. It does not drive the excess.
+
+| New snow in 3 days, mm | below 1 | 1 to 5 | 5 to 10 | 10 to 20 | 20 to 40 | above 40 |
+|---|---|---|---|---|---|---|
+| Level 3 or 4, Tyrol since 2021: model; bulletin | 2; 13 % | 23; 22 % | **62; 25 %** | **91; 45 %** | 99; 71 % | 100; 98 % |
+| Salzburg | 1; 5 % | 20; 8 % | **58; 17 %** | **88; 31 %** | 98; 62 % | 100; 95 % |
+| Carinthia | 1; 4 % | 18; 11 % | **49; 22 %** | **77; 37 %** | 94; 54 % | 97; 87 % |
+| Styria | 1; 1 % | 11; 4 % | **39; 13 %** | **66; 24 %** | 91; 55 % | 98; 91 % |
+| Upper Austria | 1; 1 % | 14; 5 % | **52; 6 %** | **78; 28 %** | 99; 54 % | 100; 90 % |
+| Tyrol, winters 2006 to 2020 (fitted) | 6; 25 % | 37; 39 % | 77; 52 % | 94; 70 % | 99; 88 % | 100; 97 % |
+
+- **64 % of the region days with bulletin 2 and model 3 have 5 to 20 mm in three days**, 17 % more, 19 % less. In the model the step from 2 to 3 is nearly complete between 5 and 20 mm; the bulletins reach the same share only above 40 mm. A snowfall of 5 mm on one day adds 0.63 to the score, 10 mm add 0.94, and 0.90 are needed. The roots of the snowfall, three days and each day, make the first millimetres count most.
+- **The bulletins of Tyrol themselves give level 3 less often at the same snowfall than in the winters of the fit**: at 5 to 10 mm 25 instead of 52 %. Whether practice, snow or both changed cannot be told from these data. It explains why the excess was also there in Tyrol (7.4 points).
+- At the same score the other services give level 3 less often than Tyrol: if their days were rated as in Tyrol, 16 to 26 % of them would be at level 3 or 4 against 8 to 17 % in the bulletins (Vorarlberg the other way round, 27 against 31 %). This is **not a jump at the state border**: neighbouring regions on both sides have nearly the same shares in the bulletins (Tyrol and Salzburg 23 and 20 %, 15 pairs; Salzburg and Upper Austria 11 and 14 %; Salzburg and Carinthia 24 and 24 %). In Tyrol itself the bulletins fall from west to east, 31, 29 and 22 %, and the model gives 36, 36 and 32 %. So it looks like a difference of the snow climate, with old weak layers in the inner Alps, and not like habits of single services.
+- Drift: on days with 2 in both the western and southern states have 0.3 to 0.6 mm in three days, Styria 1.5, Upper Austria 1.4, Lower Austria 7.7. It adds 0.3 to 0.7 to the score on the false days there, against 0.13 in Tyrol. This is the cause that section 22 found for level 4; for level 3 it is the smaller part.
+
+### Elevation bands and aspects
+
+The level of the model is one value over the release terrain of a region above 1,000 m, all bands and aspects weighted by area. The bulletins give a height above which the highest level holds. "Treeline" is taken as 1,800 m (an assumption; it is the most frequent entry, so the medians depend on it).
+
+| | Bulletin 2, model 3: Tyrol; others | Bulletin 2, model 2 | Bulletin 3, model 3 |
+|---|---|---|---|
+| Bulletin gives a lower bound | 74; 79 % | 57; 70 % | 87; 94 % |
+| Median of the bound | 2,000; 1,800 m | 2,200; 1,800 m | 1,800; 1,800 m |
+| Release terrain above the bound | 58; 43 % | 63; 47 % | 54; 34 % |
+| Band named by the model lies below the bound | 31; 48 % | 28; 44 % | 41; 58 % |
+| Aspect named by the model is listed; share expected for a random aspect | 74; 76 % (71; 75 %) | 74; 75 % (71; 73 %) | 82; 78 % (81; 78 %) |
+
+- Outside Tyrol more than half of the terrain from which the level is taken lies below the range of the bulletin. But that is so on right days as well, and on days at level 3 in both even more. It does not tell false from right days.
+- **Taking only the terrain above the bound makes it worse.** The present law on the cells above the bound of the day gives level 3 or 4 on 36.6 % instead of 28.0 % of the region days (bulletins 18.5 %), and on 42 instead of 27 % of the days at level 2; the same level falls from 56.3 to 51.8 %. More snow and wind lie higher up. The law was fitted on whole regions, so this says only that the bands below the bound do not cause the excess; they hide a part of it.
+- The aspect says nothing: the named aspect is listed about as often as a random one.
+
+### Weather nodes and border
+
+By region (140), rank correlation with the excess; in brackets within states.
+
+| | Excess | Bulletin 2, model 3 or 4 |
+|---|---|---|
+| Distance of the units to the nearest node of ERA5-Land (6 to 10 km) | 0.06 (0.09) | 0.08 (0.08) |
+| Nodes within 30 km | 0.06 (0.02) | 0.10 (0.07) |
+| Distance to the border of the country | 0.30 (0.18) | 0.01 (0.09) |
+| Mean new snow of the model | 0.48 (0.60) | 0.68 (0.65) |
+| Mean drift feature of the model | 0.35 (0.39) | 0.32 (0.43) |
+
+- **Nodes: no.** The nodes lie on a regular grid, so their density hardly differs, and neither measure follows the excess (90 % of the samples of regions between -0.10 and 0.22).
+- **Border: no, rather the reverse.** The excess is smaller near the border (6.9 points in the quarter of the regions nearest to it, 12.1 in the farthest), because the bulletins give level 3 there more often (22 against 12 %); the false days at level 2 are the same (27 and 26 %).
+- Precipitation and temperature come from the grid of SPARTACUS and not from the nodes. The density of its stations was not checked, and an error of the snowfall in single regions cannot be excluded here: section 22 has too few stations for it.
+
+### What this does not show
+
+- All of it is description after the fact on winters that were looked at before. The shares by snowfall mix causes: at the same snowfall the days differ in drift, layers and season.
+- Region days are not independent; one snowfall counts in many regions. The 90 % ranges use blocks of five days for that.
+- The snowfall is that of the model. A bulletin is a forecast from the evening before and rates what was expected.
+
+### Proposals for the winter 2025/26
+
+Winter 2025/26 stays the unseen test. Each proposal needs its own frozen protocol before any rating of it is downloaded, and one download serves all. The winter can be used once: if two proposals go to the test, both are frozen before. Tyrol until April 2025 is spent and may enter a fit (CC BY 4.0).
+
+1. **A law for level 3 in which small snowfalls count less and level 3 without new snow has terms of its own**, fitted on Tyrol only. The false days fall only if the missed days fall with them, or the limits balance the one with the other again.
+   - *Evidence needed first*, Tyrol with winters left out, 2021/22 to 2024/25: at least 1 point more of the same level, missed days with less than 5 mm at least a fifth fewer, false days at 5 to 20 mm at least a fifth fewer. Without all three there is no test. Limits set on the newest winters alone removed the excess in Tyrol but cost 2 points of the same level (A1 in section 25), so moving limits is not enough.
+   - *Protocol sketch:* few variants, named beforehand: a snowfall term that starts above a threshold instead of the roots; wetting and weak layer as terms that count only on days without new snow; weights from 2006 on. Test with A1 to A5 of section 25 on all states, and A1 also outside Tyrol alone.
+2. **Ask the other six services for permission to use their ratings for a fit** (decision and letter of the owner; nothing was sent). The snow climate of the inner Alps does not hold what is needed for the northern rim.
+   - *Evidence needed first:* the written permission with its terms for a shipped law. Then, with states left out in turn, a common law with the drift of section 22 bounded has to beat the present law in every state left out.
+   - *Protocol sketch:* fit on all states to April 2025, no term by state; the same criteria A1 to A5, and the distance of the share at level 3 or 4 smaller in each state with 1,000 region days.
+3. **Show the uncertainty instead of changing the law:** a day whose score lies within 0.5 of the limit between 2 and 3 is shown as "2 to 3". On the spent winters in Tyrol these are 22 % of the days; they hold 38 % of the false and 36 % of the missed days, and the bulletin has 2 or 3 on 91 % of them. Outside Tyrol: 15 % of the days, 38 and 31 %, 82 %.
+   - *Evidence needed first:* that players read the double level rightly in the panel and on the map; the width is set on Tyrol only.
+   - *Protocol sketch:* pass if on the winter 2025/26, all states, the marked days are at most a quarter, hold at least a third of the false days, and the bulletin has 2 or 3 on at least 80 % of them. It takes no excess away and may go with 1 or 2.
+
+Recommended order: 3 and 1 side by side, 2 only if the evidence for 1 is missing.
