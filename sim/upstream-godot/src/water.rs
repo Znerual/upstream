@@ -1157,10 +1157,12 @@ impl WaterModel {
             water.sources[s].capacity_m3d = cap;
             water.sources[s].available_m3d = cap;
         }
+        // The minimum-flow law keeps a share of this mean in the river.
+        for (s, q) in self.river_source.iter().zip(mean_outflow_m3s) {
+            water.sources[*s].mean_flow_m3d = q * 86_400.0;
+        }
         let present: Vec<usize> = self.built_reservoirs.clone();
         for u in 0..units {
-            // The minimum-flow law keeps a share of this mean in the river.
-            water.sources[self.river_source[u]].mean_flow_m3d = mean_outflow_m3s[u] * 86_400.0;
             let wells = infra.wells_m3d.get(u).copied().unwrap_or(0.0);
             water.sources[self.aquifer_source[u]].capacity_m3d = self.baseline_well_m3d[u] + wells;
             if let Some(s) = self.reservoir_source[u] {
