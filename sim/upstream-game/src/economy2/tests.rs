@@ -179,6 +179,19 @@ pub(crate) fn config(change: impl Fn(&mut Rules)) -> Config {
     let e = cfg.economy2.as_mut().expect("economy2.toml");
     // The tests of the cycle compare with the GDP series; the default trend has a test of its own.
     e.rules.trend_source.value = TrendSource::GdpSeries;
+    // The tests start from the solver without the firm network and its tables and turn on what they test; the default
+    // has a test of its own (`the_default_is_the_measured_configuration`).
+    let (c, k) = (&mut e.rules.chains, &mut e.rules.shocks);
+    for switch in [
+        &mut c.enabled,
+        &mut c.share_by_link,
+        &mut c.slow_links,
+        &mut c.capacity_bound,
+        &mut k.critical_by_rating,
+        &mut k.stock_by_materials,
+    ] {
+        switch.value = false;
+    }
     change(&mut e.rules);
     e.country.enabled = true;
     let model = Model::new(&e.rules, &e.country, tables()).expect("model");
@@ -733,21 +746,19 @@ fn the_default_is_the_measured_configuration() {
         &c.transport,
     ];
     assert!(on.iter().all(|s| s.get()));
-    let off = [
+    // The firm network with its four rules, and the two tables of the solver (validation entry 2026-12-25-09).
+    let network = [
         &r.chains.enabled,
         &r.chains.slow_links,
         &r.chains.share_by_link,
-        &r.foreign.events,
-        &r.shocks.stock_by_product,
         &r.chains.capacity_bound,
         &r.shocks.stock_by_materials,
         &r.shocks.critical_by_rating,
     ];
     let country = &cfg.economy2.as_ref().expect("economy2.toml").country;
-    assert!(
-        !country.firm_network,
-        "the preset of the firm network is off"
-    );
+    assert!(country.firm_network, "the preset of the firm network is on");
+    assert!(network.iter().all(|s| s.get()));
+    let off = [&r.foreign.events, &r.shocks.stock_by_product];
     assert!(off.iter().all(|s| !s.get()));
     assert!(!cfg.market.as_ref().expect("market.toml").country.enabled);
     assert!(cfg.news.is_none());
@@ -998,17 +1009,27 @@ fn tables_without_a_source_are_refused() {
     );
     assert!(rules::parse(&bad, &region).is_err());
     assert_eq!(rules::parse("", "").expect("absent"), None);
-    // The firm network is off, and one switch of the region turns its four rules on.
+    // One switch of the region turns the four rules of the firm network on; without it they are off.
     let c = &rules.chains;
-    assert!(!c.enabled.get() && !c.share_by_link.get() && !c.slow_links.get());
-    assert!(!c.capacity_bound.get() && !rules.shocks.stock_by_product.get());
-    let on = region.replacen("firm_network = false", "firm_network = true", 1);
-    assert_ne!(on, region);
-    let (with, country) = rules::parse(&common, &on).expect("valid").expect("present");
-    let c = &with.chains;
-    assert!(country.firm_network && c.enabled.get() && c.share_by_link.get() && c.slow_links.get());
-    assert!(c.capacity_bound.get() && !with.shocks.stock_by_product.get());
-    assert!(!with.shocks.stock_by_materials.get() && !with.shocks.critical_by_rating.get());
+    assert!(
+        c.enabled.get() && c.share_by_link.get() && c.slow_links.get() && c.capacity_bound.get()
+    );
+    assert!(!rules.shocks.stock_by_product.get());
+    let off = region.replacen("firm_network = true", "firm_network = false", 1);
+    assert_ne!(off, region);
+    let (without, country) = rules::parse(&common, &off)
+        .expect("valid")
+        .expect("present");
+    let c = &without.chains;
+    assert!(!country.firm_network);
+    assert!(
+        !c.enabled.get()
+            && !c.share_by_link.get()
+            && !c.slow_links.get()
+            && !c.capacity_bound.get()
+    );
+    // The rules of the solver are no part of the switch.
+    assert!(without.shocks.stock_by_materials.get() && without.shocks.critical_by_rating.get());
 }
 
 #[test]
