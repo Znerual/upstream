@@ -532,6 +532,10 @@ There is no open estimate for water policy in a national vote. The upper bound i
 
 **Positions of the parties** (`positions.toml`) are derived: a party wants what the interest groups that vote for it want. The shares come from the election of 2024 and from the elections to the chambers. The table quotes no programme and states no party's opinion on a law.
 
+**Time.** 0.3 ms for each season in the debug build, elections included (240,000 seasons in 73 s).
+
+**Losing office** (six campaigns to 2100, three passive and three steady, validation 2026-12-27-19-voter): the player's party loses the lead in 60 percent of the elections, against 24 percent with today's draw, and spends 51 percent of the seasons in opposition, against 13 percent. The score of 2100 moves by +0.1 to -2.8 points. No score, grade or target was changed.
+
 ### 16.1 Decisions
 
 | Decision | Reason |
