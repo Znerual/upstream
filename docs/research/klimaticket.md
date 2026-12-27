@@ -958,3 +958,59 @@ By the unchanged rule of 15.3 with the record of all railways: **`E` = 0.525** [
 
 The fit of 16.2 to the eight spent cuts gives `S` 0.551, **`K` 1.643**, `join` 0.401 (error 0.13; 0.23 with a case left out). This `K` contradicts the record: in Tyrol public transport would reach 16 % of the adults and in Vorarlberg 21 %, where 19 and 24 % held a ticket at the end of 2024. The response needs `R < M`, so the form cannot be computed there.
 Change: `K` keeps the 2.489 of section 15.6, which was fitted together with the counts of the states; `S` and `join` are fitted to the eight cuts. One constant fewer, and the same reach in both laws of the game. No other value of `K` was tried.
+
+### 16.7 Freeze: results on known data and predictions for the unseen cases (no unseen outcome has been read)
+
+**Known data.** Constants: response of the states `S` 0.601, `join` 0.260, `K` 2.489; of the nation 2.99 and 0.427; `E` 0.525; `c` 0.895 and 1.057; part without a gain on long travel 0.165.
+
+| | Result | |
+|---|---|---|
+| Fit to the eight spent cuts | error in the logarithm 0.18; 0.23 with the case left out | no criterion |
+| R1 | 2025 against 2024 +1.8 %, record +0.9 % (spent) | passed |
+| R2 | section 16.5 | passed |
+| R3 | 2019 to 2023 +6.6 % [+3.5, +11.0], record +8.9; 2019 to 2024 +12.6 % [+9.9, +16.9], record +12.0 | passed |
+| R4 | national ticket +7.5 % of the railway (limit 8.0), new travel 21 % | passed |
+| R5 | 10 of 14 signs, 11 needed | **failed** |
+| R6, T2c and S8 | the effect must depend only on the time since the decision, not on the calendar | **failed as written** |
+| R6, others | T0, T1a to T1d, T2a, T2b, T2d, T2e; S3 to S7, S9 | passed |
+
+**T2c and S8 contradict the task of this round, which I overlooked in the protocol.** A ticket that follows its counts depends on the calendar, because the counts do. Two introductions before the record give the same curve; that part passes. The criteria were not rewritten: R6 counts as failed.
+S3 and S6 were adapted to the new model in the code of the test: S3 now starts from the old passes and runs to the count of 2015, S6 is bounded by the people whom public transport reaches. Their figures are therefore not the same test as in round 4.
+The spent case of Vorarlberg is weak: 5,375 and 18,281 hold only the full and the reduced price, while the state reported 41,195 state-wide passes for January to October 2014, and the source of the two figures was not found again.
+
+**Growth of the railway from 2015 to 2019, each cause alone:** people and jobs +3.5, trains +3.0, income +3.3, opened lines +0.4, fares -0.5, fuel price -1.0 %; model +8.7, record +9.5 %.
+
+**(a) Introductions and cuts of a quarter or more.** One case can be computed, five are needed: **open**.
+
+| Case | Prediction | |
+|---|---|---|
+| Berlin, pupils, free from 1 August 2019 | from 81,429 subscriptions to 176,900 on 1 May 2020 (nine months), 193,800 after twelve | range 88,500 to 241,900 at nine months; the upper end is the number of those reached |
+
+Marked: the count before holds two operators and no monthly cards (about 30,000) and no tickets for low incomes (about 64,000). Share of public transport 0.27, as for Berlin in 16.2; a free ticket is wanted by all who are reached.
+Dropped before the freeze: Paris region 2015 (price before the change missing; a single price for zones is no cut of a quarter for all); Brussels pupils 2021 (the only count is 16 days into the school year, against whole years; those entitled and the share of public transport missing); Strasbourg 2021 (the count before is only a lower bound of another definition; share of public transport missing); Porto, Lisbon, Hesse, Munich and Nuremberg pupils (no count before or no count after).
+
+(a0), spent: holders of the record over those of the model. Introductions of rounds 3 and 4: Linz 0.71, Innsbruck 1.41, Carinthia 1.49, Styria 0.54, Berlin 0.75: 5 of 5 within a factor of two; on the change 0.57, 2.01, 1.69, 0.35, 0.59: 3 of 5. These figures come from the law of round 4.
+
+**(b) Smaller changes of the price.** Three cases can be computed, five are needed: **open**.
+
+| Case | Real price | Prediction | Count that decides | Trend before |
+|---|---|---|---|---|
+| Switzerland, GA, December 2016 | +5.0 % | -2.25 % | end of 2017 | +1.7 % a year (2013 to 2015) |
+| Nuremberg, JahresAbo, January 2019 | +1.3 % | -0.5 % (mean of the year) | 2019, only comparable count | +0.8 % a year (2016 to 2018) |
+| Dresden, August 2018 | +0.4 % | -0.12 % | 2019 on the base of 2017 with the new definition, marked | +6.1 % a year (2015 to 2017) |
+
+Dropped: Basel, December 2023 (trend and level before touched by 2020 and 2021; reported only, prediction -0.4 % for 2024); Cologne 2019 (price change missing); Vienna 2026 (no open count found); Stuttgart 2019, BahnCard, Halbtax and other years of the GA (series missing or overlapping).
+Population, consumer prices and the shares of public transport of 0.13 (Switzerland, Nuremberg) and 0.20 (Basel) are entered from general knowledge, without a source. Two of the three predictions are smaller than any count can show. The set is therefore too weak to support the law even if it had five cases.
+
+**(c) Railway abroad.** Two windows remain, three countries are needed: **open**.
+
+| Window | People | Trains | Income | Real fare | Prediction |
+|---|---|---|---|---|---|
+| United Kingdom 2014 to 2019 | +3.0 | +6.4 | +7.0 | +4.4 | **+1.64 % a year** (people alone +0.60) |
+| North Macedonia 2009 to 2014 | +0.8 | -11.2 | +13.9 | +32.5 | **-1.90 % a year** (people alone +0.16) |
+
+(Causes: logarithms times 100.) Out: United Kingdom 2004 to 2009 (high-speed lines 2007 and 2009) and 2009 to 2014 (measure of the train-km changed in 2010); North Macedonia 2014 to 2019 and Turkey, all windows (trains jump by more than 25 %; high-speed lines in Turkey from general knowledge); Netherlands (trains missing 2012 to 2017); Japan, all windows (high-speed openings 2010, 2011, 2015 and 2016, closures of 2011, trains missing in 2004).
+
+**(d) Railway of Austria: 2026 against 2025 +0.9 %** (+0.7 without the Koralm line). People +0.31 % and income +0.4 % as from 2024 to 2025, my assumption; recorded prices of the tickets; fuel, other fares and train-km of 2025, because no figure for 2026 was used.
+
+Hashes (SHA-256, first 16) of the files in `data/logs/mobility/ticket5`, not in the repository: `response/law.py` 3003b369456928e7, `response/unseen.py` 29855325e25c763c, `panel/predict.py` b16f03ff6200a4b9, `cases/inputs.csv` c85197b0b580c35e, `cases/examined.csv` 435c99ab77940fd7.

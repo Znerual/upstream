@@ -770,7 +770,7 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
     assert_eq!(
         evidence[..3],
-        ["set for the game", "estimated", "from the literature"]
+        ["set for the game", "estimated", "estimated"]
     );
     // The national ticket is a cause only with its switch, and the page says that its effect is not proven.
     let mut on = rules;
