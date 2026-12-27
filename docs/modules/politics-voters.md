@@ -170,7 +170,7 @@ By the decision rule the coupling may **not** be on by default. Whether and how 
 
 - **The fit period itself holds little.** In the sample the model gains 0.08 points on the last result for the nation and 0.24 for the states. The effects of unemployment and inflation are zero.
 - **Asylum applications have the wrong sign** (-0.21). In the fit period the peaks of 1992 and 2002 fell together with a split and with the collapse of the FPÖ after governing. In 2015 to 2017 the effect was the other way round.
-- **Return to the mean pulled against real movements** in single elections: the FPÖ in 2024, the ÖVP under a new leader in 2017, the SPÖ in the states. Over all elections it helped (corrected in section 11).
+- **Return to the mean pulled against real movements** in single elections: the FPÖ in 2024, the ÖVP under a new leader in 2017, the SPÖ in the states. Over all elections from 2013 it helped (corrected in section 11).
 - **The four largest errors have causes outside the inputs:** Ibiza (2019), the pandemic (Vienna 2020), the change of leader (2017), the end of the camp's split in Carinthia (2013). NEOS did not exist in the fit period, so every first result of it counts as an error of all three rules.
 - **The range is too narrow** because elections after 2012 moved more than those before.
 
@@ -250,10 +250,10 @@ Mean error in points of the frozen model with one cause switched off:
 | without incumbency | 2.45 | 5.10 | 2.69 | 5.42 |
 | without the families abroad | 2.39 | 4.94 | 2.49 | 5.19 |
 
-(The states differ by 0.03 from section 8, because the check written for this table starts the families abroad in another half-year.)
+(The states differ by 0.03 from section 8 because of one election: the federal government of January 2020 counts for Burgenland, which voted 19 days later. The first model compares dates by month and still takes the government before it.)
 
 1. **The term for asylum applications lost the test.** Without it the frozen model beats the last result in both kinds of election. Its sign comes from two elections: 1994 (applications -1.5 in logarithms, third camp +5.9 points) and 2002 (+0.7, -16.9 points). In 2002 and 2019 the third camp governed and collapsed, whatever the applications did. An issue can only help a party that is not blamed for it, so the term needs the question who governs.
-2. **The pull to the mean was not the cause.** Without it the model is worse. This corrects section 8.1.
+2. **The pull to the mean was not the cause.** Without it the model is worse in both test columns. This corrects section 8.1.
 3. **The economy adds nothing** once incumbency is in: 0.01 to 0.04 points either way.
 4. **The national change in the states is far too small** (0.05). To 1985 the states did not follow the nation, from 1986 they do. The last result plus *half* of the national change *in points* has 3.33 against 3.98 points in 1986 to 2012, and 4.62 against 4.88 from 2013; with a pull of 0.2 to the mean of four elections 3.24 and 4.56. **This simple benchmark beats both the last result and the first model.**
 5. **The range:** the deviation of the last result, in units of `sqrt(p (1 - p))`, was 0.04 to 0.07 in the nation from 1950 to 1979, 0.10 in the 1980s and 1990s, and 0.14 to 0.21 since 2000. One value for all decades is too narrow today and too wide for 1970.
