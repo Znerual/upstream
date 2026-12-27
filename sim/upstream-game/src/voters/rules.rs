@@ -232,7 +232,7 @@ pub fn camp(name: &str) -> Result<usize, String> {
     CAMPS
         .iter()
         .position(|c| *c == name)
-        .ok_or(format!("politics: unknown camp {name}"))
+        .ok_or(format!("elections.csv: unknown camp {name}"))
 }
 
 fn date(text: &str) -> Result<(i32, u32), String> {
@@ -240,7 +240,7 @@ fn date(text: &str) -> Result<(i32, u32), String> {
     let mut next = || p.next().and_then(|x| x.parse::<i32>().ok());
     match (next(), next()) {
         (Some(y), Some(m)) if (1..=12).contains(&m) => Ok((y, m as u32)),
-        _ => Err(format!("politics: bad date {text}")),
+        _ => Err(format!("elections.csv: bad date {text}")),
     }
 }
 
@@ -251,7 +251,7 @@ fn shares(t: &Csv, row: usize) -> Result<Shares, String> {
     }
     let all: f64 = p.iter().sum();
     if !(95.0..105.0).contains(&all) {
-        return Err(format!("politics: shares of row {row} do not add up"));
+        return Err(format!("elections.csv: shares of row {row} do not add up"));
     }
     Ok(p.map(|v| v / all))
 }
@@ -269,7 +269,7 @@ pub fn parse(common: &str, region: &str, texts: &Texts) -> Result<Option<Voters>
         areas
             .iter()
             .position(|a| a.id == id)
-            .ok_or(format!("politics: unknown area {id}"))
+            .ok_or(format!("elections.csv: unknown area {id}"))
     };
     for p in &country.party {
         camp(&p.camp)?;
@@ -403,7 +403,7 @@ pub fn parse(common: &str, region: &str, texts: &Texts) -> Result<Option<Voters>
         lists,
     };
     if (0..v.areas.len()).any(|a| !v.governments.iter().any(|g| g.1 == a)) {
-        return Err("politics: an area without a government".into());
+        return Err("governments.csv: an area without a government".into());
     }
     Ok(Some(v))
 }
