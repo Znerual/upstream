@@ -70,6 +70,10 @@ impl Campaign {
         energy.cdd_normal_year = normals.cdd_year;
         if let Some(tables) = &self.cfg.energy {
             energy.heat_pump_gwh = self.state.energy.heat_pump_gwh(tables, report.year);
+            energy.cdd_season = a.cdd_sum;
+            let record = |y| normals.record_cdd(p, y);
+            energy.cooling_climate =
+                (self.state.energy).cooling_climate(tables, report.year, record);
         }
     }
 

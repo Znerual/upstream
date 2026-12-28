@@ -63,6 +63,8 @@ pub struct SeasonAnomaly {
     /// Degree days minus their reference, K d (summed over the days).
     pub hdd: f64,
     pub cdd: f64,
+    /// Cooling degree days of the season itself, K d.
+    pub cdd_sum: f64,
 }
 
 impl WeatherNormals {
@@ -143,6 +145,14 @@ impl WeatherNormals {
             })
     }
 
+    /// Weighted cooling degree days of a calendar year of the record, K d; `None` for a year that the record does not hold whole.
+    pub fn record_cdd(&self, p: &Package, year: i32) -> Option<f64> {
+        let from = p.dates.partition_point(|d| d.year < year);
+        let to = p.dates.partition_point(|d| d.year <= year);
+        (to - from >= 365).then_some(())?;
+        Some(self.obs.get(from..to)?.iter().map(|x| x.1).sum())
+    }
+
     /// The season of the package days `from..to` against its references (module documentation).
     pub fn season(&self, p: &Package, from: usize, to: usize) -> SeasonAnomaly {
         let to = to.min(p.dates.len());
@@ -166,6 +176,7 @@ impl WeatherNormals {
                 .unwrap_or((self.normal_hdd_day[s], self.normal_cdd_day[s]));
             out.hdd += h - rh;
             out.cdd += c - rc;
+            out.cdd_sum += c;
         }
         out.temp_k = t / (to - from) as f64 - self.normal_t[k];
         out

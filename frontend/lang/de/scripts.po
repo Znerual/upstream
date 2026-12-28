@@ -796,8 +796,12 @@ msgid "They pay no water tariff, and nearly all of the water returns to the rive
 msgstr "Sie zahlen keinen Wassertarif, und fast das ganze Wasser kehrt in den Fluss zurück. Die Mengen folgen der österreichischen Statistik."
 
 #: frontend/scripts/action_panels.gd
-msgid "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it."
-msgstr "Folgte dieses Wasser der Produktion und der Stromerzeugung, wiche es so ab: {1}. Die Statistik bestätigt diesen Zusammenhang nicht, daher verwendet ihn das Spiel nicht."
+msgid "%s: the water follows the generation from coal, oil and gas, %s against the last year of the record."
+msgstr "{1}: Das Wasser folgt der Erzeugung aus Kohle, Öl und Gas, {2} gegenüber dem letzten Jahr der Statistik."
+
+#: frontend/scripts/action_panels.gd
+msgid "%s: if the water followed output, it would differ by %s. The record does not bear this link out, so the game does not use it."
+msgstr "{1}: Folgte das Wasser der Produktion, wiche es um {2} ab. Die Statistik bestätigt diesen Zusammenhang nicht, daher verwendet ihn das Spiel nicht."
 
 #: frontend/scripts/action_panels.gd
 msgid "No season has been simulated yet. Press Next season."

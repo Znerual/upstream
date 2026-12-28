@@ -47,8 +47,9 @@ fn main() {
     let mut national = String::from(
         "year,season,industry_asked_mm3,industry_mm3,energy_asked_mm3,energy_mm3,river_mm3,wells_mm3,town_asked_mm3,town_mm3,farm_asked_mm3,farm_mm3,link_industry,link_energy,gdp_meur,ms\n",
     );
-    let mut units =
-        String::from("year,season,unit,asked_m3,got_m3,wells_m3,mean_m3s,low_m3s,head_m,river_max_c\n");
+    let mut units = String::from(
+        "year,season,unit,asked_m3,got_m3,wells_m3,mean_m3s,low_m3s,head_m,river_max_c\n",
+    );
     for s in 0..seasons {
         if s % 4 == 0 {
             for (id, level) in &laws {

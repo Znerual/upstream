@@ -2225,7 +2225,8 @@ fn own_water_of_the_works_follows_output_only_with_its_switch() {
         (works_factors(&cfg, &last), shadow)
     };
     let (off, shadow) = run(false);
-    assert_eq!(off, [1.0, 1.0]);
+    // The link of the power stations has a switch of its own, which is on.
+    assert_eq!(off, [1.0, shadow[1]]);
     assert!(
         shadow[0] != 1.0 && (0.5..1.5).contains(&shadow[0]),
         "{shadow:?}"
