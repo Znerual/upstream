@@ -1936,7 +1936,7 @@ By payer, in 60 Japanese steps: school passes -0.47 [-0.64, -0.32], work passes 
 
 - The national ticket and those of the nine states come as laws with their recorded prices.
 - **A ticket cannot be passed before its record begins:** nobody has counted its holders, and the test of such starts failed (18.5, 19.9).
-- The national ticket now uses the tested spread for cuts, 0.601, instead of 2.99. At 30 % below the recorded price it had about a tenth more holders and has about twice as many now. **No national ticket was among the tested cases.**
+- The national ticket now uses the tested spread for cuts, 0.601, instead of 2.99. At 30 % below the recorded price it had about a fifth more holders in the long run; now it has 2.3 times as many. **No national ticket was among the tested cases.**
 - Fares lost and compensation are not shown: both need the travel.
 - **No purse pays anything.** The laws have sides (households and environmentalists like a cheap ticket), so a cheap ticket brings approval and costs only political capital. This was so in the switched-off model too; now it is in every game. It is the owner's decision whether it may stay.
 

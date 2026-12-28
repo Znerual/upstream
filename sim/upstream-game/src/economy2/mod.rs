@@ -168,7 +168,11 @@ impl<'a> TicketModel<'a> {
         match def.kind {
             PolicyKind::NationalTicket => Some(&self.tickets.record),
             PolicyKind::StateTicket => {
-                let area = self.states?.areas.iter().find(|a| Some(a.state) == def.state);
+                let area = self
+                    .states?
+                    .areas
+                    .iter()
+                    .find(|a| Some(a.state) == def.state);
                 area.map(|a| a.record.as_slice())
             }
             _ => None,
@@ -563,7 +567,8 @@ impl Economy2 {
             }
         }
         if let Some(rules) = &self.holders {
-            model.holders = HoldersOnly::load(&links, rules).map_err(|e| format!("transport: {e}"))?;
+            model.holders =
+                HoldersOnly::load(&links, rules).map_err(|e| format!("transport: {e}"))?;
         }
         self.model = Some(Arc::new(model));
         Ok(missing)

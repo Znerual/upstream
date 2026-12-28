@@ -1259,7 +1259,11 @@ impl Config {
         };
         let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
         if rules.is_some_and(|r| r.tickets.enabled) {
-            self.policies.append(&mut self.held_back);
+            let national = |p: &PolicyDef| p.kind == PolicyKind::NationalTicket;
+            let held = std::mem::take(&mut self.held_back);
+            let (offered, rest): (Vec<_>, Vec<_>) = held.into_iter().partition(national);
+            self.policies.extend(offered);
+            self.held_back = rest;
         }
         Ok(self)
     }
@@ -1281,6 +1285,7 @@ impl Config {
         }
         let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
         let on = rules.is_some_and(|r| r.state_tickets.enabled);
+        self.held_back.retain(|p| p.kind != PolicyKind::StateTicket);
         let before = self.policies.len();
         self.policies.extend(laws);
         self.validate()?;

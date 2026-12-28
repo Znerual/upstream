@@ -582,8 +582,17 @@ fn the_tickets_join_an_older_save_and_wait_for_their_record() {
     let package = transport_package("tickets");
     let own = package.join("transport/passengers");
     std::fs::create_dir_all(&own).unwrap();
-    let region = concat!(env!("CARGO_MANIFEST_DIR"), "/../../regions/austria/passengers");
-    for file in ["tickets.csv", "state_tickets.csv", "state_passes.csv", "holders.csv", "history.csv"] {
+    let region = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../regions/austria/passengers"
+    );
+    for file in [
+        "tickets.csv",
+        "state_tickets.csv",
+        "state_passes.csv",
+        "holders.csv",
+        "history.csv",
+    ] {
         std::fs::copy(std::path::Path::new(region).join(file), own.join(file)).unwrap();
     }
     let play = || {
@@ -596,7 +605,9 @@ fn the_tickets_join_an_older_save_and_wait_for_their_record() {
         (c, g)
     };
     let (mut c, mut g) = play();
-    assert!(c.cfg.policy("national_ticket").is_some() && c.state().policy("national_ticket").is_none());
+    assert!(
+        c.cfg.policy("national_ticket").is_some() && c.state().policy("national_ticket").is_none()
+    );
     c.advance(&mut g).unwrap();
     assert!(c.state().year() < 2012, "{}", c.state().year());
     assert!(c.state().policy("national_ticket").is_some());

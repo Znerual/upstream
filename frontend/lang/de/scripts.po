@@ -6788,6 +6788,46 @@ msgid "Holders are counted ones up to the last count. The simulation gives only 
 msgstr "Bis zur letzten Zählung sind die Karten gezählt. Die Simulation liefert nur, was dein eigener Preis oder Zeitpunkt ändert. Für eine Karte, die früher kommt als in Wirklichkeit, gibt es keine Zählung: Die Simulation nennt eine Spanne von der Hälfte bis zum Doppelten ihres Werts, und der Zufall entscheidet, wo darin die Zahl liegt."
 
 #: frontend/scripts/tickets.gd
+msgid "The game does not simulate how much more the holders travel, nor the fares that railways and buses lose. When buses became free, towns gained anything from a few percent to twice as many passengers, and no rule for the difference passed a test."
+msgstr "Das Spiel simuliert nicht, wie viel mehr die Besitzer der Karten fahren und wie viele Einnahmen Bahnen und Bussen entgehen. Als Busse kostenlos wurden, gewannen Städte zwischen wenigen Prozent und doppelt so vielen Fahrgästen, und keine Regel für den Unterschied hat einen Test bestanden."
+
+#: frontend/scripts/tickets.gd
+msgid "If you change a price, the simulation moves the last count. The rule was tested on four passes that it had never seen, in Lisbon, Porto, Reutlingen and Budapest, and passed. No national ticket was among them."
+msgstr "Wenn du einen Preis änderst, verschiebt die Simulation die letzte Zählung. Die Regel wurde an vier Zeitkarten geprüft, die sie nie gesehen hatte, in Lissabon, Porto, Reutlingen und Budapest, und hat bestanden. Eine Karte für ein ganzes Land war nicht darunter."
+
+#: frontend/scripts/tickets.gd
+msgid "Both columns show the third year from now for a law that acts at once, with the people of today."
+msgstr "Beide Spalten zeigen das dritte Jahr ab jetzt für ein Gesetz, das sofort wirkt, mit der heutigen Bevölkerung."
+
+#: frontend/scripts/tickets.gd
+msgid "EUR a year, prices of 2020"
+msgstr "EUR im Jahr, Preise von 2020"
+
+#: frontend/scripts/tickets.gd
+msgid "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."
+msgstr "Der volle Preis ohne die Teuerung seit 2020, damit sich Preise verschiedener Jahre vergleichen lassen. Junge und ältere Menschen zahlen drei Viertel davon."
+
+#: frontend/scripts/tickets.gd
+msgid "Passed"
+msgstr "Beschluss"
+
+#: frontend/scripts/tickets.gd
+msgid "Known from"
+msgstr "Herkunft"
+
+#: frontend/scripts/tickets.gd
+msgid "Whether the holders were counted or come from the simulation."
+msgstr "Ob die Karten gezählt wurden oder aus der Simulation stammen."
+
+#: frontend/scripts/tickets.gd
+msgid "Paid by holders"
+msgstr "Kartenerlös"
+
+#: frontend/scripts/tickets.gd
+msgid "Without tax, at the prices of 2020."
+msgstr "Ohne Steuer, zu Preisen von 2020."
+
+#: frontend/scripts/tickets.gd
 msgid "a count"
 msgstr "gezählt"
 
@@ -6852,26 +6892,6 @@ msgid "Both columns show the third year from now for a law that acts at once, wi
 msgstr "Beide Spalten zeigen das dritte Jahr von jetzt an, für ein Gesetz, das sofort wirkt, mit den Menschen, Einkommen und Zügen von heute. Sie beruhen auf derselben unbekannten Wirkung auf den Verkehr: Vergleiche die unteren Werte miteinander und die oberen miteinander."
 
 #: frontend/scripts/tickets.gd
-msgid "EUR a year, prices of 2020"
-msgstr "EUR im Jahr, Preise von 2020"
-
-#: frontend/scripts/tickets.gd
-msgid "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."
-msgstr "Der volle Preis ohne die Teuerung seit 2020, damit sich Preise verschiedener Jahre vergleichen lassen. Junge und ältere Menschen zahlen drei Viertel davon."
-
-#: frontend/scripts/tickets.gd
-msgid "Passed"
-msgstr "Beschluss"
-
-#: frontend/scripts/tickets.gd
-msgid "Known from"
-msgstr "Herkunft"
-
-#: frontend/scripts/tickets.gd
-msgid "Whether the holders were counted or come from the simulation."
-msgstr "Ob die Karten gezählt wurden oder aus der Simulation stammen."
-
-#: frontend/scripts/tickets.gd
 msgid "Railway travel gained"
 msgstr "Mehr Bahnverkehr"
 
@@ -6886,14 +6906,6 @@ msgstr "Eine Person, die einen km fährt, zählt als ein km."
 #: frontend/scripts/tickets.gd
 msgid "Car travel saved"
 msgstr "Weniger Autoverkehr"
-
-#: frontend/scripts/tickets.gd
-msgid "Paid by holders"
-msgstr "Kartenerlös"
-
-#: frontend/scripts/tickets.gd
-msgid "Without tax, at the prices of 2020."
-msgstr "Ohne Steuer, zu Preisen von 2020."
 
 #: frontend/scripts/tickets.gd
 msgid "Fares lost"
@@ -7024,32 +7036,8 @@ msgid "no ticket"
 msgstr "keine Karte"
 
 #: frontend/scripts/tickets.gd
-msgid "Trains with more than 60 % of the seats taken"
-msgstr "Züge mit mehr als 60 % belegten Sitzen"
-
-#: frontend/scripts/tickets.gd
-msgid "railway lines"
-msgstr "Bahnstrecken"
-
-#: frontend/scripts/tickets.gd
-msgid "Trains with every seat taken"
-msgstr "Züge mit voll belegten Sitzen"
-
-#: frontend/scripts/tickets.gd
 msgid "National ticket instead"
 msgstr "Stattdessen Karte für ganz Österreich"
-
-#: frontend/scripts/tickets.gd
-msgid "Public transport gained in the state"
-msgstr "Mehr öffentlicher Verkehr im Bundesland"
-
-#: frontend/scripts/tickets.gd
-msgid "million km a year"
-msgstr "Mio. km im Jahr"
-
-#: frontend/scripts/tickets.gd
-msgid "Car travel saved in the state"
-msgstr "Weniger Autoverkehr im Bundesland"
 
 #: frontend/scripts/tickets.gd
 msgid "Holders at the full price"
@@ -7062,6 +7050,30 @@ msgstr "Karten zum ermäßigten Preis"
 #: frontend/scripts/tickets.gd
 msgid "Holders of the tickets of the states"
 msgstr "Klimatickets der Bundesländer, Karten"
+
+#: frontend/scripts/tickets.gd
+msgid "Trains with more than 60 % of the seats taken"
+msgstr "Züge mit mehr als 60 % belegten Sitzen"
+
+#: frontend/scripts/tickets.gd
+msgid "railway lines"
+msgstr "Bahnstrecken"
+
+#: frontend/scripts/tickets.gd
+msgid "Trains with every seat taken"
+msgstr "Züge mit voll belegten Sitzen"
+
+#: frontend/scripts/tickets.gd
+msgid "Public transport gained in the state"
+msgstr "Mehr öffentlicher Verkehr im Bundesland"
+
+#: frontend/scripts/tickets.gd
+msgid "million km a year"
+msgstr "Mio. km im Jahr"
+
+#: frontend/scripts/tickets.gd
+msgid "Car travel saved in the state"
+msgstr "Weniger Autoverkehr im Bundesland"
 
 #: frontend/scripts/tickets.gd
 msgid "Railway travel gained, share"

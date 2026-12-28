@@ -69,7 +69,8 @@ impl HoldersOnly {
         let mut rules = rules.clone();
         rules.tickets.enabled = true;
         rules.state_tickets.enabled = own.join("state_passes.csv").is_file();
-        let history = Csv::parse("passengers/history.csv", &read(&own, "history.csv")?)?;
+        // Ordinary fares matter to the travel alone.
+        let history = Csv::parse("passengers/history.csv", "year,ordinary\n2024,1\n")?;
         let file = |name: &str| read(&own, name);
         let Some(tickets) = Tickets::parse(&rules.tickets, file, &history)? else {
             return Ok(None);

@@ -50,7 +50,12 @@ pub(super) fn states(b: &Builder) -> Option<Page> {
     }
     let mut page = b.state_tickets(rows, m.rules, from);
     if !travel {
-        b.only_holders(&mut page, "state_tickets", from, &["evidence.travel_state_tickets"]);
+        b.only_holders(
+            &mut page,
+            "state_tickets",
+            from,
+            &["evidence.travel_state_tickets"],
+        );
     }
     Some(page)
 }
@@ -73,7 +78,10 @@ fn source(basis: Basis) -> Source {
 impl Builder<'_, '_> {
     /// Takes the travel out of a page: another text, and no line about it. `without`: the keys of its evidence that belong to the travel.
     fn only_holders(&self, page: &mut Page, id: &str, evidence_from: f64, without: &[&str]) {
-        let more = self.ctx.text(&format!("{id}.beyond"), &[("limit", &format!("{evidence_from:.0}"))]);
+        let more = self.ctx.text(
+            &format!("{id}.beyond"),
+            &[("limit", &format!("{evidence_from:.0}"))],
+        );
         let beyond = page.text.ends_with(&more);
         page.title = self.ctx.text(&format!("{id}_holders.title"), &[]);
         page.text = self.ctx.text(&format!("{id}_holders.text"), &[]);

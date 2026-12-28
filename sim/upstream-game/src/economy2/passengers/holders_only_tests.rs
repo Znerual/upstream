@@ -16,7 +16,13 @@ fn model() -> HoldersOnly {
 type Prices<'a> = &'a dyn Fn(i32, u32) -> Option<f64>;
 
 /// Seasons from the winter of 2020 on; `state`: price in every state, `None` for that of the record.
-fn play(m: &HoldersOnly, s: &mut State, n: std::ops::Range<i32>, nation: Prices, state: Option<f64>) -> Vec<Report> {
+fn play(
+    m: &HoldersOnly,
+    s: &mut State,
+    n: std::ops::Range<i32>,
+    nation: Prices,
+    state: Option<f64>,
+) -> Vec<Report> {
     n.map(|n| {
         let (year, season) = (2020 + n / 4, n as u32 % 4);
         let areas = &m.states.as_ref().unwrap().areas;
@@ -51,9 +57,18 @@ fn the_record_stands_and_a_price_of_the_player_moves_it() {
     assert_eq!(kept[0].state_tickets.len(), 9);
     let t = at(&kept, 16);
     assert!(t.revenue > 0.0 && t.sales > 0.0);
-    assert!(t.km == [0.0; 2] && t.lost_fares == 0.0 && t.compensation == 0.0 && t.rail_gained == [0.0; 2]);
+    assert!(
+        t.km == [0.0; 2]
+            && t.lost_fares == 0.0
+            && t.compensation == 0.0
+            && t.rail_gained == [0.0; 2]
+    );
     let own = |factor: f64| {
-        let price = move |y: i32, s: u32| m.tickets.recorded(y, s).map(|p| if y < 2024 { p } else { p * factor });
+        let price = |y: i32, s: u32| {
+            m.tickets
+                .recorded(y, s)
+                .map(|p| if y < 2024 { p } else { p * factor })
+        };
         at(&play(&m, &mut State::default(), 0..40, &price, None), 39)
     };
     let (cheap, dear, same) = (own(0.7), own(1.3), at(&kept, 39));
@@ -76,9 +91,17 @@ fn a_repeal_empties_the_ticket_and_a_save_goes_on() {
     let gone = |y: i32, s: u32| m.tickets.recorded(y, s).filter(|_| y < 2025);
     let mut a = State::default();
     let r = play(&m, &mut a, 0..22, &gone, None);
-    assert!(r[21].tickets.as_ref().is_some_and(|t| t.price.is_none() && t.holders[0] > 0.0));
+    assert!(
+        r[21]
+            .tickets
+            .as_ref()
+            .is_some_and(|t| t.price.is_none() && t.holders[0] > 0.0)
+    );
     let mut b: State = rmp_serde::from_slice(&rmp_serde::to_vec_named(&a).unwrap()).unwrap();
-    assert_eq!(play(&m, &mut a, 22..30, &gone, None), play(&m, &mut b, 22..30, &gone, None));
+    assert_eq!(
+        play(&m, &mut a, 22..30, &gone, None),
+        play(&m, &mut b, 22..30, &gone, None)
+    );
     assert_eq!(a, b);
     assert!(play(&m, &mut a, 30..31, &gone, None)[0].tickets.is_none());
 }
@@ -86,5 +109,9 @@ fn a_repeal_empties_the_ticket_and_a_save_goes_on() {
 #[test]
 fn a_package_without_the_record_has_no_tickets() {
     let rules = rules::parse(RULES).unwrap();
-    assert!(HoldersOnly::load("/nowhere".as_ref(), &rules).unwrap().is_none());
+    assert!(
+        HoldersOnly::load("/nowhere".as_ref(), &rules)
+            .unwrap()
+            .is_none()
+    );
 }

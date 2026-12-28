@@ -175,11 +175,7 @@ pub(crate) fn outlook(
 }
 
 /// Adds the reports of a year to an outlook: means of the holders, sums of the rest.
-fn year_of(
-    o: &mut Outlook,
-    last: &[(Option<&TicketReport>, &[StateTicketReport])],
-    ticket: Which,
-) {
+fn year_of(o: &mut Outlook, last: &[(Option<&TicketReport>, &[StateTicketReport])], ticket: Which) {
     if let Which::State(code) = ticket {
         let rows = last.iter().flat_map(|r| r.1);
         for t in rows.filter(|t| t.state == code) {
@@ -439,8 +435,7 @@ impl UpstreamActions {
     /// Whether the game also runs the tickets of the states (`state_tickets.enabled`).
     #[func]
     fn economy_state_tickets_on(&self) -> bool {
-        self.ticket_model()
-            .is_some_and(|(_, m)| m.states.is_some())
+        self.ticket_model().is_some_and(|(_, m)| m.states.is_some())
     }
 
     /// The tickets that somebody holds or can buy, one entry each, the national one first: everything of `economy_tickets` for the last season, and `id` and `name` of
@@ -487,11 +482,7 @@ impl UpstreamActions {
         let Some(states) = m.states else {
             return list;
         };
-        for (row, r) in self
-            .economy_state_tickets()
-            .iter_shared()
-            .zip(state_rows)
-        {
+        for (row, r) in self.economy_state_tickets().iter_shared().zip(state_rows) {
             let area = states.areas.iter().find(|a| a.state == r.state);
             let (Some(area), Some(law)) = (area, law_of(c.config(), Which::State(r.state))) else {
                 continue;

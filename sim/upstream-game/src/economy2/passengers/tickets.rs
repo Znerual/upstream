@@ -573,7 +573,13 @@ pub fn join_saved(cfg: &Config, st: &mut CountryState) {
         };
         if st.policy(&def.id).is_none() {
             let mut law = PolicyState::new(def);
-            default_law(record, &mut law, def, (st.year(), st.season_of_year()), true);
+            default_law(
+                record,
+                &mut law,
+                def,
+                (st.year(), st.season_of_year()),
+                true,
+            );
             st.policies.push(law);
         }
     }
