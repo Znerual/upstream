@@ -6,6 +6,7 @@
 //! Plays a passive campaign and prints one CSV line per season and region (`unit,region` of REGIONS.csv): the irrigation asked
 //! for, summed over the days as the supply report counts it, the volume delivered, the water
 //! withdrawn from wells, rivers and springs, the shortage by its cause and the mean head of the aquifer, m3 and m.
+//! `LAWS=id=level,...` plans these laws at the start with full enforcement and unlimited political capital.
 //! `FLOWS=FILE` writes the mean outflow and the lowest 7-day mean of every unit and season, m3/s.
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -53,10 +54,22 @@ fn main() {
     )
     .unwrap();
     println!(
-        "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m"
+        "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m,restricted_ha,people,people_short,hh_requested,hh_delivered"
     );
     let mut flows = String::from("year,season,unit,mean_m3s,low7_m3s\n");
-    for _ in 0..seasons {
+    let laws: Vec<(String, f64)> = std::env::var("LAWS")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|l| l.split_once('='))
+        .map(|(id, v)| (id.to_string(), v.parse().unwrap()))
+        .collect();
+    for s in 0..seasons {
+        // Again every year: a government may change a law.
+        if s % 4 == 0 {
+            for (id, level) in &laws {
+                c.force_law(id, *level);
+            }
+        }
         c.advance(&mut g).unwrap();
         let last = c.last().unwrap();
         let daily = &last.report.daily_unit_outflow_m3s;
@@ -97,7 +110,26 @@ fn main() {
                 }
             }
         }
-        let ha = g.landscape.as_ref().unwrap().irrigated_ha_by_unit();
+        let scape = g.landscape.as_ref().unwrap();
+        let ha = scape.irrigated_ha_by_unit();
+        let mut closed = vec![0.0; ha.len()];
+        for u in scape.restricted_units() {
+            closed[u] = ha[u];
+        }
+        // Households: people of the units, and of those whose households lack more than 1 % of the season's water.
+        let mut home = vec![(0.0, 0.0); ha.len()];
+        for a in &last.report.allocations {
+            for k in a.claims.iter().filter(|k| k.sector == Sector::Household) {
+                home[k.node].0 += k.requested_m3d;
+                home[k.node].1 += k.delivered_m3d;
+            }
+        }
+        let people: Vec<f64> = c.demand_now(&g).iter().map(|r| r.population).collect();
+        let lacking: Vec<f64> = (people.iter().zip(&home))
+            .map(|(p, (r, d))| if *d < 0.99 * r { *p } else { 0.0 })
+            .collect();
+        let asked: Vec<f64> = home.iter().map(|h| h.0).collect();
+        let given: Vec<f64> = home.iter().map(|h| h.1).collect();
         let head = g.basin().aquifer.as_ref().map(|a| a.head.clone());
         for (r, s) in &sums {
             let of = |v: &[f64]| -> (f64, f64) {
@@ -112,7 +144,7 @@ fn main() {
                 s / n
             });
             println!(
-                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3}",
+                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3},{:.0},{:.0},{:.0},{:.0},{:.0}",
                 last.year,
                 last.season,
                 of(&ha).0,
@@ -124,7 +156,12 @@ fn main() {
                 s.capacity,
                 s.dry,
                 s.ranked,
-                s.rest
+                s.rest,
+                of(&closed).0,
+                of(&people).0,
+                of(&lacking).0,
+                of(&asked).0,
+                of(&given).0
             );
         }
     }

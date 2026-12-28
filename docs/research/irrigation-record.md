@@ -126,3 +126,152 @@ The variation between years is not tested either: the record swings by a factor 
 ## 5. Result
 
 Measured once after the repair: criteria 1 to 3 and 6 to 9 pass, 4 (Seewinkel area in 2022: 18.1 against a bound of 18) and 5 (Weinviertel: 11.2 against 6.8) fail. Values, side effects and open points: validation entry 2026-12-27-18.
+
+## 6. Second round: further record (2026-12-27, before any change of the second round)
+
+All sources of this section were read in the text itself unless marked otherwise. Figures are cited; the only dataset taken over is the geometry of the groundwater bodies
+(Umweltbundesamt, "Oberflaechennahe Grundwasserkoerper, NGP", CC BY 4.0). The eHYD series (BMLUK, CC BY 4.0) are used for validation.
+
+### 6.1 Dry and wet years
+
+| Quantity | Wet | Dry | Ratio | Source |
+|---|---:|---:|---:|---|
+| Volume, Austria, million m3 | 18 (2010) | 54.5 (2022) | 3.0 | Agrarstrukturerhebung (ASE) 2010 in Wasserschatz p. 110; ASE 2023 table 36 |
+| Irrigated area, Austria, ha | 26,481 (2010) | 67,896 (2022); 52,126 (2013), 38,193 (2016) | 2.6 | ASE 2023, p. 76 |
+| Depth on the irrigated area, mm at the well | 68 (2010) | 80 (2022); 118 (1995) | 1.2 to 1.7 | the two rows above; Wasserschatz p. 108 |
+| Marchfeld, million m3 (1992 to 2005) | 9.8 | 44.9 | 4.6 | Wasserzukunft NÖ 2050, table 2 |
+| "Few areas" with meters | 1 | 8 | up to 8 | Wasserschatz p. 110 |
+| Share of the irrigable area that is irrigated | 29 % (2010) | 44 % (2022); 43 % (2013), 38 % (2016) | 1.5 | Wasserschatz p. 112; ASE 2023 p. 76 |
+
+No source gives a volume for 2013, 2016 or 2020, and the survey of 2020 has no irrigated area of its own year in the texts read. The volume therefore swings mostly through the **number of fields** that get any water, less through the depth:
+in a wet year the cereals and most of the maize are not irrigated at all. A single dose is 25 to 30 mm for beet, potatoes and durum, 30 to 50 for maize, 12 to 20 for onions; the year has 150 to 200 mm for potatoes and onions, 30 to 90 for durum
+(BMLFUW study 2011, table 4-8, cooperative Zwerndorf and Stripfing in the Marchfeld). In the Seewinkel the depth ranges "from 0 to 100 mm" with the weather (the same, p. 21).
+
+### 6.2 Where the wells of the farms stand
+
+Answer 16774/AB of the Minister of Agriculture (15 February 2024) prints the abstraction from wells by groundwater body, mean of several years, from the Wasserschatz (million m3 a year):
+
+| Body | Irrigation | Public supply | Industry |
+|---|---:|---:|---:|
+| Marchfeld | 26.55 | 13.07 | 5.80 |
+| Seewinkel | 15.98 | 1.59 | 0.03 |
+| Southern Vienna Basin | 2.92 | 57.49 | 29.88 |
+| Heideboden | 2.03 | 0.03 | 0 |
+| Parndorfer Platte | 1.65 | 0.56 | 0.01 |
+| Tullnerfeld | 1.34 | 18.73 | 24.54 |
+| Weinviertel (March and Danube) | 1.30 | 7.60 (March) | 0.22 |
+| Bohemian Massif (Danube) | 0 | 11.87 | 0.17 |
+| Austria | 57.4 | 407 from wells, 335 from springs | 330 |
+
+- **Conflict of the sources.** The Southern Vienna Basin has 2.9 here and 16.9 in the Wasserzukunft, the Tullnerfeld 1.3 and 11.3. The sums (57 and 54 for Lower Austria alone) agree better than the regions.
+- **Outside the bodies in gravel** "only few areas, mainly near rivers (March, Thaya)" are irrigated, and in the districts Bruck, Gänserndorf, Hollabrunn and Mistelbach the use of groundwater for irrigation is "hardly possible for geological reasons", the Marchfeld ("southern part of the district Gänserndorf") excepted
+  (Rechnungshof, "Klimakrise: Herausforderungen für die Wasserwirtschaft in Niederösterreich", 2024/1, pp. 53, 64). The north of Gänserndorf therefore irrigates little.
+- **Seewinkel**: 15,700 ha may be irrigated under the permits, with 20.84 million m3 a year from 5,083 wells: 133 mm on the permitted area (Rechnungshof, "Nationalpark Neusiedler See", III-169, 2020, pp. 22 to 23). The permit is a volume of the year, with a largest rate for each well.
+- **Do farms and towns share the water?** By volume 101 of the 407 million m3 that the public supply takes from wells come from the nine bodies with 90 % of the irrigable land; with the springs that is 13 % of the public supply. Irrigation is more than half of all abstraction in only five bodies, and these hold 2 to 4 % of the public supply (15.2 of 742).
+  Farms and towns have separate wells. A town can lose water to the farms only through a falling level, and only in the Marchfeld in a volume that counts.
+
+### 6.3 Shortages of the public supply in dry years
+
+| Year | Where | What | Source |
+|---|---|---|---|
+| 2003 | Lower Austria | shortages "only in single regions (Bucklige Welt, Alpenvorland), above all in single supplies in scattered and mountain settlements" | Land NÖ, press release, 12 November 2003 |
+| 2003, 2015, 2018 | Upper Austria | tanker trips: over 12,000 in 2003, over 6,000 in 2015, a little fewer in 2018; mostly for house wells and farms | Land OÖ, survey "Trockenheit 2018"; the numbers of trips from a search summary |
+| 2015 | Lower Austria | 124 municipalities examined: 49 with trouble at house wells, 27 in the public supply, 35 in both; about 70,000 people, 4.3 % of the state | Rechnungshof 2024/1, p. 44 |
+| 2018 | Upper Austria (driest year in Linz since 1852) | of about 594 suppliers 78.3 % no problem, 15.2 % just enough, 3.7 % asked to save, 2.9 % on emergency supply; almost half of the last serve at most 50 people | Land OÖ, 2018 and 2019 |
+| 2022 | Lower Austria | the state had no information on problems | Rechnungshof 2024/1, p. 45, which criticises this |
+| 2022 | Austria | single municipalities asked to save water or forbade the filling of pools | press, search summary only |
+
+No national count was found, and none for ÖVGW members. The reported cases are springs and shallow wells in crystalline rock, flysch and the foothills, **not** in the irrigation regions, and they last weeks. So "towns are never short" is right for the volume of the country (far below 1 %)
+and wrong for a few per cent of the people in a dry year.
+
+### 6.4 Groundwater in the irrigation regions
+
+Monthly means of the eHYD wells, regions as in section 2; anomaly against 2003 to 2019, wells with a full record.
+
+| Region | 2003 | 2010 | 2015 | 2018 | 2022 | 2023 |
+|---|---:|---:|---:|---:|---:|---:|
+| Marchfeld, m | -0.09 | +0.40 | -0.01 | -0.35 | -0.43 | -0.36 |
+| Seewinkel, m | -0.32 | +0.30 | +0.39 | -0.06 | -0.60 | -0.40 |
+| Weinviertel, m | +0.04 | +0.47 | +0.10 | -0.37 | -0.41 | -0.38 |
+
+Share of the wells whose lowest month of April to September lies below their lowest month of 1970 to 1999 (wells with at least 20 years of it):
+
+| Region (wells) | 2002, 2003 | 2004 to 2011 | 2012 to 2016 | 2017 to 2019 | 2020 | 2021 | 2022 | 2023 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Seewinkel (44) | 21, 26 % | 0 to 11 % | 0 to 8 % | 2 to 8 % | 26 % | 14 % | 64 % | 24 % |
+| Marchfeld (64) | 0, 6 % | 0 to 2 % | 0 to 8 % | 5 to 11 % | 3 % | 0 % | 38 % | 2 % |
+| Weinviertel (24) | 0, 4 % | 0 to 4 % | 0 % | 8 to 17 % | 4 % | 0 % | 10 % | 10 % |
+
+### 6.5 Restrictions imposed
+
+- **Rule of the district Neusiedl am See** (Land Burgenland, reports of 23 April and 16 December 2020; round table, 26 September 2022): the restrictive phase begins when the level falls below the *limit level* (the lower end of the natural range of the level) and ends when it rises above the middle between limit and warning level.
+  Until the end of the first calendar year cereals, sunflower, rape, peas and vines without drip lines may not be irrigated; in a second year only drip lines and covered crops. In the warning phase the round table proposed a ban by day.
+- **Imposed:** none in 2018 to spring 2019 (the authority "could name no case", Rechnungshof 2020, p. 24), none in April and December 2020, 4 of 18 sub-regions on 1 September 2022, "clearly the worst state since the start" of the system in the late 1990s.
+- **Elsewhere** no rule by level was found. In the Marchfeld and the rest of Lower Austria the permit (volume of the year, rate) is the only limit.
+
+## 7. Criteria of the second round, fixed before any change
+
+The nine criteria of section 4 stay as they are. *Baseline* is main at dde7f138. Passive campaign from 2002, seed 1, `irrigation_trace`, unless stated.
+
+| No. | Criterion | Bound |
+|---|---|---|
+| 10 | Withdrawn in 2022 over withdrawn in 2010, Austria | 2.0 to 4.5 (3.0 within 1.5) |
+| 11 | Withdrawn in 2010, Austria, million m3 | 9 to 36 (18 within 2) |
+| 12 | Marchfeld, largest over smallest year of 2002 to 2023 | 3.1 to 6.9 (4.6 within 1.5) |
+| 13 | Share of the irrigation of the district Gänserndorf that is drawn in units with less than half of their area in the body Marchfeld | at most 15 % |
+| 14 | Withdrawn for irrigation by source, 2022: share of wells | 70 to 95 % (survey: 85 %) |
+| 15 | Household water not delivered in Austria, passive campaign | at most 1 % in each of 2003, 2015, 2018 and 2022, at most 0.2 % in the mean of the other years |
+| 16 | People of Lower Austria in units where the households lack more than 1 % of their water in the summer of 2015 | 1 to 9 % (4.3 % within a factor of 2, rounded outwards at the lower end) |
+| 17 | Yearly groundwater level against eHYD 2003 to 2019, correlation in Marchfeld, Seewinkel, Weinviertel | not lower than the baseline by more than 0.03 |
+| 18 | Standard deviation of the same yearly levels, model over wells | 0.5 to 2 in each region |
+| 19 | Seewinkel: share of the irrigated area in the restrictive phase on 1 September 2022 | 11 to 44 % (22 % within 2) |
+| 20 | The same in 2018, 2019 and 2020 | at most 5 % |
+| 21 | Irrigated area with the irrigation programme at its highest level | at most 155,084 ha |
+| 22 | Pumping quota at its highest level: irrigation delivered in the first full summer, against no quota | falls by 10 to 65 % (a permit cut by at most 60 %) |
+| 23 | Play time of a season, Austria | at most 5 % longer than the baseline |
+
+Fixed for the reading of the result: a parameter may be fitted to a **mean** of the record (criteria 1 and 3), never to a ratio or to a single year; criteria 10 to 12 are then a test. Criterion 16 is expected to fail, since the cases of the record are hamlets with one spring and a unit of the map holds 10 km2 and more; it
+is listed so that "towns are never short" is judged and not assumed. Criterion 8 of the first round keeps its first reference (the campaign before round 1).
+
+## 8. Result of the second round
+
+**What was repaired.** (a) Inside a district the irrigated land is weighted by the water that its groundwater body gives for irrigation (`irrigation_bodies.csv`), plus 2 mm for rivers. (b) The farms have wells of their own on the
+cell of the unit; towns and fields compete through its level. (c) Irrigation starts at 30 % (field crops) or 45 % (vegetables, potatoes) of the usable water left in the root zone, the reduced irrigation of LBEG (2018). (d) The rule by groundwater level
+of the district Neusiedl am See, from 1998; the player can set it as a law for the country. (e) A pumping quota cuts the yearly volume of the permits (133 mm, from the Seewinkel) instead of the daily rate. (f) The programme stops at the irrigable area. (g) Old
+saves keep their fields.
+
+**Which criteria were a blind test.** An interim run printed all criteria while the start of irrigation was still open. After it only the mean depth was looked at to decide, and the start then came from the source, without a fit. Criteria 1 to 5, 10 to 12 and 14 were seen before the last change all the same.
+The quota was changed after its first run failed criterion 22 (a fall of 2 to 3 %).
+
+| No. | Criterion | Bound | Round 1 | Round 2 | |
+|---|---|---|---:|---:|---|
+| 1 | Mean 2002 to 2023, million m3 | 46 to 104 | 70.2 | 65.1 | passes |
+| 2 | 2022 | 36 to 82 | 77.3 | 83.8 | **fails** |
+| 3 | Marchfeld, mean | 14 to 39 | 21.7 | 32.3 | passes |
+| 4 | Seewinkel, Parndorfer Platte, Heideboden, 2022 | 8 to 18 | 18.1 | 16.6 | passes |
+| 5 | Weinviertel, mean | 1.7 to 6.8 | 11.2 | 3.7 | passes |
+| 6 | Unserved in summer | 10 %, drought years 20 % | 0 | at most 0.4 % | passes |
+| 7 | The same in three regions | 15 % | 0 | 0, 0, 0.4 % | passes |
+| 8 | Error of the yearly groundwater level, m, Marchfeld, Seewinkel, Weinviertel | 0.346, 0.287, 0.438 | 0.246, 0.217, 0.342 | 0.250, 0.217, 0.336 | passes |
+| 9 | Nitrate, log ratio, halves 0 and 1 | at most +0.01 | 0.47, 0.41 | 0.47, 0.41 | passes |
+| 10 | 2022 over 2010 | 2.0 to 4.5 | 1.5 | 2.22 | passes |
+| 11 | 2010, million m3 | 9 to 36 | 53.1 | 37.8 | **fails** |
+| 12 | Marchfeld, largest over smallest year | 3.1 to 6.9 | 1.21 | 1.83 | **fails** |
+| 13 | Gänserndorf outside the body Marchfeld | at most 15 % | 26 % | 5 % | passes |
+| 14 | Share of wells, 2022 | 70 to 95 % | 93 % | 93 % | passes |
+| 15 | Household water not delivered | 1 %, other years 0.2 % | 0 | at most 0.05 %, 0.02 % | passes |
+| 16 | People of Lower Austria short of water, summer 2015 | 1 to 9 % | 0 | 2.5 % | passes, see below |
+| 17 | Correlation of the yearly level | at most 0.03 lower | 0.56, 0.63, 0.62 | 0.59, 0.67, 0.62 | passes |
+| 18 | Standard deviation, model over wells | 0.5 to 2 | | 1.5, 1.2, 1.9 | passes |
+| 19 | Seewinkel restricted, 1 September 2022 | 11 to 44 % | no rule | 58 % | **fails** |
+| 20 | The same in 2018, 2019, 2020 | at most 5 % | no rule | 0, 0, 18 % | **fails** (2020) |
+| 21 | Area with the programme, ha | at most 155,084 | 131,000 more | 117,979 | passes |
+| 22 | Quota: irrigation of the first summer | -10 to -65 % | not run | -55 % (summer of 2003: -66 %) | passes |
+| 23 | Play time of a season | at most +5 % | | +1.7 % | passes |
+
+- **The spread between years is still too small** (2, 11, 12). The fields of vegetables and potatoes reach the season limit almost every year, and the irrigated area is constant. In the record the area itself swings by 2.6 times. An area that answers the weather of the year is the next step; the season limit must then be examined with it.
+- **The rule by level closes too much of the Seewinkel** (19, 20). Each unit has one level; the authority closes 4 of 18 sub-regions. The limit is the lowest month of the model's own campaign from 1970 to 1997, because no gauge stands for a unit.
+- **Criterion 16 passes for a doubtful reason.** 2.3 to 2.5 % of the people of Lower Austria are short in every summer from 2003 to 2005 and 2013 to 2015, wet or dry. These are the same units with weak wells, not the villages of a drought year.
+
+**Nitrate of the Seewinkel and the Heideboden: diagnosis, no repair.** Neither the irrigation nor the recharge is the cause. Thirty times more irrigation in round 1 moved the Seewinkel from 19.16 to 19.12 mg N/L (measured 7.50). The model washes 7.8 kg N/ha into 57 mm of recharge, 13.7 mg N/L. The Parndorfer Platte
+beside it, with the same inputs, measures 20.6 (model 15.9), so the load is not too high in general. Two causes are likely and untested: denitrification in the reduced parts of the gravels, which the model sets as oxic, and in the Heideboden dilution by bank water of the Danube and the Leitha.

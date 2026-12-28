@@ -20,7 +20,9 @@ pub mod allocate;
 pub mod crop;
 pub mod demand;
 pub mod irrigation;
+pub mod level_rule;
 pub mod river_call;
+pub mod shared_cell;
 pub mod totals;
 
 pub use allocate::{

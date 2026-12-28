@@ -1,0 +1,73 @@
+# Water drawn from wells for irrigation by groundwater body, m3 a year (mean of several years): the weight of a place inside
+# its district (pipeline/irrigation_districts.py; docs/research/irrigation-record.md, section 6.2).
+# Source: answer 16774/AB of the Federal Minister of Agriculture to a parliamentary question, 15 February 2024 (figures of the
+# study Wasserschatz Oesterreichs, 2021). Sum 57.377 million m3. status of all rows: verified. body: code of the river basin
+# management plan (GWK_NGP, Umweltbundesamt, CC BY 4.0). Bodies without a row count as 0.
+body,name,irrigation_m3
+GK100002,"Inntal [DBJ]",231000
+GK100005,"Pinzgauer Saalachtal [DBJ]",1000
+GK100006,"Unteres Salzachtal [DBJ]",43000
+GK100014,"Salzburger Alpenvorland",2000
+GK100017,"Erlauftal / Pöchlarner Feld",1000
+GK100018,"Heideboden [DUJ]",2033000
+GK100019,"Machland [DUJ]",39000
+GK100020,"Marchfeld [DUJ]",26553000
+GK100021,"Parndorfer Platte [LRR]",1647000
+GK100022,"Pielachtal [DUJ]",25000
+GK100023,"Südl. Machland [DUJ]",1000
+GK100024,"Südl. Wiener Becken [DUJ]",2917000
+GK100025,"Traisental [DUJ]",40000
+GK100026,"Tullnerfeld [DUJ]",1344000
+GK100027,"Unteres Ennstal (NÖ, OÖ)",5000
+GK100028,"Ybbstal / Ybbser Scheibe",1000
+GK100032,"NÖ Alpenvorland [DUJ]",314000
+GK100035,"Weinviertel [DUJ]",276000
+GK100036,"Eferdinger Becken [DUJ]",234000
+GK100038,"Linzer Becken [DUJ]",2000
+GK100045,"Welser Heide [DUJ]",22000
+GK100059,"Drautal [DRA]",54000
+GK100060,"Gailtal [DRA]",4000
+GK100061,"Glantal [DRA]",15000
+GK100063,"Klagenfurter Becken [DRA]",11000
+GK100064,"Krappfeld [DRA]",2000
+GK100065,"Lavanttal [DRA]",1000
+GK100068,"Tiebel [DRA]",5000
+GK100078,"Weststeirisches Hügelland",1000
+GK100081,"Wulkatal [LRR]",57000
+GK100095,"Weinviertel [MAR]",1027000
+GK100096,"Aichfeld-Murboden",4000
+GK100097,"Grazer Feld (Graz/Andritz -",116000
+GK100098,"Leibnitzer Feld [MUR]",11000
+GK100099,"Mittl. Murtal Knittelfeld bis",1000
+GK100100,"Murdurchbruchstal",8000
+GK100102,"Unteres Murtal [MUR]",1031000
+GK100103,"Kainach [MUR]",5000
+GK100104,"Lassnitz, Stainzbach [MUR]",6000
+GK100123,"Weststeirisches Hügelland",154000
+GK100126,"Feistritztal [LRR]",10000
+GK100128,"Ikvatal [LRR]",5000
+GK100129,"Lafnitztal [LRR]",6000
+GK100131,"Raabtal [LRR]",89000
+GK100132,"Rabnitztal [LRR]",73000
+GK100133,"Safental [LRR]",20000
+GK100134,"Seewinkel [LRR]",15978000
+GK100136,"Stremtal [LRR]",1000
+GK100146,"Hügelland Rabnitz [LRR]",127000
+GK100149,"Rheintal [RHE]",66000
+GK100150,"Walgau [RHE]",5000
+GK100174,"Ilz und Rittscheintal [LRR]",33000
+GK100176,"Südl. Wiener Becken-",156000
+GK100178,"Südl. Wiener Becken-",375000
+GK100181,"Hügelland Raab Ost [LRR]",136000
+GK100183,"Hügelland zwischen Mur",599000
+GK100187,"Hügelland Raab West [LRR]",1318000
+GK100195,"Sulmtal [MUR]",1000
+GK100197,"Hausruck [DUJ]",9000
+GK100198,"Kobernaußerwald [DBJ]",2000
+GK100199,"Unteres Inntal [DBJ]",2000
+GK100200,"Zwischen Salzach und",8000
+GK100201,"Kremstal [DUJ]",1000
+GK100202,"Zwischen Alm und Krems",3000
+GK100203,"Zwischen Krems und",108000
+GK100204,"Traun- und Zubringertäler",1000
+GK100205,"Zwischen Vöckla und Traun",1000

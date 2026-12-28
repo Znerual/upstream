@@ -8,7 +8,10 @@
 //!
 //! [`WaterModel`] builds one demand [`Node`] per unit, supplied from the unit's karst springs
 //! (if any), its reservoir (if built), its aquifer cell and its river reach, in that order of
-//! preference (the CLI's `water_system_from_demand` without the reservoir). Wastewater returns
+//! preference (the CLI's `water_system_from_demand` without the reservoir). The fields of a unit have
+//! wells of their own beside those of the town: a second source on the same aquifer cell, open to
+//! the agriculture claim only. They share the water of the cell with the town's wells, not the
+//! pumps (`upstream_sim::water_use::shared_cell`), and take from no spring. Wastewater returns
 //! to the unit's reach. Capacities of the sources are infrastructure: at the start the intake
 //! and the wells hold a multiple of the demand of the start year (`regions/common/actions.toml`),
 //! and finished projects add to them ([`Infrastructure`]).
@@ -849,7 +852,18 @@ pub struct WaterModel {
     /// Units with a desalination plant and its source (kept at capacity 0 when the plant is gone).
     #[serde(default)]
     desalination_source: Vec<(usize, usize)>,
+    /// Source of the farms' own wells of every unit (`None` before the unit has any; empty in a
+    /// save from before they were a source of their own).
+    #[serde(default)]
+    farm_source: Vec<Option<usize>>,
+    /// Capacity of the farms' own wells, m3/day: it follows the irrigated area up and never down.
+    #[serde(default)]
+    farm_well_m3d: Vec<f64>,
 }
+
+/// Bit of the farms in [`Node::link_sectors`], and the bits of all others.
+pub(crate) const FARMS: u8 = 1 << Sector::Agriculture as u8;
+const EVERYONE: u8 = 0xFF;
 
 fn big_source(kind: SourceKind, capacity: f64) -> Source {
     Source {
@@ -890,6 +904,8 @@ impl WaterModel {
             year: i32::MIN,
             transfer_base: Vec::new(),
             desalination_source: Vec::new(),
+            farm_source: vec![None; units],
+            farm_well_m3d: vec![0.0; units],
         };
         for (u, row) in start.iter().enumerate() {
             let demand =
@@ -1024,6 +1040,11 @@ impl WaterModel {
             for (k, mut d) in demands.into_iter().enumerate() {
                 let permit = (granted[k].demand_m3d * params.water.permit_headroom)
                     .max(self.baseline_permit_m3d[u * CLAIMS_PER_NODE + k]);
+                // The permit of the farms with wells is what their wells were licensed for.
+                let permit = match self.farm_well_m3d.get(u) {
+                    Some(&wells) if d.sector == Sector::Agriculture => permit.max(wells),
+                    _ => permit,
+                };
                 d.permit_m3d = Some(permit * setup.permit_scale);
                 water.nodes[u].demands[k] = d;
             }
@@ -1041,23 +1062,37 @@ impl WaterModel {
     ) {
         let units = self.river_source.len();
         for u in 0..units {
+            // Fields with wells of their own use neither the town's wells nor springs and supply lines.
+            let farm = self.farm_source.get(u).copied().flatten();
+            let town = if farm.is_some() { !FARMS } else { EVERYONE };
             let mut links = Vec::new();
+            let mut sectors = Vec::new();
             if let Some(s) = self.spring_source[u] {
+                sectors.push(town);
                 links.push(Link {
                     source: s,
                     max_m3d: BIG,
                 });
             }
             if let (Some(s), true) = (self.reservoir_source[u], reservoirs_present.contains(&u)) {
+                sectors.push(EVERYONE);
                 links.push(Link {
                     source: s,
                     max_m3d: BIG,
                 });
             }
+            sectors.push(town);
             links.push(Link {
                 source: self.aquifer_source[u],
                 max_m3d: BIG,
             });
+            if let Some(s) = farm {
+                sectors.push(FARMS);
+                links.push(Link {
+                    source: s,
+                    max_m3d: BIG,
+                });
+            }
             links.push(Link {
                 source: self.river_source[u],
                 max_m3d: BIG,
@@ -1088,9 +1123,20 @@ impl WaterModel {
                     max_m3d: t.capacity_m3d,
                 })
                 .collect();
+            let mut link_sectors = vec![town; first.len()];
+            link_sectors.extend(sectors);
             first.extend(links);
             water.nodes[u].links = first;
+            // Links after the wells and the river (pipelines, desalination) are open to everyone.
+            water.nodes[u].link_sectors = if farm.is_some() {
+                link_sectors
+            } else {
+                Vec::new()
+            };
         }
+        water.shared_wells = (0..units)
+            .map(|u| Some((self.aquifer_source[u], self.farm_source.get(u).copied()??)))
+            .collect();
         self.pipelines.clone_from(&infra.pipelines);
     }
 
@@ -1161,6 +1207,9 @@ impl WaterModel {
         for u in 0..units {
             let wells = infra.wells_m3d.get(u).copied().unwrap_or(0.0);
             water.sources[self.aquifer_source[u]].capacity_m3d = self.baseline_well_m3d[u] + wells;
+            if let Some(s) = self.farm_source.get(u).copied().flatten() {
+                water.sources[s].capacity_m3d = self.farm_well_m3d[u];
+            }
             if let Some(s) = self.reservoir_source[u] {
                 let src = &mut water.sources[s];
                 if let Some(Waterbody::Reservoir(r)) = basin.river.waterbodies[u].as_ref() {
@@ -1187,8 +1236,8 @@ impl WaterModel {
     /// Raises the existing intakes of every unit (wells, spring catchment, river intake) to the baseline
     /// factors times the demand of `rows` where that is more than they have (municipal works that follow
     /// the connections, `[supply.municipal_works]` of the region's water-use table). Never lowers them.
-    /// `farm_m3d[u]` is the capacity of the farms' own wells of unit `u` (irrigation), added to the
-    /// wells (empty: none). Returns the capacity the municipal works added in every unit, m3/day (the
+    /// `farm_wells[u]` is the capacity of the farms' own wells of unit `u` (irrigation), a source of its
+    /// own, `farm_pumps[u]` that of their pumps at the river, part of the river intake (empty: none). Returns the capacity the municipal works added in every unit, m3/day (the
     /// town's wells, spring catchment and river intake; the farms' wells are the farms' own); it is
     /// also added to [`WaterModel::works_grown_m3d`].
     pub fn follow_demand(
@@ -1196,16 +1245,29 @@ impl WaterModel {
         water: &mut upstream_sim::basin::WaterSystem,
         rows: &[DemandRow],
         params: &ActionParams,
-        farm_m3d: &[f64],
+        (farm_wells, farm_pumps): (&[f64], &[f64]),
     ) -> Vec<f64> {
         let mut added = vec![0.0; self.river_source.len()];
+        if self.farm_source.is_empty() {
+            // A save from before the farms had wells of their own counted them to the town's.
+            self.farm_source = vec![None; self.river_source.len()];
+            self.farm_well_m3d = vec![0.0; self.river_source.len()];
+            self.baseline_well_m3d.clone_from(&self.town_well_m3d);
+        }
         for (u, row) in rows.iter().enumerate().take(self.river_source.len()) {
             let demand =
                 row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
             let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
-            let farm = farm_m3d.get(u).copied().unwrap_or(0.0);
+            let farm = farm_wells.get(u).copied().unwrap_or(0.0);
             let town_well = cap(params.water.baseline_well_factor);
-            self.baseline_well_m3d[u] = self.baseline_well_m3d[u].max(town_well + farm);
+            self.baseline_well_m3d[u] = self.baseline_well_m3d[u].max(town_well);
+            self.farm_well_m3d[u] = self.farm_well_m3d[u].max(farm);
+            if farm > 0.0 && self.farm_source[u].is_none() {
+                water
+                    .sources
+                    .push(big_source(SourceKind::Aquifer { cell: u }, farm));
+                self.farm_source[u] = Some(water.sources.len() - 1);
+            }
             added[u] += (town_well - self.town_well_m3d[u]).max(0.0);
             self.town_well_m3d[u] = self.town_well_m3d[u].max(town_well);
             let mut raise = |s: usize, want: f64| -> f64 {
@@ -1227,6 +1289,12 @@ impl WaterModel {
                 self.river_source[u],
                 cap(params.water.baseline_river_factor),
             );
+            // The farms' pumps at the river share its intake; they are no works of the town.
+            let pumps = farm_pumps.get(u).copied().unwrap_or(0.0);
+            if pumps > 0.0 {
+                let intake = cap(params.water.baseline_river_factor) + pumps;
+                raise(self.river_source[u], intake);
+            }
             self.works_grown_m3d[u] += added[u];
         }
         added
@@ -1698,6 +1766,43 @@ mod tests {
         assert!(!w.nodes[0].links.iter().any(|l| l.max_m3d == 30_000.0));
     }
 
+    /// The fields use their own wells and the river, never the town's wells; nobody else uses theirs,
+    /// and a pumping quota cuts what the wells were licensed for.
+    #[test]
+    fn farm_wells_serve_the_fields_only() {
+        let rows = vec![row(1000.0)];
+        let (mut m, mut w) = WaterModel::build(&rows, &[0.3], &params(), (0.1, 1.0));
+        m.follow_demand(&mut w, &rows, &params(), (&[5000.0], &[200.0]));
+        m.relink(&mut w, &Infrastructure::empty(1), &[]);
+        let farm = m.farm_source[0].unwrap();
+        assert_eq!(w.shared_wells, vec![Some((m.aquifer_source[0], farm))]);
+        let node = &w.nodes[0];
+        for (k, link) in node.links.iter().enumerate() {
+            let field = node.may_use(k, Sector::Agriculture);
+            let town = node.may_use(k, Sector::Household);
+            let river = link.source == m.river_source[0];
+            assert_eq!(field, river || link.source == farm);
+            assert_eq!(town, link.source != farm);
+        }
+        let mut setup = SeasonSetup {
+            rows: &rows,
+            season: Season::Summer,
+            multipliers: [1.0; 5],
+            permit_scale: 0.4,
+            law: w.law.clone(),
+        };
+        setup.law.enforce_permits = true;
+        m.set_season(&mut w, &setup, &params());
+        assert_eq!(w.nodes[0].demands[3].permit_m3d, Some(2000.0));
+        // A save from before the farms had wells of their own: the town keeps its own part.
+        let town = m.baseline_well_m3d[0];
+        (m.farm_source, m.farm_well_m3d) = (Vec::new(), Vec::new());
+        m.baseline_well_m3d[0] = town + 5000.0;
+        m.follow_demand(&mut w, &rows, &params(), (&[5000.0], &[]));
+        assert_eq!(m.baseline_well_m3d[0], town);
+        assert!(m.farm_source[0].is_some());
+    }
+
     /// The municipal works follow the demand: intakes grow to the baseline factors of the new demand
     /// and never shrink when the demand falls.
     #[test]
@@ -1707,7 +1812,7 @@ mod tests {
         let river = m.river_source[0];
         let (well0, river0) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
         let installed0 = m.works_grown_m3d[0];
-        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[]);
+        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), (&[], &[]));
         assert!(added[0] > 0.0);
         assert!((m.works_grown_m3d[0] - installed0 - added[0]).abs() < 1e-9);
         assert!(
@@ -1716,16 +1821,19 @@ mod tests {
         let (well1, river1) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
         let installed1 = m.works_grown_m3d[0];
         // No growth, nothing added.
-        let added = m.follow_demand(&mut w, &[row(500.0)], &params(), &[]);
+        let added = m.follow_demand(&mut w, &[row(500.0)], &params(), (&[], &[]));
         assert_eq!(added, vec![0.0]);
         assert_eq!(m.works_grown_m3d[0], installed1);
         assert_eq!(
             (m.baseline_well_m3d[0], w.sources[river].capacity_m3d),
             (well1, river1)
         );
-        // The farms' wells come on top of the town's.
-        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[5000.0]);
-        assert!((m.baseline_well_m3d[0] - well1 - 5000.0).abs() < 1e-9);
+        // The farms' wells are a source of their own on the same cell; the town's stay as they are.
+        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), (&[5000.0], &[]));
+        assert_eq!(m.baseline_well_m3d[0], well1);
+        let farm = m.farm_source[0].expect("a source for the farms");
+        assert_eq!(w.sources[farm].kind, SourceKind::Aquifer { cell: 0 });
+        assert_eq!(w.sources[farm].capacity_m3d, 5000.0);
         // The farms' wells are not municipal works.
         assert_eq!(added, vec![0.0]);
         assert!(municipal_works_follow_demand(

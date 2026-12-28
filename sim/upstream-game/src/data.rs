@@ -139,6 +139,9 @@ pub enum PolicyKind {
     /// Irrigation programme: level 0 to 1 of the expansion of the irrigated area (`food.rs`;
     /// the field model and the irrigation demand follow).
     IrrigationProgramme,
+    /// Limits on irrigation by the groundwater level, in every unit (`upstream_sim::water_use::level_rule`):
+    /// the level is the share of the farms that have to keep them.
+    WellLevelRule,
     /// Domestic sourcing of food: level 0 to 1 of the cut of the trade flows (`food.rs`).
     FoodSourcing,
     /// Strategic food reserve: level 0 to 1 of the buffer of consumer price spikes (`food.rs`).

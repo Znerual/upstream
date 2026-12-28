@@ -1367,6 +1367,7 @@ impl UpstreamActions {
                         PolicyKind::Allocation
                             | PolicyKind::EnvFlow
                             | PolicyKind::PumpingQuota
+                            | PolicyKind::WellLevelRule
                             | PolicyKind::Tariff
                             | PolicyKind::Grants
                     ),
