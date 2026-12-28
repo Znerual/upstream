@@ -20,8 +20,9 @@ fn main() -> Result<(), Failure> {
         return Err("voters_diagnosis <common> <panel> <table.csv> [year]".into());
     };
     let from: f64 = rest.first().map_or(Ok(0.0), |y| y.parse())?;
-    let m: Frozen =
-        toml::from_str(&std::fs::read_to_string(Path::new(common).join("voters_panel.toml"))?)?;
+    let m: Frozen = toml::from_str(&std::fs::read_to_string(
+        Path::new(common).join("voters_panel.toml"),
+    )?)?;
     let all = panel::read(&std::fs::read_to_string(Path::new(folder).join(name))?)?;
     let cases: Vec<Case> = all
         .into_iter()
