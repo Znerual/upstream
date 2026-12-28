@@ -7,7 +7,7 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 ## Summary
 
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
-section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built. Renewal works on the lines in use, another question: section 26, 11 of 14 rows of the test passed, 3 failed, nothing is built.
+section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built. Renewal works on the lines in use, another question: section 26, 11 of 14 rows of the test passed, 3 failed, nothing is built. Sixth try, judged by part: section 27, motorways and railways each miss one rule of eight, nothing is built.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -1770,3 +1770,36 @@ Contracts of 2021 whose record was last changed in 2022 or later lie in the half
 The test script was tried on the parts read in section 26, whose results are known; it runs once on the unseen ones.
 
 Checksums (SHA-256, first 12 digits; scripts in the working copy, `data/logs/transport-works-6/frozen6/`): `fit6.py` 32aaf5aa46f6, `test6.py` 439fcebbbec2, `payer6.py` a270455aedf0, `kd.py` 696dfdb2de49, `place.py` 3ac269670e00, `records5.py` 11182fa6ac14, `net.py` daba6e8d2b8d, `law5.py` 22488d49996c, `seg.py` 550bfff3fbff, `seg0.py` c634b518345c, `calls.py` 9c48f9d5befd, `families_lib.py` db29bb40fe56, `segments.csv` cf55fb9a908d, `awards_dev.jsonl` 7ced2372cce2, `frozen6.json` 568f8f468f9c.
+
+### Result: both parts miss one rule, nothing is built in the game
+
+The test ran once on 2026-12-28 on the frozen scripts (checksums verified): 7,407 records of ASFINAG and 21,043 of ÖBB (one could not be loaded), and 1,022 calls for tender.
+
+| Rule | limit | motorways | railways |
+|---|---|---|---|
+| unseen contracts; with a place | | 292; 242 | 624; 498 |
+| P1 or P3, overlap of the places | 0.65; 0.80 | 0.739, passed | 0.872, passed |
+| P2 or P4, deviance of the law against the simpler one | smaller | 89 against 290, passed | 54 against 92, passed |
+| N1 contracts a year, model over record | 0.67 to 1.5 | 0.96, passed | 0.89, passed |
+| S1 size at 25, 50, 75 and 90 % | within 1.6; 90 % within 2 | 0.99, 0.93, 0.64, 0.60, passed | 1.04, 0.95, 0.83, 0.70, passed |
+| S2 state roads over the part | below 0.25 | 0.067, passed | 0.094, passed |
+| S3 money a year, model over record | 0.5 to 2 | 0.67, passed | 0.387, **failed** |
+| D1 days, median | within 1.6 | 0.75, passed | 0.71, passed |
+| W1 right payer | at least 80 % of at least 20 families | 14 of 14, but 14 families only: **failed** | 26 of 29 (90 %), passed |
+| **Part** | all rules | **failed**, 7 of 8 | **failed**, 7 of 8 |
+
+**Verdict: failed, both parts.** State roads had been left out before. No switch, no table, no text and no code of the game changes. The draft with a table for each kind of line was removed after the test; it stays in the history of the branch (commit 2ae4c0c7) and was never played.
+
+### Why (seen after the test; explains, judges nothing)
+
+- **Railways, money.** One contract decides it: a framework for digital interlockings (2026) with 2,414 MEUR, 40 % of the money of all 654 unread contracts. The law stops at 150 MEUR. With the record cut there as well the ratio would be about 0.63. The power stated for S3 (99 %) was wrong: it was drawn from read records, which hold no such contract. A sum with so heavy a tail needs a rule that says beforehand what a framework over many years counts for.
+- **Railways, place.** The law by train kilometres holds: 0.872, and clearly better than km. On this larger record km alone would have reached 0.84, so the narrow failure of section 26 (0.793 on 139 contracts) was in part a matter of that sample. The largest misses: Vorarlberg 39 contracts where the law gives 16, Styria 55 for 81, Tyrol 38 for 60.
+- **Motorways, payer.** All 14 families have the right buyer, but the rule asked for 20. Of the 1,022 calls 133 carry no title in the search interface, 132 of them from 2023, before the new form of notice. The number of usable families was therefore overestimated in the protocol.
+- **Both, large contracts.** The 90 % point is again underestimated (0.60 and 0.70): fits on 2019 to 2021 miss the large tunnel and bridge works of later years.
+
+### What would decide it
+
+1. **Motorways: at least six more families of calls.** Everything else has now held on two unseen parts of the record. The titles of the 132 calls of 2023, and the 735 calls of 2017 to 2022, stand in the notices themselves on ted.europa.eu, not in the search interface. They are open, and no title or buyer of them was looked at. A test of W1 alone on them needs a protocol of its own, written first. That would be a decision of the owner: whether a part may pass its rules in two steps.
+2. **Railways: new records.** The core data to 2026 are now read in full, and no unseen part is left before 2027. A next protocol has to fix how frameworks over several years count in S3.
+3. **State roads:** the core data of the states on ogd.ankoe.at, by hand (robots.txt excludes robots).
+4. **Effect on traffic:** speeds or lost time at works, from ASFINAG and ÖBB. Not tested in any round.
