@@ -1365,7 +1365,6 @@ impl Campaign {
     pub fn params(&self) -> &ActionParams {
         &self.params
     }
-    /// The recorded tickets of public transport, if the package has them.
     /// Electricity by federal state and border (`power_regions.rs`); `None` when switched off or in a catchment.
     pub fn region_power(&self) -> Option<&crate::power_regions::RegionPower> {
         self.region_power.as_deref().map(|r| &r.0)
@@ -1374,6 +1373,7 @@ impl Campaign {
     pub(crate) fn downstream(&self) -> &[Option<usize>] {
         self.region_power.as_deref().map_or(&[], |r| &r.1)
     }
+    /// The recorded tickets of public transport, if the package has them.
     pub fn ticket_record(&self) -> Option<&TicketRecord> {
         self.ticket_record.as_deref()
     }
