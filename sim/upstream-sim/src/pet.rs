@@ -21,6 +21,11 @@ pub fn extraterrestrial_radiation(latitude_deg: f64, day_of_year: u32) -> f64 {
     Latitude::new(latitude_deg).radiation(&SunDay::new(day_of_year))
 }
 
+/// [`extraterrestrial_radiation`] with the terms of the day at hand.
+pub fn radiation_on(latitude_deg: f64, day: &SunDay) -> f64 {
+    Latitude::new(latitude_deg).radiation(day)
+}
+
 /// The terms of [`extraterrestrial_radiation`] that depend only on the day of the year.
 #[derive(Clone, Copy, Debug)]
 pub struct SunDay {

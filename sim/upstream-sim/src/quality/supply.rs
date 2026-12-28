@@ -825,7 +825,7 @@ mod tests {
             requested_m3d: w.iter().map(|x| x.1).sum(),
             delivered_m3d: w.iter().map(|x| x.1).sum(),
             shortage_m3d: 0.0,
-            withdrawals: w,
+            withdrawals: w.into(),
             reasons: vec![],
         };
         Allocation {

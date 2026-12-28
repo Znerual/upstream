@@ -905,7 +905,7 @@ mod tests {
             requested_m3d: req,
             delivered_m3d: del,
             shortage_m3d: req - del,
-            withdrawals: vec![],
+            withdrawals: Default::default(),
             reasons,
         }
     }

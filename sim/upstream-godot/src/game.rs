@@ -1139,7 +1139,11 @@ impl Game {
             return self.step_model_day(day, weather);
         };
         natural.day_of_year = self.model.day_of_year;
-        let forcing = self.package.forcing(day);
+        // The weather of the game's basin is that of the package unless the player's land use changed it.
+        let forcing = match &weather.adjust {
+            None => weather.forcing.clone(),
+            Some(_) => self.package.forcing(day),
+        };
         let (result, outflow) = if natural.columns.len() >= PARALLEL_UNITS {
             std::thread::scope(|s| {
                 let reference = s.spawn(|| natural.step(&forcing).outflow);
