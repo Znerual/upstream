@@ -988,6 +988,12 @@ impl Campaign {
         if owners.has_foreign() {
             scape.own = owners.own_mask();
         }
+        // An irrigation programme ends at the land with irrigation equipment (`irrigable_ha` of the region table).
+        let mut cfg = cfg;
+        if let (Some(food), Some(l)) = (cfg.food.as_mut(), game.landscape.as_ref()) {
+            let most = &mut food.params.levers.irrigation_max_expansion;
+            *most = most.min(l.irrigation_headroom(|u| owners.is_own(u)));
+        }
         let campaign = Self {
             cfg,
             params,
@@ -1328,6 +1334,16 @@ impl Campaign {
     pub fn ticket_record(&self) -> Option<&TicketRecord> {
         self.ticket_record.as_deref()
     }
+    /// Puts a law into force at `level` with full enforcement, past parliament and budget. For measurements
+    /// (`examples/irrigation_trace.rs`), never for the game.
+    #[doc(hidden)]
+    pub fn force_law(&mut self, id: &str, level: f64) {
+        if let Some(p) = self.state.policies.iter_mut().find(|p| p.id == id) {
+            (p.level, p.pending, p.enforcement) = (level, None, 1.0);
+        }
+        self.inputs = upstream_game::policy::sim_inputs(&self.cfg, &self.state);
+    }
+
     pub fn state(&self) -> &CountryState {
         &self.state
     }
@@ -2605,6 +2621,13 @@ impl Campaign {
             });
             let year = date.map_or(i32::MAX, |d| d.season_year());
             l.set_field_levers(year, shift, expansion);
+            l.set_quota(
+                self.inputs
+                    .law
+                    .enforce_permits
+                    .then_some(self.inputs.permit_scale),
+            );
+            l.set_level_rule(self.inputs.well_level_rule_level, self.owners.own_mask());
         }
         self.prepare_landscape(game, &rows);
         self.prepare_borders(game);
@@ -2613,17 +2636,14 @@ impl Campaign {
         }
         self.works_added_m3d = vec![0.0; self.units];
         if self.follow_demand {
-            // Farm wells for the irrigated area (m3/day = mm/day x ha x 10).
-            let farm: Vec<f64> = game
-                .landscape
-                .as_ref()
-                .map(|l| l.irrigated_ha_by_unit())
-                .unwrap_or_default()
-                .iter()
-                .map(|ha| ha * 10.0 * self.farm_wells_mm_day)
-                .collect();
+            // Farm wells and river pumps for the irrigated area.
+            let (wells, pumps) = (game.landscape.as_ref())
+                .map(|l| l.farm_pumps_m3d(self.farm_wells_mm_day))
+                .unwrap_or_default();
             if let Some(water) = game.basin_mut().water.as_mut() {
-                self.works_added_m3d = self.model.follow_demand(water, &rows, &self.params, &farm);
+                self.works_added_m3d =
+                    self.model
+                        .follow_demand(water, &rows, &self.params, (&wells, &pumps));
             }
         }
         // Floodplains, polders, storm water and the compaction of the fields.

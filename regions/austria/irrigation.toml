@@ -26,6 +26,19 @@ coefficient = "dual"
 # 2.3 % of Austria's agricultural land is irrigated ([AREAL], BML study of INVEKOS data 2009,
 # see water_use.toml), against 33 % in the Marchfeld, so 0.07 is the national average.
 default_unit_scale = 0.07
+# Land with irrigation equipment in Austria, ha (2022; farm structure survey 2023 of Statistik Austria, p. 76): the bound of the
+# irrigation programme. status: verified.
+irrigable_ha = 155084
+# Volume of the permits, mm a year at the well: 20.84 Mm3 on the 15,700 ha that may be irrigated in the Seewinkel (Rechnungshof,
+# III-169, 2020, pp. 22 to 23), used for the country. It binds only under a pumping quota. status: derived.
+permit_mm_year = 133
+
+# Place of the irrigated land inside a district (pipeline/irrigation_districts.py): the share of a field is weighted by the
+# irrigation water of its groundwater body over the body's irrigable crops (irrigation_bodies.csv), plus this floor for water
+# from rivers and ponds. status: derived (10 % of the 54.5 Mm3 of 2022 came from surface water, Statistik Austria; over
+# the 267,000 ha of the class shares below that is 2 mm).
+[place]
+floor_mm = 2.0
 
 [rule]
 # Irrigate when the root-zone depletion reaches the allowable depletion p x TAW and refill to field
@@ -43,6 +56,48 @@ season_limit_mm = 100.0
 # 70 mm) again on every day it passes the trigger, and the water report counted 49 to 70 % of every summer as
 # unserved (docs/research/irrigation-record.md). status: derived (from the capacity of the farm wells).
 max_net_mm_day = 7.5
+
+# Water a crop gets, where it differs from [rule]. The season limits are the depths of the cooperatives of the Marchfeld,
+# mm at the well (BMLFUW study of 2011, table 4-8: beet 150, potatoes 150 to 200, onions 150 to 200, maize 130 to 200,
+# durum 30 to 90), upper end times the application efficiency of 0.75. status: derived.
+# start_at_usable_capacity: water left in the root zone, as a share of what plants can use, at which irrigation starts. "Reduced
+# irrigation" of the soil authority of Lower Saxony starts at 30 to 45 % by crop, "optimal" irrigation at 40 to 60 % (LBEG,
+# "Wassersparende Beregnung", 26 June 2018). The reduced set gives a mean depth of 107 mm at the well for 2002 to 2020, the
+# optimal set 132, the record 100 to 120 [NOE2019]; so the reduced one is used. Vegetables and potatoes at its upper end,
+# field crops at its lower end. status: derived (which crop takes which end: estimated).
+[crop_rule.field_vegetables]
+start_at_usable_capacity = 0.45
+season_limit_mm = 150.0
+[crop_rule.potato]
+start_at_usable_capacity = 0.45
+season_limit_mm = 150.0
+[crop_rule.sugar_beet]
+start_at_usable_capacity = 0.30
+season_limit_mm = 112.0
+[crop_rule.maize_grain]
+start_at_usable_capacity = 0.30
+season_limit_mm = 150.0
+[crop_rule.soybean]
+start_at_usable_capacity = 0.30
+[crop_rule.sunflower]
+start_at_usable_capacity = 0.30
+[crop_rule.winter_wheat]
+start_at_usable_capacity = 0.30
+season_limit_mm = 67.0
+[crop_rule.spring_cereal]
+start_at_usable_capacity = 0.30
+season_limit_mm = 67.0
+
+# Limits by the groundwater level (upstream_sim::water_use::level_rule): the rule of the district Neusiedl am See, in force since
+# the end of the 1990s (Land Burgenland, reports of 23 April and 16 December 2020, round table of 26 September 2022).
+# First calendar year of a restrictive phase: no water for cereals, sunflower, rape, peas and vines without drip lines (rape
+# and peas are not simulated); from the second year on only drip lines. The limit and warning levels of the units come from
+# `export_well_limits` (package file landscape/irrigation/level_limits.csv). status: verified; from_year derived.
+[restriction]
+from_year = 1998
+districts = ["107"]     # municipality code prefixes, read by pipeline/irrigation_districts.py
+first_year_crops = ["winter_wheat", "spring_cereal", "sunflower", "grapevine"]
+exempt_methods = ["drip"]
 
 # Growth of the irrigated area, as a share of the area of irrigation_districts.csv; linear between the years,
 # constant outside them. 1960: about 1,500 of 19,000 ha in the Marchfeld (Land NOe, conference paper of July 2003:

@@ -180,6 +180,10 @@ pub struct Node {
     pub demands: Vec<NodeDemand>,
     /// Supply links in order of preference (cheapest first).
     pub links: Vec<Link>,
+    /// Sectors that may use each link, as bits `1 << Sector as u8`; a link without an entry is open to
+    /// every sector (the wells of the farms serve the fields only, the town's wells never do).
+    #[serde(default)]
+    pub link_sectors: Vec<u8>,
     /// Drinking-water treatment capacity (plant inflow), m3/day; applies to public claims.
     pub treatment_capacity_m3d: f64,
     /// Share of the plant inflow lost as residuals (backwash), dimensionless.
@@ -208,6 +212,7 @@ impl Node {
         Self {
             demands,
             links,
+            link_sectors: Vec::new(),
             treatment_capacity_m3d: f64::INFINITY,
             treatment_loss_fraction: 0.0,
             network_loss_fraction: 0.0,
@@ -217,6 +222,13 @@ impl Node {
             leak_aquifer_share: 0.0,
             governed: true,
         }
+    }
+
+    /// Whether the claims of `sector` may draw through link `link` ([`Node::link_sectors`]).
+    pub fn may_use(&self, link: usize, sector: Sector) -> bool {
+        self.link_sectors
+            .get(link)
+            .is_none_or(|s| s & (1 << sector as u8) != 0)
     }
 }
 
@@ -915,7 +927,7 @@ fn fill_group(
                 if let Some(n) = net.as_ref() {
                     n.refresh_source(s, src_left);
                 }
-                link_left[c.node][li] > EPS && src_left[s] > EPS
+                node.may_use(li, c.sector) && link_left[c.node][li] > EPS && src_left[s] > EPS
             }) else {
                 return !compact;
             };
@@ -1008,7 +1020,7 @@ fn explain_claim(
         return r; // the whole shortfall is the permit cut
     }
     let node = &nodes[c.node];
-    if node.links.is_empty() {
+    if !(0..node.links.len()).any(|li| node.may_use(li, c.sector)) {
         r.push(ShortageReason::NoSupply);
         return r;
     }
@@ -1016,6 +1028,9 @@ fn explain_claim(
         r.push(ShortageReason::TreatmentCapacity);
     }
     for (li, l) in node.links.iter().enumerate() {
+        if !node.may_use(li, c.sector) {
+            continue;
+        }
         let s = l.source;
         let reason = if link_left[c.node][li] <= EPS {
             ShortageReason::LinkCapacity { source: s }

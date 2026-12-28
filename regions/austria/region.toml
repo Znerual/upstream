@@ -156,6 +156,8 @@ territory_source = "Statistik Austria, municipality boundaries 1 January 2026 (d
 crop_table = "regions/common/crops.toml"
 region_table = "regions/austria/irrigation.toml"
 districts = "regions/austria/irrigation_districts.csv"   # irrigated area by district (country package)
+bodies = "regions/austria/irrigation_bodies.csv"         # irrigation water by groundwater body: the place inside a district
+body_map = "data/raw/gwk-ngp/OberflGWK_NGP21.gpkg"       # raw_sources.toml, gwk-ngp
 parcel_year = "2024_2"
 run_years = [1991, 2020]
 

@@ -39,6 +39,7 @@ use upstream_sim::{
     },
     moisture::{Feedback, MoistureLinks, ResponseBand, UnitCells},
     water_use::irrigation::{IrrigationSystem, RegionIrrigation, area_share},
+    water_use::level_rule::{LevelRule, Levels},
     waterbodies::{Record, WaterbodySchedule},
     wetland::{WetlandLayer, WetlandParams, parse_shares},
 };
@@ -88,6 +89,28 @@ fn co2_of(series: &[(i32, f64)], year: i32) -> Option<f64> {
     Some(pa + (pb - pa) * f64::from(year - ya) / f64::from(yb - ya))
 }
 
+/// File of the package with the limit and warning level of the units, written by `export_well_limits`.
+pub const LEVEL_LIMITS: &str = "level_limits.csv";
+
+/// Parses `unit,limit_m,warning_m`.
+fn parse_levels(text: &str, units: usize) -> Result<Vec<Option<Levels>>, String> {
+    let t = crate::package::Table::parse(text, LEVEL_LIMITS)?;
+    let unit = t.column("unit")?;
+    let mut out = vec![None; units];
+    for k in 0..t.len() {
+        let u: usize = (t.cell(k, unit).parse()).map_err(|_| "level_limits.csv: bad unit")?;
+        let l = Levels {
+            limit_m: t.number(k, "limit_m")?,
+            warning_m: t.number(k, "warning_m")?,
+        };
+        if u >= units || l.warning_m < l.limit_m {
+            return Err(format!("level_limits.csv: bad row {}", k + 2));
+        }
+        out[u] = Some(l);
+    }
+    Ok(out)
+}
+
 /// Irrigation fields with the daily demand they set on the water system.
 #[derive(Clone)]
 struct Irrigation {
@@ -99,6 +122,49 @@ struct Irrigation {
     claim: usize,
     /// Growth of the irrigated area from the region table ([`RegionIrrigation::area_share`]).
     history: Vec<(i32, f64)>,
+    /// Limits by the groundwater level (`level_limits.csv` of the package); `None` without them.
+    limits: Option<LevelRule>,
+    /// Share of the farms that keep the limits under the player's law, in every unit of the country.
+    limits_law: f64,
+    /// Units the player governs (empty = all).
+    own: Vec<bool>,
+    irrigable_ha: Option<f64>,
+    /// Share of the irrigated land of every unit that has wells; the rest takes from the river.
+    well_share: Vec<f64>,
+    /// Volume a permit grants in a calendar year, mm over the irrigated land (`[model] permit_mm_year`).
+    permit_mm: Option<f64>,
+    /// Factor on that volume under a pumping quota, in the units the player governs; `None` without a quota.
+    quota: Option<f64>,
+    /// Water every unit has drawn for irrigation in the year `drawn_year`, m3.
+    drawn_m3: Vec<f64>,
+    drawn_year: i32,
+    /// Monthly mean heads for `export_well_limits`; `None` in the game.
+    head_log: Option<HeadLog>,
+}
+
+/// Mean head of every unit by month, m.
+#[derive(Clone, Debug, Default)]
+struct HeadLog {
+    month: Option<(i32, u32)>,
+    days: f64,
+    sum: Vec<f64>,
+    done: Vec<Vec<f64>>,
+}
+
+impl HeadLog {
+    fn add(&mut self, month: (i32, u32), head_m: &[f64]) {
+        if self.month != Some(month) {
+            if self.month.is_some() {
+                let mean = self.sum.iter().map(|s| s / self.days).collect();
+                self.done.push(mean);
+            }
+            (self.month, self.days, self.sum) = (Some(month), 0.0, vec![0.0; head_m.len()]);
+        }
+        self.days += 1.0;
+        for (s, h) in self.sum.iter_mut().zip(head_m) {
+            *s += h;
+        }
+    }
 }
 
 impl std::fmt::Debug for Irrigation {
@@ -625,10 +691,14 @@ impl Landscape {
             // (`upstream_game::food`).
             // Irrigated share of the units by the record of their districts (`unit_scale.csv`, optional).
             let mut scale = vec![table.default_unit_scale; units];
+            let mut authority = vec![false; units];
+            let mut well_share = vec![1.0; units];
             let by_unit = dir.join("unit_scale.csv");
             if by_unit.exists() {
                 let t = crate::package::Table::parse(&read(&by_unit)?, "unit_scale.csv")?;
                 let (cu, cs) = (t.column("unit")?, t.column("scale")?);
+                let rule = t.column("level_rule").ok();
+                let wells = t.column("well_share").ok();
                 for k in 0..t.len() {
                     let u: usize = t
                         .cell(k, cu)
@@ -639,18 +709,43 @@ impl Landscape {
                             .cell(k, cs)
                             .parse()
                             .map_err(|_| "unit_scale.csv: bad scale")?;
+                        authority[u] = rule.is_some_and(|c| t.cell(k, c) == "1");
+                        if let Some(c) = wells {
+                            let share: f64 = (t.cell(k, c).parse())
+                                .map_err(|_| "unit_scale.csv: bad well_share")?;
+                            well_share[u] = share.clamp(0.0, 1.0);
+                        }
                     }
                 }
             }
             let system = IrrigationSystem::new(&table, &area, Some(&scale))
                 .irrigated_and_crops(|c| c != "grassland");
             let irrigated_ha: f64 = system.irrigated_area_ha().iter().sum();
+            let limits_file = dir.join(LEVEL_LIMITS);
+            let limits = match &table.restriction {
+                Some(r) if limits_file.exists() => Some(LevelRule::new(
+                    parse_levels(&read(&limits_file)?, units)?,
+                    authority,
+                    r.from_year,
+                )),
+                _ => None,
+            };
             landscape.irrigation = Some(Irrigation {
                 system,
                 irrigated_ha,
                 demand: vec![0.0; units],
                 claim: 3,
                 history: table.history.clone(),
+                limits,
+                limits_law: 0.0,
+                own: Vec::new(),
+                irrigable_ha: table.irrigable_ha,
+                well_share,
+                permit_mm: table.permit_mm_year,
+                quota: None,
+                drawn_m3: vec![0.0; units],
+                drawn_year: i32::MIN,
+                head_log: None,
             });
             landscape.components.push("irrigation".into());
         }
@@ -717,6 +812,17 @@ impl Landscape {
             .and_then(|p| p.get(unit).copied())
     }
 
+    /// Capacity the farms need, m3/day per unit at `mm_day` over the irrigated land: in wells and
+    /// in river pumps.
+    pub fn farm_pumps_m3d(&self, mm_day: f64) -> (Vec<f64>, Vec<f64>) {
+        let Some(i) = self.irrigation.as_ref() else {
+            return (Vec::new(), Vec::new());
+        };
+        (i.system.irrigated_area_ha().iter().zip(&i.well_share))
+            .map(|(ha, s)| (ha * 10.0 * mm_day * s, ha * 10.0 * mm_day * (1.0 - s)))
+            .unzip()
+    }
+
     /// Whether the package has glaciers.
     pub fn has_glaciers(&self) -> bool {
         self.glaciers.is_some()
@@ -754,6 +860,59 @@ impl Landscape {
     /// Irrigated area of the fields, ha (0 without irrigation).
     pub fn irrigated_ha(&self) -> f64 {
         self.irrigation.as_ref().map_or(0.0, |i| i.irrigated_ha)
+    }
+
+    /// Largest multiple of the irrigated area that a programme can add in the units `own` before the
+    /// land with irrigation equipment is used up; infinite without a bound in the region table.
+    pub fn irrigation_headroom(&self, own: impl Fn(usize) -> bool) -> f64 {
+        let Some((i, bound)) = (self.irrigation.as_ref()).and_then(|i| Some((i, i.irrigable_ha?)))
+        else {
+            return f64::INFINITY;
+        };
+        let area = i.system.base_irrigated_ha();
+        let base: f64 = (0..area.len()).filter(|u| own(*u)).map(|u| area[u]).sum();
+        if base > 0.0 {
+            (bound / base - 1.0).max(0.0)
+        } else {
+            f64::INFINITY
+        }
+    }
+
+    /// The player's law that limits irrigation by the groundwater level in the units he governs: the
+    /// share of the farms that keep it.
+    pub fn set_level_rule(&mut self, kept: f64, own: Vec<bool>) {
+        if let Some(i) = self.irrigation.as_mut() {
+            i.limits_law = kept;
+            i.own = own;
+        }
+    }
+
+    /// Factor of the pumping quota on the yearly volume of the farms' permits (`None`: no quota in force).
+    pub fn set_quota(&mut self, scale: Option<f64>) {
+        if let Some(i) = self.irrigation.as_mut() {
+            i.quota = scale;
+        }
+    }
+
+    /// Keeps the monthly mean heads of the groundwater from now on ([`Self::month_heads`]).
+    pub fn log_heads(&mut self) {
+        if let Some(i) = self.irrigation.as_mut() {
+            i.head_log = Some(HeadLog::default());
+        }
+    }
+
+    /// The finished months since [`Self::log_heads`]: the mean head of every unit, m.
+    pub fn month_heads(&self) -> &[Vec<f64>] {
+        let log = self.irrigation.as_ref().and_then(|i| i.head_log.as_ref());
+        log.map_or(&[], |l| &l.done)
+    }
+
+    /// Units where irrigation is restricted now by the groundwater level.
+    pub fn restricted_units(&self) -> Vec<usize> {
+        let limits = self.irrigation.as_ref().and_then(|i| i.limits.as_ref());
+        limits.map_or(Vec::new(), |l| {
+            (0..self.units).filter(|u| l.restricted(*u)).collect()
+        })
     }
 
     /// The finished field seasons since the last call, with the crop names (empty without
@@ -1009,13 +1168,53 @@ impl Landscape {
         if let (Some(irr), Some(water)) = (self.irrigation.as_mut(), basin.water.as_mut())
             && irr.irrigated_ha > 0.0
         {
-            irr.demand = irr.system.demand_m3d(date.day_of_year());
+            if let (Some(log), Some(a)) = (irr.head_log.as_mut(), basin.aquifer.as_ref()) {
+                log.add((date.year, date.month), &a.head);
+            }
+            if let (Some(limits), Some(a)) = (irr.limits.as_mut(), basin.aquifer.as_ref()) {
+                let (law, own) = (irr.limits_law, &irr.own);
+                limits.update(&a.head, date.year, |u| {
+                    if own.get(u).copied().unwrap_or(true) {
+                        law
+                    } else {
+                        0.0
+                    }
+                });
+            }
+            irr.demand =
+                (irr.system).demand_under(date.day_of_year(), date.year, irr.limits.as_ref());
+            if irr.drawn_year != date.year || irr.drawn_m3.len() != irr.demand.len() {
+                irr.drawn_year = date.year;
+                irr.drawn_m3 = vec![0.0; irr.demand.len()];
+            }
+            // Water left of today's permit under a quota, m3 per unit.
+            let left = match (irr.quota, irr.permit_mm) {
+                (Some(q), Some(mm)) => permit_left(
+                    q * mm,
+                    &irr.system.irrigated_area_ha(),
+                    &irr.drawn_m3,
+                    &irr.own,
+                ),
+                _ => Vec::new(),
+            };
             for (u, node) in water.nodes.iter_mut().enumerate() {
                 if let Some(d) = node.demands.get_mut(irr.claim) {
                     d.demand_m3d = irr.demand[u];
                     d.consumptive_fraction = irr.system.efficiency(u);
                     // The farms draw from their own wells: no loss in the pipes of the town.
                     d.public = false;
+                    // A quota cuts the volume of the year; the pumps may run at their full rate until then.
+                    if let Some(l) = left.get(u) {
+                        d.permit_m3d = *l;
+                    }
+                }
+                // Fields without wells depend on the river: the wells give the share of today's
+                // water that belongs to the fields they stand on.
+                let share = irr.well_share[u];
+                for (k, link) in node.links.iter_mut().enumerate() {
+                    if node.link_sectors.get(k) == Some(&crate::water::FARMS) {
+                        link.max_m3d = share * irr.demand[u];
+                    }
                 }
             }
         }
@@ -1044,6 +1243,9 @@ impl Landscape {
                 {
                     if c.requested_m3d > 0.0 && c.node < delivered.len() {
                         delivered[c.node] = c.delivered_m3d / c.requested_m3d;
+                        if let Some(m3) = irr.drawn_m3.get_mut(c.node) {
+                            *m3 += c.delivered_m3d;
+                        }
                     }
                 }
             }
@@ -1542,8 +1744,20 @@ fn normalised(v: &[f64]) -> Vec<f64> {
 }
 
 upstream_sim::snapshot! { Irrigation {
-    saved { system: IrrigationSystem, irrigated_ha: f64, demand: Vec<f64>, claim: usize }
-    fixed { history }
+    saved {
+        system: IrrigationSystem,
+        irrigated_ha: f64,
+        demand: Vec<f64>,
+        claim: usize,
+        #[serde(default)] limits: Option<LevelRule>,
+        #[serde(default)] limits_law: f64,
+        #[serde(default)] own: Vec<bool>,
+        #[serde(default)] quota: Option<f64>,
+        #[serde(default)] drawn_m3: Vec<f64>,
+        #[serde(default)] drawn_year: i32,
+    }
+    fixed { history, irrigable_ha, well_share, permit_mm }
+    runtime { head_log }
 } }
 
 upstream_sim::snapshot! { Landscape {
@@ -1586,3 +1800,37 @@ upstream_sim::snapshot! { Landscape {
         components,
     }
 } }
+
+/// Water the farms of every unit may still draw this year under a permit of `permit_mm` over their irrigated land,
+/// m3; `None` in units the law does not reach (`own`; an empty list: it reaches all).
+fn permit_left(
+    permit_mm: f64,
+    area_ha: &[f64],
+    drawn_m3: &[f64],
+    own: &[bool],
+) -> Vec<Option<f64>> {
+    (area_ha.iter().zip(drawn_m3).enumerate())
+        .map(|(u, (ha, drawn))| {
+            let reached = own.get(u).copied().unwrap_or(true);
+            reached.then(|| (permit_mm * 10.0 * ha - drawn).max(0.0))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod quota_tests {
+    use super::permit_left;
+
+    #[test]
+    fn a_quota_cuts_the_yearly_volume_of_the_permits() {
+        // 100 mm over 2 ha are 2000 m3 a year; what was drawn counts, a unit abroad has no permit.
+        let left = permit_left(
+            100.0,
+            &[2.0, 2.0, 2.0],
+            &[500.0, 3000.0, 0.0],
+            &[true, true, false],
+        );
+        assert_eq!(left, [Some(1500.0), Some(0.0), None]);
+        assert_eq!(permit_left(100.0, &[2.0], &[0.0], &[]), [Some(2000.0)]);
+    }
+}

@@ -29,6 +29,11 @@ class IrrigationDistricts(unittest.TestCase):
         with self.assertRaises(SystemExit):
             districts.scale_for(area, np.array([0.9, 0.0]), 160.0)
 
+    def test_a_cell_weighs_as_much_as_the_water_of_its_body(self):
+        # Body 1: 1,000 m3 on 2 ha of irrigable crops = 50 mm; body 2 has no wells; index 0 = outside.
+        weight = districts.body_weight(np.array([1, 1, 2, 0]), np.ones(4), np.array([0.0, 1000.0, 0.0]), 2.0)
+        self.assertEqual(weight.tolist(), [52.0, 52.0, 2.0, 2.0])
+
 
 if __name__ == "__main__":
     unittest.main()

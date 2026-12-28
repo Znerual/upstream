@@ -1165,6 +1165,12 @@ class Country:
             br.install_transport(out, self.config["country"])
         if self.with_avalanche():
             self.install_avalanche(out)
+        # Limit and warning level of the groundwater in the irrigated units, from a campaign on the finished package.
+        settings = ROOT / "regions" / self.config["country"] / "irrigation.toml"
+        if ((out / "demand").exists() and (out / "landscape/irrigation").exists()
+                and "restriction" in tomllib.loads(settings.read_text(encoding="utf-8"))):
+            br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_well_limits", "--",
+                   "--out", out, "--regions", ROOT / "regions", "--region", self.config["country"])
         # The flood record ships with the package, written last (as build_region.py display): its key covers every
         # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
         if (out / "demand").exists():
@@ -1379,7 +1385,8 @@ class Country:
         if "districts" in s:
             # Always written: it takes seconds and follows two tables of the region.
             br.python("irrigation_districts.py", ROOT / s["districts"], ROOT / s["region_table"], out / "crops",
-                      self.dir / "population/zones.bin", units / "labels.bin", out / "unit_scale.csv")
+                      self.dir / "population/zones.bin", units / "labels.bin", out / "unit_scale.csv",
+                      *(["--bodies", ROOT / s["bodies"], "--body-map", ROOT / s["body_map"]] if "bodies" in s else []))
             districts = ["--irrigable", out / "unit_scale.csv"]
         if self.missing("irrigation/irrigation-units.csv"):
             self.outlet_discharge()

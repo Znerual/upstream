@@ -421,6 +421,10 @@ pub struct SimInputs {
     /// irrigation programme (`food.rs`).
     pub crop_choice_level: f64,
     pub irrigation_programme_level: f64,
+    /// Share of the farms that keep the limits on irrigation by the groundwater level in the whole
+    /// country (`upstream_sim::water_use::level_rule`).
+    #[serde(default)]
+    pub well_level_rule_level: f64,
     /// Real price relative to the reference tariff.
     pub tariff_ratio: f64,
     /// Infrastructure capacities after condition (build, decay).
@@ -473,6 +477,8 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         peaking_limit_level: effective_by_kind(cfg, st, PolicyKind::PeakingLimit).clamp(0.0, 1.0),
         crop_choice_level: effective_by_kind(cfg, st, PolicyKind::CropChoice).clamp(0.0, 1.0),
         irrigation_programme_level: effective_by_kind(cfg, st, PolicyKind::IrrigationProgramme)
+            .clamp(0.0, 1.0),
+        well_level_rule_level: effective_by_kind(cfg, st, PolicyKind::WellLevelRule)
             .clamp(0.0, 1.0),
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
