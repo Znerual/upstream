@@ -92,3 +92,31 @@ What the tests do not show: the place of the water by state (an input), the tren
 ## 6. Licences
 
 Eurostat, energy-charts.info (Fraunhofer ISE) and GeoSphere Austria: CC BY 4.0. EDF open data: Licence Ouverte 2.0; the note of EDF on the summer of 2022 is cited for single figures. No table of these sources is committed, only constants.
+
+## 7. Result (freeze `977aaac5`, one run)
+
+| No. | Result | Limit | |
+|---|---|---|---|
+| A1 | slope 0.06 (error 0.11) over 9 countries, law 0.33; by country -1.66 to 0.46, near 0.33 only in Bosnia, Latvia and Lithuania | above 0 by 1.64 se, 0.13 to 0.66 | **missed** |
+| A2 | error five years ahead 0.365, constant 0.370; trend alone 0.359 | below the constant | met |
+| B1 | slope 0.59 (error 0.12) over 7 countries, law 0.36; every country between 0.34 and 0.98 | above 0 by 1.64 se, 0.14 to 0.72 | met |
+| B2 | error five years ahead 0.360, constant 0.460 | below the constant | met |
+| C1 | Austria 2021 to 2026: +0.75 % (0.10) of a day's load per degree day of the cities, law 0.59 % | above 0 by 1.64 se, 0.29 to 1.03 % | met |
+| C2 | 20 countries: weighted error 45.9, one response for all 62.1 | smaller | met |
+| C3 | mean size 1.36 times the law | 0.65 to 1.5 | met |
+
+**Decisions by section 5.** A stays off: the water of industry keeps the volume of the record, and the link stays a shadow. B and C go on by default.
+
+**Reading.**
+- *Industry.* The response found in the 13 countries of the panel (0.33, four standard errors from zero) does not exist in nine others. So it was no general law but a property of the panel. Two rounds with different records now say the same: the yearly water of a country's works is not predictable from its output,
+  and the response, if there is one, is too small to matter next to the scatter. A third round on national totals would not help; see section 8.
+- *Stations.* The response is there in every unseen country, and rather stronger (0.59) than the frozen 0.36. The constant stays 0.36, as frozen, so the game shows too small a change rather than too large a one.
+- *Air conditioning.* All unseen responses lie above the law in the mean (1.36), Austria's by 1.28: the stock of devices grew faster after 2020 than the climate alone explains. The frozen law is therefore low. Greece (0.084 against 0.040) carries much of C3.
+
+## 8. Data that a further round needs
+
+1. **Industry**: yearly water and output of single works, not of countries. Austria: the survey of Statistik Austria (Gütereinsatzstatistik, about 2,700 plants) by branch and state for the years 2008 to 2022, on request. Germany: the older reports of the survey of non-public water supply by branch and state (the archive refuses programs; a
+   person can download them).
+2. **Cooling water**: the name of the plant that left the Austrian survey after 2019 and its volume, on request from Statistik Austria.
+3. **Curtailments**: the yearly values behind the indicator EW-I-3 of the German Umweltbundesamt (download by hand), and the unavailability messages of APG or the EEX platform for Austrian stations (registration).
+4. **Food prices**: a path of world stocks or harvests that the game would have to simulate first; more years of the record do not help within a decade.
