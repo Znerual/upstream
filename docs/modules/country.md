@@ -55,6 +55,24 @@ page is the design and the stage plan; the validation numbers are in `docs/valid
   `pipeline/gkd_download.py`). A scaled fallback is the fallback gauge's series times the ratio of the means over
   the days both have (`boundary::fit_scale`): Hohenau times 0.47 for the March above the Thaya, for example. Days
   without any series (the March before 1977) get the mean of the same day of year (`docs/modules/boundaries.md`).
+
+  **How the GKD records are obtained (2026-12-28).** By hand. `https://www.gkd.bayern.de/robots.txt` (state of April 2026) closes
+  `/de/downloadcenter/enqueue_download` and `/de/downloadcenter/download` to every program, and there is no other way to a full record.
+  `gkd_download.py` used these paths until 2026-12-28 with the header of a browser; it now sends no request, converts zips downloaded by hand and
+  names the steps when one is missing. The site refused a later request with a plain client name, so its terms of use were not read again; the licence is
+  the one noted when the records were fetched. The records on disk came through the closed paths. What rests on them:
+
+  | Where | What | Committed or shipped |
+  |---|---|---|
+  | `data/raw/gkd-bayern` (67 gauges), `gkd-bayern-munich-virtual` (1) | the records | no |
+  | `data/processed/austria/boundaries`, `gauges.csv`, `gauges-derived`, and their copies at 5 km | inflow series of 13 Bavarian cuts (part of the Neu-Ulm series is a difference with a second gauge); 25 validation gauges | no |
+  | `data/export/austria/landscape/boundaries`, `austria-5km` | the same inflow series | **in the package**, not in git |
+  | `regions/austria/params/zone-calibration/bavarian-molasse`, `inn-molasse` | parameter sets calibrated on 5 and 2 of the gauges | **committed**, and in the package as zones |
+  | `regions/austria/params/regional/sets-*.csv`, `precipitation-*.csv` | choice of sets and precipitation factors; the validation gauges, the Bavarian ones among them, have a vote | **committed**, and in the package |
+  | `docs/validation` | scores | committed (figures only) |
+
+  Without them the 13 cuts would need another inflow (the mean of the day of year, or the simulated foreign land), the two zones another donor set, the step `sets` a new fit, and
+  the packages, the references and the scenario targets a new measurement. Records downloaded by hand give the same files, so nothing derived would change.
   The gauge Neu-Ulm lies below the mouth of the Iller, which the model simulates. Until 2026-12-16 its whole record entered
   the model, and the Iller (54 m3/s) twice; the records show it: daily changes correlate at 0.95 with those at Wiblingen,
   Neu-Ulm is never below Wiblingen, and Neu-Ulm (122 m3/s) with the Guenz, Mindel, Zusam, Brenz and Woernitz (43 m3/s) leaves 27 m3/s

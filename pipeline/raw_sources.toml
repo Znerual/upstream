@@ -209,18 +209,17 @@ licence = "EC reuse (COM_REUSE): reuse authorised with acknowledgement"
 
 [[source]]
 folder = "gkd-bayern"
-how = "step"
-by = "build_country.py --steps gauges, boundaries (gkd_download.py, gkd.bayern.de download centre, no account)"
+how = "manual"
 group = "country"
 licence = "CC BY 4.0"
+notes = "Daily discharge of the Bavarian gauges named in country.toml (Gewaesserkundlicher Dienst Bayern). The robots.txt of gkd.bayern.de closes the download paths to programs: open https://www.gkd.bayern.de/de/downloadcenter in a browser (no account), request Abfluss, Tagesmittelwerte, Gesamtzeitraum for a gauge and save the zip as data/raw/gkd-bayern/<station>.zip. build_country.py --steps gauges, boundaries converts it (gkd_download.py) and names every missing gauge."
 
 [[source]]
 folder = "gkd-bayern-munich-virtual"
-how = "step"
-by = "build_country.py --steps gauges (gkd_download.py into the folder named by raw of the [[validation.gauge]] entry; GKD download centre, no account)"
+how = "manual"
 group = "country"
 licence = "CC BY 4.0"
-notes = "Summation gauge 16005703 Muenchen (virtuell) / Isar mit Stadtbaechen, the validation gauge of the Isar at Munich."
+notes = "Summation gauge 16005703 Muenchen (virtuell) / Isar mit Stadtbaechen, the validation gauge of the Isar at Munich. By hand as gkd-bayern, into this folder."
 
 [[source]]
 folder = "glhymps"
