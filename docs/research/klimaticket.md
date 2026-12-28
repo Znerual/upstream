@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7).** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7). Eighth round (section 19, 2026-12-28): new data on free rides, fares and passes in the United States, France and Japan; free rides raise trips by about a third in the United States (passed) and far more in France (failed), the price of a pass fails for school passes; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -1687,3 +1687,63 @@ Foothill Transit 2017 is left out: the fare with the card stayed.
 **Decision as in 19.3** with 19.7: F1, F2, F3, B1, P1 and the school passes alone must pass, then R1 to R4 and R6 in the game. Otherwise everything stays off.
 
 SHA-256 of the list of programs and inputs (`freeze.sha`): `bb14105a2a1d2a899acc189b11cd6dfb54d8ff2648b507ea3ebbb09f9c91ff0c`. Nothing in this section or before it changes from here on.
+
+### 19.9 Results (each sealed outcome read once, after the freeze in `356145af`)
+
+| | Cases | Record [90 % from the cases] | Limit | Result |
+|---|---|---|---|---|
+| **F1** rides free, United States | 21 events | `theta` 0.89 [0.44, 1.38], +28 % trips; gains in 15 of 21 | 0.75 to 1.25 | **passed** |
+| **F2** rides free, France | 4 events (Châteaudun has no usable figure) | `theta` **2.68** [1.06, 2.93]: Aubagne +116 %, Vitré +131 %, Châteauroux +109 %, Gap +3 % | 0.5 to 1.5 | **failed**, effect too small in the law |
+| **F3** ordinary fares | 29 steps | -0.22 against -0.09: -0.117 [-0.28, 0.04]. Japan alone -0.33 (outside), United States alone -0.05 | 0.15 | **passed** |
+| **P1** price of a pass, work and school | 26 steps | -0.10 against -0.10: +0.003 [-0.20, 0.18] | 0.15 | **passed** |
+| **P1, school passes alone** | 14 steps | -0.07 against -0.41: **+0.163** [-0.04, 0.79] | 0.15 | **failed** by 0.013 |
+| **B1** service | 1,413 windows | 0.442 (United States 0.51, France 0.37) against 0.525 | 0.10 | **passed** |
+
+**Verdict. Travel fails by F2, the holders by the school passes. `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off, and the default game is the one of main.** R1 to R4 and R6 were not run with the new constant, because nothing is switched on.
+
+**What the passes are worth.**
+- **P1 passes because two errors cancel.** School passes answer less than the law says, work passes more (-0.14 against 0). The rule of 19.7, that school passes must pass alone, was made for this. Without it, or with the law of before amendment 4 (+0.084), the holders would have passed. The rule was in the freeze, so it holds. One small railway (Fujisan, a school pass 19 % cheaper, no more pupils) decides it: without it the difference is 0.07, without Toyo Rapid it is 0.33.
+- **The power of 19.8 was too high for F1 and the school passes.** Places with an event scatter more than those without. From the scatter of the cases themselves a true law passes F1 in 66 % and the school passes in 55 %, not in 87 and 83 %. By the rule of 19.3 neither would have counted. F3 (87 %) and P1 (81 %) keep their power. The verdict does not depend on this: F2 misses by far more than its limit.
+- Some American events look like other changes in the same years (Rome, Georgia -67 %; Fayetteville +89 % in the years in which fares came back). They stay in; the documents were not searched for a reason afterwards.
+- The Deutschlandticket (information only): predicted -0.3 to -0.4 %, record **-2.7 %** (14.61 to 14.22 million tickets, October to December against January to March; the season is not removed, a year earlier it was -1.1 % with a larger price step). The law is probably too slow for a ticket that can be ended every month.
+
+**What this round did find.**
+1. **Free rides bring more travel.** 38 of 45 documented events in two countries show a gain, against 13 of 29 and 24 of 30 right signs for ordinary fare steps before. For rides that cost nothing to anybody the direction is therefore clear.
+2. **How much differs by place far more than a single number can carry:** about a quarter to a third in American cities, more than double in three of four small French towns. A possible reason, not tested here, is how few people used the bus before; a law would need the share of public transport before, which these tables do not hold for France.
+3. **None of this measures holders of a yearly pass.** They are people who chose to pay, and the rides of everybody are not theirs.
+
+**What would decide it** (sizes from the scatter now known): 40 free-ride events for F1 instead of 21; at least a dozen in Europe with the share of public transport before; 42 steps of school or private passes instead of 14. Better than all of these is a direct series: see the list in 19.10.
+
+**Spent now:** all test units of the American, French and Japanese tables, and the Deutschlandticket to March 2026. Another round on these tables would be a fit, not a test.
+
+### 19.10 Sources searched in this round
+
+| Source | Terms | Coverage | Use |
+|---|---|---|---|
+| U.S. National Transit Database, data.transportation.gov `npsm-38gk` and monthly file `8bui-9xvu` | public domain | 2002 to 2025 | used |
+| Cerema, urban transport survey, data.gouv.fr `64d634d0a44bad3832e40886` | Licence Ouverte 2.0 | 1995 to 2016 | used |
+| Japan, *Tetsudo tokei nenpo*, mlit.go.jp | government terms, compatible with CC BY 4.0 | 2012 to 2024 | used |
+| Fare documents of American agencies and Japanese railways, press | facts only (dates, prices) | 211 and 113 rows | used; many American rows rest on search excerpts |
+| Deutschlandticket: Bundestag 21/4498; ministry, interim report 2026 | facts only | May 2023 to March 2026, by month | information |
+| SBB, reporting.sbb.ch/de/verkehr | free with source | 2021 to 2025, no step of the price in it | not used |
+| SBB workbook with prices 2012 to 2025; data.sbb.ch; opendata.swiss | robots.txt forbids; 403 | | **refused** |
+| Vienna, open data: yearly passes; passengers | CC BY 4.0 | 2002 to 2023; to 2024 | price step spent (section 12) |
+| Vorarlberg annual reports; Salzburg table of passes | facts only | 2006 to 2023; 2018 to 2023 | spent; no price step |
+| VOR, OÖVV, Tyrol, Styria, Carinthia | | | no counts of passes before 2021 found |
+| Parliament: answers on the KlimaTicket | free use | | no further series by state and month |
+| ÖBB annual and half-year figures | personal, non-commercial use only | | **refused** |
+| Eurostat `rail_pa_quartal` | CC BY 4.0 | Austria 2004 to 2009 only | not usable |
+| Statistics Austria, passengers by rail | free with source | yearly | known |
+| INE Spain; KSH Hungary; ILR Luxembourg | CC BY 4.0 | travel, no counts of passes | not used |
+| INE Portugal | not verified | | no answer to robots.txt, not tried again |
+
+Refused on the way and not tried again: single pages of tokyu.co.jp, tetsudo-ch.com, core.ac.uk, apta.com, ripta.com, detroittransit.org, columbian.com, reviewjournal.com (403), lasvegassun.com (402).
+
+**What the owner would have to obtain,** in the order of its worth:
+1. **KlimaTicket holders by state and month, and trips or person-km of the same holders before and after they bought it** (BMIMI; One Mobility GmbH; the survey data behind infas 2024). This is the only item that measures the holders' own travel.
+2. **Austrian railway person-km by quarter or half-year for 2021 to 2026** (Statistics Austria holds it as confidential; Schienen-Control). It decides test U3.
+3. **Yearly passes by year, 2005 to 2021, with their prices,** from VOR, OÖVV, Salzburg, Tyrol, Styria and Carinthia: some ten to fifteen price steps in Austria itself.
+4. **ÖBB: permission for commercial use** of the published yearly and half-year figures.
+5. Deutschlandticket sales by month from April 2026 (ministry or VDV): one more year of a price step that is known to the day.
+6. SBB or Alliance SwissPass: GA and Halbtax with prices 2012 to 2025 (the workbook exists; robots.txt keeps a program out, a person can ask for it).
+7. An account for Destatis GENESIS (table 46181, passengers by quarter).
