@@ -210,6 +210,179 @@ impl CungeReach {
     }
 }
 
+/// Reaches routed side by side by [`RouteBatch`].
+const LANES: usize = 4;
+
+/// One value per lane.
+type Lanes = [f64; LANES];
+
+fn lanes(f: impl FnMut(usize) -> f64) -> Lanes {
+    std::array::from_fn(f)
+}
+
+/// [`CungeReach::route`] of [`LANES`] reaches with the same pieces and inner steps, whose inflows do not
+/// depend on each other. Every lane does the operations of the single reach in their order, so the results
+/// have the same bits; the steps of a reach wait for each other, those of different reaches do not.
+/// `state` is working space.
+fn route_lanes(
+    reaches: &mut [&mut CungeReach; LANES],
+    inflow: [&[f64; SUBSTEPS]; LANES],
+    storage_m3: &mut Lanes,
+    outflow: &mut [Lanes; SUBSTEPS],
+    state: &mut Vec<[Lanes; 3]>,
+) -> Lanes {
+    let (pieces, inner) = (reaches[0].pieces, reaches[0].inner);
+    for (r, s) in reaches.iter_mut().zip(&*storage_m3) {
+        let held: f64 = r.storage.iter().sum();
+        r.storage[pieces - 1] = (r.storage[pieces - 1] + *s - held).max(0.0);
+    }
+    state.clear();
+    state.extend((0..pieces).map(|p| {
+        [
+            lanes(|l| reaches[l].last_in[p]),
+            lanes(|l| reaches[l].last_out[p]),
+            lanes(|l| reaches[l].storage[p]),
+        ]
+    }));
+    let c0 = lanes(|l| reaches[l].c0);
+    let c1 = lanes(|l| reaches[l].c1);
+    let c2 = lanes(|l| reaches[l].c2);
+    let sub = DAY_S / SUBSTEPS as f64;
+    let dt = sub / inner as f64;
+    let mut total = [0.0; LANES];
+    for (s, o_s) in outflow.iter_mut().enumerate() {
+        let entering = lanes(|l| inflow[l][s].max(0.0));
+        let mut volume = [0.0; LANES];
+        for _ in 0..inner {
+            let mut q = entering;
+            for [last_in, last_out, storage] in state.iter_mut() {
+                let o2 =
+                    lanes(|l| (c0[l] * q[l] + c1[l] * last_in[l] + c2[l] * last_out[l]).max(0.0));
+                let available = lanes(|l| storage[l] + q[l] * dt);
+                let out = lanes(|l| (o2[l] * dt).min(available[l]));
+                *storage = lanes(|l| available[l] - out[l]);
+                *last_in = q;
+                q = lanes(|l| out[l] / dt);
+                *last_out = q;
+            }
+            volume = lanes(|l| volume[l] + q[l] * dt);
+        }
+        *o_s = lanes(|l| volume[l] / sub);
+        total = lanes(|l| total[l] + volume[l]);
+    }
+    for (p, [last_in, last_out, storage]) in state.iter().enumerate() {
+        for (l, r) in reaches.iter_mut().enumerate() {
+            r.last_in[p] = last_in[l];
+            r.last_out[p] = last_out[l];
+            r.storage[p] = storage[l];
+        }
+    }
+    for (r, s) in reaches.iter().zip(storage_m3) {
+        *s = r.storage.iter().sum();
+    }
+    total
+}
+
+/// Muskingum-Cunge routing of a day for reaches that do not feed each other, [`LANES`] at a time.
+/// The result of each is that of [`CungeReach::route`], bit for bit.
+#[derive(Default)]
+pub(crate) struct RouteBatch {
+    /// Reaches of the batch, their inflow and then their outflow per sub-step, m3/s.
+    reach: Vec<usize>,
+    inflow: Vec<[f64; SUBSTEPS]>,
+    outflow: Vec<[f64; SUBSTEPS]>,
+    /// Outflow volume of every reach of the batch, m3.
+    volume: Vec<f64>,
+    /// Places in the batch by pieces and inner steps.
+    sorted: Vec<((usize, usize), usize)>,
+    state: Vec<[Lanes; 3]>,
+}
+
+impl RouteBatch {
+    pub(crate) fn clear(&mut self) {
+        self.reach.clear();
+        self.inflow.clear();
+    }
+
+    /// Adds reach `i` with the mean inflow of every sub-step, m3/s.
+    pub(crate) fn push(&mut self, i: usize, inflow: [f64; SUBSTEPS]) {
+        self.reach.push(i);
+        self.inflow.push(inflow);
+    }
+
+    /// Outflow volume (m3) and mean outflow of every sub-step (m3/s) of place `k` of the batch.
+    pub(crate) fn result(&self, k: usize) -> (f64, &[f64; SUBSTEPS]) {
+        (self.volume[k], &self.outflow[k])
+    }
+
+    /// Routes every reach of the batch; `channel` and `storage_m3` are those of the network.
+    pub(crate) fn route(&mut self, channel: &mut [Option<CungeReach>], storage_m3: &mut [f64]) {
+        let n = self.reach.len();
+        self.outflow.clear();
+        self.outflow.resize(n, [0.0; SUBSTEPS]);
+        self.volume.clear();
+        self.volume.resize(n, 0.0);
+        self.sorted.clear();
+        self.sorted
+            .extend(self.reach.iter().enumerate().map(|(k, &i)| {
+                let r = channel[i].as_ref().expect("a routed reach");
+                ((r.pieces, r.inner), k)
+            }));
+        self.sorted.sort_unstable();
+        let mut rest = self.sorted.as_slice();
+        while let Some(&(shape, k)) = rest.first() {
+            if let Some((four, after)) = rest.split_first_chunk::<LANES>()
+                && four[LANES - 1].0 == shape
+                && let Ok(slots) = channel.get_disjoint_mut(four.map(|(_, k)| self.reach[k]))
+            {
+                let mut reaches = slots.map(|r| r.as_mut().expect("a routed reach"));
+                let mut storage = four.map(|(_, k)| storage_m3[self.reach[k]]);
+                let mut out = [[0.0; LANES]; SUBSTEPS];
+                let volume = route_lanes(
+                    &mut reaches,
+                    four.map(|(_, k)| &self.inflow[k]),
+                    &mut storage,
+                    &mut out,
+                    &mut self.state,
+                );
+                for (l, &(_, k)) in four.iter().enumerate() {
+                    storage_m3[self.reach[k]] = storage[l];
+                    self.volume[k] = volume[l];
+                    for (o, x) in self.outflow[k].iter_mut().zip(&out) {
+                        *o = x[l];
+                    }
+                }
+                rest = after;
+            } else {
+                let i = self.reach[k];
+                let r = channel[i].as_mut().expect("a routed reach");
+                self.volume[k] = r.route(&self.inflow[k], &mut storage_m3[i], &mut self.outflow[k]);
+                rest = &rest[1..];
+            }
+        }
+    }
+}
+
+/// The longest start of `order` (reaches upstream first) in which no reach flows into another one: these can
+/// be computed side by side. `fed_in` (one entry per reach) and `run` mark what the start feeds; take
+/// another number for every call on the same day.
+pub(crate) fn independent_run(
+    order: &[usize],
+    downstream: impl Fn(usize) -> Option<usize>,
+    fed_in: &mut [usize],
+    run: usize,
+) -> usize {
+    for (k, &i) in order.iter().enumerate() {
+        if fed_in[i] == run {
+            return k;
+        }
+        if let Some(d) = downstream(i) {
+            fed_in[d] = run;
+        }
+    }
+    order.len()
+}
+
 /// Range of the mean specific runoff of a unit, m3/s per km2 (60 and 2,500 mm a year): bounds of
 /// [`local_reference`] where a lake, a tunnel or an inflow from outside hides the unit's own runoff.
 const LOCAL_SPECIFIC_M3S_KM2: (f64, f64) = (0.002, 0.08);
@@ -424,6 +597,62 @@ mod tests {
         let (inflow, outflow, _) = route_wave(1, 36_000.0, 0.48, 4);
         let lag = centroid(&outflow) - centroid(&inflow);
         assert!((lag - 10.0).abs() < 1.0, "lag {lag} h");
+    }
+
+    /// Reaches of many shapes, alone and in a batch, over days with floods, dry days and water added from outside.
+    #[test]
+    fn a_batch_routes_every_reach_bit_for_bit_as_alone() {
+        let make = || -> Vec<Option<CungeReach>> {
+            (0..61)
+                .map(|i| {
+                    let k_s = [500.0, 2_000.0, 9_000.0, 40_000.0][i % 4] * (1.0 + (i / 8) as f64);
+                    (i != 7).then(|| CungeReach::new(k_s, 0.07 * (i % 7) as f64, 1e4 * i as f64))
+                })
+                .collect()
+        };
+        let (mut alone, mut together) = (make(), make());
+        let mut stored: Vec<f64> = (0..61).map(|i| 1e4 * i as f64).collect();
+        let mut stored_batch = stored.clone();
+        let mut batch = RouteBatch::default();
+        for day in 0..40usize {
+            batch.clear();
+            let mut single = Vec::new();
+            for i in (0..61).filter(|i| *i != 7) {
+                let inflow: [f64; SUBSTEPS] = std::array::from_fn(|s| {
+                    let wave = ((day * 24 + s + 5 * i) as f64 / 37.0).sin() - 0.3;
+                    if day % 9 == 4 { -0.0 } else { 80.0 * wave }
+                });
+                if (day + i) % 11 == 0 {
+                    stored[i] += 1234.5;
+                    stored_batch[i] += 1234.5;
+                }
+                let mut out = [0.0; SUBSTEPS];
+                let reach = alone[i].as_mut().unwrap();
+                let volume = reach.route(&inflow, &mut stored[i], &mut out);
+                single.push((volume, out));
+                batch.push(i, inflow);
+            }
+            batch.route(&mut together, &mut stored_batch);
+            for (k, (volume, out)) in single.iter().enumerate() {
+                let (v, o) = batch.result(k);
+                assert_eq!(v.to_bits(), volume.to_bits());
+                assert_eq!(o.map(f64::to_bits), out.map(f64::to_bits));
+            }
+            let bits = |x: &[f64]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(&stored), bits(&stored_batch));
+        }
+        assert_eq!(alone, together);
+    }
+
+    #[test]
+    fn a_run_ends_before_the_first_reach_it_feeds() {
+        // 0 and 1 flow into 3, 3 and 2 into 4.
+        let down = [Some(3), Some(3), Some(4), Some(4), None];
+        let order = [0, 1, 2, 3, 4];
+        let mut fed = [0; 5];
+        assert_eq!(independent_run(&order, |i| down[i], &mut fed, 1), 3);
+        assert_eq!(independent_run(&order[3..], |i| down[i], &mut fed, 2), 1);
+        assert_eq!(independent_run(&order[4..], |i| down[i], &mut fed, 3), 1);
     }
 
     #[test]

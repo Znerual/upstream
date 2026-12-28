@@ -36,7 +36,7 @@
 //! Units: mm over the unit, m3, hours, days.
 
 use crate::areal_rain;
-use crate::channel::{CungeReach, cunge_parameters};
+use crate::channel::{CungeReach, RouteBatch, cunge_parameters, independent_run};
 
 /// The quick-flow paths of one unit on one day, mm over the unit.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -279,28 +279,42 @@ impl QuickPaths {
         }
         let mut flows = local_m3.to_vec();
         let mut inflow: Vec<Option<[f64; 24]>> = vec![None; flows.len()];
-        for &i in order {
-            if let Some(mut q) = inflow[i].take() {
+        // Reaches that do not feed each other are routed side by side; what they pass on is added in the
+        // order of the network.
+        let mut batch = RouteBatch::default();
+        let mut fed_in = vec![0; flows.len()];
+        let (mut rest, mut run) = (order, 0);
+        while !rest.is_empty() {
+            run += 1;
+            let (now, after) = rest.split_at(independent_run(rest, downstream, &mut fed_in, run));
+            rest = after;
+            batch.clear();
+            for &i in now {
+                let Some(mut q) = inflow[i] else { continue };
                 if renew || self.channel[i].is_none() {
                     let slope = self.slope.get(i).copied().unwrap_or(0.0);
                     let (k_s, x) = cunge_parameters(self.mean_m3s[i], length_km(i) * 1000.0, slope);
                     self.channel[i] = Some(CungeReach::new(k_s, x, self.reach_m3[i]));
                 }
-                if let Some(reach) = self.channel[i].as_mut() {
-                    q.iter_mut().for_each(|x| *x /= 3600.0);
-                    let mut out = [0.0; 24];
-                    reach.route(&q, &mut self.reach_m3[i], &mut out);
-                    for (f, o) in flows[i].iter_mut().zip(&out) {
+                q.iter_mut().for_each(|x| *x /= 3600.0);
+                batch.push(i, q);
+            }
+            batch.route(&mut self.channel, &mut self.reach_m3);
+            let mut routed = 0;
+            for &i in now {
+                if inflow[i].is_some() {
+                    for (f, o) in flows[i].iter_mut().zip(batch.result(routed).1) {
                         *f += o * 3600.0;
                     }
+                    routed += 1;
                 }
-            }
-            let pass = bypass(i).clamp(0.0, 1.0);
-            flows[i].iter_mut().for_each(|f| *f *= pass);
-            if let Some(down) = downstream(i) {
-                let slot = inflow[down].get_or_insert([0.0; 24]);
-                for (x, f) in slot.iter_mut().zip(&flows[i]) {
-                    *x += f;
+                let pass = bypass(i).clamp(0.0, 1.0);
+                flows[i].iter_mut().for_each(|f| *f *= pass);
+                if let Some(down) = downstream(i) {
+                    let slot = inflow[down].get_or_insert([0.0; 24]);
+                    for (x, f) in slot.iter_mut().zip(&flows[i]) {
+                        *x += f;
+                    }
                 }
             }
         }

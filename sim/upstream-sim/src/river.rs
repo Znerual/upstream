@@ -15,7 +15,7 @@
 //! above a threshold and gives it back after the flood; it acts after the reach's routing and
 //! before the water body.
 
-use crate::channel::{ChannelRouting, SUBSTEPS};
+use crate::channel::{ChannelRouting, RouteBatch, SUBSTEPS, independent_run};
 use crate::floodplain::Floodplain;
 use crate::lakes::{self, Waterbody};
 
@@ -228,6 +228,9 @@ pub struct RiverDay {
 
 /// Seconds per day.
 const DAY_S: f64 = 86_400.0;
+
+/// Sub-step outflow of a reach without Muskingum-Cunge routing.
+const NO_SHAPE: [f64; SUBSTEPS] = [0.0; SUBSTEPS];
 
 impl RiverNetwork {
     /// Builds the network; panics if the downstream links contain a cycle.
@@ -473,53 +476,68 @@ impl RiverNetwork {
         if local_store && self.local_store_m3.len() != n {
             self.local_store_m3 = vec![0.0; n];
         }
-        for &i in &self.order {
-            let reach = &self.reaches[i];
-            let input = &inputs[i];
-            // mm over km2 to m3: 1 mm * 1 km2 = 1000 m3.
-            let mut runoff = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0;
-            let reach_velocity_ms = self
-                .reach_velocity_ms
-                .as_ref()
-                .map_or(velocity_ms, |v| v[i]);
-            if local_store && routed(&self.channel, i) {
-                // The runoff of the reach's own catchment passes its local store, a linear
-                // reservoir with the calibrated velocity (hillslope and small channels), before
-                // it joins the channel; the channel carries the water from upstream.
-                let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
-                let (exponent, reference) = (self.channel.as_ref())
-                    .and_then(|c| c.local_velocity.as_ref())
-                    .and_then(|v| Some((v.exponent, *v.reference_m3s.get(i)?)))
-                    .unwrap_or((0.0, 0.0));
-                runoff =
-                    local_store_day(&mut self.local_store_m3[i], runoff, k, exponent, reference);
-            }
-            let local = runoff + input.return_m3.max(0.0) + input.boundary_m3.max(0.0);
-            let routed_in: f64 = if any_routed {
-                hydrograph[i * SUBSTEPS..(i + 1) * SUBSTEPS]
-                    .iter()
-                    .sum::<f64>()
-                    * sub_s
-            } else {
-                0.0
-            };
-            // Diverted water enters the water body directly, or the reach without one.
-            day.diverted_in_m3[i] = arrive(i);
-            let to_reach = if self.waterbodies[i].is_none() {
-                arrive(i)
-            } else {
-                0.0
-            };
-            let local = local + to_reach;
-            let inflow_volume = local + upstream_volume[i] + routed_in;
-            day.local_inflow_m3[i] = local;
-            day.storage_start_m3[i] = self.storage[i]
-                + self.waterbodies[i]
+        // Reaches that do not feed each other are computed side by side: first their inflow, then the
+        // routing, then the outlet with what they pass on, each in the order of the network.
+        let mut batch = RouteBatch::default();
+        let mut linear_out = vec![0.0; n];
+        let mut fed_in = vec![0; n];
+        let (mut rest, mut run) = (self.order.as_slice(), 0);
+        while !rest.is_empty() {
+            run += 1;
+            let downstream = |i: usize| self.reaches[i].downstream;
+            let (now, after) = rest.split_at(independent_run(rest, downstream, &mut fed_in, run));
+            rest = after;
+            batch.clear();
+            for &i in now {
+                let reach = &self.reaches[i];
+                let input = &inputs[i];
+                // mm over km2 to m3: 1 mm * 1 km2 = 1000 m3.
+                let mut runoff = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0;
+                let reach_velocity_ms = self
+                    .reach_velocity_ms
                     .as_ref()
-                    .map_or(0.0, Waterbody::storage_m3);
-            let mut shape = [0.0; SUBSTEPS];
-            let mut out_volume = match self.channel.as_mut().and_then(|c| c.reaches[i].as_mut()) {
-                Some(cunge) => {
+                    .map_or(velocity_ms, |v| v[i]);
+                if local_store && routed(&self.channel, i) {
+                    // The runoff of the reach's own catchment passes its local store, a linear
+                    // reservoir with the calibrated velocity (hillslope and small channels), before
+                    // it joins the channel; the channel carries the water from upstream.
+                    let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
+                    let (exponent, reference) = (self.channel.as_ref())
+                        .and_then(|c| c.local_velocity.as_ref())
+                        .and_then(|v| Some((v.exponent, *v.reference_m3s.get(i)?)))
+                        .unwrap_or((0.0, 0.0));
+                    runoff = local_store_day(
+                        &mut self.local_store_m3[i],
+                        runoff,
+                        k,
+                        exponent,
+                        reference,
+                    );
+                }
+                let local = runoff + input.return_m3.max(0.0) + input.boundary_m3.max(0.0);
+                let routed_in: f64 = if any_routed {
+                    hydrograph[i * SUBSTEPS..(i + 1) * SUBSTEPS]
+                        .iter()
+                        .sum::<f64>()
+                        * sub_s
+                } else {
+                    0.0
+                };
+                // Diverted water enters the water body directly, or the reach without one.
+                day.diverted_in_m3[i] = arrive(i);
+                let to_reach = if self.waterbodies[i].is_none() {
+                    arrive(i)
+                } else {
+                    0.0
+                };
+                let local = local + to_reach;
+                let inflow_volume = local + upstream_volume[i] + routed_in;
+                day.local_inflow_m3[i] = local;
+                day.storage_start_m3[i] = self.storage[i]
+                    + self.waterbodies[i]
+                        .as_ref()
+                        .map_or(0.0, Waterbody::storage_m3);
+                if routed(&self.channel, i) {
                     // Muskingum-Cunge reach: the day's even inflow plus the hydrographs of the
                     // routed reaches upstream.
                     let even = (local + upstream_volume[i]) / DAY_S;
@@ -530,9 +548,8 @@ impl RiverNetwork {
                     {
                         *q += h;
                     }
-                    cunge.route(&inflow, &mut self.storage[i], &mut shape)
-                }
-                None => {
+                    batch.push(i, inflow);
+                } else {
                     let inflow_rate = inflow_volume / DAY_S;
                     let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
                     let decay = (-DAY_S / k).exp();
@@ -540,74 +557,87 @@ impl RiverNetwork {
                     let s1 = s0 * decay + inflow_rate * k * (1.0 - decay);
                     let out = (s0 + inflow_volume - s1).max(0.0);
                     self.storage[i] = s0 + inflow_volume - out;
-                    out
-                }
-            };
-            let routed_out = out_volume;
-            for store in [self.floodplains.get_mut(i), self.polders.get_mut(i)] {
-                if let Some(plain) = store.and_then(Option::as_mut) {
-                    let (out, fd) = plain.step(out_volume, input.evaporation_mm);
-                    out_volume = out;
-                    day.floodplain_inflow_m3[i] += fd.inflow_m3;
-                    day.floodplain_release_m3[i] += fd.release_m3;
-                    day.floodplain_evaporation_m3[i] += fd.evaporation_m3;
-                    day.floodplain_seepage_m3[i] += fd.seepage_m3;
+                    linear_out[i] = out;
                 }
             }
-            if let Some(body) = self.waterbodies[i].as_mut() {
-                // The outlet structure (water body and bypass) takes the reach's outflow; the
-                // quality boxes treat it as one outlet.
-                day.body_inflow_m3[i] = out_volume;
-                day.body_storage_start_m3[i] = body.storage_m3();
-                let share = self.waterbody_share.get(i).copied().unwrap_or(1.0);
-                let bypass = out_volume * (1.0 - share);
-                let o = body.step(
-                    &lakes::Forcing {
-                        inflow_m3: out_volume - bypass + arrive(i),
-                        precip_mm: input.precip_mm,
-                        evaporation_mm: input.evaporation_mm,
-                        withdrawal_m3: input.withdrawal_m3,
-                        demand_m3: input.demand_m3,
-                    },
-                    day_of_year,
-                );
-                out_volume = o.outflow_m3 + bypass;
-                day.withdrawn_m3[i] = o.withdrawal_m3;
-                day.evaporation_m3[i] = o.evaporation_m3;
-                day.precipitation_m3[i] = o.precipitation_m3;
-                day.body_storage_end_m3[i] = body.storage_m3();
-            } else {
-                let taken = input.withdrawal_m3.max(0.0).min(out_volume);
-                out_volume -= taken;
-                day.withdrawn_m3[i] = taken;
+            if let Some(c) = self.channel.as_mut() {
+                batch.route(&mut c.reaches, &mut self.storage);
             }
-            for d in self.diversions.iter().filter(|d| d.from == i) {
-                let take = d.take_m3(out_volume);
-                out_volume -= take;
-                day.diverted_out_m3[i] += take;
-                self.diverted_pending_m3[d.to] += take;
-            }
-            day.outflow[i] = out_volume / DAY_S;
-            day.storage_end_m3[i] = self.storage[i]
-                + self.waterbodies[i]
-                    .as_ref()
-                    .map_or(0.0, Waterbody::storage_m3);
-            if let Some(d) = reach.downstream {
-                if routed(&self.channel, i)
-                    && routed(&self.channel, d)
-                    && self.waterbodies[i].is_none()
-                    && routed_out > 0.0
-                {
-                    // The hydrograph goes on, scaled by what the floodplain and withdrawals left.
-                    let scale = out_volume / routed_out;
-                    for (h, q) in hydrograph[d * SUBSTEPS..(d + 1) * SUBSTEPS]
-                        .iter_mut()
-                        .zip(&shape)
-                    {
-                        *h += q * scale;
-                    }
+            let mut place = 0;
+            for &i in now {
+                let (reach, input) = (&self.reaches[i], &inputs[i]);
+                let (mut out_volume, shape) = if routed(&self.channel, i) {
+                    place += 1;
+                    batch.result(place - 1)
                 } else {
-                    upstream_volume[d] += out_volume;
+                    (linear_out[i], &NO_SHAPE)
+                };
+                let routed_out = out_volume;
+                for store in [self.floodplains.get_mut(i), self.polders.get_mut(i)] {
+                    if let Some(plain) = store.and_then(Option::as_mut) {
+                        let (out, fd) = plain.step(out_volume, input.evaporation_mm);
+                        out_volume = out;
+                        day.floodplain_inflow_m3[i] += fd.inflow_m3;
+                        day.floodplain_release_m3[i] += fd.release_m3;
+                        day.floodplain_evaporation_m3[i] += fd.evaporation_m3;
+                        day.floodplain_seepage_m3[i] += fd.seepage_m3;
+                    }
+                }
+                if let Some(body) = self.waterbodies[i].as_mut() {
+                    // The outlet structure (water body and bypass) takes the reach's outflow; the
+                    // quality boxes treat it as one outlet.
+                    day.body_inflow_m3[i] = out_volume;
+                    day.body_storage_start_m3[i] = body.storage_m3();
+                    let share = self.waterbody_share.get(i).copied().unwrap_or(1.0);
+                    let bypass = out_volume * (1.0 - share);
+                    let o = body.step(
+                        &lakes::Forcing {
+                            inflow_m3: out_volume - bypass + arrive(i),
+                            precip_mm: input.precip_mm,
+                            evaporation_mm: input.evaporation_mm,
+                            withdrawal_m3: input.withdrawal_m3,
+                            demand_m3: input.demand_m3,
+                        },
+                        day_of_year,
+                    );
+                    out_volume = o.outflow_m3 + bypass;
+                    day.withdrawn_m3[i] = o.withdrawal_m3;
+                    day.evaporation_m3[i] = o.evaporation_m3;
+                    day.precipitation_m3[i] = o.precipitation_m3;
+                    day.body_storage_end_m3[i] = body.storage_m3();
+                } else {
+                    let taken = input.withdrawal_m3.max(0.0).min(out_volume);
+                    out_volume -= taken;
+                    day.withdrawn_m3[i] = taken;
+                }
+                for d in self.diversions.iter().filter(|d| d.from == i) {
+                    let take = d.take_m3(out_volume);
+                    out_volume -= take;
+                    day.diverted_out_m3[i] += take;
+                    self.diverted_pending_m3[d.to] += take;
+                }
+                day.outflow[i] = out_volume / DAY_S;
+                day.storage_end_m3[i] = self.storage[i]
+                    + self.waterbodies[i]
+                        .as_ref()
+                        .map_or(0.0, Waterbody::storage_m3);
+                if let Some(d) = reach.downstream {
+                    if routed(&self.channel, i)
+                        && routed(&self.channel, d)
+                        && self.waterbodies[i].is_none()
+                        && routed_out > 0.0
+                    {
+                        // The hydrograph goes on, scaled by what the floodplain and withdrawals left.
+                        let scale = out_volume / routed_out;
+                        for (h, q) in hydrograph[d * SUBSTEPS..(d + 1) * SUBSTEPS]
+                            .iter_mut()
+                            .zip(shape)
+                        {
+                            *h += q * scale;
+                        }
+                    } else {
+                        upstream_volume[d] += out_volume;
+                    }
                 }
             }
         }
