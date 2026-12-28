@@ -2108,6 +2108,14 @@ msgid "the load has no campaign"
 msgstr "der Ladevorgang enthält keine Kampagne"
 
 #: sim/upstream-godot/src/actions_api.rs
+msgid "Industrial works"
+msgstr "Industriebetriebe"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "Power stations"
+msgstr "Kraftwerke"
+
+#: sim/upstream-godot/src/actions_api.rs
 msgid "household shortage"
 msgstr "Wassermangel der Haushalte"
 
@@ -2220,12 +2228,12 @@ msgid "Flow of the last season against the long-term mean of the same river."
 msgstr "Abfluss der letzten Jahreszeit im Vergleich zum langjährigen Mittel desselben Flusses."
 
 #: sim/upstream-godot/src/analysis_api.rs
-msgid "Water taken from the river"
-msgstr "Aus dem Fluss entnommenes Wasser"
+msgid "Water demand of towns and farms"
+msgstr "Wasserbedarf von Orten und Landwirtschaft"
 
 #: sim/upstream-godot/src/analysis_api.rs
-msgid "Water demand of the region against the mean flow of its river. Above 20 % a river is under stress."
-msgstr "Wasserbedarf des Gebiets im Vergleich zum mittleren Abfluss seines Flusses. Über 20 % steht ein Fluss unter Druck."
+msgid "Water demand of towns and farms against the mean flow of the river. Above 20 % a river is under stress. The own water of industry and power stations is not in it, because nearly all of it returns."
+msgstr "Wasserbedarf von Orten und Landwirtschaft gemessen am mittleren Abfluss des Flusses. Über 20 % steht ein Fluss unter Druck. Das eigene Wasser von Industrie und Kraftwerken zählt nicht mit, weil fast alles davon zurückkehrt."
 
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "River health"
@@ -4410,6 +4418,46 @@ msgstr "Gespeichertes Wasser"
 #: sim/upstream-godot/src/wetland_views.rs
 msgid "about {:.0} mm (+-{:.0}), {:.3} Mm3; {state} (normal {:.0} mm, full {:.0} mm; model estimate)"
 msgstr "etwa {1} mm (±{2}), {3} Mio. m³; {4} (normal {5} mm, voll {6} mm; Modellschätzung)"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: bad number {v}"
+msgstr "{1}: ungültige Zahl {2}"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: no rising years"
+msgstr "{1}: keine aufsteigenden Jahre"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: bad unit"
+msgstr "{1}: ungültiges Teilgebiet"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: unit {unit} does not exist"
+msgstr "{1}: Teilgebiet {2} gibt es nicht"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Power stations, own water"
+msgstr "Kraftwerke, eigenes Wasser"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Industry, own water"
+msgstr "Industrie, eigenes Wasser"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{} m3/day"
+msgstr "{1} m³ pro Tag"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Taken from (last season)"
+msgstr "Herkunft (letzte Jahreszeit)"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "river {:.0} %, own wells {:.0} %; {:.0} % of the demand delivered"
+msgstr "Fluss {1} %, eigene Brunnen {2} %; {3} % des Bedarfs gedeckt"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Not in the colours: industry takes {} m3/day from rivers and its own wells, power stations {} m3/day; nearly all of it returns to the rivers."
+msgstr "Nicht in den Farben: Die Industrie entnimmt {1} m³ pro Tag aus Flüssen und eigenen Brunnen, die Kraftwerke {2} m³ pro Tag; fast alles davon kehrt in die Flüsse zurück."
 
 #: sim/upstream-game/src/diplomacy.rs
 msgid "a treaty of this kind exists"

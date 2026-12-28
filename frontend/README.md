@@ -446,7 +446,7 @@ controls and the comparison with and without the work beside them, `work_preview
 research (nodes by tier with their prerequisites and unlocks, `UpstreamSim.research_info`), law (every law with its
 explanation and the setting of the slider or the choice in words, from `[policy.display]` of
 `regions/common/policies.toml` through `UpstreamActions.policy_level_text`), supply with the
-"why" panel and Day Zero, budget) use the class `UpstreamActions`
+"why" panel, Day Zero and the own water of industry and power stations (`_fill_works`), budget) use the class `UpstreamActions`
 (`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.

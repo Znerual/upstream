@@ -134,8 +134,13 @@ consumption, wind and solar, biomass and waste, the fossil generation by fuel an
   electricity to the degree days (their change for that warming is about 9 to 16 %): 0.08. Cooling: 0.12 % of the
   consumption over a change of about 90 %, times about 0.6: 0.001. A winter with a tenth more heating degree days than
   normal raises the year's consumption by 0.8 %; Wenz, Levermann and Auffhammer 2017 (PNAS 114(38), read) also find
-  Austria close to neutral under warming. Not modelled: the growth of heat pumps and air conditioning, which would raise
-  both shares after the record.
+  Austria close to neutral under warming. After the record the electricity of the heat pumps added since then
+  joins the part that follows the heating degree days (`[weather.heat_pumps]`, since 2026-12-28): a Bass diffusion fitted on the Austrian
+  sales, tested five years ahead from 2009, 2014 and 2019 (errors of the stock -13, +8, -15 %;
+  `docs/research/food-spikes-heat-pumps.md`), times 5 MWh each (estimate): 1.5 TWh in 2030, 4.9 TWh from 2050. It moves the season's
+  consumption by its amount times `dHDD / HDD_n` and does not raise the total, whose growth (`demand_growth`) holds it already.
+  Campaigns saved before keep the old response (`EnergyState::heat_pumps`). The hourly balance keeps its load shape. Air conditioning
+  has no usable record and stays with `cooling_share`.
 
 Climate: the country's path `bau` (PRIMAP-hist) holds the baseline power sector, so the emissions the climate layer gets
 are `bau + (P - P_b) - e(c) (bau - P_b)` over the last four seasons (`EnergyEmissions::multiplier`). This replaces the

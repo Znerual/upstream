@@ -377,9 +377,12 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     simulation (2026-12-19, section "Links to the simulation" of the module page): household water answers the season's
     temperature and the use restrictions after droughts, electricity demand the degree days after the weather record,
     the domestic food price the simulated national harvest, and potential output the uninsured flood damage and chronic
-    shortages after the observed GDP years, each for some years; every link can be switched off in its table. Open:
-    industry and energy water demand, the spike chance of world food prices and the growth of heat pumps and air
-    conditioning still follow tables.
+    shortages after the observed GDP years, each for some years; every link can be switched off in its table. The own
+    water of industry and power stations is in the game since 2026-12-28 with the volumes and places of the record
+    (`docs/modules/water-use.md`, Works). Its link to output and generation failed its test on held-out years and is a shadow
+    behind a switch (`docs/research/industrial-water.md`). Heat pumps after the record follow a tested diffusion. The spike
+    chance of world food prices and air conditioning stay tables: no driver passed, or no usable record
+    (`docs/research/food-spikes-heat-pumps.md`).
 11. Whole-country model (done, merged 2026-11-24; land cover, lakes, quality loads, irrigation, moisture links and the
     supply lines of the record in the country package since 2026-11-24, `docs/modules/country.md` section 6; open: the
     weather generator fit and the climate patterns of the country box): Austria as one connected model on a 200 m
@@ -579,6 +582,8 @@ then 19-22):
     fourth try needs a record of closures or avalanche outlines in Austria, and the houses below the same path in the value.
     Fourth try with the place from the record of earlier events and the houses below the path in the value (section 25, validation 2026-12-28-03): **failed, not built**. On unseen years the event registers do not tell the stretch (rank correlation 0.30 for avalanches and 0.22 for torrents in Austria, 0.12 in South Tyrol, below 0 in Norway; 0.5 required), and one of
     11 real avalanche projects pays by the guideline. The rules on closures hold in British Columbia once the messages of one form are used alone, but on years already seen. Needed: the closure log of a state road department and the benefit-cost sheets of real projects; only the owner can ask for them.
+    Fifth try with another question, renewal works on the lines in use (section 26, validation 2026-12-28-10): **failed, not built** (3 of 14 rows). On unseen contracts of 2022 to 2026 the number, the size, the order of size, the days and the place of the motorway works held; the railway works by state did not
+    (overlap 0.793, 0.80 required), nor did the payer (79.2 % of 653 tender notices, 66 % for railways, 58 % for state roads, 80 % required). Galleries and dams against closures stay failed. Next: a railway law with more than km on records not yet read, and a payer test by line.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
