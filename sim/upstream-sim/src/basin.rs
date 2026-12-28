@@ -1715,13 +1715,10 @@ impl Basin {
     pub fn begin_day_with(&mut self, forcing: &[Forcing], engine_hours: bool) -> DayStart {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
         let engine_hours = engine_hours && self.subdaily.is_some();
-        let before_year_end =
-            (self.record_units && self.glaciers.is_some()).then(|| self.unit_stores());
-        let glacier_year_end = if self
-            .glaciers
-            .as_ref()
-            .is_some_and(|g| g.year_start_doy == self.day_of_year)
-        {
+        let year_end =
+            (self.glaciers.as_ref()).is_some_and(|g| g.year_start_doy == self.day_of_year);
+        let before_year_end = (year_end && self.record_units).then(|| self.unit_stores());
+        let glacier_year_end = if year_end {
             self.end_of_hydrological_year()
         } else {
             None
