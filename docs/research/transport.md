@@ -1461,3 +1461,18 @@ those of 2026, so a path may have been mapped because of a later event.
 
 **Combinations looked at before this text:** Austria 24 with fixed lengths, 20 with chains and radii, 72 with priors, start years and half-lives, 72 with the width of the path zone; Norway 22, then 8 and a bound with 16; South Tyrol 3, then 4; British Columbia 6 splits and 2 forms. The chosen Austrian form is not the best of them (0.62 at gaps of 1,000 m); it was taken because its stretches (median 0.85 km) have the
 size of a work.
+
+### Freeze, before any test outcome
+
+No rule, limit or form of the model was changed after the protocol.
+
+| Frozen | Value | From |
+|---|---|---|
+| Austria, avalanches: events a stretch since 1850, shape | 4.06, 0.114 | 568 events to 2004 on 48 of 140 stretches |
+| Austria, torrents: the same | 0.58, 0.096 | 400 events to 2004 on 118 of 693 stretches |
+| Norway: level, exponent of the expert value, shape (logarithms for the first and last) | 2.50, 0.66, 0.37 | 8,447 slides 1990 to 2012 on 2,705 sections |
+| British Columbia 2006 to 2018: shape, rate, `stay` | 0.113, 0.403, 0.82 | fit half |
+| British Columbia 2019 to 2025: the same | 0.098, 0.423, 1.0 | fit half; there A4 is 1.26, just outside its limit |
+
+Checksums (`data/logs/transport-works-4/`, first 16 digits): `model.py` 823adaacc051691f, `austria.py` 289e8e67c73125ec, `dev3.py` e16d3d81f4b1aece, `dev5.py` da2b9243c7ddb474, `austria5.py` 77a2b7cd4ac18ca8, `norway4.py` 84086a011fb78606, `norway4chain.py` 88060ffe3961ea17, `norway5.py` 895257e05cd259db, `southtyrol4.py` 3d8645354aa3dbae,
+`southtyrol5.py` 7e17f8bc1cb7f6f3, `bc5.py` de6705d09936e505, `houses.py` 5afc27ebed540287, `pay5.py` 6ca3d301bc03e156, `frozen_f.txt` a6b657a8a7cb4003, `frozen_projects.csv` 396ec980222a1235, `frozen.txt` 835b1c3b5ab9df3f.
