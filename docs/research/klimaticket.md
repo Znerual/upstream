@@ -1464,3 +1464,73 @@ Three open tables that no round has looked at. A program splits them by a hash o
 | Japan, Ministry of Land, Infrastructure, Transport and Tourism, *Tetsudo tokei nenpo* (yearly railway statistics), fiscal years 2012 to 2024, 177 companies: trips, passenger-km and revenue by work pass, school pass and other tickets | government standard terms of use (compatible with CC BY 4.0) | company; the 33 companies that round 7 read and four tenths of the others develop | trips |
 
 Seen when this was written: the numbers of rows; which US agencies lost their fares and when; which French networks report no paid trip (that uses trips only to see whether the paid part is below 2 %); the size and the year of the price steps in Japan. Not blind: I expect from general knowledge that networks which became free in France (Châteauroux, Aubagne, Gap) gained many travellers, by half or more.
+
+### 19.2 Diagnosis of rounds 3 to 7
+
+**Power of the old criteria.** 20,000 draws of each test with the scatter of its own data (`old_power.py`): share that passes if the law is exactly true, and if it is wrong.
+
+| Criterion | True law | No effect | Law off by a factor of two |
+|---|---|---|---|
+| V7, R5 (rounds 3 to 5): 14 events, 11 signs, slope with interval | 7 % | 2 % | 4 to 8 % |
+| R5 (round 6): 57 events, 45 signs | 29 % (17.3 said 84 %) | 0 % | 1 to 47 % |
+| R5 (round 7): 45 events, 36 signs | 1 % | 0 % | 0 to 4 % |
+| (b) (round 5, had there been five cases) | 37 % | 11 % | 24 to 30 % |
+| (b) (round 7): nine cases, eight signs | 35 % | 1 % | 12 to 37 % |
+| (c): 0.7 points a year, two, three, five, eight countries | 17, 9, 4, 1 % | | |
+| H1 to H6 (round 4), change of the holders | 11 % | | 2 % |
+| H7: mean error at most a factor of 1.4 | 10 % | | |
+| (a): 80 % within half to twice (rounds 5, 6; paid passes of 7) | 41, 7, 39 % | | 15, 1, 22 % |
+| V1 to V3, each alone; all three | 92 %; 78 % | | |
+| R2: one window; all three windows | 64 %; 26 % | | |
+
+**No unseen test as a whole reached 80 % for a true law.** The reasons: signs of small steps count noise; a mean absolute error has the scatter of the record in it and does not shrink with more cases; a share of cases inside a fixed range asks whether single places are alike, not whether the law is right.
+
+| Model | Structure | Input | Target data | Power |
+|---|---|---|---|---|
+| **Holders, level of a ticket without a record** | price, reach and share of public transport do not explain why Vienna has 50 % and Portugal 1 % | the area and the quality of the service are missing | sales, holders and cards mixed; 28 spent cases scatter by a factor of 2.5 | low, but the scatter itself is the failure |
+| **Holders, response to a price** | one spread for rises (2.99) and another for cuts (0.60), which cannot both be a demand curve; no saturation by the share that already holds one | list prices | nine and three cases, each step smaller than the noise | too low |
+| **Travel** | the law speaks of the fare, but a ticket makes the next ride **free**; no test looked at rides that become free | mean of list prices for the fare paid | steps of 10 to 30 %, an effect of 1 to 5 %, noise of 5 % | too low |
+| **Railway baseline** | growth of a country also holds timetable, rivals, counting | | one country, one window: noise 0.77 points a year | cannot be passed |
+
+**What was missing** is therefore data in which the thing the game does really happens, many times: rides that become free, and passes whose price changes. The three tables of 19.1 hold some 90 such cases.
+
+**What cannot be tested with open data.** (1) The level of a paid ticket without a record: with a scatter of a factor of 2.5 between places no law of price and reach can hold a range of two. To tell a law that is right in the mean from one that is off by a factor of two, 14 tickets with counts would do (standard error 0.25 in the logarithm), but the *single* ticket of the player stays uncertain by that factor. (2) The baseline of the railway of one country within 0.7 points a year: one window of a perfect law misses by 0.77 on average. A mean error over countries can be told from one that is 0.7 points off with some 65 countries (scatter 2.2); there are 30.
+
+### 19.3 Protocol (written before any fit; only the scatter of development units without an event has been computed)
+
+**What the two models have to do in the game**, and nothing more: (1) move the number of holders when the player changes the price of a recorded ticket or ends it; (2) say how much more the holders travel. A ticket before its recorded start stays refused, whatever the tests give (17.7 had this rule), because of point (1) above.
+
+**Forms** (fitted to development data; the smallest error on units left out wins, a form with more constants must win by more than one standard error):
+
+| Part | Forms |
+|---|---|
+| Rides that become free, or cease to be: change of `ln trips` less `E` times the change of `ln service` | Z0: the formula of the game at a fare of zero, `-1.6 ln(1 - 0.2125) = 0.38`, half after two years (T4). Z1: the same with its size fitted. Z2: one constant without time |
+| Fare of an ordinary ride | T4 as frozen in round 7; T1: one constant without time, fitted |
+| Holders and the price | H0: frozen (spread 2.99 for rises, 0.60 for cuts). H1: `h = M L(u - b ln P)` with the logistic function `L`, so the elasticity is `-b (1 - h / M)`: price elasticity with saturation. H2: one elasticity, and `h` at most `M` |
+| Service | `E` = 0.525 as frozen, or fitted |
+
+Development data: development units of 19.1; for the holders also the eight cuts of 16.2, the Austrian price rises (11.5) and the passes of 16.8, 17.8 and 18.5; for the fares also the 102 spent events. Each source has the same weight.
+
+**Events, from inputs alone.**
+- *Free, United States:* an agency is "free" in a year whose fares for a vehicle mile are below a tenth of its median paid value and "paid" above three tenths. Both directions count. From the last year before to the last year of the same state up to three years after; 2020 and 2021 are never an end. Less the median of the agencies of the same kind of report and the same set that charged fares throughout. Out: service changed by more than a factor of two.
+- *Free, France:* a network free by its own statement (principle "free") or without a paid trip; from the last paid year to the third free year, or the nearest with a figure between one and five; less the median of all networks of the set in the same window.
+- *Japan:* price for a passenger-km by kind of ticket leaves the median of all companies by 5 % or more in one year and by less than 2.5 % in the years beside it; fiscal years 2013 to 2018 and 2023; trips of the year after against the year before, less the median of the companies without a step.
+
+**Estimator.** `theta`: Huber regression of record on prediction through zero, each event weighted by the scatter of its group among development units without an event. `theta` = 1 is a law that is exactly right. For Japan the same in elasticities. Heavy tails are the reason for Huber (standard deviation 0.27 against a robust 0.20 in the United States).
+
+**Criteria.** The wrong law of each line is one that a player would notice:
+
+| | Unseen test | Wrong by | Passed if |
+|---|---|---|---|
+| **F1** | rides free, United States | half the effect: the national ticket would bring 4 or 11 % more railway travel, not 7.5 % | `theta` between 0.75 and 1.25 |
+| **F2** | rides free, France | the whole effect | `theta` between 0.5 and 1.5 |
+| **F3** | ordinary fare, Japan | 0.3 in the elasticity: a fare 10 % higher moves 3 points more or fewer travellers | elasticity within 0.15 of the prediction |
+| **P1** | price of a pass, Japan, work and school together | 0.3 in the elasticity: a price 30 % higher moves a tenth of the holders more or fewer | elasticity within 0.15 of the prediction |
+| **B1** | service: `ln trips` on `ln service`, windows without an event of the test units of the United States and France | 0.2 in the elasticity | within 0.1 of `E` |
+| R1 to R4, R6 as amended; U1, U2 | known | | limits unchanged |
+
+**Power rule.** With the frozen predictions and the resampled residuals of development units each criterion is drawn 20,000 times. It counts only if a true law passes at least 80 % **and** the wrong laws named above fail at least 80 %. A criterion that misses this is reported as **open** and cannot be passed. Its limits are not moved.
+
+**Decision.** Travel passes with F1, F2, F3, B1 and the known tests; holders with P1 and U1, U2. Both pass: the coupling `passengers`, the national ticket and the state tickets go on, with the start before the record refused. One fails or is open: they stay off. The old criteria (a), (b), (c) and R5 are not met by this and stay failed; they are replaced because of 19.2, before any figure of the new tables was read.
+
+**Freeze.** Constants, predictions and power go into a commit; then the sealed outcomes are read once by the committed program. No criterion and no limit changes after this section.
