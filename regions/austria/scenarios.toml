@@ -5,7 +5,7 @@
 
 # Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
 # strategy `steady`, elections held, default settings (economic model on where the package has it); mean of
-# seeds 1 to 3, which lie within 1.5 points of each other on the Ybbs and 1.0 on Austria (entry 2026-12-28-07).
+# seeds 1 to 3, which lie within 1.5 points of each other on the Ybbs and 1.0 on Austria (entry 2026-12-28-09).
 
 [[reference]]
 package = "ybbs-greimpersdorf"
