@@ -4,7 +4,8 @@
 //! Usage: `[LAWS=id=level,...] works_run PACKAGE REGION START SEASONS OUT`
 //! - `OUT-seasons.csv`: water asked and delivered by the works, their river and well water, the water of the towns, the link's
 //!   shadow factors, the time of the season;
-//! - `OUT-units.csv`: for every unit and season the works' water, the mean and the lowest 7-day flow (m3/s) and the head (m).
+//! - `OUT-units.csv`: for every unit and season the works' water, the mean and the lowest 7-day flow (m3/s), the head (m)
+//!   and the highest river temperature (degrees C).
 //!
 //! Without works in the package (`[works] enabled = false`) the works' columns are 0 and the other ones serve as the comparison.
 
@@ -47,7 +48,7 @@ fn main() {
         "year,season,industry_asked_mm3,industry_mm3,energy_asked_mm3,energy_mm3,river_mm3,wells_mm3,town_asked_mm3,town_mm3,farm_asked_mm3,farm_mm3,link_industry,link_energy,gdp_meur,ms\n",
     );
     let mut units =
-        String::from("year,season,unit,asked_m3,got_m3,wells_m3,mean_m3s,low_m3s,head_m\n");
+        String::from("year,season,unit,asked_m3,got_m3,wells_m3,mean_m3s,low_m3s,head_m,river_max_c\n");
     for s in 0..seasons {
         if s % 4 == 0 {
             for (id, level) in &laws {
@@ -108,7 +109,7 @@ fn main() {
                 .fold(f64::INFINITY, f64::min);
             let _ = writeln!(
                 units,
-                "{},{},{u},{:.0},{:.0},{:.0},{:.4},{low:.4},{:.3}",
+                "{},{},{u},{:.0},{:.0},{:.0},{:.4},{low:.4},{:.3},{:.2}",
                 o.year,
                 o.season.code(),
                 w.0,
@@ -116,6 +117,7 @@ fn main() {
                 w.2,
                 q.iter().sum::<f64>() / days as f64,
                 heads.and_then(|h| h.get(u)).copied().unwrap_or(f64::NAN),
+                o.report.unit_temp_max_c.get(u).copied().unwrap_or(f64::NAN),
             );
         }
     }
