@@ -317,9 +317,10 @@ a shadow (`economy2/works.rs`) and shown in the supply window; `couplings.works_
 **In the game.** The supply window lists both groups with the delivered share and the split into rivers and wells; the view Water use names their total in
 the legend, and the inspector the volumes of a unit. Large outages do not cut the works' water.
 
-**Effect** (`examples/works_run.rs`, 36 seasons from 1998, against the same run without works): 99.85 % of the water asked is delivered; one of 186
-places stays short (unit 644, a brook with 7 l/s at low water, 67 %). The low flow falls by at most 1.1 % in a mean season (3.6 % in the worst one). The groundwater falls by
-up to 5.9 m in the units of the largest well fields and by less than 0.7 m at the steel works in Linz. Deliveries to towns and farms do not change (below 0.001 %).
+**Effect** (`examples/works_run.rs`, 36 seasons from 1998, against the same run without works): 99.97 % of the water asked is delivered. One of 186
+places stays short, a paper mill on a river that nearly dries up (unit 644, 76 % of 0.06 m3/s); the station at St. Andrä gets 99.1 %. The low flow falls by 3 % in the mean of the
+last seasons at the wells of Ternitz (unit 643, worst season -17 %) and by at most 2.5 % elsewhere; below Linz and Vienna by less than 0.1 %. The groundwater falls by up to 5.9 m in the
+units of the largest well fields and by 0.15 m at the steel works in Linz. Deliveries to towns and farms do not change (below 0.001 %). A season takes as long as before (2.0 s, differences within the load of the machine).
 
 ## Typical values and verification status
 

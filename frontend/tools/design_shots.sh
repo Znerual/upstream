@@ -100,7 +100,8 @@ shots=(
   # Industry and power stations with their own water (docs/modules/water-use.md, Works).
   "120-works-view|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=3 UPSTREAM_VIEW=water_use UPSTREAM_DEV_PRESET=all UPSTREAM_INSPECT=418 UPSTREAM_DATA=$root/data/export/austria"
   "121-works-supply|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=3 UPSTREAM_PANEL=supply UPSTREAM_DATA=$root/data/export/austria"
-  "122-works-supply-link|UPSTREAM_MODE=scenario:dry-years UPSTREAM_SEASONS=52 UPSTREAM_PANEL=supply UPSTREAM_DATA=$root/data/export/austria"
+  # A save from 2028 on (UPSTREAM_LATE_SAVE), when the economic model acts: the sentence on the link to output.
+  "122-works-supply-link|UPSTREAM_LOAD=${UPSTREAM_LATE_SAVE:-latest} UPSTREAM_PANEL=supply UPSTREAM_DATA=$root/data/export/austria"
   "65-new-game|UPSTREAM_MODE=ask"
   "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.
