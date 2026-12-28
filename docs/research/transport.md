@@ -1803,3 +1803,62 @@ The test ran once on 2026-12-28 on the frozen scripts (checksums verified): 7,40
 2. **Railways: new records.** The core data to 2026 are now read in full, and no unseen part is left before 2027. A next protocol has to fix how frameworks over several years count in S3.
 3. **State roads:** the core data of the states on ogd.ankoe.at, by hand (robots.txt excludes robots).
 4. **Effect on traffic:** speeds or lost time at works, from ASFINAG and ÖBB. Not tested in any round.
+
+## 28. Motorway works: the payer rule on older calls (seventh try, second step, protocol)
+
+Written on 2026-12-28, before any request for an older call and before the pages of ted.europa.eu were searched for them.
+
+### What is tested, and what a pass means
+
+**One rule only: W1 for motorways.** In section 27 the motorway part met seven of eight rules. The eighth, the payer, was missed on the number of cases (14 families of 20 required, all 14 with the right buyer), not on a wrong buyer. The coordinator of the project decided that the part may pass in two steps.
+
+- The motorway law of section 27 (commit 97e10d70: `frozen6.json`, km law of the place) is unchanged. Nothing is fitted here.
+- A pass here, together with the seven rules of section 27, puts motorway works into the game. A miss, or too few families, changes nothing.
+- **The weakness of two steps.** The other seven rules are not tested again; their passes stand as they are. This rule gets a second chance because the first looked promising, and a part with two chances passes more often than one with one: a payer rule that is right in only 70 % of the cases would pass here with 16 to 24 %. The 14 families of section 27 are not added to the count; the new families must reach the limit alone. The older calls are of 2016 to 2023 and tell of the payer in those years.
+- **The rule is also close to law.** ASFINAG keeps the motorways by statute. The test shows that notices naming a motorway are let by it, not that the money flows as in the model.
+
+### The families
+
+- **Population:** calls for tender of Austrian buyers with the vocabulary numbers of section 27 (4522, 45233, 45234), published from 1 January 2016 to 31 December 2023, in any form of call for competition. All of them are taken; no sample.
+- **Title, description, vocabulary and buyer** come from the notice itself on ted.europa.eu, because the search interface has no title for older forms.
+- **A family** is defined as in section 27: one procedure number, or the same buyer and the same title without digits. Older notices have no procedure number; there a call and the notices that refer to it by its number in the Official Journal are one family.
+- **Judged** by the frozen script of section 27 (`payer6.py`, SHA-256 a270455aedf0), motorway branch: road or engineering works, the number of an existing A or S road in the title, no building, pipe or cable by the list of words. The buyer is not used to find the line.
+
+### Unseen
+
+A family is unseen when no notice of it was read in any round. It is dropped when one of these holds:
+
+1. an award notice read in sections 26 and 27 (4,872 of 2006 to 2023 in the tables, 901 of 2023 to 2026 from the interface) refers to the call by its number in the Official Journal, or the call is named in the table of the Commission as the origin of such an award;
+2. buyer and title without digits are those of a notice read;
+3. the call was among the 1,022 of section 27 **and** had a title there. The calls of 2023 that came without a title were counted, but neither title nor buyer was seen; they may take part.
+
+The order is fixed: first the calls are stored without being shown, then the families are made and the read ones dropped, then **only the number** of motorway families is printed, then the test runs or does not.
+
+**One overlap cannot be removed.** The core data of ASFINAG from March 2019 on were read for size, number and place. A contract from a call of these years can stand there. Dropping such families would remove right buyers only, because those records come from the platform of ASFINAG itself, so it would distort the test. They are kept, and their number is reported. The buyers of these calls were not looked at.
+
+### Rule and power
+
+At least **20 families**, and the buyer is ASFINAG in at least **80 %**.
+
+| Families | needed | passes when the true share is 95 % | 90 % | 85 % | 70 % | 60 % |
+|---|---|---|---|---|---|---|
+| 20 | 16 | 99.7 % | 96 % | 83 % | 24 % | 5 % |
+| 30 | 24 | 99.9 % | 97 % | 85 % | 16 % | 2 % |
+| 40 | 32 | 100 % | 99 % | 87 % | 11 % | 1 % |
+
+**Expected number: about 25, between 10 and 45.** The interface counts about 870 calls of 2017 to 2023. In section 27 about half of the families had no award among those read, and 6 % of the unseen families with a title were motorway works. So it is possible that fewer than 20 exist. **Then the test is not run,** no share is computed, and the part waits for calls of 2027. The number is not lowered.
+
+The test runs once.
+
+### For a later round: how contracts over several years count on the railway
+
+Railways and state roads are not tested now. The core data to 2026 are spent for the railway; a new round needs contracts of 2027. Its money rule (S3) shall read, fixed here on contracts already read:
+
+1. A framework or other contract over several years is **one contract** in the year of its conclusion, for the number (N1) and the size (S1).
+2. For the money a year its value is **spread evenly from conclusion to end**, and only the part inside the test years counts. A contract without an end gets the median of the days of its body. The law is treated in the same way.
+3. A single contract counts with **150 MEUR at most** (prices of 2024), in the record as in the law, which has that limit already. What lies above is reported beside the rule, not hidden.
+4. Contracts for the whole network without a place count for number and money, not for the place.
+
+Why: the contract that decided section 27 (2,414 MEUR) runs for 28 years, which is 85 MEUR a year. Of 1,230 ÖBB contracts with an end 93 run for more than four years. Power for one year of 160 new contracts, drawn from the 1,277 read: without point 3 a true law passes the limit of a factor of 2 in 79 % only, and one three times too dear in 12 %; with it 100 % and 1.5 %. The spreading in point 2 is not in these numbers.
+
+What the owner would have to obtain stays as in section 27: core data of the state road departments (ogd.ankoe.at, by hand), and speeds or lost time at works from ASFINAG and ÖBB. The records of 2027 of ASFINAG and ÖBB need no action.
