@@ -325,7 +325,7 @@ the freight the longer time on a line with less capacity (`transport::effect::Cr
 
 **A season can gain.** After a season with losses, stocks are filled up and some orders have not gone back, so the loss of a season can be negative, up to 0.008 % of its output in two campaigns. The part of transport never is.
 
-**No works on lines.** Galleries, raised lines and second routes against closures are not building actions: two tests on records failed (`docs/research/transport.md`, sections 22 and 23). Real works do remove closures of their section (Norwegian roads: tunnels and galleries nearly all, dams and fences about half), but the model does not find which section closes, and no work pays through the freight.
+**No works on lines.** Galleries, raised lines and second routes against closures are not building actions: four tests on records failed (`docs/research/transport.md`, sections 22 to 25). Real works do remove closures of their section (Norwegian roads: a tunnel or a moved road about nine in ten, a dam or basin about seven), but neither the terrain nor the event registers tell which section closes, and by the Austrian guideline hardly any of the tested projects pays.
 
 Limits for every text: no tonnes of small passes as facts, no claim that a given storm closes a given line. Method, comparison with the record, limits and run time: `docs/research/transport.md`, sections 9 to 21.
 
@@ -369,7 +369,7 @@ A view must say:
 - The travel of the years before 2024 grows too slowly against the record.
 - A fault on a single line is drawn, not predicted.
 - A line that opened after the base year has no single number of persons: one of the two tests on new lines failed.
-- Railway travel grows by 8.7 % from 2015 to 2019 (record 9.5 %) and by 13.2 % from 2008 to 2015 (16.8 %). The test on fares abroad failed: direction right in 10 of 14 steps, 11 needed (`klimaticket.md`, section 16).
+- Railway travel grows by 8.7 % from 2015 to 2019 (record 9.5 %) and by 13.2 % from 2008 to 2015 (16.8 %). The test on fares abroad failed: direction right in 10 of 14 steps, 11 needed, and on a wider set in 32 of 57, 45 needed (`klimaticket.md`, sections 16 and 17). In five countries that were never used for a fit the railway misses the record by 1.7 points a year on average (0.7 allowed).
 
 **National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
 It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.

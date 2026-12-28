@@ -5,8 +5,8 @@ State: four switches in `regions/austria/avalanche.toml`. The first, third and f
 | Switch | Default | What it does |
 |---|---|---|
 | `danger` | **on** | layers of snow and drift, danger level 1 to 4 for every warning region and winter day, main problem and its place, a line in the season report at level 4. For display: with the other two off, nothing in the game reads the level |
-| `events` | **on**, needs `danger` | avalanches by unit and day that a cadastre would record, drawn by a law that passed its test on the register of South Tyrol under an amended protocol (sections 29 to 31 of the research). For information: they close and damage nothing (section 4a) |
-| `release` | **off**, needs `danger` | the release law draws avalanches and closes transport links in place of the snow rule. Off: the older law failed its tests, and the new one failed the test of the closures by one alarm (section 31 of the research) |
+| `events` | **on**, needs `danger` | avalanches by unit and day that a cadastre would record, drawn by a law that passed its test on the register of South Tyrol under an amended protocol and on the register of Norway (sections 29 to 33 of the research). For information: they close and damage nothing (section 4a) |
+| `release` | **off**, needs `danger` | the release law draws avalanches and closes transport links in place of the snow rule. Off: the older law failed its tests, and the new one failed the test of the closures by one alarm. On roads of British Columbia it finds 53 % of the closures against 36 % by the snowfall, but the figures asked for were not met (sections 31 and 33 of the research) |
 | `damage` | **off**, needs `danger` | avalanches that can damage works come from a common rule with the danger level in place of the one of `hazards.toml` (section 5) |
 
 Every text and view of a level has to say that it is simulated and not an official bulletin (`avalanche_disclaimer`). Research, sources and tests: `docs/research/avalanche.md`.
@@ -31,7 +31,7 @@ Every text and view of a level has to say that it is simulated and not an offici
 
 ## 0. What the game should use for what
 
-**Law of the events (switch `events`), 2026-12-27.** On the register of South Tyrol, 19 winters never seen, it ranks days (area 0.898 against 0.817) and winters (0.913 against 0.817) better than snowfall. The rest of this section speaks of the older release law and of the danger level.
+**Law of the events (switch `events`), 2026-12-27.** On the register of South Tyrol, 19 winters never seen, it ranks days (area 0.898 against 0.817) and winters (0.913 against 0.817) better than snowfall, and again on the register of Norway, 33 winters (0.866 against 0.805; 0.664 against 0.612). The rest of this section speaks of the older release law and of the danger level.
 
 **Present state.** Plain snowfall ranks the winters and dates the closures at least as well as this model. What the layers add is the order of the days in the danger level.
 
@@ -162,7 +162,7 @@ Draws depend on the seed, the date, the group and the name of the link only: the
 
 The rates agree with the frozen script: within 1 % on 99.6 % of 4.8 million unit days, 0.06 % in the sum; the rest are flips at a limit of a tree. A package needs `event_units.csv` (`upstream-cli avalanche extremes`); without it there are none, and everything else runs as before.
 
-**What may be said:** the order of days, places and winters is better than by snowfall. The number in great winters is too low (0.19 to 0.47 of the record in six of the seven greatest). They are not a forecast and not the avalanches that happened.
+**What may be said:** the order of days, places and winters is better than by snowfall. The median of great winters is too low (0.19 to 0.47 of the record in six of the seven greatest in South Tyrol, 0.33 to 1.26 in Norway). Most of this is no fault of the form: a right law has it too, because a winter is called great for its large record (section 32 of the research). The draws hold great winters of the right number and size over decades; the law cannot tell well which winter they fall on. They are not a forecast and not the avalanches that happened.
 
 ## 5. Accessors for the views
 
@@ -215,6 +215,7 @@ The only place to quote from; a change of the law or of the weather changes this
 | Winter 2025/26: days at level 4 of the bulletins, and those of them that the model finds | 158 | 529 |
 | Winter 2025/26: days shown as 2 to 3, and level 2; level 3; another level in the bulletins on them | 16.3 % | 54 %; 32 %; 14 % |
 | Avalanches in South Tyrol, never used before: winters compared; greatest winters with less than half of the recorded number | 19 | 6 of 7 |
+| Avalanches in Norway, never used before: winters compared; greatest winters with less than half of the recorded number | 33 | 2 of 7 |
 | Winter 2025/26: bulletin inside the shown range; same as the single level | 64.4 %; 58.2 % | |
 
 With the package before the correction of the temperatures three rows had other values: Tyrol 3.2 %, 108 regions on 4 February 2023, 121 regions in the winter 2022/23 (all rows: validation 2026-12-26-37). `frontend/scripts/danger_window_checks.gd` reads this table, so its columns and the names of its rows stay as they are.
@@ -278,7 +279,7 @@ basin is identical with and without the model. Release: the return period of a G
 - On a Swiss record with measured snow the law is no better than the three-day sum of new snow, and it misses short storms on little old snow (1953/54, 1983/84). Before 1961 the weather of the game is reanalysis and too weak in storms (section 17 of the research).
 - **South Tyrol, December 2018 to April 2026** (section 31 of the research), 35,081 region days, never used before: the present law has the same level on 50.5 %, level 3 or 4 on 16.1 against 29.4 % and finds 15.9 % of the days at level 4. The law does not carry over to the drier side of the main ridge. A law with trees that gained 8 points in Tyrol did worse there (47.4 %) and was dropped.
 - The frequency of closures is set on one line, the Arlberg railway. Their dates are no better than with a limit on snowfall.
-- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game. Of its winter triggers 97 % fall on level 3 or 4, but 43 % of the region days at level 4 have none; a common rule is built behind the switch `damage`, off.
+- No size, forest or single defence works; tracks from the terrain reach 2.7 times the terrain of the mapped paths. The avalanche rule of `hazards.toml` (50 mm in three days) still makes the damages of the game. Of its winter triggers 97 % fall on level 3 or 4, but 43 % of the region days at level 4 have none; a common rule is built behind the switch `damage`, off. A trigger from the release rate, with as many triggers, finds more of all avalanches in Austria and Norway but fewer of those that damaged buildings and railways in Norway (15 against 20 % of 99; section 33 of the research), so it was not built.
 
 ## 8. Cost
 
