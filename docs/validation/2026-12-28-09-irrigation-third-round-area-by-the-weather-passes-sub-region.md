@@ -27,7 +27,7 @@ Evidence and 12 new criteria, written before any change: `docs/research/irrigati
 - **Seewinkel** (19, 20, 30, 32): the limits of the authority are not published. The rule from the gauges closes 70 % of the area on the observed wells themselves in the third quarter of 2022, against 18 % by the authority. Limits taken from the audit would pass and prove nothing.
 - **Nitrate, tested and withdrawn:** denitrification with the recorded reduced share of the Seewinkel (0.46) and the common half-life (2.5 years) brings the body from 85 to 12 mg/l (measured 33) and the Parndorfer Platte from 70 to 59, out of its bound. In one mixed box the reaction eats the nitrate of the oxic part too. Next: a store with an oxic and a reduced part.
 
-**What the river water did to the scores.** The gain of round 2 on Austria is gone, and it was not earned. Rivers give 0.001 % of the public water now, close to the record (at most about 1 %). The share of people with safe water, mean of the passive campaign to 2100, falls from 96.6 to 95.5 %, and the score by 3.9 points.
+**What the river water did to the scores.** The gain of round 2 on Austria is gone, and it was not earned. Rivers give 0.001 % of the public water now, close to the record (at most about 1 %). The share of people with safe water, mean of the passive campaign to 2100, falls from 96.7 to 95.5 %, and the score by 3.9 points.
 Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else new, seed 1 to 2000: passive 49.6 points against 48.0 with the new sizes (round 2: 49.8), scripted 53.8 against 51.8 (53.4). So the sizing of the town works moves the scores, not the irrigation. The price of river water is charged but almost never due.
 
 **What else moved** (round 2 against this branch)
