@@ -35,7 +35,7 @@ OWN = ["air_c", "crack", "crack_worst", "day", "depth", "drift", "drift_3d", "na
 NEAR = ["snow_3d", "snow_15d", "wet_worst", "crack"]
 SERVICES = ("at", "bz", "no")
 CUTS = (0.65, 0.45, 0.35)
-LAW = ""  # SHA-256 of the frozen level.json
+LAW = "1e5407dc1cb2f56b5f50a80a1d7a09ad1870b2163521a151cf131bc2a4b99666"  # SHA-256 of the frozen level.json
 LAST = "2026-12-22"  # last whole day of the reanalysis on 28 December, last day of the test in Austria
 VARSOM = {
     "dev": "bf0043281c8a56d431618d5d31d2bdddb3d39bb0dfd3deb0647b30bdcc1cdd82",

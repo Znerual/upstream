@@ -2218,7 +2218,7 @@ If it passes, `release` goes on with this law. If it fails, closures stay off an
 | A2 | share of level 3 or 4 at most 2 points further from the bulletins than the present law | 5 of 5 |
 | A3 | days at level 3 or 4 given and shown, of those given or shown: at most 2 points lower | 5 of 5 |
 
-**Test 2, Norway, winters 2020/21 to 2025/26**, 21 regions, whole winters: what an early winter cannot show.
+**Test 2, Norway, winters 2020/21 to 2025/26**, 23 regions, whole winters: what an early winter cannot show.
 
 | | Criterion | 2017/18 to 2019/20 left out, together (and by winter) |
 |---|---|---|
@@ -2228,3 +2228,7 @@ If it passes, `release` goes on with this law. If it fails, closures stay off an
 | N4 | level 4: right at least five times as often as its share of all days, and at least 10 % of its days found | met (2 of 3) |
 
 Six winters together are asked for, so the single winters are the hard case. **Both tests must pass**, else the present law stays. The display "2 to 3" then gets a band around the chance of level 3 that marks the same share of days as today (22 %).
+
+### Freeze of 2026-12-28
+
+In `docs/research/avalanche-2026c/`: `closures.json` (SHA-256 `a408420c0087e20b…`), `level.json` (`1e5407dc1cb2f56b…`) and the levels of both laws in Austria from 1 November to 22 December 2026, `levels-2026-27.json` (`e67de72cc7ac46bb…`), computed from the weather alone. The ratings of that winter are downloaded after this commit.

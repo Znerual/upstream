@@ -47,7 +47,7 @@ SLIDES = {
 }
 # SHA-256 of the frozen laws; the test refuses other ones.
 LAWS = {
-    "closures": "",
+    "closures": "a408420c0087e20bc89188fe75e4054a7a0abe0506b4bc456ab087bb311bc5e4",
     "closed": "607d5d31e8bc5f8798f191c2d64327a3915599338ae70d177cf3bc438f258546",
     "damage": "f74ddc33a546f140e347bdb876506e9cd3adfb849c5387b2a2f82644bdfa5077",
 }
