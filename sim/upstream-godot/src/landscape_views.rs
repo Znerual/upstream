@@ -392,6 +392,9 @@ fn water_use(
             grouped(abroad_m3d)
         ));
     }
+    if let Some(text) = crate::works_water::view_statement(game, |u| !abroad(u)) {
+        frame.statement.push_str(&text);
+    }
     let estimated = frame
         .unit_kind
         .iter()
@@ -722,6 +725,7 @@ pub fn extra_rows(
                 ));
             }
         }
+        rows.extend(crate::works_water::view_rows(game, unit));
         // The water-saving building code acts on the households of the unit.
         rows.extend(building_code_row(game, unit));
         return rows;

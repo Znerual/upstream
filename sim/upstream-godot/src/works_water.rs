@@ -10,6 +10,8 @@ use upstream_sim::water_use::{
     works::{WorksDemand, WorksSystem, WorksUse},
 };
 
+use crate::game::Game;
+use crate::landscape_views::grouped;
 use crate::package::Table;
 use crate::water::ActionParams;
 
@@ -56,7 +58,13 @@ impl WorksTable {
                 Err(format!("{FILE}: bad number {v}"))
             }
         };
-        let header: Vec<&str> = text.lines().next().unwrap_or("").trim().split(',').collect();
+        let header: Vec<&str> = text
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .split(',')
+            .collect();
         let years: Vec<(usize, f64)> = header
             .iter()
             .enumerate()
@@ -74,7 +82,8 @@ impl WorksTable {
         );
         let places = (0..t.len())
             .map(|k| {
-                let unit: usize = (t.cell(k, u).parse()).map_err(|_| format!("{FILE}: bad unit"))?;
+                let unit: usize =
+                    (t.cell(k, u).parse()).map_err(|_| format!("{FILE}: bad unit"))?;
                 if unit >= units {
                     return Err(format!("{FILE}: unit {unit} does not exist"));
                 }
@@ -111,7 +120,8 @@ impl WorksTable {
         if rule("enabled").and_then(toml::Value::as_bool) == Some(false) || !path.exists() {
             return Ok(None);
         }
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut t = Self::parse(&text, usize::MAX)?;
         if let Some(v) = rule("max_river_share").and_then(toml::Value::as_float) {
             t.max_river_share = v.clamp(0.0, 1.0);
@@ -147,7 +157,12 @@ impl WorksTable {
         for p in &self.places {
             let governed = own(p.unit);
             let recorded = self.m3d(p, year);
-            let m3d = recorded * if governed { factors[index(p.sector)] } else { 1.0 };
+            let m3d = recorded
+                * if governed {
+                    factors[index(p.sector)]
+                } else {
+                    1.0
+                };
             let permit = m3d.max(recorded)
                 * params.water.permit_headroom
                 * if governed { permit_scale } else { 1.0 };
@@ -188,18 +203,75 @@ pub fn by_unit(season: &[WorksUse], own: impl Fn(usize) -> bool) -> Vec<WorksWat
     let mut out: Vec<WorksWater> = Vec::new();
     for u in season.iter().filter(|u| own(u.unit)) {
         let k = index(u.sector);
-        let at = out.iter().position(|w| w.unit == u.unit).unwrap_or_else(|| {
-            out.push(WorksWater {
-                unit: u.unit,
-                requested_m3: [0.0; 2],
-                delivered_m3: [0.0; 2],
+        let at = out
+            .iter()
+            .position(|w| w.unit == u.unit)
+            .unwrap_or_else(|| {
+                out.push(WorksWater {
+                    unit: u.unit,
+                    requested_m3: [0.0; 2],
+                    delivered_m3: [0.0; 2],
+                });
+                out.len() - 1
             });
-            out.len() - 1
-        });
         out[at].requested_m3[k] += u.requested_m3;
         out[at].delivered_m3[k] += u.delivered_m3;
     }
     out
+}
+
+/// Rows of the inspector of the view Water use: what the works of a unit take themselves and from where.
+pub fn view_rows(game: &Game, unit: usize) -> Vec<(String, String)> {
+    let Some(works) = game.basin().water.as_ref().and_then(|w| w.works.as_ref()) else {
+        return Vec::new();
+    };
+    (works.demands())
+        .filter(|(u, _, m3d)| *u == unit && *m3d >= 1.0)
+        .map(|(u, sector, m3d)| {
+            let label = if sector == Sector::Energy {
+                "Power stations, own water"
+            } else {
+                "Industry, own water"
+            };
+            let used = (works.latest().iter()).find(|w| w.unit == u && w.sector == sector);
+            let text = match used {
+                Some(w) if w.requested_m3 > 0.0 => {
+                    let taken = (w.river_m3 + w.wells_m3).max(1e-9);
+                    let mut t = format!(
+                        "{} m3/day; last season {:.0} % from the river, {:.0} % from its own wells",
+                        grouped(m3d),
+                        100.0 * w.river_m3 / taken,
+                        100.0 * w.wells_m3 / taken
+                    );
+                    if w.delivered_m3 < 0.995 * w.requested_m3 {
+                        t = format!(
+                            "{t}; {:.0} % of the demand delivered",
+                            100.0 * w.delivered_m3 / w.requested_m3
+                        );
+                    }
+                    t
+                }
+                _ => format!("{} m3/day", grouped(m3d)),
+            };
+            (label.to_string(), text)
+        })
+        .collect()
+}
+
+/// Sentence of the legend of the view Water use on the works of the units `own`.
+pub fn view_statement(game: &Game, own: impl Fn(usize) -> bool) -> Option<String> {
+    let works = game.basin().water.as_ref()?.works.as_ref()?;
+    let mut m3d = [0.0; 2];
+    for (_, sector, q) in works.demands().filter(|d| own(d.0)) {
+        m3d[index(sector)] += q;
+    }
+    (m3d[0] + m3d[1] >= 1.0).then(|| {
+        format!(
+            " Not in the colours: industry takes {} m3/day from rivers and its own wells, power stations {} m3/day; nearly all of it returns to the rivers.",
+            grouped(m3d[0]),
+            grouped(m3d[1])
+        )
+    })
 }
 
 #[cfg(test)]
@@ -215,7 +287,10 @@ mod tests {
     fn the_table_gives_the_water_of_a_year() {
         let t = WorksTable::parse(TABLE, 2).unwrap();
         let at = |k: usize, y: f64| t.m3d(&t.places[k], y);
-        assert_eq!((at(0, 1950.0), at(0, 1990.0), at(0, 2050.0)), (1000.0, 1500.0, 2000.0));
+        assert_eq!(
+            (at(0, 1950.0), at(0, 1990.0), at(0, 2050.0)),
+            (1000.0, 1500.0, 2000.0)
+        );
         assert_eq!((at(2, 2000.0), at(2, 2010.0)), (500.0, 250.0));
         assert!(WorksTable::parse(TABLE, 1).is_err());
         assert!(WorksTable::parse(&TABLE.replace("energy", "tourism"), 2).is_err());
@@ -228,7 +303,9 @@ mod tests {
         let actions = include_str!("../../../regions/common/actions.toml");
         let p = ActionParams::from_toml(actions).unwrap();
         let mut w = WorksSystem::new(0.5);
-        t.open_season(&mut w, 2000.0, ([0.5, 0.1], 0.5), &p, &[10.0, 10.0], |u| u == 0);
+        t.open_season(&mut w, 2000.0, ([0.5, 0.1], 0.5), &p, &[10.0, 10.0], |u| {
+            u == 0
+        });
         let law = upstream_sim::water_use::allocate::Law {
             model: upstream_sim::water_use::allocate::Model::Proportional,
             enforce_permits: false,
@@ -252,7 +329,12 @@ mod tests {
         std::fs::write(dir.join("demand").join(FILE), TABLE).unwrap();
         let load = |t: &str| WorksTable::load(&dir, t).unwrap();
         assert_eq!(load("").unwrap().places.len(), 3);
-        assert_eq!(load("[works]\nmax_river_share = 0.3\n").unwrap().max_river_share, 0.3);
+        assert_eq!(
+            load("[works]\nmax_river_share = 0.3\n")
+                .unwrap()
+                .max_river_share,
+            0.3
+        );
         assert!(load("[works]\nenabled = false\n").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(load("").is_none());

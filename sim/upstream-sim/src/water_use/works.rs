@@ -48,6 +48,9 @@ pub struct WorksSystem {
     sources: Vec<Source>,
     nodes: Vec<Node>,
     season: Vec<WorksUse>,
+    /// The account of the season before.
+    #[serde(default)]
+    last: Vec<WorksUse>,
     /// Largest share of yesterday's outflow of a reach that the works take in a day. The water comes back a day
     /// later, so that a works at a small river would otherwise dry it every other day.
     pub max_river_share: f64,
@@ -69,6 +72,7 @@ impl WorksSystem {
             sources: Vec::new(),
             nodes: Vec::new(),
             season: Vec::new(),
+            last: Vec::new(),
             max_river_share: max_river_share.clamp(0.0, 1.0),
         }
     }
@@ -77,7 +81,11 @@ impl WorksSystem {
     pub fn open_season(&mut self, demands: &[WorksDemand]) {
         self.sources.clear();
         self.nodes.clear();
-        self.season.clear();
+        // Demands set again before a day has passed do not end the season before.
+        let season = std::mem::take(&mut self.season);
+        if season.iter().any(|u| u.requested_m3 > 0.0) {
+            self.last = season;
+        }
         for d in demands.iter().filter(|d| d.m3d > 0.0) {
             let k = self.sources.len();
             let source = |kind, capacity_m3d| Source {
@@ -125,6 +133,24 @@ impl WorksSystem {
     /// The account since [`WorksSystem::open_season`].
     pub fn season(&self) -> &[WorksUse] {
         &self.season
+    }
+
+    /// Every place with its demand of the season that runs, m3/day.
+    pub fn demands(&self) -> impl Iterator<Item = (usize, Sector, f64)> + '_ {
+        let m3d = self.nodes.iter().map(|n| n.demands[0].demand_m3d);
+        self.season
+            .iter()
+            .zip(m3d)
+            .map(|(u, q)| (u.unit, u.sector, q))
+    }
+
+    /// The last account with days in it: of the season that runs, else of the season before.
+    pub fn latest(&self) -> &[WorksUse] {
+        if self.season.iter().any(|u| u.requested_m3 > 0.0) {
+            &self.season
+        } else {
+            &self.last
+        }
     }
 
     /// One day: `river_m3` is what the river of every unit still gives after the towns and farms, `wells_m3` the
@@ -253,11 +279,13 @@ mod tests {
         assert_eq!(w.season().len(), 1);
         let d = w.day(&[0.0, 1e4], &[0.0, 0.0], &law(EnvFlow::Off, true));
         assert!((d.river_m3[1] - 60.0).abs() < 1e-9);
+        assert_eq!(w.demands().next(), Some((1, Sector::Industry, 100.0)));
         w.open_season(&[]);
         assert_eq!(
             w.day(&[1.0, 1.0], &[0.0, 0.0], &law(EnvFlow::Off, true))
                 .river_m3,
             [0.0, 0.0]
         );
+        assert_eq!(w.latest()[0].delivered_m3, 60.0);
     }
 }

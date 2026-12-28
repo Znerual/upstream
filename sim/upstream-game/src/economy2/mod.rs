@@ -907,10 +907,8 @@ impl Model {
                     Sector::Energy => works[st][1],
                     _ => (0.0, 0.0),
                 };
-                let unserved = crate::summary::either(
-                    unserved,
-                    crate::summary::unserved_share(own.0, own.1),
-                );
+                let unserved =
+                    crate::summary::either(unserved, crate::summary::unserved_share(own.0, own.1));
                 shortage[st * n + i] = self.water_share(&sensitivity, st, sector) * unserved;
             }
         }
@@ -1414,10 +1412,7 @@ pub fn step(
         && let Some(rules) = r.works_water.as_ref()
     {
         let (level, years) = since_start(&s);
-        let (n, output) = (
-            model.tables.products.len(),
-            &model.tables.cells.output,
-        );
+        let (n, output) = (model.tables.products.len(), &model.tables.cells.output);
         let by_product: Vec<(String, f64)> = model
             .tables
             .products

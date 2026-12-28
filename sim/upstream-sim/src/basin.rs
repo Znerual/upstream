@@ -2950,9 +2950,9 @@ impl Basin {
                 .collect();
             // Return flows follow the water actually delivered: scale them down where the
             // sources could not supply what was allocated.
-            let by_works = works_day.as_ref().map_or(0.0, |w| {
-                w.river_m3.iter().chain(&w.wells_m3).sum::<f64>()
-            });
+            let by_works = works_day
+                .as_ref()
+                .map_or(0.0, |w| w.river_m3.iter().chain(&w.wells_m3).sum::<f64>());
             let allocated: f64 = withdrawal_m3d.iter().sum::<f64>() + by_works;
             let ratio = if allocated > 0.0 {
                 ((allocated - day.supply_deficit_m3) / allocated).clamp(0.0, 1.0)
@@ -4105,15 +4105,23 @@ mod tests {
             let error = start + balance - basin.storage_mm();
             assert!(error.abs() < 1e-4, "balance error {error} mm");
             let used = basin.water.as_ref().and_then(|w| w.works.as_ref());
-            (out, used.expect("works").season()[0])
+            // With the water that is still in the basin at the end.
+            (
+                out + basin.storage_mm() * 25_000.0,
+                used.expect("works").season()[0],
+            )
         };
-        let (without, _) = run(1.0);
+        let (without, little) = run(1.0);
         let (with, used) = run(5_000.0);
         assert!(used.delivered_m3 > 0.9 * used.requested_m3, "{used:?}");
-        // Without an aquifer there are no wells; the river gives all, and only the used up part is missing below.
+        // Without an aquifer there are no wells; the river gives all, and only the used up part is missing.
         assert_eq!(used.wells_m3, 0.0);
         let missing = without - with;
-        assert!((missing / (0.05 * used.delivered_m3) - 1.0).abs() < 0.02, "{missing}");
+        let used_up = 0.05 * (used.delivered_m3 - little.delivered_m3);
+        assert!(
+            (missing / used_up - 1.0).abs() < 1e-3,
+            "{missing} {used_up}"
+        );
     }
 
     #[test]
