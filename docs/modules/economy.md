@@ -477,6 +477,8 @@ Water per unit of output changes by `trend` percent a year at the start of the p
 | half life | 20 years | game design; the record shows no fading yet |
 
 Result: 0.87 of today's industrial water in 2050 (0.59 to 1.18). "Wasserschatz Oesterreichs" expects an about constant use (1.01). Test and comparison with the Austrian series: validation entry "water per unit of industrial output".
+This factor acts on the public supply of services and small industry. The large volume, the own water of the works, has its own table
+(`water-use.md`, Works); an earlier entry (2026-12-23-14) said the demand tables hold it, but they held zero.
 
 ## 7. Validation
 
@@ -495,6 +497,7 @@ game changes (test `shadow_changes_nothing_on_the_record`). From the first proje
 | `shocks` | the solver replaces the national output gaps |
 | `firms` | failures and entry move GDP |
 | `industrial_water` | industrial demand x output of the water-using industries x their water per unit (section 6a), weights by product from German data |
+| `works_water` | **off**: the own water of industry and power stations would follow output and thermal generation (`economy2/works.rs`); the link failed its test on held-out years (`docs/research/industrial-water.md`), so it is a shadow in the supply window |
 | `electricity` | the hourly electricity balance, when it runs, takes `electricity_gwh`: demand of the energy step x output index of the using cells and consumption; without that balance the figure is only reported |
 | `prices` | cost not covered by prices acts on the firms, inflation on the interest rate |
 | `water_fund` | the levy follows the simulated GDP |
