@@ -252,18 +252,23 @@ impl LandCover {
     /// topsoil, see [`crate::soil::SoilLayers::capacities`]).
     pub(crate) fn tile_params(&self, base: &land::Params, class: &ClassParams) -> land::Params {
         let mut p = base.clone();
+        self.set_tile_params(&mut p, base, class);
+        p
+    }
+
+    /// Turns `p`, the parameters of any tile of the unit with the parameters `base`, into those of `class`.
+    fn set_tile_params(&self, p: &mut land::Params, base: &land::Params, class: &ClassParams) {
         p.field_capacity =
             (base.field_capacity * class.root_depth_m / self.reference_root_m).max(1.0);
-        if let Some(layers) = p.layers.as_mut() {
+        if let (Some(layers), Some(base)) = (p.layers.as_mut(), &base.layers) {
             layers.root_depth_m = class.root_depth_m;
             layers.reference_root_depth_m = self.reference_root_m;
             layers.root_beta = class.root_beta;
             layers.infiltration_factor = class.infiltration_factor;
             // The unit's compaction is that of its fields; other classes take their exposure.
-            layers.compaction *= class.compaction_exposure;
-            layers.compaction_reference *= class.compaction_exposure;
+            layers.compaction = base.compaction * class.compaction_exposure;
+            layers.compaction_reference = base.compaction_reference * class.compaction_exposure;
         }
-        p
     }
 
     /// Rooting depth of the reference mix, m: the depth the calibrated field capacity refers to.
@@ -331,6 +336,11 @@ impl LandCover {
         }
     }
 
+    /// [`tile::phenology`] of the layer's classes on a day.
+    pub(crate) fn phenology(&self, day_of_year: u32) -> f64 {
+        tile::phenology(day_of_year, self.peak_doy)
+    }
+
     /// Advances all tiles of a unit by one day and returns the share-weighted fluxes, mm over
     /// the unit's land. `external` is the unit's shared snowpack when the basin runs a snow
     /// layer; sublimation of that pack is the caller's to add.
@@ -343,6 +353,40 @@ impl LandCover {
         lower_zone: bool,
         external: Option<ExternalSnow>,
     ) -> Fluxes {
+        let season = self.phenology(day_of_year);
+        self.step_unit_with(
+            &mut Vec::new(),
+            unit,
+            base,
+            forcing,
+            season,
+            lower_zone,
+            external,
+        )
+    }
+
+    /// [`LandCover::step_unit`] with the day's [`tile::phenology`] at hand and the factors of every class
+    /// in the unit stepped before: many units share the parameters they are made from.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn step_unit_with(
+        &mut self,
+        factors: &mut Vec<land::Factors>,
+        unit: usize,
+        base: &land::Params,
+        forcing: &Forcing,
+        phenology: f64,
+        lower_zone: bool,
+        external: Option<ExternalSnow>,
+    ) -> Fluxes {
+        factors.resize(self.classes.len(), land::Factors::default());
+        let mut drainage = land::Factors::default();
+        drainage.set_drainage(base);
+        let mut params = base.clone();
+        let co2 = crate::pet::Resistance::new(
+            forcing.temperature,
+            self.pressure_kpa[unit],
+            self.wind_2m_ms,
+        );
         let mut total = Fluxes::default();
         let mut sealed = 0.0;
         let skip = self.skip_empty_tiles && !self.step_all.get(unit).copied().unwrap_or(false);
@@ -353,17 +397,16 @@ impl LandCover {
                 continue;
             }
             let class = &self.classes[k];
-            let params = self.tile_params(base, class);
+            self.set_tile_params(&mut params, base, class);
+            factors[k].take_drainage(&drainage);
+            factors[k].set_layers(&params);
             let day = TileDay {
                 forcing: *forcing,
-                day_of_year,
-                peak_doy: self.peak_doy,
+                phenology,
                 kc_scale: self.params.kc_scale,
                 interception_scale: self.params.interception_scale,
-                co2_factor: tile::co2_factor(
-                    forcing.temperature,
-                    self.pressure_kpa[unit],
-                    self.wind_2m_ms,
+                co2_factor: tile::co2_factor_at(
+                    &co2,
                     self.co2_ppm,
                     self.co2_reference_ppm,
                     self.co2_slope_per_ppm,
@@ -373,8 +416,14 @@ impl LandCover {
                 lower_zone,
                 disconnected: self.disconnected[unit],
             };
-            let (f, sealed_mm) =
-                tile::step_with_sealed(&params, class, &mut self.tiles[unit][k], &day, external);
+            let (f, sealed_mm) = tile::step_with_sealed(
+                &params,
+                &factors[k],
+                class,
+                &mut self.tiles[unit][k],
+                &day,
+                external,
+            );
             sealed += share * sealed_mm;
             self.last_class_et[unit][k] = f.evapotranspiration;
             total.rain += share * f.rain;

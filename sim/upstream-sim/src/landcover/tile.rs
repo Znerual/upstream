@@ -42,14 +42,14 @@ pub fn phenology(day_of_year: u32, peak_doy: f64) -> f64 {
     0.5 * (1.0 - (std::f64::consts::TAU * phase).cos())
 }
 
-/// Crop coefficient of a class on a day.
-pub fn kc(class: &ClassParams, day_of_year: u32, peak_doy: f64) -> f64 {
-    class.kc_min + (class.kc_max - class.kc_min) * phenology(day_of_year, peak_doy)
+/// Crop coefficient of a class at a value of [`phenology`].
+pub fn kc(class: &ClassParams, phenology: f64) -> f64 {
+    class.kc_min + (class.kc_max - class.kc_min) * phenology
 }
 
-/// Leaf area index of a class on a day, m2 m-2.
-pub fn lai(class: &ClassParams, day_of_year: u32, peak_doy: f64) -> f64 {
-    class.lai_min + (class.lai_max - class.lai_min) * phenology(day_of_year, peak_doy)
+/// Leaf area index of a class at a value of [`phenology`], m2 m-2.
+pub fn lai(class: &ClassParams, phenology: f64) -> f64 {
+    class.lai_min + (class.lai_max - class.lai_min) * phenology
 }
 
 /// Daily interception loss in mm for rain `rain_mm`, canopy capacity `capacity_mm` and wet
@@ -85,10 +85,19 @@ pub fn co2_factor(
     slope_per_ppm: f64,
     sensitivity: f64,
 ) -> f64 {
-    crate::pet::co2_resistance_ratio(
-        t_mean_c,
-        pressure_kpa,
-        wind_2m_ms,
+    let day = crate::pet::Resistance::new(t_mean_c, pressure_kpa, wind_2m_ms);
+    co2_factor_at(&day, ppm, reference_ppm, slope_per_ppm, sensitivity)
+}
+
+/// [`co2_factor`] with the terms of the day's weather at hand, which all classes of a unit share.
+pub fn co2_factor_at(
+    day: &crate::pet::Resistance,
+    ppm: f64,
+    reference_ppm: f64,
+    slope_per_ppm: f64,
+    sensitivity: f64,
+) -> f64 {
+    day.co2_ratio(
         reference_ppm + (ppm - reference_ppm) * sensitivity,
         reference_ppm,
         slope_per_ppm,
@@ -112,8 +121,8 @@ pub struct ExternalSnow {
 #[derive(Clone, Copy, Debug)]
 pub struct TileDay {
     pub forcing: Forcing,
-    pub day_of_year: u32,
-    pub peak_doy: f64,
+    /// [`phenology`] of the day.
+    pub phenology: f64,
     /// Calibrated levels: crop coefficient and canopy capacity multipliers.
     pub kc_scale: f64,
     pub interception_scale: f64,
@@ -138,13 +147,22 @@ pub fn step(
     day: &TileDay,
     external: Option<ExternalSnow>,
 ) -> Fluxes {
-    step_with_sealed(params, class, state, day, external).0
+    step_with_sealed(
+        params,
+        &land::Factors::of(params),
+        class,
+        state,
+        day,
+        external,
+    )
+    .0
 }
 
 /// [`step`], also returning the runoff of the connected impervious share, mm over the tile
-/// (part of the fast runoff).
+/// (part of the fast runoff). `factors` are those of `params`.
 pub fn step_with_sealed(
     params: &land::Params,
+    factors: &land::Factors,
     class: &ClassParams,
     state: &mut State,
     day: &TileDay,
@@ -196,13 +214,11 @@ pub fn step_with_sealed(
     if soaked > 0.0 {
         state.upper += soaked / pervious;
     }
-    let capacity =
-        day.interception_scale * class.lai_storage_mm * lai(class, day.day_of_year, day.peak_doy);
+    let capacity = day.interception_scale * class.lai_storage_mm * lai(class, day.phenology);
     let intercepted = interception_mm(out.rain, capacity, class.wet_evap_ratio).min(liquid_in);
-    let demand =
-        (day.kc_scale * kc(class, day.day_of_year, day.peak_doy) * f.pet.max(0.0) * day.co2_factor
-            - intercepted)
-            .max(0.0);
+    let demand = (day.kc_scale * kc(class, day.phenology) * f.pet.max(0.0) * day.co2_factor
+        - intercepted)
+        .max(0.0);
 
     // The rain part of the input reaching the soil (the layered soil's infiltration excess acts
     // on rain only).
@@ -210,8 +226,9 @@ pub fn step_with_sealed(
         rain: (out.rain - intercepted).clamp(0.0, liquid_in - intercepted),
         ..Fluxes::default()
     };
-    land::soil_and_response(
+    land::soil_and_response_with(
         params,
+        factors,
         state,
         &mut column,
         liquid_in - intercepted,
@@ -260,8 +277,7 @@ mod tests {
     fn day(f: Forcing) -> TileDay {
         TileDay {
             forcing: f,
-            day_of_year: 100,
-            peak_doy: 196.0,
+            phenology: phenology(100, 196.0),
             kc_scale: 1.0,
             interception_scale: 1.0,
             co2_factor: 1.0,

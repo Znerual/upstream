@@ -225,20 +225,59 @@ impl SoilLayers {
 
     /// Daily infiltration capacity of the surface, mm/day, at topsoil wetness `w1` (0 to 1).
     pub fn infiltration_capacity(&self, w1: f64) -> f64 {
+        self.infiltration_capacity_at(w1, 10f64.powf(self.compaction_exponent()))
+    }
+
+    /// Decades by which the compaction raises the infiltration capacity.
+    fn compaction_exponent(&self) -> f64 {
+        -self.compaction_decades
+            * (self.compaction.clamp(0.0, 1.0) - self.compaction_reference.clamp(0.0, 1.0))
+    }
+
+    fn infiltration_capacity_at(&self, w1: f64, compaction: f64) -> f64 {
         let dry = if self.repellency_wetness > 0.0 {
             (1.0 - w1 / self.repellency_wetness).clamp(0.0, 1.0)
         } else {
             0.0
         };
-        let compaction = 10f64.powf(
-            -self.compaction_decades
-                * (self.compaction.clamp(0.0, 1.0) - self.compaction_reference.clamp(0.0, 1.0)),
-        );
         (self.infiltration_capacity_mm
             * self.infiltration_factor
             * compaction
             * (1.0 - self.repellency.clamp(0.0, 1.0) * dry))
             .max(0.0)
+    }
+}
+
+/// Factors of [`step`] that depend only on the parameters of the layers, with what they were made
+/// from: a column with the same values takes them over.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LayerFactors {
+    /// [`SoilLayers::topsoil_root_fraction`] and its four parameters.
+    roots: f64,
+    roots_of: Option<[f64; 4]>,
+    /// Factor of the compaction on the infiltration capacity and its exponent.
+    compaction: f64,
+    compaction_of: Option<f64>,
+}
+
+impl LayerFactors {
+    /// Brings the factors to the parameters `layers`.
+    pub fn update(&mut self, layers: &SoilLayers) {
+        let roots_of = [
+            layers.topsoil_share,
+            layers.reference_root_depth_m,
+            layers.root_depth_m,
+            layers.root_beta,
+        ];
+        if self.roots_of != Some(roots_of) {
+            self.roots = layers.topsoil_root_fraction();
+            self.roots_of = Some(roots_of);
+        }
+        let exponent = layers.compaction_exponent();
+        if self.compaction_of != Some(exponent) {
+            self.compaction = 10f64.powf(exponent);
+            self.compaction_of = Some(exponent);
+        }
     }
 }
 
@@ -284,9 +323,12 @@ fn cascade(state: &mut State, top: f64, sub: f64) -> f64 {
 /// topsoil and `state.subsoil` the subsoil. Sets `f.recharge` and `f.evapotranspiration` and
 /// returns the surface runoff of the day (mm), the infiltration excess (also in
 /// `f.infiltration_excess`) and the saturation excess, which the caller adds to the fast runoff.
+/// `factors` are those of `layers`.
+#[allow(clippy::too_many_arguments)]
 pub fn step(
     params: &Params,
     layers: &SoilLayers,
+    factors: &LayerFactors,
     state: &mut State,
     f: &mut Fluxes,
     liquid: f64,
@@ -300,7 +342,7 @@ pub fn step(
     let mut recharge = cascade(state, top, sub);
 
     let w1 = (state.soil / top).clamp(0.0, 1.0);
-    let capacity = layers.infiltration_capacity(w1);
+    let capacity = layers.infiltration_capacity_at(w1, factors.compaction);
     let rain = rain.clamp(0.0, liquid);
     let excess = match &layers.rain_hours {
         Some(shares) => hourly_infiltration_excess(rain, shares, capacity),
@@ -324,7 +366,7 @@ pub fn step(
     recharge += cascade(state, top, sub);
 
     // Root water uptake, compensated after Jarvis (1989).
-    let r1 = layers.topsoil_root_fraction();
+    let r1 = factors.roots;
     let r2 = 1.0 - r1;
     let stress = |s: f64, c: f64| (s / (params.lp_ratio * c).max(1e-9)).clamp(0.0, 1.0);
     let (f1, f2) = (stress(state.soil, top), stress(state.subsoil, sub));

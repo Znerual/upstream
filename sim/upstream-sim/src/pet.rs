@@ -18,17 +18,86 @@ const MJ_TO_MM: f64 = 0.408;
 ///
 /// `latitude_deg` is positive north. `day_of_year` runs from 1 to 365 or 366.
 pub fn extraterrestrial_radiation(latitude_deg: f64, day_of_year: u32) -> f64 {
-    let phi = latitude_deg.to_radians();
-    let j = f64::from(day_of_year);
-    let inverse_distance = 1.0 + 0.033 * (2.0 * PI / 365.0 * j).cos();
-    let declination = 0.409 * (2.0 * PI / 365.0 * j - 1.39).sin();
-    // Clamp handles polar day and night, where the acos argument leaves [-1, 1].
-    let sunset_hour_angle = (-phi.tan() * declination.tan()).clamp(-1.0, 1.0).acos();
-    24.0 * 60.0 / PI
-        * SOLAR_CONSTANT
-        * inverse_distance
-        * (sunset_hour_angle * phi.sin() * declination.sin()
-            + phi.cos() * declination.cos() * sunset_hour_angle.sin())
+    Latitude::new(latitude_deg).radiation(&SunDay::new(day_of_year))
+}
+
+/// The terms of [`extraterrestrial_radiation`] that depend only on the day of the year.
+#[derive(Clone, Copy, Debug)]
+pub struct SunDay {
+    inverse_distance: f64,
+    sin: f64,
+    cos: f64,
+    tan: f64,
+}
+
+impl SunDay {
+    pub fn new(day_of_year: u32) -> Self {
+        let j = f64::from(day_of_year);
+        let inverse_distance = 1.0 + 0.033 * (2.0 * PI / 365.0 * j).cos();
+        let declination = 0.409 * (2.0 * PI / 365.0 * j - 1.39).sin();
+        Self {
+            inverse_distance,
+            sin: declination.sin(),
+            cos: declination.cos(),
+            tan: declination.tan(),
+        }
+    }
+}
+
+/// The terms of [`extraterrestrial_radiation`] that depend only on the latitude.
+#[derive(Clone, Copy, Debug)]
+struct Latitude {
+    sin: f64,
+    cos: f64,
+    tan: f64,
+}
+
+impl Latitude {
+    fn new(latitude_deg: f64) -> Self {
+        let phi = latitude_deg.to_radians();
+        Self {
+            sin: phi.sin(),
+            cos: phi.cos(),
+            tan: phi.tan(),
+        }
+    }
+
+    fn radiation(&self, day: &SunDay) -> f64 {
+        // Clamp handles polar day and night, where the acos argument leaves [-1, 1].
+        let sunset_hour_angle = (-self.tan * day.tan).clamp(-1.0, 1.0).acos();
+        24.0 * 60.0 / PI
+            * SOLAR_CONSTANT
+            * day.inverse_distance
+            * (sunset_hour_angle * self.sin * day.sin
+                + self.cos * day.cos * sunset_hour_angle.sin())
+    }
+}
+
+/// The terms of [`penman_monteith`] that depend only on the place, for many days at the same place.
+#[derive(Clone, Copy, Debug)]
+pub struct Site {
+    latitude_deg: f64,
+    elevation_m: f64,
+    latitude: Latitude,
+    /// [`pressure_from_elevation`], kPa.
+    pub pressure_kpa: f64,
+}
+
+impl Site {
+    pub fn new(latitude_deg: f64, elevation_m: f64) -> Self {
+        Self {
+            latitude_deg,
+            elevation_m,
+            latitude: Latitude::new(latitude_deg),
+            pressure_kpa: pressure_from_elevation(elevation_m),
+        }
+    }
+
+    /// Whether this is the site at exactly this latitude and elevation.
+    pub fn is_at(&self, latitude_deg: f64, elevation_m: f64) -> bool {
+        self.latitude_deg.to_bits() == latitude_deg.to_bits()
+            && self.elevation_m.to_bits() == elevation_m.to_bits()
+    }
 }
 
 /// Hargreaves-Samani reference evapotranspiration in mm day-1 (FAO-56, eq. 52).
@@ -85,12 +154,33 @@ pub fn co2_resistance_ratio(
     reference_ppm: f64,
     slope_per_ppm: f64,
 ) -> f64 {
-    let gamma = 0.000665 * pressure_kpa;
-    let delta = 4098.0 * saturation_vapour_pressure(t_mean_c) / (t_mean_c + 237.3).powi(2);
-    let u = wind_2m_ms.max(0.0);
-    let base = delta + gamma * (1.0 + 0.34 * u);
-    let now = delta + gamma * (1.0 + u * (0.34 + slope_per_ppm * (ppm - reference_ppm)));
-    (base / now).clamp(0.5, 1.5)
+    Resistance::new(t_mean_c, pressure_kpa, wind_2m_ms).co2_ratio(ppm, reference_ppm, slope_per_ppm)
+}
+
+/// The terms of [`co2_resistance_ratio`] that do not depend on the CO2 concentration.
+#[derive(Clone, Copy, Debug)]
+pub struct Resistance {
+    gamma: f64,
+    delta: f64,
+    u: f64,
+}
+
+impl Resistance {
+    pub fn new(t_mean_c: f64, pressure_kpa: f64, wind_2m_ms: f64) -> Self {
+        Self {
+            gamma: 0.000665 * pressure_kpa,
+            delta: 4098.0 * saturation_vapour_pressure(t_mean_c) / (t_mean_c + 237.3).powi(2),
+            u: wind_2m_ms.max(0.0),
+        }
+    }
+
+    /// [`co2_resistance_ratio`] at `ppm`.
+    pub fn co2_ratio(&self, ppm: f64, reference_ppm: f64, slope_per_ppm: f64) -> f64 {
+        let Self { gamma, delta, u } = *self;
+        let base = delta + gamma * (1.0 + 0.34 * u);
+        let now = delta + gamma * (1.0 + u * (0.34 + slope_per_ppm * (ppm - reference_ppm)));
+        (base / now).clamp(0.5, 1.5)
+    }
 }
 
 /// Daily weather for the Penman-Monteith equation.
@@ -116,13 +206,22 @@ pub struct DailyWeather {
 /// humidity value taken from a lower and warmer grid cell cannot produce a negative
 /// vapour pressure deficit. Returns zero instead of negative values (dew).
 pub fn penman_monteith(w: &DailyWeather, latitude_deg: f64, day_of_year: u32) -> f64 {
+    penman_monteith_at(
+        w,
+        &Site::new(latitude_deg, w.elevation_m),
+        &SunDay::new(day_of_year),
+    )
+}
+
+/// [`penman_monteith`] with the terms of the place (of the elevation of `w`) and of the day at hand.
+pub fn penman_monteith_at(w: &DailyWeather, site: &Site, day: &SunDay) -> f64 {
     let t_mean = 0.5 * (w.t_min_c + w.t_max_c);
-    let gamma = 0.000665 * pressure_from_elevation(w.elevation_m); // eq. 8
+    let gamma = 0.000665 * site.pressure_kpa; // eq. 8
     let es = 0.5 * (saturation_vapour_pressure(w.t_min_c) + saturation_vapour_pressure(w.t_max_c));
     let ea = w.vapour_pressure_kpa.clamp(0.0, es);
     let delta = 4098.0 * saturation_vapour_pressure(t_mean) / (t_mean + 237.3).powi(2); // eq. 13
 
-    let ra = extraterrestrial_radiation(latitude_deg, day_of_year);
+    let ra = site.latitude.radiation(day);
     let rso = (0.75 + 2e-5 * w.elevation_m) * ra; // eq. 37
     let rs = w.solar_radiation_mj.max(0.0);
     let rns = (1.0 - 0.23) * rs; // eq. 38, grass albedo 0.23
@@ -140,6 +239,28 @@ pub fn penman_monteith(w: &DailyWeather, latitude_deg: f64, day_of_year: u32) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The radiation written out for one place and day gives the bits of the version with stored terms.
+    #[test]
+    fn stored_terms_do_not_change_a_bit_of_the_radiation() {
+        for step in 0..180 {
+            let latitude = -90.0 + 1.003 * f64::from(step);
+            for doy in 1..=366u32 {
+                let phi = latitude.to_radians();
+                let j = f64::from(doy);
+                let inverse_distance = 1.0 + 0.033 * (2.0 * PI / 365.0 * j).cos();
+                let declination = 0.409 * (2.0 * PI / 365.0 * j - 1.39).sin();
+                let ws = (-phi.tan() * declination.tan()).clamp(-1.0, 1.0).acos();
+                let direct = 24.0 * 60.0 / PI
+                    * SOLAR_CONSTANT
+                    * inverse_distance
+                    * (ws * phi.sin() * declination.sin()
+                        + phi.cos() * declination.cos() * ws.sin());
+                let stored = extraterrestrial_radiation(latitude, doy);
+                assert_eq!(stored.to_bits(), direct.to_bits());
+            }
+        }
+    }
 
     /// FAO-56, example 8: 20 degrees south on 3 September gives Ra = 32.2 MJ m-2 day-1.
     #[test]

@@ -288,6 +288,13 @@ pub(crate) fn unit_land_params<'a>(
     }
 }
 
+/// What the land-cover tiles of a day have in common: the phenology, and per class the factors of the
+/// unit stepped last.
+struct CoverMemo {
+    phenology: f64,
+    factors: Vec<land::Factors>,
+}
+
 /// Land column step with the snowpack of unit `i` instead of the degree-day routine.
 /// The pack applies the land parameters' rain and snow corrections (undercatch) after its
 /// rain/snow partition, as the land routine does; sublimation counts as
@@ -343,8 +350,10 @@ fn land_step_with_cover(
     forcing: &Forcing,
     day_of_year: u32,
     lower_zone: bool,
+    memo: &mut CoverMemo,
 ) -> land::Fluxes {
     cover.sync_to_column(i, state);
+    let CoverMemo { phenology, factors } = memo;
     let flux = match snow {
         Some((layer, w)) => {
             layer.ground_albedo = cover.ground_albedo(i);
@@ -359,11 +368,12 @@ fn land_step_with_cover(
             input.precipitation_mm = forcing.precipitation.max(0.0);
             input.temperature_c = forcing.temperature;
             let sf = layer.packs[i].step(&layer.params, &input);
-            let mut f = cover.step_unit(
+            let mut f = cover.step_unit_with(
+                factors,
                 i,
                 p,
                 forcing,
-                day_of_year,
+                *phenology,
                 lower_zone,
                 Some(ExternalSnow {
                     rain: sf.rain,
@@ -376,7 +386,7 @@ fn land_step_with_cover(
             f.evapotranspiration -= sf.vapour;
             f
         }
-        None => cover.step_unit(i, p, forcing, day_of_year, lower_zone, None),
+        None => cover.step_unit_with(factors, i, p, forcing, *phenology, lower_zone, None),
     };
     *state = cover.aggregate(i);
     flux
@@ -1808,6 +1818,10 @@ impl Basin {
         lower_zone: bool,
     ) -> Vec<land::Fluxes> {
         let day_of_year = self.day_of_year;
+        let mut memo = CoverMemo {
+            phenology: (self.landcover.as_ref()).map_or(0.0, |c| c.phenology(day_of_year)),
+            factors: Vec::new(),
+        };
         let mut out = Vec::with_capacity(forcing.len());
         for i in 0..forcing.len() {
             let p = unit_land_params(
@@ -1831,6 +1845,7 @@ impl Basin {
                     f,
                     day_of_year,
                     lower_zone,
+                    &mut memo,
                 ),
                 (None, Some(layer), Some(w)) => {
                     land_step_with_snow(p, layer, i, state, f, &w[i], day_of_year, lower_zone)

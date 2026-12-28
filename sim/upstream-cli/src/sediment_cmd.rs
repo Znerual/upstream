@@ -890,6 +890,7 @@ impl Recorder {
             first_year,
             mask: None,
             start: None,
+            sites: Default::default(),
         }
     }
 
