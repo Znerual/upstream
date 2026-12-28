@@ -567,6 +567,31 @@ Agrarian, regional, ethnic and single-issue parties are `other` as in ParlGov wh
 
 **Data problems.** Errors of the table that are found before the run are corrected and written down. After the run nothing is corrected without saying so, with both results.
 
+### 15.6 The table (committed before the test)
+
+`pipeline/politics_test/`: `election.csv` (the lists of 28 elections with votes, shares, seats and entry), `cabinet.csv`, `new.csv` and `party.csv` (38 parties that ParlGov does not know, with family and reason), `statements.csv` (the statements of Wikidata behind them, 2026-12-28), `sources.csv` (publisher, address and licence of every source, used or not). `politics_panel.py --release data/politics/release-2024 --more pipeline/politics_test` makes `test.csv` from it.
+
+**25 elections of 20 countries** are judged, and Austria is reported apart: more than the 20 and 15 that a judgement needs. The seven others of section 15.5 are left out, each for its source alone:
+
+| Election | Reason |
+|---|---|
+| Canada 2025 | Elections Canada allows non-commercial use only |
+| Australia 2025 | the pages of the Commission with the votes and data.gov.au were out of service (announced until 2027-01-04) |
+| New Zealand 2026 | the sites of the Commission, the parliament and the gazette refuse programs, for 2023 too |
+| Romania 2024 | the sites of the authority and the gazette refuse programs |
+| Cyprus 2026 | no licence stated, and the law of Cyprus gives the government copyright |
+| Malta 2026 | the site of the Commission refuses programs |
+| Spain 2026 | the final result was not in the official gazette yet |
+
+Decisions under the rules, and corrections, all before the test:
+
+- Two faults in the words of step 2 for the families: "anti-communism" counted as communist, and Wikidata calls "far-right" *right-wing extremism* and "anti-immigration" *opposition to immigration*. Corrected in `politics_families.py`. This changes two parties: Sinya Balgariya (com to chr) and Sanseito (chr to nat).
+- 19 of the 38 new parties have no statement that names a family and are `other`, among them BSW (Germany), Yashar (Israel) and Demokrati (Slovenia). Nothing was filled in by hand.
+- Alliances whose seats by member are not published go to the member with the most votes at the last election: GroenLinks and PvdA (soc), AD of Portugal (PSD, which ParlGov counts as lib), Stačilo (KSČM, com), NSi with SLS and Fokus (chr), Levica and Vesna (com), Beyachad (Yesh Atid, lib). The New Popular Front of France continues the alliance of 2022, which ParlGov has under La France Insoumise (com); the United List of Latvia continues the one that ParlGov has under the Green Party (eco).
+- The label UXD of France goes to the National Rally as its strongest member. DPS of Bulgaria keeps its entry with the part that kept the name.
+- Seats by list in Lithuania are computed. The changes of the parties in the cabinet of Israel in 2025 rest on the press.
+- Two judged elections touch an unverified point of the licence: the figures of Israel are free as facts by section 5 of its copyright act, and those of Lithuania are free of charge with the source named. Those of Ireland are under CC BY-SA 4.0, so `election.csv` keeps its rows of Ireland under that licence.
+
 ## 16. Elections of the game by the model (built 2026-12-27, off)
 
 Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.

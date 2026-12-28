@@ -30,13 +30,21 @@ EUROPEAN = [  # label of a European party or of a group of the European Parliame
     (r"european free alliance|european christian political", "other"),
 ]
 WORDS = [
+    (r"anti-communism", None),
     (r"democratic socialism", "soc"),
     (r"left-wing nationalism", "com"),
     (r"civic nationalism", None),
     (r"green|ecolog|environment", "eco"),
-    (r"communis|marx|trotsky|socialis|left-wing populis|anti-capital|far-left", "com"),
+    (r"communis|marx|trotsky|socialis|left-wing populis|anti-capital|far-left|left-wing extrem", "com"),
     (r"social democra|labour|centre-left", "soc"),
-    (r"nationalis|national liberal|right-wing populis|national conserv|far-right|radical right|anti-immigration|identitarian|fascis", "nat"),
+    # "right-wing extremism" and "opposition to immigration" are the labels of Wikidata for "far-right" and "anti-immigration".
+    (
+        (
+            r"nationalis|national liberal|right-wing populis|national conserv|far-right|right-wing extrem|radical right"
+            r"|anti-immigration|opposition to immigration|identitarian|fascis"
+        ),
+        "nat",
+    ),
     (r"christian|conservati|centre-right", "chr"),
     (r"liberal|libertarian", "lib"),
 ]
@@ -60,7 +68,7 @@ def family(european: list[str], labels: list[str]) -> tuple[str, str]:
         hit = next((e for e in european if re.search(pattern, e.lower())), None)
         if hit:
             return ("nat" if words == "nat" else "chr") if camp == "ecr" else camp, hit
-    return (words, "; ".join(labels)) if words else ("other", "no statement")
+    return (words, "; ".join(labels)) if words else ("other", "; ".join(labels) or "no statement")
 
 
 def fetch(new: list[dict]) -> list[dict]:

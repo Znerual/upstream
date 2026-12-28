@@ -22,6 +22,8 @@ from politics_families import by_words, family
         (["green politics", "environmentalism", "social democracy"], "eco"),
         (["eco-socialism"], "com"),
         (["liberalism", "right-wing populism"], "nat"),  # a tie goes to the first of the order
+        (["anti-communism", "conservatism"], "chr"),
+        (["right-wing extremism", "opposition to immigration", "conservatism"], "nat"),
         (["euroscepticism"], None),
     ],
 )
