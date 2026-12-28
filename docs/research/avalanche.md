@@ -2009,3 +2009,18 @@ The share of 21.9 % belongs to South Tyrol and its number of triggers. **The equ
 | K3 | rank correlation of the winters at least 0.825 |
 
 **All six must hold to switch the closures on.** The fit half says beforehand that K1 to K3 will probably fail (0.51, 0.50, 0.81) while C1 to C3 hold (131 against 101 found, 129 against 151 false, 0.81 against 0.65). The test is run all the same, because it is the only unseen record that can tell whether the rate is a better rule than the snowfall, and that question is put to the coordinator with its result. No criterion is changed.
+
+### Freeze
+
+The release law is `docs/research/avalanche-2026b/release.json`, unchanged (SHA-256 checked by `avalanche_forest.py`). Pause two days. Limits of the damages, from the weather alone: Norway 0.00092 south, 0.00170 middle, 0.00221 north (25,137, 8,984 and 7,092 triggers, the numbers of the present rule); for the game in Austria 0.003876 (25,562 triggers, winters left out).
+First 16 digits of the SHA-256 of the files behind the tests, all weather from 1993 to 2026 and from Daymet to 2024:
+
+| File below `data/logs/avalanche` (not in the repository) | |
+|---|---|
+| `no/south/m.f32` | `581992cc172037ee` |
+| `no/middle/m.f32` | `8147c105e0913e11` |
+| `no/north/m.f32` | `af89fe7366141327` |
+| `bc-day/m.f32` | `57a58721f8aca540` |
+| `raw/nve/events.json` | `384f824665e94b2c` |
+
+The dates of both records are taken as the sources give them, with no reading by hand. The test half of British Columbia is written by the script that wrote the fit half, with the half exchanged.
