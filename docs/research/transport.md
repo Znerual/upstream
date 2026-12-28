@@ -1599,3 +1599,30 @@ Rules that cannot be made: the place within a state (the departments of Lower Au
 **Pass:** all rules. Then the works are built into the game behind a switch, default on. **Fail:** nothing changes in the game.
 
 **Freeze.** Numbers from the open records only; constants, scripts' checksums and the dry run of all rules go into a commit before an unseen record is read. The test runs once. No rule changes after this commit.
+
+### Freeze, before any unseen record
+
+Frozen on 2026-12-28 on 335 contracts of ASFINAG and ÖBB and 88 of the road departments of Lower Austria, concluded 2019 to 2021.
+
+| Body | contracts a year | a year and km | size: exp of the mean of the logarithm, spread, least value | days, median |
+|---|---|---|---|---|
+| ASFINAG, 2,232 km without the three roads under construction | 131 | 0.0587 | 0.192 MEUR, 2.19, 0.75 MEUR | 269 |
+| ÖBB-Infrastruktur, 4,627 km | 148 | 0.0320 | 0.029 MEUR, 2.34, 0.75 MEUR | 227 |
+| state roads (Lower Austria) | not tested: published unevenly | | 0.021 MEUR, 1.75, 0.075 MEUR | no field |
+
+The distributions are cut at their least value, so the medians of the contracts are 1.8 and 1.2 MEUR and 0.17 MEUR. The fits are lognormal tails; the first number has no meaning of its own.
+
+On the open years themselves the rules give: P1 0.75, P3 0.86, S1 within 0.8 to 1.5, S2 0.08 and 0.12.
+
+Dry run of all rules together but W1, 600 drawn records each:
+
+| Drawn from | passes all | rules that stop it |
+|---|---|---|
+| the law | 85 % | S1 for the state roads (10 %) |
+| the law, roads as uneven as in the open record (gamma factor with shape 2.7) | 78 % | the same and P1 (5 %) |
+| places interchanged; all places alike | 0 %; 0 % | P1, P2, P3 |
+| three times dearer; a third or three times the contracts | 0 %; 0 %; 0 % | S1, S3; N1, S3 |
+
+**W1 made exact on the open tables of TED (2006 to 2015).** These tables mostly have no title, so works of trams and undergrounds are told by the buyer: the city transport companies of Vienna, Linz, Graz and Innsbruck are left out, as the rule says. New lines are left out by the list of words of the model. On the open years 90 % of 174 notices have the right buyer (motorway 7 of 10, railway 91 %, state roads 7 of 7). The wrong ones: the city of Vienna at the A23, the railway company of Lower Austria, two regional railways. A regional railway counts as wrong.
+
+Checksums (SHA-256, first 12 digits; scripts in the working copy, `data/logs/transport-works-5/frozen5/`): `net.py` daba6e8d2b8d, `kd.py` f51a53b7db4f, `place.py` 3ac269670e00, `records5.py` 11182fa6ac14, `law5.py` 22488d49996c, `fit5.py` 91a6354bc442, `payer5.py` 2d7117a65612, `test5.py` 1218937d5de5, `ted_api.py` 76cadc99794c, `frozen5.json` f0e426fe037a.
