@@ -7,7 +7,7 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 ## Summary
 
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
-section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built.
+section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built. Renewal works on the lines in use, another question: section 26, 11 of 14 rows of the test passed, 3 failed, nothing is built.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -1626,3 +1626,50 @@ Dry run of all rules together but W1, 600 drawn records each:
 **W1 made exact on the open tables of TED (2006 to 2015).** These tables mostly have no title, so works of trams and undergrounds are told by the buyer: the city transport companies of Vienna, Linz, Graz and Innsbruck are left out, as the rule says. New lines are left out by the list of words of the model. On the open years 90 % of 174 notices have the right buyer (motorway 7 of 10, railway 91 %, state roads 7 of 7). The wrong ones: the city of Vienna at the A23, the railway company of Lower Austria, two regional railways. A regional railway counts as wrong.
 
 Checksums (SHA-256, first 12 digits; scripts in the working copy, `data/logs/transport-works-5/frozen5/`): `net.py` daba6e8d2b8d, `kd.py` f51a53b7db4f, `place.py` 3ac269670e00, `records5.py` 11182fa6ac14, `law5.py` 22488d49996c, `fit5.py` 91a6354bc442, `payer5.py` 2d7117a65612, `test5.py` 1218937d5de5, `ted_api.py` 76cadc99794c, `frozen5.json` f0e426fe037a.
+
+### Result: failed, nothing is built in the game
+
+The test ran once on 2026-12-28 on the frozen scripts (checksums verified), on contracts concluded 2022 to 2026: 299 of ASFINAG, 185 of ÖBB, 319 of the road departments of Lower Austria, and on 653 TED notices of 2016 to 2026.
+
+| Rule | limit | result | |
+|---|---|---|---|
+| P1 motorway contracts by road, 229 with a road | at least 0.65 | 0.75 | passed |
+| P2 km against all roads alike, deviance | smaller | 96 against 276 | passed |
+| P3 railway contracts by state, 139 with a place | at least 0.80 | 0.793 | **failed** |
+| N1 contracts a year, model over record, ASFINAG; ÖBB | 0.67 to 1.5 | 1.08; 1.01 | passed |
+| S1 ASFINAG, model over record at 25, 50, 75 and 90 % | within 1.6; 90 % within 2 | 1.03, 1.02, 0.81, 0.61 | passed |
+| S1 ÖBB | the same | 1.07, 1.01, 0.88, 0.74 | passed |
+| S1 state roads of Lower Austria | the same | 0.99, 1.07, 1.39, 1.71 | passed |
+| S2 median of the state roads over ASFINAG; ÖBB | below 0.25 | 0.07; 0.09 | passed |
+| S3 money a year, model over record, ASFINAG; ÖBB | within 2 | 0.72; 0.79 | passed |
+| D1 median days, ASFINAG; ÖBB | within 1.6 | 0.77; 0.71 | passed |
+| W1 right buyer, all 653 notices | at least 80 % | 79.2 % | **failed** |
+| W1 motorway, 274 | at least 80 % | 98 % | passed |
+| W1 railway, 348; state road, 31 | at least 80 % each | 66 %; 58 % | **failed** |
+| W2 notices | at least 50 | 653 | passed |
+
+**Verdict: failed.** The rule was "all rules". P3 misses by 0.007 and W1 by 0.8 points in the sum, and neither is rounded or argued away. No switch, no table, no text and no code of the game changes.
+
+The game core and the windows had been drafted while the records were still loading, with the switch off. The draft was removed after the test. It stays in the history of the branch (commit f02a60f8) and was never played in a campaign.
+
+### Why it failed (seen after the test; explains, judges nothing)
+
+- **Railway works do not follow the km alone.** This is no bad luck: with 139 contracts a true law falls below 0.80 in 0.01 % of the draws. Lower Austria has 50 contracts where km give 38; Styria has 16 instead of 27 and Carinthia 4 instead of 17. The open years had 0.86 to 0.92. New lines were left out, but the network of the south was itself rebuilt in these years; that this is the reason is a guess.
+- **The payer rule for railways counted lines that are not of ÖBB.** 117 of 348 notices have another buyer, nearly all of them regional or city railways (a few are trolleybus lines). 64 are of Salzburg AG, mostly repeated calls from one framework contract. With each titled procedure of a buyer counted once, 83 % of 270 are right. ÖBB pays for the main railways; the class "railway" of the test was wider than that. The open tables showed the regional railways too, and repeated calls should have been foreseen in the protocol.
+- **The payer rule for state roads found few state roads.** Of 13 wrong notices of 31, five are a building named B15 at a technology park, seven are contracts let by ÖBB, mostly level crossings and underpasses and two of them together with the state, and one is a city bridge. The word search fails here; the test says little about who pays for a state road.
+- **Large contracts are underestimated.** At the 90 % point the law gives 0.61 (ASFINAG) and 0.74 (ÖBB) of the record, and so 0.72 and 0.79 of the money. Within the limits, but on one side.
+
+### What holds, and what would decide it
+
+Number, size, order of size, days and the place of the motorway works held on unseen years. The effect on the traffic was never testable. **This does not reopen the older question:** galleries, dams and second routes against closures (sections 22 to 25) stay failed.
+
+1. **Unread records, no action of the owner needed:** half of the core data of ASFINAG and three quarters of those of ÖBB for 2022 to 2026 were not fetched (the split is by a hash of the record). They are of the same years, so a sixth try on them is a second attempt on the same period and must say so. It needs a railway law with more than km. Traffic, climb and tunnels added nothing on the open years.
+2. **A payer test by line instead of by words:** the class "railway" limited to lines of ÖBB by the GIP, calls from one framework counted once, state roads by the road register. The TED notices to 2026 are spent; new ones come from 2027.
+3. **Core data of the road departments of the states** on ogd.ankoe.at, listed under CC BY 4.0 on data.gv.at. The robots file refuses automatic access, so the owner would have to download them by hand or ask for a copy. They give state roads outside Lower Austria: place, size and payer.
+4. **Renewal programme of ÖBB-Infrastruktur by line and year**, and **speeds or lost time at motorway works** from ASFINAG. Only the owner can ask. Without the second the effect on the freight stays a judgement.
+
+### Deviations from the protocol and the plan
+
+- The sentence on medians in the freeze was wrong (1.8 and 1.2 MEUR) and was corrected to 2.2, 1.7 and 0.17 before the test. No constant and no rule changed.
+- Laws of the place and trial fits of the size on open records were made before the protocol was committed, for its dry run of the power.
+- The records of 2019, and of ÖBB in 2020, hold a few more rows than the hash split allows, because the first download was restarted. Counts use the split; place and size use all rows.
