@@ -1543,3 +1543,34 @@ The rules of 19.3 find events in the accounts alone. The development units show 
 - **United States:** where the month is known, the years compared are the last full year before and the last year up to the third after the month; 2020 and 2021 are never an end. Rural reporters stay in.
 - **Japan:** consumer prices and the steps of the consumption tax are taken off by the comparison with companies without a step in the window (none of 4 % or more, documented or in the accounts). Steps count from 4 % real. A step in October or later belongs to the following fiscal year.
 - Everything else of 19.3 stays: split, estimator, criteria, power rule, decision.
+
+### 19.5 First fits, and amendment 2 (written before any sealed outcome is read)
+
+**Rides that become free: a clear signal, for the first time in eight rounds.** 20 documented events of the development set (19 American agencies and one group; free since 2014 to 2025): trips rose in 19 of 20 against the agencies that kept their fares.
+
+| Form | Error left out | |
+|---|---|---|
+| no effect | 2.47 | |
+| Z0, the formula of the game with the slow start of round 7 | 1.27 | twice too weak |
+| Z1, the same with its size fitted | 0.99 | |
+| **Z2, one constant** | **0.69** | `ln` +0.278 [0.24, 0.36], **+32 % trips** |
+
+Events measured after half a year show as much as those after three years: people react to a free ride at once. Places differ by about 9 points beyond the noise.
+
+**Price of a pass: who pays decides.** In the documented Japanese steps of the development companies school passes, which families pay, have an elasticity of -0.48 (12 steps); work passes, which employers pay for nearly everybody, -0.01 (16 steps). **Test (b) of round 7 used work passes only. It asked people who do not pay about the price.**
+
+| Form for holders | Error left out |
+|---|---|
+| **H0, frozen since round 5** | **0.467** |
+| H0 with the spread for cuts fitted again (0.75 instead of 0.60) | 0.462, not better by a standard error |
+| H1, elasticity with saturation, `b` 0.80 | 0.874 |
+| H2, one elasticity, 0.60 | 0.776 |
+
+H0 stays, unchanged. It was never fitted to the Japanese passes. That a cut moves more people than a rise, which 19.2 called a contradiction, holds there too.
+
+**Ordinary fares:** T4 1.70, T1 (elasticity -0.14) 1.72, no response 1.88: T4 stays. **Service:** 0.56 in the United States, 0.37 in France, mean 0.47; 0.525 stays, as it needs no constant.
+
+**Amendment 2.**
+1. P1 is decided by the passes that households pay, the school passes, because a ticket of the game is bought by households. Work passes are reported. The limit stays.
+2. Japan: the years compared are the fiscal year before and after the one that holds the step, in whatever month. (19.4 said it otherwise for steps from October on.) Fiscal year 2022 is added; its larger scatter enters the weight.
+3. An American agency of 19.1 that is spent and lies in a test state is left out, because its trips are sealed with the others.
