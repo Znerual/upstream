@@ -155,7 +155,7 @@ def load() -> dict[str, dict]:
 def training(t: dict[str, dict], s: dict) -> tuple[np.ndarray, ...]:
     """Rows of all services; Tyrol stands for Austria. A service weighs as Tyrol times its factor; the last winters count more, because the practice moved."""
     x, y, w, g = [], [], [], []
-    years = lambda v: np.where(v >= 2022, 4.0, np.where(v >= 2006, 1.0, 0.3))  # noqa: E731
+    years = lambda v: np.where(v >= 2022, 4.0, np.where(v >= 2006, 1.0, 0.3))
     tyrol = (t["at"]["state"] == "07") & (t["at"]["win"] != 2021)
     size = (t["at"]["weight"] * years(t["at"]["win"]))[tyrol].sum()
     for n, name in enumerate(SERVICES):
@@ -178,7 +178,7 @@ def forests(x: np.ndarray, y: np.ndarray, weight: np.ndarray, s: dict) -> list:
     rising = [*af.monotone(OWN), *af.monotone(NEAR), 0]
     return [
         HistGradientBoostingClassifier(max_iter=s["trees"], learning_rate=s["rate"], max_leaf_nodes=s["leaves"], min_samples_leaf=s["least"], l2_regularization=s["l2"], monotonic_cst=rising,
-                                       early_stopping=False, random_state=0).fit(x, y >= k, sample_weight=weight)  # fmt: skip
+                                       early_stopping=False, random_state=0).fit(x, y >= k, sample_weight=weight)
         for k in (2, 3, 4)
     ]
 

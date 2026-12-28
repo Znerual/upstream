@@ -179,7 +179,7 @@ def recorded(q: pd.DataFrame, m: dict) -> dict[str, np.ndarray]:
     """Days and squares with a slide, a full closure, a damage."""
     at = {(int(a), int(b)): j for j, (a, b) in enumerate(zip(m["x"], m["y"], strict=True))}
     d = m["days"].get_indexer(q.day)
-    u = np.array([at.get((int(a // 1e4), int(b // 1e4)), -1) if a == a else -1 for a, b in zip(q.x, q.y, strict=True)])
+    u = np.array([at.get((int(a // 1e4), int(b // 1e4)), -1) if np.isfinite(a) else -1 for a, b in zip(q.x, q.y, strict=True)])
     out = {}
     for k, good in {"any": True, "closed": q.closed, "damage": q.damage}.items():
         out[k] = np.zeros((len(m["day"]), len(m["km2"])), bool)

@@ -239,7 +239,7 @@ Views should show it as "main problem in the simulation", not as advice.
 
 November to April, an avalanche can damage the works of a unit with release terrain (more than 2 km2) on a day whose rate by the law of `avalanche_works.json` reaches 0.004459 (`[works]` in `regions/austria/avalanche.toml`), and then not for two days. The law has the form of the events, fitted to avalanches that damaged Norwegian roads before July 2018 and to the registers of Austria and South Tyrol. The limit gives as many such days in Austria from 1961/62 to 2022/23 as the rule of `hazards.toml` (25,562): fewer in November and December, more from January to March, and in 422 instead of 295 units. The chance of a damage, its size and its repair are those of `hazards.toml`.
 
-The avalanches of the season enter its hazards at its end, in place of those of the rule. In May to October, while the law has no whole autumn (an older save), in previews and in trial runs the rule of `hazards.toml` stays, so a preview and the season can differ. Tests: sections 35 and 36 of the research; the older trigger by the danger level (sections 21 and 23) failed and is gone.
+The avalanches of the season enter its hazards at its end, in place of those of the rule. In May to October, while the law has no whole autumn (a save from before the switch `events`), in previews and in trial runs the rule of `hazards.toml` stays, so a preview and the season can differ. Tests: sections 35 and 36 of the research; the older trigger by the danger level (sections 21 and 23) failed and is gone.
 
 ### The level in autumn, for a rule that closes lines
 
