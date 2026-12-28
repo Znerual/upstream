@@ -628,6 +628,50 @@ fn report_long_runs() {
     }
 }
 
+/// Every national election of long runs as a table in the folder UPSTREAM_LONG_RUNS, for `data/logs` and section 22: the frozen model of
+/// the game (`third.csv`) and, for this report only, the untested one of the fourth round (`fourth.csv`). The game reads the latter nowhere.
+#[test]
+#[ignore = "report"]
+fn report_every_election_of_long_runs() {
+    use std::fmt::Write;
+    let folder = std::env::var("UPSTREAM_LONG_RUNS").expect("a folder");
+    let third = config();
+    let mut fourth = config();
+    let m: fourth::Fourth = toml::from_str(include_str!(
+        "../../../../regions/common/voters_fourth.toml"
+    ))
+    .expect("the table");
+    // Without additions the form of the fourth round is that of the third with other values.
+    assert_eq!(m.extra, fourth::Extra::default());
+    let t = fourth.voters.as_mut().unwrap().coupling.as_mut().unwrap();
+    (t.model.form, t.model.volatility) = (m.form, m.volatility);
+    t.model.effects = std::array::from_fn(|k| m.effects[k]);
+    t.rule = m.rule;
+    for (name, cfg) in [("third", &third), ("fourth", &fourth)] {
+        let mut out =
+            String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
+        for seed in 0..300 {
+            let mut st = campaign(cfg, 1950, 50.0, seed, &Choice::Government);
+            loop {
+                let (x, h) = elections(cfg, &mut st, 1, 50.0).remove(0);
+                let year = h.at.div_euclid(PER);
+                if year >= 2101 {
+                    break;
+                }
+                st.next_election_season =
+                    st.season + cfg.election_interval(year) as u32 * SEASONS_PER_YEAR;
+                write!(out, "{seed},{}", h.at).unwrap();
+                h.result
+                    .iter()
+                    .for_each(|v| write!(out, ",{:.3}", 100.0 * v).unwrap());
+                let p = &st.politics;
+                writeln!(out, ",{:?},{},{}", p.role, x.head, p.camps.join("+")).unwrap();
+            }
+        }
+        std::fs::write(format!("{folder}/{name}.csv"), out).expect("the file");
+    }
+}
+
 /// What the start screen offers in some years, and the fitted rule for splits.
 #[test]
 #[ignore = "report"]

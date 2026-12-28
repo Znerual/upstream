@@ -906,3 +906,31 @@ Limits: the government builds no river restoration, signs no new treaties and ch
 | A save of a run begun with it on | goes on with the model, also if the switch is off later |
 
 **Known limits that the decision accepts.** The forecast knows little more than the last result. Small camps drift upwards in long campaigns (section 19). A new party of a family that already stands cannot be told from it: the camp holds both, so a change like that of Hungary in 2026, where a new party beat the governing one of its own family, cannot happen in the game except through the party of the player.
+
+## 22. Long runs of the frozen model against the record (2026-12-28)
+
+Priority of the owner: accuracy of the simulation comes first, play second. A camp that drifts out of the record in a long campaign is therefore a defect of the model. No frozen value is changed here; this section measures the drift and fixes a criterion for the next freeze.
+
+### 22.1 Protocol for the next freeze: criteria on long runs
+
+Written after the six campaigns with the frozen third model had been seen and before any long run of the fourth model was compared with these limits. The statistic was chosen by its power on the record alone.
+
+**Record.** `test.csv` (hash `5a6becbfcbc39616`): 688 elections of 37 countries, 1945 to 2026, all with equal weight.
+
+**K6, all countries, judged.** From the last result of every country 38 elections in a row (about 150 years), 200 draws each, the largest camp governing alone, no change of the economy or abroad, as in K5. Statistic: the mean share of each of the six camps over the elections 20 to 38. It must lie in the band below for **every** camp. The band is the mean of the record with the quantiles 0.42 and 99.58 percent of 2,000 samples of whole countries, so the chance of a false alarm is at most 5 percent over the six camps.
+
+| | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| Mean of the record, percent | 29.3 | 36.5 | 5.2 | 2.5 | 12.5 | 6.4 |
+| Band | 24.7 to 33.9 | 30.5 to 42.4 | 3.0 to 8.2 | 1.5 to 3.6 | 8.1 to 18.2 | 3.7 to 9.5 |
+| Power: odds of the camp halved | 1.00 | 1.00 | 0.24 | 0.55 | 0.40 | 0.42 |
+| Power: odds times 1.5 | 0.98 | 0.87 | 0.40 | 0.60 | 0.44 | 0.41 |
+| Power: odds doubled | 1.00 | 1.00 | 0.91 | 0.99 | 0.93 | 0.95 |
+
+So K6 finds a camp that doubles, and misses a small camp that grows by half more often than not. The record of 37 countries allows no sharper test: the Kolmogorov distance of the two distributions finds a doubled camp com in 59 percent of the samples, the share of elections above the 75 percent quantile a doubled camp eco in 20 percent.
+
+**K7, Austria in the engine of the game, judged.** 300 seeds from 1950 to 2100. The mean share of each camp from 2025 on must lie between the 5 and the 95 percent quantile of the means of the countries of the record since 2000. One country may differ from the mean of all, so this band is wide and its power is low; it finds only gross drift.
+
+**Reported beside them:** the share of elections above the 50, 75 and 90 percent quantiles of the record by camp and quarter century.
+
+**Limit of both.** They ask whether the future of the model looks like the record of 1945 to 2026. The record has trends of its own (soc and chr fall, nat and eco rise), and a future that goes on with them would leave the band for good reasons. A failure is a reason to look, and a new form may not be tuned until it passes K6 and then be judged by K6 alone: K1 to K5 stay.
