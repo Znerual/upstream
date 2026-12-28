@@ -1448,3 +1448,19 @@ Built as proposed (`docs/modules/economy.md`, section 5e, "Tickets of the record
 **A second step, only if the owner wants a ticket the player can decide on:** state the effect openly as a rule of the game and not as a result (status "game design", as other rules without a proof), with the range from zero. That would change the goal of these rounds, realism before scoring, and I do not recommend it.
 
 **Data that only the owner can ask for** would reopen the question for passes: 17.10 names the offices. For the railway and the fares no request is known that would lower the scatter of the yearly record.
+
+## 19. Eighth round: powered tests on three open panels (2026-12-28)
+
+Ordered by the owner: work on the two failed models goes on. `data/logs/mobility/sealed` stays closed.
+
+### 19.1 Reservation of the test data (committed before any outcome of these tables is read and before any fit)
+
+Three open tables that no round has looked at. A program splits them by a hash of the unit's name and writes the outcomes of the test units to files without read permission; nothing of them is printed. Prices, fares and service are inputs and are visible for all.
+
+| Table | Terms | Unit, split | Outcome |
+|---|---|---|---|
+| U.S. National Transit Database, yearly time series 2.1, 2015 to 2025, fixed-route modes: fares, trips, vehicle miles by agency | public domain | state; two fifths develop, three fifths test. The agencies of the 38 events of rounds 6 and 7 never test | trips |
+| Cerema, *Enquête nationale sur les transports collectifs urbains*, 1995 to 2016, some 390 networks | Licence Ouverte 2.0 | network; two fifths develop | trips |
+| Japan, Ministry of Land, Infrastructure, Transport and Tourism, *Tetsudo tokei nenpo* (yearly railway statistics), fiscal years 2012 to 2024, 177 companies: trips, passenger-km and revenue by work pass, school pass and other tickets | government standard terms of use (compatible with CC BY 4.0) | company; the 33 companies that round 7 read and four tenths of the others develop | trips |
+
+Seen when this was written: the numbers of rows; which US agencies lost their fares and when; which French networks report no paid trip (that uses trips only to see whether the paid part is below 2 %); the size and the year of the price steps in Japan. Not blind: I expect from general knowledge that networks which became free in France (Châteauroux, Aubagne, Gap) gained many travellers, by half or more.
