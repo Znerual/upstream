@@ -33,20 +33,33 @@ Evidence and 12 new criteria, written before any change: `docs/research/irrigati
 
 | | Before | After |
 |---|---|---|
-| Household water not delivered, passive to 2100, seeds 1 to 3 | HHBASE | HHNEW |
-| Wells and reservoirs of the steady strategy to 2100, seeds 1 to 3 | 79, 90, 85 wells; 5, 6, 5 reservoirs | WELLS |
+| Household water not delivered, passive to 2100, seeds 1 to 3 | 0.006, 0.018, 0.015 % | 0.000 % each |
+| Wells and reservoirs of the steady strategy to 2100, seeds 1 to 3 | 79, 90, 85 wells; 5, 6, 5 reservoirs | 30, 46, 30 wells; 3, 11, 3 reservoirs |
 | Groundwater level, mean 2002 to 2023, m | | Marchfeld +0.02, Seewinkel +0.05, Parndorfer Platte and Heideboden -0.03, Weinviertel -0.04, Tullnerfeld -0.08 |
 | Lowest 7-day flow of summer, mean 2002 to 2023 | | rivers in Austria at most -0.7 %; largest fall abroad 0.17 m3/s (-6 %, two units on the Isar near Munich) |
 | GDP 2002 to 2023, passive | | at most 0.04 % in any season |
-| GDP to 2100, six campaigns | | GDPTEXT |
+| GDP to 2100, six campaigns | | mean -0.003 to +0.021 %, worst season -0.25 % |
 | Play time of a season | | PLAYTEXT |
 
 **Old saves.** A save of round 2 (summer of 2003) loads and plays on. After three more seasons (winter of 2004) the outflow, the score and the recorded facts are equal bit by bit to those of the old version. Its 6,402 fields get `pass_mm = 0`; the works keep 0.8, 1.2 and 0.5. A save of round 1 loads as well.
 
 **Scenario targets.** Unchanged. 78 scenario runs: a passive run wins none, the scripted run meets every target in every seed. The rivers still decide the drought scenarios (Austria 0.539 against a target of 0.545 and 0.551 scripted).
 
-REFTEXT
+**References of the scores** (passive / scripted, means of seeds 1 to 3; protocol of entry 2026-12-27-22, 96 runs on this branch with main 38a5afde, all ended with return code 0):
 
-**Package `austria-5km`.** FIVETEXT
+| Package | To | Before | Now | Now: passive seeds 1, 2, 3 | Now: scripted seeds 1, 2, 3 |
+|---|---|---|---|---|---|
+| Ybbs at Greimpersdorf | 2000 | 62.2 / 70.4 | 62.0 / 70.4 | 61.9, 62.0, 62.0 | 70.4, 70.4, 70.3 |
+| | 2050 | 64.9 / 73.4 | 64.4 / 73.4 | 64.4, 64.4, 64.4 | 73.4, 73.5, 73.3 |
+| | 2100 | 63.7 / 73.5 | 63.0 / 73.5 | 63.0, 63.0, 63.0 | 73.7, 74.1, 72.6 |
+| Ybbs at Opponitz | all | | unchanged | | |
+| Austria | 2000 | 50.1 / 53.3 | 48.2 / 51.3 | 48.0, 48.1, 48.4 | 51.8, 50.8, 51.4 |
+| | 2050 | 54.1 / 58.6 | 50.3 / 55.8 | 50.1, 50.3, 50.5 | 56.0, 55.5, 55.8 |
+| | 2100 | 53.7 / 60.1 | 49.7 / 57.4 | 49.5, 49.7, 49.8 | 57.6, 57.3, 57.3 |
+
+The title of a passive campaign on Austria falls from "fair" to "poor", that of the scripted one from "excellent" to "good" (seed 1) and "fair" (seeds 2, 3).
+
+**Package `austria-5km`.** **Not finished.** With `country-5km.toml` the step `irrigation` ran through, and the step `display` wrote every table (3.4 GB, with the economy, transport and avalanche tables that main's package of 2026-12-22 lacks) up to `export_well_limits`. That program plays a campaign to 1997 on 4,776 units and held 7.2 GB of memory; the limit for a session on this machine is 6 GB, so it was stopped after about 8 minutes.
+The level limits (`level_limits.csv`) and the flood record are therefore missing, and no campaign was played on the 5 km map. The program did load the package and play on it. The step needs about 8 GB of free memory.
 
 GATETEXT
