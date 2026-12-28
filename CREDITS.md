@@ -358,6 +358,7 @@ These feed fits, calibration, validation or the build and leave only derived num
 | Hazard zone plans of the control service (`WLV_GZP`) | only research so far; may enter the tables of phase 2 (flag 27) |
 | Norwegian road data bank NVDB (Statens vegvesen), slides on roads (type 445) and exposed sections (type 824), read 2026-12-27 | Norwegian Licence for Open Government Data (NLOD) 2.0: any purpose with attribution ("Contains data under the Norwegian licence for Open Government data (NLOD) distributed by Statens vegvesen"); only the test of works on transport lines (`docs/research/transport.md`, section 23), nothing ships |
 | Closures of state roads in Vorarlberg 2005 to 2013 (Brucker 2013, master thesis, University of Innsbruck, figure 13) | counts read from a published map, only the same test; neither map nor table ships |
+| Flood losses for the test of the flood damage: HANZE v3.1 (doi 10.5281/zenodo.25014146, CC BY 4.0); EU Solidarity Fund table and Council documents; event documentation 2013, FloodRisk II, reports of the Katastrophenfonds, WIFO 2009, Nationalrat 1965 (no licence stated, single figures quoted); maps of the existing flood protection 2011 (BMLFUW, no licence stated) | only the test (`docs/modules/flood-maps.md`, section 8), nothing ships |
 | Protection forest map, protected forests | not downloaded: the licence field is empty |
 
 ### Flags for a public release
