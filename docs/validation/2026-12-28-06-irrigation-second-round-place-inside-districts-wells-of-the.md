@@ -72,4 +72,4 @@ The delivered-water targets bind: with the environmental flow law at its highest
 
 **Open.** (1) An irrigated area that answers the weather of the year. (2) Limit levels by sub-region. (3) Nitrate: denitrification in the reduced gravels of the Seewinkel. (4) A town that mixes river water into nitrate-rich groundwater should pay for its treatment. (5) `austria-5km` has not been rebuilt.
 
-@GATE@
+**Merge gate** (`scripts/gate.sh merge --changed-results`, commit bd678a80 on main 05956c14): exit 0. Resumed and uninterrupted runs are equal in the three campaigns; Austria from 2023 differs from main, as intended. The references were measured on main 9e00a7ac plus this branch; main's later merges state that the default campaigns are unchanged, and the campaigns to 2100 were not played again.
