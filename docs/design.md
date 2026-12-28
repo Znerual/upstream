@@ -150,7 +150,7 @@ Few levers, centred on data sharing and benefit sharing:
 - Lose: Day Zero in the capital, epidemic, unrest. A lost election leads into opposition: the player keeps the water
   administration and influences laws only through motions (`modules/society.md`). The winning camps govern with a programme that can
   repeal laws of the player; a victory without a majority needs a partner with demands and vetoes, and a narrow defeat can
-  bring a place as junior partner. Camps are fictional. With the elections of real parties (off by default, item 31 of the roadmap) the water administration
+  bring a place as junior partner. Camps are fictional. With the elections of real parties (on since 2026-12-28 by decision of the owner, item 31 of the roadmap) the water administration
   goes to the government: the player proposes laws, campaigns and sees what the government builds (`modules/politics-voters.md`, section 20). "Simple elections" in New game switches this off.
 - Score: population-years with safe drinking water, ecosystem health, debt, standing.
 - Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
