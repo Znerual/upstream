@@ -1,0 +1,68 @@
+country_name_short,start_date,cabinet_id,cabinet_name,caretaker,cabinet_party,prime_minister,seats,party_id,source
+NLD,2024-07-02,N-NLD-2024-07-02,Schoof,0,1,0,,1501,Wikidata Q126527270; rijksoverheid.nl 2025-06-03
+NLD,2024-07-02,N-NLD-2024-07-02,Schoof,0,1,0,,1409,Wikidata Q126527270; rijksoverheid.nl 2025-06-03
+NLD,2024-07-02,N-NLD-2024-07-02,Schoof,0,1,0,,N-NLD-NSC,Wikidata Q126527270; rijksoverheid.nl 2025-06-03
+NLD,2024-07-02,N-NLD-2024-07-02,Schoof,0,1,0,,2824,Wikidata Q126527270; rijksoverheid.nl 2025-06-03
+NLD,2025-06-03,N-NLD-2025-06-03,Schoof (resigned),1,1,0,,1409,rijksoverheid.nl 2025-06-03
+NLD,2025-06-03,N-NLD-2025-06-03,Schoof (resigned),1,1,0,,N-NLD-NSC,rijksoverheid.nl 2025-06-03
+NLD,2025-06-03,N-NLD-2025-06-03,Schoof (resigned),1,1,0,,2824,rijksoverheid.nl 2025-06-03
+PRT,2024-04-02,N-PRT-2024-04-02,Montenegro I,0,1,1,,1273,Wikidata Q123509897
+PRT,2024-04-02,N-PRT-2024-04-02,Montenegro I,0,1,0,,251,Wikidata Q123509897
+PRT,2025-06-05,N-PRT-2025-06-05,Montenegro II,0,1,1,,1273,Wikidata Q134130064
+PRT,2025-06-05,N-PRT-2025-06-05,Montenegro II,0,1,0,,251,Wikidata Q134130064
+ESP,2023-11-17,N-ESP-2023-11-17,Sanchez,0,1,1,,902,BOE-A-2023-23302
+ESP,2023-11-17,N-ESP-2023-11-17,Sanchez,0,1,0,,2376,BOE-A-2023-23302
+FRA,2024-01-09,N-FRA-2024-01-09,Attal,0,1,1,245,2643,Wikidata Q124218594
+FRA,2024-01-09,N-FRA-2024-01-09,Attal,0,1,0,0,509,Wikidata Q124218594
+FRA,2024-01-09,N-FRA-2024-01-09,Attal,0,1,0,0,2857,Wikidata Q124218594
+IRL,2024-04-09,N-IRL-2024-04-09,Harris,0,1,1,,1393,Wikidata Q125399808
+IRL,2024-04-09,N-IRL-2024-04-09,Harris,0,1,0,,280,Wikidata Q125399808
+IRL,2024-04-09,N-IRL-2024-04-09,Harris,0,1,0,,1573,Wikidata Q125399808
+ISL,2024-04-09,N-ISL-2024-04-09,Benediktsson II,0,1,1,,1342,Wikidata Q125416909
+ISL,2024-04-09,N-ISL-2024-04-09,Benediktsson II,0,1,0,,1455,Wikidata Q125416909
+ISL,2024-04-09,N-ISL-2024-04-09,Benediktsson II,0,1,0,,210,Wikidata Q125416909
+ISL,2024-10-17,N-ISL-2024-10-17,Benediktsson II (resigned),1,1,1,,1342,iceida.is 2024-10-15
+ISL,2024-10-17,N-ISL-2024-10-17,Benediktsson II (resigned),1,1,0,,1455,iceida.is 2024-10-15
+DEU,2024-11-07,N-DEU-2024-11-07,Scholz II,0,1,1,,558,bundespraesident.de 2024-11-07
+DEU,2024-11-07,N-DEU-2024-11-07,Scholz II,0,1,0,,772,bundespraesident.de 2024-11-07
+BGR,2024-04-09,N-BGR-2024-04-09,Glavchev I,1,0,0,,,Wikidata Q125375615
+BGR,2024-08-27,N-BGR-2024-08-27,Glavchev II,1,0,0,,,Wikidata Q129903040
+BGR,2025-01-16,N-BGR-2025-01-16,Zhelyazkov,0,1,1,,1541,Wikidata Q131760787
+BGR,2025-01-16,N-BGR-2025-01-16,Zhelyazkov,0,1,0,,982,Wikidata Q131760787
+BGR,2025-01-16,N-BGR-2025-01-16,Zhelyazkov,0,1,0,,2836,Wikidata Q131760787
+BGR,2026-02-19,N-BGR-2026-02-19,Gyurov,1,0,0,,,Wikidata Q138338077
+CZE,2024-10-01,N-CZE-2024-10-01,Fiala II,0,1,1,30,829,vlada.gov.cz
+CZE,2024-10-01,N-CZE-2024-10-01,Fiala II,0,1,0,37,2024,vlada.gov.cz
+CZE,2024-10-01,N-CZE-2024-10-01,Fiala II,0,1,0,23,1245,vlada.gov.cz
+CZE,2024-10-01,N-CZE-2024-10-01,Fiala II,0,1,0,14,2,vlada.gov.cz
+JPN,2024-10-01,N-JPN-2024-10-01,Ishiba I,0,1,1,,1193,japan.kantei.go.jp
+JPN,2024-10-01,N-JPN-2024-10-01,Ishiba I,0,1,0,,837,japan.kantei.go.jp
+JPN,2024-11-11,N-JPN-2024-11-11,Ishiba II,0,1,1,,1193,japan.kantei.go.jp
+JPN,2024-11-11,N-JPN-2024-11-11,Ishiba II,0,1,0,,837,japan.kantei.go.jp
+JPN,2025-10-21,N-JPN-2025-10-21,Takaichi I,0,1,1,,1193,japan.kantei.go.jp
+NOR,2025-02-04,N-NOR-2025-02-04,Store II,0,1,1,,104,Wikidata Q548001
+LVA,2023-09-15,N-LVA-2023-09-15,Silina,0,1,1,,1666,mk.gov.lv
+LVA,2023-09-15,N-LVA-2023-09-15,Silina,0,1,0,,466,mk.gov.lv
+LVA,2023-09-15,N-LVA-2023-09-15,Silina,0,1,0,,2716,mk.gov.lv
+LVA,2026-05-28,N-LVA-2026-05-28,Kulbergs,0,1,1,,1001,mk.gov.lv
+LVA,2026-05-28,N-LVA-2026-05-28,Kulbergs,0,1,0,,1666,mk.gov.lv
+LVA,2026-05-28,N-LVA-2026-05-28,Kulbergs,0,1,0,,521,mk.gov.lv
+LVA,2026-05-28,N-LVA-2026-05-28,Kulbergs,0,1,0,,466,mk.gov.lv
+ISR,2023-10-11,N-ISR-2023-10-11,Netanjahu XVI,0,1,1,,678,Wikidata Q796885
+ISR,2023-10-11,N-ISR-2023-10-11,Netanjahu XVI,0,1,0,,788,Wikidata Q796885
+ISR,2023-10-11,N-ISR-2023-10-11,Netanjahu XVI,0,1,0,,1303,Wikidata Q796885
+ISR,2023-10-11,N-ISR-2023-10-11,Netanjahu XVI,0,1,0,,1357,Wikidata Q796885
+ISR,2023-10-11,N-ISR-2023-10-11,Netanjahu XVI,0,1,0,,2322,Wikidata Q796885
+ISR,2023-10-11,N-ISR-2023-10-11,Netanjahu XVI,0,1,0,,2725,Wikidata Q796885
+ISR,2024-06-09,N-ISR-2024-06-09,Netanjahu XVII,0,1,1,,678,Wikidata Q796885
+ISR,2024-06-09,N-ISR-2024-06-09,Netanjahu XVII,0,1,0,,788,Wikidata Q796885
+ISR,2024-06-09,N-ISR-2024-06-09,Netanjahu XVII,0,1,0,,1303,Wikidata Q796885
+ISR,2024-06-09,N-ISR-2024-06-09,Netanjahu XVII,0,1,0,,1357,Wikidata Q796885
+ISR,2024-06-09,N-ISR-2024-06-09,Netanjahu XVII,0,1,0,,2322,Wikidata Q796885
+ISR,2025-07-15,N-ISR-2025-07-15,Netanjahu XVIII,0,1,1,,678,"press only, not on an official page"
+ISR,2025-07-15,N-ISR-2025-07-15,Netanjahu XVIII,0,1,0,,788,"press only, not on an official page"
+ISR,2025-07-15,N-ISR-2025-07-15,Netanjahu XVIII,0,1,0,,1357,"press only, not on an official page"
+ISR,2025-07-15,N-ISR-2025-07-15,Netanjahu XVIII,0,1,0,,2322,"press only, not on an official page"
+ISR,2025-07-20,N-ISR-2025-07-20,Netanjahu XIX,0,1,1,,678,Wikidata Q17280189; press
+ISR,2025-07-20,N-ISR-2025-07-20,Netanjahu XIX,0,1,0,,1357,Wikidata Q17280189; press
+ISR,2025-07-20,N-ISR-2025-07-20,Netanjahu XIX,0,1,0,,2322,Wikidata Q17280189; press
