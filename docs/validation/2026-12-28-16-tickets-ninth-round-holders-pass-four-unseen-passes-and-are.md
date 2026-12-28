@@ -26,4 +26,11 @@ Protocol in `2dbe5cd8` before any fit and never amended; freeze in `f5e2fdda`; t
 
 R4 fails because the test keeps the price of 2024 (885 EUR) until 2030 while the recorded price rises to 1,061. Against the record that is a cut by 17 %, and the new spread lets more people buy. By the protocol R4 is a condition for the travel, which is off anyway, and none for the holders. It is one more reason against the travel, and it warns that the response of the national ticket to a cut is carried over from cities and regions.
 
-RUNS
+**Tickets on against off** (`modes_run`, one build, one frozen copy of the package; the two region tables differ only in `holders.enabled`):
+
+| Runs | Result |
+|---|---|
+| Scenarios floods, dry-years and drought-2003, passive and steady, seed 1 (six pairs) | the same output: points, approval, debt, damage, targets met |
+CAMPAIGNS
+
+Two side effects were found by such pairs and removed before. The tickets raised the approval by up to 1.8 points (dry-years) for free, and the water fund paid staff for every ticket in force. A first batch showed a difference in flood damage (6,118 against 5,625 million EUR in floods, passive); the package was rewritten while it ran, and on the frozen copy the difference is gone. References and scenario targets were not changed. Old saves get the ten laws at the recorded price with their next season (test `the_tickets_join_an_older_save_and_wait_for_their_record`).
