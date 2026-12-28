@@ -2232,3 +2232,40 @@ Six winters together are asked for, so the single winters are the hard case. **B
 ### Freeze of 2026-12-28
 
 In `docs/research/avalanche-2026c/`: `closures.json` (SHA-256 `a408420c0087e20b…`), `level.json` (`1e5407dc1cb2f56b…`) and the levels of both laws in Austria from 1 November to 22 December 2026, `levels-2026-27.json` (`e67de72cc7ac46bb…`), computed from the weather alone. The ratings of that winter are downloaded after this commit.
+
+## 38. Results of 2026-12-28: level passed in Austria and Norway, closures failed by the spread of the winters
+
+Protocol c0621484, freeze 94d67919. Each test was run once (`data/logs/avalanche-15/test_columbia.log`, `test_level_no.log`, `test_level_at.log`). The 52 rating files of Austria were downloaded after the freeze (SHA-256 of all `3ae430a6ae7b26c5…`); they are compared only and not in the repository.
+
+**Closures, British Columbia, 2019/20 to 2023/24:** 306 closures, 59 lines, 5 winters. **Failed.**
+
+| | Result | |
+|---|---|---|
+| order | area 0.829 against 0.656 (snowfall) and 0.725 (times terrain), larger in all samples | met |
+| timing | larger than without weather (0.694) in all samples | met |
+| found | 4.6 against 2.6 % with 230 alarms each, more in 99.5 % | met |
+| valleys | rank of the lines 0.473, asked for 0.35 | met |
+| winters | -41.8 against -39.6 without weather | (reported) not met |
+| size | 3 of 5 winters in the spread, asked for 4; record 58, 51, 101, 64, 32, law 66, 46, 51, 82, 62; ratio of the sums 0.99 | **not met** |
+
+The law puts closures on the right days and lines, better than the snow rule in two countries, but it is too sure of whole winters: it expects 51 closures in 2021/22 and 101 came. The variance between winters was estimated from twelve winters at its lower limit (0.02). A wider one would have to be tested again, and no unseen record with several winters is left. **The switch `release` stays off.**
+
+**Level, Austria, 1 November to 22 December 2026:** 2,975 region days. **Passed.**
+
+| | New law | Present law | Bulletins | |
+|---|---|---|---|---|
+| A1 same level | **62.5 %** | 58.6 % | | met |
+| A2 level 3 or 4 | 37.8 % | 42.0 % | 33.3 % | met |
+| A3 given and shown, of given or shown | **0.657** | 0.604 | | met |
+| level 4, region days (reported) | 91 | 257 | 106 | |
+
+**Level, Norway, 2020/21 to 2025/26:** 20,672 region days. **Passed.**
+
+| | Result | |
+|---|---|---|
+| N1 same level | 61.8 against 50.3 %; by winter 59.1 to 63.1 % | met |
+| N2 level 3 or more | 29.6 %, bulletins 28.2 % | met |
+| N3 days at level 3 or more found | 64.6 % | met |
+| N4 level 4 | right on 42.6 % of the 258 days shown, given on 2.0 %; 27.0 % found | met |
+
+**Consequences.** The new level law and the new trigger of the damages go into the game. Spent now: all slides on Norwegian roads, the closures of British Columbia to 2023/24, the Norwegian warnings to April 2026, and the Austrian ratings of the winter 2026/27 to 22 December.
