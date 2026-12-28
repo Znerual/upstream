@@ -115,12 +115,14 @@ pub enum Event {
         unit: usize,
         repair_meur: f64,
     },
-    /// Food import prices of the harvest year are a spike (`food.rs`): droughts or crises in the
-    /// exporting regions; `dependence` is the share of the food supply's water from abroad.
+    /// Food import prices of the harvest year are a spike (`food.rs`), recorded or `drawn`; `dependence` is the share of the
+    /// food supply's water from abroad.
     FoodPriceSpike {
         year: i32,
         price_index: f64,
         dependence: f64,
+        #[serde(default)]
+        drawn: Option<crate::food::card::Drawn>,
     },
     /// A drought brought new or tighter water-use restrictions: the household demand of the next
     /// season is lower by `saving` (share; `links.rs`).
@@ -684,6 +686,7 @@ pub fn resolve_turn_with(
             year: y.year,
             price_index: y.price_index,
             dependence: y.dependence,
+            drawn: cfg.food.as_ref().and_then(|f| f.drawn(y.year)),
         });
     }
 

@@ -3308,8 +3308,8 @@ msgid "Strategic food reserve"
 msgstr "Lebensmittelreserve"
 
 #: regions/common/policies.toml
-msgid "A reserve of grain and oils that the state sells when world food prices jump after droughts abroad. It costs storage every year and softens the price spikes for the households."
-msgstr "Ein Vorrat an Getreide und Ölen, den der Staat verkauft, wenn die Weltmarktpreise nach Dürren im Ausland springen. Er kostet jedes Jahr Lagergeld und dämpft die Preissprünge für die Haushalte."
+msgid "A reserve of grain and oils that the state sells when the prices of imported food jump. It costs storage every year and softens the price spikes for the households."
+msgstr "Ein Vorrat an Getreide und Ölen, den der Staat verkauft, wenn die Preise importierter Lebensmittel springen. Er kostet jedes Jahr Lagergeld und dämpft die Preissprünge für die Haushalte."
 
 #: regions/common/policies.toml
 msgid "Food reserve at {value} of its full size"
@@ -4732,8 +4732,8 @@ msgid "Import prices are {size} % above normal"
 msgstr "Importpreise liegen {1} % über dem Normalwert"
 
 #: regions/common/news.toml
-msgid "Poor harvests or crises in the exporting countries raise the price of imported food."
-msgstr "Schlechte Ernten oder Krisen in den Exportländern verteuern importierte Lebensmittel."
+msgid "Imported food costs clearly more than in the years around it."
+msgstr "Importierte Lebensmittel kosten deutlich mehr als in den Jahren davor und danach."
 
 #: regions/common/news.toml
 msgid "Bread and oil cost more"

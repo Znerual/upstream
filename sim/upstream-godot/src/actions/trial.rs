@@ -631,6 +631,9 @@ impl Campaign {
         if let Some(e) = self.state.economy2.as_mut() {
             e.reseed(rng::next_u64(&mut s));
         }
+        if let Some(card) = self.state.food.card.as_mut() {
+            card.hide();
+        }
     }
 
     /// Status class of the reach of a unit in the last season (1 high to 5 bad).

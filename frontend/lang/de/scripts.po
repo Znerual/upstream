@@ -3468,6 +3468,22 @@ msgid "against the trend."
 msgstr "gegenüber dem Trend."
 
 #: frontend/scripts/food.gd
+msgid "(a spike: scenario event, untested range)"
+msgstr "(ein Preissprung: Szenario-Ereignis, ungeprüfte Spanne)"
+
+#: frontend/scripts/food.gd
+msgid "(a spike)"
+msgstr "(ein Preissprung)"
+
+#: frontend/scripts/food.gd
+msgid "Untested range: after %d the game draws price spikes of imported food as scenario events, not caused by anything in the game. The chance of a year lies between %.1f and %.1f %%, the size between %.0f and %.0f %%, from %d recorded episodes in %d years: %s. No test on unseen data has confirmed it."
+msgstr "Ungeprüfte Spanne: Nach {1} zieht das Spiel Preissprünge importierter Lebensmittel als Szenario-Ereignisse, nicht durch etwas im Spiel verursacht. Die Wahrscheinlichkeit in einem Jahr liegt zwischen {2} und {3} %, die Höhe zwischen {4} und {5} %, aus {6} aufgezeichneten Episoden in {7} Jahren: {8}. Keine Prüfung an ungesehenen Daten hat das bestätigt."
+
+#: frontend/scripts/food.gd
+msgid "The measure compares a year with the years around it and misses the world crises of %s."
+msgstr "Das Maß vergleicht ein Jahr mit den Jahren davor und danach und übersieht die Weltkrisen von {1}."
+
+#: frontend/scripts/food.gd
 msgid "%.2f Mt"
 msgstr "{1} Mio. t"
 
@@ -3518,10 +3534,6 @@ msgstr "Die Felder des Landes verbrauchten {1} km³ Wasser{2}; die Importe brach
 #: frontend/scripts/food.gd
 msgid "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.0f %%, farm income at %.0f %% of the trend."
 msgstr "Die Weltmarktpreise für Lebensmittel standen bei {1} % ihres Trends{2}; die Lebensmittelpreise der Haushalte bei {3} %, das Einkommen der Landwirte bei {4} % des Trends."
-
-#: frontend/scripts/food.gd
-msgid "(a spike: droughts or crises in the exporting countries)"
-msgstr "(ein Preissprung: Dürren oder Krisen in den Exportländern)"
 
 #: frontend/scripts/food.gd
 msgid "The food laws cost %.1f million EUR a year."

@@ -413,7 +413,7 @@ repeat = 4
 [[kind.text]]
 headline = "Food becomes expensive"
 deck = "Import prices are {size} % above normal"
-story = "Poor harvests or crises in the exporting countries raise the price of imported food."
+story = "Imported food costs clearly more than in the years around it."
 
 [[kind.text]]
 headline = "Bread and oil cost more"
