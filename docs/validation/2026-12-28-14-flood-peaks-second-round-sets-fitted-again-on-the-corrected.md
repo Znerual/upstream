@@ -23,4 +23,4 @@ share of saturation runoff); the choice of sets and the precipitation factors fi
 | better than main in hits and false alarms | | | both | holds |
 
 The set is harder than that of round 1: 59 of the 93 gauges are smaller than 200 km2. A regression on the same rain reaches 0.48 there, with the flows of the model added 0.50, so the
-rain between the stations is the limit and not the fit of the model. The Q95 limit is a third of its own resampling error (0.059); this was not computed beforehand. Next steps: section 14 of the note.
+rain between the stations is probably the limit and not the fit of the model. The Q95 limit is a third of its own resampling error (0.059); this was not computed beforehand. Next steps: section 14 of the note.

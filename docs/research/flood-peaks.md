@@ -520,8 +520,8 @@ By year: 1999 0.47 to 0.33 (15 floods), 2002 0.73 to 0.84 (51), 2005 0.24 to 0.3
 
 **After the test** (the gauges are spent now; none of this changes the result):
 
-- **The rain sets the ceiling of the hit rate here.** A regression trained on the 180 development gauges and applied to the test gauges reaches 0.479 / 0.499 (hit / false) from rain and melt alone and
-  0.496 / 0.459 with the flows of the model added. At these gauges a limit of 0.50 is about what the corrected rain holds, whatever the model does with it.
+- **The rain probably sets the ceiling of the hit rate here.** A regression trained on the 180 development gauges and applied to the test gauges reaches 0.479 / 0.499 (hit / false) from rain and melt alone and
+  0.496 / 0.459 with the flows of the model added. At these gauges a limit of 0.50 is about what this method can draw from the corrected rain; another method might find a little more.
 - 11 % of the floods have a simulated peak between 0.9 and 1.0 times the model's HQ10, a tenth one below half of it.
 - **Criterion 5c had no power on this set.** The resampling error of the difference is 0.059 against a margin of 0.02. The bias of the low flow fell (median ratio 0.90 to 1.00 in 1993 to 2023, 0.87 to
   0.95 before), the scatter grew: the median of the paired changes of the error is +0.021 (+0.014 before). The growth sits below 600 m (0.56 to 0.63) and below 200 km2 (0.35 to 0.42);
