@@ -362,7 +362,7 @@ impl CountryState {
             status: GameStatus::Running,
             world_events: Vec::new(),
             grants: GrantState::default(),
-            energy: crate::energy::EnergyState::default(),
+            energy: crate::energy::EnergyState::new(),
             food: crate::food::FoodState::default(),
             links: crate::links::LinksState::default(),
             economy: crate::economy::EconomyState::default(),

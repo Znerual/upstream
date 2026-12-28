@@ -856,6 +856,25 @@ mod tests {
     use super::*;
     use upstream_sim::water_use::allocate::ClaimResult;
 
+    /// A producer needs the water of the town and its own; without works nothing changes.
+    #[test]
+    fn a_producer_stands_still_without_its_own_water() {
+        let mut s = SeasonSummary::calm(1.0e6);
+        let before = s.producer_shortage(&[Sector::Industry]);
+        assert_eq!(before, s.shortage_frac_of(&[Sector::Industry]));
+        s.works = vec![WorksWater {
+            unit: 0,
+            requested_m3: [100.0, 0.0],
+            delivered_m3: [75.0, 0.0],
+        }];
+        let own = s.producer_shortage(&[Sector::Industry]);
+        assert!((own - (1.0 - 0.75 * (1.0 - before))).abs() < 1e-12);
+        assert_eq!(
+            s.producer_shortage(&[Sector::Energy]),
+            s.shortage_frac_of(&[Sector::Energy])
+        );
+    }
+
     fn claim(
         node: usize,
         sector: Sector,
