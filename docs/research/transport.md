@@ -1673,3 +1673,72 @@ Number, size, order of size, days and the place of the motorway works held on un
 - The sentence on medians in the freeze was wrong (1.8 and 1.2 MEUR) and was corrected to 2.2, 1.7 and 0.17 before the test. No constant and no rule changed.
 - Laws of the place and trial fits of the size on open records were made before the protocol was committed, for its dry run of the power.
 - The records of 2019, and of ÖBB in 2020, hold a few more rows than the hash split allows, because the first download was restarted. Counts use the split; place and size use all rows.
+
+## 27. Renewal works by part (sixth try, protocol)
+
+Written on 2026-12-28 after the result of section 26, before any fit and before any record named "unseen" below was opened. The question is that of section 26. New are the unseen records, a judgement by part, a payer test by line and family, and a railway law with more than km. The limits of section 26 are kept.
+
+**This is a second attempt on the same years.** The unread records are other contracts of the period 2022 to 2026 whose first part is known. Two things are done about it: number, size and days are fitted on contracts concluded 2019 to 2021 only, so their test stays one forward in time; and the railway law must beat the law that failed (P4), because P3 alone would let that law pass as well (see the power). What a random half cannot show is whether the *place* law holds in years after 2026.
+
+### Parts
+
+Motorways, railways and state roads are judged separately. A part that meets **all** of its criteria goes into the game behind a switch, default on. A part that misses one stays out. No criterion is changed after the commit of this section.
+
+**State roads are left out before the start.** The only open record without a manual download is that of Lower Austria on the platform vemap (no other state's road department publishes there), and all of it was read in section 26. The core data of the other states are on `ogd.ankoe.at`, which excludes robots; the owner would have to fetch them.
+
+### The records and how they are divided
+
+| Record | Development | Unseen |
+|---|---|---|
+| Core data of ASFINAG, index of 21,127 records | 2022 to 2026: the 7,595 read; 2019 to 2021: all, also the part not read yet | **7,407 records of 2022 to 2026** |
+| Core data of ÖBB, index of 40,372 | 2022 to 2026: the 6,869 read; 2019 to 2021: all | **21,044 records of 2022 to 2026** |
+| TED, calls for tender for Austrian road, rail and engineering works (types 4522, 45233 and 45234 of the vocabulary), 2023 to 2026 | award notices of the same query, read in section 26 | **the calls whose procedure has no award notice among those read: 309 procedures by number, 1,022 calls in all.** Calls were never opened; only their number and procedure number were asked for |
+
+The split was made by the download script of section 26: a record was read when the SHA-1 of its record number divides by two (ASFINAG) or four (ÖBB). The number is a random identifier (UUID) given by the platform. A few records of 2019 and of ÖBB in 2020 were read outside this rule; none of 2022 or later was. On records read already, those with remainder 0 were compared with those with remainder 2:
+
+| | ASFINAG, 851 and 857 works | ÖBB 2019, 139 and 113 |
+|---|---|---|
+| size (rank test) | p = 0.22 | 0.67 |
+| days | 0.86 | 0.17 |
+| year of the contract | 0.08 | 0.51 |
+| road or state | 0.71 | 0.30 |
+
+So the split does not depend on the outcome. A contract with records in both parts would leak: that is 0.2 % (ASFINAG) and 2.7 % (ÖBB) of the contracts. An unseen contract that shares value and date, reference number or title with a read record is dropped.
+
+### The model
+
+1. **Motorways, place:** a constant rate per km, unchanged.
+2. **Railways, place:** one of these laws, all with inputs that are published and none with a number for a state. Their free numbers are fitted on the development places (all years). The one with the smallest deviance on years left out in turn is taken; of two within 2 units the simpler. If none beats km there, the railway part ends without a test.
+   - R1: km, with a weight for lines of low rank and sidings against high rank (class in the GIP).
+   - R2: km times the trains a year to a power (train traffic by segment 2020, Eurostat, CC BY 4.0); lines without a figure get the 10 % point of the segments.
+   - R3: R2 with a weight of its own for the lines without a figure.
+   - Not possible: age or last renewal (no open source found), bridges and tunnels of railways (the GIP marks 82 and 8 km only).
+3. **Number, size, days, both parts:** as in section 26, fitted on contracts concluded 2019 to 2021 with all their records; the number from 2020 and 2021.
+4. **Payer:** the owner of the line. Motorways and expressways: ASFINAG. Railways: ÖBB-Infrastruktur, but a regional railway its own company, by a fixed list of names of lines.
+
+### Rules
+
+| Rule | Part | limit | a true law passes | a false one |
+|---|---|---|---|---|
+| P1 contracts by road, record against law, overlap | motorway | at least 0.65 | 95 % (roads as uneven as before) | alike or interchanged: below 5 % |
+| P2 law against all roads alike, deviance | motorway | smaller | 99 % | |
+| P3 contracts by state, overlap | railway | at least 0.80 | 100 %; 96 % when single states are off by a factor of about 1.3 | alike 0 %, interchanged 3 %; **km alone 100 %** |
+| P4 law against km alone, deviance (new) | railway | smaller | 99 %; 96 % as above | km: cannot pass |
+| N1 contracts a year 2022 to 2025 | each | model over record 0.67 to 1.5, on the contracts not read: four times the number of the model less the read ones, over the unread ones | above 95 % | a third, three times: 0 % |
+| S1 size | each | 25, 50, 75 % points within 1.6, 90 % within 2 | 95 %; 98 % | three times dearer: 0 % |
+| S2 median of the state roads (Lower Austria, read) over that of the part | each | below 0.25 | 100 % | |
+| S3 money a year | each | within a factor of 2 | 99 % | |
+| D1 days, median | each | within a factor of 1.6 | 100 % | |
+| W1 right payer, families | each | at least 80 %, with 20 families or more | 96 % with 20 and 99 % with 40 families at a true share of 90 % | at a true share of 60 %: 5 % and 1 % |
+
+All powers from read records. With all rules of a part together a true law passes in about 85 to 90 %. P3 no longer tells the failed law from a better one on the larger record; P4 does.
+
+**The payer rule** (script `payer6.py`, SHA-256 a270455aedf0, written on award notices already read):
+
+- The line comes from title and description. The name of the buyer is not used for it.
+- A family counts once: one procedure number, or the same buyer and title without digits.
+- Notices whose title names a building, its equipment, or pipes and cables of others are left out by a fixed list of words.
+- Motorway: road or engineering works with the number of an existing A or S road in the title. Railway: track works that are no tram, underground, cable car or trolleybus, and whose text names a line, a station or a municipality. A regional line named in the text belongs to its own company. Track works without any place are left out and counted.
+- On the read award notices, which shaped the rule: motorway 77 of 77 families, railway 89 of 91.
+
+**Freeze.** Laws, numbers and checksums go into a commit before an unseen record is opened. One test. The unseen records are downloaded into a sealed folder; until the freeze only their number is looked at.
