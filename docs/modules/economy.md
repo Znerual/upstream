@@ -387,7 +387,7 @@ A view must say: the record of Vienna does not prove an effect on travel (range 
 **Views** (off with the coupling: each says so in one line): the tab "Travel this season" (`frontend/scripts/travel.gd`), the readings "Traffic load" and "Condition" of the map layer "Transport" (`frontend/scripts/travel_map.gd`; `views.md`, "Transport links"), the page Why `travel`, a line of the season report and a story for a new line (`sim/upstream-godot/src/actions/travel_news.rs`; `events.md`). Checks: `frontend/scripts/travel_window_checks.gd`, without the travel and with it.
 
 **Tickets of the record** (`frontend/scripts/ticket_history.gd`; proposal 18.7 of `docs/research/klimaticket.md`): what a game shows while the model of the tickets is off, which is the default. A part of the tab "Travel this season", below the line that the travel is not simulated.
-The tab is there as soon as the window opens (1996 in Austria), although the other tables by state begin in 2022.
+The tab is there as soon as the window opens (with the record of the quarterly accounts), although the other tables by state begin in 2022.
 
 - One row for the national ticket and each state: start, last price as sold and in prices of 2020, last count with its date. A click unfolds the prices by year and all counts, each with its source. For the national ticket also the expense of 2024: 426 million EUR, of which the holders paid 244 and the federal budget 182.
 - Nothing from after the date of the game, which is the first day of the coming season: a price of 1 January is seen from March on. After the last count the row says "no later count"; nothing is carried forward.
