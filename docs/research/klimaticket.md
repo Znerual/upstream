@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7).** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -1378,3 +1378,71 @@ Out: Scotland from 60 (free before), Madrid youth (spent), refund and discount c
 **Chance to pass if the laws are exactly true**, with the scatter of the spent data: R5 3 % for the signs (mean share of right signs 67 %) and 97 % for the slope; (c) 5 %; (a) about 48 % (free cards all, paid ones 12 in 20). So **I expect R5 and (c) to fail before anything is opened**, the first because steps of 10 to 30 % move travel by 1 to 5 % and a year of travel scatters by 5 %. The criteria stay.
 
 SHA-256, first 16, in `data/logs/mobility/ticket7` (not in the repository): `fares7.py` 1c229b8c0531d9b9, `b7.py` 3875f223a86a91fe, `c7.py` f28a9555d85c9aed, `a7.py` aabeef01f8479052, `us/events.csv` b412cadad548df49, `series/inputs_long.csv` 13b249dc5db775ab, `series/windows.csv` 56e87b80ac02beff, `city/events_used.csv` cae7a80a95ea6749, `city/long.csv` 168f8a8a1372efde, `b_japan/events.csv` 95e1cf50e9c3720c, `b_japan/inputs.csv` ded791ea7f458541, `rail/national_inputs.csv` 17bf6957bdc85ed0, `us/known_steps.csv` 5093ddb023775eff.
+
+### 18.5 Results (each outcome read once, on 28 December 2026 after the freeze `8adf8d8d`)
+
+| Test, all unseen | Criterion | Result |
+|---|---|---|
+| **R5** fares, 45 events | 36 right signs; slope 0.5 to 2, lower end above zero | **failed**: 30 of 45 (67 %); slope 1.29 [-0.16, 3.09] |
+| **(a)** tickets without a record, 7 cases | 80 % within half to twice, so 6 | **failed**: 5 of 7 (71 %); free cards 3 of 3, paid passes 2 of 4 |
+| **(b)** price changes of passes, 9 cases | 8 right signs; slope 0.5 to 2 | **failed**: 4 of 9; slope 0.28 [-0.96, 0.98] |
+| **(c)** railway, three countries | at most 0.7 points a year | **failed**: 1.42 (people alone 1.59) |
+| R1 to R4 (known) | unchanged | passed (18.3) |
+| R6 as amended (known) | unchanged | passed; the model of the game was not changed |
+
+**R5 by group.**
+
+| Group | Right signs | Slope [90 %] |
+|---|---|---|
+| United States | **16 of 20** | 2.13 [1.12, 3.38] |
+| Cities | **8 of 10** | 1.39 [-0.02, 2.57] |
+| Areas with a fares index | 5 of 13 | 0.61 [-2.74, 6.92] |
+| Japan | 1 of 2 | 1.93 [-2.01, 3.90] |
+| Steps of 15 % and more, 28 | 20 (71 %) | 0.66 [-0.52, 1.59] |
+
+**Two faults of my program, both found at the opening.** (1) It stopped at a year without an income figure before it printed a result; the copy takes only trend years that have every input. (2) It mixed trips and person-km in one series for Sweden, Norway and Switzerland, which gave Sweden an absurd -88 %. With trips alone the count is again 30 of 45 and the slope 0.69 [-0.35, 1.53]. The verdict is the same; the table shows the frozen program.
+
+**(a)**
+
+| Case | Count that decides | Model then | Record over model |
+|---|---|---|---|
+| Montpellier | 410,000 residents with a free pass, April 2025 | 296,000 | **1.39** |
+| Lisbon area, students | 285,000 a month (3.43 million loaded in 2024) | 397,000 | **0.72** |
+| London from 60 | 312,000 cards, May 2019 | 214,000 | **1.46** |
+| Taipei and New Taipei | 340,000 sold in October 2019, the highest month | 380,000 | **0.90** |
+| Taipei to Taoyuan | 524,000 in April 2024 | 471,000 | **1.11** |
+| Kaohsiung, Tainan, Pingtung | 83,000 in April 2024 | 166,000 | 0.499 |
+| Taichung and three counties | 29,000 in April 2024 | 176,000 | 0.16 |
+
+The sixth hit is missed by about a thousandth. The rule is not bent for it: a sum of 0.499 is outside, and by calendar month (the tenth) it is 0.46. London was counted six and a half years after the start; the law for free cards has no time in it.
+
+**(b)** Record against the other companies: Tokyu +1.9, Kintetsu +0.6, Nankai -1.8, Keikyu +1.8, Keio +0.5, Meitetsu -0.9, Shin-Keisei -1.1, Tokyo Monorail +3.7, JR Shikoku -4.9 %. Eight of the nine predictions lie below 2 %; companies differ by that much without any step.
+
+**(c)** Error in points a year, model less record: Japan 0.41 on average (JR -0.17; private railways -0.66, +0.17, -0.62, +1.16), Canada 1.44 (-0.75, +2.93, +0.64), Hong Kong 2.40 (-1.93, and +2.87 with the unrest of 2019 in the window).
+
+### 18.6 Verdict: nothing goes on
+
+R5, (a), (b) and (c) failed. By 18.2 `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off. No constant was changed after the freeze, no amendment was made, twelve forms were tried. All reserved cases named in 18.4 are spent. By decision of the coordinator this was the last round on open data.
+
+**What is known better now.**
+
+1. **Free cards are solved within the limits of the test:** six tenths of those entitled hold one. Eight cases of eight, three of them unseen, lie within half to twice. That is a small sample for a wide range.
+2. **Paid passes are not.** Where public transport carries 28 to 37 % of the trips the law met the record, where it carries 7 % it is two to six times too high. A price against the spending does not say enough.
+3. **Dated steps of city fares move travel in the direction of the law:** 24 of 30 in the United States and in cities. In the set of round 6 it was 13 of 29 in the same two groups, so together 37 of 59 (63 %). In the first year the new American events are about twice as strong as T4 has it (elasticity near -0.2 and not -0.1), which agrees with the lower end of the reviews; those of round 6 showed almost nothing. The two sets contradict each other, and I have no explanation that was fixed beforehand.
+4. **Windows of five years in whole areas show nothing about fares:** free travel for older people (Wales 2002, which I had named in 18.1), a boom of the railway or a crisis hides 10 to 20 % of price.
+5. **The criteria ask for more than such data can give.** With a true law and this scatter, R5 would pass in 3 and (c) in 5 of 100 tries (18.4). The failures therefore do not refute the long-run law of 0.22; they say that it cannot be proven with open data. That is no reason to switch it on.
+
+### 18.7 Proposal for an honest minimal version (not built; decision of the owner)
+
+**Recorded tickets as history, without an effect.** The game shows what was counted and claims nothing else.
+
+- **What the player sees.** In the tab "Travel this season" (or, since the coupling is off, as a page of its own under "Public transport") a part "Flat-rate tickets in the record": one row for the national ticket and one for each state, with the date of the start, the price of the year in EUR and in prices of 2020, the holders at the last count with its date and source, and a line of the holders over time. For the national ticket also the public expense of 2024 (426 million EUR, Court of Audit 2025/38).
+- **One sentence above the table:** "These tickets are part of the record. The game does not simulate their effect on travel: our model for it failed its tests on other countries." A fold gives the numbers of 18.5.
+- **What the player cannot do.** No law for a ticket in the Law window, no price slider, no preview, no person-km gained and no car travel saved. Nobody's budget pays for a ticket. If the owner wants the law to be visible, it stands there greyed with the same sentence.
+- **In time.** Before the first ticket the page says that there was none. After the last count (July 2026, states end of 2025) the row keeps the last count and says "no later count"; nothing is carried forward.
+- **How.** Read from `holders.csv`, `tickets.csv` and `state_tickets.csv`, which are in the repository; no coupling, nothing in the state of the game, so old saves and all campaigns stay identical. Needs the texts in English and German, one accessor and one check.
+- **What it leaves out on purpose:** the free cards, although their law passed, because Austria has no count to show and a card without an effect on travel would be an empty choice for the player.
+
+**A second step, only if the owner wants a ticket the player can decide on:** state the effect openly as a rule of the game and not as a result (status "game design", as other rules without a proof), with the range from zero. That would change the goal of these rounds, realism before scoring, and I do not recommend it.
+
+**Data that only the owner can ask for** would reopen the question for passes: 17.10 names the offices. For the railway and the fares no request is known that would lower the scatter of the yearly record.
