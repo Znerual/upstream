@@ -7,6 +7,7 @@
 //! for, summed over the days as the supply report counts it, the volume delivered, the water
 //! withdrawn from wells, rivers and springs, the shortage by its cause and the mean head of the aquifer, m3 and m.
 //! `LAWS=id=level,...` plans these laws at the start with full enforcement and unlimited political capital.
+//! `ZONES=FILE` writes the sub-regions of the rule by groundwater level that are closed at the end of every season.
 //! `FLOWS=FILE` writes the mean outflow and the lowest 7-day mean of every unit and season, m3/s.
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -54,8 +55,9 @@ fn main() {
     )
     .unwrap();
     println!(
-        "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m,restricted_ha,people,people_short,hh_requested,hh_delivered"
+        "year,season,region,irrigated_ha,requested,delivered,wells,river,other,short_capacity,short_dry,short_ranked,short_rest,head_m,restricted_ha,people,people_short,hh_requested,hh_delivered,watered_ha,public_m3,public_river_m3"
     );
+    let mut zones = String::from("year,season,zone,unit,share\n");
     let mut flows = String::from("year,season,unit,mean_m3s,low7_m3s\n");
     let laws: Vec<(String, f64)> = std::env::var("LAWS")
         .unwrap_or_default()
@@ -112,9 +114,32 @@ fn main() {
         }
         let scape = g.landscape.as_ref().unwrap();
         let ha = scape.irrigated_ha_by_unit();
-        let mut closed = vec![0.0; ha.len()];
-        for u in scape.restricted_units() {
-            closed[u] = ha[u];
+        let share = scape.closed_share_by_unit();
+        let closed: Vec<f64> = ha.iter().zip(&share).map(|(a, s)| a * s).collect();
+        let watered = scape.watered_ha_by_unit();
+        for z in scape.level_zones().iter().filter(|z| z.since.is_some()) {
+            zones.push_str(&format!(
+                "{},{:?},{},{},{:.4}\n",
+                last.year, last.season, z.name, z.unit, z.share
+            ));
+        }
+        // Water of the public supply, all of it and the part from rivers.
+        let mut public = vec![0.0; ha.len()];
+        let mut from_river = vec![0.0; ha.len()];
+        for a in &last.report.allocations {
+            // The claims of a node come in the order of its demands: public households first, public trade third.
+            for k in a.claims.iter().enumerate().filter(|(i, k)| {
+                let first = a.claims.partition_point(|c| c.node < k.node);
+                [0, 2].contains(&(i - first))
+            }) {
+                let k = k.1;
+                for (src, m3) in &k.withdrawals {
+                    public[k.node] += m3;
+                    if matches!(a.source_kind[*src], SourceKind::River { .. }) {
+                        from_river[k.node] += m3;
+                    }
+                }
+            }
         }
         // Households: people of the units, and of those whose households lack more than 1 % of the season's water.
         let mut home = vec![(0.0, 0.0); ha.len()];
@@ -144,7 +169,7 @@ fn main() {
                 s / n
             });
             println!(
-                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3},{:.0},{:.0},{:.0},{:.0},{:.0}",
+                "{},{:?},{r},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{h:.3},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0}",
                 last.year,
                 last.season,
                 of(&ha).0,
@@ -161,9 +186,15 @@ fn main() {
                 of(&people).0,
                 of(&lacking).0,
                 of(&asked).0,
-                of(&given).0
+                of(&given).0,
+                of(&watered).0,
+                of(&public).0,
+                of(&from_river).0
             );
         }
+    }
+    if let Ok(path) = std::env::var("ZONES") {
+        std::fs::write(path, zones).unwrap();
     }
     if let Ok(path) = std::env::var("FLOWS") {
         std::fs::write(path, flows).unwrap();

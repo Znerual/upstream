@@ -120,6 +120,19 @@ depletion_fraction = 0.30
 ky = 1.1                           # FAO66 table 1: onion
 estimated = ["representative crop", "plant_doy", "root_ini_m"]
 
+[crop.green_peas]
+description = "Green peas for freezing and canning: vegetables for processing with one short season"
+kc = [0.50, 1.15, 1.10]            # table 12: peas, fresh
+kcb = [0.15, 1.10, 1.05]           # table 17: peas, fresh
+stages_days = [20, 30, 35, 15]     # table 11: peas, March/April
+plant_doy = 90
+height_m = 0.5
+root_ini_m = 0.20
+root_max_m = 0.80                  # table 22: 0.6-1.0
+depletion_fraction = 0.35
+ky = 1.15                          # FAO Paper 33: pea
+estimated = ["plant_doy", "root_ini_m", "all values recalled from the tables, not read again"]
+
 [crop.grapevine]
 description = "Wine grapes"
 kc = [0.30, 0.70, 0.45]            # table 12: grapes, wine
