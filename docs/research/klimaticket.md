@@ -1591,3 +1591,99 @@ The first power runs with the documented Japanese steps gave P1 78 % and F3 72 %
 3. **The school passes alone must pass as well**, with the same limit (power 83 %), so that the zero for the work passes cannot carry the test. This makes the protocol stricter than 19.3.
 4. The result will also be given for the law without the term, on the same 26 steps.
 5. Amendments 1 and 3 also changed how cases are found after 19.3. They were written with development data and power in view, without a figure of a test unit. For F3 the Japanese steps alone will be reported beside the joint result; alone they have 79 % power and stay open.
+
+### 19.8 Freeze: constants, predictions and power (no sealed outcome has been read)
+
+**The form of ordinary fares, now with 33 American fare changes of the development set:** T4 frozen 2.774, T1 left out 2.763 (difference 0.011, standard error 0.032): T4 stays.
+
+**Constants.** Rides that become free: `ln` trips +0.278, at once (Z2). Service `E` 0.525. Ordinary fares T4, `a` 0.216, half after two years. Holders H0: spread 2.99 above and 0.601 below the price before, `join` 0.427; zero for passes paid by employers. **One constant is new; four are the frozen ones of rounds 5 to 7.** Forms tried in this round: Z0, Z1, Z2; H0 (also with new spreads), H1, H2; T4, T1; the term for employers.
+
+**What the new constant does to the game.** The formula of the game gives a holder +0.38; with 0.278 the national ticket brings about seven tenths of the travel it brought: about +5.2 % of the railway instead of +7.5 %. That lies inside the bound of R4 (at most 8.0, sources 3 to 6 %).
+
+**Power,** 20,000 draws with the resampled residuals of development units:
+
+| | Cases | Prediction | A true law passes | Wrong laws pass | Counts |
+|---|---|---|---|---|---|
+| F1 | 21 events | +32 % trips | 87 % | half 5 %, one and a half 8 % | yes |
+| F2 | 5 events | +32 % trips | 85 % | none 6 %, twice 9 % | yes |
+| F3 | 29 steps: 14 Japan, 15 United States | below | 96 % | 0.3 off: 2 % | yes |
+| P1 | 26 steps of 14 companies | below | 94 % | 0.3 off: 4 % and 2 % | yes |
+| P1, school passes alone | 14 steps | below | 83 % | 0.3 off: 9 % and 7 % | yes |
+| B1 | windows without an event | 0.525 | above 99 % | 0.2 off: below 1 % | yes |
+
+The residuals are those of places without an event. A place with one may scatter more; F1 and F2 carry 9 points for that, the others nothing.
+
+**Predictions F1:** the same +0.278 for City of Albany 2019 to 2023; City of Milton-Freewater 2015 to 2019; Frederick County, Maryland 2019 to 2023; City of Raleigh 2019 to 2023; City of Raleigh 2023 to 2025 (paid again); City of Fayetteville 2019 to 2022; City of Fayetteville 2022 to 2025 (paid again); Athens-Clarke County Unified Government 2019 to 2023; City of Rome 2019 to 2023; City of Durham 2019 to 2023; Research Triangle Regional Public Transp 2019 to 2023; Research Triangle Regional Public Transp 2023 to 2025 (paid again); Detroit Transportation Corporation 2023 to 2025; Dunn County Transit Commission 2022 to 2025 (paid again); City of Albuquerque 2019 to 2024; City of Iowa City 2022 to 2025; City of Lawrence 2022 to 2025; City of Fort Collins 2019 to 2023; City of Tucson 2019 to 2023; City of Los Angeles 2019 to 2023; City of Los Angeles 2024 to 2025 (paid again). A return of the fares counts with the opposite sign.
+
+**Predictions F2:** the same for AUBAGNE 2008 to 2012; GAP 2004 to 2008; VITRE 2000 to 2004; CHATEAUDUN 2008 to 2012; CHATEAUROUX 2001 to 2004.
+
+**Predictions P1:**
+
+- 伊豆箱根鉄道 work 2023 price +25.0 %, prediction +0.0 %
+- 伊豆箱根鉄道 school 2023 price +14.3 %, prediction -2.7 %
+- 北大阪急行電鉄 work 2017 price +7.9 %, prediction +0.0 %
+- 北大阪急行電鉄 school 2017 price +5.5 %, prediction -1.3 %
+- 北越急行 work 2023 price +20.0 %, prediction +0.0 %
+- 北越急行 school 2023 price +10.0 %, prediction -1.9 %
+- 北陸鉄道 work 2023 price +11.0 %, prediction +0.0 %
+- 北陸鉄道 school 2023 price +11.0 %, prediction -2.3 %
+- 叡山電鉄 work 2023 price +5.4 %, prediction +0.0 %
+- 叡山電鉄 school 2023 price +5.3 %, prediction -1.4 %
+- 天竜浜名湖鉄道 work 2024 price +4.9 %, prediction +0.0 %
+- 天竜浜名湖鉄道 school 2024 price +2.5 %, prediction -0.2 %
+- 富士山麓電気鉄道 school 2017 price -19.3 %, prediction +33.2 %
+- 東葉高速鉄道 school 2014 price -22.2 %, prediction +17.2 %
+- 松浦鉄道 work 2024 price +9.0 %, prediction +0.0 %
+- 松浦鉄道 school 2024 price +9.0 %, prediction -0.7 %
+- 熊本市 work 2023 price +5.9 %, prediction +0.0 %
+- 熊本市 school 2023 price +5.9 %, prediction -2.3 %
+- 福井鉄道 work 2023 price +14.6 %, prediction +0.0 %
+- 福井鉄道 school 2023 price +13.5 %, prediction -2.6 %
+- 肥薩おれんじ鉄道 work 2024 price +20.8 %, prediction +0.0 %
+- 肥薩おれんじ鉄道 school 2024 price +21.8 %, prediction -1.0 %
+- 豊橋鉄道 work 2023 price +14.8 %, prediction +0.0 %
+- 豊橋鉄道 school 2023 price +14.8 %, prediction -2.8 %
+- 高松琴平電気鉄道 work 2023 price +13.6 %, prediction +0.0 %
+- 高松琴平電気鉄道 school 2023 price +7.2 %, prediction -1.3 %
+
+**Predictions F3:**
+
+- 伊予鉄道 other 2024 price +5.5 %, prediction -0.2 %
+- 伊豆箱根鉄道 other 2023 price +10.2 %, prediction -1.0 %
+- 北大阪急行電鉄 other 2017 price +12.3 %, prediction -1.2 %
+- 北越急行 other 2023 price +20.0 %, prediction -2.0 %
+- 北陸鉄道 other 2023 price +11.3 %, prediction -1.1 %
+- 叡山電鉄 other 2023 price +5.7 %, prediction -0.6 %
+- 天竜浜名湖鉄道 other 2024 price +4.9 %, prediction -0.1 %
+- 嵯峨野観光鉄道 other 2022 price +39.7 %, prediction -3.9 %
+- 松浦鉄道 other 2024 price +9.0 %, prediction -0.3 %
+- 熊本市 other 2023 price +5.9 %, prediction -0.6 %
+- 福井鉄道 other 2023 price +17.8 %, prediction -1.8 %
+- 肥薩おれんじ鉄道 other 2024 price +8.3 %, prediction -0.2 %
+- 豊橋鉄道 other 2023 price +14.8 %, prediction -1.5 %
+- 高松琴平電気鉄道 other 2023 price +14.4 %, prediction -1.4 %
+- Lane Transit District (2011, 2013, 1.0) fare +16.7 %, prediction -1.7 %
+- Centre Area Transportation Authority (2016, 2018, 0.9166666666667425) fare +14.3 %, prediction -1.3 %
+- Transit Authority of River City (2011, 2013, 1.0) fare +16.7 %, prediction -1.7 %
+- Gwinnett County Board of Commissioners (2011, 2012, 0.5) fare +25.0 %, prediction -1.4 %
+- City of Madison (2008, 2010, 1.25) fare +33.3 %, prediction -3.9 %
+- Suburban Mobility Authority for Regional (2008, 2010, 0.5833333333332575) fare +33.3 %, prediction -2.1 %
+- Interurban Transit Partnership (2014, 2016, 0.75) fare +16.7 %, prediction -1.3 %
+- Capital Area Transportation Authority (2007, 2009, 1.25) fare +25.0 %, prediction -3.0 %
+- City of El Paso (2010, 2011, 0.5) fare +20.0 %, prediction -1.1 %
+- Metropolitan Tulsa Transit Authority (2023, 2025, 1.0) fare +14.3 %, prediction -1.4 %
+- Golden Empire Transit District (2014, 2016, 0.9166666666667425) fare +20.0 %, prediction -1.9 %
+- City of Santa Monica (2009, 2011, 0.9166666666667425) fare +33.3 %, prediction -3.1 %
+- Gold Coast Transit District (2023, 2025, 1.0) fare +33.3 %, prediction -3.3 %
+- Regional Transportation Commission of So (2008, 2009, 0.5) fare +40.0 %, prediction -2.2 %
+- Regional Public Transportation Authority (2008, 2010, 1.0) fare +40.0 %, prediction -3.9 %
+
+Foothill Transit 2017 is left out: the fare with the card stayed.
+
+**For information, no criterion:** Deutschlandticket from 58 to 63 EUR in January 2026 (real +6.4 %): sales of January to March 2026 0.3 to 0.4 % below those of October to December 2025.
+
+**Development data, the same program:** F1 1.00, P1 +0.09, school passes +0.10, F3 -0.06 (Japan alone -0.18, which would fail; United States 0.00), B1 0.47. F3 can therefore hide a miss in Japan behind the United States; both will be shown.
+
+**Decision as in 19.3** with 19.7: F1, F2, F3, B1, P1 and the school passes alone must pass, then R1 to R4 and R6 in the game. Otherwise everything stays off.
+
+SHA-256 of the list of programs and inputs (`freeze.sha`): `bb14105a2a1d2a899acc189b11cd6dfb54d8ff2648b507ea3ebbb09f9c91ff0c`. Nothing in this section or before it changes from here on.
