@@ -1,11 +1,13 @@
 //! Third round of the voter model (`docs/modules/politics-voters.md`, section 15): entry, exit and wider ranges.
 //!
-//! `cargo run --release -p upstream-game --example voters_entry -- <regions/common> <panel folder> choose|spent|states|test|refit`
+//! `cargo run --release -p upstream-game --example voters_entry -- <regions/common> <panel folder> choose|spent|states|test|refit|fourth|next`
 //!
 //! `choose` estimates the rule on the choice set, each country left out, and prints the table `voters_entry.toml`; `spent` reports the
 //! hold-outs of the second round, which decide nothing any more; `states` the state elections of Austria, spent as well. `test` judges the
 //! frozen rule on the elections after 2023-11-04 in `test.csv`, made from the release of ParlGov by `pipeline/politics_panel.py
-//! --release`, and must be run once. `refit` prints the third fan of Upper Austria and Tyrol 2027.
+//! --release`, and must be run once. `refit` prints the third fan of Upper Austria and Tyrol 2027. `fourth` chooses and fits the fourth
+//! round (section 15.9) on `test.csv` and prints K5 and the table `voters_fourth.toml`; `next` judges it on the elections of `next.csv` that
+//! are not in `test.csv`, once.
 
 use std::path::Path;
 
@@ -13,11 +15,14 @@ use upstream_game::data::Config;
 use upstream_game::economy2::estimate::quantile;
 use upstream_game::rng;
 use upstream_game::voters::entry::{self, Camp, Chances, Free, Rule};
+use upstream_game::voters::fourth::{self, Extra, Fourth};
 use upstream_game::voters::model::{CAMPS, JUDGED, N, Shares};
-use upstream_game::voters::panel::{self, Case, Frozen, SIX, Spread};
+use upstream_game::voters::panel::{self, Case, Form, Frozen, SIX, Spread};
 use upstream_game::voters::regions;
 use upstream_game::voters::rules::Voters;
 
+/// The elections that count.
+type Pick<'a> = &'a dyn Fn(&Case) -> bool;
 type Failure = Box<dyn std::error::Error>;
 const DRAWS: usize = 2000;
 const TEST_DRAWS: usize = 10_000;
@@ -30,7 +35,9 @@ const LEAST: (usize, usize, usize) = (20, 15, 80);
 fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [common, folder, what] = args.as_slice() else {
-        return Err("voters_entry <common> <panel> choose|spent|states|test|refit".into());
+        return Err(
+            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next".into(),
+        );
     };
     let common = Path::new(common);
     let austria = || -> Result<Voters, Failure> {
@@ -47,14 +54,30 @@ fn main() -> Result<(), Failure> {
         Ok(panel::read(&text)?)
     };
     match what.as_str() {
-        "choose" => choose(&m, &table("choice.csv")?),
+        "choose" => {
+            let cases = table("choice.csv")?;
+            choose(
+                panel::left_out(&m.form, &cases),
+                m.volatility,
+                Rule::default(),
+                &cases,
+            );
+        }
+        "fourth" => fourth(&m.form, &table("test.csv")?),
+        "next" => {
+            let text = std::fs::read_to_string(common.join("voters_fourth.toml"))?;
+            let known = table("test.csv")?;
+            next(&toml::from_str(&text)?, &known, &table("next.csv")?);
+        }
         "spent" => {
             let (r, plain) = (rule()?, rates(&table("choice.csv")?));
             for group in ["A", "B"] {
                 let mut cases = table("holdout.csv")?;
                 cases.retain(|c| c.group == group);
                 println!("\n== Hold-out {group} (spent, decides nothing)");
-                judge(&m, &r, plain, &cases, 0.0);
+                judge(third(&m, &cases), m.volatility, &r, plain, &cases, &|_| {
+                    true
+                });
             }
         }
         "test" => {
@@ -64,9 +87,13 @@ fn main() -> Result<(), Failure> {
             own.retain(|c| c.country == "AUT");
             cases.retain(|c| c.country != "AUT");
             println!("== Test on the elections after 2023-11-04, without Austria");
-            judge(&m, &r, plain, &cases, CUT);
+            judge(third(&m, &cases), m.volatility, &r, plain, &cases, &|c| {
+                c.year > CUT
+            });
             println!("\n== Austria (reported only)");
-            judge(&m, &r, plain, &own, CUT);
+            judge(third(&m, &own), m.volatility, &r, plain, &own, &|c| {
+                c.year > CUT
+            });
         }
         "states" => states(&m, &rule()?, &austria()?),
         "refit" => {
@@ -75,9 +102,134 @@ fn main() -> Result<(), Failure> {
             cases.extend(table("austria.csv")?);
             refit(&m, &rule()?, &austria()?, &cases)?;
         }
-        _ => return Err("choose|spent|states|test|refit".into()),
+        _ => return Err("choose|spent|states|test|refit|fourth|next".into()),
     }
     Ok(())
+}
+
+/// Forecasts of the model of section 12.
+fn third(m: &Frozen, cases: &[Case]) -> Vec<Shares> {
+    let one = |c: &Case| panel::predict(&m.form, &m.effects, m.volatility, c);
+    cases.iter().map(one).collect()
+}
+
+/// Choice, fit and long runs of the fourth round.
+fn fourth(form: &Form, cases: &[Case]) {
+    let last: Vec<Shares> = cases.iter().map(|c| c.last).collect();
+    let naive = panel::mean_error(&last, cases);
+    let error = |e: &Extra| panel::mean_error(&fourth::left_out(form, e, cases), cases);
+    let mut extra = Extra::default();
+    let mut best = error(&extra);
+    println!(
+        "{} elections; last result {naive:.4}, start {best:.4}, {:.4} of it",
+        cases.len(),
+        best / naive
+    );
+    loop {
+        let more = [
+            Extra {
+                small: true,
+                ..extra
+            },
+            Extra { new: true, ..extra },
+            Extra {
+                third: true,
+                ..extra
+            },
+            Extra {
+                years: Some(40.0),
+                ..extra
+            },
+            Extra {
+                years: Some(20.0),
+                ..extra
+            },
+        ];
+        let mut round: Vec<(f64, Extra)> = Vec::new();
+        for e in more.into_iter().filter(|e| *e != extra) {
+            round.push((error(&e), e));
+            println!("  {:.4} {e:?}", round[round.len() - 1].0);
+        }
+        let Some((e, f)) = round.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)) else {
+            break;
+        };
+        if best - e < 0.003 * naive {
+            println!("stop: gain {:.4}, asked {:.4}", best - e, 0.003 * naive);
+            break;
+        }
+        (best, extra) = (e, f);
+        println!("added: {extra:?}");
+    }
+    let all: Vec<&Case> = cases.iter().collect();
+    let usual = panel::volatility(&all);
+    let a = fourth::fit(form, &extra, usual, &all);
+    println!("volatility = {usual:.4}\neffects = {a:.4?}\n{form:?}\n{extra:?}");
+    let start = Rule {
+        centred: true,
+        ..Rule::default()
+    };
+    let rule = choose(fourth::left_out(form, &extra, cases), usual, start, cases);
+    let mut effects = [0.0; fourth::ALL];
+    effects.copy_from_slice(&a);
+    let m = Fourth {
+        volatility: usual,
+        effects,
+        form: *form,
+        extra,
+        rule,
+    };
+    long_runs(&m, cases);
+}
+
+/// K5 of section 15.9.
+fn long_runs(m: &Fourth, cases: &[Case]) {
+    let end = fourth::long(m, cases, 25, 200);
+    let mut passed = true;
+    println!("\nK5, mean shares after 25 elections, and lowest and highest mean of a decade:");
+    for (i, [low, high]) in fourth::decades(cases).into_iter().enumerate() {
+        let fine = (low - 0.02..=high + 0.02).contains(&end[i]);
+        passed &= fine;
+        println!(
+            "  {}: {:.1}, {:.1} to {:.1}{}",
+            CAMPS[i],
+            100.0 * end[i],
+            100.0 * low,
+            100.0 * high,
+            if fine { "" } else { ", outside" }
+        );
+    }
+    println!("K5 long runs: {}", if passed { "PASSED" } else { "FAILED" });
+}
+
+/// The test of the fourth round.
+fn next(m: &Fourth, known: &[Case], cases: &[Case]) {
+    let new = |c: &Case| {
+        let same = |k: &Case| k.country == c.country && (k.year - c.year).abs() < 0.02;
+        !known.iter().any(same)
+    };
+    // Too few elections must not be spent: nothing about them is printed but their number.
+    let judged: Vec<Case> = cases
+        .iter()
+        .filter(|c| c.country != "AUT" && new(c))
+        .cloned()
+        .collect();
+    let values: usize = judged.iter().map(|c| panel::counted(c).count()).sum();
+    let found = (judged.len(), countries(&judged).len(), values);
+    if found.0 < LEAST.0 || found.1 < LEAST.1 || found.2 < LEAST.2 {
+        println!("NOT RUN: {found:?} elections, countries and values, needs {LEAST:?}");
+        return;
+    }
+    for (name, austria) in [
+        ("without Austria", false),
+        ("Austria (reported only)", true),
+    ] {
+        let mut mine = cases.to_vec();
+        mine.retain(|c| (c.country == "AUT") == austria);
+        println!("== Fourth round, elections not in the fitting set, {name}");
+        let one = |c: &Case| fourth::predict(&m.form, &m.extra, &m.effects, m.volatility, c);
+        let p = mine.iter().map(one).collect();
+        judge(p, m.volatility, &m.rule, rates(known), &mine, &new);
+    }
 }
 
 fn countries(cases: &[Case]) -> Vec<&str> {
@@ -115,10 +267,7 @@ fn left_out(start: &Rule, free: Free, usual: f64, cases: &[Case]) -> (Vec<Rule>,
     (rules, chances)
 }
 
-fn choose(m: &Frozen, cases: &[Case]) {
-    let usual = m.volatility;
-    let p = panel::left_out(&m.form, cases);
-    let start = Rule::default();
+fn choose(p: Vec<Shares>, usual: f64, start: Rule, cases: &[Case]) -> Rule {
     let plain = rates(cases);
     println!(
         "{} elections; plain chance to enter {:.4}, to vanish {:.4}",
@@ -215,7 +364,7 @@ fn choose(m: &Frozen, cases: &[Case]) {
                     };
                     let mine: Vec<Rule> =
                         rules.iter().zip(&grown).map(|(r, g)| of(r, *g)).collect();
-                    let (score, inside) = ranges(&mine, &p, &chances, cases, 0.0, DRAWS);
+                    let (score, inside) = ranges(&mine, &p, &chances, cases, &|_| true, DRAWS);
                     if found.as_ref().is_none_or(|f| score < f.0) {
                         found = Some((score, of(&start, g), inside));
                     }
@@ -233,6 +382,7 @@ fn choose(m: &Frozen, cases: &[Case]) {
     let all: Vec<&Case> = cases.iter().collect();
     let r = entry::fit(&r, free, usual, &all);
     print_rule(&r);
+    r
 }
 
 fn print_rule(r: &Rule) {
@@ -298,7 +448,7 @@ fn ranges(
     p: &[Shares],
     x: &[Chances],
     cases: &[Case],
-    from: f64,
+    pick: Pick,
     draws: usize,
 ) -> (f64, Inside) {
     let (mut score, mut n) = (0.0, 0.0);
@@ -316,7 +466,7 @@ fn ranges(
         ));
         first = next;
     }
-    for (k, c) in cases.iter().enumerate().filter(|(_, c)| c.year > from) {
+    for (k, c) in cases.iter().enumerate().filter(|(_, c)| pick(c)) {
         let all = entry::draws(&p[k], &x[k], &r[k], deviations[k], draws, 900 + k as u64);
         for (i, all) in all.iter().enumerate().take(SIX) {
             let [low, a, b, high] = [0.1, 0.25, 0.75, 0.9].map(|q| quantile(all, q));
@@ -338,20 +488,13 @@ fn ranges(
 }
 
 /// The criteria K1 to K4 on the cases after the year `from`; the earlier ones give the past errors.
-fn judge(m: &Frozen, r: &Rule, plain: [f64; 2], cases: &[Case], from: f64) {
-    let mine: Vec<usize> = (0..cases.len()).filter(|k| cases[*k].year > from).collect();
+fn judge(p: Vec<Shares>, usual: f64, r: &Rule, plain: [f64; 2], cases: &[Case], pick: Pick) {
+    let mine: Vec<usize> = (0..cases.len()).filter(|k| pick(&cases[*k])).collect();
     if mine.is_empty() {
         println!("no election: not judged");
         return;
     }
-    let p: Vec<Shares> = cases
-        .iter()
-        .map(|c| panel::predict(&m.form, &m.effects, m.volatility, c))
-        .collect();
-    let x: Vec<Chances> = cases
-        .iter()
-        .map(|c| entry::chances(r, m.volatility, c))
-        .collect();
+    let x: Vec<Chances> = cases.iter().map(|c| entry::chances(r, usual, c)).collect();
     let forecast: Vec<Shares> = p.iter().zip(&x).map(|(p, x)| r.forecast(p, x)).collect();
     let mean = |f: &dyn Fn(usize) -> Shares| {
         let sum: f64 = mine.iter().map(|k| panel::error(&f(*k), &cases[*k])).sum();
@@ -378,7 +521,7 @@ fn judge(m: &Frozen, r: &Rule, plain: [f64; 2], cases: &[Case], from: f64) {
         e[2]
     );
     let rules = vec![*r; cases.len()];
-    let (_, inside) = ranges(&rules, &p, &x, cases, from, TEST_DRAWS);
+    let (_, inside) = ranges(&rules, &p, &x, cases, pick, TEST_DRAWS);
     inside.print();
 
     // Number of entries and exits against the distribution that the chances give.

@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7).** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7). Eighth round (section 19, 2026-12-28): new data on free rides, fares and passes in the United States, France and Japan; free rides raise trips by about a third in the United States (passed) and far more in France (failed), the price of a pass fails for school passes; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -1448,3 +1448,302 @@ Built as proposed (`docs/modules/economy.md`, section 5e, "Tickets of the record
 **A second step, only if the owner wants a ticket the player can decide on:** state the effect openly as a rule of the game and not as a result (status "game design", as other rules without a proof), with the range from zero. That would change the goal of these rounds, realism before scoring, and I do not recommend it.
 
 **Data that only the owner can ask for** would reopen the question for passes: 17.10 names the offices. For the railway and the fares no request is known that would lower the scatter of the yearly record.
+
+## 19. Eighth round: powered tests on three open panels (2026-12-28)
+
+Ordered by the owner: work on the two failed models goes on. `data/logs/mobility/sealed` stays closed.
+
+### 19.1 Reservation of the test data (committed before any outcome of these tables is read and before any fit)
+
+Three open tables that no round has looked at. A program splits them by a hash of the unit's name and writes the outcomes of the test units to files without read permission; nothing of them is printed. Prices, fares and service are inputs and are visible for all.
+
+| Table | Terms | Unit, split | Outcome |
+|---|---|---|---|
+| U.S. National Transit Database, yearly time series 2.1, 2015 to 2025, fixed-route modes: fares, trips, vehicle miles by agency | public domain | state; two fifths develop, three fifths test. The agencies of the 38 events of rounds 6 and 7 never test | trips |
+| Cerema, *Enquête nationale sur les transports collectifs urbains*, 1995 to 2016, some 390 networks | Licence Ouverte 2.0 | network; two fifths develop | trips |
+| Japan, Ministry of Land, Infrastructure, Transport and Tourism, *Tetsudo tokei nenpo* (yearly railway statistics), fiscal years 2012 to 2024, 177 companies: trips, passenger-km and revenue by work pass, school pass and other tickets | government standard terms of use (compatible with CC BY 4.0) | company; the 33 companies that round 7 read and four tenths of the others develop | trips |
+
+Seen when this was written: the numbers of rows; which US agencies lost their fares and when; which French networks report no paid trip (that uses trips only to see whether the paid part is below 2 %); the size and the year of the price steps in Japan. Not blind: I expect from general knowledge that networks which became free in France (Châteauroux, Aubagne, Gap) gained many travellers, by half or more.
+
+### 19.2 Diagnosis of rounds 3 to 7
+
+**Power of the old criteria.** 20,000 draws of each test with the scatter of its own data (`old_power.py`): share that passes if the law is exactly true, and if it is wrong.
+
+| Criterion | True law | No effect | Law off by a factor of two |
+|---|---|---|---|
+| V7, R5 (rounds 3 to 5): 14 events, 11 signs, slope with interval | 7 % | 2 % | 4 to 8 % |
+| R5 (round 6): 57 events, 45 signs | 29 % (17.3 said 84 %) | 0 % | 1 to 47 % |
+| R5 (round 7): 45 events, 36 signs | 1 % | 0 % | 0 to 4 % |
+| (b) (round 5, had there been five cases) | 37 % | 11 % | 24 to 30 % |
+| (b) (round 7): nine cases, eight signs | 35 % | 1 % | 12 to 37 % |
+| (c): 0.7 points a year, two, three, five, eight countries | 17, 9, 4, 1 % | | |
+| H1 to H6 (round 4), change of the holders | 11 % | | 2 % |
+| H7: mean error at most a factor of 1.4 | 10 % | | |
+| (a): 80 % within half to twice (rounds 5, 6; paid passes of 7) | 41, 7, 39 % | | 15, 1, 22 % |
+| V1 to V3, each alone; all three | 92 %; 78 % | | |
+| R2: one window; all three windows | 64 %; 26 % | | |
+
+**No unseen test as a whole reached 80 % for a true law.** The reasons: signs of small steps count noise; a mean absolute error has the scatter of the record in it and does not shrink with more cases; a share of cases inside a fixed range asks whether single places are alike, not whether the law is right.
+
+| Model | Structure | Input | Target data | Power |
+|---|---|---|---|---|
+| **Holders, level of a ticket without a record** | price, reach and share of public transport do not explain why Vienna has 50 % and Portugal 1 % | the area and the quality of the service are missing | sales, holders and cards mixed; 28 spent cases scatter by a factor of 2.5 | low, but the scatter itself is the failure |
+| **Holders, response to a price** | one spread for rises (2.99) and another for cuts (0.60), which cannot both be a demand curve; no saturation by the share that already holds one | list prices | nine and three cases, each step smaller than the noise | too low |
+| **Travel** | the law speaks of the fare, but a ticket makes the next ride **free**; no test looked at rides that become free | mean of list prices for the fare paid | steps of 10 to 30 %, an effect of 1 to 5 %, noise of 5 % | too low |
+| **Railway baseline** | growth of a country also holds timetable, rivals, counting | | one country, one window: noise 0.77 points a year | cannot be passed |
+
+**What was missing** is therefore data in which the thing the game does really happens, many times: rides that become free, and passes whose price changes. The three tables of 19.1 hold some 90 such cases.
+
+**What cannot be tested with open data.** (1) The level of a paid ticket without a record: with a scatter of a factor of 2.5 between places no law of price and reach can hold a range of two. To tell a law that is right in the mean from one that is off by a factor of two, 14 tickets with counts would do (standard error 0.25 in the logarithm), but the *single* ticket of the player stays uncertain by that factor. (2) The baseline of the railway of one country within 0.7 points a year: one window of a perfect law misses by 0.77 on average. A mean error over countries can be told from one that is 0.7 points off with some 65 countries (scatter 2.2); there are 30.
+
+### 19.3 Protocol (written before any fit; only the scatter of development units without an event has been computed)
+
+**What the two models have to do in the game**, and nothing more: (1) move the number of holders when the player changes the price of a recorded ticket or ends it; (2) say how much more the holders travel. A ticket before its recorded start stays refused, whatever the tests give (17.7 had this rule), because of point (1) above.
+
+**Forms** (fitted to development data; the smallest error on units left out wins, a form with more constants must win by more than one standard error):
+
+| Part | Forms |
+|---|---|
+| Rides that become free, or cease to be: change of `ln trips` less `E` times the change of `ln service` | Z0: the formula of the game at a fare of zero, `-1.6 ln(1 - 0.2125) = 0.38`, half after two years (T4). Z1: the same with its size fitted. Z2: one constant without time |
+| Fare of an ordinary ride | T4 as frozen in round 7; T1: one constant without time, fitted |
+| Holders and the price | H0: frozen (spread 2.99 for rises, 0.60 for cuts). H1: `h = M L(u - b ln P)` with the logistic function `L`, so the elasticity is `-b (1 - h / M)`: price elasticity with saturation. H2: one elasticity, and `h` at most `M` |
+| Service | `E` = 0.525 as frozen, or fitted |
+
+Development data: development units of 19.1; for the holders also the eight cuts of 16.2, the Austrian price rises (11.5) and the passes of 16.8, 17.8 and 18.5; for the fares also the 102 spent events. Each source has the same weight.
+
+**Events, from inputs alone.**
+- *Free, United States:* an agency is "free" in a year whose fares for a vehicle mile are below a tenth of its median paid value and "paid" above three tenths. Both directions count. From the last year before to the last year of the same state up to three years after; 2020 and 2021 are never an end. Less the median of the agencies of the same kind of report and the same set that charged fares throughout. Out: service changed by more than a factor of two.
+- *Free, France:* a network free by its own statement (principle "free") or without a paid trip; from the last paid year to the third free year, or the nearest with a figure between one and five; less the median of all networks of the set in the same window.
+- *Japan:* price for a passenger-km by kind of ticket leaves the median of all companies by 5 % or more in one year and by less than 2.5 % in the years beside it; fiscal years 2013 to 2018 and 2023; trips of the year after against the year before, less the median of the companies without a step.
+
+**Estimator.** `theta`: Huber regression of record on prediction through zero, each event weighted by the scatter of its group among development units without an event. `theta` = 1 is a law that is exactly right. For Japan the same in elasticities. Heavy tails are the reason for Huber (standard deviation 0.27 against a robust 0.20 in the United States).
+
+**Criteria.** The wrong law of each line is one that a player would notice:
+
+| | Unseen test | Wrong by | Passed if |
+|---|---|---|---|
+| **F1** | rides free, United States | half the effect: the national ticket would bring 4 or 11 % more railway travel, not 7.5 % | `theta` between 0.75 and 1.25 |
+| **F2** | rides free, France | the whole effect | `theta` between 0.5 and 1.5 |
+| **F3** | ordinary fare, Japan | 0.3 in the elasticity: a fare 10 % higher moves 3 points more or fewer travellers | elasticity within 0.15 of the prediction |
+| **P1** | price of a pass, Japan, work and school together | 0.3 in the elasticity: a price 30 % higher moves a tenth of the holders more or fewer | elasticity within 0.15 of the prediction |
+| **B1** | service: `ln trips` on `ln service`, windows without an event of the test units of the United States and France | 0.2 in the elasticity | within 0.1 of `E` |
+| R1 to R4, R6 as amended; U1, U2 | known | | limits unchanged |
+
+**Power rule.** With the frozen predictions and the resampled residuals of development units each criterion is drawn 20,000 times. It counts only if a true law passes at least 80 % **and** the wrong laws named above fail at least 80 %. A criterion that misses this is reported as **open** and cannot be passed. Its limits are not moved.
+
+**Decision.** Travel passes with F1, F2, F3, B1 and the known tests; holders with P1 and U1, U2. Both pass: the coupling `passengers`, the national ticket and the state tickets go on, with the start before the record refused. One fails or is open: they stay off. The old criteria (a), (b), (c) and R5 are not met by this and stay failed; they are replaced because of 19.2, before any figure of the new tables was read.
+
+**Freeze.** Constants, predictions and power go into a commit; then the sealed outcomes are read once by the committed program. No criterion and no limit changes after this section.
+
+### 19.4 Amendment 1: events need a document (written after a look at development units only, before any sealed outcome is read)
+
+The rules of 19.3 find events in the accounts alone. The development units show that this mixes in artefacts, which would dilute the effect so that a true law fails: the French file calls Lyon and Arles free; small rural agencies in the United States move their fares into another account; in Japan a company that books pupils under another kind of ticket shows a "price" and a number of trips that move against each other by the same amount.
+
+- **An event counts only if a document says so**: rides free for everybody on all or nearly all lines (or charged again), with its month; in Japan the change of the list price of that kind of ticket in percent, which also replaces revenue over passenger-km as the price. Documented events that the accounts did not show are added. The documents are searched by assistants who are told to report no ridership.
+- **United States:** where the month is known, the years compared are the last full year before and the last year up to the third after the month; 2020 and 2021 are never an end. Rural reporters stay in.
+- **Japan:** consumer prices and the steps of the consumption tax are taken off by the comparison with companies without a step in the window (none of 4 % or more, documented or in the accounts). Steps count from 4 % real. A step in October or later belongs to the following fiscal year.
+- Everything else of 19.3 stays: split, estimator, criteria, power rule, decision.
+
+### 19.5 First fits, and amendment 2 (written before any sealed outcome is read)
+
+**Rides that become free: a clear signal, for the first time in eight rounds.** 20 documented events of the development set (19 American agencies and one group; free since 2014 to 2025): trips rose in 19 of 20 against the agencies that kept their fares.
+
+| Form | Error left out | |
+|---|---|---|
+| no effect | 2.47 | |
+| Z0, the formula of the game with the slow start of round 7 | 1.27 | twice too weak |
+| Z1, the same with its size fitted | 0.99 | |
+| **Z2, one constant** | **0.69** | `ln` +0.278 [0.24, 0.36], **+32 % trips** |
+
+Events measured after half a year show as much as those after three years: people react to a free ride at once. Places differ by about 9 points beyond the noise.
+
+**Price of a pass: who pays decides.** In the documented Japanese steps of the development companies school passes, which families pay, have an elasticity of -0.48 (12 steps); work passes, which employers pay for nearly everybody, -0.01 (16 steps). **Test (b) of round 7 used work passes only. It asked people who do not pay about the price.**
+
+| Form for holders | Error left out |
+|---|---|
+| **H0, frozen since round 5** | **0.467** |
+| H0 with the spread for cuts fitted again (0.75 instead of 0.60) | 0.462, not better by a standard error |
+| H1, elasticity with saturation, `b` 0.80 | 0.874 |
+| H2, one elasticity, 0.60 | 0.776 |
+
+H0 stays, unchanged. It was never fitted to the Japanese passes. That a cut moves more people than a rise, which 19.2 called a contradiction, holds there too.
+
+**Ordinary fares:** T4 1.70, T1 (elasticity -0.14) 1.72, no response 1.88: T4 stays. **Service:** 0.56 in the United States, 0.37 in France, mean 0.47; 0.525 stays, as it needs no constant.
+
+**Amendment 2.**
+1. P1 is decided by the passes that households pay, the school passes, because a ticket of the game is bought by households. Work passes are reported. The limit stays.
+2. Japan: the years compared are the fiscal year before and after the one that holds the step, in whatever month. (19.4 said it otherwise for steps from October on.) Fiscal year 2022 is added; its larger scatter enters the weight.
+3. An American agency of 19.1 that is spent and lies in a test state is left out, because its trips are sealed with the others.
+
+### 19.6 Amendment 3: more unseen cases, because two criteria had too little power (before any sealed outcome is read)
+
+The first power runs with the documented Japanese steps gave P1 78 % and F3 72 % for a true law, below the 80 % of the rule: both would have stayed open whatever the record says. The limits stay. The number of cases grows, with a rule that looks at inputs only:
+1. **Japan, steps in fiscal year 2024**, the last year of the statistics: compared with 2023; price change and prediction are those of the months in force, at least six. Isumi Railway is left out: the line has been closed since a derailment in October 2024. With this P1 has 14 steps and 84 % (law wrong by 0.3: at most 9 % pass).
+2. **F3 also takes documented changes of the basic single fare in the United States**: the 150 largest agencies of the monthly file that never had free rides and are not among the spent ones; changes of at least 8 % from 2003 to 2018 and from July 2022 on, found by a search that sees prices and dates only. Last full year before against first full year after, 2020 and 2021 never an end, no second change between, service corrected with `E`, against agencies of the same set without a known change. The change stands relative to agencies that kept their fare, so consumer prices cancel. The development agencies among them join the fit of the form (T4 or T1), again by the error left out, each source with the same weight.
+3. On the development set the frozen form T4 is too weak for ordinary fares in Japan (record -0.29, law -0.10). This is said here so that nobody has to look for it later.
+
+### 19.7 Amendment 4: P1 back to its first wording (before any sealed outcome is read)
+
+**A slip, corrected.** 19.3 ends with "no criterion and no limit changes after this section". Point 1 of amendment 2 broke that: it cut the work passes out of P1 **after** the development data had shown that the law misses them (+0.17 for both kinds together with the law as it was, against a limit of 0.15). A change that turns a failure into a pass, made with the failure in view, is not a criterion any more, whatever the reason for it.
+
+1. **P1 is again the test of 19.3: school and work passes together, limit 0.15.** Power 94 %, wrong laws pass in at most 4 %.
+2. The reason stays, and belongs in the **law**, where it can fail: a pass that the employer pays does not respond to its price. The frozen law predicts H0 for school passes and zero for work passes. On the development set the error falls from 2.08 to 1.95, and the difference from +0.17 to +0.09. This term was chosen on development data and P1 now tests it with the rest. The game sells tickets to households, so the term changes nothing there.
+3. **The school passes alone must pass as well**, with the same limit (power 83 %), so that the zero for the work passes cannot carry the test. This makes the protocol stricter than 19.3.
+4. The result will also be given for the law without the term, on the same 26 steps.
+5. Amendments 1 and 3 also changed how cases are found after 19.3. They were written with development data and power in view, without a figure of a test unit. For F3 the Japanese steps alone will be reported beside the joint result; alone they have 79 % power and stay open.
+
+### 19.8 Freeze: constants, predictions and power (no sealed outcome has been read)
+
+**The form of ordinary fares, now with 33 American fare changes of the development set:** T4 frozen 2.774, T1 left out 2.763 (difference 0.011, standard error 0.032): T4 stays.
+
+**Constants.** Rides that become free: `ln` trips +0.278, at once (Z2). Service `E` 0.525. Ordinary fares T4, `a` 0.216, half after two years. Holders H0: spread 2.99 above and 0.601 below the price before, `join` 0.427; zero for passes paid by employers. **One constant is new; four are the frozen ones of rounds 5 to 7.** Forms tried in this round: Z0, Z1, Z2; H0 (also with new spreads), H1, H2; T4, T1; the term for employers.
+
+**What the new constant does to the game.** The formula of the game gives a holder +0.38; with 0.278 the national ticket brings about seven tenths of the travel it brought: about +5.2 % of the railway instead of +7.5 %. That lies inside the bound of R4 (at most 8.0, sources 3 to 6 %).
+
+**Power,** 20,000 draws with the resampled residuals of development units:
+
+| | Cases | Prediction | A true law passes | Wrong laws pass | Counts |
+|---|---|---|---|---|---|
+| F1 | 21 events | +32 % trips | 87 % | half 5 %, one and a half 8 % | yes |
+| F2 | 5 events | +32 % trips | 85 % | none 6 %, twice 9 % | yes |
+| F3 | 29 steps: 14 Japan, 15 United States | below | 96 % | 0.3 off: 2 % | yes |
+| P1 | 26 steps of 14 companies | below | 94 % | 0.3 off: 4 % and 2 % | yes |
+| P1, school passes alone | 14 steps | below | 83 % | 0.3 off: 9 % and 7 % | yes |
+| B1 | windows without an event | 0.525 | above 99 % | 0.2 off: below 1 % | yes |
+
+The residuals are those of places without an event. A place with one may scatter more; F1 and F2 carry 9 points for that, the others nothing.
+
+**Predictions F1:** the same +0.278 for City of Albany 2019 to 2023; City of Milton-Freewater 2015 to 2019; Frederick County, Maryland 2019 to 2023; City of Raleigh 2019 to 2023; City of Raleigh 2023 to 2025 (paid again); City of Fayetteville 2019 to 2022; City of Fayetteville 2022 to 2025 (paid again); Athens-Clarke County Unified Government 2019 to 2023; City of Rome 2019 to 2023; City of Durham 2019 to 2023; Research Triangle Regional Public Transp 2019 to 2023; Research Triangle Regional Public Transp 2023 to 2025 (paid again); Detroit Transportation Corporation 2023 to 2025; Dunn County Transit Commission 2022 to 2025 (paid again); City of Albuquerque 2019 to 2024; City of Iowa City 2022 to 2025; City of Lawrence 2022 to 2025; City of Fort Collins 2019 to 2023; City of Tucson 2019 to 2023; City of Los Angeles 2019 to 2023; City of Los Angeles 2024 to 2025 (paid again). A return of the fares counts with the opposite sign.
+
+**Predictions F2:** the same for AUBAGNE 2008 to 2012; GAP 2004 to 2008; VITRE 2000 to 2004; CHATEAUDUN 2008 to 2012; CHATEAUROUX 2001 to 2004.
+
+**Predictions P1:**
+
+- 伊豆箱根鉄道 work 2023 price +25.0 %, prediction +0.0 %
+- 伊豆箱根鉄道 school 2023 price +14.3 %, prediction -2.7 %
+- 北大阪急行電鉄 work 2017 price +7.9 %, prediction +0.0 %
+- 北大阪急行電鉄 school 2017 price +5.5 %, prediction -1.3 %
+- 北越急行 work 2023 price +20.0 %, prediction +0.0 %
+- 北越急行 school 2023 price +10.0 %, prediction -1.9 %
+- 北陸鉄道 work 2023 price +11.0 %, prediction +0.0 %
+- 北陸鉄道 school 2023 price +11.0 %, prediction -2.3 %
+- 叡山電鉄 work 2023 price +5.4 %, prediction +0.0 %
+- 叡山電鉄 school 2023 price +5.3 %, prediction -1.4 %
+- 天竜浜名湖鉄道 work 2024 price +4.9 %, prediction +0.0 %
+- 天竜浜名湖鉄道 school 2024 price +2.5 %, prediction -0.2 %
+- 富士山麓電気鉄道 school 2017 price -19.3 %, prediction +33.2 %
+- 東葉高速鉄道 school 2014 price -22.2 %, prediction +17.2 %
+- 松浦鉄道 work 2024 price +9.0 %, prediction +0.0 %
+- 松浦鉄道 school 2024 price +9.0 %, prediction -0.7 %
+- 熊本市 work 2023 price +5.9 %, prediction +0.0 %
+- 熊本市 school 2023 price +5.9 %, prediction -2.3 %
+- 福井鉄道 work 2023 price +14.6 %, prediction +0.0 %
+- 福井鉄道 school 2023 price +13.5 %, prediction -2.6 %
+- 肥薩おれんじ鉄道 work 2024 price +20.8 %, prediction +0.0 %
+- 肥薩おれんじ鉄道 school 2024 price +21.8 %, prediction -1.0 %
+- 豊橋鉄道 work 2023 price +14.8 %, prediction +0.0 %
+- 豊橋鉄道 school 2023 price +14.8 %, prediction -2.8 %
+- 高松琴平電気鉄道 work 2023 price +13.6 %, prediction +0.0 %
+- 高松琴平電気鉄道 school 2023 price +7.2 %, prediction -1.3 %
+
+**Predictions F3:**
+
+- 伊予鉄道 other 2024 price +5.5 %, prediction -0.2 %
+- 伊豆箱根鉄道 other 2023 price +10.2 %, prediction -1.0 %
+- 北大阪急行電鉄 other 2017 price +12.3 %, prediction -1.2 %
+- 北越急行 other 2023 price +20.0 %, prediction -2.0 %
+- 北陸鉄道 other 2023 price +11.3 %, prediction -1.1 %
+- 叡山電鉄 other 2023 price +5.7 %, prediction -0.6 %
+- 天竜浜名湖鉄道 other 2024 price +4.9 %, prediction -0.1 %
+- 嵯峨野観光鉄道 other 2022 price +39.7 %, prediction -3.9 %
+- 松浦鉄道 other 2024 price +9.0 %, prediction -0.3 %
+- 熊本市 other 2023 price +5.9 %, prediction -0.6 %
+- 福井鉄道 other 2023 price +17.8 %, prediction -1.8 %
+- 肥薩おれんじ鉄道 other 2024 price +8.3 %, prediction -0.2 %
+- 豊橋鉄道 other 2023 price +14.8 %, prediction -1.5 %
+- 高松琴平電気鉄道 other 2023 price +14.4 %, prediction -1.4 %
+- Lane Transit District (2011, 2013, 1.0) fare +16.7 %, prediction -1.7 %
+- Centre Area Transportation Authority (2016, 2018, 0.9166666666667425) fare +14.3 %, prediction -1.3 %
+- Transit Authority of River City (2011, 2013, 1.0) fare +16.7 %, prediction -1.7 %
+- Gwinnett County Board of Commissioners (2011, 2012, 0.5) fare +25.0 %, prediction -1.4 %
+- City of Madison (2008, 2010, 1.25) fare +33.3 %, prediction -3.9 %
+- Suburban Mobility Authority for Regional (2008, 2010, 0.5833333333332575) fare +33.3 %, prediction -2.1 %
+- Interurban Transit Partnership (2014, 2016, 0.75) fare +16.7 %, prediction -1.3 %
+- Capital Area Transportation Authority (2007, 2009, 1.25) fare +25.0 %, prediction -3.0 %
+- City of El Paso (2010, 2011, 0.5) fare +20.0 %, prediction -1.1 %
+- Metropolitan Tulsa Transit Authority (2023, 2025, 1.0) fare +14.3 %, prediction -1.4 %
+- Golden Empire Transit District (2014, 2016, 0.9166666666667425) fare +20.0 %, prediction -1.9 %
+- City of Santa Monica (2009, 2011, 0.9166666666667425) fare +33.3 %, prediction -3.1 %
+- Gold Coast Transit District (2023, 2025, 1.0) fare +33.3 %, prediction -3.3 %
+- Regional Transportation Commission of So (2008, 2009, 0.5) fare +40.0 %, prediction -2.2 %
+- Regional Public Transportation Authority (2008, 2010, 1.0) fare +40.0 %, prediction -3.9 %
+
+Foothill Transit 2017 is left out: the fare with the card stayed.
+
+**For information, no criterion:** Deutschlandticket from 58 to 63 EUR in January 2026 (real +6.4 %): sales of January to March 2026 0.3 to 0.4 % below those of October to December 2025.
+
+**Development data, the same program:** F1 1.00, P1 +0.09, school passes +0.10, F3 -0.06 (Japan alone -0.18, which would fail; United States 0.00), B1 0.47. F3 can therefore hide a miss in Japan behind the United States; both will be shown.
+
+**Decision as in 19.3** with 19.7: F1, F2, F3, B1, P1 and the school passes alone must pass, then R1 to R4 and R6 in the game. Otherwise everything stays off.
+
+SHA-256 of the list of programs and inputs (`freeze.sha`): `bb14105a2a1d2a899acc189b11cd6dfb54d8ff2648b507ea3ebbb09f9c91ff0c`. Nothing in this section or before it changes from here on.
+
+### 19.9 Results (each sealed outcome read once, after the freeze in `356145af`)
+
+| | Cases | Record [90 % from the cases] | Limit | Result |
+|---|---|---|---|---|
+| **F1** rides free, United States | 21 events | `theta` 0.89 [0.44, 1.38], +28 % trips; gains in 15 of 21 | 0.75 to 1.25 | **passed** |
+| **F2** rides free, France | 4 events (Châteaudun has no usable figure) | `theta` **2.68** [1.06, 2.93]: Aubagne +116 %, Vitré +131 %, Châteauroux +109 %, Gap +3 % | 0.5 to 1.5 | **failed**, effect too small in the law |
+| **F3** ordinary fares | 29 steps | -0.22 against -0.09: -0.117 [-0.28, 0.04]. Japan alone -0.33 (outside), United States alone -0.05 | 0.15 | **passed** |
+| **P1** price of a pass, work and school | 26 steps | -0.10 against -0.10: +0.003 [-0.20, 0.18] | 0.15 | **passed** |
+| **P1, school passes alone** | 14 steps | -0.07 against -0.41: **+0.163** [-0.04, 0.79] | 0.15 | **failed** by 0.013 |
+| **B1** service | 1,413 windows | 0.442 (United States 0.51, France 0.37) against 0.525 | 0.10 | **passed** |
+
+**Verdict. Travel fails by F2, the holders by the school passes. `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off, and the default game is the one of main.** R1 to R4 and R6 were not run with the new constant, because nothing is switched on.
+
+**What the passes are worth.**
+- **P1 passes because two errors cancel.** School passes answer less than the law says, work passes more (-0.14 against 0). The rule of 19.7, that school passes must pass alone, was made for this. Without it, or with the law of before amendment 4 (+0.084), the holders would have passed. The rule was in the freeze, so it holds. One small railway (Fujisan, a school pass 19 % cheaper, no more pupils) decides it: without it the difference is 0.07, without Toyo Rapid it is 0.33.
+- **The power of 19.8 was too high for F1 and the school passes.** Places with an event scatter more than those without. From the scatter of the cases themselves a true law passes F1 in 66 % and the school passes in 55 %, not in 87 and 83 %. By the rule of 19.3 neither would have counted. F3 (87 %) and P1 (81 %) keep their power. The verdict does not depend on this: F2 misses by far more than its limit.
+- Some American events look like other changes in the same years (Rome, Georgia -67 %; Fayetteville +89 % in the years in which fares came back). They stay in; the documents were not searched for a reason afterwards.
+- The Deutschlandticket (information only): predicted -0.3 to -0.4 %, record **-2.7 %** (14.61 to 14.22 million tickets, October to December against January to March; the season is not removed, a year earlier it was -1.1 % with a larger price step). The law is probably too slow for a ticket that can be ended every month.
+
+**What this round did find.**
+1. **Free rides bring more travel.** 38 of 45 documented events in two countries show a gain, against 13 of 29 and 24 of 30 right signs for ordinary fare steps before. For rides that cost nothing to anybody the direction is therefore clear.
+2. **How much differs by place far more than a single number can carry:** about a quarter to a third in American cities, more than double in three of four small French towns. A possible reason, not tested here, is how few people used the bus before; a law would need the share of public transport before, which these tables do not hold for France.
+3. **None of this measures holders of a yearly pass.** They are people who chose to pay, and the rides of everybody are not theirs.
+
+**What would decide it** (sizes from the scatter now known): 40 free-ride events for F1 instead of 21; at least a dozen in Europe with the share of public transport before; 42 steps of school or private passes instead of 14. Better than all of these is a direct series: see the list in 19.10.
+
+**Spent now:** all test units of the American, French and Japanese tables, and the Deutschlandticket to March 2026. Another round on these tables would be a fit, not a test.
+
+### 19.10 Sources searched in this round
+
+| Source | Terms | Coverage | Use |
+|---|---|---|---|
+| U.S. National Transit Database, data.transportation.gov `npsm-38gk` and monthly file `8bui-9xvu` | public domain | 2002 to 2025 | used |
+| Cerema, urban transport survey, data.gouv.fr `64d634d0a44bad3832e40886` | Licence Ouverte 2.0 | 1995 to 2016 | used |
+| Japan, *Tetsudo tokei nenpo*, mlit.go.jp | government terms, compatible with CC BY 4.0 | 2012 to 2024 | used |
+| Fare documents of American agencies and Japanese railways, press | facts only (dates, prices) | 211 and 113 rows | used; many American rows rest on search excerpts |
+| Deutschlandticket: Bundestag 21/4498; ministry, interim report 2026 | facts only | May 2023 to March 2026, by month | information |
+| SBB, reporting.sbb.ch/de/verkehr | free with source | 2021 to 2025, no step of the price in it | not used |
+| SBB workbook with prices 2012 to 2025; data.sbb.ch; opendata.swiss | robots.txt forbids; 403 | | **refused** |
+| Vienna, open data: yearly passes; passengers | CC BY 4.0 | 2002 to 2023; to 2024 | price step spent (section 12) |
+| Vorarlberg annual reports; Salzburg table of passes | facts only | 2006 to 2023; 2018 to 2023 | spent; no price step |
+| VOR, OÖVV, Tyrol, Styria, Carinthia | | | no counts of passes before 2021 found |
+| Parliament: answers on the KlimaTicket | free use | | no further series by state and month |
+| ÖBB annual and half-year figures | personal, non-commercial use only | | **refused** |
+| Eurostat `rail_pa_quartal` | CC BY 4.0 | Austria 2004 to 2009 only | not usable |
+| Statistics Austria, passengers by rail | free with source | yearly | known |
+| INE Spain; KSH Hungary; ILR Luxembourg | CC BY 4.0 | travel, no counts of passes | not used |
+| INE Portugal | not verified | | no answer to robots.txt, not tried again |
+
+Refused on the way and not tried again: single pages of tokyu.co.jp, tetsudo-ch.com, core.ac.uk, apta.com, ripta.com, detroittransit.org, columbian.com, reviewjournal.com (403), lasvegassun.com (402).
+
+**What the owner would have to obtain,** in the order of its worth:
+1. **KlimaTicket holders by state and month, and trips or person-km of the same holders before and after they bought it** (BMIMI; One Mobility GmbH; the survey data behind infas 2024). This is the only item that measures the holders' own travel.
+2. **Austrian railway person-km by quarter or half-year for 2021 to 2026** (Statistics Austria holds it as confidential; Schienen-Control). It decides test U3.
+3. **Yearly passes by year, 2005 to 2021, with their prices,** from VOR, OÖVV, Salzburg, Tyrol, Styria and Carinthia: some ten to fifteen price steps in Austria itself.
+4. **ÖBB: permission for commercial use** of the published yearly and half-year figures.
+5. Deutschlandticket sales by month from April 2026 (ministry or VDV): one more year of a price step that is known to the day.
+6. SBB or Alliance SwissPass: GA and Halbtax with prices 2012 to 2025 (the workbook exists; robots.txt keeps a program out, a person can ask for it).
+7. An account for Destatis GENESIS (table 46181, passengers by quarter).

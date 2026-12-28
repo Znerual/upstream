@@ -7,6 +7,7 @@ Code: `sim/upstream-sim/src/hydropower.rs` (plants, residual flow, storage opera
 (plant symbols, Energy window, season-report briefs). Data: `regions/common/hydropower.toml`, `regions/common/energy.toml`,
 `regions/austria/hydropower.csv`, `hydropower_defaults.toml`, `hydropower_national.csv`, `energy_history.csv`; pipeline
 `pipeline/hydropower_candidates.py`, `econtrol_national.py`, `statistik_electricity.py`, `energy_history.py`.
+States and borders in the Energy window: `docs/modules/power.md`, section 7.
 Validation: `docs/validation/2026-11-24-16-hydropower-national-generation-1950-2023-against-e-control.md`.
 
 Units: m3/s, m, MW, MWh and GWh, Mt CO2, EUR at 2020 prices, days and seasons.

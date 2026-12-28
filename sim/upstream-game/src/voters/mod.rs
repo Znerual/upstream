@@ -11,6 +11,7 @@ mod coupling_tests;
 pub mod entry;
 pub mod fit;
 pub mod founding;
+pub mod fourth;
 pub mod lists;
 pub mod model;
 pub mod names;

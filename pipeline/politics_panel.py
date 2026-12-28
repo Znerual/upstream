@@ -13,9 +13,10 @@ test.csv     only with --release: all elections of the 37 countries from the CC0
 
 The file of ParlGov is a development copy of 2023-11-04 (provisional until the CC0 release can be downloaded). The folder of a release
 holds its views of elections, cabinets and parties as view_election.csv and so on, as .tab of Dataverse, as sheets of one .xlsx, or as
-tables of one .db.
+tables of one .db. --more names a folder with further rows in the same columns (election.csv, cabinet.csv, party.csv): the elections after
+the release that were collected from the national authorities (pipeline/politics_test, section 15.5).
 
-Usage: uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py [--raw DIR] [--release DIR]
+Usage: uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py [--raw DIR] [--release DIR [--more DIR]]
 """
 
 import argparse
@@ -163,20 +164,21 @@ def view(folder: pathlib.Path, name: str) -> list[dict]:
 class World:
     """Everything that the rows of the elections need."""
 
-    def __init__(self, raw: pathlib.Path, parlgov: pathlib.Path | None = None) -> None:
+    def __init__(self, raw: pathlib.Path, parlgov: pathlib.Path | None = None, more: pathlib.Path | None = None) -> None:
         self.raw = raw
-        parlgov = parlgov or raw / "parlgov"
-        self.family = {r["party_id"]: FAMILIES.get(r["family_name_short"]) for r in view(parlgov, "party")}
+        folders = [parlgov or raw / "parlgov", *([more] if more else [])]
+        views = {name: [r for f in folders for r in view(f, name)] for name in ("party", "election", "cabinet")}
+        self.family = {r["party_id"]: FAMILIES.get(r["family_name_short"]) for r in views["party"]}
         self.lists: dict = {}
         self.seats: dict = {}
-        for r in view(parlgov, "election"):
+        for r in views["election"]:
             if r["election_type"] == "parliament" and r["vote_share"] and r["election_date"] > "1945":
                 e = self.lists.setdefault(r["country_name_short"], {}).setdefault(r["election_date"], {})
                 e.setdefault(r["party_id"], float(r["vote_share"]))
                 s = self.seats.setdefault((r["country_name_short"], r["election_date"]), {})
                 s.setdefault(r["party_id"], float(r["seats"] or 0))
         self.cabinets: dict = {}
-        for r in view(parlgov, "cabinet"):
+        for r in views["cabinet"]:
             c = self.cabinets.setdefault(r["country_name_short"], {}).setdefault((r["start_date"], r["cabinet_id"]), [r["caretaker"], []])
             if r["cabinet_party"] == "1":
                 c[1].append((r["party_id"], r["prime_minister"] == "1", float(r["seats"] or 0)))
@@ -266,9 +268,9 @@ def yearly(series: dict, date: str) -> float | None:
     return w * series[y] + (1 - w) * series[y - 1] if y in series and y - 1 in series else None
 
 
-def test_set(raw: pathlib.Path, release: pathlib.Path) -> None:
+def test_set(raw: pathlib.Path, release: pathlib.Path, more: pathlib.Path | None = None) -> None:
     """All elections of the 37 countries by the release; the earlier ones give the past of the later ones."""
-    w = World(raw, release)
+    w = World(raw, release, more)
     countries = [*CHOICE, *HOLDOUT["A"], *HOLDOUT["B"], "AUT"]
     table = [r for c in countries for r in rows(w, c, "test", "2100")]
     write(raw / "panel/test.csv", table)
@@ -338,9 +340,10 @@ def main() -> None:
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--raw", type=pathlib.Path, default=ROOT / "data/politics")
     a.add_argument("--release", type=pathlib.Path, help="folder of the ParlGov release; writes test.csv only")
+    a.add_argument("--more", type=pathlib.Path, help="with --release: folder with the elections after the release")
     o = a.parse_args()
     if o.release:
-        test_set(o.raw, o.release)
+        test_set(o.raw, o.release, o.more)
         return
     out = o.raw / "panel"
     if not (out / "issues.csv").exists():
