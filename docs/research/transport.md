@@ -1799,7 +1799,7 @@ The test ran once on 2026-12-28 on the frozen scripts (checksums verified): 7,40
 
 ### What would decide it
 
-1. **Motorways: at least six more families of calls.** Everything else has now held on two unseen parts of the record. The titles of the 132 calls of 2023, and the 735 calls of 2017 to 2022, stand in the notices themselves on ted.europa.eu, not in the search interface. They are open, and no title or buyer of them was looked at. A test of W1 alone on them needs a protocol of its own, written first. That would be a decision of the owner: whether a part may pass its rules in two steps.
+1. **Motorways: at least six more families of calls.** Everything else has now held on two unseen parts of the record. The titles of the 132 calls of 2023, and the 735 calls of 2017 to 2022, stand in the notices themselves on ted.europa.eu, not in the search interface. They are open and were not looked at. Only calls whose award notice was not read in section 26 are unseen, and how many of them that leaves is not known. A test of W1 alone on them needs a protocol of its own, written first. That would be a decision of the owner: whether a part may pass its rules in two steps.
 2. **Railways: new records.** The core data to 2026 are now read in full, and no unseen part is left before 2027. A next protocol has to fix how frameworks over several years count in S3.
 3. **State roads:** the core data of the states on ogd.ankoe.at, by hand (robots.txt excludes robots).
 4. **Effect on traffic:** speeds or lost time at works, from ASFINAG and ÖBB. Not tested in any round.
