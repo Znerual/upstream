@@ -1260,3 +1260,51 @@ Austria is not in the fit of the baseline. The chosen form must keep R1 to R4 in
 **Before the freeze** the chance to pass is computed for each test under the assumption that the law is exactly true, with the scatter of the spent data. It changes no criterion.
 
 **Decision** (of the coordinator). All pass: the coupling and the recorded tickets go on, the laws of the player included. R5, (b), (c), R1 to R4 and R6 pass and only (a) fails: recorded tickets and changes of their price go on; a ticket where none was recorded is refused. R5 or (c) fails, or (b) fails or stays open: nothing goes on, and section 18 ends with a proposal for a version without an effect on travel. An open test is not a passed one.
+
+### 18.3 First fits on spent data: fares and railway (no reserved outcome has been read)
+
+**Fares, 57 events.** Error: squared, over the scatter of the group (cities 6 %, United States 6 %, railways 16 and 18 %), event left out.
+
+| Form | `a` | Local elasticity | Error left out | Slope |
+|---|---|---|---|---|
+| no response at all | | 0 | 1.039 | |
+| frozen, at once | 0.2125 | -0.34 | 1.531 | 0.54 |
+| T1 one constant | 0.056 [0.01, 0.10] | -0.09 | 0.997 | 2.00 |
+| T2 rises, cuts | 0.047, 0.256 | -0.07, -0.41 | 0.996 | 1.05 |
+| T3 railways, cities | 0.178, 0.041 | -0.28, -0.07 | 0.992 | 1.02 |
+| **T4 short and long run** | **0.216** [0.05, 0.36] | **-0.35 in the long run**, -0.06 to -0.10 within the first year | **0.980** | 1.44 |
+
+By the rule of 18.2 **T4 is taken**: one constant, smallest error. Rises and cuts, or railways and cities, need no constants of their own (differences 0.001 and 0.005, with a standard error of 0.06).
+- The long run is the law that was frozen (0.2125, fitted to nothing here): **what was wrong is the time it takes.** The game lets half of the rest happen in a year; T4 takes two years for the half. All events with small effects are measured after half a year to a year.
+- **The gain is small:** T4 explains 6 % of the variance, and T1, T2 and T3 do as well within the error. The choice of T4 rests on its simplicity.
+- **Against the reviews the first year is very weak.** Buses -0.4 in the short run, -0.56 in the medium and -1.0 in the long; metros -0.3 and -0.6; suburban railways -0.6 (Paulley et al. 2006 after Balcombe et al. 2004, 1 or 2 years as short). -0.2 to -0.5 in the first year and -0.6 to -0.9 after five to ten (Litman, 2004 with later updates). -0.59 in the short run for the United States (Holmgren 2007, as quoted by Litman). For rises -0.4 and -0.7, for cuts -0.3 and -0.6 in England (Dargay and Hanly, as quoted by Litman), so no large asymmetry there either. Wardman 2014 was found as an abstract only. The published values rest on fares per trip and many years of data; ours on list prices of single tickets and passes, on short windows, and on comparisons that may contain steps we do not know. All three pull towards zero.
+
+**No form of this law can improve the count of signs.** Every form predicts a fall after a rise and a gain after a cut; it always has 32 of the 57 signs right. The count of signs measures the scatter of travel against the size of the steps, and not the law. I had not seen this when I wrote the protocol. The criterion stays.
+
+**Railway, 68 windows of five years in 31 countries.** Mean absolute error in points a year, country left out.
+
+| Form | Constants | Error |
+|---|---|---|
+| people alone | | 2.65 |
+| **G0 frozen** | `E` 0.525, `B` 0.47 | **2.20** |
+| G1 fitted | 0.60, 0.59 | 2.33 |
+| G2 with a trend | 0.64, 0.37, +0.3 % a year | 2.49 |
+| G3 with the past miss | 0.48, 0.76, 0.30 | 2.34 |
+| G4 delayed income | 0.55, 0.26 | 2.35 |
+
+**G0 stays.** Why it misses:
+
+- **Not the supply measure and not the income:** with free constants the error does not fall. The miss is not a lasting property of a country either: its correlation with the miss of the five years before is 0.11.
+- **Not one direction:** the mean miss is -0.15 points a year, its scatter 2.9. In eastern Europe it is 3.2, elsewhere 1.5. In 20 of 68 windows the person-km jump by more than 10 % between two years, which none of the inputs explains (changes of the timetable, rival buses, closed lines, counting).
+- **The limit lies at the noise of the record.** A single year lies 2.7 % off the line of its neighbours. That alone makes an error of 0.77 points a year in a window of five years, even for a perfect law. 26 % of the windows lie within 0.7.
+- **Chance to pass (c)** with the scatter of the spent countries: 5 % with three countries, 1.4 % with five, 0.3 % with eight. The Austrian figures pass (R2: 0.60, 0.39 and 0.18), which is as good as the best foreign countries (Switzerland, Serbia, United Kingdom, Israel) and no proof that the law is general.
+
+**R1 to R4 with the slower response.** The game has one speed for all costs. I ran the known tests with both speeds for everything, which are the two ends; T4 changes ordinary fares only and lies between.
+
+| | Half in one year (frozen) | Half in two years | |
+|---|---|---|---|
+| R1 2025 against 2024 (record +0.9 %, 2 points) | +1.8 % | +2.1 % | passed |
+| R2 2004 to 2007, 2008 to 2015, 2015 to 2019 (+10.8, +16.8, +9.5 %) | +10.1, +13.2, +8.7 % | +8.8, +13.7, +8.6 % | passed (largest miss 0.65 points a year) |
+| R3 2019 to 2023, to 2024 (+8.9, +12.0 %) | +6.6, +12.6 % | +5.3, +11.2 % | passed |
+| R4 national ticket, settled | +7.5 % | +7.5 % | passed |
+| R6, T2a | +6.5 % | +5.3 % against +7.0 % settled, 1 point allowed: failed | so the speed of the ticket itself stays |
