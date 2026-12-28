@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested**), elections of the game by the model (16) and the player's party (17), **both built and off**. **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested**), elections of the game by the model (16) and the player's party (17). **On since 2026-12-28 by decision of the owner, not by a passed test** (section 21). **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` would stay off until a model passes; the owner has decided otherwise with the result in view, and the criteria are unchanged. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -686,7 +686,7 @@ eco and com still end above the record, within the allowance. Whether the KPÖ i
 4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel next | tee data/logs/voters-next-test.log`. It takes only the elections that are not in `test.csv` by country and date, and prints K1 to K4. With fewer than 20 elections, 15 countries or 80 values it prints only these numbers and stops, so nothing is spent.
 5. A pass allows the switch only after `coupling.rs` reads `voters_fourth.toml` and the campaigns are measured again.
 
-## 16. Elections of the game by the model (built 2026-12-27, off)
+## 16. Elections of the game by the model (built 2026-12-27, on since 2026-12-28 by decision, section 21)
 
 Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.
 
@@ -725,7 +725,7 @@ There is no open estimate for water policy in a national vote. The upper bound i
 
 | Decision | Reason |
 |---|---|
-| Off by default | the protocol of section 15 asks for the test first |
+| Off by default until 2026-12-28 | the protocol of section 15 asks for the test first; since then on by decision of the owner (section 21) |
 | The effect of water is far smaller than in today's draw | realism before scores: today approval alone decides whether the player stays |
 | A draw that moves more than 45 percent of the votes is drawn again | no election of the record moved more; the heavy tail of the fitted chance has no end |
 | The deviation stops growing in 2023 | the growth was fitted to 2023; carried on to 2100 it gives nonsense |
@@ -736,7 +736,7 @@ There is no open estimate for water policy in a national vote. The upper bound i
 
 ### 16.2 Limits
 
-- The model is not tested in this form (section 15.4), and a campaign to 2100 leaves every record.
+- The model failed one of the four criteria of its test (section 15.7), and a campaign to 2100 leaves every record.
 - Camps contain their offshoots, so a party of the game can stand for two lists of the record.
 - Small camps drift upwards in long runs: the communists reach 9 to 10 percent (median) in runs of a century from 1961, against 0.5 percent in reality. The cause is the form of the frozen chance (section 19).
 - The positions of one time stand for all years. The mayors by party are known from a search result only; the shares of the environmental group are set.
@@ -886,3 +886,20 @@ A disaster under another government (unrest, Day Zero, a long epidemic) does not
 `politics/office.rs` (who administers, portfolio, vote, campaign, change of office, fall of a government; state in `voters::coupling::State::office`, absent in older saves), `actions/government.rs` (refusal of orders, works of the government, view, texts, stories), rules `[campaign]`, `[motion]` and `[government]` in `regions/common/voters_coupling.toml`. All orders of the administration pass `Campaign::need_office`. Without `CountryState::elections` every function returns what held before. Shots 78 to 82 of `frontend/tools/design_shots.sh`.
 
 Limits: the government builds no river restoration, signs no new treaties and changes no enforcement; its works do not differ between parties except by the weight of the rivers; the petition of the people has no threshold of signatures; a government falls by a disaster only, or by the rules for coalitions of the player.
+
+## 21. The switch is on by decision of the owner (2026-12-28)
+
+**The test result is unchanged: not passed.** On 25 elections of 20 countries that no table of the project had contained, the model frozen at `4ce32ecd` missed K1 (error 0.9709 of the better naive rule, at most 0.97 allowed, so by 0.0009) and passed K2 (81.5 percent of the results in the 80 percent range), K3 (3 entries, 3.5 expected) and K4 (6 exits, 3.6 expected). See section 15.7.
+
+**The owner decided on 2026-12-28 to switch the coupling on all the same**: for play the ranges, the entries and the exits matter, and those held. It is a decision with the failed criterion in view and no reading of the test as a pass. The criteria were not changed.
+
+| Question | Answer |
+|---|---|
+| Which model holds the elections of the game | the one that was tested: `voters_panel.toml` and `voters_entry.toml` as frozen at `4ce32ecd` |
+| What of the fourth round (section 15.10) | `voters_fourth.toml` is untested and still read by no part of the game. K1 to K5 stay its bar, 0.97 included |
+| What the player reads | the window Politics says that the ranges held on 25 unseen elections and that the forecast was not better than a simple rule by the margin asked for |
+| Which runs | new campaigns and scenarios with elections. "Simple elections", the sandbox, free play and `UPSTREAM_DEV_KEEP_OFFICE` work as before |
+| A save of a run begun with the coupling off | keeps the single draw and the camps without real names to its end, whatever the switch says now. The save decides (`CountryState::elections` is absent), not the table |
+| A save of a run begun with it on | goes on with the model, also if the switch is off later |
+
+**Known limits that the decision accepts.** The forecast knows little more than the last result. Small camps drift upwards in long campaigns (section 19). A new party of a family that already stands cannot be told from it: the camp holds both, so a change like that of Hungary in 2026, where a new party beat the governing one of its own family, cannot happen in the game except through the party of the player.
