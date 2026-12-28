@@ -44,8 +44,14 @@ fn elections_of_real_parties_need_the_switch_and_camps() {
     c.set_run_state(RunState::new(RunSetup::default()));
     c.begin_politics();
     c.begin_elections().unwrap();
-    let v = c.cfg.voters.as_ref().unwrap();
-    assert_eq!(c.state.elections.is_some(), v.country.coupling.elections);
+    assert!(c.elections().is_some(), "on in the tables of Austria");
+
+    let (mut c, _) = campaign();
+    c.cfg.voters.as_mut().unwrap().country.coupling.elections = false;
+    c.set_run_state(RunState::new(RunSetup::default()));
+    c.begin_politics();
+    c.begin_elections().unwrap();
+    assert!(c.elections().is_none());
 
     let (mut c, _) = campaign();
     c.cfg.voters.as_mut().unwrap().country.coupling.elections = true;

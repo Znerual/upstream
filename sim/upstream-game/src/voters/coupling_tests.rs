@@ -76,8 +76,11 @@ fn choice(k: usize) -> Choice {
 
 /// Off by default, and a campaign without the state keeps the draw whatever the switch says.
 #[test]
-fn the_switch_is_off_and_a_state_without_the_field_keeps_the_draw() {
-    let (off, on) = (test_config(), config());
+fn a_state_without_the_field_keeps_the_draw_whatever_the_switch_says() {
+    // On in the tables of Austria by decision of the owner (section 21).
+    assert!(coupling::offered(&test_config()));
+    let (mut off, on) = (test_config(), config());
+    off.voters.as_mut().unwrap().country.coupling.elections = false;
     assert!(!coupling::offered(&off) && coupling::offered(&on));
     let mut st = CountryState::new(&off, 5);
     politics::start(&off, &mut st, 5);
@@ -401,6 +404,59 @@ fn the_president_is_elected_in_two_rounds() {
 }
 
 /// A person is named for the years of the record and up to the next regular election after it.
+/// Section 14: no term that the game invents, and none after the end of the record, carries the name of a real person.
+#[test]
+fn a_president_has_a_name_only_for_a_term_of_the_record() {
+    let cfg = config();
+    let v = cfg.voters.as_ref().unwrap();
+    let (mut named, mut nameless) = (0, 0);
+    for seed in 0..40 {
+        let mut st = campaign(&cfg, 1950, 50.0, seed, &Choice::Government);
+        elections(&cfg, &mut st, 24, 50.0);
+        for h in &st.elections.as_ref().unwrap().presidents {
+            let year = h.at.div_euclid(4);
+            let Some(name) = &h.name else {
+                nameless += 1;
+                continue;
+            };
+            named += 1;
+            assert!(year <= 2022);
+            let mut of = v
+                .candidates
+                .iter()
+                .filter(|c| c.year == year)
+                .collect::<Vec<_>>();
+            of.sort_by(|a, b| {
+                (b.second, b.first)
+                    .partial_cmp(&(a.second, a.first))
+                    .unwrap()
+            });
+            assert_eq!(&of[0].name, name, "{year}");
+        }
+    }
+    assert!(named > 0 && nameless > 0);
+}
+
+/// The causes of a result add up to the change of every list, also with a new party and with a campaign out of office.
+#[test]
+fn the_causes_add_up_to_the_result() {
+    let cfg = config();
+    for k in 0..4 {
+        let mut st = campaign(&cfg, 1995, 70.0, k, &choice(k as usize));
+        elections(&cfg, &mut st, 4, 70.0);
+        let s = st.elections.as_ref().unwrap();
+        for h in s.held.iter().filter(|h| h.area == 0) {
+            assert_eq!(h.causes.len(), coupling::CAUSES);
+            for i in 0..coupling::LISTS {
+                let sum: f64 = h.causes.iter().map(|c| c[i]).sum();
+                assert!((sum - (h.result[i] - h.before[i])).abs() < 1e-12);
+            }
+            assert!((100.0 * h.causes[4][s.party] - h.water).abs() < 1e-9);
+        }
+        assert!(s.held.iter().any(|h| h.area > 0 && h.causes.is_empty()));
+    }
+}
+
 #[test]
 fn persons_are_those_of_the_record() {
     let cfg = config();
