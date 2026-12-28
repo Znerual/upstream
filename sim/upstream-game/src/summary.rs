@@ -7,7 +7,7 @@
 use crate::data::PerSector;
 use crate::economy2::transport::closures::Triggers;
 use upstream_sim::quality::health::Outcome;
-use upstream_sim::water_use::allocate::{Allocation, Sector, ShortageReason};
+use upstream_sim::water_use::allocate::{Allocation, ClaimResult, Sector, ShortageReason};
 
 /// Kind of a shortage reason (the payload of `ShortageReason` dropped).
 #[derive(
@@ -710,7 +710,7 @@ pub struct SummaryBuilder {
     cholera_cases: f64,
     cholera_deaths: f64,
     /// Water by unit, only after [`SummaryBuilder::keep_units`].
-    units: Option<std::collections::BTreeMap<usize, (PerSector, PerSector)>>,
+    units: Option<Vec<Option<(PerSector, PerSector)>>>,
 }
 
 impl SummaryBuilder {
@@ -725,13 +725,26 @@ impl SummaryBuilder {
 
     /// Add one allocation (a day, or `days` identical days).
     pub fn add_allocation(&mut self, a: &Allocation, roles: &NodeRoles, days: f64) {
-        for c in &a.claims {
+        self.add_claims(&a.claims, roles, days);
+    }
+
+    /// [`SummaryBuilder::add_allocation`] with some of the claims of an allocation.
+    pub fn add_claims<'a>(
+        &mut self,
+        claims: impl IntoIterator<Item = &'a ClaimResult>,
+        roles: &NodeRoles,
+        days: f64,
+    ) {
+        for c in claims {
             let req = c.requested_m3d * days;
             let del = c.delivered_m3d * days;
             self.requested[c.sector as usize] += req;
             self.delivered[c.sector as usize] += del;
             if let Some(units) = self.units.as_mut() {
-                let u = units.entry(c.node).or_default();
+                if units.len() <= c.node {
+                    units.resize_with(c.node + 1, || None);
+                }
+                let u = units[c.node].get_or_insert_default();
                 u.0[c.sector as usize] += req;
                 u.1[c.sector as usize] += del;
             }
@@ -844,6 +857,8 @@ impl SummaryBuilder {
                 .units
                 .unwrap_or_default()
                 .into_iter()
+                .enumerate()
+                .filter_map(|(unit, water)| Some((unit, water?)))
                 .map(|(unit, (requested_m3, delivered_m3))| UnitWater {
                     unit,
                     requested_m3,
@@ -857,7 +872,6 @@ impl SummaryBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use upstream_sim::water_use::allocate::ClaimResult;
 
     /// A producer needs the water of the town and its own; without works nothing changes.
     #[test]

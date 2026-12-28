@@ -48,7 +48,6 @@
 //!   [`LocalKnowledge`] is the minimal implementation; implement the trait for the views
 //!   crate's state and pass it to [`Campaign::set_knowledge`].
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -80,7 +79,7 @@ use upstream_sim::{
         stations::Location,
     },
     quality::supply::{NodeSeason, PublicHealth},
-    water_use::allocate::{Allocation, Law},
+    water_use::allocate::Law,
 };
 
 use crate::calendar::Season;
@@ -1495,24 +1494,6 @@ impl Campaign {
         rows.iter()
             .enumerate()
             .filter(|(u, _)| self.owners.is_own(*u))
-    }
-
-    /// The daily allocations of a season with only the claims of the player's nodes (one node
-    /// per unit); the input of the national figures. Unchanged without foreign units.
-    fn own_allocations<'a>(&self, allocations: &'a [Allocation]) -> Cow<'a, [Allocation]> {
-        if !self.owners.has_foreign() {
-            return Cow::Borrowed(allocations);
-        }
-        Cow::Owned(
-            allocations
-                .iter()
-                .map(|a| {
-                    let mut a = a.clone();
-                    a.claims.retain(|c| self.owners.is_own(c.node));
-                    a
-                })
-                .collect(),
-        )
     }
 
     // ----- infrastructure ----------------------------------------------------------------
@@ -3087,14 +3068,9 @@ impl Campaign {
                 ));
         }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
-        let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
-        if self.owners.has_foreign() && !self.trial {
-            supply.sectors = SupplyReport::from_allocations(
-                &self.own_allocations(&report.allocations),
-                &self.model,
-            )
-            .sectors;
-        }
+        let supply = SupplyReport::with_own(&report.allocations, &self.model, |node| {
+            self.trial || self.owners.is_own(node)
+        });
         let nodes = game.basin_mut().season_report();
         self.scape.nodes.clone_from(&nodes);
         if let Some(l) = game.landscape.as_mut() {
@@ -3393,13 +3369,13 @@ impl Campaign {
     ) -> (SeasonSummary, f64) {
         // National figures: only the player's units (foreign units are simulated, not governed).
         let mut b = SummaryBuilder::new();
-        let own = self.own_allocations(&report.allocations);
         // Water by unit for the losses of the economic model.
         if upstream_game::economy2::model(&self.cfg).is_some() {
             b.keep_units();
         }
-        for a in own.iter() {
-            b.add_allocation(a, &self.roles, 1.0);
+        for a in &report.allocations {
+            let own = a.claims.iter().filter(|c| self.owners.is_own(c.node));
+            b.add_claims(own, &self.roles, 1.0);
         }
         let people: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();
         let connected: f64 = self
