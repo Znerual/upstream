@@ -217,6 +217,14 @@ handful of operations per unit and season, no new state.
 - **Second mode, decides nothing**: the same with the return periods corrected at the gauges. It separates the damage step
   from the hydrology.
 
+### 8.5 Freeze
+
+kappa 0.09192, S_years 270.4, sigma 0.6469, w_eur_per_inhabitant 720.1, ramp1950 0.3707, S0_years 28.39, b 1.316. Fit events, model / record: gauge-corrected
+275 / 333, 3,610 / 4,020, 685 / 777, 180 / 170, 1,264 / 985; simulated peaks 312, 7,515, 299, 650, 1,179. Mean 1950 to 2023
+over the seasons 269 MEUR a year (Rechnungshof: 240 to 285; not fitted), power law 187. SHA-256 (first 16 digits) of the scripts and
+inputs in `data/logs/flood-damage-1/`:
+`SEALED.csv` 023fc524e9ac81fa, `SEALED-hanze-austria-v3.1.csv` 93a5cf912cb56399, `record.py` e83ef3d74e45cce3, `core.py` b073cb13232fbcdd, `model.py` 97e4527dc11f8ef7, `gaug_lib.py` 2db97a4162ef7edd, `fit.py` 95370689c5937a51, `torr.py` cdf1c91481df95a1, `test.py` dec1e62410004433, `frozen.json` 22a7f81985cdd16d, `peaks/daily.f32` f9c89ed6afabd501, `protkm.npy` f0346e11f935333f, `zones_unit.npz` bd226634d3c64d64, `donor.npy` c158f3085d4dbdd3.
+
 ## Sources
 
 - Dottori, F., Alfieri, L., Bianchi, A., Skoien, J., Salamon, P. (2022): A new dataset of river flood hazard maps for
