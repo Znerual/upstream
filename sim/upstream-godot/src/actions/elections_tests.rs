@@ -40,28 +40,32 @@ fn english(c: &Campaign, text: &str) -> Vec<(String, String)> {
 
 #[test]
 fn elections_of_real_parties_need_the_switch_and_camps() {
-    let (mut c, _) = campaign();
-    c.set_run_state(RunState::new(RunSetup::default()));
-    c.begin_politics();
-    c.begin_elections().unwrap();
-    assert!(c.elections().is_some(), "on in the tables of Austria");
-
-    let (mut c, _) = campaign();
-    c.cfg.voters.as_mut().unwrap().country.coupling.elections = false;
-    c.set_run_state(RunState::new(RunSetup::default()));
-    c.begin_politics();
-    c.begin_elections().unwrap();
-    assert!(c.elections().is_none());
-
-    let (mut c, _) = campaign();
-    c.cfg.voters.as_mut().unwrap().country.coupling.elections = true;
-    c.set_run_state(RunState::new(RunSetup {
-        simple_elections: true,
+    let held = |switch: Option<bool>, setup: RunSetup| {
+        let (mut c, _) = campaign();
+        if let Some(on) = switch {
+            c.cfg.voters.as_mut().unwrap().country.coupling.elections = on;
+        }
+        c.set_run_state(RunState::new(setup));
+        c.begin_politics();
+        c.begin_elections().unwrap();
+        (c.state.politics.enabled, c.elections().is_some())
+    };
+    let setup = || RunSetup {
+        end_year: 2007,
         ..RunSetup::default()
-    }));
-    c.begin_politics();
-    c.begin_elections().unwrap();
-    assert!(c.elections().is_none(), "simple elections keep one draw");
+    };
+    let simple = RunSetup {
+        simple_elections: true,
+        ..setup()
+    };
+    assert_eq!(held(None, setup()), (true, true), "on in the tables");
+    assert_eq!(held(Some(false), setup()), (true, false), "camps, one draw");
+    assert_eq!(held(Some(true), simple), (false, false), "simple elections");
+    assert_eq!(
+        held(Some(true), RunSetup::default()),
+        (false, false),
+        "free play"
+    );
 
     let (mut c, _) = run(Choice::Government);
     assert!(c.elections().is_some());
