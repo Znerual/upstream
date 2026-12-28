@@ -32,7 +32,8 @@
 //!   of its rain `--hourly-seed N`, default the game's; the units' centroids place them in the
 //!   storm field of the table), and
 //!   `--peaks-out CSV` then writes the annual flood peaks at the gauges (`country_peaks.rs`).
-//!   `--unit-flow-out CSV` writes the mean water balance of every unit (`unit_flow.rs`).
+//!   `--unit-flow-out CSV` writes the mean water balance of every unit (`unit_flow.rs`),
+//!   `--unit-days-out DIR` the daily rain, melt, runoff and outflow of every unit (`unit_days.rs`).
 //! - `calibrate <units_dir> --zone <name> --cal-gauges <hzb,...> --params <start file> --out <dir>
 //!   [--calibrate N] [--seed S] [--bounds name=lo:hi,...]` and the options of `run`: a parameter
 //!   zone calibrated inside the country model (`country_zone.rs`).
