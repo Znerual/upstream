@@ -526,3 +526,52 @@ With it, criterion 38 fails (0.04 % of the state, bound 2.1 to 8.6), 39 passes (
 **Result of the second form** (one run). Reserve 12.5, still far above a size that anybody plans; it stands for all that the model has not (second sources, tanks, thrift, a summer peak of the demand). 38 fails (0.04 % of the state), 39 fails (rank correlation 0.73, but 2016 is the largest year and not 2003), 40 passes (5.8).
 No third form. The two records contradict each other in this model: 6.6 % of the suppliers of Upper Austria in 2018, but about 40 % of the people on small supplies of Lower Austria in 2015. One number for the size cannot give both.
 The part stays in the game, because it puts the shortage in the right years and places of the country (rank correlation) and at the size of the one survey; it says nothing about how many are short in Lower Austria.
+
+## 16. Result of the fourth round
+
+Passive campaign from 2002, seed 1, with the repairs of section 15 and the second form of the small supplies. Nitrate from a campaign from 1961. Groundwater levels against the same 247 wells as before.
+
+| No. | Criterion | Bound | Round 3 | Round 4 | |
+|---|---|---|---:|---:|---|
+| 1 | Mean 2002 to 2023, million m3 | 46 to 104 | 56.0 | 55.0 | passes |
+| 2 | 2022 | 36 to 82 | 71.8 | 77.9 | passes |
+| 3 | Marchfeld, mean | 14 to 39 | 25.9 | 28.9 | passes |
+| 4 | Seewinkel, Parndorfer Platte, Heideboden, 2022 | 8 to 18 | 14.2 | 15.7 | passes |
+| 5 | Weinviertel, mean | 1.7 to 6.8 | 3.4 | 3.3 | passes |
+| 6 | Unserved in summer | 10 %, drought years 20 % | 0.3 % | 0.3 % | passes |
+| 7 | The same in three regions | 15 % | 0, 0, 0.1 % | 0, 0, 0 | passes |
+| 8 | Error of the yearly groundwater level, m, Marchfeld, Seewinkel, Weinviertel | 0.346, 0.287, 0.438 | 0.246, 0.210, 0.336 | 0.261, 0.219, 0.338 | passes |
+| 9 | Nitrate, log ratio, halves 0 and 1 | at most +0.01 | 0.46, 0.41 | 0.46, 0.40 | passes |
+| 10 | 2022 over 2010 | 2.0 to 4.5 | 2.36 | 2.74 | passes |
+| 11 | 2010, million m3 | 9 to 36 | 30.4 | 28.4 | passes |
+| 12 | Marchfeld, largest over smallest year | 3.1 to 6.9 | 1.89 | 2.33 | **fails** |
+| 13 | Gänserndorf outside the body Marchfeld | at most 15 % | 5 % | 9 % | passes |
+| 14 | Share of wells, 2022 | 70 to 95 % | 92 % | 92 % | passes |
+| 15 | Household water not delivered | 1 %, other years 0.2 % | 0 | at most 0.09 %, 0.03 % | passes |
+| 16 | People of Lower Austria short of water, summer 2015 | 1 to 9 % | 0 | @16@ | **fails** |
+| 17 | Correlation of the yearly level, Marchfeld, Seewinkel, Weinviertel | at least 0.53, 0.67, 0.59 | 0.60, 0.68, 0.62 | 0.58, 0.68, 0.62 | passes |
+| 18 | Standard deviation, model over wells | 0.5 to 2 | 1.4, 1.2, 1.9 | 1.5, 1.2, 1.9 | passes |
+| 19 | Seewinkel restricted, 1 September 2022 | 11 to 44 % | 76 % | 59 % | **fails** |
+| 20 | The same in 2018, 2019, 2020 | at most 5 % | 4, 1, 21 % | 0, 0, 15 % | **fails** (2020) |
+| 21 | Area with the programme, ha | at most 155,084 | 117,979 | @21@ | @21p@ |
+| 22 | Quota: irrigation of the first summer | -10 to -65 % | -43 % | @22@ | @22p@ |
+| 23 | Play time of a season | at most +5 % | +2.0 % | @23@ | @23p@ |
+| 24 | Irrigated area 2010, 2013, 2016, 2022, thousand ha | 18 to 40, 35 to 78, 25 to 57, 45 to 102 | 33.3, 50.7, 42.0, 53.8 | 30.2, 55.7, 34.0, 62.2 | passes; 2013 and 2016 are the fit |
+| 25 | The same, mean of 2020 and 2021 | 42 to 94 | 48.3 | 47.2 | passes |
+| 26 | Area 2022 over 2010 | 1.7 to 3.8 | 1.62 | 2.06 | passes |
+| 27 | Order 2010, 2016, 2013, 2022 | as recorded | as recorded | as recorded | passes |
+| 28 | Depth on the irrigated area, mm, 2010 and 2022 | 45 to 102, 53 to 120 | 91, 133 | 94, 125 | **fails** (2022) |
+| 29 | Crops of the irrigated area 2022: maize, vegetables, cereals, potatoes, beet, % | within 2 of 21, 18.7, 17, 7.6, 6 | 29.6, 17.2, 11.4, 8.9, 7.9 | 28.2, 18.2, 13.7, 9.3, 8.0 (offline) | passes |
+| 30 | Seewinkel closed, fourth quarter of 2022 | 15 to 58 % | 82 % | 67 % | **fails** |
+| 31 | The same, 2019, 2021, fourth quarter of 2023 | at most 5 % | 1, 0, 1 % | 0, 0, 0 | passes |
+| 32 | Sub-regions closed September 2022 to June 2023: recorded, others | at least 4 of 6, at most 4 of 12 | 4 of 6, 11 of 12 | 4 of 6, 10 of 12 | **fails** |
+| 33 | Nitrate, mg/l NO3: Seewinkel, Heideboden, Parndorfer Platte | 22 to 50, 14 to 32, 61 to 137 | 85, 74, 70 | 64, 74, 67 | **fails** (two of three) |
+| 34 | Rivers in the public supply | at most 2 % | 0.001 % | 0.000 % | passes |
+| 35 | People short in dry summers over wet summers | at least 1.5, at least 0.1 % in dry ones | nobody | 5.9, 0.56 % | passes |
+| 36 | Irrigated area 2022 over 2016: Burgenland, Lower Austria | 1.0 to 2.3, 1.3 to 2.8 | not measured | 2.12, 1.66 | passes |
+| 37 | Marchfeld per hectare with equipment: smallest, largest year | 2008 or 2010; 2003, 2015 or 2017 | 2008, flat top | 2010, 2012 | **fails** |
+| 38 | People on small supplies of Lower Austria who lack water in 2015 | 2.1 to 8.6 % of the state | no model | 0.04 % | **fails** |
+| 39 | Upper Austria, small supplies against the trips: rank correlation; largest year | at least 0.5; 2003 | no model | 0.73; 2016 | **fails** (year) |
+| 40 | The same, dry over wet years | 1.9 to 7.7 | no model | 5.8 | passes |
+| 41 | Nitrate of the Seewinkel, 2007 to 2011 and 2011 to 2015, mg/l | 24 to 54, 25 to 56 | not measured | 65, 64 | **fails** |
+| 42 | Largest memory of `export_well_limits` on the 5 km map | at most 6 GB | 7.2 | @42@ | @42p@ |

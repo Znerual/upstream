@@ -208,9 +208,9 @@ never irrigates its equipped land. Austria has -0.06, fitted to the mean irrigat
 **Winter.** With `[model] winter_carry_over` the irrigated fields lie bare between two seasons and lose water as FAO-56 chapter 11 has it (`Field::carry_over`). What the winter does not refill lies in the deep layers and meets the roots as
 they grow down; percolation refills it first. The rainfed fields still start full.
 
-**Small supplies** (`small_supply.rs`, `[supply.small]`). The people on house wells and springs of hamlets do not draw on the works of the town. Each unit has one shallow linear store fed by the recharge of its soils, with the half-life of the
-base flow of its rock. It is an index of the yield and holds no water of the balance. The supplies are built for the usual lowest yield of a year (`supply/small_reference.csv`, median of 1971 to 1997 from the campaign of `export_well_limits`) plus a
-reserve that is exponentially distributed over them; the mean reserve is fitted to one survey. At a lower yield a part of them runs short (`small_supply::shortage`). The water comes from the aquifer cell of the unit, before the town and the farms.
+**Small supplies** (`small_supply.rs`, `[supply.small]`). The people on house wells and springs of hamlets do not draw on the works of the town. Each unit has one shallow linear store fed by the recharge of its soils, with a half-life by
+rock (90 days, 185 in crystalline rock and gravels; the 13 to 33 days of whole small catchments gave no usable fit). It is an index of the yield and holds no water of the balance. The supplies are built for the usual lowest yield of a year (`supply/small_reference.csv`, median of 1971 to 1997 from the campaign of `export_well_limits`) plus a
+reserve that is exponentially distributed over them; the mean reserve (12.5 times the usual lowest yield) is fitted to one survey, Upper Austria in 2018, and is an effective number. At a lower yield a part of them runs short (`small_supply::shortage`). The water comes from the aquifer cell of the unit, before the town and the farms.
 `regions/austria/small_supplies.csv` gives the share of people by area about 2018; it moves with the connection rate of the demand table. Links tell the two kinds of households apart by the bit `OWN_SUPPLY`.
 
 **Own wells.** In the game the irrigation is claim 3 of a unit. It is no claim on the public network, so it bears no pipe loss. The farms have wells of their own:
