@@ -327,7 +327,7 @@ def verdict(name: str, text: str, met: bool) -> bool:
     return met
 
 
-def test(work: pathlib.Path) -> None:
+def unseen_test(work: pathlib.Path) -> None:
     constants = json.loads(CONSTANTS.read_text(encoding="utf-8"))
     for (name, water, driver), rule in zip(parts(work, "sealed"), ("A", "B"), strict=True):
         law, cases = constants[name], changes(water, driver, *RULES[name])
@@ -363,7 +363,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "test" and not args.open_the_seal:
         raise SystemExit("the test runs once: add --open-the-seal")
-    {"fetch": fetch, "fit": fit, "test": test}[args.command](args.work)
+    {"fetch": fetch, "fit": fit, "test": unseen_test}[args.command](args.work)
 
 
 if __name__ == "__main__":
