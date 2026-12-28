@@ -36,7 +36,7 @@ fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [common, folder, what] = args.as_slice() else {
         return Err(
-            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next".into(),
+            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next|long".into(),
         );
     };
     let common = Path::new(common);
@@ -95,6 +95,24 @@ fn main() -> Result<(), Failure> {
                 c.year > CUT
             });
         }
+        "long" => {
+            let cases = table("test.csv")?;
+            let text = std::fs::read_to_string(common.join("voters_fourth.toml"))?;
+            let fourth: Fourth = toml::from_str(&text)?;
+            // The third model in the frame of the fourth round: the same form without additions.
+            let mut effects = [0.0; fourth::ALL];
+            effects[..m.effects.len()].copy_from_slice(&m.effects);
+            let third = Fourth {
+                volatility: m.volatility,
+                effects,
+                form: m.form,
+                extra: fourth::Extra::default(),
+                rule: rule()?,
+            };
+            for (name, m) in [("third", &third), ("fourth", &fourth)] {
+                all_countries(name, m, &cases);
+            }
+        }
         "states" => states(&m, &rule()?, &austria()?),
         "refit" => {
             let mut cases = table("choice.csv")?;
@@ -102,7 +120,7 @@ fn main() -> Result<(), Failure> {
             cases.extend(table("austria.csv")?);
             refit(&m, &rule()?, &austria()?, &cases)?;
         }
-        _ => return Err("choose|spent|states|test|refit|fourth|next".into()),
+        _ => return Err("choose|spent|states|test|refit|fourth|next|long".into()),
     }
     Ok(())
 }
@@ -179,6 +197,36 @@ fn fourth(form: &Form, cases: &[Case]) {
         rule,
     };
     long_runs(&m, cases);
+}
+
+/// K6 of section 22.1: mean shares of the camps over the elections 20 to 38 in a row, all countries.
+fn all_countries(name: &str, m: &Fourth, cases: &[Case]) {
+    const BAND: [[f64; 2]; 6] = [
+        [24.7, 33.9],
+        [30.5, 42.4],
+        [3.0, 8.2],
+        [1.5, 3.6],
+        [8.1, 18.2],
+        [3.7, 9.5],
+    ];
+    let runs: Vec<Shares> = (20..=38).map(|k| fourth::long(m, cases, k, 200)).collect();
+    let mean =
+        |i: usize, r: &[Shares]| 100.0 * r.iter().map(|x| x[i]).sum::<f64>() / r.len() as f64;
+    println!("\nK6 {name}: mean share, first and last of the elections 20 to 38, band");
+    let mut passed = true;
+    for (i, [low, high]) in BAND.into_iter().enumerate() {
+        let x = mean(i, &runs);
+        let fine = (low..=high).contains(&x);
+        passed &= fine;
+        println!(
+            "  {}: {x:.1}, {:.1}, {:.1}, {low:.1} to {high:.1}{}",
+            CAMPS[i],
+            mean(i, &runs[..1]),
+            mean(i, &runs[runs.len() - 1..]),
+            if fine { "" } else { ", outside" }
+        );
+    }
+    println!("K6 {name}: {}", if passed { "PASSED" } else { "FAILED" });
 }
 
 /// K5 of section 15.9.
