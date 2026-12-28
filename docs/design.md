@@ -589,6 +589,8 @@ then 19-22):
     (overlap 0.793, 0.80 required), nor did the payer (79.2 % of 653 tender notices, 66 % for railways, 58 % for state roads, 80 % required). Galleries and dams against closures stay failed. Next: a railway law with more than km on records not yet read, and a payer test by line.
     Sixth try, motorways and railways judged apart on the records not yet read (section 27, validation 2026-12-28-16): **both failed one rule of eight, not built**. Place, number, size, order of size and days held for both, the railway now by train kilometres. Motorways had 14 usable
     tender notices for the payer (all right, 20 required); on the railway one framework contract of 2.4 billion EUR made the money a year 2.6 times that of the model. Next: a payer test for motorways on the older notices, with a protocol of its own; the railway waits for records of 2027.
+    Seventh try, the payer rule for motorways alone on calls for tender of 2017 to 2023 (section 28, validation 2026-12-28-17): **not run, not built**. Only 15 families had not been read in an earlier round, 20 were required. Next: at least five more from calls of 2027;
+    section 28 also fixes how contracts over several years count on the railway in that round.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so

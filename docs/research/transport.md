@@ -7,7 +7,7 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 ## Summary
 
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
-section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built. Renewal works on the lines in use, another question: section 26, 11 of 14 rows of the test passed, 3 failed, nothing is built. Sixth try, judged by part: section 27, motorways and railways each miss one rule of eight, nothing is built.
+section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built. Renewal works on the lines in use, another question: section 26, 11 of 14 rows of the test passed, 3 failed, nothing is built. Sixth try, judged by part: section 27, motorways and railways each miss one rule of eight, nothing is built. Seventh try, the missing payer rule for motorways on older calls: section 28, 15 unseen families of 20 required, so the test was not run and nothing is built.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -1804,7 +1804,7 @@ The test ran once on 2026-12-28 on the frozen scripts (checksums verified): 7,40
 3. **State roads:** the core data of the states on ogd.ankoe.at, by hand (robots.txt excludes robots).
 4. **Effect on traffic:** speeds or lost time at works, from ASFINAG and ÖBB. Not tested in any round.
 
-## 28. Motorway works: the payer rule on older calls (seventh try, second step, protocol)
+## 28. Motorway works: the payer rule on older calls (seventh try, second step: too few families, not run)
 
 Written on 2026-12-28, before any request for an older call and before the pages of ted.europa.eu were searched for them.
 
@@ -1872,3 +1872,22 @@ Written on 2026-12-28, after the notices were stored and before any call was ope
 - **The parser** of the notices was developed on the read award notices only. Buyer and vocabulary agree with the Commission's table for all of the 2,555 notices in both, except eight joint procurements where the order of the buyers differs. On these read notices the frozen script finds 226 motorway families, 98.7 % with the right buyer. That is no evidence for the rule, because these notices were read before.
 - **A family of several calls** is judged by its first call.
 - **Checksums (SHA-256, first 12 digits):** parser `f059fd417ce3`, count `3522da5416e2`, test `0eaf446efa01`, judge `a270455aedf0`, list of calls `acb7d111a312`, table of later awards `85de9c3037aa`.
+
+### Result: 15 families, the test is not run
+
+The count ran once, on 2026-12-28, after the freeze (commit 2f022c34): **15 unseen motorway families, 20 required.** By the protocol the test is not run, no share is computed, and nothing changes in the game. The number is not lowered. Neither title nor buyer of these 15 families was looked at.
+
+| Families of the 930 calls | number |
+|---|---|
+| all | 892 |
+| dropped, an award read refers to the call | 593 |
+| dropped by buyer and title only | 39 |
+| dropped as a call of section 27 with a title | 31 |
+| unseen | 229 |
+| **motorway works among the unseen** | **15** (2017 five, 2018 two, 2019 and 2020 one each, 2021 three, 2023 three) |
+| motorway works among the dropped | 130 |
+
+- **Why fewer than expected.** The estimate of 25 assumed that half of the calls have no award among those read. In fact three quarters of the families (663 of 892) had been read.
+- **The overlap with the core data of ASFINAG is not reported,** although the protocol announced it. Every match would tell the buyer of a family, and the 15 are kept unread for the next test.
+- **No pooling.** The 14 families of section 27 and these 15 would be 29. The protocol excludes adding them, because the result of the 14 is known.
+- **What remains.** The motorway part stands at seven of eight rules. The payer test needs at least five more unseen motorway families, from calls of 2027. The 15 stay closed until then and may count, if the protocol of that round says so before they are opened. The law of section 27 (97e10d70) stays as it is.
