@@ -313,7 +313,7 @@ if [[ $tier != fast ]]; then
     say "$(grep -E "^(note|ok|main|branch|program|store|waited|store:) " "$logs/$log.log")"
 fi
 # The store itself, when its scripts or its programs differ from main (after the identity, which has built save_check).
-if [[ $tier == merge || $tier == fast ]] && touches scripts/campaign_store.sh scripts/campaign_cache.sh scripts/campaign_store_test.sh sim/upstream-godot/src/bin/save_check.rs; then
+if [[ $tier == merge ]] && touches scripts/campaign_store.sh scripts/campaign_cache.sh scripts/campaign_store_test.sh sim/upstream-godot/src/bin/save_check.rs; then
     stage store scripts/campaign_store_test.sh --gate
 fi
 say "---- gate $tier, $(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD) on main ${base:0:7}, load $(cut -d' ' -f1 /proc/loadavg), $SECONDS s"

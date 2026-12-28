@@ -63,7 +63,7 @@ Tests of determinism, saves, the water balance, licences, the language and publi
 | `austria` from 2023 | 22 and 6 | the years in which the economic model acts on the game, from spring 2028, with the transport links |
 
 The resumed run must equal the uninterrupted one, and both must equal the runs of main byte by byte. Main is the merge base of the
-branch with `main`; its program and its runs are made once for all worktrees ("The cache of main" below).
+branch with `main`; its campaigns and those of the branch are played once for all worktrees ("The store of campaigns" below).
 
 The third campaign starts in 2023 because the game takes no later start than the last year of the record. The save lies before the
 autumn of 2028, which has the first closures of transport links with this seed. `save_check` counts what the simulated economy did after
@@ -81,37 +81,65 @@ of the weather or of the draws leaves the campaign without a closure, choose oth
 `--start` takes the years of the record of the package (1950 to 2023); the script refuses others at once. The simulated economy begins
 in spring 2028, so 16 seasons from 2023 meet nothing of it, and 28 are the least with two winters.
 
-### The cache of main
+### The store of campaigns
 
-`~/.cache/upstream-gate/v2` (`UPSTREAM_GATE_CACHE`) holds the program and the campaigns of main for all worktrees. The summary of a gate
-says for each "kept", "made" or "played", and how long it waited for another gate; `scripts/gate.sh status` lists the builds.
+`~/.cache/upstream-gate/v3` (`UPSTREAM_GATE_CACHE`) keeps every campaign that a gate or `scripts/campaign_cache.sh` has played, of main and of
+the branches, for all worktrees. A run is named by the contents of all that decides its result. Whoever asks for a run with the same key gets
+its files; nobody plays it a second time. The code is in `scripts/campaign_store.sh`, its tests in `scripts/campaign_store_test.sh`.
 
-| Entry | Made again when one of these differs |
+| Part of the key | What it covers |
 |---|---|
-| Program and regions | sources of the commit of main, compiler, linker, C library, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
-| Campaign | the program, names and contents of the files of the package (without its `cache/`), start, seasons, variables such as `UPSTREAM_ECONOMY=off` |
+| Program | names, modes and contents of `Cargo.toml`, `Cargo.lock`, `.cargo/`, `regions/` and `sim/`, without the files that only tests and other examples compile; compiler, linker, C library, processor, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
+| Package | the name of its folder, names and contents of its files without its `cache/` |
+| Region tables | names and contents of the folder that the run reads (`--with` and `--regions` play with a changed copy) |
+| Arguments and variables | start, seasons, strategy, seed; every `UPSTREAM_*` variable that reaches the run |
 
-- The sources are the names, modes and contents of all files of the commit except `docs/` and the `*.md` files of the top folder.
-  Commits of main that differ in these alone share one entry, and `status` lists the commits that each entry has served. Everything else
-  counts, also `frontend/`, `pipeline/`, `scripts/` and a `*.md` file further down, although the campaigns read none of them. A merge of
-  such a branch therefore still builds main again.
-- Leaving `docs/` out is safe: the build gets only the files of the key, so a program that needed another one would not build, and
-  `save_check` opens nothing but the package, the regions and its flood records. The checks that do read `docs/` (the index of the
-  validation log, the table of the danger panel) run in the worktree of the branch at every gate and are never kept.
-- Gates of branches with the older `scripts/gate.sh`, which names an entry by its commit, work in the same folder: neither reuses the
-  entries of the other, and both list and remove them by the same rules.
-- File times do not count, contents do: a copy of a package gives the same key, a new export with other contents does not. The seed
-  is part of the program. `--with` has no campaign of main.
-- An entry is made in `tmp/` and moved into place when it is complete; its checksums are compared at every use, and a damaged one is
-  made again. When the package changes during a run, the run fails and nothing is kept.
-- Two gates that need the same build or campaign make it once: the second waits. A build in use is not removed.
-- Variables `UPSTREAM_*` of the calling shell do not reach the campaigns.
-- After each run what was not used for 7 days goes, then the longest unused beyond 12 builds or 8 GB (`UPSTREAM_GATE_CACHE_GB`), the
-  cargo folder included.
+Therefore the gate plays nothing again after a failed stage, after a commit that changes only documents, tests, `frontend/`, `pipeline/` or
+`scripts/`, or after a merge of main that brought only such changes. After a merge into main that gives main the sources of the checked branch,
+`gate.sh warm` finds the campaigns of the branch and plays nothing. A branch with the sources of main is compared with the same run, and the
+log says so.
 
-`scripts/gate.sh warm`, run in main after a merge, builds the head of main and plays its three campaigns, with `--economy off`,
-`--start` or `--seasons` those too. Without it the first gate on the new main does the same and the others wait for it. It uses the
-package of the worktree it runs in. A branch with a package of its own content needs its own runs of main all the same.
+Why a hit is the same as a rerun:
+
+- **Nothing else goes into the program.** A program of a commit is built from an archive with exactly the files of the key, so one that needed
+  another file would not build. A program of a worktree is built there and kept only when the list of files that cargo has read (dep-info) names
+  none outside the key and no source changed during the build. Cargo compares file times and misses a file that came back with an old time
+  (`mv`, `cp -p`), so such a file gets the time of now before the build.
+- **Nothing else reaches the run.** It starts with an empty environment and gets the variables of the key. Only `save_check` and `modes_run` are
+  admitted; the test looks at every file they open (`strace`): the package, the tables, the flood record, the save, the system.
+- **Not in the key, because the result does not depend on it:** the number of threads (tested), file times, and the flood record, which the
+  program checks by a key of its own.
+- **A doubt is a miss.** A link among the sources, a file outside the key or a source edited during the build: the campaign is played and not
+  kept. A failed run is not kept, nor one during which the package or the tables changed. Checksums are compared at every use, and a damaged entry
+  is played again.
+- **Clock readings** (`[load 5 s, play 988 s]`, the column `turn_ms`) are those of the run that was played. They are the only bytes in which two
+  runs with the same key differ. Do not measure speed with a stored run.
+
+Two processes that need the same run play it once: the second waits. After each gate the store drops what was not used for 7 days, then the
+longest unused beyond 1000 runs, 24 programs or 8 GB (`UPSTREAM_GATE_CACHE_DAYS`, `_RUNS`, `_PROGRAMS`, `_GB`; the folder of cargo counts); never
+an entry in use. `scripts/gate.sh status` lists the store. `scripts/campaign_cache.sh prune` applies the limits and `clear` empties it; do not
+delete files in it by hand while a gate runs.
+
+`scripts/gate.sh warm`, run in main after a merge, plays the three campaigns of the head of main, with `--economy off`, `--start` or `--seasons`
+those too, as far as the gate of the branch has not. It uses the package of the worktree it runs in. A package of other contents needs its own runs.
+
+Gates of branches with the script of before 2026-12-28 use the folder `v2` beside it. Neither reads or removes the entries of the other. When no
+branch with the older script is left, delete `~/.cache/upstream-gate/v2`.
+
+### Campaigns outside the gate
+
+```sh
+scripts/campaign_cache.sh set six --out data/logs/after            # Austria to 2100, passive and steady, seeds 1 to 3
+scripts/campaign_cache.sh set references --out data/logs/after     # the 18 reference campaigns, the six among them
+scripts/campaign_cache.sh set scenarios --out data/logs/after      # the 78 runs behind the scenario targets
+scripts/campaign_cache.sh run --out o -- modes_run data/export/austria campaign:2100 passive 1
+UPSTREAM_ECONOMY=off scripts/campaign_cache.sh run -- modes_run data/export/austria campaign:2100 steady 2
+```
+
+Take a set where one fits: two worktrees share a run only when all of it is equal, the variables included. A set writes the economy and the series
+files of every run for that reason. "Before" is the same command in a checkout of main; somebody has usually played it. A set takes the program
+and the tables of its start, so the sources may be edited while it plays. `run --fresh` plays again and compares with the store. The flood record of
+a package, 105 to 240 s for Austria after every change of the library, is computed once for each program instead of once for each run.
 
 What the results prove:
 
