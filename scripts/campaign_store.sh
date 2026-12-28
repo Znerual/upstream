@@ -87,6 +87,7 @@ how_built() {
       cat "${CARGO_HOME:-$HOME/.cargo}"/config "${CARGO_HOME:-$HOME/.cargo}"/config.toml 2> /dev/null
       # cargo reads the settings of every folder above, too.
       while dir="$(dirname "$dir")"; [[ "$dir" != / && "$dir" != "$HOME" ]]; do cat "$dir"/.cargo/config "$dir"/.cargo/config.toml 2> /dev/null; done
+      true
     } | digest
 }
 

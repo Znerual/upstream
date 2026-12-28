@@ -14,13 +14,14 @@ root="$checkout" threads=2
 # shellcheck source=scripts/campaign_store.sh
 source "$checkout/scripts/campaign_store.sh"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
-open_store
 failures=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; failures=$((failures + 1)); }
 # same NAME A B, other NAME A B: two keys.
 same() { if [[ -n "$2" && "$2" == "$3" ]]; then ok "$1"; else bad "$1: '$2' and '$3'"; fi; }
 other() { if [[ -n "$2" && -n "$3" && "$2" != "$3" ]]; then ok "$1"; else bad "$1: '$2' and '$3'"; fi; }
+
+if open_store && [[ -n "$how" ]]; then ok "the store opens"; else bad "the store does not open"; fi
 
 # ---- The key of the sources, in a small copy of the repository
 root="$work/repo"

@@ -243,6 +243,77 @@ What decides the time:
   about 200 s and the library again 250 to 340 s.
 - Read region tables once per test program (`data::test_config`), and play only the seasons that the assertion needs.
 
+### Where the time goes
+
+**The merge tier**, 93 runs in the logs of all worktrees up to 2026-12-28 (load mostly 5 to 30), all with the script before the store of
+campaigns:
+
+| Stage | Median | Share of all the time |
+|---|---|---|
+| save identity | 473 s | 57 % |
+| `frontend/check.sh` | 220 s | 23 % |
+| tests | 83 s | 11 % |
+| slow tier | 43 s | 6 % |
+| clippy | 22 s | 3 % |
+| all | 877 s | 86,256 s together |
+
+Inside the identity, medians: building the program of main 150 s; its campaigns Ybbs 35 s, Austria from 1950 178 s (53 s with the flood record),
+Austria from 2023 94 s; the same again for the branch, and `gate.sh warm` once more after the merge (501 s on 2026-12-28). Inside
+`frontend/check.sh` building the library takes 98 s, the sound check 72 s; every other step of Godot takes less than 17 s, three at a time.
+
+**The references and scenario targets**, 96 runs of 2026-12-27 with one thread each:
+
+| Runs | Loading | Playing |
+|---|---|---|
+| six campaigns of Austria to 2100 | 682 s | 7,195 s (passive 974 to 1,025 s, steady 1,320 to 1,461 s each) |
+| 12 campaigns of the Ybbs to 2100 | 42 s | 214 s |
+| 36 scenario runs of Austria | 5,235 s | 12,079 s |
+| 42 scenario runs of the Ybbs | 225 s | 111 s |
+
+Together 25,800 s, or 2.4 hours with three at a time. A quarter is loading, nearly all of it the flood record, which every run computed
+for itself. For a short scenario such as `drought-2003` (23 seasons, 28 to 78 s) that is most of the time.
+
+**Inside a campaign** (Austria to 2100, passive, seed 1, 603 seasons, wall time of the main thread, measured on 2026-12-28 with temporary clocks in
+`Campaign::advance` and `Game::advance_season` on a crowded machine, so only the shares count):
+
+| Part | Share |
+|---|---|
+| hydrology, the daily step of the basin with water use, quality and sediment | 66.4 % |
+| end of the season of the hydrology: records, observation network, sediment, avalanches | 12.4 % |
+| waiting for the natural reference basin, which runs beside it in a second thread | 6.0 % |
+| supply, health, ecology and hazards of the season | 5.3 % |
+| landscape, bookkeeping by day, start of the second thread | 3.6 % |
+| climate engine and weather generator | 1.5 % |
+| economy, transport, politics and society together (`resolve_turn_with`) | 0.1 % |
+| messages, facts, trials, power, demand | 1.0 % |
+| loading: the package about 5 s, the flood record about 165 s here | 3.6 % |
+
+The run to 2032 has the same shares. In a scripted run (`steady`, seed 1) the strategy of `modes_run`, which asks for quotes and outlooks, takes 17.5 %
+and the daily step 53 %. Saving takes 0.2 s and loading a save 2 s, once in a campaign of the gate.
+
+### Reuse inside a campaign: examined, not built
+
+- **Package and derived tables on disk.** Reading the package takes 5 to 9 s, less than 1 % of a campaign to 2100. The slow part, the flood record, has
+  its own file already; the store now shares it between runs. A key narrower than the whole library would save it after changes of the economy
+  or the politics too, but the record runs through `Game` in `upstream-godot`, the crate that holds everything else, so nothing proves
+  today that such a change cannot reach it. That needs a crate of its own for the hydrology of the game.
+- **Going on from a saved season** when variants differ only by switches that act later. That a switch acts later is an assumption about the
+  code: the tables are read at the start, and many derive static data there. Equal sources, package and switches up to a season are a proof
+  only when all tables are equal, and then the whole run is equal and comes from the store. Not built.
+- **Replaying the hydrology of a passive run** under a changed economy. It would save about 85 %, but a passive run has these feedbacks into the
+  hydrology, every season or year:
+  - demand: population path, and the multipliers of income, prices and restrictions set the abstraction (`prepare`, `demand_multiplier`);
+  - abstraction itself, with wells and pumps that follow the demand, permits, the level rule and the irrigated area (`follow_demand`, `set_field_levers`);
+  - politics: after a lost election the government builds works and plans research (`govern`, `actions/government.rs`), and laws of
+    other parties set residual flow, fertiliser, protection and building land;
+  - climate: energy mix and carbon price set the emissions, and these the generated weather after the record (`climate.set_multiplier`);
+  - land take and zoning change the land cover (`step_land_take`, `step_zoning`).
+
+  FEEDBACK
+  There is no campaign without them, so it is offered nowhere.
+- **The natural reference basin** sees no water use and would be the only part without most of these feedbacks. It runs in a second thread, and
+  the main thread waits for it 6 % of the time. After the record its weather still depends on the emissions. Below the 15 % that would justify it.
+
 ## Checks that failed without a change in the code
 
 - `audio` (`audio_checks.gd`): 2 of 14 runs beside other steps failed with "thunder: louder than the bed and quieter than the
