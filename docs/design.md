@@ -649,3 +649,20 @@ layer, quality module, front end) are done; section 9 holds their results. What 
 **Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a
 primary source (`docs/verification.md` section 7.3), springs without a global database, benchmarks of Rust land columns
 against MODFLOW 6.
+
+## 11. Feature classes and design rounds (2026-12-28)
+
+The owner allows three classes of features since 2026-12-28. Class A is a mechanism that passed a test on unseen data; it acts on the game.
+Class B is a record that is shown without a model. Class C is a range from comparable documented cases, labelled in the game as untested and
+acting only inside that range; it is open only where class A failed for lack of data, and never without the label. The proposed rule stands in
+[design/feature-classes.md](design/feature-classes.md).
+
+Before such a feature is built, a design document sets out the options and the owner picks one. Nothing in these documents is built or decided
+until then; each ends with numbered questions and a recommended answer.
+
+| Topic | Document | Recommended |
+|---|---|---|
+| Tickets for public transport | [design/tickets.md](design/tickets.md) | record and holders, with the recorded payments of the federation as text |
+| Electricity by state | [design/power-states.md](design/power-states.md) | no model of the states; cooling water limits as the next question |
+| Closures by avalanche danger | [design/avalanche-closures.md](design/avalanche-closures.md) | a risk by valley and winter, class C |
+| World food price spikes | [design/food-price-spikes.md](design/food-price-spikes.md) | a labelled scenario card with the recorded frequency |
